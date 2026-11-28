@@ -1,0 +1,399 @@
+{
+  "version": 1,
+  "updated": "2026-11-28",
+  "source": "Draft starter catalog following TPWD's seven activities. Check wording and defaults against the current TPWD Comprehensive Wildlife Management Planning Guidelines before release.",
+  "practices": [
+    {
+      "key": "grazing_management",
+      "activity": "habitatControl",
+      "name": "Grazing management",
+      "defaultUnit": "acres",
+      "defaultWindow": { "startMonth": 1, "endMonth": 12 },
+      "defaultFrequency": { "kind": "ongoing" }
+    },
+    {
+      "key": "prescribed_burning",
+      "activity": "habitatControl",
+      "name": "Prescribed burning",
+      "defaultUnit": "acres",
+      "defaultWindow": { "startMonth": 12, "endMonth": 3 },
+      "defaultFrequency": { "kind": "once" }
+    },
+    {
+      "key": "range_reseeding",
+      "activity": "habitatControl",
+      "name": "Range reseeding",
+      "defaultUnit": "acres",
+      "defaultWindow": { "startMonth": 1, "endMonth": 12 },
+      "defaultFrequency": { "kind": "once" }
+    },
+    {
+      "key": "brush_management",
+      "activity": "habitatControl",
+      "name": "Brush management",
+      "defaultUnit": "acres",
+      "defaultWindow": { "startMonth": 8, "endMonth": 2 },
+      "defaultFrequency": { "kind": "once" }
+    },
+    {
+      "key": "forest_management",
+      "activity": "habitatControl",
+      "name": "Forest management",
+      "defaultUnit": "acres",
+      "defaultWindow": { "startMonth": 1, "endMonth": 12 },
+      "defaultFrequency": { "kind": "once" }
+    },
+    {
+      "key": "riparian_wetland_management",
+      "activity": "habitatControl",
+      "name": "Riparian and wetland management",
+      "defaultUnit": "acres",
+      "defaultWindow": { "startMonth": 1, "endMonth": 12 },
+      "defaultFrequency": { "kind": "ongoing" }
+    },
+    {
+      "key": "species_of_concern_habitat",
+      "activity": "habitatControl",
+      "name": "Protecting habitat for species of concern",
+      "defaultUnit": "acres",
+      "defaultWindow": { "startMonth": 1, "endMonth": 12 },
+      "defaultFrequency": { "kind": "ongoing" }
+    },
+    {
+      "key": "exotic_invasive_control",
+      "activity": "habitatControl",
+      "name": "Controlling exotic or invasive species",
+      "defaultUnit": "acres",
+      "defaultWindow": { "startMonth": 1, "endMonth": 12 },
+      "defaultFrequency": { "kind": "once" }
+    },
+    {
+      "key": "wildlife_restoration",
+      "activity": "habitatControl",
+      "name": "Wildlife restoration",
+      "defaultUnit": "acres",
+      "defaultWindow": { "startMonth": 1, "endMonth": 12 },
+      "defaultFrequency": { "kind": "once" }
+    },
+    {
+      "key": "pond_construction",
+      "activity": "erosionControl",
+      "name": "Pond construction",
+      "defaultUnit": "each",
+      "defaultWindow": { "startMonth": 1, "endMonth": 12 },
+      "defaultFrequency": { "kind": "once" }
+    },
+    {
+      "key": "gully_shaping",
+      "activity": "erosionControl",
+      "name": "Gully shaping",
+      "defaultUnit": "acres",
+      "defaultWindow": { "startMonth": 1, "endMonth": 12 },
+      "defaultFrequency": { "kind": "once" }
+    },
+    {
+      "key": "bank_revegetation",
+      "activity": "erosionControl",
+      "name": "Revegetating stream, pond or wetland banks",
+      "defaultUnit": "acres",
+      "defaultWindow": { "startMonth": 1, "endMonth": 12 },
+      "defaultFrequency": { "kind": "once" }
+    },
+    {
+      "key": "critical_area_planting",
+      "activity": "erosionControl",
+      "name": "Planting critical areas",
+      "defaultUnit": "acres",
+      "defaultWindow": { "startMonth": 1, "endMonth": 12 },
+      "defaultFrequency": { "kind": "once" }
+    },
+    {
+      "key": "dike_levee_management",
+      "activity": "erosionControl",
+      "name": "Dike or levee management",
+      "defaultUnit": "each",
+      "defaultWindow": { "startMonth": 1, "endMonth": 12 },
+      "defaultFrequency": { "kind": "once" }
+    },
+    {
+      "key": "water_diversion",
+      "activity": "erosionControl",
+      "name": "Water diversion",
+      "defaultUnit": "each",
+      "defaultWindow": { "startMonth": 1, "endMonth": 12 },
+      "defaultFrequency": { "kind": "once" }
+    },
+    {
+      "key": "predator_management",
+      "activity": "predatorControl",
+      "name": "Coyote and other predator management",
+      "defaultUnit": "head",
+      "defaultWindow": { "startMonth": 1, "endMonth": 12 },
+      "defaultFrequency": { "kind": "ongoing" }
+    },
+    {
+      "key": "predator_control_pre_fawning",
+      "activity": "predatorControl",
+      "name": "Predator control, pre-fawning",
+      "defaultUnit": "head",
+      "defaultWindow": { "startMonth": 2, "endMonth": 5 },
+      "defaultFrequency": { "kind": "ongoing" }
+    },
+    {
+      "key": "feral_hog_control",
+      "activity": "predatorControl",
+      "name": "Feral hog control",
+      "defaultUnit": "head",
+      "defaultWindow": { "startMonth": 1, "endMonth": 12 },
+      "defaultFrequency": { "kind": "ongoing" }
+    },
+    {
+      "key": "fire_ant_control",
+      "activity": "predatorControl",
+      "name": "Fire ant control",
+      "defaultUnit": "acres",
+      "defaultWindow": { "startMonth": 1, "endMonth": 12 },
+      "defaultFrequency": { "kind": "once" }
+    },
+    {
+      "key": "cowbird_control",
+      "activity": "predatorControl",
+      "name": "Cowbird control",
+      "defaultUnit": "head",
+      "defaultWindow": { "startMonth": 1, "endMonth": 12 },
+      "defaultFrequency": { "kind": "ongoing" }
+    },
+    {
+      "key": "grackle_starling_sparrow_control",
+      "activity": "predatorControl",
+      "name": "Grackle, starling and house sparrow control",
+      "defaultUnit": "head",
+      "defaultWindow": { "startMonth": 1, "endMonth": 12 },
+      "defaultFrequency": { "kind": "ongoing" }
+    },
+    {
+      "key": "troughs_and_drinkers",
+      "activity": "supplementalWater",
+      "name": "Wildlife troughs and drinkers",
+      "defaultUnit": "each",
+      "defaultWindow": { "startMonth": 1, "endMonth": 12 },
+      "defaultFrequency": { "kind": "once" }
+    },
+    {
+      "key": "well_windmill_overflow",
+      "activity": "supplementalWater",
+      "name": "Well or windmill overflow",
+      "defaultUnit": "each",
+      "defaultWindow": { "startMonth": 1, "endMonth": 12 },
+      "defaultFrequency": { "kind": "ongoing" }
+    },
+    {
+      "key": "marsh_wetland_development",
+      "activity": "supplementalWater",
+      "name": "Marsh or wetland development",
+      "defaultUnit": "acres",
+      "defaultWindow": { "startMonth": 1, "endMonth": 12 },
+      "defaultFrequency": { "kind": "once" }
+    },
+    {
+      "key": "spring_development",
+      "activity": "supplementalWater",
+      "name": "Spring development",
+      "defaultUnit": "each",
+      "defaultWindow": { "startMonth": 1, "endMonth": 12 },
+      "defaultFrequency": { "kind": "once" }
+    },
+    {
+      "key": "pond_tank_improvements",
+      "activity": "supplementalWater",
+      "name": "Pond and tank improvements",
+      "defaultUnit": "each",
+      "defaultWindow": { "startMonth": 1, "endMonth": 12 },
+      "defaultFrequency": { "kind": "once" }
+    },
+    {
+      "key": "water_source_checks",
+      "activity": "supplementalWater",
+      "name": "Water source checks",
+      "defaultUnit": "each",
+      "defaultWindow": { "startMonth": 5, "endMonth": 9 },
+      "defaultFrequency": { "kind": "monthly" }
+    },
+    {
+      "key": "food_plots_warm_season",
+      "activity": "supplementalFood",
+      "name": "Warm-season food plots",
+      "defaultUnit": "acres",
+      "defaultWindow": { "startMonth": 3, "endMonth": 5 },
+      "defaultFrequency": { "kind": "once" }
+    },
+    {
+      "key": "food_plots_cool_season",
+      "activity": "supplementalFood",
+      "name": "Cool-season food plots",
+      "defaultUnit": "acres",
+      "defaultWindow": { "startMonth": 9, "endMonth": 10 },
+      "defaultFrequency": { "kind": "once" }
+    },
+    {
+      "key": "feeders_and_minerals",
+      "activity": "supplementalFood",
+      "name": "Feeders and mineral supplements",
+      "defaultUnit": "each",
+      "defaultWindow": { "startMonth": 1, "endMonth": 12 },
+      "defaultFrequency": { "kind": "weekly" }
+    },
+    {
+      "key": "tame_pasture_old_fields_cropland",
+      "activity": "supplementalFood",
+      "name": "Managing tame pasture, old fields and cropland",
+      "defaultUnit": "acres",
+      "defaultWindow": { "startMonth": 1, "endMonth": 12 },
+      "defaultFrequency": { "kind": "ongoing" }
+    },
+    {
+      "key": "forage_grazing_burning_reseeding",
+      "activity": "supplementalFood",
+      "name": "Grazing, burning or reseeding for forage",
+      "defaultUnit": "acres",
+      "defaultWindow": { "startMonth": 1, "endMonth": 12 },
+      "defaultFrequency": { "kind": "once" }
+    },
+    {
+      "key": "nest_boxes",
+      "activity": "supplementalShelter",
+      "name": "Nest box setup and cleaning",
+      "defaultUnit": "each",
+      "defaultWindow": { "startMonth": 1, "endMonth": 2 },
+      "defaultFrequency": { "kind": "once" }
+    },
+    {
+      "key": "brush_piles_slash",
+      "activity": "supplementalShelter",
+      "name": "Brush piles and slash",
+      "defaultUnit": "each",
+      "defaultWindow": { "startMonth": 1, "endMonth": 12 },
+      "defaultFrequency": { "kind": "once" }
+    },
+    {
+      "key": "fence_line_management",
+      "activity": "supplementalShelter",
+      "name": "Fence-line management",
+      "defaultUnit": "miles",
+      "defaultWindow": { "startMonth": 1, "endMonth": 12 },
+      "defaultFrequency": { "kind": "once" }
+    },
+    {
+      "key": "hay_meadow_pasture_cover",
+      "activity": "supplementalShelter",
+      "name": "Managing hay meadows and pasture for cover",
+      "defaultUnit": "acres",
+      "defaultWindow": { "startMonth": 1, "endMonth": 12 },
+      "defaultFrequency": { "kind": "ongoing" }
+    },
+    {
+      "key": "half_cutting",
+      "activity": "supplementalShelter",
+      "name": "Half-cutting trees or shrubs",
+      "defaultUnit": "acres",
+      "defaultWindow": { "startMonth": 1, "endMonth": 12 },
+      "defaultFrequency": { "kind": "once" }
+    },
+    {
+      "key": "woody_cover_planting",
+      "activity": "supplementalShelter",
+      "name": "Planting woody cover",
+      "defaultUnit": "acres",
+      "defaultWindow": { "startMonth": 1, "endMonth": 12 },
+      "defaultFrequency": { "kind": "once" }
+    },
+    {
+      "key": "snags",
+      "activity": "supplementalShelter",
+      "name": "Keeping snags",
+      "defaultUnit": "each",
+      "defaultWindow": { "startMonth": 1, "endMonth": 12 },
+      "defaultFrequency": { "kind": "ongoing" }
+    },
+    {
+      "key": "spotlight_counts",
+      "activity": "census",
+      "name": "Spotlight counts",
+      "defaultUnit": "each",
+      "defaultWindow": { "startMonth": 8, "endMonth": 10 },
+      "defaultFrequency": { "kind": "times", "count": 3 }
+    },
+    {
+      "key": "incidental_observations",
+      "activity": "census",
+      "name": "Incidental observations",
+      "defaultUnit": "each",
+      "defaultWindow": { "startMonth": 1, "endMonth": 12 },
+      "defaultFrequency": { "kind": "ongoing" }
+    },
+    {
+      "key": "stand_counts",
+      "activity": "census",
+      "name": "Stand counts",
+      "defaultUnit": "each",
+      "defaultWindow": { "startMonth": 1, "endMonth": 12 },
+      "defaultFrequency": { "kind": "once" }
+    },
+    {
+      "key": "aerial_counts",
+      "activity": "census",
+      "name": "Aerial counts",
+      "defaultUnit": "each",
+      "defaultWindow": { "startMonth": 1, "endMonth": 12 },
+      "defaultFrequency": { "kind": "once" }
+    },
+    {
+      "key": "track_scent_stations",
+      "activity": "census",
+      "name": "Track counts and scent stations",
+      "defaultUnit": "each",
+      "defaultWindow": { "startMonth": 1, "endMonth": 12 },
+      "defaultFrequency": { "kind": "once" }
+    },
+    {
+      "key": "daylight_herd_composition",
+      "activity": "census",
+      "name": "Daylight herd composition counts",
+      "defaultUnit": "each",
+      "defaultWindow": { "startMonth": 1, "endMonth": 12 },
+      "defaultFrequency": { "kind": "once" }
+    },
+    {
+      "key": "harvest_records",
+      "activity": "census",
+      "name": "Harvest records",
+      "defaultUnit": "head",
+      "defaultWindow": { "startMonth": 11, "endMonth": 1 },
+      "defaultFrequency": { "kind": "ongoing" }
+    },
+    {
+      "key": "browse_surveys",
+      "activity": "census",
+      "name": "Browse surveys",
+      "defaultUnit": "each",
+      "defaultWindow": { "startMonth": 1, "endMonth": 12 },
+      "defaultFrequency": { "kind": "once" }
+    },
+    {
+      "key": "nongame_species_surveys",
+      "activity": "census",
+      "name": "Nongame and protected species surveys",
+      "defaultUnit": "each",
+      "defaultWindow": { "startMonth": 1, "endMonth": 12 },
+      "defaultFrequency": { "kind": "once" }
+    },
+    {
+      "key": "camera_survey",
+      "activity": "census",
+      "name": "Game-camera survey",
+      "defaultUnit": "each",
+      "defaultWindow": { "startMonth": 8, "endMonth": 9 },
+      "defaultFrequency": { "kind": "once" }
+    }
+  ]
+}

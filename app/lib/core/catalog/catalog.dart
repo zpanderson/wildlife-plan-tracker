@@ -1,0 +1,180 @@
+import 'dart:convert';
+
+import '../domain/activity.dart';
+import '../domain/frequency.dart';
+import '../domain/practice_unit.dart';
+import '../domain/timing_window.dart';
+
+/// One entry of the starter practice catalog: the defaults offered when a
+/// practice is added to a plan (SCH-2, IMP-3).
+///
+/// [key] identifies the catalog entry. It is not a planned practice's
+/// `practiceKey`, which is a UUID made when the practice is added to a plan.
+final class CatalogPractice {
+  const CatalogPractice({
+    required this.key,
+    required this.activity,
+    required this.name,
+    required this.defaultUnit,
+    required this.defaultWindow,
+    required this.defaultFrequency,
+    this.guidance,
+  });
+
+  final String key;
+  final Activity activity;
+  final String name;
+  final PracticeUnit defaultUnit;
+  final TimingWindow defaultWindow;
+  final Frequency defaultFrequency;
+
+  /// Optional help text; none is shipped yet.
+  final String? guidance;
+
+  @override
+  String toString() => 'CatalogPractice($key)';
+}
+
+/// The starter practice catalog, loaded from `assets/catalog/practices.json`.
+final class Catalog {
+  Catalog({
+    required this.version,
+    required this.updated,
+    required this.source,
+    required List<CatalogPractice> practices,
+  }) : practices = List.unmodifiable(practices),
+       _byKey = {for (final p in practices) p.key: p};
+
+  /// Version of the catalog file's contents.
+  final int version;
+
+  /// Date the catalog was last updated, as written in the file (YYYY-MM-DD).
+  final String updated;
+
+  /// Where the catalog comes from and how far it can be trusted.
+  final String source;
+
+  /// All practices, in file order.
+  final List<CatalogPractice> practices;
+
+  final Map<String, CatalogPractice> _byKey;
+
+  /// The practices under [activity], in file order.
+  List<CatalogPractice> forActivity(Activity activity) => [
+    for (final practice in practices)
+      if (practice.activity == activity) practice,
+  ];
+
+  /// The practice with catalog [key], or null.
+  CatalogPractice? byKey(String key) => _byKey[key];
+}
+
+final _keyPattern = RegExp(r'^[a-z][a-z0-9_]*$');
+final _datePattern = RegExp(r'^\d{4}-\d{2}-\d{2}$');
+
+/// Parses the catalog file's JSON text.
+///
+/// Throws a [FormatException] when the file is malformed. Errors in a practice
+/// name the practice's key, or its index when the key is missing.
+Catalog parseCatalog(String json) {
+  final Object? decoded;
+  try {
+    decoded = jsonDecode(json);
+  } on FormatException catch (e) {
+    throw FormatException('Catalog is not valid JSON: ${e.message}');
+  }
+  if (decoded is! Map<String, Object?>) {
+    throw const FormatException('Catalog must be a JSON object');
+  }
+
+  final version = decoded['version'];
+  if (version is! int || version < 1) {
+    throw const FormatException('Catalog "version" must be a positive integer');
+  }
+  final updated = decoded['updated'];
+  if (updated is! String || !_datePattern.hasMatch(updated)) {
+    throw const FormatException('Catalog "updated" must be a YYYY-MM-DD date');
+  }
+  final source = decoded['source'];
+  if (source is! String || source.trim().isEmpty) {
+    throw const FormatException('Catalog "source" must be a non-empty string');
+  }
+  final rawPractices = decoded['practices'];
+  if (rawPractices is! List<Object?>) {
+    throw const FormatException('Catalog "practices" must be a list');
+  }
+
+  final seenKeys = <String>{};
+  final practices = [
+    for (var i = 0; i < rawPractices.length; i++)
+      _parsePractice(rawPractices[i], i, seenKeys),
+  ];
+  return Catalog(
+    version: version,
+    updated: updated,
+    source: source,
+    practices: practices,
+  );
+}
+
+CatalogPractice _parsePractice(Object? raw, int index, Set<String> seenKeys) {
+  if (raw is! Map<String, Object?>) {
+    throw FormatException('Catalog practice at index $index is not an object');
+  }
+  final key = raw['key'];
+  if (key is! String || key.isEmpty) {
+    throw FormatException(
+      'Catalog practice at index $index has no "key" string',
+    );
+  }
+  final where = 'Catalog practice "$key" (index $index)';
+  if (!_keyPattern.hasMatch(key)) {
+    throw FormatException(
+      '$where: key must be lowercase letters, digits and underscores, '
+      'starting with a letter',
+    );
+  }
+  if (!seenKeys.add(key)) {
+    throw FormatException('$where: duplicate key');
+  }
+
+  T field<T>(String name, T Function(Object? value) parse) {
+    try {
+      return parse(raw[name]);
+    } on FormatException catch (e) {
+      throw FormatException('$where: invalid "$name": ${e.message}');
+    }
+  }
+
+  String requireString(Object? value) => value is String && value.isNotEmpty
+      ? value
+      : throw const FormatException('missing or not a non-empty string');
+
+  Map<String, Object?> requireObject(Object? value) =>
+      value is Map<String, Object?>
+      ? value
+      : throw const FormatException('missing or not an object');
+
+  final name = field('name', requireString);
+  if (name.trim() != name) {
+    throw FormatException('$where: "name" has leading or trailing spaces');
+  }
+  return CatalogPractice(
+    key: key,
+    activity: field('activity', (v) => Activity.fromName(requireString(v))),
+    name: name,
+    defaultUnit: field(
+      'defaultUnit',
+      (v) => PracticeUnit.fromName(requireString(v)),
+    ),
+    defaultWindow: field(
+      'defaultWindow',
+      (v) => TimingWindow.fromJson(requireObject(v)),
+    ),
+    defaultFrequency: field(
+      'defaultFrequency',
+      (v) => Frequency.fromJson(requireObject(v)),
+    ),
+    guidance: field('guidance', (v) => v == null ? null : requireString(v)),
+  );
+}

@@ -38,7 +38,7 @@ written.
 
 ### S01-1 Project scaffold, theme, router shell and CI
 
-Status: Todo
+Status: Ready for QA
 Traces: NFR-1, NFR-5 (partial: themes and touch-target defaults), NFR-9 (partial: CI with a debug APK; signed APK later)
 
 Plumbing story.
@@ -106,11 +106,27 @@ Plumbing story.
 - Generated files (`*.g.dart`) are committed. Make sure `app/.gitignore` does not ignore them.
 - Do not add `flutter_local_notifications` or `timezone` yet; they arrive with reminders in Sprint 2.
 
+**Handoff (developer, 2026-11-28)**
+
+- **Needs a decision before QA (AC1):** one package outside CLAUDE.md's list is a direct dependency: `material_ui` 1.11.1. Flutter 3.50 deprecates `package:flutter/material.dart` (deprecated since 3.47), and `flutter create` now adds `material_ui` and imports `package:material_ui/material_ui.dart`. The deprecated import would make `flutter analyze` report deprecation issues on every widget file. **Approved by: nobody yet.** The main session needs to approve it and record that here. I removed the template's `cupertino_icons` because nothing uses it.
+- Scaffold: `app/` created with the command in the notes, with Android and iOS. Pinned in `pubspec.lock`: `flutter_riverpod` 3.5.0, `go_router` 18.1.4, `drift` 2.35.4, `drift_flutter` 0.3.1, `uuid` 4.6.0, `intl` 0.20.3, `file_picker` 13.4.1. Dev: `build_runner` 2.17.1, `drift_dev` 2.35.3, `flutter_lints` 6.0.0. The counter demo and its test are deleted.
+- Android: `namespace` and `applicationId` are `com.wildlifeplantracker.app`, `minSdk = 24`, label "Wildlife Plan Tracker". `MainActivity.kt` moved to `kotlin/com/wildlifeplantracker/app/`. The iOS display name was already "Wildlife Plan Tracker". The iOS bundle id is left as generated.
+- AC11 signing: `app/android/keystores/debug.keystore` was made with `keytool`: PKCS12, RSA 2048, alias `androiddebugkey`, store and key password `android`, 10,958 days (2026-11-28 to 2056-11-28), `CN=Android Debug,O=Android,C=US`. `build.gradle.kts` points the `debug` signing config at it (`rootProject.file("keystores/debug.keystore")`), and the `debug` build type uses that config. The `release` build type has no signing config. The template had signed release builds with the debug key; that is removed, so release APKs are unsigned until NFR-9's signing exists.
+  - **SHA-1: `41:C5:5F:CE:BD:FB:23:8E:EB:93:B5:2C:22:AB:2A:D8:F1:52:2D:93`**
+  - SHA-256: `01:97:C5:9B:32:DC:D6:DF:FC:67:38:45:45:BF:BB:0D:6E:D4:B1:3D:2C:5D:77:33:28:2A:74:9B:6D:5E:45:0E`
+  - Watch out: the template's `app/android/.gitignore` has `**/*.keystore`. Inside `app/android/` that rule wins over the root `.gitignore`'s exception, so I added `!keystores/debug.keystore` to `app/android/.gitignore` as well. `git status` now shows the debug keystore as untracked, not ignored. Any other `*.keystore` or `*.jks` file is still ignored.
+- AC3: `analysis_options.yaml` turns on `strict-casts`, `strict-inference` and `strict-raw-types`, excludes `**/*.g.dart`, and adds four lints: `prefer_single_quotes`, `always_declare_return_types`, `avoid_dynamic_calls`, `unawaited_futures`. `app/.gitignore` does not ignore `*.g.dart`.
+- App: `lib/main.dart` wraps the app in `ProviderScope`. `lib/app.dart` holds the light and dark themes (`buildAppTheme`, Material 3, seed `0xFF2E7D32`, padded tap targets), `buildRouter()` and `routerProvider`. The router is a `StatefulShellRoute.indexedStack` with branches `/home`, `/entries` and `/properties`; `/` redirects to `/home`, and `errorBuilder` shows `NotFoundScreen`. `AppShell` holds the `NavigationBar`. Placeholder screens are in `features/home/home_screen.dart`, `features/log/entries_screen.dart` and `features/properties/properties_screen.dart`. The router is created per `ProviderScope`, so each test gets a fresh one. Tapping the tab that is already open goes back to its first screen.
+- CI: `.github/workflows/ci.yml` runs on push to all branches and on pull_request, on `ubuntu-latest`, in `app/`. It sets up Temurin Java 17 (the minimum flutter_tools accepts for AGP 8 and later; the template targets JVM 17) and Flutter 3.50.1 (stable, cached). The steps follow AC8's order, then upload `app-debug-apk` with `if-no-files-found: error`.
+- Tests: `app/test/app_test.dart` has 6 widget tests for AC4–AC7. The AC5 test pushes a screen onto Home's own navigator, switches to Entries and Properties and back, and checks that the pushed screen and the same navigator are still there. No nested routes exist yet to show this another way.
+- Verify: `flutter pub get`, `dart run build_runner build --delete-conflicting-outputs`, `flutter analyze` ("No issues found!") and `flutter test`, all from `app/`.
+- Not run locally: `flutter build apk --debug`, because there is no Android SDK here. The Gradle changes (namespace, signing config) are first built in CI, so AC9 needs the GitHub run. build_runner 2.17 warns that `--delete-conflicting-outputs` "has been removed and was ignored". The warning is harmless, and I kept the flag because AC8 names it. There is no generated code yet.
+
 ---
 
 ### S01-2 Activities, units, timing windows and frequency (domain)
 
-Status: Todo
+Status: Ready for QA
 Traces: PLN-2 (activities, unit, window, frequency fields), LOG-3 (units), SCH-1
 
 Pure Dart in `app/lib/core/domain/`, no Flutter imports.
@@ -165,11 +181,25 @@ Pure Dart in `app/lib/core/domain/`, no Flutter imports.
 - Persist enums by `.name` (stable text), never by index.
 - `TimingWindow` and `Frequency` should have value equality; S01-3 and S01-6 compare them.
 
+**Handoff (developer, 2026-11-28)**
+
+- Files: `app/lib/core/domain/activity.dart`, `practice_unit.dart`, `timing_window.dart`, `frequency.dart`, plus a new `date_range.dart`. `DateRange` is an inclusive pair of date-only UTC values with value equality; `periodsInYear` returns these, and S01-4 and S01-11 can reuse it.
+- API:
+  - `Activity.label` and `Activity.fromName`; `PracticeUnit.label` and `PracticeUnit.fromName`. Both `fromName` methods throw `FormatException`.
+  - `TimingWindow(start, end)` throws `RangeError`, which is a subtype of `ArgumentError`. It has `wraps`, `months`, `containsMonth`, `isOpenOn`, `periodsInYear`, `label`, `coversWholeYear`, `TimingWindow.yearRound`, `fromJson`/`toJson` (`{"startMonth", "endMonth"}`) and value equality. `monthShortName(m)` and `monthShortNames` live in the same file.
+  - `Frequency` has the constants `once`, `weekly`, `monthly` and `ongoing`. `Frequency.times(n)` accepts 2 to 99 and throws `RangeError` otherwise. `Frequency.of(kind, [count])` is for mapping the DB columns in S01-6. It also has `label`, `toJson`/`fromJson` and value equality. `FrequencyKind.fromName` throws `FormatException`.
+- Decisions:
+  - `Frequency.fromJson` is strict. A missing count, a count outside 2–99 on `times`, or any count on another kind throws `FormatException`.
+  - `containsMonth(0)` and `containsMonth(13)` throw `RangeError`.
+  - `isOpenOn` reads `date.month` from the value it is given, so callers pass date-only values.
+  - `periodsInYear` merges adjacent months, so Feb–Jan gives one Jan 1 – Dec 31 range. Month ends come from `DateTime.utc(y, m + 1, 0)`.
+- Tests: 39 unit tests in `app/test/core/domain/` (`activity_test`, `practice_unit_test`, `timing_window_test`, `frequency_test`, `no_flutter_imports_test`). For AC13, `grep -rn "package:flutter" app/lib/core/domain` finds nothing. `no_flutter_imports_test.dart` also guards it: the test fails if any file there imports `package:flutter*`, `material_ui`, `cupertino_ui` or `dart:ui`.
+
 ---
 
 ### S01-3 Starter practice catalog and loader
 
-Status: Todo
+Status: Ready for QA
 Traces: SCH-2 (catalog defaults), IMP-3 (data for defaults), CatalogPractice in the data model; the catalog is data, not code (Domain background)
 
 **Acceptance criteria**
@@ -285,6 +315,21 @@ Traces: SCH-2 (catalog defaults), IMP-3 (data for defaults), CatalogPractice in 
   | camera_survey | census | Game-camera survey | each | Aug–Sep * | Once |
 
 - How the two requirement tables were merged: "Food plots" is split into the calendar's warm-season and cool-season rows; "Nest boxes" uses the calendar's name "Nest box setup and cleaning"; "game-camera surveys" takes the calendar's "Camera survey" window; "Predator control, pre-fawning" and "Water source checks" appear only in the calendar and are added as their own entries.
+
+**Handoff (developer, 2026-11-28)**
+
+- Catalog data: `app/assets/catalog/practices.json` holds version 1, updated "2026-11-28", the `source` text from the notes and 49 practices in table order, with no `guidance`. A script generated it from the catalog table above, so keys, names, units, windows and frequencies are copied exactly. `pubspec.yaml` declares `assets/catalog/`.
+- Code:
+  - `app/lib/core/catalog/catalog.dart` is pure Dart with no Flutter imports. It has `CatalogPractice`, `Catalog` (`practices`, `forActivity`, `byKey`, `version`, `updated`, `source`) and `parseCatalog(String)`. `updated` is kept as the file's text (YYYY-MM-DD).
+  - `app/lib/core/catalog/catalog_provider.dart` has `catalogProvider`, a `FutureProvider<Catalog>` that calls `rootBundle.loadString(catalogAssetPath)`.
+- `parseCatalog` checks:
+  - the top-level `version` (a positive integer), `updated` (a YYYY-MM-DD string), `source` (not empty) and the `practices` list;
+  - for each practice: the key pattern, unique keys, a non-empty name without leading or trailing spaces, activity, unit, window months 1–12, frequency, and the optional `guidance` string.
+  - Errors read `Catalog practice "<key>" (index <i>): invalid "<field>": <reason>`, or `Catalog practice at index <i> has no "key" string` when the key is missing.
+- Tests:
+  - `app/test/core/catalog/catalog_test.dart` has 17 unit tests for AC1–AC8. Besides the AC6 spot checks, one test compares all 49 practices field by field with the table, which is embedded in the test.
+  - `catalog_provider_test.dart` has 2 tests for AC9: a widget test that reads `catalogProvider` through a `ProviderScope`, and a check that `pubspec.yaml` declares the folder. The widget test also checks that the bundled asset is byte-identical to the file on disk.
+- Assumed: the windows, units and frequencies are the analyst's defaults (Q7). The `source` text says to check them against TPWD before release.
 
 ---
 

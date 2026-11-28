@@ -1,0 +1,174 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+
+import 'features/home/home_screen.dart';
+import 'features/log/entries_screen.dart';
+import 'features/properties/properties_screen.dart';
+
+/// App name, used as the window title (Q15: placeholder until the owner picks one).
+const appTitle = 'Wildlife Plan Tracker';
+
+/// Seed for both the light and the dark color scheme.
+const appSeedColor = Color(0xFF2E7D32);
+
+/// Locations of the three shell tabs.
+abstract final class AppRoutes {
+  static const home = '/home';
+  static const entries = '/entries';
+  static const properties = '/properties';
+}
+
+/// Material 3 theme for [brightness], built from [appSeedColor].
+///
+/// `materialTapTargetSize` stays at its padded default so controls are at
+/// least 48 dp (NFR-5).
+ThemeData buildAppTheme(Brightness brightness) => ThemeData(
+  useMaterial3: true,
+  colorScheme: ColorScheme.fromSeed(
+    seedColor: appSeedColor,
+    brightness: brightness,
+  ),
+);
+
+final ThemeData lightTheme = buildAppTheme(Brightness.light);
+final ThemeData darkTheme = buildAppTheme(Brightness.dark);
+
+/// Builds the app's router: a shell with one navigation stack per tab.
+GoRouter buildRouter() => GoRouter(
+  initialLocation: AppRoutes.home,
+  routes: [
+    GoRoute(path: '/', redirect: (_, _) => AppRoutes.home),
+    StatefulShellRoute.indexedStack(
+      builder: (context, state, navigationShell) =>
+          AppShell(navigationShell: navigationShell),
+      branches: [
+        StatefulShellBranch(
+          routes: [
+            GoRoute(
+              path: AppRoutes.home,
+              builder: (_, _) => const HomeScreen(),
+            ),
+          ],
+        ),
+        StatefulShellBranch(
+          routes: [
+            GoRoute(
+              path: AppRoutes.entries,
+              builder: (_, _) => const EntriesScreen(),
+            ),
+          ],
+        ),
+        StatefulShellBranch(
+          routes: [
+            GoRoute(
+              path: AppRoutes.properties,
+              builder: (_, _) => const PropertiesScreen(),
+            ),
+          ],
+        ),
+      ],
+    ),
+  ],
+  errorBuilder: (_, _) => const NotFoundScreen(),
+);
+
+/// The app's router. Each [ProviderScope] gets its own, so tests start fresh.
+final routerProvider = Provider<GoRouter>((ref) {
+  final router = buildRouter();
+  ref.onDispose(router.dispose);
+  return router;
+});
+
+class WildlifePlanTrackerApp extends ConsumerWidget {
+  const WildlifePlanTrackerApp({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return MaterialApp.router(
+      title: appTitle,
+      theme: lightTheme,
+      darkTheme: darkTheme,
+      themeMode: ThemeMode.system,
+      routerConfig: ref.watch(routerProvider),
+    );
+  }
+}
+
+/// Bottom navigation around the three tabs. Each tab keeps its own stack.
+class AppShell extends StatelessWidget {
+  const AppShell({super.key, required this.navigationShell});
+
+  final StatefulNavigationShell navigationShell;
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: navigationShell,
+      bottomNavigationBar: NavigationBar(
+        selectedIndex: navigationShell.currentIndex,
+        onDestinationSelected: (index) => navigationShell.goBranch(
+          index,
+          // Tapping the tab that is already open goes back to its first screen.
+          initialLocation: index == navigationShell.currentIndex,
+        ),
+        destinations: const [
+          NavigationDestination(
+            icon: Icon(Icons.home_outlined),
+            selectedIcon: Icon(Icons.home),
+            label: 'Home',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.event_note_outlined),
+            selectedIcon: Icon(Icons.event_note),
+            label: 'Entries',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.landscape_outlined),
+            selectedIcon: Icon(Icons.landscape),
+            label: 'Properties',
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Shown for any location the router does not know.
+class NotFoundScreen extends StatelessWidget {
+  const NotFoundScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: SafeArea(
+        child: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  Icons.explore_off_outlined,
+                  size: 48,
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
+                const SizedBox(height: 16),
+                Text(
+                  'Page not found',
+                  style: Theme.of(context).textTheme.headlineSmall,
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 24),
+                FilledButton(
+                  onPressed: () => context.go(AppRoutes.home),
+                  child: const Text('Go to Home'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
