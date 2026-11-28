@@ -1,0 +1,9 @@
+# Secrets and local config
+*.env
+.env*
+**/android/key.properties
+**/android/local.properties
+*.jks
+*.keystore
+google-services.json
+.claude/settings.local.json

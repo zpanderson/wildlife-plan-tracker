@@ -1,0 +1,103 @@
+# Wildlife Plan Tracker
+
+An offline-first Flutter app (Android first) for tracking a Texas landowner's
+annual progress against their wildlife management plan: guided plan import,
+activity logging, 3-of-7 compliance tracking, seasonal reminders, census, map,
+photos, Google Drive sync and a year-end PDF report.
+
+- Requirements: `docs/requirements.md` (exported from the requirements doc; every
+  requirement has an ID and a release: MVP, Next, Later).
+- Sprint backlogs: `docs/backlog/sprint-NN.md`. QA reports: `docs/qa/`.
+
+## Team workflow
+
+Three agents in `.claude/agents/`, coordinated by the main session:
+
+1. **analyst** writes `docs/backlog/sprint-NN.md`: small stories (`SNN-M`) traced
+   to requirement IDs, with Given/When/Then acceptance criteria tagged
+   `[unit]`, `[widget]` or `[manual]`.
+2. **developer** implements stories in order with tests, runs analyze and tests,
+   then sets `Status: Ready for QA` with a handoff note.
+3. **qa** verifies each criterion with evidence, adds missing tests, and writes
+   `docs/qa/sprint-NN-report.md`. Stories end `Done` or `Failed QA` with defects
+   (`DNN-M`), which go back to the developer.
+
+Agents do not commit. The main session commits after QA passes, one commit per
+story or small group, message `S01-3: <imperative summary>`.
+
+## Definition of done
+
+- Every acceptance criterion has a passing test or a recorded manual check.
+- `flutter analyze` reports no issues; `flutter test` passes.
+- Generated code is up to date (`build_runner`).
+- No secrets, keys or OAuth client IDs in the repository.
+- The story's status and handoff note are updated in the sprint file.
+
+## Stack
+
+| Concern | Package |
+| --- | --- |
+| State | flutter_riverpod (plain providers, no codegen) |
+| Navigation | go_router |
+| Local database | drift + drift_flutter, build_runner + drift_dev (dev) |
+| IDs | uuid |
+| Dates and formatting | intl |
+| Attach plan documents | file_picker |
+| Reminders | flutter_local_notifications + timezone |
+| Later sprints | google_maps_flutter, geolocator, image_picker, pdf, printing, google_sign_in, googleapis, workmanager, pdfrx, google_mlkit_text_recognition |
+
+Add packages with `flutter pub add <name>` so the latest compatible version is
+pinned in `pubspec.lock`. Ask before adding anything not listed here.
+
+## Layout
+
+```
+app/                         Flutter project (package: wildlife_plan_tracker)
+  assets/catalog/            practices.json, species.json (starter catalog, data not code)
+  lib/
+    main.dart, app.dart      entry point, router, theme
+    core/domain/             pure Dart: models and rules (no Flutter imports)
+    core/data/               Drift database, tables, repositories
+    core/catalog/            catalog loading
+    features/<feature>/      screens and widgets: home, properties, plan,
+                             import, log, schedule, settings
+  test/                      mirrors lib/
+docs/                        requirements, backlog, QA reports
+.github/workflows/           CI: analyze, test, build APK
+```
+
+## Conventions
+
+- Offline first: screens read and write the local database; nothing in the core
+  needs a network. Google services sit behind interfaces until credentials exist.
+- Domain rules live in `core/domain/` as pure functions or small classes with
+  unit tests. Key rules: timing windows may wrap the year (Dec–Feb); the 3-of-7
+  rule counts activities, not practices; plans covering fewer than 4 activities
+  get a warning (PLN-12); practices keep a stable `practiceKey` across plan
+  versions.
+- Every table row has: `id` (UUID), `createdAt`, `createdBy`, `updatedAt`,
+  `updatedBy`, `deletedAt` (soft delete, for sync).
+- Months are 1–12. Dates are stored in UTC; shown in local time.
+- The seven activities are a fixed enum: habitatControl, erosionControl,
+  predatorControl, supplementalWater, supplementalFood, supplementalShelter,
+  census.
+- Android: minSdk 24, applicationId `com.wildlifeplantracker.app` (placeholder
+  until the owner picks one).
+- Large touch targets (at least 48 dp), light and dark themes.
+
+## Commands
+
+In this cloud environment Flutter is at `/opt/flutter`:
+
+```
+export PATH=/opt/flutter/bin:$PATH
+cd app
+flutter pub get
+dart run build_runner build --delete-conflicting-outputs
+flutter analyze
+flutter test
+```
+
+The Android SDK is not available in the cloud environment, so APKs are built by
+GitHub Actions (`.github/workflows/ci.yml`). `flutter test` runs on the host and
+needs no device.
