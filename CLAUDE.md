@@ -43,6 +43,7 @@ Agents do not commit. The main session does:
 
 | Concern | Package |
 | --- | --- |
+| Widgets | material_ui (Flutter 3.47+ replaces `package:flutter/material.dart` with it) |
 | State | flutter_riverpod (plain providers, no codegen) |
 | Navigation | go_router |
 | Local database | drift + drift_flutter, build_runner + drift_dev (dev) |
