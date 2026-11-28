@@ -9,3 +9,6 @@ google-services.json
 .claude/settings.local.json
 # Debug-only signing key, committed on purpose so every debug build installs over the last
 !app/android/keystores/debug.keystore
+
+# Agent worktrees (temporary, per session)
+.claude/worktrees/
