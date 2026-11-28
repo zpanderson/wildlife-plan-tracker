@@ -22,8 +22,14 @@ Three agents in `.claude/agents/`, coordinated by the main session:
    `docs/qa/sprint-NN-report.md`. Stories end `Done` or `Failed QA` with defects
    (`DNN-M`), which go back to the developer.
 
-Agents do not commit. The main session commits after QA passes, one commit per
-story or small group, message `S01-3: <imperative summary>`.
+Agents do not commit. The main session does:
+
+- Each sprint runs on a branch `sprint-NN`, pushed often so nothing is lost.
+- After a developer batch, the main session commits it to the branch
+  (`S01-3: <imperative summary>`). QA verifies that commit in its own git
+  worktree, and its tests and report are merged back.
+- When every story is `Done`, the branch merges to `main` and the main session
+  tags a release (`v0.N.0`), which CI attaches an APK to.
 
 ## Definition of done
 
@@ -42,7 +48,7 @@ story or small group, message `S01-3: <imperative summary>`.
 | Local database | drift + drift_flutter, build_runner + drift_dev (dev) |
 | IDs | uuid |
 | Dates and formatting | intl |
-| Attach plan documents | file_picker |
+| Attach and open plan documents | file_picker, open_filex, path_provider, path |
 | Reminders | flutter_local_notifications + timezone |
 | Later sprints | google_maps_flutter, geolocator, image_picker, pdf, printing, google_sign_in, googleapis, workmanager, pdfrx, google_mlkit_text_recognition |
 
