@@ -16,6 +16,7 @@ import '../../core/domain/practice_input.dart';
 import '../../core/domain/practice_unit.dart';
 import '../../core/domain/text_input.dart';
 import '../../core/domain/timing_window.dart';
+import '../links/learn_more.dart';
 
 /// The practice editor (S01-9 AC3–AC9): a new practice under [activity]
 /// (prefilled from the catalog entry [catalogKey] when given), or the draft
@@ -373,6 +374,11 @@ class _PracticeFormState extends ConsumerState<_PracticeForm> {
                     keyboardType: TextInputType.number,
                   ),
                 ),
+              LearnMoreSection(
+                catalogKey: existing == null
+                    ? widget.catalogEntry?.key
+                    : existing.catalogKey,
+              ),
               if (existing != null)
                 Align(
                   alignment: Alignment.centerLeft,

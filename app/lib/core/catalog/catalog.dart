@@ -5,6 +5,36 @@ import '../domain/frequency.dart';
 import '../domain/practice_unit.dart';
 import '../domain/timing_window.dart';
 
+/// A link to TPWD material about a catalog practice ("Learn more", IMP-10).
+final class CatalogReference {
+  const CatalogReference({required this.title, required this.url});
+
+  /// TPWD's title for the page or document, at most
+  /// [maxReferenceTitleLength] characters.
+  final String title;
+
+  /// An address on [tpwdOrigin]; a PDF may end in `#page=<n>`.
+  final String url;
+
+  Uri get uri => Uri.parse(url);
+
+  @override
+  bool operator ==(Object other) =>
+      other is CatalogReference && other.title == title && other.url == url;
+
+  @override
+  int get hashCode => Object.hash(title, url);
+
+  @override
+  String toString() => 'CatalogReference($title, $url)';
+}
+
+/// The address every reference URL must start with.
+const tpwdOrigin = 'https://tpwd.texas.gov/';
+
+/// The longest a reference title may be.
+const maxReferenceTitleLength = 100;
+
 /// One entry of the starter practice catalog: the defaults offered when a
 /// practice is added to a plan (SCH-2, IMP-3).
 ///
@@ -19,6 +49,8 @@ final class CatalogPractice {
     required this.defaultWindow,
     required this.defaultFrequency,
     this.guidance,
+    this.tpwdRef,
+    this.references = const [],
   });
 
   final String key;
@@ -30,6 +62,14 @@ final class CatalogPractice {
 
   /// Optional help text; none is shipped yet.
   final String? guidance;
+
+  /// Where TPWD's guidelines cover this practice, e.g. "Edwards Plateau
+  /// guidelines, p. 14"; null when no TPWD source was found (S02-3).
+  final String? tpwdRef;
+
+  /// TPWD links about this practice, in file order; empty when the file
+  /// gives none.
+  final List<CatalogReference> references;
 
   @override
   String toString() => 'CatalogPractice($key)';
@@ -176,5 +216,64 @@ CatalogPractice _parsePractice(Object? raw, int index, Set<String> seenKeys) {
       (v) => Frequency.fromJson(requireObject(v)),
     ),
     guidance: field('guidance', (v) => v == null ? null : requireString(v)),
+    tpwdRef: raw.containsKey('tpwdRef')
+        ? field('tpwdRef', _requireTrimmedString)
+        : null,
+    references: raw.containsKey('references')
+        ? field('references', _parseReferences)
+        : const [],
   );
+}
+
+String _requireTrimmedString(Object? value) {
+  if (value is! String || value.trim().isEmpty) {
+    throw const FormatException('must be a non-empty string');
+  }
+  if (value.trim() != value) {
+    throw const FormatException('has leading or trailing spaces');
+  }
+  return value;
+}
+
+final _whitespace = RegExp(r'\s');
+
+List<CatalogReference> _parseReferences(Object? value) {
+  if (value is! List<Object?> || value.isEmpty) {
+    throw const FormatException('must be a non-empty list of links');
+  }
+  final urls = <String>{};
+  return List.unmodifiable([
+    for (var i = 0; i < value.length; i++) _parseReference(value[i], i, urls),
+  ]);
+}
+
+CatalogReference _parseReference(Object? raw, int index, Set<String> urls) {
+  final at = 'link ${index + 1}';
+  if (raw is! Map<String, Object?>) {
+    throw FormatException('$at is not an object');
+  }
+  final title = raw['title'];
+  if (title is! String || title.trim().isEmpty) {
+    throw FormatException('$at has no "title" string');
+  }
+  if (title.trim() != title) {
+    throw FormatException('$at "title" has leading or trailing spaces');
+  }
+  if (title.runes.length > maxReferenceTitleLength) {
+    throw FormatException(
+      '$at "title" is longer than $maxReferenceTitleLength characters',
+    );
+  }
+  final url = raw['url'];
+  if (url is! String ||
+      !url.startsWith(tpwdOrigin) ||
+      url.contains(_whitespace)) {
+    throw FormatException(
+      '$at "url" must start with $tpwdOrigin and have no spaces',
+    );
+  }
+  if (!urls.add(url)) {
+    throw FormatException('$at repeats the URL $url');
+  }
+  return CatalogReference(title: title, url: url);
 }

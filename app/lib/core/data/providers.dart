@@ -1,10 +1,13 @@
 import 'package:drift_flutter/drift_flutter.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
+import 'package:url_launcher/url_launcher.dart' show launchUrl;
 
 import 'database.dart';
 import 'document_opener.dart';
 import 'document_store.dart';
+import 'link_opener.dart';
+import 'network_check.dart';
 import 'plan_file_picker.dart';
 import 'plan_import_service.dart';
 import 'repositories/completion_repository.dart';
@@ -99,6 +102,23 @@ final planFilePickerProvider = Provider<PlanFilePicker>(
 /// Opens documents in another app. Widget tests override it.
 final documentOpenerProvider = Provider<DocumentOpener>(
   (ref) => const OpenFilexDocumentOpener(),
+);
+
+/// Checks a link's host before it is opened (S02-4). Widget tests override
+/// it with a fake.
+final networkCheckProvider = Provider<NetworkCheck>(
+  (ref) => const HttpNetworkCheck(),
+);
+
+/// Launches a URL; `url_launcher`'s `launchUrl`. Widget tests override it.
+final urlLauncherProvider = Provider<UrlLauncher>((ref) => launchUrl);
+
+/// Opens web links in the browser after a network check (S02-4).
+final linkOpenerProvider = Provider<LinkOpener>(
+  (ref) => BrowserLinkOpener(
+    networkCheck: ref.watch(networkCheckProvider),
+    launch: ref.watch(urlLauncherProvider),
+  ),
 );
 
 final planImportServiceProvider = Provider<PlanImportService>(
