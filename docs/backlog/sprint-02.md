@@ -86,7 +86,8 @@ database moves from version 1 to 2 once.
      are unchanged;
    - exactly two `changes` rows exist, each with `table_name` `log_entries` and
      the entry's `row_id`:
-     - field `amount`, `old_value` `12.5`, `new_value` `15`;
+     - field `amount`, `old_value` `12.5`, `new_value` `15.0` (Dart's
+       `jsonEncode` of a double);
      - field `notes`, `old_value` SQL NULL, `new_value` `"Second pass"` (JSON
        text, quotes included);
    - both `changes` rows have `created_at` equal to the clock's time and
@@ -190,12 +191,14 @@ or changed it and when, so that my progress and report are right.
 
 **Acceptance criteria**
 
-1. Given the Entries tab or Home's "Recent entries" (S02-8), when an entry row
-   is tapped, then a screen titled "Entry" opens at `/log/<id>`. It shows:
+1. Given the Entries tab, when an entry row is tapped, then a screen titled
+   "Entry" opens at `/log/<id>`. (Home's "Recent entries" rows, added in S02-8,
+   open the same screen.) It shows:
    - the date or range;
    - the practice description, or the "What was done" text for unplanned work;
    - the activity label;
-   - the chips "Unplanned", "Late" and "Retired" (S02-6) when they apply;
+   - the chips "Unplanned" and "Late" when they apply ("Retired" comes in
+     S02-6);
    - "Amount" ("12.5 acres"), "Hours worked" ("3.5 hours"), "Cost"
      ("$1,250.00"), "Performed by" and "Notes";
    - "Plan version" ("Version 1", or "None" when no version was in effect);
@@ -842,8 +845,11 @@ environment. Each file records where its data came from and when.
 
 - Where the data comes from: start at
   `https://comptroller.texas.gov/taxes/property-tax/`. The county directory
-  page (probably `.../property-tax/county-directory/`, unverified) lists each
-  county's appraisal district. Put the exact page URL in `source.url`. If each
+  page is `https://comptroller.texas.gov/taxes/property-tax/county-directory/`
+  ("Local Property Appraisal and Tax Information"; reachable from this
+  environment as of 2026-11-29). Its county details appear to load through the
+  page's scripts, so find the data request it makes. It lists each county's
+  appraisal district. Put the exact page URL in `source.url`. If each
   county has its own page, put that page in its `sourceUrl`; otherwise leave
   `sourceUrl` out.
 - Use the Comptroller's district name, website, phone and **mailing address**
@@ -1171,7 +1177,9 @@ Report reminders (SCH-7)
     With the district name "Llano Central Appraisal District" stored, the body
     ends "to Llano Central Appraisal District". A due date of Feb 29 gives
     2027-01-29 and 2027-02-21 (due Feb 28, 2027). A due date of Dec 20 gives
-    only 2026-12-13, since the 30-day date (Nov 20) has passed. [unit]
+    only 2026-12-13, since the 30-day date (Nov 20) has passed. A due date of Mar
+    15 gives only 2027-02-13, since the 7-day date (Mar 8) is past the horizon.
+    [unit]
 15. Given "Report required" is No, or no due date is set, then there are no
     report reminders. Given Unknown with a due date, they are scheduled. Given
     `reportDue` is off or `onlyMonthly` is on, there are none. [unit]
@@ -1474,11 +1482,10 @@ Plumbing story that connects S02-12 to S02-14 to Android notifications through
    `fireAt`, then key) are scheduled. [unit]
 5. Given `ReminderSync.run()` with a fake `NotificationScheduler` on a fixture
    database, the S02-12 AC4 Harvest records fixture (Not started in 2026) and
-   now 2026-11-29 10:00, then
-   the 2026-12-17 midpoint is scheduled. After a harvest record entry dated
-   2026-11-29 is added and `run()` is called again, that notification's id is
-   cancelled and nothing else changes. A third `run()` with no changes makes no
-   scheduler calls. [unit]
+   now 2026-11-29 10:00, then the 2026-12-17 midpoint is scheduled. After a
+   harvest record entry dated 2026-11-29 is added and `run()` is called again,
+   that notification's id is cancelled and nothing else changes. A third
+   `run()` with no changes makes no scheduler calls. [unit]
 6. Given the app is running, then `ReminderSync` runs at start-up, when the app
    resumes, and once, within 2 seconds, after any burst of writes to
    `log_entries`, `practice_completions`, `plan_versions`, `planned_practices`,
@@ -1496,8 +1503,10 @@ Plumbing story that connects S02-12 to S02-14 to Android notifications through
    TZ=America/Chicago]
 8. Given a notification response (tap) or launch details carrying the route
    `/schedule?propertyId=B&month=2026-12`, then the app opens the Agenda for
-   property B and December 2026 (S02-8 AC6). A chore route opens the log form
-   for that practice with today's date. [widget, with a fake scheduler]
+   property B and December 2026 (S02-8 AC6). A practice chore's route opens the
+   log form for that practice with today's date. A custom chore's route
+   `/home?propertyId=B` makes B the current property and shows Home. [widget,
+   with a fake scheduler]
 9. Given Home first shows an active plan and `reminders.permissionAsked` isn't
    set, then the notification permission is requested once and the key is set.
    Given notifications are off for the app, then the Reminders screen shows
@@ -1597,7 +1606,7 @@ resolved.
 
 | # | Question | Assumption for Sprint 2 |
 | --- | --- | --- |
-| Q16 | For a window that wraps the year end (Dec–Feb), which year's status decides the midpoint and closing reminders? | A season runs on from Dec 1 to the end of February. Each reminder uses the practice's status in the year of the reminder's date, since that is the year the work would count toward. A Dec–Feb burn done in December 2026 can still get a January 2027 "not started" reminder for 2027. |
+| Q16 | For a window that wraps the year end (Dec–Feb), which year's status decides the midpoint and closing reminders? | A season runs without a break from Dec 1 to the end of February. Each reminder uses the practice's status in the year of the reminder's date, since that is the year the work would count toward. A Dec–Feb burn done in December 2026 can still get a January 2027 "not started" reminder for 2027. |
 | Q17 | When is a practice "overdue"? | When no part of its window is left in the current year and it isn't Done. Wrapping windows and year-round practices are never overdue before the year ends; the on-track warning covers them. |
 | Q18 | Do year-round practices get window reminders, and should a practice that is already Done get an "opens" reminder? | Year-round windows (any window covering all 12 months) are treated as Jan 1 – Dec 31 and get all three reminders, grouped per day so Jan 1 brings one notification. No window reminders are sent for a practice already Done that year. |
 | Q19 | Which days can the monthly notification use? | The 1st to the 28th, so it comes every month. |
