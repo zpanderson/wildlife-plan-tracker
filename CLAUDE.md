@@ -28,8 +28,11 @@ Agents do not commit. The main session does:
 - After a developer batch, the main session commits it to the branch
   (`S01-3: <imperative summary>`). QA verifies that commit in its own git
   worktree, and its tests and report are merged back.
-- When every story is `Done`, the branch merges to `main` and the main session
-  tags a release (`v0.N.0`), which CI attaches an APK to.
+- When every story is `Done`, the main session writes the release notes in
+  `docs/releases/v0.N.0.md` and merges the branch to `main`. The owner then
+  pushes the `v0.N.0` tag (this cloud session's git proxy can't push tags).
+  CI publishes a GitHub Release for the tag, with the APK attached and those
+  notes as its description.
 
 ## Definition of done
 

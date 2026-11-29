@@ -90,10 +90,31 @@ jobs:
       - name: Name the APK after the tag
         run: mv apk/app-debug.apk "apk/wildlife-plan-tracker-${GITHUB_REF_NAME}-debug.apk"
 
+      # Release notes live in docs/releases/<tag>.md. Only that folder is
+      # checked out, and the token is not left in the git config.
+      - name: Check out release notes
+        uses: actions/checkout@v4
+        with:
+          path: src
+          sparse-checkout: docs/releases
+          persist-credentials: false
+
+      - name: Find release notes
+        id: notes
+        run: |
+          file="src/docs/releases/${GITHUB_REF_NAME}.md"
+          if [ -f "$file" ]; then
+            echo "path=$file" >> "$GITHUB_OUTPUT"
+          else
+            echo "No $file; the release is published without notes."
+          fi
+
       - name: Create GitHub Release
         # Pinned to a commit; the tag can't be moved under us.
         uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2.6.2
         with:
           tag_name: ${{ github.ref_name }}
+          name: ${{ github.ref_name }}
+          body_path: ${{ steps.notes.outputs.path }}
           files: apk/wildlife-plan-tracker-${{ github.ref_name }}-debug.apk
           fail_on_unmatched_files: true
