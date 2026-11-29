@@ -111,7 +111,7 @@ come first, then the schema change, then the screens that use them.
 
 ### S02-1 County directory from the Comptroller's appraisal district directory
 
-Status: Ready for QA (re-check: AC4 and AC9 changed after QA, and D02-1 fixed)
+Status: Done
 Traces: CAD-1 (bundled directory of all 254 counties), the requirements' "Sources for the directory" (the Comptroller's appraisal district directory), NFR-2
 
 Data story. The developer builds the bundled file from the Texas Comptroller's
@@ -452,6 +452,26 @@ the story.
   takes the name from each page's description, but it stops if a page's
   heading doesn't match the list's name, and El Paso's name is built from
   the heading. So the two always agree.
+
+**QA re-check (2026-11-29, round 2)**
+
+- Done. All 9 criteria pass, at commit `2e28678`. **D02-1 is closed.**
+- D02-1: Terrell's address is "P.O. Box 747, Sanderson, TX 79848-0747".
+  The only change to `counties.json` since round 1 is that line, and
+  `build_counties.dart` now splits on `<br\s*/?\s*>`. QA's `QA S02-1 D02-1`
+  test is no longer skipped, and it passes.
+- AC4: QA fetched 14 county pages again with `curl` at 21:09 UTC: the five
+  named counties, Terrell and Q80's counties (Dimmit, Potter, Randall,
+  Floyd, Motley, Montague, Palo Pinto and Sabine). All 14 match the file.
+  An independent extractor over a new fetch of all 254 pages found no
+  differences. `fetch_counties.dart` and then `build_counties.dart` rebuilt a
+  byte-identical `counties.json`.
+- AC9: new test `QA S02-1 AC9: every district name is "<County> Appraisal
+  District", built from the name in the notes' FIPS list`. Shared offices
+  keep their own names.
+- New observation for the owner: Brooks County's page shows the district
+  phone as 361-325-8120, but its tap-to-call link dials 361-325-8122. The
+  file keeps the number the page shows. Details are in the report.
 
 ---
 
@@ -1080,11 +1100,23 @@ edit it, so that I enter it the way TPWD expects.
   guards that. The manifest's `<queries>` now lists `VIEW` for `http` as
   well as `https`, in case a later story checks first.
 
+**QA (2026-11-29, round 2): follow-up confirmed**
+
+- At `2e28678`: `isOnline` returns false for any scheme other than http
+  and https (read, and `S02-4 AC6: a URL that isn't http or https is
+  offline, without throwing` passes). `S02-4: no code calls canLaunchUrl, ...`
+  scans `lib/` and the manifest. The parsed manifest has `VIEW` queries for
+  `https` and `http`. Observations 10 and 11 in the report are resolved. The
+  story stays Done.
+- Note for S03-1: a `tel:` or `mailto:` link sent through `openLink` would
+  now say "You're offline". The district's phone should open without the
+  network check.
+
 ---
 
 ### S02-5 Schema v2: migration, entry change history, plan documents and new columns
 
-Status: Ready for QA
+Status: Failed QA (D02-2, D02-3)
 Traces: LOG-9 (records who changed what, and when), USR-6, PLN-3 (attachments stored with each plan version), PLN-7 (data for edit drafts), PLN-1 and CAD-1 (property fields), CAD-3 (ecoregion key), PLN-2 (preparer), CAD-2 and SCH-7 (report fields), SCH-6 and SCH-8 (reminder table), NFR-4
 
 Plumbing story. All of the sprint's schema changes go in one migration, so the
@@ -1376,11 +1408,56 @@ to S03-5, Q46).
   - `dart run drift_dev make-migrations` writes nothing new.
   - Then `flutter test test/drift test/core/data`.
 
+**QA (2026-11-29, round 2)**
+
+- **Failed QA** at commit `2e28678`. 11 of 12 criteria pass. AC2 fails
+  because of D02-2.
+- Checked: build_runner and `make-migrations` leave the tree unchanged.
+  The v1 and v2 dumps and the generated helpers are committed.
+- A clean upgrade passes every check in AC2, on a more varied v1 file than
+  AC2's, seeded with raw SQL:
+  - every raw value is the same, with the same SQLite type, apart from
+    `source_document_id`;
+  - each source document becomes a link at position 1 with its version's
+    stamps;
+  - foreign keys are on, checked and enforced;
+  - the schema SQLite reports equals a new version 2 database;
+  - the file reopens without upgrading again, and the version 2
+    repositories work on its rows.
+- **D02-2 (major), for the developer:** the v1 to v2 step is not one
+  transaction. If it stops partway, user_version stays 1 and the earlier
+  steps stay. Every later start then fails with "index
+  plan_documents_version_position already exists", so the app can't open
+  its database. In the test, a leftover table makes the last rebuild fail,
+  as a crash at that point would. The test is `QA S02-5 D02-2: an upgrade
+  that stops partway ...` in `app/test/drift/app_database/migration_qa_test.dart`,
+  skipped with the defect ID.
+- **D02-3 (minor):** `beforeOpen`'s `foreign_key_check` stops only the
+  first start. stepByStep has already saved user_version 2, so the next
+  start skips the check and opens the database with the broken reference.
+  The test is `QA S02-5 D02-3: ...`, skipped.
+- Suggested fix for both, which QA tried in a throwaway copy of the
+  database class: in `onUpgrade`, run `stepByStep(...)` and then the
+  `foreign_key_check` inside one `transaction(...)`, and throw inside it.
+  drift's `alterTable` nests as a savepoint, and stepByStep's
+  `pragma user_version = 2` rolls back with the transaction. With that
+  change, all six QA migration tests pass, including the two that are
+  skipped today.
+- AC3 to AC12 pass. QA added tests that make the `changes` insert fail
+  (with a trigger), and the entry update or delete is undone with it.
+  Other QA tests cover every editable field's JSON, zero and negative
+  amounts, long text, year-end and version-boundary dates, 100 files,
+  partial failures of link, unlink and move, and the import flow on
+  `plan_documents`.
+- QA tests: `app/test/drift/app_database/migration_qa_test.dart` and
+  `app/test/core/data/{schema_v2,entry_history,reminder_repository,plan_document_repository}_qa_test.dart`.
+  Details are in `docs/qa/sprint-02-report.md`.
+
 ---
 
 ### S02-6 County, appraisal district and ecoregion pickers
 
-Status: Ready for QA
+Status: Done
 Traces: CAD-1, CAD-3 (a county suggests its ecoregions; brought forward from Next by the owner), PLN-1 (county, appraisal district, ecoregion), Plan import step 2 ("county (fills in the appraisal district), acres, ecoregion"), NFR-2
 
 As a landowner, I want to pick my county and ecoregion from lists and have my
@@ -1549,6 +1626,32 @@ Both
     with Sprint 1 text, then Travis County, then "Choose county", then the
     property step.
 - AC12 is a manual check on a device.
+
+**QA (2026-11-29, round 2)**
+
+- **Done** at commit `2e28678`. AC1 to AC11 pass, and AC12 is
+  `Needs device`. The ecoregion criteria (AC6 to AC9) were checked with
+  the fixture data, as the story says, on both the form and the property
+  step.
+- What the app shows today, with the real provider and no `ecoregions.json`
+  (S02-2 is blocked): the Ecoregion field reads the saved text or "Not set"
+  with "The ecoregion list couldn't be loaded.", and has no dropdown, chips
+  or suggestion. Saving keeps the saved ecoregion text and key. The county,
+  district and source line work with the real directory.
+- Two minor defects, which don't fail a criterion:
+  - **D02-4:** "The ecoregion list couldn't be loaded." fails
+    `textContrastGuideline`, at 2.33:1 in the light theme and 3.04:1 in
+    the dark theme. The field is a disabled `InputDecorator`, so its helper
+    text takes the disabled color. Every user sees this message today.
+  - **D02-5:** a saved `ecoregion_key` that the data doesn't have makes
+    `DropdownButton` assert ("There should be exactly one item with
+    [DropdownButton]'s value"), so a debug build shows an error box on the
+    form. That can't happen today. It can once a data file renames or drops
+    a key.
+  - Both have skipped tests named with their IDs in
+    `app/test/features/properties/location_pickers_qa_test.dart`.
+- QA tests: `app/test/features/properties/location_pickers_qa_test.dart`.
+  Details are in `docs/qa/sprint-02-report.md`.
 
 ---
 

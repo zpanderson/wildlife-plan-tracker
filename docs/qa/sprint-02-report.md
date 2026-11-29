@@ -23,6 +23,22 @@ Round 1, on 2026-11-29, in its own git worktree, with Flutter 3.50.1
 S02-1 AC4 is tagged `[manual, Needs network]`. This session could reach
 comptroller.texas.gov, so QA ran it, and it is PASS rather than pending.
 
+Round 2 ran on 2026-11-29 in a new worktree, after `git reset --hard 2e28678`
+("Merge QA for S02-1 and S02-4"), with the same Flutter. `2e28678` merges
+round 1's QA (`7450ceb`) into the developer's `271aaa0` ("S02-5 and S02-6:
+schema v2 and location pickers; D02-1 fix"), which follows the WIP
+checkpoint `27fec32`. In the merge, QA's D02-1 test was un-skipped.
+
+| Story (round 2) | Criteria | PASS | FAIL | Needs device | Status |
+| --- | --- | --- | --- | --- | --- |
+| S02-1 re-check (AC4 and AC9 changed, D02-1 fixed) | 9 | 9 | 0 | 0 | Done; D02-1 closed |
+| S02-4 follow-ups (no criteria changed) | 3 checks | 3 | 0 | 0 | Done (unchanged) |
+| S02-5 Schema v2: migration, entry change history, plan documents and new columns | 12 | 11 | 1 (AC2: D02-2) | 0 | Failed QA (D02-2 major, D02-3 minor) |
+| S02-6 County, appraisal district and ecoregion pickers | 12 | 11 | 0 | 1 (AC12) | Done (D02-4 and D02-5 open, minor, non-blocking) |
+
+S02-2 and S02-3 are still `In progress` (tpwd.texas.gov) and were not
+verified in round 2.
+
 ## Results of analyze and test
 
 ### Round 1 (S02-1, S02-4, CI)
@@ -65,6 +81,50 @@ watches the provider from inside the fake-async zone. The S02-4 widget tests
 use fixture links through `TestApp`'s `catalog` override; every link opens
 through the real `BrowserLinkOpener` on `TestApp`'s fake network check and
 fake launcher, so no test reaches the network.
+
+### Round 2 (S02-1 re-check, S02-4 follow-ups, S02-5, S02-6)
+
+Run from `app/` after `git reset --hard 2e28678`, `flutter pub get`,
+`dart run build_runner build --delete-conflicting-outputs` and
+`dart run drift_dev make-migrations`:
+
+| Check | Before QA (at `2e28678`) | After QA (with QA tests) |
+| --- | --- | --- |
+| `git status --porcelain` after codegen and `make-migrations` | empty: the generated code, schema dumps, steps and migration tests are unchanged | only QA's 7 new test files, this report and the sprint file |
+| `flutter analyze` | No issues found! | No issues found! |
+| `flutter test` | 856 passed, 0 skipped | 931 passed, 5 skipped, 0 failed |
+
+The five skipped tests are the failing tests for D02-2 to D02-5, each named
+with its ID. Run them with:
+
+```
+flutter test --run-skipped --plain-name D02-2 test/drift/app_database/migration_qa_test.dart
+flutter test --run-skipped --plain-name D02-3 test/drift/app_database/migration_qa_test.dart
+flutter test --run-skipped --plain-name D02-4 test/features/properties/location_pickers_qa_test.dart
+flutter test --run-skipped --plain-name D02-5 test/features/properties/location_pickers_qa_test.dart
+```
+
+QA added 80 tests (75 run, 5 skipped) in seven new files. No production code,
+data file or existing test was changed.
+
+- `app/test/core/catalog/county_directory_recheck_qa_test.dart`: 3 unit tests (S02-1 AC4, AC9)
+- `app/test/drift/app_database/migration_qa_test.dart`: 6 tests, 4 run and 2 skipped for D02-2 and D02-3 (S02-5 AC2)
+- `app/test/core/data/schema_v2_qa_test.dart`: 6 unit tests (S02-5 AC1, AC3, AC4)
+- `app/test/core/data/entry_history_qa_test.dart`: 13 unit tests (S02-5 AC5–AC8, AC10)
+- `app/test/core/data/reminder_repository_qa_test.dart`: 7 unit tests (S02-5 AC9)
+- `app/test/core/data/plan_document_repository_qa_test.dart`: 13 unit tests (S02-5 AC11, AC12)
+- `app/test/features/properties/location_pickers_qa_test.dart`: 32 widget tests, 29 run and 3 skipped for D02-4 (light and dark) and D02-5 (S02-6 AC1–AC11)
+
+Throwaway probes, all deleted (none is in the commit):
+
+- 14 of the Comptroller's county pages and the directory page (with `curl`),
+  then all 254 pages (with `fetch_counties.dart`), each set in its own scratch
+  folder outside the repository. They were read by QA's own Python script,
+  which runs with `-I` from a separate folder.
+- A copy of `migration_qa_test.dart` that used a subclass of `AppDatabase`
+  whose `onUpgrade` wraps the same step and the foreign key check in one
+  `transaction`. All six tests passed with it, which supports the fix
+  suggested for D02-2 and D02-3.
 
 ## S02-1 County directory from the Comptroller's appraisal district directory
 
@@ -186,6 +246,163 @@ criterion.
 | 7 | `S02-4 AC7: the picker, the links sheet and the editor with links meet the tap-target and contrast guidelines (light)` and `(dark)`. QA: `QA S02-4 AC1 AC7: a long practice name and 100-character link titles fit the picker and the sheet at 320 dp and the editor at 400 dp (light)` and `(dark)`. Both guidelines pass on all three screens, and nothing overflows. Each link row is at least 48 dp high, and the 100-character title wraps. The editor is checked at 400 dp because of a test-font artifact in S01-9's Frequency dropdown (observation 14). | PASS |
 | 8 | Needs a phone: airplane mode and a real browser can't be shown in a widget test. AC4 and AC5 cover the same paths with fakes, and AC6 covers the real check against local sockets. It can only be done once S02-3 puts real links in `practices.json`: today the app shows no "Learn more" button (checked by `QA S02-4 (today's data) …`). Steps are in "Owner's device checklist" below. | Needs device |
 
+## Round 2: S02-1 re-check (AC4, AC9 and D02-1)
+
+At `2e28678`. AC1–AC3 and AC5–AC8 are unchanged, and their round 1 tests
+(the developer's and QA's) pass again. The changes since round 1 are
+`counties.json` (one line, Terrell), `build_counties.dart` (the `<br>`
+pattern), the developer's new D02-1 test, and QA's D02-1 test, which is no
+longer skipped (`git diff 7450ceb 2e28678`).
+
+| AC | Evidence | Result |
+| --- | --- | --- |
+| 4 | Manual check with network access, 2026-11-29 at 21:09 UTC. QA fetched 14 county pages with `curl` (HTTP 200 for each) into a scratch folder outside the repository: the five named counties (Llano, Harris, Loving, El Paso, DeWitt), Terrell, and Q80's counties (Dimmit at `dimmitt.php`, Potter, Randall, Floyd, Motley, Montague, Palo Pinto, Sabine). QA's own Python script, written for this round, read each page's district column: the shown phone (normalized), the website link's `href` and the mailing address with every `<br …>` variant split. Its output was compared with the file, and all 14 match on phone, website, address and AC9's name (table below). Q80's facts hold: the directory's list links "064 Dimmitt" and the page's heading and title say "Dimmit"; Potter and Randall have the same prad.org website, phone and Amarillo P.O. Box; Floyd and Motley have the same phone and Floydada P.O. Box; Motley's "Website:" line is empty (`null` in the file); Montague, Palo Pinto and Sabine link to search portals. The same script over a new `fetch_counties.dart` download of all 254 pages found 0 differences in 1,016 checks (254 × phone, website, address, name). `build_counties.dart --updated=2026-11-29` on that download wrote a file that is byte-identical to `counties.json` (SHA-256 `764ca0bf…7e18`). The 14 values are pinned in `QA S02-1 AC4: the 14 counties re-checked against the Comptroller's pages on 2026-11-29 at 21:09 UTC keep those values`. | PASS |
+| 9 | `QA S02-1 AC9: every district name is "<County> Appraisal District", built from the name in the notes' FIPS list`: all 254 names, against the notes' list (`notesCounties`, which round 1 checked is the notes' list), including DeWitt, El Paso, Dimmit, La Salle and McCulloch. `QA S02-1 AC9: counties that share an office each keep their own built name for the same office`: Potter and Randall, and Floyd and Motley, have the same phone and address but their own names; no name contains "Central", "CAD", "County" or "official". The developer's round 1 tests, which build the expected name the same way, also pass. | PASS |
+
+| County (slug) | Page, 21:09 UTC: phone, website `href`, mailing address | File | Match |
+| --- | --- | --- | --- |
+| Llano (`llano`) | 325-247-3065; `http://www.llanocad.net`; 103 E. Sandstone St. / Llano, TX 78643-2039 | Llano Appraisal District; same, (325) 247-3065 | Yes |
+| Harris (`harris`) | 713-957-7800; `http://www.hcad.org/`; P.O. Box 924208 / Houston, TX 77292-4208 | Harris Appraisal District; same | Yes |
+| Loving (`loving`) | 432-377-2201; `http://www.lovingcad.org`; P.O. Box 352 / Mentone, TX 79754-0352 | Loving Appraisal District; same | Yes |
+| El Paso (`elpaso`) | 915-780-2131; `http://www.epcad.org/`; 5801 Trowbridge Dr. / El Paso, TX 79925-3345 (description "Appraisal District information.") | El Paso Appraisal District; same | Yes |
+| DeWitt (`dewitt`) | 361-275-5753; `http://www.dewittcad.org/`; 103 E. Bailey St. / Cuero, TX 77954-2400 | DeWitt Appraisal District; same | Yes |
+| Terrell (`terrell`) | 432-345-2251; `http://www.terrellcad.org/`; P.O. Box 747 `<br /` newline `>` Sanderson, TX 79848-0747 | Terrell Appraisal District; same; "P.O. Box 747, Sanderson, TX 79848-0747" | Yes (D02-1 fixed) |
+| Dimmit (`dimmitt`) | 830-876-3420; `http://www.dimmit-cad.org/`; 203 W Houston St. / Carrizo Springs, TX 78834 | Dimmit Appraisal District; same | Yes |
+| Potter (`potter`) | 806-358-1601; `http://www.prad.org/`; P.O. Box 7190 / Amarillo, TX 79114-7190 | Potter Appraisal District; same | Yes |
+| Randall (`randall`) | the same as Potter | Randall Appraisal District; same | Yes |
+| Floyd (`floyd`) | 806-983-5256; `http://www.floydcad.org`; P.O. Box 249 / Floydada, TX 79235-0249 | Floyd Appraisal District; same | Yes |
+| Motley (`motley`) | 806-983-5256; "Website:" empty; the same P.O. Box as Floyd | Motley Appraisal District; website `null`; same | Yes |
+| Montague (`montague`) | 940-894-6011; `https://iswdataclient.azurewebsites.net/webindex.aspx?dbkey=montaguecad&time=202105131421006`; P.O. Box 121 / Montague, TX 76251-0121 | Montague Appraisal District; same | Yes |
+| Palo Pinto (`palopinto`) | 940-659-1281; `https://azurefrontdoor-gwbqhvc2fyhaghgf.z01.azurefd.net/webindex.aspx?dbkey=PALOPINTOCAD`; P.O. Box 250 / Palo Pinto, TX 76484-0250 | Palo Pinto Appraisal District; same | Yes |
+| Sabine (`sabine`) | 409-787-2777; `https://www.southwestdatasolution.com/webindex.aspx?dbkey=SABINECAD`; P.O. Box 137 / Hemphill, TX 75948-0137 | Sabine Appraisal District; same | Yes |
+
+**D02-1 re-check: closed.** Terrell's address is "P.O. Box 747, Sanderson,
+TX 79848-0747". `git diff 7450ceb 2e28678 -- app/assets/catalog/counties.json`
+changes only that line. `tool/counties/build_counties.dart` splits on
+`<br\s*/?\s*>`, the fix that was suggested. `QA S02-1 D02-1: every address has its lines
+joined by ", " …` runs (not skipped) and passes, and so does the
+developer's `D02-1: Terrell's mailing address keeps the ", " after the
+P.O. box`. The rebuild from QA's own download is byte-identical.
+
+## Round 2: S02-4 follow-ups
+
+No S02-4 criterion changed. These are the developer's follow-ups to round 1's
+observations 10 and 11. The story stays Done.
+
+| Check | Evidence | Result |
+| --- | --- | --- |
+| `HttpNetworkCheck` returns false for non-HTTP schemes | Read `network_check.dart`: `isOnline` returns false unless the lower-cased scheme is `http` or `https` and the host isn't empty. It returns before any `HttpClient` exists, so `ftp:` no longer reaches `openUrl` and its `ArgumentError`. `S02-4 AC6: a URL that isn't http or https is offline, without throwing` (`ftp://127.0.0.1/…`, `mailto:`, `tel:`, `file:///…`) passes. Round 1's QA AC6 tests (timeouts, TLS, origin only) still pass. | PASS |
+| A test guards against `canLaunchUrl` | `S02-4: no code calls canLaunchUrl, so http links need no extra package query` scans every `.dart` file in `lib/` for "canLaunch", which also covers `canLaunchUrlString` and the old `canLaunch`. It also checks that the manifest names both schemes. It passes, and `grep` finds no `canLaunch` in `lib/`. | PASS |
+| The manifest lists `http` | QA parsed `app/android/app/src/main/AndroidManifest.xml` as XML. `<queries>` has three intents: `PROCESS_TEXT` (`text/plain`), `VIEW` `https` and `VIEW` `http`. The file is well formed, and `INTERNET` is still declared. | PASS |
+
+Note for S03-1: since `isOnline` treats every other scheme as offline, a
+`tel:` link (the district's phone) or `mailto:` sent through `openLink` would
+show "You're offline. Connect to the internet to open this link." S03-1 should
+open phone numbers without the network check.
+
+## Round 2: S02-5 Schema v2: migration, entry change history, plan documents and new columns
+
+Codegen and migrations, from `app/`: `dart run build_runner build
+--delete-conflicting-outputs` and then `dart run drift_dev make-migrations`
+(drift 2.35.4, drift_dev 2.35.3). After each, `git status --porcelain` was
+empty, so the generated code, the v1 and v2 dumps in
+`app/drift_schemas/app_database/`, `database.steps.dart` and
+`test/drift/app_database/generated/` are all up to date and committed.
+`build.yaml` lists `databases: {app_database: lib/core/data/database.dart}`.
+
+| AC | Evidence | Result |
+| --- | --- | --- |
+| 1 | `S02-5 AC1: schemaVersion is 2, the three new tables have the common columns`, `S02-5 AC1: properties and plan_versions have the new columns; source_document_id is gone`, `S01-6 AC1, S02-5 AC1: the ten tables exist and schemaVersion is 2` (user_version 2) and `QA S01-6 AC1: each table has the common columns plus exactly the columns in the developer notes` (now version 2's lists). QA: `QA S02-5 AC1: the new columns have the types, nullability and defaults of the notes` (for example `report_required` TEXT NOT NULL DEFAULT 'unknown', `prepared_by_owner` NOT NULL DEFAULT 0, `weekdays` DEFAULT '[]', `enabled` DEFAULT 1) and `QA S02-5 AC1: the two indexes cover the notes' columns, and position is not unique` (the indexes are on (`plan_version_id`, `position`) and (`table_name`, `row_id`); there is no unique index, and two links can share a position). | PASS |
+| 2 | The developer's three tests in `migration_test.dart` (an empty v1 migrates and validates; AC2's data comes through drift's data classes field by field, under `testWithDataIntegrity`, which runs the schema verifier; the migrated file passes `foreign_key_check` with foreign keys on). QA, on a more varied v1 file built with the committed v1 schema and raw SQL (three properties, one with Sprint 1 text and one deleted with a 300-character name; superseded, active, deleted-draft and fileless versions; a practice key carried over with a Dec–Feb window; entries on 2025-12-31 and 2026-01-01, unplanned, a range, deleted, zero amounts and a 3,000-character note with quotes, tabs and an emoji; a deleted done mark; two settings; a document no version links): `QA S02-5 AC2: every raw value of a varied version 1 file is unchanged after the upgrade, apart from source_document_id` (each value is equal and has the same SQLite type; new columns are null apart from `report_required` 'unknown' and `prepared_by_owner` 0; one link per source document at position 1 with its version's five stamp and deletion values; none for the fileless version), `QA S02-5 AC2: after the upgrade foreign keys are on, checked and enforced, and the schema equals a new version 2 database` (`foreign_keys` 1, `foreign_key_check` empty, `integrity_check` ok, no `tmp_for_copy` left; columns, foreign keys and index columns all equal a new v2 database; six writes to missing parents fail with FOREIGN KEY; the new CHECKs apply to migrated rows), `QA S02-5 AC2: the upgraded file reopens as version 2 without upgrading again, and the version 2 repositories work on its rows` (no second copy of the links; `documentsFor`, `link`, `move`, `unlink` and `releaseIfUnlinked` on migrated links; editing a migrated entry writes its `changes` row) and `QA S02-5 AC2: a version 1 file with a broken reference fails to open with a StateError naming the foreign key check`. **But an upgrade that stops partway can't be finished: D02-2 (major).** The story traces NFR-4 (nothing is lost if the app is killed; local writes are transactional), and the owner's phones will run this upgrade on real v0.1.0 data. The failing tests are `QA S02-5 D02-2: …` and `QA S02-5 D02-3: …`, both skipped with their IDs. | FAIL (D02-2) |
+| 3 | The developer's six `S02-5 AC3` tests (maybe; one of month and day; (2, 29), (12, 31), (4, 30), (1, 1) pass; (2, 30), (4, 31), (13, 1), (1, 0), (0, 10), (6, 31), (11, 31), (9, 31) fail; `48299` passes; `48A01`, `4829`, `47001`, `482990`, '' fail; `prepared_by_owner` with a preparer; position 0 and −1; the reminders CHECKs). QA: `QA S02-5 AC3: each month's last day passes and the next day fails` (all 12 months, also day 0, months 0, 13 and −1), `… report_required can't be NULL or another case, and county_fips needs exactly 48 and three digits` (48001 and 48507 pass; padded, 6-digit, dotted and letter codes fail) and `… prepared_by_owner true needs a NULL preparer (an empty string fails too)` (and a value of 2 fails). | PASS |
+| 4 | `S02-5 AC4: a property updated with the directory, ecoregion and report fields reads them back` (the raw `report_required` is `required`). QA: `QA S02-5 AC4: notRequired and unknown are stored by name, and every new field round-trips through create, update and PropertyFields.of` (Feb 29 as the due date; saving the same fields back; clearing the due date). | PASS |
+| 5 | `S02-5 AC5: an update stamps the row and writes one change per changed field` (exactly two rows: `amount` `12.5` → `15.0`, `notes` SQL NULL → `"Second pass"`; `created_*` equal the clock and user; the row's `created_*` unchanged). The developer's "one transaction" test throws in an outer transaction, which shows that the outer transaction rolls back, not that `update` is atomic on its own. QA: `QA S02-5 AC5: when its changes row can't be written, the entry update is undone too` (a trigger makes the `changes` insert fail, and the entry row is byte-for-byte as before), `… every editable field is recorded with its column name and JSON value` (ten editable columns in one edit, with `start_date` and `plan_version_id` in the AC6 tests; enums by name; SQL NULL rather than the text "null"; the second user), `… zero, negative and whole amounts, and long text with quotes and newlines, are stored as JSON that decodes back` and `QA S02-5 AC5: changeValue gives the documented JSON for each kind of value` (microseconds cut to milliseconds). Read: `stamp()` is taken before the transaction; `ChangeRecorder.record` runs inside it. | PASS |
+| 6 | `S02-5 AC6: moving the dates into the next version changes plan_version_id and records it` (the three `changes` rows). QA's `QA S02-5 AC6` group: the last day of v1 (2026-06-30) and the first of v2 (2026-07-01), both ways, with a move inside v1 that records no version change; across the year end into the earlier version, then before any version (`new_value` SQL NULL); a range that would cross the year end is refused by the CHECK and writes nothing. | PASS |
+| 7 | `S02-5 AC7: an update equal to the stored fields writes nothing`. QA: `QA S02-5 AC7: an update equal to the stored row, field for field, writes nothing, even after the clock and user change` (every field set, unplanned, Dec 31, amount 0, 30 days and another user later: `updatedAt` and `updatedBy` unchanged, no `changes`). | PASS |
+| 8 | `S02-5 AC8: softDelete sets deletedAt and records it once; a deleted entry reads as null` (`"2026-03-14T12:30:15.123Z"`; `watchEntry` emits null; a second delete writes nothing). QA: `QA S02-5 AC8: when its changes row can't be written, the soft delete is undone too`, `… the deleted_at value is the UTC timestamp with milliseconds, also for a local clock and whole seconds` (a local `DateTime` with no milliseconds is stored and recorded as `…Z` with `.000`; a missing id writes nothing; `getEntry` and `watchEntry` of a missing id give null) and `… a deleted entry is gone from the year list and recent practices, and can't be edited`. | PASS |
+| 9 | The developer's four `S02-5 AC9` tests (add, update and soft-delete "Fill feeders" Monday and Thursday at 07:00; owner default; only the owner's live reminders, oldest first; the invalid inputs throw `ArgumentError` before anything is written, for `add` and `update`). QA: `QA S02-5 AC9: "Fill feeders" Monday and Thursday at 07:00 is stored as AC9 and the notes say` (raw row: `weekdays` `[1,4]`, `time_of_day` 420, `enabled` 1), `… the edges of each range are accepted` (weekdays 1 and 7, minutes 0 and 1439, days 1 and 31; weekdays stored sorted), `… invalid values just past each range throw an ArgumentError before anything is written` (12 cases), `… update keeps the owner unless one is given, and moves the reminder between owners' lists`, `… a weekly reminder can become monthly and back, and enabled can be turned off`, `… softDelete hides it, a second softDelete changes nothing, and a deleted one can't be updated` (the stream emits again) and `… update refuses another property and writes nothing`. | PASS |
+| 10 | Read: in `lib/`, the only uses of `db.changes` are `.into(db.changes).insert(…)` (default mode) and `select(db.changes)`, both in `change_recorder.dart`; no SQL updates or deletes it. The developer's `S02-5 AC10: two updates give two rows per changed field; changes rows are never updated or deleted` (with a scan of `lib/`). QA: `QA S02-5 AC10: earlier changes rows stay byte for byte as later edits and the delete are added` (three edits and a delete: 2, 4, 6, then 7 rows, each snapshot a prefix of the final table) and `QA S02-5 AC10: lib/ only inserts into and selects from changes (read)` (pins the two uses, no `mode:` or `InsertMode`, and no SQL or table-extension write). | PASS |
+| 11 | The developer's eight `S02-5 AC11` tests. QA: `QA S02-5 AC11: link appends after the last live file, also after unlinks, and several at once keep their order`, `… unlink of the first, middle and last file, and move to the first, last and same place, keep 1 to n` (a move to its own place writes nothing), `… 100 files (IMP-1's limit per version) keep 1 to 100, and the last moves to the first place`, `… a move that fails partway leaves every position as it was`, `… an unlink that fails while closing the gap leaves the file linked`, `… a link of several files that fails on the second adds none` (each fails on purpose with a trigger, which shows that each call is one transaction; the developer's test throws in an outer transaction), `… link refuses a deleted version and a deleted document`, `… releaseIfUnlinked keeps a document a live draft or a superseded version links, and ignores missing ids` and `… watchDocumentsFor leaves out a file once its document is deleted, and emits for unlink`. | PASS |
+| 12 | The S01-8 attach, replace, discard and "View plan document" tests and the S01-9 Review "Plan document" tests pass. QA read the diff: in `plan_import_service_test.dart`, `plan_import_service_qa_test.dart`, `import_wizard_test.dart` and `import_wizard_qa_test.dart` the only change in these tests is `draft.sourceDocumentId` → `planDocumentIdOf(…)`, which reads the same id through `plan_documents`. The "View plan document" and Review tests are unchanged. `planDocumentIdOf` returns the first live file, so it can't see a stale second link. QA added `QA S02-5 AC12: attach, then replace twice: one live link at position 1, the old links deleted, the old copies deleted`, `… replacing a file that a saved version also links keeps that file and its copy`, `… discarding the draft deletes its links, its file and the copy, and a new draft starts with no file` and `… a file that can't be linked rolls back the whole attach and deletes the new copy`. | PASS |
+
+Sprint 1 tests changed for schema v2 (S01-6 AC1 is replaced by AC1 above).
+QA read each diff:
+
+- `database_test.dart`'s AC1 test expects 10 tables and version 2.
+- `database_qa_test.dart` has version 2's column lists and foreign keys,
+  including `plan_documents`, `reminders` and `changes`, which has none.
+- Its missing-parent probes now write `based_on_version_id = 'missing'`. That
+  is still a foreign key on `plan_versions`, so they still check that a
+  broken reference fails and the transaction rolls back.
+- These tests still check what S01-6's criteria need.
+
+## Round 2: S02-6 County, appraisal district and ecoregion pickers
+
+Widget tests read the bundled county directory from disk (`TestApp`'s
+default). The ecoregion criteria use `fixture_ecoregions.dart`, as the story
+says. In the fixture, Llano is in Edwards Plateau, Travis in Edwards Plateau
+and Blackland Prairies, and Loving in none. The real `ecoregions.json` doesn't
+exist (S02-2 is blocked). QA's "today's app" tests remove `TestApp`'s
+ecoregion override, so the real `ecoregionDataProvider` reads
+`assets/catalog/ecoregions.json` through `rootBundle` and fails as the app
+does. Each of those tests evicts that key from `rootBundle` first. The
+bundle caches the failed load's future, and that future belongs to the
+earlier test's fake-async zone, so a later test would wait on it forever. No
+QA widget test loads `counties.json` through `rootBundle`, so none needs
+`tester.runAsync`.
+
+| AC | Evidence | Result |
+| --- | --- | --- |
+| 1 | `S02-6 AC1: County reads "Choose county" and opens "Choose county" with all 254 in search order; "lla" leaves Llano County` (the form; the count and the first row). QA: `QA S02-6 AC1: on the property step, "Choose county" lists all 254 in search("") order, and "lla" leaves Llano County` (builds every one of the 254 rows from the list's delegate and compares key and text with `search('')`; El Paso before Ellis, La Salle before Lamar, Maverick before McCulloch) and `QA S02-6 AC1: the search ignores case, padding and " county"; no match says so; Back picks nothing`. | PASS |
+| 2 | The developer's three `S02-6 AC2` tests (the form: Llano's four values and the source line with "Nov 29, 2026", no district text field, no "official"; Motley's website; picking the same county again). QA: `QA S02-6 AC2: on the property step, the picked county's district shows read-only with the source line` (also no `EditableText` in the section), `QA S02-6 AC2: Randall shows its own built name for the office it shares with Potter, and re-picking changes nothing` and `QA S02-6 AC2 AC4: on the property step, Motley's missing website says so, and Next stores null for it`. Read: `DistrictSection` labels the name "Name"; the source line's date is `formatDate(source.retrievedOn)`. | PASS |
+| 3 | `S02-6 AC3: "Clear county" clears the county and district and keeps the ecoregion` (form, saved). QA: `QA S02-6 AC3: on the property step, "Clear county" clears the county and district and keeps the ecoregion; Next stores that` (Travis's chips go too; the clear button turns into the dropdown arrow). | PASS |
+| 4 | `S02-6 AC4: Save stores the county, its FIPS code, the district (null where missing) and the ecoregion` (form, Motley) and `S02-6 AC4: the wizard's Next stores the same values` (step, Travis with a chip). QA: the Motley test above (step, null website) and `QA S02-6 (S02-5): saving the form and the step keeps the report fields they don't show` (the report requirement and due date survive Save and Next, because both now start from the saved property). | PASS |
+| 5 | The developer's two `S02-6 AC5` tests (form). QA: `QA S02-6 AC5: on the property step, Sprint 1 text shows with the helper and opens the picker; Next without picking keeps both texts` and `QA S02-6 AC5: a Sprint 1 district with no county shows with the helper, and picking a county replaces it`. | PASS |
+| 6 | With fixture data: `S02-6 AC6: a dropdown of "Not set" and the ecoregions in file order; choosing one stores its name and key`. QA: `QA S02-6 AC6: choosing "Not set" clears the name and the key`. Today's app has no dropdown (AC10 below). A saved key that the data doesn't have breaks the dropdown: D02-5 (minor; not part of AC6). | PASS |
+| 7 | With fixture data: the developer's three `S02-6 AC7` tests (form). QA: `QA S02-6 AC7: on the property step, Llano suggests Edwards Plateau; Travis keeps it with both chips; Loving keeps it with no helper` (chips in the county's order, no "Suggested" for Travis, Next stores Loving with Edwards Plateau) and `QA S02-6 AC7: from Travis with Blackland Prairies chosen by its chip, picking Llano sets Edwards Plateau`. | PASS |
+| 8 | With fixture data: `S02-6 AC8: an ecoregion that isn't the county's can be chosen and saved, with a helper` (Travis). QA: `QA S02-6 AC8: Llano County with Blackland Prairies chosen shows "Not one of Llano County's ecoregions in TPWD's list." and saves it` (one ecoregion; "Suggested for" goes away). | PASS |
+| 9 | With fixture data: the developer's two `S02-6 AC9` tests (form). QA: `QA S02-6 AC9: Sprint 1 text "EDWARDS PLATEAU" / "  Edwards Plateau" / "edwards plateau\t" selects Edwards Plateau on the property step` (three tests; Next stores TPWD's spelling and the key), `QA S02-6 AC9: on the property step, "Hill Country" selects nothing, shows the helper, and Next keeps the text with no key` and `QA S02-6 AC9: picking a county with one ecoregion replaces unmatched Sprint 1 text`. Read: `matchName` compares the trimmed, lower-cased text with each lower-cased name exactly (Q48), so "Edwards  Plateau" with a double space would not match. | PASS |
+| 10 | The developer's two `S02-6 AC10` tests (form, with failing fixtures). QA: `QA S02-6 AC10: on the property step, a failed county list says so and Next still saves the other fields and the saved county` (the field can't open the picker; the saved county, FIPS code and district stay), `… a failed ecoregion list says so and Next keeps the saved ecoregion`, and two tests of today's app with the real provider: `QA S02-6 AC10 (today's app): with the real provider and no ecoregions.json, the form says the list couldn't be loaded and Save keeps the text` and `… a new property on the property step shows "Not set" with the message, and Next stores no ecoregion`. | PASS |
+| 11 | With sample data: `S02-6 AC11: the form, the property step and "Choose county" meet the tap-target and contrast guidelines (light)` and `(dark)`. QA, in both themes: `QA S02-6 AC11: the property step with Travis's chips and the picker with no match meet the guidelines` (also with "Not one of Travis County's …"), `QA S02-6 AC10 AC11: the form with a failed county list meets the guidelines` and `QA S02-6 AC10 AC11: with the ecoregion list missing, the tap targets still pass`. Outside the sample data, today's "The ecoregion list couldn't be loaded." fails the contrast guideline: D02-4 (minor). | PASS |
+| 12 | Needs a phone in airplane mode. The county directory and the ecoregion data are bundled assets: `countyDirectoryProvider` and `ecoregionDataProvider` read only `rootBundle` (read), and no widget test reaches the network (`TestApp` fakes the network check). Until S02-2's data is in, the suggested ecoregion can't fill in on a phone. Steps are in "Owner's device checklist for S02-6 AC12" below. | Needs device |
+
+What the real app shows today (S02-2 blocked), recorded by the two "today's
+app" tests above and by reading `ecoregion_field.dart`:
+
+- The Ecoregion field is a disabled outlined field. It shows the property's
+  saved ecoregion text, or "Not set", with the helper "The ecoregion list
+  couldn't be loaded." There is no dropdown, no "Suggested for …", no
+  several-ecoregions note and no chips.
+- Sprint 1 text such as "Hill Country" shows as it is, without the `Saved as
+  "…"` helper, and Save or Next keeps the text and key as they were.
+- Everything else works with the real directory: the county picker, the
+  district section with "retrieved Nov 29, 2026", "Clear county", and Sprint
+  1 county and district text with its helper.
+
+Sprint 1 tests changed for the pickers (S01-7 AC2 and S01-8 AC14 are
+replaced by this story). QA read each diff:
+
+- `properties_test.dart`:
+  - AC2 checks the two pickers and that "County" and "Appraisal district"
+    are no longer text fields.
+  - AC4/AC5 picks Llano and expects "Llano County", 48299 and the built
+    district name. The trimming of typed county text no longer applies.
+  - AC9 shows Sprint 1's "Llano" and the matched Edwards Plateau, and still
+    checks the update and its stamps.
+- `properties_qa_test.dart`'s AC9 finds "Llano CAD" in the district section.
+- `import_wizard_test.dart`:
+  - AC5 restores "Llano" in the county field.
+  - AC14 picks Mason and Blackland Prairies and expects the FIPS code,
+    district and key.
+  - AC16 shows "Llano", no district section and the matched key.
+- `import_wizard_qa_test.dart`'s long-county test saves the long county as
+  Sprint 1 text, and still checks that it is kept in full and that nothing
+  overflows.
+- `end_to_end_qa_test.dart` picks the county.
+- Each still tests what its criterion needs, as rewritten by S02-6.
+- `TestApp` now gives the fixture ecoregion data to every widget test. So
+  only QA's "today's app" tests show the real app's ecoregion field.
+
 ## CI change `fed8c53` (`.github/workflows/ci.yml`)
 
 Reviewed by reading the file and `git show fed8c53 -- .github/workflows/ci.yml`.
@@ -252,10 +469,11 @@ developer:
 
 ### D02-1 Terrell's mailing address lines are joined by a space instead of ", "
 
-- **Open.** Story: S02-1. Severity: **minor**. It is non-blocking because no
-  S02-1 criterion fails: the value is the Comptroller's mailing address,
-  only formatted differently from the other 253, and Terrell is not one of
-  AC4's five counties.
+- **Closed in round 2** (fixed in `271aaa0`, verified at `2e28678`; see
+  "Round 2: S02-1 re-check"). Story: S02-1. Severity: **minor**. It was
+  non-blocking because no S02-1 criterion failed: the value was the
+  Comptroller's mailing address, only formatted differently from the other
+  253, and Terrell is not one of AC4's five counties.
 - Steps: read Terrell (48443) in `app/assets/catalog/counties.json`, or run
   the failing test
   `flutter test --run-skipped --plain-name D02-1 test/core/catalog/county_directory_qa_test.dart`.
@@ -279,6 +497,112 @@ developer:
   with that one change on the same pages, and the output differed from
   today's file only in Terrell's address. The script could also stop, or
   add a note, when a mailing address has only one line.
+
+### D02-2 An upgrade to version 2 that stops partway can never finish, so the app can't open its database
+
+- **Open.** Story: S02-5 (AC2, and NFR-4, which the story traces).
+  Severity: **major**. It blocks S02-5: the phones with v0.1.0 data run
+  this upgrade once, on the first start after the update.
+- Steps: run the skipped test, `flutter test --run-skipped --plain-name D02-2
+  test/drift/app_database/migration_qa_test.dart`.
+  - It seeds a version 1 file and adds a leftover
+    `tmp_for_copy_plan_versions` table, which makes the upgrade's last step
+    (the `plan_versions` rebuild) fail, as a crash or kill at that point
+    would.
+  - It starts the app's database once (that start fails), drops the leftover
+    table, and starts it again.
+- Expected: the failed start leaves the version 1 file as it was, and the
+  next start upgrades it (NFR-4: local writes are transactional, and
+  nothing is lost if the app is killed).
+- Actual:
+  - The first start fails with "table tmp_for_copy_plan_versions has no
+    column named id". `user_version` stays 1, but its earlier steps were
+    committed one by one: `plan_documents`, `changes` and `reminders` exist,
+    with their indexes and the copied links, and `properties` is already
+    rebuilt with the new columns.
+  - Every later start runs the step again and fails at once with
+    "SqliteException(1): … index plan_documents_version_position already
+    exists". The data is still in the file, but the app can't open it, so
+    every screen fails until someone repairs the file by hand.
+- Cause: `onUpgrade: stepByStep(from1To2: _from1To2)` doesn't run in a
+  transaction. drift doesn't wrap migrations in one (only each `alterTable`
+  is its own transaction), and `createIndex` has no `IF NOT EXISTS`.
+- Suggested fix: run the step inside `transaction(() async { … })` in
+  `onUpgrade`, and put D02-3's foreign key check inside it too.
+  - drift's `alterTable` then nests as a savepoint.
+  - stepByStep writes `pragma user_version = 2` inside the same
+    transaction, so it rolls back with the rest.
+  - QA tried this in a throwaway subclass of `AppDatabase`. All six QA
+    migration tests passed, including the two skipped for D02-2 and D02-3.
+- Then un-skip `QA S02-5 D02-2: an upgrade that stops partway leaves the
+  version 1 file as it was, and the next start upgrades it`.
+
+### D02-3 The foreign key check after the upgrade stops only the first start
+
+- **Open.** Story: S02-5 (the handoff's safety net for AC2). Severity:
+  **minor**. A v1 file with a broken reference is unlikely, because v1
+  turned foreign keys on.
+- Steps: `flutter test --run-skipped --plain-name D02-3
+  test/drift/app_database/migration_qa_test.dart`. It seeds a v1 file with an
+  entry whose `plan_version_id` names no version, then starts the app's
+  database twice.
+- Expected: neither start opens the database while the broken reference is
+  there. Both fail with the `StateError` that names the foreign key check.
+- Actual:
+  - The first start fails with "Bad state: Migration to version 2 broke 1
+    foreign keys: {table: log_entries, rowid: 6, parent: plan_versions,
+    fkid: 0}".
+  - The second start opens the database: `user_version` 2, `foreign_keys`
+    1, and `foreign_key_check` still lists that row.
+- Cause: drift's `stepByStep` saves `user_version = 2` as soon as the step
+  ends, before `beforeOpen` runs the check. On the next start `hadUpgrade` is
+  false, so the check is skipped.
+- Suggested fix: the same as D02-2. Run the check inside the upgrade's
+  transaction and throw there, so the step and `user_version` roll back.
+  Then un-skip `QA S02-5 D02-3: …`.
+
+### D02-4 "The ecoregion list couldn't be loaded." fails the contrast guideline
+
+- **Open.** Story: S02-6 (AC10's message, checked with AC11's guidelines).
+  Severity: **minor**. It is non-blocking: AC11 asks for the guidelines with
+  sample data, and they pass there. But every user sees this message today,
+  on the property form and the wizard's property step, until S02-2's data
+  ships. NFR-5 asks for high contrast outdoors.
+- Steps: `flutter test --run-skipped --plain-name D02-4
+  test/features/properties/location_pickers_qa_test.dart`. It opens Edit
+  property with the real `ecoregionDataProvider`, which has no
+  `ecoregions.json`.
+- Expected: the helper text meets `textContrastGuideline` (4.5:1 at 12 px).
+- Actual: 2.33:1 in the light theme and 3.04:1 in the dark theme, for the
+  label "The ecoregion list couldn't be loaded." Nothing else on the screen
+  fails, and the tap targets pass
+  (`QA S02-6 AC10 AC11: with the ecoregion list missing, the tap targets still pass`).
+- Cause: `EcoregionField` shows the failed and loading states as an
+  `InputDecorator` with `enabled: false`, so the helper takes the disabled
+  color. Giving the helper `onSurfaceVariant` (`helperStyle`), or not
+  marking the decorator disabled, would fix it.
+
+### D02-5 A saved ecoregion key that the data doesn't have breaks the Ecoregion dropdown
+
+- **Open.** Story: S02-6. Severity: **minor**. It is non-blocking, and it
+  can't happen today, because a key can only come from the data. It can once
+  a later `ecoregions.json` renames or drops a key, since the data can change
+  without an app release, or when sync brings a property from a phone with
+  other data.
+- Steps: `flutter test --run-skipped --plain-name D02-5
+  test/features/properties/location_pickers_qa_test.dart`. It opens Edit
+  property for a property with `ecoregion` "Llano Uplift" and
+  `ecoregion_key` `llano_uplift`, with the fixture data.
+- Expected: the form shows as it does for unmatched Sprint 1 text: "Not set"
+  with `Saved as "Llano Uplift". Choose an ecoregion from the list.` Save
+  keeps the saved values unless one is chosen.
+- Actual: `DropdownButton` asserts: "There should be exactly one item with
+  [DropdownButton]'s value: llano_uplift." A debug build shows an error box
+  instead of the field. Release builds skip asserts, and QA couldn't check
+  what they show without a device.
+- Cause: `EcoregionField` passes `location.ecoregionKey` as the dropdown's
+  `value` without checking that it is in the list. `hasUnmatchedEcoregion`
+  only covers a null key.
 
 ## Observations (not defects)
 
@@ -337,6 +661,60 @@ Observations 1 to 5 are S02-1's open points for the owner, above.
     which only runs when a link is tapped (read: `linkOpenerProvider` is
     used only by `openLink`, which only "Learn more" calls).
 
+Round 2: observations 10 and 11 are **resolved** by the S02-4 follow-up.
+The manifest has an `http` query, a test guards against `canLaunchUrl`,
+and `isOnline` returns false for other schemes. New observations:
+
+16. **S02-1, Brooks County's phone (for the owner).** Brooks's page shows
+    the district phone as 361-325-8120, but the link behind it is
+    `tel:361-325-8122`. The file keeps the number the page shows,
+    "(361) 325-8120", as for every county. Which one is right is unknown.
+    S03-1 will make the phone tappable, so someone may want to call the
+    district to confirm. Two other pages have the same mismatch in the tax
+    assessor's column (Jefferson, Tarrant), which the file doesn't use.
+17. **S03-1, `tel:` and `mailto:` links.** Since the follow-up, `isOnline`
+    treats non-web schemes as offline. A phone link sent through `openLink`
+    would show "You're offline. Connect to the internet to open this link."
+    S03-1 should open phone numbers without the network check.
+18. **S02-5, how the developer's "one transaction" tests work.** The AC5
+    test (`… the row update and its changes are one transaction`) and the
+    AC11 test (`… link, unlink and move each run in one transaction`) throw
+    inside an outer `db.transaction`. That shows the outer transaction rolls
+    back, which any write would. QA's trigger-based tests (`QA S02-5 AC5:
+    when its changes row can't be written …`, `QA S02-5 AC11: a move that
+    fails partway …` and others) show that each call is atomic on its own.
+19. **S02-5, `ReminderFields.check()` and blank titles.** It refuses a blank
+    title only when there is no practice key. With a practice key, a title of
+    spaces is stored as it is (read). The handoff says it "also refuses … a
+    blank title", which is true only without a practice key. AC9 doesn't
+    cover this. Sprint 3's reminder screens should trim the title or store
+    null.
+20. **S02-5, entry edits re-point `plan_version_id`.** `update` works out the
+    version again from the start date on every change, as the notes ask.
+    So an entry that still points at a version which a later, back-dated
+    version replaced moves to the newer version on any edit, even a notes
+    edit. That edit then records a `plan_version_id` change. This follows
+    PLN-9. S02-12 should decide whether creating a back-dated version
+    re-points the existing entries, so that the move doesn't wait for an
+    unrelated edit.
+21. **S02-5, dead and unused code.** `documentProvider` in
+    `watch_providers.dart` is no longer used: the wizard now uses
+    `planDocumentsProvider`. `ChangeRecorder.changesFor` and
+    `reminderRepositoryProvider` aren't used by anything in `lib/` yet. They
+    are for S02-14 and Sprint 3.
+22. **S02-6, `rootBundle` caching in widget tests.** `CachingAssetBundle`
+    keeps the future of a failed `loadString`. In a widget test that future
+    belongs to the test that started the load. A later test that reads the
+    same asset waits on it forever, because the earlier test's fake-async
+    zone never runs again. QA's "today's app" tests evict
+    `assets/catalog/ecoregions.json` before and after each test. S02-2's
+    AC9 test, on the real file, should do the same, or use
+    `tester.runAsync`.
+23. **S02-6, the county field while the list is loading or has failed.** The
+    field can't be tapped, and nothing explains it while it is loading. The
+    failed state has its message (AC10). On a phone, the bundled directory
+    loads in well under a second, so this should rarely be seen.
+
 ## Edge cases probed
 
 | Area | Covered by |
@@ -356,6 +734,26 @@ Observations 1 to 5 are S02-1's open points for the owner, above.
 | Back and barrier taps on the sheet | `QA S02-4 AC2: … Back and a tap outside close the sheet and open nothing` |
 | Unsaved editor changes around a link | `QA S02-4 AC3: tapping a link in the editor keeps the unsaved form …` |
 | Network check: slow, silent, dropped, TLS failure, user info, the 5-second limit | the six `QA S02-4 AC6` unit tests |
+
+Round 2:
+
+| Area | Covered by |
+| --- | --- |
+| Year boundaries | entries on 2025-12-31 and 2026-01-01 through the upgrade (`QA S02-5 AC2: every raw value …`); edits across the year end and before any version, and a range across the year end refused (`QA S02-5 AC6` group); a due date of Feb 29 (`QA S02-5 AC4`) and every month's last day (`QA S02-5 AC3`) |
+| Windows that wrap the year | a Dec–Feb practice carried through the upgrade (`QA S02-5 AC2: every raw value …`) |
+| Plan version carry-over | one practice key in versions 1 and 2, kept through the upgrade; entries moved between versions at 2026-06-30 and 2026-07-01 (`QA S02-5 AC6`); a file shared by a saved version and the draft (`QA S02-5 AC12: replacing a file that a saved version also links …`) |
+| Empty plans and missing files | a draft with no file (no link after the upgrade); a document no version links; discarding a draft leaves no live link (`QA S02-5 AC12`) |
+| Unplanned and deleted entries | an unplanned entry with a description, and a deleted one, through the upgrade; an edit that makes an entry unplanned (`QA S02-5 AC5: every editable field …`); deleted entries left out of the year list and recent practices (`QA S02-5 AC8`) |
+| Zero, negative and very long values | zero acres and amounts through the upgrade; amounts 0, −2.5, 15 and 0.1 + 0.2, and a 5,000-character note with quotes, tabs and an emoji (`QA S02-5 AC5`); a 300-character property name through the upgrade; long Sprint 1 county, district and ecoregion text at 320 dp (`QA S02-6: very long …`) |
+| Interrupted and broken upgrades | `QA S02-5 D02-2` and `D02-3` (skipped, failing) and `QA S02-5 AC2: a version 1 file with a broken reference …` |
+| Partial failures inside one call | triggers that fail the `changes` insert or one position update (`QA S02-5 AC5`, `AC8`, `AC11`, `AC12` tests) |
+| 1 to 100 files | `QA S02-5 AC11: 100 files …` |
+| Range edges of reminders | weekdays 0, 1, 7 and 8, minutes −1, 0, 1439 and 1440, days 0, 1, 31 and 32 (`QA S02-5 AC9`) |
+| Counties with one, two or no ecoregions, in sequence | Llano, Travis and Loving one after another on the step; Travis then Llano (`QA S02-6 AC7`) |
+| Shared offices and missing values | Potter and Randall, Motley's website (`QA S02-6 AC2`) |
+| Sprint 1 text | county without district, district without county, ecoregion text in other cases and padding, unmatched text then a county pick (`QA S02-6 AC5`, `AC9`) |
+| Today's app with no ecoregion data | the two `QA S02-6 AC10 (today's app)` tests and D02-4 |
+| A key the data doesn't have | D02-5 |
 
 ## Review of the diff
 
@@ -383,6 +781,29 @@ Observations 1 to 5 are S02-1's open points for the owner, above.
   `MonthDay` aren't used by a screen yet. S02-6, S02-8 and S02-5 will use
   them (handoffs). `normalizeCountyText` is public for the build script.
 - Generated code: after build_runner the tree is clean.
+
+Round 2: `git diff 7450ceb 2e28678 -- app tool .github`, 66 files, most of
+them generated (`database.g.dart`, `database.steps.dart`, the schema
+dumps and `test/drift/app_database/generated/`).
+
+- Packages: `pubspec.yaml` and `pubspec.lock` are unchanged.
+- Android: the `<queries>` entry for `VIEW` `http` (see S02-4 follow-ups).
+  No new permission.
+- Network use in `app/lib/`: still only `HttpNetworkCheck` and `launchUrl`.
+  The new repositories, the migration and the pickers work on the local
+  database and the bundled assets only. The district's website and phone
+  are plain text.
+- Secrets: the same `git grep` as round 1 (Google API keys, OAuth client
+  ids, `client_secret`, PEM headers, GitHub, AWS and OpenAI-style tokens)
+  finds nothing. No new keystore, `.env` or key file.
+- No `TODO`, `FIXME` or `print` in the added lines of `app/lib/`.
+- Dead code: `documentProvider` is now unused (observation 21).
+- The migration writes no data outside `plan_documents`, and drift's
+  rebuild keeps every other value (QA's raw comparison). The
+  `make-migrations` test scaffold's generated files are committed and
+  current.
+- Generated code: after build_runner and `make-migrations` the tree is
+  clean.
 
 ## Owner's device checklist for S02-4 AC8
 
@@ -418,6 +839,29 @@ built from.
    size. Open the practice editor and check that the "Frequency" field
    shows "Set number of times" without being cut off.
 
+## Owner's device checklist for S02-6 AC12
+
+Use a debug APK built from the commit under test. Record the same values as
+above.
+
+1. Turn on airplane mode, then start the app.
+2. Open "Edit property" for a property, and also the guided import's
+   property step. Tap "County" and expect "Choose county" with a search
+   field and every county. Type "lla" and tap "Llano County".
+3. Expect the "Appraisal district" section, with "Llano Appraisal District",
+   `http://www.llanocad.net`, "(325) 247-3065", "103 E. Sandstone St.,
+   Llano, TX 78643-2039" and the line "From the Texas Comptroller's
+   directory, retrieved Nov 29, 2026. …". Then tap Save or Next, and
+   reopen to see the values kept.
+4. Ecoregion:
+   - **Today, without S02-2's data:** expect "The ecoregion list couldn't
+     be loaded." under Ecoregion. Note whether it is easy to read
+     outdoors (D02-4).
+   - **Once `ecoregions.json` ships:** expect Ecoregion to fill in with the
+     county's ecoregion and "Suggested for Llano County". For a county with
+     several ecoregions, expect the note and one chip each.
+5. Turn airplane mode off. Nothing on the form should change.
+
 ## Sprint 2 status after round 1
 
 | Story | Status | Criteria | Open items |
@@ -430,3 +874,22 @@ built from.
 | Defect | Story | Severity | Status |
 | --- | --- | --- | --- |
 | D02-1 Terrell's mailing address lines are joined by a space | S02-1 | minor | Open |
+
+## Sprint 2 status after round 2
+
+| Story | Status | Criteria | Open items |
+| --- | --- | --- | --- |
+| S02-1 County directory | Done | 9 PASS | none (D02-1 closed) |
+| S02-2 Ecoregions, county ecoregions and minimum acreage | In progress | not verified | waiting on tpwd.texas.gov |
+| S02-3 Starter catalog check and reference links | In progress | not verified | waiting on tpwd.texas.gov |
+| S02-4 "Learn more" links | Done | 7 PASS, 1 Needs device | AC8 on the owner's checklist; follow-ups confirmed |
+| S02-5 Schema v2 | Failed QA | 11 PASS, 1 FAIL (AC2) | D02-2 (major), D02-3 (minor) |
+| S02-6 County, district and ecoregion pickers | Done | 11 PASS, 1 Needs device | AC12 on the owner's checklist; D02-4, D02-5 (minor, open) |
+
+| Defect | Story | Severity | Status |
+| --- | --- | --- | --- |
+| D02-1 Terrell's mailing address lines are joined by a space | S02-1 | minor | Closed (round 2) |
+| D02-2 An upgrade to version 2 that stops partway can never finish | S02-5 | major | Open |
+| D02-3 The foreign key check after the upgrade stops only the first start | S02-5 | minor | Open |
+| D02-4 "The ecoregion list couldn't be loaded." fails the contrast guideline | S02-6 | minor | Open (non-blocking) |
+| D02-5 A saved ecoregion key the data doesn't have breaks the dropdown | S02-6 | minor | Open (non-blocking) |
