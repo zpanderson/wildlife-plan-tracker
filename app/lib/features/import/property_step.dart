@@ -13,6 +13,7 @@ import '../../core/domain/property_input.dart';
 import '../../core/domain/text_input.dart';
 import '../properties/county_field.dart';
 import '../properties/district_section.dart';
+import '../forms/form_validation.dart';
 import '../properties/ecoregion_field.dart';
 import 'wizard_layout.dart';
 
@@ -60,8 +61,15 @@ class _PropertyStepState extends ConsumerState<PropertyStep> {
     text: widget.draft.targetSpecies.join(', '),
   );
   late final _preparer = TextEditingController(text: widget.draft.preparer);
+
+  /// "I prepared this plan myself" (S02-9). The typed preparer is kept while
+  /// it is ticked, so unticking brings it back.
+  late var _preparedByOwner = widget.draft.preparedByOwner;
   late var _ongoing = widget.draft.endYear == null;
-  var _submitted = false;
+
+  /// Fields checked again when another changes (S02-7 AC6).
+  final _wildlifeKey = GlobalKey<FormFieldState<String>>();
+  final _endYearKey = GlobalKey<FormFieldState<String>>();
   var _saving = false;
 
   static String _numberText(double? value) =>
@@ -92,8 +100,9 @@ class _PropertyStepState extends ConsumerState<PropertyStep> {
 
   Future<void> _next() async {
     if (_saving) return;
-    setState(() => _submitted = true);
-    if (!_formKey.currentState!.validate()) return;
+    // Every error shows, and the first is brought into view (S02-7 AC7).
+    if (!await validateAndReveal(_formKey.currentState!)) return;
+    if (!mounted) return;
     setState(() => _saving = true);
     try {
       await ref
@@ -113,8 +122,9 @@ class _PropertyStepState extends ConsumerState<PropertyStep> {
               ecoregionKey: _location.ecoregionKey,
               startYear: int.parse(_startYear.text.trim()),
               endYear: _ongoing ? null : int.parse(_endYear.text.trim()),
-              targetSpecies: splitCommaList(_targetSpecies.text),
+              targetSpecies: cleanSpecies(_targetSpecies.text),
               preparer: trimToNull(_preparer.text),
+              preparedByOwner: _preparedByOwner,
             ),
           );
       widget.onNext();
@@ -133,9 +143,6 @@ class _PropertyStepState extends ConsumerState<PropertyStep> {
     final headingStyle = Theme.of(context).textTheme.titleMedium;
     return Form(
       key: _formKey,
-      autovalidateMode: _submitted
-          ? AutovalidateMode.onUserInteraction
-          : AutovalidateMode.disabled,
       child: WizardStepBody(
         content: [
           Text(widget.property.name, style: headingStyle),
@@ -150,10 +157,12 @@ class _PropertyStepState extends ConsumerState<PropertyStep> {
             'Total acres',
             validator: acresError,
             keyboard: const TextInputType.numberWithOptions(decimal: true),
+            onChanged: (_) => _wildlifeKey.currentState?.validate(),
           ),
           _field(
             _wildlifeAcres,
             'Wildlife acres',
+            fieldKey: _wildlifeKey,
             validator: (text) => wildlifeAcresError(
               totalAcres: _totalAcres.text,
               wildlifeAcres: text,
@@ -172,18 +181,20 @@ class _PropertyStepState extends ConsumerState<PropertyStep> {
             'Plan start year',
             validator: (text) => planStartYearError(text, today: _today),
             keyboard: TextInputType.number,
+            onChanged: (_) => _endYearKey.currentState?.validate(),
           ),
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
             title: const Text('Ongoing plan'),
             value: _ongoing,
-            onChanged: (value) => setState(() => _ongoing = value),
+            onChanged: _setOngoing,
           ),
           const SizedBox(height: 8),
           if (!_ongoing)
             _field(
               _endYear,
               'Plan end year',
+              fieldKey: _endYearKey,
               validator: (text) =>
                   planEndYearError(text, startYear: _validStartYear),
               keyboard: TextInputType.number,
@@ -192,8 +203,26 @@ class _PropertyStepState extends ConsumerState<PropertyStep> {
             _targetSpecies,
             'Target species',
             helper: 'Separate with commas',
+            validator: targetSpeciesError,
           ),
-          _field(_preparer, 'Prepared by', words: true),
+          if (_preparedByOwner)
+            _ownersAsPreparer()
+          else
+            _field(
+              _preparer,
+              'Prepared by',
+              words: true,
+              validator: preparerError,
+            ),
+          CheckboxListTile(
+            contentPadding: EdgeInsets.zero,
+            controlAffinity: ListTileControlAffinity.leading,
+            title: const Text('I prepared this plan myself'),
+            value: _preparedByOwner,
+            onChanged: (value) =>
+                setState(() => _preparedByOwner = value ?? false),
+          ),
+          const SizedBox(height: 8),
         ],
         actions: stepActions(
           onBack: widget.onBack,
@@ -204,6 +233,39 @@ class _PropertyStepState extends ConsumerState<PropertyStep> {
     );
   }
 
+  /// "Prepared by" as the property's owners, read-only (S02-9 AC2).
+  Widget _ownersAsPreparer() {
+    final owners = widget.property.owners;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: InputDecorator(
+        key: const ValueKey('prepared-by-owners'),
+        decoration: InputDecoration(
+          labelText: 'Prepared by',
+          border: const OutlineInputBorder(),
+          helperText: owners.isEmpty ? noOwnersHelper : null,
+          helperMaxLines: 3,
+        ),
+        child: Text(
+          preparerLabel(preparedByOwner: true, owners: owners)!,
+          style: Theme.of(context).textTheme.bodyLarge,
+        ),
+      ),
+    );
+  }
+
+  /// "Ongoing plan" changed: a typed end year is checked again (S02-7
+  /// AC6). An empty end year that appears is checked on Next or when typed
+  /// into, like any other field.
+  void _setOngoing(bool value) {
+    setState(() => _ongoing = value);
+    if (!value && _endYear.text.trim().isNotEmpty) {
+      WidgetsBinding.instance.addPostFrameCallback(
+        (_) => _endYearKey.currentState?.validate(),
+      );
+    }
+  }
+
   Widget _field(
     TextEditingController controller,
     String label, {
@@ -211,15 +273,21 @@ class _PropertyStepState extends ConsumerState<PropertyStep> {
     TextInputType keyboard = TextInputType.text,
     String? helper,
     bool words = false,
+    GlobalKey<FormFieldState<String>>? fieldKey,
+    ValueChanged<String>? onChanged,
   }) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 16),
       child: TextFormField(
+        autovalidateMode: AutovalidateMode.onUserInteraction,
+        key: fieldKey,
         controller: controller,
+        onChanged: onChanged,
         decoration: InputDecoration(
           labelText: label,
           helperText: helper,
           border: const OutlineInputBorder(),
+          errorMaxLines: 3,
         ),
         validator: validator == null ? null : (text) => validator(text ?? ''),
         keyboardType: keyboard,

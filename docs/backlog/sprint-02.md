@@ -1554,7 +1554,7 @@ Both
 
 ### S02-7 Validation for every input field, checked as the user types
 
-Status: Todo
+Status: Ready for QA
 Traces: PLN-1, PLN-2, LOG-2 (the fields checked), IMP-2 (the wizard steps), NFR-9 (import-validation logic has unit tests), NFR-5 (errors readable outdoors); the owner's request of 2026-11-29 ("overall just more validation", Q45)
 
 As a landowner, I want each field to tell me at once what is wrong with it, so
@@ -1703,6 +1703,108 @@ anything else gets the field's "Enter …" message.
 - Sprint 1 tests that check a message after tapping Save still pass. Tests that
   expect no message before Save must not type into the field first.
 
+**Handoff (developer, 2026-11-29)**
+
+- Package: `characters` 1.4.1 is now a direct dependency (`flutter pub add
+  characters`). Its verified publisher is `dart.dev`, so CLAUDE.md's policy
+  allows it, and it was already pinned as a transitive dependency. **For the
+  main session:** please record it in CLAUDE.md's package table; I didn't
+  edit CLAUDE.md.
+- Domain (`app/lib/core/domain/`); each limit is a named constant (Q45):
+  - `text_input.dart`:
+    - `characterCount` counts grapheme clusters, so "🦌", "👨‍👩‍👧" and
+      "É" (written either way) each count as one.
+    - Also `tooLongMessage` ("Use 2,000 characters or fewer"),
+      `maxLengthError` and `collapseSpaces`.
+  - `number_input.dart`: number fields accept only digits, commas and one
+    decimal point. "+5" and "-0" are no longer read as numbers (Sprint 1
+    read them), so they get the field's "Enter …" message.
+  - `property_input.dart`:
+    - the name is counted in characters;
+    - `accountNumberError` checks 30 characters, the allowed characters, and
+      repeats ignoring case and spaces; `cleanAccountNumber` trims and
+      collapses spaces;
+    - `ownerError` checks 100 characters and repeats ignoring case and extra
+      spaces;
+    - `acresOverTotalWarning` gives the AC9 warning.
+  - `plan_input.dart`:
+    - `readYear` needs exactly 4 ASCII digits;
+    - `cleanSpecies` drops repeats, ignoring case, and keeps the first;
+    - also `targetSpeciesError` and `preparerError`.
+  - `practice_input.dart`: `locationError`. "Times a year" accepts only 1 or
+    2 digits, so "+5" is refused.
+  - `entry_validation.dart`: Notes (`notesError`, `EntryField.notes`), and
+    character counts for "Performed by" and "What was done".
+- Screens:
+  - Every field checks itself as the user types: `autovalidateMode:
+    onUserInteraction` on each field, not on the `Form`.
+    - A form-level mode re-checks every field once any field changes, so
+      untouched fields showed errors.
+    - It also re-ran a removed owner row's old validator, which compared
+      the row with itself.
+    - The tests caught both.
+  - Shared `app/lib/features/forms/form_validation.dart`:
+    - `validateAndReveal` (`validateGranularly`) shows every error, scrolls
+      the top-most invalid field into view and focuses it when it is a
+      writable text field. The button stays enabled.
+    - `FieldWarning` is the warning under a field, in the caution colors
+      (tertiary container), never the error color.
+  - Property form:
+    - Wildlife acres is checked again when Total acres changes.
+    - Account number and owner rows are checked against the rows above them,
+      and editing a row re-checks the others.
+    - Account numbers are saved trimmed with spaces collapsed, and owners
+      with spaces collapsed.
+  - Property step:
+    - The end year is checked again when the start year changes, and when
+      "Ongoing plan" is turned off again with a year already typed. An empty
+      end year that appears is checked on Next or when typed into.
+    - Wildlife acres is checked again when Total acres changes.
+    - Species and "Prepared by" have their limits, and species are saved
+      without repeats.
+  - Practice editor:
+    - "Area or location" has its limit and is saved with spaces collapsed.
+    - The target shows the acreage warning when the unit is acres and the
+      amount is over the property's total.
+    - All its dropdowns now use `isExpanded`. **Frequency check:** on a
+      320 dp screen with text at 2×, "Set number of times" overflowed by 379
+      pixels without it; a test now covers this.
+  - Entry form:
+    - Notes has its limit, and Amount shows the acreage warning.
+    - A picked date is checked at once; the end date is checked again when
+      the start date changes.
+    - An unplanned entry's Unit is checked again when Amount changes.
+    - The form is now a `SingleChildScrollView` column instead of a lazy
+      `ListView`, so every field is built and checked on Save.
+- Not in this story yet:
+  - The edit wizard's property step (S02-13), "Edit entry" (S02-14) and the
+    editor's "Plan years" (S02-15). They will use the same validators and
+    helper.
+  - "Total acres required when wildlife acres has a value" and the minimum
+    acreage note are S02-8, which is on hold.
+- Sprint 1 tests changed for the new rules:
+  - `number_input_test.dart`: `readDecimal` no longer reads a sign.
+  - `entry_validation_qa_test.dart`: cost "-0" now gives "Enter a cost of 0
+    or more".
+  - `import_wizard_qa_test.dart`'s long-values test: it now uses the longest
+    values still allowed (20 species of 100 characters, a 100-character
+    preparer) and still checks they are saved in full without overflow.
+  - No other Sprint 1 test needed changing.
+- Tests (30):
+  - `app/test/core/domain/validation_table_test.dart` (10 unit): AC1–AC4,
+    with the table embedded as about 70 rows at each boundary, plus AC9's
+    warning and the constants.
+  - `app/test/features/forms/validation_test.dart` (20 widget):
+    - AC5, one test per screen;
+    - AC6, the four dependencies;
+    - AC7 on all four screens, including the 400 × 700 example with focus;
+    - AC8 owners, and account numbers saved as typed;
+    - AC9 for target and amount, with no warning for another unit or no
+      total;
+    - AC10 on all four screens in both themes;
+    - the 320 dp, 2× text Frequency check.
+- AC11 is QA's manual comparison of the table with the screens.
+
 ---
 
 ### S02-8 Wildlife acres: limit to total acres and the county's minimum
@@ -1813,7 +1915,7 @@ Two rules, on the property form and the property step (import and edit):
 
 ### S02-9 "I prepared this plan myself"
 
-Status: Todo
+Status: Ready for QA
 Traces: PLN-2 (preparer), PLN-1 (owners); the owner's request of 2026-11-29
 
 As a landowner who wrote my own plan, I want to say so with one tick, so that I
@@ -1852,6 +1954,42 @@ don't type my own name as the preparer.
 - `preparerLabel` goes in `core/domain/formatting.dart` and uses the capped list
   from the shared labels.
 - Edit drafts copy the flag (S02-12 AC1).
+
+**Handoff (developer, 2026-11-29)**
+
+- Domain (`app/lib/core/domain/formatting.dart`):
+  - `cappedList` builds the shared labels' capped list ("A, B, C and 2
+    more", no Oxford comma).
+  - `preparerLabel(preparedByOwner:, preparer:, owners:)` builds AC2's and
+    AC5's texts. Blank owner names are skipped; the preparer text is
+    trimmed.
+  - `noOwnersHelper` is the helper text for no owners.
+- Property step (`app/lib/features/import/property_step.dart`):
+  - The checkbox "I prepared this plan myself" (a leading
+    `CheckboxListTile`) sits under "Prepared by" and starts from the draft's
+    `prepared_by_owner`.
+  - Ticked, the text field is replaced by a read-only "Prepared by" box
+    (key `prepared-by-owners`) with the owners' label, plus the helper when
+    there are none. The typed text stays in its controller, so unticking
+    brings it back with S02-7's 100-character rule.
+- Saving: `PropertyStepValues.preparedByOwner`. `savePropertyStep` stores
+  the flag and a null `preparer` when ticked, otherwise the trimmed text.
+  The S02-5 CHECK backs this up.
+- Review (`review_step.dart`): "Prepared by" shows `preparerLabel`, or "Not
+  set". It reads the property's owners each time, so new owner names show
+  at once (Q39).
+- Not in this story yet:
+  - the Plan screen's "Prepared by" (S02-13);
+  - edit drafts copying the flag (S02-12);
+  - the edit wizard's property step (S02-13), which will reuse
+    `PropertyStep`.
+- Tests (11):
+  - `app/test/core/domain/preparer_label_test.dart` (3 unit, AC5 and the
+    capped list).
+  - `app/test/features/import/prepared_by_test.dart` (8 widget: AC1, AC2
+    for one, two and no owners, AC3, AC4 both ways, and AC6 on Review).
+    For AC6 the owners are changed through `PropertyRepository.update`, as
+    Edit property saves them, while Review is open.
 
 ---
 

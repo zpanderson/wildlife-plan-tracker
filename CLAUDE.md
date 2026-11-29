@@ -52,6 +52,7 @@ Agents do not commit. The main session does:
 | Local database | drift + drift_flutter, build_runner + drift_dev (dev) |
 | IDs | uuid |
 | Dates and formatting | intl |
+| Text length (user-perceived characters) | characters (dart.dev) |
 | Attach and open plan documents | file_picker, open_filex, path_provider, path |
 | Open links and phone numbers | url_launcher |
 | Reminders | flutter_local_notifications + timezone |

@@ -5,20 +5,23 @@ import 'formatting.dart';
 import 'frequency.dart';
 import 'number_input.dart';
 import 'practice_unit.dart';
+import 'text_input.dart';
 import 'timing_window.dart';
 
 /// The longest practice description allowed, in characters.
 const maxPracticeDescriptionLength = 200;
 
+/// The longest "Area or location" allowed, in characters (Q45).
+const maxLocationLength = 200;
+
 /// The error text for a practice description, or null when it is valid.
 String? practiceDescriptionError(String text) {
-  final description = text.trim();
-  if (description.isEmpty) return 'Enter a description';
-  if (description.length > maxPracticeDescriptionLength) {
-    return 'Use $maxPracticeDescriptionLength characters or fewer';
-  }
-  return null;
+  if (text.trim().isEmpty) return 'Enter a description';
+  return maxLengthError(text, maxPracticeDescriptionLength);
 }
+
+/// The error text for "Area or location", or null. Empty is valid.
+String? locationError(String text) => maxLengthError(text, maxLocationLength);
 
 /// The error text for a target amount, or null when it is valid. Empty is
 /// valid: the practice has no target.
@@ -30,7 +33,10 @@ String? targetAmountError(String text) => positiveNumberError(
 /// The error text for "Times a year", or null when it is a whole number
 /// from 2 to 99.
 String? timesAYearError(String text) {
-  final count = int.tryParse(text.trim());
+  final trimmed = text.trim();
+  final count = RegExp(r'^[0-9]{1,2}$').hasMatch(trimmed)
+      ? int.parse(trimmed)
+      : null;
   if (count == null ||
       count < Frequency.minCount ||
       count > Frequency.maxCount) {

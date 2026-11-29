@@ -18,7 +18,9 @@ const maxHours = 10000.0;
 /// The largest cost accepted on one entry, in dollars (D01-3).
 const maxCostDollars = 10000000.0;
 
-final _decimalPattern = RegExp(r'^[+-]?(\d+(\.\d*)?|\.\d+)$');
+/// Digits with at most one decimal point (commas are removed first). Signs,
+/// exponents, hex and non-ASCII digits don't match (S02-7).
+final _decimalPattern = RegExp(r'^([0-9]+(\.[0-9]*)?|\.[0-9]+)$');
 
 /// A number read from text, with the decimal places that were typed.
 final class DecimalNumber {
@@ -36,7 +38,8 @@ final class DecimalNumber {
 }
 
 /// Reads [text] as a decimal number, or returns null when it is empty or not
-/// a number. Commas and surrounding spaces are ignored.
+/// a number. Commas and surrounding spaces are ignored; only digits and one
+/// decimal point are accepted, so "-3" and "+5" are not numbers.
 DecimalNumber? readDecimal(String text) {
   final cleaned = text.replaceAll(',', '').trim();
   if (!_decimalPattern.hasMatch(cleaned)) return null;

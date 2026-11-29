@@ -15,6 +15,7 @@ import '../../core/domain/number_input.dart';
 import '../../core/domain/property_input.dart';
 import '../../core/domain/text_input.dart';
 import 'county_field.dart';
+import '../forms/form_validation.dart';
 import 'current_property.dart';
 import 'district_section.dart';
 import 'ecoregion_field.dart';
@@ -89,6 +90,11 @@ class _TextRows {
 
   List<String> get values => cleanEntries(rows.map((r) => r.controller.text));
 
+  /// The text of the rows above row [index].
+  List<String> textsBefore(int index) => [
+    for (final row in rows.take(index)) row.controller.text,
+  ];
+
   void dispose() {
     for (final row in rows) {
       row.controller.dispose();
@@ -124,7 +130,9 @@ class _PropertyFormState extends ConsumerState<_PropertyForm> {
     widget.initial?.accountNumbers ?? const [],
   );
   late final _owners = _TextRows(widget.initial?.owners ?? const []);
-  var _submitted = false;
+
+  /// Wildlife acres, checked again when total acres changes (S02-7 AC6).
+  final _wildlifeKey = GlobalKey<FormFieldState<String>>();
   var _saving = false;
 
   static String _numberText(double? value) =>
@@ -144,8 +152,9 @@ class _PropertyFormState extends ConsumerState<_PropertyForm> {
 
   Future<void> _save() async {
     if (_saving) return;
-    setState(() => _submitted = true);
-    if (!_formKey.currentState!.validate()) return;
+    // Every error shows, and the first is brought into view (S02-7 AC7).
+    if (!await validateAndReveal(_formKey.currentState!)) return;
+    if (!mounted) return;
     _saving = true;
     // Start from the saved property, so fields this form doesn't show (such
     // as the report fields) are kept.
@@ -166,8 +175,13 @@ class _PropertyFormState extends ConsumerState<_PropertyForm> {
               wildlifeAcres: readPositiveNumber(_wildlifeAcres.text).value,
               ecoregion: _location.ecoregion,
               ecoregionKey: _location.ecoregionKey,
-              accountNumbers: _accountNumbers.values,
-              owners: _owners.values,
+              accountNumbers: [
+                for (final number in _accountNumbers.values)
+                  cleanAccountNumber(number),
+              ],
+              owners: [
+                for (final owner in _owners.values) collapseSpaces(owner),
+              ],
             );
     final router = GoRouter.of(context);
     final repository = ref.read(propertyRepositoryProvider);
@@ -201,11 +215,10 @@ class _PropertyFormState extends ConsumerState<_PropertyForm> {
         title: Text(title),
         actions: [TextButton(onPressed: _save, child: const Text('Save'))],
       ),
+      // Each field checks itself as the user types (S02-7 AC5); a
+      // form-level mode would check every field once any one changed.
       body: Form(
         key: _formKey,
-        autovalidateMode: _submitted
-            ? AutovalidateMode.onUserInteraction
-            : AutovalidateMode.disabled,
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(16),
           child: Column(
@@ -224,10 +237,12 @@ class _PropertyFormState extends ConsumerState<_PropertyForm> {
                 'Total acres',
                 validator: acresError,
                 number: true,
+                onChanged: (_) => _wildlifeKey.currentState?.validate(),
               ),
               _field(
                 _wildlifeAcres,
                 'Wildlife acres',
+                fieldKey: _wildlifeKey,
                 validator: (text) => wildlifeAcresError(
                   totalAcres: _totalAcres.text,
                   wildlifeAcres: text,
@@ -242,6 +257,8 @@ class _PropertyFormState extends ConsumerState<_PropertyForm> {
                 rowLabel: 'Account number',
                 addLabel: 'Add account number',
                 removeTooltip: 'Remove account number',
+                validator: (text, earlier) =>
+                    accountNumberError(text, earlier: earlier),
               ),
               const SizedBox(height: 8),
               _rowsSection(
@@ -251,6 +268,8 @@ class _PropertyFormState extends ConsumerState<_PropertyForm> {
                 addLabel: 'Add owner',
                 removeTooltip: 'Remove owner',
                 capitalization: TextCapitalization.words,
+                validator: (text, earlier) =>
+                    ownerError(text, earlier: earlier),
               ),
             ],
           ),
@@ -265,14 +284,20 @@ class _PropertyFormState extends ConsumerState<_PropertyForm> {
     String? Function(String text)? validator,
     bool number = false,
     TextCapitalization capitalization = TextCapitalization.none,
+    GlobalKey<FormFieldState<String>>? fieldKey,
+    ValueChanged<String>? onChanged,
   }) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 16),
       child: TextFormField(
+        autovalidateMode: AutovalidateMode.onUserInteraction,
+        key: fieldKey,
         controller: controller,
+        onChanged: onChanged,
         decoration: InputDecoration(
           labelText: label,
           border: const OutlineInputBorder(),
+          errorMaxLines: 3,
         ),
         validator: validator == null ? null : (text) => validator(text ?? ''),
         keyboardType: number
@@ -290,6 +315,7 @@ class _PropertyFormState extends ConsumerState<_PropertyForm> {
     required String rowLabel,
     required String addLabel,
     required String removeTooltip,
+    required String? Function(String text, List<String> earlier) validator,
     TextCapitalization capitalization = TextCapitalization.none,
   }) {
     return Column(
@@ -305,12 +331,18 @@ class _PropertyFormState extends ConsumerState<_PropertyForm> {
               children: [
                 Expanded(
                   child: TextFormField(
+                    autovalidateMode: AutovalidateMode.onUserInteraction,
                     controller: row.controller,
                     decoration: InputDecoration(
                       labelText: rowLabel,
                       border: const OutlineInputBorder(),
+                      errorMaxLines: 3,
                     ),
                     textCapitalization: capitalization,
+                    // Rows below may now repeat this one, or no longer do.
+                    onChanged: (_) => setState(() {}),
+                    validator: (text) =>
+                        validator(text ?? '', rows.textsBefore(index)),
                   ),
                 ),
                 IconButton(

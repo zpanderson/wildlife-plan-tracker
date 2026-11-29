@@ -45,3 +45,42 @@ String formatPlanYears(int startYear, int? endYear) {
   if (endYear == startYear) return '$startYear';
   return '$startYear–$endYear';
 }
+
+/// [items] joined as in the shared labels, showing at most [max] names:
+/// "A", "A and B", "A, B and C", "A, B, C and 2 more" (no Oxford comma).
+String cappedList(List<String> items, {int max = 3}) {
+  if (items.length <= 1) return items.join();
+  if (items.length <= max) {
+    return '${items.sublist(0, items.length - 1).join(', ')} and '
+        '${items.last}';
+  }
+  return '${items.take(max).join(', ')} and ${items.length - max} more';
+}
+
+/// "Prepared by" as shown (S02-9, PLN-13, Q39). When [preparedByOwner], the
+/// property's [owners]: "Jane Doe (landowner)", "Jane Doe and John Doe
+/// (landowners)", "A, B, C and 1 more (landowners)", or "The landowner"
+/// with none. Otherwise the [preparer] text, or null when there is none.
+String? preparerLabel({
+  required bool preparedByOwner,
+  String? preparer,
+  List<String> owners = const [],
+}) {
+  if (!preparedByOwner) {
+    final text = preparer?.trim();
+    return text == null || text.isEmpty ? null : text;
+  }
+  final names = [
+    for (final owner in owners)
+      if (owner.trim().isNotEmpty) owner.trim(),
+  ];
+  return switch (names.length) {
+    0 => 'The landowner',
+    1 => '${names.single} (landowner)',
+    _ => '${cappedList(names)} (landowners)',
+  };
+}
+
+/// The helper under the label when no owners are listed (S02-9 AC2).
+const noOwnersHelper =
+    "Add the owners' names in Edit property to show them here.";

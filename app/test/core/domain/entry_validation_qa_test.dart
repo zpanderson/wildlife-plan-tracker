@@ -175,7 +175,11 @@ void main() {
 
     test('QA S01-11 AC8: cost in cents at the edges', () {
       expect(check(today, cost: '0').values!.costCents, 0);
-      expect(check(today, cost: '-0').values!.costCents, 0);
+      // S02-7: a sign isn't accepted, so "-0" gets the cost message.
+      expect(
+        check(today, cost: '-0')[EntryField.cost],
+        'Enter a cost of 0 or more',
+      );
       expect(check(today, cost: '0.01').values!.costCents, 1);
       expect(check(today, cost: '1.15').values!.costCents, 115);
       expect(check(today, cost: '1,250.5').values!.costCents, 125050);

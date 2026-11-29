@@ -114,7 +114,15 @@ class _ReviewStepState extends ConsumerState<ReviewStep> {
                   ? _notSet
                   : draft.targetSpecies.join(', '),
             ),
-            _Row('Prepared by', draft.preparer ?? _notSet),
+            _Row(
+              'Prepared by',
+              preparerLabel(
+                    preparedByOwner: draft.preparedByOwner,
+                    preparer: draft.preparer,
+                    owners: property.owners,
+                  ) ??
+                  _notSet,
+            ),
             _Row(
               'Plan document',
               widget.document?.fileName ?? 'No document attached',

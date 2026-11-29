@@ -13,6 +13,9 @@ const maxPerformedByLength = 100;
 /// practice description).
 const maxWhatWasDoneLength = 200;
 
+/// The longest "Notes" text, in characters (Q45).
+const maxNotesLength = 2000;
+
 /// "Date can't be in the future".
 const futureDateMessage = "Date can't be in the future";
 
@@ -39,6 +42,7 @@ enum EntryField {
   cost,
   performedBy,
   whatWasDone,
+  notes,
 }
 
 /// What the user entered on the "Log work" form. Number and text fields
@@ -177,19 +181,16 @@ String? entryCostError(String text) {
 
 /// The error for "Performed by", or null. Empty is valid.
 String? performedByError(String text) =>
-    text.trim().length > maxPerformedByLength
-    ? 'Use $maxPerformedByLength characters or fewer'
-    : null;
+    maxLengthError(text, maxPerformedByLength);
 
 /// The error for "What was done" (unplanned work), or null.
 String? whatWasDoneError(String text) {
-  final description = text.trim();
-  if (description.isEmpty) return 'Describe the work';
-  if (description.length > maxWhatWasDoneLength) {
-    return 'Use $maxWhatWasDoneLength characters or fewer';
-  }
-  return null;
+  if (text.trim().isEmpty) return 'Describe the work';
+  return maxLengthError(text, maxWhatWasDoneLength);
 }
+
+/// The error for "Notes", or null. Empty is valid.
+String? notesError(String text) => maxLengthError(text, maxNotesLength);
 
 /// The error for the unplanned "Unit": "Choose a unit" when an amount is
 /// entered without one, else null.
@@ -239,6 +240,7 @@ EntryValidation validateEntry(
   check(EntryField.hours, entryHoursError(input.hours));
   check(EntryField.cost, entryCostError(input.cost));
   check(EntryField.performedBy, performedByError(input.performedBy));
+  check(EntryField.notes, notesError(input.notes));
 
   if (errors.isNotEmpty) return EntryValidation._(errors, null);
   return EntryValidation._(

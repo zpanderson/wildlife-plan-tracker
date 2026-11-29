@@ -14,8 +14,10 @@ import '../../core/domain/frequency.dart';
 import '../../core/domain/number_input.dart';
 import '../../core/domain/practice_input.dart';
 import '../../core/domain/practice_unit.dart';
+import '../../core/domain/property_input.dart';
 import '../../core/domain/text_input.dart';
 import '../../core/domain/timing_window.dart';
+import '../forms/form_validation.dart';
 import '../links/learn_more.dart';
 
 /// The practice editor (S01-9 AC3–AC9): a new practice under [activity]
@@ -64,6 +66,7 @@ class PracticeEditorScreen extends ConsumerWidget {
       }
       return _PracticeForm(
         key: ValueKey(practice.id),
+        propertyId: propertyId,
         draftId: version.id,
         activity: practice.activity,
         existing: practice,
@@ -84,6 +87,7 @@ class PracticeEditorScreen extends ConsumerWidget {
       entry = catalog.requireValue.byKey(key);
     }
     return _PracticeForm(
+      propertyId: propertyId,
       draftId: version.id,
       activity: forActivity,
       catalogEntry: entry,
@@ -129,12 +133,14 @@ const _frequencyLabels = {
 class _PracticeForm extends ConsumerStatefulWidget {
   const _PracticeForm({
     super.key,
+    required this.propertyId,
     required this.draftId,
     required this.activity,
     this.existing,
     this.catalogEntry,
   });
 
+  final String propertyId;
   final String draftId;
   final Activity activity;
   final PlannedPractice? existing;
@@ -154,7 +160,6 @@ class _PracticeFormState extends ConsumerState<_PracticeForm> {
   late int _startMonth;
   late int _endMonth;
   late FrequencyKind _frequency;
-  var _submitted = false;
   var _saving = false;
 
   @override
@@ -194,8 +199,9 @@ class _PracticeFormState extends ConsumerState<_PracticeForm> {
 
   Future<void> _save() async {
     if (_saving) return;
-    setState(() => _submitted = true);
-    if (!_formKey.currentState!.validate()) return;
+    // Every error shows, and the first is brought into view (S02-7 AC7).
+    if (!await validateAndReveal(_formKey.currentState!)) return;
+    if (!mounted) return;
     setState(() => _saving = true);
     final existing = widget.existing;
     final fields = PracticeFields(
@@ -203,7 +209,7 @@ class _PracticeFormState extends ConsumerState<_PracticeForm> {
       description: _description.text.trim(),
       unit: _unit!,
       targetAmount: readPositiveNumber(_target.text).value,
-      location: trimToNull(_location.text),
+      location: trimToNull(collapseSpaces(_location.text)),
       catalogKey: existing == null
           ? widget.catalogEntry?.key
           : existing.catalogKey,
@@ -255,6 +261,15 @@ class _PracticeFormState extends ConsumerState<_PracticeForm> {
   Widget build(BuildContext context) {
     final existing = widget.existing;
     final unit = _unit;
+    final totalAcres = ref
+        .watch(propertyProvider(widget.propertyId))
+        .value
+        ?.totalAcres;
+    final targetWarning = acresOverTotalWarning(
+      _target.text,
+      inAcres: unit == PracticeUnit.acres,
+      totalAcres: totalAcres,
+    );
     final monthItems = [
       for (var month = 1; month <= 12; month++)
         DropdownMenuItem(value: month, child: Text(monthShortName(month))),
@@ -269,11 +284,10 @@ class _PracticeFormState extends ConsumerState<_PracticeForm> {
           ),
         ],
       ),
+      // Each field checks itself as the user types (S02-7 AC5); a
+      // form-level mode would check every field once any one changed.
       body: Form(
         key: _formKey,
-        autovalidateMode: _submitted
-            ? AutovalidateMode.onUserInteraction
-            : AutovalidateMode.disabled,
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(16),
           child: Column(
@@ -286,6 +300,7 @@ class _PracticeFormState extends ConsumerState<_PracticeForm> {
               const SizedBox(height: 16),
               _gap(
                 TextFormField(
+                  autovalidateMode: AutovalidateMode.onUserInteraction,
                   controller: _description,
                   decoration: _decoration('Description'),
                   validator: (text) => practiceDescriptionError(text ?? ''),
@@ -294,9 +309,16 @@ class _PracticeFormState extends ConsumerState<_PracticeForm> {
               ),
               _gap(
                 TextFormField(
+                  autovalidateMode: AutovalidateMode.onUserInteraction,
                   controller: _target,
-                  decoration: _decoration('Target amount')
-                      .copyWith(suffixText: unit?.label),
+                  decoration: _decoration('Target amount').copyWith(
+                    suffixText: unit?.label,
+                    helper: targetWarning == null
+                        ? null
+                        : FieldWarning(targetWarning),
+                  ),
+                  // The warning follows the amount as it is typed (AC9).
+                  onChanged: (_) => setState(() {}),
                   validator: (text) => targetAmountError(text ?? ''),
                   keyboardType: const TextInputType.numberWithOptions(
                     decimal: true,
@@ -305,7 +327,9 @@ class _PracticeFormState extends ConsumerState<_PracticeForm> {
               ),
               _gap(
                 DropdownButtonFormField<PracticeUnit>(
+                  autovalidateMode: AutovalidateMode.onUserInteraction,
                   initialValue: unit,
+                  isExpanded: true,
                   decoration: _decoration('Unit'),
                   items: [
                     for (final value in PracticeUnit.values)
@@ -317,8 +341,10 @@ class _PracticeFormState extends ConsumerState<_PracticeForm> {
               ),
               _gap(
                 TextFormField(
+                  autovalidateMode: AutovalidateMode.onUserInteraction,
                   controller: _location,
                   decoration: _decoration('Area or location'),
+                  validator: (text) => locationError(text ?? ''),
                   textCapitalization: TextCapitalization.sentences,
                 ),
               ),
@@ -326,7 +352,9 @@ class _PracticeFormState extends ConsumerState<_PracticeForm> {
                 children: [
                   Expanded(
                     child: DropdownButtonFormField<int>(
+                      autovalidateMode: AutovalidateMode.onUserInteraction,
                       initialValue: _startMonth,
+                      isExpanded: true,
                       decoration: _decoration('Window starts'),
                       items: monthItems,
                       onChanged: (value) =>
@@ -336,7 +364,9 @@ class _PracticeFormState extends ConsumerState<_PracticeForm> {
                   const SizedBox(width: 16),
                   Expanded(
                     child: DropdownButtonFormField<int>(
+                      autovalidateMode: AutovalidateMode.onUserInteraction,
                       initialValue: _endMonth,
+                      isExpanded: true,
                       decoration: _decoration('Window ends'),
                       items: monthItems,
                       onChanged: (value) =>
@@ -354,7 +384,11 @@ class _PracticeFormState extends ConsumerState<_PracticeForm> {
               ),
               _gap(
                 DropdownButtonFormField<FrequencyKind>(
+                  autovalidateMode: AutovalidateMode.onUserInteraction,
                   initialValue: _frequency,
+                  // Long labels ("Set number of times") wrap to the width
+                  // instead of overflowing on narrow screens or large text.
+                  isExpanded: true,
                   decoration: _decoration('Frequency'),
                   items: [
                     for (final MapEntry(:key, :value)
@@ -368,6 +402,7 @@ class _PracticeFormState extends ConsumerState<_PracticeForm> {
               if (_frequency == FrequencyKind.times)
                 _gap(
                   TextFormField(
+                    autovalidateMode: AutovalidateMode.onUserInteraction,
                     controller: _times,
                     decoration: _decoration('Times a year'),
                     validator: (text) => timesAYearError(text ?? ''),
@@ -398,8 +433,11 @@ class _PracticeFormState extends ConsumerState<_PracticeForm> {
     );
   }
 
-  static InputDecoration _decoration(String label) =>
-      InputDecoration(labelText: label, border: const OutlineInputBorder());
+  static InputDecoration _decoration(String label) => InputDecoration(
+    labelText: label,
+    border: const OutlineInputBorder(),
+    errorMaxLines: 3,
+  );
 
   static Widget _gap(Widget child) =>
       Padding(padding: const EdgeInsets.only(bottom: 16), child: child);

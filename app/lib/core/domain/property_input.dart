@@ -4,16 +4,58 @@ library;
 
 import 'formatting.dart';
 import 'number_input.dart';
+import 'text_input.dart';
 
 /// The longest property name allowed, in characters.
 const maxPropertyNameLength = 100;
 
+/// The longest appraisal account number allowed, in characters (Q45).
+const maxAccountNumberLength = 30;
+
+/// The longest owner name allowed, in characters (Q45).
+const maxOwnerLength = 100;
+
 /// The error text for a property name, or null when it is valid.
 String? propertyNameError(String text) {
-  final name = text.trim();
-  if (name.isEmpty) return 'Enter a name';
-  if (name.length > maxPropertyNameLength) {
-    return 'Use $maxPropertyNameLength characters or fewer';
+  if (text.trim().isEmpty) return 'Enter a name';
+  return maxLengthError(text, maxPropertyNameLength);
+}
+
+/// Letters, digits, spaces, hyphens, periods and slashes (Q44).
+final _accountNumberPattern = RegExp(r'^[A-Za-z0-9 ./-]+$');
+
+/// An account number as saved: trimmed, with inner spaces collapsed.
+String cleanAccountNumber(String text) => collapseSpaces(text);
+
+/// The key that makes two account numbers the same: no spaces, any case.
+String _accountNumberKey(String text) =>
+    text.replaceAll(RegExp(r'\s'), '').toLowerCase();
+
+/// The error text for an account number row, or null when it is valid or
+/// blank (blank rows are dropped). [earlier] are the rows above it.
+String? accountNumberError(String text, {List<String> earlier = const []}) {
+  if (text.trim().isEmpty) return null;
+  final tooLong = maxLengthError(text, maxAccountNumberLength);
+  if (tooLong != null) return tooLong;
+  if (!_accountNumberPattern.hasMatch(text.trim())) {
+    return 'Use only letters, numbers, spaces, hyphens, periods and slashes';
+  }
+  final key = _accountNumberKey(text);
+  if (earlier.any((other) => _accountNumberKey(other) == key)) {
+    return 'This account number is already listed';
+  }
+  return null;
+}
+
+/// The error text for an owner row, or null when it is valid or blank
+/// (blank rows are dropped). [earlier] are the rows above it.
+String? ownerError(String text, {List<String> earlier = const []}) {
+  if (text.trim().isEmpty) return null;
+  final tooLong = maxLengthError(text, maxOwnerLength);
+  if (tooLong != null) return tooLong;
+  final key = collapseSpaces(text).toLowerCase();
+  if (earlier.any((other) => collapseSpaces(other).toLowerCase() == key)) {
+    return 'This owner is already listed';
   }
   return null;
 }
@@ -40,6 +82,22 @@ String? wildlifeAcresError({
     return "Wildlife acres can't be more than total acres";
   }
   return null;
+}
+
+/// The warning under a target amount or entry amount in acres that is more
+/// than the property's [totalAcres] (S02-7 AC9): "More than this property's
+/// 1,250 total acres". Null when the amount isn't valid, isn't in acres, or
+/// the property has no total. A warning never blocks saving.
+String? acresOverTotalWarning(
+  String amountText, {
+  required bool inAcres,
+  required double? totalAcres,
+}) {
+  final amount = readPositiveNumber(amountText).value;
+  if (!inAcres || totalAcres == null || amount == null) return null;
+  return amount > totalAcres
+      ? "More than this property's ${formatNumber(totalAcres)} total acres"
+      : null;
 }
 
 /// The county as shown in lists: "Llano" and "Llano County" both show as

@@ -13,8 +13,26 @@ const maxPlanEndYear = 2100;
 /// The latest plan start year accepted on [today]: next year (Q14).
 int maxPlanStartYear(DateTime today) => today.year + 1;
 
-/// [text] as a whole number, or null.
-int? _readYear(String text) => int.tryParse(text.trim());
+/// The longest target species name, in characters (Q45).
+const maxSpeciesNameLength = 100;
+
+/// The most target species a plan may list (Q45).
+const maxSpeciesCount = 20;
+
+/// The longest "Prepared by" text, in characters (Q45).
+const maxPreparerLength = 100;
+
+/// Exactly 4 ASCII digits: "+2026", "02026", "0x7EA", "2026.0" and
+/// full-width digits don't match (S02-7 AC3, Q14).
+final _yearPattern = RegExp(r'^[0-9]{4}$');
+
+/// [text] (trimmed) as a year, or null unless it is exactly 4 digits.
+int? readYear(String text) {
+  final trimmed = text.trim();
+  return _yearPattern.hasMatch(trimmed) ? int.parse(trimmed) : null;
+}
+
+int? _readYear(String text) => readYear(text);
 
 /// The error text for the plan's start year on [today], or null when it is
 /// valid.
@@ -42,6 +60,37 @@ String? planEndYearError(String text, {required int? startYear}) {
   }
   return null;
 }
+
+/// The target species typed as a comma-separated list, trimmed, without
+/// blanks, and without repeats (ignoring case), keeping the first (S02-7
+/// AC4): "Deer, deer, Quail" gives ["Deer", "Quail"].
+List<String> cleanSpecies(String text) {
+  final seen = <String>{};
+  return [
+    for (final name in splitCommaList(text))
+      if (seen.add(name.toLowerCase())) name,
+  ];
+}
+
+/// The error text for "Target species", or null: each name at most
+/// [maxSpeciesNameLength] characters, and at most [maxSpeciesCount] names
+/// after repeats are dropped.
+String? targetSpeciesError(String text) {
+  final names = cleanSpecies(text);
+  for (final name in names) {
+    if (characterCount(name) > maxSpeciesNameLength) {
+      return 'Keep each species name to $maxSpeciesNameLength characters or '
+          'fewer';
+    }
+  }
+  if (names.length > maxSpeciesCount) {
+    return 'List $maxSpeciesCount species or fewer';
+  }
+  return null;
+}
+
+/// The error text for "Prepared by", or null. Empty is valid.
+String? preparerError(String text) => maxLengthError(text, maxPreparerLength);
 
 /// The wizard's message when ticked activities have no practice (S01-9
 /// AC11), with [missing] in enum order: "Add at least one practice under

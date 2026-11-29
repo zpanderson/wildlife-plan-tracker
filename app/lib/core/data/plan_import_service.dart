@@ -40,6 +40,7 @@ final class PropertyStepValues {
     this.endYear,
     this.targetSpecies = const [],
     this.preparer,
+    this.preparedByOwner = false,
   });
 
   final String? county;
@@ -57,7 +58,12 @@ final class PropertyStepValues {
   /// Null for an ongoing plan.
   final int? endYear;
   final List<String> targetSpecies;
+
+  /// Ignored (stored as null) when [preparedByOwner].
   final String? preparer;
+
+  /// "I prepared this plan myself" (S02-9).
+  final bool preparedByOwner;
 }
 
 /// The writes of the guided import (IMP-2): each step's data and the next
@@ -182,7 +188,8 @@ class PlanImportService {
             startYear: Value(values.startYear),
             endYear: Value(values.endYear),
             targetSpecies: Value(values.targetSpecies),
-            preparer: Value(values.preparer),
+            preparer: Value(values.preparedByOwner ? null : values.preparer),
+            preparedByOwner: Value(values.preparedByOwner),
             importStep: const Value(3),
           ),
         );

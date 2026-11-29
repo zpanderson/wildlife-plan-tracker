@@ -546,8 +546,17 @@ void main() {
         await app.pump(tester);
         await tapText(tester, 'Continue');
 
-        final species = [for (var i = 1; i <= 40; i++) 'Species number $i'];
-        final preparer = 'Texas Parks and Wildlife biologist ' * 10;
+        // S02-7 limits species to 20 names of up to 100 characters, and the
+        // preparer to 100 characters: the longest values still allowed.
+        final species = [
+          for (var i = 1; i <= 20; i++)
+            'Species number $i ${'x' * 100}'.substring(0, 100),
+        ];
+        final preparer = ('Texas Parks and Wildlife biologist ' * 3).substring(
+          0,
+          100,
+        );
+        expect(preparer.trim().length, 100);
         await tester.enterText(field('Plan start year'), '2026');
         await tester.enterText(field('Target species'), species.join(', '));
         await tester.enterText(field('Prepared by'), preparer);
