@@ -198,7 +198,7 @@ The spotlight figure the app reports, averaged over the season's runs:
 
 ## Satellite map and pins
 
-The map uses Google Maps' satellite view, which has imagery similar to Google Earth's. Google Earth itself can't be embedded in an Android app. Everything on the map can be exported as KML and opened in Google Earth.
+The map shows aerial imagery from the USGS National Map through the open-source flutter\_map package. The imagery is public domain and needs no account, API key or billing. The imagery source is one setting, so another provider can be swapped in later.
 
 | ID | Requirement | Release |
 | --- | --- | --- |
@@ -209,14 +209,13 @@ The map uses Google Maps' satellite view, which has imagery similar to Google Ea
 | MAP-5 | A log entry can point to a map feature, e.g. "Filled feeder 3". | MVP |
 | MAP-6 | The user can draw the property boundary, and the app shows its computed acreage. | MVP |
 | MAP-7 | A boundary or features can be imported from KML, KMZ or GeoJSON. | Next |
-| MAP-8 | All features can be exported as KML or KMZ for Google Earth. | Next |
 | MAP-9 | Features can be shown or hidden by activity, by feature type and by year (features with work logged that year). Filters are remembered per property. | MVP |
 | MAP-10 | Without signal, points can still be added by GPS, and recently viewed map tiles stay cached. | MVP |
 | MAP-11 | Satellite imagery for a property can be downloaded for use with no signal. | Later |
 | MAP-12 | A boundary can be imported from a shapefile. | Later |
 | MAP-13 | Areas and lines are coloured by their activity, and points show their type's icon in the activity colour, with a legend. | MVP |
 
-Google's SDK does not offer offline map downloads, so MAP-11 would need a second imagery source with licensing that allows offline use.
+Because the USGS imagery is public domain, MAP-11 can download the tiles covering a property for use without signal.
 
 ## Photos and documents
 
@@ -254,7 +253,6 @@ Wildlife Plan Tracker/
     Documents/             receipts, letters, contracts
     Reports/               2026 Annual Report.pdf
     Activity Log           Google Sheet, one tab per year + Census + Harvest
-    Map.kml                all pins, lines and areas
 ```
 
 | ID | Requirement | Release |
@@ -266,7 +264,7 @@ Wildlife Plan Tracker/
 | SYN-5 | Sync runs when the app opens, shortly after each change, and every 15 minutes in the background when online. | MVP |
 | SYN-6 | A sync status shows the last sync time, items waiting to upload and any errors. | MVP |
 | SYN-7 | The app keeps photos, plan documents and reports in readable, well-named folders in Drive. | MVP |
-| SYN-8 | The app keeps an Activity Log Google Sheet and Map.kml up to date. They are rebuilt from app data, so edits made directly to them are not read back. | Next |
+| SYN-8 | The app keeps an Activity Log Google Sheet up to date. They are rebuilt from app data, so edits made directly to them are not read back. | Next |
 | SYN-9 | Sharing a property shares its Drive folder with the invited account, and their app syncs from it. | Next |
 | SYN-10 | In local-only mode no Google account is needed. The user can export a full backup (zip) and restore it on another phone. | MVP |
 | SYN-11 | A local-only property can be moved to Drive sync later without losing data. | MVP |
@@ -319,7 +317,7 @@ The app must be usable in the field: offline, outdoors, one-handed. It must neve
 
 | ID | Requirement | Release |
 | --- | --- | --- |
-| NFR-1 | Runs on Android 7.0 (API 24) and later, the minimum the Google Maps plugin supports. | MVP |
+| NFR-1 | Runs on Android 7.0 (API 24) and later. | MVP |
 | NFR-2 | Everything works offline except AI import, uncached map imagery, the directory refresh and sync itself. | MVP |
 | NFR-3 | On a mid-range phone: cold start under 2 s, saving an entry under 300 ms, home screen under 1 s with 5 years of data (about 5,000 entries). | MVP |
 | NFR-4 | Nothing is lost if the app is killed or the phone restarts mid-sync. Local writes are transactional and uploads resume where they stopped. | MVP |
@@ -338,7 +336,7 @@ The app must be usable in the field: offline, outdoors, one-handed. It must neve
 
 Recommendation: Flutter (Dart) with a local SQLite database, and a sync engine that treats Google Drive as one replaceable backend. Flutter gives one codebase for Android now and iOS or web later. It also has mature camera, maps and PDF packages.
 
-Architecture (diagram in the doc): on the phone, Screens (Flutter) -> Domain services (progress and 3-of-7, schedule and reminders, import validation, report builder) -> Local database (Drift/SQLite, photo cache) <-> Sync engine (change files, merge, upload queue). Outside: Google Maps SDK (satellite tiles, used by screens), Claude API (AI plan import, later release), Google Drive folder (the shared hub: _app/ change files plus readable Sheet, photos, PDFs), and phones of shared members syncing through the same Drive folder. Only the sync engine talks to Drive.
+Architecture (diagram in the doc): on the phone, Screens (Flutter) -> Domain services (progress and 3-of-7, schedule and reminders, import validation, report builder) -> Local database (Drift/SQLite, photo cache) <-> Sync engine (change files, merge, upload queue). Outside: USGS aerial imagery (map tiles via flutter_map, used by screens), Claude API (AI plan import, later release), Google Drive folder (the shared hub: _app/ change files plus readable Sheet, photos, PDFs), and phones of shared members syncing through the same Drive folder. Only the sync engine talks to Drive.
 
 Every screen reads and writes the local database. Only the sync engine talks to Drive, so swapping Drive for Firebase changes one component.
 
@@ -346,7 +344,7 @@ Every screen reads and writes the local database. Only the sync engine talks to 
 | --- | --- | --- |
 | App framework | Flutter (Dart), Riverpod for state | One codebase across platforms; Riverpod keeps logic testable |
 | Local database | Drift (SQLite) | Typed queries, schema migrations, live-updating screens |
-| Maps | google\_maps\_flutter | Satellite and hybrid views, markers, lines and areas; Android, iOS and web |
+| Maps | flutter\_map + latlong2 | Public-domain USGS aerial imagery with no API key or billing; points, lines and areas; testable without a phone |
 | Sign-in, Drive, Sheets | google\_sign\_in + googleapis (Drive v3, Sheets v4) | Google's own APIs, called through one sync-backend interface |
 | Background sync | workmanager (Android WorkManager) | Survives app kills; respects battery limits |
 | Reminders | flutter\_local\_notifications | Scheduled on the device, work offline |
@@ -422,7 +420,7 @@ The biggest risk is Drive sharing across accounts, and the spike in phase 0 sett
 | AI misreads an unusual plan (once AI import ships) | Wrong targets lead to wrong progress | Mandatory review, page references and confidence flags. Test on real plans. Manual entry as a fallback. |
 | Catalog, forms or standards go out of date | Misleading guidance | Catalog kept as data with a source and date. Check against TPWD yearly. "Not tax or legal advice" notice. |
 | An unverified Google sign-in app shows a warning screen and has a user cap. In "Testing" status, sign-ins also expire weekly. | Friction for you and your spouse | Set the app's Google sign-in setup to "In production" for personal use. Verify before the Play Store release. |
-| Google Maps needs an API key with billing turned on, and pricing could change | Unexpected cost | Confirm current mobile map pricing before release. Keep the map behind an interface. |
+| The USGS imagery service changes, slows down or lacks detail in places | Blank or blurry imagery on the map | The tile source is one setting, so another provider can be swapped in. Recently viewed tiles stay cached. |
 | File-based sync corrupts or loses data | Lost work | Append-only change files per device, field-level merge, merge tests, and Drive's own file version history. |
 | An Anthropic API key inside an APK can be extracted | Someone else spends on your key | AI import waits for the proxy, which holds the key, so no key ever ships in the app. |
 
@@ -433,7 +431,7 @@ The biggest risk is Drive sharing across accounts, and the spike in phase 0 sett
 - [ ] Should unplanned work count toward 3-of-7, or only be flagged?
 - [ ] Should edits made directly in the Activity Log Sheet flow back into the app, or is one-way enough?
 - [ ] Will you track expenses for your own records? If so, the expenses section moves up to MVP.
-- [ ] Which Google account owns the Google Cloud project (sign-in, Drive and Maps API key)?
+- [ ] Which Google account owns the Google Cloud project (sign-in and Drive)?
 - [ ] What should the app be called?
 
 **Assumptions**
@@ -456,4 +454,3 @@ Only the pub.dev page was opened. The rest come from web search results that cou
 - [34 TAC §9.2001 (Wildlife Management Use regulations)](https://regulations.justia.com/states/texas/title-34/part-1/chapter-9/subchapter-g/section-9-2001)
 - [Google: Choose Google Drive API scopes](https://developers.google.com/workspace/drive/api/guides/api-specific-auth)
 - [Google: Picker for desktop and mobile apps](https://developers.google.com/workspace/drive/picker/guides/desktop-mobile-picker)
-- [pub.dev: google\_maps\_flutter](https://pub.dev/packages/google_maps_flutter)
