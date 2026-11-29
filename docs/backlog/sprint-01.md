@@ -124,7 +124,7 @@ Plumbing story.
 
 **QA (2026-11-29)**
 
-- Done. AC1–AC8, AC10 and AC11 pass. AC9 is `Needs GitHub`: the main session checks the CI run and the `app-debug-apk` artifact, and if that run fails the story reopens. No defects. QA tests: `app/test/app_qa_test.dart`. Details and observations are in `docs/qa/sprint-01-report.md`.
+- Done. AC1–AC8, AC10 and AC11 pass. AC9 passed: the main session confirmed CI run 46202626879 succeeded and uploaded `app-debug-apk`. No defects. QA tests: `app/test/app_qa_test.dart`. Details and observations are in `docs/qa/sprint-01-report.md`.
 
 ---
 
