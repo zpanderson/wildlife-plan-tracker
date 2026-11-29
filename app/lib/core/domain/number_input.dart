@@ -2,8 +2,21 @@
 /// amounts, hours and cost (S01-11).
 ///
 /// Surrounding spaces are trimmed and commas are ignored, so "1,250.5" reads
-/// as 1250.5.
+/// as 1250.5. Each field has a maximum ([maxQuantity], [maxHours],
+/// [maxCostDollars]), which also keeps values finite (D01-3).
 library;
+
+import 'formatting.dart';
+
+/// The largest acreage, target amount or logged amount accepted (D01-3).
+/// It keeps every value finite and shown with its exact digits.
+const maxQuantity = 10000000.0;
+
+/// The largest "Hours worked" accepted on one entry (D01-3).
+const maxHours = 10000.0;
+
+/// The largest cost accepted on one entry, in dollars (D01-3).
+const maxCostDollars = 10000000.0;
 
 final _decimalPattern = RegExp(r'^[+-]?(\d+(\.\d*)?|\.\d+)$');
 
@@ -11,6 +24,8 @@ final _decimalPattern = RegExp(r'^[+-]?(\d+(\.\d*)?|\.\d+)$');
 final class DecimalNumber {
   const DecimalNumber(this.value, this.decimalPlaces);
 
+  /// The number. It is infinite when the text has too many digits for a
+  /// double (about 309 or more); callers check it against a maximum.
   final double value;
 
   /// Digits after the decimal point, ignoring trailing zeros: "12.50" has 1.
@@ -40,6 +55,10 @@ enum PositiveNumberError {
 
   /// More decimal places than allowed.
   tooManyDecimals,
+
+  /// Above the field's maximum, or too long to read as a finite number
+  /// (D01-3).
+  tooLarge,
 }
 
 /// The result of reading a positive number: a [value], nothing (an empty
@@ -57,11 +76,13 @@ final class PositiveNumberInput {
   bool get isEmpty => value == null && error == null;
 }
 
-/// Reads [text] as a number greater than 0 with at most [maxDecimalPlaces]
-/// decimal places. Empty text is valid and has no value.
+/// Reads [text] as a number greater than 0 and at most [max], with at most
+/// [maxDecimalPlaces] decimal places. Empty text is valid and has no value.
+/// A number too long to be finite is [PositiveNumberError.tooLarge].
 PositiveNumberInput readPositiveNumber(
   String text, {
   int maxDecimalPlaces = 2,
+  double max = maxQuantity,
 }) {
   if (text.replaceAll(',', '').trim().isEmpty) {
     return const PositiveNumberInput._(null, null);
@@ -69,6 +90,9 @@ PositiveNumberInput readPositiveNumber(
   final number = readDecimal(text);
   if (number == null || number.value <= 0) {
     return const PositiveNumberInput._(null, PositiveNumberError.notPositive);
+  }
+  if (!isWithinMax(number.value, max)) {
+    return const PositiveNumberInput._(null, PositiveNumberError.tooLarge);
   }
   if (number.decimalPlaces > maxDecimalPlaces) {
     return const PositiveNumberInput._(
@@ -79,17 +103,25 @@ PositiveNumberInput readPositiveNumber(
   return PositiveNumberInput._(number.value, null);
 }
 
+/// Whether [value] is finite and at most [max].
+bool isWithinMax(double value, double max) => value.isFinite && value <= max;
+
 /// "Use at most 2 decimal places".
 const tooManyDecimalsMessage = 'Use at most 2 decimal places';
 
+/// The message for a number over [max]: "Use 10,000,000 or less" (D01-3).
+String tooLargeMessage(double max) => 'Use ${formatNumber(max)} or less';
+
 /// The error text for a positive number field, or null when [text] is valid
 /// (or empty). [notPositiveMessage] is the field's own wording, e.g. "Enter
-/// a number greater than 0".
+/// a number greater than 0"; numbers over [max] get [tooLargeMessage].
 String? positiveNumberError(
   String text, {
   required String notPositiveMessage,
-}) => switch (readPositiveNumber(text).error) {
+  double max = maxQuantity,
+}) => switch (readPositiveNumber(text, max: max).error) {
   null => null,
   PositiveNumberError.notPositive => notPositiveMessage,
   PositiveNumberError.tooManyDecimals => tooManyDecimalsMessage,
+  PositiveNumberError.tooLarge => tooLargeMessage(max),
 };

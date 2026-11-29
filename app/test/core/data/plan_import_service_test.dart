@@ -225,6 +225,49 @@ void main() {
     },
   );
 
+  group('D01-4: removing the last ticked activity', () {
+    for (final step in [4, 5]) {
+      test(
+        'D01-4: from saved step $step, the saved step goes back to 3',
+        () async {
+          final draft = (await service.openDraft(property.id))!;
+          await service.saveActivitiesStep(draft.id, {Activity.habitatControl});
+          await data.plans.addPractice(
+            draft.id,
+            practice(Activity.habitatControl),
+          );
+          if (step == 5) await service.completePracticesStep(draft.id);
+          expect((await data.plans.getVersion(draft.id))!.importStep, step);
+
+          await service.removeActivity(draft.id, Activity.habitatControl);
+
+          final saved = (await data.plans.getVersion(draft.id))!;
+          expect(saved.activities, isEmpty);
+          expect(saved.importStep, 3);
+          expect(await data.plans.getPractices(draft.id), isEmpty);
+        },
+      );
+    }
+
+    test('D01-4: removing an activity while others remain keeps the saved '
+        'step', () async {
+      final draft = (await service.openDraft(property.id))!;
+      await service.saveActivitiesStep(draft.id, {
+        Activity.habitatControl,
+        Activity.census,
+      });
+      await data.plans.addPractice(draft.id, practice(Activity.habitatControl));
+      await data.plans.addPractice(draft.id, practice(Activity.census));
+      await service.completePracticesStep(draft.id);
+
+      await service.removeActivity(draft.id, Activity.habitatControl);
+
+      final saved = (await data.plans.getVersion(draft.id))!;
+      expect(saved.activities, [Activity.census]);
+      expect(saved.importStep, 5);
+    });
+  });
+
   test('saving activities also drops practices of unticked ones', () async {
     final draft = (await service.openDraft(property.id))!;
     await data.plans.addPractice(draft.id, practice(Activity.erosionControl));

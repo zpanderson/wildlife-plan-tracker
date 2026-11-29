@@ -589,6 +589,49 @@ void main() {
     );
   });
 
+  testWidgets(
+    'D01-4: after the last ticked activity is removed, Continue resumes at '
+    'step 3',
+    (tester) async {
+      final (app, property, draft) = await appWithDraft(
+        step: 5,
+        activities: [Activity.habitatControl],
+      );
+      await app.plans.addPractice(draft.id, burn());
+      await openWizard(app, tester);
+      expect(find.text('Step 5 of 5: Review'), findsOneWidget);
+      await tapVisible(tester, find.widgetWithText(TextButton, 'Back'));
+      await tapVisible(tester, find.widgetWithText(TextButton, 'Back'));
+      expect(find.text('Step 3 of 5: Activities'), findsOneWidget);
+
+      await tapVisible(
+        tester,
+        find.widgetWithText(CheckboxListTile, 'Habitat control'),
+      );
+      await tester.tap(find.text('Remove'));
+      await tester.pumpAndSettle();
+      final saved = (await app.draftOf(property.id))!;
+      expect(saved.activities, isEmpty);
+      expect(saved.importStep, 3);
+
+      await tester.tap(find.byTooltip('Close'));
+      await tester.pumpAndSettle();
+      expect(find.text('Plan import in progress'), findsOneWidget);
+      expect(find.text('Step 3 of 5'), findsOneWidget);
+
+      await tapVisible(tester, find.text('Continue'));
+      expect(find.text('Step 3 of 5: Activities'), findsOneWidget);
+      expect(
+        tester
+            .widget<CheckboxListTile>(
+              find.widgetWithText(CheckboxListTile, 'Habitat control'),
+            )
+            .value,
+        isFalse,
+      );
+    },
+  );
+
   group('Step 5: Review and save', () {
     Future<(TestApp, Property, PlanVersion)> appAtReview({
       PlanVersionsCompanion changes = const PlanVersionsCompanion(),

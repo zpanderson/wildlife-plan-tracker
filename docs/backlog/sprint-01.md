@@ -1009,7 +1009,7 @@ Step 5: Review and save
 
 ### S01-10 Home dashboard: 3-of-7, warnings and practice progress
 
-Status: Todo
+Status: Ready for QA
 Traces: LOG-5, LOG-6, LOG-7, LOG-8 (year selector), PLN-11 (shown separately), PLN-12 (home warning), USR-2, NFR-5
 
 As a landowner, I want to see at a glance which activities are met this year and
@@ -1074,11 +1074,54 @@ how far along each practice is, so that I know what still needs doing.
 - Query only the selected year's entries (the S01-6 index) so Home stays fast with 5 years of data (NFR-3).
 - Practice rows are not tappable this sprint (no practice detail yet).
 
+**Handoff (developer, 2026-11-29)**
+
+- Files:
+  - Domain (pure Dart): `app/lib/core/domain/dashboard.dart`. `PropertyPlans` holds the saved versions and their practices. `forYear(year, today)` returns the `YearPlan` (version plus the practices that apply), or null. `buildYearDashboard` returns a `YearDashboard`: practice progress, `ThreeOfSeven`, unplanned groups, covered activities and practice groups. It also has `groupByActivity`, `progressBarValue` and `noPlanInEffectMessage`. `EntryInfo` gained optional `description` and `createdAt`, with the mapper updated, for S01-11's list.
+  - Data:
+    - `PlanRepository.watchSavedPractices` / `getSavedPractices`: the practices of every saved (non-draft) version, joined to `plan_versions`.
+    - `app/lib/core/data/watch_providers.dart`: `PropertyYear`, `savedPracticesProvider`, `entriesForYearProvider` (only `watchForYear`, so only the selected year is queried, NFR-3) and `completionsForYearProvider`.
+  - `app/lib/features/plan/year_providers.dart`:
+    - `selectedYearProvider` is a `Notifier`, in memory only, so it is the current year again after a restart.
+    - `selectableYearsProvider`, `shownYearProvider`, `propertyPlansProvider`, `hasActivePlanProvider` and `yearDashboardProvider`.
+    - `localToday(clock)` gives today's local date from `clockProvider`.
+  - `app/lib/features/plan/`:
+    - `year_button.dart`: a `PopupMenuButton` with tooltip "Year".
+    - `notice_banner.dart`: `CoverageBanner` now uses it, with the same icons, colors and text.
+    - `status_pill.dart`: the chips.
+  - `app/lib/features/home/`:
+    - New: `plan_dashboard.dart`, `three_of_seven_card.dart` and `practice_row.dart`.
+    - `home_screen.dart` shows the year button, the dashboard and S01-11's "Log work" button once the property has an active plan.
+    - `plan_status_card.dart` no longer has the "Wildlife management plan" placeholder.
+- Decisions:
+  - AC10: a year has a plan only when `versionForYear` finds a version and that version's `appliesInYear` is true. Otherwise Home shows "No plan in effect for 2026." in a card, with no 3-of-7 card, no practices and no unplanned section. The year button still offers the plan's years, so 2024 shows that year's dashboard.
+  - Year button:
+    - The menu runs from the current year back to the earliest start year of any saved version.
+    - If the selected year isn't offered for the current property (after switching to a property with a later plan), Home and Entries show the current year. The selection is kept for switching back.
+  - "Today" is the clock in local time, read each time the dashboard rebuilds. Known limitation: an app left open across New Year keeps the old default year until it restarts.
+  - Coverage banner (AC4): it counts the activities of the practices that apply in the shown year (S01-5 notes) and sits above the card. The on-track warning (AC5) is an error-colored banner with a clock icon, directly under the card.
+  - Progress bar (QA observations 8 and 9):
+    - `progressBarValue` is full when the practice is Done, and otherwise the fraction kept between 0 and 1. A 60.004 target with 60 logged shows a full bar with "60 of 60 acres", and a negative total never draws a negative bar.
+    - Labels are S01-4's `progressLabel`, unchanged. The wizard limits targets to 2 decimals, so odd targets can only come from outside the app's forms. A 0.001 target still shows "0 of 0 acres" as Done in that case.
+  - Practice rows also show the location under the description when it is set, as S01-9's lists do, so two "Brush management" rows can be told apart.
+  - "Mark done" and "Undo" write through `CompletionRepository` for the selected year only.
+  - Home and Entries each wrap their Scaffold in its own `ScaffoldMessenger`, so "Entry saved" lifts the "Log work" button instead of covering it. Side effect: a snackbar sent through the app's root messenger, such as S01-9's "Plan saved as version 1", still shows in the shell above the navigation bar. It briefly overlaps the "Log work" button. This is cosmetic, and I left S01-9 unchanged.
+  - The progress bar has a semantics label ("<practice> progress") but no `semanticsValue`. Flutter 3.50 asserts that the value is numeric, and the "40 of 60 acres" text sits beside the bar.
+- Tests: 33 in all.
+  - 15 unit tests in `app/test/core/domain/dashboard_test.dart` (14 named S01-10, plus one for `groupByActivity`).
+  - 1 data test in `app/test/core/data/log_work_data_test.dart` (saved practices).
+  - 17 widget tests in `app/test/features/home/dashboard_test.dart`: AC1 ×2, AC2, AC3, AC4 ×3, AC5 ×2, AC6–AC11, and AC12 in the light and the dark theme.
+  - Mutation checks: dropping the `appliesInYear` check fails both AC10 tests, and shrinking the year button below 48 dp fails both AC12 tests.
+- Shared test setup (QA, please note):
+  - `app/test/support/home_helpers.dart` has `appWithPlan`, `useTallScreen` (540 × 2400, so the whole dashboard is built), `chooseYear` and finders for dashboard rows.
+  - `TestApp` gained `entries`, `completions`, `addPlan` and `logWork`, plus a top-level `practiceFields`.
+- Verify: from `app/`, run `flutter test test/features/home test/core/domain/dashboard_test.dart`.
+
 ---
 
 ### S01-11 Log work: quick add and the year's entry list
 
-Status: Todo
+Status: Ready for QA
 Traces: LOG-1 (without GPS), LOG-2 (subset: date or date range, activity, practice, amount, hours, cost, performed by as free text, notes), LOG-3, LOG-8 (back-fill and late flag), PLN-9, PLN-11, NFR-2
 
 As a landowner, I want to log a piece of work in a few taps, also for last year,
@@ -1175,6 +1218,104 @@ End to end
 - Copy the practice's unit onto the entry when saving (LOG-3); for unplanned work, the chosen unit.
 - "Performed by" is free text this sprint (members are a Next release item). Max 100 characters ("Use 100 characters or fewer").
 - Recent practices: query the newest entry per `practiceKey` for the property, then keep those that apply in the selected year.
+
+**Handoff (developer, 2026-11-29)**
+
+- Files:
+  - Domain (pure Dart):
+    - `app/lib/core/domain/entry_validation.dart`: `validateEntry` with per-field errors and the values to save, plus the field validators and messages.
+    - `entry_list.dart`: `entryRows` for the Entries tab and `recentPractices`.
+    - `formatting.dart` gained `formatDate`, `formatDateRange` and `formatAmount`.
+  - Data: `LogEntryRepository.watchRecentPracticeKeys` / `getRecentPracticeKeys` group by `practice_key` and order by the newest `created_at`, with unplanned and deleted entries left out. `recentPracticeKeysProvider` wraps them. `app/lib/features/plan/year_providers.dart` has `yearPlanProvider` and `entryRowsProvider`.
+  - `app/lib/features/log/`:
+    - New: `log_work_fab.dart`, `pick_practice_screen.dart`, `unplanned_activity_screen.dart` and `entry_form_screen.dart`.
+    - `entries_screen.dart` now has the year's list.
+- Routes: top-level, outside the shell, opened with `context.push`:
+  - `/log/pick`, `/log/new?practiceKey=…` and `/log/new?activity=…`, as in the notes;
+  - `/log/unplanned`, the 7-activity list from AC11, which the notes don't name.
+  - `AppRoutes.logPick`, `logUnplanned`, `logPractice(key)` and `logUnplannedWork(activity)` build them.
+- Flow:
+  - "Log work" pushes the picker and waits for a result. Each step pushes the next. When the form saves, every step closes with `true`, and the screen the button was tapped on shows "Entry saved".
+  - Back from the form returns to the picker.
+  - The picker and the form use the current property and the year shown on Home and Entries.
+- Decisions:
+  - Validation:
+    - Dates are compared as local calendar dates. "Date can't be in the future" applies to the date, or to the start and end of a range. Range errors show under "End date". The AC9 message shows under "Date" (or "Start date").
+    - AC9 checks the plan for the date's year: the version for that year, `appliesInYear`, and the practice key among that year's practices.
+  - The date fields are read-only and open the date picker (Jan 1 of the oldest selectable year through today). Turning on "Date range" copies the date into "End date".
+  - The "acres" suffix on Amount and the "$" prefix on Cost are always visible: their labels always float.
+  - Unplanned work:
+    - **Assumption:** "What was done" is limited to 200 characters ("Use 200 characters or fewer"), like a practice description. The ACs don't give a limit.
+    - A chosen unit is stored even without an amount. Notes have no length limit (none is given).
+  - Number limits come from D01-3 (below): amounts up to 10,000,000, hours up to 10,000 and cost up to $10,000,000. The message is "Use … or less".
+  - Entries list:
+    - It uses the same classification as Home. An entry whose key isn't among the year's practices gets the "Unplanned" chip and the newest description of that practice from any saved version.
+    - "Late" uses `createdAt` in local time.
+    - The year button and "Log work" show only with a saved plan. With no property, the tab shows "Add a property to get started".
+    - The amount sits right of the text, at most 120 dp wide, and wraps. A layout probe at 320 dp found "123,456.78 gallons" overflowing.
+  - Picker: a practice's subtitle is its location when set. "Recent" takes entries from any year, keeps the practices that apply in the shown year, and leaves out unplanned work.
+  - If the database write fails, the form stays open with "The entry couldn't be saved."
+- Tests: 43 in all.
+  - Unit: 15 in `app/test/core/domain/entry_validation_test.dart` (AC7–AC9, AC11) and 8 in `entry_list_test.dart` (AC2, AC12, AC14 and the formats).
+  - Data: 4 in `app/test/core/data/log_work_data_test.dart` (AC10 with v1 and v2 and with no plan, AC2's recent keys, and the AC12 mapping).
+  - Widget: 16 in `app/test/features/log/log_work_test.dart`, covering AC1–AC9 and AC11–AC14. AC5 and AC6 use exactly the taps the ACs list. The future-date message is reached by moving the injected clock back after the form opens, since the picker can't choose a future date.
+- Verify: from `app/`, run `flutter test test/features/log test/core/domain/entry_validation_test.dart test/core/domain/entry_list_test.dart test/core/data/log_work_data_test.dart`.
+
+**AC15: manual check on a phone (Needs device).** Record pass or fail for each step, the phone model, the Android version and the commit the APK was built from.
+
+Before you start:
+
+1. Put any PDF on the phone, for example in Downloads. It stands in for the plan.
+2. Uninstall any earlier Wildlife Plan Tracker (Settings → Apps → Wildlife Plan Tracker → Uninstall), so this is a fresh install.
+3. From the GitHub Actions run for this batch's commit, download the `app-debug-apk` artifact and install the APK. Allow installs from this source if Android asks.
+4. Turn on airplane mode, and check that Wi-Fi and mobile data are off.
+
+Steps:
+
+1. Open the app. Home shows "Add a property to get started".
+2. Tap "Add property". Enter Name "Test Ranch", County "Llano" and Total acres "1,250", then tap Save. Home opens with the title "Test Ranch" and the card "No plan yet".
+3. Tap "Import your plan". On "Step 1 of 5: Attach plan", tap "Choose PDF or DOCX" and pick the PDF from the phone's storage (not Drive). The file name and size show.
+4. Tap "Open". The PDF opens in another app. Come back to the wizard and tap Next.
+5. Step 2: enter this year as "Plan start year", leave "Ongoing plan" on, and tap Next.
+6. Step 3: tick Habitat control, Predator control, Supplemental water and Census counts. No warning banner shows. Tap Next.
+7. Step 4: add these from "Add from catalog", tapping Save in the editor each time:
+   - under Habitat control, "Brush management" with Target amount 60;
+   - under Predator control, "Feral hog control" with Target amount 10;
+   - under Supplemental water, "Water source checks" with no target;
+   - under Census counts, "Spotlight counts" with no target.
+
+   Tap Next.
+8. Step 5: check the summary, then tap "Save plan". Home shows "Plan saved as version 1", the card "Activities met in <this year>" with "0 of 7", the year button with this year, and a "Log work" button.
+9. Tap "Log work", then "Brush management". Enter Amount "40" and tap Save. Home shows "Entry saved". The Brush management row shows "40 of 60 acres" and "In progress", and Habitat control shows "In progress".
+10. Tap "Log work", then "Unplanned work", then "Supplemental food". Enter What was done "Filled the deer feeder" and tap Save. Home shows "Entry saved" and an "Unplanned work" section with "Supplemental food", "1 entry" and "Unplanned". Supplemental food still shows "Not in plan" in the card.
+11. On the "Water source checks" row, tap "Mark done". The chip becomes "Done" and the button "Undo". The card shows "1 of 7" and "Not met yet, 2 more needed", and Supplemental water shows "Met". From Oct 1 to Dec 31, the warning "On track: 2 of 7 activities, with 3 months left in <year>. At least 3 are needed." also shows under the card.
+12. Open the Entries tab. It lists two entries dated today, newest first:
+    - "Filled the deer feeder", Supplemental food, with the "Unplanned" chip;
+    - "Brush management", Habitat control, "40 acres".
+13. Check that no screen asked for a network connection or showed a network error.
+14. Force-stop the app (Settings → Apps → Wildlife Plan Tracker → Force stop), then open it again.
+15. Home opens for "Test Ranch" with this year selected and the same state as step 11: "1 of 7", "40 of 60 acres", "Water source checks" Done with "Undo", and the "Unplanned work" section. Entries lists the same two entries.
+16. Turn airplane mode off.
+
+**Also in this batch (not S01-10 or S01-11 criteria)**
+
+- **D01-3 fixed, awaiting QA re-check (S01-7 parser, used by S01-8, S01-9 and S01-11).**
+  - `readPositiveNumber` and `positiveNumberError` in `app/lib/core/domain/number_input.dart` now have a per-field `max`. A number over it, or too long to be finite, gets the new `PositiveNumberError.tooLarge` and the message "Use 10,000,000 or less" (`tooLargeMessage`).
+  - Maximums: `maxQuantity` 10,000,000 for acres (S01-7 form, S01-8 step 2), targets (S01-9 editor) and logged amounts. `maxHours` 10,000. `maxCostDollars` 10,000,000, the same check in `entryCostError` and `readCostCents`.
+  - The maximum itself is accepted. The earlier messages for zero, negative, text and too many decimals are unchanged. Values that can't be saved can't be shown as "∞" or with wrong digits, and the Edit form accepts any value it saved.
+  - Tests:
+    - `app/test/core/domain/number_limits_test.dart` has 5 tests named `D01-3: …`. Four failed before the fix. The fifth, "messages … are unchanged", is a guard and passed before and after.
+    - `D01-3: a 400-digit acreage is refused …` in `app/test/features/properties/properties_test.dart` failed before the fix.
+- **D01-4 fixed, awaiting QA re-check (S01-8 AC19, S01-9 AC12).**
+  - `PlanImportService.removeActivity` now sends a saved step above 3 back to 3 when the removed activity was the last one ticked, in the same transaction. "Continue" then opens step 3. With other activities left, the saved step stays the same, as before.
+  - Tests: in `app/test/core/data/plan_import_service_test.dart`, `D01-4: from saved step 4 …` and `… step 5 …` failed before the fix, and the guard `… while others remain keeps the saved step` passed before and after. The widget test `D01-4: after the last ticked activity is removed, Continue resumes at step 3` in `app/test/features/import/practices_review_test.dart` failed before the fix.
+- **CI (`.github/workflows/ci.yml`):**
+  - The workflow's default permission is `contents: read`, and the `build` job sets `contents: read`.
+  - A new `release` job runs only on `push` of a `v*` tag and `needs: build`. It is the only job with `contents: write`. It downloads the `app-debug-apk` artifact, renames it `wildlife-plan-tracker-<tag>-debug.apk` and creates the Release.
+  - `softprops/action-gh-release` is pinned to `3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2.6.2`. `gh api` and curl to api.github.com were refused here for that repository ("GitHub access to this repository is not enabled for this session"), so I read the tags with `git ls-remote`. `v2` and `v2.6.2` are lightweight tags on that same commit.
+  - A `v3` line exists (latest `v3.0.4`). Moving to it is a separate decision.
+  - Checked only that the YAML parses with the intended jobs, triggers and permissions. The release path needs a tag run on GitHub.
+- **Discard dialog wording (S01-8): not changed.** S01-8 AC6 gives the exact text ("The attached document and everything entered in the wizard will be deleted."). It is inaccurate, because property fields saved on step 2 stay on the property. The analyst should change the criterion first, for example to "The attached document and the plan entered in the wizard will be deleted. Property details stay on the property."
 
 ## 3. Out of scope for Sprint 1
 

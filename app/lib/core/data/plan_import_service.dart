@@ -198,19 +198,27 @@ class PlanImportService {
       });
 
   /// Unticks [activity] at once, after the user confirmed (S01-9 AC12): its
-  /// practices are deleted and it is removed from the saved activities. The
-  /// saved step stays the same.
+  /// practices are deleted and it is removed from the saved activities.
+  ///
+  /// The saved step stays the same while other activities remain. When none
+  /// remain, a saved step after 3 goes back to 3, so "Continue" resumes on
+  /// the Activities step instead of an empty step 4 or the Review (D01-4).
   Future<void> removeActivity(String draftId, Activity activity) =>
       db.transaction(() async {
         final draft = await _draft(draftId);
         await plans.deletePracticesUnder(draftId, activity);
+        final remaining = [
+          for (final a in draft.activities)
+            if (a != activity) a,
+        ];
+        final step = draft.importStep;
         await plans.updateDraft(
           draftId,
           PlanVersionsCompanion(
-            activities: Value([
-              for (final a in draft.activities)
-                if (a != activity) a,
-            ]),
+            activities: Value(remaining),
+            importStep: remaining.isEmpty && step != null && step > 3
+                ? const Value(3)
+                : const Value.absent(),
           ),
         );
       });

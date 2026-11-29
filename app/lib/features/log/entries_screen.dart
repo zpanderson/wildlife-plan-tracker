@@ -136,7 +136,16 @@ class _EntryTile extends StatelessWidget {
           ),
           if (amount != null) ...[
             const SizedBox(width: 12),
-            Text(amount, style: theme.textTheme.bodyLarge),
+            // A long amount ("123,456.78 gallons") wraps instead of pushing
+            // the row past the screen edge.
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 120),
+              child: Text(
+                amount,
+                style: theme.textTheme.bodyLarge,
+                textAlign: TextAlign.end,
+              ),
+            ),
           ],
         ],
       ),

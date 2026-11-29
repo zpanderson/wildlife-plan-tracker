@@ -332,4 +332,41 @@ void main() {
       expect(appBarText('A Ranch'), findsOneWidget);
     },
   );
+
+  testWidgets(
+    'D01-3: a 400-digit acreage is refused with the maximum, and the '
+    'maximum saves and reopens',
+    (tester) async {
+      final app = TestApp();
+      await app.pump(tester);
+      await tester.tap(addPropertyButton());
+      await tester.pumpAndSettle();
+
+      await tester.enterText(field('Name'), 'Big Ranch');
+      await tester.enterText(field('Total acres'), '9' * 400);
+      await save(tester);
+      expect(find.text('Use 10,000,000 or less'), findsOneWidget);
+      expect(appBarText('Add property'), findsOneWidget);
+      expect(await app.properties.getAll(), isEmpty);
+
+      await tester.enterText(field('Total acres'), '10,000,000');
+      await save(tester);
+      final saved = (await app.properties.getAll()).single;
+      expect(saved.totalAcres, 10000000);
+      expect(appBarText('Big Ranch'), findsOneWidget);
+
+      // The Edit form accepts its own saved value.
+      await tester.tap(find.byTooltip('Show menu'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Edit property'));
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<TextFormField>(field('Total acres')).controller!.text,
+        '10,000,000',
+      );
+      await save(tester);
+      expect(appBarText('Big Ranch'), findsOneWidget);
+      expect(find.text('Use 10,000,000 or less'), findsNothing);
+    },
+  );
 }

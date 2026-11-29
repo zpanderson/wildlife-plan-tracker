@@ -3,18 +3,21 @@ name: CI
 on:
   push:
     branches: ['**']
-    # Release tags (v0.1.0, ...): the run also publishes a GitHub Release
-    # with the debug APK attached.
+    # Release tags (v0.1.0, ...): the `release` job also publishes a GitHub
+    # Release with the debug APK attached.
     tags: ['v*']
   pull_request:
+
+# Read-only unless a job needs more; only `release` may write.
+permissions:
+  contents: read
 
 jobs:
   build:
     name: Analyze, test and build debug APK
     runs-on: ubuntu-latest
-    # Needed to create the GitHub Release on a tag build.
     permissions:
-      contents: write
+      contents: read
     defaults:
       run:
         working-directory: app
@@ -68,16 +71,29 @@ jobs:
           path: app/build/app/outputs/flutter-apk/app-debug.apk
           if-no-files-found: error
 
+  # Release tags only: publishes the APK the build job tested, with the
+  # only write permission in the workflow.
+  release:
+    name: Publish GitHub Release
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download debug APK
+        uses: actions/download-artifact@v4
+        with:
+          name: app-debug-apk
+          path: apk
+
       - name: Name the APK after the tag
-        if: startsWith(github.ref, 'refs/tags/v')
-        run: >-
-          cp build/app/outputs/flutter-apk/app-debug.apk
-          "build/app/outputs/flutter-apk/wildlife-plan-tracker-${GITHUB_REF_NAME}-debug.apk"
+        run: mv apk/app-debug.apk "apk/wildlife-plan-tracker-${GITHUB_REF_NAME}-debug.apk"
 
       - name: Create GitHub Release
-        if: startsWith(github.ref, 'refs/tags/v')
-        uses: softprops/action-gh-release@v2
+        # Pinned to a commit; the tag can't be moved under us.
+        uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2.6.2
         with:
           tag_name: ${{ github.ref_name }}
-          files: app/build/app/outputs/flutter-apk/wildlife-plan-tracker-${{ github.ref_name }}-debug.apk
+          files: apk/wildlife-plan-tracker-${{ github.ref_name }}-debug.apk
           fail_on_unmatched_files: true

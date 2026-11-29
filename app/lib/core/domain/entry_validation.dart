@@ -148,8 +148,11 @@ String? entryAmountError(String text) => positiveNumberError(
 );
 
 /// The error for "Hours worked", or null. Empty is valid.
-String? entryHoursError(String text) =>
-    positiveNumberError(text, notPositiveMessage: 'Enter hours greater than 0');
+String? entryHoursError(String text) => positiveNumberError(
+  text,
+  notPositiveMessage: 'Enter hours greater than 0',
+  max: maxHours,
+);
 
 /// "Cost" in whole cents, or null when it is empty or invalid (see
 /// [entryCostError]).
@@ -159,12 +162,15 @@ int? readCostCents(String text) {
   return number == null ? null : (number.value * 100).round();
 }
 
-/// The error for "Cost", or null: a number of 0 or more with at most 2
-/// decimal places, commas ignored. Empty is valid.
+/// The error for "Cost", or null: a number from 0 to [maxCostDollars] with
+/// at most 2 decimal places, commas ignored. Empty is valid.
 String? entryCostError(String text) {
   if (text.replaceAll(',', '').trim().isEmpty) return null;
   final number = readDecimal(text);
   if (number == null || number.value < 0) return 'Enter a cost of 0 or more';
+  if (!isWithinMax(number.value, maxCostDollars)) {
+    return tooLargeMessage(maxCostDollars);
+  }
   if (number.decimalPlaces > 2) return tooManyDecimalsMessage;
   return null;
 }
@@ -242,7 +248,7 @@ EntryValidation validateEntry(
       endDate: end,
       unit: input.unit,
       amount: readPositiveNumber(input.amount).value,
-      hours: readPositiveNumber(input.hours).value,
+      hours: readPositiveNumber(input.hours, max: maxHours).value,
       costCents: readCostCents(input.cost),
       performedBy: trimToNull(input.performedBy),
       notes: trimToNull(input.notes),
