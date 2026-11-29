@@ -343,6 +343,7 @@ Traces: SCH-2 (catalog defaults), IMP-3 (data for defaults), CatalogPractice in 
 
 - Done. All 9 criteria pass. A script compared `practices.json` field by field with the catalog table above: 49 rows, 0 mismatches.
 - Open, non-blocking: **D01-1 (minor)**. `catalogProvider` keeps Riverpod 3's default retry, so a parse error in the bundled catalog stays `AsyncLoading` for about 38 s (10 retries) before it becomes `AsyncError`. In `testWidgets` it hangs until the test timeout. Fix: `retry: (_, _) => null` on the provider. Then un-skip `QA S01-3 D01-1` in `app/test/core/catalog/catalog_provider_qa_test.dart`.
+- Re-check (QA, round 3, 2026-11-29): **D01-1 closed.** The fix in `b01dcd1` is verified: `QA S01-3 D01-1` runs and passes, and a new widget test, `QA S01-3 D01-1 (S01-9): a broken bundled catalog shows an error in Add from catalog instead of loading forever`, uses the real provider with a malformed asset. Details are in `docs/qa/sprint-01-report.md`.
 - QA tests: `app/test/core/catalog/catalog_qa_test.dart` and `catalog_provider_qa_test.dart`. Details are in `docs/qa/sprint-01-report.md`.
 
 ---
@@ -658,12 +659,13 @@ Plumbing story.
 - Done. All 14 criteria pass. Codegen leaves `database.g.dart` unchanged. The accepted extra rules in `activateDraft` (no activities, end year before start year, a second active plan) are covered, and every refused activation leaves every version and practice row unchanged. The probes cover foreign keys (on after reopen; every parent column), CHECKs on UPDATE as well as INSERT, transactions that roll back after a CHECK or foreign key failure, date-only and UTC storage, Jan 1 / Dec 31 queries, the year query's use of the index, and an entry recording v1 or v2 by its date with v1 work counting toward v2 by `practiceKey`.
 - Open, non-blocking: **D01-2 (minor)**. `addPractice`, `updatePractice` and `deletePractice` don't check that the version is a draft, so a saved plan's practices (and with them past years' targets) can be changed in place, while `updateDraft` refuses non-drafts. No Sprint 1 screen does this. Fix: throw a `StateError` unless the version is a draft that isn't deleted. Then un-skip `QA S01-6 D01-2` in `app/test/core/data/plan_repository_qa_test.dart`.
 - QA tests: `app/test/core/data/database_qa_test.dart`, `plan_repository_qa_test.dart` and `repositories_qa_test.dart`. Details are in `docs/qa/sprint-01-report.md`.
+- Re-check (QA, round 3, 2026-11-29): **D01-2 closed.** The fix in `b01dcd1` is verified: `QA S01-6 D01-2` and the developer's three `D01-2` tests pass, and new QA tests in `app/test/core/data/plan_import_service_qa_test.dart` cover a superseded version, `deletePracticesUnder` on a discarded draft, and every wizard step write on a saved plan (all refused, no row changed).
 
 ---
 
 ### S01-7 Properties: create, list, edit and switch
 
-Status: Ready for QA
+Status: Done
 Traces: USR-1, USR-2, PLN-1 (all fields except boundary; county and appraisal district as plain text)
 
 As a landowner, I want to add each tract I manage as its own property, so that
@@ -747,11 +749,18 @@ each one has its own plan and log.
   - The generated-code check is now `git status --porcelain`, so untracked generated files fail too. It prints the porcelain output when it fails. Every platform file `flutter pub get` writes is git-ignored, so the check passes on a clean checkout.
   - Not run here: tags and releases need GitHub. Checked locally only that the YAML parses with the intended triggers and steps.
 
+**QA (2026-11-29, round 3)**
+
+- Done. All 10 criteria pass. The probes cover the name at exactly 100 and 101 characters, acres from 0.01 to 1,000,000, wildlife acres equal to the total or with no total, double-tapping Save, 100-character names on Home, the list and the switcher, a switcher with 30 properties, switching then restarting, and the current property being deleted while Home is open (Home moves to the first by name), also when none is left (AC1 again).
+- Open, non-blocking: **D01-3 (minor)**. The shared number parser accepts a 400-digit number as Infinity: it is saved, shown as "∞ acres", and the Edit form then refuses its own value. Fix: treat a non-finite number as invalid (and consider an upper limit). Then un-skip `QA S01-7 D01-3` in `app/test/core/domain/number_input_qa_test.dart`.
+- QA tests: `app/test/features/properties/properties_qa_test.dart` and `app/test/core/domain/number_input_qa_test.dart`. Details are in `docs/qa/sprint-01-report.md`.
+- Also in this batch: D01-1 and D01-2 are closed (see S01-3 and S01-6). CI: the `git status --porcelain` check passes on a clean tree and fails on an untracked or stale generated file (checked locally); the release on `v*` tags is **Needs GitHub**, for the main session to check when Sprint 1 is tagged. Review notes (a write token on every run, the third-party release action) are in observation 21 of the report.
+
 ---
 
 ### S01-8 Guided import, part 1: attach, property and activities, saved as a draft
 
-Status: Ready for QA
+Status: Done
 Traces: IMP-1 (phone only), IMP-2, PLN-2 (plan fields), PLN-3 (partial: stored with the version, opened in another app), PLN-4 (guided import and, by skipping the attachment, a blank plan), PLN-12 (wizard warning)
 
 As a landowner, I want to enter my plan step by step with the document at hand,
@@ -889,11 +898,18 @@ Step 3: Activities
 - Manual, Needs device: AC4 (force-stop and relaunch at step 4) and AC13 (open a real PDF and DOCX in another app, offline).
 - Verify: from `app/`, run `flutter test test/features/import/import_wizard_test.dart test/core/data/plan_import_service_test.dart test/core/data/document_store_test.dart`.
 
+**QA (2026-11-29, round 3)**
+
+- Done. 18 criteria pass; AC4 (force-stop and relaunch) and AC13 (opening a real PDF and DOCX in another app, offline) are Needs device, since they need a phone. For AC4, `QA S01-8 AC4 (simulated restart)` rebuilds the app on the same database and continues at step 4 with the ticks kept.
+- The probes cover system back and Close on every step, resuming at steps 2, 4 and 5, one draft per property while switching, Discard after a Replace (both rows deleted and both copies gone), Discard and Replace with real files in a temp folder, a failed copy, the opener's other results, start years 1990 and 2027, an end year equal to the start year or up to 2100, turning "Ongoing" back on, very long county, species and preparer, and exactly 3 and 0 activities.
+- See observation 15 in the report: the discard dialog says "everything entered in the wizard will be deleted", but step 2's property fields stay on the property.
+- QA tests: `app/test/features/import/import_wizard_qa_test.dart` and `app/test/core/data/plan_import_service_qa_test.dart`.
+
 ---
 
 ### S01-9 Guided import, part 2: practices and review, saved as version 1
 
-Status: Ready for QA
+Status: Done
 Traces: IMP-2, IMP-3, IMP-4, PLN-2 (practice fields), PLN-4, PLN-8 (practiceKey), PLN-12 (review warning), SCH-1, SCH-2
 
 As a landowner, I want to add my plan's practices from the catalog or in my
@@ -1004,6 +1020,12 @@ Step 5: Review and save
   - 20 are widget tests in `app/test/features/import/practices_review_test.dart`, covering AC1–AC17. They use a 540 × 1200 screen so dropdown menus and the catalog are built in full. AC13, AC14 and AC17 have two tests each. The second AC17 test covers the wizard without the router guard.
   - 15 are unit tests: 6 in `app/test/core/domain/practice_input_test.dart`, 2 in `plan_input_test.dart` (AC11 and AC12 texts), 5 in `app/test/core/data/plan_import_service_test.dart` (canImport, remove activity, missing practices, step 5, save) and 2 more in `plan_repository_test.dart` (`deletePracticesUnder` and `discardDraft refuses a saved plan`).
 - Verify: from `app/`, run `flutter test test/features/import/practices_review_test.dart test/core/domain/practice_input_test.dart`.
+
+**QA (2026-11-29, round 3)**
+
+- Done. All 17 criteria pass. The probes cover all 7 sections and catalog lists, duplicate custom practices, a 200-character description, targets of 0.01 and "1,250.5", 2 and 99 times a year, long text wrapping in step 4 and Review, editing a catalog practice, system back from the editor and after a catalog pick, three missing activities in the message, removing an activity with practices from Review's Edit (it is left out of the saved plan) and closing right after Remove, exactly 3 activities at Review, a one-year plan ("2026"), drafts with no activities or an end year before the start year, double-tapping Save plan, and AC17 for the catalog and editor deep links and for a second property.
+- Open, non-blocking: **D01-4 (minor)**. After Remove on the last ticked activity, the saved step stays 4 (or 5), so Continue opens an empty step 4 whose Next goes to Review (or Review directly), where Save plan refuses with "Tick at least one activity." Fix: send the saved step back to 3 when no activity is left, and make step 4's Next refuse a draft with no activities. Then un-skip `QA S01-9 D01-4` in `app/test/features/import/practices_review_qa_test.dart`.
+- QA tests: `app/test/features/import/practices_review_qa_test.dart`, `app/test/core/data/plan_import_service_qa_test.dart` and the NFR-5 probe `app/test/features/accessibility_qa_test.dart`.
 
 ---
 

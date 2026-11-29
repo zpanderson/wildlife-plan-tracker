@@ -1,6 +1,6 @@
 # Sprint 01 QA report
 
-Two QA rounds, both on 2026-11-29, each in its own git worktree, with
+Three QA rounds, all on 2026-11-29, each in its own git worktree, with
 Flutter 3.50.1 (`/opt/flutter`) and no Android SDK:
 
 - Round 1, S01-1 to S01-3: commit `2256443` ("S01-1 to S01-3: scaffold, CI,
@@ -8,17 +8,26 @@ Flutter 3.50.1 (`/opt/flutter`) and no Android SDK:
 - Round 2, S01-4 to S01-6: commit `167457b` on `sprint-01`. It contains the
   developer's `4d33563` ("S01-4 to S01-6: plan and entry rules, 3-of-7,
   coverage warning, database") and the merge of round 1's QA.
+- Round 3, S01-7 to S01-9, the D01-1 and D01-2 re-checks and the CI changes:
+  commit `ec9f335` ("Merge QA for S01-4 to S01-6") on `sprint-01`. It
+  contains the developer's `b01dcd1` ("S01-7 to S01-9: properties and guided
+  import; D01-1, D01-2 and CI fixes"), its WIP checkpoints, and the merge of
+  round 2's QA.
 
-| Story | Criteria | PASS | FAIL | Needs GitHub | Status |
+| Story | Criteria | PASS | FAIL | Needs device / GitHub | Status |
 | --- | --- | --- | --- | --- | --- |
 | S01-1 Project scaffold, theme, router shell and CI | 11 | 11 | 0 | 0 | Done |
 | S01-2 Activities, units, timing windows and frequency | 13 | 13 | 0 | 0 | Done |
-| S01-3 Starter practice catalog and loader | 9 | 9 | 0 | 0 | Done (D01-1 open, minor, non-blocking) |
+| S01-3 Starter practice catalog and loader | 9 | 9 | 0 | 0 | Done (D01-1 fixed, verified in round 3) |
 | S01-4 Plan years, entry rules and practice status (domain) | 16 | 16 | 0 | 0 | Done |
 | S01-5 3-of-7 evaluation and plan coverage warning (domain) | 11 | 11 | 0 | 0 | Done |
-| S01-6 Local database and repositories | 14 | 14 | 0 | 0 | Done (D01-2 open, minor, non-blocking) |
+| S01-6 Local database and repositories | 14 | 14 | 0 | 0 | Done (D01-2 fixed, verified in round 3) |
+| S01-7 Properties: create, list, edit and switch | 10 | 10 | 0 | 0 | Done (D01-3 open, minor, non-blocking) |
+| S01-8 Guided import, part 1 | 20 | 18 | 0 | 2 Needs device (AC4, AC13) | Done |
+| S01-9 Guided import, part 2 | 17 | 17 | 0 | 0 | Done (D01-4 open, minor, non-blocking) |
+| CI changes of round 3 (not a story) | 3 checks | 2 | 0 | 1 Needs GitHub (tag release) | Reviewed |
 
-S01-7 to S01-11 are `Todo` and were not verified.
+S01-10 and S01-11 are `Todo` and were not verified.
 
 ## Results of analyze and test
 
@@ -77,6 +86,45 @@ are under Defects and Observations.
 - `app/test/core/data/database_qa_test.dart`: 16 unit tests (S01-6 schema, foreign keys, CHECKs, dates, rollback, index)
 - `app/test/core/data/plan_repository_qa_test.dart`: 8 unit tests and 1 skipped test for D01-2 (S01-6 AC9–AC11, PLN-8, PLN-9)
 - `app/test/core/data/repositories_qa_test.dart`: 11 unit tests (S01-6 AC3, AC5, AC12–AC14)
+
+### Round 3 (S01-7 to S01-9, D01-1 and D01-2 re-checks, CI)
+
+Run from `app/` after `git reset --hard ec9f335`, `flutter pub get` and
+`dart run build_runner build --delete-conflicting-outputs`:
+
+| Check | Before QA (at `ec9f335`) | After QA (with QA tests) |
+| --- | --- | --- |
+| `git status --porcelain` after codegen (CI's new check) | empty: `database.g.dart` is unchanged and no file is untracked | only the 6 new QA test files, this report and the sprint file |
+| `flutter analyze` | No issues found! | No issues found! |
+| `flutter test` | 457 passed, 0 skipped | 522 passed, 2 skipped, 0 failed |
+
+The round 1 and round 2 skipped tests (D01-1, D01-2) now run and pass. The 2
+skipped tests are the failing tests for the new defects D01-3 and D01-4. Run
+them with
+`flutter test --run-skipped --plain-name D01-3 test/core/domain/number_input_qa_test.dart`
+(fails with `Expected: true`, `Actual: <false>`: the value is Infinity) and
+`flutter test --run-skipped --plain-name D01-4 test/features/import/practices_review_qa_test.dart`
+(fails with `Expected: no matching candidates`,
+`Actual: … "Step 5 of 5: Review"`).
+
+QA added 67 tests (65 run, 2 skipped) in six new files. No production code
+was changed. I also ran two throwaway probes and deleted them: one of the
+number and year parsers at their limits (results under D01-3 and the round 3
+observations), and one of D01-4's second path, from Review (results under
+D01-4).
+
+- `app/test/core/data/plan_import_service_qa_test.dart`: 13 unit tests (S01-8 and S01-9 with real files in a temp folder, and the D01-2 re-check)
+- `app/test/core/domain/number_input_qa_test.dart`: 4 unit tests and 1 skipped test for D01-3 (S01-7 AC3, AC4)
+- `app/test/features/properties/properties_qa_test.dart`: 12 widget tests (S01-7)
+- `app/test/features/import/import_wizard_qa_test.dart`: 18 widget tests (S01-8)
+- `app/test/features/import/practices_review_qa_test.dart`: 16 widget tests and 1 skipped test for D01-4 (S01-9, and the D01-1 re-check in a widget test)
+- `app/test/features/accessibility_qa_test.dart`: 2 widget tests (NFR-5 probe, light and dark)
+
+The widget tests follow the warning in `app/test/support/test_app.dart`:
+they read the database with plain queries (`getAll`, `getById`, `getDraft`,
+`getPractices`, `select(...).get()`) and never take `.first` of a watch
+stream the app is watching. Data is changed while the app is open only
+through drift's own `update` API, so the app's streams see it.
 
 ## S01-1 Project scaffold, theme, router shell and CI
 
@@ -213,13 +261,118 @@ Extra probes for S01-6 (not criteria), all PASS:
   versions, and the dropped census practice's entry is unplanned. For 2025 it
   gives v1, and brush shows "100 of 100 acres".
 
+## S01-7 Properties: create, list, edit and switch
+
+Developer tests are in `app/test/features/properties/properties_test.dart`,
+`app/test/core/domain/number_input_test.dart` and `property_input_test.dart`.
+QA tests are in `app/test/features/properties/properties_qa_test.dart` and
+`app/test/core/domain/number_input_qa_test.dart`.
+
+| AC | Evidence | Result |
+| --- | --- | --- |
+| 1 | `S01-7 AC1: with no properties, Home and Properties offer Add property` (Home "Add a property to get started" and the button; Properties "No properties yet", the button and no FAB). Also `QA S01-7 AC10: a lastPropertyId left over after the only property is deleted shows the AC1 prompts`, which also checks it after a restart. | PASS |
+| 2 | `S01-7 AC2: the Add property form has every field` (title, the six fields, both lists with their add buttons and rows, Save; no NavigationBar). Only Name is required: I read `property_form_screen.dart` (only Name has a required check; the acres validators accept empty text), and `QA S01-7 AC3: wildlife acres alone, with no total, save` saves a property with just a name and wildlife acres. | PASS |
+| 3 | `S01-7 AC3: invalid values show their errors and nothing is saved` (every case in the AC, with the stored list checked after each) and the unit tests `S01-7 AC3: …` in `property_input_test.dart` and `number_input_test.dart`. Also `QA S01-7 AC3: a 100-character name saves trimmed; 101 characters do not` (the error clears as it is fixed), `QA S01-7 AC3: an error on wildlife acres alone blocks Save, and every error shows at once`, `QA S01-7 AC3: wildlife acres alone, with no total, save`, and the unit tests `QA S01-7 AC3: the smallest valid acreage is 0.01; …` (0.01 and .01 pass; 0.001; 0, -0, 0.00, -0.01, "- 5", "5 5", "1.2.3"), `QA S01-7 AC3: wildlife acres equal to the total, or with no total, are allowed` and `QA S01-7 AC3: a name of exactly 100 characters is allowed; …`. A number with 400 digits is accepted as Infinity: D01-3. | PASS |
+| 4 | Parser: `S01-7 AC4: "1,250.5" reads as 1250.5 (commas are ignored)` and `QA S01-7 AC4: commas anywhere are ignored and surrounding spaces trimmed`. Rows: `S01-7 AC4: blank rows are dropped and values trimmed`. Form: `S01-7 AC4 AC5: a valid form saves, becomes current and opens Home` (1,250.5 saved as 1250.5; a blank account row and a blank owner row dropped; values trimmed) and `QA S01-7 AC3 AC4: 0.01 acres, wildlife acres equal to the total and 1,000,000 acres save`. | PASS |
+| 5 | `S01-7 AC4 AC5: …` (stored, `lastPropertyId` saved, Home tab selected with the name as the AppBar title) and `QA S01-7 AC5: tapping Save twice stores one property`. | PASS |
+| 6 | `S01-7 AC6: properties are listed by name with county and acres, and a FAB` ("A Ranch", "b Ranch", "c Ranch…"; "Llano County · 1,250 acres"; "Mason County"; `maxLines: 1` with ellipsis) and the unit test `S01-7 AC6: the row subtitle shows county and total acres`. Also `QA S01-7 AC6: a row shows only acres, only the county, or no second line` ("12.75 acres"; "Gillespie County"; a blank county gives no subtitle) and `QA S01-7 AC6 AC8: a 100-character name stays on one line in the list, the Home title and the switcher` (one 100-letter word and one 100-character name with spaces; each line is under 40 px high and nothing overflows). | PASS |
+| 7 | `S01-7 AC7: tapping a property makes it current on Home` (title, Home tab selected, `lastPropertyId`). Also the restart test under AC10. | PASS |
+| 8 | `S01-7 AC8: the title opens Switch property, which switches Home` (title, the check on the current one only, "Add property" row, switching, and Add property opening the form). Also `QA S01-7 AC8: with 30 properties the switcher scrolls to the last one and switches to it` and `QA S01-7 AC8 AC10: the property switched to is the one Home opens after a restart`. | PASS |
+| 9 | `S01-7 AC9: Edit property shows saved values and Save updates the property` (five fields, the new name on Home, `updatedAt` changes, `createdAt` does not). The developer's test does not check the district or the two lists, so I added `QA S01-7 AC9: Edit shows every saved value, including the district and both lists, and Save keeps them`: "Llano CAD", "1,250.5", "0.25", two account numbers and two owners are shown; an invalid edit saves nothing; removing one owner and saving keeps everything else, stamps `updatedAt` with the clock, and leaves the current property unchanged. | PASS |
+| 10 | `S01-7 AC10: Home opens the property lastPropertyId names` and `S01-7 AC10: a missing or deleted lastPropertyId falls back to the first by name`. Also `QA S01-7 AC10: when the current property is deleted, Home moves to the first by name and the switcher drops it` (deleted while Home is open: Home moves from "A Ranch" to "B Ranch", the switcher no longer lists A and checks B, and after switching to "c Ranch" a restart opens c), `QA S01-7 AC8 AC10: the property switched to is the one Home opens after a restart` and `QA S01-7 AC10: a lastPropertyId left over after the only property is deleted shows the AC1 prompts`. | PASS |
+
+## S01-8 Guided import, part 1: attach, property and activities, saved as a draft
+
+Developer tests are in `app/test/features/import/import_wizard_test.dart`,
+`app/test/core/data/plan_import_service_test.dart`, `document_store_test.dart`,
+`app/test/core/domain/plan_document_test.dart` and `plan_input_test.dart`. QA
+tests are in `app/test/features/import/import_wizard_qa_test.dart` and
+`app/test/core/data/plan_import_service_qa_test.dart`.
+
+| AC | Evidence | Result |
+| --- | --- | --- |
+| 1 | `S01-8 AC1: with no plan, Home offers Import your plan, which opens step 1` (card title and text, button, AppBar "Import plan", "Step 1 of 5: Attach plan", no NavigationBar). | PASS |
+| 2 | `S01-8 AC2: opening the wizard makes one draft, reused when reopened` (one `plan_versions` row) and the unit test `S01-8 AC2: opening twice reuses one draft`. Also `QA S01-8 AC2: each property has its own draft, and switching shows each one's plan card` (A at step 3, B gets its own draft at step 1, two rows, one per property). | PASS |
+| 3 | `S01-8 AC3: a draft saved at step 3 shows Continue, which opens step 3 with its values`. Also `QA S01-8 AC3: Continue resumes at the saved step 2`, `… step 4` and `… step 5`. | PASS |
+| 4 | Needs device: a real force-stop and relaunch. Supporting evidence: `QA S01-8 AC4 (simulated restart): after Next on step 3, a new app on the same database continues at step 4 with the ticks kept`. The tree and every provider are thrown away and a new app is pumped on the same database; "Step 4 of 5" and Continue open step 4 with the two ticked activities' sections, and Back shows them ticked. Because each step is saved in one transaction on Next (read in `plan_import_service.dart`), what survives a force-stop is what this test reads. | Needs device |
+| 5 | `S01-8 AC5: close and system back on step 1 return to Home; back on later steps shows saved values` (system back 3 → 2, Back 2 → 1, system back on 1 closes, Close on 3). System back is sent with `handlePopRoute`; I read `import_wizard_screen.dart`: `PopScope(canPop: false)` calls the same `_back` as the Back button. Also `QA S01-8 AC5: system back on steps 5, 4, 3 and 2 goes back one step each, showing saved values` (and the saved step stays 5) and `QA S01-8 AC5: Close on steps 2, 4 and 5 returns to Home, dropping unsaved edits and keeping saved steps`. | PASS |
+| 6 | `S01-8 AC6: Cancel in the discard dialog changes nothing`, `S01-8 AC6: Discard deletes the draft, its practices, its document and the file` and the unit test `S01-8 AC6: discard soft-deletes …`. These use the fake store, so I added tests with the real `LocalDocumentStore` in a temp folder: `QA S01-8 AC6: Discard deletes the file copy from disk, also after a Replace, and leaves other properties' files` and `QA S01-8 AC6: a copy that is already gone does not stop Discard`. Also `QA S01-8 AC6 AC10: Discard after a Replace deletes both documents and both copies; a new import starts empty`, `QA S01-8 AC2 AC6: after Discard, a new import starts a fresh version 1 draft at step 1 with nothing carried over` and `QA S01-8 AC6: Discard on step 2 also closes the wizard and leaves the property itself in place`. See observation 15 on the dialog's wording. | PASS |
+| 7 | `S01-8 AC7: a picked PDF is copied, stored as planSource and shown with its size` (path `documents/<propertyId>/<documentId>.pdf`, row fields, draft pointer, "Plan 2024.PDF", "2.4 MB", Open, Replace), the unit tests `S01-8 AC7: …` and `QA S01-8 AC7: the copy is written under documents/<propertyId>/<documentId>.pdf with the picked bytes` (real file, bytes compared). The root is `getApplicationDocumentsDirectory` (read in `providers.dart`). Also `QA S01-8 AC7: a copy that fails shows "The file couldn't be attached." and stores nothing`. | PASS |
+| 8 | `S01-8 AC8: a cancelled picker changes nothing`. | PASS |
+| 9 | `S01-8 AC9: .doc, .jpg and no extension are refused; .PDF and .Docx are accepted` and the unit test `S01-8 AC9: only PDF and DOCX are accepted, in any case` (also "plan.", ".pdf" and "plan.pdf.zip"). I read `attach_step.dart`: the extension is checked again after the picker returns, before anything is copied. | PASS |
+| 10 | `S01-8 AC10: Replace attaches the new file, soft-deletes the old row and deletes its copy` and `QA S01-8 AC10: Replace deletes the old copy from disk and keeps the new one` (real files). | PASS |
+| 11 | `S01-8 AC11: Continue without a document opens step 2 with no source document` and the unit test `S01-8 AC11: continuing without a document saves step 2`. | PASS |
+| 12 | `S01-8 AC12: Open and View plan document call the opener; no app shows a snackbar` (path and MIME type for Open on step 1 and the AppBar action on step 2; the action is not on step 1; "No app on this phone can open this file."). Hidden when nothing is attached: `S01-8 AC11: …`. For steps 3 to 5 I read the condition `step >= 2 && document != null`. Also `QA S01-8 AC12: a missing file and a failed open show their own messages`. | PASS |
+| 13 | Needs device: open a real PDF and DOCX in another installed app, in airplane mode. I read `document_opener.dart`: `OpenFilex.open(path, type: mimeType)` hands over a content URI and needs no network. | Needs device |
+| 14 | `S01-8 AC14: property fields are filled in and the plan fields are shown` (Ongoing on by default, end year shown only when it is off, helper text). Also `QA S01-8 AC16: a resumed fixed plan shows Ongoing off with its end year; …`. | PASS |
+| 15 | `S01-8 AC15: invalid years and acres show errors and the step stays` (every case in the AC on 2026-11-28, saved step still 2) and the unit tests `S01-8 AC15: …`. Also `QA S01-8 AC15: 1990, next year (2027) and an end year equal to the start year are accepted`, `QA S01-8 AC15: Ongoing off asks for an end year from 1990 to 2100 (developer's messages)` (blank, 2101, 20300, "abc"; 2100 passes) and `QA S01-8 AC15 AC16: turning Ongoing back on after an invalid end year hides it and saves no end year`. | PASS |
+| 16 | `S01-8 AC16: Next saves the property and plan fields together and opens step 3` (the AC's species text) and `S01-8 AC16: a fixed plan saves its end year`. Also `QA S01-8 AC16: a resumed fixed plan shows Ongoing off with its end year; switching to Ongoing clears it`, `QA S01-8 AC16: very long county, species and preparer are saved in full and the step does not overflow` (40 species, about 300 and 350 characters) and `QA S01-8 AC16: the property step keeps the name, account numbers and owners` (unit). | PASS |
+| 17 | `S01-8 AC17: seven activity checkboxes in enum order, none ticked`. | PASS |
+| 18 | `S01-8 AC18: the coverage banner follows the ticked boxes` (0: error icon and text; 3: caution icon and text; 4: none). Also `QA S01-8 AC18 AC19 AC20: exactly 3 ticked shows the caution banner, …` and `QA S01-8 AC18 AC19: going from 4 to 3 brings the caution back; unticking to 0 blocks Next again`. | PASS |
+| 19 | `S01-8 AC19: Next needs one ticked activity; 1 to 3 are allowed` (0 blocked, 1 allowed). Also exactly 3 allowed in `QA S01-8 AC18 AC19 AC20: …`, and 0 blocked again after unticking in `QA S01-8 AC18 AC19: …`. Related: D01-4 (the wizard can still reach Review with no activities by another path). | PASS |
+| 20 | `S01-8 AC20: Next stores the ticked activities in enum order and opens step 4` and the unit test `S01-8 AC20: activities are saved in enum order with step 4`. Also `QA S01-8 AC18 AC19 AC20: …` (three activities ticked out of order are stored in enum order with step 4, and step 4 has their three sections). | PASS |
+
+## S01-9 Guided import, part 2: practices and review, saved as version 1
+
+Developer tests are in `app/test/features/import/practices_review_test.dart`,
+`app/test/core/domain/practice_input_test.dart`, `plan_input_test.dart`,
+`app/test/core/data/plan_import_service_test.dart` and
+`plan_repository_test.dart`. QA tests are in
+`app/test/features/import/practices_review_qa_test.dart` and
+`app/test/core/data/plan_import_service_qa_test.dart`.
+
+| AC | Evidence | Result |
+| --- | --- | --- |
+| 1 | `S01-9 AC1: one section per ticked activity, in enum order, with both buttons` and `QA S01-9 AC1 AC2: with all 7 ticked there are 7 sections in enum order, …`. | PASS |
+| 2 | `S01-9 AC2: Add from catalog lists only that activity, in catalog order, with subtitles` (the 9 Habitat control practices; "acres · Dec–Mar · Once") and the unit test `S01-9 AC2: catalog subtitle is unit, window and frequency`. Also `QA S01-9 AC1 AC2: …`, which opens the catalog for all 7 activities and compares each list with `Catalog.forActivity`. | PASS |
+| 3 | `S01-9 AC3: a catalog pick opens the editor with its defaults`. Also `QA S01-9 AC3 AC4: system back from the editor saves nothing; after a catalog pick it returns to step 4, not the catalog`. | PASS |
+| 4 | `S01-9 AC4: a custom practice starts blank and saves with no catalog key` and `QA S01-9 AC3 AC4: …`. | PASS |
+| 5 | `S01-9 AC5: the editor has every field; Times a year only for a set number` (the 6 units, the unit as suffix, the 5 frequency choices). | PASS |
+| 6 | `S01-9 AC6: invalid editor values show their errors` (every case in the AC, and an empty target is valid) and the unit tests `S01-9 AC6: …`. Also `QA S01-9 AC6: a 200-character description, a target of 0.01 and of "1,250.5", and 2 or 99 times a year save` ("12.345" asks for 2 decimal places). | PASS |
+| 7 | `S01-9 AC7: the window preview follows the chosen months` and the unit test `S01-9 AC7: window preview marks windows that cross the year end`. Also `QA S01-9 AC9: …` saves Nov–Jan and lists "Nov–Jan". | PASS |
+| 8 | `S01-9 AC8: a saved practice gets a practiceKey and is listed with its subtitle and location` and the unit test `S01-9 AC8: practice subtitle with and without a target`. Also `QA S01-9 AC8 AC13: a 200-character description and a long location wrap in step 4 and Review without overflow`. | PASS |
+| 9 | `S01-9 AC9: a listed practice reopens with its values, keeps its key, and can be deleted` (Cancel and Delete). Also `QA S01-9 AC9: editing a catalog practice keeps its key and catalog key and saves the new unit, window and frequency` (id, key, catalog key and sort order kept; "3.5 miles · Nov–Jan · Monthly"). | PASS |
+| 10 | `S01-9 AC10: a catalog practice already in the plan shows Added and can be added again`. Duplicate custom practices: `QA S01-9 AC10: two custom practices with the same description are both listed and reviewed, each with its own key` and the unit test `QA S01-9 AC10: two custom practices with the same description are both kept, each with its own key`. | PASS |
+| 11 | `S01-9 AC11: Next names the ticked activities that have no practice` (two, then one) and the unit test `S01-9 AC11: missing practices message for one, two and three`. Also `QA S01-9 AC11: three activities without practices are joined with ", " and " and "`. | PASS |
+| 12 | `S01-9 AC12: unticking an activity with practices asks first; Remove deletes them` (2 and 1 practices, Cancel keeps it ticked). Also `QA S01-9 AC12 AC15: removing an activity from Review's Edit leaves it out of step 4, Review and the saved plan`, `QA S01-9 AC12: Remove is saved at once, so closing step 3 without Next keeps the practices deleted` and the unit test `QA S01-9 AC12: removing an activity deletes only its practices and keeps the saved step`. Removing the last activity: D01-4. | PASS |
+| 13 | `S01-9 AC13: the review shows the property, plan fields, activities and practices` and `S01-9 AC13: a fixed plan with a document and every field set shows no Not set`. Also `QA S01-9 AC13 AC16: a one-year plan shows "2026" and is saved in effect from Jan 1, 2026` and `QA S01-9 AC8 AC13: …` (long text). | PASS |
+| 14 | `S01-9 AC14: a plan with fewer than 4 activities shows the banner and can still be saved` (2 activities) and `S01-9 AC14: a plan with 4 activities shows no banner`. Also `QA S01-9 AC14 AC16: exactly 3 activities show the caution banner at Review and save as version 1` and the 1-activity error banner in `QA S01-9 AC13 AC16: …`. | PASS |
+| 15 | `S01-9 AC15: Edit opens each step and Next leads back to Review` and `QA S01-9 AC12 AC15: …`. | PASS |
+| 16 | `S01-9 AC16: Save plan activates version 1 and Home shows the snackbar` and the unit test `S01-9 AC16: saving the plan activates version 1 from Jan 1`. Also `QA S01-9 AC14 AC16: …` (3 activities), `QA S01-9 AC13 AC16: …` (2026–2026), `QA S01-9 AC16: tapping Save plan twice saves one version`, `QA S01-9 AC16: Save plan explains a draft with no activities or an end year before its start year, and saves nothing` and the unit tests `QA S01-9 AC16: a plan with exactly 3 activities saves as version 1 from Jan 1 of its start year` and `QA S01-9 AC16: a draft with 0 activities or an end year before its start year is not saved`. | PASS |
+| 17 | `S01-9 AC17: after saving, Home offers no import and the import route goes Home`, `S01-9 AC17: without the router guard the wizard still makes no draft for a saved plan` and the unit tests `S01-9 AC17: …`. Also `QA S01-9 AC17: deep links to the catalog and the practice editor of a saved plan also go Home` (the import route, `catalog?activity=census`, `practices/new` and `practices/<id>`; no draft is made and the practice is unchanged), `QA S01-9 AC17: another property without a plan can still import while the first has a saved plan` and `QA S01-6 D01-2: the wizard's step writes refuse a saved plan and change nothing` (unit). | PASS |
+
+Extra probe (NFR-5, not a criterion): `QA S01-7 to S01-9 NFR-5: Home, the
+property form, every wizard step and the editor meet the tap-target and
+contrast guidelines (light)` and `(dark)`. Home with a draft, Edit property
+with an account row, steps 1 to 5 and the practice editor meet
+`androidTapTargetGuideline`, `labeledTapTargetGuideline` and
+`textContrastGuideline` in both themes. PASS.
+
+## CI changes (round 3, `.github/workflows/ci.yml`)
+
+| Check | Evidence | Result |
+| --- | --- | --- |
+| Release on `v*` tags | Read the file, and parsed it with PyYAML to confirm the triggers and steps. `on.push` has `branches: ['**']` and `tags: ['v*']`; with both filters, GitHub runs on matching branch pushes and on matching tag pushes. After the debug APK is built and uploaded, two steps run only when `startsWith(github.ref, 'refs/tags/v')`: a `cp` to `wildlife-plan-tracker-${GITHUB_REF_NAME}-debug.apk` (the tag comes in as an environment variable, quoted, so a tag name can't inject shell code; the `cp` runs in `app/`, so its relative path is right), and `softprops/action-gh-release@v2` with `tag_name: ${{ github.ref_name }}`, the workspace-relative `app/build/...` path and `fail_on_unmatched_files: true`. The job has `permissions: contents: write`. That a tag really creates a Release with the APK can only be seen on GitHub; the main session checks it when Sprint 1 is tagged. Review notes are in observation 21. | Needs GitHub |
+| Generated code check: `git status --porcelain` | Read the step: it fails, and prints the porcelain output, when `git status --porcelain` is not empty. `git status` covers the whole working tree whatever the working directory, so running it in `app/` is fine. I ran the same script locally: exit 0 on the clean tree after codegen; exit 1 with `?? app/lib/qa_probe.g.dart` for an untracked file; exit 1 with ` M app/lib/core/data/database.g.dart` for a stale tracked file (both probes were removed). `git status --porcelain --ignored` shows that everything `flutter pub get` and build_runner write outside tracked files (`.dart_tool/`, `.flutter-plugins-dependencies`, `android/local.properties`, `GeneratedPluginRegistrant.*`, `ios/Flutter/…`, `build/`) is ignored. This closes round 1's observations 3 and 14. | PASS |
+| Branch pushes and PRs unchanged | Read: every earlier step and its order are unchanged (pub get, build_runner, the check, analyze, test, `build apk --debug`, upload `app-debug-apk`), and the two release steps are skipped off tags. This closes round 1's observation 2. | PASS |
+
 ## Defects
 
 ### D01-1 catalogProvider retries a catalog parse error for about 38 seconds
 
-- **Fixed in the S01-7 to S01-9 batch, awaiting QA re-check.** `catalogProvider`
-  now has `retry: (_, _) => null`, and `QA S01-3 D01-1` is un-skipped and
-  passes.
+- **Closed: fixed in `b01dcd1` and verified by QA in round 3.** I read
+  `catalog_provider.dart`: the provider has `retry: (_, _) => null`, and the
+  comment says why. `QA S01-3 D01-1: with default settings a malformed
+  bundled catalog errors within 2 seconds` is un-skipped (no `skip:` is left
+  anywhere in `app/test/` apart from round 3's two) and passes; the only
+  other change to that file is its comment's tense and `dart format`. The
+  S01-9 screens are now the case the defect warned about, so I added a widget
+  test with the real provider and a malformed asset served through the asset
+  channel: `QA S01-3 D01-1 (S01-9): a broken bundled catalog shows an error in
+  Add from catalog instead of loading forever`. It shows "The practice catalog
+  couldn't be loaded." with the `bad_practice` message, and no spinner.
+  Before the fix this test would have hung until the test timeout. The new
+  `watch_providers.dart` stream providers also have `retry: noRetry`.
 - Story: S01-3. Severity: **minor**. It is non-blocking because no S01-3
   criterion fails and the bundled file is valid and pinned by AC1 and AC6.
 - Steps: serve a malformed `assets/catalog/practices.json` through the asset
@@ -246,6 +399,31 @@ Extra probes for S01-6 (not criteria), all PASS:
 
 ### D01-2 Practices of a saved plan can be added, changed or deleted in place
 
+- **Closed: fixed in `b01dcd1` and verified by QA in round 3.** I read
+  `plan_repository.dart`: `addPractice`, `updatePractice`, `deletePractice`
+  and the new `deletePracticesUnder` check, inside the same
+  `db.transaction` as the write, that the version is a draft that is not
+  deleted (`_requireDraft`, `_requireDraftPractice`), and throw a
+  `StateError` otherwise; an unknown practice id also throws. Tests that pass:
+  - QA's `QA S01-6 D01-2: practices of a saved version cannot be added,
+    changed or deleted in place` in `plan_repository_qa_test.dart`, now
+    un-skipped by the merge (every version and practice row is unchanged);
+  - the developer's three `D01-2: …` tests in `plan_repository_test.dart`
+    (saved plan including `deletePracticesUnder`, discarded draft, unknown
+    id);
+  - new in round 3, in `plan_import_service_qa_test.dart`: `QA S01-6 D01-2:
+    practices of a superseded version cannot be added, changed or deleted`
+    (status set to `superseded` in SQL), `QA S01-6 D01-2: deletePracticesUnder
+    refuses a discarded draft and changes nothing`, and `QA S01-6 D01-2: the
+    wizard's step writes refuse a saved plan and change nothing`
+    (`saveActivitiesStep`, `removeActivity`, `completePracticesStep`,
+    `attachDocument`, `discardDraft` and `savePropertyStep` on the saved
+    version all throw; the version, practice and property rows are unchanged,
+    no document row or file is made, and `canImport` stays false).
+  - `database_qa_test.dart`'s foreign key test was adjusted in the merge: a
+    practice for a missing version now fails with `StateError` before it
+    reaches the database. The `planned_practices` foreign key itself is still
+    checked by the key listing test.
 - Story: S01-6. Severity: **minor**. It is non-blocking because no S01-6
   criterion covers it, and no Sprint 1 screen writes practices of a saved
   plan (editing a saved plan is Sprint 2, PLN-7 and PLN-10).
@@ -275,6 +453,65 @@ Extra probes for S01-6 (not criteria), all PASS:
   `deletePractice`, check inside the transaction that the version (the
   practice's version, for update and delete) is a draft that is not deleted,
   and throw a `StateError` otherwise. Then un-skip the test.
+
+### D01-3 A number too large for a double is accepted as Infinity
+
+- Story: S01-7 (the shared parser in `core/domain/number_input.dart`, so
+  also S01-8 step 2's acres and S01-9's target amount). Severity: **minor**.
+  It is non-blocking because no criterion sets an upper limit and only an
+  absurd value triggers it.
+- Steps: on "Add property", type Name "Ranch" and Total acres `9` repeated
+  400 times, then Save. Or in code: `readPositiveNumber('9' * 400)`.
+- Failing test: `QA S01-7 D01-3: a number too large to be finite is refused
+  as an acreage or target` in
+  `app/test/core/domain/number_input_qa_test.dart`, skipped with the defect
+  ID. With `--run-skipped` it fails with `Expected: true`,
+  `Actual: <false>` (the value is not finite).
+- Expected: the field shows an error and nothing is saved, as for any other
+  value that isn't a usable number.
+- Actual (throwaway probe): `readPositiveNumber` returns `Infinity` as
+  valid, `acresError` returns null, and the property is saved with
+  `total_acres` = Infinity. `formatNumber(Infinity)` is "∞", so the list
+  shows "∞ acres", and the Edit form fills Total acres with "∞", which its
+  own validator then refuses ("Enter a number greater than 0"): the property
+  can't be saved again until the field is retyped. JSON can't encode
+  Infinity, so a later sync of the row would fail too. Related: values above
+  about 9.2e18 are finite but show wrong digits, since `intl` overflows
+  64-bit integers (1e20 acres shows as "92,233,720,368,547,758,070").
+- Suggested fix, for the developer: in `readPositiveNumber`, treat a
+  non-finite value as not a number, and consider an upper limit for acres and
+  amounts (Texas has about 171 million acres), with a message such as "Enter
+  a smaller number". Then un-skip the test.
+
+### D01-4 Removing the last activity lets the wizard reach Review with no activities
+
+- Story: S01-9 (AC12, with S01-8 AC19). Severity: **minor**. It is
+  non-blocking because no criterion fails as written, Save plan still refuses
+  the plan ("Tick at least one activity."), and the user can recover with
+  Edit on Review.
+- Steps: a draft saved at step 4 with only Census counts ticked and one
+  census practice. On step 4 tap Back; on step 3 untick Census counts and
+  tap Remove; tap Close. Home shows "Plan import in progress", "Step 4 of 5".
+  Tap Continue: step 4 shows no activity sections, only the intro text. Tap
+  Next: "Step 5 of 5: Review" opens, with the 0-of-7 error banner and no
+  activities. The same happens from Review: Edit on Activities, Remove the
+  only activity, Close and Continue reopen Review directly (the saved step
+  stays 5).
+- Failing test: `QA S01-9 D01-4: after removing the last activity, the
+  wizard does not reach Review with no activities` in
+  `app/test/features/import/practices_review_qa_test.dart`, skipped with the
+  defect ID. With `--run-skipped` it fails with
+  `Expected: no matching candidates`, `Actual: … "Step 5 of 5: Review"`.
+- Expected: as on step 3 (AC19), the wizard does not move past the
+  activities with none ticked: step 4's Next refuses, or resuming opens step
+  3.
+- Actual: `removeActivity` keeps the saved step (by design, accepted for
+  AC12), and `PracticesStep` and `completePracticesStep` only check ticked
+  activities without practices, so an empty list passes and step 5 is saved.
+- Suggested fix, for the developer: when `removeActivity` leaves no
+  activities, set the saved step back to 3; and make step 4's Next (and
+  `completePracticesStep`) refuse a draft with no activities, for example
+  with "Tick at least one activity to continue." Then un-skip the test.
 
 ## Accepted decisions (not defects)
 
@@ -369,6 +606,67 @@ Round 2 (S01-4 to S01-6):
     build_runner leaves it unchanged, so CI's `git diff --exit-code` guards
     it. The gap for a new generated file that was never committed remains.
 
+Round 3 (S01-7 to S01-9):
+
+15. **S01-8 AC6, the discard dialog's wording:** it says "everything entered
+    in the wizard will be deleted", but step 2 saves the county, district,
+    acres and ecoregion to the property itself, and Discard leaves them (AC6
+    lists what is deleted, and the property is not in it). Keeping them is
+    reasonable, since they are the property's own fields, but the text
+    promises more. Consider "The attached document and the plan entered in
+    the wizard will be deleted."
+16. **S01-7 AC3 and S01-9 AC6, lengths:** the 100 and 200 limits count UTF-16
+    code units (`String.length`), not characters. 60 deer emoji (60
+    characters) get "Use 100 characters or fewer". Letters with accents and
+    CJK text count as one each, so Texas ranch names are fine. Counting
+    `characters.length` would match the message.
+17. **S01-8 AC15, year text:** the year fields use `int.tryParse`, so "+2026",
+    "02026" and the hex "0x7EA" are read as 2026 and saved as 2026.
+    Harmless, but "0x7EA" is not a year a user means.
+18. **S01-7 AC4, commas:** commas are ignored anywhere, as the AC says, so
+    "12,5" (a decimal comma) is read as 125
+    (`QA S01-7 AC4: commas anywhere are ignored and surrounding spaces
+    trimmed` pins this). Fine for `en_US`; worth a thought if the app is
+    localized.
+19. **From reading the code, error paths that aren't caught:** the property
+    form's Save, the editor's Save, the wizard's Discard and Review's Save
+    plan catch only the errors they expect (Save plan catches
+    `PlanValidationException` but not the `StateError` thrown when a plan was
+    saved meanwhile). An unexpected database error leaves the screen as it
+    was with no message, and the error goes to the zone. No Sprint 1 flow
+    reaches them.
+20. **From reading `activities_step.dart`:** unticking counts the
+    activity's practices from `practicesProvider(...).value ?? const []`. In
+    the first frame after step 3 opens, before that stream has emitted, an
+    activity with practices would untick without the AC12 dialog, and Next
+    would then delete its practices. Not reproducible in widget tests, which
+    settle first; a one-frame window on a phone.
+21. **CI review notes (not defects):**
+    - `permissions: contents: write` is set on the one job, so branch pushes
+      and same-repo PRs also run pub packages, build_runner and the tests
+      with a token that can write to the repository. Only the release needs
+      it. Consider a second job, `release`, with `needs: build`,
+      `if: startsWith(github.ref, 'refs/tags/v')` and its own
+      `contents: write`, which downloads the `app-debug-apk` artifact; the
+      build job would then default to read-only.
+    - `softprops/action-gh-release@v2` is a third-party action pinned to a
+      moving major tag and given a write token. Pinning it to a commit SHA
+      is the usual hardening.
+    - A tag push builds the commit again rather than reusing the branch run's
+      APK. That is fine (it also proves the tag builds), and the APK is the
+      debug build signed with the committed debug keystore, as CLAUDE.md
+      intends.
+22. **CLAUDE.md changed in this batch:** `b01dcd1` adds `url_launcher` to the
+    stack table and a package policy "set by the owner on 2026-11-29". QA
+    can't verify the owner's approval; the main session should confirm it.
+    No package beyond those already approved (Q6: `open_filex`, `path`,
+    `path_provider`) was added to `pubspec.yaml`.
+23. **Round 2's observation 12 is resolved:** step 3's Next
+    (`saveActivitiesStep`) and Remove (`removeActivity`) delete the practices
+    of activities that are no longer ticked, so the wizard's coverage warning
+    (ticked activities) and Home's (practice activities) now agree for a saved
+    plan.
+
 ## Edge cases probed
 
 | Area | Covered by |
@@ -391,6 +689,18 @@ Round 2 (S01-4 to S01-6):
 | Foreign keys enforced | `QA S01-6 AC1: foreign keys are on and every parent column is a foreign key` and the two foreign key tests under "Extra probes for S01-6" |
 | UTC and date-only storage | the six `QA S01-6 AC7` tests |
 | Very long and non-ASCII property names and lists | `QA S01-6 AC14` tests (10,000 characters, accents, emoji, CJK); accented sort order in observation 11 |
+| Round 3: property name, acres and other numbers at their limits | `QA S01-7 AC3: a 100-character name saves trimmed; 101 characters do not`, `QA S01-7 AC3 AC4: 0.01 acres, wildlife acres equal to the total and 1,000,000 acres save`, the four `number_input_qa_test.dart` unit tests, `QA S01-9 AC6: a 200-character description, …`; 400 digits in D01-3; emoji in observation 16 |
+| Round 3: switching properties, and the last-used property after one is deleted | `QA S01-7 AC8 AC10: the property switched to is the one Home opens after a restart`, `QA S01-7 AC10: when the current property is deleted, …`, `QA S01-7 AC10: a lastPropertyId left over after the only property is deleted …`, `QA S01-7 AC8: with 30 properties …`, `QA S01-8 AC2: each property has its own draft, …` |
+| Round 3: discarding a draft deletes the document copy | `QA S01-8 AC6: Discard deletes the file copy from disk, …` and `… a copy that is already gone does not stop Discard` (real files in a temp folder), `QA S01-8 AC6 AC10: Discard after a Replace …`, `QA S01-8 AC2 AC6: after Discard, a new import starts a fresh version 1 draft …` |
+| Round 3: resuming a draft | `QA S01-8 AC3: Continue resumes at the saved step 2`, `… 4`, `… 5`, `QA S01-8 AC4 (simulated restart): …`, `QA S01-8 AC16: a resumed fixed plan shows Ongoing off …` |
+| Round 3: a wizard with exactly 3 and with 0 activities | `QA S01-8 AC18 AC19 AC20: exactly 3 ticked …`, `QA S01-8 AC18 AC19: going from 4 to 3 …; unticking to 0 blocks Next again`, `QA S01-9 AC14 AC16: exactly 3 activities …`, `QA S01-9 AC16: a plan with exactly 3 activities saves …` (unit), `QA S01-9 AC16: Save plan explains a draft with no activities …`; 0 activities reached through Remove in D01-4 |
+| Round 3: removing an activity that has practices | `QA S01-9 AC12 AC15: removing an activity from Review's Edit …`, `QA S01-9 AC12: Remove is saved at once, …`, `QA S01-9 AC12: removing an activity deletes only its practices and keeps the saved step` (unit); the last activity in D01-4 |
+| Round 3: duplicate custom practices | `QA S01-9 AC10: two custom practices with the same description …` (widget and unit) |
+| Round 3: end year before start year, equal years, and "Ongoing" | `S01-8 AC15` and `QA S01-8 AC15: 1990, next year (2027) and an end year equal to the start year are accepted`, `QA S01-8 AC15: Ongoing off asks for an end year from 1990 to 2100 …`, `QA S01-8 AC15 AC16: turning Ongoing back on after an invalid end year …`, `QA S01-9 AC13 AC16: a one-year plan shows "2026" …`, `QA S01-9 AC16: Save plan explains … an end year before its start year …` |
+| Round 3: system back in the wizard | `QA S01-8 AC5: system back on steps 5, 4, 3 and 2 …`, `QA S01-9 AC3 AC4: system back from the editor saves nothing; …` (and back on step 4 goes to step 3), `QA S01-9 AC1 AC2: …` (back from the catalog) |
+| Round 3: a saved plan blocking a second import (AC17) | `QA S01-9 AC17: deep links to the catalog and the practice editor of a saved plan also go Home`, `QA S01-9 AC17: another property without a plan can still import …`, `QA S01-6 D01-2: the wizard's step writes refuse a saved plan and change nothing` |
+| Round 3: very long text | `QA S01-7 AC6 AC8: a 100-character name stays on one line …`, `QA S01-8 AC16: very long county, species and preparer …`, `QA S01-9 AC8 AC13: a 200-character description and a long location wrap …` |
+| Round 3: double taps | `QA S01-7 AC5: tapping Save twice stores one property`, `QA S01-9 AC16: tapping Save plan twice saves one version` |
 
 ## Review of the diff
 
@@ -425,3 +735,45 @@ Round 2 (`4d33563`, S01-4 to S01-6): 43 files under `app/`, namely 27 in
 - One bug: D01-2. The developer's own fix to the frequency CHECK (`NULL
   BETWEEN 2 AND 99` let a `times` row with no count through) is covered by
   `frequency_count is 2-99 for times and null otherwise`.
+
+Round 3 (`167457b..b01dcd1`, S01-7 to S01-9, D01-1, D01-2 and CI): 35 files
+in `app/lib/` (3,746 lines added), 15 test files, `ci.yml`,
+`AndroidManifest.xml`, `pubspec.yaml` and `pubspec.lock`, `CLAUDE.md` and
+the backlogs.
+
+- No network use in the offline core: `grep` of `app/lib/` for `http`,
+  `HttpClient`, `Socket`, `Uri.parse`, `googleapis` and `url_launcher` finds
+  nothing. The only `dart:io` use is `document_store.dart`, which copies and
+  deletes files under the app documents folder. `open_filex` hands a local
+  file to another app, and the system file picker is the operating system's
+  (the app calls no Google API).
+- Android: the four storage and media permissions that `open_filex` would
+  merge in are removed with `tools:node="remove"`. The app only opens its own
+  copies, which `open_filex`'s FileProvider serves without a permission. The
+  merged manifest is first built in CI (no Android SDK here).
+- No secrets: the same `git grep` as round 1 (API keys, OAuth client ids,
+  `client_secret`, PEM headers, tokens) finds nothing new. No `TODO`,
+  `FIXME`, `print` or `debugPrint` in `app/lib/`.
+- No hard deletes of rows: there is still no `db.delete` or `DELETE FROM`.
+  The only deletes are of file copies (`File.delete` in
+  `LocalDocumentStore`), after their rows are soft-deleted.
+- `core/domain` still imports neither Flutter nor Drift; the new
+  `number_input.dart`, `text_input.dart`, `property_input.dart`,
+  `plan_input.dart`, `plan_document.dart` and `practice_input.dart` are pure
+  Dart (`no_flutter_imports_test` covers them).
+- Generated code: build_runner leaves `database.g.dart` unchanged and makes no
+  new file (the schema did not change in this batch).
+- Packages: `open_filex` 5.0.0 is new, and `path` and `path_provider` became
+  direct dependencies; all three are approved (Q6). See observation 22 for
+  the `CLAUDE.md` change.
+- Test setup: the S01-1 tests in `app_test.dart` and `app_qa_test.dart` now
+  override `databaseProvider` with an in-memory database; I read the diff and
+  no assertion changed.
+- Dead code: `PlanRepository.watchVersion` and
+  `DocumentRepository.watchForProperty` are not used in `app/lib/`. Both are
+  from S01-6 and small.
+- Bugs: D01-3 and D01-4 (both minor). The developer's own find, a partial copy
+  left after a failed read, is covered by `a failed read leaves no partial
+  copy`; their router fix (navigating from inside the wizard put a second
+  shell in the tree) is covered by the two `S01-9 AC17` tests and
+  `QA S01-9 AC17: deep links …`.
