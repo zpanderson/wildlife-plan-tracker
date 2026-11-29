@@ -68,4 +68,12 @@ void main() {
     expect(manifest, contains('android:scheme="http"'));
     expect(manifest, contains('android:scheme="https"'));
   });
+
+  test('S02-4 (QA observation): a tel: link opens without a network check, even offline', () async {
+    network.online = false;
+    final tel = Uri.parse('tel:+13252473065');
+    expect(await opener.open(tel), LinkOpenResult.opened);
+    expect(network.checked, isEmpty);
+    expect(launcher.calls, [(url: tel, mode: LaunchMode.externalApplication)]);
+  });
 }

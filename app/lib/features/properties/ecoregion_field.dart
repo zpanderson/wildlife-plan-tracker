@@ -36,7 +36,8 @@ class EcoregionField extends ConsumerWidget {
                 ? "The ecoregion list couldn't be loaded."
                 : null,
             helperMaxLines: 3,
-            enabled: false,
+            // Not `enabled: false`: the disabled color fails the contrast
+            // guideline outdoors (D02-4). Nothing here can be tapped anyway.
           ),
           child: Text(
             location.ecoregion ?? (failed ? 'Not set' : 'Loading…'),
@@ -55,7 +56,12 @@ class EcoregionField extends ConsumerWidget {
       location,
       county: county,
       countyEcoregions: countyEcoregions,
+      data: ecoregions,
     );
+    // A key the data doesn't have shows as "Not set" (D02-5); the dropdown
+    // needs its value to be one of its items.
+    final key = location.ecoregionKey;
+    final value = key != null && ecoregions.byKey(key) != null ? key : _notSet;
     return Padding(
       padding: const EdgeInsets.only(bottom: 16),
       child: Column(
@@ -73,7 +79,7 @@ class EcoregionField extends ConsumerWidget {
               child: DropdownButton<String>(
                 key: const ValueKey('ecoregion-dropdown'),
                 isExpanded: true,
-                value: location.ecoregionKey ?? _notSet,
+                value: value,
                 items: [
                   const DropdownMenuItem(
                     value: _notSet,

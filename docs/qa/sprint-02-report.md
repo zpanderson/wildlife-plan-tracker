@@ -500,7 +500,12 @@ developer:
 
 ### D02-2 An upgrade to version 2 that stops partway can never finish, so the app can't open its database
 
-- **Open.** Story: S02-5 (AC2, and NFR-4, which the story traces).
+- **Fixed, awaiting QA re-check** (developer, 2026-11-29). `onUpgrade` runs
+  `stepByStep` and the foreign key check in one transaction, after turning
+  foreign keys off outside it. The test is un-skipped and passes, with the
+  developer's `D02-2: an upgrade that fails partway changes nothing, and
+  the next start upgrades` in `migration_test.dart`.
+- Opened in round 2. Story: S02-5 (AC2, and NFR-4, which the story traces).
   Severity: **major**. It blocks S02-5: the phones with v0.1.0 data run
   this upgrade once, on the first start after the update.
 - Steps: run the skipped test, `flutter test --run-skipped --plain-name D02-2
@@ -539,7 +544,11 @@ developer:
 
 ### D02-3 The foreign key check after the upgrade stops only the first start
 
-- **Open.** Story: S02-5 (the handoff's safety net for AC2). Severity:
+- **Fixed, awaiting QA re-check** (developer, 2026-11-29). The check now
+  runs inside the upgrade's transaction, so a broken reference rolls back
+  the step and `user_version` on every start. The test is un-skipped and
+  passes, with the developer's `D02-3: ...` in `migration_test.dart`.
+- Opened in round 2. Story: S02-5 (the handoff's safety net for AC2). Severity:
   **minor**. A v1 file with a broken reference is unlikely, because v1
   turned foreign keys on.
 - Steps: `flutter test --run-skipped --plain-name D02-3
@@ -563,7 +572,10 @@ developer:
 
 ### D02-4 "The ecoregion list couldn't be loaded." fails the contrast guideline
 
-- **Open.** Story: S02-6 (AC10's message, checked with AC11's guidelines).
+- **Fixed, awaiting QA re-check** (developer, 2026-11-29). The decorator
+  is no longer marked disabled, so the helper takes `onSurfaceVariant`.
+  Both themes' tests are un-skipped and pass.
+- Opened in round 2. Story: S02-6 (AC10's message, checked with AC11's guidelines).
   Severity: **minor**. It is non-blocking: AC11 asks for the guidelines with
   sample data, and they pass there. But every user sees this message today,
   on the property form and the wizard's property step, until S02-2's data
@@ -584,7 +596,11 @@ developer:
 
 ### D02-5 A saved ecoregion key that the data doesn't have breaks the Ecoregion dropdown
 
-- **Open.** Story: S02-6. Severity: **minor**. It is non-blocking, and it
+- **Fixed, awaiting QA re-check** (developer, 2026-11-29). An unknown key
+  shows "Not set" with the "Saved as" helper, and Save keeps it unless one
+  is chosen. A renamed key whose name is still in the list selects it. The
+  test is un-skipped and passes.
+- Opened in round 2. Story: S02-6. Severity: **minor**. It is non-blocking, and it
   can't happen today, because a key can only come from the data. It can once
   a later `ecoregions.json` renames or drops a key, since the data can change
   without an app release, or when sync brings a property from a phone with

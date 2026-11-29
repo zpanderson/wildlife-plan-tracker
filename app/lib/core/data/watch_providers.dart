@@ -51,12 +51,6 @@ final practicesProvider = StreamProvider.autoDispose
       retry: noRetry,
     );
 
-/// The document with this id, or null when there is none or it is deleted.
-final documentProvider = StreamProvider.autoDispose.family<Document?, String>(
-  (ref, id) => ref.watch(documentRepositoryProvider).watchById(id),
-  retry: noRetry,
-);
-
 /// A property and a year: the key of the per-year providers.
 typedef PropertyYear = ({String propertyId, int year});
 

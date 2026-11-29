@@ -600,8 +600,7 @@ void main() {
         expect(saved.name, 'Hill Ranch');
         expect(saved.ecoregion, 'Llano Uplift');
       },
-      skip: true,
-    ); // D02-5: DropdownButton asserts on an unknown key
+    );
 
     testWidgets(
       'QA S02-6 AC9: picking a county with one ecoregion replaces unmatched Sprint 1 text',
@@ -759,8 +758,7 @@ void main() {
             'Edit property, ecoregion list missing',
           );
         },
-        skip: true,
-      ); // D02-4: the message is in the disabled color
+      );
 
       testWidgets(
         'QA S02-6 AC10 AC11: with the ecoregion list missing, the tap targets still pass (${brightness.name})',

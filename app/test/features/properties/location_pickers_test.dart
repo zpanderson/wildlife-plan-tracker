@@ -577,4 +577,82 @@ void main() {
       expect((await result)?.fips, '48507');
     },
   );
+
+  for (final brightness in Brightness.values) {
+    testWidgets(
+      'D02-4: "The ecoregion list couldn\'t be loaded." meets the contrast guideline (${brightness.name})',
+      (tester) async {
+        tester.platformDispatcher.platformBrightnessTestValue = brightness;
+        addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
+        final app = TestApp(
+          ecoregionData: () =>
+              Future<EcoregionData>.error(const FormatException('missing')),
+        );
+        await openEditForm(
+          tester,
+          const PropertyFields(
+            name: 'Home Ranch',
+            ecoregion: 'Edwards Plateau',
+          ),
+          app: app,
+        );
+        expect(
+          find.text("The ecoregion list couldn't be loaded."),
+          findsOneWidget,
+        );
+        final handle = tester.ensureSemantics();
+        try {
+          await expectLater(tester, meetsGuideline(textContrastGuideline));
+        } finally {
+          handle.dispose();
+        }
+      },
+    );
+  }
+
+  testWidgets(
+    'D02-5: a saved ecoregion key the data doesn\'t have shows "Not set" with the saved name, and Save keeps it',
+    (tester) async {
+      final (app, property) = await openEditForm(
+        tester,
+        const PropertyFields(
+          name: 'Home Ranch',
+          ecoregion: 'Llano Uplift',
+          ecoregionKey: 'llano_uplift',
+        ),
+      );
+      expect(tester.takeException(), isNull);
+      expect(ecoregionValue(tester), '');
+      expect(
+        find.text(
+          'Saved as "Llano Uplift". Choose an ecoregion from the list.',
+        ),
+        findsOneWidget,
+      );
+      await tester.enterText(field('Name'), 'Hill Ranch');
+      await save(tester);
+      final saved = (await app.properties.getById(property.id))!;
+      expect(saved.name, 'Hill Ranch');
+      expect(saved.ecoregion, 'Llano Uplift');
+      expect(saved.ecoregionKey, 'llano_uplift');
+    },
+  );
+
+  testWidgets(
+    'D02-5: a renamed key whose name is still in the list selects that ecoregion',
+    (tester) async {
+      final (app, property) = await openEditForm(
+        tester,
+        const PropertyFields(
+          name: 'Home Ranch',
+          ecoregion: 'Edwards Plateau',
+          ecoregionKey: 'old_edwards_key',
+        ),
+      );
+      expect(ecoregionValue(tester), 'edwards_plateau');
+      await save(tester);
+      final saved = (await app.properties.getById(property.id))!;
+      expect(saved.ecoregionKey, 'edwards_plateau');
+    },
+  );
 }

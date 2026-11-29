@@ -50,23 +50,37 @@ class AppDatabase extends _$AppDatabase {
   @override
   MigrationStrategy get migration => MigrationStrategy(
     onCreate: (m) => m.createAll(),
-    // Foreign keys are still off here (they are turned on in beforeOpen),
-    // so tables can be rebuilt; beforeOpen checks them afterwards.
-    onUpgrade: stepByStep(from1To2: _from1To2),
+    onUpgrade: _upgrade,
     beforeOpen: (details) async {
-      if (details.hadUpgrade) {
-        final problems = await customSelect('PRAGMA foreign_key_check').get();
-        if (problems.isNotEmpty) {
-          throw StateError(
-            'Migration to version ${details.versionNow} broke '
-            '${problems.length} foreign keys: '
-            '${problems.map((row) => row.data).join(', ')}',
-          );
-        }
-      }
       await customStatement('PRAGMA foreign_keys = ON');
     },
   );
+
+  /// Upgrades in one transaction, so a failed or interrupted upgrade leaves
+  /// the old file exactly as it was, and the next start tries again (NFR-4,
+  /// D02-2).
+  ///
+  /// - drift's `stepByStep` writes `user_version` inside the transaction, and
+  ///   drift writes the final version only after this returns, so both roll
+  ///   back with the steps.
+  /// - Each `alterTable` runs as a savepoint inside it.
+  /// - Foreign keys are turned off first, outside the transaction (SQLite
+  ///   ignores that pragma inside one), so tables can be rebuilt. They are
+  ///   checked before the commit: a broken reference rolls the upgrade back
+  ///   on every start, not only the first (D02-3). `beforeOpen` turns them on.
+  Future<void> _upgrade(Migrator m, int from, int to) async {
+    await customStatement('PRAGMA foreign_keys = OFF');
+    await transaction(() async {
+      await stepByStep(from1To2: _from1To2)(m, from, to);
+      final problems = await customSelect('PRAGMA foreign_key_check').get();
+      if (problems.isNotEmpty) {
+        throw StateError(
+          'Migration to version $to broke ${problems.length} foreign keys: '
+          '${problems.map((row) => row.data).join(', ')}',
+        );
+      }
+    });
+  }
 
   /// Version 2 (S02-5): the `changes`, `reminders` and `plan_documents`
   /// tables, the new property and plan version columns, and each version's

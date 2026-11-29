@@ -43,6 +43,13 @@ final class PropertyLocation {
   /// Sprint 1 ecoregion text that matches no ecoregion in the list.
   bool get hasUnmatchedEcoregion => ecoregion != null && ecoregionKey == null;
 
+  /// Ecoregion text with no key, or with a key [data] doesn't have, e.g.
+  /// after a later data file renamed or dropped it (D02-5).
+  bool isUnmatchedIn(EcoregionData data) {
+    final key = ecoregionKey;
+    return ecoregion != null && (key == null || data.byKey(key) == null);
+  }
+
   /// [county] picked from the directory: its name and district replace the
   /// old values, and the ecoregion follows the county's [countyEcoregions]
   /// (S02-6 AC7): set when there is one, kept when it is one of several and
@@ -93,11 +100,13 @@ final class PropertyLocation {
   );
 
   /// Sprint 1 ecoregion text that matches an ecoregion's name, ignoring case
-  /// and surrounding spaces, becomes that ecoregion (S02-6 AC9). Anything
-  /// else is unchanged.
+  /// and surrounding spaces, becomes that ecoregion (S02-6 AC9). So does
+  /// text whose key [data] doesn't have (D02-5). Anything else is
+  /// unchanged.
   PropertyLocation matchEcoregionText(EcoregionData data) {
     final text = ecoregion;
-    if (ecoregionKey != null || text == null) return this;
+    final key = ecoregionKey;
+    if (text == null || (key != null && data.byKey(key) != null)) return this;
     final match = data.matchName(text);
     return match == null ? this : chooseEcoregion(match);
   }
@@ -147,13 +156,18 @@ String districtSourceLine(String retrievedOn) =>
 ///
 /// [county] is the picked county's display name and [countyEcoregions] its
 /// ecoregions in the data.
+/// With [data], a key the data doesn't have counts as unmatched (D02-5).
 String? ecoregionHelper(
   PropertyLocation location, {
   String? county,
   List<Ecoregion> countyEcoregions = const [],
+  EcoregionData? data,
 }) {
   final key = location.ecoregionKey;
-  if (location.hasUnmatchedEcoregion) {
+  final unmatched = data == null
+      ? location.hasUnmatchedEcoregion
+      : location.isUnmatchedIn(data);
+  if (unmatched) {
     return 'Saved as "${location.ecoregion}". Choose an ecoregion from the '
         'list.';
   }

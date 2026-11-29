@@ -897,7 +897,7 @@ void main() {
     );
     expect(retryError, isNull, reason: 'the next start should upgrade');
     expect(await _userVersion(retried), 2);
-  }, skip: 'D02-2: the upgrade is not one transaction');
+  });
 
   // The developer's safety net: beforeOpen runs `PRAGMA foreign_key_check`
   // after an upgrade and throws. But drift's stepByStep has already saved
@@ -955,5 +955,5 @@ void main() {
       ),
       reason: 'the broken reference is still there',
     );
-  }, skip: 'D02-3: the foreign key check only stops the first start');
+  });
 }
