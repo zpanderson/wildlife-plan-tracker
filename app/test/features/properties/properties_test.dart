@@ -64,11 +64,9 @@ void main() {
     expect(find.text('Add owner'), findsOneWidget);
     expect(find.widgetWithText(TextButton, 'Save'), findsOneWidget);
 
-    await tester.tap(find.text('Add account number'));
-    await tester.pump();
+    await tapVisible(tester, find.text('Add account number'));
     expect(field('Account number'), findsOneWidget);
-    await tester.tap(find.text('Add owner'));
-    await tester.pump();
+    await tapVisible(tester, find.text('Add owner'));
     expect(field('Owner'), findsOneWidget);
   });
 
@@ -275,7 +273,7 @@ void main() {
       await app.pump(tester);
       app.now = app.now.add(const Duration(hours: 1));
 
-      await tester.tap(find.byType(PopupMenuButton<Object?>).hitTestable());
+      await tester.tap(find.byTooltip('Show menu'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Edit property'));
       await tester.pumpAndSettle();

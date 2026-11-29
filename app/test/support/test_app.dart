@@ -17,7 +17,9 @@ import 'package:wildlife_plan_tracker/core/data/database.dart';
 import 'package:wildlife_plan_tracker/core/data/document_opener.dart';
 import 'package:wildlife_plan_tracker/core/data/document_store.dart';
 import 'package:wildlife_plan_tracker/core/data/plan_file_picker.dart';
+import 'package:wildlife_plan_tracker/core/data/plan_import_service.dart';
 import 'package:wildlife_plan_tracker/core/data/providers.dart';
+import 'package:wildlife_plan_tracker/core/data/repositories/document_repository.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/local_settings_repository.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/plan_repository.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/property_repository.dart';
@@ -34,7 +36,11 @@ AppDatabase newTestDatabase() {
       closeStreamsSynchronously: true,
     ),
   );
-  addTearDown(db.close);
+  // After a failed test, work started inside the test's fake-async zone can
+  // hold drift's lock forever; don't let close() hang the next test.
+  addTearDown(
+    () => db.close().timeout(const Duration(seconds: 2), onTimeout: () {}),
+  );
   return db;
 }
 
@@ -127,7 +133,19 @@ class TestApp {
     currentUserId: _user,
   );
   late final plans = PlanRepository(db, clock: clock, currentUserId: _user);
+  late final documents = DocumentRepository(
+    db,
+    clock: clock,
+    currentUserId: _user,
+  );
   late final settings = LocalSettingsRepository(db, clock: clock);
+  late final importService = PlanImportService(
+    db: db,
+    plans: plans,
+    properties: properties,
+    documents: documents,
+    store: store,
+  );
 
   List<Override> get overrides => [
     databaseProvider.overrideWithValue(db),
@@ -165,6 +183,10 @@ class TestApp {
       ecoregion: ecoregion,
     ),
   );
+
+  /// The property's import draft as stored, or null.
+  Future<PlanVersion?> draftOf(String propertyId) =>
+      plans.watchDraft(propertyId).first;
 
   /// Makes [propertyId] the remembered current property.
   Future<void> setLastProperty(String propertyId) =>
