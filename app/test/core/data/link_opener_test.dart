@@ -28,10 +28,15 @@ void main() {
     expect(launcher.calls, isEmpty);
   });
 
-  test('S02-4 AC5: online, the link opens in an external app (the browser)', () async {
-    expect(await opener.open(url), LinkOpenResult.opened);
-    expect(launcher.calls, [(url: url, mode: LaunchMode.externalApplication)]);
-  });
+  test(
+    'S02-4 AC5: online, the link opens in an external app (the browser)',
+    () async {
+      expect(await opener.open(url), LinkOpenResult.opened);
+      expect(launcher.calls, [
+        (url: url, mode: LaunchMode.externalApplication),
+      ]);
+    },
+  );
 
   test('S02-4 AC5: a link no app can launch gives noApp', () async {
     launcher.result = false;

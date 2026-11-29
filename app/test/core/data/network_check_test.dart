@@ -53,21 +53,23 @@ void main() {
     expect(count, 2);
   });
 
-  test('S02-4 AC6: a response that comes before the timeout means online', () async {
-    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
-    addTearDown(() => server.close(force: true));
-    server.listen((request) async {
-      await Future<void>.delayed(const Duration(milliseconds: 200));
-      await request.response.close();
-    });
+  test(
+    'S02-4 AC6: a response that comes before the timeout means online',
+    () async {
+      final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      addTearDown(() => server.close(force: true));
+      server.listen((request) async {
+        await Future<void>.delayed(const Duration(milliseconds: 200));
+        await request.response.close();
+      });
 
-    expect(
-      await const HttpNetworkCheck(
-        timeout: Duration(seconds: 2),
-      ).isOnline(Uri.parse('http://127.0.0.1:${server.port}/')),
-      isTrue,
-    );
-  });
+      expect(
+        await const HttpNetworkCheck(timeout: Duration(seconds: 2))
+            .isOnline(Uri.parse('http://127.0.0.1:${server.port}/')),
+        isTrue,
+      );
+    },
+  );
 
   test('S02-4 AC6: a closed port means offline', () async {
     final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
@@ -105,7 +107,13 @@ void main() {
     expect(watch.elapsed, lessThan(const Duration(seconds: 3)));
   });
 
-  test('S02-4 AC6: a URL without a host is offline, without a request', () async {
-    expect(await const HttpNetworkCheck().isOnline(Uri.parse('page')), isFalse);
-  });
+  test(
+    'S02-4 AC6: a URL without a host is offline, without a request',
+    () async {
+      expect(
+        await const HttpNetworkCheck().isOnline(Uri.parse('page')),
+        isFalse,
+      );
+    },
+  );
 }
