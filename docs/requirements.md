@@ -1,6 +1,6 @@
 # Texas Wildlife Management Plan Tracker — Requirements
 
-Exported 2026-11-28 from the requirements doc (source of truth: https://claude.ai/artifact/GbqkLzZEy7mDnzU7b36Ae6). Re-export when the doc changes.
+Exported from the requirements doc (source of truth: https://claude.ai/artifact/GbqkLzZEy7mDnzU7b36Ae6). Re-export when the doc changes.
 
 ## Overview and goals
 
@@ -8,7 +8,7 @@ The app lets a Texas landowner import their wildlife management plan, log the wo
 
 **Goals**
 
-1. Turn any plan (TPWD form or consultant-written, PDF or DOCX) into a structured, editable plan with a guided import. AI extraction comes in a later release.
+1. Turn any plan (TPWD form or consultant-written; a document, photos of its pages, or both) into a structured, editable plan with a guided import. AI extraction comes in a later release.
 2. Log an activity in the field in under a minute: date, practice, quantity, location, photos.
 3. Show progress at a glance: planned practices done, quantities against targets, and whether at least 3 of the 7 qualifying activities are met this year.
 4. Remind the user when seasonal work is due.
@@ -77,16 +77,18 @@ A property has one active plan at a time. Once work has been logged, changing th
 | --- | --- | --- |
 | PLN-1 | A property stores its name, county, appraisal district, total acres, acres under wildlife valuation, ecoregion, appraisal account numbers (one or more), owners and an optional boundary. | MVP |
 | PLN-2 | A plan stores its start year, end year (or ongoing), target species, preparer and chosen activities. Each practice under an activity has a description, planned amount and unit, area or location, timing window and frequency. | MVP |
-| PLN-3 | The source PDF or DOCX is stored with each plan version and opens in the app. | MVP |
+| PLN-3 | The plan's attachments (documents and page photos, see IMP-1) are stored with each plan version and open in another app. | MVP |
 | PLN-4 | A plan can be created with the guided import (source document attached) or from a blank template. | MVP |
 | PLN-5 | A plan can be copied from another property as a starting point. | Next |
 | PLN-6 | Plans repeat every year by default. A practice can be limited to specific years for multi-year plans. | MVP |
-| PLN-7 | Before any work is logged, edits change the plan in place. After that, saving an edit creates a new version with an effective date and a change note. | MVP |
+| PLN-7 | Every part of a saved plan can be edited: property details, plan years, target species, preparer, activities, practices and attachments. Before any work is logged, edits change the plan in place. After that, saving an edit creates a new version with an effective date and a change note. | MVP |
 | PLN-8 | Each practice keeps a stable ID across versions, so work logged under an older version still counts when the practice carries over. | MVP |
 | PLN-9 | Every log entry records the plan version in effect on its date. Older entries stay attached to their version. | MVP |
 | PLN-10 | Version history shows each version's dates and note, plus what was added, removed or changed. | Next |
 | PLN-11 | Work outside the plan can be logged as "unplanned" under any of the 7 activities. It is shown separately and flagged, since it may not count until the plan is amended. | MVP |
-| PLN-12 | A plan that covers fewer than 4 of the 7 activities gets a warning on the plan and home screens. With exactly 3, missing any one in a year drops the property below the minimum. With fewer than 3, the plan doesn't meet the minimum. Activities are counted, not practices, so two habitat practices count once. | MVP |
+| PLN-12 | A plan that covers fewer than 4 of the 7 activities gets a warning on the plan and home screens, during import and while editing. With exactly 3, missing any one in a year drops the property below the minimum. With fewer than 3, the plan doesn't meet the minimum. Activities are counted, not practices, so two habitat practices count once. | MVP |
+| PLN-13 | "I prepared this plan myself" can be ticked instead of typing a preparer; the plan then shows the property's owners as the preparer. | MVP |
+| PLN-14 | Wildlife acres can't exceed total acres, and total acres are required whenever wildlife acres are entered. Both are checked as the user types. | MVP |
 
 **Mid-year changes:** a year's targets come from the version in effect at year end (or today, for the current year). Practices dropped earlier in that year appear as "retired" with the work logged against them.
 
@@ -94,15 +96,15 @@ A property has one active plan at a time. Once work has been logged, changing th
 
 Plans are entered through a guided import that needs no AI and works offline. AI extraction moves to a later release, when it can run through a server that holds the API key.
 
-1. **Attach** the plan (PDF or DOCX) from the phone or Google Drive. It is stored with the plan version and stays open beside the wizard.
-2. **Property:** county (fills in the appraisal district), acres, ecoregion, plan years and target species.
+1. **Attach** the plan from the phone or Google Drive: documents, photos of its pages, or both. They are stored with the plan version and can be opened from any step.
+2. **Property:** county from a searchable list (fills in the appraisal district), total and wildlife acres, ecoregion from TPWD's list, plan years, target species and preparer.
 3. **Activities:** tick which of the 7 the plan covers. The app warns when fewer than 4 are ticked (PLN-12).
 4. **Practices:** under each activity, pick practices from the catalog or type the plan's own wording, then set the amount, unit, timing window and frequency. Catalog defaults are filled in.
 5. **Review** the summary and save it as version 1.
 
 | ID | Requirement | Release |
 | --- | --- | --- |
-| IMP-1 | Attach a PDF or DOCX plan from the phone or Google Drive. It opens beside the wizard. | MVP |
+| IMP-1 | Attach the plan from the phone or Google Drive: documents (PDF, DOC, DOCX, ODT, RTF, TXT) and photos or scans of its pages (JPG, PNG, HEIC, TIFF), mixed in one list in page order that can be reordered. Up to 50 MB per file, and 100 files or 300 MB per plan version. Each attachment opens in another app. | MVP |
 | IMP-2 | A step-by-step wizard: property, activities, practices, review. Progress is saved, so it can be finished later. | MVP |
 | IMP-3 | Catalog defaults fill in the unit, timing window and frequency for each chosen practice. | MVP |
 | IMP-4 | Practices missing from the catalog can be added in the plan's own words under the right activity. | MVP |
@@ -111,6 +113,7 @@ Plans are entered through a guided import that needs no AI and works offline. AI
 | IMP-7 | Importing a revised plan shows what changed and saves it as a new version. | Next |
 | IMP-8 | AI extraction: Claude reads the document and fills the wizard with a draft, marking the source page and a confidence level on each field. The user still reviews every step. | Later |
 | IMP-9 | AI extraction runs through a small server that holds the API key and limits use per Google account. No key ships in the app. | Later |
+| IMP-10 | Each catalog practice links to TPWD reference material ("Learn more"), which opens in the browser when online. | MVP |
 
 **Alternatives to Claude for the later AI step.** Other hosted models (OpenAI, Google Gemini) work the same way, with an API key and per-use billing, so they would need the server too. Google's Firebase AI Logic can call Gemini straight from the app, with Firebase App Check guarding against abuse, which would remove the need for our own server. On-device models such as Gemini Nano are free and offline, but only run on recent high-end phones and take inputs far shorter than a full plan. The choice can wait until AI import is scheduled.
 
@@ -300,14 +303,14 @@ The app can look up a county's appraisal district contact details and ecoregion,
 
 | ID | Requirement | Release |
 | --- | --- | --- |
-| CAD-1 | Choosing a county fills in the appraisal district's name, website, phone and address from a bundled directory of all 254 Texas counties. | MVP |
+| CAD-1 | County is chosen from a searchable list of all 254 Texas counties, which fills in the appraisal district's name, website, phone and address from a bundled directory. The district changes only by picking a county. | MVP |
 | CAD-2 | The annual report requirement and its due date are fields on the property. Until filled in, they show "Unknown, check with your appraisal district" and a link to its website. | MVP |
-| CAD-3 | Choosing a county suggests its ecoregion(s) and shows the minimum acreage for wildlife valuation there. | Next |
+| CAD-3 | Ecoregion is chosen from TPWD's ecoregions; picking a county suggests its ecoregion(s). Wildlife acres below the county's minimum for wildlife valuation get a warning, never a block. | MVP |
 | CAD-4 | The directory is versioned data that the app refreshes from the GitHub repo when online, so a correction needs no app release. | Next |
 | CAD-5 | AI-assisted lookup: Claude searches the district's website for the report requirement, due date and form, and cites the page. The user confirms before anything is saved. | Later |
 | CAD-6 | Answers users confirm are pooled per county for everyone. This needs a backend. | Later |
 
-Sources for the directory: the Comptroller's appraisal district directory for contacts, and TPWD's ecoregion map and minimum-acreage chart for ecoregions. Both still need to be located and checked.
+Sources: the Comptroller's county directory (https://comptroller.texas.gov/taxes/property-tax/county-directory/) for district contacts, and TPWD for ecoregions and minimum acreage. Each data file records its source URL and retrieval date.
 
 ## Non-functional requirements
 
@@ -320,6 +323,7 @@ The app must be usable in the field: offline, outdoors, one-handed. It must neve
 | NFR-3 | On a mid-range phone: cold start under 2 s, saving an entry under 300 ms, home screen under 1 s with 5 years of data (about 5,000 entries). | MVP |
 | NFR-4 | Nothing is lost if the app is killed or the phone restarts mid-sync. Local writes are transactional and uploads resume where they stopped. | MVP |
 | NFR-5 | Readable outdoors: high-contrast light and dark themes, touch targets of at least 48 dp, quick add reachable with one thumb. | MVP |
+| NFR-14 | Every input field validates as the user types and shows its error under the field: required fields, length limits, number and year ranges, and formats. The rules for each field are listed in one table in the backlog. | MVP |
 | NFR-6 | Google sign-in uses OAuth. Sign-in tokens are kept in the Android Keystore, and all traffic uses HTTPS. No app lock, as requested. | MVP |
 | NFR-7 | No analytics. Data stays on the user's phones and in their Drive. The only exception is plan documents, sent to Anthropic for import. | MVP |
 | NFR-8 | GPS runs only while adding an entry or recording a route. Background sync uses Android WorkManager. | MVP |
