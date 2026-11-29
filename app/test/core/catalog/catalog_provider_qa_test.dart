@@ -65,10 +65,10 @@ void main() {
       final container = ProviderContainer();
       addTearDown(container.dispose);
 
-      // Today this takes about 38 s: Riverpod 3 retries the FormatException
-      // 10 times (200 ms doubling to 6.4 s) and the provider stays in
-      // AsyncLoading meanwhile. Re-reading the same bundled asset cannot fix
-      // a parse error, so the provider should not retry.
+      // Before the fix this took about 38 s: Riverpod 3 retried the
+      // FormatException 10 times (200 ms doubling to 6.4 s) and the provider
+      // stayed in AsyncLoading meanwhile. Re-reading the same bundled asset
+      // cannot fix a parse error, so the provider should not retry.
       await expectLater(
         container
             .read(catalogProvider.future)
@@ -77,8 +77,5 @@ void main() {
       );
       expect(container.read(catalogProvider).isLoading, isFalse);
     },
-    skip:
-        'D01-1 (minor): catalogProvider retries a deterministic parse error '
-        'for ~38 s. Un-skip when fixed.',
   );
 }

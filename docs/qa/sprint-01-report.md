@@ -94,6 +94,9 @@ PASS.
 
 ### D01-1 catalogProvider retries a catalog parse error for about 38 seconds
 
+- **Fixed in the S01-7 to S01-9 batch, awaiting QA re-check.** `catalogProvider`
+  now has `retry: (_, _) => null`, and `QA S01-3 D01-1` is un-skipped and
+  passes.
 - Story: S01-3. Severity: **minor**. It is non-blocking because no S01-3
   criterion fails and the bundled file is valid and pinned by AC1 and AC6.
 - Steps: serve a malformed `assets/catalog/practices.json` through the asset
