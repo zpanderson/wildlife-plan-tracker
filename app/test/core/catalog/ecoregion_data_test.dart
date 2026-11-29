@@ -48,13 +48,13 @@ Map<String, Object?> fixture() => {
   'version': 1,
   'updated': '2026-12-01',
   'sources': [
-    {
+    <String, Object?>{
       'id': 'tpwd_ecoregions',
       'name': 'TPWD fixture ecoregions',
       'url': 'https://tpwd.texas.gov/landwater/land/private/fixture/',
       'retrievedOn': '2026-12-01',
     },
-    {
+    <String, Object?>{
       'id': 'minimum_acreage',
       'name': 'Fixture minimum acreage chart',
       'url': 'https://example.org/minimum-acreage.pdf',
@@ -62,21 +62,21 @@ Map<String, Object?> fixture() => {
     },
   ],
   'ecoregions': [
-    {
+    <String, Object?>{
       'key': 'edwards_plateau',
       'name': 'Edwards Plateau',
       'source': 'tpwd_ecoregions',
       'guidelinesUrl': 'https://tpwd.texas.gov/fixture/edwards.pdf',
       'minimumAcresRange': {'min': 12.5, 'max': 50},
     },
-    {
+    <String, Object?>{
       'key': 'blackland_prairies',
       'name': 'Blackland Prairies',
       'source': 'tpwd_ecoregions',
       'guidelinesUrl': null,
       'minimumAcresRange': null,
     },
-    {
+    <String, Object?>{
       'key': 'south_texas_plains',
       'name': 'South Texas Plains',
       'source': 'tpwd_ecoregions',

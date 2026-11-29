@@ -107,7 +107,7 @@ come first, then the schema change, then the screens that use them.
 
 ### S02-1 County directory from the Comptroller's appraisal district directory
 
-Status: Todo
+Status: Ready for QA
 Traces: CAD-1 (bundled directory of all 254 counties), the requirements' "Sources for the directory" (the Comptroller's appraisal district directory), NFR-2
 
 Data story. The developer builds the bundled file from the Texas Comptroller's
@@ -286,11 +286,103 @@ its data on the FIPS codes, and S02-6 builds the county picker on it.
   501 Yoakum        503 Young         505 Zapata        507 Zavala
   ```
 
+**Handoff (developer, 2026-11-29)**
+
+- Data: `app/assets/catalog/counties.json`: 254 counties, `version` 1,
+  `updated` 2026-11-29, `source.retrievedOn` 2026-11-29, `source.url`
+  `https://comptroller.texas.gov/taxes/property-tax/county-directory/`.
+  - The directory page loads no data through its scripts. It is static HTML
+    that links each county's own static page (`<slug>.php`), where the
+    district's details are plain HTML. So every county has a `sourceUrl`
+    (its page), and `suggestedReportDue` is `null` for all.
+  - Values: the district's phone, website (the link's `href`) and **mailing
+    address**, with the address's lines joined by ", " (e.g. "P.O. Box 924208,
+    Houston, TX 77292-4208"). All 254 phones were `ddd-ddd-dddd` and are now
+    `(ddd) ddd-dddd`; none has an extension. Websites keep the directory's
+    scheme: 232 `http://`, 21 `https://`; **0 needed `https://` added**.
+- Rebuild, from the repository root (folder outside the repository):
+  ```
+  dart run tool/counties/fetch_counties.dart <folder>
+  dart run tool/counties/build_counties.dart <folder> --updated=YYYY-MM-DD
+  ```
+  `fetch_counties.dart` saves the directory page, the 254 county pages and
+  `retrieved-on.txt`. `build_counties.dart` only extracts text with regular
+  expressions, matches each page to the FIPS list (`tool/counties/texas_fips.dart`,
+  the notes' list) by the name in the page heading, and stops without
+  writing if a page or name doesn't match. It validates its output with the
+  app's own `parseCountyDirectory` (imported by relative path; a test keeps
+  that parser `dart:`-only). Both scripts use only `dart:` libraries. Run on
+  2026-11-29 with no problems; rerunning gives a byte-identical file.
+- AC3, counties with a missing field: **Motley (48345): no website** (its
+  "Website:" line is empty). Every other county has all four values.
+- **For the analyst (AC3), please check:**
+  - **Spelling:** the directory's county list links "064 Dimmitt"
+    (`dimmitt.php`), but that page's own heading, title and description say
+    "Dimmit", as the notes' list does. I matched on the page heading, so the
+    file says "Dimmit". No other name differs, and every county has a
+    district.
+  - **District names:** the pages don't show a district's own name. The
+    only name is the page description, "<County> Appraisal District
+    information.", so `name` is "<County> Appraisal District" (e.g. "Llano
+    Appraisal District"). Many districts call themselves something else, e.g.
+    a "Central Appraisal District" (Harris's website is hcad.org). For El Paso
+    the description is just "Appraisal District information.", so its name
+    was built the same way from the page heading: "El Paso Appraisal
+    District". Please confirm this naming, or name another Comptroller source
+    for the districts' own names.
+  - **Shared district:** Potter and Randall both list prad.org, the same
+    phone and the same Amarillo address (one district serves both), so each
+    gets its own "<County> Appraisal District" name for the same office.
+    Floyd and Motley list the same phone and the Floydada address (Motley's
+    page has no website).
+  - **Websites that are search portals:** Montague, Palo Pinto and Sabine
+    link to third-party property-search pages (e.g.
+    `https://www.southwestdatasolution.com/webindex.aspx?dbkey=SABINECAD`),
+    kept as the directory gives them.
+  - Somervell's page lacks the "Appraisal District" heading; its district
+    column was read as the first column, as on the other pages.
+  - The pages' own "Last Updated" dates for the districts run from 2013 to
+    2026: 99 in 2026, 59 in 2025, 30 in 2024, 23 in 2023, 22 in 2021–2022 and
+    21 before 2021.
+- Code:
+  - `app/lib/core/catalog/county_directory.dart` (pure Dart): `County`
+    (`displayName`), `AppraisalDistrict`, `DirectorySource`, `CountyDirectory`
+    (`counties`, `byFips`, `search`, `matchCounty`), `normalizeCountyText` and
+    `parseCountyDirectory`. `updated` and `retrievedOn` are date-only UTC
+    `DateTime`s.
+  - `app/lib/core/catalog/county_directory_provider.dart`:
+    `countyDirectoryProvider` with `retry: (_, _) => null`.
+  - `app/lib/core/catalog/data_file_checks.dart` (real-date and clean-text
+    checks shared with S02-2) and `app/lib/core/domain/month_day.dart`
+    (`MonthDay`, `suggestedReportDue`'s type; S02-5 can reuse its
+    `longestMonthLength`).
+- Decisions:
+  - The parser is a little stricter than AC5: it also rejects doubled
+    spaces, placeholders ("N/A", "none", "TBD", ...) in the district name and
+    address, a county name ending in "County", a name repeated in another
+    case ("Dewitt" after "DeWitt"), a `retrievedOn` after `updated`, and a
+    `sourceUrl` off the Comptroller's site. It doesn't require 254 counties,
+    so S02-6's widget tests can use small fixtures.
+  - `search` also collapses doubled spaces and matches multi-word text from
+    a word start ("jim w" gives Jim Wells). Results are sorted by name,
+    ignoring case.
+- Tests (24): `app/test/core/catalog/county_directory_test.dart` (22 unit:
+  AC1–AC3, AC5–AC7; AC2 embeds the notes' list) and
+  `county_directory_provider_test.dart` (2 widget: AC8, including a malformed
+  asset that errors at once and is requested once). Plus
+  `pure_dart_parsers_test.dart` (shared with S02-2).
+- Watch out (for S02-6 and QA): `counties.json` is 107 KB, and `rootBundle`
+  decodes assets over 50 KB on another isolate. In a `testWidgets`, a load
+  started inside the fake-async zone never finishes, so start it inside
+  `tester.runAsync` (as the AC8 test does), or give fixtures through the
+  provider as S02-6's notes say.
+- AC4 is a manual check for QA with network access.
+
 ---
 
 ### S02-2 Ecoregions, county ecoregions and minimum acreage
 
-Status: Todo
+Status: In progress
 Traces: CAD-3 (a county suggests its ecoregions and shows its minimum acreage; Next in the requirements, brought into this sprint by the owner on 2026-11-29, Q47), PLN-1 (ecoregion), the requirements' "Sources for the directory" (TPWD's ecoregion map and minimum-acreage chart), NFR-2
 
 Data story, like S02-1. The developer builds
@@ -456,11 +548,93 @@ sources contain.
   `core/catalog/ecoregion_data_provider.dart` (`retry: (_, _) => null`). The
   provider passes S02-1's FIPS codes to the parser as `knownFips`.
 
+**Handoff (developer, 2026-11-29)**
+
+Status stays **In progress: the data is blocked.** tpwd.texas.gov served
+its own "Server Maintenance. Portions of the TPWD website are currently
+unavailable." page (HTTP 503 from TPWD's Apache server, not a proxy refusal)
+for every address tried, including the start page, the agricultural land page
+and the PWD 885-W7000 PDF, on every check from 19:16 to at least 20:05 UTC on
+2026-11-29. So `ecoregions.json`, `tool/ecoregions/build_ecoregions.dart` and
+its CSV aren't written, and nothing was guessed. I also didn't use archive
+copies: AC2 needs the names to come from a `https://tpwd.texas.gov/` page.
+The Texas A&M minimum-acreage chart wasn't consulted: probing Texas A&M hosts
+was refused by this session's permissions, so the owner or coordinator needs
+to say whether the chart's host may be used.
+
+Done, and tested with fixture data (not the real values):
+
+- `app/lib/core/catalog/ecoregion_data.dart` (pure Dart): `EcoregionSource`,
+  `Ecoregion` (with `AcreageRange? minimumAcresRange`), `MinimumAcres`,
+  `CountyEcoregions`, `EcoregionData` (`byKey`, `county`, `matchName` for
+  S02-6 AC9, `ecoregionsForCounty`, `minimumAcresFor`, which returns a
+  `MinimumAcresResult` with `acres`, `value` and `needsEcoregion`) and
+  `parseEcoregionData(json, knownFips:)`, which checks everything in AC5.
+  It also rejects an empty `minimumAcres` list (use `null`), two values for
+  one ecoregion, two whole-county values, a source id that repeats, and a
+  verified per-ecoregion value outside that ecoregion's `minimumAcresRange`.
+  It doesn't require all 254 counties, so S02-6 can use fixtures; the AC3
+  test on the bundled file will check the full list.
+- `app/lib/core/catalog/ecoregion_data_provider.dart`: `ecoregionDataProvider`
+  waits for `countyDirectoryProvider`, passes its codes as `knownFips`, and
+  never retries.
+- Tests (16): `app/test/core/catalog/ecoregion_data_test.dart` (15 unit:
+  AC5 and AC8 on a fixture with Llano, Travis, Bexar and Harris) and
+  `ecoregion_data_provider_test.dart` (1 widget: AC9's malformed asset).
+
+Still to do when TPWD is back: the TPWD sources and the build script and CSV,
+`ecoregions.json`, the bundled-file tests for AC1–AC4, AC6 and AC9's first
+half, and AC6's lists.
+
+Found meanwhile in the Comptroller's *Guidelines for Qualification of
+Agricultural Land in Wildlife Management Use* (96-354, July 2023, retrieved
+2026-11-29 from `https://comptroller.texas.gov/taxes/property-tax/docs/96-354.pdf`;
+page numbers are the printed ones unless noted), for Q37 and the ranges:
+
+- When the minimum applies (p. 5): "While there is generally not a minimum
+  acreage requirement for land converting from agricultural use or timberland
+  to wildlife management use or land that is currently in wildlife
+  management use, under certain scenarios a tract of land may be subject to
+  a minimum acreage requirement ("wildlife use requirement") to continue to
+  qualify for wildlife management use. If the number of acres in a tract of
+  land is equal to or greater than the number of acres on Jan. 1 of the
+  preceding tax year, the tract of land is not subject to the wildlife use
+  requirement. For any tract that is smaller than it was the previous year
+  on Jan. 1, then it will be subject to the wildlife use requirement, except
+  as provided by Administrative Code Title 34, Section 9.2005(f) and (g)."
+- p. 6: "If a tract of land is in a WMPA or is being managed for an
+  endangered or threatened species or species of concern (ES) it will have
+  to pass the wildlife use requirement every year, except as provided by
+  Administrative Code Title 34, Section 9.2005(f) and (g)."
+- FAQ "Is there a minimum acreage requirement? What if a property owner
+  owns several adjacent tracts?" (page 23 of the PDF): "For properties that have been
+  reduced in acreage since the previous Jan. 1, there are minimum acreage
+  requirements for wildlife management use. [...] For more detailed
+  information check with the appraisal district for the minimum acreage
+  requirement. For all other properties, there is no minimum acreage
+  requirement."
+- So the analyst may want S02-8's warning text to say the minimum applies
+  only to tracts made smaller since the previous Jan. 1 (and to WMPA and
+  ES tracts every year).
+- Exhibit 3 (p. 7) gives "Wildlife Use Requirement Ranges for Appraisal
+  Districts (when applicable)" in acres, citing 34 TAC §9.2005 (2009), for
+  12 *appraisal regions*, not TPWD's ecoregions as such: Edwards Plateau is
+  split into Eastern and Western, and Gulf Prairies and Marshes into Upper
+  and Lower Coast. Standard ranges: Blackland Prairie, Gulf Prairies and
+  Marshes (Upper Coast), Pineywoods and Post Oak Savannah 12.5–16.7; Cross
+  Timbers and Prairies and Edwards Plateau (Eastern) 14.3–20; Edwards Plateau
+  (Western), Gulf Prairies and Marshes (Lower Coast), High Plains, Rolling
+  Plains and South Texas Plains 25–50; Trans Pecos 33.3–100. WMPA/ES ranges
+  are smaller. A `minimumAcresRange` can only be set where a region matches
+  one TPWD ecoregion; how to handle the split regions is a question for the
+  analyst. The exhibit's county map ("Wildlife Appraisal Regions by
+  County") is an image, so it can't be used as a county list (AC6).
+
 ---
 
 ### S02-3 Check the starter catalog against TPWD's guidelines, with reference links
 
-Status: Todo
+Status: In progress
 Traces: Domain background (the starter catalog's wording "must be checked against the current TPWD guidelines before release"), SCH-2, IMP-3, Risks ("Catalog kept as data with a source and date. Check against TPWD yearly."); answers Sprint 1's Q7 where TPWD gives an answer; reference links are the owner's request of 2026-11-29 (CatalogPractice's guidance in the data model; Q47)
 
 Data story. tpwd.texas.gov can now be reached from the cloud environment. While
@@ -546,11 +720,49 @@ Reference links
 - Put the review's summary in the handoff, together with the Q34 list for the
   analyst.
 
+**Handoff (developer, 2026-11-29)**
+
+Status stays **In progress: the review and the data are blocked**, because
+tpwd.texas.gov served its own maintenance page (HTTP 503) for every address
+from 19:16 to at least 20:05 UTC on 2026-11-29 (see S02-2's handoff). So
+`docs/catalog/practices-review.md`, `practices.json` version 2 (`tpwdRef`,
+`references`, any changed values) and the S01-3 test updates (AC6) aren't
+done, and nothing was guessed. `practices.json` is still version 1 and has
+no links, so the app shows no "Learn more" buttons yet.
+
+Done:
+
+- `parseCatalog` (`app/lib/core/catalog/catalog.dart`) reads the optional
+  `tpwdRef` (AC5) and `references` (AC10), with errors in S01-3's format
+  (`Catalog practice "<key>" (index <i>): invalid "<field>": ...`, naming
+  `link <n>` for a bad link). `CatalogPractice` has `tpwdRef` and
+  `references` (`CatalogReference` with `title`, `url` and `uri`; empty when
+  absent). An explicit `null` counts as present and throws for both, since
+  "when present" it must be a string or a non-empty list. A URL may repeat
+  across practices, and two `#page=` anchors of one PDF are different URLs.
+- `tool/catalog/check_links.dart` (AC9, `dart:` only, run from the
+  repository root: `dart run tool/catalog/check_links.dart`): one `GET` per
+  distinct URL without its `#...` part, redirects off, prints each status
+  (and a redirect's target), and exits 1 unless all are 200. It also exits 1
+  when the file has no links, which is the case today, so it hasn't been run
+  against TPWD yet.
+- Tests (10): `app/test/core/catalog/catalog_references_test.dart` (9 unit:
+  AC5, AC10) and `app/test/features/import/catalog_version_test.dart` (1
+  widget, AC7: a practice saved with the version 1 defaults keeps them in the
+  editor and after Save when a version 2 fixture catalog with other defaults
+  loads; a practice added afterwards gets the version 2 defaults).
+
+Still to do when TPWD is back: read the guidelines and PWD 885-W7000, write
+the review, version 2 of `practices.json` with `tpwdRef` and one to three
+`references` per practice, run `check_links.dart`, update the S01-3 tests to
+the new version, date and values (AC6), and add the bundled-file test for
+AC8 (every practice has one to three links).
+
 ---
 
 ### S02-4 "Learn more" links in the catalog picker and practice editor
 
-Status: Todo
+Status: Ready for QA
 Traces: CatalogPractice guidance (data model), Domain background (TPWD's planning guidelines), NFR-2 (the app works offline and says when a link can't open); the owner's request of 2026-11-29 (Q47)
 
 As a landowner, I want to read TPWD's guidance on a practice while I choose or
@@ -608,6 +820,63 @@ edit it, so that I enter it the way TPWD expects.
   the catalog is loading or has failed, the section is hidden.
 - The network check sends one request, only when a link is tapped, and only to
   the link's own host (NFR-7: no analytics).
+
+**Handoff (developer, 2026-11-29)**
+
+- Package: `url_launcher` 6.3.3 (`flutter pub add url_launcher`; approved,
+  Q23). No other new package.
+- Android (`app/android/app/src/main/AndroidManifest.xml`):
+  - added `android.permission.INTERNET`. Flutter only puts it in the debug
+    and profile manifests, so without it the network check would always fail,
+    and say "offline", in a release build;
+  - added a `<queries>` entry for `VIEW` `https`. The app never calls
+    `canLaunchUrl`, so it isn't strictly needed, but it keeps browsers
+    visible on Android 11+ if S03-1 checks before launching.
+- Code:
+  - `app/lib/core/data/network_check.dart`: `NetworkCheck` and
+    `HttpNetworkCheck`, one `HEAD` to the URL's origin (`scheme://host:port/`)
+    with redirects off and a 5-second limit on the whole check. Any HTTP
+    status (404, 503, a redirect) counts as online; a connection, TLS or
+    timeout error counts as offline.
+  - `app/lib/core/data/link_opener.dart`: `LinkOpenResult` (`opened`,
+    `offline`, `noApp`), `LinkOpener`, the `UrlLauncher` typedef and
+    `BrowserLinkOpener`, which checks the network, then calls
+    `launchUrl(url, mode: LaunchMode.externalApplication)`. A `false` result
+    or a `PlatformException` gives `noApp`.
+  - `app/lib/core/data/providers.dart`: `networkCheckProvider`,
+    `urlLauncherProvider` (`launchUrl`) and `linkOpenerProvider`.
+  - `app/lib/features/links/open_link.dart`: the shared
+    `openLink(context, ref, url)` with the AC4 and AC5 snackbars (texts in
+    `LinkMessages`), for S03-1 to reuse.
+  - `app/lib/features/links/learn_more.dart`: `LearnMoreButton` and
+    `showLearnMore` (one link opens at once; two or more open the sheet, which
+    closes before the link opens, so a message shows on the screen, not
+    behind the sheet), and `LearnMoreSection` for the editor.
+  - `catalog_picker_screen.dart`: the button sits after "Added" in the row's
+    trailing area; `practice_editor_screen.dart`: the section sits above
+    "Delete practice" (at the end of the form for a new practice). The
+    section uses the saved practice's `catalogKey`, or the catalog entry's
+    key for a new one, and hides for a custom practice, an unknown key, or a
+    catalog that is loading or has failed.
+- Tests (24):
+  - `app/test/core/data/network_check_test.dart` (7 unit, AC6): a local
+    `HttpServer` answering 404, 503 or a redirect (one `HEAD /` each,
+    redirect not followed), a slow answer within the limit, a closed port,
+    a socket that never answers (300 ms limit), and a URL with no host.
+  - `app/test/core/data/link_opener_test.dart` (4 unit, AC4, AC5).
+  - `app/test/features/links/learn_more_test.dart` (13 widget, AC1–AC5,
+    AC7 in both themes, including the links sheet). They use a fixture
+    catalog (the bundled one with fixture links on prescribed burning and
+    brush management), because the bundled catalog has no links until S02-3.
+  - `app/test/support/test_app.dart`: `TestApp` now always fakes the
+    network check and the URL launcher (`app.network`, `app.launcher`), so
+    no widget test can reach the network, and takes optional `catalog` and
+    `linkOpener` (`FakeLinkOpener`).
+- How to verify: `flutter test test/core/data/network_check_test.dart
+  test/core/data/link_opener_test.dart test/features/links/` from `app/`.
+- Depends on S02-3 for real links: today's `practices.json` has none, so the
+  app shows no "Learn more" button or section yet. AC8 (manual, device) can
+  only be checked once S02-3's links are in.
 
 ---
 

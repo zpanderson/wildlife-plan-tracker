@@ -354,8 +354,9 @@ EcoregionSource _parseSource(Object? raw, int index, DateTime updated) {
   final retrievedOn = retrievedText is String
       ? parseIsoDate(retrievedText)
       : null;
-  if (retrievedOn == null)
+  if (retrievedOn == null) {
     fail('retrievedOn', 'must be a real YYYY-MM-DD date');
+  }
   if (retrievedOn.isAfter(updated)) {
     fail('retrievedOn', 'must be no later than "updated"');
   }
