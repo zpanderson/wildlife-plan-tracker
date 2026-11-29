@@ -718,7 +718,7 @@ filter features.
 ### S03-6 Map features, geometry and filters (domain)
 
 Status: Todo
-Traces: MAP-2 (feature types), MAP-3 (lines and areas by tapping points), MAP-4 (name, notes, linked practice), MAP-6 (computed acreage), MAP-9 (filters by type and year; moved to MVP by the owner, Q53); the owner's requests of 2026-11-29 (an activity on each feature, rectangle and circle tools, filtering by activity; Q50 to Q53)
+Traces: MAP-2 (feature types), MAP-3 (lines and areas by tapping points), MAP-4 (name, notes, linked practice), MAP-6 (computed acreage), MAP-9 (filters by type and year; moved to MVP by the owner, Q53), LOG-14 (the "Logged on site" rule, AC14 and AC15); the owner's requests of 2026-11-29 (an activity on each feature, rectangle and circle tools, filtering by activity; Q50 to Q53)
 
 Pure Dart in `core/domain/map/`, with no Flutter or map-package imports, so the
 rules are unit-tested and don't depend on the provider (Q49).
@@ -811,12 +811,37 @@ Filters and camera
     visible features, otherwise null. One point gives bounds of zero size, which
     S03-8 shows at a fixed zoom. [unit]
 
+Points inside the boundary (LOG-14, added for S03-14 and S03-19)
+
+14. Given `containsPoint(area, point)`, then:
+    - for AC5's rectangle, (30.005, −97.995) is inside and (30.02, −97.995) is
+      outside, and a point on an edge or at a corner counts as inside;
+    - for the U-shaped area (30.000, −98.000), (30.000, −97.990), (30.010,
+      −97.990), (30.010, −97.993), (30.003, −97.993), (30.003, −97.997),
+      (30.010, −97.997), (30.010, −98.000), the point (30.006, −97.995) in its
+      notch is outside and (30.006, −97.999) in its west arm is inside;
+    - its centroid, about (30.0044, −97.9950), is outside (S03-14 AC11). [unit]
+15. Given `loggedSiteStatus(position, accuracyMetres, boundary)`, then it
+    gives:
+    - `notRecorded` with no position;
+    - `noBoundary` with a position and no boundary;
+    - `onSite` when the position is inside the boundary (AC14) and accurate to
+      30.48 m (100 ft) or better;
+    - `tooRough` when it is inside but less accurate, or has no accuracy;
+    - `outside` when it is outside, whatever its accuracy.
+    With AC5's rectangle, (30.005, −97.995) gives `onSite` at 10 m and 30.48 m
+    and `tooRough` at 30.49 m, and (30.02, −97.995) gives `outside` at 5 m
+    (Q75). [unit]
+
 **Notes for the developer**
 
 - Files: `core/domain/map/geo_point.dart`, `geojson.dart`, `geometry.dart`
-  (validation, area, rectangle, circle), `map_feature.dart` (`MapFeatureType`,
-  `MapFeatureInfo`, default names, field checks), `map_filter.dart` and
-  `activity_colors.dart` (S03-8).
+  (validation, area, rectangle, circle and `containsPoint`), `map_feature.dart`
+  (`MapFeatureType`, `MapFeatureInfo`, default names, field checks),
+  `map_filter.dart`, `logged_site.dart` (AC15) and `activity_colors.dart`
+  (S03-8).
+- `containsPoint` uses the local plane below (ray casting), with points within
+  10 cm of an edge counted as on it.
 - Area: the spherical polygon area formula used by common GIS libraries, or a
   local plane projection around the first point. At property scale they agree
   well within 0.1%. The crossing check can use the local plane (x = Δlongitude ×
@@ -832,7 +857,7 @@ Filters and camera
 ### S03-7 Schema v3: map features, entry locations, the property boundary and photos
 
 Status: Todo
-Traces: MAP-2, MAP-4, MAP-5 (an entry points to a feature), MAP-6 and PLN-1 (the boundary), MAP-9 (filters remembered per property), NFR-4; PHO-1 to PHO-4 and PHO-6 (the `photos` table, with the queued-for-upload state), LOG-2 and PHO-5 (documents on an entry: `documents.log_entry_id` becomes a foreign key)
+Traces: MAP-2, MAP-4, MAP-5 (an entry points to a feature), MAP-6 and PLN-1 (the boundary), MAP-9 (filters remembered per property), NFR-4; PHO-1 to PHO-4, PHO-6 and PHO-10 (the `photos` table, with the queued-for-upload state and each photo's origin), LOG-2 and PHO-5 (documents on an entry: `documents.log_entry_id` becomes a foreign key), LOG-14 (where each entry was logged)
 
 Plumbing story. One migration moves the database from version 2 to 3. It also
 carries the tables the photo stories need (S03-14 to S03-18), so the schema
@@ -843,7 +868,8 @@ changes once this sprint. Their repositories come with those stories.
 1. Given a new in-memory database, then `schemaVersion` is 3 and:
    - a table `map_features` exists with the common columns plus `property_id`,
      `type`, `geometry`, `name`, `notes`, `activity` and `practice_key`;
-   - `log_entries` has `map_feature_id`;
+   - `log_entries` has `map_feature_id`, `logged_latitude`, `logged_longitude`
+     and `logged_accuracy_m`;
    - `properties` has `boundary`;
    - a table `photos` exists with the common columns plus the columns in the
      notes;
@@ -886,7 +912,7 @@ changes once this sprint. Their repositories come with those stories.
 9. Given a `photos` row, then writing it fails when:
    - both or neither of `log_entry_id` and `map_feature_id` are set;
    - `position` is 0, `orientation` is 0 or 9, or `size_bytes` is 0;
-   - `mime_type` is `image/gif`, `source` is `scanner` or `upload_state` is
+   - `mime_type` is `image/gif`, `origin` is `scanner` or `upload_state` is
      `sent`;
    - only one of `latitude` and `longitude` is set, or the latitude is 90.5 or
      the longitude −180.5;
@@ -895,11 +921,15 @@ changes once this sprint. Their repositories come with those stories.
    - only one of `taken_at` and `taken_at_source` is set, or only one of
      `display_path` and `display_size_bytes`;
    - `content_hash` isn't 64 characters;
-   - `source` is `camera` with no `gallery_copy`, or `gallery` with one, or
-     `gallery_copy` is `maybe`.
+   - `origin` is missing, `origin` is `camera` with no `gallery_copy` or
+     `gallery` with one, or `gallery_copy` is `maybe`.
    A row written without `upload_state` gets `queued`. A `documents` row whose
    `log_entry_id` names no entry, or whose `gallery_copy` is `maybe`, fails.
    [unit]
+10. Given a `log_entries` row, then writing it fails when only one of
+    `logged_latitude` and `logged_longitude` is set, the latitude is 90.5 or the
+    longitude −180.5, or `logged_accuracy_m` is negative or set without
+    coordinates. An entry with all three null, or all three set, passes. [unit]
 
 **Notes for the developer**
 
@@ -919,6 +949,12 @@ changes once this sprint. Their repositories come with those stories.
   - an index on `property_id`.
 - `log_entries.map_feature_id`: TEXT, nullable, FK to `map_features`.
   `properties.boundary`: TEXT, nullable, a GeoJSON `Polygon`.
+- `log_entries.logged_latitude`, `logged_longitude` and `logged_accuracy_m`
+  (REAL, nullable): the phone's position when the entry was first saved
+  (S03-19, LOG-14). They are set all together or not at all, with the same
+  range CHECKs as `photos`, and an accuracy of 0 or more. When the entry was
+  logged is its `created_at` (Q74), so no column is added for it. Migrated
+  entries have none.
 - Feature edits aren't written to `changes`, which covers entries (LOG-9). The
   common columns record who and when.
 - Deleting a feature leaves its entries' `map_feature_id` as it is (Q57).
@@ -934,7 +970,9 @@ changes once this sprint. Their repositories come with those stories.
   - `position` INTEGER NOT NULL, CHECK ≥ 1: the photo's place among its entry's
     or feature's photos. No UNIQUE, as in `plan_documents`; the repository
     keeps 1 to n;
-  - `source` TEXT NOT NULL, CHECK IN (`camera`, `gallery`);
+  - `origin` TEXT NOT NULL, CHECK IN (`camera`, `gallery`): whether the photo
+    was taken with the app's camera or imported from the gallery (PHO-10). It
+    is set once, when the photo is added, and never changes;
   - `file_name` TEXT NOT NULL: the name the picker gave;
   - `mime_type` TEXT NOT NULL, CHECK IN (`image/jpeg`, `image/png`,
     `image/heic`, `image/heif`);
@@ -1420,7 +1458,7 @@ documents. Their tables are in S03-7.
 ### S03-14 Photo rules: types, EXIF values, display size, limits and labels (domain)
 
 Status: Todo
-Traces: PHO-2 (date, time and GPS kept; a photo without GPS takes the entry's location), PHO-3 (the 2,048-px copy), PHO-4 (caption), PHO-1 (which photos can be added), LOG-2 and MAP-4 (photos on an entry or a feature); Q61, Q62, Q65, Q66, Q67
+Traces: PHO-2 (date, time and GPS kept; a photo without GPS takes the entry's location), PHO-3 (the 2,048-px copy), PHO-4 (caption), PHO-1 (which photos can be added), LOG-2 and MAP-4 (photos on an entry or a feature), PHO-10 (the origin label), LOG-14 (the logged position as the last fallback); Q61, Q62, Q65, Q66, Q67
 
 Pure Dart in `core/domain/photos/`, with no Flutter, `dart:io` or package
 imports, so the photo stories build on rules that are unit-tested. The packages
@@ -1538,25 +1576,33 @@ Display copy
 
 Location and labels
 
-11. Given `photoLocation(photo, fallback:)`, where the fallback is the entry's
-    map feature or the photo's own feature (its name and geometry, deleted or
-    not), then:
-    - a photo with its own location gives it, with "From the photo" (EXIF) or
+11. Given `photoLocation(photo, feature:, loggedPosition:)`, then the first
+    that applies gives the location. The feature is the entry's map feature or
+    the photo's own feature (its name and geometry, deleted or not). The
+    logged position is the entry's LOG-14 position with its S03-6 AC15 status.
+    - A photo with its own location gives it, with "From the photo" (EXIF) or
       "From the phone's GPS, accurate to about 26 ft" (a fix, with section 1's
-      position accuracy);
-    - otherwise a point gives its position, a line the point halfway along its
-      length, and an area its centroid, or its first point when the centroid
-      falls outside it (a U-shaped area). The source reads "From Feeder 4,
-      since the photo has no location";
-    - with neither, "No location".
+      position accuracy).
+    - Otherwise a feature gives its location: a point its position, a line the
+      point halfway along its length, and an area its centroid, or its first
+      point when the centroid falls outside it (S03-6 AC14's U-shaped area).
+      The source reads "From Feeder 4, since the photo has no location".
+    - Otherwise an entry logged on site (`onSite`) gives its logged position,
+      with "From where the entry was logged on site, since the photo has no
+      location". Any other status doesn't count (Q67).
+    - With none of these, "No location".
     The rectangle (30.00, −98.00), (30.00, −97.99), (30.01, −97.99), (30.01,
     −98.00) gives (30.005, −97.995), and the line from (30.00, −98.00) to
     (30.00, −97.99) gives (30.00, −97.995), each within 1 m. [unit]
-12. Given the labels, then `photoCountLabel` gives "1 photo" and "3 photos",
-    and `takenLabel` gives "Taken Mar 14, 2026 at 3:42 PM" for a local time
-    and "Date taken unknown" without one. `validateCaption` accepts 200
-    characters (counted as in S02-7 AC2) and gives "Use 200 characters or
-    fewer" for 201. A caption of only spaces is saved as none. [unit]
+12. Given the labels, then:
+    - `photoCountLabel` gives "1 photo" and "3 photos";
+    - `takenLabel` gives "Taken Mar 14, 2026 at 3:42 PM" for a local time, and
+      "Date taken unknown" without one;
+    - `photoOriginLabel` gives "Taken in app" for `camera` and "Imported from
+      gallery" for `gallery` (PHO-10);
+    - `validateCaption` accepts 200 characters (counted as in S02-7 AC2) and
+      gives "Use 200 characters or fewer" for 201, and a caption of only spaces
+      is saved as none. [unit]
 
 **Notes for the developer**
 
@@ -1579,15 +1625,15 @@ Location and labels
   zone.
 - The type sniffing stays ours although `exif` reads several formats, so a
   file's type never depends on whether it has EXIF.
-- The centroid and the inside test use S03-6's local plane (`geometry.dart`),
-  so the map's rules aren't repeated.
+- The centroid uses S03-6's local plane, and the inside test is S03-6 AC14's
+  `containsPoint`, so the map's rules aren't repeated.
 
 ---
 
 ### S03-15 Taking, picking and storing photos
 
 Status: Todo
-Traces: PHO-1 (taken in the app or picked from the gallery), PHO-2 (date, time and GPS kept, or recorded when taken in the app), PHO-3 (the original unmodified on the phone, plus the 2,048-px copy), PHO-6 (queued for upload), NFR-2, NFR-4, NFR-8 (GPS only while adding); the owner's decisions of 2026-11-29 (the packages, Q65; camera photos also saved to the gallery, Q69); Q61 to Q66, Q72, Q73
+Traces: PHO-1 (taken in the app or picked from the gallery), PHO-2 (date, time and GPS kept, or recorded when taken in the app), PHO-3 (the original unmodified on the phone, plus the 2,048-px copy), PHO-6 (queued for upload), PHO-10 (each photo's origin stored), NFR-2, NFR-4, NFR-8 (GPS only while adding); the owner's decisions of 2026-11-29 (the packages, Q65; camera photos also saved to the gallery, Q69); Q61 to Q66, Q72, Q73
 
 As a landowner in the field, I want to take a photo, or pick one I took
 earlier, and know it is kept as it was taken, even if the app is uninstalled,
@@ -1668,9 +1714,11 @@ Preparing a photo
    - `DisplayCopyMaker` is asked for a JPEG of S03-14 AC10's size, at quality
      85 and upright, at `photos/<propertyId>/display/<photoId>.jpg`;
    - a camera photo is saved to the gallery (AC15);
-   - the result is a `PreparedPhoto`, not yet in the database, with the paths,
-     sizes, MIME type, hash, orientation, date, location and their sources, and
-     the gallery copy's state;
+   - the result is a `PreparedPhoto`, not yet in the database. It holds the
+     paths, sizes, MIME type, hash, orientation, date, location and their
+     sources, and the gallery copy's state. It also holds its origin (PHO-10):
+     `camera` for `takePhoto()` and `gallery` for `pickPhotos()`, whatever the
+     file holds;
    - image_picker's own temporary file is deleted.
    Skipped photos give S03-14 AC9's message, and none of their files are kept.
    [unit]
@@ -1700,9 +1748,10 @@ Storing
 
 8. Given `PhotoRepository`, then:
    - `addAll(prepared, entryId:)` or `addAll(prepared, featureId:)` writes the
-     rows after the target's last position, stamps the common columns, sets
-     `upload_state` to `queued` and `include_in_report` as Q68 says, and can
-     share the caller's transaction;
+     rows after the target's last position, stamps the common columns, stores
+     each photo's `origin`, sets `upload_state` to `queued` and
+     `include_in_report` as Q68 says, and can share the caller's transaction.
+     No method changes `origin` afterwards;
    - it throws an `ArgumentError` before writing when the target is deleted,
      belongs to another property, or would pass 20 photos;
    - `watchForEntry(entryId)` and `watchForFeature(featureId)` return the
@@ -1905,7 +1954,7 @@ Saving camera photos to the gallery (Q69)
 ### S03-16 Photos on log entries: the entry form, the Entry screen and the photo viewer
 
 Status: Todo
-Traces: PHO-1 (several photos attached to a log entry), LOG-2 (an entry's photos), PHO-2 (date, time and location shown), PHO-4 (caption and "include in report"), PHO-6 (shown as not uploaded yet), LOG-8 (photos on late and back-filled entries), LOG-9 (deleting an entry), NFR-3, NFR-5; Q63, Q67, Q68, Q71
+Traces: PHO-1 (several photos attached to a log entry), LOG-2 (an entry's photos), PHO-2 (date, time and location shown), PHO-4 (caption and "include in report"), PHO-6 (shown as not uploaded yet), PHO-10 (origin shown on thumbnails and in the viewer), LOG-8 (photos on late and back-filled entries), LOG-9 (deleting an entry), NFR-3, NFR-5; Q63, Q67, Q68, Q71, Q77
 
 As a landowner, I want to add photos of the work when I log it, and look
 through them later, so that each entry carries its evidence for the report.
@@ -1917,9 +1966,12 @@ The entry form
 1. Given the entry form, logging or editing (S01-11, S02-14), then below
    "Location on map" (S03-10) a section "Photos" has the button "Add photos",
    which opens S03-15's sheet. With photos, it shows "3 photos" and a thumbnail
-   of each, at least 96 dp square, in order, from the display copy. LOG-1's
-   quick add is unchanged: S01-11 AC5's taps still save an entry, with no
-   photos. [widget, with a fake source and store]
+   of each, at least 96 dp square, in order, from the display copy. Each
+   thumbnail has a small origin badge in a corner (PHO-10):
+   `Icons.photo_camera` for a photo taken in the app and `Icons.photo_library`
+   for one imported from the gallery. The badge is white on a dark scrim, so it
+   reads over any photo. LOG-1's quick add is unchanged: S01-11 AC5's taps
+   still save an entry, with no photos. [widget, with a fake source and store]
 2. Given photos are added, then each appears at once after the others, as a
    thumbnail with a progress indicator until S03-15 has prepared it. Given Save
    while one is still being prepared (a GPS fix included, S03-15 AC7), then the
@@ -1958,8 +2010,10 @@ The photo viewer
      since the photo has no location";
    - a switch "Include in report", on by default for entry photos (Q68);
    - "Not uploaded yet" (PHO-6);
-   - for a photo taken in the app, "Also in the phone's gallery", or "Not in
-     the phone's gallery" when saving it there failed (S03-15 AC16).
+   - its origin (S03-14 AC12, PHO-10), with the badge's icon. A photo taken in
+     the app reads "Taken in app · Also in the phone's gallery", or "Taken in
+     app · Not in the phone's gallery" when saving it there failed (S03-15
+     AC16). An imported one reads "Imported from gallery".
    [widget]
 7. Given the AppBar action "Edit caption", then a dialog "Caption" has a text
    field, "Cancel" and "Save". S03-14 AC12's rule is checked as the user types.
@@ -1981,9 +2035,10 @@ The photo viewer
     still work. [widget]
 11. Given an entry whose "Location on map" is Feeder 4 (S03-10), then a gallery
     photo without GPS shows Feeder 4's position. After the entry's location is
-    changed to Food plot 2 and saved, it shows the food plot's centroid, and
-    after it is set to None, "No location". A photo with its own GPS keeps it
-    throughout (Q67). [widget]
+    changed to Food plot 2 and saved, it shows the food plot's centroid. After
+    it is set to None, it shows the entry's logged position if the entry was
+    logged on site (S03-19), and otherwise "No location". A photo with its own
+    GPS keeps it throughout (Q67). [widget]
 
 The Entry screen
 
@@ -2003,8 +2058,10 @@ Checks
 14. Given the form's photo section, the viewer and the Entry screen with sample
     photos, then they pass `androidTapTargetGuideline` and
     `textContrastGuideline` in both themes. Each thumbnail's semantics label
-    reads "Photo 2 of 5, taken Mar 14, 2026", or "Photo 2 of 5" with no date.
-    [widget]
+    reads "Photo 2 of 5, taken in app, Mar 14, 2026" or "Photo 2 of 5,
+    imported from gallery, Mar 14, 2026", without the date when it has none.
+    The origin badge passes `textContrastGuideline` over a white and a black
+    photo. [widget]
 15. Given a phone in airplane mode, when an entry is logged with two camera
     photos and one gallery photo, a caption is set, "Include in report" is
     turned off on another photo, one photo is deleted from the Entry screen, and
@@ -2037,7 +2094,7 @@ Checks
 ### S03-17 Photos on map features
 
 Status: Todo
-Traces: MAP-4 (each map feature has photos; moved in from the out-of-scope list), PHO-1 (photos attached to map features), PHO-2 (a photo without GPS takes the feature's location), PHO-4, PHO-6; Q63, Q67, Q68
+Traces: MAP-4 (each map feature has photos; moved in from the out-of-scope list), PHO-1 (photos attached to map features), PHO-2 (a photo without GPS takes the feature's location), PHO-4, PHO-6, PHO-10; Q63, Q67, Q68
 
 As a landowner, I want to keep photos of a feeder, a blind or a burn unit on its
 map feature, so that I can see what each place looks like.
@@ -2045,7 +2102,8 @@ map feature, so that I can see what each place looks like.
 **Acceptance criteria**
 
 1. Given a feature's sheet (S03-10 AC1), then a section "Photos" below the notes
-   shows "2 photos" and S03-16's thumbnails, and has the button "Add photos"
+   shows "2 photos" and S03-16's thumbnails with their origin badges (S03-16
+   AC1, PHO-10), and has the button "Add photos"
    (S03-15's sheet, which says "A map feature can have up to 20 photos." when
    it is full). With none, it says "No photos yet." above the button. [widget,
    with a fake source]
@@ -2227,8 +2285,178 @@ Checks
   receipt photo then goes to `GallerySaver` (S03-15), like any photo taken in
   the app.
 - `documents.log_entry_id` is a foreign key from S03-7.
-- RPT-7 (Next) will list receipts in the report's expenses section. Nothing
-  reads them this sprint.
+- The report's "Supporting documents" section (section 8 in the requirements,
+  RPT-2) will list receipts and documents later. Nothing reads them this
+  sprint.
+
+---
+
+Two stories from the owner's decisions of 2026-11-29, after a review of
+competing apps. They come last so the photo stories keep their ids. Each needs
+only stories before it: S03-19 uses S03-9's `LocationService`, S03-12's
+boundary and S03-6 AC14 and AC15, and S03-20 stands alone.
+
+### S03-19 Where each entry was logged, and "Logged on site"
+
+Status: Todo
+Traces: LOG-14 (the app part: the phone's GPS position and the time saved, and "Logged on site" for entries logged inside the boundary; the report part waits for the reports sprint), LOG-1 (quick add stays within 4 taps), NFR-8 (GPS only while adding an entry), NFR-3, NFR-2; Q67, Q74 to Q76
+
+As a landowner, I want each entry to record where I was when I logged it, so
+that entries logged on the property show that I was there.
+
+This is evidence, separate from the work date the user enters and from the
+entry's "Location on map" (S03-10). It records where the phone was when the
+entry was first saved.
+
+**Acceptance criteria**
+
+Recording the position
+
+1. Given a new entry's form opens, by any route (Home, Entries, the Agenda, a
+   notification, or "Log work here"), and location permission is granted, then
+   `LocationService.currentPosition` (S03-9) is asked once, with a 30-second
+   timeout, while the user fills in the form. Editing an entry (S02-14) never
+   asks. [widget, with a fake location service]
+2. Given Save on a new entry, then:
+   - with a position already found, the entry stores its latitude, longitude
+     and accuracy in the same transaction as the entry (S03-7);
+   - with the request still pending, the button reads "Finding your
+     position…". Save waits at most 5 more seconds, then saves the entry with
+     the position if it has come, or without it;
+   - after permission refused, location off, a timeout or an error, the entry
+     is saved without a position, and nothing extra is shown.
+   The time it was logged is the entry's `created_at` (Q74). [widget, with fake
+   async and a fake location service]
+3. Given location permission has never been asked for, then the first new
+   entry form asks for it once, through Android's prompt, and records
+   `location.askedForEntries` in `local_settings`. Whatever the answer, the
+   form works and saving is never blocked. After a refusal, entry forms don't
+   ask again: they ask for a position only while permission is granted, so a
+   permission given later (for example, through the map, S03-9) is used. If the
+   map or the camera has already asked, the entry form doesn't ask. [widget,
+   with a fake location service]
+4. Given S01-11 AC5's taps, with permission already granted or already refused,
+   then the entry is saved in those taps, with or without a position: LOG-1's
+   4 taps still hold. The prompt in AC3 appears at most once per install, and
+   isn't one of LOG-1's taps (Q76). [widget]
+5. Given `LogEntryRepository`, then only `add` writes the logged position.
+   `update` never changes it, and `EntryFields` (S02-5) can't set it, so
+   editing the date, practice or feature leaves it as it was. Entries from
+   before this sprint have none. [unit]
+
+Showing it
+
+6. Given the Entry screen (S02-14 AC1), then under "Logged by You on Mar 14,
+   2026 at 3:42 PM" a line shows S03-6 AC15's status, using section 1's
+   labels:
+   - on site: the chip "Logged on site", beside the "Unplanned" and "Late"
+     chips, and "Logged at 30.75102, -98.67541, accurate to about 26 ft";
+   - too rough: "Logged at 30.75102, -98.67541, accurate to about 650 ft. That's
+     too rough to show it was on site.";
+   - outside: "Logged outside the property boundary, at 30.75102, -98.67541";
+   - no boundary: "Logged at 30.75102, -98.67541. Draw the property boundary
+     on the map to show whether entries were logged on site.";
+   - not recorded: "Where it was logged wasn't recorded".
+   [widget]
+7. Given the boundary is drawn, changed or deleted (S03-12), then the Entry
+   screen's line updates without reopening, since the status is worked out from
+   the current boundary and never stored (Q75). [widget]
+8. Given an entry logged on site with no "Location on map", then its photos
+   without GPS show the logged position (S03-14 AC11, S03-16 AC11). [widget]
+9. Given the Entry screen with each status, then it passes
+   `androidTapTargetGuideline` and `textContrastGuideline` in both themes.
+   [widget]
+
+On a phone
+
+10. Given a phone with location on:
+    - an entry logged standing inside the property's boundary shows "Logged
+      on site", also in airplane mode, since GPS needs no signal;
+    - one logged away from the property shows "Logged outside the property
+      boundary";
+    - with location permission refused, an entry still saves in the same taps
+      and shows "Where it was logged wasn't recorded";
+    - the first entry form asks for location once.
+    QA records the time from Save to "Entry saved", with the form opened just
+    before Save and with it open for 30 seconds. [manual, Needs device]
+11. Given `app/lib/`, when it is searched, then entry forms ask for a position
+    only for a new entry, and drop the request when the form closes (NFR-8).
+    [manual]
+
+**Notes for the developer**
+
+- `LocationService` (S03-9) gets an option not to prompt, e.g.
+  `currentPosition(timeout:, askForPermission: false)`, which returns
+  "permission denied" without showing Android's prompt. Entry forms use it
+  after AC3's one prompt. The map and the camera keep S03-9's behaviour.
+- Start the request in the form's state when it opens, and keep the result in
+  memory. Save reads it, or waits as AC2 says. If the form closes first, the
+  result is ignored. One fix only: never a position stream.
+- Files: the entry form in `features/log/`, `features/log/logged_site_line.dart`
+  for the Entry screen's line, and `LogEntryRepository.add`'s new optional
+  `loggedPosition`. The rule is S03-6 AC15's `loggedSiteStatus`.
+- The Entries list and Home are unchanged. The report shows "Logged on site" in
+  its "Work by activity" section later (RPT-1, LOG-14's report part).
+
+---
+
+### S03-20 About screen: disclaimer, version and data sources
+
+Status: Todo
+Traces: RPT-11 (the About screen's part; the report's text waits for the reports sprint), RPT-5 (the app version, which reports will record), CAD-1 and S02-1 (the Comptroller's directory as a source), S02-2 and S02-3 (TPWD's sources), Risks ("Not tax or legal advice" notice), NFR-2; Q78
+
+As a landowner, I want to know who made the app, what it can't promise, and
+where its data comes from, so that I rely on it the right way.
+
+**Acceptance criteria**
+
+1. Given the Properties tab's AppBar, then an overflow menu has "About". Home's
+   overflow menu, beside "Property details" and "Reminders", has "About" too.
+   Both open a screen "About" at `/about`, outside the shell, which also works
+   with no property. [widget]
+2. Given the About screen, then it shows "Wildlife Plan Tracker", the version
+   (AC4), and a section "Important" with exactly these paragraphs:
+   - "Wildlife Plan Tracker isn't affiliated with or endorsed by the Texas
+     Parks and Wildlife Department (TPWD)."
+   - "Using it doesn't guarantee that your appraisal district will approve your
+     wildlife management plan, annual report or wildlife valuation."
+   - "You are responsible for what you submit to your appraisal district. Check
+     it against your plan, TPWD's guidelines and your district's
+     requirements."
+   - "The app doesn't give tax or legal advice."
+   [widget]
+3. Given a section "Data sources", then it lists each source that the bundled
+   data records, with its name, "Retrieved Nov 30, 2026" (its date) and a link:
+   - the Comptroller's appraisal district directory, from `counties.json`'s
+     `source` (S02-1);
+   - each source in `ecoregions.json`'s `sources` (S02-2);
+   - the TPWD documents in `practices.json`'s `source`, as S02-3 records them;
+   - the map imagery's credit and link, from `base_layer.dart` (S03-8).
+   Names, links and dates are read from the files, never typed again, so the
+   screen follows the data. A link opens with S02-4's `openLink`, so its offline
+   message applies. If a file can't be loaded, its row says "The county list
+   couldn't be loaded.", "The ecoregion list couldn't be loaded." or "The
+   practice catalog couldn't be loaded." [widget, with fixture data and a fake
+   opener]
+4. Given `appVersion` in `core/app_version.dart`, then a unit test reads
+   `app/pubspec.yaml` and fails unless its `version:` equals the constant, so
+   the two can't drift. `formatAppVersion('0.1.0+1')` gives "Version 0.1.0
+   (build 1)", and `'0.3.0'` gives "Version 0.3.0" (Q78). [unit]
+5. Given the screen with sample data, then it passes
+   `androidTapTargetGuideline` and `textContrastGuideline` in both themes, and
+   it scrolls on a 320 × 568 screen. [widget]
+6. Given a phone, then About opens from both menus and shows the installed
+   APK's version. Each link opens in the browser, or shows the offline message
+   in airplane mode. [manual, Needs device]
+
+**Notes for the developer**
+
+- Files: `features/settings/about_screen.dart`, `core/app_version.dart`, and the
+  menu items in `features/properties/` and `features/home/`.
+- No package: `package_info_plus` would need the owner's approval (Q78). Bump
+  `appVersion` with `pubspec.yaml`; AC4's test catches a missed bump.
+- The screen reads the catalog and directory providers (S02-1, S02-2, S02-3)
+  that the app already loads.
 
 ---
 
