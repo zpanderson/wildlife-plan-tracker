@@ -70,9 +70,11 @@ full-screen viewer (S03-16), photos on map features (S03-17), and receipts and
 other documents on entries and the property (S03-18: LOG-2's receipt and
 PHO-5). Their tables are in S03-7's schema version 3, so the schema changes
 once. Originals stay on the phone, unchanged and queued for upload, until Drive
-sync comes in a later sprint (PHO-3, PHO-6, Q69). `image_picker` is approved
-in CLAUDE.md. The only other package is `crypto`, if its publisher is
-`dart.dev` (Q65).
+sync comes in a later sprint (PHO-3, PHO-6). Photos taken with the app's camera
+are also saved to the phone's gallery, so they survive an uninstall (the
+owner, Q69). The owner approved `image_picker`, `flutter_image_compress` for
+the display copy and `exif` for date, GPS and orientation (Q65). `crypto` is
+added for the content hash if its publisher is `dart.dev`.
 
 ### Shared labels and formats
 
@@ -845,7 +847,8 @@ changes once this sprint. Their repositories come with those stories.
    - `properties` has `boundary`;
    - a table `photos` exists with the common columns plus the columns in the
      notes;
-   - `documents.log_entry_id` is a foreign key to `log_entries`. [unit]
+   - `documents.log_entry_id` is a foreign key to `log_entries`, and
+     `documents` has `gallery_copy`. [unit]
 2. Given a version 2 database built from the committed v2 schema dump, holding
    a property, an active plan with two plan files, entries, a reminder and
    settings, when version 3 code opens it, then every row and value is
@@ -891,9 +894,12 @@ changes once this sprint. Their repositories come with those stories.
      `location_accuracy_m` is set when the source is `exif`;
    - only one of `taken_at` and `taken_at_source` is set, or only one of
      `display_path` and `display_size_bytes`;
-   - `content_hash` isn't 64 characters.
+   - `content_hash` isn't 64 characters;
+   - `source` is `camera` with no `gallery_copy`, or `gallery` with one, or
+     `gallery_copy` is `maybe`.
    A row written without `upload_state` gets `queued`. A `documents` row whose
-   `log_entry_id` names no entry fails. [unit]
+   `log_entry_id` names no entry, or whose `gallery_copy` is `maybe`, fails.
+   [unit]
 
 **Notes for the developer**
 
@@ -954,6 +960,9 @@ changes once this sprint. Their repositories come with those stories.
   - `upload_state` TEXT NOT NULL DEFAULT `'queued'`, CHECK IN (`queued`,
     `uploaded`), and `drive_file_id` TEXT, nullable. Only `queued` is used this
     sprint (PHO-6); the sync sprint may add states;
+  - `gallery_copy` TEXT, CHECK IN (`saved`, `failed`): whether a camera photo
+    was also saved to the phone's gallery (S03-15 AC15, Q69). It is set for
+    every `camera` photo and null for every `gallery` one;
   - indexes on (`log_entry_id`, `position`), (`map_feature_id`, `position`)
     and `property_id`.
 - A photo stores a location only when it has its own: from EXIF, or the phone's
@@ -962,7 +971,9 @@ changes once this sprint. Their repositories come with those stories.
 - `documents.log_entry_id` becomes a foreign key to `log_entries` (S03-18).
   Sprint 1 left it plain because of a cycle through
   `plan_versions.source_document_id`, which S02-5 dropped. Rebuild the table
-  with `TableMigration`; its rows don't change.
+  with `TableMigration`; its rows don't change. The rebuild also adds
+  `gallery_copy` (TEXT, nullable, CHECK IN `saved`, `failed`), set only for a
+  receipt photo taken with the app's camera (S03-18 AC2, Q73).
 - Photo and document edits aren't written to `changes`, like feature edits
   (Q71). The common columns record who and when.
 
@@ -1576,29 +1587,40 @@ Location and labels
 ### S03-15 Taking, picking and storing photos
 
 Status: Todo
-Traces: PHO-1 (taken in the app or picked from the gallery), PHO-2 (date, time and GPS kept, or recorded when taken in the app), PHO-3 (the original unmodified on the phone, plus the 2,048-px copy), PHO-6 (queued for upload), NFR-2, NFR-4, NFR-8 (GPS only while adding); Q61 to Q66, Q69
+Traces: PHO-1 (taken in the app or picked from the gallery), PHO-2 (date, time and GPS kept, or recorded when taken in the app), PHO-3 (the original unmodified on the phone, plus the 2,048-px copy), PHO-6 (queued for upload), NFR-2, NFR-4, NFR-8 (GPS only while adding); the owner's decisions of 2026-11-29 (the packages, Q65; camera photos also saved to the gallery, Q69); Q61 to Q66, Q72, Q73
 
 As a landowner in the field, I want to take a photo, or pick one I took
-earlier, and know it is kept as it was taken, so that it holds up as evidence
-even without signal.
+earlier, and know it is kept as it was taken, even if the app is uninstalled,
+so that it holds up as evidence.
 
 Mostly plumbing, plus the shared "Add photos" sheet. S03-16 and S03-17 put the
-photos on entries and features.
+photos on entries and features. Each package sits behind a thin adapter that
+tests fake: `PhotoSource` (image_picker), `ExifReader` (exif),
+`DisplayCopyMaker` (flutter_image_compress) and `GallerySaver` (Q72).
 
 **Acceptance criteria**
 
 Packages and Android setup
 
 1. Given `app/pubspec.yaml` and the Android project, then:
-   - `image_picker` (approved in CLAUDE.md) is a dependency, and so is
-     `crypto` if its publisher is `dart.dev` (Q65), recorded as CLAUDE.md's
-     package policy asks. Both are added with `flutter pub add` and pinned in
-     `pubspec.lock`;
+   - `image_picker`, `flutter_image_compress` and `exif` are dependencies
+     (approved by the owner, Q65), and so is `crypto` if its publisher is
+     `dart.dev`, recorded as CLAUDE.md's package policy asks. Each is added
+     with `flutter pub add` and pinned in `pubspec.lock`;
+   - before adding `flutter_image_compress` and `exif`, the developer checks
+     on pub.dev that each is actively maintained and works with the project's
+     Flutter version and Android's minSdk 24. The handoff records each one's
+     version, latest release date, SDK constraint and platforms. If either
+     fails the check, it isn't added: the handoff says why, the question goes
+     back to the owner (Q65), and the rest of the story is built against the
+     adapter's fake;
    - no other package is added for photos;
    - the manifest still removes `READ_EXTERNAL_STORAGE` and `READ_MEDIA_*`
      (S01-8), declares `CAMERA` only if image_picker's Android setup requires
-     it, and has no `ACCESS_MEDIA_LOCATION` (Q66);
-   - the display copy channel (notes) is in the Android project.
+     it, and has no `ACCESS_MEDIA_LOCATION` (Q66). It declares
+     `WRITE_EXTERNAL_STORAGE` with `android:maxSdkVersion="28"`, for the gallery
+     copy on Android 7 to 9 only (AC16);
+   - the gallery channel (notes, Q72) is in the Android project.
    CI builds the debug APK. [manual; the CI run is checked by the main session]
 
 Taking and picking
@@ -1631,28 +1653,33 @@ Taking and picking
 
 Preparing a photo
 
-5. Given `PhotoIntake.prepare(picked, target)` with a fake `DisplayCopyMaker`
-   and a temporary folder, then each photo that S03-14 AC9 accepts is handled
-   like this:
+5. Given `PhotoIntake.prepare(picked, target)` with fake `ExifReader`,
+   `ImageSizeReader`, `DisplayCopyMaker` and `GallerySaver` and a temporary
+   folder, then each photo that S03-14 AC9 accepts is handled like this:
    - the original is copied to `photos/<propertyId>/<photoId>.<extension>`
      (S03-14 AC1's extension) under the app documents folder, and the copy's
      bytes and SHA-256 equal the picked file's;
-   - its metadata is read (S03-14). A wall-clock date becomes UTC with the
-     phone's time zone: with the host zone America/Chicago, 2026-03-14 15:42:07
-     gives 20:42:07Z (skipped unless the zone is Central, run as S03-5 AC7);
-   - `DisplayCopyMaker` is asked for the original's size, then for a JPEG of
-     S03-14 AC10's size at quality 85, at
-     `photos/<propertyId>/display/<photoId>.jpg`;
+   - `ExifReader` reads the copy's EXIF values, and S03-14 maps them. A
+     wall-clock date becomes UTC with the phone's time zone: with the host zone
+     America/Chicago, 2026-03-14 15:42:07 gives 20:42:07Z (skipped unless the
+     zone is Central, run as S03-5 AC7);
+   - the original's stored size comes from `ImageSizeReader`, or from S03-14
+     AC6's EXIF size when that can't read it;
+   - `DisplayCopyMaker` is asked for a JPEG of S03-14 AC10's size, at quality
+     85 and upright, at `photos/<propertyId>/display/<photoId>.jpg`;
+   - a camera photo is saved to the gallery (AC15);
    - the result is a `PreparedPhoto`, not yet in the database, with the paths,
-     sizes, MIME type, hash, orientation, date, location and their sources;
+     sizes, MIME type, hash, orientation, date, location and their sources, and
+     the gallery copy's state;
    - image_picker's own temporary file is deleted.
    Skipped photos give S03-14 AC9's message, and none of their files are kept.
    [unit]
-6. Given the display copy can't be made (the maker fails, e.g. for a HEIC on
-   Android 7 or 8, Q62), then the photo is still prepared, with no display copy,
-   and the original is kept. Given copying the original fails, then that photo
-   is dropped with "IMG_0001.jpg couldn't be added." and its partial files are
-   deleted. [unit]
+6. Given the display copy can't be made, then the photo is still prepared, with
+   no display copy, and the original is kept. That happens when the maker
+   fails (for example, a HEIC the phone can't decode, Q62) or when neither
+   `ImageSizeReader` nor EXIF gives the original's size. Given copying the
+   original fails, then that photo is dropped with "IMG_0001.jpg couldn't be
+   added." and its partial files are deleted. [unit]
 7. Given a camera photo, then:
    - with EXIF GPS, no position is asked for (NFR-8);
    - without it, `LocationService.currentPosition` (S03-9) is asked once, with
@@ -1686,9 +1713,12 @@ Storing
      transaction. `softDeleteForEntry(entryId, at)` and
      `softDeleteForFeature(featureId, at)` take the time, so the photos share
      their entry's or feature's `deletedAt` (Q63). [unit]
-9. Given `watchPhotoStorage(propertyId)`, then it returns the number of photos
-   that aren't deleted, the bytes of their originals and display copies, and
-   how many are queued for upload. [unit]
+9. Given `watchPhotoStorage(propertyId)`, then for the photos that aren't
+   deleted it returns:
+   - how many there are, and the bytes of their originals and display copies;
+   - how many are queued for upload;
+   - how many camera photos have no gallery copy (`gallery_copy` `failed`).
+   [unit]
 
 Keeping files tidy
 
@@ -1705,9 +1735,17 @@ Storage on the phone
 
 11. Given the Property details screen (S03-1 AC4) of a property with photos,
     then a section "Photos on this phone" shows "34 photos · 182.4 MB" and
-    "Not uploaded yet. Photos are kept only on this phone until Google Drive
-    sync is set up. Uninstalling the app or clearing its storage deletes them."
-    With no photos the section isn't shown. [widget]
+    this text:
+
+    "Not uploaded yet. Until Google Drive sync is set up, photos are kept on
+    this phone. Photos you take in the app are also saved to the phone's
+    gallery, in the album "Wildlife Plan Tracker". Uninstalling the app or
+    clearing its storage deletes everything else, including captions and which
+    entry each photo belongs to."
+
+    With camera photos that have no gallery copy, it adds "2 photos you took
+    aren't in the gallery and are kept only in the app." ("1 photo you took
+    isn't …"). With no photos the section isn't shown. [widget]
 
 On a phone
 
@@ -1719,36 +1757,125 @@ On a phone
       survived the picker (Q66);
     - a gallery photo's stored original has the same SHA-256 as the file in
       the phone's DCIM folder;
-    - a HEIC photo from the gallery is kept as HEIC, and its display copy is an
-      upright JPEG (Android 9 or later);
-    - a portrait photo's display copy is upright and 1536 × 2048;
+    - a HEIC photo from the gallery is kept as HEIC. On Android 9 or later its
+      display copy is an upright JPEG. QA records whether `exif` read its date,
+      GPS and orientation, and, on an Android 7 or 8 phone or emulator if one
+      is available, whether a copy was made (Q62);
+    - a landscape photo's display copy has a long edge of 2,048 px, and a
+      portrait photo's (orientation 6) is upright with a 2,048-px height. The
+      short edges are within 1 px of S03-14 AC10's, and a photo smaller than
+      2,048 px isn't enlarged;
     - QA records the phone, the Android version, each original's and display
-      copy's size, and the time from picking to the thumbnail.
+      copy's size, and the time from picking to the thumbnail, including for a
+      photo of 48 megapixels or more if the phone takes them.
     [manual, Needs device]
 13. Given `app/lib/`, when it is searched, then the photo code uses no network
     API and no Google service. [manual]
 
+Adapters
+
+14. Given `ExifReader` with the real `exif` package, then:
+    - on a small JPEG that the test builds, with an APP1 EXIF segment holding
+      S03-14's fixture tags, it hands over S03-14's fixture values, so S03-14
+      AC2's result follows;
+    - on a PNG without EXIF, random bytes, a truncated copy of that JPEG and a
+      missing file, it hands over empty values (S03-14 AC7) without throwing.
+    If the package needs the phone to run, these checks move to AC12, and the
+    handoff says so. [unit]
+
+Saving camera photos to the gallery (Q69)
+
+15. Given a camera photo is prepared, then `GallerySaver` saves a copy of the
+    stored original, byte for byte, to the phone's gallery:
+    - the album is "Wildlife Plan Tracker" (the folder
+      `Pictures/Wildlife Plan Tracker`), through Android's MediaStore;
+    - the name follows the photo's local time taken, e.g.
+      `WPT_20260314_154207.jpg`, with S03-14 AC1's extension, and `_2`, `_3` …
+      when the name is taken (Q73);
+    - the photo's `gallery_copy` is `saved`.
+    It is saved as soon as the camera returns, before the entry is saved, so
+    it survives a discarded entry or a closed app. A photo picked from the
+    gallery is never saved again: its `gallery_copy` is null. [unit, with a
+    fake saver]
+16. Given Android 10 or later, then saving asks for no permission. Given
+    Android 7 to 9, then storage access (`WRITE_EXTERNAL_STORAGE`) is asked for
+    when a camera photo is first saved, and again for later photos while it is
+    refused, as far as Android allows. If saving is refused or fails, the photo
+    is still attached, its `gallery_copy` is `failed`, and a snackbar says, at
+    most once while the form or sheet is open:
+    - refused: "The photo was added, but it wasn't saved to the phone's gallery
+      because storage access is off for Wildlife Plan Tracker. Allow it in
+      Android Settings to keep a copy there.";
+    - failed, e.g. the phone is full: "The photo was added, but it couldn't be
+      saved to the phone's gallery. It's kept in the app."
+    [unit, with a fake saver; widget for the messages]
+17. Given a photo with a gallery copy, then deleting it in the app (S03-16 AC8,
+    S03-17 AC3), deleting its entry or feature, and AC10's clean-up never
+    touch the gallery copy. `GallerySaver` has no delete. The delete dialogs
+    say "The copy in the phone's gallery stays." for one photo and "Copies in
+    the phone's gallery stay." for several (S03-16, S03-17). [unit, widget for
+    the text]
+18. Given a phone with Android 10 or later and, if one is available, a phone or
+    emulator with Android 7 to 9:
+    - a camera photo appears in the gallery app's "Wildlife Plan Tracker"
+      album, and its SHA-256 equals the stored original's;
+    - there is no permission prompt on Android 10 or later, and one on 7 to 9.
+      Refusing it still attaches the photo, with AC16's message;
+    - deleting the photo in the app leaves the gallery copy;
+    - after the app is uninstalled, the gallery copy is still there.
+    [manual, Needs device]
+
 **Notes for the developer**
 
-- Files: `core/photos/photo_source.dart` (the interface and the image_picker
-  implementation), `photo_store.dart` (paths, copies and deletes),
-  `display_copy_maker.dart` (the interface and the channel implementation; the
-  fake lives in `test/`), `photo_intake.dart` and `photo_housekeeping.dart`;
-  `core/data/repositories/photo_repository.dart`;
-  `features/photos/add_photos_sheet.dart`; and the "Photos on this phone"
-  section in `features/properties/`.
-- The display copy: no approved package writes JPEGs (Q65), so use Android's own
-  decoder and JPEG encoder through a `MethodChannel`
-  (`com.wildlifeplantracker.app/photos`) beside `MainActivity.kt`, with two
-  methods:
-  - `probe(path)`: the stored width and height;
-  - `makeDisplayCopy(source, target, width, height, orientation, quality)`:
-    writes the JPEG, upright, at exactly that size, and returns its byte size.
-  Decode near the target size (`ImageDecoder.setTargetSize` from Android 9,
-  `BitmapFactory` with `inSampleSize` before), so a 50-megapixel photo is never
-  held at full size. Apply the orientation exactly once: check on the phone
-  whether the decoder already applies it. Work off the main thread, and write
-  to a temporary name, then rename. iOS waits for NFR-12.
+- Files in `core/photos/`, each an interface with one implementation (fakes
+  live in `test/`):
+  - `photo_source.dart` (image_picker);
+  - `exif_reader.dart` (exif);
+  - `image_size_reader.dart` (`dart:ui`);
+  - `display_copy_maker.dart` (flutter_image_compress);
+  - `gallery_saver.dart` (the channel, Q72).
+  Also `photo_store.dart` (paths, copies and deletes), `photo_intake.dart`,
+  `photo_housekeeping.dart`, `core/data/repositories/photo_repository.dart`,
+  `features/photos/add_photos_sheet.dart`, and the "Photos on this phone"
+  section in `features/properties/`. No package type appears outside its
+  adapter.
+- `ExifReader`: read the copy with the `exif` package (check the installed
+  version's API) and fill S03-14's `ExifValues` from the tags in S03-14's
+  notes. Any exception gives empty values. Record in the handoff which formats
+  the installed version reads, HEIC included (Q62). Run it with `Isolate.run`
+  if the package is pure Dart.
+- `ImageSizeReader`: `dart:ui`'s `ImmutableBuffer.fromFilePath` and
+  `ImageDescriptor.encoded` read the width and height from the file's header
+  without decoding the image, and need no package. When they fail (for
+  example, a HEIC the engine can't read), S03-14 AC6's EXIF size is used.
+- `DisplayCopyMaker`: flutter_image_compress's file-to-file call (check the
+  installed API), with JPEG output, quality 85, the EXIF orientation applied
+  (its auto-correction option) and no EXIF kept in the copy. S03-14 AC10 gives
+  the size to ask for. Check these on the phone and record them in the
+  handoff, because the library's own size rules decide the result:
+  - its width and height parameters are minimums, so ask for the exact
+    target, and check that the long edge, not the short one, comes out at
+    2,048 px;
+  - whether it applies them before or after rotating, so that a portrait photo
+    (orientation 6) comes out 1536 × 2048;
+  - that it never enlarges a smaller photo, and rotates exactly once;
+  - HEIC input on Android 9 or later, and on 7 or 8 if possible (Q62);
+  - the time and memory for a large photo (48 megapixels or more).
+  If a rule can't be met with the library, say so in the handoff and ask the
+  analyst. Don't work around it with another package.
+- `GallerySaver` (Q72): no Flutter or Dart team package saves to the gallery,
+  so this is a small `MethodChannel` (`com.wildlifeplantracker.app/gallery`)
+  beside `MainActivity.kt`. Its one method,
+  `saveToGallery(path, displayName, mimeType)`, returns saved, permission
+  refused or failed. It copies the stored original's bytes and never
+  re-encodes them.
+  - Android 10 and later: insert into `MediaStore.Images` with
+    `RELATIVE_PATH` `Pictures/Wildlife Plan Tracker`, keep `IS_PENDING` set
+    while writing, then clear it. No permission is needed.
+  - Android 7 to 9: ask for `WRITE_EXTERNAL_STORAGE` when needed, write the
+    file to the public `Pictures/Wildlife Plan Tracker` folder, and register it
+    with MediaStore so the gallery shows it.
+  - Work off the main thread. iOS waits for NFR-12.
 - image_picker: call `pickImage(source: ImageSource.camera)` with the rear
   camera, and `pickMultiImage(limit:)`, with no `maxWidth`, `maxHeight` or
   `imageQuality`, so the original is untouched. Check the installed version's
@@ -1763,13 +1890,15 @@ On a phone
   `photos/<propertyId>/display/`. Nothing is uploaded, so every photo stays
   `queued`. A display copy is a fraction of its original's size; QA records
   real sizes in AC12. Nothing this sprint deletes the original of a photo that
-  isn't deleted. Q69 covers uninstalls and Android's Auto Backup: record what
-  you find about Auto Backup in the handoff, and don't change its settings.
+  isn't deleted. Photos taken in the app are also in the gallery (AC15), and
+  gallery photos are already there, so an uninstall loses only the app's data
+  about them. Q69 also asks you to check Android's Auto Backup: record what you
+  find in the handoff, and don't change its settings.
 - Wall-clock to UTC: build the local `DateTime(y, m, d, h, min, s)` and call
   `toUtc()`, as S03-5 AC7 does.
-- If Android closes the app while the camera is open, the photo is lost
-  (image_picker's lost-data API is out of scope). Say in the handoff whether
-  it happened on the test phone.
+- If Android closes the app while the camera is open, the photo is lost before
+  it reaches the gallery (image_picker's lost-data API is out of scope). Say
+  in the handoff whether it happened on the test phone.
 
 ---
 
@@ -1810,9 +1939,11 @@ The entry form
    S02-14 AC5 still holds. [widget]
 5. Given new photos that aren't saved yet, when the form is left by back or
    close, then a dialog "Discard 3 new photos?" says "They haven't been saved
-   with the entry." with "Keep editing" and "Discard". Discard deletes their
-   files and closes the form. With no new photos, the form closes as before.
-   [widget]
+   with the entry." with "Keep editing" and "Discard". When any of them was
+   taken with the camera, the text adds "Photos you took are still in the
+   phone's gallery." (S03-15 AC15). Discard deletes the app's files and closes
+   the form; gallery copies stay. With no new photos, the form closes as
+   before. [widget]
 
 The photo viewer
 
@@ -1826,16 +1957,19 @@ The photo viewer
    - S03-14 AC11's location line, e.g. "30.75102, -98.67541 · From Feeder 4,
      since the photo has no location";
    - a switch "Include in report", on by default for entry photos (Q68);
-   - "Not uploaded yet" (PHO-6).
+   - "Not uploaded yet" (PHO-6);
+   - for a photo taken in the app, "Also in the phone's gallery", or "Not in
+     the phone's gallery" when saving it there failed (S03-15 AC16).
    [widget]
 7. Given the AppBar action "Edit caption", then a dialog "Caption" has a text
    field, "Cancel" and "Save". S03-14 AC12's rule is checked as the user types.
    Save stores the trimmed caption, or none. [widget]
 8. Given the AppBar action "Delete photo", then a dialog "Delete this photo?"
-   says "It will be removed from this entry." with "Cancel" and "Delete".
-   Delete removes it, and the viewer shows the next photo (the previous one when
-   it was the last) or closes when none are left. The snackbar says "Photo
-   deleted". [widget]
+   says "It will be removed from this entry." with "Cancel" and "Delete". For a
+   photo with a gallery copy, it adds "The copy in the phone's gallery stays."
+   (S03-15 AC17). Delete removes it, and the viewer shows the next photo (the
+   previous one when it was the last) or closes when none are left. The
+   snackbar says "Photo deleted". [widget]
 9. Given the viewer was opened from the form, then the caption, "Include in
    report" and Delete change only the form, and are saved with Save (AC3).
    Given it was opened from the Entry screen, then they are saved at once
@@ -1857,10 +1991,12 @@ The Entry screen
     "Photos" shows "3 photos" and the thumbnails, which open the viewer. With
     no photos the section isn't shown. [widget]
 13. Given "Delete entry" (S02-14 AC10) on an entry with photos, then the
-    dialog's text adds "Its 3 photos are deleted with it." Delete soft-deletes
-    the entry and its photos in one transaction, with the same `deletedAt`, and
-    their files are kept (S03-15 AC10, Q63). S03-18 adds files to this line.
-    [widget for the text, unit for the transaction]
+    dialog's text adds "Its 3 photos are deleted with it." When any of them has
+    a gallery copy, it also adds "Copies in the phone's gallery stay." (S03-15
+    AC17). Delete soft-deletes the entry and its photos in one transaction,
+    with the same `deletedAt`, and their files are kept (S03-15 AC10, Q63).
+    S03-18 adds files to this line. [widget for the text, unit for the
+    transaction]
 
 Checks
 
@@ -1873,9 +2009,10 @@ Checks
     photos and one gallery photo, a caption is set, "Include in report" is
     turned off on another photo, one photo is deleted from the Entry screen, and
     the app is force-stopped and reopened, then the entry has its two photos
-    with their caption and setting. Swiping and pinch zoom work one-handed, and
-    saving with photos feels as quick as without (NFR-3). [manual, Needs
-    device]
+    with their caption and setting. Both camera photos are in the gallery's
+    "Wildlife Plan Tracker" album, including the one deleted in the app.
+    Swiping and pinch zoom work one-handed, and saving with photos feels as
+    quick as without (NFR-3). [manual, Needs device]
 
 **Notes for the developer**
 
@@ -1920,16 +2057,18 @@ map feature, so that I can see what each place looks like.
 3. Given a thumbnail is tapped, then S03-16's viewer opens in its saved mode,
    with "Edit caption", "Include in report" (off by default for feature photos,
    Q68) and "Delete photo". The delete dialog says "It will be removed from
-   Feeder 4." [widget]
+   Feeder 4.", with S03-15 AC17's gallery line for a photo taken in the app.
+   [widget]
 4. Given a photo without GPS on Feeder 4, then its location line reads
    "30.75102, -98.67541 · From Feeder 4, since the photo has no location".
    After Feeder 4 is moved (S03-10 AC5), it shows the new position. A burn
    unit's photo without GPS shows the area's centroid (S03-14 AC11). [widget]
 5. Given "Delete" on a feature with photos (S03-10 AC6), then the dialog adds
-   "Its 2 photos are deleted with it." Delete soft-deletes the feature and its
-   photos in one transaction, with the same `deletedAt`, and their files are
-   kept (Q63). Entries linked to the feature keep their own photos. [widget for
-   the text, unit for the transaction]
+   "Its 2 photos are deleted with it.", and "Copies in the phone's gallery
+   stay." when any has a gallery copy (S03-15 AC17). Delete soft-deletes the
+   feature and its photos in one transaction, with the same `deletedAt`, and
+   their files are kept (Q63). Entries linked to the feature keep their own
+   photos. [widget for the text, unit for the transaction]
 6. Given the map, then a feature with photos looks the same as one without:
    photos show only in the sheet. (Photo points with a bearing are PHO-8,
    Next.) [widget]
@@ -1938,9 +2077,10 @@ map feature, so that I can see what each place looks like.
    [widget]
 8. Given a phone in airplane mode, when a photo is taken from a feeder's sheet
    with the camera app's location tagging off and the phone's location on,
-   then it gets the phone's GPS position. A gallery photo without a location
-   shows the feeder's position. After a force-stop and reopen, both are on the
-   feeder. [manual, Needs device]
+   then it gets the phone's GPS position, and it is also in the gallery's
+   "Wildlife Plan Tracker" album. A gallery photo without a location shows the
+   feeder's position. After a force-stop and reopen, both are on the feeder.
+   [manual, Needs device]
 
 **Notes for the developer**
 
@@ -1988,14 +2128,18 @@ On an entry
      AC1, or S03-14 AC1 for a photo) and size, and `log_entry_id` is set when
      the entry is saved, in the entry's transaction (as in S03-16 AC3);
    - a camera photo is named after the local date and time, e.g. "Receipt
-     2026-03-14 1542.jpg";
+     2026-03-14 1542.jpg". Like every photo taken with the app's camera, it is
+     also saved to the phone's gallery, in the "Wildlife Plan Tracker" album,
+     under that name, as S03-15 AC15 to AC17 say (Q73). Its document's
+     `gallery_copy` records the result, and S03-15 AC16's messages apply;
    - no metadata is read and no position is asked for. [unit for the service,
      widget for the rows]
 3. Given "File options", then it lists "Receipt", "Letter or correspondence"
    and "Other", with the current kind checked, and "Remove". Choosing a kind
    changes it. "Remove" asks "Remove Contract.pdf?" with "It will be removed
-   from this entry.", "Cancel" and "Remove". On the form, these apply with
-   Save. [widget]
+   from this entry.", "Cancel" and "Remove". For a receipt photo with a gallery
+   copy, it adds "The copy in the phone's gallery stays." (S03-15 AC17). On the
+   form, these apply with Save. [widget]
 4. Given the limits (Q61), then:
    - a file over 50 MB gives "Contract.pdf is larger than 50 MB, so it can't be
      attached." (S02-10 AC5's message);
@@ -2016,14 +2160,16 @@ On an entry
    "Receipts and documents". [widget]
 7. Given "Delete entry" on an entry with 3 photos and 2 files, then the
    dialog's line (S03-16 AC13) reads "Its 3 photos and 2 files are deleted
-   with it." Without photos it reads "Its 1 file is deleted with it." The
+   with it." Without photos it reads "Its 1 file is deleted with it." S03-16
+   AC13's gallery line also counts receipt photos with a gallery copy. The
    entry's documents are soft-deleted in the same transaction, with the same
    `deletedAt`, and their files are kept (Q63). [widget for the text, unit for
    the transaction]
 8. Given new receipts or documents on the form that aren't saved, then S03-16
    AC5's dialog counts them too: "Discard 3 new photos and 1 file?", or
-   "Discard 1 new file?" with no new photos. Discard deletes their copies.
-   [widget]
+   "Discard 1 new file?" with no new photos. Its gallery sentence also covers
+   receipt photos taken with the camera. Discard deletes the app's copies;
+   gallery copies stay. [widget]
 
 On the property
 
@@ -2031,8 +2177,9 @@ On the property
    lists the property's documents that belong to no entry and aren't plan files
    (`planSource` files are on the Plan screen), oldest first. "Add document"
    opens a sheet with "Take photo", "Choose from gallery" and "Choose files". A
-   new document's kind is "Letter or correspondence" (Q70). Rows, the menu and
-   opening work as on an entry, but changes are saved at once, and "Remove"
+   new document's kind is "Letter or correspondence" (Q70). A photo taken
+   there is also saved to the gallery, as in AC2. Rows, the menu and opening
+   work as on an entry, but changes are saved at once, and "Remove"
    says "It will be removed from Hilltop Ranch." With none, the section says "No
    documents yet. Keep contracts, letters from your appraisal district or TPWD,
    and other papers here." [widget, with fake pickers and opener]
@@ -2064,7 +2211,8 @@ Checks
     entry, a PDF receipt is attached from Downloads, a letter is added to the
     property, each is opened from its row, and the app is force-stopped and
     reopened, then all three are there with their kinds, and each opens in
-    another app. [manual, Needs device]
+    another app. The receipt photo is also in the gallery's "Wildlife Plan
+    Tracker" album. [manual, Needs device]
 
 **Notes for the developer**
 
@@ -2075,7 +2223,9 @@ Checks
   extensions to offer, without changing the plan flow.
 - A receipt photo from the gallery or camera comes through `PhotoSource`
   (S03-15) but not `PhotoIntake`: it is copied as a document with
-  `DocumentStore`, so it has no display copy and isn't a photo row.
+  `DocumentStore`, so it has no display copy and isn't a photo row. A camera
+  receipt photo then goes to `GallerySaver` (S03-15), like any photo taken in
+  the app.
 - `documents.log_entry_id` is a foreign key from S03-7.
 - RPT-7 (Next) will list receipts in the report's expenses section. Nothing
   reads them this sprint.
@@ -2111,8 +2261,8 @@ Provisional, like the sprint: this covers the stories above.
 | Viewing receipts and documents inside the app (they open in another app, as in S02-10) | PHO-5 (in-app part) | Later |
 | Reordering, editing or cropping photos; videos | — | Only if the owner asks |
 | Recovering a photo when Android closes the app while the camera is open (image_picker's lost-data API) | PHO-1 (extension) | If it happens on the test phones (S03-15's handoff) |
-| Saving photos taken in the app to the phone's gallery too | — | If the owner asks (Q69) |
-| Photos on iOS (the display copy channel is Android only) | NFR-12 | Later |
+| Retrying a gallery copy that failed; removing a gallery copy when its photo is deleted in the app | — | Only if the owner asks (S03-15 AC16 and AC17) |
+| Photos on iOS (the gallery channel is Android only, and the packages' iOS setup isn't done) | NFR-12 | Later |
 | One-tap logging from a chore reminder that copies the last entry (a tap opens the log form) | LOG-4 | Next |
 | Rescheduling reminders in the background without opening the app; exact-time alarms | SCH-8 (extension) | With workmanager (sync) |
 | Practice windows and report deadline in Google Calendar | SCH-10 | Later |
@@ -2165,13 +2315,15 @@ These are copied from `sprint-02.md`. Record an answer in both files.
 | # | Question | Assumption |
 | --- | --- | --- |
 | Q61 | What limits apply to photos, captions, receipts and documents? The requirements give none. | Photos: 20 per entry and 20 per map feature, 50 MB each (IMP-1's per-file limit), with no total. Captions: 200 characters, like a practice's description. Receipts and documents: 50 MB each, 10 per entry and 100 per property. MB is 1,000,000 bytes, as in S02-10. Each limit is a named constant (Q45), so the owner can change it in one place. |
-| Q62 | How are HEIC photos handled? | Accepted from the gallery, and as receipts, and kept unchanged, never converted (PHO-3). Their date, time and GPS are read from the file's EXIF item (S03-14 AC6). The display copy is a JPEG made by Android's decoder, which reads HEIC from Android 9. On Android 7 and 8 the original is kept and the app shows "Preview not available on this phone" (S03-16 AC10). Camera photos come from the phone's camera app, usually as JPEG. |
+| Q62 | How are HEIC photos handled? | **Re-checked after Q65's answer.** Accepted from the gallery, and as receipts, and kept unchanged, never converted (PHO-3). `exif` reads their date, time, GPS and orientation if the installed version reads HEIC. `flutter_image_compress` makes the JPEG display copy, through the phone's own decoder, so whether it works depends on the Android version and the phone. The developer verifies and records in S03-15's handoff: (1) whether `exif` reads HEIC; if not, a HEIC photo has no date and takes the entry's or feature's location (Q66, Q67), and the analyst is told; (2) that flutter_image_compress converts HEIC on Android 9 or later, as expected; (3) whether it converts on Android 7 and 8, which it may on some phones, on a phone or emulator if one is available, otherwise "not checked"; (4) where the original's size comes from for HEIC (the header through `dart:ui`, or EXIF, S03-15 AC5). Whenever no copy can be made, the original is kept and the app shows "Preview not available on this phone" (S03-16 AC10). Camera photos come from the phone's camera app, usually as JPEG. |
 | Q63 | What happens to an entry's photos when the entry is deleted? | They are soft-deleted with it, in the same transaction and with the same `deletedAt`, and so are its receipts and documents. The delete dialog says so. Their files stay on the phone for 30 days, so that restoring the entry (LOG-10, Next) can bring them back, and are then deleted at start-up (S03-15 AC10). The same applies to a map feature's photos, and to a photo or document deleted on its own. |
 | Q64 | Do photos count toward a plan version's 300 MB attachment limit (IMP-1)? | No. That limit covers only the plan's own files (S02-10 AC5). Photos, receipts and documents have their own limits (Q61). |
-| Q65 | Which packages read EXIF, make the 2,048-px copy and compute the content hash? | No package for EXIF or resizing. S03-14 reads EXIF in pure Dart, and S03-15 makes the copy with Android's own decoder and JPEG encoder through a small platform channel in the app. The content hash (the data model's "content hash", used to skip repeats) uses `crypto`: the developer checks on pub.dev that its publisher is `dart.dev` and records it as CLAUDE.md's policy asks. If it isn't, the hash is left out and repeats aren't detected; the handoff says so. Packages that would need the owner's approval unless their publisher is `flutter.dev`, `dart.dev` or `tools.dart.dev`: `image` (pure Dart decoding, resizing and JPEG encoding, with EXIF, but slower on large photos), `flutter_image_compress` (native resizing) and EXIF readers such as `exif` or `native_exif`. If the owner prefers one to the platform channel, only `DisplayCopyMaker` or the EXIF reader changes. |
+| Q65 | Which packages read EXIF, make the 2,048-px copy and compute the content hash? | **Answered by the owner on 2026-11-29: use established packages.** `flutter_image_compress` makes the display copy (it handles HEIC, Q62) and `exif` reads the date, GPS and orientation, instead of a custom EXIF reader and a platform channel. The owner added both to CLAUDE.md. They are approved on condition that the developer confirms on pub.dev, when adding each, that it is actively maintained and works with the project's Flutter version (S03-15 AC1). If either fails that check, it goes back to the owner. The pure rules stay in S03-14 (type sniffing, limits, labels, the fallback location, and mapping EXIF values into the app's model), behind thin adapters that tests fake (S03-15). The display copy's rules are unchanged: 2,048 px on the long edge, upright, never enlarged, JPEG quality 85. `crypto` (the data model's content hash, used to skip repeats) is added if the developer finds on pub.dev that its publisher is `dart.dev`. If it isn't, the hash is left out, repeats aren't detected, and the handoff says so. |
 | Q66 | What do photos without a date or GPS get? | A camera photo without EXIF GPS gets one GPS fix from the phone when it returns (S03-15 AC7), and without an EXIF date, the time it was taken. A gallery photo gets nothing from the app: without EXIF values it shows "Date taken unknown" and the entry's or feature's location (Q67). The file's modified time isn't used, since the picker may hand over a fresh copy. GPS that reads exactly 0, 0 counts as missing. Android may remove the location from photos shared through its photo picker, and the app doesn't ask for `ACCESS_MEDIA_LOCATION`. QA records whether a gallery photo's GPS survives on the test phone (S03-15 AC12); if it doesn't, the owner decides whether that permission is worth asking for. |
 | Q67 | PHO-2 says a gallery photo without GPS takes the entry's location, but entries have no GPS position yet (LOG-1's GPS is later). Which location is it? | The entry's "Location on map" feature (S03-10): a point's position, a line's midpoint or an area's centroid (S03-14 AC11). A photo on a map feature takes the feature's. The fallback isn't stored on the photo but worked out when shown, so it follows the entry's feature when that changes or moves, and the label says where it came from. An entry with no feature gives "No location". When entries get their own GPS position, it would come first. |
 | Q68 | What does "Include in report" default to? | On for entry photos, since they are evidence of the year's work. Off for map feature photos, which show a place rather than the year's work. Receipts and documents have no such setting: receipts in the report are RPT-7 (Next). |
-| Q69 | Where are originals kept until Drive sync exists, and what if the app is uninstalled? | In the app's private storage on the phone, unchanged and queued for upload (PHO-6), beside their display copies (S03-15). Nothing deletes the original of a photo that isn't deleted. Uninstalling the app or clearing its storage deletes them, and a photo taken in the app is nowhere else, so Property details says so (S03-15 AC11). Photos taken in the app aren't also saved to the phone's gallery: that needs platform code or a package, and doubles every photo. The owner may ask for it. Android's Auto Backup is on unless the manifest turns it off (it doesn't set `allowBackup`) and has a per-app size limit, so photos may stop the app's data being backed up. The developer checks Android's documentation and records the finding in S03-15's handoff; backup settings don't change without the owner. What the phone keeps after upload is decided with sync. |
+| Q69 | Where are originals kept until Drive sync exists, and what if the app is uninstalled? | **Answered by the owner on 2026-11-29: also save camera photos to the gallery.** Originals stay in the app's private storage, unchanged and queued for upload (PHO-6), beside their display copies (S03-15). A photo taken with the app's camera is also saved to the phone's gallery, in an album named "Wildlife Plan Tracker", so it survives an uninstall. Gallery-picked photos are already in the gallery and aren't copied again. The copy is saved through Android's MediaStore. That needs no permission on Android 10 and later, and the storage permission on Android 7 to 9, asked when first needed. If saving fails, the photo is still attached and a message says so. Deleting a photo in the app doesn't delete the gallery copy (S03-15 AC15 to AC18). Property details says photos taken in the app are also in the gallery (S03-15 AC11). How the copy is saved is Q72, and what goes there is Q73. Unchanged from the original assumptions: nothing deletes the original of a photo that isn't deleted. The developer checks Android's Auto Backup, which is on unless the manifest turns it off and has a per-app size limit, records the finding in S03-15's handoff, and doesn't change backup settings without the owner. What the phone keeps after upload is decided with sync. |
 | Q70 | How are receipts and other documents kept? | As `documents` rows (the requirements' Document entity), not as photos: LOG-2's receipt photo and PHO-5's PDF receipt are the same thing, kept apart from the evidence photos and opened in another app. An entry can have several. The kinds stay the data model's receipt, letter and other, shown as "Receipt", "Letter or correspondence" and "Other"; a contract is "Other" unless the owner wants its own kind. A new item is a receipt on an entry and a letter on the property, and its kind can be changed. |
 | Q71 | Are changes to an entry's photos and documents part of its change history (LOG-9)? | No. Each photo and document records who added or last changed it, and when, in its common columns. The `changes` table keeps entry fields only (Q28), as for map features (S03-7), and an entry's `updatedAt` doesn't change when only its photos do (S03-16 AC4). |
+| Q72 | Saving to the gallery (Q69) needs Android's MediaStore, and no package from the Flutter or Dart teams does it. Should it use a package, or a small channel in the app? | A small `MethodChannel` in the app's Android project with one method, which saves a file through MediaStore (S03-15's notes). This needs no package. Since the owner preferred established packages to custom platform code for the display copy (Q65), the owner may instead approve a gallery package, such as `gal`. The developer would check its publisher, maintenance and Flutter support as for Q65. Only `GallerySaver`'s implementation would change. |
+| Q73 | What exactly goes to the gallery, and when? | The stored original, byte for byte. The app's own GPS fix and capture time (S03-15 AC7) are therefore not written into the gallery copy: they stay in the app until sync. Its name is `WPT_<yyyyMMdd>_<HHmmss>` from the local time taken (`_2`, `_3` … when taken), in `Pictures/Wildlife Plan Tracker`. It is saved as soon as the camera returns, so it survives a discarded entry or a closed app. The owner's rule covers every photo taken with the app's camera, so receipt and property document photos are saved too, under their document names (S03-18 AC2). The owner may prefer to keep receipts out of the album. A copy that failed isn't retried, and gallery copies are never deleted by the app. |
