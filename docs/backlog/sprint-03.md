@@ -353,8 +353,8 @@ Report reminders (SCH-7)
     - 2026-12-16 08:00, title "Annual report due in 30 days", body "Hilltop
       Ranch · Due Jan 15, 2027 to your appraisal district";
     - 2027-01-08 08:00, title "Annual report due in 7 days", same body.
-    With the district name "Llano Central Appraisal District" stored, the body
-    ends "to Llano Central Appraisal District". A due date of Feb 29 gives
+    With the district name "Llano Appraisal District" stored, the body
+    ends "to Llano Appraisal District". A due date of Feb 29 gives
     2027-01-29 and 2027-02-21 (due Feb 28, 2027). A due date of Dec 20 gives
     only 2026-12-13, since the 30-day date (Nov 20) has passed. A due date of Mar
     15 gives only 2027-02-13, since the 7-day date (Mar 8) is past the horizon.

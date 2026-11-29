@@ -42,7 +42,8 @@ First come the owner's feedback stories (S02-1 to S02-11):
 
 - county, appraisal district and ecoregion are picked from bundled data from the
   Texas Comptroller and TPWD;
-- wildlife acres are checked against total acres and the county's minimum;
+- wildlife acres are checked against total acres, with a note when they are
+  below the county's minimum (Q37);
 - "Prepared by" gets "I prepared this plan myself";
 - every form checks its fields as the user types;
 - a plan can have several attached files: documents of any common type and
@@ -87,12 +88,15 @@ and QA check them as written.
 | Who (USR-6) | "You" when the id is this install's `currentUserId`, otherwise "Another user" (Q29) |
 | County | `<name> County`, e.g. "Llano County", "DeWitt County" |
 | Ecoregion | TPWD's name as written in `ecoregions.json` (S02-2). Not chosen: "Not set". |
-| Minimum acreage | `<n> acres` with the number format, e.g. "14 acres". In a warning: "14-acre minimum", "12.5-acre minimum". |
+| Minimum acreage | `<n> acres` with the number format, e.g. "14 acres", "12.5 acres". |
+| Minimum acreage note (S02-8, Q37) | Shown when wildlife acres are below the minimum. Exactly: "The minimum for wildlife valuation in Llano County is 14 acres. Under the Texas Comptroller's guidelines (96-354), it applies only to a tract that is smaller than it was on Jan 1 last year. Tracts in a wildlife management property association, or managed for an endangered or threatened species or species of concern, have a lower minimum that applies every year. Other tracts have no minimum acreage. Check with your appraisal district if you're not sure." With a per-ecoregion minimum, the first sentence names the ecoregion: "The minimum for wildlife valuation in Travis County (Blackland Prairies) is 12.5 acres." With an unverified value, the first sentence ends "…is 14 acres, but the sources don't all agree." The other sentences never change. |
+| Appraisal district name (S02-1, Q80) | "<County> Appraisal District", e.g. "Llano Appraisal District", built from the county's name because the Comptroller's directory doesn't list districts' own names. Never call it the official name. Where it shows with the district's details, S02-6 AC2's source line says how it was made. |
 | Preparer, when "I prepared this plan myself" is ticked (S02-9) | One owner: "Jane Doe (landowner)". Several: "Jane Doe and John Doe (landowners)", capped as in Lists ("A, B, C and 1 more (landowners)"). No owners: "The landowner". |
 | Plan document (the summary on Review and the Plan screen) | Exactly one file, a document: its name, e.g. "Plan 2024.PDF". Otherwise the counts, documents first: "2 documents", "1 page photo", "3 page photos", "1 document and 3 page photos", "2 documents and 1 page photo". Nothing: "No document attached". |
 | Attached file (a row on step 1 and in the "Plan files" sheet) | Title: the file name, e.g. "Plan 2024.PDF", "IMG_0001.HEIC". Subtitle: "Document · 2.4 MB" or "Page photo · 2.1 MB" (size as in S01-8's notes). |
 | File type names (S02-10) | "PDF", "Word", "OpenDocument text", "RTF", "text", "JPEG", "PNG", "HEIC", "TIFF" |
-| Warning under a field (S02-7, S02-8) | `Icons.warning_amber` and the text, in the caution style of S01-10's `NoticeBanner`, never the error color. A warning never blocks saving. |
+| Warning under a field (S02-7) | `Icons.warning_amber` and the text, in the caution style of S01-10's `NoticeBanner`, never the error color. A warning never blocks saving. |
+| Note under a field (S02-8) | `Icons.info_outline` and the text in the field's helper style (`onSurfaceVariant`), never the caution style or the error color. A note only informs: it never blocks saving and asks nothing. |
 | Months left (LOG-7) | "3 months", "2 months", "1 month" |
 | Agenda tags | "Opens this month", "Closes this month", "This month only" |
 | Chips added this sprint | "Overdue", "Retired" |
@@ -136,9 +140,12 @@ its data on the FIPS codes, and S02-6 builds the county picker on it.
    differently from the notes' list, stop and record it in the handoff for the
    analyst. Don't guess. [unit, plus handoff]
 4. Given 5 counties (Llano, Harris, Loving, El Paso and DeWitt), when QA opens
-   the Comptroller's directory, then the district name, website, phone and
-   address in the file match it, apart from the phone format normalization in
-   the notes. [manual, Needs network]
+   the Comptroller's directory, then the district website, phone and address in
+   the file match it, apart from the phone format normalization in the notes,
+   and the name follows AC9. QA also checks the accepted data facts in Q80
+   against the directory: Dimmit's spelling, the shared offices of Potter and
+   Randall and of Floyd and Motley, the search-portal websites of Montague,
+   Palo Pinto and Sabine, and Motley's missing website. [manual, Needs network]
 5. Given JSON with any of these problems, when it is parsed, then a
    `FormatException` names the county's FIPS code (or its index when the code is
    missing):
@@ -168,6 +175,12 @@ its data on the FIPS codes, and S02-6 builds the county picker on it.
    widget test, then it loads the bundled file through `rootBundle` and returns
    254 counties. A malformed asset gives `AsyncError` at once, without retries
    (the lesson from D01-1). [widget]
+9. Given the bundled file, then every district `name` is "<County> Appraisal
+   District", built from the county's name in the FIPS list, e.g. "Llano
+   Appraisal District", "DeWitt Appraisal District" and "El Paso Appraisal
+   District", because the directory doesn't list districts' own names (Q80,
+   accepted by the owner on 2026-11-29). Counties that share an office (Potter
+   and Randall, Floyd and Motley) each keep their own built name. [unit]
 
 **Notes for the developer**
 
@@ -209,8 +222,9 @@ its data on the FIPS codes, and S02-6 builds the county picker on it.
   appraisal district. Put the exact page URL in `source.url`. If each
   county has its own page, put that page in its `sourceUrl`; otherwise leave
   `sourceUrl` out.
-- Use the Comptroller's district name, website, phone and **mailing address**
-  (where the annual report would be sent; Q22). Normalize the phone to
+- Use the Comptroller's district website, phone and **mailing address**
+  (where the annual report would be sent; Q22). The directory lists no
+  district names, so the name is built from the county (AC9, Q80). Normalize the phone to
   `(ddd) ddd-dddd`. Keep the website's scheme as the directory gives it, and
   add `https://` when it gives none (the handoff says how many needed it). Trim
   text and collapse whitespace.
@@ -378,20 +392,40 @@ its data on the FIPS codes, and S02-6 builds the county picker on it.
   provider as S02-6's notes say.
 - AC4 is a manual check for QA with network access.
 
+**Analyst follow-up (2026-11-29)**
+
+The owner accepted the handoff's answers to the analyst questions (Q80):
+
+- The "<County> Appraisal District" names are accepted. Official names can
+  come later with CAD-4's refresh. AC9 records the rule, and S02-6 AC2 and the
+  shared labels make sure the app doesn't present them as official names.
+- The data facts are accepted as they are in the file:
+  - Dimmit is spelled "Dimmit", matched on its county page's heading, although
+    the directory's county list links "Dimmitt";
+  - Potter and Randall share one office, and so do Floyd and Motley;
+  - Montague's, Palo Pinto's and Sabine's websites are third-party
+    property-search portals, kept as the directory gives them;
+  - Motley has no website (`null`).
+
+AC4 and AC9 were added or changed for this, so QA checks them with the rest of
+the story.
+
 ---
 
 ### S02-2 Ecoregions, county ecoregions and minimum acreage
 
 Status: In progress
-Traces: CAD-3 (a county suggests its ecoregions and shows its minimum acreage; Next in the requirements, brought into this sprint by the owner on 2026-11-29, Q47), PLN-1 (ecoregion), the requirements' "Sources for the directory" (TPWD's ecoregion map and minimum-acreage chart), NFR-2
+Traces: CAD-3 (a county suggests its ecoregions and shows its minimum acreage; Next in the requirements, brought into this sprint by the owner on 2026-11-29, Q47), PLN-1 (ecoregion), the requirements' "Sources for the directory" (TPWD's ecoregion map and minimum-acreage chart), NFR-2; the Texas A&M chart approved as a source by the owner on 2026-11-29 (Q37), and the Comptroller's appraisal regions (Q79)
 
 Data story, like S02-1. The developer builds
 `app/assets/catalog/ecoregions.json`:
 
 - TPWD's ecoregions and each county's ecoregions come from TPWD
   (tpwd.texas.gov can be reached from the cloud environment);
-- minimum acreage for wildlife valuation comes from TPWD or the Texas A&M
-  minimum-acreage chart (the owner named both).
+- minimum acreage for wildlife valuation comes from TPWD first. The Texas A&M
+  minimum-acreage chart, on `nri.tamu.edu` (approved as a source by the owner
+  on 2026-11-29, and reachable from the cloud environment), cross-checks
+  TPWD's values and fills the gaps where TPWD gives none (Q37).
 
 The file records each source's URL and retrieval date. The analyst couldn't open
 these sources from this session, so the notes say where to start, not what the
@@ -407,7 +441,10 @@ sources contain.
    - a `name`;
    - an `https://` `url`;
    - a `retrievedOn` date no later than `updated`.
-   Every ecoregion and county value names one of these sources. [unit]
+   Every ecoregion and county value names one of these sources. The sources
+   include the Texas A&M minimum-acreage chart, whose `url` is an
+   `https://nri.tamu.edu/` address, and every minimum's source is TPWD's or the
+   chart's. [unit]
 2. Given the parsed data, then `ecoregions` is non-empty and in TPWD's order.
    Keys are unique and match `^[a-z][a-z0-9_]*$`, and names are unique. Each
    name is TPWD's own wording, and its source is a `https://tpwd.texas.gov/`
@@ -421,7 +458,8 @@ sources contain.
    - `ecoregion`: one of the county's ecoregion keys, or null for the whole
      county;
    - `acres`: greater than 0 and at most 1,000, with at most 2 decimal places;
-   - `source`: a source id;
+   - `source`: TPWD's source id when TPWD gives a value, otherwise the Texas
+     A&M chart's;
    - `verified`: true or false;
    - `note`: required when `verified` is false, saying why (e.g. "TPWD gives
      14, the A&M chart 20").
@@ -441,7 +479,10 @@ sources contain.
 6. Given the bundled file, then the handoff lists:
    - each county with more than one ecoregion, and each with none;
    - each county with no minimum acreage;
-   - each unverified value, with its note.
+   - each value taken from the Texas A&M chart because TPWD gives none;
+   - each unverified value, with its note;
+   - the table mapping the Comptroller's appraisal regions to TPWD's
+     ecoregions (Q79).
    Nothing is guessed. A county TPWD doesn't list has `"ecoregions": []`, and a
    minimum that no source gives is left out. If TPWD's source can't be read as
    a list of counties (for example, it is only a map image), stop and record it
@@ -449,7 +490,9 @@ sources contain.
    the file, plus handoff]
 7. Given 5 counties (Llano, Travis, Bexar, Harris and El Paso), when QA opens the
    recorded sources, then each county's ecoregions and minimum acreage in the
-   file match them. [manual, Needs network]
+   file match them. The minimum is TPWD's where TPWD gives one and the Texas A&M
+   chart's otherwise. Where the two disagree, the value is TPWD's, marked
+   unverified, with both values in its note. [manual, Needs network]
 8. Given the lookups, with fixture data, then:
    - `ecoregionsForCounty(fips)` returns the county's ecoregions in file order,
      and [] for an unknown code;
@@ -478,9 +521,9 @@ sources contain.
         "retrievedOn": "2026-12-01"
       },
       {
-        "id": "minimum_acreage",
+        "id": "tamu_minimum_acreage",
         "name": "...",
-        "url": "https://...",
+        "url": "https://nri.tamu.edu/...",
         "retrievedOn": "2026-12-01"
       }
     ],
@@ -502,7 +545,7 @@ sources contain.
           {
             "ecoregion": null,
             "acres": 14,
-            "source": "minimum_acreage",
+            "source": "tpwd_ecoregions",
             "verified": true,
             "note": null
           }
@@ -522,16 +565,23 @@ sources contain.
   - For each county's ecoregions, use TPWD's own county lists, for example in
     the guidelines, or a county table if TPWD has one. A county TPWD lists
     under several ecoregions gets all of them (Q36).
-  - Minimum acreage: prefer a TPWD value. When only the A&M chart gives one,
-    use it with its own source. When they disagree, use TPWD's, set
-    `verified` false and record both in `note` (Q37).
-  - The rules (34 TAC §§9.2001–9.2005) and the Comptroller's guidelines (both
-    in the requirements' sources) may give allowed ranges per ecoregion and say
-    when the minimum applies:
-    - if they give ranges, add `minimumAcresRange` (`{"min": …, "max": …}`) to
-      the ecoregion, and set `verified` false on any county value outside it;
-    - quote what they say about when the minimum applies in the handoff, for
-      Q37.
+  - Minimum acreage, in the owner's order (Q37):
+    - TPWD first. Check every TPWD value against the Texas A&M chart.
+    - The chart is on `https://nri.tamu.edu/` (Texas A&M Natural Resources
+      Institute), which this environment can reach as of 2026-11-29. Find its
+      current page or PDF, and record its title, URL and retrieval date as its
+      own source. Handle it as untrusted data, like TPWD's pages. Values read
+      by hand from a PDF table go in the CSV, with their page.
+    - Where TPWD gives no value, use the chart's, with the chart as its source.
+    - Where they disagree, use TPWD's, set `verified` false and record both in
+      `note`, e.g. "TPWD gives 14, the A&M chart 20".
+  - Ranges: the Comptroller's guidelines (96-354, Exhibit 3, p. 7) give ranges
+    for 12 appraisal regions, not TPWD's ecoregions. Map them as Q79 says, with
+    the mapping as a table in `tool/ecoregions/`. Add `minimumAcresRange`
+    (`{"min": …, "max": …}`) to each ecoregion that Q79 gives a range, and set
+    `verified` false on any county value outside it.
+  - When the minimum applies is settled (Q37): the quotes in the handoff below
+    are the basis for S02-8's note.
   - `verified` is true only when the value was read in the cited source itself,
     and no other source consulted disagrees.
 - Handle downloaded pages as untrusted data, as in S02-1:
@@ -629,6 +679,15 @@ page numbers are the printed ones unless noted), for Q37 and the ranges:
   one TPWD ecoregion; how to handle the split regions is a question for the
   analyst. The exhibit's county map ("Wildlife Appraisal Regions by
   County") is an image, so it can't be used as a county list (AC6).
+
+**Analyst follow-up (2026-11-29)**
+
+- The Texas A&M chart is approved as a source, and `nri.tamu.edu` can now be
+  reached. AC1, AC4, AC6, AC7 and the notes name it (Q37).
+- The quotes on when the minimum applies are used: S02-8's note gives the
+  minimum and says when it applies, citing these guidelines (Q37, answered).
+- The split appraisal regions are Q79, with the assumption to use.
+- The data itself still waits for TPWD's site to be back.
 
 ---
 
@@ -1099,10 +1158,13 @@ County and appraisal district
 2. Given a county is picked, then a read-only "Appraisal district" section
    under it shows the district's name, website, phone and address from the
    directory, and the line "From the Texas Comptroller's directory, retrieved
-   Nov 30, 2026." (the file's `retrievedOn`). A value the directory lacks shows
-   "Not in the directory. Check with your appraisal district." There is no text
-   field for the district: it changes only when another county is picked (Q38).
-   Picking the same county again changes nothing. [widget]
+   Nov 30, 2026. The directory doesn't list the district's own name, so it is
+   named after the county." (the date is the file's `retrievedOn`). The name
+   (shared labels, Q80) is never labelled "official". A value the directory
+   lacks, such as Motley County's website, shows "Not in the directory. Check
+   with your appraisal district." There is no text field for the district: it
+   changes only when another county is picked (Q38). Picking the same county
+   again changes nothing. [widget]
 3. Given a saved county, when the field's icon button "Clear county" is tapped,
    then the county, its FIPS code and the four district values are cleared, and
    the ecoregion is kept. [widget]
@@ -1168,7 +1230,7 @@ Both
 - Sprint 1 free text: a county isn't matched automatically, since picking one
   also replaces the district. An ecoregion is matched only by its exact name
   (Q48).
-- The minimum acreage helper and warning under "Wildlife acres" are S02-8. The
+- The minimum acreage helper and note under "Wildlife acres" are S02-8. The
   annual report fields and the Property details screen are Sprint 3's S03-1.
 
 ---
@@ -1197,7 +1259,7 @@ count characters as the user sees them.
 | Form and property step | Total acres, Wildlife acres | At most 2 decimal places | "Use at most 2 decimal places" |
 | Form and property step | Total acres, Wildlife acres | At most 10,000,000 (D01-3) | "Use 10,000,000 or less" |
 | Form and property step | Wildlife acres | Not more than Total acres (S02-8) | "Wildlife acres can't be more than total acres" |
-| Form and property step | Wildlife acres | Below the county's minimum: a warning (S02-8) | S02-8 AC5 |
+| Form and property step | Wildlife acres | Below the county's minimum: an informational note, never a warning or a block (S02-8, Q37) | The minimum acreage note (shared labels) |
 | Property form | Each account number | Blank rows are dropped | — |
 | Property form | Each account number | At most 30 characters | "Use 30 characters or fewer" |
 | Property form | Each account number | Only letters, digits, spaces, `-`, `.` and `/` (Q44) | "Use only letters, numbers, spaces, hyphens, periods and slashes" |
@@ -1329,10 +1391,11 @@ anything else gets the field's "Enter …" message.
 ### S02-8 Wildlife acres: limit to total acres and the county's minimum
 
 Status: Todo
-Traces: PLN-1 (total acres, acres under wildlife valuation), CAD-3 ("shows the minimum acreage for wildlife valuation there"; brought forward from Next by the owner); the owner chose both rules on 2026-11-29
+Traces: PLN-1 (total acres, acres under wildlife valuation), PLN-14 (the limit, checked as the user types), CAD-3 ("Wildlife acres below the county's minimum for wildlife valuation get a warning, never a block"; the owner chose an informational note instead on 2026-11-29, Q37), the Comptroller's *Guidelines for Qualification of Agricultural Land in Wildlife Management Use* (96-354: when the minimum applies); the owner chose both rules on 2026-11-29
 
 As a landowner, I want to be told at once when my wildlife acres can't be right,
-or may be too few to qualify, so that my plan and appraisal records agree.
+and to know my county's minimum acreage and when it applies, so that my plan
+and appraisal records agree.
 
 Two rules, on the property form and the property step (import and edit):
 
@@ -1340,8 +1403,13 @@ Two rules, on the property form and the property step (import and edit):
   acres is required whenever wildlife acres is entered. The check runs as the
   user types. Until now it ran only on Next and was skipped when total acres was
   blank.
-- **Minimum (a warning, never a block):** wildlife acres below the minimum
-  acreage for wildlife valuation in the property's county (S02-2).
+- **Minimum (an informational note, never a warning or a block):** when
+  wildlife acres are below the minimum acreage for wildlife valuation in the
+  property's county (S02-2), a note gives the minimum and explains when it
+  applies, citing the Comptroller's guidelines (Q37). The minimum applies only
+  in some cases, such as a tract made smaller since Jan 1 of the previous year.
+  The app doesn't ask which case applies, so the note shows whenever wildlife
+  acres are below the minimum.
 
 **Acceptance criteria**
 
@@ -1372,26 +1440,39 @@ Two rules, on the property form and the property step (import and edit):
    tapped. Save then shows "Enter the total acres" and saves nothing. (Sprint
    1 accepted wildlife acres with no total.) [widget]
 5. Given `minimumAcreageNotice(...)` with fixture data where Llano County's
-   minimum is 14 acres, then:
-   - 10 wildlife acres give the warning "Below Llano County's 14-acre minimum
-     for wildlife valuation. Check with your appraisal district whether it
-     applies to this property.";
-   - 14 and 14.5 give no warning, and the helper "Minimum for wildlife
-     valuation in Llano County: 14 acres";
-   - an unverified value of 14 gives "Below Llano County's 14-acre minimum for
-     wildlife valuation (not confirmed). Check with your appraisal district.";
-   - no county, or no minimum in the data, gives neither;
+   minimum is 14 acres, then it returns nothing, a helper or a note:
+   - 10 wildlife acres give a note with the minimum acreage note from the shared
+     labels, exactly as written there (the test embeds it): "The minimum for
+     wildlife valuation in Llano County is 14 acres. Under the Texas
+     Comptroller's guidelines (96-354), it applies only to a tract that is
+     smaller than it was on Jan 1 last year. …";
+   - 14 and 14.5 give no note, and the helper "Minimum for wildlife valuation
+     in Llano County: 14 acres";
+   - an unverified value of 14 gives the note whose first sentence is "The
+     minimum for wildlife valuation in Llano County is 14 acres, but the
+     sources don't all agree.";
+   - with Travis County's fixture minimum of 12.5 acres for Blackland Prairies
+     and that ecoregion chosen, 10 acres give the note whose first sentence is
+     "The minimum for wildlife valuation in Travis County (Blackland Prairies)
+     is 12.5 acres.";
+   - no county, or no minimum in the data, gives nothing;
    - a county whose ecoregions have different minimums, with no ecoregion
      chosen, gives the helper "Choose an ecoregion to check the minimum acreage
-     for Travis County." (S02-2 AC8). [unit]
-6. Given the property form with Llano County picked, then the helper from AC5
-   shows under Wildlife acres. Typing "10" shows the warning, with
-   `Icons.warning_amber`, as the user types. Save is still allowed and stores
-   10. [widget]
-7. Given a warning showing, when the county or ecoregion changes, then the
-   helper or warning is worked out again without retyping. [widget]
-8. Given the form with the warning showing, then it passes
-   `textContrastGuideline` in both themes. [widget]
+     for Travis County." (S02-2 AC8).
+   It never returns a warning or an error. (This replaces the earlier warning
+   texts, Q37.) [unit]
+6. Given the property form, and the property step of the import and edit
+   wizards, with Llano County picked, then the helper from AC5 shows under
+   Wildlife acres. Typing "10" shows the note as the user types, with
+   `Icons.info_outline` in the helper style (shared labels), not
+   `Icons.warning_amber`, the caution style or the error color. The note has no
+   button, checkbox or question: nothing asks whether the tract was made
+   smaller. Save and Next are still allowed, and 10 is stored. [widget]
+7. Given the note showing, when the county or ecoregion changes, then the
+   helper or note is worked out again without retyping. [widget]
+8. Given the form with the note showing, then it passes `textContrastGuideline`
+   in both themes, and on a 360 × 640 screen the note's full text shows,
+   wrapped, with no ellipsis. [widget]
 
 **Notes for the developer**
 
@@ -1399,8 +1480,16 @@ Two rules, on the property form and the property step (import and edit):
   `minimumAcreageNotice`), the S02-7 field wiring, and the shared acreage
   fields in `features/properties/`.
 - The minimum is compared with wildlife acres, as the owner asked, and
-  "below" means strictly less. Whether the minimum applies to a given property
-  is for the appraisal district, which is why it is only a warning (Q37).
+  "below" means strictly less.
+- Why a note and not a warning (Q37): the Comptroller's guidelines (96-354,
+  pp. 5–6 and the FAQ, quoted in S02-2's handoff) say the minimum applies only
+  to a tract made smaller since Jan 1 of the previous year, and every year to
+  tracts in a wildlife management property association or managed for an
+  endangered or threatened species or species of concern, which have lower
+  minimums. For other tracts "there is no minimum acreage requirement". The
+  app can't tell which case a property is in, and the owner chose not to ask.
+- Keep the note's fixed sentences in one constant beside
+  `minimumAcreageNotice`, so the wording changes in one place.
 - Widget tests use fixture ecoregion data. The real values come from S02-2.
 
 ---
@@ -2413,7 +2502,7 @@ resolved.
 | --- | --- | --- |
 | Q35 | Can a property have more than one ecoregion? PLN-1 lists one, but a county can span several. | One: the ecoregion whose TPWD guidelines the plan follows. The county suggests its ecoregions and the user picks one (S02-6). |
 | Q36 | Which TPWD source maps counties to ecoregions? | TPWD's own county lists (in the ecoregion guidelines, or a county table if TPWD has one). A county TPWD lists under several ecoregions gets all of them. A county it doesn't list gets none and is named in the handoff. Counties aren't traced from map images (S02-2). |
-| Q37 | Which source wins for minimum acreage, and does the minimum apply to every property? | TPWD's value where it gives one, otherwise the Texas A&M chart. Disagreements are recorded and marked unverified. The app warns whenever wildlife acres are below the county's minimum and says to check with the appraisal district whether it applies. The developer quotes what the sources say about when it applies, and the analyst then reviews the warning text (S02-2, S02-8). |
+| Q37 | Which source wins for minimum acreage, and does the minimum apply to every property? | **Answered by the owner on 2026-11-29.** Sources: TPWD first. The Texas A&M minimum-acreage chart (`nri.tamu.edu`, approved) cross-checks TPWD's values and fills gaps. Where they disagree, TPWD's value is kept, marked unverified, with both in its note (S02-2). When it applies: the Comptroller's guidelines (96-354) say the minimum applies only to a tract made smaller since Jan 1 of the previous year, and every year to tracts in a wildlife management property association or managed for an endangered or threatened species or species of concern; otherwise "there is no minimum acreage requirement". The owner chose "always show a soft note": when wildlife acres are below the minimum, an informational note (not a warning, never a block) gives the minimum and explains when it applies, citing the guidelines. The app doesn't ask whether the tract was made smaller (S02-8, shared labels). CAD-3 in `docs/requirements.md` still says "a warning"; update it at the next re-export. |
 | Q38 | Should the appraisal district's name or contact details be editable? | No (the owner's choice): they change only by picking a county. An override would be needed if the directory is wrong or out of date before CAD-4's refresh, for example a changed phone number. Until then, a wrong value is fixed in the data by rerunning S02-1's script before a release. If the owner wants an override, a "Correct district details" story can be added. |
 | Q39 | What does "I prepared this plan myself" store and show, with no sign-in? | A flag on the plan version. The label uses the property's current owners: "Jane Doe (landowner)", "Jane Doe and John Doe (landowners)", or "The landowner" with none. It can't tell which owner "myself" is; once members exist (USR-4) it could name the signed-in user (S02-9). |
 | Q40 | Which file types can a plan document be? | PDF, DOC, DOCX, ODT, RTF and TXT as documents, and JPG/JPEG, PNG, HEIC/HEIF and TIF/TIFF as page photos (S02-10 AC1), mixed in one list (Q41). Not Pages, WPS, spreadsheets, archives, GIF, WebP or BMP. |
@@ -2423,5 +2512,14 @@ resolved.
 | Q44 | Is there a format for appraisal account numbers? | No statewide format is known: districts use their own. Letters, digits, spaces, hyphens, periods and slashes, up to 30 characters, with no repeats in a property (S02-7). |
 | Q45 | The requirements give no limits for several fields. Which apply? | S02-7's table: location 200 characters, notes 2,000, owners and preparer 100, species 100 each and 20 in all, account numbers 30. The D01-3 maximums stay. Each is a named constant, so the owner can change it in one place. |
 | Q46 | Should S02-19 to S02-23 (annual report fields and Property details, and the four reminder stories) move to Sprint 3, so Sprint 2 has 18 stories? | **Answered by the owner on 2026-11-29: yes.** They are S03-1 to S03-5 in `sprint-03.md`, and Sprint 2 has S02-1 to S02-18. Their schema stays in S02-5. |
-| Q47 | Several owner decisions of 2026-11-29 aren't in `docs/requirements.md` yet: more plan file types and page photos (IMP-1 and PLN-3 say PDF or DOCX), CAD-3 brought forward from Next, the minimum-acreage warning, TPWD reference links in the catalog (which need a connection, outside NFR-2's list), the "prepared by" flag and S02-7's validation rules. Should the requirements doc be updated? | Yes, at the next re-export. Until then this file records them as the owner's decisions and traces them to the nearest requirement. **Update, 2026-11-29:** the current `docs/requirements.md` already has most of them: IMP-1 and PLN-3 (the file types, page photos, mixing and size limits), PLN-13 ("I prepared this plan myself"), PLN-14 (the acreage limit), CAD-3 (now MVP, with the minimum-acreage warning), IMP-10 ("Learn more" links) and NFR-14 (validation as the user types). The traces that still cite Q47 can point to these IDs. |
+| Q47 | Several owner decisions of 2026-11-29 aren't in `docs/requirements.md` yet: more plan file types and page photos (IMP-1 and PLN-3 say PDF or DOCX), CAD-3 brought forward from Next, the minimum-acreage warning, TPWD reference links in the catalog (which need a connection, outside NFR-2's list), the "prepared by" flag and S02-7's validation rules. Should the requirements doc be updated? | Yes, at the next re-export. Until then this file records them as the owner's decisions and traces them to the nearest requirement. **Update, 2026-11-29:** the current `docs/requirements.md` already has most of them: IMP-1 and PLN-3 (the file types, page photos, mixing and size limits), PLN-13 ("I prepared this plan myself"), PLN-14 (the acreage limit), CAD-3 (now MVP; it says the minimum gets "a warning", but the owner has since chosen an informational note, Q37), IMP-10 ("Learn more" links) and NFR-14 (validation as the user types). The traces that still cite Q47 can point to these IDs. |
 | Q48 | Should Sprint 1's free-text county and ecoregion be matched to the lists automatically? | The county isn't, because picking one also replaces the district: the field shows the old text and opens the picker with it as the search. An ecoregion is selected only when its name matches exactly, ignoring case and surrounding spaces (S02-6). |
+
+### New from the developer's data findings (2026-11-29)
+
+Q49 to Q78 are Sprint 3's, in `sprint-03.md`, so these continue at Q79.
+
+| # | Question | Assumption for Sprint 2 |
+| --- | --- | --- |
+| Q79 | The Comptroller's guidelines (96-354, Exhibit 3) give minimum-acreage ranges for 12 appraisal regions, not TPWD's ecoregions: Edwards Plateau is split into Eastern and Western, and Gulf Prairies and Marshes into Upper Coast and Lower Coast. How do the regions map to TPWD's ecoregions? | By meaning, through an explicit table in `tool/ecoregions/` that the handoff lists (for example, the Comptroller's "Trans Pecos" is TPWD's Trans-Pecos, whatever TPWD's exact spelling). Each of the other 8 regions matches one TPWD ecoregion and gives it its `minimumAcresRange`. Edwards Plateau and Gulf Prairies and Marshes get the span of their two halves (14.3–50 and 12.5–50 acres) as a loose check only: it catches a value that fits neither half. A county value outside its range is `verified` false. Counties aren't assigned to a half from the exhibit's county map, which is an image (S02-2 AC6). If TPWD or the A&M chart says which half a county is in, the handoff lists it, and a stricter check can follow. The ranges are a data check only: the app shows a county's minimum, never a range. |
+| Q80 | The Comptroller's directory doesn't show districts' own names (S02-1's handoff). What name does a district get? | **Answered by the owner on 2026-11-29:** "<County> Appraisal District", built from the county's name, is accepted (S02-1 AC9). It isn't presented as the district's official name (S02-6 AC2, shared labels). Official names can come later with CAD-4's refresh. The owner also accepted these data facts from the handoff: Dimmit is spelled "Dimmit", matched on its county page's heading, although the directory's list links "Dimmitt"; Potter and Randall share one office, and so do Floyd and Motley, with each county keeping its own built name; Montague's, Palo Pinto's and Sabine's websites are third-party property-search portals, kept as the directory gives them; Motley has no website. |
