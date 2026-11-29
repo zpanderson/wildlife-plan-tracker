@@ -12,6 +12,8 @@ final class EntryInfo {
     this.practiceKey,
     this.amount,
     this.unit,
+    this.description,
+    this.createdAt,
     this.deletedAt,
   }) : endDate = endDate ?? startDate;
 
@@ -28,6 +30,12 @@ final class EntryInfo {
   final DateTime endDate;
   final double? amount;
   final PracticeUnit? unit;
+
+  /// "What was done", for unplanned work (Q11).
+  final String? description;
+
+  /// When the entry was saved, for the late flag (LOG-8). Null when unknown.
+  final DateTime? createdAt;
 
   /// Set when the entry was deleted (soft delete).
   final DateTime? deletedAt;

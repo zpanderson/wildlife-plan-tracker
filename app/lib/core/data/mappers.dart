@@ -48,6 +48,8 @@ extension LogEntryMapping on LogEntry {
     endDate: endDate,
     amount: amount,
     unit: unit,
+    description: description,
+    createdAt: createdAt,
     deletedAt: deletedAt,
   );
 }
