@@ -5,6 +5,8 @@ and `docs/backlog/sprint-02.md`. **Provisional:** Sprint 3 isn't planned yet,
 and more stories may be added when it is. Updated the same day: the owner
 decided that photos on log entries come in this sprint, with the map. They are
 S03-14 to S03-18, and the tables they need are folded into S03-7's schema.
+Updated again after the owner's decisions on LOG-14, PHO-10 and RPT-11, which
+add S03-19 and S03-20.
 
 Status values: `Todo` → `In progress` → `Ready for QA` → `Done` or `Failed QA`.
 Name tests after the story and criterion, e.g. `S03-4 AC2: ...`.
@@ -23,6 +25,11 @@ so. Update the affected tests in the same story. The changed criteria are:
   and documents" (S03-18);
 - S02-14 AC10: the "Delete this entry?" dialog adds a line for the entry's
   photos and files, which are deleted with it (S03-16 AC13, S03-18 AC7);
+- S01-11's entry form asks for one position when a new entry's form opens, and
+  S02-14 AC1's Entry screen gets the "Logged on site" chip and line (S03-19).
+  S03-9's `LocationService` gets an option not to prompt;
+- S01-7's Properties tab gets an AppBar overflow menu, and Home's overflow
+  menu an item, "About" (S03-20);
 - S03-1 AC4: the Property details screen gets the sections "Photos on this
   phone" (S03-15 AC11) and "Documents" (S03-18 AC9). S03-1 is copied verbatim
   from Sprint 2, so those stories state the additions;
@@ -36,9 +43,12 @@ Reminders, the satellite map and photos. The landowner gets reminders and the
 monthly plan notification, and records whether an annual report is due and
 when. A satellite map of the property shows where activities happen, filtered
 by activity, with points such as bird houses. Log entries and map features
-carry photos as evidence, and entries and the property keep receipts and other
-documents. Everything works offline on one phone; only map imagery that isn't
-cached needs a connection (NFR-2).
+carry photos as evidence, each marked as taken in the app or imported, and
+entries and the property keep receipts and other documents. Each entry
+records where it was logged, and shows "Logged on site" when that was inside
+the property boundary. An About screen says what the app can't promise.
+Everything works offline on one phone; only map imagery that isn't cached
+needs a connection (NFR-2).
 
 The first five stories moved from Sprint 2 (Q46, answered by the owner on
 2026-11-29). They are copied verbatim, with their ids renumbered:
@@ -73,8 +83,20 @@ once. Originals stay on the phone, unchanged and queued for upload, until Drive
 sync comes in a later sprint (PHO-3, PHO-6). Photos taken with the app's camera
 are also saved to the phone's gallery, so they survive an uninstall (the
 owner, Q69). The owner approved `image_picker`, `flutter_image_compress` for
-the display copy and `exif` for date, GPS and orientation (Q65). `crypto` is
-added for the content hash if its publisher is `dart.dev`.
+the display copy, `exif` for date, GPS and orientation (Q65), and `gal` for the
+gallery copy (Q72). `crypto` is added for the content hash if its publisher is
+`dart.dev`.
+
+Last come two stories from the owner's decisions of 2026-11-29, made after a
+review of competing apps and now in `docs/requirements.md`:
+- S03-19: where each entry was logged, and "Logged on site" (LOG-14);
+- S03-20: an About screen with the disclaimer, the version and the data
+  sources (RPT-11, the app part).
+
+PHO-10 (where each photo came from) is folded into S03-7 and S03-14 to S03-17.
+The inside-the-boundary rule is pure Dart in S03-6. The re-export also
+renumbered the report's sections and added RPT-9 to RPT-11. The report stories
+wait for the reports sprint (section 3).
 
 ### Shared labels and formats
 
@@ -102,6 +124,9 @@ tests and QA check them as written.
 | Photo types | "JPEG, PNG or HEIC" |
 | Document kinds (Q70) | `receipt` "Receipt", `letter` "Letter or correspondence", `other` "Other" |
 | Document row (S03-18) | Title: the file name. Subtitle: "<kind> · <size>", e.g. "Receipt · 1.2 MB" |
+| Photo origin (PHO-10) | "Taken in app" (`Icons.photo_camera`), "Imported from gallery" (`Icons.photo_library`) |
+| Logged on site (LOG-14, S03-19) | Chip: "Logged on site". Lines: "Logged at 30.75102, -98.67541, accurate to about 26 ft" (on site); "Logged at …, accurate to about 650 ft. That's too rough to show it was on site." (too rough); "Logged outside the property boundary, at …" (outside); "Logged at …. Draw the property boundary on the map to show whether entries were logged on site." (no boundary); "Where it was logged wasn't recorded" (not recorded) |
+| App version (S03-20) | "Version 0.1.0 (build 1)" from `0.1.0+1`; "Version 0.3.0" with no build number |
 
 Feature types (MAP-2, and the owner's additions of 2026-11-29). "Suggested
 activity" presets the form's Activity, which the user can change (Q52).
@@ -1642,31 +1667,33 @@ so that it holds up as evidence.
 Mostly plumbing, plus the shared "Add photos" sheet. S03-16 and S03-17 put the
 photos on entries and features. Each package sits behind a thin adapter that
 tests fake: `PhotoSource` (image_picker), `ExifReader` (exif),
-`DisplayCopyMaker` (flutter_image_compress) and `GallerySaver` (Q72).
+`DisplayCopyMaker` (flutter_image_compress) and `GallerySaver` (gal, Q72).
 
 **Acceptance criteria**
 
 Packages and Android setup
 
 1. Given `app/pubspec.yaml` and the Android project, then:
-   - `image_picker`, `flutter_image_compress` and `exif` are dependencies
-     (approved by the owner, Q65), and so is `crypto` if its publisher is
-     `dart.dev`, recorded as CLAUDE.md's package policy asks. Each is added
-     with `flutter pub add` and pinned in `pubspec.lock`;
-   - before adding `flutter_image_compress` and `exif`, the developer checks
-     on pub.dev that each is actively maintained and works with the project's
-     Flutter version and Android's minSdk 24. The handoff records each one's
-     version, latest release date, SDK constraint and platforms. If either
-     fails the check, it isn't added: the handoff says why, the question goes
-     back to the owner (Q65), and the rest of the story is built against the
+   - `image_picker`, `flutter_image_compress`, `exif` and `gal` are
+     dependencies, approved by the owner (Q65, Q72). So is `crypto` if its
+     publisher is `dart.dev`, recorded as CLAUDE.md's package policy asks.
+     Each is added with `flutter pub add` and pinned in `pubspec.lock`;
+   - before adding `flutter_image_compress`, `exif` and `gal`, the developer
+     checks on pub.dev that each is actively maintained and works with the
+     project's Flutter version and Android's minSdk 24. The handoff records
+     each one's version, latest release date, SDK constraint and platforms. If
+     one fails the check, it isn't added: the handoff says why, the question
+     goes back to the owner, and the rest of the story is built against the
      adapter's fake;
-   - no other package is added for photos;
+   - no other package is added for photos, and there is no custom platform
+     channel;
    - the manifest still removes `READ_EXTERNAL_STORAGE` and `READ_MEDIA_*`
      (S01-8), declares `CAMERA` only if image_picker's Android setup requires
      it, and has no `ACCESS_MEDIA_LOCATION` (Q66). It declares
-     `WRITE_EXTERNAL_STORAGE` with `android:maxSdkVersion="28"`, for the gallery
-     copy on Android 7 to 9 only (AC16);
-   - the gallery channel (notes, Q72) is in the Android project.
+     `WRITE_EXTERNAL_STORAGE` with `android:maxSdkVersion="28"` for the gallery
+     copy on Android 7 to 9 (AC16), unless `gal`'s Android setup for the
+     installed version says otherwise. Any other permission `gal` merges in is
+     listed in the handoff.
    CI builds the debug APK. [manual; the CI run is checked by the main session]
 
 Taking and picking
@@ -1882,7 +1909,7 @@ Saving camera photos to the gallery (Q69)
   - `exif_reader.dart` (exif);
   - `image_size_reader.dart` (`dart:ui`);
   - `display_copy_maker.dart` (flutter_image_compress);
-  - `gallery_saver.dart` (the channel, Q72).
+  - `gallery_saver.dart` (gal, Q72).
   Also `photo_store.dart` (paths, copies and deletes), `photo_intake.dart`,
   `photo_housekeeping.dart`, `core/data/repositories/photo_repository.dart`,
   `features/photos/add_photos_sheet.dart`, and the "Photos on this phone"
@@ -1912,19 +1939,21 @@ Saving camera photos to the gallery (Q69)
   - the time and memory for a large photo (48 megapixels or more).
   If a rule can't be met with the library, say so in the handoff and ask the
   analyst. Don't work around it with another package.
-- `GallerySaver` (Q72): no Flutter or Dart team package saves to the gallery,
-  so this is a small `MethodChannel` (`com.wildlifeplantracker.app/gallery`)
-  beside `MainActivity.kt`. Its one method,
-  `saveToGallery(path, displayName, mimeType)`, returns saved, permission
-  refused or failed. It copies the stored original's bytes and never
-  re-encodes them.
-  - Android 10 and later: insert into `MediaStore.Images` with
-    `RELATIVE_PATH` `Pictures/Wildlife Plan Tracker`, keep `IS_PENDING` set
-    while writing, then clear it. No permission is needed.
-  - Android 7 to 9: ask for `WRITE_EXTERNAL_STORAGE` when needed, write the
-    file to the public `Pictures/Wildlife Plan Tracker` folder, and register it
-    with MediaStore so the gallery shows it.
-  - Work off the main thread. iOS waits for NFR-12.
+- `GallerySaver` (Q72): a thin wrapper over the `gal` package, approved by the
+  owner. Its one method, `save(path, displayName)`, returns saved, permission
+  refused or failed, mapped from `gal`'s results and exceptions (check the
+  installed API). It hands over the stored original, so the gallery gets the
+  same bytes, never re-encoded. Check on the phone and record in the handoff:
+  - that `gal` saves into the album "Wildlife Plan Tracker" (its album
+    option), and where the album's folder ends up;
+  - which name the gallery file gets. If `gal` doesn't keep the name given,
+    pass a temporary copy with that name. If it can't name the file at all,
+    record what it does (Q73);
+  - how it asks for permission on Android 7 to 9 and 10 or later (its
+    access-check and request calls), so AC16's behaviour holds;
+  - that it adds a file to the gallery and never touches others.
+  If `gal` can't meet AC15 to AC17, say so in the handoff and ask the analyst.
+  Don't fall back to a custom channel without the owner. iOS waits for NFR-12.
 - image_picker: call `pickImage(source: ImageSource.camera)` with the rear
   camera, and `pickMultiImage(limit:)`, with no `maxWidth`, `maxHeight` or
   `imageQuality`, so the original is untouched. Check the installed version's
@@ -2477,20 +2506,21 @@ Provisional, like the sprint: this covers the stories above.
 | Restoring deleted map features | — | With LOG-10 (Next) |
 | The map page in the annual report | RPT-6 | Next |
 | A map file kept up to date in Drive | SYN-8 | Next |
-| GPS position on a log entry (an entry can point to a map feature instead, and its photos without GPS use that feature's location, Q67) | LOG-1 (GPS), LOG-2 (pin or drawn area on the entry) | Later |
+| A work location on an entry as a pin or a drawn area, defaulting to the phone's GPS. An entry can point to a map feature instead (S03-10), and S03-19 records where it was logged, which isn't the work location | LOG-1 (GPS default for the location), LOG-2 (pin or drawn area on the entry) | Later |
+| The report as one submission package, TPWD's form PWD-888 filled in by the app, starting from last year's report, and the disclaimer in the report | RPT-2, RPT-9, RPT-10, RPT-11 (report text) | Reports sprint |
 | Uploading photos, receipts and documents to Drive, the "upload only on Wi-Fi" option, Drive's readable `Photos/` and `Documents/` folders, and what the phone keeps after upload | PHO-3 (Drive part), PHO-6 (upload), SYN-7 | With Drive sync (later sprint). Photos stay "queued for upload" until then (S03-15, Q69) |
 | Report copies of photos with a printed date and coordinates stamp | PHO-7 | Next |
 | Photo points: a compass bearing, and last year's photo over the camera view (a `photoPoint` feature can have photos like any feature, S03-17) | PHO-8 | Next |
 | Bulk import of game-camera photos from an SD card | PHO-9 | Later |
 | Photos on census surveys and harvest records | PHO-1 (that part), CEN-6 (photo) | With census (later) |
-| Photos and receipts in the annual report: thumbnails, the photo appendix, receipts with expenses | RPT-1 (sections 3 and 6), RPT-7 | With reports (later). "Include in report" is stored for them (S03-16) |
+| Photos, receipts and documents in the annual report: thumbnails and "Logged on site" in "Work by activity" (section 4), the photo appendix with each photo's origin (section 7), and supporting documents (section 8) | RPT-1, RPT-2, LOG-14 and PHO-10 (report parts) | Reports sprint. S03-16's "Include in report", S03-7's `origin` and S03-19's logged position are stored for them |
 | Filtering entries by whether they have photos | LOG-11 | Next |
 | Restoring deleted photos and documents (their files are kept for 30 days, Q63) | LOG-10 | Next |
 | Viewing receipts and documents inside the app (they open in another app, as in S02-10) | PHO-5 (in-app part) | Later |
 | Reordering, editing or cropping photos; videos | — | Only if the owner asks |
 | Recovering a photo when Android closes the app while the camera is open (image_picker's lost-data API) | PHO-1 (extension) | If it happens on the test phones (S03-15's handoff) |
 | Retrying a gallery copy that failed; removing a gallery copy when its photo is deleted in the app | — | Only if the owner asks (S03-15 AC16 and AC17) |
-| Photos on iOS (the gallery channel is Android only, and the packages' iOS setup isn't done) | NFR-12 | Later |
+| Photos on iOS (the packages' iOS setup, such as photo library permissions, isn't done) | NFR-12 | Later |
 | One-tap logging from a chore reminder that copies the last entry (a tap opens the log form) | LOG-4 | Next |
 | Rescheduling reminders in the background without opening the app; exact-time alarms | SCH-8 (extension) | With workmanager (sync) |
 | Practice windows and report deadline in Google Calendar | SCH-10 | Later |
@@ -2548,10 +2578,20 @@ These are copied from `sprint-02.md`. Record an answer in both files.
 | Q64 | Do photos count toward a plan version's 300 MB attachment limit (IMP-1)? | No. That limit covers only the plan's own files (S02-10 AC5). Photos, receipts and documents have their own limits (Q61). |
 | Q65 | Which packages read EXIF, make the 2,048-px copy and compute the content hash? | **Answered by the owner on 2026-11-29: use established packages.** `flutter_image_compress` makes the display copy (it handles HEIC, Q62) and `exif` reads the date, GPS and orientation, instead of a custom EXIF reader and a platform channel. The owner added both to CLAUDE.md. They are approved on condition that the developer confirms on pub.dev, when adding each, that it is actively maintained and works with the project's Flutter version (S03-15 AC1). If either fails that check, it goes back to the owner. The pure rules stay in S03-14 (type sniffing, limits, labels, the fallback location, and mapping EXIF values into the app's model), behind thin adapters that tests fake (S03-15). The display copy's rules are unchanged: 2,048 px on the long edge, upright, never enlarged, JPEG quality 85. `crypto` (the data model's content hash, used to skip repeats) is added if the developer finds on pub.dev that its publisher is `dart.dev`. If it isn't, the hash is left out, repeats aren't detected, and the handoff says so. |
 | Q66 | What do photos without a date or GPS get? | A camera photo without EXIF GPS gets one GPS fix from the phone when it returns (S03-15 AC7), and without an EXIF date, the time it was taken. A gallery photo gets nothing from the app: without EXIF values it shows "Date taken unknown" and the entry's or feature's location (Q67). The file's modified time isn't used, since the picker may hand over a fresh copy. GPS that reads exactly 0, 0 counts as missing. Android may remove the location from photos shared through its photo picker, and the app doesn't ask for `ACCESS_MEDIA_LOCATION`. QA records whether a gallery photo's GPS survives on the test phone (S03-15 AC12); if it doesn't, the owner decides whether that permission is worth asking for. |
-| Q67 | PHO-2 says a gallery photo without GPS takes the entry's location, but entries have no GPS position yet (LOG-1's GPS is later). Which location is it? | The entry's "Location on map" feature (S03-10): a point's position, a line's midpoint or an area's centroid (S03-14 AC11). A photo on a map feature takes the feature's. The fallback isn't stored on the photo but worked out when shown, so it follows the entry's feature when that changes or moves, and the label says where it came from. An entry with no feature gives "No location". When entries get their own GPS position, it would come first. |
-| Q68 | What does "Include in report" default to? | On for entry photos, since they are evidence of the year's work. Off for map feature photos, which show a place rather than the year's work. Receipts and documents have no such setting: receipts in the report are RPT-7 (Next). |
+| Q67 | PHO-2 says a gallery photo without GPS takes the entry's location. Which location is it? An entry has a "Location on map" feature (S03-10) and, with LOG-14, the position where it was logged (S03-19), but no work location pin yet (LOG-2's pin is later). | **Updated for LOG-14.** First the entry's "Location on map" feature, since it says where the work was: a point's position, a line's midpoint or an area's centroid (S03-14 AC11). Then the position where the entry was logged, but only when it was logged on site (S03-6 AC15), since a position logged at home or with a rough fix would put the photo in the wrong place. Otherwise "No location". A photo on a map feature takes the feature's. The fallback isn't stored on the photo but worked out when shown, so it follows the entry's feature and the boundary when they change, and the label says where it came from. When entries get a work location pin (LOG-2), it would come before the feature. |
+| Q68 | What does "Include in report" default to? | On for entry photos, since they are evidence of the year's work. Off for map feature photos, which show a place rather than the year's work. Receipts and documents have no such setting. The re-exported requirements put them in the report's "Supporting documents" section (section 8, RPT-2), and the reports sprint decides which go there. |
 | Q69 | Where are originals kept until Drive sync exists, and what if the app is uninstalled? | **Answered by the owner on 2026-11-29: also save camera photos to the gallery.** Originals stay in the app's private storage, unchanged and queued for upload (PHO-6), beside their display copies (S03-15). A photo taken with the app's camera is also saved to the phone's gallery, in an album named "Wildlife Plan Tracker", so it survives an uninstall. Gallery-picked photos are already in the gallery and aren't copied again. The copy is saved through Android's MediaStore. That needs no permission on Android 10 and later, and the storage permission on Android 7 to 9, asked when first needed. If saving fails, the photo is still attached and a message says so. Deleting a photo in the app doesn't delete the gallery copy (S03-15 AC15 to AC18). Property details says photos taken in the app are also in the gallery (S03-15 AC11). How the copy is saved is Q72, and what goes there is Q73. Unchanged from the original assumptions: nothing deletes the original of a photo that isn't deleted. The developer checks Android's Auto Backup, which is on unless the manifest turns it off and has a per-app size limit, records the finding in S03-15's handoff, and doesn't change backup settings without the owner. What the phone keeps after upload is decided with sync. |
 | Q70 | How are receipts and other documents kept? | As `documents` rows (the requirements' Document entity), not as photos: LOG-2's receipt photo and PHO-5's PDF receipt are the same thing, kept apart from the evidence photos and opened in another app. An entry can have several. The kinds stay the data model's receipt, letter and other, shown as "Receipt", "Letter or correspondence" and "Other"; a contract is "Other" unless the owner wants its own kind. A new item is a receipt on an entry and a letter on the property, and its kind can be changed. |
 | Q71 | Are changes to an entry's photos and documents part of its change history (LOG-9)? | No. Each photo and document records who added or last changed it, and when, in its common columns. The `changes` table keeps entry fields only (Q28), as for map features (S03-7), and an entry's `updatedAt` doesn't change when only its photos do (S03-16 AC4). |
 | Q72 | Saving to the gallery (Q69) needs Android's MediaStore, and no package from the Flutter or Dart teams does it. Should it use a package, or a small channel in the app? | **Answered by the owner on 2026-11-29: use the `gal` package** (approved, listed in CLAUDE.md), provided it is still actively maintained and supports the project's Flutter version and minSdk 24 when added; record version, release date and SDK constraint in the handoff, and if it fails that check, ask the owner. `GallerySaver` wraps `gal` so tests can fake it; no custom MethodChannel. |
 | Q73 | What exactly goes to the gallery, and when? | **Answered by the owner on 2026-11-29: every photo taken with the app's camera goes to the album, receipts included.** The rest stands as assumed: the stored original byte for byte, named `WPT_<yyyyMMdd_HHmmss>.jpg` in `Pictures/Wildlife Plan Tracker`, saved as soon as the camera returns, no retry after a failure, and gallery copies are never deleted by the app. |
+
+### New in Sprint 3 (owner's decisions after the review of competing apps)
+
+| # | Question | Assumption |
+| --- | --- | --- |
+| Q74 | LOG-14: when is the position taken, and what is "the time saved"? | One fix, asked for when a new entry's form opens (30-second timeout), so it is usually ready by Save. Save waits at most 5 more seconds, then saves without it (S03-19 AC2). The time saved is the entry's `created_at`, which already records when it was first saved and which edits never change, so no separate column is added. Edits never take a new position. The position stays on the phone. Whether the report shows off-site coordinates, or only "Logged on site", is for the reports sprint. |
+| Q75 | When does an entry count as "Logged on site"? | When its position is inside the property boundary, or on its edge, and accurate to 100 ft or better, the threshold S03-9 already warns at. A fix inside the boundary but less accurate shows as too rough, so a rough network fix from a house near the property can't claim "on site". The status is worked out from the current boundary each time it is shown, never stored. Drawing or changing the boundary later updates earlier entries too (S03-6 AC15, S03-19 AC7). |
+| Q76 | How does the location prompt fit LOG-1's 4 taps? | Android's prompt appears at most once per install, the first time a new entry's form opens (unless the map or camera asked first), and isn't counted in LOG-1's taps. After that, quick add takes S01-11 AC5's taps whatever the answer. Refusing never blocks saving, and entry forms don't ask again (S03-19 AC3, AC4). |
+| Q77 | PHO-10: what is the origin of a gallery photo that the app took earlier (it is in the "Wildlife Plan Tracker" album, Q69)? And do receipt photos show an origin? | "Imported from gallery": the origin says how the photo was added this time, and the photo's own EXIF is what it has. Matching it by content hash to a photo the app took, and copying that photo's origin, location and time, is left for later if the owner wants it. Receipt and document photos (S03-18) are documents and show no origin. PHO-10 covers photos, and S03-18's camera receipt photos already carry a `gallery_copy`. |
+| Q78 | How does the About screen get the app version without a new package? | A constant in `core/app_version.dart`, checked against `pubspec.yaml` by a unit test (S03-20 AC4). `package_info_plus` would read it at run time, but as far as the analyst knows it isn't published by the Flutter or Dart teams (the developer can confirm on pub.dev), so it would need the owner's approval. Reports (RPT-5) will use the same constant. |
