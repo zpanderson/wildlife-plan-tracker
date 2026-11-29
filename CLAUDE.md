@@ -52,7 +52,8 @@ Agents do not commit. The main session does:
 | Attach and open plan documents | file_picker, open_filex, path_provider, path |
 | Open links and phone numbers | url_launcher |
 | Reminders | flutter_local_notifications + timezone |
-| Later sprints | google_maps_flutter, geolocator, image_picker, pdf, printing, google_sign_in, googleapis, workmanager, pdfrx, google_mlkit_text_recognition |
+| Map (Sprint 3) | flutter_map + latlong2, showing USGS National Map imagery (public domain; no API key). Tile source set in one place. |
+| Later sprints | geolocator, image_picker, pdf, printing, google_sign_in, googleapis, workmanager, pdfrx, google_mlkit_text_recognition |
 
 Add packages with `flutter pub add <name>` so the latest compatible version is
 pinned in `pubspec.lock`. Package policy (set by the owner on 2026-11-29):

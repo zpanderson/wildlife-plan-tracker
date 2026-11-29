@@ -41,12 +41,11 @@ The first five stories moved from Sprint 2 (Q46, answered by the owner on
 Their schema (the `reminders` table, `ReminderRepository` and the report
 columns) is built in Sprint 2's S02-5, so they add no migration.
 
-The map stories (S03-6 to S03-13) follow, in build order. The map provider
-isn't chosen yet (Q49), so the stories are provider-neutral: the map sits behind
-a `MapSurface` interface, and the rules are pure Dart. Until the owner answers,
-the assumption is flutter_map with USGS National Map imagery. That package needs
-the owner's approval, so S03-8's real map waits for it, while everything else
-can be built and tested with fakes. Everything works offline except loading
+The map stories (S03-6 to S03-13) follow, in build order. The owner chose
+flutter_map with USGS National Map imagery on 2026-11-29 and approved
+`flutter_map` and `latlong2` (Q49). The map still sits behind a `MapSurface`
+interface and the rules are pure Dart, so the stories can be built and tested
+with fakes. Everything works offline except loading
 imagery that isn't cached (NFR-2).
 
 ### Shared labels and formats
@@ -1303,7 +1302,7 @@ Provisional, like the sprint: this covers the stories above.
 | Item | Requirement IDs | When |
 | --- | --- | --- |
 | Importing a boundary or features from KML, KMZ or GeoJSON | MAP-7 | Next |
-| Exporting features as KML or GeoJSON for use in other mapping apps | MAP-8 | Next |
+| Exporting map features (MAP-8) | MAP-8 | Removed by the owner on 2026-11-29 |
 | Downloading imagery for use with no signal (only recently viewed imagery is cached) | MAP-11 | Later |
 | Importing a boundary from a shapefile | MAP-12 | Later |
 | Photos on map features | MAP-4 (photos), PHO-1 | With photos (later) |
@@ -1349,7 +1348,7 @@ These are copied from `sprint-02.md`. Record an answer in both files.
 
 | # | Question | Assumption |
 | --- | --- | --- |
-| Q49 | Which map provider? The owner said on 2026-11-29 that it doesn't need to be Google, and an easier one is welcome. The candidates are flutter_map with public-domain USGS National Map imagery (no API key or billing), and Google Maps (`google_maps_flutter`, already approved, but it needs an API key with billing turned on). | **Owner to decide.** Assume flutter_map with USGS imagery. flutter_map isn't in CLAUDE.md and isn't published by the Flutter or Dart teams, so the owner must approve it first, along with any package it needs directly (for example `latlong2`, its coordinate type) and, if its own tile caching isn't enough for MAP-10, a caching tile provider. Until then the developer builds S03-6, S03-7 and the provider-neutral parts of S03-8 to S03-13, and adds no package. If Google Maps is chosen, the API key is the owner's prerequisite before Sprint 3's map work starts: it is created in the owner's Google Cloud project, restricted to the Android app, and kept out of the repository (in a git-ignored local file, and a GitHub Actions secret for CI), and a build without it must still work. |
+| Q49 | Which map provider? The owner said on 2026-11-29 that it doesn't need to be Google, and an easier one is welcome. The candidates are flutter_map with public-domain USGS National Map imagery (no API key or billing), and Google Maps (`google_maps_flutter`, already approved, but it needs an API key with billing turned on). | **Answered by the owner on 2026-11-29: flutter_map with USGS National Map imagery.** The owner approved `flutter_map` and `latlong2` (now listed in CLAUDE.md). Google Maps is not used. A caching tile provider beyond flutter_map's own caching is not approved yet: if MAP-10 needs one, list it in the handoff for the owner to approve before adding it. |
 | Q50 | Are the rectangle and circle tools wanted? | Yes. Both are saved as ordinary areas (polygons): a rectangle with north–south and east–west sides, and a circle as 64 points (S03-6, S03-11). |
 | Q51 | Which colours do features use? | The activity colours in section 1, defined once (S03-8) and used for areas, lines, point discs, filter chips and the legend. A point's type shows by its icon. The boundary is white and dashed. The app has had no activity colours before; other screens can adopt them later if the owner wants. |
 | Q52 | Can a feature belong to more than one activity? | No: exactly one, and it is required, including for gates, roads and fences. The type suggests one where it is obvious (section 1). If the owner wants "No activity" for gates, roads and fences, it needs its own option, colour and filter chip. |
