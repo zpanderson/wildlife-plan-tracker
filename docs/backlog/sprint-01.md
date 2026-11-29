@@ -349,7 +349,7 @@ Traces: SCH-2 (catalog defaults), IMP-3 (data for defaults), CatalogPractice in 
 
 ### S01-4 Plan years, entry rules and practice status (domain)
 
-Status: Ready for QA
+Status: Done
 Traces: PLN-6 (rule only), PLN-8, PLN-9, PLN-11 (flagging rule), LOG-5, LOG-6, LOG-8 (late rule), "Mid-year changes" rule
 
 Pure Dart in `app/lib/core/domain/`. The UI comes in S01-10 and S01-11.
@@ -449,11 +449,17 @@ Practice status and progress
 - Tests: 58 unit tests in `app/test/core/domain/`: `plan_rules_test`, `entry_rules_test`, `practice_progress_test` and `formatting_test`. To verify, run `flutter test test/core/domain` from `app/`.
 - Deferred: showing practices dropped earlier in the year as "retired" (mid-year rule). Their entries are unplanned for the year, as AC8 says. Showing them as "retired" needs the practices of earlier versions, which come with Sprint 2's versioned edits.
 
+**QA (2026-11-29)**
+
+- Done. All 16 criteria pass. No defects. The probes cover version changes on Jan 1, Jul 1 and a leap day, gaps and overlaps between versions, Dec 31 / Jan 1 for the year, the late flag and the entry year, late entries counting toward their own year (Q3), work logged under v1 counting toward the v2 practice with the same `practiceKey` (PLN-8), unplanned work never counting (Q1), rounding of float sums, zero amounts, entries with no unit or another unit, and done marks.
+- Observations for later stories (not defects): negative amounts are added to the total (S01-11's validator keeps them out of the form), and a target with more than 2 decimals can make `status` and `fraction` disagree (Done with a fraction just under 1). See the report.
+- QA tests: `app/test/core/domain/plan_rules_qa_test.dart`, `entry_rules_qa_test.dart` and `practice_progress_qa_test.dart`. Details are in `docs/qa/sprint-01-report.md`.
+
 ---
 
 ### S01-5 3-of-7 evaluation and plan coverage warning (domain)
 
-Status: Ready for QA
+Status: Done
 Traces: LOG-7, PLN-12
 
 Pure Dart in `app/lib/core/domain/three_of_seven.dart` and `coverage.dart`.
@@ -522,11 +528,16 @@ Plan coverage (PLN-12)
 - Needs a decision: the warning always says "with 3 months left", as AC7 gives it, even in November and December. Counting the months that are actually left would change the criterion, so I left the text as written.
 - Tests: 18 unit tests in `app/test/core/domain/three_of_seven_test.dart` and `coverage_test.dart`.
 
+**QA (2026-11-29)**
+
+- Done. All 11 criteria pass. No defects. The "3 months left" text in November and December is accepted as written (main session; follow-up for a later sprint). The probes cover the warning on Sep 30 23:59 and Oct 1 00:00, Dec 31 and Jan 1 of the next year, empty plans, exactly 3 and 4 activities, on-track counted by activity, unplanned work under planned and unplanned activities, and all 128 sets of activities for the coverage warning.
+- QA tests: `app/test/core/domain/three_of_seven_qa_test.dart` and `coverage_qa_test.dart`. Details are in `docs/qa/sprint-01-report.md`.
+
 ---
 
 ### S01-6 Local database and repositories
 
-Status: Ready for QA
+Status: Done
 Traces: SYN-1, NFR-4 (transactional writes), USR-6 (created/updated by, stored only), PLN-8, PLN-9, data model (Property, PlanVersion, PlannedPractice, LogEntry, Document)
 
 Plumbing story.
@@ -641,6 +652,12 @@ Plumbing story.
 - How to verify: from `app/`, run `dart run build_runner build`, `flutter analyze` and `flutter test test/core/data`. Running build_runner again leaves `database.g.dart` unchanged.
 - Note: this build_runner version prints "These options have been removed and were ignored: --delete-conflicting-outputs" but the build still works, in CI too.
 - Deferred to S01-8: a `discardDraft` that soft-deletes the draft, its practices and its document together and deletes the file copy.
+
+**QA (2026-11-29)**
+
+- Done. All 14 criteria pass. Codegen leaves `database.g.dart` unchanged. The accepted extra rules in `activateDraft` (no activities, end year before start year, a second active plan) are covered, and every refused activation leaves every version and practice row unchanged. The probes cover foreign keys (on after reopen; every parent column), CHECKs on UPDATE as well as INSERT, transactions that roll back after a CHECK or foreign key failure, date-only and UTC storage, Jan 1 / Dec 31 queries, the year query's use of the index, and an entry recording v1 or v2 by its date with v1 work counting toward v2 by `practiceKey`.
+- Open, non-blocking: **D01-2 (minor)**. `addPractice`, `updatePractice` and `deletePractice` don't check that the version is a draft, so a saved plan's practices (and with them past years' targets) can be changed in place, while `updateDraft` refuses non-drafts. No Sprint 1 screen does this. Fix: throw a `StateError` unless the version is a draft that isn't deleted. Then un-skip `QA S01-6 D01-2` in `app/test/core/data/plan_repository_qa_test.dart`.
+- QA tests: `app/test/core/data/database_qa_test.dart`, `plan_repository_qa_test.dart` and `repositories_qa_test.dart`. Details are in `docs/qa/sprint-01-report.md`.
 
 ---
 
