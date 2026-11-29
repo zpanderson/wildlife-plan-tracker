@@ -68,6 +68,7 @@ class CountyField extends ConsumerWidget {
             ),
             child: Text(
               county ?? 'Choose county',
+              key: const ValueKey('county-value'),
               style: county == null
                   ? theme.textTheme.bodyLarge?.copyWith(
                       color: theme.colorScheme.onSurfaceVariant,

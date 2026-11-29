@@ -53,11 +53,16 @@
             <action android:name="android.intent.action.PROCESS_TEXT"/>
             <data android:mimeType="text/plain"/>
         </intent>
-        <!-- url_launcher: lets the app see browsers for https links
-             (Android 11+ package visibility). -->
+        <!-- url_launcher: lets the app see browsers for web links
+             (Android 11+ package visibility). Most district websites are
+             http (S02-6). The app doesn't call canLaunchUrl today. -->
         <intent>
             <action android:name="android.intent.action.VIEW" />
             <data android:scheme="https" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="http" />
         </intent>
     </queries>
 </manifest>

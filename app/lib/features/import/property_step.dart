@@ -1,7 +1,9 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/catalog/ecoregion_data_provider.dart';
 import '../../core/data/database.dart';
+import '../../core/data/mappers.dart';
 import '../../core/data/plan_import_service.dart';
 import '../../core/data/providers.dart';
 import '../../core/domain/formatting.dart';
@@ -9,6 +11,9 @@ import '../../core/domain/number_input.dart';
 import '../../core/domain/plan_input.dart';
 import '../../core/domain/property_input.dart';
 import '../../core/domain/text_input.dart';
+import '../properties/county_field.dart';
+import '../properties/district_section.dart';
+import '../properties/ecoregion_field.dart';
 import 'wizard_layout.dart';
 
 /// Step 2: the property's location and acreage and the plan's years,
@@ -33,18 +38,17 @@ class PropertyStep extends ConsumerStatefulWidget {
 
 class _PropertyStepState extends ConsumerState<PropertyStep> {
   final _formKey = GlobalKey<FormState>();
-  late final _county = TextEditingController(text: widget.property.county);
-  late final _district = TextEditingController(
-    text: widget.property.appraisalDistrict,
-  );
+
+  /// County, district and ecoregion (S02-6).
+  late var _location = widget.property.location;
+
+  /// Whether Sprint 1's ecoregion text was matched to the list yet.
+  var _ecoregionMatched = false;
   late final _totalAcres = TextEditingController(
     text: _numberText(widget.property.totalAcres),
   );
   late final _wildlifeAcres = TextEditingController(
     text: _numberText(widget.property.wildlifeAcres),
-  );
-  late final _ecoregion = TextEditingController(
-    text: widget.property.ecoregion,
   );
   late final _startYear = TextEditingController(
     text: widget.draft.startYear?.toString(),
@@ -66,11 +70,8 @@ class _PropertyStepState extends ConsumerState<PropertyStep> {
   @override
   void dispose() {
     for (final controller in [
-      _county,
-      _district,
       _totalAcres,
       _wildlifeAcres,
-      _ecoregion,
       _startYear,
       _endYear,
       _targetSpecies,
@@ -100,11 +101,16 @@ class _PropertyStepState extends ConsumerState<PropertyStep> {
           .savePropertyStep(
             widget.draft.id,
             PropertyStepValues(
-              county: trimToNull(_county.text),
-              appraisalDistrict: trimToNull(_district.text),
+              county: _location.county,
+              countyFips: _location.countyFips,
+              appraisalDistrict: _location.district,
+              appraisalDistrictWebsite: _location.districtWebsite,
+              appraisalDistrictPhone: _location.districtPhone,
+              appraisalDistrictAddress: _location.districtAddress,
               totalAcres: readPositiveNumber(_totalAcres.text).value,
               wildlifeAcres: readPositiveNumber(_wildlifeAcres.text).value,
-              ecoregion: trimToNull(_ecoregion.text),
+              ecoregion: _location.ecoregion,
+              ecoregionKey: _location.ecoregionKey,
               startYear: int.parse(_startYear.text.trim()),
               endYear: _ongoing ? null : int.parse(_endYear.text.trim()),
               targetSpecies: splitCommaList(_targetSpecies.text),
@@ -119,6 +125,11 @@ class _PropertyStepState extends ConsumerState<PropertyStep> {
 
   @override
   Widget build(BuildContext context) {
+    final ecoregions = ref.watch(ecoregionDataProvider).value;
+    if (ecoregions != null && !_ecoregionMatched) {
+      _ecoregionMatched = true;
+      _location = _location.matchEcoregionText(ecoregions);
+    }
     final headingStyle = Theme.of(context).textTheme.titleMedium;
     return Form(
       key: _formKey,
@@ -129,8 +140,11 @@ class _PropertyStepState extends ConsumerState<PropertyStep> {
         content: [
           Text(widget.property.name, style: headingStyle),
           const SizedBox(height: 16),
-          _field(_county, 'County', words: true),
-          _field(_district, 'Appraisal district', words: true),
+          CountyField(
+            location: _location,
+            onChanged: (value) => setState(() => _location = value),
+          ),
+          DistrictSection(location: _location),
           _field(
             _totalAcres,
             'Total acres',
@@ -146,7 +160,10 @@ class _PropertyStepState extends ConsumerState<PropertyStep> {
             ),
             keyboard: const TextInputType.numberWithOptions(decimal: true),
           ),
-          _field(_ecoregion, 'Ecoregion', words: true),
+          EcoregionField(
+            location: _location,
+            onChanged: (value) => setState(() => _location = value),
+          ),
           const SizedBox(height: 8),
           Text('Plan', style: headingStyle),
           const SizedBox(height: 16),

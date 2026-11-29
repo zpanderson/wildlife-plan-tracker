@@ -1,3 +1,4 @@
+import '../catalog/property_location.dart';
 import '../domain/entry_rules.dart';
 import '../domain/frequency.dart';
 import '../domain/plan_rules.dart';
@@ -59,5 +60,20 @@ extension PracticeCompletionMapping on PracticeCompletion {
     practiceKey: practiceKey,
     year: year,
     deletedAt: deletedAt,
+  );
+}
+
+/// A property's county, district and ecoregion, as the property form and
+/// the wizard's property step edit them (S02-6).
+extension PropertyLocationOf on Property {
+  PropertyLocation get location => PropertyLocation(
+    county: county,
+    countyFips: countyFips,
+    district: appraisalDistrict,
+    districtWebsite: appraisalDistrictWebsite,
+    districtPhone: appraisalDistrictPhone,
+    districtAddress: appraisalDistrictAddress,
+    ecoregion: ecoregion,
+    ecoregionKey: ecoregionKey,
   );
 }

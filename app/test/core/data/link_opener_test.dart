@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/services.dart' show PlatformException;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:url_launcher/url_launcher.dart' show LaunchMode;
@@ -50,5 +52,20 @@ void main() {
   test('S02-4: the app launches with url_launcher by default', () {
     final opener = BrowserLinkOpener(networkCheck: network);
     expect(opener.launch, isNotNull);
+  });
+
+  test('S02-4: no code calls canLaunchUrl, so http links need no extra package query', () {
+    final callers = [
+      for (final file in Directory('lib').listSync(recursive: true))
+        if (file is File &&
+            file.path.endsWith('.dart') &&
+            file.readAsStringSync().contains('canLaunch'))
+          file.path,
+    ];
+    expect(callers, isEmpty);
+    final manifest = File('android/app/src/main/AndroidManifest.xml')
+        .readAsStringSync();
+    expect(manifest, contains('android:scheme="http"'));
+    expect(manifest, contains('android:scheme="https"'));
   });
 }

@@ -75,7 +75,10 @@ class EcoregionField extends ConsumerWidget {
                 isExpanded: true,
                 value: location.ecoregionKey ?? _notSet,
                 items: [
-                  const DropdownMenuItem(value: _notSet, child: Text('Not set')),
+                  const DropdownMenuItem(
+                    value: _notSet,
+                    child: Text('Not set'),
+                  ),
                   for (final ecoregion in ecoregions.ecoregions)
                     DropdownMenuItem(
                       value: ecoregion.key,

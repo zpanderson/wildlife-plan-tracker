@@ -15,6 +15,10 @@ import 'package:url_launcher/url_launcher.dart' show LaunchMode;
 import 'package:wildlife_plan_tracker/app.dart';
 import 'package:wildlife_plan_tracker/core/catalog/catalog.dart';
 import 'package:wildlife_plan_tracker/core/catalog/catalog_provider.dart';
+import 'package:wildlife_plan_tracker/core/catalog/county_directory.dart';
+import 'package:wildlife_plan_tracker/core/catalog/county_directory_provider.dart';
+import 'package:wildlife_plan_tracker/core/catalog/ecoregion_data.dart';
+import 'package:wildlife_plan_tracker/core/catalog/ecoregion_data_provider.dart';
 import 'package:wildlife_plan_tracker/core/data/database.dart';
 import 'package:wildlife_plan_tracker/core/data/document_opener.dart';
 import 'package:wildlife_plan_tracker/core/data/document_store.dart';
@@ -32,6 +36,8 @@ import 'package:wildlife_plan_tracker/core/data/repositories/plan_repository.dar
 import 'package:wildlife_plan_tracker/core/data/repositories/property_repository.dart';
 import 'package:wildlife_plan_tracker/core/domain/activity.dart';
 import 'package:wildlife_plan_tracker/core/domain/practice_unit.dart';
+
+import 'fixture_ecoregions.dart';
 
 /// An in-memory database for a widget test, closed when the test ends.
 ///
@@ -162,15 +168,24 @@ class FakeLinkOpener implements LinkOpener {
 /// setting up and checking data.
 ///
 /// [catalog] replaces the catalog read from disk (it may return a future
-/// that fails or never completes). Links open through the real
-/// [BrowserLinkOpener] on [network] and [launcher], unless [linkOpener] is
-/// given.
+/// that fails or never completes). The county directory is read from disk
+/// and the ecoregion data is the fixture in `fixture_ecoregions.dart`,
+/// unless [countyDirectory] or [ecoregionData] replace them. Links open
+/// through the real [BrowserLinkOpener] on [network] and [launcher], unless
+/// [linkOpener] is given.
 class TestApp {
-  TestApp({DateTime? now, this.catalog, this.linkOpener})
-    : now = now ?? DateTime.utc(2026, 11, 28, 15),
-      db = newTestDatabase();
+  TestApp({
+    DateTime? now,
+    this.catalog,
+    this.linkOpener,
+    this.countyDirectory,
+    this.ecoregionData,
+  }) : now = now ?? DateTime.utc(2026, 11, 28, 15),
+       db = newTestDatabase();
 
   final FutureOr<Catalog> Function()? catalog;
+  final FutureOr<CountyDirectory> Function()? countyDirectory;
+  final FutureOr<EcoregionData> Function()? ecoregionData;
   final LinkOpener? linkOpener;
   final network = FakeNetworkCheck();
   final launcher = FakeUrlLauncher();
@@ -183,6 +198,9 @@ class TestApp {
   final opener = FakeDocumentOpener();
 
   DateTime clock() => now;
+
+  static final _directory = diskCountyDirectory();
+  static CountyDirectory _diskDirectory() => _directory;
   Future<String> _user() async => 'local:test-user';
 
   late final properties = PropertyRepository(
@@ -228,6 +246,12 @@ class TestApp {
     documentStoreProvider.overrideWithValue(store),
     documentOpenerProvider.overrideWithValue(opener),
     catalogProvider.overrideWith((ref) => (catalog ?? diskCatalog)()),
+    countyDirectoryProvider.overrideWith(
+      (ref) => (countyDirectory ?? _diskDirectory)(),
+    ),
+    ecoregionDataProvider.overrideWith(
+      (ref) => (ecoregionData ?? fixtureEcoregionData)(),
+    ),
     networkCheckProvider.overrideWithValue(network),
     urlLauncherProvider.overrideWithValue(launcher.call),
     if (linkOpener case final opener?)

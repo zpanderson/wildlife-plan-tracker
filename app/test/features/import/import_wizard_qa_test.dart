@@ -17,6 +17,7 @@ import 'package:wildlife_plan_tracker/core/data/document_store.dart';
 import 'package:wildlife_plan_tracker/core/data/plan_file_picker.dart';
 import 'package:wildlife_plan_tracker/core/data/providers.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/plan_repository.dart';
+import 'package:wildlife_plan_tracker/core/data/repositories/property_repository.dart';
 import 'package:wildlife_plan_tracker/core/domain/activity.dart';
 import 'package:wildlife_plan_tracker/core/domain/practice_unit.dart';
 
@@ -534,14 +535,19 @@ void main() {
       'QA S01-8 AC16: very long county, species and preparer are saved in full and the step does not overflow',
       (tester) async {
         final (app, property) = await appWithProperty();
+        // Since S02-6 the county is picked from a list, so a very long
+        // county is Sprint 1 text already saved on the property.
+        final county = 'Llano ${'and Mason ' * 30}'.trim();
+        await app.properties.update(
+          property.id,
+          PropertyFields.of(property).copyWith(county: county),
+        );
         await seedDraft(app, property, step: 2);
         await app.pump(tester);
         await tapText(tester, 'Continue');
 
-        final county = 'Llano ${'and Mason ' * 30}'.trim();
         final species = [for (var i = 1; i <= 40; i++) 'Species number $i'];
         final preparer = 'Texas Parks and Wildlife biologist ' * 10;
-        await tester.enterText(field('County'), county);
         await tester.enterText(field('Plan start year'), '2026');
         await tester.enterText(field('Target species'), species.join(', '));
         await tester.enterText(field('Prepared by'), preparer);

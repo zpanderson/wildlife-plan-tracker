@@ -194,10 +194,16 @@ final class EcoregionData {
   /// - with [ecoregionKey], the value for that ecoregion, else the
   ///   whole-county value, else none;
   /// - with no ecoregion, the whole-county value, or the per-ecoregion value
-  ///   when they are all equal; otherwise none, with `needsEcoregion` true.
+  ///   when every one of the county's ecoregions has one and they are all
+  ///   equal; otherwise none, with `needsEcoregion` true. (An ecoregion with
+  ///   no value has an unknown minimum, so equal values for the others don't
+  ///   decide it.)
   MinimumAcresResult minimumAcresFor(String fips, [String? ecoregionKey]) {
-    final values = _counties[fips]?.minimumAcres;
-    if (values == null || values.isEmpty) return MinimumAcresResult.none;
+    final county = _counties[fips];
+    final values = county?.minimumAcres;
+    if (county == null || values == null || values.isEmpty) {
+      return MinimumAcresResult.none;
+    }
     final wholeCounty = values.where((v) => v.ecoregion == null).firstOrNull;
     if (ecoregionKey != null) {
       final forEcoregion = values
@@ -207,7 +213,9 @@ final class EcoregionData {
     }
     if (wholeCounty != null) return MinimumAcresResult(wholeCounty);
     final first = values.first;
-    if (values.every((v) => v.acres == first.acres)) {
+    final covered = {for (final v in values) v.ecoregion};
+    if (county.ecoregions.every(covered.contains) &&
+        values.every((v) => v.acres == first.acres)) {
       return MinimumAcresResult(first);
     }
     return const MinimumAcresResult(null, needsEcoregion: true);
@@ -510,10 +518,14 @@ CountyEcoregions _parseCounty(
       if (!verified && note == null) {
         failValue('an unverified value needs a "note" saying why');
       }
-      if (verified && ecoregion is String) {
-        final range = ecoregions[ecoregion]!.minimumAcresRange;
-        if (range != null && !range.contains(acres.toDouble())) {
-          failValue('is outside the ecoregion\'s range, so it is unverified');
+      // A verified value must fit the range of its ecoregion, or for a
+      // whole-county value, of every one of the county's ecoregions.
+      if (verified) {
+        for (final key in ecoregion is String ? [ecoregion] : keys) {
+          final range = ecoregions[key]!.minimumAcresRange;
+          if (range != null && !range.contains(acres.toDouble())) {
+            failValue('is outside the range of $key, so it must be unverified');
+          }
         }
       }
       minimums.add(

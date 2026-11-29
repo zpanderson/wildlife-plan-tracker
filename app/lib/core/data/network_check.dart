@@ -22,7 +22,12 @@ class HttpNetworkCheck implements NetworkCheck {
 
   @override
   Future<bool> isOnline(Uri url) async {
-    if (!url.hasScheme || url.host.isEmpty) return false;
+    // Only web links can be checked this way; anything else (mailto:,
+    // tel:, ftp:) counts as offline rather than throwing.
+    if (!const {'http', 'https'}.contains(url.scheme.toLowerCase()) ||
+        url.host.isEmpty) {
+      return false;
+    }
     final origin = Uri(
       scheme: url.scheme,
       host: url.host,

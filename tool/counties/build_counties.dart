@@ -263,7 +263,7 @@ class CountyPage {
       dotAll: true,
     ).firstMatch(section)?[1];
     final address = [
-      for (final line in (mailing ?? '').split(RegExp(r'<br\s*/?>')))
+      for (final line in (mailing ?? '').split(RegExp(r'<br\s*/?\s*>')))
         if (cleanText(line).isNotEmpty) cleanText(line),
     ].join(', ');
 

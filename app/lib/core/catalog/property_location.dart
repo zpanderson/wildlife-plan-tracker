@@ -132,7 +132,8 @@ const unpickedCountyHelper =
     'Choose your county from the list to fill in the appraisal district.';
 
 /// Shown for a district value the directory doesn't have.
-const notInDirectory = 'Not in the directory. Check with your appraisal '
+const notInDirectory =
+    'Not in the directory. Check with your appraisal '
     'district.';
 
 /// The line under the district's details (S02-6 AC2, Q80), e.g. "From the

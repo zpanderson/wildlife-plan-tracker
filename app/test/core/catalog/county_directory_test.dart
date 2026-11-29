@@ -511,6 +511,26 @@ void main() {
     });
   });
 
+  test(
+    'D02-1: Terrell\'s mailing address keeps the ", " after the P.O. box',
+    () {
+      expect(
+        directory.byFips('48443')!.appraisalDistrict.address,
+        'P.O. Box 747, Sanderson, TX 79848-0747',
+      );
+      // No address runs two of the page's lines together.
+      for (final c in directory.counties) {
+        final address = c.appraisalDistrict.address;
+        if (address == null) continue;
+        expect(
+          RegExp(r'Box \d+ [A-Za-z]').hasMatch(address),
+          isFalse,
+          reason: '${c.name}: $address',
+        );
+      }
+    },
+  );
+
   test('S02-1 AC7: matchCounty, byFips and displayName', () {
     expect(directory.matchCounty('llano county')?.fips, '48299');
     expect(directory.matchCounty('Llano')?.fips, '48299');

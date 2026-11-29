@@ -115,4 +115,22 @@ void main() {
       );
     },
   );
+
+  test(
+    'S02-4 AC6: a URL that isn\'t http or https is offline, without throwing',
+    () async {
+      for (final url in [
+        'ftp://127.0.0.1/file.pdf',
+        'mailto:info@example.com',
+        'tel:+13252473065',
+        'file:///tmp/plan.pdf',
+      ]) {
+        expect(
+          await const HttpNetworkCheck().isOnline(Uri.parse(url)),
+          isFalse,
+          reason: url,
+        );
+      }
+    },
+  );
 }

@@ -28,20 +28,30 @@ final class PropertyStepValues {
   const PropertyStepValues({
     required this.startYear,
     this.county,
+    this.countyFips,
     this.appraisalDistrict,
+    this.appraisalDistrictWebsite,
+    this.appraisalDistrictPhone,
+    this.appraisalDistrictAddress,
     this.totalAcres,
     this.wildlifeAcres,
     this.ecoregion,
+    this.ecoregionKey,
     this.endYear,
     this.targetSpecies = const [],
     this.preparer,
   });
 
   final String? county;
+  final String? countyFips;
   final String? appraisalDistrict;
+  final String? appraisalDistrictWebsite;
+  final String? appraisalDistrictPhone;
+  final String? appraisalDistrictAddress;
   final double? totalAcres;
   final double? wildlifeAcres;
   final String? ecoregion;
+  final String? ecoregionKey;
   final int startYear;
 
   /// Null for an ongoing plan.
@@ -155,10 +165,15 @@ class PlanImportService {
           property.id,
           PropertyFields.of(property).copyWith(
             county: values.county,
+            countyFips: values.countyFips,
             appraisalDistrict: values.appraisalDistrict,
+            appraisalDistrictWebsite: values.appraisalDistrictWebsite,
+            appraisalDistrictPhone: values.appraisalDistrictPhone,
+            appraisalDistrictAddress: values.appraisalDistrictAddress,
             totalAcres: values.totalAcres,
             wildlifeAcres: values.wildlifeAcres,
             ecoregion: values.ecoregion,
+            ecoregionKey: values.ecoregionKey,
           ),
         );
         await plans.updateDraft(

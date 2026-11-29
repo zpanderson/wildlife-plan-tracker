@@ -410,6 +410,24 @@ The owner accepted the handoff's answers to the analyst questions (Q80):
 AC4 and AC9 were added or changed for this, so QA checks them with the rest of
 the story.
 
+**Defect fix (developer, 2026-11-29)**
+
+- **D02-1: Fixed, awaiting QA re-check.**
+  - Terrell's page breaks the mailing address's line with `<br /` + newline
+    + `>`, so the old split on `<br\s*/?>` ran the lines together.
+  - `tool/counties/build_counties.dart` now splits on `<br\s*/?\s*>`.
+  - `counties.json` was rebuilt from the same saved pages, and only
+    Terrell's address changed: "P.O. Box 747, Sanderson, TX 79848-0747".
+- New test (it failed before the fix), in
+  `app/test/core/catalog/county_directory_test.dart`: `D02-1: Terrell's
+  mailing address keeps the ", " after the P.O. box`. It also checks that
+  no address runs a box number into a town name.
+- AC9 needs no change. The file already gives every district
+  "<County> Appraisal District" from the FIPS list's name. The build script
+  takes the name from each page's description, but it stops if a page's
+  heading doesn't match the list's name, and El Paso's name is built from
+  the heading. So the two always agree.
+
 ---
 
 ### S02-2 Ecoregions, county ecoregions and minimum acreage
@@ -746,6 +764,17 @@ traced from a map.
      (CAD-5, CAD-6)?
 - **Nothing else changed:** the parser and lookups from round 1 work for
   any of these answers.
+- **QA's notes on the round 1 code, fixed (each with a test that failed
+  first):**
+  - **Ranges:** a verified whole-county minimum must now be inside the
+    `minimumAcresRange` of every one of the county's ecoregions that has a
+    range. Before, only per-ecoregion values were checked.
+  - **`minimumAcresFor` with no ecoregion** returns the per-ecoregion value
+    only when every one of the county's ecoregions has a value and they are
+    all equal. When any ecoregion has none, its minimum is unknown, so the
+    result is null with `needsEcoregion` true. Choosing that ecoregion then
+    gives null, unless there is a whole-county value. (Before, equal values
+    for some ecoregions were enough.)
 
 ---
 
@@ -875,6 +904,9 @@ the review, version 2 of `practices.json` with `tpwdRef` and one to three
 the new version, date and values (AC6), and add the bundled-file test for
 AC8 (every practice has one to three links).
 
+Round 2 (2026-11-29): tpwd.texas.gov still served its maintenance page (503)
+at 20:20 UTC, so nothing changed here and the story stays In progress.
+
 ---
 
 ### S02-4 "Learn more" links in the catalog picker and practice editor
@@ -994,6 +1026,17 @@ edit it, so that I enter it the way TPWD expects.
 - Depends on S02-3 for real links: today's `practices.json` has none, so the
   app shows no "Learn more" button or section yet. AC8 (manual, device) can
   only be checked once S02-3's links are in.
+
+**Follow-up (developer, 2026-11-29), from QA's notes**
+
+- `HttpNetworkCheck.isOnline` returns false for any scheme other than http
+  and https (`mailto:`, `tel:`, `ftp:`, `file:`). It used to throw an
+  `ArgumentError`. New test: `S02-4 AC6: a URL that isn't http or https
+  is offline, without throwing` (it failed before the fix).
+- 232 district websites are `http://`. Nothing in the app calls
+  `canLaunchUrl`, and a new test, `S02-4: no code calls canLaunchUrl, ...`,
+  guards that. The manifest's `<queries>` now lists `VIEW` for `http` as
+  well as `https`, in case a later story checks first.
 
 ---
 
@@ -1295,7 +1338,7 @@ to S03-5, Q46).
 
 ### S02-6 County, appraisal district and ecoregion pickers
 
-Status: Todo
+Status: Ready for QA
 Traces: CAD-1, CAD-3 (a county suggests its ecoregions; brought forward from Next by the owner), PLN-1 (county, appraisal district, ecoregion), Plan import step 2 ("county (fills in the appraisal district), acres, ecoregion"), NFR-2
 
 As a landowner, I want to pick my county and ecoregion from lists and have my
@@ -1392,6 +1435,78 @@ Both
   (Q48).
 - The minimum acreage helper and note under "Wildlife acres" are S02-8. The
   annual report fields and the Property details screen are Sprint 3's S03-1.
+
+**Handoff (developer, 2026-11-29)**
+
+- **Real ecoregion data is missing.** `ecoregions.json` doesn't exist yet
+  (S02-2 is blocked), so in the app "Ecoregion" shows "The ecoregion list
+  couldn't be loaded." (AC10). Saving keeps the property's ecoregion as it
+  was. Everything else works with the real county directory. The
+  ecoregion criteria (AC6–AC9) are tested with fixture data, as the story
+  asks.
+- Code:
+  - `app/lib/core/catalog/property_location.dart` (pure Dart):
+    - `PropertyLocation` holds the county, FIPS code, the four district
+      values, and the ecoregion's name and key.
+    - Its methods: `pickCounty` (fills the district and applies AC7's
+      ecoregion rule; picking the same county again returns it unchanged),
+      `clearCounty` (keeps the ecoregion), `chooseEcoregion`, and
+      `matchEcoregionText` (AC9).
+    - Texts: `ecoregionHelper`, `severalEcoregionsNote`,
+      `districtSourceLine`, `notInDirectory` and `unpickedCountyHelper`.
+  - `app/lib/features/properties/`:
+    - `county_field.dart`: a tappable field labelled "County", reading
+      "Choose county" or the county. Its suffix icon button is "Clear
+      county", or a dropdown arrow when there is no county.
+    - `county_picker_screen.dart`: "Choose county", with the search field
+      "Search counties". `CountyPickerScreen.open` pushes it and returns the
+      `County`.
+    - `district_section.dart`: read-only "Appraisal district" with Name,
+      Website, Phone and Address, then the source line. Sprint 1's district
+      text shows with the helper instead.
+    - `ecoregion_field.dart`: the dropdown, with the helper, the note and
+      the chips.
+  - `PropertyFormScreen` and the wizard's `PropertyStep` hold one
+    `PropertyLocation`. They save it through `PropertyFields` and
+    `PropertyStepValues`, which now carry the FIPS code, the district's
+    website, phone and address, and the ecoregion key.
+  - `app/lib/core/data/mappers.dart` gains `Property.location`.
+- Decisions:
+  - The district section shows only when a county is picked, or when there
+    is Sprint 1 district text. With no county it is hidden.
+  - "Suggested for <County>" shows while the chosen ecoregion is the
+    county's only one. The several-ecoregions note and its chips show
+    whenever the picked county has two or more.
+  - The district's website and phone are plain text for now. Opening them
+    is S03-1's, through `openLink`.
+  - The picker is a pushed page (`Navigator.push`), not a go_router route.
+- Sprint 1 tests changed for the pickers (S01-7 AC2 and S01-8 AC14 are
+  replaced by this story):
+  - `properties_test.dart`, AC2, AC4/AC5 and AC9: the fields are pickers;
+    a picked county saves "Llano County" and its district.
+  - `properties_qa_test.dart`'s AC9 test: Sprint 1's district shows in the
+    section.
+  - `import_wizard_test.dart`, AC5, AC14 and AC16: Next saves a picked
+    county and ecoregion.
+  - `import_wizard_qa_test.dart`'s long-county test: the long county is
+    now saved Sprint 1 text.
+  - `end_to_end_qa_test.dart`: picks the county.
+- Test support:
+  - `test/support/fixture_ecoregions.dart`: the bundled directory from disk,
+    and fixture ecoregion data. In the fixture Llano is in Edwards Plateau
+    with 14 acres; Travis is in Edwards Plateau and Blackland Prairies with
+    14 and 12.5 acres; Loving has no ecoregions.
+  - `test/support/location_helpers.dart`: `pickCounty`, `chooseEcoregion`,
+    `countyFieldText` and `ecoregionValue`.
+  - `TestApp` now overrides both providers (with `countyDirectory` and
+    `ecoregionData` parameters).
+- Tests (29):
+  - `app/test/core/catalog/property_location_test.dart`: 8 unit tests.
+  - `app/test/features/properties/location_pickers_test.dart`: 21 widget
+    tests, covering AC1–AC11. AC11 runs in both themes over the edit form
+    with Sprint 1 text, then Travis County, then "Choose county", then the
+    property step.
+- AC12 is a manual check on a device.
 
 ---
 

@@ -8,6 +8,7 @@ import 'package:wildlife_plan_tracker/core/domain/activity.dart';
 import 'package:wildlife_plan_tracker/core/domain/document_kind.dart';
 import 'package:wildlife_plan_tracker/core/domain/practice_unit.dart';
 
+import '../../support/location_helpers.dart';
 import '../../support/test_app.dart';
 
 /// A test app with one current property, "Home Ranch".
@@ -152,7 +153,7 @@ void main() {
         expect(find.text('Step 2 of 5: Property'), findsOneWidget);
         expect(fieldText(tester, 'Plan start year'), '2025');
         expect(fieldText(tester, 'Prepared by'), 'Pat Smith');
-        expect(fieldText(tester, 'County'), 'Llano');
+        expect(countyFieldText(tester), 'Llano');
 
         await tapVisible(tester, find.widgetWithText(TextButton, 'Back'));
         expect(find.text('Step 1 of 5: Attach plan'), findsOneWidget);
@@ -419,11 +420,13 @@ void main() {
         await tapText(tester, 'Continue');
 
         expect(find.text('Step 2 of 5: Property'), findsOneWidget);
-        expect(fieldText(tester, 'County'), 'Llano');
-        expect(fieldText(tester, 'Appraisal district'), '');
+        // County and Ecoregion are pickers since S02-6; the district shows
+        // only when there is one.
+        expect(countyFieldText(tester), 'Llano');
+        expect(find.byKey(const ValueKey('district-section')), findsNothing);
         expect(fieldText(tester, 'Total acres'), '1,250');
         expect(fieldText(tester, 'Wildlife acres'), '800');
-        expect(fieldText(tester, 'Ecoregion'), 'Edwards Plateau');
+        expect(ecoregionValue(tester), 'edwards_plateau');
         expect(field('Plan start year'), findsOneWidget);
         final ongoing = find.widgetWithText(SwitchListTile, 'Ongoing plan');
         expect(tester.widget<SwitchListTile>(ongoing).value, isTrue);
@@ -486,11 +489,10 @@ void main() {
         await app.pump(tester);
         await tapText(tester, 'Continue');
 
-        await tester.enterText(field('County'), ' Mason ');
-        await tester.enterText(field('Appraisal district'), 'Mason CAD');
+        await pickCounty(tester, 'mason', 'Mason County');
         await tester.enterText(field('Total acres'), '1,300.5');
         await tester.enterText(field('Wildlife acres'), '900');
-        await tester.enterText(field('Ecoregion'), 'Llano Uplift');
+        await chooseEcoregion(tester, 'Blackland Prairies');
         await tester.enterText(field('Plan start year'), '2026');
         await tester.enterText(
           field('Target species'),
@@ -501,11 +503,13 @@ void main() {
 
         expect(find.text('Step 3 of 5: Activities'), findsOneWidget);
         final updated = (await app.properties.getById(property.id))!;
-        expect(updated.county, 'Mason');
-        expect(updated.appraisalDistrict, 'Mason CAD');
+        expect(updated.county, 'Mason County');
+        expect(updated.countyFips, '48319');
+        expect(updated.appraisalDistrict, 'Mason Appraisal District');
         expect(updated.totalAcres, 1300.5);
         expect(updated.wildlifeAcres, 900);
-        expect(updated.ecoregion, 'Llano Uplift');
+        expect(updated.ecoregion, 'Blackland Prairies');
+        expect(updated.ecoregionKey, 'blackland_prairies');
         expect(updated.name, 'Home Ranch');
         final draft = (await app.draftOf(property.id))!;
         expect(draft.startYear, 2026);

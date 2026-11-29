@@ -58,7 +58,10 @@ class DistrictSection extends ConsumerWidget {
         children: [
           Semantics(
             header: true,
-            child: Text('Appraisal district', style: theme.textTheme.titleSmall),
+            child: Text(
+              'Appraisal district',
+              style: theme.textTheme.titleSmall,
+            ),
           ),
           const SizedBox(height: 8),
           ...body,

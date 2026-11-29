@@ -450,4 +450,47 @@ void main() {
       expect(data.matchName('Hill Country'), isNull);
     });
   });
+
+  test('S02-2 (QA note): a verified whole-county value outside one of the county\'s ecoregion ranges is refused', () {
+    // Llano is in Edwards Plateau, whose fixture range is 12.5–50.
+    expect(
+      () =>
+          parse(withCounty('48299', (c) => c['minimumAcres'] = [minimum(10)])),
+      formatErrorWith(['48299', 'range']),
+    );
+    expect(
+      parse(
+        withCounty(
+          '48299',
+          (c) => c['minimumAcres'] = [
+            minimum(10, verified: false, note: 'Below the region\'s range'),
+          ],
+        ),
+      ).minimumAcresFor('48299').acres,
+      10,
+    );
+    expect(
+      parse(withCounty('48299', (c) => c['minimumAcres'] = [minimum(50)]))
+          .minimumAcresFor('48299')
+          .acres,
+      50,
+    );
+  });
+
+  test('S02-2 AC8 (QA note): with no ecoregion chosen, equal per-ecoregion values count only when every one of the county\'s ecoregions has one', () {
+    // Travis lists two ecoregions but has a value for only one of them.
+    final data = parse(
+      withCounty(
+        '48453',
+        (c) => c['minimumAcres'] = [minimum(14, ecoregion: 'edwards_plateau')],
+      ),
+    );
+    final none = data.minimumAcresFor('48453');
+    expect(none.acres, isNull);
+    expect(none.needsEcoregion, isTrue);
+    expect(data.minimumAcresFor('48453', 'edwards_plateau').acres, 14);
+    expect(data.minimumAcresFor('48453', 'blackland_prairies').acres, isNull);
+    // Bexar has equal values for both of its ecoregions.
+    expect(data.minimumAcresFor('48029').acres, 15);
+  });
 }

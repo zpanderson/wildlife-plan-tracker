@@ -15,6 +15,7 @@ import 'package:wildlife_plan_tracker/core/domain/activity.dart';
 import 'package:wildlife_plan_tracker/core/domain/practice_unit.dart';
 
 import '../support/home_helpers.dart';
+import '../support/location_helpers.dart';
 import '../support/test_app.dart';
 
 Finder logWorkFab() => find.widgetWithText(FloatingActionButton, 'Log work');
@@ -130,7 +131,8 @@ void main() {
         find.widgetWithText(FilledButton, 'Add property'),
       );
       await tester.enterText(field('Name'), 'Test Ranch');
-      await tester.enterText(field('County'), 'Llano');
+      // The county is picked from a list since S02-6.
+      await pickCounty(tester, 'llano', 'Llano County');
       await tester.enterText(field('Total acres'), '1,250');
       await save(tester);
       expect(appBarText('Test Ranch'), findsOneWidget);

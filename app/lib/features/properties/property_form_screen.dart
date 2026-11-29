@@ -3,7 +3,10 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app_routes.dart';
+import '../../core/catalog/ecoregion_data_provider.dart';
+import '../../core/catalog/property_location.dart';
 import '../../core/data/database.dart';
+import '../../core/data/mappers.dart';
 import '../../core/data/providers.dart';
 import '../../core/data/repositories/property_repository.dart';
 import '../../core/data/watch_providers.dart';
@@ -11,7 +14,10 @@ import '../../core/domain/formatting.dart';
 import '../../core/domain/number_input.dart';
 import '../../core/domain/property_input.dart';
 import '../../core/domain/text_input.dart';
+import 'county_field.dart';
 import 'current_property.dart';
+import 'district_section.dart';
+import 'ecoregion_field.dart';
 
 /// "Add property" (no [propertyId]) or "Edit property" (S01-7 AC2–AC5,
 /// AC9). A full-screen route outside the shell.
@@ -102,18 +108,17 @@ class _PropertyForm extends ConsumerStatefulWidget {
 class _PropertyFormState extends ConsumerState<_PropertyForm> {
   final _formKey = GlobalKey<FormState>();
   late final _name = TextEditingController(text: widget.initial?.name);
-  late final _county = TextEditingController(text: widget.initial?.county);
-  late final _district = TextEditingController(
-    text: widget.initial?.appraisalDistrict,
-  );
+
+  /// County, district and ecoregion (S02-6).
+  late var _location = widget.initial?.location ?? const PropertyLocation();
+
+  /// Whether Sprint 1's ecoregion text was matched to the list yet (AC9).
+  var _ecoregionMatched = false;
   late final _totalAcres = TextEditingController(
     text: _numberText(widget.initial?.totalAcres),
   );
   late final _wildlifeAcres = TextEditingController(
     text: _numberText(widget.initial?.wildlifeAcres),
-  );
-  late final _ecoregion = TextEditingController(
-    text: widget.initial?.ecoregion,
   );
   late final _accountNumbers = _TextRows(
     widget.initial?.accountNumbers ?? const [],
@@ -129,14 +134,7 @@ class _PropertyFormState extends ConsumerState<_PropertyForm> {
 
   @override
   void dispose() {
-    for (final controller in [
-      _name,
-      _county,
-      _district,
-      _totalAcres,
-      _wildlifeAcres,
-      _ecoregion,
-    ]) {
+    for (final controller in [_name, _totalAcres, _wildlifeAcres]) {
       controller.dispose();
     }
     _accountNumbers.dispose();
@@ -158,11 +156,16 @@ class _PropertyFormState extends ConsumerState<_PropertyForm> {
                 : PropertyFields.of(initialProperty))
             .copyWith(
               name: _name.text.trim(),
-              county: trimToNull(_county.text),
-              appraisalDistrict: trimToNull(_district.text),
+              county: _location.county,
+              countyFips: _location.countyFips,
+              appraisalDistrict: _location.district,
+              appraisalDistrictWebsite: _location.districtWebsite,
+              appraisalDistrictPhone: _location.districtPhone,
+              appraisalDistrictAddress: _location.districtAddress,
               totalAcres: readPositiveNumber(_totalAcres.text).value,
               wildlifeAcres: readPositiveNumber(_wildlifeAcres.text).value,
-              ecoregion: trimToNull(_ecoregion.text),
+              ecoregion: _location.ecoregion,
+              ecoregionKey: _location.ecoregionKey,
               accountNumbers: _accountNumbers.values,
               owners: _owners.values,
             );
@@ -182,8 +185,16 @@ class _PropertyFormState extends ConsumerState<_PropertyForm> {
     router.go(AppRoutes.home);
   }
 
+  void _setLocation(PropertyLocation location) =>
+      setState(() => _location = location);
+
   @override
   Widget build(BuildContext context) {
+    final ecoregions = ref.watch(ecoregionDataProvider).value;
+    if (ecoregions != null && !_ecoregionMatched) {
+      _ecoregionMatched = true;
+      _location = _location.matchEcoregionText(ecoregions);
+    }
     final title = _isEdit ? 'Edit property' : 'Add property';
     return Scaffold(
       appBar: AppBar(
@@ -206,16 +217,8 @@ class _PropertyFormState extends ConsumerState<_PropertyForm> {
                 validator: propertyNameError,
                 capitalization: TextCapitalization.words,
               ),
-              _field(
-                _county,
-                'County',
-                capitalization: TextCapitalization.words,
-              ),
-              _field(
-                _district,
-                'Appraisal district',
-                capitalization: TextCapitalization.words,
-              ),
+              CountyField(location: _location, onChanged: _setLocation),
+              DistrictSection(location: _location),
               _field(
                 _totalAcres,
                 'Total acres',
@@ -231,11 +234,7 @@ class _PropertyFormState extends ConsumerState<_PropertyForm> {
                 ),
                 number: true,
               ),
-              _field(
-                _ecoregion,
-                'Ecoregion',
-                capitalization: TextCapitalization.words,
-              ),
+              EcoregionField(location: _location, onChanged: _setLocation),
               const SizedBox(height: 8),
               _rowsSection(
                 rows: _accountNumbers,

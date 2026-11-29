@@ -393,7 +393,15 @@ void main() {
         await tester.tap(find.text('Edit property'));
         await tester.pumpAndSettle();
 
-        expect(fieldText(tester, 'Appraisal district'), 'Llano CAD');
+        // Since S02-6 the district is a read-only section; Sprint 1's text
+        // shows there until a county is picked.
+        expect(
+          find.descendant(
+            of: find.byKey(const ValueKey('district-section')),
+            matching: find.text('Llano CAD'),
+          ),
+          findsOneWidget,
+        );
         expect(fieldText(tester, 'Total acres'), '1,250.5');
         expect(fieldText(tester, 'Wildlife acres'), '0.25');
         expect(field('Account number'), findsNWidgets(2));
