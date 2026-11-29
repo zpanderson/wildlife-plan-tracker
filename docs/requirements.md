@@ -202,18 +202,19 @@ The map uses Google Maps' satellite view, which has imagery similar to Google Ea
 
 | ID | Requirement | Release |
 | --- | --- | --- |
-| MAP-1 | A satellite map (with labels) shows the property boundary, pins, lines and areas. | MVP |
-| MAP-2 | Pin types with their own icons: feeder, water source, nest box, blind or stand, game camera, photo point, gate, other. Lines: spotlight routes, fences, roads. Areas: food plots, brush treatments, burn units, pastures. | MVP |
-| MAP-3 | Add a pin at the phone's GPS position or by long-pressing the map. Draw lines and areas by tapping points. | MVP |
-| MAP-4 | Each map feature has a name, notes, photos and linked practices, and lists its log entries. | MVP |
+| MAP-1 | A satellite map (with labels) shows the property boundary, points, lines and areas. | MVP |
+| MAP-2 | Point types with their own icons: feeder, water source, nest box or bird house, blind or stand, game camera, photo point, gate, other. Lines: spotlight routes, fences, roads. Areas: food plots, brush treatments, burn units, pastures, other. | MVP |
+| MAP-3 | Add a point at the phone's GPS position or by long-pressing the map. Draw lines and areas by tapping points, or areas as quick rectangles and circles. Vertices can be moved and features deleted. | MVP |
+| MAP-4 | Each map feature has a name, notes, photos, the activity it belongs to and optionally a practice from the plan, and lists its log entries. | MVP |
 | MAP-5 | A log entry can point to a map feature, e.g. "Filled feeder 3". | MVP |
 | MAP-6 | The user can draw the property boundary, and the app shows its computed acreage. | MVP |
 | MAP-7 | A boundary or features can be imported from KML, KMZ or GeoJSON. | Next |
 | MAP-8 | All features can be exported as KML or KMZ for Google Earth. | Next |
-| MAP-9 | Layers can be filtered by type and by year, e.g. brush treated in 2026. | Next |
-| MAP-10 | Without signal, pins can still be added by GPS, and recently viewed map tiles stay cached. | MVP |
+| MAP-9 | Features can be shown or hidden by activity, by feature type and by year (features with work logged that year). Filters are remembered per property. | MVP |
+| MAP-10 | Without signal, points can still be added by GPS, and recently viewed map tiles stay cached. | MVP |
 | MAP-11 | Satellite imagery for a property can be downloaded for use with no signal. | Later |
 | MAP-12 | A boundary can be imported from a shapefile. | Later |
+| MAP-13 | Areas and lines are coloured by their activity, and points show their type's icon in the activity colour, with a legend. | MVP |
 
 Google's SDK does not offer offline map downloads, so MAP-11 would need a second imagery source with licensing that allows offline use.
 
