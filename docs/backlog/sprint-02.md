@@ -5,6 +5,9 @@ Written by the analyst on 2026-11-29 from `docs/requirements.md` (export of
 `docs/qa/sprint-01-report.md`. Updated the same day with the owner's feedback
 on the guided import, which the owner tried on a phone. The owner releases
 v0.1.0 first, then starts Sprint 2 with this feedback (S02-1 to S02-11).
+Updated again the same day with the owner's answers to Q41 (one plan version's
+attachments can mix documents and page photos in one list) and Q46 (S02-19 to
+S02-23 moved to Sprint 3, in `docs/backlog/sprint-03.md`).
 
 Status values: `Todo` → `In progress` → `Ready for QA` → `Done` or `Failed QA`.
 Name tests after the story and criterion, e.g. `S02-4 AC2: ...`.
@@ -22,8 +25,12 @@ Sprint 1 tests in the same story. The changed criteria are:
 - S01-7 AC3, S01-8 AC15, S01-9 AC6 and S01-11 AC7–AC8: errors show as the
   user types, and the rules follow S02-7's table (S02-7, S02-8);
 - S01-8 AC3's draft card (S02-12);
-- S01-8 AC6's discard wording (S02-10, S02-11);
-- S01-8 AC7's button label, AC9's message and AC12's message (S02-10);
+- S01-8 AC6's discard wording, which now counts the attached files (S02-10);
+- S01-8 AC7's button label and how the attached file shows (a row in a list of
+  files), AC9's message, AC10's "Replace" (now in each file's menu), and
+  AC12's "Open" (tapping the file's row) and message (S02-10);
+- S01-8 AC12's "View plan document", which lists the files when there are
+  several, and S01-9 AC13's "Plan document" row (S02-10, S02-11);
 - S01-11 AC12's rows that can't be tapped (S02-14).
 
 ## 1. Sprint goal
@@ -38,7 +45,8 @@ First come the owner's feedback stories (S02-1 to S02-11):
 - wildlife acres are checked against total acres and the county's minimum;
 - "Prepared by" gets "I prepared this plan myself";
 - every form checks its fields as the user types;
-- the plan document can be any common document type, or photos of its pages;
+- a plan can have several attached files: documents of any common type and
+  photos of its pages, mixed in one ordered list (Q41);
 - catalog practices link to TPWD's guidance.
 
 Then a saved plan can be edited, in place or as a new version (S02-12 and
