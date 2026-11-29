@@ -271,7 +271,7 @@ void main() {
           'documents/${property.id}/${document.id}.pdf',
         );
         expect(app.store.files.keys, [document.localPath]);
-        expect((await app.draftOf(property.id))!.sourceDocumentId, document.id);
+        expect(await app.planDocumentIdOf(property.id), document.id);
         expect(find.text('Plan 2024.PDF'), findsOneWidget);
         expect(find.text('2.4 MB'), findsOneWidget);
         expect(find.text('Open'), findsOneWidget);
@@ -292,7 +292,7 @@ void main() {
       expect(app.picker.calls, 1);
       expect(await app.db.select(app.db.documents).get(), isEmpty);
       expect(app.store.files, isEmpty);
-      expect((await app.draftOf(property.id))!.sourceDocumentId, isNull);
+      expect(await app.planDocumentIdOf(property.id), isNull);
       expect(find.text('Choose PDF or DOCX'), findsOneWidget);
       expect(find.byType(SnackBar), findsNothing);
     });
@@ -325,7 +325,7 @@ void main() {
         app.picker.next = pickedFile('Plan 2024.PDF');
         await tapText(tester, 'Replace');
         expect(find.text('Plan 2024.PDF'), findsOneWidget);
-        expect((await app.draftOf(property.id))!.sourceDocumentId, isNotNull);
+        expect(await app.planDocumentIdOf(property.id), isNotNull);
       },
     );
 
@@ -351,7 +351,7 @@ void main() {
         expect(current.fileName, 'Plan 2025.docx');
         expect(app.store.deleted, [old.localPath]);
         expect(app.store.files.keys, [current.localPath]);
-        expect((await app.draftOf(property.id))!.sourceDocumentId, current.id);
+        expect(await app.planDocumentIdOf(property.id), current.id);
         expect(find.text('Plan 2025.docx'), findsOneWidget);
         expect(find.text('<0.1 MB'), findsOneWidget);
       },
@@ -368,7 +368,7 @@ void main() {
 
         expect(find.text('Step 2 of 5: Property'), findsOneWidget);
         final draft = (await app.draftOf(property.id))!;
-        expect(draft.sourceDocumentId, isNull);
+        expect(await app.planDocumentIdOf(property.id), isNull);
         expect(draft.importStep, 2);
         // Nothing attached: no "View plan document" action.
         expect(find.byTooltip('View plan document'), findsNothing);

@@ -8,6 +8,7 @@ import 'database.dart';
 import 'document_store.dart';
 import 'plan_file_picker.dart';
 import 'repositories/document_repository.dart';
+import 'repositories/plan_document_repository.dart';
 import 'repositories/plan_repository.dart';
 import 'repositories/property_repository.dart';
 import 'repositories/stamped_repository.dart';
@@ -58,6 +59,7 @@ class PlanImportService {
     required this.plans,
     required this.properties,
     required this.documents,
+    required this.planDocuments,
     required this.store,
   });
 
@@ -65,6 +67,7 @@ class PlanImportService {
   final PlanRepository plans;
   final PropertyRepository properties;
   final DocumentRepository documents;
+  final PlanDocumentRepository planDocuments;
   final DocumentStore store;
 
   /// Whether the property exists and has no saved plan yet, so the guided
@@ -83,9 +86,10 @@ class PlanImportService {
     return plans.getOrCreateDraft(propertyId);
   }
 
-  /// Copies [file] into app storage and makes it the draft's source
-  /// document (S01-8 AC7). An earlier document is soft-deleted and its copy
-  /// deleted (AC10).
+  /// Copies [file] into app storage and makes it the draft's plan document,
+  /// at position 1 of its files (S01-8 AC7; S02-5). Earlier files are
+  /// unlinked, and each one no other version links is soft-deleted and its
+  /// copy deleted (AC10).
   ///
   /// Throws [UnsupportedPlanDocument] when [file] is not a PDF or DOCX;
   /// nothing is stored then (AC9).
@@ -101,7 +105,7 @@ class PlanImportService {
       extension: extension,
     );
     final Document attached;
-    Document? replaced;
+    final released = <String>[];
     try {
       attached = await db.transaction(() async {
         final current = await _draft(draftId);
@@ -114,23 +118,21 @@ class PlanImportService {
           mimeType: planDocumentMimeType(extension),
           sizeBytes: stored.sizeBytes,
         );
-        final previousId = current.sourceDocumentId;
-        if (previousId != null) {
-          replaced = await documents.getById(previousId);
-          await documents.softDelete(previousId);
+        final previous = await planDocuments.unlinkAll(draftId);
+        await planDocuments.link(draftId, [document.id]);
+        for (final id in previous) {
+          final path = await planDocuments.releaseIfUnlinked(id);
+          if (path != null) released.add(path);
         }
-        await plans.updateDraft(
-          draftId,
-          PlanVersionsCompanion(sourceDocumentId: Value(document.id)),
-        );
         return document;
       });
     } catch (_) {
       await _deleteCopy(stored.localPath);
       rethrow;
     }
-    final old = replaced;
-    if (old != null) await _deleteCopy(old.localPath);
+    for (final path in released) {
+      await _deleteCopy(path);
+    }
     return attached;
   }
 
@@ -151,15 +153,12 @@ class PlanImportService {
         }
         await properties.update(
           property.id,
-          PropertyFields(
-            name: property.name,
+          PropertyFields.of(property).copyWith(
             county: values.county,
             appraisalDistrict: values.appraisalDistrict,
             totalAcres: values.totalAcres,
             wildlifeAcres: values.wildlifeAcres,
             ecoregion: values.ecoregion,
-            accountNumbers: property.accountNumbers,
-            owners: property.owners,
           ),
         );
         await plans.updateDraft(
@@ -246,18 +245,22 @@ class PlanImportService {
   /// Saves the draft as the property's plan (S01-9 AC16; S01-6 AC11).
   Future<PlanVersion> savePlan(String draftId) => plans.activateDraft(draftId);
 
-  /// Discards the import (S01-8 AC6): soft-deletes the draft, its practices
-  /// and its source document in one transaction, then deletes the file copy.
+  /// Discards the import (S01-8 AC6): soft-deletes the draft, its practices,
+  /// its file links and each of its files no other version links, in one
+  /// transaction, then deletes those files' copies.
   Future<void> discardDraft(String draftId) async {
-    final document = await db.transaction(() async {
-      final draft = await plans.discardDraft(draftId);
-      final documentId = draft.sourceDocumentId;
-      if (documentId == null) return null;
-      final document = await documents.getById(documentId);
-      if (document != null) await documents.softDelete(document.id);
-      return document;
+    final released = await db.transaction(() async {
+      await plans.discardDraft(draftId);
+      final paths = <String>[];
+      for (final id in await planDocuments.unlinkAll(draftId)) {
+        final path = await planDocuments.releaseIfUnlinked(id);
+        if (path != null) paths.add(path);
+      }
+      return paths;
     });
-    if (document != null) await _deleteCopy(document.localPath);
+    for (final path in released) {
+      await _deleteCopy(path);
+    }
   }
 
   Future<PlanVersion> _draft(String draftId) async {

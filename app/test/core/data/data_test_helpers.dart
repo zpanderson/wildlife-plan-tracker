@@ -5,6 +5,7 @@ import 'package:wildlife_plan_tracker/core/data/database.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/completion_repository.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/document_repository.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/log_entry_repository.dart';
+import 'package:wildlife_plan_tracker/core/data/repositories/plan_document_repository.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/plan_repository.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/property_repository.dart';
 import 'package:wildlife_plan_tracker/core/domain/activity.dart';
@@ -63,6 +64,16 @@ class TestData {
     clock: stamps.clock,
     currentUserId: stamps.currentUserId,
   );
+  late final planDocuments = PlanDocumentRepository(
+    db,
+    clock: stamps.clock,
+    currentUserId: stamps.currentUserId,
+  );
+
+  /// The id of version [versionId]'s first file (Sprint 1's one plan
+  /// document), or null.
+  Future<String?> planDocumentIdOf(String versionId) async =>
+      (await planDocuments.documentsFor(versionId)).firstOrNull?.id;
 
   Future<Property> property([String name = 'Home Ranch']) =>
       properties.create(PropertyFields(name: name));

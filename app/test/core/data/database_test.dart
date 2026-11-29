@@ -20,6 +20,9 @@ const tables = [
   'log_entries',
   'practice_completions',
   'local_settings',
+  'plan_documents',
+  'changes',
+  'reminders',
 ];
 
 const commonColumns = [
@@ -46,20 +49,24 @@ void main() {
   tearDown(() => data.close());
 
   group('schema', () {
-    test('S01-6 AC1: the seven tables exist and schemaVersion is 1', () async {
-      final rows = await data.db
-          .customSelect(
-            "SELECT name FROM sqlite_master WHERE type = 'table' "
-            "AND name NOT LIKE 'sqlite_%'",
-          )
-          .get();
-      expect(rows.map((r) => r.read<String>('name')).toSet(), tables.toSet());
-      expect(data.db.schemaVersion, 1);
-      final version = await data.db
-          .customSelect('PRAGMA user_version')
-          .getSingle();
-      expect(version.read<int>('user_version'), 1);
-    });
+    // S02-5 AC1 replaces S01-6 AC1's version 1 and adds three tables.
+    test(
+      'S01-6 AC1, S02-5 AC1: the ten tables exist and schemaVersion is 2',
+      () async {
+        final rows = await data.db
+            .customSelect(
+              "SELECT name FROM sqlite_master WHERE type = 'table' "
+              "AND name NOT LIKE 'sqlite_%'",
+            )
+            .get();
+        expect(rows.map((r) => r.read<String>('name')).toSet(), tables.toSet());
+        expect(data.db.schemaVersion, 2);
+        final version = await data.db
+            .customSelect('PRAGMA user_version')
+            .getSingle();
+        expect(version.read<int>('user_version'), 2);
+      },
+    );
 
     test('S01-6 AC1: every table has the common columns', () async {
       for (final table in tables) {

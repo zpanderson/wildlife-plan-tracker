@@ -14,8 +14,10 @@ import 'repositories/completion_repository.dart';
 import 'repositories/document_repository.dart';
 import 'repositories/local_settings_repository.dart';
 import 'repositories/log_entry_repository.dart';
+import 'repositories/plan_document_repository.dart';
 import 'repositories/plan_repository.dart';
 import 'repositories/property_repository.dart';
+import 'repositories/reminder_repository.dart';
 import 'repositories/stamped_repository.dart';
 
 /// File name of the app's SQLite database.
@@ -66,6 +68,24 @@ final documentRepositoryProvider = Provider<DocumentRepository>(
 
 final planRepositoryProvider = Provider<PlanRepository>(
   (ref) => PlanRepository(
+    ref.watch(databaseProvider),
+    clock: ref.watch(clockProvider),
+    currentUserId: ref.watch(currentUserIdProvider),
+  ),
+);
+
+/// The files linked to each plan version (S02-5).
+final planDocumentRepositoryProvider = Provider<PlanDocumentRepository>(
+  (ref) => PlanDocumentRepository(
+    ref.watch(databaseProvider),
+    clock: ref.watch(clockProvider),
+    currentUserId: ref.watch(currentUserIdProvider),
+  ),
+);
+
+/// Chore reminders (S02-5; used from Sprint 3).
+final reminderRepositoryProvider = Provider<ReminderRepository>(
+  (ref) => ReminderRepository(
     ref.watch(databaseProvider),
     clock: ref.watch(clockProvider),
     currentUserId: ref.watch(currentUserIdProvider),
@@ -127,6 +147,7 @@ final planImportServiceProvider = Provider<PlanImportService>(
     plans: ref.watch(planRepositoryProvider),
     properties: ref.watch(propertyRepositoryProvider),
     documents: ref.watch(documentRepositoryProvider),
+    planDocuments: ref.watch(planDocumentRepositoryProvider),
     store: ref.watch(documentStoreProvider),
   ),
 );

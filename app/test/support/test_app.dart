@@ -27,6 +27,7 @@ import 'package:wildlife_plan_tracker/core/data/repositories/completion_reposito
 import 'package:wildlife_plan_tracker/core/data/repositories/document_repository.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/local_settings_repository.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/log_entry_repository.dart';
+import 'package:wildlife_plan_tracker/core/data/repositories/plan_document_repository.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/plan_repository.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/property_repository.dart';
 import 'package:wildlife_plan_tracker/core/domain/activity.dart';
@@ -206,11 +207,17 @@ class TestApp {
     currentUserId: _user,
   );
   late final settings = LocalSettingsRepository(db, clock: clock);
+  late final planDocuments = PlanDocumentRepository(
+    db,
+    clock: clock,
+    currentUserId: _user,
+  );
   late final importService = PlanImportService(
     db: db,
     plans: plans,
     properties: properties,
     documents: documents,
+    planDocuments: planDocuments,
     store: store,
   );
 
@@ -261,6 +268,13 @@ class TestApp {
   /// stream that the app also watches can stall later queries inside the
   /// test's fake-async zone.
   Future<PlanVersion?> draftOf(String propertyId) => plans.getDraft(propertyId);
+
+  /// The id of the property's draft's first file (Sprint 1's one plan
+  /// document), or null when it has none. The draft must exist.
+  Future<String?> planDocumentIdOf(String propertyId) async {
+    final draft = (await draftOf(propertyId))!;
+    return (await planDocuments.documentsFor(draft.id)).firstOrNull?.id;
+  }
 
   /// Makes [propertyId] the remembered current property.
   Future<void> setLastProperty(String propertyId) =>

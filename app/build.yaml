@@ -3,6 +3,10 @@ targets:
     builders:
       drift_dev:
         options:
+          # make-migrations (S02-5): schema dumps in drift_schemas/, the
+          # generated migration helpers and tests in test/drift/.
+          databases:
+            app_database: lib/core/data/database.dart
           # UTC instants round-trip as ISO-8601 text with milliseconds.
           store_date_time_values_as_text: true
           # Repositories use the core query API; skip the table managers.

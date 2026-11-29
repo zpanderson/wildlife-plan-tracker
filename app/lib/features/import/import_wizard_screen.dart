@@ -106,10 +106,10 @@ class _ImportWizardState extends ConsumerState<ImportWizardScreen> {
     final step = _step;
     final draft = ref.watch(draftProvider(widget.propertyId)).value;
     final property = ref.watch(propertyProvider(widget.propertyId)).value;
-    final documentId = draft?.sourceDocumentId;
-    final document = documentId == null
+    // Sprint 1's one plan document: the first of the draft's files.
+    final document = draft == null
         ? null
-        : ref.watch(documentProvider(documentId)).value;
+        : ref.watch(planDocumentsProvider(draft.id)).value?.firstOrNull;
     if (_unavailable) {
       return _frame(
         body: Center(

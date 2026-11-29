@@ -149,16 +149,23 @@ class _PropertyFormState extends ConsumerState<_PropertyForm> {
     setState(() => _submitted = true);
     if (!_formKey.currentState!.validate()) return;
     _saving = true;
-    final fields = PropertyFields(
-      name: _name.text.trim(),
-      county: trimToNull(_county.text),
-      appraisalDistrict: trimToNull(_district.text),
-      totalAcres: readPositiveNumber(_totalAcres.text).value,
-      wildlifeAcres: readPositiveNumber(_wildlifeAcres.text).value,
-      ecoregion: trimToNull(_ecoregion.text),
-      accountNumbers: _accountNumbers.values,
-      owners: _owners.values,
-    );
+    // Start from the saved property, so fields this form doesn't show (such
+    // as the report fields) are kept.
+    final initialProperty = widget.initial;
+    final fields =
+        (initialProperty == null
+                ? const PropertyFields(name: '')
+                : PropertyFields.of(initialProperty))
+            .copyWith(
+              name: _name.text.trim(),
+              county: trimToNull(_county.text),
+              appraisalDistrict: trimToNull(_district.text),
+              totalAcres: readPositiveNumber(_totalAcres.text).value,
+              wildlifeAcres: readPositiveNumber(_wildlifeAcres.text).value,
+              ecoregion: trimToNull(_ecoregion.text),
+              accountNumbers: _accountNumbers.values,
+              owners: _owners.values,
+            );
     final router = GoRouter.of(context);
     final repository = ref.read(propertyRepositoryProvider);
     try {

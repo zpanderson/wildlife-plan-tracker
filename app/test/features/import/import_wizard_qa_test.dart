@@ -389,7 +389,7 @@ void main() {
 
         expect(find.text("The file couldn't be attached."), findsOneWidget);
         expect(await app.db.select(app.db.documents).get(), isEmpty);
-        expect((await app.draftOf(property.id))!.sourceDocumentId, isNull);
+        expect(await app.planDocumentIdOf(property.id), isNull);
         expect(find.text('Choose PDF or DOCX'), findsOneWidget);
       },
     );

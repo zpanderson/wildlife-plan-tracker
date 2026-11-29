@@ -33,6 +33,7 @@ void main() {
       plans: data.plans,
       properties: data.properties,
       documents: data.documents,
+      planDocuments: data.planDocuments,
       store: store,
     );
     property = await data.properties.create(
@@ -87,8 +88,8 @@ void main() {
       expect(document.propertyId, property.id);
       expect(document.localPath, 'documents/${property.id}/${document.id}.pdf');
       expect(store.files.keys, [document.localPath]);
-      final saved = await data.plans.getVersion(draft.id);
-      expect(saved!.sourceDocumentId, document.id);
+      expect(await data.plans.getVersion(draft.id), isNotNull);
+      expect(await data.planDocumentIdOf(draft.id), document.id);
     });
 
     test('S01-8 AC9: another file type stores nothing', () async {
@@ -122,8 +123,8 @@ void main() {
         expect(store.deleted, [old.localPath]);
         expect(await data.documents.getById(old.id), isNull);
         expect(await data.rawCount('documents'), 2);
-        final saved = await data.plans.getVersion(draft.id);
-        expect(saved!.sourceDocumentId, replacement.id);
+        expect(await data.plans.getVersion(draft.id), isNotNull);
+        expect(await data.planDocumentIdOf(draft.id), replacement.id);
       },
     );
 
@@ -144,7 +145,7 @@ void main() {
     await service.completeAttachStep(draft.id);
     final saved = (await data.plans.getVersion(draft.id))!;
     expect(saved.importStep, 2);
-    expect(saved.sourceDocumentId, isNull);
+    expect(await data.planDocumentIdOf(draft.id), isNull);
   });
 
   test(

@@ -41,6 +41,8 @@ void main() {
   setUp(() => data = TestData());
   tearDown(() => data.close());
 
+  // Updated by S02-5 for schema version 2: the new property and plan
+  // version columns, no `source_document_id`, and the three new tables.
   test('QA S01-6 AC1: each table has the common columns plus exactly the '
       'columns in the developer notes', () async {
     const common = [
@@ -55,12 +57,20 @@ void main() {
       'properties': [
         'name',
         'county',
+        'county_fips',
         'appraisal_district',
+        'appraisal_district_website',
+        'appraisal_district_phone',
+        'appraisal_district_address',
         'total_acres',
         'wildlife_acres',
         'ecoregion',
+        'ecoregion_key',
         'account_numbers',
         'owners',
+        'report_required',
+        'report_due_month',
+        'report_due_day',
       ],
       'documents': [
         'property_id',
@@ -82,9 +92,10 @@ void main() {
         'end_year',
         'target_species',
         'preparer',
+        'prepared_by_owner',
         'change_note',
         'activities',
-        'source_document_id',
+        'based_on_version_id',
         'import_step',
       ],
       'planned_practices': [
@@ -120,6 +131,19 @@ void main() {
       ],
       'practice_completions': ['property_id', 'practice_key', 'year'],
       'local_settings': ['key', 'value'],
+      'plan_documents': ['plan_version_id', 'document_id', 'position'],
+      'changes': ['table_name', 'row_id', 'field', 'old_value', 'new_value'],
+      'reminders': [
+        'property_id',
+        'owner_id',
+        'practice_key',
+        'title',
+        'rule_kind',
+        'weekdays',
+        'day_of_month',
+        'time_of_day',
+        'enabled',
+      ],
     };
     final notNull = <String, bool>{};
     for (final MapEntry(key: table, value: columns) in expected.entries) {
@@ -189,8 +213,14 @@ void main() {
       expect(await keysOf('documents'), {'property_id->properties.id'});
       expect(await keysOf('plan_versions'), {
         'property_id->properties.id',
-        'source_document_id->documents.id',
+        'based_on_version_id->plan_versions.id',
       });
+      expect(await keysOf('plan_documents'), {
+        'plan_version_id->plan_versions.id',
+        'document_id->documents.id',
+      });
+      expect(await keysOf('changes'), isEmpty);
+      expect(await keysOf('reminders'), {'property_id->properties.id'});
       expect(await keysOf('planned_practices'), {
         'plan_version_id->plan_versions.id',
       });
@@ -242,7 +272,7 @@ void main() {
       await expectLater(
         data.plans.updateDraft(
           draft.id,
-          const PlanVersionsCompanion(sourceDocumentId: Value('missing')),
+          const PlanVersionsCompanion(basedOnVersionId: Value('missing')),
         ),
         throwsForeignKeyFailure,
       );
@@ -261,7 +291,7 @@ void main() {
       expect(await data.rawCount('planned_practices'), 0);
       expect(await data.rawCount('log_entries'), 0);
       expect(await data.rawCount('practice_completions'), 0);
-      expect((await data.plans.getVersion(draft.id))!.sourceDocumentId, isNull);
+      expect((await data.plans.getVersion(draft.id))!.basedOnVersionId, isNull);
     });
 
     test('QA S01-6: foreign keys stay on after a file database is closed and '
@@ -535,7 +565,7 @@ void main() {
           await data.plans.addPractice(draft.id, brush());
           await data.plans.updateDraft(
             draft.id,
-            const PlanVersionsCompanion(sourceDocumentId: Value('missing')),
+            const PlanVersionsCompanion(basedOnVersionId: Value('missing')),
           );
         }),
         throwsForeignKeyFailure,

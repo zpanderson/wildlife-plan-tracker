@@ -97,3 +97,13 @@ final recentPracticeKeysProvider = StreamProvider.autoDispose
           .watchRecentPracticeKeys(propertyId),
       retry: noRetry,
     );
+
+/// The files linked to the plan version with this id, by position
+/// (S02-5).
+final planDocumentsProvider = StreamProvider.autoDispose
+    .family<List<Document>, String>(
+      (ref, versionId) => ref
+          .watch(planDocumentRepositoryProvider)
+          .watchDocumentsFor(versionId),
+      retry: noRetry,
+    );

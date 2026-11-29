@@ -689,6 +689,64 @@ page numbers are the printed ones unless noted), for Q37 and the ranges:
 - The split appraisal regions are Q79, with the assumption to use.
 - The data itself still waits for TPWD's site to be back.
 
+**Handoff, round 2 (developer, 2026-11-29)**
+
+Status stays **In progress, and stopped for the analyst (AC6)**:
+tpwd.texas.gov still answered 503 at 20:20 UTC. The Texas A&M chart doesn't
+give county values as text, so `ecoregions.json` isn't written and nothing was
+traced from a map.
+
+- **What the chart is.** nri.tamu.edu's material on this is one publication,
+  "Wildlife Management as Agricultural Use for Property Tax Valuation in
+  Texas" (Larry Redmon; 13 pages, updated 2017-09-22; page
+  `https://nri.tamu.edu/publications/extension-publications/2017/wildlife-management-as-agricultural-use-for-property-tax-valuation-in-texas/`,
+  PDF
+  `https://nri.tamu.edu/media/2109/wildlife-management-as-agricultural-use-for-property-tax-valuation-in-tx_updated-9222017_tpwd-map.pdf`,
+  retrieved 2026-11-29). The site's search for "minimum acreage", "wildlife
+  valuation", "acreage", "wildlife use requirement" and "chart" finds nothing
+  else with county values.
+  - Its Figure 1 (p. 4) is a raster image (932 × 719 pixels): TPWD's map
+    "Wildlife Appraisal Regions by County", with TPWD's logo. It colors
+    each county by one of the 12 appraisal regions and repeats the
+    Comptroller's range table. It has **no acreage per county**, and a
+    county's region shows **only as a color**.
+  - Its Table 1 (p. 5) gives the standard ranges per region, the same as the
+    Comptroller's Exhibit 3: Trans Pecos 33.3–100; High Plains, Lower Gulf
+    Prairies and Marshes, Rolling Plains, South Texas Plains and Western
+    Edwards Plateau 25–50; Eastern Edwards Plateau and Cross Timbers and
+    Prairies 14.3–20; Blackland Prairie, Post Oak Savannah, Pineywoods and
+    Upper Gulf Prairies and Marshes 12.5–16.7. Table 2 (p. 6) gives the
+    WMPA/ES ranges. It doesn't match the Comptroller's WMPA/ES column for
+    Lower Gulf Prairies and Marshes (25 for 95%, where 95% is 20 acres), and
+    it gives 94% for both ends of Western Edwards Plateau.
+  - It says how a county's region was chosen (p. 3): "If a county is in more
+    than one ecological region, the region that comprises the majority of
+    the county is selected." And how a county's minimum is set (p. 5): the
+    chief appraiser selects it from the region's range, and "Usually, the
+    higher ratio and its corresponding acreage serves as the minimum acreage
+    requirement among counties."
+- **What that means:**
+  - No source I could reach publishes a per-county minimum. Each appraisal
+    district picks its own within the region's range, so a county value would
+    be a guess (for example, assuming the upper end).
+  - The county-to-region assignment exists only as map colors, in TPWD's map
+    (here, the A&M PDF) and the Comptroller's Exhibit 3. Exhibit 3 has the
+    county names as text, but not their regions.
+  - So AC3's `minimumAcres` would be `null` for every county, and AC3's
+    `ecoregions` can only come from TPWD's county lists, once TPWD is back.
+- **For the analyst and the owner:**
+  1. Is a county-to-region list read by eye from TPWD's map acceptable, as an
+     exception to "don't trace counties from a map"? It would be 254 values
+     checked by a second person, marked unverified. If not, the regions wait
+     for a TPWD text source.
+  2. Should the "minimum" be the region's range ("12.5 to 16.7 acres,
+     depending on your appraisal district") instead of one county value?
+     That changes S02-8's note, which names one value per county.
+  3. Or should the per-county minimum wait for the districts themselves
+     (CAD-5, CAD-6)?
+- **Nothing else changed:** the parser and lookups from round 1 work for
+  any of these answers.
+
 ---
 
 ### S02-3 Check the starter catalog against TPWD's guidelines, with reference links
@@ -941,7 +999,7 @@ edit it, so that I enter it the way TPWD expects.
 
 ### S02-5 Schema v2: migration, entry change history, plan documents and new columns
 
-Status: Todo
+Status: Ready for QA
 Traces: LOG-9 (records who changed what, and when), USR-6, PLN-3 (attachments stored with each plan version), PLN-7 (data for edit drafts), PLN-1 and CAD-1 (property fields), CAD-3 (ecoregion key), PLN-2 (preparer), CAD-2 and SCH-7 (report fields), SCH-6 and SCH-8 (reminder table), NFR-4
 
 Plumbing story. All of the sprint's schema changes go in one migration, so the
@@ -1130,6 +1188,108 @@ to S03-5, Q46).
   `plan_documents.dart`, plus `core/data/repositories/change_recorder.dart`
   (shared by repositories), `reminder_repository.dart` and
   `plan_document_repository.dart`. Tests in `test/core/data/`.
+
+**Handoff (developer, 2026-11-29)**
+
+- Migrations: `app/build.yaml` lists `databases: {app_database:
+  lib/core/data/database.dart}`. I ran `dart run drift_dev make-migrations`
+  before changing any table (v1 dump) and again after (v2 dump, helpers,
+  scaffold). Committed outputs:
+  - `app/drift_schemas/app_database/drift_schema_v1.json` and `_v2.json`;
+  - `app/lib/core/data/database.steps.dart`;
+  - `app/test/drift/app_database/generated/` and `migration_test.dart`.
+    I filled in that scaffold's data-integrity template for AC2. Rerunning
+    the command keeps it.
+- `app/lib/core/data/database.dart`: `schemaVersion` 2, and `onUpgrade` is
+  `stepByStep(from1To2: ...)`. In order, it:
+  1. creates `plan_documents`, `changes` and `reminders` and their indexes;
+  2. copies each version's `source_document_id` into a `plan_documents` row
+     at position 1, with the version's raw `created_*`, `updated_*` and
+     `deleted_at` text and a new UUID v4 id;
+  3. rebuilds `properties` and `plan_versions` with `m.alterTable`, so the
+     new table CHECKs apply and `source_document_id` is dropped.
+  - Foreign keys are still off during the upgrade. `beforeOpen` now runs
+    `PRAGMA foreign_key_check` after an upgrade and throws if anything
+    broke, before it turns foreign keys on.
+- Schema notes:
+  - `plan_versions.based_on_version_id` is a real self-referencing foreign
+    key (drift declared it fine).
+  - `changes`: drift's `Table` already has `tableName`, so the Dart names
+    are `changedTable` and `changedRowId`, mapped to `table_name` and
+    `row_id`, and the data class is `ChangeRecord`.
+  - `reminders` CHECKs: a practice key or a title; non-empty weekdays for
+    weekly; `day_of_month` set exactly when monthly. `rule_kind`,
+    `day_of_month` and `time_of_day` have column CHECKs.
+- Domain: `core/domain/report_requirement.dart` (`ReportRequirement`, stored
+  by name) and `core/domain/reminder_rule.dart` (`ReminderRuleKind`,
+  `lastMinuteOfDay`). `MonthDay` (from S02-1) is the report due date.
+- Repositories:
+  - `change_recorder.dart`: `changeValue` (JSON text as in the notes),
+    `changedFields`, and `ChangeRecorder`, which only inserts. It has one
+    read, `changesFor`.
+  - `LogEntryRepository`:
+    - `update(id, EntryFields)` and `softDelete(id)` write their `changes`
+      rows in the same transaction. `softDelete` of a deleted or missing
+      entry writes nothing.
+    - New `getEntry` and `watchEntry`, which return null once deleted.
+    - `update` throws `ArgumentError` for another property and `StateError`
+      for a missing or deleted entry.
+  - `PlanDocumentRepository`:
+    - reads: `documentsFor`, `watchDocumentsFor` and `linksFor`;
+    - writes: `link` (several ids, appended), `unlink`, `unlinkAll`, `move`;
+    - `releaseIfUnlinked`, where only links that aren't deleted, from
+      versions that aren't deleted, keep a document.
+    - `link` also refuses a missing document, another property's document,
+      and one already linked to the version.
+  - `ReminderRepository`: `add`, `update` and `softDelete`, plus
+    `watchForProperty(propertyId, ownerId)`.
+    - Besides AC9's cases, `ReminderFields.check()` also refuses: a repeated
+      weekday, a day of the month on a weekly reminder, weekdays on a
+      monthly one, and a blank title.
+    - Weekdays are stored sorted.
+    - `update` keeps the owner when `ownerId` is null.
+  - `PropertyFields` has the new property fields (`reportDue` is a
+    `MonthDay`) and a `copyWith`. The property form and the wizard's
+    property step now start from the saved property, so saving never clears
+    fields they don't show.
+  - Providers: `planDocumentRepositoryProvider`,
+    `reminderRepositoryProvider`, and `planDocumentsProvider(versionId)` in
+    `watch_providers.dart`.
+- AC12, the move to `plan_documents`:
+  - `PlanImportService` takes a `planDocuments` repository.
+  - `attachDocument` unlinks the draft's earlier files, links the new one at
+    position 1, and deletes the copies of the files it released.
+  - `discardDraft` soft-deletes the draft and its practices, unlinks its
+    files and releases them, then deletes their copies.
+  - The wizard shows the draft's first file.
+  - The Sprint 1 tests that read `draft.sourceDocumentId` now read the same
+    value through `planDocumentIdOf(...)` (new helpers in `TestApp` and
+    `TestData`; `TestApp`'s still requires the draft to exist). Their
+    assertions are otherwise unchanged:
+    - `plan_import_service_test.dart` and `plan_import_service_qa_test.dart`;
+    - `import_wizard_test.dart` and `import_wizard_qa_test.dart`.
+- Sprint 1 tests changed for the new schema (S01-6 AC1 is replaced by this
+  story's AC1):
+  - `database_test.dart`'s AC1 test now expects version 2 and 10 tables.
+  - `database_qa_test.dart`: the column lists and foreign keys are version
+    2's, and the missing-parent probes use `based_on_version_id` instead of
+    `source_document_id`.
+- Tests (33):
+  - `app/test/drift/app_database/migration_test.dart` (3, AC2): an empty
+    v1 database migrates; AC2's data comes through intact (checked
+    field by field against the v2 schema, with the schema verifier); and
+    the migrated file opens with foreign keys on and passes
+    `foreign_key_check`.
+  - `app/test/core/data/schema_v2_test.dart` (11: AC1, AC3, AC4, defaults,
+    `copyWith`).
+  - `entry_history_test.dart` (7: AC5–AC8, AC10, the refusals). AC10's test
+    also scans `lib/` for any update or delete of `changes`.
+  - `reminder_repository_test.dart` (4, AC9).
+  - `plan_document_repository_test.dart` (8, AC11).
+- Verify (from `app/`):
+  - `dart run build_runner build` leaves `database.g.dart` unchanged.
+  - `dart run drift_dev make-migrations` writes nothing new.
+  - Then `flutter test test/drift test/core/data`.
 
 ---
 

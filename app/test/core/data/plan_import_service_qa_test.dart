@@ -47,6 +47,7 @@ void main() {
       plans: data.plans,
       properties: data.properties,
       documents: data.documents,
+      planDocuments: data.planDocuments,
       store: store,
     );
     property = await data.properties.create(
@@ -192,7 +193,7 @@ void main() {
       expect(fresh.activities, isEmpty);
       expect(fresh.targetSpecies, isEmpty);
       expect(fresh.preparer, isNull);
-      expect(fresh.sourceDocumentId, isNull);
+      expect(await data.planDocumentIdOf(fresh.id), isNull);
       expect(await data.plans.getPractices(fresh.id), isEmpty);
     });
 
