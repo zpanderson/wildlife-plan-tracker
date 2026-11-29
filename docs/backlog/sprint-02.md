@@ -56,20 +56,20 @@ Home's schedule sections show what is due. Everything still works offline on
 one phone, with no Google services. Only opening a "Learn more" link needs a
 connection, and the app says so when there is none.
 
-**Proposed move to Sprint 3.** With the feedback stories the sprint has 23
-stories, well over about 18. I propose moving S02-19 to S02-23 to Sprint 3
-(section 3):
+**Moved to Sprint 3.** With the feedback stories the sprint had 23 stories. The
+owner agreed on 2026-11-29 (Q46) to move five of them to Sprint 3, where they
+are renumbered (`docs/backlog/sprint-03.md`):
 
-- S02-19, the annual report fields and Property details screen;
-- S02-20 to S02-23, the four reminder stories (SCH-4 to SCH-8).
+- S02-19, the annual report fields and Property details screen, is now S03-1;
+- S02-20 to S02-23, the four reminder stories (SCH-4 to SCH-8), are now S03-2
+  to S03-5.
 
-They form one block. Nothing in S02-1 to S02-18 depends on them, and the agenda
-and Home's schedule sections (S02-17, S02-18) already show what is due without
-notifications. Plan editing (S02-12, S02-13) stays, as the owner asked. The five
-stories stay in full in this file until the main session decides (Q46).
-Until then the developer builds S02-1 to S02-18 and doesn't start S02-19 to
-S02-23. Their schema (the `reminders` table and the report columns) stays in
-S02-5's migration either way, so the database moves to version 2 only once.
+Sprint 2 has the 18 stories S02-1 to S02-18. Nothing in them depends on the
+moved stories, and the agenda and Home's schedule sections (S02-17, S02-18)
+show what is due without notifications. Plan editing (S02-12, S02-13) stays, as
+the owner asked. The moved stories' schema (the `reminders` table, its
+`ReminderRepository` and the report columns) stays in S02-5's migration, so the
+database moves to version 2 only once. No Sprint 2 screen uses it yet.
 
 ### Shared labels and formats
 
@@ -82,8 +82,6 @@ and QA check them as written.
 | Date and time | `<date> at <time>`, e.g. "Mar 14, 2026 at 3:42 PM", in local time |
 | Month and day | `DateFormat('MMM d', 'en_US')`: "Mar 31", "Feb 29" |
 | Month and year | `DateFormat('MMMM y', 'en_US')`: "December 2026". Month name alone: "December". |
-| Weekdays | ISO numbers 1 (Monday) to 7 (Sunday). Full names "Monday" … "Sunday"; chip labels "Mon" … "Sun". |
-| Ordinal day | "1st", "2nd", "3rd", "4th" … "11th", "12th", "13th" … "21st", "22nd", "23rd" … "28th" |
 | Lists | "A", "A and B", "A, B and C" (no Oxford comma). Capped lists show at most 3 names: "A, B, C and 2 more". |
 | Practice years (PLN-6) | "Only in 2027", "Only in 2027 and 2029", "Only in 2025, 2026 and 2028" (years ascending) |
 | Who (USR-6) | "You" when the id is this install's `currentUserId`, otherwise "Another user" (Q29) |
@@ -91,14 +89,16 @@ and QA check them as written.
 | Ecoregion | TPWD's name as written in `ecoregions.json` (S02-2). Not chosen: "Not set". |
 | Minimum acreage | `<n> acres` with the number format, e.g. "14 acres". In a warning: "14-acre minimum", "12.5-acre minimum". |
 | Preparer, when "I prepared this plan myself" is ticked (S02-9) | One owner: "Jane Doe (landowner)". Several: "Jane Doe and John Doe (landowners)", capped as in Lists ("A, B, C and 1 more (landowners)"). No owners: "The landowner". |
-| Plan document | One file: its name, e.g. "Plan 2024.PDF". Page photos: "1 page photo", "3 page photos"; each page "Page 1", "Page 2" … Nothing: "No document attached". |
+| Plan document (the summary on Review and the Plan screen) | Exactly one file, a document: its name, e.g. "Plan 2024.PDF". Otherwise the counts, documents first: "2 documents", "1 page photo", "3 page photos", "1 document and 3 page photos", "2 documents and 1 page photo". Nothing: "No document attached". |
+| Attached file (a row on step 1 and in the "Plan files" sheet) | Title: the file name, e.g. "Plan 2024.PDF", "IMG_0001.HEIC". Subtitle: "Document · 2.4 MB" or "Page photo · 2.1 MB" (size as in S01-8's notes). |
 | File type names (S02-10) | "PDF", "Word", "OpenDocument text", "RTF", "text", "JPEG", "PNG", "HEIC", "TIFF" |
 | Warning under a field (S02-7, S02-8) | `Icons.warning_amber` and the text, in the caution style of S01-10's `NoticeBanner`, never the error color. A warning never blocks saving. |
-| Annual report due date | "Apr 30 each year". Not set: "Unknown, check with your appraisal district". |
-| Report required | "Yes", "No", or "Unknown, check with your appraisal district" |
 | Months left (LOG-7) | "3 months", "2 months", "1 month" |
 | Agenda tags | "Opens this month", "Closes this month", "This month only" |
 | Chips added this sprint | "Overdue", "Retired" |
+
+The rows for weekdays, ordinal days, the annual report due date and "Report
+required" moved to `sprint-03.md` with the stories that use them.
 
 ## 2. Stories
 
@@ -602,8 +602,8 @@ edit it, so that I enter it the way TPWD expects.
   implementation, an HTTP `HEAD` to the URL's origin with a 5-second timeout.
   It needs no package (Q43).
 - Providers for both, so tests can fake them. A shared
-  `openLink(context, ref, url)` shows the AC4 and AC5 snackbars. S02-19 reuses
-  it for district websites.
+  `openLink(context, ref, url)` shows the AC4 and AC5 snackbars. Sprint 3's
+  S03-1 reuses it for district websites.
 - The editor looks up the practice by `catalogKey` in `catalogProvider`. While
   the catalog is loading or has failed, the section is hidden.
 - The network check sends one request, only when a link is tapped, and only to
@@ -614,11 +614,12 @@ edit it, so that I enter it the way TPWD expects.
 ### S02-5 Schema v2: migration, entry change history, plan documents and new columns
 
 Status: Todo
-Traces: LOG-9 (records who changed what, and when), USR-6, PLN-3 (documents stored with each plan version), PLN-7 (data for edit drafts), PLN-1 and CAD-1 (property fields), CAD-3 (ecoregion key), PLN-2 (preparer), CAD-2 and SCH-7 (report fields), SCH-6 and SCH-8 (reminder table), NFR-4
+Traces: LOG-9 (records who changed what, and when), USR-6, PLN-3 (attachments stored with each plan version), PLN-7 (data for edit drafts), PLN-1 and CAD-1 (property fields), CAD-3 (ecoregion key), PLN-2 (preparer), CAD-2 and SCH-7 (report fields), SCH-6 and SCH-8 (reminder table), NFR-4
 
 Plumbing story. All of the sprint's schema changes go in one migration, so the
 database moves from version 1 to 2 once. The `reminders` table and the report
-columns stay here even if S02-19 to S02-23 move to Sprint 3 (Q46).
+columns stay here, although the stories that use them moved to Sprint 3 (S03-1
+to S03-5, Q46).
 
 **Acceptance criteria**
 
@@ -640,7 +641,7 @@ columns stay here even if S02-19 to S02-23 move to Sprint 3 (Q46).
    - the `currentUserId` setting;
    when version 2 code opens it, then:
    - every row and value is unchanged, except that each version's
-     `source_document_id` is now a `plan_documents` row with `page_number` 1;
+     `source_document_id` is now a `plan_documents` row with `position` 1;
      that row copies the version's `created_*`, `updated_*` and `deleted_at`
      values;
    - the new columns are null, except `report_required` (`unknown`) and
@@ -653,7 +654,7 @@ columns stay here even if S02-19 to S02-23 move to Sprint 3 (Q46).
    (2, 29) and (12, 31) pass. (2, 30), (4, 31), (13, 1) and (1, 0) fail.
    `county_fips` `48299` passes, and `48A01`, `4829` and `47001` fail. A plan
    version with `prepared_by_owner` true and a `preparer` text fails, and a
-   `plan_documents` row with `page_number` 0 fails. [unit]
+   `plan_documents` row with `position` 0 fails. [unit]
 4. Given a property, when it is updated with county "Llano County", fips
    "48299", a website, phone and address, ecoregion "<name>" with its key,
    `ReportRequirement.required` and a due date of 4/30, then every value reads
@@ -700,10 +701,13 @@ columns stay here even if S02-19 to S02-23 move to Sprint 3 (Q46).
     updates an entry twice and finds 2 rows per changed field. [unit]
 11. Given `PlanDocumentRepository`, then:
     - `documentsFor(versionId)` and `watchDocumentsFor(versionId)` return the
-      linked documents ordered by `page_number`, leaving out deleted links and
+      linked files ordered by `position`, leaving out deleted links and
       documents;
-    - `link`, `unlink` and `move` keep page numbers 1 to n with no gaps, in one
-      transaction;
+    - one version can link documents and page photos together: a PDF, a JPEG
+      and a DOCX linked in that order come back in that order, and `move`
+      puts the DOCX first;
+    - `link` (one file or several, appended after the last), `unlink` and
+      `move` keep positions 1 to n with no gaps, in one transaction;
     - two versions can link the same document;
     - `releaseIfUnlinked(documentId)` soft-deletes a document that no version or
       draft links any more and returns its local path, so the caller can delete
@@ -749,16 +753,19 @@ columns stay here even if S02-19 to S02-23 move to Sprint 3 (Q46).
     - `prepared_by_owner`: BOOLEAN NOT NULL DEFAULT false, with a CHECK that
       `preparer` is null when it is true (S02-9);
     - `source_document_id` is dropped.
-  - `plan_documents` (the files of a plan version, S02-10 and S02-11):
+  - `plan_documents` (the attached files of a plan version, S02-10 and S02-11):
     - the common columns plus `plan_version_id` (FK to `plan_versions`),
       `document_id` (FK to `documents`), both TEXT NOT NULL, and
-      `page_number` INTEGER NOT NULL CHECK ≥ 1;
-    - index on (`plan_version_id`, `page_number`);
-    - no UNIQUE on `page_number`, because reordering rewrites the numbers in one
+      `position` INTEGER NOT NULL CHECK ≥ 1: the file's place in the version's
+      one ordered list. It is a position, not a page number, because a PDF in
+      the list has many pages;
+    - index on (`plan_version_id`, `position`);
+    - no UNIQUE on `position`, because reordering rewrites the numbers in one
       transaction. The repository keeps them 1 to n.
-    A version links one document, or one or more page photos, and several
-    versions can link the same document (S02-12). A document's file is deleted
-    only when no version or draft links it any more.
+    A version links any number of files, documents and page photos mixed in
+    one order (Q41), within S02-10 AC5's limits. Several versions can link the
+    same document (S02-12). A document's file is deleted only when no version
+    or draft links it any more.
   - `changes`: the common columns plus `table_name`, `row_id` and `field`
     (snake_case column name), all TEXT NOT NULL, and `old_value` and
     `new_value` TEXT, nullable. `created_at` and `created_by` are the when and
@@ -784,7 +791,7 @@ columns stay here even if S02-19 to S02-23 move to Sprint 3 (Q46).
 - Sprint 1 code that read or wrote `source_document_id` (the import service,
   the attach step, the wizard's "View plan document", Review and
   `discardDraft`) moves to `PlanDocumentRepository` in this story, with one
-  document on page 1 and the same behaviour (AC12).
+  document at position 1 and the same behaviour (AC12).
 - `ReportRequirement { unknown, required, notRequired }` goes in
   `core/domain/report_requirement.dart`. Persist it by name.
 - `LogEntryRepository.update(id, EntryFields)` reuses `EntryFields`. It throws
@@ -893,7 +900,7 @@ Both
   also replaces the district. An ecoregion is matched only by its exact name
   (Q48).
 - The minimum acreage helper and warning under "Wildlife acres" are S02-8. The
-  annual report fields and the Property details screen are S02-19.
+  annual report fields and the Property details screen are Sprint 3's S03-1.
 
 ---
 
@@ -1173,13 +1180,17 @@ don't type my own name as the preparer.
 
 ---
 
-### S02-10 More document types for the plan: Word, OpenDocument, RTF and text
+### S02-10 Plan documents: more types, and several files in one list
 
 Status: Todo
-Traces: IMP-1 and PLN-3 (attach and open the plan; the requirements say PDF or DOCX, and the owner extended the list on 2026-11-29, Q40 and Q47), PLN-4, NFR-2
+Traces: IMP-1 (documents: PDF, DOC, DOCX, ODT, RTF and TXT, in one list; 50 MB per file, and 100 files or 300 MB per plan version; each opens in another app), PLN-3, PLN-4, NFR-2; the owner's decisions of 2026-11-29 (Q40 to Q42)
 
-As a landowner whose plan isn't a PDF, I want to attach it as it is, so that I
-don't have to convert it first.
+As a landowner whose plan isn't a single PDF, I want to attach its files as they
+are, so that I don't have to convert or combine them first.
+
+A plan version's attached files are one ordered list. This story attaches
+documents to it, several at a time if needed. S02-11 adds page photos to the
+same list and lets the list be reordered (Q41).
 
 **Acceptance criteria**
 
@@ -1203,144 +1214,209 @@ don't have to convert it first.
    "Plan.pages", "Plan.xlsx", "Plan.zip", "Plan.gif", "Plan", "Plan." and
    ".pdf" give null. Images are attached as page photos (S02-11). [unit]
 2. Given step 1 with nothing attached, then it says "Attach your plan so you can
-   open it while you enter it: a PDF, Word, OpenDocument, RTF or text file. You
-   can also enter your plan without it." It has the buttons "Choose a document"
-   (it was "Choose PDF or DOCX", S01-8 AC7) and "Continue without a document".
-   The picker is asked for the six document extensions. [widget]
-3. Given the picker returns `Plan.DOC`, `Plan.odt`, `Plan.rtf` or `Plan.TXT`,
-   then:
-   - it is attached as in S01-8 AC7, copied to `<documentId>.<extension in
-     lowercase>`, with the MIME type from AC1;
-   - the step shows the file name, its size, and the buttons "Open", "Replace"
-     and "Remove". [widget]
-4. Given the picker returns a file AC1 doesn't know, then a snackbar says "This
-   file type can't be attached. Choose a PDF, Word (DOC or DOCX), OpenDocument
-   (ODT), RTF or text (TXT) file.", and nothing is stored. (This replaces S01-8
+   open it while you enter it: one or more PDF, Word, OpenDocument, RTF or text
+   files. You can also enter your plan without it." It has the buttons "Choose
+   documents" (it was "Choose PDF or DOCX", S01-8 AC7) and "Continue without a
+   document". The picker is asked for the six document extensions and allows
+   several files. [widget]
+3. Given the picker returns `Plan.DOC`, `Plan.odt`, `Plan.rtf` and `Plan.TXT`
+   in one pick, then:
+   - each is attached as in S01-8 AC7: copied to `<documentId>.<extension in
+     lowercase>`, with its own `planSource` document row and the MIME type from
+     AC1;
+   - they are added to the end of the list, in the picker's order;
+   - the step shows one row per file, as in the shared labels: the file name,
+     the subtitle "Document · <size>", and a menu button with the tooltip "File
+     options";
+   - tapping a row opens that one file (S01-8 AC12);
+   - the button "Add documents" shows, and what it picks goes after the last
+     file.
+   (This replaces S01-8 AC7's "Open" and "Replace" buttons.) [widget]
+4. Given a pick that includes a file AC1 doesn't know, or an image (page photos
+   come in S02-11), then a snackbar names the first such file: "Plan.pages
+   can't be attached. Choose PDF, Word (DOC or DOCX), OpenDocument (ODT), RTF or
+   text (TXT) files." Nothing from that pick is stored. (This replaces S01-8
    AC9's message.) [widget]
-5. Given a file larger than 50 MB (50,000,001 bytes), then a snackbar says
-   "Plan.pdf is larger than 50 MB, so it can't be attached." and nothing is
-   stored. 50,000,000 bytes is accepted. If the picker doesn't give the size,
-   the copy is checked and deleted when it is too large. [widget]
-6. Given a document is attached, when "Remove" is tapped, then a dialog "Remove
-   the attached document?" says "It will be deleted from this phone. Nothing
-   else in the plan changes." with "Cancel" and "Remove". Remove:
-   - soft-deletes the link and the document row, and deletes the copy;
-   - leaves the draft with no document;
-   - shows step 1's empty state. [widget]
-7. Given `DocumentOpener` reports that no app can open the file, then the
-   snackbar says "No app on this phone can open <type name> files. Install one
-   from the Play Store and try again.", e.g. "RTF files". (This replaces S01-8
-   AC12's "No app on this phone can open this file.") [widget, with a fake
-   opener]
+5. Given a pick, then these limits are checked before anything is copied. They
+   count every file already attached to the plan version, documents and page
+   photos alike (Q42):
+   - a file larger than 50 MB (50,000,001 bytes) gives "Plan.pdf is larger than
+     50 MB, so it can't be attached." 50,000,000 bytes is accepted;
+   - more than 100 files in all gives "A plan can have up to 100 attached
+     files, counting documents and page photos together.";
+   - more than 300 MB in all gives "These files would take the plan's
+     attachments past 300 MB. Remove some files or attach smaller ones."
+   When any check fails, nothing from that pick is attached. Exactly 100 files
+   and exactly 300,000,000 bytes are accepted. If the picker doesn't give a
+   size, each copy is checked, and the pick's copies are deleted when a limit
+   is passed. [unit for `checkAttachmentLimits`, widget for the messages]
+6. Given a row's "File options" menu, then it has "Replace" and "Remove" (S02-11
+   adds the moves):
+   - "Replace" opens the document picker for one file. The new file takes that
+     row's place in the list, and the old one is removed as below. (This moves
+     S01-8 AC10's "Replace" into the menu.)
+   - "Remove" opens a dialog "Remove Plan.odt?" that says "It will be removed
+     from the plan. Nothing else in the plan changes." with "Cancel" and
+     "Remove". Remove unlinks the file, and `releaseIfUnlinked` (S02-5)
+     soft-deletes its document row and deletes its copy after the commit. The
+     other files keep their order.
+   - Removing the last file shows step 1's empty state. [widget]
+7. Given `DocumentOpener` reports that no app can open a file, then the snackbar
+   says "No app on this phone can open <type name> files. Install one from the
+   Play Store and try again.", e.g. "RTF files". Only the tapped file is opened,
+   never the whole list. (This replaces S01-8 AC12's "No app on this phone can
+   open this file.") [widget, with a fake opener]
 8. Given the wizard's "Discard import" (S01-8 AC6), then the dialog "Discard this
    plan import?" says:
-   - with a document attached: "The attached document and the plan entered in
-     the wizard will be deleted. Property details, such as county and acres,
-     stay on the property.";
+   - with one file attached: "The attached file and the plan entered in the
+     wizard will be deleted. Property details, such as county and acres, stay
+     on the property.";
+   - with several, e.g. 4: "The 4 attached files and the plan entered in the
+     wizard will be deleted. Property details, such as county and acres, stay
+     on the property.";
    - with nothing attached: "The plan entered in the wizard will be deleted.
      Property details, such as county and acres, stay on the property."
-   What Discard deletes is unchanged. (This replaces S01-8 AC6's text, as the
-   Sprint 1 handoff and QA observation 15 suggested.) [widget]
-9. Given a phone, when a real DOC, DOCX, ODT, RTF and TXT file are each attached
-   and opened, then record for each whether it opened, in which app, or whether
-   it showed the AC7 message. [manual, Needs device]
+   Discard deletes every attached file's link, document row and copy. What else
+   Discard deletes is unchanged. (This replaces S01-8 AC6's text, as the Sprint
+   1 handoff and QA observation 15 suggested.) [widget]
+9. Given two or more files are attached, when the AppBar action "View plan
+   document" is tapped on steps 2–5, then a bottom sheet "Plan files" lists
+   them in their order, with the rows as on step 1, and tapping one opens that
+   one file. With exactly one file, the action opens it directly, as before
+   (S01-8 AC12). Review's "Plan document" (S01-9 AC13) shows the shared label:
+   "Plan.DOC" when it is the only file, and "4 documents" for AC3's pick.
+   [widget, with a fake opener]
+10. Given a phone, when a real DOC, DOCX, ODT, RTF and TXT file are attached in
+    one pick and each is opened from its row, then record for each whether it
+    opened, in which app, or whether it showed the AC7 message. [manual, Needs
+    device]
 
 **Notes for the developer**
 
-- `core/domain/plan_document.dart`: replace `planDocumentExtensions` and
-  `planDocumentMimeTypes` with the AC1 table (`PlanFileType`: extensions, kind,
-  MIME type and type name). `PlanFilePicker` takes the extensions to offer.
+- `core/domain/plan_document.dart`:
+  - replace `planDocumentExtensions` and `planDocumentMimeTypes` with the AC1
+    table (`PlanFileType`: extensions, kind, MIME type and type name);
+  - add `checkAttachmentLimits(attachedSizes:, pickedSizes:)`, which returns the
+    AC5 message or null, with each limit as a named constant;
+  - add `planDocumentLabel` for the shared "Plan document" label.
+- `PlanFilePicker` takes the extensions to offer and whether several files may
+  be picked. Use the installed `file_picker`'s multiple-selection option, and
+  check its API.
+- Attaching a pick, replacing and removing each run in one transaction (S02-11
+  AC11 lists them all). Copies are deleted after the commit, as in Sprint 1.
 - In the edit wizard (S02-13), Replace and Remove change only the draft's links
   (S02-12). The saved version's document is deleted only when no version links
   it any more (S02-5).
-- The discard text for page photos is S02-11's.
 
 ---
 
-### S02-11 Photos or scans of a paper plan's pages
+### S02-11 Photos or scans of a plan's pages, in one list with its documents
 
 Status: Todo
-Traces: IMP-1 and PLN-3 (attach and open the plan; extended by the owner on 2026-11-29, Q40 to Q42 and Q47), PLN-4, NFR-2
+Traces: IMP-1 (photos or scans of the pages: JPG, PNG, HEIC and TIFF, mixed with documents in one list in page order that can be reordered), PLN-3, PLN-4, NFR-2; the owner's decisions of 2026-11-29 (Q40 to Q42)
 
-As a landowner with a paper plan, I want to attach a photo of each page in
-order, so that I can read it while I enter it and keep it with the plan.
+As a landowner with a paper plan, or a plan with a handwritten amendment, I want
+to attach photos of the pages alongside any documents, in order, so that I can
+read the whole plan while I enter it and keep it with the plan.
 
-A plan version has either one document (S02-10) or one or more page photos, not
-a mix (Q41).
+A plan version's files are one ordered list that can mix documents (S02-10) and
+page photos (Q41, answered by the owner on 2026-11-29). A typical case is the
+plan's PDF followed by photos of a handwritten amendment. Reordering and
+removing work across the whole list, whatever each file's kind, and each file
+opens on its own in another app.
 
 **Acceptance criteria**
 
 1. Given step 1 with nothing attached, then it also has the button "Choose page
    photos", and its text reads "Attach your plan so you can open it while you
-   enter it: a PDF, Word, OpenDocument, RTF or text file, or photos or scans of
-   its pages (JPG, PNG, HEIC or TIFF). You can also enter your plan without
-   it." The photo picker allows several files and offers the image extensions
-   from S02-10 AC1. [widget]
-2. Given the picker returns `IMG_0001.HEIC` (2,100,000 bytes), `IMG_0002.jpg`
-   and `Scan 3.TIFF`, then:
-   - each is copied to `documents/<propertyId>/<documentId>.<extension>` and
-     gets a `planSource` document row with its MIME type and size;
-   - they are linked to the draft as pages 1 to 3, in the picker's order;
-   - the step shows "3 page photos" and rows "Page 1" … "Page 3", each with a
-     subtitle such as "IMG_0001.HEIC · 2.1 MB";
-   - tapping a row opens that page;
-   - the buttons "Add pages" and "Remove all" show. [widget]
-3. Given a page row, then its menu (tooltip "Page options") has "Move up" (not
-   on page 1), "Move down" (not on the last page) and "Remove page". Rows can
-   also be dragged by a handle. After "Move down" on page 1, the former page 2
-   is "Page 1". Page numbers are saved at once, 1 to n with no gaps. [widget]
-4. Given "Remove page" on page 2 of 3, then a dialog "Remove page 2?" has
-   "Cancel" and "Remove". Remove deletes that page's link, row and copy, and
-   renumbers the rest. "Remove all" asks "Remove all 3 page photos?" and, on
-   Remove, deletes them all. Removing the last page shows step 1's empty state.
-   [widget]
-5. Given "Add pages", then the picked images are added after the last page.
-   [widget]
-6. Given a pick, then these limits are checked before anything is copied:
+   enter it: documents (PDF, Word, OpenDocument, RTF or text), photos or scans
+   of its pages (JPG, PNG, HEIC or TIFF), or both. You can also enter your plan
+   without it." The photo picker allows several files and offers the image
+   extensions from S02-10 AC1. [widget]
+2. Given `Plan 2024.PDF` (2,400,000 bytes) is attached, when "Add page photos"
+   picks `IMG_0001.HEIC` (2,100,000 bytes), `IMG_0002.jpg` and `Scan 3.TIFF`,
+   then:
+   - each photo is copied to `documents/<propertyId>/<documentId>.<extension>`
+     and gets a `planSource` document row with its MIME type and size;
+   - they are linked after the PDF, at positions 2 to 4, in the picker's order;
+   - the step shows four rows in that order: "Plan 2024.PDF" with "Document ·
+     2.4 MB", then "IMG_0001.HEIC" with "Page photo · 2.1 MB", then
+     "IMG_0002.jpg" and "Scan 3.TIFF", each with "Page photo · <size>";
+   - tapping a photo's row opens that one photo;
+   - the buttons "Add documents", "Add page photos" and "Remove all" show.
+     "Remove all" shows whenever two or more files are attached. [widget]
+3. Given a row's "File options" menu (S02-10 AC6), then it also has "Move up"
+   (not on the first row) and "Move down" (not on the last row), and rows can be
+   dragged by a handle. Moves work across the whole list, whatever each file's
+   kind: after "Move up" on `IMG_0001.HEIC` in AC2's list, it is first and the
+   PDF second. Positions are saved at once, 1 to n with no gaps. With one file,
+   the menu has no moves. A photo's "Replace" opens the photo picker for one
+   file. [widget]
+4. Given "Remove all", then a dialog "Remove all 4 files?" says "They will be
+   removed from the plan. Nothing else in the plan changes." with "Cancel" and
+   "Remove". Remove removes every file, documents and photos, as S02-10 AC6
+   removes one, and step 1's empty state shows. Given "Remove" on one of AC2's
+   four files (S02-10 AC6), then the other three keep their order, at positions
+   1 to 3. [widget]
+5. Given "Add documents" or "Add page photos", then the picked files go after the
+   last file, whatever its kind: "Add documents" picking `Amendment.docx` after
+   AC2's four puts it fifth. [widget]
+6. Given a pick, then S02-10 AC5's limits count documents and page photos
+   together:
+   - with a PDF and 99 photos attached, a pick of 1 photo is accepted (100
+     files), and a pick of 2 gives "A plan can have up to 100 attached files,
+     counting documents and page photos together." and attaches neither;
+   - with a 40,000,000-byte PDF and photos totalling 259,000,000 bytes
+     attached, a 1,000,000-byte photo is accepted (exactly 300,000,000 bytes),
+     and a 1,000,001-byte photo gives the 300 MB message;
    - a photo over 50 MB gives "<file name> is larger than 50 MB, so it can't be
-     attached.";
-   - more than 100 pages in all gives "A plan can have up to 100 page photos.";
-   - more than 300 MB in all gives "These photos would take the plan's files
-     past 300 MB. Remove some pages or attach smaller photos."
-   When any check fails, nothing from that pick is attached. Exactly 100 pages
-   and exactly 300,000,000 bytes are accepted (Q42). [widget]
-7. Given the photo picker returns a file that isn't an image, or the document
-   picker returns more than one file, then a snackbar says "Attach one document,
-   or photos of the pages. A document can't be combined with other files." and
-   nothing is stored. S02-10 AC4's message now ends "…RTF or text (TXT) file, or
-   photos of the pages (JPG, PNG, HEIC or TIFF)." [widget]
-8. Given pages are attached, when "View plan document" is tapped on steps 2–5,
-   then a bottom sheet "Plan pages" lists "Page 1" … in order, and tapping one
-   opens it with its MIME type. With no app for it, S02-10 AC7's message names
-   the type, e.g. "HEIC files". With one document, the action opens it directly,
-   as before. [widget, with a fake opener]
-9. Given pages are attached, then Review's "Plan document" (S01-9 AC13) shows
-   "3 page photos", or "1 page photo" for one. [widget]
-10. Given "Discard import" with pages attached, then the dialog says "The
-    attached page photos and the plan entered in the wizard will be deleted.
-    Property details, such as county and acres, stay on the property." Discard
-    deletes every page's link, row and copy. [widget]
-11. Given `PlanImportService`, then attaching, adding, moving, removing one page
-    and removing all pages each run in one transaction. If a copy fails, the
-    copies made by that pick are deleted and nothing is linked. In an edit draft,
-    a removed page is only unlinked while another version still links it
-    (S02-12). [unit]
-12. Given step 1 with 3 pages, then it passes `androidTapTargetGuideline` and
-    `textContrastGuideline` in both themes. [widget]
-13. Given a phone, when 3 pages are photographed with the camera app, attached
-    with "Choose page photos", reordered and each opened, and the app is
-    force-stopped and reopened, then the pages are still there in the new order.
-    [manual, Needs device]
+     attached."
+   [unit for `checkAttachmentLimits`, widget for one message]
+7. Given either picker, then every file it returns that S02-10 AC1 knows is
+   attached as its kind. A document picked through "Add page photos", or a
+   photo through "Add documents", is accepted, since one list can mix them
+   (Q41). A file AC1 doesn't know rejects the whole pick, and S02-10 AC4's
+   message now ends "…RTF or text (TXT) files, or photos of the pages (JPG, PNG,
+   HEIC or TIFF)." [widget]
+8. Given "View plan document" on steps 2–5 with AC2's four files, then the "Plan
+   files" sheet (S02-10 AC9) lists the document and the photos in their order,
+   with the same rows as step 1. Tapping one opens that one file with its MIME
+   type. With no app for it, S02-10 AC7's message names the type, e.g. "HEIC
+   files". With exactly one file, a document or a photo, the action opens it
+   directly. [widget, with a fake opener]
+9. Given Review's "Plan document" (S01-9 AC13), then it shows the shared label:
+   "1 document and 3 page photos" for AC2's files, "3 page photos" once the PDF
+   is removed, "1 page photo" for one photo, and "2 documents and 1 page photo"
+   for two documents and a photo. [widget]
+10. Given "Discard import" with AC2's four files, then the dialog says S02-10
+    AC8's "The 4 attached files and the plan entered in the wizard will be
+    deleted. …", and Discard deletes every file's link, document row and copy,
+    documents and photos alike. [widget]
+11. Given `PlanImportService`, then attaching a pick, adding, moving, replacing,
+    removing one file and removing all each run in one transaction, for
+    documents and photos alike. If a copy fails, the copies made by that pick
+    are deleted and nothing is linked. In an edit draft, a removed file is only
+    unlinked while another version still links it (S02-12). [unit]
+12. Given step 1 with a PDF and 3 page photos, then it passes
+    `androidTapTargetGuideline` and `textContrastGuideline` in both themes.
+    [widget]
+13. Given a phone, when a real PDF is attached, 3 pages are photographed with
+    the camera app and added with "Add page photos", one photo is moved above
+    the PDF, each file is opened, and the app is force-stopped and reopened,
+    then the four files are still there in the new order. [manual, Needs
+    device]
 
 **Notes for the developer**
 
-- Pages are `documents` rows linked through `plan_documents` with their page
-  numbers (S02-5). Files are kept as picked, with no resizing or conversion.
-  A multi-page TIFF is one page photo.
+- Page photos are `documents` rows linked through `plan_documents` with their
+  positions, like documents (S02-5). Files are kept as picked, with no resizing
+  or conversion. A multi-page TIFF is one page photo.
+- A file's kind comes from its extension (S02-10 AC1), not from the button that
+  picked it. The two buttons only choose which picker opens.
 - Use the installed `file_picker`'s multiple-selection option, and check its
   API. The picker may hand over a JPEG for a HEIC photo; store whatever
   arrives.
-- No thumbnails or in-app viewer this sprint: each page opens in another app.
+- No thumbnails or in-app viewer this sprint: each file opens in another app.
 - Keyword suggestions (IMP-5, Next) will need on-device text recognition
   (`google_mlkit_text_recognition`, approved for later sprints) to read page
   photos and scanned PDFs, and text extraction for the S02-10 document types.
@@ -1353,7 +1429,7 @@ Plan editing (a must for this sprint, owner 2026-11-29).
 ### S02-12 Saving plan edits in place or as a new version (data and rules)
 
 Status: Todo
-Traces: PLN-7, PLN-8, PLN-9, PLN-3 (each version keeps its own document), "Mid-year changes" rule (effective dates), NFR-4
+Traces: PLN-7, PLN-8, PLN-9, PLN-3 (each version keeps its own attachments), "Mid-year changes" rule (effective dates), NFR-4
 
 Plumbing story for S02-13. The rules are pure Dart; the repository work happens
 in transactions.
@@ -1362,13 +1438,14 @@ in transactions.
 
 Edit drafts
 
-1. Given an active v1 with two practices and a source document, when
-   `PlanRepository.startEdit(propertyId)` runs, then a draft exists with:
+1. Given an active v1 with two practices and two attached files, a PDF and then
+   a page photo, when `PlanRepository.startEdit(propertyId)` runs, then a draft
+   exists with:
    - version number 2, `based_on_version_id` = v1 and import step 1;
    - v1's start and end year, target species, preparer, `prepared_by_owner` and
      activities;
-   - new `plan_documents` links to the same documents as v1, in the same page
-     order (the documents and files aren't copied);
+   - new `plan_documents` links to the same two documents as v1, in the same
+     order (the document rows and files aren't copied);
    - a copy of each practice with a new row id, the **same `practiceKey`** and
      the same sort order.
    v1, its practices and its links are unchanged. A second call returns the
@@ -1394,16 +1471,17 @@ Saving in place
 
 5. Given `hasWorkLogged(v1)` is false and a draft where practice P1's
    description changed, P2 was deleted, P3 was added, the end year changed
-   from null to 2030 and the PDF was replaced with a DOCX, when
+   from null to 2030, the PDF was replaced with a DOCX and a page photo was
+   added after it, when
    `saveEdit(draftId)` runs, then in one transaction:
    - v1 has end year 2030;
    - P1 keeps its row id and key and has the new description;
    - P2's row is soft-deleted;
    - P3 is inserted into v1 with the draft's key for it;
    - sort orders follow the draft;
-   - v1's document links become the draft's (the DOCX). The PDF, which no
-     version or draft links any more, is soft-deleted, and its copy is deleted
-     after the commit;
+   - v1's links become the draft's, in the draft's order (the DOCX, then the
+     photo). The PDF, which no version or draft links any more, is
+     soft-deleted, and its copy is deleted after the commit;
    - v1 keeps version number 1 and status `active`;
    - the draft, its practice copies and its links are soft-deleted.
    The result reports `inPlace: true`. Any effective date or change note passed
@@ -1467,8 +1545,8 @@ Effects
     `hasWorkLogged(v1)` is true, then `saveEdit` needs an effective date and a
     note (AC9). It saves v2 linking the new document, while v1 still links the
     old one, which isn't deleted (PLN-3). Before `saveEdit`, attaching,
-    replacing or removing files in a draft never changes the base version's
-    links. [unit]
+    replacing, reordering or removing files in a draft never changes the base
+    version's links or their order. [unit]
 
 **Notes for the developer**
 
@@ -1492,11 +1570,11 @@ Effects
 ### S02-13 Plan screen and editing a saved plan
 
 Status: Todo
-Traces: PLN-7, PLN-12 (warning on the plan screen and while editing), PLN-3 (each version's document opens in the app), PLN-1 and PLN-2 (every field can be edited), PLN-8
+Traces: PLN-7, PLN-12 (warning on the plan screen and while editing), PLN-3 (each version's attachments open in another app), PLN-1 and PLN-2 (every field can be edited), PLN-8
 
 As a landowner, I want to see my plan as the app holds it and correct or amend
-any part of it, including its document, so that my targets stay right when the
-plan changes.
+any part of it, including its attached files, so that my targets stay right
+when the plan changes.
 
 **Acceptance criteria**
 
@@ -1505,8 +1583,11 @@ plan changes.
    shows:
    - "Version 1" and "In effect from Jan 1, 2026";
    - "Plan years", "Target species", "Prepared by" (S02-9's label) and "Plan
-     document": the file name with "Open" (using `DocumentOpener`), or "3 page
-     photos" with "View pages" (S02-11 AC8's sheet), or "No document attached";
+     document" with the shared label, e.g. "Plan 2024.PDF" or "1 document and
+     3 page photos". With one file, a button "Open" opens it (using
+     `DocumentOpener`). With two or more, "View files" opens the "Plan files"
+     sheet (S02-10 AC9, S02-11 AC8), where each file opens on its own. With
+     none, it reads "No document attached";
    - the coverage banner when the plan covers fewer than 4 activities (PLN-12);
    - then each activity with its practices, as on S01-9's review (description,
      target, window label, frequency label, location when set).
@@ -1525,7 +1606,8 @@ plan changes.
    Edit property instead, since they belong to the property (notes). One test
    per row:
    - Plan document: replace the PDF with a DOCX; attach one when there was none;
-     remove it; attach 3 page photos (S02-10, S02-11);
+     remove it; add 3 page photos after a PDF and move one above it; remove one
+     photo of several (S02-10, S02-11);
    - Property: county, with its district (S02-6), total and wildlife acres
      (S02-8), ecoregion;
    - Plan years: a new start year; "Ongoing plan" off with an end year;
@@ -1569,10 +1651,11 @@ plan changes.
 12. Given the edit wizard's overflow menu, when "Discard changes" is tapped, then
     a dialog "Discard your plan changes?" says "The saved plan stays as it is.
     Property details you changed, such as county and acres, are kept." When
-    files were attached during the edit, it adds "Files you attached while
-    editing will be deleted." It has "Cancel" and "Discard". Discard returns to
-    the Plan screen, which shows the saved plan, and "Open" still opens the
-    saved plan's document. [widget]
+    files were attached during the edit, it adds "The file you attached while
+    editing will be deleted." for one, or "The 3 files you attached while
+    editing will be deleted." for several. It has "Cancel" and "Discard".
+    Discard returns to the Plan screen, which shows the saved plan with its
+    files in their saved order, and each of them still opens. [widget]
 13. Given the edit wizard, when a practice that has logged entries is deleted,
     then the S01-9 AC9 dialog also says "Work already logged for it is kept."
     [widget]
@@ -1590,10 +1673,11 @@ plan changes.
   versioned. That is why AC12's dialog says they are kept.
 - Practices edited in the wizard keep their `practiceKey` (S01-9 AC9). That is
   what carries work across versions (PLN-8).
-- In edit mode, step 1's Replace, Remove, "Add pages" and page moves change
-  only the draft's links (S02-12 AC16).
+- In edit mode, step 1's "Replace", "Remove", "Remove all", "Add documents",
+  "Add page photos" and moves change only the draft's links (S02-12 AC16).
 - Re-importing a revised plan with a summary of what changed (IMP-7) is still
-  Next. This story only lets the document be replaced or added.
+  Next. This story only lets the attached files be replaced, added, reordered
+  or removed.
 - Version history (PLN-10) is Next. The Plan screen shows only the latest
   version.
 
@@ -1807,7 +1891,8 @@ Screens
 Status: Todo
 Traces: LOG-7 (follow-up to S01-5), SCH-1, SCH-3, Home ("this month's scheduled work", "overdue practices")
 
-Pure Dart in `core/domain/`. S02-18 and S02-21 use these.
+Pure Dart in `core/domain/`. S02-18 uses these, and so does Sprint 3's monthly
+plan notification (S03-3).
 
 **Acceptance criteria**
 
@@ -1919,7 +2004,7 @@ Agenda
    January 2027." Given no plan is in effect for a month, it says "No plan in
    effect for January 2027." [widget]
 6. Given `/schedule?propertyId=<B>&month=2027-01` (the monthly notification's
-   route, S02-21), then property B becomes the current property and the agenda
+   route, Sprint 3's S03-3), then property B becomes the current property and the agenda
    shows January 2027 and February 2027. An invalid `month` falls back to the
    current month. An unknown or deleted property opens Home. [widget]
 7. Given an entry is logged from the agenda, when the user returns to it, then
@@ -1972,578 +2057,41 @@ Home
 
 ---
 
-## 3. Stories proposed for Sprint 3
-
-These five are written in full and keep their Sprint 2 ids until the main
-session decides (Q46). If they move, the next sprint file renumbers them. Don't
-start them in Sprint 2 unless the main session says so.
-
-### S02-19 Annual report fields and Property details screen
-
-Status: Todo (proposed for Sprint 3)
-Traces: CAD-2, SCH-7 (the due date field, and its suggestion when the directory has one), PLN-1 and CAD-1 (showing the district)
-
-As a landowner, I want to record whether a report is required and when it is
-due, and see my appraisal district's details in one place, so that I know where
-and when to file.
-
-**Acceptance criteria**
-
-1. Given the property form, then a section "Annual report" has:
-   - "Report required", a `SegmentedButton` with "Unknown", "Yes" and "No"
-     (default "Unknown");
-   - "Due date", with a month dropdown (Jan–Dec), a day dropdown (1 to the
-     month's length, up to 29 for February) and a "Clear" button. It is hidden
-     when "No" is chosen.
-   [widget]
-2. Given "Due date", then a month without a day gives "Choose a day", and a day
-   without a month gives "Choose a month". Changing Mar 31 to April clears the
-   day and shows "Choose a day". Feb 29 is accepted. [widget]
-3. Given the directory entry has `suggestedReportDue` (a test fixture, since the
-   bundled file has none, Q21), then under "Due date" a line reads "Suggested by
-   the county list: Apr 30", with a button "Use" that fills it in. Without a
-   suggestion the line is absent. [widget]
-4. Given "Property details" in Home's overflow menu, then a screen opens at
-   `/properties/<id>` titled with the property's name. It shows:
-   - the property fields;
-   - a section "Appraisal district" with name, website, phone and address,
-     each "Not set" when empty, and S02-6 AC2's provenance line when the
-     county was picked from the directory;
-   - a section "Annual report" with "Report required" ("Yes", "No" or "Unknown,
-     check with your appraisal district") and "Due date" ("Apr 30 each year" or
-     "Unknown, check with your appraisal district"; hidden when No).
-   [widget]
-5. Given "Report required" or "Due date" is Unknown and a website is set, then
-   the Annual report section shows a link "Visit <website>", which opens through
-   S02-4's `openLink`, so its offline message applies. Without a website there
-   is no link (CAD-2). [widget, with a fake opener]
-6. Given the Property details screen, when "Edit" is tapped, then the property
-   form opens. After Save, the details show the new values. [widget]
-
-**Notes for the developer**
-
-- Files: `features/properties/property_details_screen.dart` and the report
-  section of the property form. Links use S02-4's `LinkOpener` and `openLink`.
-- The report fields write `report_required`, `report_due_month` and
-  `report_due_day` (S02-5).
-
----
-
-### S02-20 Window and report reminder rules (domain)
-
-Status: Todo (proposed for Sprint 3)
-Traces: SCH-4, SCH-7, SCH-1 (windows that wrap the year), PLN-6, PLN-9 (the version in effect on the reminder's date)
-
-Pure Dart in `core/domain/reminders/`. This works out which notifications to
-schedule, when and with what text. Scheduling them on the phone is S02-23.
-
-Fixture for the examples: property "Hilltop Ranch" (id `P1`), default settings
-(everything on, reminder time 8:00 AM, monthly notification on the 1st at 8:00
-AM), and v1 active from 2026-01-01, ongoing. "Now" is a local wall-clock time.
-
-**Acceptance criteria**
-
-Seasons and key dates
-
-1. Given `seasonOf(window, startYear)`, then:
-   - Mar–May from 2027 runs 2027-03-01 to 2027-05-31;
-   - Dec–Feb from 2026 runs 2026-12-01 to 2027-02-28;
-   - Dec–Feb from 2027 runs 2027-12-01 to 2028-02-29;
-   - Jan–Dec and Feb–Jan from 2027 both run 2027-01-01 to 2027-12-31. A window
-     covering all 12 months is treated as the calendar year (Q18). [unit]
-2. Given `keyDates(season)`, then "opens" is the first day, "midpoint" is the
-   first day + ⌊days ÷ 2⌋ (days counted inclusively), and "closing" is the last
-   day − 14 days:
-
-   | Window, season start | Opens | Midpoint | Closing |
-   | --- | --- | --- | --- |
-   | Mar–May, 2027 | 2027-03-01 | 2027-04-16 | 2027-05-17 |
-   | Dec–Feb, 2026 | 2026-12-01 | 2027-01-15 | 2027-02-14 |
-   | Dec–Feb, 2027 | 2027-12-01 | 2028-01-15 | 2028-02-15 |
-   | Dec–Mar, 2026 | 2026-12-01 | 2027-01-30 | 2027-03-17 |
-   | Nov–Jan, 2026 | 2026-11-01 | 2026-12-17 | 2027-01-17 |
-   | May–May, 2027 | 2027-05-01 | 2027-05-16 | 2027-05-17 |
-   | Jan–Dec, 2027 | 2027-01-01 | 2027-07-02 | 2027-12-17 |
-   | Jan–Dec, 2028 | 2028-01-01 | 2028-07-02 | 2028-12-17 |
-   | Feb–Feb, 2027 | 2027-02-01 | none | 2027-02-14 |
-   | Feb–Feb, 2028 | 2028-02-01 | none | 2028-02-15 |
-
-   A midpoint on or after the closing date is dropped (the Feb–Feb rows). [unit]
-
-Window reminders (SCH-4)
-
-3. Given now 2026-11-29 10:00 and Prescribed burning (Dec–Mar, target 200 acres,
-   Not started in 2026 and 2027), then `planWindowReminders` returns:
-   - 2026-12-01 08:00, kind `windowOpens`, title "Now in season: Prescribed
-     burning", body "Hilltop Ranch · Dec–Mar, until Mar 31";
-   - 2027-01-30 08:00, kind `windowMidpoint`, title "Not started yet:
-     Prescribed burning", body "Hilltop Ranch · Halfway through Dec–Mar, until
-     Mar 31".
-   The closing reminder (2027-03-17) is past the 90-day horizon (through
-   2027-02-27), so it is left out. [unit]
-4. Given now 2026-11-29 10:00 and Harvest records (Nov–Jan, no target), then the
-   midpoint 2026-12-17 checks the 2026 status and the closing date 2027-01-17
-   checks the 2027 status (Q16):
-   - 2026 In progress and 2027 Not started gives no midpoint, and a closing
-     reminder with title "2 weeks left: Harvest records" and body "Hilltop Ranch
-     · Not started · Window ends Jan 31";
-   - 2026 Not started gives the midpoint reminder. [unit]
-5. Given now 2027-02-01 09:00 and Brush management (Aug–Feb, target 60 acres,
-   2027 In progress with 40 acres), then the closing reminder on 2027-02-14
-   08:00 has the body "Hilltop Ranch · In progress, 40 of 60 acres · Window ends
-   Feb 28". [unit]
-6. Given a practice that is Done for the year of the reminder's date, then it
-   gets no "opens", "midpoint" or "closing" reminder (Q18). Given In progress,
-   it gets "opens" and "closing" but no "midpoint". [unit]
-7. Given two practices whose windows open on 2026-12-01, Prescribed burning and
-   a custom "Winter brush piles" (Dec–Jan), then they become one notification:
-   title "Now in season: 2 practices", body "Hilltop Ranch · Prescribed burning
-   and Winter brush piles". With five, the body is "Hilltop Ranch · A, B, C and
-   2 more" (activity enum order, then plan order). The plural forms are:
-   - midpoint: title "Not started yet: <n> practices", body "<property> ·
-     Halfway through their windows: <list>";
-   - closing: title "2 weeks left: <n> practices", body "<property> · Windows
-     end soon: <list>". [unit]
-8. Given a Dec–Feb practice limited to [2027], then there is no "opens" reminder
-   on 2026-12-01 (it doesn't apply in 2026), and the 2027-01-15 midpoint is
-   scheduled when it is Not started in 2027. [unit]
-9. Given v2 takes effect on 2027-01-01 without Prescribed burning, then the
-   2026-12-01 "opens" reminder is still scheduled, but the 2027-01-30 midpoint
-   is not. The version in effect on each reminder's date decides. [unit]
-10. Given now 2026-12-01 10:00, then the 2026-12-01 08:00 reminder is left out
-    (only times after now are kept). With now 2026-12-01 07:59 it is kept. Only
-    dates up to today + 90 days are included. [unit]
-11. Given `windowOpens`, `windowMidpoint` or `windowClosing` is off, then that
-    kind is left out. Given `onlyMonthly` is on, then no window reminders are
-    returned. [unit]
-12. Given a version whose practice list is empty, a property with no saved
-    version, or a version that doesn't apply in the year, then no window
-    reminders are returned and nothing throws. [unit]
-
-Report reminders (SCH-7)
-
-13. Given `nextReportDue(today, month, day)`, then:
-    - (2026-11-29, 4, 30) gives 2027-04-30;
-    - (2027-04-30, 4, 30) gives 2027-04-30;
-    - (2027-05-01, 4, 30) gives 2028-04-30;
-    - (2026-11-29, 2, 29) gives 2027-02-28 (Feb 29 falls back to Feb 28 when
-      the year has none);
-    - (2027-03-01, 2, 29) gives 2028-02-29. [unit]
-14. Given now 2026-11-29 10:00 and a due date of Jan 15, then
-    `planReportReminders` returns:
-    - 2026-12-16 08:00, title "Annual report due in 30 days", body "Hilltop
-      Ranch · Due Jan 15, 2027 to your appraisal district";
-    - 2027-01-08 08:00, title "Annual report due in 7 days", same body.
-    With the district name "Llano Central Appraisal District" stored, the body
-    ends "to Llano Central Appraisal District". A due date of Feb 29 gives
-    2027-01-29 and 2027-02-21 (due Feb 28, 2027). A due date of Dec 20 gives
-    only 2026-12-13, since the 30-day date (Nov 20) has passed. A due date of Mar
-    15 gives only 2027-02-13, since the 7-day date (Mar 8) is past the horizon.
-    [unit]
-15. Given "Report required" is No, or no due date is set, then there are no
-    report reminders. Given Unknown with a due date, they are scheduled. Given
-    `reportDue` is off or `onlyMonthly` is on, there are none. [unit]
-
-Output
-
-16. Given any result, then each notification has a key, kind, property id,
-    wall-clock `fireAt`, title, body and route, and the list is sorted by
-    `fireAt` and then key. The keys are:
-    - window reminders: `<propertyId>|<kind>|<yyyy-mm-dd>`;
-    - report reminders: `<propertyId>|reportDue30|<due date>` and
-      `<propertyId>|reportDue7|<due date>`.
-    The routes are:
-    - window reminders: `/schedule?propertyId=<id>&month=<yyyy-mm>`, the month
-      of `fireAt`;
-    - report reminders: `/properties/<id>`.
-    The same inputs always give the same output. [unit]
-
-**Notes for the developer**
-
-- Inputs, all plain Dart:
-  - `ReminderSettings` (defaults as in S02-22);
-  - one `PropertyScheduleInput` per property: id, name, versions
-    (`PlanVersionInfo`), practices by version id, `PracticeProgress` by key for
-    each year in the horizon, report requirement, due month and day, and
-    district name;
-  - `now`;
-  - `horizonDays` (default 90).
-- `fireAt` and `now` are wall-clock values: the local date and time held in a
-  `DateTime.utc(y, m, d, h, min)`'s fields. They are never converted, so tests
-  don't depend on the host's time zone. S02-23 turns them into instants. Build
-  dates from calendar fields (`DateTime.utc(y, m, d + n)`), never by adding a
-  `Duration` to an instant, so DST can't shift them.
-- Algorithm: for each day D from today to today + 90:
-  1. Take the version in effect on D, and its practices that apply in D's year.
-  2. For each practice, check whether D is the opens, midpoint or closing day of
-     its season that starts in D's year − 1 or D's year.
-  3. Apply that practice's status in D's year.
-  4. Group by (property, kind, D).
-- Files: `core/domain/reminders/seasons.dart`, `window_reminders.dart`,
-  `report_reminders.dart` and `planned_notification.dart`.
-
----
-
-### S02-21 Monthly plan notification and chore reminder rules (domain)
-
-Status: Todo (proposed for Sprint 3)
-Traces: SCH-5, SCH-6, LOG-7 (3-of-7 status in the notification), SCH-7 (report deadline line)
-
-Pure Dart, alongside S02-20. Same fixture. In addition, v1's practices are, in
-plan order:
-- Prescribed burning (Dec–Mar, Habitat control);
-- Brush management (Aug–Feb, Habitat control);
-- Water source checks (May–Sep, Monthly, Supplemental water);
-- Feeders and mineral supplements (Jan–Dec, Weekly, Supplemental food);
-- Harvest records (Nov–Jan, Census counts);
-- Spotlight counts (Aug–Oct, Census counts).
-
-**Acceptance criteria**
-
-Chore reminders (SCH-6)
-
-1. Given `choreRuleLabel`, then: weekly [1] at 07:00 gives "Every Monday at 7:00
-   AM"; [4, 1] gives "Every Monday and Thursday at 7:00 AM" (Monday first); all
-   seven days give "Every day at 7:00 AM"; monthly day 15 at 18:30 gives
-   "Monthly on day 15 at 6:30 PM". [unit]
-2. Given now 2026-11-29 10:00 (a Sunday) and the custom chore "Fill feeders"
-   (weekly, Monday and Thursday, 07:00), then `planChoreReminders` returns 26
-   notifications. The first is 2026-11-30 07:00 and the last is 2027-02-25
-   07:00. Each has the title "Fill feeders", the body "Hilltop Ranch · Every
-   Monday and Thursday at 7:00 AM", the route `/home?propertyId=P1` and the key
-   `<choreId>|<yyyy-mm-dd>`. [unit]
-3. Given a monthly chore on day 31 at 18:00, then from now 2027-01-15 09:00 it
-   fires on 2027-01-31, 2027-02-28 and 2027-03-31. From now 2028-01-15 09:00 it
-   fires on 2028-01-31, 2028-02-29 and 2028-03-31. Day 30 from 2027-01-15 gives
-   2027-01-30, 2027-02-28 and 2027-03-30. [unit]
-4. Given a chore linked to Water source checks (weekly, Monday, 06:00) and now
-   2027-04-20 08:00, then there is none in April. The first is 2027-05-03 06:00,
-   and every one falls between May 1 and Sep 30. The title is the practice's
-   description, and the route is
-   `/log/new?propertyId=P1&practiceKey=<key>&date=today`. If v2 drops the
-   practice from 2027-06-01, then none fall on or after that date. A practice
-   limited to other years gives none. [unit]
-5. Given a weekly chore for Mondays at 08:00, then from now 2027-03-01 06:00 the
-   reminders on 2027-03-01, 03-08, 03-15 and 03-22 are all at wall-clock 08:00
-   (DST starts 2027-03-14). From now 2027-10-25 06:00, the ones on 10-25, 11-01
-   and 11-08 are at 08:00 (DST ends 2027-11-07). [unit]
-6. Given a disabled chore, `chores` turned off or `onlyMonthly` turned on, then
-   no chore reminders are returned. [unit]
-
-Monthly plan notification (SCH-5)
-
-7. Given now 2026-11-29 10:00 and day 1 at 08:00, then
-   `planMonthlyNotifications` fires on 2026-12-01, 2027-01-01 and 2027-02-01 at
-   08:00. Day 15 gives 2026-12-15, 2027-01-15 and 2027-02-15. From now
-   2026-12-01 09:00 with day 1, it gives 2027-01-01, 2027-02-01 and 2027-03-01
-   (December's has passed). [unit]
-8. Given these statuses for 2026:
-   - Prescribed burning: Not started;
-   - Brush management: In progress;
-   - Water source checks: Not started;
-   - Feeders: In progress;
-   - Harvest records and Spotlight counts: Done.
-   Also given an enabled custom chore "Check game cameras" and a report due Jan
-   15. Then the 2026-12-01 notification has the title "December plan: Hilltop
-   Ranch" and exactly this body (lines joined with `\n`):
-
-   ```
-   In season: Prescribed burning, Brush management and Feeders and mineral supplements
-   Overdue: Water source checks
-   Chores: Feeders and mineral supplements and Check game cameras
-   3-of-7: 1 of 7 met. Not met yet, 2 more needed.
-   Annual report due Jan 15, 2027
-   ```
-
-   [unit]
-9. Given the same fixture with no 2027 entries or marks, then the 2027-01-01
-   notification has the title "January plan: Hilltop Ranch" and the body below.
-   Its statuses come from 2027, so Harvest records is back in season and not
-   Done. The `Overdue` line is absent because no window has ended yet in 2027.
-
-   ```
-   In season: Prescribed burning, Brush management, Feeders and mineral supplements and 1 more
-   Chores: Feeders and mineral supplements and Check game cameras
-   3-of-7: 0 of 7 met. Not met yet, 3 more needed.
-   Annual report due Jan 15, 2027
-   ```
-
-   The 2027-02-01 notification has no report line, because the next due date
-   (2028-01-15) is not in February or March. [unit]
-10. Given Feeders is Not started in AC8 (2 activities on track), then the
-    December body has this line after the 3-of-7 line: "On track: 2 of 7
-    activities, with 1 month left in 2026. At least 3 are needed." [unit]
-11. Given any monthly notification, then its kind is `monthlyPlan`, its key is
-    `<propertyId>|monthlyPlan|<yyyy-mm>` and its route is
-    `/schedule?propertyId=<id>&month=<yyyy-mm>`. [unit]
-12. Given two properties, then each month has one notification per property.
-    Given `monthly` is off, there are none. Given `onlyMonthly` is on, monthly
-    notifications are still returned. [unit]
-13. Given a property with no version in effect, or no practice that applies in
-    the month's year (including a version with no practices), then no monthly
-    notification is returned, unless a report line applies. In that case the body
-    is only that line, e.g. "Annual report due Jan 15, 2027". [unit]
-
-Combined
-
-14. Given `planReminders(now:, settings:, properties:, horizonDays:)`, then it
-    returns the S02-20 and S02-21 results merged and sorted by `fireAt` and then
-    key. With `onlyMonthly` on, only `monthlyPlan` notifications remain.
-    [unit]
-
-**Notes for the developer**
-
-- Line rules for the monthly body, in this order. A line is left out when it is
-  empty.
-  - `In season:` practices that apply in the month's year, whose window contains
-    the month and which aren't Done that year.
-  - `Overdue:` `overduePractices` (S02-17) on the fire date.
-  - `Chores:` practices with Weekly or Monthly frequency whose window contains
-    the month (any status), then the property's enabled custom chores (no
-    practice key).
-  - `3-of-7:` `<met> of 7 met. <statusLine>.`, using S01-5 with today = the
-    fire date, followed by the on-track warning when it shows.
-  - `Annual report due <date>`: when "Report required" isn't No, a due date is
-    set, and `nextReportDue` from the fire date falls in the fire month or the
-    next month. This line ignores the `reportDue` setting, so a user who keeps
-    only the monthly notification still sees the deadline.
-  - Names use capped lists (at most 3, then "and <n> more"). The title uses the
-    full month name.
-- The notification lists the month's practices with the statuses known when it
-  is scheduled. S02-23 reschedules after every change, so the content stays
-  current while the app is used (Q30).
-- `ChoreInfo` holds the S02-5 `reminders` row's fields. The data layer passes
-  only the current user's reminders (SCH-8).
-- Files: `core/domain/reminders/chore_reminders.dart`, `monthly_plan.dart` and
-  `plan_reminders.dart`.
-
----
-
-### S02-22 Reminder settings and repeating chores screens
-
-Status: Todo (proposed for Sprint 3)
-Traces: SCH-4 (user chooses which reminders), SCH-5 (adjustable day and time; keep only this one), SCH-6, SCH-7 (report reminder switch), SCH-8 (set per phone)
-
-As a landowner, I want to choose which reminders I get, and when, and to set up
-reminders for chores such as filling feeders, so that the app nudges me without
-nagging.
-
-**Acceptance criteria**
-
-1. Given "Reminders" in Home's overflow menu, then a screen "Reminders" opens at
-   `/settings/reminders`. It shows these defaults:
-   - "Only the monthly plan notification", off;
-   - "Monthly plan notification", on, with "Day of the month" "1st" and "Time"
-     "8:00 AM";
-   - under "Practice windows": "When a window opens", "Halfway through, if not
-     started" and "2 weeks before it closes, if not done", all on;
-   - "Reminder time", "8:00 AM";
-   - "Annual report: 30 and 7 days before it's due", on;
-   - "Chore reminders", on, and a row "Repeating chores".
-   A footer reads "Reminders are set on this phone and work without signal.
-   Everyone who uses the app sets their own." [widget]
-2. Given "Only the monthly plan notification" is turned on, then "Monthly plan
-   notification" turns on, and the window, annual report and chore switches are
-   disabled while keeping their saved values. Turning it off enables them again
-   with those values. [widget]
-3. Given "Day of the month", then it offers "1st" to "28th" (Q19). Given a time
-   row, then it opens a time picker, and the row shows the result, e.g. "6:30
-   PM". [widget]
-4. Given any change, then it is saved at once to `local_settings`. Pumping the
-   app again on the same database shows the saved values. [widget]
-5. Given `ReminderSettings.load(settingsRepository)`, then missing keys give the
-   defaults, and invalid stored values fall back to their defaults (e.g.
-   monthly day "31" gives 1, time "25:00" gives 08:00, "maybe" gives the
-   switch's default). `save` writes the keys listed in the notes. [unit]
-6. Given "Repeating chores", then a screen "Repeating chores" opens for the
-   current property at `/properties/<id>/chores`. With none, it says "No chores
-   yet. Add one to get a reminder on set days." It has a FAB "Add chore".
-   [widget]
-7. Given "Add chore", then an editor has:
-   - "For", a dropdown of the active version's practices in plan order, plus
-     "Something else", which shows a "Name" field;
-   - "Repeats", "Weekly" or "Monthly";
-   - for Weekly, the day chips "Mon" … "Sun";
-   - for Monthly, "Day of the month" (1–31), with the helper "In shorter months
-     it comes on the last day.";
-   - "Time" (default 8:00 AM).
-   Picking a Weekly practice preselects Weekly and Monday. Picking a Monthly
-   practice preselects Monthly and day 1. [widget]
-8. Given the editor, when Save is tapped, then:
-   - Weekly with no day gives "Choose at least one day";
-   - "Something else" with an empty name gives "Enter a name";
-   - a name over 100 characters gives "Use 100 characters or fewer".
-   These follow S02-7's behaviour: errors show under their field as the user
-   types. [widget]
-9. Given a saved chore, then its row shows the title, the S02-21 rule label
-   (e.g. "Every Monday and Thursday at 7:00 AM") and a switch. The switch turns
-   the chore on or off. Tapping the row reopens the editor. "Delete chore" asks
-   "Delete this chore?" with "Cancel" and "Delete", and Delete soft-deletes it.
-   [widget]
-10. Given a chore linked to a practice that isn't in the current version, then
-    its row also shows "Not in the current plan". It gets no reminders
-    (S02-21 AC4). [widget]
-11. Given both screens with sample data, then they pass
-    `androidTapTargetGuideline` and `textContrastGuideline` in both themes.
-    [widget]
-
-**Notes for the developer**
-
-- `local_settings` keys:
-  - `reminders.onlyMonthly`;
-  - `reminders.monthly`, `reminders.monthlyDay` and `reminders.monthlyTime`
-    (`HH:mm`);
-  - `reminders.windowOpens`, `reminders.windowMidpoint` and
-    `reminders.windowClosing`;
-  - `reminders.time`;
-  - `reminders.reportDue`;
-  - `reminders.chores`.
-  They are device-local and never synced, so each person's phone has its own
-  (SCH-8, Q33).
-- Settings apply to every property on the phone. Chores belong to one property
-  and to the current user (`owner_id`).
-- Files: `features/settings/reminders_screen.dart`,
-  `features/schedule/chores_screen.dart` and `chore_editor.dart`, and
-  `core/domain/reminders/reminder_settings.dart` (the model and defaults; the
-  load and save live in `core/data/`).
-
----
-
-### S02-23 Scheduling reminders on the phone
-
-Status: Todo (proposed for Sprint 3)
-Traces: SCH-8, SCH-4, SCH-5 (tapping opens that month's agenda), SCH-6, SCH-7, NFR-2, NFR-4 (reminders come back after a restart)
-
-Plumbing story that connects S02-20 to S02-22 to Android notifications through
-`flutter_local_notifications` and `timezone` (both in CLAUDE.md).
-
-**Acceptance criteria**
-
-1. Given `app/pubspec.yaml` and the Android project, then:
-   - `flutter_local_notifications` and `timezone` are dependencies, pinned in
-     `pubspec.lock`;
-   - the manifest declares `POST_NOTIFICATIONS` and `RECEIVE_BOOT_COMPLETED`,
-     plus the plugin's receivers as its Android setup says;
-   - `build.gradle.kts` enables core library desugaring if the plugin version
-     needs it;
-   - no exact-alarm permission is declared (Q30).
-   CI builds the debug APK. [manual; the CI run is checked by the main session]
-2. Given `notificationId(key)`, then it is the 32-bit FNV-1a hash of the key's
-   UTF-8 bytes, masked to 31 bits (0 to 2,147,483,647). A test pins the id of
-   one fixed key so it can't change between releases, and the fixture's keys
-   don't collide. [unit]
-3. Given `diffNotifications(pending:, planned:)`, then:
-   - a pending id that isn't planned is cancelled;
-   - a planned one that isn't pending is scheduled;
-   - one whose title, body or payload changed is cancelled and scheduled again;
-   - an identical one is left alone.
-   The payload is JSON `{"route": "...", "fireAt": "2026-12-01T08:00"}`, so a
-   time-of-day change is caught. [unit]
-4. Given more than 400 planned notifications, then only the earliest 400 (by
-   `fireAt`, then key) are scheduled. [unit]
-5. Given `ReminderSync.run()` with a fake `NotificationScheduler` on a fixture
-   database, the S02-20 AC4 Harvest records fixture (Not started in 2026) and
-   now 2026-11-29 10:00, then the 2026-12-17 midpoint is scheduled. After a
-   harvest record entry dated 2026-11-29 is added and `run()` is called again,
-   that notification's id is cancelled and nothing else changes. A third
-   `run()` with no changes makes no scheduler calls. [unit]
-6. Given the app is running, then `ReminderSync` runs at start-up, when the app
-   resumes, and once, within 2 seconds, after any burst of writes to
-   `log_entries`, `practice_completions`, `plan_versions`, `planned_practices`,
-   `properties`, `reminders` or `local_settings` (debounced). [unit, with fake
-   async]
-7. Given the wall-clock to instant converter, which builds the local
-   `DateTime(y, m, d, h, min)` and passes `.toUtc()` to `zonedSchedule` as a
-   `TZDateTime` in UTC, then with the host time zone set to America/Chicago:
-   - 2027-03-08 08:00 gives 14:00Z;
-   - 2027-03-15 08:00 gives 13:00Z;
-   - 2027-11-01 08:00 gives 13:00Z;
-   - 2027-11-08 08:00 gives 14:00Z.
-   The test is skipped unless the host zone is Central. QA runs it with
-   `TZ=America/Chicago flutter test --plain-name "S02-23 AC7"`. [unit, run with
-   TZ=America/Chicago]
-8. Given a notification response (tap) or launch details carrying the route
-   `/schedule?propertyId=B&month=2026-12`, then the app opens the Agenda for
-   property B and December 2026 (S02-18 AC6). A practice chore's route opens the
-   log form for that practice with today's date. A custom chore's route
-   `/home?propertyId=B` makes B the current property and shows Home. [widget,
-   with a fake scheduler]
-9. Given Home first shows an active plan and `reminders.permissionAsked` isn't
-   set, then the notification permission is requested once and the key is set.
-   Given notifications are off for the app, then the Reminders screen shows
-   "Notifications are off for Wildlife Plan Tracker. Turn them on in Android
-   Settings, under Apps." with a button "Try again" that asks again. [widget,
-   with a fake scheduler]
-10. Given a phone in airplane mode (Needs device; set times a few minutes ahead,
-    or move the phone's date):
-    - a window that opens today, with the reminder time two minutes ahead, gives
-      a notification with the S02-20 text;
-    - the monthly notification set for today, two minutes ahead, arrives, and
-      tapping it opens that month's agenda, from which an entry can be logged;
-    - after the phone restarts, pending reminders still arrive;
-    - with "Only the monthly plan notification" on, only the monthly one
-      arrives;
-    - a chore reminder arrives, and tapping it opens the log form;
-    - on Android 13 or later, the permission prompt appears once;
-    - with the phone's date at 2027-03-13, a Monday 08:00 chore arrives at 08:00
-      local on 2027-03-15. [manual, Needs device]
-11. Given `app/lib/`, when it is searched, then the reminder code uses no
-    network API and no Google service. [manual]
-
-**Notes for the developer**
-
-- Files: `core/notifications/notification_scheduler.dart` (the interface, the
-  `flutter_local_notifications` implementation and a fake for tests),
-  `reminder_sync.dart` (builds the S02-20 inputs from the database for every
-  property, using only the current user's chores, then diffs and applies), and
-  `notification_ids.dart`.
-- Use `AndroidScheduleMode.inexactAllowWhileIdle`, so no exact-alarm permission
-  is needed. A reminder may arrive a few minutes late (Q30). Use two channels:
-  "Reminders" (window, report and chore reminders) and "Monthly plan".
-- Don't call `cancelAll`, because it also clears notifications already shown.
-  Cancel only the ids that `diffNotifications` returns, after reading
-  `pendingNotificationRequests()`.
-- Scheduling wall-clock times converted to UTC instants avoids looking up the
-  phone's IANA time zone (which would need a package outside CLAUDE.md). Each
-  occurrence is scheduled on its own, never as a repeating notification, so DST
-  is handled by the local conversion of each date. If the phone's time zone
-  changes, the next start or resume reschedules.
-- Reminders cover the next 90 days and are rebuilt whenever the app is used.
-  Rescheduling in the background without opening the app (workmanager) is out
-  of scope.
-
----
-
-## 4. Out of scope for Sprint 2
+## 3. Out of scope for Sprint 2
 
 | Item | Requirement IDs | When |
 | --- | --- | --- |
-| Annual report fields, Property details screen, reminders and the monthly notification, if the move is accepted (section 3) | CAD-2, SCH-4 to SCH-8 | Sprint 3 (proposed, Q46) |
+| Annual report fields and the Property details screen; window, report and chore reminders, the reminder settings and the monthly plan notification (moved to Sprint 3 as S03-1 to S03-5; their schema stays in S02-5) | CAD-2, SCH-4 to SCH-8 | Sprint 3 (owner, 2026-11-29, Q46) |
 | Google sign-in, Drive sync, sync status, backup export and restore | USR-3 (sign-in part), SYN-2 to SYN-6, SYN-10, SYN-11 | Later sprint; the app stays local-only |
 | Members, roles, invitations, sharing; Owner and Editor checks on edits; assigning a practice's reminders to a member | USR-4, USR-5, USR-7, LOG-9 (role part), SCH-9 | Next |
-| Maps, GPS on entries, property boundary | MAP-*, LOG-1 (GPS), LOG-2 (location), PLN-1 (boundary) | Later |
+| The satellite map, map features and the property boundary; GPS on entries | MAP-*, LOG-1 (GPS), LOG-2 (location), PLN-1 (boundary) | Map and boundary: Sprint 3 (S03-6 to S03-13). GPS on entries: later |
 | Photos, receipts and other documents on a property or entry; taking photos of plan pages inside the app (pick them from the gallery or files meanwhile) | PHO-*, LOG-2 (photos) | Later |
 | Census survey forms, species list, harvest records | CEN-* | Later |
 | Reports, PDF and CSV export | RPT-* | Later |
 | Keyword suggestions (they will need on-device text recognition for page photos and scans, and text extraction for the new document types), fillable-PDF reading, AI import | IMP-5, IMP-6, IMP-8, IMP-9 | Next / Later |
 | Viewing plan documents or page photos inside the app, and page thumbnails; they open in another app | PLN-3 (in-app part), IMP-1 ("beside the wizard") | Later |
 | Version history with what changed between versions | PLN-10 | Next |
-| Re-importing a revised plan with a summary of what changed (S02-13 lets a saved plan's document be replaced) | IMP-7 | Next |
+| Re-importing a revised plan with a summary of what changed (S02-13 lets a saved plan's files be replaced, added, reordered or removed) | IMP-7 | Next |
 | Viewing the recorded change history of an entry (it is recorded in S02-5) | LOG-9 (display of "what") | Not scheduled (Q28) |
 | Restoring deleted entries; search and filters | LOG-10, LOG-11 | Next |
-| One-tap logging from a chore reminder that copies the last entry (a tap opens the log form) | LOG-4 | Next |
-| Practice windows and report deadline in Google Calendar | SCH-10 | Later |
 | Refreshing the county and ecoregion data from GitHub; AI district lookup; answers pooled per county | CAD-4, CAD-5, CAD-6 | Next / Later |
 | Correcting an appraisal district's details by hand | CAD-1 | Only if the owner asks (Q38) |
 | Checking logged work against TPWD's intensity standards for the ecoregion | LOG-13 | Later |
 | Adding practices to the catalog, guidance text, ecoregion-specific defaults | Domain background | Later (S02-3 lists candidates) |
-| Rescheduling reminders in the background without opening the app; exact-time alarms | SCH-8 (extension) | With workmanager (sync) |
 | Deleting a property; replacing a plan with a new import | Owner role | Later |
-| Screen-reader labels and 200% text checks; iOS notification setup | NFR-10, NFR-12 | Next / Later |
+| Screen-reader labels and 200% text checks | NFR-10 | Next |
 
-## 5. Open questions
+The reminder extensions (one-tap logging from a chore reminder, background
+rescheduling, Google Calendar and iOS notification setup) moved with the
+reminder stories to Sprint 3's out-of-scope list.
+
+## 4. Open questions
 
 Each has the assumption the developer uses until it is answered.
+
+Q2, Q13, Q16 to Q21 and Q30 to Q33 also apply to the stories moved to Sprint 3,
+so they are copied to `sprint-03.md`. Record an answer to any of them in both
+files.
 
 ### Carried from Sprint 1
 
@@ -2575,7 +2123,7 @@ resolved.
 | Q18 | Do year-round practices get window reminders, and should a practice that is already Done get an "opens" reminder? | Year-round windows (any window covering all 12 months) are treated as Jan 1 – Dec 31 and get all three reminders, grouped per day so Jan 1 brings one notification. No window reminders are sent for a practice already Done that year. |
 | Q19 | Which days can the monthly notification use? | The 1st to the 28th, so it comes every month. |
 | Q20 | Is the report due date a fixed day each year, and for which year's report? | A month and day that repeats every year. Feb 29 falls back to Feb 28 in other years. Reminders don't name a report year. |
-| Q21 | SCH-7 says the due date is "suggested from the county lookup", but the Comptroller's directory has no due dates. Where do suggestions come from? | The file has an optional `suggestedReportDue`, `null` for every county. The UI shows a suggestion only when one exists (S02-19). Sourcing them is CAD-5/CAD-6 (Later). |
+| Q21 | SCH-7 says the due date is "suggested from the county lookup", but the Comptroller's directory has no due dates. Where do suggestions come from? | The file has an optional `suggestedReportDue`, `null` for every county. The UI shows a suggestion only when one exists (Sprint 3's S03-1). Sourcing them is CAD-5/CAD-6 (Later). |
 | Q22 | Which Comptroller page is the source, how often is it rechecked, and which address is wanted? | S02-1 builds the file from the Comptroller's appraisal district directory, records the page URL and retrieval date, and keeps the build script. It stores the mailing address. Refreshing is CAD-4 (Next). Until then, rerun the script before each release. |
 | Q23 | Opening a district's website or phone number needs `url_launcher`, which isn't in CLAUDE.md. Is it approved? | **Answered by the owner on 2026-11-29: approved.** `LinkOpener` (S02-4) opens web links in the browser, with an offline message, behind an interface so tests can fake it. |
 | Q24 | Does work on a practice retired mid-year count toward the 3-of-7 rule? (Related to the requirements' open question on the mid-year rule.) | No. It is shown under "Retired practices" with its progress, apart from the year's targets. |
@@ -2599,12 +2147,12 @@ resolved.
 | Q37 | Which source wins for minimum acreage, and does the minimum apply to every property? | TPWD's value where it gives one, otherwise the Texas A&M chart. Disagreements are recorded and marked unverified. The app warns whenever wildlife acres are below the county's minimum and says to check with the appraisal district whether it applies. The developer quotes what the sources say about when it applies, and the analyst then reviews the warning text (S02-2, S02-8). |
 | Q38 | Should the appraisal district's name or contact details be editable? | No (the owner's choice): they change only by picking a county. An override would be needed if the directory is wrong or out of date before CAD-4's refresh, for example a changed phone number. Until then, a wrong value is fixed in the data by rerunning S02-1's script before a release. If the owner wants an override, a "Correct district details" story can be added. |
 | Q39 | What does "I prepared this plan myself" store and show, with no sign-in? | A flag on the plan version. The label uses the property's current owners: "Jane Doe (landowner)", "Jane Doe and John Doe (landowners)", or "The landowner" with none. It can't tell which owner "myself" is; once members exist (USR-4) it could name the signed-in user (S02-9). |
-| Q40 | Which file types can a plan document be? | PDF, DOC, DOCX, ODT, RTF and TXT as one document, and JPG/JPEG, PNG, HEIC/HEIF and TIF/TIFF as page photos (S02-10 AC1). Not Pages, WPS, spreadsheets, archives, GIF, WebP or BMP. |
-| Q41 | Can one plan version have several non-image files (e.g. a plan PDF and an amendment DOCX), or a document plus photos? | No: one document, or one or more page photos, never a mix. Separate maps, letters and amendments wait for documents on a property (PHO-5). If owners often get a plan as several files, this could change, since the `plan_documents` table already allows several links. |
-| Q42 | What size limits apply? | 50 MB per file, and 100 pages and 300 MB per plan version (MB = 1,000,000 bytes, as `formatFileSize`). Originals are kept as picked. |
+| Q40 | Which file types can a plan document be? | PDF, DOC, DOCX, ODT, RTF and TXT as documents, and JPG/JPEG, PNG, HEIC/HEIF and TIF/TIFF as page photos (S02-10 AC1), mixed in one list (Q41). Not Pages, WPS, spreadsheets, archives, GIF, WebP or BMP. |
+| Q41 | Can one plan version have several non-image files (e.g. a plan PDF and an amendment DOCX), or a document plus photos? | **Answered by the owner on 2026-11-29: allow mixing.** One plan version holds one or more documents (PDF, DOC, DOCX, ODT, RTF, TXT) and page photos (JPG/JPEG, PNG, HEIC/HEIF, TIF/TIFF) together, in one ordered list, e.g. a PDF plus photos of a handwritten amendment. Opening a file opens that one file in another app. Reordering and removing work across the whole list (S02-5, S02-10 to S02-13). Other documents about the property, such as maps, letters and receipts, still wait for PHO-5. |
+| Q42 | What size limits apply? | **Confirmed by the owner on 2026-11-29:** 50 MB per file, and 100 files and 300 MB per plan version. The 100 counts every attached file, documents and page photos together (MB = 1,000,000 bytes, as `formatFileSize`). Originals are kept as picked (S02-10 AC5, S02-11 AC6). |
 | Q43 | How does the app know it is offline before opening a link, without a new package? | A short HTTP request to the link's host with `dart:io` (5-second timeout). `connectivity_plus` isn't published by the Flutter or Dart teams, so it would need the owner's approval, and it isn't needed (S02-4). |
 | Q44 | Is there a format for appraisal account numbers? | No statewide format is known: districts use their own. Letters, digits, spaces, hyphens, periods and slashes, up to 30 characters, with no repeats in a property (S02-7). |
 | Q45 | The requirements give no limits for several fields. Which apply? | S02-7's table: location 200 characters, notes 2,000, owners and preparer 100, species 100 each and 20 in all, account numbers 30. The D01-3 maximums stay. Each is a named constant, so the owner can change it in one place. |
-| Q46 | Should S02-19 to S02-23 (annual report fields and Property details, and the four reminder stories) move to Sprint 3, so Sprint 2 has 18 stories? | Proposed by the analyst; the main session decides with the owner. Until then the developer builds S02-1 to S02-18 and doesn't start S02-19 to S02-23. Their schema stays in S02-5. |
-| Q47 | Several owner decisions of 2026-11-29 aren't in `docs/requirements.md` yet: more plan file types and page photos (IMP-1 and PLN-3 say PDF or DOCX), CAD-3 brought forward from Next, the minimum-acreage warning, TPWD reference links in the catalog (which need a connection, outside NFR-2's list), the "prepared by" flag and S02-7's validation rules. Should the requirements doc be updated? | Yes, at the next re-export. Until then this file records them as the owner's decisions and traces them to the nearest requirement. |
+| Q46 | Should S02-19 to S02-23 (annual report fields and Property details, and the four reminder stories) move to Sprint 3, so Sprint 2 has 18 stories? | **Answered by the owner on 2026-11-29: yes.** They are S03-1 to S03-5 in `sprint-03.md`, and Sprint 2 has S02-1 to S02-18. Their schema stays in S02-5. |
+| Q47 | Several owner decisions of 2026-11-29 aren't in `docs/requirements.md` yet: more plan file types and page photos (IMP-1 and PLN-3 say PDF or DOCX), CAD-3 brought forward from Next, the minimum-acreage warning, TPWD reference links in the catalog (which need a connection, outside NFR-2's list), the "prepared by" flag and S02-7's validation rules. Should the requirements doc be updated? | Yes, at the next re-export. Until then this file records them as the owner's decisions and traces them to the nearest requirement. **Update, 2026-11-29:** the current `docs/requirements.md` already has most of them: IMP-1 and PLN-3 (the file types, page photos, mixing and size limits), PLN-13 ("I prepared this plan myself"), PLN-14 (the acreage limit), CAD-3 (now MVP, with the minimum-acreage warning), IMP-10 ("Learn more" links) and NFR-14 (validation as the user types). The traces that still cite Q47 can point to these IDs. |
 | Q48 | Should Sprint 1's free-text county and ecoregion be matched to the lists automatically? | The county isn't, because picking one also replaces the district: the field shows the old text and opens the picker with it as the search. An ecoregion is selected only when its name matches exactly, ignoring case and surrounding spaces (S02-6). |

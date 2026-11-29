@@ -1291,6 +1291,9 @@ End to end
   - Data: 4 in `app/test/core/data/log_work_data_test.dart` (AC10 with v1 and v2 and with no plan, AC2's recent keys, and the AC12 mapping).
   - Widget: 16 in `app/test/features/log/log_work_test.dart`, covering AC1–AC9 and AC11–AC14. AC5 and AC6 use exactly the taps the ACs list. The future-date message is reached by moving the injected clock back after the form opens, since the picker can't choose a future date.
 - Verify: from `app/`, run `flutter test test/features/log test/core/domain/entry_validation_test.dart test/core/domain/entry_list_test.dart test/core/data/log_work_data_test.dart`.
+- **D01-5: Fixed, awaiting QA re-check (2026-11-29).** "Plan saved as version 1" now shows through Home's own `ScaffoldMessenger`, as "Entry saved" does, so it lifts "Log work" instead of covering it.
+  - How: Review posts the message to the new `homeNoticeProvider` (`app/lib/features/home/home_notice.dart`) and goes Home. Home (`_PropertyHome` in `home_screen.dart`, now stateful) shows it once, after the frame, in its own Scaffold. That includes a Home built only after the save, when the wizard was opened by a link. Review's validation snackbars still use the wizard's messenger. Files: `home_notice.dart` (new), `home/home_screen.dart`, `import/review_step.dart`. No package added.
+  - Tests: two `D01-5: …` widget tests at the end of `app/test/features/import/practices_review_test.dart`. Both failed before the fix because the snackbar was not in Home's Scaffold. QA's two `QA S01-11 D01-5` tests pass with `--run-skipped` and are still skipped for the re-check.
 
 **AC15: manual check on a phone (Needs device).** Record pass or fail for each step, the phone model, the Android version and the commit the APK was built from.
 

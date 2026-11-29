@@ -10,6 +10,7 @@ import '../plan/year_providers.dart';
 import '../properties/add_property_prompt.dart';
 import '../properties/current_property.dart';
 import '../properties/property_switcher_sheet.dart';
+import 'home_notice.dart';
 import 'plan_dashboard.dart';
 import 'plan_status_card.dart';
 
@@ -45,17 +46,51 @@ enum _HomeMenu { editProperty }
 /// Home for [property]: the dashboard once it has a saved plan (S01-10),
 /// else the plan card (S01-8). With a plan, the AppBar has the year button
 /// and the "Log work" button shows (S01-11 AC1).
-class _PropertyHome extends ConsumerWidget {
+class _PropertyHome extends ConsumerStatefulWidget {
   const _PropertyHome({required this.property});
 
   final Property property;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_PropertyHome> createState() => _PropertyHomeState();
+}
+
+class _PropertyHomeState extends ConsumerState<_PropertyHome> {
+  // Its own messenger, so "Entry saved" and Home's notices ("Plan saved as
+  // version 1") show in this Scaffold, above the "Log work" button (D01-5).
+  final _messenger = GlobalKey<ScaffoldMessengerState>();
+
+  @override
+  void initState() {
+    super.initState();
+    // Fires at once too, for a notice posted before this Home was built
+    // (the wizard opened by a link, with no Home underneath).
+    ref.listenManual<String?>(homeNoticeProvider, (_, message) {
+      if (message != null) _showNoticeAfterFrame();
+    }, fireImmediately: true);
+  }
+
+  /// Shows the waiting notice once this frame is built: the listener can
+  /// fire during a build, where neither the notice nor the messenger may
+  /// change.
+  void _showNoticeAfterFrame() {
+    WidgetsBinding.instance
+      ..addPostFrameCallback((_) {
+        final messenger = _messenger.currentState;
+        if (!mounted || messenger == null) return;
+        final message = ref.read(homeNoticeProvider.notifier).take();
+        if (message == null) return;
+        messenger.showSnackBar(SnackBar(content: Text(message)));
+      })
+      ..ensureVisualUpdate();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final property = widget.property;
     final hasPlan = ref.watch(hasActivePlanProvider(property.id));
-    // Its own messenger, so "Entry saved" shows in this Scaffold, above
-    // the "Log work" button.
     return ScaffoldMessenger(
+      key: _messenger,
       child: Scaffold(
         appBar: AppBar(
           title: _PropertyTitle(name: property.name),

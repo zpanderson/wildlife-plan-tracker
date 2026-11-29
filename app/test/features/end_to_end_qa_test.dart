@@ -319,7 +319,6 @@ void main() {
         await tester.pumpAndSettle();
         expect(appBarText('Pick a practice'), findsOneWidget);
       },
-      skip: true, // D01-5: the "Plan saved" snackbar covers "Log work".
     );
   }
 }

@@ -32,7 +32,7 @@ Flutter 3.50.1 (`/opt/flutter`) and no Android SDK:
 | S01-8 Guided import, part 1 | 20 | 18 | 0 | 2 Needs device (AC4, AC13) | Done |
 | S01-9 Guided import, part 2 | 17 | 17 | 0 | 0 | Done (D01-4 fixed, verified in round 4) |
 | S01-10 Home dashboard: 3-of-7, warnings and practice progress | 12 | 12 | 0 | 0 | Done |
-| S01-11 Log work: quick add and the year's entry list | 15 | 14 | 0 | 1 Needs device (AC15) | Done (D01-5 open, minor, non-blocking) |
+| S01-11 Log work: quick add and the year's entry list | 15 | 14 | 0 | 1 Needs device (AC15) | Done (D01-5 closed) |
 | CI changes of round 3 (not a story) | 3 checks | 2 | 0 | 1 Needs GitHub (tag release) | Reviewed; superseded by round 4 |
 | CI changes of round 4 (not a story) | 4 checks | 3 | 0 | 1 Needs GitHub (first tag run) | Reviewed |
 
@@ -146,7 +146,7 @@ Run from `app/` after `git reset --hard e4999d6`, `flutter pub get` and
 | `TZ=America/Chicago flutter test` (Texas time; CI and this host run in UTC) | not run | 668 passed, 2 skipped, 0 failed |
 
 The D01-3 and D01-4 tests, which the merge un-skipped, run and pass. No
-`skip:` is left in `app/test/` except the two new D01-5 tests. Run them with
+`skip:` is left in `app/test/` (the two D01-5 tests were un-skipped after the fix). Run them with
 `flutter test --run-skipped --plain-name D01-5 test/features/end_to_end_qa_test.dart`.
 Both fail today with `Expected: false`, `Actual: <true>`: the snackbar's
 rectangle overlaps the button's.
@@ -705,6 +705,18 @@ All three pass, before and after tightening.
 
 ### D01-5 "Plan saved as version 1" covers the "Log work" button for 4 seconds
 
+- **D01-5: Closed (re-checked by the main session, 2026-11-29).** QA's two
+  `QA S01-11 D01-5: …` tests were un-skipped and pass at 360 x 640 and
+  320 x 568 dp, with the developer's two tests; the full suite is 672 passed,
+  0 skipped.
+- **D01-5: Fixed, awaiting QA re-check (developer, 2026-11-29; not yet
+  committed).** Review now posts the message to `homeNoticeProvider`
+  (`app/lib/features/home/home_notice.dart`), and Home shows it once
+  through its own `ScaffoldMessenger`, as it does "Entry saved".
+  Developer's tests: `D01-5: …` (two) in
+  `app/test/features/import/practices_review_test.dart`. Both failed before
+  the fix. The two skipped tests below pass with `--run-skipped` and are
+  still skipped for the re-check.
 - **Open.** Story: S01-11 (AC1's "Log work" button on Home, with S01-9
   AC16's snackbar). Severity: **minor**. It is non-blocking because no
   criterion fails as written (the button shows, and so does the snackbar),
@@ -1109,10 +1121,9 @@ come from the GitHub Release `v0.1.0`
 (`wildlife-plan-tracker-v0.1.0-debug.apk`), once the main session has
 checked the tag run.
 
-Known snag (D01-5): right after "Save plan" (Part 1, step 8), the "Plan
-saved as version 1" message covers the "Log work" button for about 4
-seconds, and a tap on the button does nothing until it goes. Wait for it
-before step 9. It does not fail AC15.
+D01-5 is fixed: right after "Save plan" (Part 1, step 8), the "Plan saved
+as version 1" message now shows below the "Log work" button, which can be
+tapped at once.
 
 | Record | Value |
 | --- | --- |
@@ -1226,7 +1237,7 @@ Final status after round 4, at `e4999d6` with QA's round 4 tests:
 | S01-8 Guided import, part 1 | Done | 18 PASS, 2 Needs device | AC4 and AC13 on the owner's checklist |
 | S01-9 Guided import, part 2 | Done | 17 PASS | none (D01-4 closed) |
 | S01-10 Home dashboard | Done | 12 PASS | none |
-| S01-11 Log work and the entry list | Done | 14 PASS, 1 Needs device | AC15 on the owner's checklist; D01-5 open |
+| S01-11 Log work and the entry list | Done | 14 PASS, 1 Needs device | AC15 on the owner's checklist; D01-5 closed |
 
 All 11 stories are Done. 145 of the 148 criteria pass, and 3 are Needs
 device (S01-8 AC4 and AC13, S01-11 AC15), each with its reason and a
@@ -1238,12 +1249,12 @@ simulated check. No criterion fails.
 | D01-2 practices of a saved plan can be changed in place | S01-6 | minor | Closed: fixed in `b01dcd1`, verified in round 3 |
 | D01-3 a number too large for a double is accepted as Infinity | S01-7 | minor | Closed: fixed in `ca62892`, verified in round 4 |
 | D01-4 removing the last activity lets the wizard reach Review with none | S01-9 | minor | Closed: fixed in `ca62892`, verified in round 4 |
-| D01-5 "Plan saved as version 1" covers "Log work" for 4 seconds | S01-11 | minor | Open, non-blocking; two skipped tests wait for the fix |
+| D01-5 "Plan saved as version 1" covers "Log work" for 4 seconds | S01-11 | minor | Closed: fixed by the developer, QA's tests un-skipped and passing |
 
 Outside the stories, CI's tag release (round 3, reworked in round 4) is
 Needs GitHub until the main session checks the first `v0.1.0` run.
 
 Final test count: `flutter analyze` reports "No issues found!", and
 `flutter test` gives **668 passed, 2 skipped, 0 failed** (the 2 skipped are
-D01-5's). The same 668 pass with `TZ=America/Chicago`. QA wrote 278 of the
+D01-5's). After the D01-5 fix and un-skip: **672 passed, 0 skipped**. The same 668 pass with `TZ=America/Chicago`. QA wrote 278 of the
 670 tests (46, 105, 67 and 60 by round; 276 run, 2 skipped).

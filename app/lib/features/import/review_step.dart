@@ -13,6 +13,7 @@ import '../../core/domain/plan_input.dart';
 import '../../core/domain/plan_rules.dart';
 import '../../core/domain/practice_input.dart';
 import '../../core/domain/property_input.dart';
+import '../home/home_notice.dart';
 import '../plan/coverage_banner.dart';
 import 'wizard_layout.dart';
 
@@ -51,16 +52,15 @@ class _ReviewStepState extends ConsumerState<ReviewStep> {
     setState(() => _saving = true);
     final messenger = ScaffoldMessenger.of(context);
     final router = GoRouter.of(context);
+    final homeNotice = ref.read(homeNoticeProvider.notifier);
     try {
       final version = await ref
           .read(planImportServiceProvider)
           .savePlan(widget.draft.id);
       router.go(AppRoutes.home);
-      messenger.showSnackBar(
-        SnackBar(
-          content: Text('Plan saved as version ${version.versionNumber}'),
-        ),
-      );
+      // Home shows it in its own Scaffold, so it lifts "Log work" instead
+      // of covering it (D01-5).
+      homeNotice.post('Plan saved as version ${version.versionNumber}');
     } on PlanValidationException catch (e) {
       messenger.showSnackBar(SnackBar(content: Text(_problem(e))));
     } finally {

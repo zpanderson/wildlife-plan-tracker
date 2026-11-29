@@ -938,6 +938,85 @@ void main() {
         expect(appBarText('Home Ranch'), findsOneWidget);
       },
     );
+
+    // D01-5: "Plan saved as version 1" goes through Home's own messenger,
+    // as "Entry saved" does, so it lifts "Log work" instead of covering it.
+    Finder logWork() => find.widgetWithText(FloatingActionButton, 'Log work');
+
+    Finder planSaved() =>
+        find.widgetWithText(SnackBar, 'Plan saved as version 1');
+
+    /// The snackbar shows once, in the Scaffold that holds "Log work", and
+    /// the button sits above it.
+    void expectPlanSavedAboveLogWork(WidgetTester tester) {
+      expect(find.text('Plan saved as version 1'), findsOneWidget);
+      final homeScaffold = find
+          .ancestor(of: logWork(), matching: find.byType(Scaffold))
+          .first;
+      expect(
+        find.descendant(of: homeScaffold, matching: planSaved()),
+        findsOneWidget,
+      );
+      expect(
+        tester.getRect(logWork()).bottom,
+        lessThanOrEqualTo(tester.getRect(planSaved()).top),
+      );
+    }
+
+    testWidgets(
+      'D01-5: after Save plan, "Plan saved as version 1" shows in Home\'s Scaffold, above which Log work can be tapped at once',
+      (tester) async {
+        final (app, _, _) = await appAtReview();
+        await openWizard(app, tester);
+
+        await tapVisible(
+          tester,
+          find.widgetWithText(FilledButton, 'Save plan'),
+        );
+
+        expect(appBarText('Home Ranch'), findsOneWidget);
+        expectPlanSavedAboveLogWork(tester);
+        await tester.tap(logWork());
+        await tester.pumpAndSettle();
+        expect(appBarText('Pick a practice'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'D01-5: with the wizard opened by a link and Home not built, Save plan still shows the snackbar in Home\'s Scaffold, and only once',
+      (tester) async {
+        final (app, property, _) = await appAtReview();
+        useTallScreen(tester);
+        await app.pump(tester);
+        GoRouter.of(tester.element(find.byType(NavigationBar)))
+            .go(AppRoutes.importPlan(property.id));
+        await tester.pumpAndSettle();
+        expect(find.text('Step 5 of 5: Review'), findsOneWidget);
+        expect(find.byType(NavigationBar), findsNothing);
+
+        await tapVisible(
+          tester,
+          find.widgetWithText(FilledButton, 'Save plan'),
+        );
+
+        expect(appBarText('Home Ranch'), findsOneWidget);
+        expectPlanSavedAboveLogWork(tester);
+
+        // After its 4 seconds it is gone, and Home built again later does
+        // not show it a second time.
+        await tester.pump(const Duration(seconds: 5));
+        await tester.pumpAndSettle();
+        expect(find.text('Plan saved as version 1'), findsNothing);
+        final router = GoRouter.of(tester.element(find.byType(NavigationBar)));
+        router.go(AppRoutes.newProperty);
+        await tester.pumpAndSettle();
+        expect(find.byType(NavigationBar), findsNothing);
+        router.go(AppRoutes.home);
+        await tester.pumpAndSettle();
+        expect(appBarText('Home Ranch'), findsOneWidget);
+        expect(find.text('Plan saved as version 1'), findsNothing);
+      },
+    );
   });
 }
 
