@@ -1,12 +1,11 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../core/catalog/ecoregion_data.dart';
 import '../../core/catalog/ecoregion_data_provider.dart';
 import '../../core/catalog/property_location.dart';
 
-/// "Ecoregion" (S02-6 AC6–AC10): "Not set" and TPWD's ecoregions in the
-/// data file's order, with the county's suggestions.
+/// "Ecoregion" (S02-6 AC6–AC10): "Not set" and every ecoregion in the data
+/// file, in the file's order. The list never depends on the county (Q81).
 class EcoregionField extends ConsumerWidget {
   const EcoregionField({
     super.key,
@@ -47,17 +46,7 @@ class EcoregionField extends ConsumerWidget {
       );
     }
     final ecoregions = data.requireValue;
-    final fips = location.countyFips;
-    final countyEcoregions = fips == null
-        ? const <Ecoregion>[]
-        : ecoregions.ecoregionsForCounty(fips);
-    final county = location.hasPickedCounty ? location.county : null;
-    final helper = ecoregionHelper(
-      location,
-      county: county,
-      countyEcoregions: countyEcoregions,
-      data: ecoregions,
-    );
+    final helper = ecoregionHelper(location, data: ecoregions);
     // A key the data doesn't have shows as "Not set" (D02-5); the dropdown
     // needs its value to be one of its items.
     final key = location.ecoregionKey;
@@ -101,25 +90,6 @@ class EcoregionField extends ConsumerWidget {
               ),
             ),
           ),
-          if (county != null && countyEcoregions.length > 1) ...[
-            const SizedBox(height: 8),
-            Text(
-              severalEcoregionsNote(county),
-              style: theme.textTheme.bodyMedium,
-            ),
-            const SizedBox(height: 4),
-            Wrap(
-              spacing: 8,
-              children: [
-                for (final ecoregion in countyEcoregions)
-                  ActionChip(
-                    label: Text(ecoregion.name),
-                    onPressed: () =>
-                        onChanged(location.chooseEcoregion(ecoregion)),
-                  ),
-              ],
-            ),
-          ],
         ],
       ),
     );

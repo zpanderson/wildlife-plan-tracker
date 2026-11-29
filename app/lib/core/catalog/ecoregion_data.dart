@@ -6,7 +6,7 @@ import 'data_file_checks.dart';
 // `tool/ecoregions/build_ecoregions.dart` imports this file to validate the
 // ecoregions.json it writes.
 
-/// Where a value in the ecoregion file came from.
+/// Where a name or range in the ecoregion file came from.
 final class EcoregionSource {
   const EcoregionSource({
     required this.id,
@@ -25,21 +25,45 @@ final class EcoregionSource {
   final DateTime retrievedOn;
 }
 
-/// The range the rules allow for an ecoregion's minimum acreage.
-final class AcreageRange {
-  const AcreageRange(this.min, this.max);
+/// The range in which appraisal districts in one of the Comptroller's
+/// appraisal regions set their minimum acreage for wildlife valuation
+/// (96-354, Exhibit 3; Q79, Q82).
+final class MinimumAcresRange {
+  const MinimumAcresRange({
+    required this.region,
+    required this.min,
+    required this.max,
+    required this.source,
+    this.part,
+  });
+
+  /// The Comptroller's region name, e.g. "Edwards Plateau (Eastern)".
+  final String region;
+
+  /// Where the range applies, for an ecoregion the Comptroller splits in
+  /// two: "in the eastern part", "on the upper coast". Null otherwise.
+  final String? part;
 
   final double min;
   final double max;
 
-  bool contains(double acres) => acres >= min && acres <= max;
+  /// The id of the [EcoregionSource] the range comes from.
+  final String source;
 
   @override
   bool operator ==(Object other) =>
-      other is AcreageRange && other.min == min && other.max == max;
+      other is MinimumAcresRange &&
+      other.region == region &&
+      other.part == part &&
+      other.min == min &&
+      other.max == max &&
+      other.source == source;
 
   @override
-  int get hashCode => Object.hash(min, max);
+  int get hashCode => Object.hash(region, part, min, max, source);
+
+  @override
+  String toString() => 'MinimumAcresRange($region, $min–$max)';
 }
 
 /// One of TPWD's ecoregions (PLN-1, CAD-3).
@@ -48,90 +72,43 @@ final class Ecoregion {
     required this.key,
     required this.name,
     required this.source,
+    required this.recheck,
     this.guidelinesUrl,
-    this.minimumAcresRange,
+    this.minimumAcresRanges = const [],
   });
 
-  /// A stable id, e.g. "edwards_plateau".
+  /// A permanent id, e.g. "edwards_plateau" (Q79's table).
   final String key;
 
-  /// TPWD's name as written in the file, shown to the user.
+  /// The name as written in its source, shown to the user.
   final String name;
 
   /// The id of the [EcoregionSource] the name comes from.
   final String source;
 
+  /// True while the name comes from a document other than TPWD's own list,
+  /// to be checked against TPWD (Q84).
+  final bool recheck;
+
   /// TPWD's planning guidelines for this ecoregion.
   final String? guidelinesUrl;
 
-  final AcreageRange? minimumAcresRange;
+  /// One range, or two for an ecoregion the Comptroller splits; empty when
+  /// no source gives one.
+  final List<MinimumAcresRange> minimumAcresRanges;
 
   @override
   String toString() => 'Ecoregion($key)';
 }
 
-/// A minimum acreage for wildlife valuation, for a whole county or for the
-/// part of it in one ecoregion.
-final class MinimumAcres {
-  const MinimumAcres({
-    required this.ecoregion,
-    required this.acres,
-    required this.source,
-    required this.verified,
-    this.note,
-  });
-
-  /// The ecoregion key this value is for, or null for the whole county.
-  final String? ecoregion;
-
-  final double acres;
-
-  /// The id of the [EcoregionSource] the value comes from.
-  final String source;
-
-  /// True only when the value was read in the cited source itself and no
-  /// other source consulted disagrees.
-  final bool verified;
-
-  /// Why the value isn't verified; may also be set on verified values.
-  final String? note;
-}
-
-/// A county's ecoregions and minimum acreage.
+/// A county's ecoregions, when a file lists them (none does yet, Q81).
 final class CountyEcoregions {
-  const CountyEcoregions({
-    required this.fips,
-    required this.ecoregions,
-    required this.ecoregionSource,
-    required this.minimumAcres,
-  });
+  const CountyEcoregions({required this.fips, required this.ecoregions});
 
   final String fips;
 
-  /// Ecoregion keys, in file order; empty when TPWD's source lists none.
+  /// Ecoregion keys, in file order.
   final List<String> ecoregions;
-
-  /// The id of the source the ecoregions come from.
-  final String ecoregionSource;
-
-  /// Null when no source gives a minimum.
-  final List<MinimumAcres>? minimumAcres;
-}
-
-/// What [EcoregionData.minimumAcresFor] found.
-final class MinimumAcresResult {
-  const MinimumAcresResult(this.value, {this.needsEcoregion = false});
-
-  static const none = MinimumAcresResult(null);
-
-  /// The minimum that applies, or null.
-  final MinimumAcres? value;
-
-  /// True when the county's minimum differs by ecoregion and none was
-  /// chosen.
-  final bool needsEcoregion;
-
-  double? get acres => value?.acres;
 }
 
 /// The bundled ecoregion data, loaded from `assets/catalog/ecoregions.json`.
@@ -141,7 +118,7 @@ final class EcoregionData {
     required this.updated,
     required List<EcoregionSource> sources,
     required List<Ecoregion> ecoregions,
-    required List<CountyEcoregions> counties,
+    List<CountyEcoregions> counties = const [],
   }) : sources = List.unmodifiable(sources),
        ecoregions = List.unmodifiable(ecoregions),
        counties = List.unmodifiable(counties),
@@ -156,10 +133,10 @@ final class EcoregionData {
 
   final List<EcoregionSource> sources;
 
-  /// TPWD's ecoregions, in TPWD's order.
+  /// The ecoregions, in file order (sorted by name).
   final List<Ecoregion> ecoregions;
 
-  /// One entry per county, in FIPS order.
+  /// Counties and their ecoregions; empty when the file has none.
   final List<CountyEcoregions> counties;
 
   final Map<String, EcoregionSource> _sources;
@@ -169,8 +146,6 @@ final class EcoregionData {
   EcoregionSource? sourceById(String id) => _sources[id];
 
   Ecoregion? byKey(String key) => _ecoregions[key];
-
-  CountyEcoregions? county(String fips) => _counties[fips];
 
   /// The ecoregion whose name is [text], ignoring case and surrounding
   /// spaces, or null.
@@ -183,42 +158,28 @@ final class EcoregionData {
   }
 
   /// The county's ecoregions, in the county's file order; [] for an unknown
-  /// code.
+  /// code or a file with no counties. Kept for when county suggestions are
+  /// scheduled (Q81).
   List<Ecoregion> ecoregionsForCounty(String fips) => [
     for (final key in _counties[fips]?.ecoregions ?? const <String>[])
       _ecoregions[key]!,
   ];
 
-  /// The minimum acreage for the county [fips]:
-  ///
-  /// - with [ecoregionKey], the value for that ecoregion, else the
-  ///   whole-county value, else none;
-  /// - with no ecoregion, the whole-county value, or the per-ecoregion value
-  ///   when every one of the county's ecoregions has one and they are all
-  ///   equal; otherwise none, with `needsEcoregion` true. (An ecoregion with
-  ///   no value has an unknown minimum, so equal values for the others don't
-  ///   decide it.)
-  MinimumAcresResult minimumAcresFor(String fips, [String? ecoregionKey]) {
-    final county = _counties[fips];
-    final values = county?.minimumAcres;
-    if (county == null || values == null || values.isEmpty) {
-      return MinimumAcresResult.none;
+  /// The ranges of the ecoregion [ecoregionKey], in file order; [] when it
+  /// has none, and null for an unknown key.
+  List<MinimumAcresRange>? minimumAcresRangesFor(String ecoregionKey) =>
+      _ecoregions[ecoregionKey]?.minimumAcresRanges;
+
+  /// The largest `max` of any range in the file, or null when there is no
+  /// range. S02-8 compares wildlife acres with it when no ecoregion is chosen.
+  double? get highestMinimumAcresMax {
+    double? highest;
+    for (final ecoregion in ecoregions) {
+      for (final range in ecoregion.minimumAcresRanges) {
+        if (highest == null || range.max > highest) highest = range.max;
+      }
     }
-    final wholeCounty = values.where((v) => v.ecoregion == null).firstOrNull;
-    if (ecoregionKey != null) {
-      final forEcoregion = values
-          .where((v) => v.ecoregion == ecoregionKey)
-          .firstOrNull;
-      return MinimumAcresResult(forEcoregion ?? wholeCounty);
-    }
-    if (wholeCounty != null) return MinimumAcresResult(wholeCounty);
-    final first = values.first;
-    final covered = {for (final v in values) v.ecoregion};
-    if (county.ecoregions.every(covered.contains) &&
-        values.every((v) => v.acres == first.acres)) {
-      return MinimumAcresResult(first);
-    }
-    return const MinimumAcresResult(null, needsEcoregion: true);
+    return highest;
   }
 }
 
@@ -226,7 +187,7 @@ final _keyPattern = RegExp(r'^[a-z][a-z0-9_]*$');
 final _fipsPattern = RegExp(r'^48\d{3}$');
 final _whitespace = RegExp(r'\s');
 
-/// The address every ecoregion's source must start with.
+/// The address a name with `recheck` false must come from.
 const tpwdSiteOrigin = 'https://tpwd.texas.gov/';
 
 /// The largest minimum acreage the file may hold.
@@ -241,8 +202,11 @@ bool _isHttpsUrl(String url) =>
 bool _hasAtMostTwoDecimals(double value) =>
     ((value * 100) - (value * 100).roundToDouble()).abs() < 1e-6;
 
+bool _isValidAcres(double acres) =>
+    acres > 0 && acres <= maxMinimumAcres && _hasAtMostTwoDecimals(acres);
+
 /// Parses the ecoregion file's JSON text. [knownFips] are S02-1's county
-/// codes.
+/// codes, for the optional `counties`.
 ///
 /// Throws a [FormatException] when the file is malformed. Errors name the
 /// county's FIPS code, the ecoregion's key or the source's id, or the index
@@ -312,15 +276,19 @@ EcoregionData parseEcoregionData(
   }
 
   final rawCounties = decoded['counties'];
-  if (rawCounties is! List<Object?>) {
-    throw const FormatException('Ecoregion data "counties" must be a list');
+  final counties = <CountyEcoregions>[];
+  if (rawCounties != null) {
+    if (rawCounties is! List<Object?>) {
+      throw const FormatException(
+        'Ecoregion data "counties" must be a list when present',
+      );
+    }
+    final known = knownFips.toSet();
+    final seen = <String>{};
+    for (var i = 0; i < rawCounties.length; i++) {
+      counties.add(_parseCounty(rawCounties[i], i, known, seen, ecoregions));
+    }
   }
-  final known = knownFips.toSet();
-  final seen = <String>{};
-  final counties = [
-    for (var i = 0; i < rawCounties.length; i++)
-      _parseCounty(rawCounties[i], i, known, seen, sources, ecoregions),
-  ];
 
   return EcoregionData(
     version: version,
@@ -334,8 +302,7 @@ EcoregionData parseEcoregionData(
 EcoregionSource _parseSource(Object? raw, int index, DateTime updated) {
   if (raw is! Map<String, Object?>) {
     throw FormatException(
-      'Ecoregion data source at index $index is not an '
-      'object',
+      'Ecoregion data source at index $index is not an object',
     );
   }
   final id = raw['id'];
@@ -401,50 +368,92 @@ Ecoregion _parseEcoregion(
   final sourceId = raw['source'];
   final source = sourceId is String ? sources[sourceId] : null;
   if (source == null) fail('source', 'unknown source id "$sourceId"');
-  if (!source.url.startsWith(tpwdSiteOrigin)) {
-    fail('source', 'must be a $tpwdSiteOrigin page');
+  final recheck = raw['recheck'];
+  if (recheck is! bool) fail('recheck', 'must be true or false');
+  if (!recheck && !source.url.startsWith(tpwdSiteOrigin)) {
+    fail(
+      'recheck',
+      'must be true for a name that doesn\'t come from $tpwdSiteOrigin',
+    );
   }
   final guidelinesUrl = raw['guidelinesUrl'];
   if (guidelinesUrl != null &&
       (guidelinesUrl is! String || !_isHttpsUrl(guidelinesUrl))) {
     fail('guidelinesUrl', 'must be null or an https:// address');
   }
-  final range = raw['minimumAcresRange'];
-  AcreageRange? minimumAcresRange;
-  if (range != null) {
-    final min = range is Map<String, Object?> ? range['min'] : null;
-    final max = range is Map<String, Object?> ? range['max'] : null;
-    if (min is! num ||
-        max is! num ||
-        !_isValidAcres(min.toDouble()) ||
-        !_isValidAcres(max.toDouble()) ||
-        min > max) {
-      fail(
-        'minimumAcresRange',
-        'must be null or {"min", "max"} with 0 < min <= max <= '
-            '$maxMinimumAcres',
+
+  final rawRanges = raw['minimumAcresRanges'];
+  if (rawRanges is! List<Object?>) {
+    fail('minimumAcresRanges', 'must be a list (empty for none)');
+  }
+  if (rawRanges.length > 2) {
+    fail('minimumAcresRanges', 'has more than two ranges');
+  }
+  final ranges = <MinimumAcresRange>[];
+  for (var i = 0; i < rawRanges.length; i++) {
+    Never failRange(String reason) =>
+        fail('minimumAcresRanges', 'range ${i + 1}: $reason');
+    final range = rawRanges[i];
+    if (range is! Map<String, Object?>) failRange('must be an object');
+    final region = range['region'];
+    if (region is! String || !isCleanText(region)) {
+      failRange('"region" must be a non-empty, trimmed string');
+    }
+    final min = range['min'];
+    final max = range['max'];
+    if (min is! num || !_isValidAcres(min.toDouble())) {
+      failRange(
+        '"min" must be greater than 0 and at most $maxMinimumAcres, with at '
+        'most 2 decimal places',
       );
     }
-    minimumAcresRange = AcreageRange(min.toDouble(), max.toDouble());
+    if (max is! num || !_isValidAcres(max.toDouble())) {
+      failRange(
+        '"max" must be greater than 0 and at most $maxMinimumAcres, with at '
+        'most 2 decimal places',
+      );
+    }
+    if (min >= max) failRange('"min" must be below "max"');
+    final part = range['part'];
+    if (part != null && (part is! String || !isCleanText(part))) {
+      failRange('"part" must be null or a non-empty, trimmed string');
+    }
+    final rangeSource = range['source'];
+    if (rangeSource is! String || !sources.containsKey(rangeSource)) {
+      failRange('unknown source id "$rangeSource"');
+    }
+    ranges.add(
+      MinimumAcresRange(
+        region: region,
+        part: part as String?,
+        min: min.toDouble(),
+        max: max.toDouble(),
+        source: rangeSource,
+      ),
+    );
   }
+  if (ranges.length == 2 && ranges.any((r) => r.part == null)) {
+    fail('minimumAcresRanges', 'two ranges must each say where with "part"');
+  }
+  if (ranges.length == 1 && ranges.single.part != null) {
+    fail('minimumAcresRanges', 'a single range has no "part"');
+  }
+
   return Ecoregion(
     key: key,
     name: name,
     source: sourceId as String,
+    recheck: recheck,
     guidelinesUrl: guidelinesUrl as String?,
-    minimumAcresRange: minimumAcresRange,
+    minimumAcresRanges: List.unmodifiable(ranges),
   );
 }
-
-bool _isValidAcres(double acres) =>
-    acres > 0 && acres <= maxMinimumAcres && _hasAtMostTwoDecimals(acres);
 
 CountyEcoregions _parseCounty(
   Object? raw,
   int index,
   Set<String> knownFips,
   Set<String> seen,
-  Map<String, EcoregionSource> sources,
   Map<String, Ecoregion> ecoregions,
 ) {
   if (raw is! Map<String, Object?>) {
@@ -465,7 +474,12 @@ CountyEcoregions _parseCounty(
     fail('fips', 'not in the county directory');
   }
   if (!seen.add(fips)) fail('fips', 'duplicate code');
-
+  if (raw.containsKey('minimumAcres')) {
+    fail(
+      'minimumAcres',
+      'counties have no minimum; the ecoregion\'s ranges replace it (Q82)',
+    );
+  }
   final rawKeys = raw['ecoregions'];
   if (rawKeys is! List<Object?>) fail('ecoregions', 'must be a list');
   final keys = <String>[];
@@ -476,84 +490,5 @@ CountyEcoregions _parseCounty(
     if (keys.contains(key)) fail('ecoregions', 'duplicate key "$key"');
     keys.add(key);
   }
-  final ecoregionSource = raw['ecoregionSource'];
-  if (ecoregionSource is! String || !sources.containsKey(ecoregionSource)) {
-    fail('ecoregionSource', 'unknown source id "$ecoregionSource"');
-  }
-
-  final rawMinimums = raw['minimumAcres'];
-  List<MinimumAcres>? minimums;
-  if (rawMinimums != null) {
-    if (rawMinimums is! List<Object?> || rawMinimums.isEmpty) {
-      fail('minimumAcres', 'must be null or a non-empty list');
-    }
-    minimums = [];
-    for (var i = 0; i < rawMinimums.length; i++) {
-      Never failValue(String reason) =>
-          fail('minimumAcres', 'value ${i + 1}: $reason');
-      final value = rawMinimums[i];
-      if (value is! Map<String, Object?>) failValue('must be an object');
-      final ecoregion = value['ecoregion'];
-      if (ecoregion != null &&
-          (ecoregion is! String || !keys.contains(ecoregion))) {
-        failValue('ecoregion "$ecoregion" is not one of the county\'s');
-      }
-      final acres = value['acres'];
-      if (acres is! num || !_isValidAcres(acres.toDouble())) {
-        failValue(
-          'acres must be greater than 0 and at most $maxMinimumAcres, '
-          'with at most 2 decimal places',
-        );
-      }
-      final sourceId = value['source'];
-      if (sourceId is! String || !sources.containsKey(sourceId)) {
-        failValue('unknown source id "$sourceId"');
-      }
-      final verified = value['verified'];
-      if (verified is! bool) failValue('"verified" must be true or false');
-      final note = value['note'];
-      if (note != null && (note is! String || !isCleanText(note))) {
-        failValue('"note" must be null or a non-empty, trimmed string');
-      }
-      if (!verified && note == null) {
-        failValue('an unverified value needs a "note" saying why');
-      }
-      // A verified value must fit the range of its ecoregion, or for a
-      // whole-county value, of every one of the county's ecoregions.
-      if (verified) {
-        for (final key in ecoregion is String ? [ecoregion] : keys) {
-          final range = ecoregions[key]!.minimumAcresRange;
-          if (range != null && !range.contains(acres.toDouble())) {
-            failValue('is outside the range of $key, so it must be unverified');
-          }
-        }
-      }
-      minimums.add(
-        MinimumAcres(
-          ecoregion: ecoregion as String?,
-          acres: acres.toDouble(),
-          source: sourceId,
-          verified: verified,
-          note: note as String?,
-        ),
-      );
-    }
-    final whole = minimums.where((m) => m.ecoregion == null).length;
-    final perEcoregion = minimums.length - whole;
-    if (whole > 1) fail('minimumAcres', 'more than one whole-county value');
-    if (whole == 1 && perEcoregion > 0) {
-      fail('minimumAcres', 'both a whole-county and a per-ecoregion value');
-    }
-    final perKeys = {for (final m in minimums) ?m.ecoregion};
-    if (perKeys.length != perEcoregion) {
-      fail('minimumAcres', 'more than one value for an ecoregion');
-    }
-  }
-
-  return CountyEcoregions(
-    fips: fips,
-    ecoregions: List.unmodifiable(keys),
-    ecoregionSource: ecoregionSource,
-    minimumAcres: minimums == null ? null : List.unmodifiable(minimums),
-  );
+  return CountyEcoregions(fips: fips, ecoregions: List.unmodifiable(keys));
 }

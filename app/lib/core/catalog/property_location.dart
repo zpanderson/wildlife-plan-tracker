@@ -51,25 +51,11 @@ final class PropertyLocation {
   }
 
   /// [county] picked from the directory: its name and district replace the
-  /// old values, and the ecoregion follows the county's [countyEcoregions]
-  /// (S02-6 AC7): set when there is one, kept when it is one of several and
-  /// otherwise cleared, and kept when there are none. Picking the same
+  /// old values. The ecoregion is kept: the county suggests nothing until a
+  /// text county-to-ecoregion list exists (S02-6 AC7, Q81). Picking the same
   /// county again changes nothing.
-  PropertyLocation pickCounty(
-    County county, {
-    List<Ecoregion> countyEcoregions = const [],
-  }) {
+  PropertyLocation pickCounty(County county) {
     if (county.fips == countyFips) return this;
-    var ecoregion = this.ecoregion;
-    var ecoregionKey = this.ecoregionKey;
-    if (countyEcoregions.length == 1) {
-      ecoregion = countyEcoregions.single.name;
-      ecoregionKey = countyEcoregions.single.key;
-    } else if (countyEcoregions.length > 1 &&
-        !countyEcoregions.any((e) => e.key == ecoregionKey)) {
-      ecoregion = null;
-      ecoregionKey = null;
-    }
     final district = county.appraisalDistrict;
     return PropertyLocation(
       county: county.displayName,
@@ -152,35 +138,15 @@ String districtSourceLine(String retrievedOn) =>
     "directory doesn't list the district's own name, so it is named after "
     'the county.';
 
-/// The helper under "Ecoregion" (S02-6 AC7–AC9), or null.
-///
-/// [county] is the picked county's display name and [countyEcoregions] its
-/// ecoregions in the data.
-/// With [data], a key the data doesn't have counts as unmatched (D02-5).
-String? ecoregionHelper(
-  PropertyLocation location, {
-  String? county,
-  List<Ecoregion> countyEcoregions = const [],
-  EcoregionData? data,
-}) {
-  final key = location.ecoregionKey;
+/// The helper under "Ecoregion" (S02-6 AC9), or null: ecoregion text that
+/// matches nothing in the list. With [data], a key the data doesn't have
+/// counts as unmatched (D02-5). No helper compares the ecoregion with the
+/// county (S02-6 AC8).
+String? ecoregionHelper(PropertyLocation location, {EcoregionData? data}) {
   final unmatched = data == null
       ? location.hasUnmatchedEcoregion
       : location.isUnmatchedIn(data);
-  if (unmatched) {
-    return 'Saved as "${location.ecoregion}". Choose an ecoregion from the '
-        'list.';
-  }
-  if (county == null || key == null || countyEcoregions.isEmpty) return null;
-  if (!countyEcoregions.any((e) => e.key == key)) {
-    return "Not one of $county's ecoregions in TPWD's list.";
-  }
-  if (countyEcoregions.length == 1) return 'Suggested for $county';
-  return null;
+  if (!unmatched) return null;
+  return 'Saved as "${location.ecoregion}". Choose an ecoregion from the '
+      'list.';
 }
-
-/// The note under "Ecoregion" for a county in several ecoregions, with
-/// one chip per suggestion (S02-6 AC7).
-String severalEcoregionsNote(String county) =>
-    '$county spans more than one ecoregion. Choose the one your plan '
-    'follows.';

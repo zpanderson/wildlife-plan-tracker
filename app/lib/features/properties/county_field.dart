@@ -2,13 +2,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/catalog/county_directory_provider.dart';
-import '../../core/catalog/ecoregion_data_provider.dart';
 import '../../core/catalog/property_location.dart';
 import 'county_picker_screen.dart';
 
 /// "County" on the property form and the wizard's property step (S02-6
 /// AC1–AC5, AC10): reads "Choose county" or the county, and opens the
-/// picker. Picking fills in the district and suggests the ecoregion.
+/// picker. Picking fills in the district; the ecoregion is left as it is
+/// (AC7, Q81).
 class CountyField extends ConsumerWidget {
   const CountyField({
     super.key,
@@ -25,11 +25,7 @@ class CountyField extends ConsumerWidget {
       query: location.hasUnpickedCounty ? location.county! : '',
     );
     if (county == null) return;
-    final ecoregions = switch (ref.read(ecoregionDataProvider)) {
-      AsyncData(:final value) => value.ecoregionsForCounty(county.fips),
-      _ => const <Never>[],
-    };
-    onChanged(location.pickCounty(county, countyEcoregions: ecoregions));
+    onChanged(location.pickCounty(county));
   }
 
   @override

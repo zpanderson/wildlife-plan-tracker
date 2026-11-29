@@ -16,10 +16,8 @@ void main() {
   final blackland = data.byKey('blackland_prairies')!;
   final southTexas = data.byKey('south_texas_plains')!;
 
-  PropertyLocation pick(PropertyLocation from, String fips) => from.pickCounty(
-    directory.byFips(fips)!,
-    countyEcoregions: data.ecoregionsForCounty(fips),
-  );
+  PropertyLocation pick(PropertyLocation from, String fips) =>
+      from.pickCounty(directory.byFips(fips)!);
 
   test(
     'S02-6 AC2 AC4: picking a county fills in its name, FIPS code and district',
@@ -66,58 +64,39 @@ void main() {
     },
   );
 
-  test('S02-6 AC7: one ecoregion is set; several keep a matching choice or clear it; none leaves it', () {
-    expect(
-      pick(const PropertyLocation(), '48299').ecoregionKey,
-      'edwards_plateau',
-    );
-    final onEdwards = const PropertyLocation().chooseEcoregion(edwards);
-    expect(pick(onEdwards, '48453').ecoregionKey, 'edwards_plateau');
+  // Changed on 2026-11-29 (Q81): a county suggests nothing, even when the
+  // fixture lists its ecoregions.
+  test('S02-6 AC7: picking, changing or clearing a county keeps the ecoregion as it is', () {
+    expect(data.ecoregionsForCounty('48299'), isNotEmpty);
+    expect(pick(const PropertyLocation(), '48299').ecoregionKey, isNull);
     final onSouth = const PropertyLocation().chooseEcoregion(southTexas);
-    final travisPicked = pick(onSouth, '48453');
-    expect(travisPicked.ecoregionKey, isNull);
-    expect(travisPicked.ecoregion, isNull);
-    expect(pick(onSouth, loving.fips).ecoregionKey, 'south_texas_plains');
+    for (final fips in ['48299', '48453', loving.fips]) {
+      final picked = pick(onSouth, fips);
+      expect(picked.ecoregionKey, 'south_texas_plains', reason: fips);
+      expect(picked.ecoregion, 'South Texas Plains', reason: fips);
+      expect(picked.clearCounty().ecoregionKey, 'south_texas_plains');
+    }
+    final changed = pick(pick(onSouth, '48299'), '48453');
+    expect(changed.ecoregionKey, 'south_texas_plains');
     const freeText = PropertyLocation(ecoregion: 'Hill Country');
-    expect(pick(freeText, loving.fips).ecoregion, 'Hill Country');
-    expect(pick(freeText, '48299').ecoregionKey, 'edwards_plateau');
+    expect(pick(freeText, '48299').ecoregion, 'Hill Country');
+    expect(pick(freeText, '48299').ecoregionKey, isNull);
   });
 
-  test('S02-6 AC7 AC8: the ecoregion helper', () {
-    final llanoPicked = pick(const PropertyLocation(), '48299');
+  test('S02-6 AC7 AC8: the only ecoregion helper is for unmatched text; none compares with the county', () {
+    for (final ecoregion in [edwards, blackland, southTexas]) {
+      for (final fips in ['48299', '48453', llano.fips, travis.fips]) {
+        final location = pick(
+          const PropertyLocation(),
+          fips,
+        ).chooseEcoregion(ecoregion);
+        expect(ecoregionHelper(location, data: data), isNull);
+        expect(ecoregionHelper(location), isNull);
+      }
+    }
     expect(
-      ecoregionHelper(
-        llanoPicked,
-        county: 'Llano County',
-        countyEcoregions: data.ecoregionsForCounty(llano.fips),
-      ),
-      'Suggested for Llano County',
-    );
-    final travisSouth = pick(
-      const PropertyLocation(),
-      travis.fips,
-    ).chooseEcoregion(southTexas);
-    expect(
-      ecoregionHelper(
-        travisSouth,
-        county: 'Travis County',
-        countyEcoregions: data.ecoregionsForCounty(travis.fips),
-      ),
-      "Not one of Travis County's ecoregions in TPWD's list.",
-    );
-    final travisEdwards = travisSouth.chooseEcoregion(edwards);
-    expect(
-      ecoregionHelper(
-        travisEdwards,
-        county: 'Travis County',
-        countyEcoregions: data.ecoregionsForCounty(travis.fips),
-      ),
-      isNull,
-    );
-    expect(
-      severalEcoregionsNote('Travis County'),
-      'Travis County spans more than one ecoregion. Choose the one your plan '
-      'follows.',
+      ecoregionHelper(const PropertyLocation(ecoregion: 'Hill Country')),
+      'Saved as "Hill Country". Choose an ecoregion from the list.',
     );
   });
 
