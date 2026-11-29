@@ -1,8 +1,10 @@
-# Sprint 03 backlog: Reminders and the satellite map
+# Sprint 03 backlog: Reminders, the satellite map and photos
 
 Written by the analyst on 2026-11-29 from `docs/requirements.md`, `CLAUDE.md`
 and `docs/backlog/sprint-02.md`. **Provisional:** Sprint 3 isn't planned yet,
-and more stories may be added when it is.
+and more stories may be added when it is. Updated the same day: the owner
+decided that photos on log entries come in this sprint, with the map. They are
+S03-14 to S03-18, and the tables they need are folded into S03-7's schema.
 
 Status values: `Todo` → `In progress` → `Ready for QA` → `Done` or `Failed QA`.
 Name tests after the story and criterion, e.g. `S03-4 AC2: ...`.
@@ -17,15 +19,26 @@ so. Update the affected tests in the same story. The changed criteria are:
   say;
 - S02-5's schema moves to version 3 (S03-7);
 - S01-11's entry form and S02-14 AC1 and AC3: an optional "Location on map"
-  field and row (S03-10);
+  field and row (S03-10), then the sections "Photos" (S03-16) and "Receipts
+  and documents" (S03-18);
+- S02-14 AC10: the "Delete this entry?" dialog adds a line for the entry's
+  photos and files, which are deleted with it (S03-16 AC13, S03-18 AC7);
+- S03-1 AC4: the Property details screen gets the sections "Photos on this
+  phone" (S03-15 AC11) and "Documents" (S03-18 AC9). S03-1 is copied verbatim
+  from Sprint 2, so those stories state the additions;
+- S03-10 AC1 and AC6: the feature sheet gets a "Photos" section, and the
+  delete dialog a line for the feature's photos (S03-17);
 - S02-7's validation table gets the rows in section 1 below (NFR-14).
 
 ## 1. Sprint goal
 
-Reminders and the monthly plan notification, and the annual report fields;
-more stories will be added when Sprint 3 is planned. The owner has since added
-a satellite map of the property, on which the landowner shows where activities
-happen, filters them by activity and places points such as bird houses.
+Reminders, the satellite map and photos. The landowner gets reminders and the
+monthly plan notification, and records whether an annual report is due and
+when. A satellite map of the property shows where activities happen, filtered
+by activity, with points such as bird houses. Log entries and map features
+carry photos as evidence, and entries and the property keep receipts and other
+documents. Everything works offline on one phone; only map imagery that isn't
+cached needs a connection (NFR-2).
 
 The first five stories moved from Sprint 2 (Q46, answered by the owner on
 2026-11-29). They are copied verbatim, with their ids renumbered:
@@ -48,6 +61,19 @@ interface and the rules are pure Dart, so the stories can be built and tested
 with fakes. Everything works offline except loading
 imagery that isn't cached (NFR-2).
 
+The photo stories (S03-14 to S03-18) follow the map stories, in build order.
+The owner decided on 2026-11-29 that photos on log entries come in this sprint,
+together with the map, so photos on map features (MAP-4) move in from the
+out-of-scope list too. The rules come first, in pure Dart (S03-14). Then come
+taking, picking and storing photos (S03-15), photos on entries with the
+full-screen viewer (S03-16), photos on map features (S03-17), and receipts and
+other documents on entries and the property (S03-18: LOG-2's receipt and
+PHO-5). Their tables are in S03-7's schema version 3, so the schema changes
+once. Originals stay on the phone, unchanged and queued for upload, until Drive
+sync comes in a later sprint (PHO-3, PHO-6, Q69). `image_picker` is approved
+in CLAUDE.md. The only other package is `crypto`, if its publisher is
+`dart.dev` (Q65).
+
 ### Shared labels and formats
 
 Sprint 1's and Sprint 2's tables still apply. These rows moved from Sprint 2's
@@ -65,6 +91,15 @@ tests and QA check them as written.
 | Position accuracy | Whole feet, from metres × 3.28084: "Accurate to about 26 ft" |
 | Coordinates | Latitude, then longitude, 5 decimal places: "30.75102, -98.67541" |
 | Filter summary | "Showing 8 of 12 features" |
+| Photo count | "1 photo", "3 photos" |
+| Viewer title | "2 of 5" |
+| Date taken (S03-14) | "Taken Mar 14, 2026 at 3:42 PM", in local time (Sprint 2's date and time). No date: "Date taken unknown" |
+| Photo location (S03-14) | The coordinates, " · ", then where they came from: "30.75102, -98.67541 · From the photo", "… · From the phone's GPS, accurate to about 26 ft" or "… · From Feeder 4, since the photo has no location". None: "No location" |
+| Upload state (PHO-6) | "Not uploaded yet" (the only state this sprint) |
+| Photo storage | "34 photos · 182.4 MB". Sizes as in S01-8 ("2.4 MB", "<0.1 MB"); from 1,000 MB, GB with one decimal ("1.2 GB") |
+| Photo types | "JPEG, PNG or HEIC" |
+| Document kinds (Q70) | `receipt` "Receipt", `letter` "Letter or correspondence", `other` "Other" |
+| Document row (S03-18) | Title: the file name. Subtitle: "<kind> · <size>", e.g. "Receipt · 1.2 MB" |
 
 Feature types (MAP-2, and the owner's additions of 2026-11-29). "Suggested
 activity" presets the form's Activity, which the user can change (Q52).
@@ -125,6 +160,9 @@ under the field as the user types, as in S02-7.
 | Drawing | Rectangle | Two opposite corners | "Tap two opposite corners of the rectangle." |
 | Drawing | Circle | Edge point at least 1 m from the centre | "Tap a point on the circle's edge, away from its centre." |
 | Point at my location | Accuracy | Worse than 100 ft: a warning, never a block | S03-9 AC2 |
+| Caption dialog | Caption | Optional; at most 200 characters (Q61) | "Use 200 characters or fewer" |
+| Adding photos | Type, size, repeats, count | JPEG, PNG or HEIC by content; at most 50 MB each; not already on the entry or feature; at most 20 there (Q61) | S03-14 AC9 |
+| Receipts and documents | Type, size, count | S02-10 AC1's types; at most 50 MB each; at most 10 on an entry and 100 on a property (Q61) | S03-18 AC4 and AC10 |
 
 ## 2. Stories
 
@@ -789,12 +827,14 @@ Filters and camera
 
 ---
 
-### S03-7 Schema v3: map features, entry locations and the property boundary
+### S03-7 Schema v3: map features, entry locations, the property boundary and photos
 
 Status: Todo
-Traces: MAP-2, MAP-4, MAP-5 (an entry points to a feature), MAP-6 and PLN-1 (the boundary), MAP-9 (filters remembered per property), NFR-4
+Traces: MAP-2, MAP-4, MAP-5 (an entry points to a feature), MAP-6 and PLN-1 (the boundary), MAP-9 (filters remembered per property), NFR-4; PHO-1 to PHO-4 and PHO-6 (the `photos` table, with the queued-for-upload state), LOG-2 and PHO-5 (documents on an entry: `documents.log_entry_id` becomes a foreign key)
 
-Plumbing story. One migration moves the database from version 2 to 3.
+Plumbing story. One migration moves the database from version 2 to 3. It also
+carries the tables the photo stories need (S03-14 to S03-18), so the schema
+changes once this sprint. Their repositories come with those stories.
 
 **Acceptance criteria**
 
@@ -802,12 +842,16 @@ Plumbing story. One migration moves the database from version 2 to 3.
    - a table `map_features` exists with the common columns plus `property_id`,
      `type`, `geometry`, `name`, `notes`, `activity` and `practice_key`;
    - `log_entries` has `map_feature_id`;
-   - `properties` has `boundary`. [unit]
+   - `properties` has `boundary`;
+   - a table `photos` exists with the common columns plus the columns in the
+     notes;
+   - `documents.log_entry_id` is a foreign key to `log_entries`. [unit]
 2. Given a version 2 database built from the committed v2 schema dump, holding
-   a property, an active plan, entries, a reminder and settings, when version 3
-   code opens it, then every row and value is unchanged, the new columns are
-   null, and drift's schema verifier finds the migrated schema equal to a new
-   version 3 schema. [unit]
+   a property, an active plan with two plan files, entries, a reminder and
+   settings, when version 3 code opens it, then every row and value is
+   unchanged (the rebuilt `documents` table included), the new columns are
+   null, `photos` is empty, and drift's schema verifier finds the migrated
+   schema equal to a new version 3 schema. [unit]
 3. Given a `map_features` row with a `type` outside the 16, an `activity`
    outside the 7, an empty or spaces-only `name`, or a `geometry` that isn't
    JSON, then writing it fails. [unit]
@@ -836,6 +880,20 @@ Plumbing story. One migration moves the database from version 2 to 3.
    feature, the years of the entries linked to it that aren't deleted (by start
    date). It updates when an entry is added, its date or feature changes, or it
    is deleted. [unit]
+9. Given a `photos` row, then writing it fails when:
+   - both or neither of `log_entry_id` and `map_feature_id` are set;
+   - `position` is 0, `orientation` is 0 or 9, or `size_bytes` is 0;
+   - `mime_type` is `image/gif`, `source` is `scanner` or `upload_state` is
+     `sent`;
+   - only one of `latitude` and `longitude` is set, or the latitude is 90.5 or
+     the longitude −180.5;
+   - `location_source` is set without coordinates or left out with them, or
+     `location_accuracy_m` is set when the source is `exif`;
+   - only one of `taken_at` and `taken_at_source` is set, or only one of
+     `display_path` and `display_size_bytes`;
+   - `content_hash` isn't 64 characters.
+   A row written without `upload_state` gets `queued`. A `documents` row whose
+   `log_entry_id` names no entry fails. [unit]
 
 **Notes for the developer**
 
@@ -861,6 +919,52 @@ Plumbing story. One migration moves the database from version 2 to 3.
 - `MapFilterStore` keeps filters in `local_settings` under
   `map.filters.<propertyId>`. They are device-local and never synced, so each
   person's phone keeps its own view.
+- `photos` columns (S03-14 to S03-17), after the common ones:
+  - `property_id` TEXT NOT NULL, FK to `properties`;
+  - `log_entry_id` (FK to `log_entries`) and `map_feature_id` (FK to
+    `map_features`), TEXT, nullable, with a CHECK that exactly one is set.
+    Census surveys and harvest records add their own columns when they come
+    (out of scope);
+  - `position` INTEGER NOT NULL, CHECK ≥ 1: the photo's place among its entry's
+    or feature's photos. No UNIQUE, as in `plan_documents`; the repository
+    keeps 1 to n;
+  - `source` TEXT NOT NULL, CHECK IN (`camera`, `gallery`);
+  - `file_name` TEXT NOT NULL: the name the picker gave;
+  - `mime_type` TEXT NOT NULL, CHECK IN (`image/jpeg`, `image/png`,
+    `image/heic`, `image/heif`);
+  - `original_path` TEXT NOT NULL and `size_bytes` INTEGER NOT NULL, CHECK > 0:
+    the original, unmodified (PHO-3);
+  - `width` and `height` INTEGER, nullable: the original's pixels as stored,
+    before orientation;
+  - `orientation` INTEGER NOT NULL DEFAULT 1, CHECK BETWEEN 1 AND 8 (EXIF);
+  - `display_path` TEXT and `display_size_bytes` INTEGER, nullable, both or
+    neither: the 2,048-px copy (null when it couldn't be made, Q62);
+  - `content_hash` TEXT NOT NULL, CHECK `length(content_hash) = 64`: the
+    original's SHA-256 in lowercase hex. If `crypto` can't be added (Q65),
+    make it nullable and say so in the handoff;
+  - `taken_at` (UTC timestamp) and `taken_at_source` (CHECK IN `exif`,
+    `device`), nullable, both or neither;
+  - `latitude` and `longitude` REAL, nullable, both or neither, CHECK BETWEEN
+    −90 AND 90 and −180 AND 180; `location_source` (CHECK IN `exif`,
+    `device`), set exactly when they are; `location_accuracy_m` REAL,
+    nullable, only with `device`;
+  - `caption` TEXT, nullable;
+  - `include_in_report` BOOLEAN NOT NULL. Its default depends on what the photo
+    is on (Q68), so the repository always sets it;
+  - `upload_state` TEXT NOT NULL DEFAULT `'queued'`, CHECK IN (`queued`,
+    `uploaded`), and `drive_file_id` TEXT, nullable. Only `queued` is used this
+    sprint (PHO-6); the sync sprint may add states;
+  - indexes on (`log_entry_id`, `position`), (`map_feature_id`, `position`)
+    and `property_id`.
+- A photo stores a location only when it has its own: from EXIF, or the phone's
+  GPS when taken in the app. The fallback to the entry's or feature's location
+  is worked out when shown (S03-14 AC11, Q67), so it follows the feature.
+- `documents.log_entry_id` becomes a foreign key to `log_entries` (S03-18).
+  Sprint 1 left it plain because of a cycle through
+  `plan_versions.source_document_id`, which S02-5 dropped. Rebuild the table
+  with `TableMigration`; its rows don't change.
+- Photo and document edits aren't written to `changes`, like feature edits
+  (Q71). The common columns record who and when.
 
 ---
 
@@ -1063,7 +1167,8 @@ tell the same story.
    - its notes, when set;
    - for an area, its acreage ("12.4 acres"); for a point, its coordinates;
    - the buttons "Log work here", "Edit", "Move" (points) and "Delete". S03-11
-     adds "Edit shape" for lines and areas. [widget]
+     adds "Edit shape" for lines and areas, and S03-17 adds a "Photos"
+     section. [widget]
 2. Given the sheet, then a section "Log entries" lists the entries linked to the
    feature that aren't deleted, latest start date first, as Entries rows
    (S01-11). Tapping one opens the Entry screen (S02-14). With none, it says
@@ -1081,7 +1186,8 @@ tell the same story.
    accuracy line. [widget, with the fake surface and a fake location service]
 6. Given "Delete", then a dialog "Delete Feeder 4?" says "It will be removed
    from the map." With linked entries it adds "Its 3 log entries are kept." It
-   has "Cancel" and "Delete", and Delete soft-deletes the feature. [widget]
+   has "Cancel" and "Delete", and Delete soft-deletes the feature. (S03-17 adds
+   a line for the feature's photos.) [widget]
 7. Given "Log work here", then:
    - with a practice that is in the plan for today's year, the log form opens
      for that practice, dated today, with "Location on map" set to the feature;
@@ -1295,6 +1401,683 @@ worked on this year, so that the map answers one question at a time.
 
 ---
 
+Photos, receipts and documents (S03-14 to S03-18), which the owner moved into
+this sprint on 2026-11-29. The rules come first, then taking and storing
+photos, then photos on entries, photos on map features, and receipts and
+documents. Their tables are in S03-7.
+
+### S03-14 Photo rules: types, EXIF, display size, limits and labels (domain)
+
+Status: Todo
+Traces: PHO-2 (date, time and GPS kept; a photo without GPS takes the entry's location), PHO-3 (the 2,048-px copy), PHO-4 (caption), PHO-1 (which photos can be added), LOG-2 and MAP-4 (photos on an entry or a feature); Q61, Q62, Q66, Q67
+
+Pure Dart in `core/domain/photos/`, with no Flutter, `dart:io` or package
+imports, so the photo stories build on rules that are unit-tested. Tests build
+small JPEG and HEIC byte fixtures with a helper in `test/`; no photo file is
+committed.
+
+The fixture photo: a JPEG whose EXIF has DateTimeOriginal
+"2026:03:14 15:42:07", OffsetTimeOriginal "-05:00", GPS latitude N 30° 45'
+3.6864" and longitude W 98° 40' 31.4868" (S03-6 AC1's point, 30.751024,
+−98.675413), and Orientation 6.
+
+**Acceptance criteria**
+
+File types
+
+1. Given `sniffPhotoType(bytes)`, which looks only at the first 32 bytes, then:
+   - `FF D8 FF` gives JPEG (`image/jpeg`, extension `jpg`);
+   - the PNG signature `89 50 4E 47 0D 0A 1A 0A` gives PNG (`image/png`,
+     `png`);
+   - a `ftyp` box at offset 4 whose major or compatible brands include `heic`,
+     `heix`, `heim`, `heis`, `hevc` or `hevx` gives HEIC (`image/heic`,
+     `heic`). One with only `mif1` or `msf1` gives HEIF (`image/heif`, `heif`);
+   - TIFF (`II*\0`, `MM\0*`), GIF, WebP, BMP, PDF, a `ftyp` box with only
+     `mp42` (a video), fewer than 12 bytes and no bytes give null.
+   The type comes from the content, never the name, so `IMG_0001.jpg` holding a
+   PNG is a PNG. [unit]
+
+EXIF
+
+2. Given `readPhotoMetadata(reader)` on the fixture, then `takenAt` is the
+   instant 2026-03-14 20:42:07Z, `location` is (30.751024, −98.675413) to 6
+   decimal places, and `orientation` is 6. The same EXIF in big-endian (`MM`)
+   and little-endian (`II`) order gives the same result, and so does the
+   fixture with an APP0 (JFIF) segment and an XMP APP1 segment before the EXIF
+   one. [unit]
+3. Given the date and time, then:
+   - without OffsetTimeOriginal, `takenAt` is the wall-clock time 2026-03-14
+     15:42:07, with no offset. S03-15 turns it into an instant with the
+     phone's time zone;
+   - an offset of "+00:00" gives 15:42:07Z, and "-05:00" gives 20:42:07Z. A
+     malformed offset ("05:00", "-5") is ignored, leaving the wall-clock time;
+   - DateTimeDigitized (with OffsetTimeDigitized) is used when
+     DateTimeOriginal is missing. IFD0's DateTime, the time of the last edit,
+     is never used;
+   - "0000:00:00 00:00:00", blanks, "2026:02:30 10:00:00", "2026:03:14
+     25:00:00" and "2026-03-14 15:42:07" give no date. [unit]
+4. Given the GPS tags, then:
+   - degrees, minutes and seconds may use any denominators: (30/1,
+     4506144/100000, 0/1) also gives 30.751024;
+   - `S` and `W` give negative values;
+   - a missing reference or value, a zero denominator, a latitude over 90 or a
+     longitude over 180 gives no location;
+   - exactly (0, 0) gives no location, since that is how a removed location
+     reads (Q66). [unit]
+5. Given Orientation, then 1 to 8 are read as written, and 0, 9 or a missing
+   tag give 1. [unit]
+6. Given the fixture's EXIF in a HEIC file, as an `Exif` item found through the
+   `meta` box's `iinf` and `iloc` (its data starting with the 4-byte offset to
+   the TIFF header), then AC2's values are read. `iloc` versions 0, 1 and 2,
+   with offset and length sizes of 4 and 8, are read. Other construction
+   methods (data in `idat`) give no metadata, without throwing (Q62). [unit]
+7. Given a PNG, then no metadata is read: no date, no location and
+   orientation 1. [unit]
+8. Given any bytes, then `readPhotoMetadata` never throws. Every truncation of
+   the JPEG and HEIC fixtures, IFD offsets past the end, an IFD that points to
+   itself, an entry count of 4,294,967,295 and 1,000 random byte arrays (fixed
+   seed) each return whatever was read before the problem. [unit]
+
+Adding photos
+
+9. Given `screenPhotos(candidates, existing:, limit:, target:)`, where each
+   candidate has a name, a size, a type (AC1) and a content hash, then the
+   accepted photos keep the candidates' order and the skipped ones give one
+   message:
+
+   | Skipped | Message (on a feature, "this map feature" and "A map feature") |
+   | --- | --- |
+   | One that isn't JPEG, PNG or HEIC | "IMG_0001.gif wasn't added. Choose JPEG, PNG or HEIC photos." |
+   | One larger than 50 MB | "IMG_0002.jpg wasn't added because it's larger than 50 MB." |
+   | One with the hash of a photo already on the target, or earlier in the pick | "IMG_0003.jpg is already on this entry, so it wasn't added again." |
+   | Some over the limit | "An entry can have up to 20 photos, so 3 weren't added." ("so 1 wasn't added") |
+   | Several, all for one of the first three reasons | "3 photos weren't added. Choose JPEG, PNG or HEIC photos.", "3 photos weren't added because they're larger than 50 MB." or "3 photos are already on this entry, so they weren't added again." |
+   | Several, for different reasons | "3 photos weren't added. Check that each is a JPEG, PNG or HEIC photo of up to 50 MB that isn't already on this entry." |
+
+   With none skipped there is no message. 50,000,000 bytes is accepted and
+   50,000,001 isn't. With 18 photos on the target and a pick of 3 good ones,
+   the first 2 are accepted. The limit is applied after the other checks, and
+   deleted photos don't count. [unit]
+
+Display copy
+
+10. Given `displayCopySize(width, height, orientation)`, then the copy is
+    upright, its long edge is at most 2,048 px, it is never enlarged, and its
+    short edge is rounded to the nearest pixel, at least 1:
+
+    | Original | Orientation | Copy |
+    | --- | --- | --- |
+    | 4032 × 3024 | 1 | 2048 × 1536 |
+    | 4032 × 3024 | 6 | 1536 × 2048 |
+    | 3024 × 4032 | 1 | 1536 × 2048 |
+    | 4000 × 1800 | 1 | 2048 × 922 |
+    | 8160 × 6120 | 8 | 1536 × 2048 |
+    | 2048 × 1536 | 1 | 2048 × 1536 |
+    | 1080 × 1920 | 3 | 1080 × 1920 |
+    | 1080 × 1920 | 5 | 1920 × 1080 |
+    | 10000 × 1 | 1 | 2048 × 1 |
+
+    A width or height under 1 throws an `ArgumentError`. The long edge (2,048)
+    and the JPEG quality (85) are named constants. [unit]
+
+Location and labels
+
+11. Given `photoLocation(photo, fallback:)`, where the fallback is the entry's
+    map feature or the photo's own feature (its name and geometry, deleted or
+    not), then:
+    - a photo with its own location gives it, with "From the photo" (EXIF) or
+      "From the phone's GPS, accurate to about 26 ft" (a fix, with section 1's
+      position accuracy);
+    - otherwise a point gives its position, a line the point halfway along its
+      length, and an area its centroid, or its first point when the centroid
+      falls outside it (a U-shaped area). The source reads "From Feeder 4,
+      since the photo has no location";
+    - with neither, "No location".
+    The rectangle (30.00, −98.00), (30.00, −97.99), (30.01, −97.99), (30.01,
+    −98.00) gives (30.005, −97.995), and the line from (30.00, −98.00) to
+    (30.00, −97.99) gives (30.00, −97.995), each within 1 m. [unit]
+12. Given the labels, then `photoCountLabel` gives "1 photo" and "3 photos",
+    and `takenLabel` gives "Taken Mar 14, 2026 at 3:42 PM" for a local time
+    and "Date taken unknown" without one. `validateCaption` accepts 200
+    characters (counted as in S02-7 AC2) and gives "Use 200 characters or
+    fewer" for 201. A caption of only spaces is saved as none. [unit]
+
+**Notes for the developer**
+
+- Files: `core/domain/photos/photo_type.dart`, `exif_reader.dart` (JPEG, HEIC
+  and the TIFF reading they share), `photo_metadata.dart`,
+  `display_copy.dart`, `photo_screening.dart`, `photo_location.dart` and
+  `photo_labels.dart`. S01-2's `no_flutter_imports_test` covers them.
+- The reader takes a small synchronous interface (`int get length` and
+  `Uint8List read(int offset, int length)`), so S03-15 can back it with a
+  `RandomAccessFile` and tests with a `Uint8List`. It reads only the parts it
+  needs, never the whole photo.
+- Tags read: in IFD0, Orientation (0x0112) and the Exif (0x8769) and GPS
+  (0x8825) IFD pointers; in the Exif IFD, DateTimeOriginal (0x9003),
+  DateTimeDigitized (0x9004), OffsetTimeOriginal (0x9011) and
+  OffsetTimeDigitized (0x9012); in the GPS IFD, tags 1 to 4. Nothing else is
+  needed this sprint.
+- `takenAt` is either an instant (with an offset) or a wall-clock value, held
+  in a `DateTime.utc`'s fields as in S03-2, with a flag saying which.
+  `takenLabel` takes a local time, so its tests don't depend on the host's
+  zone.
+- HEIC: walk the top-level boxes to `meta` (a full box), then `iinf` (`infe`
+  versions 2 and 3, item type `Exif`) and `iloc`. Handle box sizes of 1
+  (64-bit) and 0 (to the end of the file).
+- The centroid and the inside test use S03-6's local plane (`geometry.dart`),
+  so the map's rules aren't repeated.
+
+---
+
+### S03-15 Taking, picking and storing photos
+
+Status: Todo
+Traces: PHO-1 (taken in the app or picked from the gallery), PHO-2 (date, time and GPS kept, or recorded when taken in the app), PHO-3 (the original unmodified on the phone, plus the 2,048-px copy), PHO-6 (queued for upload), NFR-2, NFR-4, NFR-8 (GPS only while adding); Q61 to Q66, Q69
+
+As a landowner in the field, I want to take a photo, or pick one I took
+earlier, and know it is kept as it was taken, so that it holds up as evidence
+even without signal.
+
+Mostly plumbing, plus the shared "Add photos" sheet. S03-16 and S03-17 put the
+photos on entries and features.
+
+**Acceptance criteria**
+
+Packages and Android setup
+
+1. Given `app/pubspec.yaml` and the Android project, then:
+   - `image_picker` (approved in CLAUDE.md) is a dependency, and so is
+     `crypto` if its publisher is `dart.dev` (Q65), recorded as CLAUDE.md's
+     package policy asks. Both are added with `flutter pub add` and pinned in
+     `pubspec.lock`;
+   - no other package is added for photos;
+   - the manifest still removes `READ_EXTERNAL_STORAGE` and `READ_MEDIA_*`
+     (S01-8), declares `CAMERA` only if image_picker's Android setup requires
+     it, and has no `ACCESS_MEDIA_LOCATION` (Q66);
+   - the display copy channel (notes) is in the Android project.
+   CI builds the debug APK. [manual; the CI run is checked by the main session]
+
+Taking and picking
+
+2. Given `PhotoSource`, the interface over image_picker (tests set a fake
+   `ImagePickerPlatform`), then:
+   - `takePhoto()` opens the camera for one photo and returns it, or null when
+     the user backs out;
+   - `pickPhotos(limit)` opens the gallery for up to `limit` photos and returns
+     them in the order picked, or none;
+   - image_picker's errors become results: `camera_access_denied` is camera
+     denied, `photo_access_denied` is gallery denied, `no_available_camera` is
+     no camera, and anything else is failed. [unit]
+3. Given the "Add photos" sheet, shared by S03-16 to S03-18, then it lists
+   "Take photo" (`Icons.photo_camera`) and "Choose from gallery"
+   (`Icons.photo_library`). Its caller passes how many more fit and the text
+   for when none do. With none, both rows are disabled and the sheet shows that
+   text, e.g. "An entry can have up to 20 photos." [widget, with a fake source]
+4. Given a `PhotoSource` result, then a snackbar says:
+   - camera denied: "Camera access is off for Wildlife Plan Tracker. Allow it
+     in Android Settings, or choose a photo from the gallery.";
+   - gallery denied: "Photo access is off for Wildlife Plan Tracker. Allow it
+     in Android Settings, or take a photo instead.";
+   - no camera: "This phone has no camera app that Wildlife Plan Tracker can
+     use. Choose a photo from the gallery instead.";
+   - failed: "The photo couldn't be added. Try again.";
+   - cancelled: nothing.
+   No permission is asked at start-up, or before "Take photo" or "Choose from
+   gallery" is tapped. [widget, with a fake source; manual check of start-up]
+
+Preparing a photo
+
+5. Given `PhotoIntake.prepare(picked, target)` with a fake `DisplayCopyMaker`
+   and a temporary folder, then each photo that S03-14 AC9 accepts is handled
+   like this:
+   - the original is copied to `photos/<propertyId>/<photoId>.<extension>`
+     (S03-14 AC1's extension) under the app documents folder, and the copy's
+     bytes and SHA-256 equal the picked file's;
+   - its metadata is read (S03-14). A wall-clock date becomes UTC with the
+     phone's time zone: with the host zone America/Chicago, 2026-03-14 15:42:07
+     gives 20:42:07Z (skipped unless the zone is Central, run as S03-5 AC7);
+   - `DisplayCopyMaker` is asked for the original's size, then for a JPEG of
+     S03-14 AC10's size at quality 85, at
+     `photos/<propertyId>/display/<photoId>.jpg`;
+   - the result is a `PreparedPhoto`, not yet in the database, with the paths,
+     sizes, MIME type, hash, orientation, date, location and their sources;
+   - image_picker's own temporary file is deleted.
+   Skipped photos give S03-14 AC9's message, and none of their files are kept.
+   [unit]
+6. Given the display copy can't be made (the maker fails, e.g. for a HEIC on
+   Android 7 or 8, Q62), then the photo is still prepared, with no display copy,
+   and the original is kept. Given copying the original fails, then that photo
+   is dropped with "IMG_0001.jpg couldn't be added." and its partial files are
+   deleted. [unit]
+7. Given a camera photo, then:
+   - with EXIF GPS, no position is asked for (NFR-8);
+   - without it, `LocationService.currentPosition` (S03-9) is asked once, with
+     a 30-second timeout. A position becomes the photo's location, with source
+     `device` and its accuracy;
+   - permission denied or location off gives no location, and at most once
+     while the form or sheet is open the snackbar "Location is off for
+     Wildlife Plan Tracker, so photos you take use the entry's location." (on
+     a feature, "the map feature's location"). A timeout gives no location
+     and no message;
+   - without an EXIF date, `takenAt` is the clock's time when the camera
+     returned, with source `device`.
+   A gallery photo never gets a position or date from the app: without EXIF
+   values it has none (Q66). [unit, with a fake location service and clock;
+   widget for the snackbar]
+
+Storing
+
+8. Given `PhotoRepository`, then:
+   - `addAll(prepared, entryId:)` or `addAll(prepared, featureId:)` writes the
+     rows after the target's last position, stamps the common columns, sets
+     `upload_state` to `queued` and `include_in_report` as Q68 says, and can
+     share the caller's transaction;
+   - it throws an `ArgumentError` before writing when the target is deleted,
+     belongs to another property, or would pass 20 photos;
+   - `watchForEntry(entryId)` and `watchForFeature(featureId)` return the
+     photos that aren't deleted, by position;
+   - `setCaption` (S03-14 AC12's rule) and `setIncludeInReport` stamp
+     `updatedAt` and `updatedBy`;
+   - `softDelete(ids)` sets `deletedAt` and renumbers the others 1 to n, in one
+     transaction. `softDeleteForEntry(entryId, at)` and
+     `softDeleteForFeature(featureId, at)` take the time, so the photos share
+     their entry's or feature's `deletedAt` (Q63). [unit]
+9. Given `watchPhotoStorage(propertyId)`, then it returns the number of photos
+   that aren't deleted, the bytes of their originals and display copies, and
+   how many are queued for upload. [unit]
+
+Keeping files tidy
+
+10. Given `PhotoHousekeeping.run()` at start-up, with a fake clock, then:
+    - a file under `photos/` that no `photos` row names is deleted, e.g. a
+      photo picked for an entry that was never saved;
+    - the files of a photo deleted more than 30 days ago are deleted, and its
+      row stays (Q63);
+    - the files of a photo deleted 29 days ago, and of photos that aren't
+      deleted, are kept;
+    - it runs after the first frame and doesn't delay start-up (NFR-3). [unit]
+
+Storage on the phone
+
+11. Given the Property details screen (S03-1 AC4) of a property with photos,
+    then a section "Photos on this phone" shows "34 photos · 182.4 MB" and
+    "Not uploaded yet. Photos are kept only on this phone until Google Drive
+    sync is set up. Uninstalling the app or clearing its storage deletes them."
+    With no photos the section isn't shown. [widget]
+
+On a phone
+
+12. Given a phone in airplane mode, with the debug APK so that
+    `adb shell run-as` can read the app's files:
+    - "Take photo" opens the camera, and with the camera app's location
+      tagging off, the photo gets the phone's GPS position;
+    - a gallery photo keeps its EXIF date, and QA records whether its GPS
+      survived the picker (Q66);
+    - a gallery photo's stored original has the same SHA-256 as the file in
+      the phone's DCIM folder;
+    - a HEIC photo from the gallery is kept as HEIC, and its display copy is an
+      upright JPEG (Android 9 or later);
+    - a portrait photo's display copy is upright and 1536 × 2048;
+    - QA records the phone, the Android version, each original's and display
+      copy's size, and the time from picking to the thumbnail.
+    [manual, Needs device]
+13. Given `app/lib/`, when it is searched, then the photo code uses no network
+    API and no Google service. [manual]
+
+**Notes for the developer**
+
+- Files: `core/photos/photo_source.dart` (the interface and the image_picker
+  implementation), `photo_store.dart` (paths, copies and deletes),
+  `display_copy_maker.dart` (the interface and the channel implementation; the
+  fake lives in `test/`), `photo_intake.dart` and `photo_housekeeping.dart`;
+  `core/data/repositories/photo_repository.dart`;
+  `features/photos/add_photos_sheet.dart`; and the "Photos on this phone"
+  section in `features/properties/`.
+- The display copy: no approved package writes JPEGs (Q65), so use Android's own
+  decoder and JPEG encoder through a `MethodChannel`
+  (`com.wildlifeplantracker.app/photos`) beside `MainActivity.kt`, with two
+  methods:
+  - `probe(path)`: the stored width and height;
+  - `makeDisplayCopy(source, target, width, height, orientation, quality)`:
+    writes the JPEG, upright, at exactly that size, and returns its byte size.
+  Decode near the target size (`ImageDecoder.setTargetSize` from Android 9,
+  `BitmapFactory` with `inSampleSize` before), so a 50-megapixel photo is never
+  held at full size. Apply the orientation exactly once: check on the phone
+  whether the decoder already applies it. Work off the main thread, and write
+  to a temporary name, then rename. iOS waits for NFR-12.
+- image_picker: call `pickImage(source: ImageSource.camera)` with the rear
+  camera, and `pickMultiImage(limit:)`, with no `maxWidth`, `maxHeight` or
+  `imageQuality`, so the original is untouched. Check the installed version's
+  rules for `limit`; if it must be at least 2, use `pickImage` from the gallery
+  when one photo fits. Follow its Android setup for the installed version.
+- Read each picked file once for its hash (`crypto`'s chunked SHA-256) before
+  S03-14 AC9's screening, then copy the accepted ones as `LocalDocumentStore`
+  does (S01-8), deleting partial copies on failure. Run metadata reading and
+  hashing with `Isolate.run`, so the screen stays smooth.
+- Storage until sync (PHO-3, PHO-6): originals and display copies live in the
+  app's private documents folder, under `photos/<propertyId>/` and
+  `photos/<propertyId>/display/`. Nothing is uploaded, so every photo stays
+  `queued`. A display copy is a fraction of its original's size; QA records
+  real sizes in AC12. Nothing this sprint deletes the original of a photo that
+  isn't deleted. Q69 covers uninstalls and Android's Auto Backup: record what
+  you find about Auto Backup in the handoff, and don't change its settings.
+- Wall-clock to UTC: build the local `DateTime(y, m, d, h, min, s)` and call
+  `toUtc()`, as S03-5 AC7 does.
+- If Android closes the app while the camera is open, the photo is lost
+  (image_picker's lost-data API is out of scope). Say in the handoff whether
+  it happened on the test phone.
+
+---
+
+### S03-16 Photos on log entries: the entry form, the Entry screen and the photo viewer
+
+Status: Todo
+Traces: PHO-1 (several photos attached to a log entry), LOG-2 (an entry's photos), PHO-2 (date, time and location shown), PHO-4 (caption and "include in report"), PHO-6 (shown as not uploaded yet), LOG-8 (photos on late and back-filled entries), LOG-9 (deleting an entry), NFR-3, NFR-5; Q63, Q67, Q68, Q71
+
+As a landowner, I want to add photos of the work when I log it, and look
+through them later, so that each entry carries its evidence for the report.
+
+**Acceptance criteria**
+
+The entry form
+
+1. Given the entry form, logging or editing (S01-11, S02-14), then below
+   "Location on map" (S03-10) a section "Photos" has the button "Add photos",
+   which opens S03-15's sheet. With photos, it shows "3 photos" and a thumbnail
+   of each, at least 96 dp square, in order, from the display copy. LOG-1's
+   quick add is unchanged: S01-11 AC5's taps still save an entry, with no
+   photos. [widget, with a fake source and store]
+2. Given photos are added, then each appears at once after the others, as a
+   thumbnail with a progress indicator until S03-15 has prepared it. Given Save
+   while one is still being prepared (a GPS fix included, S03-15 AC7), then the
+   button reads "Saving photos…" and the entry is saved when preparing ends. A
+   photo that fails to prepare is dropped with S03-15 AC6's message, and the
+   rest are saved. [widget]
+3. Given Save, then the entry (S01-11, or `LogEntryRepository.update` when
+   editing) and its photo rows are written in one transaction. If that fails,
+   nothing is written, the form stays open with "The entry couldn't be saved."
+   (S01-11), and the photos stay on the form. [unit for the transaction, widget
+   for the message]
+4. Given the edit form, when only photos change (added, deleted, a caption or
+   "Include in report"), then the entry row keeps its `updatedAt` and gets no
+   `changes` rows, the photo rows are stamped, and the snackbar says "Entry
+   updated" (Q71). Adding photos to a 2025 entry in 2026 doesn't make it late,
+   since "Late" uses the entry's `createdAt` (S01-11). With no change at all,
+   S02-14 AC5 still holds. [widget]
+5. Given new photos that aren't saved yet, when the form is left by back or
+   close, then a dialog "Discard 3 new photos?" says "They haven't been saved
+   with the entry." with "Keep editing" and "Discard". Discard deletes their
+   files and closes the form. With no new photos, the form closes as before.
+   [widget]
+
+The photo viewer
+
+6. Given a thumbnail is tapped, on the form or the Entry screen, then a
+   full-screen viewer opens at that photo, titled "2 of 5". Swiping left and
+   right moves through the entry's photos in order, and the title follows. The
+   photo fills the width from its display copy and can be pinch-zoomed. Under
+   it are:
+   - the caption, or "No caption";
+   - S03-14 AC12's date line, e.g. "Taken Mar 14, 2026 at 3:42 PM";
+   - S03-14 AC11's location line, e.g. "30.75102, -98.67541 · From Feeder 4,
+     since the photo has no location";
+   - a switch "Include in report", on by default for entry photos (Q68);
+   - "Not uploaded yet" (PHO-6).
+   [widget]
+7. Given the AppBar action "Edit caption", then a dialog "Caption" has a text
+   field, "Cancel" and "Save". S03-14 AC12's rule is checked as the user types.
+   Save stores the trimmed caption, or none. [widget]
+8. Given the AppBar action "Delete photo", then a dialog "Delete this photo?"
+   says "It will be removed from this entry." with "Cancel" and "Delete".
+   Delete removes it, and the viewer shows the next photo (the previous one when
+   it was the last) or closes when none are left. The snackbar says "Photo
+   deleted". [widget]
+9. Given the viewer was opened from the form, then the caption, "Include in
+   report" and Delete change only the form, and are saved with Save (AC3).
+   Given it was opened from the Entry screen, then they are saved at once
+   through `PhotoRepository` (S03-15 AC8). [widget]
+10. Given a photo with no display copy, then the viewer and its thumbnail show
+    the original, decoded at screen size. Given that can't be decoded either,
+    or its file is missing, then they show `Icons.image_not_supported` and
+    "Preview not available on this phone", and the details, caption and Delete
+    still work. [widget]
+11. Given an entry whose "Location on map" is Feeder 4 (S03-10), then a gallery
+    photo without GPS shows Feeder 4's position. After the entry's location is
+    changed to Food plot 2 and saved, it shows the food plot's centroid, and
+    after it is set to None, "No location". A photo with its own GPS keeps it
+    throughout (Q67). [widget]
+
+The Entry screen
+
+12. Given the Entry screen (S02-14 AC1) of an entry with photos, then a section
+    "Photos" shows "3 photos" and the thumbnails, which open the viewer. With
+    no photos the section isn't shown. [widget]
+13. Given "Delete entry" (S02-14 AC10) on an entry with photos, then the
+    dialog's text adds "Its 3 photos are deleted with it." Delete soft-deletes
+    the entry and its photos in one transaction, with the same `deletedAt`, and
+    their files are kept (S03-15 AC10, Q63). S03-18 adds files to this line.
+    [widget for the text, unit for the transaction]
+
+Checks
+
+14. Given the form's photo section, the viewer and the Entry screen with sample
+    photos, then they pass `androidTapTargetGuideline` and
+    `textContrastGuideline` in both themes. Each thumbnail's semantics label
+    reads "Photo 2 of 5, taken Mar 14, 2026", or "Photo 2 of 5" with no date.
+    [widget]
+15. Given a phone in airplane mode, when an entry is logged with two camera
+    photos and one gallery photo, a caption is set, "Include in report" is
+    turned off on another photo, one photo is deleted from the Entry screen, and
+    the app is force-stopped and reopened, then the entry has its two photos
+    with their caption and setting. Swiping and pinch zoom work one-handed, and
+    saving with photos feels as quick as without (NFR-3). [manual, Needs
+    device]
+
+**Notes for the developer**
+
+- Files: `features/photos/photo_section.dart` (the thumbnails and count, reused
+  by S03-17), `photo_viewer_screen.dart` (one viewer with two modes: the form's
+  state or the repository; S03-17 uses the second), `caption_dialog.dart`, and
+  the entry form and Entry screen changes in `features/log/`.
+- The form holds a list of photo items: saved ones (from `watchForEntry`) with
+  pending edits, and prepared ones (S03-15). Save applies them through
+  `PhotoRepository` inside the entry's transaction.
+- The viewer is outside the shell, opened with `context.push` (S02-14's note),
+  e.g. `/log/:id/photos/:photoId` for a saved entry. The form passes its
+  in-memory list to the route.
+- Thumbnails decode with `cacheWidth` for their size, so 20 of them don't decode
+  20 full images. NFR-3's 300 ms covers the database write; photos are
+  prepared before Save.
+- AC11 uses S03-14 AC11 with the entry's `map_feature_id`, through S03-7's
+  `getFeature`, which also returns deleted features.
+
+---
+
+### S03-17 Photos on map features
+
+Status: Todo
+Traces: MAP-4 (each map feature has photos; moved in from the out-of-scope list), PHO-1 (photos attached to map features), PHO-2 (a photo without GPS takes the feature's location), PHO-4, PHO-6; Q63, Q67, Q68
+
+As a landowner, I want to keep photos of a feeder, a blind or a burn unit on its
+map feature, so that I can see what each place looks like.
+
+**Acceptance criteria**
+
+1. Given a feature's sheet (S03-10 AC1), then a section "Photos" below the notes
+   shows "2 photos" and S03-16's thumbnails, and has the button "Add photos"
+   (S03-15's sheet, which says "A map feature can have up to 20 photos." when
+   it is full). With none, it says "No photos yet." above the button. [widget,
+   with a fake source]
+2. Given photos are taken or picked, then each shows with a progress indicator
+   while S03-15 prepares it, and is saved to the feature, after the others, as
+   soon as it is ready. The snackbar says "2 photos added" ("1 photo added"),
+   and S03-14 AC9's messages say "this map feature". Closing the sheet while
+   photos are being prepared still saves them. [widget]
+3. Given a thumbnail is tapped, then S03-16's viewer opens in its saved mode,
+   with "Edit caption", "Include in report" (off by default for feature photos,
+   Q68) and "Delete photo". The delete dialog says "It will be removed from
+   Feeder 4." [widget]
+4. Given a photo without GPS on Feeder 4, then its location line reads
+   "30.75102, -98.67541 · From Feeder 4, since the photo has no location".
+   After Feeder 4 is moved (S03-10 AC5), it shows the new position. A burn
+   unit's photo without GPS shows the area's centroid (S03-14 AC11). [widget]
+5. Given "Delete" on a feature with photos (S03-10 AC6), then the dialog adds
+   "Its 2 photos are deleted with it." Delete soft-deletes the feature and its
+   photos in one transaction, with the same `deletedAt`, and their files are
+   kept (Q63). Entries linked to the feature keep their own photos. [widget for
+   the text, unit for the transaction]
+6. Given the map, then a feature with photos looks the same as one without:
+   photos show only in the sheet. (Photo points with a bearing are PHO-8,
+   Next.) [widget]
+7. Given the sheet's photo section with sample photos, then it passes
+   `androidTapTargetGuideline` and `textContrastGuideline` in both themes.
+   [widget]
+8. Given a phone in airplane mode, when a photo is taken from a feeder's sheet
+   with the camera app's location tagging off and the phone's location on,
+   then it gets the phone's GPS position. A gallery photo without a location
+   shows the feeder's position. After a force-stop and reopen, both are on the
+   feeder. [manual, Needs device]
+
+**Notes for the developer**
+
+- Files: the photo section in `features/map/feature_sheet.dart`, reusing
+  `features/photos/`. Saving goes through `PhotoIntake` and
+  `PhotoRepository.addAll(featureId:)` (S03-15), run by a provider or service
+  that outlives the sheet (AC2).
+- The viewer's route for a feature's photos can be
+  `/map/features/:id/photos/:photoId`, outside the shell.
+- Photos aren't added on the feature form (S03-9) while the feature is new,
+  only from its sheet once it is saved, so a feature never has unsaved photos.
+
+---
+
+### S03-18 Receipts and other documents on entries and the property
+
+Status: Todo
+Traces: LOG-2 (a receipt photo on an entry, kept apart from the evidence photos), PHO-5 (receipts, contracts, appraisal district letters and TPWD correspondence on the property or an entry), PHO-1 (taking the receipt photo in the app), NFR-2; Q61, Q63, Q64, Q70
+
+As a landowner, I want to keep the receipt for a job with its entry, and my
+contracts and letters with the property, so that I can show the costs and the
+paperwork when I need them.
+
+Receipts and documents are `documents` rows (the requirements' Document entity:
+receipt, letter or other), not photos (Q70). They never appear among an
+entry's photos, in the viewer or in photo counts, and they open in another app,
+as plan files do (S02-10). A receipt can be a photo taken in the app, a photo
+from the gallery, or a file such as a PDF.
+
+**Acceptance criteria**
+
+On an entry
+
+1. Given the entry form, logging or editing, then below "Photos" (S03-16) a
+   section "Receipts and documents" has the buttons "Add receipt photo"
+   (S03-15's sheet) and "Attach files" (the file picker, several files,
+   offering S02-10 AC1's document and image extensions). Each item is a row:
+   the file name, a subtitle such as "Receipt · 1.2 MB" (section 1), a
+   thumbnail for a JPEG or PNG or the file type's icon otherwise, and a "File
+   options" menu. [widget, with fake pickers]
+2. Given a file or photo is added, then:
+   - it is kept as picked, with no resizing or conversion, at
+     `documents/<propertyId>/<documentId>.<extension>` (S01-8's path);
+   - it gets a `documents` row of kind `receipt` with its MIME type (S02-10
+     AC1, or S03-14 AC1 for a photo) and size, and `log_entry_id` is set when
+     the entry is saved, in the entry's transaction (as in S03-16 AC3);
+   - a camera photo is named after the local date and time, e.g. "Receipt
+     2026-03-14 1542.jpg";
+   - no metadata is read and no position is asked for. [unit for the service,
+     widget for the rows]
+3. Given "File options", then it lists "Receipt", "Letter or correspondence"
+   and "Other", with the current kind checked, and "Remove". Choosing a kind
+   changes it. "Remove" asks "Remove Contract.pdf?" with "It will be removed
+   from this entry.", "Cancel" and "Remove". On the form, these apply with
+   Save. [widget]
+4. Given the limits (Q61), then:
+   - a file over 50 MB gives "Contract.pdf is larger than 50 MB, so it can't be
+     attached." (S02-10 AC5's message);
+   - more than 10 on an entry gives "An entry can have up to 10 receipts and
+     documents.", and nothing from that pick is attached;
+   - a file S02-10 AC1 doesn't know gives "Invoice.xlsx can't be attached.
+     Choose PDF, Word (DOC or DOCX), OpenDocument (ODT), RTF or text (TXT)
+     files, or photos (JPG, PNG, HEIC or TIFF).";
+   - receipts and documents don't count toward S02-10's plan limits, and the
+     entry's photos don't count toward these (Q64). [unit for the checks,
+     widget for one message]
+5. Given the Entry screen (S02-14 AC1) of an entry with receipts or documents,
+   then a section "Receipts and documents" lists the rows. Tapping one opens it
+   in another app through `DocumentOpener`, with S02-10 AC7's message when no
+   app can. With none the section isn't shown. [widget, with a fake opener]
+6. Given an entry with 2 photos and a receipt photo, then its photo section says
+   "2 photos", the viewer swipes through 2, and the receipt appears only under
+   "Receipts and documents". [widget]
+7. Given "Delete entry" on an entry with 3 photos and 2 files, then the
+   dialog's line (S03-16 AC13) reads "Its 3 photos and 2 files are deleted
+   with it." Without photos it reads "Its 1 file is deleted with it." The
+   entry's documents are soft-deleted in the same transaction, with the same
+   `deletedAt`, and their files are kept (Q63). [widget for the text, unit for
+   the transaction]
+8. Given new receipts or documents on the form that aren't saved, then S03-16
+   AC5's dialog counts them too: "Discard 3 new photos and 1 file?", or
+   "Discard 1 new file?" with no new photos. Discard deletes their copies.
+   [widget]
+
+On the property
+
+9. Given the Property details screen (S03-1 AC4), then a section "Documents"
+   lists the property's documents that belong to no entry and aren't plan files
+   (`planSource` files are on the Plan screen), oldest first. "Add document"
+   opens a sheet with "Take photo", "Choose from gallery" and "Choose files". A
+   new document's kind is "Letter or correspondence" (Q70). Rows, the menu and
+   opening work as on an entry, but changes are saved at once, and "Remove"
+   says "It will be removed from Hilltop Ranch." With none, the section says "No
+   documents yet. Keep contracts, letters from your appraisal district or TPWD,
+   and other papers here." [widget, with fake pickers and opener]
+10. Given a property with 100 documents, then adding another gives "A property
+    can have up to 100 documents." Each file is limited to 50 MB, as on an
+    entry. [unit]
+
+Data and tidying
+
+11. Given `DocumentRepository`, then:
+    - `watchForEntry(entryId)` and `watchForProperty(propertyId)` (no entry,
+      no `planSource`) leave out deleted documents;
+    - `setKind` and `softDelete` stamp the common columns;
+    - adding to an entry throws an `ArgumentError` when the entry is deleted or
+      belongs to another property;
+    - `releaseIfUnlinked` (S02-5) never touches a receipt or a property
+      document. [unit]
+12. Given S03-15's housekeeping, then it also deletes files under `documents/`
+    that no `documents` row names, and the files of receipts and property
+    documents deleted more than 30 days ago. Plan files keep S02-5's rules.
+    [unit]
+
+Checks
+
+13. Given both sections with sample rows, then they pass
+    `androidTapTargetGuideline` and `textContrastGuideline` in both themes.
+    [widget]
+14. Given a phone in airplane mode, when a receipt is photographed for an
+    entry, a PDF receipt is attached from Downloads, a letter is added to the
+    property, each is opened from its row, and the app is force-stopped and
+    reopened, then all three are there with their kinds, and each opens in
+    another app. [manual, Needs device]
+
+**Notes for the developer**
+
+- Files: `features/documents/` (the section, the rows and the kind menu, shared
+  by the entry form, the Entry screen and Property details), an attachment
+  service in `core/data/`, and the `DocumentRepository` additions.
+- File picking: give S02-10's `PlanFilePicker` a sibling, or a parameter for the
+  extensions to offer, without changing the plan flow.
+- A receipt photo from the gallery or camera comes through `PhotoSource`
+  (S03-15) but not `PhotoIntake`: it is copied as a document with
+  `DocumentStore`, so it has no display copy and isn't a photo row.
+- `documents.log_entry_id` is a foreign key from S03-7.
+- RPT-7 (Next) will list receipts in the report's expenses section. Nothing
+  reads them this sprint.
+
+---
+
 ## 3. Out of scope for Sprint 3
 
 Provisional, like the sprint: this covers the stories above.
@@ -1305,7 +2088,6 @@ Provisional, like the sprint: this covers the stories above.
 | Exporting map features (MAP-8) | MAP-8 | Removed by the owner on 2026-11-29 |
 | Downloading imagery for use with no signal (only recently viewed imagery is cached) | MAP-11 | Later |
 | Importing a boundary from a shapefile | MAP-12 | Later |
-| Photos on map features | MAP-4 (photos), PHO-1 | With photos (later) |
 | Spotlight route length and visible acres; recording a route by walking it with GPS | CEN-3, NFR-8 (route recording) | With census (later) |
 | A live position dot that follows the phone | NFR-8 | Not planned (Q55) |
 | Adding or removing single points on a saved shape (they can be moved); snapping; measuring distances | MAP-3 (extension) | Only if the owner asks |
@@ -1313,7 +2095,20 @@ Provisional, like the sprint: this covers the stories above.
 | Restoring deleted map features | — | With LOG-10 (Next) |
 | The map page in the annual report | RPT-6 | Next |
 | A map file kept up to date in Drive | SYN-8 | Next |
-| GPS position on a log entry (an entry can point to a map feature instead) | LOG-1 (GPS), LOG-2 (pin or drawn area on the entry) | Later |
+| GPS position on a log entry (an entry can point to a map feature instead, and its photos without GPS use that feature's location, Q67) | LOG-1 (GPS), LOG-2 (pin or drawn area on the entry) | Later |
+| Uploading photos, receipts and documents to Drive, the "upload only on Wi-Fi" option, Drive's readable `Photos/` and `Documents/` folders, and what the phone keeps after upload | PHO-3 (Drive part), PHO-6 (upload), SYN-7 | With Drive sync (later sprint). Photos stay "queued for upload" until then (S03-15, Q69) |
+| Report copies of photos with a printed date and coordinates stamp | PHO-7 | Next |
+| Photo points: a compass bearing, and last year's photo over the camera view (a `photoPoint` feature can have photos like any feature, S03-17) | PHO-8 | Next |
+| Bulk import of game-camera photos from an SD card | PHO-9 | Later |
+| Photos on census surveys and harvest records | PHO-1 (that part), CEN-6 (photo) | With census (later) |
+| Photos and receipts in the annual report: thumbnails, the photo appendix, receipts with expenses | RPT-1 (sections 3 and 6), RPT-7 | With reports (later). "Include in report" is stored for them (S03-16) |
+| Filtering entries by whether they have photos | LOG-11 | Next |
+| Restoring deleted photos and documents (their files are kept for 30 days, Q63) | LOG-10 | Next |
+| Viewing receipts and documents inside the app (they open in another app, as in S02-10) | PHO-5 (in-app part) | Later |
+| Reordering, editing or cropping photos; videos | — | Only if the owner asks |
+| Recovering a photo when Android closes the app while the camera is open (image_picker's lost-data API) | PHO-1 (extension) | If it happens on the test phones (S03-15's handoff) |
+| Saving photos taken in the app to the phone's gallery too | — | If the owner asks (Q69) |
+| Photos on iOS (the display copy channel is Android only) | NFR-12 | Later |
 | One-tap logging from a chore reminder that copies the last entry (a tap opens the log form) | LOG-4 | Next |
 | Rescheduling reminders in the background without opening the app; exact-time alarms | SCH-8 (extension) | With workmanager (sync) |
 | Practice windows and report deadline in Google Calendar | SCH-10 | Later |
@@ -1360,3 +2155,19 @@ These are copied from `sprint-02.md`. Record an answer in both files.
 | Q58 | Should the boundary's acreage fill in total acres? | Only when the user taps "Use", rounded to one decimal place, never silently. It is refused when wildlife acres would then be more than total acres (PLN-14). The offer comes again after the boundary is reshaped. |
 | Q59 | Which units does the map show? | Acres with one decimal place for areas, feet for position accuracy, and decimal degrees with 5 decimal places for coordinates. No metric option. |
 | Q60 | What does the year filter count as "work logged that year"? | An entry that isn't deleted, linked to the feature, whose start date is in that year. Features with no such entry are hidden, and the boundary is always shown. |
+
+### New in Sprint 3 (photos and documents)
+
+| # | Question | Assumption |
+| --- | --- | --- |
+| Q61 | What limits apply to photos, captions, receipts and documents? The requirements give none. | Photos: 20 per entry and 20 per map feature, 50 MB each (IMP-1's per-file limit), with no total. Captions: 200 characters, like a practice's description. Receipts and documents: 50 MB each, 10 per entry and 100 per property. MB is 1,000,000 bytes, as in S02-10. Each limit is a named constant (Q45), so the owner can change it in one place. |
+| Q62 | How are HEIC photos handled? | Accepted from the gallery, and as receipts, and kept unchanged, never converted (PHO-3). Their date, time and GPS are read from the file's EXIF item (S03-14 AC6). The display copy is a JPEG made by Android's decoder, which reads HEIC from Android 9. On Android 7 and 8 the original is kept and the app shows "Preview not available on this phone" (S03-16 AC10). Camera photos come from the phone's camera app, usually as JPEG. |
+| Q63 | What happens to an entry's photos when the entry is deleted? | They are soft-deleted with it, in the same transaction and with the same `deletedAt`, and so are its receipts and documents. The delete dialog says so. Their files stay on the phone for 30 days, so that restoring the entry (LOG-10, Next) can bring them back, and are then deleted at start-up (S03-15 AC10). The same applies to a map feature's photos, and to a photo or document deleted on its own. |
+| Q64 | Do photos count toward a plan version's 300 MB attachment limit (IMP-1)? | No. That limit covers only the plan's own files (S02-10 AC5). Photos, receipts and documents have their own limits (Q61). |
+| Q65 | Which packages read EXIF, make the 2,048-px copy and compute the content hash? | No package for EXIF or resizing. S03-14 reads EXIF in pure Dart, and S03-15 makes the copy with Android's own decoder and JPEG encoder through a small platform channel in the app. The content hash (the data model's "content hash", used to skip repeats) uses `crypto`: the developer checks on pub.dev that its publisher is `dart.dev` and records it as CLAUDE.md's policy asks. If it isn't, the hash is left out and repeats aren't detected; the handoff says so. Packages that would need the owner's approval unless their publisher is `flutter.dev`, `dart.dev` or `tools.dart.dev`: `image` (pure Dart decoding, resizing and JPEG encoding, with EXIF, but slower on large photos), `flutter_image_compress` (native resizing) and EXIF readers such as `exif` or `native_exif`. If the owner prefers one to the platform channel, only `DisplayCopyMaker` or the EXIF reader changes. |
+| Q66 | What do photos without a date or GPS get? | A camera photo without EXIF GPS gets one GPS fix from the phone when it returns (S03-15 AC7), and without an EXIF date, the time it was taken. A gallery photo gets nothing from the app: without EXIF values it shows "Date taken unknown" and the entry's or feature's location (Q67). The file's modified time isn't used, since the picker may hand over a fresh copy. GPS that reads exactly 0, 0 counts as missing. Android may remove the location from photos shared through its photo picker, and the app doesn't ask for `ACCESS_MEDIA_LOCATION`. QA records whether a gallery photo's GPS survives on the test phone (S03-15 AC12); if it doesn't, the owner decides whether that permission is worth asking for. |
+| Q67 | PHO-2 says a gallery photo without GPS takes the entry's location, but entries have no GPS position yet (LOG-1's GPS is later). Which location is it? | The entry's "Location on map" feature (S03-10): a point's position, a line's midpoint or an area's centroid (S03-14 AC11). A photo on a map feature takes the feature's. The fallback isn't stored on the photo but worked out when shown, so it follows the entry's feature when that changes or moves, and the label says where it came from. An entry with no feature gives "No location". When entries get their own GPS position, it would come first. |
+| Q68 | What does "Include in report" default to? | On for entry photos, since they are evidence of the year's work. Off for map feature photos, which show a place rather than the year's work. Receipts and documents have no such setting: receipts in the report are RPT-7 (Next). |
+| Q69 | Where are originals kept until Drive sync exists, and what if the app is uninstalled? | In the app's private storage on the phone, unchanged and queued for upload (PHO-6), beside their display copies (S03-15). Nothing deletes the original of a photo that isn't deleted. Uninstalling the app or clearing its storage deletes them, and a photo taken in the app is nowhere else, so Property details says so (S03-15 AC11). Photos taken in the app aren't also saved to the phone's gallery: that needs platform code or a package, and doubles every photo. The owner may ask for it. Android's Auto Backup is on unless the manifest turns it off (it doesn't set `allowBackup`) and has a per-app size limit, so photos may stop the app's data being backed up. The developer checks Android's documentation and records the finding in S03-15's handoff; backup settings don't change without the owner. What the phone keeps after upload is decided with sync. |
+| Q70 | How are receipts and other documents kept? | As `documents` rows (the requirements' Document entity), not as photos: LOG-2's receipt photo and PHO-5's PDF receipt are the same thing, kept apart from the evidence photos and opened in another app. An entry can have several. The kinds stay the data model's receipt, letter and other, shown as "Receipt", "Letter or correspondence" and "Other"; a contract is "Other" unless the owner wants its own kind. A new item is a receipt on an entry and a letter on the property, and its kind can be changed. |
+| Q71 | Are changes to an entry's photos and documents part of its change history (LOG-9)? | No. Each photo and document records who added or last changed it, and when, in its common columns. The `changes` table keeps entry fields only (Q28), as for map features (S03-7), and an entry's `updatedAt` doesn't change when only its photos do (S03-16 AC4). |
