@@ -23,7 +23,7 @@ final class AppraisalDistrict {
   /// An `http://` or `https://` address.
   final String? website;
 
-  /// "(ddd) ddd-dddd", optionally followed by " ext. <digits>".
+  /// "(ddd) ddd-dddd", optionally followed by " ext. " and 1 to 5 digits.
   final String? phone;
 
   /// The mailing address, where the annual report would be sent (Q22).
@@ -89,12 +89,7 @@ final class CountyDirectory {
   }) : counties = List.unmodifiable(counties),
        _byFips = {for (final county in counties) county.fips: county},
        _byName = {for (final county in counties) _nameKey(county.name): county},
-       _sorted = List.unmodifiable(
-         [...counties]..sort((a, b) {
-           final byName = _nameKey(a.name).compareTo(_nameKey(b.name));
-           return byName != 0 ? byName : a.fips.compareTo(b.fips);
-         }),
-       );
+       _sorted = _sortedByName(counties);
 
   /// Version of the file's contents.
   final int version;
@@ -129,6 +124,15 @@ final class CountyDirectory {
   /// The county whose name is [text], ignoring case, surrounding spaces and
   /// a trailing " county" ("LLANO COUNTY " gives Llano), or null.
   County? matchCounty(String text) => _byName[normalizeCountyText(text)];
+}
+
+List<County> _sortedByName(List<County> counties) {
+  final sorted = [...counties]
+    ..sort((a, b) {
+      final byName = _nameKey(a.name).compareTo(_nameKey(b.name));
+      return byName != 0 ? byName : a.fips.compareTo(b.fips);
+    });
+  return List.unmodifiable(sorted);
 }
 
 /// [text] in lower case, trimmed, with runs of spaces collapsed and a

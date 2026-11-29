@@ -5,7 +5,7 @@ import '../../core/catalog/catalog.dart';
 import '../../core/catalog/catalog_provider.dart';
 import 'open_link.dart';
 
-/// "Learn more about <name>": the tooltip of the catalog picker's button and
+/// "Learn more about" and the practice's name: the tooltip of the catalog picker's button and
 /// the title of the links sheet (S02-4 AC1, AC2).
 String learnMoreTitle(CatalogPractice practice) =>
     'Learn more about ${practice.name}';
@@ -27,7 +27,7 @@ class LearnMoreButton extends ConsumerWidget {
 }
 
 /// Opens [practice]'s TPWD material: its link when it has one, otherwise a
-/// bottom sheet "Learn more about <name>" listing every link (S02-4 AC2).
+/// bottom sheet titled [learnMoreTitle] listing every link (S02-4 AC2).
 Future<void> showLearnMore(
   BuildContext context,
   WidgetRef ref,

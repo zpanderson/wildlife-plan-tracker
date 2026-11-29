@@ -1,6 +1,8 @@
 // Shared setup for widget tests that pump the app or its screens: an
 // in-memory database, a fixed clock, the catalog read from disk, and fakes
-// for the file picker, document store and document opener.
+// for the file picker, document store, document opener, network check and
+// URL launcher.
+import 'dart:async';
 import 'dart:io';
 
 import 'package:drift/drift.dart' show DatabaseConnection, Value;
@@ -9,12 +11,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:url_launcher/url_launcher.dart' show LaunchMode;
 import 'package:wildlife_plan_tracker/app.dart';
 import 'package:wildlife_plan_tracker/core/catalog/catalog.dart';
 import 'package:wildlife_plan_tracker/core/catalog/catalog_provider.dart';
 import 'package:wildlife_plan_tracker/core/data/database.dart';
 import 'package:wildlife_plan_tracker/core/data/document_opener.dart';
 import 'package:wildlife_plan_tracker/core/data/document_store.dart';
+import 'package:wildlife_plan_tracker/core/data/link_opener.dart';
+import 'package:wildlife_plan_tracker/core/data/network_check.dart';
 import 'package:wildlife_plan_tracker/core/data/plan_file_picker.dart';
 import 'package:wildlife_plan_tracker/core/data/plan_import_service.dart';
 import 'package:wildlife_plan_tracker/core/data/providers.dart';
@@ -113,12 +118,61 @@ class FakeDocumentOpener implements DocumentOpener {
   }
 }
 
+/// A [NetworkCheck] that answers [online] and records the URLs it checked.
+class FakeNetworkCheck implements NetworkCheck {
+  var online = true;
+  final checked = <Uri>[];
+
+  @override
+  Future<bool> isOnline(Uri url) async {
+    checked.add(url);
+    return online;
+  }
+}
+
+/// Stands in for `launchUrl`: records each call and returns [result], or
+/// throws [error] when set.
+class FakeUrlLauncher {
+  var result = true;
+  Object? error;
+  final calls = <({Uri url, LaunchMode mode})>[];
+
+  Future<bool> call(Uri url, {LaunchMode mode = LaunchMode.platformDefault}) {
+    calls.add((url: url, mode: mode));
+    final thrown = error;
+    if (thrown != null) return Future.error(thrown);
+    return Future.value(result);
+  }
+}
+
+/// A [LinkOpener] that records the URLs it was asked to open.
+class FakeLinkOpener implements LinkOpener {
+  var result = LinkOpenResult.opened;
+  final opened = <Uri>[];
+
+  @override
+  Future<LinkOpenResult> open(Uri url) async {
+    opened.add(url);
+    return result;
+  }
+}
+
 /// The app with test doubles, plus repositories on the same database for
 /// setting up and checking data.
+///
+/// [catalog] replaces the catalog read from disk (it may return a future
+/// that fails or never completes). Links open through the real
+/// [BrowserLinkOpener] on [network] and [launcher], unless [linkOpener] is
+/// given.
 class TestApp {
-  TestApp({DateTime? now})
+  TestApp({DateTime? now, this.catalog, this.linkOpener})
     : now = now ?? DateTime.utc(2026, 11, 28, 15),
       db = newTestDatabase();
+
+  final FutureOr<Catalog> Function()? catalog;
+  final LinkOpener? linkOpener;
+  final network = FakeNetworkCheck();
+  final launcher = FakeUrlLauncher();
 
   /// The injected clock's time (UTC).
   DateTime now;
@@ -166,7 +220,11 @@ class TestApp {
     planFilePickerProvider.overrideWithValue(picker),
     documentStoreProvider.overrideWithValue(store),
     documentOpenerProvider.overrideWithValue(opener),
-    catalogProvider.overrideWith((ref) => diskCatalog()),
+    catalogProvider.overrideWith((ref) => (catalog ?? diskCatalog)()),
+    networkCheckProvider.overrideWithValue(network),
+    urlLauncherProvider.overrideWithValue(launcher.call),
+    if (linkOpener case final opener?)
+      linkOpenerProvider.overrideWithValue(opener),
   ];
 
   /// Pumps the whole app and waits for it to settle.

@@ -52,7 +52,9 @@ void main(List<String> args) {
   final retrievedFile = File('$folder/retrieved-on.txt');
   final retrievedOn =
       options['retrieved-on'] ??
-      (retrievedFile.existsSync() ? retrievedFile.readAsStringSync().trim() : '');
+      (retrievedFile.existsSync()
+          ? retrievedFile.readAsStringSync().trim()
+          : '');
   final out = options['out'] ?? defaultOut;
 
   final report = Report();
@@ -113,13 +115,19 @@ void main(List<String> args) {
     });
   }
   for (final page in pages.values) {
-    report.stop('Page ${page.slug}.php ("${page.headingName}") has no FIPS code.');
+    report.stop(
+      'Page ${page.slug}.php ("${page.headingName}") has no FIPS code.',
+    );
   }
 
   final document = {
     'version': 1,
     'updated': updated,
-    'source': {'name': sourceName, 'url': directoryUrl, 'retrievedOn': retrievedOn},
+    'source': {
+      'name': sourceName,
+      'url': directoryUrl,
+      'retrievedOn': retrievedOn,
+    },
     'counties': counties,
   };
   final json = '${const JsonEncoder.withIndent('  ').convert(document)}\n';
@@ -169,9 +177,8 @@ class CountyPage {
 
   static CountyPage? parse(String slug, String html, Report report) {
     final heading = RegExp(r'<h1>(.*?)</h1>', dotAll: true).firstMatch(html);
-    final headingMatch = RegExp(
-      r'^(.*?)\s*-?\s*\d{3}$',
-    ).firstMatch(cleanText(heading?[1] ?? ''));
+    final headingMatch = RegExp(r'^(.*?)\s*-?\s*\d{3}$')
+        .firstMatch(cleanText(heading?[1] ?? ''));
     if (headingMatch == null) {
       report.stop('$slug.php: no "<name> - <number>" heading.');
       return null;
@@ -197,12 +204,10 @@ class CountyPage {
 
     // The district's name: the page's description reads "<name> Appraisal
     // District information." The pages show no other name for it.
-    final description = RegExp(
-      r'<meta name="description" content="([^"]*)"',
-    ).firstMatch(html)?[1];
-    final described = RegExp(
-      r'^(.*\S)\s+information\.?$',
-    ).firstMatch(cleanText(description ?? ''))?[1];
+    final description = RegExp(r'<meta name="description" content="([^"]*)"')
+        .firstMatch(html)?[1];
+    final described = RegExp(r'^(.*\S)\s+information\.?$')
+        .firstMatch(cleanText(description ?? ''))?[1];
     String name;
     if (described != null && described != 'Appraisal District') {
       name = described;
@@ -262,9 +267,8 @@ class CountyPage {
         if (cleanText(line).isNotEmpty) cleanText(line),
     ].join(', ');
 
-    final lastUpdated = RegExp(
-      r'Last Updated:\s*([0-9/]+)',
-    ).firstMatch(section)?[1];
+    final lastUpdated = RegExp(r'Last Updated:\s*([0-9/]+)')
+        .firstMatch(section)?[1];
     if (lastUpdated != null) report.lastUpdated[headingName] = lastUpdated;
 
     return CountyPage._(slug, headingName, {
@@ -317,35 +321,34 @@ bool isPlaceholderText(String text) => const {
 
 /// Text without tags or entities, with whitespace collapsed and trimmed.
 String cleanText(String html) => decodeEntities(
-  html.replaceAll(RegExp(r'<!--.*?-->', dotAll: true), ' ')
+  html
+      .replaceAll(RegExp(r'<!--.*?-->', dotAll: true), ' ')
       .replaceAll(RegExp(r'<[^>]*>'), ' '),
 ).replaceAll(RegExp(r'[\s ]+'), ' ').trim();
 
-String decodeEntities(String text) => text.replaceAllMapped(
-  RegExp(r'&(#x[0-9a-fA-F]+|#\d+|[a-zA-Z]+);'),
-  (m) {
-    final entity = m[1]!;
-    if (entity.startsWith('#x') || entity.startsWith('#X')) {
-      return String.fromCharCode(int.parse(entity.substring(2), radix: 16));
-    }
-    if (entity.startsWith('#')) {
-      return String.fromCharCode(int.parse(entity.substring(1)));
-    }
-    return const {
-          'amp': '&',
-          'lt': '<',
-          'gt': '>',
-          'quot': '"',
-          'apos': "'",
-          'nbsp': ' ',
-          'rsquo': '’',
-          'lsquo': '‘',
-          'ndash': '–',
-          'mdash': '—',
-        }[entity] ??
-        m[0]!;
-  },
-);
+String decodeEntities(String text) =>
+    text.replaceAllMapped(RegExp(r'&(#x[0-9a-fA-F]+|#\d+|[a-zA-Z]+);'), (m) {
+      final entity = m[1]!;
+      if (entity.startsWith('#x') || entity.startsWith('#X')) {
+        return String.fromCharCode(int.parse(entity.substring(2), radix: 16));
+      }
+      if (entity.startsWith('#')) {
+        return String.fromCharCode(int.parse(entity.substring(1)));
+      }
+      return const {
+            'amp': '&',
+            'lt': '<',
+            'gt': '>',
+            'quot': '"',
+            'apos': "'",
+            'nbsp': ' ',
+            'rsquo': '’',
+            'lsquo': '‘',
+            'ndash': '–',
+            'mdash': '—',
+          }[entity] ??
+          m[0]!;
+    });
 
 /// Problems that stop the build, and notes for the handoff.
 class Report {
@@ -360,9 +363,7 @@ class Report {
   void printSummary(List<Map<String, Object?>> counties, int addedScheme) {
     Map<String, String?> districtOf(Map<String, Object?> c) =>
         (c['appraisalDistrict']! as Map).cast<String, String?>();
-    final websites = [
-      for (final c in counties) ?districtOf(c)['website'],
-    ];
+    final websites = [for (final c in counties) ?districtOf(c)['website']];
     stdout.writeln('Counties: ${counties.length}');
     stdout.writeln(
       'Websites: ${websites.length} '

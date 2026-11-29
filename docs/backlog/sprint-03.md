@@ -1406,20 +1406,26 @@ this sprint on 2026-11-29. The rules come first, then taking and storing
 photos, then photos on entries, photos on map features, and receipts and
 documents. Their tables are in S03-7.
 
-### S03-14 Photo rules: types, EXIF, display size, limits and labels (domain)
+### S03-14 Photo rules: types, EXIF values, display size, limits and labels (domain)
 
 Status: Todo
-Traces: PHO-2 (date, time and GPS kept; a photo without GPS takes the entry's location), PHO-3 (the 2,048-px copy), PHO-4 (caption), PHO-1 (which photos can be added), LOG-2 and MAP-4 (photos on an entry or a feature); Q61, Q62, Q66, Q67
+Traces: PHO-2 (date, time and GPS kept; a photo without GPS takes the entry's location), PHO-3 (the 2,048-px copy), PHO-4 (caption), PHO-1 (which photos can be added), LOG-2 and MAP-4 (photos on an entry or a feature); Q61, Q62, Q65, Q66, Q67
 
 Pure Dart in `core/domain/photos/`, with no Flutter, `dart:io` or package
-imports, so the photo stories build on rules that are unit-tested. Tests build
-small JPEG and HEIC byte fixtures with a helper in `test/`; no photo file is
-committed.
+imports, so the photo stories build on rules that are unit-tested. The packages
+the owner approved (Q65) sit behind thin adapters in S03-15: `exif` reads the
+tags and `flutter_image_compress` writes the display copy. This story holds the
+rules around them:
+- which files are photos;
+- how EXIF values become a date, a location, an orientation and a size;
+- the copy's size and the limits;
+- the fallback location and the labels.
+Its tests use plain values, so none needs a photo file.
 
-The fixture photo: a JPEG whose EXIF has DateTimeOriginal
-"2026:03:14 15:42:07", OffsetTimeOriginal "-05:00", GPS latitude N 30° 45'
-3.6864" and longitude W 98° 40' 31.4868" (S03-6 AC1's point, 30.751024,
-−98.675413), and Orientation 6.
+The fixture: `ExifValues` holding DateTimeOriginal "2026:03:14 15:42:07",
+OffsetTimeOriginal "-05:00", GPSLatitudeRef "N", GPSLatitude (30/1, 45/1,
+36864/10000), GPSLongitudeRef "W", GPSLongitude (98/1, 40/1, 314868/10000)
+(S03-6 AC1's point, 30.751024, −98.675413) and Orientation 6.
 
 **Acceptance criteria**
 
@@ -1439,13 +1445,10 @@ File types
 
 EXIF
 
-2. Given `readPhotoMetadata(reader)` on the fixture, then `takenAt` is the
+2. Given `photoMetadataFromExif(values)` on the fixture, then `takenAt` is the
    instant 2026-03-14 20:42:07Z, `location` is (30.751024, −98.675413) to 6
-   decimal places, and `orientation` is 6. The same EXIF in big-endian (`MM`)
-   and little-endian (`II`) order gives the same result, and so does the
-   fixture with an APP0 (JFIF) segment and an XMP APP1 segment before the EXIF
-   one. [unit]
-3. Given the date and time, then:
+   decimal places, and `orientation` is 6. [unit]
+3. Given the date and time values, then:
    - without OffsetTimeOriginal, `takenAt` is the wall-clock time 2026-03-14
      15:42:07, with no offset. S03-15 turns it into an instant with the
      phone's time zone;
@@ -1456,27 +1459,29 @@ EXIF
      is never used;
    - "0000:00:00 00:00:00", blanks, "2026:02:30 10:00:00", "2026:03:14
      25:00:00" and "2026-03-14 15:42:07" give no date. [unit]
-4. Given the GPS tags, then:
+4. Given the GPS values, then:
    - degrees, minutes and seconds may use any denominators: (30/1,
      4506144/100000, 0/1) also gives 30.751024;
-   - `S` and `W` give negative values;
-   - a missing reference or value, a zero denominator, a latitude over 90 or a
-     longitude over 180 gives no location;
+   - `S` and `W` give negative values, and the references are read ignoring
+     case;
+   - a missing reference or value, a value without exactly 3 parts, a zero
+     denominator, a negative part, a latitude over 90 or a longitude over 180
+     gives no location;
    - exactly (0, 0) gives no location, since that is how a removed location
      reads (Q66). [unit]
 5. Given Orientation, then 1 to 8 are read as written, and 0, 9 or a missing
    tag give 1. [unit]
-6. Given the fixture's EXIF in a HEIC file, as an `Exif` item found through the
-   `meta` box's `iinf` and `iloc` (its data starting with the 4-byte offset to
-   the TIFF header), then AC2's values are read. `iloc` versions 0, 1 and 2,
-   with offset and length sizes of 4 and 8, are read. Other construction
-   methods (data in `idat`) give no metadata, without throwing (Q62). [unit]
-7. Given a PNG, then no metadata is read: no date, no location and
-   orientation 1. [unit]
-8. Given any bytes, then `readPhotoMetadata` never throws. Every truncation of
-   the JPEG and HEIC fixtures, IFD offsets past the end, an IFD that points to
-   itself, an entry count of 4,294,967,295 and 1,000 random byte arrays (fixed
-   seed) each return whatever was read before the problem. [unit]
+6. Given the EXIF pixel dimensions (ExifImageWidth and ExifImageLength), then
+   two whole numbers from 1 to 100,000 give the stored size, e.g. 4032 × 3024,
+   and anything else gives none. S03-15 uses it only when it can't read the
+   size from the image itself. [unit]
+7. Given empty values, which the adapter hands over when it can't read a file
+   (an error, a format the package doesn't read, or no EXIF), then the result
+   has no date, no location, orientation 1 and no size. [unit]
+8. Given malformed values, then `photoMetadataFromExif` never throws: each bad
+   field is treated as missing and the others are still read. Text values are
+   trimmed of spaces and trailing NUL characters first, so "2026:03:14
+   15:42:07\0" reads as AC2's date. [unit]
 
 Adding photos
 
@@ -1544,26 +1549,25 @@ Location and labels
 
 **Notes for the developer**
 
-- Files: `core/domain/photos/photo_type.dart`, `exif_reader.dart` (JPEG, HEIC
-  and the TIFF reading they share), `photo_metadata.dart`,
+- Files: `core/domain/photos/photo_type.dart`, `exif_values.dart` (the plain
+  model the S03-15 adapter fills), `photo_metadata.dart` (the mapping),
   `display_copy.dart`, `photo_screening.dart`, `photo_location.dart` and
   `photo_labels.dart`. S01-2's `no_flutter_imports_test` covers them.
-- The reader takes a small synchronous interface (`int get length` and
-  `Uint8List read(int offset, int length)`), so S03-15 can back it with a
-  `RandomAccessFile` and tests with a `Uint8List`. It reads only the parts it
-  needs, never the whole photo.
-- Tags read: in IFD0, Orientation (0x0112) and the Exif (0x8769) and GPS
-  (0x8825) IFD pointers; in the Exif IFD, DateTimeOriginal (0x9003),
-  DateTimeDigitized (0x9004), OffsetTimeOriginal (0x9011) and
-  OffsetTimeDigitized (0x9012); in the GPS IFD, tags 1 to 4. Nothing else is
-  needed this sprint.
+- `ExifValues` holds only what the rules need, as plain Dart: text for the
+  dates, offsets and GPS references; rationals as (numerator, denominator)
+  pairs for the GPS values; whole numbers for Orientation and the pixel
+  dimensions. No `exif` type appears in `core/domain/`.
+- The tags the adapter fills: Orientation (IFD0), DateTimeOriginal,
+  OffsetTimeOriginal, DateTimeDigitized, OffsetTimeDigitized, ExifImageWidth
+  and ExifImageLength (the Exif IFD), and GPSLatitudeRef, GPSLatitude,
+  GPSLongitudeRef and GPSLongitude (the GPS IFD). Nothing else is needed this
+  sprint.
 - `takenAt` is either an instant (with an offset) or a wall-clock value, held
   in a `DateTime.utc`'s fields as in S03-2, with a flag saying which.
   `takenLabel` takes a local time, so its tests don't depend on the host's
   zone.
-- HEIC: walk the top-level boxes to `meta` (a full box), then `iinf` (`infe`
-  versions 2 and 3, item type `Exif`) and `iloc`. Handle box sizes of 1
-  (64-bit) and 0 (to the end of the file).
+- The type sniffing stays ours although `exif` reads several formats, so a
+  file's type never depends on whether it has EXIF.
 - The centroid and the inside test use S03-6's local plane (`geometry.dart`),
   so the map's rules aren't repeated.
 

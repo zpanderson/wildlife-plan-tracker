@@ -168,17 +168,17 @@ void main() {
     expect(directory.counties.map((c) => c.fips).toList(), [
       for (var n = 1; n <= 507; n += 2) '48${n.toString().padLeft(3, '0')}',
     ]);
-    expect(
-      [for (final c in directory.counties) '${c.fips.substring(2)} ${c.name}'],
-      notesCounties,
-    );
+    expect([
+      for (final c in directory.counties) '${c.fips.substring(2)} ${c.name}',
+    ], notesCounties);
   });
 
   test('S02-1 AC3: every county has a district name; missing contact fields are null', () {
     final placeholders = {'', 'n/a', 'na', 'none', 'unknown', 'tbd', '-'};
     final missing = <String>[];
-    for (final raw in (bundledJson()['counties']! as List<Object?>)
-        .cast<Map<String, Object?>>()) {
+    for (final raw
+        in (bundledJson()['counties']! as List<Object?>)
+            .cast<Map<String, Object?>>()) {
       final district = raw['appraisalDistrict']! as Map<String, Object?>;
       expect(district.keys.toSet(), {'name', 'website', 'phone', 'address'});
       final name = district['name'];
@@ -216,236 +216,255 @@ void main() {
     }
   });
 
-  group('S02-1 AC5: malformed files throw a FormatException naming the county', () {
-    test('S02-1 AC5: the valid fixture parses', () {
-      expect(parseCountyDirectory(directoryJson()).counties, hasLength(3));
-    });
+  group(
+    'S02-1 AC5: malformed files throw a FormatException naming the county',
+    () {
+      test('S02-1 AC5: the valid fixture parses', () {
+        expect(parseCountyDirectory(directoryJson()).counties, hasLength(3));
+      });
 
-    test('S02-1 AC5: a duplicate FIPS code', () {
-      expect(
-        () => parseCountyDirectory(
-          directoryJson(
-            counties: [county('48299', 'Llano'), county('48299', 'Mason')],
-          ),
-        ),
-        formatErrorWith(['48299', 'index 1', 'duplicate']),
-      );
-    });
-
-    test('S02-1 AC5: an even code and a non-Texas code', () {
-      expect(
-        () => parseCountyDirectory(withCounty((c) => c['fips'] = '48002')),
-        formatErrorWith(['48002']),
-      );
-      expect(
-        () => parseCountyDirectory(withCounty((c) => c['fips'] = '47001')),
-        formatErrorWith(['47001']),
-      );
-      for (final bad in ['48509', '48000', '4829', '48A01', '482990']) {
-        expect(
-          () => parseCountyDirectory(withCounty((c) => c['fips'] = bad)),
-          formatErrorWith([bad]),
-          reason: bad,
-        );
-      }
-    });
-
-    test('S02-1 AC5: a missing code names the index', () {
-      expect(
-        () => parseCountyDirectory(withCounty((c) => c.remove('fips'))),
-        formatErrorWith(['index 1']),
-      );
-      expect(
-        () => parseCountyDirectory(withCounty((c) => c['fips'] = 48299)),
-        formatErrorWith(['index 1']),
-      );
-    });
-
-    test('S02-1 AC5: an empty, padded or duplicate name', () {
-      for (final bad in ['', '   ', ' Llano', 'Llano ', 'San  Saba']) {
-        expect(
-          () => parseCountyDirectory(withCounty((c) => c['name'] = bad)),
-          formatErrorWith(['48299', 'name']),
-          reason: '"$bad"',
-        );
-      }
-      expect(
-        () => parseCountyDirectory(
-          directoryJson(
-            counties: [county('48123', 'DeWitt'), county('48299', 'Dewitt')],
-          ),
-        ),
-        formatErrorWith(['48299', 'duplicate name']),
-      );
-    });
-
-    test('S02-1 AC5: an empty district name', () {
-      expect(
-        () => parseCountyDirectory(withDistrict((d) => d['name'] = '')),
-        formatErrorWith(['48299', 'appraisalDistrict.name']),
-      );
-      expect(
-        () => parseCountyDirectory(withDistrict((d) => d.remove('name'))),
-        formatErrorWith(['48299', 'appraisalDistrict.name']),
-      );
-    });
-
-    test('S02-1 AC5: a website that isn\'t http:// or https://, or has a space', () {
-      for (final bad in [
-        'www.llanocad.net',
-        'ftp://llanocad.net',
-        'http://www.llano cad.net',
-        'https://llanocad.net/ tax',
-        '',
-        'N/A',
-      ]) {
-        expect(
-          () => parseCountyDirectory(withDistrict((d) => d['website'] = bad)),
-          formatErrorWith(['48299', 'website']),
-          reason: '"$bad"',
-        );
-      }
-      for (final ok in ['http://www.llanocad.net', 'https://llanocad.net/']) {
-        expect(
-          parseCountyDirectory(
-            withDistrict((d) => d['website'] = ok),
-          ).byFips('48299')!.appraisalDistrict.website,
-          ok,
-        );
-      }
-    });
-
-    test('S02-1 AC5: a phone not matching (ddd) ddd-dddd with an optional extension', () {
-      for (final bad in [
-        '325-247-3065',
-        '(325)247-3065',
-        '(325) 247-306',
-        '(325) 247-3065 x12',
-        '(325) 247-3065 ext. ',
-        '(325) 247-3065 ext. 123456',
-        '',
-        'N/A',
-      ]) {
-        expect(
-          () => parseCountyDirectory(withDistrict((d) => d['phone'] = bad)),
-          formatErrorWith(['48299', 'phone']),
-          reason: '"$bad"',
-        );
-      }
-      for (final ok in [
-        '(325) 247-3065',
-        '(325) 247-3065 ext. 1',
-        '(325) 247-3065 ext. 12345',
-      ]) {
-        expect(
-          parseCountyDirectory(
-            withDistrict((d) => d['phone'] = ok),
-          ).byFips('48299')!.appraisalDistrict.phone,
-          ok,
-        );
-      }
-    });
-
-    test('S02-1 AC5: an empty address', () {
-      for (final bad in ['', '  ', 'N/A']) {
-        expect(
-          () => parseCountyDirectory(withDistrict((d) => d['address'] = bad)),
-          formatErrorWith(['48299', 'address']),
-          reason: '"$bad"',
-        );
-      }
-      final noValues = parseCountyDirectory(
-        withDistrict((d) {
-          d['website'] = null;
-          d['phone'] = null;
-          d['address'] = null;
-        }),
-      ).byFips('48299')!.appraisalDistrict;
-      expect(noValues.website, isNull);
-      expect(noValues.phone, isNull);
-      expect(noValues.address, isNull);
-    });
-
-    test('S02-1 AC5: a source URL outside the Comptroller, or a retrievedOn that isn\'t a real date', () {
-      for (final bad in [
-        'https://example.com/county-directory/',
-        'http://comptroller.texas.gov/taxes/property-tax/county-directory/',
-        'https://comptroller.texas.gov.example.com/',
-      ]) {
+      test('S02-1 AC5: a duplicate FIPS code', () {
         expect(
           () => parseCountyDirectory(
             directoryJson(
-              edit: (doc) => (doc['source']! as Map<String, Object?>)['url'] = bad,
+              counties: [county('48299', 'Llano'), county('48299', 'Mason')],
             ),
           ),
-          formatErrorWith(['source', 'url']),
-          reason: bad,
+          formatErrorWith(['48299', 'index 1', 'duplicate']),
         );
-      }
-      for (final bad in ['2026-13-45', '2026-02-30', '30/11/2026', '']) {
+      });
+
+      test('S02-1 AC5: an even code and a non-Texas code', () {
+        expect(
+          () => parseCountyDirectory(withCounty((c) => c['fips'] = '48002')),
+          formatErrorWith(['48002']),
+        );
+        expect(
+          () => parseCountyDirectory(withCounty((c) => c['fips'] = '47001')),
+          formatErrorWith(['47001']),
+        );
+        for (final bad in ['48509', '48000', '4829', '48A01', '482990']) {
+          expect(
+            () => parseCountyDirectory(withCounty((c) => c['fips'] = bad)),
+            formatErrorWith([bad]),
+            reason: bad,
+          );
+        }
+      });
+
+      test('S02-1 AC5: a missing code names the index', () {
+        expect(
+          () => parseCountyDirectory(withCounty((c) => c.remove('fips'))),
+          formatErrorWith(['index 1']),
+        );
+        expect(
+          () => parseCountyDirectory(withCounty((c) => c['fips'] = 48299)),
+          formatErrorWith(['index 1']),
+        );
+      });
+
+      test('S02-1 AC5: an empty, padded or duplicate name', () {
+        for (final bad in ['', '   ', ' Llano', 'Llano ', 'San  Saba']) {
+          expect(
+            () => parseCountyDirectory(withCounty((c) => c['name'] = bad)),
+            formatErrorWith(['48299', 'name']),
+            reason: '"$bad"',
+          );
+        }
         expect(
           () => parseCountyDirectory(
             directoryJson(
-              edit: (doc) => (doc['source']! as Map<String, Object?>)['retrievedOn'] = bad,
+              counties: [county('48123', 'DeWitt'), county('48299', 'Dewitt')],
             ),
           ),
-          formatErrorWith(['source', 'retrievedOn']),
-          reason: bad,
+          formatErrorWith(['48299', 'duplicate name']),
         );
-      }
-      expect(
-        () => parseCountyDirectory(
-          directoryJson(
-            edit: (doc) => (doc['source']! as Map<String, Object?>)['retrievedOn'] = '2026-12-01',
-          ),
-        ),
-        formatErrorWith(['retrievedOn', 'no later than']),
-      );
-      expect(
-        () => parseCountyDirectory(
-          withCounty((c) => c['sourceUrl'] = 'https://example.com/llano.php'),
-        ),
-        formatErrorWith(['48299', 'sourceUrl']),
-      );
-    });
+      });
 
-    test('S02-1 AC5: a suggestedReportDue of (2, 30) or (13, 1)', () {
-      for (final (month, day) in [(2, 30), (13, 1), (4, 31), (1, 0)]) {
+      test('S02-1 AC5: an empty district name', () {
+        expect(
+          () => parseCountyDirectory(withDistrict((d) => d['name'] = '')),
+          formatErrorWith(['48299', 'appraisalDistrict.name']),
+        );
+        expect(
+          () => parseCountyDirectory(withDistrict((d) => d.remove('name'))),
+          formatErrorWith(['48299', 'appraisalDistrict.name']),
+        );
+      });
+
+      test(
+        'S02-1 AC5: a website that isn\'t http:// or https://, or has a space',
+        () {
+          for (final bad in [
+            'www.llanocad.net',
+            'ftp://llanocad.net',
+            'http://www.llano cad.net',
+            'https://llanocad.net/ tax',
+            '',
+            'N/A',
+          ]) {
+            expect(
+              () =>
+                  parseCountyDirectory(withDistrict((d) => d['website'] = bad)),
+              formatErrorWith(['48299', 'website']),
+              reason: '"$bad"',
+            );
+          }
+          for (final ok in [
+            'http://www.llanocad.net',
+            'https://llanocad.net/',
+          ]) {
+            expect(
+              parseCountyDirectory(withDistrict((d) => d['website'] = ok))
+                  .byFips('48299')!
+                  .appraisalDistrict
+                  .website,
+              ok,
+            );
+          }
+        },
+      );
+
+      test('S02-1 AC5: a phone not matching (ddd) ddd-dddd with an optional extension', () {
+        for (final bad in [
+          '325-247-3065',
+          '(325)247-3065',
+          '(325) 247-306',
+          '(325) 247-3065 x12',
+          '(325) 247-3065 ext. ',
+          '(325) 247-3065 ext. 123456',
+          '',
+          'N/A',
+        ]) {
+          expect(
+            () => parseCountyDirectory(withDistrict((d) => d['phone'] = bad)),
+            formatErrorWith(['48299', 'phone']),
+            reason: '"$bad"',
+          );
+        }
+        for (final ok in [
+          '(325) 247-3065',
+          '(325) 247-3065 ext. 1',
+          '(325) 247-3065 ext. 12345',
+        ]) {
+          expect(
+            parseCountyDirectory(withDistrict((d) => d['phone'] = ok))
+                .byFips('48299')!
+                .appraisalDistrict
+                .phone,
+            ok,
+          );
+        }
+      });
+
+      test('S02-1 AC5: an empty address', () {
+        for (final bad in ['', '  ', 'N/A']) {
+          expect(
+            () => parseCountyDirectory(withDistrict((d) => d['address'] = bad)),
+            formatErrorWith(['48299', 'address']),
+            reason: '"$bad"',
+          );
+        }
+        final noValues = parseCountyDirectory(
+          withDistrict((d) {
+            d['website'] = null;
+            d['phone'] = null;
+            d['address'] = null;
+          }),
+        ).byFips('48299')!.appraisalDistrict;
+        expect(noValues.website, isNull);
+        expect(noValues.phone, isNull);
+        expect(noValues.address, isNull);
+      });
+
+      test('S02-1 AC5: a source URL outside the Comptroller, or a retrievedOn that isn\'t a real date', () {
+        for (final bad in [
+          'https://example.com/county-directory/',
+          'http://comptroller.texas.gov/taxes/property-tax/county-directory/',
+          'https://comptroller.texas.gov.example.com/',
+        ]) {
+          expect(
+            () => parseCountyDirectory(
+              directoryJson(
+                edit: (doc) =>
+                    (doc['source']! as Map<String, Object?>)['url'] = bad,
+              ),
+            ),
+            formatErrorWith(['source', 'url']),
+            reason: bad,
+          );
+        }
+        for (final bad in ['2026-13-45', '2026-02-30', '30/11/2026', '']) {
+          expect(
+            () => parseCountyDirectory(
+              directoryJson(
+                edit: (doc) =>
+                    (doc['source']! as Map<String, Object?>)['retrievedOn'] =
+                        bad,
+              ),
+            ),
+            formatErrorWith(['source', 'retrievedOn']),
+            reason: bad,
+          );
+        }
         expect(
           () => parseCountyDirectory(
+            directoryJson(
+              edit: (doc) =>
+                  (doc['source']! as Map<String, Object?>)['retrievedOn'] =
+                      '2026-12-01',
+            ),
+          ),
+          formatErrorWith(['retrievedOn', 'no later than']),
+        );
+        expect(
+          () => parseCountyDirectory(
+            withCounty((c) => c['sourceUrl'] = 'https://example.com/llano.php'),
+          ),
+          formatErrorWith(['48299', 'sourceUrl']),
+        );
+      });
+
+      test('S02-1 AC5: a suggestedReportDue of (2, 30) or (13, 1)', () {
+        for (final (month, day) in [(2, 30), (13, 1), (4, 31), (1, 0)]) {
+          expect(
+            () => parseCountyDirectory(
+              withCounty(
+                (c) => c['suggestedReportDue'] = {'month': month, 'day': day},
+              ),
+            ),
+            formatErrorWith(['48299', 'suggestedReportDue']),
+            reason: '($month, $day)',
+          );
+        }
+        expect(
+          parseCountyDirectory(
             withCounty(
-              (c) => c['suggestedReportDue'] = {'month': month, 'day': day},
+              (c) => c['suggestedReportDue'] = {'month': 2, 'day': 29},
             ),
-          ),
-          formatErrorWith(['48299', 'suggestedReportDue']),
-          reason: '($month, $day)',
+          ).byFips('48299')!.suggestedReportDue,
+          MonthDay(2, 29),
         );
-      }
-      expect(
-        parseCountyDirectory(
-          withCounty((c) => c['suggestedReportDue'] = {'month': 2, 'day': 29}),
-        ).byFips('48299')!.suggestedReportDue,
-        MonthDay(2, 29),
-      );
-    });
+      });
 
-    test('S02-1 AC5: top-level problems', () {
-      expect(() => parseCountyDirectory('not json'), throwsFormatException);
-      expect(() => parseCountyDirectory('[]'), throwsFormatException);
-      for (final edit in <void Function(Map<String, Object?>)>[
-        (doc) => doc['version'] = 0,
-        (doc) => doc['updated'] = '2026-13-45',
-        (doc) => doc['source'] = 'Comptroller',
-        (doc) => doc['counties'] = null,
-        (doc) => doc['counties'] = [null],
-      ]) {
-        expect(
-          () => parseCountyDirectory(directoryJson(edit: edit)),
-          throwsFormatException,
-        );
-      }
-    });
-  });
+      test('S02-1 AC5: top-level problems', () {
+        expect(() => parseCountyDirectory('not json'), throwsFormatException);
+        expect(() => parseCountyDirectory('[]'), throwsFormatException);
+        for (final edit in <void Function(Map<String, Object?>)>[
+          (doc) => doc['version'] = 0,
+          (doc) => doc['updated'] = '2026-13-45',
+          (doc) => doc['source'] = 'Comptroller',
+          (doc) => doc['counties'] = null,
+          (doc) => doc['counties'] = [null],
+        ]) {
+          expect(
+            () => parseCountyDirectory(directoryJson(edit: edit)),
+            throwsFormatException,
+          );
+        }
+      });
+    },
+  );
 
   group('S02-1 AC6: search', () {
     List<String> names(String text) =>
