@@ -5,7 +5,7 @@ final _numberFormat = NumberFormat('#,##0.##', 'en_US');
 /// An amount or acreage as shown to the user: 40, 12.75, 1,250.
 String formatNumber(num value) => _numberFormat.format(value);
 
-/// "No entries", "1 entry" or "<n> entries".
+/// "No entries", "1 entry" or `"<n> entries"`.
 String entryCountLabel(int count) => switch (count) {
   0 => 'No entries',
   1 => '1 entry',

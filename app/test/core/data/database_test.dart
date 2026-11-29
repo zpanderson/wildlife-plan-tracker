@@ -1,0 +1,360 @@
+import 'package:drift/drift.dart' show Value;
+import 'package:drift/native.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:wildlife_plan_tracker/core/data/database.dart';
+import 'package:wildlife_plan_tracker/core/data/repositories/log_entry_repository.dart';
+import 'package:wildlife_plan_tracker/core/data/repositories/plan_repository.dart';
+import 'package:wildlife_plan_tracker/core/domain/activity.dart';
+import 'package:wildlife_plan_tracker/core/domain/document_kind.dart';
+import 'package:wildlife_plan_tracker/core/domain/frequency.dart';
+import 'package:wildlife_plan_tracker/core/domain/practice_unit.dart';
+import 'package:wildlife_plan_tracker/core/domain/timing_window.dart';
+
+import 'data_test_helpers.dart';
+
+const tables = [
+  'properties',
+  'documents',
+  'plan_versions',
+  'planned_practices',
+  'log_entries',
+  'practice_completions',
+  'local_settings',
+];
+
+const commonColumns = [
+  'id',
+  'created_at',
+  'created_by',
+  'updated_at',
+  'updated_by',
+  'deleted_at',
+];
+
+Matcher throwsCheckFailure() => throwsA(
+  isA<SqliteException>().having(
+    (e) => e.message,
+    'message',
+    contains('CHECK constraint failed'),
+  ),
+);
+
+void main() {
+  late TestData data;
+
+  setUp(() => data = TestData());
+  tearDown(() => data.close());
+
+  group('schema', () {
+    test('S01-6 AC1: the seven tables exist and schemaVersion is 1', () async {
+      final rows = await data.db
+          .customSelect(
+            "SELECT name FROM sqlite_master WHERE type = 'table' "
+            "AND name NOT LIKE 'sqlite_%'",
+          )
+          .get();
+      expect(rows.map((r) => r.read<String>('name')).toSet(), tables.toSet());
+      expect(data.db.schemaVersion, 1);
+      final version = await data.db
+          .customSelect('PRAGMA user_version')
+          .getSingle();
+      expect(version.read<int>('user_version'), 1);
+    });
+
+    test('S01-6 AC1: every table has the common columns', () async {
+      for (final table in tables) {
+        final info = await data.db
+            .customSelect('PRAGMA table_info($table)')
+            .get();
+        final columns = {
+          for (final row in info)
+            row.read<String>('name'): (
+              notNull: row.read<int>('notnull') == 1,
+              pk: row.read<int>('pk') == 1,
+            ),
+        };
+        for (final column in commonColumns) {
+          expect(columns.keys, contains(column), reason: '$table.$column');
+        }
+        expect(columns['id']!.pk, isTrue, reason: '$table.id is the key');
+        for (final column in commonColumns.skip(1).take(4)) {
+          expect(columns[column]!.notNull, isTrue, reason: '$table.$column');
+        }
+        expect(columns['deleted_at']!.notNull, isFalse, reason: table);
+      }
+    });
+
+    test('log_entries has the (property_id, start_date) index', () async {
+      final info = await data.db
+          .customSelect('PRAGMA index_info(log_entries_property_start)')
+          .get();
+      expect(info.map((r) => r.read<String>('name')), [
+        'property_id',
+        'start_date',
+      ]);
+    });
+  });
+
+  group('stored values', () {
+    test(
+      'S01-6 AC6: an entry for supplementalWater stores that text',
+      () async {
+        final property = await data.property();
+        await data.entries.add(
+          EntryFields(
+            propertyId: property.id,
+            activity: Activity.supplementalWater,
+            startDate: DateTime.utc(2026, 5, 1),
+            amount: 300,
+            unit: PracticeUnit.gallons,
+          ),
+        );
+        final row = await data.db
+            .customSelect('SELECT activity, unit FROM log_entries')
+            .getSingle();
+        expect(row.read<String>('activity'), 'supplementalWater');
+        expect(row.read<String>('unit'), 'gallons');
+      },
+    );
+
+    test(
+      'S01-6 AC7: a 2026-12-31 start date reads back as that UTC date',
+      () async {
+        final property = await data.property();
+        final saved = await data.entries.add(
+          EntryFields(
+            propertyId: property.id,
+            activity: Activity.census,
+            startDate: DateTime.utc(2026, 12, 31),
+          ),
+        );
+        final read = (await data.entries.getForYear(property.id, 2026)).single;
+        expect(read.startDate, DateTime.utc(2026, 12, 31));
+        expect(read.startDate.isUtc, isTrue);
+        expect(read.endDate, DateTime.utc(2026, 12, 31));
+        expect(saved.startDate, DateTime.utc(2026, 12, 31));
+        final raw = await data.db
+            .customSelect('SELECT start_date, end_date FROM log_entries')
+            .getSingle();
+        expect(raw.read<String>('start_date'), '2026-12-31');
+        expect(raw.read<String>('end_date'), '2026-12-31');
+      },
+    );
+
+    test('S01-6 AC7: timestamps read back as UTC with milliseconds', () async {
+      data.stamps.now = DateTime.utc(2026, 3, 14, 10, 30, 15, 123);
+      final property = await data.property();
+      final read = (await data.properties.getById(property.id))!;
+      expect(read.createdAt, DateTime.utc(2026, 3, 14, 10, 30, 15, 123));
+      expect(read.createdAt.isUtc, isTrue);
+      expect(read.createdAt.millisecond, 123);
+      expect(read.updatedAt, read.createdAt);
+      final raw = await data.db
+          .customSelect('SELECT created_at FROM properties')
+          .getSingle();
+      expect(raw.read<String>('created_at'), '2026-03-14T10:30:15.123Z');
+    });
+
+    test(
+      'S01-6 AC7: a local clock time is stored as the same UTC instant',
+      () async {
+        final local = DateTime(2026, 7, 4, 18, 5, 9, 250);
+        data.stamps.now = local;
+        final property = await data.property();
+        final read = (await data.properties.getById(property.id))!;
+        expect(read.createdAt.isUtc, isTrue);
+        expect(read.createdAt, local.toUtc());
+      },
+    );
+
+    test('lists of strings, ints and activities round-trip', () async {
+      final property = await data.property();
+      final draft = await data.plans.getOrCreateDraft(property.id);
+      final updated = await data.plans.updateDraft(
+        draft.id,
+        PlanVersionsCompanion(
+          targetSpecies: const Value(['White-tailed deer', 'Bobwhite quail']),
+          activities: const Value([Activity.census, Activity.habitatControl]),
+        ),
+      );
+      expect(updated.targetSpecies, ['White-tailed deer', 'Bobwhite quail']);
+      expect(updated.activities, [Activity.census, Activity.habitatControl]);
+      final practice = await data.plans.addPractice(
+        draft.id,
+        PracticeFields(
+          activity: Activity.census,
+          description: 'Spotlight counts',
+          unit: PracticeUnit.each,
+          years: [2027, 2028],
+          window: TimingWindow(8, 10),
+          frequency: Frequency.times(3),
+        ),
+      );
+      final read = (await data.plans.getPractices(draft.id)).single;
+      expect(read.years, [2027, 2028]);
+      expect(read.id, practice.id);
+      final raw = await data.db
+          .customSelect('SELECT activities FROM plan_versions')
+          .getSingle();
+      expect(raw.read<String>('activities'), '["census","habitatControl"]');
+    });
+  });
+
+  group('CHECK constraints', () {
+    late String propertyId;
+    late String versionId;
+
+    setUp(() async {
+      propertyId = (await data.property()).id;
+      versionId = (await data.plans.getOrCreateDraft(propertyId)).id;
+    });
+
+    Future<void> insertPractice({
+      int startMonth = 1,
+      int endMonth = 12,
+      String activity = 'census',
+      String unit = 'each',
+      String kind = 'once',
+      int? count,
+    }) => data.db.customStatement(
+      'INSERT INTO planned_practices (id, created_at, created_by, updated_at, '
+      'updated_by, plan_version_id, practice_key, activity, description, '
+      'unit, window_start_month, window_end_month, frequency_kind, '
+      'frequency_count, sort_order) '
+      "VALUES (?, '2026-01-01T00:00:00.000Z', 'u', "
+      "'2026-01-01T00:00:00.000Z', 'u', ?, ?, ?, 'x', ?, ?, ?, ?, ?, 0)",
+      [
+        newRawId(),
+        versionId,
+        newRawId(),
+        activity,
+        unit,
+        startMonth,
+        endMonth,
+        kind,
+        count,
+      ],
+    );
+
+    Future<void> insertVersion(String status) => data.db.customStatement(
+      'INSERT INTO plan_versions (id, created_at, created_by, updated_at, '
+      'updated_by, property_id, version_number, status) '
+      "VALUES (?, '2026-01-01T00:00:00.000Z', 'u', "
+      "'2026-01-01T00:00:00.000Z', 'u', ?, 2, ?)",
+      [newRawId(), propertyId, status],
+    );
+
+    test('S01-6 AC8: a window start month of 13 fails the insert', () async {
+      await expectLater(insertPractice(startMonth: 13), throwsCheckFailure());
+      await expectLater(insertPractice(endMonth: 13), throwsCheckFailure());
+      await expectLater(insertPractice(startMonth: 0), throwsCheckFailure());
+      expect(await data.rawCount('planned_practices'), 0);
+      await insertPractice(startMonth: 12, endMonth: 2);
+      expect(await data.rawCount('planned_practices'), 1);
+    });
+
+    test(
+      'S01-6 AC8: a plan version with status final fails the insert',
+      () async {
+        await expectLater(insertVersion('final'), throwsCheckFailure());
+        expect(await data.rawCount('plan_versions'), 1);
+        await insertVersion('superseded');
+        expect(await data.rawCount('plan_versions'), 2);
+      },
+    );
+
+    test('unknown activity, unit or frequency text fails the insert', () async {
+      await expectLater(
+        insertPractice(activity: 'water'),
+        throwsCheckFailure(),
+      );
+      await expectLater(insertPractice(unit: 'pounds'), throwsCheckFailure());
+      await expectLater(insertPractice(kind: 'daily'), throwsCheckFailure());
+    });
+
+    test('frequency_count is 2-99 for times and null otherwise', () async {
+      await expectLater(insertPractice(kind: 'times'), throwsCheckFailure());
+      await expectLater(
+        insertPractice(kind: 'times', count: 1),
+        throwsCheckFailure(),
+      );
+      await expectLater(
+        insertPractice(kind: 'times', count: 100),
+        throwsCheckFailure(),
+      );
+      await expectLater(
+        insertPractice(kind: 'weekly', count: 3),
+        throwsCheckFailure(),
+      );
+      await insertPractice(kind: 'times', count: 3);
+      await insertPractice(kind: 'weekly');
+      expect(await data.rawCount('planned_practices'), 2);
+    });
+
+    test('every enum value passes its CHECK list', () async {
+      for (final activity in Activity.values) {
+        await insertPractice(activity: activity.name);
+      }
+      for (final unit in PracticeUnit.values) {
+        await insertPractice(unit: unit.name);
+      }
+      for (final kind in FrequencyKind.values) {
+        await insertPractice(
+          kind: kind.name,
+          count: kind == FrequencyKind.times ? 2 : null,
+        );
+      }
+      for (final kind in DocumentKind.values) {
+        await data.documents.add(
+          propertyId: propertyId,
+          kind: kind,
+          fileName: 'f',
+          localPath: 'documents/f',
+        );
+      }
+      for (final status in ['active', 'superseded']) {
+        await insertVersion(status);
+      }
+      expect(
+        await data.rawCount('planned_practices'),
+        Activity.values.length +
+            PracticeUnit.values.length +
+            FrequencyKind.values.length,
+      );
+    });
+
+    test(
+      'an entry range must end on or after its start, in one year',
+      () async {
+        Future<void> add(DateTime start, DateTime end) => data.entries.add(
+          EntryFields(
+            propertyId: propertyId,
+            activity: Activity.habitatControl,
+            startDate: start,
+            endDate: end,
+          ),
+        );
+        await expectLater(
+          add(DateTime.utc(2026, 3, 2), DateTime.utc(2026, 3, 1)),
+          throwsCheckFailure(),
+        );
+        await expectLater(
+          add(DateTime.utc(2026, 12, 30), DateTime.utc(2027, 1, 2)),
+          throwsCheckFailure(),
+        );
+        await add(DateTime.utc(2026, 3, 1), DateTime.utc(2026, 3, 3));
+        expect(await data.rawCount('log_entries'), 1);
+      },
+    );
+
+    test('a foreign key to a missing property fails the insert', () async {
+      await expectLater(
+        data.plans.getOrCreateDraft('no-such-property'),
+        throwsA(isA<SqliteException>()),
+      );
+    });
+  });
+}
+
+var _rawIds = 0;
+String newRawId() => 'raw-${_rawIds++}';

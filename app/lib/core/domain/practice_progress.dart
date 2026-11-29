@@ -1,6 +1,6 @@
 import 'activity.dart';
 import 'entry_rules.dart';
-import 'formatting.dart';
+import 'formatting.dart' as formatting;
 import 'plan_rules.dart';
 
 /// A planned practice's status for a year (LOG-5). Persist by [name].
@@ -80,12 +80,13 @@ final class PracticeProgress {
   String? get progressLabel {
     final target = practice.targetAmount;
     if (!hasTarget || target == null) return null;
-    return '${formatNumber(loggedTotal)} of ${formatNumber(target)} '
+    return '${formatting.formatNumber(loggedTotal)} of '
+        '${formatting.formatNumber(target)} '
         '${practice.unit.label}';
   }
 
-  /// "No entries", "1 entry" or "<n> entries".
-  String get entryCountLabel => formatEntryCount(entryCount);
+  /// "No entries", "1 entry" or `"<n> entries"`.
+  String get entryCountLabel => formatting.entryCountLabel(entryCount);
 
   /// The practice's activity and status, for the 3-of-7 evaluation.
   ActivityStatus get activityStatus =>
@@ -95,9 +96,6 @@ final class PracticeProgress {
   String toString() =>
       'PracticeProgress(${practice.practiceKey}, $year, ${status.name})';
 }
-
-/// Shorthand kept next to [PracticeProgress.entryCountLabel].
-String formatEntryCount(int count) => entryCountLabel(count);
 
 bool _hasTarget(PlannedPracticeInfo practice) {
   final target = practice.targetAmount;
@@ -125,7 +123,7 @@ PracticeProgress evaluatePractice({
   Iterable<CompletionInfo> completions = const [],
 }) {
   var entryCount = 0;
-  var hundredths = 0;
+  var sum = 0.0;
   for (final entry in entries) {
     if (entry.isDeleted ||
         entry.year != year ||
@@ -134,12 +132,10 @@ PracticeProgress evaluatePractice({
     }
     entryCount++;
     final amount = entry.amount;
-    if (amount != null && entry.unit == practice.unit) {
-      hundredths += _hundredths(amount);
-    }
+    if (amount != null && entry.unit == practice.unit) sum += amount;
   }
-  // Summing hundredths is the same as rounding the sum for the amounts the
-  // app accepts (at most 2 decimals) and avoids float drift (0.7 + 0.1).
+  // Round once, after summing, so 0.7 + 0.1 (0.7999…) reaches 0.8.
+  final hundredths = _hundredths(sum);
   final loggedTotal = hundredths / 100;
 
   final hasTarget = _hasTarget(practice);
@@ -147,7 +143,9 @@ PracticeProgress evaluatePractice({
       !hasTarget &&
       completions.any(
         (c) =>
-            !c.isDeleted && c.year == year && c.practiceKey == practice.practiceKey,
+            !c.isDeleted &&
+            c.year == year &&
+            c.practiceKey == practice.practiceKey,
       );
 
   final PracticeStatus status;

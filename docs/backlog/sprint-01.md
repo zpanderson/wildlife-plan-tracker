@@ -335,7 +335,7 @@ Traces: SCH-2 (catalog defaults), IMP-3 (data for defaults), CatalogPractice in 
 
 ### S01-4 Plan years, entry rules and practice status (domain)
 
-Status: Todo
+Status: Ready for QA
 Traces: PLN-6 (rule only), PLN-8, PLN-9, PLN-11 (flagging rule), LOG-5, LOG-6, LOG-8 (late rule), "Mid-year changes" rule
 
 Pure Dart in `app/lib/core/domain/`. The UI comes in S01-10 and S01-11.
@@ -418,11 +418,28 @@ Practice status and progress
 - Version effective dates are date-only UTC values (`DateTime.utc(y, m, d)`), inclusive at both ends.
 - Sprint 1 only creates version 1, but AC4 and AC5 fix the mid-year rule now so that Sprint 2's versioned edits drop in.
 
+**Handoff (developer, 2026-11-29)**
+
+- Files: `app/lib/core/domain/plan_rules.dart`, `entry_rules.dart` and `practice_progress.dart`, plus `formatting.dart` for three shared labels: `formatNumber` (`#,##0.##`), `entryCountLabel` and `formatPlanYears` ("2026 onward", "2024–2028", "2026"). None of them imports Flutter or Drift, and S01-2's `no_flutter_imports_test` covers the new files.
+- API:
+  - `plan_rules.dart`: `PlanVersionStatus`, `PlanVersionInfo` (`appliesInYear`, `isInEffectOn`, `yearsLabel`), `PlannedPracticeInfo.appliesInYear(year, plan:)`, `practicesForYear`, `selectableYears`, `versionInEffectOn` and `versionForYear`. It also has `checkDraftComplete`, `PlanValidationException` and `activitiesWithoutPractices`, which S01-6's `activateDraft` uses and which S01-9 step 4 can use for its message.
+  - `entry_rules.dart`: `EntryInfo` (`year` is the start date's year), `isLate(entryStartDate, createdAtLocal)` and `classifyEntries(year:, practices:, entries:)`. The result has `forPractice(key)` and `unplanned`, a list of `UnplannedGroup(activity, entries)` in enum order.
+  - `practice_progress.dart`: `PracticeStatus` (with labels), `CompletionInfo` and `evaluatePractice` / `evaluatePractices`. They return `PracticeProgress` with `status`, `loggedTotal`, `fraction`, `progressLabel` ("40 of 60 acres"), `entryCount`, `entryCountLabel`, `markedDone`, `canMarkDone` and `activityStatus`, which is the input to S01-5.
+- Decisions:
+  - `versionForYear` uses Dec 31 for any year that is not the current one. It only looks at effective dates, so callers also check `appliesInYear`: a 2020–2024 plan with no end date is still in effect in 2026 but applies to no year there (S01-10 AC10).
+  - If versions overlap, `versionInEffectOn` returns the one with the higher version number. It reads the calendar date from the year, month and day of the value it is given.
+  - Amounts are summed first and rounded to hundredths once. The target is compared in hundredths too.
+  - The AC9 "label" is named `progressLabel`, since `PracticeStatus` already has a `label`. Without a target, `fraction` and `progressLabel` are null.
+  - `classifyEntries` and `evaluatePractice` also skip deleted entries and entries from other years.
+  - `markedDone` is for the "Mark done" / "Undo" button (S01-10 AC8). It is always false for a practice with a target (AC16).
+- Tests: 58 unit tests in `app/test/core/domain/`: `plan_rules_test`, `entry_rules_test`, `practice_progress_test` and `formatting_test`. To verify, run `flutter test test/core/domain` from `app/`.
+- Deferred: showing practices dropped earlier in the year as "retired" (mid-year rule). Their entries are unplanned for the year, as AC8 says. Showing them as "retired" needs the practices of earlier versions, which come with Sprint 2's versioned edits.
+
 ---
 
 ### S01-5 3-of-7 evaluation and plan coverage warning (domain)
 
-Status: Todo
+Status: Ready for QA
 Traces: LOG-7, PLN-12
 
 Pure Dart in `app/lib/core/domain/three_of_seven.dart` and `coverage.dart`.
@@ -477,11 +494,25 @@ Plan coverage (PLN-12)
 - Coverage takes a `Set<Activity>`: the wizard passes the ticked activities; Home passes the activities of the practices that apply in the selected year.
 - "3 months left" means from Oct 1 to Dec 31 of the current year (Q2). The reporting year is the calendar year (requirements, Assumptions).
 
+**Handoff (developer, 2026-11-29)**
+
+- Files: `app/lib/core/domain/three_of_seven.dart` and `coverage.dart`, pure Dart.
+- API:
+  - `evaluateThreeOfSeven(year:, today:, statuses:)` takes one `ActivityStatus` record per practice that applies in the year (`PracticeProgress.activityStatus` from S01-4).
+  - It returns `ThreeOfSeven`: `states` (all 7 activities in enum order; `ActivityState` labels "Met", "In progress", "Not started", "Not in plan"), `metCount`, `onTrackCount`, `minimumMet`, `statusLine`, `showOnTrackWarning`, `onTrackWarning` (the text, or null), `isCurrentYear` and `isPastYear`.
+  - Constants: `minimumActivities` (3) and `onTrackWarningFromMonth` (10).
+  - `coverageWarning(Set<Activity>)` returns null for 4 or more activities. Otherwise it returns a `CoverageWarning` with `activityCount`, `message` and `severity`: `caution` for 3, `error` for 0–2.
+- Decisions:
+  - Unplanned work is not an input, so it can never count (Q1). The AC4 test runs S01-4's classification and evaluation on entries that include unplanned census work, then passes the result in.
+  - A future year (the selector doesn't offer one) gets the "Not met yet" status line and never shows the warning.
+- Needs a decision: the warning always says "with 3 months left", as AC7 gives it, even in November and December. Counting the months that are actually left would change the criterion, so I left the text as written.
+- Tests: 18 unit tests in `app/test/core/domain/three_of_seven_test.dart` and `coverage_test.dart`.
+
 ---
 
 ### S01-6 Local database and repositories
 
-Status: Todo
+Status: Ready for QA
 Traces: SYN-1, NFR-4 (transactional writes), USR-6 (created/updated by, stored only), PLN-8, PLN-9, data model (Property, PlanVersion, PlannedPractice, LogEntry, Document)
 
 Plumbing story.
@@ -556,6 +587,46 @@ Plumbing story.
 - `unit`, `description` on entries and the `practice_completions` table are not in the requirements' data model; see Q11 and Q5.
 - `databaseProvider` opens `driftDatabase(name: 'wildlife_plan_tracker')` from `drift_flutter`; tests override it with `NativeDatabase.memory()`. If host tests cannot load SQLite, install the system `libsqlite3` (ubuntu-latest has it).
 - Keep `activateDraft` and every multi-row write inside `db.transaction`.
+
+**Handoff (developer, 2026-11-29)**
+
+- Files:
+  - `app/build.yaml` sets `store_date_time_values_as_text: true`. It also sets `generate_manager: false`, since the repositories use the core query API and the table managers would add about 4,000 generated lines.
+  - `app/lib/core/data/`: `database.dart`, `database.g.dart` (committed, Q9), `converters.dart`, `mappers.dart`, `providers.dart`, `tables/` (one file per table, plus `common.dart`, the mixin for the common columns) and `repositories/`.
+  - `app/lib/core/domain/document_kind.dart` holds the `DocumentKind` enum.
+- Schema:
+  - Seven tables, `schemaVersion` 1, and `PRAGMA foreign_keys = ON` in `beforeOpen`. Every `property_id`, `plan_version_id` and `source_document_id` is a foreign key.
+  - `documents.log_entry_id` is not a foreign key yet, because it would close a cycle (documents → log_entries → plan_versions → documents) that drift can't order. Add it when receipts arrive.
+  - CHECK constraints:
+    - text columns for activity, unit, frequency kind, status and document kind only accept the enum names;
+    - months are 1–12, the import step 1–5 and the version number at least 1;
+    - the frequency count is 2–99 for `times` and null otherwise;
+    - an entry ends on or after its start date, in the same year (Q4).
+  - Date-only columns are `YYYY-MM-DD` text through `DateOnlyConverter` and read back as `DateTime.utc(y, m, d)`. Saving a value with a time of day throws an `ArgumentError`. The index `log_entries_property_start` backs `watchForYear`.
+- Repositories:
+  - Each one takes the database, a `clock` and a `currentUserId` function. `mappers.dart` turns rows into the S01-4 models with `toInfo()`.
+  - `PropertyRepository`: create and update with `PropertyFields`; `PropertyFields.of(row)` copies an existing row.
+  - `DocumentRepository`: `add` takes an optional `id`, so S01-8 can name the copied file after the row.
+  - `PlanRepository`:
+    - `getOrCreateDraft`, `watchDraft` and `getVersions` / `watchVersions` (no drafts);
+    - `updateDraft(id, PlanVersionsCompanion)`, which only changes a draft and refuses the common columns, status and effective dates;
+    - add, update and delete practices with `PracticeFields`, and `getPractices` / `watchPractices` in plan order;
+    - `activateDraft`.
+  - `LogEntryRepository`: `add(EntryFields)` sets `plan_version_id` to the version in effect on the start date (PLN-9), and `watchForYear` / `getForYear` read a year's entries.
+  - `CompletionRepository`: `markDone`, `undoDone` and `watchCompletions`.
+  - `LocalSettingsRepository`: `currentUserId()` and get, watch, set and remove for values, with keys in `SettingKeys`.
+- Providers: `databaseProvider`, `clockProvider`, `currentUserIdProvider` (a `Future<String> Function()` that defaults to the settings repository) and one provider per repository.
+- Decisions:
+  - Timestamps are cut to whole milliseconds when stamped. Every stored timestamp then has the same text shape, so `created_at` sorts in time order as text.
+  - A repository reads its stamp before it opens a transaction, and the user id is cached only after it has been read. As a result, several repository calls can share one `db.transaction` and roll back together, which S01-8 needs for "save the step and the data in one transaction". A test covers this.
+  - `activateDraft` also rejects a draft with no activities or with an end year before the start year. It throws a `StateError` if the property already has an active plan, since replacing a plan comes with Sprint 2's versioned edits.
+  - A new draft gets the number after the property's highest version that isn't deleted. Concurrent `getOrCreateDraft` calls still make only one draft.
+  - `markDone` after `undoDone` adds a new row instead of reviving the deleted one.
+- Bug found while testing: the first version of the frequency CHECK let a `times` row with no count through, because `NULL BETWEEN 2 AND 99` is NULL and a CHECK that is NULL passes. The constraint now also requires `frequency_count IS NOT NULL`, and `database_test` covers it.
+- Tests: 62 unit tests in `app/test/core/data/`, run on `NativeDatabase.memory()`; the AC5 reopen test uses a file in a temp folder. Shared setup is in `data_test_helpers.dart`.
+- How to verify: from `app/`, run `dart run build_runner build`, `flutter analyze` and `flutter test test/core/data`. Running build_runner again leaves `database.g.dart` unchanged.
+- Note: this build_runner version prints "These options have been removed and were ignored: --delete-conflicting-outputs" but the build still works, in CI too.
+- Deferred to S01-8: a `discardDraft` that soft-deletes the draft, its practices and its document together and deletes the file copy.
 
 ---
 

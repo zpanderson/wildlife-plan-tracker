@@ -1,0 +1,129 @@
+import 'package:drift/drift.dart';
+
+import '../database.dart';
+import 'stamped_repository.dart';
+
+/// Keys in `local_settings`.
+abstract final class SettingKeys {
+  /// The per-install user id, `local:<uuid>` (Q8).
+  static const currentUserId = 'currentUserId';
+
+  /// The property Home opened last (S01-7).
+  static const lastPropertyId = 'lastPropertyId';
+}
+
+/// Device-local settings, never synced.
+class LocalSettingsRepository {
+  LocalSettingsRepository(this._db, {required this._clock});
+
+  final AppDatabase _db;
+  final Clock _clock;
+
+  /// Only the resolved value is cached. Each first read runs its query in
+  /// the caller's zone, so a read inside a transaction never waits on one
+  /// started outside it.
+  String? _currentUserId;
+
+  /// The per-install user id, `local:` followed by a UUID v4 (Q8). The first
+  /// read creates and stores it; it never changes after that.
+  Future<String> currentUserId() async {
+    final cached = _currentUserId;
+    if (cached != null) return cached;
+    var id = await _readUserId();
+    if (id == null) {
+      final created = 'local:${newId()}';
+      final now = stampTime(_clock());
+      // Ignore a row another caller inserted first, then read the winner.
+      await _db
+          .into(_db.localSettings)
+          .insert(
+            LocalSettingsCompanion.insert(
+              id: newId(),
+              createdAt: now,
+              createdBy: created,
+              updatedAt: now,
+              updatedBy: created,
+              key: SettingKeys.currentUserId,
+              value: created,
+            ),
+            mode: InsertMode.insertOrIgnore,
+          );
+      id = await _readUserId();
+    }
+    return _currentUserId = id!;
+  }
+
+  /// Read even if soft-deleted: the id must never change.
+  Future<String?> _readUserId() async {
+    final row = await (_db.select(
+      _db.localSettings,
+    )..where((s) => s.key.equals(SettingKeys.currentUserId))).getSingleOrNull();
+    return row?.value;
+  }
+
+  SimpleSelectStatement<$LocalSettingsTable, LocalSetting> _active(
+    String key,
+  ) =>
+      _db.select(_db.localSettings)
+        ..where((s) => s.key.equals(key) & s.deletedAt.isNull());
+
+  /// The value stored under [key], or null when unset or removed.
+  Future<String?> getValue(String key) async =>
+      (await _active(key).getSingleOrNull())?.value;
+
+  /// The value under [key], emitted again whenever it changes.
+  Stream<String?> watchValue(String key) =>
+      _active(key).watchSingleOrNull().map((row) => row?.value);
+
+  /// Stores [value] under [key], replacing any earlier or removed value.
+  Future<void> setValue(String key, String value) async {
+    final by = await currentUserId();
+    final now = stampTime(_clock());
+    await _db.transaction(() async {
+      final updated =
+          await (_db.update(
+            _db.localSettings,
+          )..where((s) => s.key.equals(key))).write(
+            LocalSettingsCompanion(
+              value: Value(value),
+              updatedAt: Value(now),
+              updatedBy: Value(by),
+              deletedAt: const Value(null),
+            ),
+          );
+      if (updated == 0) {
+        await _db
+            .into(_db.localSettings)
+            .insert(
+              LocalSettingsCompanion.insert(
+                id: newId(),
+                createdAt: now,
+                createdBy: by,
+                updatedAt: now,
+                updatedBy: by,
+                key: key,
+                value: value,
+              ),
+            );
+      }
+    });
+  }
+
+  /// Soft-deletes the value under [key]. The user id can't be removed.
+  Future<void> remove(String key) async {
+    if (key == SettingKeys.currentUserId) {
+      throw ArgumentError.value(key, 'key', 'the user id is permanent');
+    }
+    final by = await currentUserId();
+    final now = stampTime(_clock());
+    await (_db.update(
+      _db.localSettings,
+    )..where((s) => s.key.equals(key) & s.deletedAt.isNull())).write(
+      LocalSettingsCompanion(
+        updatedAt: Value(now),
+        updatedBy: Value(by),
+        deletedAt: Value(now),
+      ),
+    );
+  }
+}
