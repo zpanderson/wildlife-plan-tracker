@@ -38,7 +38,7 @@ written.
 
 ### S01-1 Project scaffold, theme, router shell and CI
 
-Status: Ready for QA
+Status: Done
 Traces: NFR-1, NFR-5 (partial: themes and touch-target defaults), NFR-9 (partial: CI with a debug APK; signed APK later)
 
 Plumbing story.
@@ -122,11 +122,15 @@ Plumbing story.
 - Verify: `flutter pub get`, `dart run build_runner build --delete-conflicting-outputs`, `flutter analyze` ("No issues found!") and `flutter test`, all from `app/`.
 - Not run locally: `flutter build apk --debug`, because there is no Android SDK here. The Gradle changes (namespace, signing config) are first built in CI, so AC9 needs the GitHub run. build_runner 2.17 warns that `--delete-conflicting-outputs` "has been removed and was ignored". The warning is harmless, and I kept the flag because AC8 names it. There is no generated code yet.
 
+**QA (2026-11-29)**
+
+- Done. AC1–AC8, AC10 and AC11 pass. AC9 is `Needs GitHub`: the main session checks the CI run and the `app-debug-apk` artifact, and if that run fails the story reopens. No defects. QA tests: `app/test/app_qa_test.dart`. Details and observations are in `docs/qa/sprint-01-report.md`.
+
 ---
 
 ### S01-2 Activities, units, timing windows and frequency (domain)
 
-Status: Ready for QA
+Status: Done
 Traces: PLN-2 (activities, unit, window, frequency fields), LOG-3 (units), SCH-1
 
 Pure Dart in `app/lib/core/domain/`, no Flutter imports.
@@ -195,11 +199,15 @@ Pure Dart in `app/lib/core/domain/`, no Flutter imports.
   - `periodsInYear` merges adjacent months, so Feb–Jan gives one Jan 1 – Dec 31 range. Month ends come from `DateTime.utc(y, m + 1, 0)`.
 - Tests: 39 unit tests in `app/test/core/domain/` (`activity_test`, `practice_unit_test`, `timing_window_test`, `frequency_test`, `no_flutter_imports_test`). For AC13, `grep -rn "package:flutter" app/lib/core/domain` finds nothing. `no_flutter_imports_test.dart` also guards it: the test fails if any file there imports `package:flutter*`, `material_ui`, `cupertino_ui` or `dart:ui`.
 
+**QA (2026-11-29)**
+
+- Done. All 13 criteria pass. No defects. QA tests: `app/test/core/domain/timing_window_qa_test.dart` (covers Nov–Jan, year boundaries, leap years, invalid months and all 144 windows) and `frequency_qa_test.dart`. Details are in `docs/qa/sprint-01-report.md`.
+
 ---
 
 ### S01-3 Starter practice catalog and loader
 
-Status: Ready for QA
+Status: Done
 Traces: SCH-2 (catalog defaults), IMP-3 (data for defaults), CatalogPractice in the data model; the catalog is data, not code (Domain background)
 
 **Acceptance criteria**
@@ -330,6 +338,12 @@ Traces: SCH-2 (catalog defaults), IMP-3 (data for defaults), CatalogPractice in 
   - `app/test/core/catalog/catalog_test.dart` has 17 unit tests for AC1–AC8. Besides the AC6 spot checks, one test compares all 49 practices field by field with the table, which is embedded in the test.
   - `catalog_provider_test.dart` has 2 tests for AC9: a widget test that reads `catalogProvider` through a `ProviderScope`, and a check that `pubspec.yaml` declares the folder. The widget test also checks that the bundled asset is byte-identical to the file on disk.
 - Assumed: the windows, units and frequencies are the analyst's defaults (Q7). The `source` text says to check them against TPWD before release.
+
+**QA (2026-11-29)**
+
+- Done. All 9 criteria pass. A script compared `practices.json` field by field with the catalog table above: 49 rows, 0 mismatches.
+- Open, non-blocking: **D01-1 (minor)**. `catalogProvider` keeps Riverpod 3's default retry, so a parse error in the bundled catalog stays `AsyncLoading` for about 38 s (10 retries) before it becomes `AsyncError`. In `testWidgets` it hangs until the test timeout. Fix: `retry: (_, _) => null` on the provider. Then un-skip `QA S01-3 D01-1` in `app/test/core/catalog/catalog_provider_qa_test.dart`.
+- QA tests: `app/test/core/catalog/catalog_qa_test.dart` and `catalog_provider_qa_test.dart`. Details are in `docs/qa/sprint-01-report.md`.
 
 ---
 
