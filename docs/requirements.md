@@ -138,6 +138,7 @@ The home screen shows the 3-of-7 status, this month's scheduled work, overdue pr
 | LOG-11 | Entries can be searched and filtered by year, activity, practice, member and whether they have photos. | Next |
 | LOG-12 | Weather at the entry's time and place is filled in automatically when online. | Later |
 | LOG-13 | Logged work is checked against TPWD's minimum intensity for the property's ecoregion. | Later |
+| LOG-14 | Each entry records where and when it was logged: the phone's GPS position (if location is allowed) and the time saved. Entries logged inside the property boundary show "Logged on site" as evidence, in the app and the report. | MVP |
 
 ## Seasonal schedule and reminders
 
@@ -232,6 +233,7 @@ Photos are evidence. They are kept at full resolution with their date and locati
 | PHO-7 | Report copies of photos can carry a printed date and coordinates stamp. The original stays unchanged. | Next |
 | PHO-8 | Photo points: fixed spots on the map with a compass bearing. When retaking, the app shows last year's photo faintly over the camera view, then shows the years side by side. | Next |
 | PHO-9 | Bulk import of game-camera photos from an SD card, with species tagging. | Later |
+| PHO-10 | Each photo records whether it was taken with the app's camera or imported from the gallery, and shows it in the app and the report. | MVP |
 
 ## Storage, sync and sharing
 
@@ -274,27 +276,34 @@ Wildlife Plan Tracker/
 
 ## Reports and export
 
-The main output is a year-end PDF, built on the phone (offline too). It follows the order of TPWD's annual report form, so it can be attached to that form or copied onto it. The user picks a year and which sections to include:
+The main output is a submission package for the appraisal district: TPWD's annual report form (PWD-888) filled in from the logged work, followed by the evidence behind it, in one PDF built on the phone (offline too). The user picks a year, and this year's report can start from last year's. Its order:
 
-1. **Cover:** property, county, appraisal account numbers, acres, plan version(s), year, owners, date generated.
-2. **Summary:** 3-of-7 status and a table of each activity's practices, planned against done.
-3. **Work by activity:** each entry's date, practice, amount, location and notes, with photo thumbnails.
-4. **Census:** surveys, counts and computed herd figures, compared with last year.
-5. **Map:** a satellite image of the property marking this year's work.
-6. **Photo appendix:** selected photos with caption, date and coordinates.
-7. **Expenses** (optional): cost by activity, with receipts.
+1. **TPWD form PWD-888:** filled in from the plan and the year's logged work, reviewed by the user before the PDF is built.
+2. **Cover and index:** property, county, appraisal account numbers, acres, plan version(s), year, owners, date generated, then a page index.
+3. **Summary:** 3-of-7 status and a table of each activity's practices, planned against done.
+4. **Work by activity:** each entry's date, practice, amount, location (marked "Logged on site" where it applies) and notes, with photo thumbnails.
+5. **Census:** surveys, counts and computed herd figures, compared with last year.
+6. **Map:** an aerial image of the property marking this year's work.
+7. **Photo appendix:** selected photos with caption, date, coordinates and whether each was taken in the app.
+8. **Supporting documents:** receipts, invoices and other documents attached to entries or the property.
+9. **Expenses** (optional): cost by activity.
+10. **Signature and certification:** the form's certification page, for the owner to sign.
 
 | ID | Requirement | Release |
 | --- | --- | --- |
-| RPT-1 | Generate the annual report PDF for a chosen year, with sections 1–4 and 6 above, on the phone and offline. | MVP |
-| RPT-2 | Section order and wording follow TPWD's annual report form (PWD 888-W7000). | MVP |
+| RPT-1 | Generate the annual report PDF for a chosen year, on the phone and offline. | MVP |
+| RPT-2 | The PDF is one submission package in the order above: the filled-in PWD-888 first, then the cover and index, the evidence sections, supporting documents and the signature page. | MVP |
 | RPT-3 | Reports are saved to the property's Reports folder in Drive and can be sent through Android's share sheet (email, print). | MVP |
 | RPT-4 | Export entries, census counts and harvest records for a year as CSV. | MVP |
 | RPT-5 | Each report records the date, the plan version and the app version it was built from. | MVP |
-| RPT-6 | The map page (section 5) shows a satellite snapshot with this year's work marked. | Next |
-| RPT-7 | The optional expenses section (section 7) lists cost by activity, with receipts in an appendix. | Next |
+| RPT-6 | The map page (section 6) shows an aerial snapshot with this year's work marked. | Next |
+| RPT-7 | The optional expenses section (section 9) lists cost by activity. | Next |
 | RPT-8 | A plan summary PDF shows the structured plan as the app holds it, for checking against the original. | Next |
-| RPT-9 | The app fills in TPWD's annual report form itself, if the form is a fillable PDF. | Later |
+| RPT-9 | The app fills in TPWD's form PWD-888 from the plan and the year's logged work. Fields it can't fill are left for the user, and the form is shown for review before the PDF is built. | MVP |
+| RPT-10 | This year's report can start from last year's: its written answers copy forward, so only what changed needs editing. | MVP |
+| RPT-11 | Every report, and the app's About screen, say the app isn't affiliated with or endorsed by TPWD, doesn't guarantee appraisal district approval, and that the owner is responsible for what is submitted. | MVP |
+
+Whether TPWD's current PWD-888 PDF has fillable fields is still to be checked: tpwd.texas.gov returned an error (503) for the form on 2026-11-29.
 
 ## County and appraisal district lookup
 
