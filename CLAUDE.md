@@ -56,6 +56,7 @@ Agents do not commit. The main session does:
 | Open links and phone numbers | url_launcher |
 | Reminders | flutter_local_notifications + timezone |
 | Map (Sprint 3) | flutter_map + latlong2, showing USGS National Map imagery (public domain; no API key). Tile source set in one place. |
+| Photos (Sprint 3) | image_picker; flutter_image_compress (display copies) and exif (date and GPS), approved by the owner on 2026-11-29 provided each is still actively maintained when added (if not, ask the owner) |
 | Later sprints | geolocator, image_picker, pdf, printing, google_sign_in, googleapis, workmanager, pdfrx, google_mlkit_text_recognition |
 
 Add packages with `flutter pub add <name>` so the latest compatible version is
