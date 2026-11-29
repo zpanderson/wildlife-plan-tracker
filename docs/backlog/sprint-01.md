@@ -755,6 +755,7 @@ each one has its own plan and log.
 - Open, non-blocking: **D01-3 (minor)**. The shared number parser accepts a 400-digit number as Infinity: it is saved, shown as "∞ acres", and the Edit form then refuses its own value. Fix: treat a non-finite number as invalid (and consider an upper limit). Then un-skip `QA S01-7 D01-3` in `app/test/core/domain/number_input_qa_test.dart`.
 - QA tests: `app/test/features/properties/properties_qa_test.dart` and `app/test/core/domain/number_input_qa_test.dart`. Details are in `docs/qa/sprint-01-report.md`.
 - Also in this batch: D01-1 and D01-2 are closed (see S01-3 and S01-6). CI: the `git status --porcelain` check passes on a clean tree and fails on an untracked or stale generated file (checked locally); the release on `v*` tags is **Needs GitHub**, for the main session to check when Sprint 1 is tagged. Review notes (a write token on every run, the third-party release action) are in observation 21 of the report.
+- Re-check (QA, round 4, 2026-11-29): **D01-3 closed.** The fix in `ca62892` is verified: `QA S01-7 D01-3`, un-skipped by the merge, passes, as do the developer's five `D01-3` unit tests and the `D01-3` widget test in `properties_test.dart` (refused with "Use 10,000,000 or less"; the maximum saves and the Edit form accepts it). A new QA probe, `QA S01-7 D01-3: text that Dart could read as a special number is not a number in any field`, covers "Infinity", "NaN", "1e400", "0x7EA" and non-ASCII digits.
 
 ---
 
@@ -1026,12 +1027,14 @@ Step 5: Review and save
 - Done. All 17 criteria pass. The probes cover all 7 sections and catalog lists, duplicate custom practices, a 200-character description, targets of 0.01 and "1,250.5", 2 and 99 times a year, long text wrapping in step 4 and Review, editing a catalog practice, system back from the editor and after a catalog pick, three missing activities in the message, removing an activity with practices from Review's Edit (it is left out of the saved plan) and closing right after Remove, exactly 3 activities at Review, a one-year plan ("2026"), drafts with no activities or an end year before the start year, double-tapping Save plan, and AC17 for the catalog and editor deep links and for a second property.
 - Open, non-blocking: **D01-4 (minor)**. After Remove on the last ticked activity, the saved step stays 4 (or 5), so Continue opens an empty step 4 whose Next goes to Review (or Review directly), where Save plan refuses with "Tick at least one activity." Fix: send the saved step back to 3 when no activity is left, and make step 4's Next refuse a draft with no activities. Then un-skip `QA S01-9 D01-4` in `app/test/features/import/practices_review_qa_test.dart`.
 - QA tests: `app/test/features/import/practices_review_qa_test.dart`, `app/test/core/data/plan_import_service_qa_test.dart` and the NFR-5 probe `app/test/features/accessibility_qa_test.dart`.
+- Re-check (QA, round 4, 2026-11-29): **D01-4 closed.** The fix in `ca62892` is verified: removing the last activity sends a saved step 4 or 5 back to 3. `QA S01-9 D01-4`, un-skipped by the merge, passes; QA extended it to check that Continue opens "Step 3 of 5: Activities" with nothing ticked and that Next then refuses. New QA tests cover the path from Review's Edit (it also resumes at step 3, and ticking an activity again leads through step 4) and a saved step of 2 or 3 (left as it was). The developer's three `D01-4` unit tests and their widget test pass. `completePracticesStep` still accepts a draft with no activities, but no screen can reach it now (observation 25 in the report).
+- Merge note (QA, round 4): the three round 3 tests changed at `e4999d6` to check S01-10's dashboard instead of the interim "Wildlife management plan" card still test AC13, AC16 and AC17. QA tightened them to "Activities met in 2026" and added the version number, status and plan years that the old card's "Version 1 · 2026 onward" text had stood for.
 
 ---
 
 ### S01-10 Home dashboard: 3-of-7, warnings and practice progress
 
-Status: Ready for QA
+Status: Done
 Traces: LOG-5, LOG-6, LOG-7, LOG-8 (year selector), PLN-11 (shown separately), PLN-12 (home warning), USR-2, NFR-5
 
 As a landowner, I want to see at a glance which activities are met this year and
@@ -1139,11 +1142,17 @@ how far along each practice is, so that I know what still needs doing.
   - `TestApp` gained `entries`, `completions`, `addPlan` and `logWork`, plus a top-level `practiceFields`.
 - Verify: from `app/`, run `flutter test test/features/home test/core/domain/dashboard_test.dart`.
 
+**QA (2026-11-29, round 4)**
+
+- Done. All 12 criteria pass. The probes cover the year selector across years with no plan (a 2024–2025 plan seen from 2026, a one-year plan, a plan that starts next year), the year chosen on Entries showing on Home, switching to a property whose selector lacks the year and back, exactly 3 met from Oct 1 (no warning; Undo brings it back), unplanned-only work under three activities (0 of 7, states unchanged, the warning counts 0), Mark done and Undo across 2025 and 2026 and after a restart, a stored mark on a target practice, 600 of 60 and targets of 0.5 and 12.75, the coverage banner per year, 200-character text at 320 dp, and the tap-target, labeled tap-target and contrast guidelines at 320 dp in both themes, also with the year menu open.
+- Open, non-blocking: **D01-5 (minor, S01-11)**, the "Plan saved as version 1" snackbar covering "Log work" on Home. See S01-11.
+- QA tests: `app/test/core/domain/dashboard_qa_test.dart` and `app/test/features/home/dashboard_qa_test.dart`. Details are in `docs/qa/sprint-01-report.md`.
+
 ---
 
 ### S01-11 Log work: quick add and the year's entry list
 
-Status: Ready for QA
+Status: Done
 Traces: LOG-1 (without GPS), LOG-2 (subset: date or date range, activity, practice, amount, hours, cost, performed by as free text, notes), LOG-3, LOG-8 (back-fill and late flag), PLN-9, PLN-11, NFR-2
 
 As a landowner, I want to log a piece of work in a few taps, also for last year,
@@ -1319,6 +1328,13 @@ Steps:
 15. Home opens for "Test Ranch" with this year selected and the same state as step 11: "1 of 7", "40 of 60 acres", "Water source checks" Done with "Undo", and the "Unplanned work" section. Entries lists the same two entries.
 16. Turn airplane mode off.
 
+**QA (2026-11-29, round 4)**
+
+- Done. AC1–AC14 pass. AC15 is **Needs device**: it needs a phone in airplane mode, a real PDF and a force-stop. Supporting evidence: `QA S01-11 AC15 (simulated): the owner's device script, steps 1 to 15, works in a widget test and its state survives a restart` follows the script above word for word (with the fake picker and opener) and checks every expected text, then rebuilds the app on the same database. The script, with S01-8 AC4 and AC13, is in the report under "Owner's device checklist for v0.1.0".
+- The probes cover amounts, hours and cost at and over their maximums, every cost from $0.00 to $99.99 stored as exact cents, dates in the future, a range across Dec 31 refused and then saved as a late 2025 range, entries saved one second either side of local midnight on Jan 1, Recent after saves made through the form and for a practice limited to one year, 200-character text and 10,000,000-unit amounts at 320 dp, double-tapping Save, Back from every step, deep links with a bad practice key or activity, and the guidelines on Entries, the picker and both forms in both themes. All S01-10 and S01-11 tests, and the whole suite, also pass with `TZ=America/Chicago`.
+- Open, non-blocking: **D01-5 (minor)**. For the 4 seconds after "Plan saved as version 1", that snackbar (shown in the shell) covers the "Log work" button on Home, and a tap there does nothing. It meets step 8 to 9 of the device script. No criterion fails as written. Fix: show the message through Home's own `ScaffoldMessenger`, as "Entry saved" is, so the button moves up. Then un-skip the two `QA S01-11 D01-5` tests in `app/test/features/end_to_end_qa_test.dart`.
+- QA tests: `app/test/core/domain/entry_validation_qa_test.dart`, `app/test/features/log/log_work_qa_test.dart` and `app/test/features/end_to_end_qa_test.dart`. Details are in `docs/qa/sprint-01-report.md`.
+
 **Also in this batch (not S01-10 or S01-11 criteria)**
 
 - **D01-3 fixed, awaiting QA re-check (S01-7 parser, used by S01-8, S01-9 and S01-11).**
@@ -1337,6 +1353,7 @@ Steps:
   - `softprops/action-gh-release` is pinned to `3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2.6.2`. `gh api` and curl to api.github.com were refused here for that repository ("GitHub access to this repository is not enabled for this session"), so I read the tags with `git ls-remote`. `v2` and `v2.6.2` are lightweight tags on that same commit.
   - A `v3` line exists (latest `v3.0.4`). Moving to it is a separate decision.
   - Checked only that the YAML parses with the intended jobs, triggers and permissions. The release path needs a tag run on GitHub.
+  - QA (round 4): reviewed by reading. The workflow default and `build` are `contents: read`; only `release` has `contents: write`, and it checks out no code. It runs only on a `v*` tag push and only after `build` passes. The tag name reaches the shell only as the quoted `GITHUB_REF_NAME`. `git ls-remote` confirms `3bb12739c298aeb8a4eeaf626c5b8d85266b0e65` is upstream `v2.6.2` (and `v2`). The first tag run is **Needs GitHub**, for the main session at release. Notes are in the report's round 4 CI section.
 - **Discard dialog wording (S01-8): not changed.** S01-8 AC6 gives the exact text ("The attached document and everything entered in the wizard will be deleted."). It is inaccurate, because property fields saved on step 2 stay on the property. The analyst should change the criterion first, for example to "The attached document and the plan entered in the wizard will be deleted. Property details stay on the property."
 
 ## 3. Out of scope for Sprint 1

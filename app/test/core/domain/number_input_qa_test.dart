@@ -53,14 +53,11 @@ void main() {
     expect(propertyNameError('\t\n '), 'Enter a name');
   });
 
-  test(
-    'QA S01-7 D01-3: a number too large to be finite is refused as an acreage or target',
-    () {
-      // 400 digits overflow a double to Infinity, which is "greater than 0".
-      final huge = '9' * 400;
-      expect(readPositiveNumber(huge).value?.isFinite ?? true, isTrue);
-      expect(acresError(huge), isNotNull);
-      expect(targetAmountError(huge), isNotNull);
-    },
-  );
+  test('QA S01-7 D01-3: a number too large to be finite is refused as an acreage or target', () {
+    // 400 digits overflow a double to Infinity, which is "greater than 0".
+    final huge = '9' * 400;
+    expect(readPositiveNumber(huge).value?.isFinite ?? true, isTrue);
+    expect(acresError(huge), isNotNull);
+    expect(targetAmountError(huge), isNotNull);
+  });
 }
