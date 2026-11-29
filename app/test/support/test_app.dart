@@ -3,7 +3,7 @@
 // for the file picker, document store and document opener.
 import 'dart:io';
 
-import 'package:drift/drift.dart' show DatabaseConnection;
+import 'package:drift/drift.dart' show DatabaseConnection, Value;
 import 'package:drift/native.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
@@ -18,10 +18,14 @@ import 'package:wildlife_plan_tracker/core/data/document_store.dart';
 import 'package:wildlife_plan_tracker/core/data/plan_file_picker.dart';
 import 'package:wildlife_plan_tracker/core/data/plan_import_service.dart';
 import 'package:wildlife_plan_tracker/core/data/providers.dart';
+import 'package:wildlife_plan_tracker/core/data/repositories/completion_repository.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/document_repository.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/local_settings_repository.dart';
+import 'package:wildlife_plan_tracker/core/data/repositories/log_entry_repository.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/plan_repository.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/property_repository.dart';
+import 'package:wildlife_plan_tracker/core/domain/activity.dart';
+import 'package:wildlife_plan_tracker/core/domain/practice_unit.dart';
 
 /// An in-memory database for a widget test, closed when the test ends.
 ///
@@ -137,6 +141,16 @@ class TestApp {
     clock: clock,
     currentUserId: _user,
   );
+  late final entries = LogEntryRepository(
+    db,
+    clock: clock,
+    currentUserId: _user,
+  );
+  late final completions = CompletionRepository(
+    db,
+    clock: clock,
+    currentUserId: _user,
+  );
   late final settings = LocalSettingsRepository(db, clock: clock);
   late final importService = PlanImportService(
     db: db,
@@ -193,7 +207,81 @@ class TestApp {
   /// Makes [propertyId] the remembered current property.
   Future<void> setLastProperty(String propertyId) =>
       settings.setValue(SettingKeys.lastPropertyId, propertyId);
+
+  /// Saves a plan for [propertyId] as version 1, from [startYear] to
+  /// [endYear] (null: ongoing), with [practices] in that order. The chosen
+  /// activities are the practices' activities. Returns the version and its
+  /// practices.
+  Future<(PlanVersion, List<PlannedPractice>)> addPlan(
+    String propertyId, {
+    int startYear = 2026,
+    int? endYear,
+    required List<PracticeFields> practices,
+  }) async {
+    final draft = await plans.getOrCreateDraft(propertyId);
+    final activities = {for (final p in practices) p.activity};
+    await plans.updateDraft(
+      draft.id,
+      PlanVersionsCompanion(
+        startYear: Value(startYear),
+        endYear: Value(endYear),
+        activities: Value([
+          for (final activity in Activity.values)
+            if (activities.contains(activity)) activity,
+        ]),
+      ),
+    );
+    final added = <PlannedPractice>[];
+    for (final fields in practices) {
+      added.add(await plans.addPractice(draft.id, fields));
+    }
+    return (await plans.activateDraft(draft.id), added);
+  }
+
+  /// Logs work for [practice] (or unplanned work under [activity]) on the
+  /// date-only [date], stored directly. The clock moves on a second first,
+  /// so each entry has its own `createdAt`.
+  Future<LogEntry> logWork({
+    required String propertyId,
+    PlannedPractice? practice,
+    Activity? activity,
+    required DateTime date,
+    double? amount,
+    PracticeUnit? unit,
+    String? description,
+  }) {
+    now = now.add(const Duration(seconds: 1));
+    return entries.add(
+      EntryFields(
+        propertyId: propertyId,
+        practiceKey: practice?.practiceKey,
+        activity: practice?.activity ?? activity!,
+        startDate: date,
+        amount: amount,
+        unit: unit ?? practice?.unit,
+        description: description,
+      ),
+    );
+  }
 }
+
+/// A practice's fields: [description] under [activity], measured in
+/// [unit], with an optional [target].
+PracticeFields practiceFields(
+  String description,
+  Activity activity, {
+  PracticeUnit unit = PracticeUnit.acres,
+  double? target,
+  List<int> years = const [],
+  String? location,
+}) => PracticeFields(
+  activity: activity,
+  description: description,
+  unit: unit,
+  targetAmount: target,
+  years: years,
+  location: location,
+);
 
 /// Finds the [text] in the AppBar that is on screen.
 Finder appBarText(String text) =>

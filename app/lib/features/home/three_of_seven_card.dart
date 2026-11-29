@@ -1,0 +1,88 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../../core/domain/activity.dart';
+import '../../core/domain/three_of_seven.dart';
+
+/// "Activities met in 2026": the met count, the status line and a state
+/// for each of the 7 activities (S01-10 AC2, AC3; LOG-7).
+class ThreeOfSevenCard extends StatelessWidget {
+  const ThreeOfSevenCard({super.key, required this.result});
+
+  final ThreeOfSeven result;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Card(
+      key: const ValueKey('three-of-seven'),
+      margin: EdgeInsets.zero,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Activities met in ${result.year}',
+              style: theme.textTheme.titleMedium,
+            ),
+            const SizedBox(height: 4),
+            Text(
+              '${result.metCount} of ${Activity.values.length}',
+              style: theme.textTheme.headlineMedium,
+            ),
+            Text(result.statusLine, style: theme.textTheme.bodyLarge),
+            const SizedBox(height: 8),
+            const Divider(),
+            for (final activity in Activity.values)
+              _ActivityStateRow(
+                activity: activity,
+                state: result.states[activity]!,
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ActivityStateRow extends StatelessWidget {
+  const _ActivityStateRow({required this.activity, required this.state});
+
+  final Activity activity;
+  final ActivityState state;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final (icon, color) = switch (state) {
+      ActivityState.met => (Icons.check_circle, scheme.primary),
+      ActivityState.inProgress => (Icons.timelapse, scheme.secondary),
+      ActivityState.notStarted => (
+        Icons.radio_button_unchecked,
+        scheme.onSurfaceVariant,
+      ),
+      ActivityState.notInPlan => (
+        Icons.remove_circle_outline,
+        scheme.onSurfaceVariant,
+      ),
+    };
+    return Padding(
+      key: ValueKey('activity-state-${activity.name}'),
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Row(
+        children: [
+          Icon(icon, color: color, size: 20),
+          const SizedBox(width: 12),
+          Expanded(child: Text(activity.label)),
+          const SizedBox(width: 8),
+          Text(
+            state.label,
+            style: state == ActivityState.notInPlan
+                ? TextStyle(color: scheme.onSurfaceVariant)
+                : null,
+          ),
+        ],
+      ),
+    );
+  }
+}

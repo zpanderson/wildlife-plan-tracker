@@ -1,0 +1,244 @@
+/// The plan that counts for a year, and Home's dashboard for that year
+/// (S01-10): practice progress, the 3-of-7 result and unplanned work.
+library;
+
+import 'activity.dart';
+import 'entry_rules.dart';
+import 'plan_rules.dart';
+import 'practice_progress.dart';
+import 'three_of_seven.dart';
+
+/// "No plan in effect for 2026." (S01-10 AC10).
+String noPlanInEffectMessage(int year) => 'No plan in effect for $year.';
+
+/// A property's saved plan versions (no drafts) and their practices.
+final class PropertyPlans {
+  PropertyPlans({
+    required Iterable<PlanVersionInfo> versions,
+    required Map<String, List<PlannedPracticeInfo>> practicesByVersion,
+  }) : versions = List.unmodifiable(versions),
+       _practicesByVersion = {
+         for (final MapEntry(:key, :value) in practicesByVersion.entries)
+           key: List.unmodifiable(value),
+       };
+
+  /// The saved versions, in any order.
+  final List<PlanVersionInfo> versions;
+  final Map<String, List<PlannedPracticeInfo>> _practicesByVersion;
+
+  /// The practices of version [versionId], in plan order.
+  List<PlannedPracticeInfo> practicesOf(String versionId) =>
+      _practicesByVersion[versionId] ?? const [];
+
+  /// Whether the property has an active plan.
+  bool get hasActivePlan =>
+      versions.any((v) => v.status == PlanVersionStatus.active);
+
+  /// The earliest start year of any saved version, for the year selector
+  /// (Q14); null when there is none.
+  int? get oldestStartYear {
+    int? oldest;
+    for (final version in versions) {
+      final start = version.startYear;
+      if (start != null && (oldest == null || start < oldest)) oldest = start;
+    }
+    return oldest;
+  }
+
+  /// The plan that counts for [year] on [today] (a local calendar date):
+  /// the version from [versionForYear], if its plan years include [year],
+  /// with the practices that apply in that year. Null means "No plan in
+  /// effect for `<year>`." (S01-10 AC10).
+  YearPlan? forYear(int year, DateTime today) {
+    final version = versionForYear(versions, year, today);
+    if (version == null || !version.appliesInYear(year)) return null;
+    return YearPlan(
+      year: year,
+      version: version,
+      practices: practicesForYear(version, practicesOf(version.id), year),
+    );
+  }
+
+  /// The practice with [practiceKey] in the newest version that has it, for
+  /// naming entries whose practice is not in the year's plan.
+  PlannedPracticeInfo? latestPractice(String practiceKey) {
+    final byNumber = [...versions]
+      ..sort((a, b) => b.versionNumber.compareTo(a.versionNumber));
+    for (final version in byNumber) {
+      for (final practice in practicesOf(version.id)) {
+        if (practice.practiceKey == practiceKey) return practice;
+      }
+    }
+    return null;
+  }
+}
+
+/// The version that counts for [year] and the practices that apply in it.
+final class YearPlan {
+  YearPlan({
+    required this.year,
+    required this.version,
+    required Iterable<PlannedPracticeInfo> practices,
+  }) : practices = List.unmodifiable(practices);
+
+  final int year;
+  final PlanVersionInfo version;
+
+  /// The practices that apply in [year], in plan order.
+  final List<PlannedPracticeInfo> practices;
+
+  /// The year's practice with [practiceKey], or null when it isn't one.
+  PlannedPracticeInfo? practice(String practiceKey) {
+    for (final practice in practices) {
+      if (practice.practiceKey == practiceKey) return practice;
+    }
+    return null;
+  }
+
+  /// The year's practices grouped by activity, in enum order; plan order
+  /// within each group. Activities without practices are left out.
+  List<ActivityGroup<PlannedPracticeInfo>> get practiceGroups =>
+      groupByActivity(practices, (p) => p.activity);
+}
+
+/// Items under one activity.
+final class ActivityGroup<T> {
+  ActivityGroup(this.activity, Iterable<T> items)
+    : items = List.unmodifiable(items);
+
+  final Activity activity;
+  final List<T> items;
+
+  @override
+  String toString() => 'ActivityGroup(${activity.name}, ${items.length})';
+}
+
+/// [items] grouped by [activityOf], in activity enum order, keeping their
+/// given order within each group. Activities with no items are left out.
+List<ActivityGroup<T>> groupByActivity<T>(
+  Iterable<T> items,
+  Activity Function(T item) activityOf,
+) {
+  final byActivity = <Activity, List<T>>{};
+  for (final item in items) {
+    byActivity.putIfAbsent(activityOf(item), () => []).add(item);
+  }
+  return [
+    for (final activity in Activity.values)
+      if (byActivity[activity] case final group?)
+        ActivityGroup(activity, group),
+  ];
+}
+
+/// Home's dashboard for one year (S01-10).
+final class YearDashboard {
+  YearDashboard._({
+    required this.year,
+    required this.plan,
+    required List<PracticeProgress> practices,
+    required this.threeOfSeven,
+    required List<UnplannedGroup> unplanned,
+  }) : practices = List.unmodifiable(practices),
+       unplanned = List.unmodifiable(unplanned);
+
+  final int year;
+
+  /// The plan that counts for [year]; null when none is in effect.
+  final YearPlan? plan;
+
+  /// Status and progress of each practice that applies in [year], in plan
+  /// order. Empty without a plan.
+  final List<PracticeProgress> practices;
+
+  /// The 3-of-7 result; null without a plan.
+  final ThreeOfSeven? threeOfSeven;
+
+  /// Unplanned work, one group per activity that has any, in enum order.
+  /// It never counts toward [threeOfSeven] (Q1).
+  final List<UnplannedGroup> unplanned;
+
+  /// "No plan in effect for `<year>`." when there is no plan, else null.
+  String? get noPlanMessage =>
+      plan == null ? noPlanInEffectMessage(year) : null;
+
+  /// The activities of the practices that apply in [year], for the
+  /// coverage warning (PLN-12).
+  Set<Activity> get coveredActivities => {
+    for (final progress in practices) progress.practice.activity,
+  };
+
+  /// [practices] grouped by activity, in enum order.
+  List<ActivityGroup<PracticeProgress>> get practiceGroups =>
+      groupByActivity(practices, (p) => p.practice.activity);
+
+  /// The progress of the practice with [practiceKey], or null.
+  PracticeProgress? progressOf(String practiceKey) {
+    for (final progress in practices) {
+      if (progress.practice.practiceKey == practiceKey) return progress;
+    }
+    return null;
+  }
+}
+
+/// Builds the dashboard for [year] from the year's [plan] (null when none
+/// is in effect), its [entries] and the manual done marks in
+/// [completions]. [today] is today's local calendar date.
+///
+/// Deleted entries and entries from other years are left out. Entries for
+/// the year's practices count toward them; all other entries are unplanned.
+YearDashboard buildYearDashboard({
+  required int year,
+  required DateTime today,
+  required YearPlan? plan,
+  required Iterable<EntryInfo> entries,
+  Iterable<CompletionInfo> completions = const [],
+}) {
+  if (plan == null) {
+    return YearDashboard._(
+      year: year,
+      plan: null,
+      practices: const [],
+      threeOfSeven: null,
+      unplanned: const [],
+    );
+  }
+  final classified = classifyEntries(
+    year: year,
+    practices: plan.practices,
+    entries: entries,
+  );
+  final progress = [
+    for (final practice in plan.practices)
+      evaluatePractice(
+        practice: practice,
+        year: year,
+        entries: classified.forPractice(practice.practiceKey),
+        completions: completions,
+      ),
+  ];
+  return YearDashboard._(
+    year: year,
+    plan: plan,
+    practices: progress,
+    threeOfSeven: evaluateThreeOfSeven(
+      year: year,
+      today: today,
+      statuses: [for (final p in progress) p.activityStatus],
+    ),
+    unplanned: classified.unplanned,
+  );
+}
+
+/// The value of a practice's progress bar: null without a target, full
+/// when the practice is Done, otherwise [PracticeProgress.fraction] kept
+/// between 0 and 1.
+///
+/// Done is decided on amounts rounded to hundredths, while the fraction
+/// divides the raw target, so a target with more than 2 decimals (60.004
+/// with 60 logged) would leave a Done bar just short of full.
+double? progressBarValue(PracticeProgress progress) {
+  final fraction = progress.fraction;
+  if (fraction == null) return null;
+  if (progress.status == PracticeStatus.done) return 1.0;
+  return fraction.clamp(0.0, 1.0);
+}

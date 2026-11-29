@@ -4,13 +4,17 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../app_routes.dart';
 import '../../core/data/database.dart';
+import '../log/log_work_fab.dart';
+import '../plan/year_button.dart';
+import '../plan/year_providers.dart';
 import '../properties/add_property_prompt.dart';
 import '../properties/current_property.dart';
 import '../properties/property_switcher_sheet.dart';
+import 'plan_dashboard.dart';
 import 'plan_status_card.dart';
 
-/// Home tab: the current property and its plan (S01-7, S01-8). The
-/// active-plan dashboard comes with S01-10.
+/// Home tab: the current property and its plan (S01-7, S01-8), and the
+/// year's dashboard once a plan is saved (S01-10).
 class HomeScreen extends ConsumerWidget {
   const HomeScreen({super.key});
 
@@ -38,35 +42,47 @@ class HomeScreen extends ConsumerWidget {
 
 enum _HomeMenu { editProperty }
 
-class _PropertyHome extends StatelessWidget {
+/// Home for [property]: the dashboard once it has a saved plan (S01-10),
+/// else the plan card (S01-8). With a plan, the AppBar has the year button
+/// and the "Log work" button shows (S01-11 AC1).
+class _PropertyHome extends ConsumerWidget {
   const _PropertyHome({required this.property});
 
   final Property property;
 
   @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: _PropertyTitle(name: property.name),
-        actions: [
-          PopupMenuButton<_HomeMenu>(
-            onSelected: (item) => switch (item) {
-              _HomeMenu.editProperty => context.push(
-                AppRoutes.editProperty(property.id),
+  Widget build(BuildContext context, WidgetRef ref) {
+    final hasPlan = ref.watch(hasActivePlanProvider(property.id));
+    // Its own messenger, so "Entry saved" shows in this Scaffold, above
+    // the "Log work" button.
+    return ScaffoldMessenger(
+      child: Scaffold(
+        appBar: AppBar(
+          title: _PropertyTitle(name: property.name),
+          actions: [
+            if (hasPlan) const YearButton(),
+            PopupMenuButton<_HomeMenu>(
+              onSelected: (item) => switch (item) {
+                _HomeMenu.editProperty => context.push(
+                  AppRoutes.editProperty(property.id),
+                ),
+              },
+              itemBuilder: (_) => const [
+                PopupMenuItem(
+                  value: _HomeMenu.editProperty,
+                  child: Text('Edit property'),
+                ),
+              ],
+            ),
+          ],
+        ),
+        floatingActionButton: hasPlan ? const LogWorkFab() : null,
+        body: hasPlan
+            ? PlanDashboard(propertyId: property.id)
+            : ListView(
+                padding: const EdgeInsets.all(16),
+                children: [PlanStatusCard(propertyId: property.id)],
               ),
-            },
-            itemBuilder: (_) => const [
-              PopupMenuItem(
-                value: _HomeMenu.editProperty,
-                child: Text('Edit property'),
-              ),
-            ],
-          ),
-        ],
-      ),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [PlanStatusCard(propertyId: property.id)],
       ),
     );
   }

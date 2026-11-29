@@ -1,0 +1,222 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../core/data/providers.dart';
+import '../../core/domain/coverage.dart';
+import '../../core/domain/dashboard.dart';
+import '../../core/domain/entry_rules.dart';
+import '../../core/domain/formatting.dart';
+import '../plan/coverage_banner.dart';
+import '../plan/notice_banner.dart';
+import '../plan/status_pill.dart';
+import '../plan/year_providers.dart';
+import 'practice_row.dart';
+import 'three_of_seven_card.dart';
+
+/// Home's view of a property with a saved plan, for the shown year
+/// (S01-10): the coverage warning, the 3-of-7 card, the on-track warning,
+/// the planned practices and unplanned work. It follows the database, so
+/// new entries and done marks show at once (AC11).
+class PlanDashboard extends ConsumerWidget {
+  const PlanDashboard({super.key, required this.propertyId});
+
+  final String propertyId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final year = ref.watch(shownYearProvider);
+    final dashboard = ref.watch(
+      yearDashboardProvider((propertyId: propertyId, year: year)),
+    );
+    if (dashboard.hasError) {
+      return const _Message("This year's progress couldn't be loaded.");
+    }
+    if (!dashboard.hasValue) {
+      return const Center(child: CircularProgressIndicator());
+    }
+    final data = dashboard.requireValue;
+    final threeOfSeven = data.threeOfSeven;
+    if (threeOfSeven == null) return _Message(noPlanInEffectMessage(year));
+
+    Future<void> markDone(String practiceKey) => ref
+        .read(completionRepositoryProvider)
+        .markDone(propertyId, practiceKey, year);
+    Future<void> undo(String practiceKey) => ref
+        .read(completionRepositoryProvider)
+        .undoDone(propertyId, practiceKey, year);
+
+    final warning = threeOfSeven.onTrackWarning;
+    return ListView(
+      // Room below the last row for the "Log work" button.
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
+      children: [
+        if (coverageWarning(data.coveredActivities) != null) ...[
+          CoverageBanner(activities: data.coveredActivities),
+          const SizedBox(height: 16),
+        ],
+        ThreeOfSevenCard(result: threeOfSeven),
+        if (warning != null) ...[
+          const SizedBox(height: 16),
+          NoticeBanner(
+            key: const ValueKey('on-track-warning'),
+            icon: Icons.schedule,
+            message: warning,
+            tone: NoticeTone.error,
+          ),
+        ],
+        const SizedBox(height: 24),
+        _SectionTitle('Planned practices'),
+        for (final group in data.practiceGroups)
+          _GroupCard(
+            key: ValueKey('practices-${group.activity.name}'),
+            title: group.activity.label,
+            children: [
+              for (final progress in group.items)
+                PracticeRow(
+                  key: ValueKey('practice-${progress.practice.practiceKey}'),
+                  progress: progress,
+                  onMarkDone: () => markDone(progress.practice.practiceKey),
+                  onUndo: () => undo(progress.practice.practiceKey),
+                ),
+            ],
+          ),
+        if (data.unplanned.isNotEmpty)
+          _UnplannedSection(
+            key: const ValueKey('unplanned-work'),
+            groups: data.unplanned,
+          ),
+      ],
+    );
+  }
+}
+
+/// "Unplanned work" (S01-10 AC9, PLN-11): one row per activity with
+/// unplanned entries. It never changes the 3-of-7 card.
+class _UnplannedSection extends StatelessWidget {
+  const _UnplannedSection({super.key, required this.groups});
+
+  final List<UnplannedGroup> groups;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const SizedBox(height: 8),
+        _SectionTitle('Unplanned work'),
+        const Padding(
+          padding: EdgeInsets.only(bottom: 8),
+          child: Text(
+            'Unplanned work may not count until your plan is amended.',
+          ),
+        ),
+        _GroupCard(
+          children: [
+            for (final group in groups)
+              Padding(
+                key: ValueKey('unplanned-${group.activity.name}'),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 12,
+                ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            group.activity.label,
+                            style: Theme.of(context).textTheme.bodyLarge,
+                          ),
+                          Text(entryCountLabel(group.entries.length)),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    const StatusPill(
+                      label: 'Unplanned',
+                      tone: PillTone.caution,
+                    ),
+                  ],
+                ),
+              ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+class _SectionTitle extends StatelessWidget {
+  const _SectionTitle(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Text(text, style: Theme.of(context).textTheme.titleLarge),
+    );
+  }
+}
+
+/// A card of rows separated by dividers, with an optional activity
+/// heading.
+class _GroupCard extends StatelessWidget {
+  const _GroupCard({super.key, this.title, required this.children});
+
+  final String? title;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final heading = title;
+    return Card(
+      margin: const EdgeInsets.only(bottom: 16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (heading != null)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+              child: Text(
+                heading,
+                style: theme.textTheme.titleSmall?.copyWith(
+                  color: theme.colorScheme.primary,
+                ),
+              ),
+            ),
+          for (final (index, child) in children.indexed) ...[
+            if (index > 0) const Divider(height: 1, indent: 16, endIndent: 16),
+            child,
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _Message extends StatelessWidget {
+  const _Message(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        Card(
+          margin: EdgeInsets.zero,
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Text(text, style: Theme.of(context).textTheme.titleMedium),
+          ),
+        ),
+      ],
+    );
+  }
+}

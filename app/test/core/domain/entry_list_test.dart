@@ -1,0 +1,227 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:wildlife_plan_tracker/core/domain/activity.dart';
+import 'package:wildlife_plan_tracker/core/domain/dashboard.dart';
+import 'package:wildlife_plan_tracker/core/domain/entry_list.dart';
+import 'package:wildlife_plan_tracker/core/domain/entry_rules.dart';
+import 'package:wildlife_plan_tracker/core/domain/formatting.dart';
+import 'package:wildlife_plan_tracker/core/domain/plan_rules.dart';
+import 'package:wildlife_plan_tracker/core/domain/practice_unit.dart';
+
+PlannedPracticeInfo practice(String key, String description) =>
+    PlannedPracticeInfo(
+      practiceKey: key,
+      activity: Activity.habitatControl,
+      description: description,
+      unit: PracticeUnit.acres,
+    );
+
+final v1 = PlanVersionInfo(
+  id: 'v1',
+  versionNumber: 1,
+  status: PlanVersionStatus.active,
+  effectiveFrom: DateTime.utc(2025),
+  startYear: 2025,
+);
+
+void main() {
+  group('formats (AC12)', () {
+    test('S01-11 AC12: dates use the shared date and range formats', () {
+      expect(formatDate(DateTime.utc(2026, 3, 14)), 'Mar 14, 2026');
+      expect(
+        formatDateRange(DateTime.utc(2026, 3, 14), DateTime.utc(2026, 3, 16)),
+        'Mar 14, 2026 – Mar 16, 2026',
+      );
+      expect(
+        formatDateRange(DateTime.utc(2026, 3, 14), DateTime.utc(2026, 3, 14)),
+        'Mar 14, 2026',
+      );
+      expect(formatDate(DateTime.utc(2025, 12, 31)), 'Dec 31, 2025');
+    });
+
+    test('S01-11 AC12: an amount shows with its unit', () {
+      expect(formatAmount(12.5, PracticeUnit.acres), '12.5 acres');
+      expect(formatAmount(1250, PracticeUnit.gallons), '1,250 gallons');
+      expect(formatAmount(1, PracticeUnit.head), '1 head');
+      expect(formatAmount(3, null), '3');
+    });
+  });
+
+  group('entry rows (AC12, AC14)', () {
+    final brush = practice('brush', 'Brush management');
+    final plan = YearPlan(year: 2026, version: v1, practices: [brush]);
+    final plans = PropertyPlans(
+      versions: [v1],
+      practicesByVersion: {
+        'v1': [brush, practice('dropped', 'Dropped practice')],
+      },
+    );
+
+    test('S01-11 AC12: rows show the date, title, activity, amount and '
+        'chips, in the given order', () {
+      final planned = EntryInfo(
+        id: 'a',
+        practiceKey: 'brush',
+        activity: Activity.habitatControl,
+        startDate: DateTime.utc(2026, 3, 14),
+        endDate: DateTime.utc(2026, 3, 16),
+        amount: 12.5,
+        unit: PracticeUnit.acres,
+        createdAt: DateTime(2026, 3, 16, 18),
+      );
+      final unplanned = EntryInfo(
+        id: 'b',
+        activity: Activity.census,
+        startDate: DateTime.utc(2026, 2, 1),
+        description: 'Counted turkeys',
+        createdAt: DateTime(2026, 2, 1, 20),
+      );
+      final rows = entryRows(
+        year: 2026,
+        plan: plan,
+        plans: plans,
+        entries: [planned, unplanned],
+      );
+      expect(rows.map((r) => r.entry.id), ['a', 'b']);
+      final first = rows.first;
+      expect(first.dateLabel, 'Mar 14, 2026 – Mar 16, 2026');
+      expect(first.title, 'Brush management');
+      expect(first.activity.label, 'Habitat control');
+      expect(first.amountLabel, '12.5 acres');
+      expect(first.isUnplanned, isFalse);
+      expect(first.isLate, isFalse);
+      final second = rows.last;
+      expect(second.dateLabel, 'Feb 1, 2026');
+      expect(second.title, 'Counted turkeys');
+      expect(second.activity, Activity.census);
+      expect(second.amountLabel, isNull);
+      expect(second.isUnplanned, isTrue);
+    });
+
+    test("S01-11 AC12: an entry for a practice outside the year's plan is "
+        'unplanned and keeps its practice name', () {
+      final rows = entryRows(
+        year: 2026,
+        plan: plan,
+        plans: plans,
+        entries: [
+          EntryInfo(
+            id: 'c',
+            practiceKey: 'dropped',
+            activity: Activity.habitatControl,
+            startDate: DateTime.utc(2026, 5, 1),
+          ),
+          EntryInfo(
+            id: 'd',
+            practiceKey: 'unknown',
+            activity: Activity.erosionControl,
+            startDate: DateTime.utc(2026, 5, 1),
+          ),
+        ],
+      );
+      expect(rows.map((r) => (r.title, r.isUnplanned)), [
+        ('Dropped practice', true),
+        ('Erosion control', true),
+      ]);
+      final noPlan = entryRows(
+        year: 2026,
+        plan: null,
+        plans: null,
+        entries: [
+          EntryInfo(
+            id: 'e',
+            practiceKey: 'brush',
+            activity: Activity.habitatControl,
+            startDate: DateTime.utc(2026, 5, 1),
+          ),
+        ],
+      );
+      expect(noPlan.single.isUnplanned, isTrue);
+    });
+
+    test('S01-11 AC14: an entry saved after its year ended is late', () {
+      EntryInfo saved(DateTime start, DateTime createdAtLocal) => EntryInfo(
+        id: '$start',
+        practiceKey: 'brush',
+        activity: Activity.habitatControl,
+        startDate: start,
+        createdAt: createdAtLocal,
+      );
+      final late2025 = entryRows(
+        year: 2025,
+        plan: null,
+        plans: plans,
+        entries: [
+          saved(DateTime.utc(2025, 12, 31), DateTime(2026, 1, 5, 9)),
+          saved(DateTime.utc(2025, 12, 30), DateTime(2025, 12, 31, 23, 59)),
+        ],
+      );
+      expect(late2025.map((r) => r.isLate), [true, false]);
+      final onTime = entryRows(
+        year: 2026,
+        plan: plan,
+        plans: plans,
+        entries: [saved(DateTime.utc(2026, 1, 2), DateTime(2026, 1, 5, 9))],
+      );
+      expect(onTime.single.isLate, isFalse);
+      expect(onTime.single.isUnplanned, isFalse);
+    });
+
+    test('S01-11 AC12: entries from other years and deleted entries are left '
+        'out', () {
+      final rows = entryRows(
+        year: 2026,
+        plan: plan,
+        plans: plans,
+        entries: [
+          EntryInfo(
+            id: 'old',
+            activity: Activity.census,
+            startDate: DateTime.utc(2025, 12, 31),
+          ),
+          EntryInfo(
+            id: 'gone',
+            activity: Activity.census,
+            startDate: DateTime.utc(2026, 1, 1),
+            deletedAt: DateTime.utc(2026, 1, 2),
+          ),
+          EntryInfo(
+            id: 'kept',
+            activity: Activity.census,
+            startDate: DateTime.utc(2026, 1, 1),
+          ),
+        ],
+      );
+      expect(rows.map((r) => r.entry.id), ['kept']);
+    });
+  });
+
+  group('recent practices (AC2)', () {
+    final practices = [
+      for (final key in ['a', 'b', 'c', 'd', 'e', 'f', 'g'])
+        practice(key, key.toUpperCase()),
+    ];
+
+    test("S01-11 AC2: Recent keeps the year's practices in newest-entry "
+        'order, at most 5', () {
+      final recent = recentPractices([
+        'f',
+        'gone',
+        'a',
+        'e',
+        'd',
+        'c',
+        'b',
+      ], practices);
+      expect(recent.map((p) => p.practiceKey), ['f', 'a', 'e', 'd', 'c']);
+    });
+
+    test('S01-11 AC2: with no entries there are no recent practices', () {
+      expect(recentPractices(const [], practices), isEmpty);
+      expect(
+        recentPractices(['x', 'a', 'a'], practices).map((p) => p.practiceKey),
+        ['a'],
+      );
+      expect(maxRecentPractices, 5);
+    });
+  });
+}

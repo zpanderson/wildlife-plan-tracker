@@ -3,14 +3,14 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app_routes.dart';
-import '../../core/data/database.dart';
-import '../../core/data/mappers.dart';
 import '../../core/data/watch_providers.dart';
 import '../../core/domain/plan_rules.dart';
 import '../import/import_steps.dart';
 
-/// Home's plan card: "No plan yet" with "Import your plan", "Plan import in
-/// progress" with "Continue" (S01-8 AC1, AC3), or the saved plan.
+/// Home's plan card before a plan is saved: "No plan yet" with "Import
+/// your plan", or "Plan import in progress" with "Continue" (S01-8 AC1,
+/// AC3). With a saved plan, Home shows the dashboard instead (S01-10), and
+/// this card shows nothing.
 class PlanStatusCard extends ConsumerWidget {
   const PlanStatusCard({super.key, required this.propertyId});
 
@@ -35,7 +35,7 @@ class PlanStatusCard extends ConsumerWidget {
     final active = versions.requireValue
         .where((v) => v.status == PlanVersionStatus.active)
         .firstOrNull;
-    if (active != null) return _ActivePlanCard(version: active);
+    if (active != null) return const SizedBox.shrink();
     void openWizard() => context.push(AppRoutes.importPlan(propertyId));
     final inProgress = draft.value;
     if (inProgress != null) {
@@ -87,22 +87,6 @@ class _StatusCard extends StatelessWidget {
           ],
         ),
       ),
-    );
-  }
-}
-
-/// The saved plan, until the dashboard arrives (S01-10).
-class _ActivePlanCard extends StatelessWidget {
-  const _ActivePlanCard({required this.version});
-
-  final PlanVersion version;
-
-  @override
-  Widget build(BuildContext context) {
-    final years = version.toInfo().yearsLabel;
-    return _StatusCard(
-      title: 'Wildlife management plan',
-      text: ['Version ${version.versionNumber}', ?years].join(' · '),
     );
   }
 }

@@ -56,3 +56,44 @@ final documentProvider = StreamProvider.autoDispose.family<Document?, String>(
   (ref, id) => ref.watch(documentRepositoryProvider).watchById(id),
   retry: noRetry,
 );
+
+/// A property and a year: the key of the per-year providers.
+typedef PropertyYear = ({String propertyId, int year});
+
+/// The practices of all saved versions (no drafts) of the property with
+/// this id, by version number, then plan order.
+final savedPracticesProvider = StreamProvider.autoDispose
+    .family<List<PlannedPractice>, String>(
+      (ref, propertyId) =>
+          ref.watch(planRepositoryProvider).watchSavedPractices(propertyId),
+      retry: noRetry,
+    );
+
+/// The property's entries that start in the year, newest first (S01-6
+/// AC12). Only that year is queried (NFR-3).
+final entriesForYearProvider = StreamProvider.autoDispose
+    .family<List<LogEntry>, PropertyYear>(
+      (ref, key) => ref
+          .watch(logEntryRepositoryProvider)
+          .watchForYear(key.propertyId, key.year),
+      retry: noRetry,
+    );
+
+/// The property's active manual done marks for the year.
+final completionsForYearProvider = StreamProvider.autoDispose
+    .family<List<PracticeCompletion>, PropertyYear>(
+      (ref, key) => ref
+          .watch(completionRepositoryProvider)
+          .watchCompletions(key.propertyId, key.year),
+      retry: noRetry,
+    );
+
+/// The keys of the practices the property has entries for, newest entry
+/// first (the picker's "Recent").
+final recentPracticeKeysProvider = StreamProvider.autoDispose
+    .family<List<String>, String>(
+      (ref, propertyId) => ref
+          .watch(logEntryRepositoryProvider)
+          .watchRecentPracticeKeys(propertyId),
+      retry: noRetry,
+    );

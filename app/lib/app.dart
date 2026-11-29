@@ -10,6 +10,9 @@ import 'features/import/catalog_picker_screen.dart';
 import 'features/import/import_wizard_screen.dart';
 import 'features/import/practice_editor_screen.dart';
 import 'features/log/entries_screen.dart';
+import 'features/log/entry_form_screen.dart';
+import 'features/log/pick_practice_screen.dart';
+import 'features/log/unplanned_activity_screen.dart';
 import 'features/properties/properties_screen.dart';
 import 'features/properties/property_form_screen.dart';
 
@@ -127,6 +130,22 @@ GoRouter buildRouter({
           ),
         ),
       ],
+    ),
+    // "Log work" (S01-11), opened with `context.push` from Home or Entries.
+    GoRoute(
+      path: AppRoutes.logPick,
+      builder: (_, _) => const PickPracticeScreen(),
+    ),
+    GoRoute(
+      path: AppRoutes.logUnplanned,
+      builder: (_, _) => const UnplannedActivityScreen(),
+    ),
+    GoRoute(
+      path: '/log/new',
+      builder: (_, state) => EntryFormScreen(
+        practiceKey: state.uri.queryParameters['practiceKey'],
+        activity: _activityParam(state),
+      ),
     ),
   ],
   errorBuilder: (_, _) => const NotFoundScreen(),

@@ -39,4 +39,22 @@ abstract final class AppRoutes {
   /// The practice editor for the draft practice [practiceId].
   static String editPractice(String propertyId, String practiceId) =>
       '${importPlan(propertyId)}/practices/$practiceId';
+
+  /// "Pick a practice", the first step of "Log work" (S01-11).
+  static const logPick = '/log/pick';
+
+  /// The activities to log unplanned work under (S01-11 AC11).
+  static const logUnplanned = '/log/unplanned';
+
+  /// The "Log work" form for the planned practice [practiceKey].
+  static String logPractice(String practiceKey) => Uri(
+    path: '/log/new',
+    queryParameters: {'practiceKey': practiceKey},
+  ).toString();
+
+  /// The "Log work" form for unplanned work under [activity].
+  static String logUnplannedWork(Activity activity) => Uri(
+    path: '/log/new',
+    queryParameters: {'activity': activity.name},
+  ).toString();
 }

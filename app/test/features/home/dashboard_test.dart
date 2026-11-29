@@ -1,0 +1,619 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:wildlife_plan_tracker/core/data/repositories/plan_repository.dart';
+import 'package:wildlife_plan_tracker/core/domain/activity.dart';
+import 'package:wildlife_plan_tracker/core/domain/practice_unit.dart';
+import 'package:wildlife_plan_tracker/core/domain/timing_window.dart';
+
+import '../../support/home_helpers.dart';
+import '../../support/test_app.dart';
+
+void main() {
+  testWidgets(
+    'S01-10 AC1: the year button lists the selectable years, redraws Home, '
+    'is shared with Entries and resets on restart',
+    (tester) async {
+      useTallScreen(tester);
+      final (app, _, _) = await appWithPlan(fourPractices(), startYear: 2024);
+      await app.pump(tester);
+
+      expect(yearButton(), findsOneWidget);
+      expect(
+        find.descendant(of: yearButton(), matching: find.text('2026')),
+        findsOneWidget,
+      );
+      expect(find.text('Activities met in 2026'), findsOneWidget);
+
+      await tester.tap(yearButton());
+      await tester.pumpAndSettle();
+      expect(
+        tester
+            .widgetList<PopupMenuItem<int>>(find.byType(PopupMenuItem<int>))
+            .map((item) => item.value),
+        [2026, 2025, 2024],
+      );
+      await tester.tap(find.widgetWithText(PopupMenuItem<int>, '2025'));
+      await tester.pumpAndSettle();
+      expect(find.text('Activities met in 2025'), findsOneWidget);
+      expect(
+        find.descendant(of: yearButton(), matching: find.text('2025')),
+        findsOneWidget,
+      );
+
+      await tester.tap(navTab('Entries'));
+      await tester.pumpAndSettle();
+      expect(appBarText('Entries'), findsOneWidget);
+      expect(
+        find.descendant(of: yearButton(), matching: find.text('2025')),
+        findsOneWidget,
+      );
+      expect(find.text('No work logged in 2025 yet.'), findsOneWidget);
+
+      // A restart: a new ProviderScope on the same database.
+      await tester.pumpWidget(const SizedBox());
+      await app.pump(tester);
+      expect(find.text('Activities met in 2026'), findsOneWidget);
+      expect(
+        find.descendant(of: yearButton(), matching: find.text('2026')),
+        findsOneWidget,
+      );
+    },
+  );
+
+  testWidgets('S01-10 AC1: without a saved plan there is no year button', (
+    tester,
+  ) async {
+    final app = TestApp();
+    final property = await app.addProperty('Home Ranch');
+    await app.setLastProperty(property.id);
+    await app.pump(tester);
+
+    expect(find.text('No plan yet'), findsOneWidget);
+    expect(yearButton(), findsNothing);
+  });
+
+  testWidgets(
+    'S01-10 AC2: the 3-of-7 card counts activities and shows each state in '
+    'enum order',
+    (tester) async {
+      useTallScreen(tester);
+      final (app, property, practices) = await appWithPlan(fourPractices());
+      await logAc2Data(app, property, practices, 2026);
+      await app.pump(tester);
+
+      final card = threeOfSevenCard();
+      expect(
+        find.descendant(
+          of: card,
+          matching: find.text('Activities met in 2026'),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: card, matching: find.text('2 of 7')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: card,
+          matching: find.text('Not met yet, 1 more needed'),
+        ),
+        findsOneWidget,
+      );
+      const expected = {
+        Activity.habitatControl: 'Met',
+        Activity.erosionControl: 'Not in plan',
+        Activity.predatorControl: 'Not started',
+        Activity.supplementalWater: 'Met',
+        Activity.supplementalFood: 'Not in plan',
+        Activity.supplementalShelter: 'Not in plan',
+        Activity.census: 'In progress',
+      };
+      var lastTop = double.negativeInfinity;
+      for (final MapEntry(key: activity, value: state) in expected.entries) {
+        final row = activityRow(activity);
+        expect(find.descendant(of: card, matching: row), findsOneWidget);
+        expect(textsIn(tester, row), [activity.label, state]);
+        final top = tester.getTopLeft(row).dy;
+        expect(top, greaterThan(lastTop), reason: activity.name);
+        lastTop = top;
+      }
+    },
+  );
+
+  testWidgets(
+    'S01-10 AC3: a past year is "Minimum not met"; 3 met is "Minimum met"',
+    (tester) async {
+      useTallScreen(tester);
+      final (app, property, practices) = await appWithPlan(
+        fourPractices(),
+        startYear: 2025,
+      );
+      await logAc2Data(app, property, practices, 2025);
+      await logAc2Data(app, property, practices, 2026);
+      await app.pump(tester);
+      expect(find.text('Not met yet, 1 more needed'), findsOneWidget);
+
+      await chooseYear(tester, 2025);
+      expect(find.text('Activities met in 2025'), findsOneWidget);
+      expect(find.text('2 of 7'), findsOneWidget);
+      expect(find.text('Minimum not met'), findsOneWidget);
+
+      final spotlight = practices[3];
+      await tapVisible(tester, inRow(spotlight, find.text('Mark done')));
+      expect(find.text('3 of 7'), findsOneWidget);
+      expect(find.text('Minimum met'), findsOneWidget);
+
+      await chooseYear(tester, 2026);
+      await tapVisible(tester, inRow(spotlight, find.text('Mark done')));
+      expect(find.text('Activities met in 2026'), findsOneWidget);
+      expect(find.text('Minimum met'), findsOneWidget);
+    },
+  );
+
+  group('S01-10 AC4: the coverage banner above the 3-of-7 card', () {
+    final cases = {
+      3: (Icons.warning_amber, 'If any one of them is missed in a year'),
+      2: (Icons.error_outline, "It doesn't meet the minimum of 3."),
+    };
+    for (final MapEntry(key: count, value: (icon, text)) in cases.entries) {
+      testWidgets('S01-10 AC4: a plan covering $count activities', (
+        tester,
+      ) async {
+        useTallScreen(tester);
+        final (app, _, _) = await appWithPlan(
+          fourPractices().sublist(0, count),
+        );
+        await app.pump(tester);
+
+        final message = find.textContaining(
+          'This plan covers $count of the 7 activities.',
+        );
+        expect(message, findsOneWidget);
+        expect(find.textContaining(text), findsOneWidget);
+        expect(find.byIcon(icon), findsOneWidget);
+        expect(
+          tester.getBottomLeft(message).dy,
+          lessThan(tester.getTopLeft(threeOfSevenCard()).dy),
+        );
+      });
+    }
+
+    testWidgets('S01-10 AC4: a plan covering 4 activities has no banner', (
+      tester,
+    ) async {
+      useTallScreen(tester);
+      final (app, _, _) = await appWithPlan(fourPractices());
+      await app.pump(tester);
+
+      expect(threeOfSevenCard(), findsOneWidget);
+      expect(find.textContaining('This plan covers'), findsNothing);
+      expect(find.byIcon(Icons.warning_amber), findsNothing);
+      expect(find.byIcon(Icons.error_outline), findsNothing);
+    });
+  });
+
+  group('S01-10 AC5: the on-track warning', () {
+    const warning =
+        'On track: 2 of 7 activities, with 3 months left in 2026. At least 3 '
+        'are needed.';
+
+    /// Habitat Met and census In progress in 2026: 2 on track.
+    Future<TestApp> twoOnTrack(DateTime now) async {
+      final (app, property, practices) = await appWithPlan(
+        fourPractices(),
+        startYear: 2025,
+        now: now,
+      );
+      final [brush, _, _, spotlight] = practices;
+      await app.logWork(
+        propertyId: property.id,
+        practice: brush,
+        date: DateTime.utc(2026, 3, 1),
+        amount: 60,
+      );
+      await app.logWork(
+        propertyId: property.id,
+        practice: spotlight,
+        date: DateTime.utc(2026, 8, 15),
+      );
+      return app;
+    }
+
+    testWidgets('S01-10 AC5: on 2026-10-01 it shows under the 3-of-7 card, '
+        'and never for 2025', (tester) async {
+      useTallScreen(tester);
+      final app = await twoOnTrack(DateTime.utc(2026, 10, 1, 12));
+      await app.pump(tester);
+
+      expect(find.text(warning), findsOneWidget);
+      expect(
+        tester.getTopLeft(find.text(warning)).dy,
+        greaterThan(tester.getBottomLeft(threeOfSevenCard()).dy),
+      );
+
+      await chooseYear(tester, 2025);
+      expect(find.text('Activities met in 2025'), findsOneWidget);
+      expect(find.textContaining('On track:'), findsNothing);
+    });
+
+    testWidgets('S01-10 AC5: on 2026-09-30 it does not show', (tester) async {
+      useTallScreen(tester);
+      final app = await twoOnTrack(DateTime.utc(2026, 9, 30, 12));
+      await app.pump(tester);
+
+      expect(threeOfSevenCard(), findsOneWidget);
+      expect(find.textContaining('On track:'), findsNothing);
+    });
+  });
+
+  testWidgets(
+    'S01-10 AC6: planned practices that apply in the year, by activity in '
+    'enum order, in plan order, with window and status',
+    (tester) async {
+      useTallScreen(tester);
+      final (app, property, practices) = await appWithPlan(
+        [
+          practiceFields(
+            'Spotlight counts',
+            Activity.census,
+            unit: PracticeUnit.each,
+          ),
+          practiceFields(
+            'Brush management',
+            Activity.habitatControl,
+            target: 60,
+          ),
+          practiceFields(
+            'Feral hog control',
+            Activity.predatorControl,
+            unit: PracticeUnit.head,
+            target: 10,
+          ),
+          PracticeFields(
+            activity: Activity.habitatControl,
+            description: 'Prescribed burning',
+            unit: PracticeUnit.acres,
+            targetAmount: 200,
+            window: TimingWindow(12, 3),
+          ),
+          practiceFields(
+            'Nest box setup',
+            Activity.supplementalShelter,
+            unit: PracticeUnit.each,
+            years: [2027],
+          ),
+        ],
+        startYear: 2026,
+        endYear: 2028,
+      );
+      final [spotlight, brush, hogs, burning, nestBoxes] = practices;
+      await app.logWork(
+        propertyId: property.id,
+        practice: brush,
+        date: DateTime.utc(2026, 2, 1),
+        amount: 10,
+      );
+      await app.logWork(
+        propertyId: property.id,
+        practice: hogs,
+        date: DateTime.utc(2026, 4, 1),
+        amount: 10,
+      );
+      await app.pump(tester);
+
+      expect(find.text('Planned practices'), findsOneWidget);
+      final groups = [
+        for (final activity in [
+          Activity.habitatControl,
+          Activity.predatorControl,
+          Activity.census,
+        ])
+          find.byKey(ValueKey('practices-${activity.name}')),
+      ];
+      for (final group in groups) {
+        expect(group, findsOneWidget);
+      }
+      expect(
+        find.byKey(const ValueKey('practices-supplementalShelter')),
+        findsNothing,
+      );
+      expect(practiceRow(nestBoxes), findsNothing);
+      expect(
+        [for (final group in groups) tester.getTopLeft(group).dy],
+        orderedEquals(
+          [for (final group in groups) tester.getTopLeft(group).dy]..sort(),
+        ),
+      );
+      expect(
+        find.descendant(of: groups[0], matching: find.text('Habitat control')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: groups[0], matching: practiceRow(brush)),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: groups[0], matching: practiceRow(burning)),
+        findsOneWidget,
+      );
+      expect(
+        tester.getTopLeft(practiceRow(brush)).dy,
+        lessThan(tester.getTopLeft(practiceRow(burning)).dy),
+      );
+
+      expect(inRow(brush, find.text('Brush management')), findsOneWidget);
+      expect(inRow(brush, find.text('Year-round')), findsOneWidget);
+      expect(inRow(brush, find.text('In progress')), findsOneWidget);
+      expect(inRow(burning, find.text('Dec–Mar')), findsOneWidget);
+      expect(inRow(burning, find.text('Not started')), findsOneWidget);
+      expect(inRow(hogs, find.text('Done')), findsOneWidget);
+      expect(inRow(spotlight, find.text('Not started')), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'S01-10 AC7: a target practice shows a progress bar and "40 of 60 '
+    'acres", full at 75',
+    (tester) async {
+      useTallScreen(tester);
+      final (app, property, practices) = await appWithPlan(fourPractices());
+      final brush = practices.first;
+      await app.logWork(
+        propertyId: property.id,
+        practice: brush,
+        date: DateTime.utc(2026, 2, 1),
+        amount: 40,
+      );
+      await app.pump(tester);
+
+      LinearProgressIndicator bar() => tester.widget<LinearProgressIndicator>(
+        inRow(brush, find.byType(LinearProgressIndicator)),
+      );
+      expect(bar().value, 40 / 60);
+      expect(inRow(brush, find.text('40 of 60 acres')), findsOneWidget);
+
+      await app.logWork(
+        propertyId: property.id,
+        practice: brush,
+        date: DateTime.utc(2026, 3, 1),
+        amount: 35,
+      );
+      await tester.pumpAndSettle();
+      expect(bar().value, 1.0);
+      expect(inRow(brush, find.text('75 of 60 acres')), findsOneWidget);
+      expect(inRow(brush, find.text('Done')), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'S01-10 AC8: a no-target practice shows its entry count and Mark done, '
+    'for the selected year only, and Undo restores it',
+    (tester) async {
+      useTallScreen(tester);
+      final (app, property, practices) = await appWithPlan(
+        fourPractices(),
+        startYear: 2025,
+      );
+      final spotlight = practices[3];
+      await app.pump(tester);
+
+      expect(
+        inRow(spotlight, find.byType(LinearProgressIndicator)),
+        findsNothing,
+      );
+      expect(inRow(spotlight, find.text('No entries')), findsOneWidget);
+      expect(inRow(spotlight, find.text('Not started')), findsOneWidget);
+
+      await app.logWork(
+        propertyId: property.id,
+        practice: spotlight,
+        date: DateTime.utc(2026, 8, 1),
+      );
+      await tester.pumpAndSettle();
+      expect(inRow(spotlight, find.text('1 entry')), findsOneWidget);
+      await app.logWork(
+        propertyId: property.id,
+        practice: spotlight,
+        date: DateTime.utc(2026, 9, 1),
+      );
+      await tester.pumpAndSettle();
+      expect(inRow(spotlight, find.text('2 entries')), findsOneWidget);
+      expect(inRow(spotlight, find.text('In progress')), findsOneWidget);
+      expect(textsIn(tester, activityRow(Activity.census)).last, 'In progress');
+
+      await tapVisible(tester, inRow(spotlight, find.text('Mark done')));
+      expect(inRow(spotlight, find.text('Done')), findsOneWidget);
+      expect(inRow(spotlight, find.text('Undo')), findsOneWidget);
+      expect(inRow(spotlight, find.text('Mark done')), findsNothing);
+      expect(textsIn(tester, activityRow(Activity.census)).last, 'Met');
+      final marks = await app.db.select(app.db.practiceCompletions).get();
+      expect(marks.single.year, 2026);
+      expect(marks.single.practiceKey, spotlight.practiceKey);
+
+      await chooseYear(tester, 2025);
+      expect(inRow(spotlight, find.text('Not started')), findsOneWidget);
+      expect(inRow(spotlight, find.text('Mark done')), findsOneWidget);
+      expect(textsIn(tester, activityRow(Activity.census)).last, 'Not started');
+
+      await chooseYear(tester, 2026);
+      await tapVisible(tester, inRow(spotlight, find.text('Undo')));
+      expect(inRow(spotlight, find.text('In progress')), findsOneWidget);
+      expect(inRow(spotlight, find.text('Mark done')), findsOneWidget);
+      expect(textsIn(tester, activityRow(Activity.census)).last, 'In progress');
+    },
+  );
+
+  testWidgets(
+    'S01-10 AC9: unplanned work shows per activity with a chip and never '
+    'changes the 3-of-7 card',
+    (tester) async {
+      useTallScreen(tester);
+      final (app, property, practices) = await appWithPlan(
+        fourPractices().sublist(0, 1),
+      );
+      await app.pump(tester);
+      expect(find.text('Unplanned work'), findsNothing);
+      expect(find.byKey(const ValueKey('unplanned-work')), findsNothing);
+
+      for (final day in [1, 2]) {
+        await app.logWork(
+          propertyId: property.id,
+          activity: Activity.census,
+          date: DateTime.utc(2026, 5, day),
+          description: 'Counted turkeys',
+        );
+      }
+      await app.logWork(
+        propertyId: property.id,
+        activity: Activity.supplementalWater,
+        date: DateTime.utc(2026, 6, 1),
+        description: 'Hauled water',
+        amount: 300,
+        unit: PracticeUnit.gallons,
+      );
+      await tester.pumpAndSettle();
+
+      final section = find.byKey(const ValueKey('unplanned-work'));
+      expect(section, findsOneWidget);
+      expect(
+        find.descendant(of: section, matching: find.text('Unplanned work')),
+        findsOneWidget,
+      );
+      expect(
+        find.text('Unplanned work may not count until your plan is amended.'),
+        findsOneWidget,
+      );
+      final water = find.byKey(const ValueKey('unplanned-supplementalWater'));
+      final census = find.byKey(const ValueKey('unplanned-census'));
+      expect(textsIn(tester, water), [
+        'Supplemental water',
+        '1 entry',
+        'Unplanned',
+      ]);
+      expect(textsIn(tester, census), [
+        'Census counts',
+        '2 entries',
+        'Unplanned',
+      ]);
+      expect(
+        tester.getTopLeft(water).dy,
+        lessThan(tester.getTopLeft(census).dy),
+      );
+      expect(
+        find.byKey(const ValueKey('unplanned-habitatControl')),
+        findsNothing,
+      );
+
+      expect(find.text('0 of 7'), findsOneWidget);
+      expect(textsIn(tester, activityRow(Activity.census)).last, 'Not in plan');
+      expect(
+        textsIn(tester, activityRow(Activity.supplementalWater)).last,
+        'Not in plan',
+      );
+      expect(inRow(practices.first, find.text('Not started')), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'S01-10 AC10: a 2020–2024 plan viewed in 2026 shows "No plan in effect '
+    'for 2026."',
+    (tester) async {
+      useTallScreen(tester);
+      final (app, _, _) = await appWithPlan(
+        fourPractices(),
+        startYear: 2020,
+        endYear: 2024,
+      );
+      await app.pump(tester);
+
+      expect(find.text('No plan in effect for 2026.'), findsOneWidget);
+      expect(threeOfSevenCard(), findsNothing);
+      expect(find.textContaining('Activities met'), findsNothing);
+      expect(find.text('Planned practices'), findsNothing);
+      expect(find.text('Brush management'), findsNothing);
+
+      await chooseYear(tester, 2024);
+      expect(find.text('Activities met in 2024'), findsOneWidget);
+      expect(find.text('Brush management'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'S01-10 AC11: an entry added through the repository updates the row '
+    'without navigation',
+    (tester) async {
+      useTallScreen(tester);
+      final (app, property, practices) = await appWithPlan(fourPractices());
+      final brush = practices.first;
+      await app.pump(tester);
+      expect(inRow(brush, find.text('0 of 60 acres')), findsOneWidget);
+      expect(inRow(brush, find.text('Not started')), findsOneWidget);
+
+      await app.logWork(
+        propertyId: property.id,
+        practice: brush,
+        date: DateTime.utc(2026, 4, 1),
+        amount: 40,
+      );
+      await tester.pumpAndSettle();
+
+      expect(inRow(brush, find.text('40 of 60 acres')), findsOneWidget);
+      expect(inRow(brush, find.text('In progress')), findsOneWidget);
+    },
+  );
+
+  for (final brightness in Brightness.values) {
+    testWidgets(
+      'S01-10 AC12: Home with a plan meets the tap target and text contrast '
+      'guidelines (${brightness.name} theme)',
+      (tester) async {
+        tester.platformDispatcher.platformBrightnessTestValue = brightness;
+        addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
+        final handle = tester.ensureSemantics();
+        useTallScreen(tester);
+        // From Oct 1, so the on-track warning shows too.
+        // Three activities, so the caution banner shows; a no-target
+        // practice with "Mark done" and a marked one with "Undo".
+        final (app, property, practices) = await appWithPlan([
+          ...fourPractices().sublist(0, 3),
+          practiceFields(
+            'Fence-line management',
+            Activity.habitatControl,
+            unit: PracticeUnit.miles,
+          ),
+        ], now: DateTime.utc(2026, 10, 2, 12));
+        final [brush, _, water, _] = practices;
+        await app.logWork(
+          propertyId: property.id,
+          practice: brush,
+          date: DateTime.utc(2026, 2, 1),
+          amount: 25,
+        );
+        await app.completions.markDone(property.id, water.practiceKey, 2026);
+        await app.logWork(
+          propertyId: property.id,
+          activity: Activity.census,
+          date: DateTime.utc(2026, 5, 1),
+          description: 'Counted turkeys',
+        );
+        await app.pump(tester);
+
+        expect(
+          Theme.of(tester.element(threeOfSevenCard())).brightness,
+          brightness,
+        );
+        expect(find.textContaining('This plan covers 3'), findsOneWidget);
+        expect(find.textContaining('On track:'), findsOneWidget);
+        expect(find.text('Unplanned work'), findsOneWidget);
+        expect(find.text('Undo'), findsOneWidget);
+        expect(find.text('Mark done'), findsOneWidget);
+        expect(find.byType(LinearProgressIndicator), findsNWidgets(2));
+
+        await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+        await expectLater(tester, meetsGuideline(textContrastGuideline));
+        handle.dispose();
+      },
+    );
+  }
+}

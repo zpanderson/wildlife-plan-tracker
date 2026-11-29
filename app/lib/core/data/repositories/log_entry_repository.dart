@@ -125,6 +125,34 @@ class LogEntryRepository extends StampedRepository {
       (e) => OrderingTerm.desc(e.id),
     ]);
 
+  /// The keys of the practices the property has entries for, by their
+  /// newest entry's `createdAt`, newest first (S01-11 AC2's "Recent").
+  /// Unplanned and deleted entries are left out. Emits again whenever the
+  /// entries change.
+  Stream<List<String>> watchRecentPracticeKeys(String propertyId) =>
+      _recentPracticeKeys(propertyId).watch();
+
+  /// The keys of [watchRecentPracticeKeys], read once.
+  Future<List<String>> getRecentPracticeKeys(String propertyId) =>
+      _recentPracticeKeys(propertyId).get();
+
+  Selectable<String> _recentPracticeKeys(String propertyId) {
+    final e = db.logEntries;
+    // Timestamps are stored as text of one shape (see `stampTime`), so the
+    // text maximum is the newest.
+    final newest = e.createdAt.max();
+    final query = db.selectOnly(e)
+      ..addColumns([e.practiceKey, newest])
+      ..where(
+        e.propertyId.equals(propertyId) &
+            e.practiceKey.isNotNull() &
+            e.deletedAt.isNull(),
+      )
+      ..groupBy([e.practiceKey])
+      ..orderBy([OrderingTerm.desc(newest), OrderingTerm.asc(e.practiceKey)]);
+    return query.map((row) => row.read(e.practiceKey)!);
+  }
+
   /// Marks entry [id] deleted. The row stays, for sync.
   Future<void> softDelete(String id) async {
     final s = await stamp();

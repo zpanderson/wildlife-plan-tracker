@@ -1,0 +1,140 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../app_routes.dart';
+import '../../core/data/watch_providers.dart';
+import '../../core/domain/dashboard.dart';
+import '../../core/domain/entry_list.dart';
+import '../../core/domain/plan_rules.dart';
+import '../plan/year_providers.dart';
+import '../properties/current_property.dart';
+
+/// Opens [location] (the next step of "Log work") and, when it saved an
+/// entry, closes this screen too, reporting the save to the screen below.
+Future<void> openLogStep(BuildContext context, String location) async {
+  final saved = await context.push<bool>(location);
+  if (saved == true && context.mounted) context.pop(true);
+}
+
+/// "Pick a practice" (S01-11 AC2): "Recent", then the practices that apply
+/// in the shown year by activity, then "Unplanned work". Picking a
+/// practice opens the "Log work" form for it.
+class PickPracticeScreen extends ConsumerWidget {
+  const PickPracticeScreen({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final propertyId = ref.watch(currentPropertyIdProvider);
+    final year = ref.watch(shownYearProvider);
+    if (propertyId == null) {
+      return const _Scaffold(body: _Centered(Text('Add a property first.')));
+    }
+    final yearPlan = ref.watch(
+      yearPlanProvider((propertyId: propertyId, year: year)),
+    );
+    final recentKeys = ref.watch(recentPracticeKeysProvider(propertyId));
+    if (yearPlan.hasError || recentKeys.hasError) {
+      return const _Scaffold(
+        body: _Centered(Text("Your plan couldn't be loaded.")),
+      );
+    }
+    if (!yearPlan.hasValue || !recentKeys.hasValue) {
+      return const _Scaffold(body: _Centered(CircularProgressIndicator()));
+    }
+    final practices = yearPlan.requireValue.plan?.practices ?? const [];
+    final recent = recentPractices(recentKeys.requireValue, practices);
+    return _Scaffold(
+      body: ListView(
+        padding: const EdgeInsets.only(bottom: 24),
+        children: [
+          if (recent.isNotEmpty)
+            _Section(
+              key: const ValueKey('pick-recent'),
+              title: 'Recent',
+              practices: recent,
+            ),
+          for (final group in groupByActivity(practices, (p) => p.activity))
+            _Section(
+              key: ValueKey('pick-${group.activity.name}'),
+              title: group.activity.label,
+              practices: group.items,
+            ),
+          const Divider(),
+          ListTile(
+            key: const ValueKey('pick-unplanned'),
+            leading: const Icon(Icons.add_task),
+            title: const Text('Unplanned work'),
+            subtitle: const Text("Work that isn't in your plan"),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => openLogStep(context, AppRoutes.logUnplanned),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _Section extends StatelessWidget {
+  const _Section({super.key, required this.title, required this.practices});
+
+  final String title;
+  final List<PlannedPracticeInfo> practices;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
+          child: Text(
+            title,
+            style: theme.textTheme.titleSmall?.copyWith(
+              color: theme.colorScheme.primary,
+            ),
+          ),
+        ),
+        for (final practice in practices)
+          ListTile(
+            title: Text(practice.description),
+            subtitle: switch (practice.location) {
+              final location? => Text(location),
+              null => null,
+            },
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => openLogStep(
+              context,
+              AppRoutes.logPractice(practice.practiceKey),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+class _Scaffold extends StatelessWidget {
+  const _Scaffold({required this.body});
+
+  final Widget body;
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Pick a practice')),
+      body: body,
+    );
+  }
+}
+
+class _Centered extends StatelessWidget {
+  const _Centered(this.child);
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Center(
+    child: Padding(padding: const EdgeInsets.all(24), child: child),
+  );
+}

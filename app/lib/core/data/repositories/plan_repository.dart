@@ -353,6 +353,36 @@ class PlanRepository extends StampedRepository {
   Future<List<PlannedPractice>> getPractices(String versionId) =>
       _practices(versionId).get();
 
+  /// The practices of all the property's saved versions (no drafts), by
+  /// version number and then plan order. Emits again when a version or a
+  /// practice changes, e.g. when a draft is saved as the plan.
+  Stream<List<PlannedPractice>> watchSavedPractices(String propertyId) =>
+      _savedPractices(propertyId).watch();
+
+  /// The practices of [watchSavedPractices], read once.
+  Future<List<PlannedPractice>> getSavedPractices(String propertyId) =>
+      _savedPractices(propertyId).get();
+
+  Selectable<PlannedPractice> _savedPractices(String propertyId) {
+    final p = db.plannedPractices;
+    final v = db.planVersions;
+    final query =
+        db.select(p).join([innerJoin(v, v.id.equalsExp(p.planVersionId))])
+          ..where(
+            v.propertyId.equals(propertyId) &
+                v.status.equalsValue(PlanVersionStatus.draft).not() &
+                v.deletedAt.isNull() &
+                p.deletedAt.isNull(),
+          )
+          ..orderBy([
+            OrderingTerm.asc(v.versionNumber),
+            OrderingTerm.asc(p.sortOrder),
+            OrderingTerm.asc(p.createdAt),
+            OrderingTerm.asc(p.id),
+          ]);
+    return query.map((row) => row.readTable(p));
+  }
+
   /// Marks the draft [versionId] and its practices deleted, in one
   /// transaction, and returns the draft as it was. Its source document is
   /// left to the caller, which also deletes the file (see

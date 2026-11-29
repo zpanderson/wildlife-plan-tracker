@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/domain/activity.dart';
 import '../../core/domain/coverage.dart';
+import 'notice_banner.dart';
 
 /// The plan coverage warning (PLN-12) for [activities]: an error banner for
 /// 0–2 activities, a caution banner for 3, and nothing for 4 or more.
@@ -15,39 +16,17 @@ class CoverageBanner extends StatelessWidget {
   Widget build(BuildContext context) {
     final warning = coverageWarning(activities);
     if (warning == null) return const SizedBox.shrink();
-    final scheme = Theme.of(context).colorScheme;
-    final (icon, background, foreground) = switch (warning.severity) {
-      CoverageSeverity.error => (
-        Icons.error_outline,
-        scheme.errorContainer,
-        scheme.onErrorContainer,
+    return switch (warning.severity) {
+      CoverageSeverity.error => NoticeBanner(
+        icon: Icons.error_outline,
+        message: warning.message,
+        tone: NoticeTone.error,
       ),
-      CoverageSeverity.caution => (
-        Icons.warning_amber,
-        scheme.tertiaryContainer,
-        scheme.onTertiaryContainer,
+      CoverageSeverity.caution => NoticeBanner(
+        icon: Icons.warning_amber,
+        message: warning.message,
+        tone: NoticeTone.caution,
       ),
     };
-    return Semantics(
-      container: true,
-      liveRegion: true,
-      child: Container(
-        decoration: BoxDecoration(
-          color: background,
-          borderRadius: BorderRadius.circular(12),
-        ),
-        padding: const EdgeInsets.all(16),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Icon(icon, color: foreground),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Text(warning.message, style: TextStyle(color: foreground)),
-            ),
-          ],
-        ),
-      ),
-    );
   }
 }
