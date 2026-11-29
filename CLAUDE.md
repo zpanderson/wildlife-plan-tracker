@@ -50,11 +50,19 @@ Agents do not commit. The main session does:
 | IDs | uuid |
 | Dates and formatting | intl |
 | Attach and open plan documents | file_picker, open_filex, path_provider, path |
+| Open links and phone numbers | url_launcher |
 | Reminders | flutter_local_notifications + timezone |
 | Later sprints | google_maps_flutter, geolocator, image_picker, pdf, printing, google_sign_in, googleapis, workmanager, pdfrx, google_mlkit_text_recognition |
 
 Add packages with `flutter pub add <name>` so the latest compatible version is
-pinned in `pubspec.lock`. Ask before adding anything not listed here.
+pinned in `pubspec.lock`. Package policy (set by the owner on 2026-11-29):
+
+- Packages listed above, including the "Later sprints" row, are approved.
+- Packages published by the Flutter or Dart teams (verified publisher
+  `flutter.dev`, `dart.dev` or `tools.dart.dev`) may be added without asking;
+  record each one in this table and in the story's handoff note.
+- Anything else needs the owner's approval first. List it, with what it is for,
+  in the sprint file's open questions and leave it out until approved.
 
 ## Layout
 

@@ -108,7 +108,7 @@ Plumbing story.
 
 **Handoff (developer, 2026-11-28)**
 
-- **Needs a decision before QA (AC1):** one package outside CLAUDE.md's list is a direct dependency: `material_ui` 1.11.1. Flutter 3.50 deprecates `package:flutter/material.dart` (deprecated since 3.47), and `flutter create` now adds `material_ui` and imports `package:material_ui/material_ui.dart`. The deprecated import would make `flutter analyze` report deprecation issues on every widget file. **Approved by: main session (Flutter 3.50 deprecates package:flutter/material.dart in favour of material_ui; its own template uses it).** The main session needs to approve it and record that here. I removed the template's `cupertino_icons` because nothing uses it.
+- **Needs a decision before QA (AC1):** one package outside CLAUDE.md's list is a direct dependency: `material_ui` 1.11.1. Flutter 3.50 deprecates `package:flutter/material.dart` (deprecated since 3.47), and `flutter create` now adds `material_ui` and imports `package:material_ui/material_ui.dart`. The deprecated import would make `flutter analyze` report deprecation issues on every widget file. **Approved by: the owner on 2026-11-29 (Flutter 3.50 deprecates package:flutter/material.dart in favour of material_ui; its own template uses it).** The main session needs to approve it and record that here. I removed the template's `cupertino_icons` because nothing uses it.
 - Scaffold: `app/` created with the command in the notes, with Android and iOS. Pinned in `pubspec.lock`: `flutter_riverpod` 3.5.0, `go_router` 18.1.4, `drift` 2.35.4, `drift_flutter` 0.3.1, `uuid` 4.6.0, `intl` 0.20.3, `file_picker` 13.4.1. Dev: `build_runner` 2.17.1, `drift_dev` 2.35.3, `flutter_lints` 6.0.0. The counter demo and its test are deleted.
 - Android: `namespace` and `applicationId` are `com.wildlifeplantracker.app`, `minSdk = 24`, label "Wildlife Plan Tracker". `MainActivity.kt` moved to `kotlin/com/wildlifeplantracker/app/`. The iOS display name was already "Wildlife Plan Tracker". The iOS bundle id is left as generated.
 - AC11 signing: `app/android/keystores/debug.keystore` was made with `keytool`: PKCS12, RSA 2048, alias `androiddebugkey`, store and key password `android`, 10,958 days (2026-11-28 to 2056-11-28), `CN=Android Debug,O=Android,C=US`. `build.gradle.kts` points the `debug` signing config at it (`rootProject.file("keystores/debug.keystore")`), and the `debug` build type uses that config. The `release` build type has no signing config. The template had signed release builds with the debug key; that is removed, so release APKs are unsigned until NFR-9's signing exists.
@@ -646,7 +646,7 @@ Plumbing story.
 
 ### S01-7 Properties: create, list, edit and switch
 
-Status: Todo
+Status: Ready for QA
 Traces: USR-1, USR-2, PLN-1 (all fields except boundary; county and appraisal district as plain text)
 
 As a landowner, I want to add each tract I manage as its own property, so that
@@ -700,11 +700,41 @@ each one has its own plan and log.
 - The form is a full-screen route outside the shell: `/properties/new`, `/properties/:id/edit`.
 - Deleting a property is out of scope.
 
+**Handoff (developer, 2026-11-29)**
+
+- Files:
+  - Domain (pure Dart): `app/lib/core/domain/number_input.dart` (the shared number parser: commas ignored, spaces trimmed, at most 2 decimal places, greater than 0), `text_input.dart` (`trimToNull`, `cleanEntries`, `splitCommaList`, `joinWithAnd`) and `property_input.dart` (name and acres validators with the AC3 messages, `propertySubtitle`, `countyLabel`, `acresLabel`).
+  - `app/lib/features/properties/`: `current_property.dart` (`currentPropertyProvider`, `currentPropertyIdProvider`, `pickCurrentProperty`, `selectCurrentProperty`, which writes `lastPropertyId`), `properties_screen.dart`, `property_form_screen.dart`, `property_switcher_sheet.dart` and `add_property_prompt.dart`. `app/lib/features/home/home_screen.dart` has the empty state, the title with the dropdown arrow and the overflow menu.
+  - `app/lib/core/data/watch_providers.dart`: stream providers over the repositories (`propertiesProvider`, `propertyProvider`, `lastPropertyIdProvider`, `draftProvider`, `planVersionsProvider`, `practicesProvider`, `documentProvider`). None of them retries (`noRetry`), for the same reason as D01-1.
+  - Routes: `app/lib/app_routes.dart` holds the locations (re-exported by `app.dart`, so `AppRoutes.home` still works). `/properties/new` and `/properties/:propertyId/edit` are top-level routes outside the shell, opened with `context.push`. Save goes to Home with `go`.
+- Decisions:
+  - AC6: the county shows as "Llano County" whether "Llano" or "Llano County" was typed. `countyLabel` adds " County" unless the text already ends with it. The AC's example can be read either way.
+  - "Save" is a `TextButton` in the AppBar, so it is always visible on a long form. The name field has no `maxLength`, so the AC3 error can show. Length is counted after trimming.
+  - Parser details: trailing zeros don't count as decimal places ("12.50" is fine), and exponents ("1e3") are not numbers. The wildlife-acres check runs only when both acreages are valid.
+  - Editing doesn't change which property is current. Home shows a loading indicator until the property list and `lastPropertyId` have both loaded.
+- Tests: 22 tests in all. 12 are unit tests in `app/test/core/domain/number_input_test.dart` and `property_input_test.dart` (AC3, AC4 parser and AC6 subtitle). 10 are widget tests in `app/test/features/properties/properties_test.dart`, covering AC1–AC10.
+- Shared widget-test setup (QA, please note): `app/test/support/test_app.dart` gives each test an in-memory database (`newTestDatabase`), a fixed clock, the catalog read from disk, and fakes for the picker, store and opener. Two things it works around:
+  - Drift closes query streams on a zero-length timer, which a widget test reports as a pending timer. The test database uses `closeStreamsSynchronously: true`.
+  - In a widget test, taking `.first` of a drift `watch…()` stream that the app is also watching can stall every later query. Test reads use plain queries; `PlanRepository.getDraft` was added for this.
+- Changed QA's and my S01-1 tests' setup only: Home now reads the database, so `pumpApp` in `app/test/app_test.dart` and `app/test/app_qa_test.dart` (and the router sub-route test there) overrides `databaseProvider` with an in-memory database. No assertion changed.
+- Verify: from `app/`, run `flutter analyze` and `flutter test test/features/properties test/core/domain`.
+
+**Also in this batch (not S01-7 criteria)**
+
+- **D01-1 fixed, awaiting QA re-check.** `catalogProvider` has `retry: (_, _) => null`, and `QA S01-3 D01-1` in `app/test/core/catalog/catalog_provider_qa_test.dart` is un-skipped and passes. Only its "Today this takes about 38 s" comment changed to the past tense. `dart format` re-wrapped the test once `skip:` was gone. The QA report's defect entry says it is fixed.
+- **D01-2 fixed, awaiting QA re-check (S01-6).** `PlanRepository.addPractice`, `updatePractice` and `deletePractice` (and the new `deletePracticesUnder`) throw `StateError` unless the practice's version is a draft that isn't soft-deleted. The check and the write run in one transaction. `deletePractice` on an unknown id now also throws.
+  - New tests in `app/test/core/data/plan_repository_test.dart`: `D01-2: practices of a saved plan cannot be added, changed or deleted in place`, `D01-2: practices of a discarded draft cannot be added, changed or deleted` and `D01-2: deleting an unknown practice throws`. All three failed before the fix.
+  - QA's own skipped D01-2 test isn't in this tree.
+- CI (`.github/workflows/ci.yml`):
+  - The workflow now also runs on tags matching `v*`. After the debug APK is built, a tag build copies it to `wildlife-plan-tracker-<tag>-debug.apk` and creates a GitHub Release for the tag with `softprops/action-gh-release@v2` (`fail_on_unmatched_files: true`). The job has `permissions: contents: write`. Branch pushes and PRs run the same steps as before; the two release steps are skipped there.
+  - The generated-code check is now `git status --porcelain`, so untracked generated files fail too. It prints the porcelain output when it fails. Every platform file `flutter pub get` writes is git-ignored, so the check passes on a clean checkout.
+  - Not run here: tags and releases need GitHub. Checked locally only that the YAML parses with the intended triggers and steps.
+
 ---
 
 ### S01-8 Guided import, part 1: attach, property and activities, saved as a draft
 
-Status: Todo
+Status: Ready for QA
 Traces: IMP-1 (phone only), IMP-2, PLN-2 (plan fields), PLN-3 (partial: stored with the version, opened in another app), PLN-4 (guided import and, by skipping the attachment, a blank plan), PLN-12 (wizard warning)
 
 As a landowner, I want to enter my plan step by step with the document at hand,
@@ -808,11 +838,45 @@ Step 3: Activities
 - Edits on a step are kept in memory while the wizard is open and saved to the draft when Next is tapped (IMP-2). Save the step and the data in one transaction.
 - Build the coverage banner as one shared widget (`features/plan/coverage_banner.dart`); S01-9 and S01-10 reuse it.
 
+**Handoff (developer, 2026-11-29)**
+
+- Packages (Q6, approved): `open_filex` 5.0.0 is new. `path_provider` 2.1.6 and `path` 1.9.1 were transitive and are now direct. All are pinned in `pubspec.lock`.
+- Files:
+  - `app/lib/core/data/`:
+    - `plan_file_picker.dart`: `PickedFile`, `PlanFilePicker`, and `SystemPlanFilePicker`, which calls `FilePicker.pickFile` with `FileType.custom` and `['pdf', 'docx']`.
+    - `document_store.dart`: `DocumentStore`, and `LocalDocumentStore` in the app documents folder from `path_provider`. It writes `documents/<propertyId>/<documentId>.<ext>`.
+    - `document_opener.dart`: `DocumentOpener`, and `OpenFilexDocumentOpener`, which maps `open_filex` results to `opened`, `noAppToOpen`, `fileNotFound` and `failed`.
+    - `plan_import_service.dart`: `PlanImportService`, the wizard's writes. Each step's data and its next import step go in one transaction.
+    - `providers.dart`: `documentStoreProvider`, `planFilePickerProvider`, `documentOpenerProvider` and `planImportServiceProvider`, which widget tests override.
+    - Repositories: `PlanRepository.discardDraft`, `deletePracticesUnder` and `getDraft`, and `DocumentRepository.watchById`.
+  - Domain: `app/lib/core/domain/plan_document.dart` (extension check, MIME types, "2.4 MB" / "<0.1 MB") and `plan_input.dart` (year validators, the S01-9 AC11 and AC12 texts).
+  - UI:
+    - `app/lib/features/import/`: `import_wizard_screen.dart` (AppBar "Import plan", Close, "View plan document", "Discard import", step header with a progress bar, `PopScope` for system back), `attach_step.dart`, `property_step.dart`, `activities_step.dart`, `wizard_layout.dart` and `import_steps.dart`.
+    - `app/lib/features/plan/coverage_banner.dart`: the shared banner.
+    - `app/lib/features/home/plan_status_card.dart`: "No plan yet" or "Plan import in progress".
+  - Route: `/properties/:propertyId/import`, outside the shell. Home opens it with `context.push`.
+- Android: `open_filex` merges `READ_EXTERNAL_STORAGE` (up to API 32) and `READ_MEDIA_IMAGES`, `READ_MEDIA_VIDEO` and `READ_MEDIA_AUDIO` into the app. The app only opens its own copies under the app's data folder, which `open_filex`'s FileProvider serves with no permission, so `app/android/app/src/main/AndroidManifest.xml` removes all four with `tools:node="remove"`. The first build of the merged manifest is in CI, since there is no Android SDK here.
+- Decisions and assumptions:
+  - A picked file is copied and attached at once (document row and draft pointer in one transaction), not on Next. The copy is already on disk, and AC7 expects the step to show it. If saving fails, the new copy is deleted. A replaced copy is deleted after the commit. Next (or "Continue without a document") then saves step 2.
+  - Next always saves the step after the current one, even when coming back from Review with Edit, as AC16 says ("the saved step becomes 3").
+  - Back on steps 2–5 drops that step's unsaved edits and shows the previous step's saved values. Close, system back on step 1, Discard and Save plan all `go` to Home.
+  - Opening the wizard creates the draft (AC2), so leaving at once shows "Plan import in progress" with "Step 1 of 5" on Home.
+  - With "Ongoing plan" off, the end year is required ("Enter the plan's end year") and must be 1990–2100 ("Enter a year between 1990 and 2100"). The ACs don't say; this is my assumption. "Today" for the start-year limit comes from `clockProvider`, in local time.
+  - "Tick at least one activity to continue." shows as red text under the checkboxes, not as a snackbar.
+  - The size shown is the copied file's length.
+  - Messages not given by the ACs: "This file is no longer on this phone." (file missing), "This file couldn't be opened." (other failures) and "The file couldn't be attached." (copy failed).
+- Bug found while testing: when the picked file couldn't be read, `LocalDocumentStore` left a partial copy, because `IOSink.close()` throws again after a failed `addStream`. Fixed and covered by `a failed read leaves no partial copy`.
+- Tests: 36 tests in all.
+  - 20 are widget tests in `app/test/features/import/import_wizard_test.dart`, covering AC1–AC3, AC5–AC12 and AC14–AC20. System back is sent with `handlePopRoute`.
+  - 16 are unit tests: 8 in `app/test/core/data/plan_import_service_test.dart` (draft reuse, attach, refuse, replace, continue without, property step, activities step, discard), 2 in `document_store_test.dart` (copy path and bytes, delete), 3 in `app/test/core/domain/plan_document_test.dart` and 3 in `plan_input_test.dart` (start year, end year and the species split). `document_store_test.dart` also has the partial-copy test.
+- Manual, Needs device: AC4 (force-stop and relaunch at step 4) and AC13 (open a real PDF and DOCX in another app, offline).
+- Verify: from `app/`, run `flutter test test/features/import/import_wizard_test.dart test/core/data/plan_import_service_test.dart test/core/data/document_store_test.dart`.
+
 ---
 
 ### S01-9 Guided import, part 2: practices and review, saved as version 1
 
-Status: Todo
+Status: Ready for QA
 Traces: IMP-2, IMP-3, IMP-4, PLN-2 (practice fields), PLN-4, PLN-8 (practiceKey), PLN-12 (review warning), SCH-1, SCH-2
 
 As a landowner, I want to add my plan's practices from the catalog or in my
@@ -903,6 +967,26 @@ Step 5: Review and save
 - The editor has no "only in these years" field this sprint (PLN-6 UI is deferred); `years` stays empty, meaning every plan year.
 - Number input uses the S01-7 parser (commas ignored, at most 2 decimals).
 - A plan can be saved with 1 to 3 activities; it is the landowner's existing plan, and the banner tells them the consequence.
+
+**Handoff (developer, 2026-11-29)**
+
+- Files:
+  - `app/lib/features/import/`: `practices_step.dart` (one keyed section per ticked activity, `practices-<activity>`), `practice_editor_screen.dart`, `catalog_picker_screen.dart` and `review_step.dart` (sections keyed `review-property`, `review-activities` and `review-practices`).
+  - `app/lib/core/domain/practice_input.dart`: editor validators, `windowPreview`, `targetLabel`, `practiceSummary` and `catalogPracticeSummary`.
+  - The step 3 removal dialog is in `activities_step.dart`.
+- Routes: sub-routes of the import route, opened with `context.push`: `catalog?activity=<name>`, `practices/new?activity=<name>[&catalogKey=<key>]` and `practices/:practiceId`. Picking from the catalog uses `pushReplacement`, so Save in the editor returns straight to step 4.
+- AC17 is enforced in the router: the import route has an async `redirect` that calls `PlanImportService.canImport` and sends a property with an active plan to Home before the wizard opens. If the wizard is reached without the guard, it creates no draft. It shows "There is no plan to import for this property. It may already have a saved plan." with "Go to Home".
+  - Bug found while testing: an earlier version navigated from inside the wizard. On a direct `go` to the import location, that put a second copy of the shell (and its GlobalKey) in the tree while the first was still animating out.
+- Decisions:
+  - AC12: "Remove" deletes that activity's practices at once and drops it from the saved activities, in one transaction; the saved step stays the same. The AC says Remove deletes the practices. Other tick changes on step 3 are still saved only on Next, which also deletes any practices left under unticked activities.
+  - The editor writes to the draft on Save, adding new practices at the end (`sort_order`). `years` stays empty, and is kept when editing. Description and location are trimmed. The target amount uses the S01-7 parser, so 3 decimal places gives "Use at most 2 decimal places".
+  - "Delete practice" closes the editor, then deletes the practice, so the editor never shows it as missing.
+  - The review shows each practice's target, window and frequency as separate texts joined by " · ", and the location on its own line. The property's name is the "Name" row, and the county shows as entered. A plan that fails `activateDraft`'s checks gets a snackbar naming the problem.
+  - Until S01-10's dashboard arrives, Home shows a "Wildlife management plan" card for a saved plan, e.g. "Version 1 · 2026 onward".
+- Tests: 35 tests in all.
+  - 20 are widget tests in `app/test/features/import/practices_review_test.dart`, covering AC1–AC17. They use a 540 × 1200 screen so dropdown menus and the catalog are built in full. AC13, AC14 and AC17 have two tests each. The second AC17 test covers the wizard without the router guard.
+  - 15 are unit tests: 6 in `app/test/core/domain/practice_input_test.dart`, 2 in `plan_input_test.dart` (AC11 and AC12 texts), 5 in `app/test/core/data/plan_import_service_test.dart` (canImport, remove activity, missing practices, step 5, save) and 2 more in `plan_repository_test.dart` (`deletePracticesUnder` and `discardDraft refuses a saved plan`).
+- Verify: from `app/`, run `flutter test test/features/import/practices_review_test.dart test/core/domain/practice_input_test.dart`.
 
 ---
 
@@ -1109,7 +1193,7 @@ Each has the assumption the developer uses until it is answered.
 | Q3 | Do late entries (logged after the year ended) count toward that year's progress? | Yes. They count and carry a "Late" chip. |
 | Q4 | Can one entry's date range cross Dec 31 (e.g. a burn from Dec 30 to Jan 2)? | No. A range must stay within one calendar year; the user logs each year's part separately. |
 | Q5 | Can a practice with a target amount also be marked Done by hand? Must a no-target practice have an entry before it can be marked Done? | No manual Done for practices with a target. A no-target practice can be marked Done with or without entries. Marks are stored in a new `practice_completions` table (not in the requirements' data model). |
-| Q6 | Opening the attached document in another app needs a package not listed in CLAUDE.md (e.g. `open_filex`) or a small Android platform channel with a FileProvider. Copying the file into app storage needs `path_provider` and `path` as direct dependencies (both already come in through `drift_flutter`). Are these approved? | **Answered by the main session: approved.** Add `path_provider`, `path` and `open_filex` (now listed in CLAUDE.md). Keep opening behind the `DocumentOpener` interface, implemented with `open_filex`. |
+| Q6 | Opening the attached document in another app needs a package not listed in CLAUDE.md (e.g. `open_filex`) or a small Android platform channel with a FileProvider. Copying the file into app storage needs `path_provider` and `path` as direct dependencies (both already come in through `drift_flutter`). Are these approved? | **Answered: approved by the owner on 2026-11-29.** Add `path_provider`, `path` and `open_filex` (now listed in CLAUDE.md). Keep opening behind the `DocumentOpener` interface, implemented with `open_filex`. |
 | Q7 | The units, frequencies and the windows of practices not in the seasonal calendar are the analyst's defaults, not from TPWD. Are they right? | Use the S01-3 table; non-calendar practices are year-round. The catalog's `source` says it must be checked against TPWD guidelines before release. |
 | Q8 | Who is `createdBy` / `updatedBy` without a Google sign-in? | A per-install id `local:<uuid>` kept in `local_settings`. It will be mapped to the Google account when sign-in arrives. |
 | Q9 | Are generated files (`*.g.dart`) committed, or generated in CI only? | Committed. CI regenerates them and fails if `git diff` shows a change. |

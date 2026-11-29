@@ -59,6 +59,13 @@ void main() {
       expect(await data.rawCount('plan_versions', "status = 'draft'"), 0);
     });
 
+    test('S01-9 AC17: canImport is false once the plan is saved', () async {
+      expect(await service.canImport(property.id), isTrue);
+      await data.activePlan(property.id);
+      expect(await service.canImport(property.id), isFalse);
+      expect(await service.canImport('no-such-property'), isFalse);
+    });
+
     test('an unknown property gets no draft', () async {
       expect(await service.openDraft('no-such-property'), isNull);
       expect(await data.rawCount('plan_versions'), 0);

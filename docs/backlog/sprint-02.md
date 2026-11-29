@@ -1001,7 +1001,7 @@ I know where and when to file.
 - Files: `features/properties/county_field.dart` (used by the form and step 2),
   `county_picker_screen.dart`, `property_details_screen.dart`, and
   `core/data/link_opener.dart` (an interface plus the implementation).
-- Opening a web link needs `url_launcher`, which isn't in CLAUDE.md (Q23).
+- Opening a web link uses `url_launcher` (approved by the owner, Q23).
   Until it is approved, the implementation copies the address to the clipboard
   (`Clipboard.setData`) and shows the snackbar "Website address copied". Keep it
   behind `LinkOpener` so the swap is one class.
@@ -1613,7 +1613,7 @@ resolved.
 | Q20 | Is the report due date a fixed day each year, and for which year's report? | A month and day that repeats every year. Feb 29 falls back to Feb 28 in other years. Reminders don't name a report year. |
 | Q21 | SCH-7 says the due date is "suggested from the county lookup", but the Comptroller's directory has no due dates. Where do suggestions come from? | The file has an optional `suggestedReportDue`, `null` for every county. The UI shows a suggestion only when one exists. Sourcing them is CAD-5/CAD-6 (Later). |
 | Q22 | Which Comptroller page is the source, how often is it rechecked, and which address is wanted? | S02-9 builds the file from the Comptroller's appraisal district directory, records the page URL and retrieval date, and keeps the build script. It stores the mailing address. Refreshing is CAD-4 (Next). Until then, rerun the script before each release. |
-| Q23 | Opening a district's website or phone number needs `url_launcher`, which isn't in CLAUDE.md. Is it approved? | Not yet. `LinkOpener` copies the address to the clipboard with the snackbar "Website address copied". |
+| Q23 | Opening a district's website or phone number needs `url_launcher`, which isn't in CLAUDE.md. Is it approved? | **Answered by the owner on 2026-11-29: approved.** `LinkOpener` opens websites in the browser and phone numbers in the dialer, behind an interface so tests can fake it. |
 | Q24 | Does work on a practice retired mid-year count toward the 3-of-7 rule? (Related to the requirements' open question on the mid-year rule.) | No. It is shown under "Retired practices" with its progress, apart from the year's targets. |
 | Q25 | What counts as "work logged" for PLN-7? | Any entry that isn't deleted (planned or unplanned) with `plan_version_id` equal to the version, or an active Done mark for one of its practice keys. |
 | Q26 | What effective dates can a new version have, and what happens to entries after a backdated date? | After the previous version's start, up to Dec 31 of next year. Entries on or after the date move to the new version (PLN-9). Their practices count if carried over, and otherwise show as retired or unplanned. |

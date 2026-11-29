@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'app_routes.dart';
+import 'core/data/providers.dart';
 import 'core/domain/activity.dart';
 import 'features/home/home_screen.dart';
 import 'features/import/catalog_picker_screen.dart';
@@ -35,9 +36,18 @@ ThemeData buildAppTheme(Brightness brightness) => ThemeData(
 final ThemeData lightTheme = buildAppTheme(Brightness.light);
 final ThemeData darkTheme = buildAppTheme(Brightness.dark);
 
+/// Whether the guided import may open for a property (S01-9 AC17).
+typedef ImportGuard = Future<bool> Function(String propertyId);
+
 /// Builds the app's router: a shell with one navigation stack per tab.
-GoRouter buildRouter() => GoRouter(
-  initialLocation: AppRoutes.home,
+///
+/// [canImport] guards the import routes: a property that already has a
+/// plan goes to Home instead, before the wizard opens.
+GoRouter buildRouter({
+  ImportGuard? canImport,
+  String initialLocation = AppRoutes.home,
+}) => GoRouter(
+  initialLocation: initialLocation,
   routes: [
     GoRoute(path: '/', redirect: (_, _) => AppRoutes.home),
     StatefulShellRoute.indexedStack(
@@ -82,6 +92,12 @@ GoRouter buildRouter() => GoRouter(
     ),
     GoRoute(
       path: '/properties/:propertyId/import',
+      redirect: (_, state) async {
+        final guard = canImport;
+        if (guard == null) return null;
+        final propertyId = state.pathParameters['propertyId']!;
+        return await guard(propertyId) ? null : AppRoutes.home;
+      },
       builder: (_, state) =>
           ImportWizardScreen(propertyId: state.pathParameters['propertyId']!),
       routes: [
@@ -122,7 +138,10 @@ Activity? _activityParam(GoRouterState state) =>
 
 /// The app's router. Each [ProviderScope] gets its own, so tests start fresh.
 final routerProvider = Provider<GoRouter>((ref) {
-  final router = buildRouter();
+  final router = buildRouter(
+    canImport: (propertyId) =>
+        ref.read(planImportServiceProvider).canImport(propertyId),
+  );
   ref.onDispose(router.dispose);
   return router;
 });

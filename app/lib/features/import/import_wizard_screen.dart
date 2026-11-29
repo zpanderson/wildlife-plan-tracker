@@ -35,6 +35,10 @@ class _ImportWizardState extends ConsumerState<ImportWizardScreen> {
   /// The step on screen; null until the draft is open.
   int? _step;
 
+  /// True when the import can't open, e.g. the property already has a
+  /// plan. The router normally redirects to Home before this happens.
+  var _unavailable = false;
+
   @override
   void initState() {
     super.initState();
@@ -46,11 +50,13 @@ class _ImportWizardState extends ConsumerState<ImportWizardScreen> {
         .read(planImportServiceProvider)
         .openDraft(widget.propertyId);
     if (!mounted) return;
-    if (draft == null) {
-      context.go(AppRoutes.home);
-      return;
-    }
-    setState(() => _step = draft.importStep ?? 1);
+    setState(() {
+      if (draft == null) {
+        _unavailable = true;
+      } else {
+        _step = draft.importStep ?? 1;
+      }
+    });
   }
 
   void _goTo(int step) => setState(() => _step = step);
@@ -104,6 +110,30 @@ class _ImportWizardState extends ConsumerState<ImportWizardScreen> {
     final document = documentId == null
         ? null
         : ref.watch(documentProvider(documentId)).value;
+    if (_unavailable) {
+      return _frame(
+        body: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Text(
+                  'There is no plan to import for this property. It may '
+                  'already have a saved plan.',
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 24),
+                FilledButton(
+                  onPressed: _close,
+                  child: const Text('Go to Home'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
     if (step == null || draft == null || property == null) {
       return _frame(body: const Center(child: CircularProgressIndicator()));
     }

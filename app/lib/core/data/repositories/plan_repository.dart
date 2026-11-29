@@ -102,6 +102,10 @@ class PlanRepository extends StampedRepository {
   Stream<PlanVersion?> watchDraft(String propertyId) =>
       _draftOf(propertyId).watchSingleOrNull();
 
+  /// The property's import draft, or null when there is none.
+  Future<PlanVersion?> getDraft(String propertyId) =>
+      _draftOf(propertyId).getSingleOrNull();
+
   /// The version [id], or null when there is none or it is deleted.
   Future<PlanVersion?> getVersion(String id) => _version(id).getSingleOrNull();
 

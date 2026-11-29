@@ -8,7 +8,6 @@ import 'package:drift/native.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wildlife_plan_tracker/app.dart';
 import 'package:wildlife_plan_tracker/core/catalog/catalog.dart';
@@ -185,16 +184,15 @@ class TestApp {
   );
 
   /// The property's import draft as stored, or null.
-  Future<PlanVersion?> draftOf(String propertyId) =>
-      plans.watchDraft(propertyId).first;
+  ///
+  /// Widget tests read with plain queries: taking `.first` of a drift watch
+  /// stream that the app also watches can stall later queries inside the
+  /// test's fake-async zone.
+  Future<PlanVersion?> draftOf(String propertyId) => plans.getDraft(propertyId);
 
   /// Makes [propertyId] the remembered current property.
   Future<void> setLastProperty(String propertyId) =>
       settings.setValue(SettingKeys.lastPropertyId, propertyId);
-
-  /// The router of the pumped app.
-  GoRouterLike router(WidgetTester tester) =>
-      GoRouterLike(tester.element(find.byType(Navigator).first));
 }
 
 /// Finds the [text] in the AppBar that is on screen.
@@ -211,15 +209,3 @@ Future<void> tapVisible(WidgetTester tester, Finder finder) async {
 
 /// The text field labelled [label].
 Finder field(String label) => find.widgetWithText(TextFormField, label);
-
-/// Navigation helpers on the app's router.
-class GoRouterLike {
-  GoRouterLike(this._context);
-
-  final BuildContext _context;
-
-  void go(String location) => GoRouter.of(_context).go(location);
-
-  String get location =>
-      GoRouter.of(_context).routerDelegate.currentConfiguration.uri.toString();
-}

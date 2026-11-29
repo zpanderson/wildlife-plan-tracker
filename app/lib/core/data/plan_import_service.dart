@@ -67,14 +67,19 @@ class PlanImportService {
   final DocumentRepository documents;
   final DocumentStore store;
 
-  /// The property's import draft, created on first use. Null when the
-  /// property doesn't exist or already has a saved plan (S01-9 AC17), in
-  /// which case no draft is created.
-  Future<PlanVersion?> openDraft(String propertyId) async {
+  /// Whether the property exists and has no saved plan yet, so the guided
+  /// import can open for it (S01-9 AC17). Replacing a plan is Sprint 2.
+  Future<bool> canImport(String propertyId) async {
     final property = await properties.getById(propertyId);
-    if (property == null) return null;
+    if (property == null) return false;
     final versions = await plans.getVersions(propertyId);
-    if (versions.any((v) => v.status == PlanVersionStatus.active)) return null;
+    return !versions.any((v) => v.status == PlanVersionStatus.active);
+  }
+
+  /// The property's import draft, created on first use. Null when the
+  /// import can't open for it (see [canImport]); no draft is created then.
+  Future<PlanVersion?> openDraft(String propertyId) async {
+    if (!await canImport(propertyId)) return null;
     return plans.getOrCreateDraft(propertyId);
   }
 
