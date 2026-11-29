@@ -159,7 +159,7 @@ database moves from version 1 to 2 once.
     record it.
   - `reminders` (chore reminders, SCH-6):
     - `property_id` (FK) and `owner_id` TEXT NOT NULL (the user who gets it,
-      SCH-8; Q36);
+      SCH-8; Q33);
     - `practice_key` TEXT, nullable, and `title` TEXT, nullable (at least one
       set);
     - `rule_kind` CHECK IN (`weekly`, `monthly`);
@@ -1029,7 +1029,7 @@ Data story. tpwd.texas.gov can now be reached from the cloud environment.
 3. Given one of the 11 seasonal calendar practices (S01-3 AC4) where TPWD
    differs, then the catalog keeps the requirements' window, and the review
    lists the difference under "Differences from the requirements' seasonal
-   calendar" for the owner (Q37). Practices TPWD describes that the catalog
+   calendar" for the owner (Q34). Practices TPWD describes that the catalog
    lacks are listed under "Candidates to add" and are not added this sprint.
    [manual]
 4. Given `app/assets/catalog/practices.json`, then:
@@ -1058,9 +1058,561 @@ Data story. tpwd.texas.gov can now be reached from the cloud environment.
   keep them outside the repository, in their own folder.
 - This story doesn't add guidance text or ecoregion-specific defaults. Those
   come with CAD-3 (Next).
-- Put the review's summary in the handoff, together with the Q37 list for the
+- Put the review's summary in the handoff, together with the Q34 list for the
   analyst.
 
 ---
 
-<!-- continue -->
+### S02-12 Window and report reminder rules (domain)
+
+Status: Todo
+Traces: SCH-4, SCH-7, SCH-1 (windows that wrap the year), PLN-6, PLN-9 (the version in effect on the reminder's date)
+
+Pure Dart in `core/domain/reminders/`. This works out which notifications to
+schedule, when and with what text. Scheduling them on the phone is S02-15.
+
+Fixture for the examples: property "Hilltop Ranch" (id `P1`), default settings
+(everything on, reminder time 8:00 AM, monthly notification on the 1st at 8:00
+AM), and v1 active from 2026-01-01, ongoing. "Now" is a local wall-clock time.
+
+**Acceptance criteria**
+
+Seasons and key dates
+
+1. Given `seasonOf(window, startYear)`, then:
+   - Mar–May from 2027 runs 2027-03-01 to 2027-05-31;
+   - Dec–Feb from 2026 runs 2026-12-01 to 2027-02-28;
+   - Dec–Feb from 2027 runs 2027-12-01 to 2028-02-29;
+   - Jan–Dec and Feb–Jan from 2027 both run 2027-01-01 to 2027-12-31. A window
+     covering all 12 months is treated as the calendar year (Q18). [unit]
+2. Given `keyDates(season)`, then "opens" is the first day, "midpoint" is the
+   first day + ⌊days ÷ 2⌋ (days counted inclusively), and "closing" is the last
+   day − 14 days:
+
+   | Window, season start | Opens | Midpoint | Closing |
+   | --- | --- | --- | --- |
+   | Mar–May, 2027 | 2027-03-01 | 2027-04-16 | 2027-05-17 |
+   | Dec–Feb, 2026 | 2026-12-01 | 2027-01-15 | 2027-02-14 |
+   | Dec–Feb, 2027 | 2027-12-01 | 2028-01-15 | 2028-02-15 |
+   | Dec–Mar, 2026 | 2026-12-01 | 2027-01-30 | 2027-03-17 |
+   | Nov–Jan, 2026 | 2026-11-01 | 2026-12-17 | 2027-01-17 |
+   | May–May, 2027 | 2027-05-01 | 2027-05-16 | 2027-05-17 |
+   | Jan–Dec, 2027 | 2027-01-01 | 2027-07-02 | 2027-12-17 |
+   | Jan–Dec, 2028 | 2028-01-01 | 2028-07-02 | 2028-12-17 |
+   | Feb–Feb, 2027 | 2027-02-01 | none | 2027-02-14 |
+   | Feb–Feb, 2028 | 2028-02-01 | none | 2028-02-15 |
+
+   A midpoint on or after the closing date is dropped (the Feb–Feb rows). [unit]
+
+Window reminders (SCH-4)
+
+3. Given now 2026-11-29 10:00 and Prescribed burning (Dec–Mar, target 200 acres,
+   Not started in 2026 and 2027), then `planWindowReminders` returns:
+   - 2026-12-01 08:00, kind `windowOpens`, title "Now in season: Prescribed
+     burning", body "Hilltop Ranch · Dec–Mar, until Mar 31";
+   - 2027-01-30 08:00, kind `windowMidpoint`, title "Not started yet:
+     Prescribed burning", body "Hilltop Ranch · Halfway through Dec–Mar, until
+     Mar 31".
+   The closing reminder (2027-03-17) is past the 90-day horizon (through
+   2027-02-27), so it is left out. [unit]
+4. Given now 2026-11-29 10:00 and Harvest records (Nov–Jan, no target), then the
+   midpoint 2026-12-17 checks the 2026 status and the closing date 2027-01-17
+   checks the 2027 status (Q16):
+   - 2026 In progress and 2027 Not started gives no midpoint, and a closing
+     reminder with title "2 weeks left: Harvest records" and body "Hilltop Ranch
+     · Not started · Window ends Jan 31";
+   - 2026 Not started gives the midpoint reminder. [unit]
+5. Given now 2027-02-01 09:00 and Brush management (Aug–Feb, target 60 acres,
+   2027 In progress with 40 acres), then the closing reminder on 2027-02-14
+   08:00 has the body "Hilltop Ranch · In progress, 40 of 60 acres · Window ends
+   Feb 28". [unit]
+6. Given a practice that is Done for the year of the reminder's date, then it
+   gets no "opens", "midpoint" or "closing" reminder (Q18). Given In progress,
+   it gets "opens" and "closing" but no "midpoint". [unit]
+7. Given two practices whose windows open on 2026-12-01, Prescribed burning and
+   a custom "Winter brush piles" (Dec–Jan), then they become one notification:
+   title "Now in season: 2 practices", body "Hilltop Ranch · Prescribed burning
+   and Winter brush piles". With five, the body is "Hilltop Ranch · A, B, C and
+   2 more" (activity enum order, then plan order). The plural forms are:
+   - midpoint: title "Not started yet: <n> practices", body "<property> ·
+     Halfway through their windows: <list>";
+   - closing: title "2 weeks left: <n> practices", body "<property> · Windows
+     end soon: <list>". [unit]
+8. Given a Dec–Feb practice limited to [2027], then there is no "opens" reminder
+   on 2026-12-01 (it doesn't apply in 2026), and the 2027-01-15 midpoint is
+   scheduled when it is Not started in 2027. [unit]
+9. Given v2 takes effect on 2027-01-01 without Prescribed burning, then the
+   2026-12-01 "opens" reminder is still scheduled, but the 2027-01-30 midpoint
+   is not. The version in effect on each reminder's date decides. [unit]
+10. Given now 2026-12-01 10:00, then the 2026-12-01 08:00 reminder is left out
+    (only times after now are kept). With now 2026-12-01 07:59 it is kept. Only
+    dates up to today + 90 days are included. [unit]
+11. Given `windowOpens`, `windowMidpoint` or `windowClosing` is off, then that
+    kind is left out. Given `onlyMonthly` is on, then no window reminders are
+    returned. [unit]
+12. Given a version whose practice list is empty, a property with no saved
+    version, or a version that doesn't apply in the year, then no window
+    reminders are returned and nothing throws. [unit]
+
+Report reminders (SCH-7)
+
+13. Given `nextReportDue(today, month, day)`, then:
+    - (2026-11-29, 4, 30) gives 2027-04-30;
+    - (2027-04-30, 4, 30) gives 2027-04-30;
+    - (2027-05-01, 4, 30) gives 2028-04-30;
+    - (2026-11-29, 2, 29) gives 2027-02-28 (Feb 29 falls back to Feb 28 when
+      the year has none);
+    - (2027-03-01, 2, 29) gives 2028-02-29. [unit]
+14. Given now 2026-11-29 10:00 and a due date of Jan 15, then
+    `planReportReminders` returns:
+    - 2026-12-16 08:00, title "Annual report due in 30 days", body "Hilltop
+      Ranch · Due Jan 15, 2027 to your appraisal district";
+    - 2027-01-08 08:00, title "Annual report due in 7 days", same body.
+    With the district name "Llano Central Appraisal District" stored, the body
+    ends "to Llano Central Appraisal District". A due date of Feb 29 gives
+    2027-01-29 and 2027-02-21 (due Feb 28, 2027). A due date of Dec 20 gives
+    only 2026-12-13, since the 30-day date (Nov 20) has passed. [unit]
+15. Given "Report required" is No, or no due date is set, then there are no
+    report reminders. Given Unknown with a due date, they are scheduled. Given
+    `reportDue` is off or `onlyMonthly` is on, there are none. [unit]
+
+Output
+
+16. Given any result, then each notification has a key, kind, property id,
+    wall-clock `fireAt`, title, body and route, and the list is sorted by
+    `fireAt` and then key. The keys are:
+    - window reminders: `<propertyId>|<kind>|<yyyy-mm-dd>`;
+    - report reminders: `<propertyId>|reportDue30|<due date>` and
+      `<propertyId>|reportDue7|<due date>`.
+    The routes are:
+    - window reminders: `/schedule?propertyId=<id>&month=<yyyy-mm>`, the month
+      of `fireAt`;
+    - report reminders: `/properties/<id>`.
+    The same inputs always give the same output. [unit]
+
+**Notes for the developer**
+
+- Inputs, all plain Dart:
+  - `ReminderSettings` (defaults as in S02-14);
+  - one `PropertyScheduleInput` per property: id, name, versions
+    (`PlanVersionInfo`), practices by version id, `PracticeProgress` by key for
+    each year in the horizon, report requirement, due month and day, and
+    district name;
+  - `now`;
+  - `horizonDays` (default 90).
+- `fireAt` and `now` are wall-clock values: the local date and time held in a
+  `DateTime.utc(y, m, d, h, min)`'s fields. They are never converted, so tests
+  don't depend on the host's time zone. S02-15 turns them into instants. Build
+  dates from calendar fields (`DateTime.utc(y, m, d + n)`), never by adding a
+  `Duration` to an instant, so DST can't shift them.
+- Algorithm: for each day D from today to today + 90:
+  1. Take the version in effect on D, and its practices that apply in D's year.
+  2. For each practice, check whether D is the opens, midpoint or closing day of
+     its season that starts in D's year − 1 or D's year.
+  3. Apply that practice's status in D's year.
+  4. Group by (property, kind, D).
+- Files: `core/domain/reminders/seasons.dart`, `window_reminders.dart`,
+  `report_reminders.dart` and `planned_notification.dart`.
+
+---
+
+### S02-13 Monthly plan notification and chore reminder rules (domain)
+
+Status: Todo
+Traces: SCH-5, SCH-6, LOG-7 (3-of-7 status in the notification), SCH-7 (report deadline line)
+
+Pure Dart, alongside S02-12. Same fixture. In addition, v1's practices are, in
+plan order:
+- Prescribed burning (Dec–Mar, Habitat control);
+- Brush management (Aug–Feb, Habitat control);
+- Water source checks (May–Sep, Monthly, Supplemental water);
+- Feeders and mineral supplements (Jan–Dec, Weekly, Supplemental food);
+- Harvest records (Nov–Jan, Census counts);
+- Spotlight counts (Aug–Oct, Census counts).
+
+**Acceptance criteria**
+
+Chore reminders (SCH-6)
+
+1. Given `choreRuleLabel`, then: weekly [1] at 07:00 gives "Every Monday at 7:00
+   AM"; [4, 1] gives "Every Monday and Thursday at 7:00 AM" (Monday first); all
+   seven days give "Every day at 7:00 AM"; monthly day 15 at 18:30 gives
+   "Monthly on day 15 at 6:30 PM". [unit]
+2. Given now 2026-11-29 10:00 (a Sunday) and the custom chore "Fill feeders"
+   (weekly, Monday and Thursday, 07:00), then `planChoreReminders` returns 26
+   notifications. The first is 2026-11-30 07:00 and the last is 2027-02-25
+   07:00. Each has the title "Fill feeders", the body "Hilltop Ranch · Every
+   Monday and Thursday at 7:00 AM", the route `/home?propertyId=P1` and the key
+   `<choreId>|<yyyy-mm-dd>`. [unit]
+3. Given a monthly chore on day 31 at 18:00, then from now 2027-01-15 09:00 it
+   fires on 2027-01-31, 2027-02-28 and 2027-03-31. From now 2028-01-15 09:00 it
+   fires on 2028-01-31, 2028-02-29 and 2028-03-31. Day 30 from 2027-01-15 gives
+   2027-01-30, 2027-02-28 and 2027-03-30. [unit]
+4. Given a chore linked to Water source checks (weekly, Monday, 06:00) and now
+   2027-04-20 08:00, then there is none in April. The first is 2027-05-03 06:00,
+   and every one falls between May 1 and Sep 30. The title is the practice's
+   description, and the route is
+   `/log/new?propertyId=P1&practiceKey=<key>&date=today`. If v2 drops the
+   practice from 2027-06-01, then none fall on or after that date. A practice
+   limited to other years gives none. [unit]
+5. Given a weekly chore for Mondays at 08:00, then from now 2027-03-01 06:00 the
+   reminders on 2027-03-01, 03-08, 03-15 and 03-22 are all at wall-clock 08:00
+   (DST starts 2027-03-14). From now 2027-10-25 06:00, the ones on 10-25, 11-01
+   and 11-08 are at 08:00 (DST ends 2027-11-07). [unit]
+6. Given a disabled chore, `chores` turned off or `onlyMonthly` turned on, then
+   no chore reminders are returned. [unit]
+
+Monthly plan notification (SCH-5)
+
+7. Given now 2026-11-29 10:00 and day 1 at 08:00, then
+   `planMonthlyNotifications` fires on 2026-12-01, 2027-01-01 and 2027-02-01 at
+   08:00. Day 15 gives 2026-12-15, 2027-01-15 and 2027-02-15. From now
+   2026-12-01 09:00 with day 1, it gives 2027-01-01, 2027-02-01 and 2027-03-01
+   (December's has passed). [unit]
+8. Given these statuses for 2026:
+   - Prescribed burning: Not started;
+   - Brush management: In progress;
+   - Water source checks: Not started;
+   - Feeders: In progress;
+   - Harvest records and Spotlight counts: Done.
+   Also given an enabled custom chore "Check game cameras" and a report due Jan
+   15. Then the 2026-12-01 notification has the title "December plan: Hilltop
+   Ranch" and exactly this body (lines joined with `\n`):
+
+   ```
+   In season: Prescribed burning, Brush management and Feeders and mineral supplements
+   Overdue: Water source checks
+   Chores: Feeders and mineral supplements and Check game cameras
+   3-of-7: 1 of 7 met. Not met yet, 2 more needed.
+   Annual report due Jan 15, 2027
+   ```
+
+   [unit]
+9. Given the same fixture with no 2027 entries or marks, then the 2027-01-01
+   notification has the title "January plan: Hilltop Ranch" and the body below.
+   Its statuses come from 2027, so Harvest records is back in season and not
+   Done. The `Overdue` line is absent because no window has ended yet in 2027.
+
+   ```
+   In season: Prescribed burning, Brush management, Feeders and mineral supplements and 1 more
+   Chores: Feeders and mineral supplements and Check game cameras
+   3-of-7: 0 of 7 met. Not met yet, 3 more needed.
+   Annual report due Jan 15, 2027
+   ```
+
+   The 2027-02-01 notification has no report line, because the next due date
+   (2028-01-15) is not in February or March. [unit]
+10. Given Feeders is Not started in AC8 (2 activities on track), then the
+    December body has this line after the 3-of-7 line: "On track: 2 of 7
+    activities, with 1 month left in 2026. At least 3 are needed." [unit]
+11. Given any monthly notification, then its kind is `monthlyPlan`, its key is
+    `<propertyId>|monthlyPlan|<yyyy-mm>` and its route is
+    `/schedule?propertyId=<id>&month=<yyyy-mm>`. [unit]
+12. Given two properties, then each month has one notification per property.
+    Given `monthly` is off, there are none. Given `onlyMonthly` is on, monthly
+    notifications are still returned. [unit]
+13. Given a property with no version in effect, or no practice that applies in
+    the month's year (including a version with no practices), then no monthly
+    notification is returned, unless a report line applies. In that case the body
+    is only that line, e.g. "Annual report due Jan 15, 2027". [unit]
+
+Combined
+
+14. Given `planReminders(now:, settings:, properties:, horizonDays:)`, then it
+    returns the S02-12 and S02-13 results merged and sorted by `fireAt` and then
+    key. With `onlyMonthly` on, only `monthlyPlan` notifications remain.
+    [unit]
+
+**Notes for the developer**
+
+- Line rules for the monthly body, in this order. A line is left out when it is
+  empty.
+  - `In season:` practices that apply in the month's year, whose window contains
+    the month and which aren't Done that year.
+  - `Overdue:` `overduePractices` (S02-7) on the fire date.
+  - `Chores:` practices with Weekly or Monthly frequency whose window contains
+    the month (any status), then the property's enabled custom chores (no
+    practice key).
+  - `3-of-7:` `<met> of 7 met. <statusLine>.`, using S01-5 with today = the
+    fire date, followed by the on-track warning when it shows.
+  - `Annual report due <date>`: when "Report required" isn't No, a due date is
+    set, and `nextReportDue` from the fire date falls in the fire month or the
+    next month. This line ignores the `reportDue` setting, so a user who keeps
+    only the monthly notification still sees the deadline.
+  - Names use capped lists (at most 3, then "and <n> more"). The title uses the
+    full month name.
+- The notification lists the month's practices with the statuses known when it
+  is scheduled. S02-15 reschedules after every change, so the content stays
+  current while the app is used (Q30).
+- `ChoreInfo` holds the S02-1 `reminders` row's fields. The data layer passes
+  only the current user's reminders (SCH-8).
+- Files: `core/domain/reminders/chore_reminders.dart`, `monthly_plan.dart` and
+  `plan_reminders.dart`.
+
+---
+
+### S02-14 Reminder settings and repeating chores screens
+
+Status: Todo
+Traces: SCH-4 (user chooses which reminders), SCH-5 (adjustable day and time; keep only this one), SCH-6, SCH-7 (report reminder switch), SCH-8 (set per phone)
+
+As a landowner, I want to choose which reminders I get, and when, and to set up
+reminders for chores such as filling feeders, so that the app nudges me without
+nagging.
+
+**Acceptance criteria**
+
+1. Given "Reminders" in Home's overflow menu, then a screen "Reminders" opens at
+   `/settings/reminders`. It shows these defaults:
+   - "Only the monthly plan notification", off;
+   - "Monthly plan notification", on, with "Day of the month" "1st" and "Time"
+     "8:00 AM";
+   - under "Practice windows": "When a window opens", "Halfway through, if not
+     started" and "2 weeks before it closes, if not done", all on;
+   - "Reminder time", "8:00 AM";
+   - "Annual report: 30 and 7 days before it's due", on;
+   - "Chore reminders", on, and a row "Repeating chores".
+   A footer reads "Reminders are set on this phone and work without signal.
+   Everyone who uses the app sets their own." [widget]
+2. Given "Only the monthly plan notification" is turned on, then "Monthly plan
+   notification" turns on, and the window, annual report and chore switches are
+   disabled while keeping their saved values. Turning it off enables them again
+   with those values. [widget]
+3. Given "Day of the month", then it offers "1st" to "28th" (Q19). Given a time
+   row, then it opens a time picker, and the row shows the result, e.g. "6:30
+   PM". [widget]
+4. Given any change, then it is saved at once to `local_settings`. Pumping the
+   app again on the same database shows the saved values. [widget]
+5. Given `ReminderSettings.load(settingsRepository)`, then missing keys give the
+   defaults, and invalid stored values fall back to their defaults (e.g.
+   monthly day "31" gives 1, time "25:00" gives 08:00, "maybe" gives the
+   switch's default). `save` writes the keys listed in the notes. [unit]
+6. Given "Repeating chores", then a screen "Repeating chores" opens for the
+   current property at `/properties/<id>/chores`. With none, it says "No chores
+   yet. Add one to get a reminder on set days." It has a FAB "Add chore".
+   [widget]
+7. Given "Add chore", then an editor has:
+   - "For", a dropdown of the active version's practices in plan order, plus
+     "Something else", which shows a "Name" field;
+   - "Repeats", "Weekly" or "Monthly";
+   - for Weekly, the day chips "Mon" … "Sun";
+   - for Monthly, "Day of the month" (1–31), with the helper "In shorter months
+     it comes on the last day.";
+   - "Time" (default 8:00 AM).
+   Picking a Weekly practice preselects Weekly and Monday. Picking a Monthly
+   practice preselects Monthly and day 1. [widget]
+8. Given the editor, when Save is tapped, then:
+   - Weekly with no day gives "Choose at least one day";
+   - "Something else" with an empty name gives "Enter a name";
+   - a name over 100 characters gives "Use 100 characters or fewer".
+   [widget]
+9. Given a saved chore, then its row shows the title, the S02-13 rule label
+   (e.g. "Every Monday and Thursday at 7:00 AM") and a switch. The switch turns
+   the chore on or off. Tapping the row reopens the editor. "Delete chore" asks
+   "Delete this chore?" with "Cancel" and "Delete", and Delete soft-deletes it.
+   [widget]
+10. Given a chore linked to a practice that isn't in the current version, then
+    its row also shows "Not in the current plan". It gets no reminders
+    (S02-13 AC4). [widget]
+11. Given both screens with sample data, then they pass
+    `androidTapTargetGuideline` and `textContrastGuideline` in both themes.
+    [widget]
+
+**Notes for the developer**
+
+- `local_settings` keys:
+  - `reminders.onlyMonthly`;
+  - `reminders.monthly`, `reminders.monthlyDay` and `reminders.monthlyTime`
+    (`HH:mm`);
+  - `reminders.windowOpens`, `reminders.windowMidpoint` and
+    `reminders.windowClosing`;
+  - `reminders.time`;
+  - `reminders.reportDue`;
+  - `reminders.chores`.
+  They are device-local and never synced, so each person's phone has its own
+  (SCH-8, Q33).
+- Settings apply to every property on the phone. Chores belong to one property
+  and to the current user (`owner_id`).
+- Files: `features/settings/reminders_screen.dart`,
+  `features/schedule/chores_screen.dart` and `chore_editor.dart`, and
+  `core/domain/reminders/reminder_settings.dart` (the model and defaults; the
+  load and save live in `core/data/`).
+
+---
+
+### S02-15 Scheduling reminders on the phone
+
+Status: Todo
+Traces: SCH-8, SCH-4, SCH-5 (tapping opens that month's agenda), SCH-6, SCH-7, NFR-2, NFR-4 (reminders come back after a restart)
+
+Plumbing story that connects S02-12 to S02-14 to Android notifications through
+`flutter_local_notifications` and `timezone` (both in CLAUDE.md).
+
+**Acceptance criteria**
+
+1. Given `app/pubspec.yaml` and the Android project, then:
+   - `flutter_local_notifications` and `timezone` are dependencies, pinned in
+     `pubspec.lock`;
+   - the manifest declares `POST_NOTIFICATIONS` and `RECEIVE_BOOT_COMPLETED`,
+     plus the plugin's receivers as its Android setup says;
+   - `build.gradle.kts` enables core library desugaring if the plugin version
+     needs it;
+   - no exact-alarm permission is declared (Q30).
+   CI builds the debug APK. [manual; the CI run is checked by the main session]
+2. Given `notificationId(key)`, then it is the 32-bit FNV-1a hash of the key's
+   UTF-8 bytes, masked to 31 bits (0 to 2,147,483,647). A test pins the id of
+   one fixed key so it can't change between releases, and the fixture's keys
+   don't collide. [unit]
+3. Given `diffNotifications(pending:, planned:)`, then:
+   - a pending id that isn't planned is cancelled;
+   - a planned one that isn't pending is scheduled;
+   - one whose title, body or payload changed is cancelled and scheduled again;
+   - an identical one is left alone.
+   The payload is JSON `{"route": "...", "fireAt": "2026-12-01T08:00"}`, so a
+   time-of-day change is caught. [unit]
+4. Given more than 400 planned notifications, then only the earliest 400 (by
+   `fireAt`, then key) are scheduled. [unit]
+5. Given `ReminderSync.run()` with a fake `NotificationScheduler` on a fixture
+   database, the S02-12 AC4 Harvest records fixture (Not started in 2026) and
+   now 2026-11-29 10:00, then
+   the 2026-12-17 midpoint is scheduled. After a harvest record entry dated
+   2026-11-29 is added and `run()` is called again, that notification's id is
+   cancelled and nothing else changes. A third `run()` with no changes makes no
+   scheduler calls. [unit]
+6. Given the app is running, then `ReminderSync` runs at start-up, when the app
+   resumes, and once, within 2 seconds, after any burst of writes to
+   `log_entries`, `practice_completions`, `plan_versions`, `planned_practices`,
+   `properties`, `reminders` or `local_settings` (debounced). [unit, with fake
+   async]
+7. Given the wall-clock to instant converter, which builds the local
+   `DateTime(y, m, d, h, min)` and passes `.toUtc()` to `zonedSchedule` as a
+   `TZDateTime` in UTC, then with the host time zone set to America/Chicago:
+   - 2027-03-08 08:00 gives 14:00Z;
+   - 2027-03-15 08:00 gives 13:00Z;
+   - 2027-11-01 08:00 gives 13:00Z;
+   - 2027-11-08 08:00 gives 14:00Z.
+   The test is skipped unless the host zone is Central. QA runs it with
+   `TZ=America/Chicago flutter test --plain-name "S02-15 AC7"`. [unit, run with
+   TZ=America/Chicago]
+8. Given a notification response (tap) or launch details carrying the route
+   `/schedule?propertyId=B&month=2026-12`, then the app opens the Agenda for
+   property B and December 2026 (S02-8 AC6). A chore route opens the log form
+   for that practice with today's date. [widget, with a fake scheduler]
+9. Given Home first shows an active plan and `reminders.permissionAsked` isn't
+   set, then the notification permission is requested once and the key is set.
+   Given notifications are off for the app, then the Reminders screen shows
+   "Notifications are off for Wildlife Plan Tracker. Turn them on in Android
+   Settings, under Apps." with a button "Try again" that asks again. [widget,
+   with a fake scheduler]
+10. Given a phone in airplane mode (Needs device; set times a few minutes ahead,
+    or move the phone's date):
+    - a window that opens today, with the reminder time two minutes ahead, gives
+      a notification with the S02-12 text;
+    - the monthly notification set for today, two minutes ahead, arrives, and
+      tapping it opens that month's agenda, from which an entry can be logged;
+    - after the phone restarts, pending reminders still arrive;
+    - with "Only the monthly plan notification" on, only the monthly one
+      arrives;
+    - a chore reminder arrives, and tapping it opens the log form;
+    - on Android 13 or later, the permission prompt appears once;
+    - with the phone's date at 2027-03-13, a Monday 08:00 chore arrives at 08:00
+      local on 2027-03-15. [manual, Needs device]
+11. Given `app/lib/`, when it is searched, then the reminder code uses no
+    network API and no Google service. [manual]
+
+**Notes for the developer**
+
+- Files: `core/notifications/notification_scheduler.dart` (the interface, the
+  `flutter_local_notifications` implementation and a fake for tests),
+  `reminder_sync.dart` (builds the S02-12 inputs from the database for every
+  property, using only the current user's chores, then diffs and applies), and
+  `notification_ids.dart`.
+- Use `AndroidScheduleMode.inexactAllowWhileIdle`, so no exact-alarm permission
+  is needed. A reminder may arrive a few minutes late (Q30). Use two channels:
+  "Reminders" (window, report and chore reminders) and "Monthly plan".
+- Don't call `cancelAll`, because it also clears notifications already shown.
+  Cancel only the ids that `diffNotifications` returns, after reading
+  `pendingNotificationRequests()`.
+- Scheduling wall-clock times converted to UTC instants avoids looking up the
+  phone's IANA time zone (which would need a package outside CLAUDE.md). Each
+  occurrence is scheduled on its own, never as a repeating notification, so DST
+  is handled by the local conversion of each date. If the phone's time zone
+  changes, the next start or resume reschedules.
+- Reminders cover the next 90 days and are rebuilt whenever the app is used.
+  Rescheduling in the background without opening the app (workmanager) is out
+  of scope.
+
+---
+
+## 3. Out of scope for Sprint 2
+
+| Item | Requirement IDs | When |
+| --- | --- | --- |
+| Google sign-in, Drive sync, sync status, backup export and restore | USR-3 (sign-in part), SYN-2 to SYN-6, SYN-10, SYN-11 | Later sprint; the app stays local-only |
+| Members, roles, invitations, sharing; Owner and Editor checks on edits; assigning a practice's reminders to a member | USR-4, USR-5, USR-7, LOG-9 (role part), SCH-9 | Next |
+| Maps, GPS on entries, property boundary | MAP-*, LOG-1 (GPS), LOG-2 (location), PLN-1 (boundary) | Later |
+| Photos, receipts, other documents | PHO-*, LOG-2 (photos) | Later |
+| Census survey forms, species list, harvest records | CEN-* | Later |
+| Reports, PDF and CSV export | RPT-* | Later |
+| Keyword suggestions, fillable-PDF reading, AI import | IMP-5, IMP-6, IMP-8, IMP-9 | Next / Later |
+| Version history with what changed between versions | PLN-10 | Next |
+| Importing a revised plan document as a new version; a new version keeps the earlier document | IMP-7 | Next |
+| Viewing the recorded change history of an entry (it is recorded in S02-1) | LOG-9 (display of "what") | Not scheduled (Q28) |
+| Restoring deleted entries; search and filters | LOG-10, LOG-11 | Next |
+| One-tap logging from a chore reminder that copies the last entry (a tap opens the log form) | LOG-4 | Next |
+| Practice windows and report deadline in Google Calendar | SCH-10 | Later |
+| Ecoregion and minimum acreage by county; refreshing the directory from GitHub; AI district lookup | CAD-3, CAD-4, CAD-5, CAD-6 | Next / Later |
+| Opening a district's website or phone number in another app (copied to the clipboard meanwhile) | CAD-2 (link) | When Q23 is answered |
+| Adding practices to the catalog, guidance text, ecoregion-specific defaults | Domain background, CAD-3 | Later (S02-11 lists candidates) |
+| Rescheduling reminders in the background without opening the app; exact-time alarms | SCH-8 (extension) | With workmanager (sync) |
+| Deleting a property; replacing a plan with a new import | Owner role | Later |
+| Screen-reader labels and 200% text checks; iOS notification setup | NFR-10, NFR-12 | Next / Later |
+
+## 4. Open questions
+
+Each has the assumption the developer uses until it is answered.
+
+### Carried from Sprint 1
+
+| # | Question | Assumption for Sprint 2 |
+| --- | --- | --- |
+| Q1 | Should unplanned work count toward 3-of-7? (Open in the requirements.) | Unchanged: only flagged. Retired work doesn't count either (Q24). |
+| Q2 | What is "on track", and when do "3 months left" start? | On track = Met or In progress. The warning shows from Oct 1 to Dec 31. **Changed:** the text counts the months left, including the current one: 3 in October, 2 in November, "1 month" in December (S02-7). |
+| Q3 | Do late entries count toward their year? | Unchanged: yes, with a "Late" chip. |
+| Q4 | Can an entry's date range cross Dec 31? | Unchanged: no. This also applies when editing. |
+| Q5 | Manual Done marks | Unchanged. Marks count as "work logged" for PLN-7 (Q25). |
+| Q7 | Are the catalog's units, frequencies and non-calendar windows right? | **Being checked against TPWD in S02-11.** Until it is Done, use the S01-3 table. |
+| Q8 | Who is `createdBy` without sign-in? | Unchanged: `local:<uuid>` per install. It is shown as "You" (Q29). |
+| Q9 | Are generated files committed? | Unchanged: yes, now including the drift schema dumps and migration helpers (S02-1). |
+| Q11 | Unplanned work needs a name and unit | Unchanged. |
+| Q12 | Should ecoregion be a fixed list? | Unchanged: free text until CAD-3 (Next). |
+| Q13 | What does a new entry's date default to? | Dec 31 of the selected past year, or today. **Added:** logging from the Agenda, Home's schedule sections or a notification always defaults to today. |
+| Q14 | Valid plan start years | Unchanged: 1990 to next year. |
+| Q15 | App name | Unchanged: "Wildlife Plan Tracker". |
+
+Q6 (packages for opening documents) and Q10 (no edits in Sprint 1) are
+resolved.
+
+### New in Sprint 2
+
+| # | Question | Assumption for Sprint 2 |
+| --- | --- | --- |
+| Q16 | For a window that wraps the year end (Dec–Feb), which year's status decides the midpoint and closing reminders? | A season runs on from Dec 1 to the end of February. Each reminder uses the practice's status in the year of the reminder's date, since that is the year the work would count toward. A Dec–Feb burn done in December 2026 can still get a January 2027 "not started" reminder for 2027. |
+| Q17 | When is a practice "overdue"? | When no part of its window is left in the current year and it isn't Done. Wrapping windows and year-round practices are never overdue before the year ends; the on-track warning covers them. |
+| Q18 | Do year-round practices get window reminders, and should a practice that is already Done get an "opens" reminder? | Year-round windows (any window covering all 12 months) are treated as Jan 1 – Dec 31 and get all three reminders, grouped per day so Jan 1 brings one notification. No window reminders are sent for a practice already Done that year. |
+| Q19 | Which days can the monthly notification use? | The 1st to the 28th, so it comes every month. |
+| Q20 | Is the report due date a fixed day each year, and for which year's report? | A month and day that repeats every year. Feb 29 falls back to Feb 28 in other years. Reminders don't name a report year. |
+| Q21 | SCH-7 says the due date is "suggested from the county lookup", but the Comptroller's directory has no due dates. Where do suggestions come from? | The file has an optional `suggestedReportDue`, `null` for every county. The UI shows a suggestion only when one exists. Sourcing them is CAD-5/CAD-6 (Later). |
+| Q22 | Which Comptroller page is the source, how often is it rechecked, and which address is wanted? | S02-9 builds the file from the Comptroller's appraisal district directory, records the page URL and retrieval date, and keeps the build script. It stores the mailing address. Refreshing is CAD-4 (Next). Until then, rerun the script before each release. |
+| Q23 | Opening a district's website or phone number needs `url_launcher`, which isn't in CLAUDE.md. Is it approved? | Not yet. `LinkOpener` copies the address to the clipboard with the snackbar "Website address copied". |
+| Q24 | Does work on a practice retired mid-year count toward the 3-of-7 rule? (Related to the requirements' open question on the mid-year rule.) | No. It is shown under "Retired practices" with its progress, apart from the year's targets. |
+| Q25 | What counts as "work logged" for PLN-7? | Any entry that isn't deleted (planned or unplanned) with `plan_version_id` equal to the version, or an active Done mark for one of its practice keys. |
+| Q26 | What effective dates can a new version have, and what happens to entries after a backdated date? | After the previous version's start, up to Dec 31 of next year. Entries on or after the date move to the new version (PLN-9). Their practices count if carried over, and otherwise show as retired or unplanned. |
+| Q27 | When editing an entry, can its practice be changed? | No for planned entries: delete the entry and log it again. Unplanned entries can change their activity, description and unit. |
+| Q28 | LOG-9 says "who changed what" is recorded. Where, and is a history view wanted? | A `changes` table shaped like the requirements' Change entity, written on every entry update and delete. The sync engine may reuse or replace it once the spike decides. No history view this sprint. |
+| Q29 | How is the person who logged or changed an entry shown before members exist? | "You" for this install's id and "Another user" otherwise. Names come with members (USR-4). |
+| Q30 | How far ahead are reminders scheduled, and how exact are they? | 90 days, at most 400 pending, rebuilt on start, resume and every change. Alarms are inexact, so a reminder may be a few minutes late, and no exact-alarm permission is needed. If the app isn't opened for 90 days, reminders stop until it is. |
+| Q31 | Is there one monthly notification per property, and what goes in it? | One per property. "In season" leaves out Done practices. "Chores" lists Weekly and Monthly practices in season plus custom chores. Reminder settings are per phone and apply to every property. |
+| Q32 | When is the notification permission requested? | Once, the first time Home shows an active plan. The Reminders screen shows "Try again" when notifications are off. |
+| Q33 | The data model says a Reminder belongs to a Member, and SCH-8 says each member sets their own. How before members exist? | Chores carry `owner_id` (the current user). Reminder settings live in `local_settings` on each phone. |
+| Q34 | If TPWD's guidelines give different timing for one of the 11 practices in the requirements' seasonal calendar, which wins? | The requirements' calendar, until the owner decides. S02-11 lists each difference for the owner. |
