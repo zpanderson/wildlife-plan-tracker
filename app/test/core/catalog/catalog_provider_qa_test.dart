@@ -59,23 +59,20 @@ void main() {
     expect(container.read(catalogProvider).isLoading, isFalse);
   });
 
-  test(
-    'QA S01-3 D01-1: with default settings a malformed bundled catalog errors within 2 seconds',
-    () async {
-      final container = ProviderContainer();
-      addTearDown(container.dispose);
+  test('QA S01-3 D01-1: with default settings a malformed bundled catalog errors within 2 seconds', () async {
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
 
-      // Before the fix this took about 38 s: Riverpod 3 retried the
-      // FormatException 10 times (200 ms doubling to 6.4 s) and the provider
-      // stayed in AsyncLoading meanwhile. Re-reading the same bundled asset
-      // cannot fix a parse error, so the provider should not retry.
-      await expectLater(
-        container
-            .read(catalogProvider.future)
-            .timeout(const Duration(seconds: 2)),
-        throwsA(isA<FormatException>()),
-      );
-      expect(container.read(catalogProvider).isLoading, isFalse);
-    },
-  );
+    // Before the fix this took about 38 s: Riverpod 3 retried the
+    // FormatException 10 times (200 ms doubling to 6.4 s) and the provider
+    // stayed in AsyncLoading meanwhile. Re-reading the same bundled asset
+    // cannot fix a parse error, so the provider should not retry.
+    await expectLater(
+      container
+          .read(catalogProvider.future)
+          .timeout(const Duration(seconds: 2)),
+      throwsA(isA<FormatException>()),
+    );
+    expect(container.read(catalogProvider).isLoading, isFalse);
+  });
 }

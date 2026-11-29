@@ -5,11 +5,20 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wildlife_plan_tracker/app.dart';
+import 'package:wildlife_plan_tracker/core/data/providers.dart';
 import 'package:wildlife_plan_tracker/features/home/home_screen.dart';
 import 'package:wildlife_plan_tracker/features/log/entries_screen.dart';
 
+import 'support/test_app.dart';
+
 Future<void> pumpApp(WidgetTester tester) async {
-  await tester.pumpWidget(const ProviderScope(child: WildlifePlanTrackerApp()));
+  // Home reads the database since S01-7, so tests use an in-memory one.
+  await tester.pumpWidget(
+    ProviderScope(
+      overrides: [databaseProvider.overrideWithValue(newTestDatabase())],
+      child: const WildlifePlanTrackerApp(),
+    ),
+  );
   await tester.pumpAndSettle();
 }
 
@@ -117,7 +126,13 @@ void main() {
         ],
       );
       addTearDown(router.dispose);
-      await tester.pumpWidget(MaterialApp.router(routerConfig: router));
+      // HomeScreen reads the database since S01-7: give it an in-memory one.
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [databaseProvider.overrideWithValue(newTestDatabase())],
+          child: MaterialApp.router(routerConfig: router),
+        ),
+      );
       await tester.pumpAndSettle();
 
       router.go('/home/detail');

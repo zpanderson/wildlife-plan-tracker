@@ -179,14 +179,42 @@ class PlanRepository extends StampedRepository {
     return rows.single;
   }
 
-  /// Adds a practice at the end of the version [versionId] with a new
+  /// The draft [versionId]. Throws a [StateError] when it is not a draft
+  /// or is deleted: a saved plan's practices (and so past years' targets)
+  /// never change in place; Sprint 2's edits make a new version (D01-2).
+  Future<PlanVersion> _requireDraft(String versionId) async {
+    final version = await getVersion(versionId);
+    if (version == null || version.status != PlanVersionStatus.draft) {
+      throw StateError(
+        'Version $versionId is not a draft; its practices cannot change',
+      );
+    }
+    return version;
+  }
+
+  /// The practice [practiceId], checking that it belongs to a draft (see
+  /// [_requireDraft]). Throws a [StateError] when there is no such practice.
+  Future<PlannedPractice> _requireDraftPractice(String practiceId) async {
+    final practice =
+        await (db.select(db.plannedPractices)
+              ..where((p) => p.id.equals(practiceId) & p.deletedAt.isNull()))
+            .getSingleOrNull();
+    if (practice == null) throw StateError('No practice $practiceId');
+    await _requireDraft(practice.planVersionId);
+    return practice;
+  }
+
+  /// Adds a practice at the end of the draft [versionId] with a new
   /// `practiceKey` (PLN-8), a UUID v4 that differs from the row id.
+  ///
+  /// Throws a [StateError] when [versionId] is not a draft (D01-2).
   Future<PlannedPractice> addPractice(
     String versionId,
     PracticeFields fields,
   ) async {
     final s = await stamp();
     return db.transaction(() async {
+      await _requireDraft(versionId);
       final highest = db.plannedPractices.sortOrder.max();
       final query = db.selectOnly(db.plannedPractices)
         ..addColumns([highest])
@@ -223,70 +251,84 @@ class PlanRepository extends StampedRepository {
     });
   }
 
-  /// Replaces the fields of practice [practiceId] and returns it. Its
+  /// Replaces the fields of draft practice [practiceId] and returns it. Its
   /// `practiceKey`, version and place in the plan stay the same.
   ///
-  /// Throws a [StateError] when there is no such practice.
+  /// Throws a [StateError] when there is no such practice or its version is
+  /// not a draft (D01-2).
   Future<PlannedPractice> updatePractice(
     String practiceId,
     PracticeFields fields,
   ) async {
     final s = await stamp();
-    final rows =
-        await (db.update(db.plannedPractices)
-              ..where((p) => p.id.equals(practiceId) & p.deletedAt.isNull()))
-            .writeReturning(
-              PlannedPracticesCompanion(
-                updatedAt: Value(s.at),
-                updatedBy: Value(s.by),
-                activity: Value(fields.activity),
-                catalogKey: Value(fields.catalogKey),
-                description: Value(fields.description),
-                targetAmount: Value(fields.targetAmount),
-                unit: Value(fields.unit),
-                location: Value(fields.location),
-                years: Value(fields.years),
-                windowStartMonth: Value(fields.window.startMonth),
-                windowEndMonth: Value(fields.window.endMonth),
-                frequencyKind: Value(fields.frequency.kind),
-                frequencyCount: Value(fields.frequency.count),
-              ),
-            );
-    if (rows.isEmpty) throw StateError('No practice $practiceId');
-    return rows.single;
+    return db.transaction(() async {
+      await _requireDraftPractice(practiceId);
+      final rows =
+          await (db.update(db.plannedPractices)
+                ..where((p) => p.id.equals(practiceId) & p.deletedAt.isNull()))
+              .writeReturning(
+                PlannedPracticesCompanion(
+                  updatedAt: Value(s.at),
+                  updatedBy: Value(s.by),
+                  activity: Value(fields.activity),
+                  catalogKey: Value(fields.catalogKey),
+                  description: Value(fields.description),
+                  targetAmount: Value(fields.targetAmount),
+                  unit: Value(fields.unit),
+                  location: Value(fields.location),
+                  years: Value(fields.years),
+                  windowStartMonth: Value(fields.window.startMonth),
+                  windowEndMonth: Value(fields.window.endMonth),
+                  frequencyKind: Value(fields.frequency.kind),
+                  frequencyCount: Value(fields.frequency.count),
+                ),
+              );
+      return rows.single;
+    });
   }
 
-  /// Marks practice [practiceId] deleted. The row stays, for sync.
+  /// Marks draft practice [practiceId] deleted. The row stays, for sync.
+  ///
+  /// Throws a [StateError] when there is no such practice or its version is
+  /// not a draft (D01-2).
   Future<void> deletePractice(String practiceId) async {
     final s = await stamp();
-    await (db.update(
-      db.plannedPractices,
-    )..where((p) => p.id.equals(practiceId) & p.deletedAt.isNull())).write(
-      PlannedPracticesCompanion(
-        updatedAt: Value(s.at),
-        updatedBy: Value(s.by),
-        deletedAt: Value(s.at),
-      ),
-    );
+    await db.transaction(() async {
+      await _requireDraftPractice(practiceId);
+      await (db.update(
+        db.plannedPractices,
+      )..where((p) => p.id.equals(practiceId))).write(
+        PlannedPracticesCompanion(
+          updatedAt: Value(s.at),
+          updatedBy: Value(s.by),
+          deletedAt: Value(s.at),
+        ),
+      );
+    });
   }
 
-  /// Marks every practice of version [versionId] under [activity] deleted
-  /// and returns how many there were.
+  /// Marks every practice of draft [versionId] under [activity] deleted and
+  /// returns how many there were.
+  ///
+  /// Throws a [StateError] when [versionId] is not a draft (D01-2).
   Future<int> deletePracticesUnder(String versionId, Activity activity) async {
     final s = await stamp();
-    return (db.update(db.plannedPractices)..where(
-          (p) =>
-              p.planVersionId.equals(versionId) &
-              p.activity.equalsValue(activity) &
-              p.deletedAt.isNull(),
-        ))
-        .write(
-          PlannedPracticesCompanion(
-            updatedAt: Value(s.at),
-            updatedBy: Value(s.by),
-            deletedAt: Value(s.at),
-          ),
-        );
+    return db.transaction(() async {
+      await _requireDraft(versionId);
+      return (db.update(db.plannedPractices)..where(
+            (p) =>
+                p.planVersionId.equals(versionId) &
+                p.activity.equalsValue(activity) &
+                p.deletedAt.isNull(),
+          ))
+          .write(
+            PlannedPracticesCompanion(
+              updatedAt: Value(s.at),
+              updatedBy: Value(s.by),
+              deletedAt: Value(s.at),
+            ),
+          );
+    });
   }
 
   SimpleSelectStatement<$PlannedPracticesTable, PlannedPractice> _practices(

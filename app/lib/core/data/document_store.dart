@@ -61,7 +61,13 @@ class LocalDocumentStore implements DocumentStore {
       await sink.addStream(file.openRead());
       await sink.close();
     } catch (_) {
-      await sink.close();
+      // After a failed addStream, close() throws too ("File closed"); the
+      // partial copy must still go.
+      try {
+        await sink.close();
+      } on Object {
+        // Already failed above.
+      }
       if (await target.exists()) await target.delete();
       rethrow;
     }

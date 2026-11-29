@@ -151,6 +151,118 @@ void main() {
     });
   });
 
+  group('D01-2 practice writes need a draft', () {
+    test('D01-2: practices of a saved plan cannot be added, changed or deleted in place', () async {
+      final plan = await data.activePlan(propertyId);
+      final practice = (await data.plans.getPractices(plan.id)).single;
+      data.stamps.advance(const Duration(minutes: 1));
+
+      await expectLater(
+        data.plans.addPractice(plan.id, burn()),
+        throwsStateError,
+      );
+      await expectLater(
+        data.plans.updatePractice(practice.id, burn(description: 'Changed')),
+        throwsStateError,
+      );
+      await expectLater(
+        data.plans.deletePractice(practice.id),
+        throwsStateError,
+      );
+      await expectLater(
+        data.plans.deletePracticesUnder(plan.id, practice.activity),
+        throwsStateError,
+      );
+
+      final after = (await data.plans.getPractices(plan.id)).single;
+      expect(after.description, practice.description);
+      expect(after.updatedAt, practice.updatedAt);
+      expect(after.deletedAt, isNull);
+      expect(await data.rawCount('planned_practices'), 1);
+    });
+
+    test('D01-2: practices of a discarded draft cannot be added, changed or deleted', () async {
+      final draft = await data.plans.getOrCreateDraft(propertyId);
+      final practice = await data.plans.addPractice(draft.id, burn());
+      await data.plans.discardDraft(draft.id);
+
+      await expectLater(
+        data.plans.addPractice(draft.id, spotlight()),
+        throwsStateError,
+      );
+      await expectLater(
+        data.plans.updatePractice(practice.id, burn(description: 'Changed')),
+        throwsStateError,
+      );
+      await expectLater(
+        data.plans.deletePractice(practice.id),
+        throwsStateError,
+      );
+      expect(await data.rawCount('planned_practices'), 1);
+      expect(
+        await data.rawCount(
+          'planned_practices',
+          "description = 'Prescribed burning'",
+        ),
+        1,
+      );
+    });
+
+    test('D01-2: deleting an unknown practice throws', () async {
+      await expectLater(
+        data.plans.deletePractice('no-such-practice'),
+        throwsStateError,
+      );
+    });
+  });
+
+  group('discardDraft', () {
+    test('soft-deletes the draft and its practices in one go', () async {
+      final draft = await data.plans.getOrCreateDraft(propertyId);
+      await data.plans.addPractice(draft.id, burn());
+      await data.plans.addPractice(draft.id, spotlight());
+      data.stamps.advance(const Duration(minutes: 1));
+
+      final discarded = await data.plans.discardDraft(draft.id);
+
+      expect(discarded.id, draft.id);
+      expect(await data.plans.watchDraft(propertyId).first, isNull);
+      expect(await data.plans.getVersion(draft.id), isNull);
+      expect(await data.plans.getPractices(draft.id), isEmpty);
+      expect(await data.rawCount('plan_versions', 'deleted_at IS NULL'), 0);
+      expect(await data.rawCount('planned_practices', 'deleted_at IS NULL'), 0);
+      expect(await data.rawCount('planned_practices'), 2);
+      // A new import starts a fresh draft, still version 1.
+      final next = await data.plans.getOrCreateDraft(propertyId);
+      expect(next.id, isNot(draft.id));
+      expect(next.versionNumber, 1);
+    });
+
+    test('refuses a saved plan', () async {
+      final plan = await data.activePlan(propertyId);
+      await expectLater(data.plans.discardDraft(plan.id), throwsStateError);
+      expect((await data.plans.getVersion(plan.id))!.deletedAt, isNull);
+    });
+  });
+
+  group('deletePracticesUnder', () {
+    test('deletes only that activity\'s practices in the draft', () async {
+      final draft = await data.plans.getOrCreateDraft(propertyId);
+      await data.plans.addPractice(draft.id, burn());
+      await data.plans.addPractice(draft.id, burn(description: 'Second'));
+      final census = await data.plans.addPractice(draft.id, spotlight());
+
+      final count = await data.plans.deletePracticesUnder(
+        draft.id,
+        Activity.habitatControl,
+      );
+
+      expect(count, 2);
+      final left = await data.plans.getPractices(draft.id);
+      expect(left.map((p) => p.id), [census.id]);
+    });
+  });
+
   group('updateDraft', () {
     test('saves plan fields and the step, stamping updatedAt', () async {
       final draft = await data.plans.getOrCreateDraft(propertyId);
