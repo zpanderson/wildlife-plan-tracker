@@ -1,0 +1,267 @@
+import 'package:drift/drift.dart';
+
+import '../domain/activity.dart';
+import '../domain/document_kind.dart';
+import '../domain/plan_document.dart';
+import '../domain/plan_rules.dart';
+import 'database.dart';
+import 'document_store.dart';
+import 'plan_file_picker.dart';
+import 'repositories/document_repository.dart';
+import 'repositories/plan_repository.dart';
+import 'repositories/property_repository.dart';
+import 'repositories/stamped_repository.dart';
+
+/// Thrown when a picked file is not a PDF or DOCX.
+final class UnsupportedPlanDocument implements Exception {
+  const UnsupportedPlanDocument(this.fileName);
+
+  final String fileName;
+
+  @override
+  String toString() => 'UnsupportedPlanDocument($fileName)';
+}
+
+/// What the wizard's property step saves (S01-8 step 2).
+final class PropertyStepValues {
+  const PropertyStepValues({
+    required this.startYear,
+    this.county,
+    this.appraisalDistrict,
+    this.totalAcres,
+    this.wildlifeAcres,
+    this.ecoregion,
+    this.endYear,
+    this.targetSpecies = const [],
+    this.preparer,
+  });
+
+  final String? county;
+  final String? appraisalDistrict;
+  final double? totalAcres;
+  final double? wildlifeAcres;
+  final String? ecoregion;
+  final int startYear;
+
+  /// Null for an ongoing plan.
+  final int? endYear;
+  final List<String> targetSpecies;
+  final String? preparer;
+}
+
+/// The writes of the guided import (IMP-2): each step's data and the next
+/// import step are saved together in one transaction, so a step is either
+/// fully saved or not at all.
+class PlanImportService {
+  PlanImportService({
+    required this.db,
+    required this.plans,
+    required this.properties,
+    required this.documents,
+    required this.store,
+  });
+
+  final AppDatabase db;
+  final PlanRepository plans;
+  final PropertyRepository properties;
+  final DocumentRepository documents;
+  final DocumentStore store;
+
+  /// The property's import draft, created on first use. Null when the
+  /// property doesn't exist or already has a saved plan (S01-9 AC17), in
+  /// which case no draft is created.
+  Future<PlanVersion?> openDraft(String propertyId) async {
+    final property = await properties.getById(propertyId);
+    if (property == null) return null;
+    final versions = await plans.getVersions(propertyId);
+    if (versions.any((v) => v.status == PlanVersionStatus.active)) return null;
+    return plans.getOrCreateDraft(propertyId);
+  }
+
+  /// Copies [file] into app storage and makes it the draft's source
+  /// document (S01-8 AC7). An earlier document is soft-deleted and its copy
+  /// deleted (AC10).
+  ///
+  /// Throws [UnsupportedPlanDocument] when [file] is not a PDF or DOCX;
+  /// nothing is stored then (AC9).
+  Future<Document> attachDocument(String draftId, PickedFile file) async {
+    final extension = planDocumentExtension(file.name);
+    if (extension == null) throw UnsupportedPlanDocument(file.name);
+    final draft = await _draft(draftId);
+    final documentId = newId();
+    final stored = await store.save(
+      file: file,
+      propertyId: draft.propertyId,
+      documentId: documentId,
+      extension: extension,
+    );
+    final Document attached;
+    Document? replaced;
+    try {
+      attached = await db.transaction(() async {
+        final current = await _draft(draftId);
+        final document = await documents.add(
+          id: documentId,
+          propertyId: current.propertyId,
+          kind: DocumentKind.planSource,
+          fileName: file.name,
+          localPath: stored.localPath,
+          mimeType: planDocumentMimeType(extension),
+          sizeBytes: stored.sizeBytes,
+        );
+        final previousId = current.sourceDocumentId;
+        if (previousId != null) {
+          replaced = await documents.getById(previousId);
+          await documents.softDelete(previousId);
+        }
+        await plans.updateDraft(
+          draftId,
+          PlanVersionsCompanion(sourceDocumentId: Value(document.id)),
+        );
+        return document;
+      });
+    } catch (_) {
+      await _deleteCopy(stored.localPath);
+      rethrow;
+    }
+    final old = replaced;
+    if (old != null) await _deleteCopy(old.localPath);
+    return attached;
+  }
+
+  /// Finishes step 1 (with or without a document): the saved step becomes 2.
+  Future<void> completeAttachStep(String draftId) => plans.updateDraft(
+    draftId,
+    const PlanVersionsCompanion(importStep: Value(2)),
+  );
+
+  /// Saves step 2 (S01-8 AC16): the property's location and acreage, the
+  /// plan fields, and saved step 3.
+  Future<void> savePropertyStep(String draftId, PropertyStepValues values) =>
+      db.transaction(() async {
+        final draft = await _draft(draftId);
+        final property = await properties.getById(draft.propertyId);
+        if (property == null) {
+          throw StateError('No property ${draft.propertyId}');
+        }
+        await properties.update(
+          property.id,
+          PropertyFields(
+            name: property.name,
+            county: values.county,
+            appraisalDistrict: values.appraisalDistrict,
+            totalAcres: values.totalAcres,
+            wildlifeAcres: values.wildlifeAcres,
+            ecoregion: values.ecoregion,
+            accountNumbers: property.accountNumbers,
+            owners: property.owners,
+          ),
+        );
+        await plans.updateDraft(
+          draftId,
+          PlanVersionsCompanion(
+            startYear: Value(values.startYear),
+            endYear: Value(values.endYear),
+            targetSpecies: Value(values.targetSpecies),
+            preparer: Value(values.preparer),
+            importStep: const Value(3),
+          ),
+        );
+      });
+
+  /// Saves step 3 (S01-8 AC20): the ticked [activities] in enum order and
+  /// saved step 4. Practices under activities that are no longer ticked are
+  /// deleted.
+  Future<void> saveActivitiesStep(String draftId, Set<Activity> activities) =>
+      db.transaction(() async {
+        await _draft(draftId);
+        for (final activity in Activity.values) {
+          if (!activities.contains(activity)) {
+            await plans.deletePracticesUnder(draftId, activity);
+          }
+        }
+        await plans.updateDraft(
+          draftId,
+          PlanVersionsCompanion(
+            activities: Value([
+              for (final activity in Activity.values)
+                if (activities.contains(activity)) activity,
+            ]),
+            importStep: const Value(4),
+          ),
+        );
+      });
+
+  /// Unticks [activity] at once, after the user confirmed (S01-9 AC12): its
+  /// practices are deleted and it is removed from the saved activities. The
+  /// saved step stays the same.
+  Future<void> removeActivity(String draftId, Activity activity) =>
+      db.transaction(() async {
+        final draft = await _draft(draftId);
+        await plans.deletePracticesUnder(draftId, activity);
+        await plans.updateDraft(
+          draftId,
+          PlanVersionsCompanion(
+            activities: Value([
+              for (final a in draft.activities)
+                if (a != activity) a,
+            ]),
+          ),
+        );
+      });
+
+  /// Finishes step 4: the saved step becomes 5.
+  ///
+  /// Throws a [PlanValidationException] listing ticked activities that
+  /// have no practice (S01-9 AC11); nothing changes then.
+  Future<void> completePracticesStep(String draftId) =>
+      db.transaction(() async {
+        final draft = await _draft(draftId);
+        final practices = await plans.getPractices(draftId);
+        final missing = activitiesWithoutPractices(draft.activities, [
+          for (final practice in practices) practice.activity,
+        ]);
+        if (missing.isNotEmpty) {
+          throw PlanValidationException(activitiesWithoutPractices: missing);
+        }
+        await plans.updateDraft(
+          draftId,
+          const PlanVersionsCompanion(importStep: Value(5)),
+        );
+      });
+
+  /// Saves the draft as the property's plan (S01-9 AC16; S01-6 AC11).
+  Future<PlanVersion> savePlan(String draftId) => plans.activateDraft(draftId);
+
+  /// Discards the import (S01-8 AC6): soft-deletes the draft, its practices
+  /// and its source document in one transaction, then deletes the file copy.
+  Future<void> discardDraft(String draftId) async {
+    final document = await db.transaction(() async {
+      final draft = await plans.discardDraft(draftId);
+      final documentId = draft.sourceDocumentId;
+      if (documentId == null) return null;
+      final document = await documents.getById(documentId);
+      if (document != null) await documents.softDelete(document.id);
+      return document;
+    });
+    if (document != null) await _deleteCopy(document.localPath);
+  }
+
+  Future<PlanVersion> _draft(String draftId) async {
+    final draft = await plans.getVersion(draftId);
+    if (draft == null || draft.status != PlanVersionStatus.draft) {
+      throw StateError('No draft $draftId');
+    }
+    return draft;
+  }
+
+  /// Deletes a file copy. A copy that can't be deleted only wastes space,
+  /// so it never undoes a saved change.
+  Future<void> _deleteCopy(String localPath) async {
+    try {
+      await store.delete(localPath);
+    } on Object {
+      // Left behind; the row that pointed to it is already gone or deleted.
+    }
+  }
+}

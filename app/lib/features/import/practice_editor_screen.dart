@@ -1,0 +1,400 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../core/catalog/catalog.dart';
+import '../../core/catalog/catalog_provider.dart';
+import '../../core/data/database.dart';
+import '../../core/data/providers.dart';
+import '../../core/data/repositories/plan_repository.dart';
+import '../../core/data/watch_providers.dart';
+import '../../core/domain/activity.dart';
+import '../../core/domain/formatting.dart';
+import '../../core/domain/frequency.dart';
+import '../../core/domain/number_input.dart';
+import '../../core/domain/practice_input.dart';
+import '../../core/domain/practice_unit.dart';
+import '../../core/domain/text_input.dart';
+import '../../core/domain/timing_window.dart';
+
+/// The practice editor (S01-9 AC3–AC9): a new practice under [activity]
+/// (prefilled from the catalog entry [catalogKey] when given), or the draft
+/// practice [practiceId]. Saving writes to the draft at once (IMP-2).
+class PracticeEditorScreen extends ConsumerWidget {
+  const PracticeEditorScreen({
+    super.key,
+    required this.propertyId,
+    this.practiceId,
+    this.activity,
+    this.catalogKey,
+  });
+
+  final String propertyId;
+  final String? practiceId;
+  final Activity? activity;
+  final String? catalogKey;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final title = practiceId == null ? 'Add practice' : 'Edit practice';
+    final draft = ref.watch(draftProvider(propertyId));
+    if (!draft.hasValue) {
+      return _Message(title: title, loading: !draft.hasError);
+    }
+    final version = draft.value;
+    if (version == null) {
+      return _Message(
+        title: title,
+        text: 'This plan import is no longer open.',
+      );
+    }
+
+    final id = practiceId;
+    if (id != null) {
+      final practices = ref.watch(practicesProvider(version.id));
+      if (!practices.hasValue) {
+        return _Message(title: title, loading: !practices.hasError);
+      }
+      final practice = practices.requireValue
+          .where((p) => p.id == id)
+          .firstOrNull;
+      if (practice == null) {
+        return _Message(title: title, text: 'This practice no longer exists.');
+      }
+      return _PracticeForm(
+        key: ValueKey(practice.id),
+        draftId: version.id,
+        activity: practice.activity,
+        existing: practice,
+      );
+    }
+
+    final forActivity = activity;
+    if (forActivity == null) {
+      return _Message(title: title, text: 'Choose an activity first.');
+    }
+    final key = catalogKey;
+    CatalogPractice? entry;
+    if (key != null) {
+      final catalog = ref.watch(catalogProvider);
+      if (!catalog.hasValue) {
+        return _Message(title: title, loading: !catalog.hasError);
+      }
+      entry = catalog.requireValue.byKey(key);
+    }
+    return _PracticeForm(
+      draftId: version.id,
+      activity: forActivity,
+      catalogEntry: entry,
+    );
+  }
+}
+
+class _Message extends StatelessWidget {
+  const _Message({required this.title, this.text, this.loading = false});
+
+  final String title;
+  final String? text;
+  final bool loading;
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: Text(title)),
+      body: Center(
+        child: loading
+            ? const CircularProgressIndicator()
+            : Padding(
+                padding: const EdgeInsets.all(24),
+                child: Text(
+                  text ?? "This practice couldn't be loaded.",
+                  textAlign: TextAlign.center,
+                ),
+              ),
+      ),
+    );
+  }
+}
+
+/// Labels for the "Frequency" choices.
+const _frequencyLabels = {
+  FrequencyKind.once: 'Once',
+  FrequencyKind.times: 'Set number of times',
+  FrequencyKind.weekly: 'Weekly',
+  FrequencyKind.monthly: 'Monthly',
+  FrequencyKind.ongoing: 'Ongoing',
+};
+
+class _PracticeForm extends ConsumerStatefulWidget {
+  const _PracticeForm({
+    super.key,
+    required this.draftId,
+    required this.activity,
+    this.existing,
+    this.catalogEntry,
+  });
+
+  final String draftId;
+  final Activity activity;
+  final PlannedPractice? existing;
+  final CatalogPractice? catalogEntry;
+
+  @override
+  ConsumerState<_PracticeForm> createState() => _PracticeFormState();
+}
+
+class _PracticeFormState extends ConsumerState<_PracticeForm> {
+  final _formKey = GlobalKey<FormState>();
+  late final TextEditingController _description;
+  late final TextEditingController _target;
+  late final TextEditingController _location;
+  late final TextEditingController _times;
+  PracticeUnit? _unit;
+  late int _startMonth;
+  late int _endMonth;
+  late FrequencyKind _frequency;
+  var _submitted = false;
+  var _saving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    final existing = widget.existing;
+    final entry = widget.catalogEntry;
+    final target = existing?.targetAmount;
+    _description = TextEditingController(
+      text: existing?.description ?? entry?.name,
+    );
+    _target = TextEditingController(
+      text: target == null ? '' : formatNumber(target),
+    );
+    _location = TextEditingController(text: existing?.location);
+    _unit = existing?.unit ?? entry?.defaultUnit;
+    final window = existing == null
+        ? entry?.defaultWindow ?? TimingWindow.yearRound
+        : TimingWindow(existing.windowStartMonth, existing.windowEndMonth);
+    _startMonth = window.startMonth;
+    _endMonth = window.endMonth;
+    final frequency = existing == null
+        ? entry?.defaultFrequency ?? Frequency.once
+        : Frequency.of(existing.frequencyKind, existing.frequencyCount);
+    _frequency = frequency.kind;
+    _times = TextEditingController(text: frequency.count?.toString());
+  }
+
+  @override
+  void dispose() {
+    _description.dispose();
+    _target.dispose();
+    _location.dispose();
+    _times.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    if (_saving) return;
+    setState(() => _submitted = true);
+    if (!_formKey.currentState!.validate()) return;
+    setState(() => _saving = true);
+    final existing = widget.existing;
+    final fields = PracticeFields(
+      activity: widget.activity,
+      description: _description.text.trim(),
+      unit: _unit!,
+      targetAmount: readPositiveNumber(_target.text).value,
+      location: trimToNull(_location.text),
+      catalogKey: existing == null
+          ? widget.catalogEntry?.key
+          : existing.catalogKey,
+      years: existing?.years ?? const [],
+      window: TimingWindow(_startMonth, _endMonth),
+      frequency: _frequency == FrequencyKind.times
+          ? Frequency.times(int.parse(_times.text.trim()))
+          : Frequency.of(_frequency),
+    );
+    final plans = ref.read(planRepositoryProvider);
+    final router = GoRouter.of(context);
+    try {
+      if (existing == null) {
+        await plans.addPractice(widget.draftId, fields);
+      } else {
+        await plans.updatePractice(existing.id, fields);
+      }
+      router.pop();
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  Future<void> _delete(PlannedPractice practice) async {
+    final delete = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Delete this practice?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+    if (delete != true || !mounted) return;
+    final plans = ref.read(planRepositoryProvider);
+    // Leave first, so this screen never shows the practice as missing.
+    GoRouter.of(context).pop();
+    await plans.deletePractice(practice.id);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final existing = widget.existing;
+    final unit = _unit;
+    final monthItems = [
+      for (var month = 1; month <= 12; month++)
+        DropdownMenuItem(value: month, child: Text(monthShortName(month))),
+    ];
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(existing == null ? 'Add practice' : 'Edit practice'),
+        actions: [
+          TextButton(
+            onPressed: _saving ? null : _save,
+            child: const Text('Save'),
+          ),
+        ],
+      ),
+      body: Form(
+        key: _formKey,
+        autovalidateMode: _submitted
+            ? AutovalidateMode.onUserInteraction
+            : AutovalidateMode.disabled,
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                widget.activity.label,
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+              const SizedBox(height: 16),
+              _gap(
+                TextFormField(
+                  controller: _description,
+                  decoration: _decoration('Description'),
+                  validator: (text) => practiceDescriptionError(text ?? ''),
+                  textCapitalization: TextCapitalization.sentences,
+                ),
+              ),
+              _gap(
+                TextFormField(
+                  controller: _target,
+                  decoration: _decoration('Target amount')
+                      .copyWith(suffixText: unit?.label),
+                  validator: (text) => targetAmountError(text ?? ''),
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
+                ),
+              ),
+              _gap(
+                DropdownButtonFormField<PracticeUnit>(
+                  initialValue: unit,
+                  decoration: _decoration('Unit'),
+                  items: [
+                    for (final value in PracticeUnit.values)
+                      DropdownMenuItem(value: value, child: Text(value.label)),
+                  ],
+                  validator: (value) => value == null ? 'Choose a unit' : null,
+                  onChanged: (value) => setState(() => _unit = value),
+                ),
+              ),
+              _gap(
+                TextFormField(
+                  controller: _location,
+                  decoration: _decoration('Area or location'),
+                  textCapitalization: TextCapitalization.sentences,
+                ),
+              ),
+              Row(
+                children: [
+                  Expanded(
+                    child: DropdownButtonFormField<int>(
+                      initialValue: _startMonth,
+                      decoration: _decoration('Window starts'),
+                      items: monthItems,
+                      onChanged: (value) =>
+                          setState(() => _startMonth = value ?? _startMonth),
+                    ),
+                  ),
+                  const SizedBox(width: 16),
+                  Expanded(
+                    child: DropdownButtonFormField<int>(
+                      initialValue: _endMonth,
+                      decoration: _decoration('Window ends'),
+                      items: monthItems,
+                      onChanged: (value) =>
+                          setState(() => _endMonth = value ?? _endMonth),
+                    ),
+                  ),
+                ],
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(4, 8, 4, 16),
+                child: Text(
+                  windowPreview(TimingWindow(_startMonth, _endMonth)),
+                  key: const ValueKey('window-preview'),
+                ),
+              ),
+              _gap(
+                DropdownButtonFormField<FrequencyKind>(
+                  initialValue: _frequency,
+                  decoration: _decoration('Frequency'),
+                  items: [
+                    for (final MapEntry(:key, :value)
+                        in _frequencyLabels.entries)
+                      DropdownMenuItem(value: key, child: Text(value)),
+                  ],
+                  onChanged: (value) =>
+                      setState(() => _frequency = value ?? _frequency),
+                ),
+              ),
+              if (_frequency == FrequencyKind.times)
+                _gap(
+                  TextFormField(
+                    controller: _times,
+                    decoration: _decoration('Times a year'),
+                    validator: (text) => timesAYearError(text ?? ''),
+                    keyboardType: TextInputType.number,
+                  ),
+                ),
+              if (existing != null)
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: TextButton.icon(
+                    onPressed: () => _delete(existing),
+                    style: TextButton.styleFrom(
+                      foregroundColor: Theme.of(context).colorScheme.error,
+                    ),
+                    icon: const Icon(Icons.delete_outline),
+                    label: const Text('Delete practice'),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  static InputDecoration _decoration(String label) =>
+      InputDecoration(labelText: label, border: const OutlineInputBorder());
+
+  static Widget _gap(Widget child) =>
+      Padding(padding: const EdgeInsets.only(bottom: 16), child: child);
+}

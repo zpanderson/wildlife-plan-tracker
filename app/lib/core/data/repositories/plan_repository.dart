@@ -270,6 +270,25 @@ class PlanRepository extends StampedRepository {
     );
   }
 
+  /// Marks every practice of version [versionId] under [activity] deleted
+  /// and returns how many there were.
+  Future<int> deletePracticesUnder(String versionId, Activity activity) async {
+    final s = await stamp();
+    return (db.update(db.plannedPractices)..where(
+          (p) =>
+              p.planVersionId.equals(versionId) &
+              p.activity.equalsValue(activity) &
+              p.deletedAt.isNull(),
+        ))
+        .write(
+          PlannedPracticesCompanion(
+            updatedAt: Value(s.at),
+            updatedBy: Value(s.by),
+            deletedAt: Value(s.at),
+          ),
+        );
+  }
+
   SimpleSelectStatement<$PlannedPracticesTable, PlannedPractice> _practices(
     String versionId,
   ) => db.select(db.plannedPractices)
@@ -287,6 +306,41 @@ class PlanRepository extends StampedRepository {
   /// The practices of version [versionId] in plan order.
   Future<List<PlannedPractice>> getPractices(String versionId) =>
       _practices(versionId).get();
+
+  /// Marks the draft [versionId] and its practices deleted, in one
+  /// transaction, and returns the draft as it was. Its source document is
+  /// left to the caller, which also deletes the file (see
+  /// `PlanImportService.discardDraft`).
+  ///
+  /// Throws a [StateError] when [versionId] is not a draft.
+  Future<PlanVersion> discardDraft(String versionId) async {
+    final s = await stamp();
+    return db.transaction(() async {
+      final draft = await getVersion(versionId);
+      if (draft == null || draft.status != PlanVersionStatus.draft) {
+        throw StateError('No draft $versionId');
+      }
+      final deleted = PlannedPracticesCompanion(
+        updatedAt: Value(s.at),
+        updatedBy: Value(s.by),
+        deletedAt: Value(s.at),
+      );
+      await (db.update(db.plannedPractices)..where(
+            (p) => p.planVersionId.equals(versionId) & p.deletedAt.isNull(),
+          ))
+          .write(deleted);
+      await (db.update(
+        db.planVersions,
+      )..where((v) => v.id.equals(versionId))).write(
+        PlanVersionsCompanion(
+          updatedAt: Value(s.at),
+          updatedBy: Value(s.by),
+          deletedAt: Value(s.at),
+        ),
+      );
+      return draft;
+    });
+  }
 
   /// Saves the draft [versionId] as the property's plan, in one
   /// transaction: status active, in effect from Jan 1 of its start year with

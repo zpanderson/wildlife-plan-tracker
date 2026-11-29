@@ -44,10 +44,15 @@ class DocumentRepository extends StampedRepository {
         );
   }
 
+  SimpleSelectStatement<$DocumentsTable, Document> _byId(String id) =>
+      db.select(db.documents)
+        ..where((d) => d.id.equals(id) & d.deletedAt.isNull());
+
   /// The document [id], or null when there is none or it is deleted.
-  Future<Document?> getById(String id) => (db.select(
-    db.documents,
-  )..where((d) => d.id.equals(id) & d.deletedAt.isNull())).getSingleOrNull();
+  Future<Document?> getById(String id) => _byId(id).getSingleOrNull();
+
+  /// The document [id], emitted again whenever it changes.
+  Stream<Document?> watchById(String id) => _byId(id).watchSingleOrNull();
 
   /// The property's documents, oldest first.
   Stream<List<Document>> watchForProperty(String propertyId) =>

@@ -2,22 +2,23 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'app_routes.dart';
+import 'core/domain/activity.dart';
 import 'features/home/home_screen.dart';
+import 'features/import/catalog_picker_screen.dart';
+import 'features/import/import_wizard_screen.dart';
+import 'features/import/practice_editor_screen.dart';
 import 'features/log/entries_screen.dart';
 import 'features/properties/properties_screen.dart';
+import 'features/properties/property_form_screen.dart';
+
+export 'app_routes.dart';
 
 /// App name, used as the window title (Q15: placeholder until the owner picks one).
 const appTitle = 'Wildlife Plan Tracker';
 
 /// Seed for both the light and the dark color scheme.
 const appSeedColor = Color(0xFF2E7D32);
-
-/// Locations of the three shell tabs.
-abstract final class AppRoutes {
-  static const home = '/home';
-  static const entries = '/entries';
-  static const properties = '/properties';
-}
 
 /// Material 3 theme for [brightness], built from [appSeedColor].
 ///
@@ -69,9 +70,55 @@ GoRouter buildRouter() => GoRouter(
         ),
       ],
     ),
+    // Full-screen routes outside the shell, opened with `context.push`.
+    GoRoute(
+      path: AppRoutes.newProperty,
+      builder: (_, _) => const PropertyFormScreen(),
+    ),
+    GoRoute(
+      path: '/properties/:propertyId/edit',
+      builder: (_, state) =>
+          PropertyFormScreen(propertyId: state.pathParameters['propertyId']),
+    ),
+    GoRoute(
+      path: '/properties/:propertyId/import',
+      builder: (_, state) =>
+          ImportWizardScreen(propertyId: state.pathParameters['propertyId']!),
+      routes: [
+        GoRoute(
+          path: 'catalog',
+          redirect: (_, state) => _activityParam(state) == null
+              ? AppRoutes.importPlan(state.pathParameters['propertyId']!)
+              : null,
+          builder: (_, state) => CatalogPickerScreen(
+            propertyId: state.pathParameters['propertyId']!,
+            activity: _activityParam(state)!,
+          ),
+        ),
+        GoRoute(
+          path: 'practices/new',
+          builder: (_, state) => PracticeEditorScreen(
+            propertyId: state.pathParameters['propertyId']!,
+            activity: _activityParam(state),
+            catalogKey: state.uri.queryParameters['catalogKey'],
+          ),
+        ),
+        GoRoute(
+          path: 'practices/:practiceId',
+          builder: (_, state) => PracticeEditorScreen(
+            propertyId: state.pathParameters['propertyId']!,
+            practiceId: state.pathParameters['practiceId'],
+          ),
+        ),
+      ],
+    ),
   ],
   errorBuilder: (_, _) => const NotFoundScreen(),
 );
+
+/// The `activity` query parameter, or null when it is missing or unknown.
+Activity? _activityParam(GoRouterState state) =>
+    Activity.values.asNameMap()[state.uri.queryParameters['activity']];
 
 /// The app's router. Each [ProviderScope] gets its own, so tests start fresh.
 final routerProvider = Provider<GoRouter>((ref) {

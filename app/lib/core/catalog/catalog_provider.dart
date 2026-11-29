@@ -10,10 +10,7 @@ const catalogAssetPath = 'assets/catalog/practices.json';
 ///
 /// It never retries: reading the same bundled asset again can't fix a parse
 /// error, so a broken catalog becomes an `AsyncError` at once (D01-1).
-final catalogProvider = FutureProvider<Catalog>(
-  (ref) async {
-    final json = await rootBundle.loadString(catalogAssetPath);
-    return parseCatalog(json);
-  },
-  retry: (_, _) => null,
-);
+final catalogProvider = FutureProvider<Catalog>((ref) async {
+  final json = await rootBundle.loadString(catalogAssetPath);
+  return parseCatalog(json);
+}, retry: (_, _) => null);

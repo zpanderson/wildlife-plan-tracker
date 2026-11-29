@@ -1,7 +1,12 @@
 import 'package:drift_flutter/drift_flutter.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:path_provider/path_provider.dart';
 
 import 'database.dart';
+import 'document_opener.dart';
+import 'document_store.dart';
+import 'plan_file_picker.dart';
+import 'plan_import_service.dart';
 import 'repositories/completion_repository.dart';
 import 'repositories/document_repository.dart';
 import 'repositories/local_settings_repository.dart';
@@ -77,5 +82,31 @@ final completionRepositoryProvider = Provider<CompletionRepository>(
     ref.watch(databaseProvider),
     clock: ref.watch(clockProvider),
     currentUserId: ref.watch(currentUserIdProvider),
+  ),
+);
+
+/// Copies of attached files, in the app documents folder. Widget tests
+/// override it with a fake.
+final documentStoreProvider = Provider<DocumentStore>(
+  (ref) => LocalDocumentStore(getApplicationDocumentsDirectory),
+);
+
+/// The system picker for plan documents. Widget tests override it.
+final planFilePickerProvider = Provider<PlanFilePicker>(
+  (ref) => const SystemPlanFilePicker(),
+);
+
+/// Opens documents in another app. Widget tests override it.
+final documentOpenerProvider = Provider<DocumentOpener>(
+  (ref) => const OpenFilexDocumentOpener(),
+);
+
+final planImportServiceProvider = Provider<PlanImportService>(
+  (ref) => PlanImportService(
+    db: ref.watch(databaseProvider),
+    plans: ref.watch(planRepositoryProvider),
+    properties: ref.watch(propertyRepositoryProvider),
+    documents: ref.watch(documentRepositoryProvider),
+    store: ref.watch(documentStoreProvider),
   ),
 );
