@@ -22,6 +22,7 @@ import 'package:wildlife_plan_tracker/core/data/providers.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/plan_repository.dart';
 import 'package:wildlife_plan_tracker/core/domain/activity.dart';
 import 'package:wildlife_plan_tracker/core/domain/frequency.dart';
+import 'package:wildlife_plan_tracker/core/domain/plan_rules.dart';
 import 'package:wildlife_plan_tracker/core/domain/practice_unit.dart';
 import 'package:wildlife_plan_tracker/core/domain/timing_window.dart';
 
@@ -504,15 +505,99 @@ void main() {
         await tester.pumpAndSettle();
         await tapVisible(tester, find.byTooltip('Close'));
 
-        // Resume: the saved step is still 4, with nothing ticked.
+        // Resume. Before the fix the saved step stayed 4 and Next went on
+        // to Review; now it is 3, with nothing ticked.
+        expect(find.text('Step 3 of 5'), findsOneWidget);
         await tapVisible(tester, find.text('Continue'));
         if (find.text('Step 4 of 5: Practices').evaluate().isNotEmpty) {
           await next(tester);
         }
         expect(find.text('Step 5 of 5: Review'), findsNothing);
         expect((await app.draftOf(property.id))!.importStep, lessThan(5));
+
+        // Round 4 re-check: step 3 opens, and its Next refuses (S01-8 AC19).
+        expect(find.text('Step 3 of 5: Activities'), findsOneWidget);
+        for (final activity in Activity.values) {
+          expect(
+            tester.widget<CheckboxListTile>(checkbox(activity)).value,
+            isFalse,
+            reason: activity.name,
+          );
+        }
+        await next(tester);
+        expect(
+          find.text('Tick at least one activity to continue.'),
+          findsOneWidget,
+        );
+        expect(find.text('Step 3 of 5: Activities'), findsOneWidget);
+        final saved = (await app.draftOf(property.id))!;
+        expect(saved.importStep, 3);
+        expect(saved.activities, isEmpty);
       },
     );
+
+    testWidgets(
+      'QA S01-9 D01-4: removing the only activity from Review\'s Edit also resumes at step 3, and ticking one again leads back through step 4',
+      (tester) async {
+        final (app, property, draft) = await appWithPractices(
+          activities: [Activity.census],
+        );
+        await openWizard(app, tester);
+        expect(find.text('Step 5 of 5: Review'), findsOneWidget);
+        await editSection(tester, 'activities');
+        expect(find.text('Step 3 of 5: Activities'), findsOneWidget);
+        await tapVisible(tester, checkbox(Activity.census));
+        await tester.tap(find.text('Remove'));
+        await tester.pumpAndSettle();
+        expect((await app.draftOf(property.id))!.importStep, 3);
+        await tapVisible(tester, find.byTooltip('Close'));
+
+        expect(find.text('Plan import in progress'), findsOneWidget);
+        expect(find.text('Step 3 of 5'), findsOneWidget);
+        await tapVisible(tester, find.text('Continue'));
+        expect(find.text('Step 3 of 5: Activities'), findsOneWidget);
+        expect(await app.plans.getPractices(draft.id), isEmpty);
+
+        // Tick another activity: Next goes to step 4, which asks for a
+        // practice before Review.
+        await tapVisible(tester, checkbox(Activity.habitatControl));
+        await next(tester);
+        expect(find.text('Step 4 of 5: Practices'), findsOneWidget);
+        await next(tester);
+        expect(
+          find.text(
+            'Add at least one practice under Habitat control, or go back and '
+            'untick it.',
+          ),
+          findsOneWidget,
+        );
+        expect(find.text('Step 5 of 5: Review'), findsNothing);
+        expect((await app.draftOf(property.id))!.importStep, 4);
+      },
+    );
+
+    test('QA S01-9 D01-4: removing the last activity at saved step 2 or 3 leaves the saved step as it was', () async {
+      final (app, property, draft) = await appWithPractices(
+        step: 3,
+        activities: [Activity.census],
+      );
+      await app.importService.removeActivity(draft.id, Activity.census);
+      var saved = (await app.draftOf(property.id))!;
+      expect(saved.importStep, 3);
+      expect(saved.activities, isEmpty);
+
+      await app.plans.updateDraft(
+        draft.id,
+        const PlanVersionsCompanion(
+          importStep: Value(2),
+          activities: Value([Activity.habitatControl]),
+        ),
+      );
+      await app.importService.removeActivity(draft.id, Activity.habitatControl);
+      saved = (await app.draftOf(property.id))!;
+      expect(saved.importStep, 2);
+      expect(saved.activities, isEmpty);
+    });
   });
 
   group('review and save', () {
@@ -542,8 +627,20 @@ void main() {
         // S01-10's dashboard replaced the interim "Wildlife management plan"
         // card that this test first checked for.
         expect(find.textContaining('Activities met in'), findsOneWidget);
+        // QA round 4: the interim card also showed "Version 1 · 2026
+        // onward"; check the saved version and the year directly, and that
+        // Home repeats the 3-activity caution (S01-10 AC4).
+        expect(find.text('Activities met in 2026'), findsOneWidget);
+        expect(
+          find.textContaining('This plan covers 3 of the 7'),
+          findsOneWidget,
+        );
         final saved = (await app.plans.getVersions(property.id)).single;
         expect(saved.activities, hasLength(3));
+        expect(saved.versionNumber, 1);
+        expect(saved.status, PlanVersionStatus.active);
+        expect(saved.startYear, 2026);
+        expect(saved.endYear, isNull);
       },
     );
 
@@ -570,6 +667,10 @@ void main() {
         // Home now shows S01-10's dashboard for the saved plan (it replaced
         // the interim "Version 1 · 2026" card).
         expect(find.textContaining('Activities met in'), findsOneWidget);
+        // QA round 4: the one-year plan is in effect for 2026 on Home.
+        expect(find.text('Activities met in 2026'), findsOneWidget);
+        expect(saved.versionNumber, 1);
+        expect(saved.endYear, 2026);
       },
     );
 
@@ -642,6 +743,9 @@ void main() {
         await app.pump(tester);
         // Home shows S01-10's dashboard for the saved plan.
         expect(find.textContaining('Activities met in'), findsOneWidget);
+        expect(find.text('Activities met in 2026'), findsOneWidget);
+        expect(find.text('No plan yet'), findsNothing);
+        expect(find.text('Continue'), findsNothing);
 
         final router = GoRouter.of(tester.element(find.byType(NavigationBar)));
         for (final location in [

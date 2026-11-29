@@ -313,32 +313,26 @@ void main() {
     });
   });
 
-  test(
-    'QA S01-6 D01-2: practices of a saved version cannot be added, changed '
-    'or deleted in place',
-    () async {
-      final active = await data.activePlan(propertyId);
-      final practice = (await data.plans.getPractices(active.id)).single;
-      final before = await snapshot();
-      data.stamps.advance(const Duration(minutes: 1));
-      await expectLater(
-        data.plans.addPractice(active.id, fieldsFor(Activity.census)),
-        throwsStateError,
-      );
-      await expectLater(
-        data.plans.updatePractice(
-          practice.id,
-          fieldsFor(Activity.habitatControl, target: 999),
-        ),
-        throwsStateError,
-      );
-      await expectLater(
-        data.plans.deletePractice(practice.id),
-        throwsStateError,
-      );
-      expect(await snapshot(), before);
-    },
-  );
+  test('QA S01-6 D01-2: practices of a saved version cannot be added, changed '
+      'or deleted in place', () async {
+    final active = await data.activePlan(propertyId);
+    final practice = (await data.plans.getPractices(active.id)).single;
+    final before = await snapshot();
+    data.stamps.advance(const Duration(minutes: 1));
+    await expectLater(
+      data.plans.addPractice(active.id, fieldsFor(Activity.census)),
+      throwsStateError,
+    );
+    await expectLater(
+      data.plans.updatePractice(
+        practice.id,
+        fieldsFor(Activity.habitatControl, target: 999),
+      ),
+      throwsStateError,
+    );
+    await expectLater(data.plans.deletePractice(practice.id), throwsStateError);
+    expect(await snapshot(), before);
+  });
 
   group('versions and entries (PLN-8, PLN-9)', () {
     test(

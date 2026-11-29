@@ -1,6 +1,6 @@
 # Sprint 01 QA report
 
-Three QA rounds, all on 2026-11-29, each in its own git worktree, with
+Four QA rounds, all on 2026-11-29, each in its own git worktree, with
 Flutter 3.50.1 (`/opt/flutter`) and no Android SDK:
 
 - Round 1, S01-1 to S01-3: commit `2256443` ("S01-1 to S01-3: scaffold, CI,
@@ -13,6 +13,12 @@ Flutter 3.50.1 (`/opt/flutter`) and no Android SDK:
   contains the developer's `b01dcd1` ("S01-7 to S01-9: properties and guided
   import; D01-1, D01-2 and CI fixes"), its WIP checkpoints, and the merge of
   round 2's QA.
+- Round 4, S01-10 and S01-11, the D01-3 and D01-4 re-checks, the CI release
+  job and the merge's test changes: commit `e4999d6` ("Merge QA for S01-7 to
+  S01-9") on `sprint-01`. It contains the developer's `ca62892` ("S01-10 and
+  S01-11: Home dashboard and logging; D01-3, D01-4, CI release job"), its WIP
+  checkpoints `8ec8c74` and `a651565`, and the merge of round 3's QA. This is
+  the last round of Sprint 1; the Sprint 1 summary is at the end.
 
 | Story | Criteria | PASS | FAIL | Needs device / GitHub | Status |
 | --- | --- | --- | --- | --- | --- |
@@ -22,12 +28,13 @@ Flutter 3.50.1 (`/opt/flutter`) and no Android SDK:
 | S01-4 Plan years, entry rules and practice status (domain) | 16 | 16 | 0 | 0 | Done |
 | S01-5 3-of-7 evaluation and plan coverage warning (domain) | 11 | 11 | 0 | 0 | Done |
 | S01-6 Local database and repositories | 14 | 14 | 0 | 0 | Done (D01-2 fixed, verified in round 3) |
-| S01-7 Properties: create, list, edit and switch | 10 | 10 | 0 | 0 | Done (D01-3 open, minor, non-blocking) |
+| S01-7 Properties: create, list, edit and switch | 10 | 10 | 0 | 0 | Done (D01-3 fixed, verified in round 4) |
 | S01-8 Guided import, part 1 | 20 | 18 | 0 | 2 Needs device (AC4, AC13) | Done |
-| S01-9 Guided import, part 2 | 17 | 17 | 0 | 0 | Done (D01-4 open, minor, non-blocking) |
-| CI changes of round 3 (not a story) | 3 checks | 2 | 0 | 1 Needs GitHub (tag release) | Reviewed |
-
-S01-10 and S01-11 are `Todo` and were not verified.
+| S01-9 Guided import, part 2 | 17 | 17 | 0 | 0 | Done (D01-4 fixed, verified in round 4) |
+| S01-10 Home dashboard: 3-of-7, warnings and practice progress | 12 | 12 | 0 | 0 | Done |
+| S01-11 Log work: quick add and the year's entry list | 15 | 14 | 0 | 1 Needs device (AC15) | Done (D01-5 open, minor, non-blocking) |
+| CI changes of round 3 (not a story) | 3 checks | 2 | 0 | 1 Needs GitHub (tag release) | Reviewed; superseded by round 4 |
+| CI changes of round 4 (not a story) | 4 checks | 3 | 0 | 1 Needs GitHub (first tag run) | Reviewed |
 
 ## Results of analyze and test
 
@@ -125,6 +132,45 @@ they read the database with plain queries (`getAll`, `getById`, `getDraft`,
 `getPractices`, `select(...).get()`) and never take `.first` of a watch
 stream the app is watching. Data is changed while the app is open only
 through drift's own `update` API, so the app's streams see it.
+
+### Round 4 (S01-10 and S01-11, D01-3 and D01-4 re-checks, CI, merge)
+
+Run from `app/` after `git reset --hard e4999d6`, `flutter pub get` and
+`dart run build_runner build --delete-conflicting-outputs`:
+
+| Check | Before QA (at `e4999d6`) | After QA (with QA tests) |
+| --- | --- | --- |
+| `git status --porcelain` after codegen (CI's check) | empty: `database.g.dart` is unchanged and no file is untracked | only QA's test files, this report and the sprint file |
+| `flutter analyze` | No issues found! | No issues found! |
+| `flutter test` | 610 passed, 0 skipped | 668 passed, 2 skipped, 0 failed |
+| `TZ=America/Chicago flutter test` (Texas time; CI and this host run in UTC) | not run | 668 passed, 2 skipped, 0 failed |
+
+The D01-3 and D01-4 tests, which the merge un-skipped, run and pass. No
+`skip:` is left in `app/test/` except the two new D01-5 tests. Run them with
+`flutter test --run-skipped --plain-name D01-5 test/features/end_to_end_qa_test.dart`.
+Both fail today with `Expected: false`, `Actual: <true>`: the snackbar's
+rectangle overlaps the button's.
+
+Time zone: the S01-10 and S01-11 test files (developer's and QA's; 130
+tests when I first ran them on their own), and then the whole final suite,
+also pass with `TZ=America/Chicago`. In that time zone a
+UTC clock of 2026-01-01 03:00 is still Dec 31, 2025, so "today", the default
+year, the default date and the late flag all have to use local dates. They
+do.
+
+QA added 60 tests (58 run, 2 skipped): 58 in five new files and 2 in
+`practices_review_qa_test.dart`. No production code was changed. I also
+ran one throwaway probe and deleted it: where the "Plan saved as version 1"
+snackbar sits relative to "Log work" on 360 and 320 dp screens (results
+under D01-5).
+
+- `app/test/core/domain/dashboard_qa_test.dart`: 9 unit tests (S01-10)
+- `app/test/features/home/dashboard_qa_test.dart`: 13 widget tests (S01-10)
+- `app/test/core/domain/entry_validation_qa_test.dart`: 19 unit tests (S01-11, and one D01-3 probe)
+- `app/test/features/log/log_work_qa_test.dart`: 14 widget tests (S01-11)
+- `app/test/features/end_to_end_qa_test.dart`: 1 widget test (S01-11 AC15, simulated) and 2 skipped tests for D01-5
+- `app/test/features/import/practices_review_qa_test.dart`: 1 widget test and 1 unit test added for the D01-4 re-check; the round 3 D01-4 test extended; the three tests the merge changed tightened (see "Round 3 tests changed in the merge")
+- `app/test/core/data/plan_repository_qa_test.dart` and `app/test/core/domain/number_input_qa_test.dart`: `dart format` only (line wrapping left by the un-skips)
 
 ## S01-1 Project scaffold, theme, router shell and CI
 
@@ -348,6 +394,66 @@ with an account row, steps 1 to 5 and the practice editor meet
 `androidTapTargetGuideline`, `labeledTapTargetGuideline` and
 `textContrastGuideline` in both themes. PASS.
 
+## S01-10 Home dashboard: 3-of-7, warnings and practice progress
+
+Developer tests are in `app/test/features/home/dashboard_test.dart`,
+`app/test/core/domain/dashboard_test.dart` and
+`app/test/core/data/log_work_data_test.dart`. QA tests are in
+`app/test/features/home/dashboard_qa_test.dart` and
+`app/test/core/domain/dashboard_qa_test.dart`. Every criterion is
+`[widget]`; I read each developer test against its criterion before adding
+probes.
+
+| AC | Evidence | Result |
+| --- | --- | --- |
+| 1 | `S01-10 AC1: the year button lists the selectable years, redraws Home, is shared with Entries and resets on restart` (tooltip "Year", "2026" by default, menu `[2026, 2025, 2024]`, 2025 redraws Home, Entries shows 2025, a new `ProviderScope` on the same database shows 2026 again), `S01-10 AC1: without a saved plan there is no year button` and the unit test `S01-10 AC1: the oldest start year feeds the year selector`. I read `year_providers.dart`: `selectedYearProvider` is an in-memory `Notifier` built from the clock's local year, so a restart resets it, and the menu is `selectableYears(oldestStartYear, today)`. QA: `QA S01-10 AC1 AC10: a 2024–2025 plan viewed from 2026 offers 2026 to 2024; 2026 has no plan, earlier years have the dashboard`, `QA S01-10 AC1 AC10: a plan that starts next year offers only this year, with no plan in effect; Log work offers only unplanned work` (menu `[2026]`), `QA S01-10 AC1: a year chosen on Entries shows on Home; a property whose selector lacks it shows its current year and keeps the choice for switching back` and `QA S01-10 AC1: switching away and back without choosing keeps the earlier year`, plus the unit tests for the same three plans. | PASS |
+| 2 | `S01-10 AC2: the 3-of-7 card counts activities and shows each state in enum order` uses exactly the AC's data: "Activities met in 2026", "2 of 7", "Not met yet, 1 more needed", and each of the 7 rows' texts in enum order, top to bottom. Also the unit test `S01-10 AC2: two Met, one In progress, one Not started and three not in the plan`. | PASS |
+| 3 | `S01-10 AC3: a past year is "Minimum not met"; 3 met is "Minimum met"` (2025, then a Mark done makes 3 in 2025 and in 2026) and the unit test `S01-10 AC3: the same data in a past year is "Minimum not met"`. QA: `QA S01-10 AC3 AC5: exactly 3 met on Oct 1 shows "3 of 7", "Minimum met" and no on-track warning` and the unit test `QA S01-10 AC3 AC5: exactly 3 met in the current year is "Minimum met" and never warns, even from Oct 1` (Oct 1, Nov 28, Dec 31). | PASS |
+| 4 | The three `S01-10 AC4` tests: 3 activities give the caution text and `Icons.warning_amber`, 2 give the error text and `Icons.error_outline`, each with its bottom above the card's top; 4 give no banner and neither icon. QA: `QA S01-10 AC4: the coverage banner counts the practices of the shown year` (a 4-activity plan whose census practice is limited to 2025: caution in 2026, none in 2025) and the unit test `QA S01-10 AC4: the coverage set is the activities of the practices that apply in the shown year`. | PASS |
+| 5 | `S01-10 AC5: on 2026-10-01 it shows under the 3-of-7 card, and never for 2025` (exact AC7 text, top below the card's bottom) and `S01-10 AC5: on 2026-09-30 it does not show`. QA: `QA S01-10 AC3 AC5: …` (Undo from 3 met to 2 brings the warning), `QA S01-10 AC5 AC9: only unplanned work, under three activities, leaves "0 of 7" and every state as it was; on Oct 1 the warning counts 0`. | PASS |
+| 6 | `S01-10 AC6: planned practices that apply in the year, by activity in enum order, in plan order, with window and status` (practices added out of enum order; a practice limited to 2027 is left out with its activity; groups top to bottom in enum order; plan order inside Habitat control; "Year-round", "Dec–Mar"; "Not started", "In progress", "Done") and the two unit tests. The status chip is `StatusPill`, a rounded label rather than Material's `Chip` widget (read `status_pill.dart`); the criterion's texts are what the tests check. QA: `QA S01-10 AC6: 200-character descriptions, long locations, big numbers and a 100-character name fit a 320 dp screen`. | PASS |
+| 7 | `S01-10 AC7: a target practice shows a progress bar and "40 of 60 acres", full at 75` (`LinearProgressIndicator.value` is 40/60, then 1.0 with "75 of 60 acres") and the unit tests on `progressBarValue` (also a 60.004 target and a negative total). QA: `QA S01-10 AC7: 600 of 60 fills the bar; 0.25 of 0.5 fills half; 12.5 + 0.25 of 12.75 is Done` and the unit tests `QA S01-10 AC7: far over the target the bar is full and the label shows the real total` and `QA S01-10 AC7: targets and amounts with decimals` (0.1 + 0.2 of 0.3 is Done; 59.99 of 60 is not; "1,000 of 1,250.5 acres"). | PASS |
+| 8 | `S01-10 AC8: a no-target practice shows its entry count and Mark done, for the selected year only, and Undo restores it` (no bar; "No entries", "1 entry", "2 entries"; Mark done gives "Done", "Undo" and census "Met"; one mark stored for 2026; 2025 is unchanged; Undo gives "In progress" back) and the unit test `S01-10 AC8: a done mark counts only in its own year`. QA: `QA S01-10 AC8: marks in 2025 and 2026 are separate; Undo in 2026 leaves 2025 Done, and both survive a restart` (Undo with no entries goes back to "Not started" and "No entries"; marking again adds a row; three rows, two active), `QA S01-10 AC8 (Q5): a target practice has no Mark done, even with a stored mark` and the unit test `QA S01-10 AC8: done marks count only in their own year, and an undone mark counts in none`. | PASS |
+| 9 | `S01-10 AC9: unplanned work shows per activity with a chip and never changes the 3-of-7 card` (no section without unplanned work; the AC's text; rows in enum order with "1 entry" / "2 entries" and "Unplanned"; "0 of 7"; census and water stay "Not in plan") and the unit test. QA: `QA S01-10 AC5 AC9: …` (unplanned work under a planned activity leaves it "Not started" and its practice at "0 of 60 acres") and the unit test `QA S01-10 AC9: unplanned-only work leaves 0 met and every state unchanged, and from Oct 1 the warning counts 0 on track` (also a key that is no practice of the year). | PASS |
+| 10 | `S01-10 AC10: a 2020–2024 plan viewed in 2026 shows "No plan in effect for 2026."` (no card, no "Activities met", no practices; 2024 shows the dashboard) and the unit tests for 2020–2024 and for a plan starting next year. The developer's mutation check (dropping the `appliesInYear` check fails both AC10 tests) matches my reading of `PropertyPlans.forYear`. QA: the two `QA S01-10 AC1 AC10` widget tests (also no coverage banner, no warning and no unplanned section while "Log work" stays) and `QA S01-10 AC10: a one-year plan (2024) leaves 2025 and 2026 without a plan, and the dashboard says so`. | PASS |
+| 11 | `S01-10 AC11: an entry added through the repository updates the row without navigation` ("0 of 60 acres" / "Not started", then "40 of 60 acres" / "In progress" after a repository write and `pumpAndSettle`). The QA Mark done, Undo and form tests rely on the same live update. | PASS |
+| 12 | `S01-10 AC12: Home with a plan meets the tap target and text contrast guidelines (light theme)` and `(dark theme)`: caution banner, on-track warning, unplanned section, "Mark done", "Undo" and two progress bars, with `androidTapTargetGuideline` and `textContrastGuideline`. QA: `QA S01-10 AC12: at 320 dp, Home with long text and the open year menu meet the tap-target and contrast guidelines (light)` and `(dark)`, which add `labeledTapTargetGuideline` and check again with the year menu open. | PASS |
+
+## S01-11 Log work: quick add and the year's entry list
+
+Developer tests are in `app/test/features/log/log_work_test.dart`,
+`app/test/core/domain/entry_validation_test.dart`, `entry_list_test.dart`,
+`number_limits_test.dart` and `app/test/core/data/log_work_data_test.dart`.
+QA tests are in `app/test/features/log/log_work_qa_test.dart`,
+`app/test/core/domain/entry_validation_qa_test.dart` and
+`app/test/features/end_to_end_qa_test.dart`.
+
+| AC | Evidence | Result |
+| --- | --- | --- |
+| 1 | `S01-11 AC1: Home and Entries show "Log work" with a saved plan` and `S01-11 AC1: without a saved plan there is no "Log work"` (a draft only). QA: `QA S01-11 AC1: with no property, neither Home nor Entries offers Log work` and `QA S01-10 AC1 AC10: a plan that starts next year …` (a saved plan with no plan in effect still shows it, and the picker offers only unplanned work). | PASS |
+| 2 | `S01-11 AC2: "Pick a practice" lists Recent (5, newest logged first), then each activity, then Unplanned work` (6 practices logged, older work dates saved later; Recent has 5 by `createdAt`; Brush is in Recent and in Habitat control; sections in enum order and plan order; the "Unplanned work" row and subtitle last), `S01-11 AC2: with no entries there is no Recent section`, the data test `S01-11 AC2: recent practice keys are ordered by their newest entry's createdAt` (unplanned, deleted and other properties' entries left out; the stream re-emits) and the unit tests. QA: `QA S01-11 AC2: Recent follows saves made through the form, newest save first, and offers a practice only in years it applies in` and the unit tests `QA S01-11 AC2: Recent keeps the newest-first order, skips keys not in the year's plan and repeats, and stops at 5` and `QA S01-11 AC2: a practice limited to another year is not offered in Recent for this year`. | PASS |
+| 3 | `S01-11 AC3: the form for a planned practice has its header and fields, with the unit fixed` (header description and activity; Date and the "Date range" switch; Amount with suffix "acres" and no unit dropdown; Hours worked; Cost with prefix "$"; Performed by; Notes; Save). QA: `QA S01-11 AC3: Back from the form returns to the picker and Back from the picker to Home; nothing is saved and no snackbar shows`, `QA S01-11 AC3 AC11: deep links to the form with an unknown practice key or activity show a message, have no Save, and store nothing` and `QA S01-11 AC2 AC3 AC11: the picker, the form header and the unplanned form fit 320 dp with long text`. | PASS |
+| 4 | `S01-11 AC4: the date defaults to today, or Dec 31 of a past year; the picker runs from Jan 1 of the oldest year to today` (`firstDate` 2024-01-01, `lastDate` 2026-11-28, for 2026 and 2025). QA: `QA S01-11 AC7 AC14: on 2026-01-05, …` (2025 defaults to Dec 31, 2025) and `QA S01-11 AC12 AC14: around local midnight on Jan 1, …` (at 23:59:30 on Dec 31 the default is that day; 30 seconds after midnight, with 2025 chosen, it is Dec 31, 2025). | PASS |
+| 5 | `S01-11 AC5: Log work, Brush management, 12.5, Save stores the entry and Home shows "Entry saved" and "12.5 of 60 acres"` does exactly the AC's taps on 2026-03-14 and checks every stored field (key, `habitatControl`, start and end 2026-03-14, 12.5, `acres`, the active version's id), the snackbar and the row. QA: `QA S01-11 AC5: tapping Save twice stores one entry`. | PASS |
+| 6 | `S01-11 AC6: a no-target practice saved with no amount shows "1 entry" and "In progress"` (three steps; no amount, unit `each`, today's date). | PASS |
+| 7 | Unit: the four `S01-11 AC7` tests in `entry_validation_test.dart`, and QA's `QA S01-11 AC7: today is allowed; tomorrow and Dec 31 of this year are in the future`, `QA S01-11 AC7: on Jan 1 a range from Dec 31 to Jan 1 crosses the year end; Dec 30 to Dec 31 does not`, `QA S01-11 AC7: an end before the start in the year before gives the end-before-start message, not the one-year message`, `QA S01-11 AC7: a future end is reported before the range rule, and a future start on its own field` and `QA S01-11 AC7: a single day ignores any end date left from a range that was switched off`. Widget: `S01-11 AC7: a date range shows start and end; bad ranges and future dates show their messages and nothing is saved` and `S01-11 AC7: a single date after today shows "Date can't be in the future"`. QA: `QA S01-11 AC7 AC14: on 2026-01-05, Dec 30, 2025 to Jan 2, 2026 is refused; Dec 30–31, 2025 is saved as a late 2025 range`. The future-date message can only be reached by moving the clock back, since the picker stops at today; I read `entry_form_screen.dart` and the dates come only from the picker. | PASS |
+| 8 | Unit: the `S01-11 AC8` tests in `entry_validation_test.dart` and the five `D01-3` tests in `number_limits_test.dart`; QA: `QA S01-11 AC8: amounts from 0.01 to the maximum are saved; over it gets the maximum message`, `… hours from 0.01 to 10,000; …`, `… every cost from 0.00 to 99.99 is stored as exact cents` (all 10,000 values), `… cost in cents at the edges` (0, -0, 0.01, 1.15, 125050, 999999999, 1000000000; 10,000,000.01, 1.005, -0.01 and "$5" refused), `… every field error shows at once` and `QA S01-11 AC8: "Performed by" of 100 characters is saved; 101 is refused`. Widget: `S01-11 AC8: amount, hours, cost and performed-by messages; commas are ignored and cost is saved in cents` (every message in the AC; "1,250" saved as 1250 and "1,250.5" as 125050); QA: `QA S01-11 AC8: amounts, hours and cost over their maximum show the maximum; at the maximum they save, and cost is whole cents` and `QA S01-11 AC8: a cost of 0 is saved as 0 cents, and an empty cost as none`. Every field except Date is optional: `S01-11 AC8: every field except the date is optional` and AC6. | PASS |
+| 9 | Unit: `S01-11 AC9: a date in a year the practice doesn't apply in is refused` and `S01-11 AC9: unplanned work is never checked against the plan`; QA: `QA S01-11 AC9: the check uses the year of the start date, also for a range` and `QA S01-11 AC9: a future date reports the future first`. Widget: `S01-11 AC9: a date in a year the practice isn't in the plan for is refused`. | PASS |
+| 10 | `S01-11 AC10: an entry records the version in effect on its start date, or none` (v1 to 2026-06-30 and v2 from 2026-07-01, set in SQL as Sprint 2's edit will; 2024-01-01 and 2026-06-30 record v1, 2026-07-01 v2, 2023-12-31 none) and `S01-11 AC10: with no saved plan an entry has no version`. The AC5 widget test checks the form saves the active version's id. I read `LogEntryRepository.add`: it sets `plan_version_id` from `versionInEffectOn(startDate)`. | PASS |
+| 11 | `S01-11 AC11: unplanned work picks an activity, needs a description and a unit with an amount, and saves with no practice` (the 7 activities; Activity prefilled and changed; "Describe the work"; "Choose a unit"; the stored entry) and the three unit tests. QA: `QA S01-11 AC11 AC12: unplanned work with an amount lists "12 head" and Unplanned; a unit with no amount is kept (developer decision)`, `QA S01-11 AC11: "What was done" of 200 characters (after trimming) is saved; 201 is refused (developer assumption)` and the deep-link test under AC3. | PASS |
+| 12 | `S01-11 AC12: Entries lists the year's entries newest first with date, practice, activity, amount and chips` (a range "Apr 1, 2026 – Apr 3, 2026", "1,250 acres", "12.5 acres", an unplanned entry with its "What was done" and the chip, a 2025 entry left out, then shown with "Late"), the four unit tests in `entry_list_test.dart` and the data mapping test. QA: `QA S01-11 AC12: 200-character titles, 10,000,000-unit amounts, ranges and both chips fit an entry row at 320 dp`, `QA S01-11 AC12 AC14: around local midnight on Jan 1, …` (two entries on the same date: the later save is listed first), `QA S01-11 AC11 AC12: …` and `QA S01-10 AC1 AC10: a 2024–2025 plan …` (a 2026 entry for a practice outside 2026's plan has the practice's name and "Unplanned"). Rows are not tappable: `_EntryTile` is a `Padding` with no gesture (read). | PASS |
+| 13 | `S01-11 AC13: a year with no entries shows "No work logged in <year> yet."` (2026 and 2025). Also `S01-10 AC1: …` and `QA S01-11 AC12 AC14: …` (2026 just after midnight). | PASS |
+| 14 | `S01-11 AC14: on 2026-01-05 an entry dated Dec 31, 2025 is late and counts toward 2025; one dated 2026-01-02 is not late` (on Entries, through the form) and the unit test. QA: `QA S01-11 AC12 AC14: around local midnight on Jan 1, an entry saved at 23:59 on Dec 31 is not late and one saved at 00:00 on Jan 1 is, listed newest saved first` (the clock is a local time, so it holds in any time zone; Home counts both toward 2025), `QA S01-11 AC7 AC14: …` (a late range), `QA S01-11 AC14: a Dec 31 entry saved one second before local midnight is not late; one second after, it is` and `QA S01-11 AC14: an entry with no createdAt is never flagged late`. | PASS |
+| 15 | Needs device: a fresh install, airplane mode, a real PDF opened in another app, and a force-stop. The developer's script is copied under "Owner's device checklist for v0.1.0". Supporting evidence: `QA S01-11 AC15 (simulated): the owner's device script, steps 1 to 15, works in a widget test and its state survives a restart` follows the script step by step (property form, wizard with the fake picker and opener, four catalog practices, Save plan, two entries through "Log work", Mark done) and checks every text the script names, on Home and Entries, before and after a new app on the same database. The script's texts all match the app. One snag for step 9 is D01-5. I read `app/lib/` for network use: none (see "Review of the diff", round 4). | Needs device |
+
+Extra probe (NFR-5, not a criterion): `QA S01-11 NFR-5: Entries with both
+chips, the picker and both forms meet the tap-target and contrast
+guidelines (light)` and `(dark)`. Entries for 2025 with "Late" and
+"Unplanned" chips, the picker with Recent, the planned form with "Date
+range" on, the unplanned activity list, and the unplanned form showing
+"Describe the work" meet `androidTapTargetGuideline`,
+`labeledTapTargetGuideline` and `textContrastGuideline` in both themes. PASS.
+
 ## CI changes (round 3, `.github/workflows/ci.yml`)
 
 | Check | Evidence | Result |
@@ -355,6 +461,46 @@ with an account row, steps 1 to 5 and the practice editor meet
 | Release on `v*` tags | Read the file, and parsed it with PyYAML to confirm the triggers and steps. `on.push` has `branches: ['**']` and `tags: ['v*']`; with both filters, GitHub runs on matching branch pushes and on matching tag pushes. After the debug APK is built and uploaded, two steps run only when `startsWith(github.ref, 'refs/tags/v')`: a `cp` to `wildlife-plan-tracker-${GITHUB_REF_NAME}-debug.apk` (the tag comes in as an environment variable, quoted, so a tag name can't inject shell code; the `cp` runs in `app/`, so its relative path is right), and `softprops/action-gh-release@v2` with `tag_name: ${{ github.ref_name }}`, the workspace-relative `app/build/...` path and `fail_on_unmatched_files: true`. The job has `permissions: contents: write`. That a tag really creates a Release with the APK can only be seen on GitHub; the main session checks it when Sprint 1 is tagged. Review notes are in observation 21. | Needs GitHub |
 | Generated code check: `git status --porcelain` | Read the step: it fails, and prints the porcelain output, when `git status --porcelain` is not empty. `git status` covers the whole working tree whatever the working directory, so running it in `app/` is fine. I ran the same script locally: exit 0 on the clean tree after codegen; exit 1 with `?? app/lib/qa_probe.g.dart` for an untracked file; exit 1 with ` M app/lib/core/data/database.g.dart` for a stale tracked file (both probes were removed). `git status --porcelain --ignored` shows that everything `flutter pub get` and build_runner write outside tracked files (`.dart_tool/`, `.flutter-plugins-dependencies`, `android/local.properties`, `GeneratedPluginRegistrant.*`, `ios/Flutter/…`, `build/`) is ignored. This closes round 1's observations 3 and 14. | PASS |
 | Branch pushes and PRs unchanged | Read: every earlier step and its order are unchanged (pub get, build_runner, the check, analyze, test, `build apk --debug`, upload `app-debug-apk`), and the two release steps are skipped off tags. This closes round 1's observation 2. | PASS |
+
+## CI changes (round 4, `.github/workflows/ci.yml`)
+
+Reviewed by reading the file and `git diff ec9f335 ca62892 -- .github/workflows/ci.yml`.
+It closes both notes of round 3's observation 21.
+
+| Check | Evidence | Result |
+| --- | --- | --- |
+| Only the release job can write | The workflow sets `permissions: contents: read` at the top, and `build` sets `contents: read` too. The new `release` job is the only place with `contents: write`. It has no checkout and runs no repository code, pub package or build script: its steps are `actions/download-artifact@v4`, one `mv` and the release action. So the write token never meets code from the repository or from pub. | PASS |
+| Runs only for a tag, and only after a green build | `release` has `if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')` and `needs: build`. Branch pushes and pull requests skip it, and a tag whose analyze, test or build fails publishes nothing. `on.push` still has `branches: ['**']` and `tags: ['v*']`, so a tag push runs `build` and then `release`. | PASS |
+| Release steps and the pinned action | `download-artifact@v4` with `name: app-debug-apk` and `path: apk` extracts the artifact's files into `apk/`. The upload was a single file, so the artifact holds `app-debug.apk` at its root, and `apk/app-debug.apk` is the right path for the `mv`. The tag reaches the shell only as `"apk/wildlife-plan-tracker-${GITHUB_REF_NAME}-debug.apk"` (an environment variable, quoted), so a tag name can't inject shell code. `${{ github.ref_name }}` is used only in `with:` inputs (`tag_name`, `files`). `fail_on_unmatched_files: true` fails the job if the file is missing. `softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2.6.2`: `git ls-remote --tags https://github.com/softprops/action-gh-release` lists `3bb12739…` for both `refs/tags/v2.6.2` and `refs/tags/v2`, with no `^{}` line (lightweight tags), so the SHA is that commit. The `v3` line (`v3.0.4`) exists, as the handoff says. | PASS |
+| The first tag run | Creating a Release with `wildlife-plan-tracker-v0.1.0-debug.apk` attached can only be seen on GitHub. The main session checks it when it tags `v0.1.0`: both jobs green, a Release named for the tag, and the APK installs over an earlier debug build (S01-1 AC11). | Needs GitHub |
+
+Notes (not defects):
+
+- Other actions stay on major tags (`checkout@v4`, `setup-java@v4`,
+  `subosito/flutter-action@v2`, `upload-artifact@v4`, `download-artifact@v4`).
+  All but `download-artifact` run with the read-only token. `download-artifact`
+  is GitHub's own action, but it runs in the write job, so pinning it by SHA
+  too would be consistent.
+- The tag build builds the tagged commit again rather than reusing the branch
+  run's APK. That is fine (it also proves the tag builds); the APK is the
+  debug build signed with the committed debug key, as CLAUDE.md intends.
+
+## Round 3 tests changed in the merge (`e4999d6`)
+
+The merge changed three round 3 tests in
+`app/test/features/import/practices_review_qa_test.dart`, where S01-10's
+dashboard replaced the interim "Wildlife management plan" card, which
+S01-9's handoff said would happen. I read the merge's diff of the QA files
+(`git diff 66ed804 e4999d6 -- 'app/test/**/*_qa_test.dart'`): apart from
+these three, it only removed the `skip:` of the D01-3 and D01-4 tests.
+
+| Test | What its criterion needs | Still tested? |
+| --- | --- | --- |
+| `QA S01-9 AC14 AC16: exactly 3 activities show the caution banner at Review and save as version 1` | AC14: the caution banner at Review and Save plan enabled; AC16: version 1, active, Home with "Plan saved as version 1". | Yes. The banner and snackbar checks are unchanged, and the snackbar text comes from the saved row (`'Plan saved as version ${version.versionNumber}'` in `review_step.dart`). The old card's "Version 1 · 2026 onward" also stood for the version number, status and plan years, so I added `versionNumber` 1, `status` active, start year 2026 and no end year on the stored row, "Activities met in 2026" instead of any "Activities met in", and Home's own 3-activity caution (S01-10 AC4). |
+| `QA S01-9 AC13 AC16: a one-year plan shows "2026" and is saved in effect from Jan 1, 2026` | AC13: Review shows "2026" for a 2026–2026 plan; AC16: in effect from Jan 1. | Yes. Review's "2026", `effectiveFrom` and `appliesInYear` are unchanged; the Home card was an extra. I tightened the Home check to "Activities met in 2026" (the plan is in effect in its only year) and added version number 1 and end year 2026. |
+| `QA S01-9 AC17: deep links to the catalog and the practice editor of a saved plan also go Home` | AC17: with a saved plan, every import location goes to Home, makes no draft and changes no practice. | Yes. The Home check is only the starting state; the loop over the four locations and the draft and practice checks are unchanged. I made the starting check "Activities met in 2026" with no "No plan yet" or "Continue". |
+
+All three pass, before and after tightening.
 
 ## Defects
 
@@ -456,6 +602,28 @@ with an account row, steps 1 to 5 and the practice editor meet
 
 ### D01-3 A number too large for a double is accepted as Infinity
 
+- **Closed: fixed in `ca62892` and verified by QA in round 4.** I read
+  `number_input.dart`: `readPositiveNumber` and `positiveNumberError` take a
+  per-field `max` (10,000,000 for acres, targets and amounts; 10,000 for
+  hours; $10,000,000 for cost in `entryCostError` and `readCostCents`), and
+  `isWithinMax` also refuses a value that isn't finite, with "Use 10,000,000
+  or less" (or "Use 10,000 or less"). The maximum itself is accepted. The
+  earlier messages are unchanged. Tests that pass:
+  - QA's `QA S01-7 D01-3: a number too large to be finite is refused as an
+    acreage or target` in `number_input_qa_test.dart`, un-skipped by the merge;
+  - the developer's five `D01-3: …` tests in `number_limits_test.dart`
+    (400 digits in every field, each maximum and one cent over it, the old
+    messages, wildlife acres, and the entry validator) and `D01-3: a
+    400-digit acreage is refused with the maximum, and the maximum saves and
+    reopens` in `properties_test.dart` (the Edit form accepts "10,000,000",
+    which was the defect's second symptom);
+  - new in round 4: `QA S01-7 D01-3: text that Dart could read as a special
+    number is not a number in any field` ("Infinity", "NaN", "1e400",
+    "1E3", "0x7EA" and Arabic-Indic digits are refused as text by the
+    shared parser and by the cost check), and the S01-11 limits under S01-11
+    AC8.
+  - The values above about 9.2e18 that showed wrong digits are now refused
+    too, since every field's maximum is far below that.
 - Story: S01-7 (the shared parser in `core/domain/number_input.dart`, so
   also S01-8 step 2's acres and S01-9's target amount). Severity: **minor**.
   It is non-blocking because no criterion sets an upper limit and only an
@@ -485,6 +653,28 @@ with an account row, steps 1 to 5 and the practice editor meet
 
 ### D01-4 Removing the last activity lets the wizard reach Review with no activities
 
+- **Closed: fixed in `ca62892` and verified by QA in round 4.** I read
+  `PlanImportService.removeActivity`: in the same transaction as the delete,
+  it sets a saved step above 3 back to 3 when no activity is left, and
+  leaves the step alone otherwise. That is the "resuming opens step 3" half
+  of the expected result, which is enough: step 3's Next refuses 0 ticked
+  activities, so no screen can now reach step 4 or Review with none (see
+  observation 25 for the other half). Tests that pass:
+  - QA's `QA S01-9 D01-4: after removing the last activity, the wizard does
+    not reach Review with no activities`, un-skipped by the merge. It only
+    checked that Review isn't reached, so I extended it: Home shows "Step 3
+    of 5", Continue opens "Step 3 of 5: Activities" with nothing ticked, Next
+    shows "Tick at least one activity to continue." and stays, and the
+    stored step is 3 with no activities;
+  - new in round 4: `QA S01-9 D01-4: removing the only activity from
+    Review's Edit also resumes at step 3, and ticking one again leads back
+    through step 4` (the defect's second path; step 4 then asks for a
+    practice before Review) and `QA S01-9 D01-4: removing the last activity
+    at saved step 2 or 3 leaves the saved step as it was` (unit);
+  - the developer's `D01-4: from saved step 4, …`, `… step 5, …` and `…
+    while others remain keeps the saved step` unit tests, and the widget
+    test `D01-4: after the last ticked activity is removed, Continue
+    resumes at step 3`.
 - Story: S01-9 (AC12, with S01-8 AC19). Severity: **minor**. It is
   non-blocking because no criterion fails as written, Save plan still refuses
   the plan ("Tick at least one activity."), and the user can recover with
@@ -513,6 +703,39 @@ with an account row, steps 1 to 5 and the practice editor meet
   `completePracticesStep`) refuse a draft with no activities, for example
   with "Tick at least one activity to continue." Then un-skip the test.
 
+### D01-5 "Plan saved as version 1" covers the "Log work" button for 4 seconds
+
+- **Open.** Story: S01-11 (AC1's "Log work" button on Home, with S01-9
+  AC16's snackbar). Severity: **minor**. It is non-blocking because no
+  criterion fails as written (the button shows, and so does the snackbar),
+  and it lasts only the snackbar's 4 seconds. The developer's handoff calls
+  the overlap cosmetic; the probe shows the button can't be tapped in that
+  time.
+- Steps: save a plan (Review, "Save plan"). Home opens with "Plan saved as
+  version 1" and the "Log work" button. Within 4 seconds, tap "Log work".
+  This is the owner's device script, step 8 to step 9.
+- Failing tests: `QA S01-11 D01-5: right after Save plan, Log work can be
+  tapped at 360 x 640 dp` and `… at 320 x 568 dp` in
+  `app/test/features/end_to_end_qa_test.dart`, skipped with the defect ID.
+  With `--run-skipped` both fail with `Expected: false`, `Actual: <true>`:
+  the two rectangles overlap.
+- Expected: as with "Entry saved", the snackbar shows inside Home's
+  Scaffold, which moves the button up above it, and a tap on "Log work"
+  opens "Pick a practice".
+- Actual (throwaway probe, deleted): on a 360 x 640 dp screen the button is
+  at y 488–544 and the snackbar at y 492–560, full width, so it covers 52
+  of the button's 56 dp; at 320 x 568 dp it is the same (416–472 under
+  420–488). A tap at the button's centre lands on the snackbar, and "Pick a
+  practice" does not open. The cause is in the handoff: Home and Entries
+  each have their own `ScaffoldMessenger` (so "Entry saved" lifts the
+  button), while S01-9's Review sends "Plan saved as version 1" through the
+  root messenger, which shows it in the shell's Scaffold, on top of Home's
+  button.
+- Suggested fix, for the developer: show "Plan saved as version 1" through
+  Home's own messenger, for example by passing the saved version back to
+  Home and showing the snackbar there, as `LogWorkFab` does for "Entry
+  saved". Then un-skip the two tests.
+
 ## Accepted decisions (not defects)
 
 The main session accepted these handoff decisions. QA tests cover them, so
@@ -528,7 +751,8 @@ changing one later is a deliberate change:
 - `versionForYear` looks only at effective dates; S01-10 will also check
   `appliesInYear` (`QA S01-4 AC5: a version whose plan years have ended is
   still in effect, and appliesInYear leaves no practices (accepted
-  decision)`).
+  decision)`). Round 4: S01-10 does (`PropertyPlans.forYear`), covered by
+  the `S01-10 AC10` and `QA S01-10 AC1 AC10` tests.
 
 ## Observations (not defects)
 
@@ -667,6 +891,60 @@ Round 3 (S01-7 to S01-9):
     (ticked activities) and Home's (practice activities) now agree for a saved
     plan.
 
+Round 4 (S01-10 and S01-11):
+
+24. **Handoff decisions that QA tests now pin** (for the main session to
+    accept, as with the earlier ones): "What was done" is at most 200
+    characters (`QA S01-11 AC11: "What was done" of 200 characters …`); a unit
+    chosen for unplanned work is kept with no amount (`QA S01-11 AC11 AC12:
+    …`); after switching to a property whose year menu doesn't offer the
+    chosen year, Home and Entries show its current year and the choice comes
+    back on switching back (`QA S01-10 AC1: switching away and back …`); a
+    saved plan whose years don't include the shown year still shows the year
+    button and "Log work" (`QA S01-10 AC1 AC10: …`).
+25. **D01-4's second half was not needed:** `completePracticesStep` (step 4's
+    Next) still saves step 5 for a draft with no activities. No screen can
+    reach that now: `removeActivity` sends the step back to 3, and step 3's
+    Next refuses 0 activities. Save plan refuses such a draft too
+    (`QA S01-9 AC16: Save plan explains a draft with no activities …`). A
+    guard there would only matter for a future caller.
+26. **"Today" is read when the screen rebuilds, not when the date changes**
+    (the handoff's known limitation, wider than it says): the default year,
+    the year menu, the on-track warning from Oct 1 and "Not met yet" versus
+    "Minimum not met" all use the clock when their providers rebuild. An app
+    left open across Oct 1 or Jan 1 shows the old state until data changes
+    or the app restarts. Worth a note for Sprint 2's reminders, which will
+    care about dates while the app runs.
+27. **An entry dated in another year than the one shown** (allowed: the
+    picker runs from the oldest plan year to today) is saved to its own
+    year. Home shows "Entry saved", but the shown year's rows don't change,
+    which could puzzle a user. Consider naming the year in the snackbar.
+28. **Cost with a "$":** the field shows a "$" prefix, but typing "$5" gives
+    "Enter a cost of 0 or more" (`QA S01-11 AC8: cost in cents at the
+    edges`), which doesn't say why. Consider ignoring a leading "$" as
+    commas are ignored.
+29. **Mark done and Undo are not awaited:** `PlanDashboard` passes
+    `markDone` and `undoDone` as `VoidCallback`s, so a database error would
+    go to the zone with no message (as in observation 19). Not reachable in
+    tests; double taps are safe because `markDone` keeps one active mark.
+30. **The "Late" and "Unplanned" chips use the same caution colors** and
+    are told apart by their text only. Fine now; worth a look with NFR-10's
+    screen-reader and 200% text checks.
+31. **Unused code from this batch:** `YearDashboard.progressOf`,
+    `YearDashboard.noPlanMessage`, `PropertyPlans.hasActivePlan` (the
+    provider works it out from `planVersionsProvider` instead),
+    `YearPlan.practiceGroups`, `LogEntryRepository.getRecentPracticeKeys`
+    and `PlanRepository.getSavedPractices` are used only by tests. Small.
+32. **Formatting:** `app/lib/` is fully `dart format`ted. In `app/test/`,
+    `features/properties/properties_test.dart` (developer's) is not; QA
+    formatted its own two files that the un-skips had left. CI doesn't check
+    formatting.
+33. **A year in effect with no practices** would show "Planned practices"
+    with nothing under it, the 0-activity coverage error and 0 of 7 with all
+    "Not in plan" (from reading `buildYearDashboard`). Only a
+    practice's `years` list can cause this, and no screen sets it this
+    sprint (PLN-6's UI is Sprint 2).
+
 ## Edge cases probed
 
 | Area | Covered by |
@@ -701,6 +979,16 @@ Round 3 (S01-7 to S01-9):
 | Round 3: a saved plan blocking a second import (AC17) | `QA S01-9 AC17: deep links to the catalog and the practice editor of a saved plan also go Home`, `QA S01-9 AC17: another property without a plan can still import …`, `QA S01-6 D01-2: the wizard's step writes refuse a saved plan and change nothing` |
 | Round 3: very long text | `QA S01-7 AC6 AC8: a 100-character name stays on one line …`, `QA S01-8 AC16: very long county, species and preparer …`, `QA S01-9 AC8 AC13: a 200-character description and a long location wrap …` |
 | Round 3: double taps | `QA S01-7 AC5: tapping Save twice stores one property`, `QA S01-9 AC16: tapping Save plan twice saves one version` |
+| Round 4: the year selector across years with no plan, and a plan that ends before the selected year (S01-10 AC10) | `QA S01-10 AC1 AC10: a 2024–2025 plan viewed from 2026 …`, `QA S01-10 AC1 AC10: a plan that starts next year …`, `QA S01-10 AC10: a one-year plan (2024) …` (unit), `QA S01-10 AC1: a year chosen on Entries shows on Home; …`, `QA S01-10 AC1: switching away and back …` |
+| Round 4: 3-of-7 with exactly 3 met, and with unplanned-only work | `QA S01-10 AC3 AC5: exactly 3 met on Oct 1 …` (widget and unit), `QA S01-10 AC5 AC9: only unplanned work, under three activities, …`, `QA S01-10 AC9: unplanned-only work leaves 0 met …` (unit) |
+| Round 4: Mark done and Undo across years | `QA S01-10 AC8: marks in 2025 and 2026 are separate; …` (and after a restart), `QA S01-10 AC8: done marks count only in their own year, …` (unit), `QA S01-10 AC8 (Q5): a target practice has no Mark done, …` |
+| Round 4: progress over 100%, and targets with decimals | `QA S01-10 AC7: 600 of 60 fills the bar; 0.25 of 0.5 fills half; …`, `QA S01-10 AC7: far over the target …` and `… targets and amounts with decimals` (unit) |
+| Round 4: entry validation limits (future dates, ranges across Dec 31, amounts at and over the maximum, cost in cents) | the five `QA S01-11 AC7` and six `QA S01-11 AC8` unit tests (every cost from $0.00 to $99.99), `QA S01-11 AC8: amounts, hours and cost over their maximum …`, `QA S01-11 AC8: a cost of 0 …`, `QA S01-11 AC7 AC14: on 2026-01-05, Dec 30, 2025 to Jan 2, 2026 is refused; …`, `QA S01-7 D01-3: text that Dart could read as a special number …` |
+| Round 4: late entries around Jan 1, and Recent ordering | `QA S01-11 AC12 AC14: around local midnight on Jan 1, …`, `QA S01-11 AC14: a Dec 31 entry saved one second before local midnight …` (unit), `QA S01-11 AC2: Recent follows saves made through the form, …`, the two `QA S01-11 AC2` unit tests; the whole suite with `TZ=America/Chicago` |
+| Round 4: very long text in entry rows at 320 dp | `QA S01-11 AC12: 200-character titles, 10,000,000-unit amounts, ranges and both chips fit an entry row at 320 dp`, `QA S01-11 AC2 AC3 AC11: the picker, the form header and the unplanned form fit 320 dp …`, `QA S01-10 AC6: 200-character descriptions, … fit a 320 dp screen` |
+| Round 4: tap targets and contrast in both themes | `S01-10 AC12` (light, dark), `QA S01-10 AC12: at 320 dp, … (light)` and `(dark)` (also with the year menu open), `QA S01-11 NFR-5: Entries with both chips, the picker and both forms … (light)` and `(dark)` |
+| Round 4: double taps, Back and deep links in "Log work" | `QA S01-11 AC5: tapping Save twice stores one entry`, `QA S01-11 AC3: Back from the form …`, `QA S01-11 AC3 AC11: deep links to the form with an unknown practice key or activity …` |
+| Round 4: the whole device script, simulated | `QA S01-11 AC15 (simulated): …`; the snackbar over "Log work" in D01-5 |
 
 ## Review of the diff
 
@@ -777,3 +1065,185 @@ the backlogs.
   copy`; their router fix (navigating from inside the wizard put a second
   shell in the tree) is covered by the two `S01-9 AC17` tests and
   `QA S01-9 AC17: deep links …`.
+
+Round 4 (`ec9f335..ca62892`, S01-10, S01-11, D01-3, D01-4 and CI): 28 files
+in `app/lib/` (2,438 lines added, 98 removed), 12 test files, `ci.yml` and
+the sprint file.
+
+- No network use in the offline core: `grep` of `app/lib/` for `http`,
+  `HttpClient`, `Socket`, `Uri.parse`, `googleapis`, `url_launcher` and
+  `dart:io` finds only `document_store.dart`'s `dart:io` (round 3). The new
+  screens read and write the local database through the repositories and
+  stream providers.
+- No secrets: the round 1 `git grep` (API keys, OAuth client ids,
+  `client_secret`, PEM headers, tokens) finds nothing in the code; the only
+  matches are this report's own descriptions of the search. No `TODO`,
+  `FIXME`, `print` or `debugPrint` in `app/lib/`.
+- No hard deletes: still no `db.delete` or `DELETE FROM` in `app/lib/`.
+  Undo soft-deletes the done mark.
+- Nothing else changed: `pubspec.yaml`, `pubspec.lock`, `CLAUDE.md`,
+  `app/android/` and `build.yaml` are untouched, so no package was added. The
+  schema didn't change, and build_runner leaves `database.g.dart` unchanged.
+- `core/domain` still imports neither Flutter nor Drift; the new
+  `dashboard.dart`, `entry_list.dart` and `entry_validation.dart` are pure
+  Dart (`no_flutter_imports_test` covers them). `formatting.dart` uses
+  `intl`, which is pure Dart.
+- NFR-3: Home and Entries query only the shown year (`entriesForYearProvider`
+  over `watchForYear`, which uses the `(property_id, start_date)` index,
+  round 2). "Recent" groups all of the property's entries by practice key,
+  which is fine for Sprint 1's volumes.
+- Test setup: `test_app.dart` gained `entries`, `completions`, `addPlan`,
+  `logWork` and `practiceFields`, and `home_helpers.dart` is new. I read
+  both; the helpers changed no earlier assertion.
+- Dead code: observation 31.
+- Bugs: D01-5 (minor). No crash, overflow or wrong number was found in the
+  dashboard or the log screens.
+
+## Owner's device checklist for v0.1.0
+
+This is every Sprint 1 criterion that still needs a phone: S01-11 AC15 (the
+developer's airplane-mode script, copied as written), then S01-8 AC4 and
+AC13. Record pass or fail for each step, the phone model, the Android
+version and the commit the APK was built from. For v0.1.0 the APK can also
+come from the GitHub Release `v0.1.0`
+(`wildlife-plan-tracker-v0.1.0-debug.apk`), once the main session has
+checked the tag run.
+
+Known snag (D01-5): right after "Save plan" (Part 1, step 8), the "Plan
+saved as version 1" message covers the "Log work" button for about 4
+seconds, and a tap on the button does nothing until it goes. Wait for it
+before step 9. It does not fail AC15.
+
+| Record | Value |
+| --- | --- |
+| Phone model | |
+| Android version | |
+| Commit the APK was built from | |
+| Date | |
+
+### Part 1: S01-11 AC15, airplane mode end to end
+
+**AC15: manual check on a phone (Needs device).** Record pass or fail for each step, the phone model, the Android version and the commit the APK was built from.
+
+Before you start:
+
+1. Put any PDF on the phone, for example in Downloads. It stands in for the plan.
+2. Uninstall any earlier Wildlife Plan Tracker (Settings → Apps → Wildlife Plan Tracker → Uninstall), so this is a fresh install.
+3. From the GitHub Actions run for this batch's commit, download the `app-debug-apk` artifact and install the APK. Allow installs from this source if Android asks.
+4. Turn on airplane mode, and check that Wi-Fi and mobile data are off.
+
+Steps:
+
+1. Open the app. Home shows "Add a property to get started".
+2. Tap "Add property". Enter Name "Test Ranch", County "Llano" and Total acres "1,250", then tap Save. Home opens with the title "Test Ranch" and the card "No plan yet".
+3. Tap "Import your plan". On "Step 1 of 5: Attach plan", tap "Choose PDF or DOCX" and pick the PDF from the phone's storage (not Drive). The file name and size show.
+4. Tap "Open". The PDF opens in another app. Come back to the wizard and tap Next.
+5. Step 2: enter this year as "Plan start year", leave "Ongoing plan" on, and tap Next.
+6. Step 3: tick Habitat control, Predator control, Supplemental water and Census counts. No warning banner shows. Tap Next.
+7. Step 4: add these from "Add from catalog", tapping Save in the editor each time:
+   - under Habitat control, "Brush management" with Target amount 60;
+   - under Predator control, "Feral hog control" with Target amount 10;
+   - under Supplemental water, "Water source checks" with no target;
+   - under Census counts, "Spotlight counts" with no target.
+
+   Tap Next.
+8. Step 5: check the summary, then tap "Save plan". Home shows "Plan saved as version 1", the card "Activities met in <this year>" with "0 of 7", the year button with this year, and a "Log work" button.
+9. Tap "Log work", then "Brush management". Enter Amount "40" and tap Save. Home shows "Entry saved". The Brush management row shows "40 of 60 acres" and "In progress", and Habitat control shows "In progress".
+10. Tap "Log work", then "Unplanned work", then "Supplemental food". Enter What was done "Filled the deer feeder" and tap Save. Home shows "Entry saved" and an "Unplanned work" section with "Supplemental food", "1 entry" and "Unplanned". Supplemental food still shows "Not in plan" in the card.
+11. On the "Water source checks" row, tap "Mark done". The chip becomes "Done" and the button "Undo". The card shows "1 of 7" and "Not met yet, 2 more needed", and Supplemental water shows "Met". From Oct 1 to Dec 31, the warning "On track: 2 of 7 activities, with 3 months left in <year>. At least 3 are needed." also shows under the card.
+12. Open the Entries tab. It lists two entries dated today, newest first:
+    - "Filled the deer feeder", Supplemental food, with the "Unplanned" chip;
+    - "Brush management", Habitat control, "40 acres".
+13. Check that no screen asked for a network connection or showed a network error.
+14. Force-stop the app (Settings → Apps → Wildlife Plan Tracker → Force stop), then open it again.
+15. Home opens for "Test Ranch" with this year selected and the same state as step 11: "1 of 7", "40 of 60 acres", "Water source checks" Done with "Undo", and the "Unplanned work" section. Entries lists the same two entries.
+16. Turn airplane mode off.
+
+QA ran steps 1 to 15 in a widget test with a fake file picker and opener
+(`QA S01-11 AC15 (simulated): …`), and every text above matches the app.
+
+### Part 2: S01-8 AC4 and AC13, the import wizard on a phone
+
+S01-8 AC4: "Given the user taps Next on step 3, when the app is force-stopped
+and relaunched, then "Continue" opens step 4 and the ticked activities are
+kept." S01-8 AC13: "Given a real PDF and a real DOCX attached on a phone, when
+"Open" is tapped, then each opens in another installed app, with no network
+needed."
+
+Before you start: do Part 1 first, so the app is installed and "Test Ranch"
+exists. Put a DOCX file on the phone too, for example in Downloads, and make
+sure an app that opens DOCX files is installed (for example Google Docs or
+Microsoft Word). Keep airplane mode on, with Wi-Fi and mobile data off.
+
+Steps:
+
+1. On Home, tap the title "Test Ranch", then "Add property" in "Switch
+   property". Enter Name "Second Ranch" and tap Save. Home shows "Second
+   Ranch" and "No plan yet".
+2. Tap "Import your plan". On "Step 1 of 5: Attach plan", tap "Choose PDF or
+   DOCX" and pick the DOCX. Its name and size show.
+3. **AC13 (DOCX):** tap "Open". The DOCX opens in another app, with no
+   network error. Come back to the wizard.
+4. Tap "Replace" and pick the PDF. Its name shows instead of the DOCX's.
+5. **AC13 (PDF):** tap "Open". The PDF opens in another app. Come back.
+6. Tap Next. Step 2: enter this year as "Plan start year" and tap Next.
+7. Step 3: tick Erosion control and Supplemental shelter. The error banner
+   "This plan covers 2 of the 7 activities. It doesn't meet the minimum of
+   3." shows. Tap Next. "Step 4 of 5: Practices" opens, with a section for
+   each of the two.
+8. Force-stop the app (Settings → Apps → Wildlife Plan Tracker → Force
+   stop), then open it again.
+9. **AC4:** Home opens for "Second Ranch" with "Plan import in progress" and
+   "Step 4 of 5". Tap "Continue": "Step 4 of 5: Practices" opens with the
+   Erosion control and Supplemental shelter sections. Tap Back: on step 3,
+   only those two are ticked.
+10. Optional: on step 4, tap the AppBar's "View plan document" action. The
+    PDF opens again (S01-8 AC12, on a phone).
+11. Clean up: from the wizard's menu tap "Discard import", then "Discard".
+    Home shows "No plan yet" for "Second Ranch". Switch to "Test Ranch" and
+    check it still shows "1 of 7".
+12. Turn airplane mode off.
+
+| Criterion | Steps | Pass or fail |
+| --- | --- | --- |
+| S01-11 AC15 | Part 1, steps 1 to 16 | |
+| S01-8 AC13 (a DOCX and a PDF open in another app, offline) | Part 2, steps 2 to 5 | |
+| S01-8 AC4 (step 4 and the ticks survive a force-stop) | Part 2, steps 6 to 9 | |
+
+## Sprint 1 summary
+
+Final status after round 4, at `e4999d6` with QA's round 4 tests:
+
+| Story | Status | Criteria | Open items |
+| --- | --- | --- | --- |
+| S01-1 Project scaffold, theme, router shell and CI | Done | 11 PASS | none |
+| S01-2 Activities, units, timing windows and frequency | Done | 13 PASS | none |
+| S01-3 Starter practice catalog and loader | Done | 9 PASS | none (D01-1 closed) |
+| S01-4 Plan years, entry rules and practice status | Done | 16 PASS | none |
+| S01-5 3-of-7 evaluation and plan coverage warning | Done | 11 PASS | none |
+| S01-6 Local database and repositories | Done | 14 PASS | none (D01-2 closed) |
+| S01-7 Properties: create, list, edit and switch | Done | 10 PASS | none (D01-3 closed) |
+| S01-8 Guided import, part 1 | Done | 18 PASS, 2 Needs device | AC4 and AC13 on the owner's checklist |
+| S01-9 Guided import, part 2 | Done | 17 PASS | none (D01-4 closed) |
+| S01-10 Home dashboard | Done | 12 PASS | none |
+| S01-11 Log work and the entry list | Done | 14 PASS, 1 Needs device | AC15 on the owner's checklist; D01-5 open |
+
+All 11 stories are Done. 145 of the 148 criteria pass, and 3 are Needs
+device (S01-8 AC4 and AC13, S01-11 AC15), each with its reason and a
+simulated check. No criterion fails.
+
+| Defect | Story | Severity | Status |
+| --- | --- | --- | --- |
+| D01-1 `catalogProvider` retries a parse error for about 38 seconds | S01-3 | minor | Closed: fixed in `b01dcd1`, verified in round 3 |
+| D01-2 practices of a saved plan can be changed in place | S01-6 | minor | Closed: fixed in `b01dcd1`, verified in round 3 |
+| D01-3 a number too large for a double is accepted as Infinity | S01-7 | minor | Closed: fixed in `ca62892`, verified in round 4 |
+| D01-4 removing the last activity lets the wizard reach Review with none | S01-9 | minor | Closed: fixed in `ca62892`, verified in round 4 |
+| D01-5 "Plan saved as version 1" covers "Log work" for 4 seconds | S01-11 | minor | Open, non-blocking; two skipped tests wait for the fix |
+
+Outside the stories, CI's tag release (round 3, reworked in round 4) is
+Needs GitHub until the main session checks the first `v0.1.0` run.
+
+Final test count: `flutter analyze` reports "No issues found!", and
+`flutter test` gives **668 passed, 2 skipped, 0 failed** (the 2 skipped are
+D01-5's). The same 668 pass with `TZ=America/Chicago`. QA wrote 278 of the
+670 tests (46, 105, 67 and 60 by round; 276 run, 2 skipped).
