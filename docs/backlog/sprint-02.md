@@ -111,7 +111,7 @@ come first, then the schema change, then the screens that use them.
 
 ### S02-1 County directory from the Comptroller's appraisal district directory
 
-Status: Ready for QA
+Status: Ready for QA (re-check: AC4 and AC9 changed after QA, and D02-1 fixed)
 Traces: CAD-1 (bundled directory of all 254 counties), the requirements' "Sources for the directory" (the Comptroller's appraisal district directory), NFR-2
 
 Data story. The developer builds the bundled file from the Texas Comptroller's
@@ -391,6 +391,31 @@ its data on the FIPS codes, and S02-6 builds the county picker on it.
   `tester.runAsync` (as the AC8 test does), or give fixtures through the
   provider as S02-6's notes say.
 - AC4 is a manual check for QA with network access.
+
+**QA (2026-11-29)**
+
+- Done. All 8 criteria pass, at commit `5d32b0f`.
+- AC4: QA fetched 12 county pages with `curl` (Llano, Harris, Loving, El
+  Paso, DeWitt, Dimmit, Motley, Somervell, Sabine, Travis, Montague and
+  Potter) and read them by hand. All 12 match the file. An independent
+  extractor over all 254 saved pages found no difference in phone, website,
+  mailing address or district name.
+- The scripts run as the handoff says. `fetch_counties.dart` and then
+  `build_counties.dart --updated=2026-11-29`, from pages QA fetched itself,
+  rebuilt a byte-identical `counties.json`.
+- Open, non-blocking: **D02-1 (minor)**. Terrell's address is "P.O. Box 747
+  Sanderson, TX 79848-0747", without the ", " after the box. Its page breaks
+  the line with `<br /` newline `>`, which the script's
+  `RegExp(r'<br\s*/?>')` doesn't split on. Fix: `<br\s*/?\s*>`, then rebuild
+  (QA checked it changes only that line) and un-skip `QA S02-1 D02-1` in
+  `app/test/core/catalog/county_directory_qa_test.dart`.
+- The open points for the owner and analyst (district names built as
+  "<County> Appraisal District", Dimmit, the shared offices, the
+  search-portal websites, Somervell) are confirmed and recorded as
+  observations 1 to 5 in the report, not defects.
+- QA tests: `app/test/core/catalog/county_directory_qa_test.dart` and
+  `county_directory_provider_qa_test.dart`. Details are in
+  `docs/qa/sprint-02-report.md`.
 
 **Analyst follow-up (2026-11-29)**
 
@@ -911,7 +936,7 @@ at 20:20 UTC, so nothing changed here and the story stays In progress.
 
 ### S02-4 "Learn more" links in the catalog picker and practice editor
 
-Status: Ready for QA
+Status: Done
 Traces: CatalogPractice guidance (data model), Domain background (TPWD's planning guidelines), NFR-2 (the app works offline and says when a link can't open); the owner's request of 2026-11-29 (Q47)
 
 As a landowner, I want to read TPWD's guidance on a practice while I choose or
@@ -1026,6 +1051,23 @@ edit it, so that I enter it the way TPWD expects.
 - Depends on S02-3 for real links: today's `practices.json` has none, so the
   app shows no "Learn more" button or section yet. AC8 (manual, device) can
   only be checked once S02-3's links are in.
+
+**QA (2026-11-29)**
+
+- Done. AC1–AC7 pass, at commit `5d32b0f`, with fixture links, since the
+  bundled catalog has none until S02-3.
+- AC8 is `Needs device`: airplane mode and a real browser can't be shown in
+  a widget test, and the app shows no "Learn more" until S02-3's links are
+  in. The steps are in the report's "Owner's device checklist for S02-4
+  AC8".
+- No defects. Observations for S03-1, which reuses `openLink`:
+  - `HttpNetworkCheck` throws an `ArgumentError` instead of returning
+    false for a non-HTTP scheme, which no link can have today;
+  - the `<queries>` entry covers `https` only, and 232 district websites
+    are `http://`.
+- QA tests: `app/test/core/data/network_check_qa_test.dart` and
+  `app/test/features/links/learn_more_qa_test.dart`. Details are in
+  `docs/qa/sprint-02-report.md`.
 
 **Follow-up (developer, 2026-11-29), from QA's notes**
 
