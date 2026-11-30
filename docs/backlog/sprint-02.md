@@ -4474,7 +4474,7 @@ earlier S02-20 to S02-22, which are now Sprint 3's S03-2 to S03-4.
 
 ### S02-20 Signed release APK for release tags
 
-Status: Done (D02-40 open, minor, non-blocking; AC2 and AC6 need the v0.2.0 tag, AC7 and AC9's icons a device)
+Status: Done (D02-40 fixed, re-checked in QA round 8b; AC2 and AC6 need the v0.2.0 tag, AC7 and AC9's icons a device)
 Traces: NFR-9 (GitHub Actions builds a signed APK; see Q93), F6, O1 (the application id stays `com.wildlifeplantracker.app`), O2 (a private release key from v0.2.0); CLAUDE.md's definition of done (no secrets or keys in the repository)
 
 As the owner, I want the app I install to be signed with a key only I hold,
@@ -5293,7 +5293,7 @@ Then the rest of the sprint.
 
 ### S02-14 Edit and delete log entries, showing who and when
 
-Status: Ready for QA
+Status: Done (D02-60 open, minor, in Undo beyond the criteria; AC14 needs a device)
 Traces: LOG-9, USR-6 (display), PLN-9, LOG-8 (late flag after a date change)
 
 As a landowner, I want to fix or remove an entry I got wrong, and see who logged
@@ -5501,6 +5501,29 @@ the generated code unchanged.
 - Verify (from `app/`): `flutter test test/features/log
   test/core/domain/entry_detail_test.dart
   test/core/data/entry_restore_test.dart`.
+
+**QA (2026-11-30, round 8b)**
+
+- **Done** at commit `2db9c35`. AC1 to AC13 pass; AC14 (airplane mode,
+  force-stop) needs a device and is on the round 8b checklist.
+- **Undo** (beyond the criteria): it brings back exactly the row the delete
+  hid, with only `updatedAt` (after the delete's) and `updatedBy` new;
+  `changes` keeps every earlier row unchanged and gains one; a second
+  Undo, or one after a later delete, returns false and writes nothing.
+- **D02-60 (minor, open):** `restore` doesn't work out `plan_version_id`
+  again, so an entry restored after a new version moved the dates keeps
+  the old one (D7). Not reachable in the 4 seconds "Undo" shows; it will
+  be with LOG-10 and sync. QA's failing test is skipped.
+- **Probes:** no "Last changed" after a version move, also after a Save
+  with no change, and one after a real edit and after Undo; dates moved
+  back and forth across a version's effective date (advice only for a
+  changed day whose version lacks the practice, never blocking); every
+  "Blocks" row of S02-7's entry form, including a range across Dec 31;
+  planned entries keep practice, activity and unit; an entry deleted while
+  its screen or edit form is open; 2x text at 320 dp in both themes.
+- QA tests: `app/test/features/log/entry_screen_qa_test.dart` (15, one
+  skipped for D02-60). Observations 90 and 93. Details in
+  `docs/qa/sprint-02-report.md` ("Round 8b").
 
 ---
 
@@ -6055,7 +6078,7 @@ This month
 
 ### S02-18 Agenda screen and Home's schedule and recent-entries sections
 
-Status: Ready for QA
+Status: Done
 Traces: SCH-3, SCH-5 (the agenda a notification opens), Home (requirements' "Activity logging and progress": this month's scheduled work, overdue practices, recent entries), LOG-1, NFR-5
 
 As a landowner, I want to see what is in season this month and next and what I
@@ -6231,6 +6254,29 @@ Home
   passed).
 - Verify (from `app/`): `flutter test test/core/domain/agenda_test.dart
   test/features/schedule test/features/home/schedule_sections_test.dart`.
+
+**QA (2026-11-30, round 8b)**
+
+- **Done** at commit `2db9c35`. AC1 to AC13 pass. No defects.
+- **AC11 with S02-14's screen:** a recent entry on Home opens the real
+  Entry screen; deleting it returns to Home with "Entry deleted" and
+  "Undo", the row and its progress go, and Undo brings both back. A past
+  year's recent entry opens too.
+- **`advice_sources_qa_test.dart`:** the two changed cases still fail on
+  any advice link (exactly one `TextButton`, "See all in agenda"). Accepted.
+- **Observation 6a-5:** a practice added by a mid-year version, with a
+  window that ended before it, is overdue from the version's first day, on
+  Home and in the Agenda. That is S02-17's rule; still the analyst's call
+  (observation 91).
+- **Probes:** the month parameter (invalid, past, "0001-01", "9999-12",
+  December 2027 to January 2028); the property deleted under the Agenda,
+  with and without `propertyId`; the current year against another year on
+  Home; Dec–Feb, Nov–Jan and Aug–Feb windows in January; Central time at
+  03:00 UTC on Jan 1 and Oct 1; 2x text at 320 dp in Roboto, both themes
+  (the test font's overflows are artifacts, observation 92).
+- QA tests: `app/test/features/schedule/agenda_qa_test.dart` (18).
+  Observations 91, 92 and 94. Details in `docs/qa/sprint-02-report.md`
+  ("Round 8b").
 
 ---
 

@@ -2897,6 +2897,8 @@ TPWD's text: …` has no `skip:` any more and passes in both zones.
   of Android Studio's `keytool` on Windows, macOS and Linux, says to use it in
   place of `keytool` in every command (step 1 and the fingerprint command),
   and shows step 1's Windows form. For QA to re-check.
+- **Re-checked (QA round 8b):** Fixed. See "Round 8b: S02-14, S02-18 and
+  D02-40" and observation 95.
 
 ### Observations (round 7)
 
@@ -3211,6 +3213,328 @@ Numbered from 80.
 2. **D02-50.** Save an edit in place, and within 4 seconds tap "Edit plan"
    and "Next": record whether the snackbar is in the way (until fixed, it
    is).
+
+## Round 8b: S02-14, S02-18 and D02-40
+
+Round 8b ran on 2026-11-30 (14:15 to 15:05 UTC) in its own worktree, after
+`git reset --hard 2db9c35` (the latest `sprint-02`, with S02-13, S02-14 and
+S02-18 merged), with `flutter pub get` and `dart run build_runner build
+--delete-conflicting-outputs` (the tree stayed clean). The code under test
+is S02-14 in `2dc05e4` (merged at `7a2a615`) and S02-18 in `c218b8e`
+(merged at `2db9c35`, where the main session made the public `EntryTile`
+always open the Entry screen through `openEntry`). D02-40's fix is
+`3165d71`. S02-13 was verified by another QA agent at the same time and was
+not looked at here.
+
+| Story (round 8b) | Criteria | PASS | FAIL | Needs device | Status |
+| --- | --- | --- | --- | --- | --- |
+| S02-14 Edit and delete log entries, showing who and when | 14 | 13 | 0 | 1 (AC14) | Done (D02-60 open, minor, in Undo, beyond the criteria) |
+| S02-18 Agenda screen and Home's schedule and recent-entries sections | 13 | 13 | 0 | 0 | Done |
+| D02-40 (S02-20) keytool's path in the release signing guide | 1 defect | Fixed | | | S02-20 stays Done |
+
+### Results of analyze and test (round 8b)
+
+| Check | Before QA (at `2db9c35`) | After QA (with QA's tests) |
+| --- | --- | --- |
+| `git status --porcelain` after `pub get` and `build_runner` | empty | QA's 2 new test files, `release_signing_qa_test.dart`, this report and the sprint file |
+| `flutter analyze` | No issues found! | No issues found! |
+| `flutter test` (UTC) | 1641 passed, 2 skipped (S02-21's two) | 1674 passed, 3 skipped (S02-21's two and D02-60), 0 failed |
+| `TZ=America/Chicago flutter test` | 1643 passed (the UTC run plus S02-21's two) | 1676 passed, 1 skipped (D02-60), 0 failed |
+
+The one new skipped test is QA's failing test for D02-60. Run it with
+`flutter test --run-skipped --plain-name D02-60 test/features/log/entry_screen_qa_test.dart`.
+
+QA added 34 tests (33 run, 1 skipped): two new files and one test in an
+existing QA file. No production code, data file or developer test was
+changed.
+
+- `app/test/features/log/entry_screen_qa_test.dart`: 15 widget tests, 14
+  run and 1 skipped for D02-60 (S02-14 AC2, AC3, AC5–AC8, AC10, AC12, AC13
+  and Undo).
+- `app/test/features/schedule/agenda_qa_test.dart`: 18 widget tests (S02-18
+  AC1, AC3–AC6, AC8–AC11, AC13, and observation 6a-5).
+- `app/test/release_signing_qa_test.dart`: 1 unit test, `QA D02-40: the
+  guide gives Android Studio's keytool path on Windows, macOS and Linux,
+  before every keytool command`.
+
+### S02-14 Edit and delete log entries, showing who and when
+
+QA read AC1–AC14, the notes and the handoff; S02-5 (the `changes`
+history), S02-12's rework (moved entries aren't stamped), S02-7's table and
+D3, D5, D7 and O7; and the diff of `2dc05e4` (`entry_detail.dart`,
+`entry_validation.dart`, `formatting.dart`, `log_entry_repository.dart`,
+`entry_screen.dart`, `entry_form_screen.dart`, `entry_providers.dart`,
+`entry_texts.dart`, `entries_screen.dart`, the routes and the three test
+files).
+
+| AC | Evidence | Result |
+| --- | --- | --- |
+| 1 | `S02-14 AC1: tapping an Entries row opens "Entry" at /log/<id> with every field, the version and who logged it when` (every field and label, "Version 1", "Logged by You on Mar 14, 2026 at 3:42 PM", no chips, Back to Entries); `… unplanned work shows "What was done", the "Unplanned" and "Late" chips and "None", and leaves out empty fields`; `… a practice dated in a year the plan doesn't include it shows "Outside plan years"`; the five `S02-14 AC1` unit tests in `entry_detail_test.dart`. Home's rows: `QA S02-18 AC11: a recent entry on Home opens the real Entry screen; …` | PASS |
+| 2 | `S02-14 AC2: an edited entry shows "Last changed by You …"; another user's entry reads "Logged by Another user …"`; `S02-14 AC2: an entry moved to a new plan version by saving the plan shows the new version and no "Last changed" line`; the six `S02-14 AC2` unit tests (local time passed in, never read). QA: `QA S02-14 AC2 AC5: an entry moved by a new plan version shows no "Last changed", even after a Save with no change; after a delete and Undo it does` ("Version 2" and no line; Save with no change leaves `updatedAt`; after Undo "Last changed by You on Aug 22, 2026 at 10:01 AM") | PASS |
+| 3 | `S02-14 AC3: "Edit entry" opens the form filled with a planned entry's values; the practice and activity are text` (Amount "12.5", Hours "3.5", Cost "1,250.50" from 125050 cents, no Activity, Unit or "What was done" field); `S02-14 AC3: a range opens with "Date range" on; unplanned work can change its activity, "What was done" and unit (Q27)`. QA: `QA S02-14 AC3: a planned entry with no amount gets the practice's unit when one is added; its practice, activity and unit stay fixed` | PASS |
+| 4 | `S02-14 AC4: changing Amount from 12.5 to 15 updates the entry, the Entry screen and Home, with "Entry updated"`. "Without any navigation": Home is under the Entry screen and not visible, so the test goes back, taps Home and checks after one `pump()`, with no reload. QA accepts that reading (the handoff explains it). | PASS |
+| 5 | `S02-14 AC5: Save without a change closes the form with no snackbar and writes nothing` (a range, every field, 1250.5 and 0.25; the row equal and no `changes` rows). QA: the AC2 AC5 test above, on an entry whose version was moved | PASS |
+| 6 | `S02-14 AC6: S02-7's blocking rules stop Save as the user types; the acreage warning advises and Save still works` (ten "Blocks" rows, each shown before Save, each leaving the row unchanged); `S02-14 AC6: an unplanned entry needs "What was done", and a unit with an amount; a range must not end before it starts`. QA adds the rows those leave out: `QA S02-14 AC6: "What was done" over 200 characters, Hours with 3 decimals and Cost over 10,000,000 block Save as the user types` (also Hours −1 and Cost "abc"; exactly 200 characters and a cost of 0 save, and "$0.00" shows) and `QA S02-14 AC6: a range edited to cross Dec 31 is blocked with S02-7's message; the dates can't be typed and the picker ends today` (Dec 29–30, 2025 moved to end Jan 2, 2026; "Date can't be in the future" can't be reached: the field is read-only and the picker's last day is today) | PASS |
+| 7 | The seven `S02-14 AC7` unit tests (the version in effect on the date, not the year's; a practice that doesn't apply that year; no version; unchanged dates; never invalid); `S02-14 AC7: moving a planned entry to a date whose version doesn't have the practice shows S02-19 AC17's advice, and Save still works`; `… with the start date unchanged, an entry for a dropped practice has its notes fixed without the advice`. QA: `QA S02-14 AC7: another day under the same version without the practice shows the advice; moving back to the saved day hides it; Save is never blocked` and `QA S02-14 AC7 AC8: moving an entry back from a version without the practice to one with it shows no advice and saves under Version 1`. See observation 90. | PASS |
+| 8 | `S02-14 AC8: an entry dated 2026-06-15 under v1, moved to 2026-07-15, shows "Version 2"`. QA: the move back from v2 to v1 above ("Version 1") | PASS |
+| 9 | `S02-14 AC9: an entry moved from 2026-02-20 to 2025-12-30 leaves 2026, and shows in 2025 with "Late" and counts toward its progress` (clock 2026-03-02; "0 of 60 acres" in 2026, "20 of 60 acres" in 2025, "Late" in 2025's list) | PASS |
+| 10 | `S02-14 AC10: "Delete entry" asks first; Cancel changes nothing, and Delete removes the entry from Entries and Home with "Entry deleted"` (the dialog's title and "It will no longer count toward 2026 progress."); `S02-14 AC10 (D3): "Undo" on "Entry deleted" brings the entry back, stamped like an edit`; the four `entry_restore_test.dart` tests. QA: see "Undo" below; `QA S02-14 AC10: confirming Delete after the entry was deleted elsewhere closes the screen with no error and no Undo` | PASS |
+| 11 | `S02-14 AC11: deleting the 12-acre entry of a Done 60-acre practice leaves "48 of 60 acres", "In progress", and one fewer activity met` ("1 of 7" to "0 of 7", no "Met") | PASS |
+| 12 | `S02-14 AC12: a deleted or unknown entry shows "This entry was deleted." and "Back"` (both, no actions; the edit form of a deleted entry too). QA: `QA S02-14 AC12: the Entry screen turns into "This entry was deleted." when the entry is deleted elsewhere, and Back returns to Entries` (no snackbar) and `QA S02-14 AC12: the edit form turns into "This entry was deleted." with no Save when the entry is deleted elsewhere` (the typed amount isn't saved) | PASS |
+| 13 | `S02-14 AC13: the Entry screen and the edit form meet the tap target and text contrast guidelines (light theme)` and `(dark theme)` (an edited late range with every field, and unplanned work; the form with an error and the acreage warning). QA: `QA S02-14 AC13: the Entry screen and edit form at 2x text on a 320 dp screen, with 200-character names and 2,000-character notes, lay out without overflow and meet the guidelines` (light and dark; tap target, labeled tap target and contrast, at the top and scrolled to the end; $9,999,999.99, 9,999.99 hours, a 100-character "Performed by") | PASS |
+| 14 | Airplane mode, force-stop and reopen | Needs device (round 8b checklist, item 1) |
+
+**Undo (beyond the criteria).** QA checked what the main session asked:
+
+- It brings back exactly what the delete took. `QA S02-14 AC10 Undo:
+  restore brings back exactly the deleted row, stamped like an edit; …`
+  edits an entry with every field (a range, cost, hours, notes), deletes
+  it and undoes it: the row equals the row before the delete except
+  `updatedAt` (the Undo's time, after the delete's) and `updatedBy`;
+  `createdAt` and `createdBy` are unchanged; `deleted_at` is NULL.
+- `changes` stays append-only: the edit's row and the delete's row are
+  unchanged (compared whole) and one row is added, `deleted_at` from the
+  delete's time to NULL, at the Undo's time.
+- A second Undo of the same delete returns false and writes nothing (the
+  row and the whole history compared). After the entry is deleted again,
+  the first delete's Undo returns false and writes nothing; the second
+  delete's own Undo works.
+- In the UI, `QA S02-14 AC10: the Undo on "Entry deleted" in Entries brings
+  the row back; deleting again shows a new "Undo" that restores it again`
+  (the `deleted_at` history reads set, cleared, set, cleared). From Home:
+  `QA S02-18 AC11: a recent entry on Home opens the real Entry screen; …`.
+- `updatedAt` never moves back (also the developer's `S02-14 AC10 (D3, D5)`
+  unit test).
+- One gap: D02-60. `restore` doesn't work out `plan_version_id` again, and
+  `reassignEntryVersions` skips deleted entries, so an entry restored after
+  a new version moved the effective dates keeps the old version (D7).
+
+**Probes (all pass, except D02-60).**
+
+- "Last changed": never for an entry moved by a new version, also after
+  "Save" with no change (the derived version isn't a change, S02-12 AC17);
+  shown after a real edit (developer's test) and after Undo (QA's test).
+- Dates across a version's effective date: forward (developer's AC7, AC8)
+  and back (QA: v2 without brush to v1 with it: no advice, "Version 1");
+  another day under the same version without the practice gives the
+  advice, the saved day doesn't; Save always works.
+- S02-7's table, every entry-form "Blocks" row: the developer's two tests
+  and QA's two cover all of them (Date and End date "not after today" by
+  construction: read-only field, picker ending today).
+- Planned against unplanned: a planned entry's Activity, Unit and "What was
+  done" are never fields; adding an amount to a planned entry with none
+  copies the practice's unit (acres); unplanned work changes all three
+  (developer's AC3 test).
+- An entry deleted while its screen is open: the Entry screen and the edit
+  form both turn into "This entry was deleted."; Back works; confirming the
+  dialog after the entry was deleted elsewhere writes nothing more and
+  shows no "Undo".
+- Large text and both themes: 2x on 320 dp with long values, no overflow,
+  both guidelines (in the test font, which is wider than Roboto).
+- Code review: no network use, no secrets, no dead code beyond observation
+  93. `LogEntryRepository.update` and `restore` run in one transaction and
+  stamp before it; `restore` matches `deleted_at` exactly (instants are
+  stored as one text shape, D2), so it can't restore a later delete.
+
+### S02-18 Agenda screen and Home's schedule and recent-entries sections
+
+QA read AC1–AC13, the notes and the handoff, S02-17 (Done) and its round
+6a QA note, the merge commit's message, and the diff of `c218b8e` and
+`2db9c35` (`agenda.dart`, `formatting.dart`, `agenda_screen.dart`,
+`schedule_providers.dart`, `schedule_widgets.dart`,
+`schedule_sections.dart`, `plan_dashboard.dart`, `entries_screen.dart`,
+`entry_form_screen.dart`, the routes, the three test files and the helper).
+
+| AC | Evidence | Result |
+| --- | --- | --- |
+| 1 | `S02-18 AC1: "See all in agenda" opens "Agenda" with December 2026 (2026 statuses, version 1) and January 2027 (2027 statuses, version 2)` (brush Done "60 of 60 acres" in December, "0 of 80 acres" under v2 in January, v2's new practice only in January); `S02-18 AC1: /schedule opened directly …`; three `S02-18 AC1` unit tests. QA: `QA S02-18 AC1 AC8: at 2027-01-01 03:00 UTC, Home and the Agenda use the local month, and a row logs with the local date` | PASS |
+| 2 | `S02-18 AC2: a row shows the description, "<activity> · <window>" and its tag, the status chip, and the progress text with a target`; `S02-18 AC2: an agenda row's subtitle …` (unit) | PASS |
+| 3 | `S02-18 AC3: a current-month row opens the log form for its practice with Date set to today, even when Home shows a past year; next-month rows can't be tapped` (no `InkWell` in January's rows). QA: the midnight test (the date is the local date in both zones) and the past-month test (no row tappable) | PASS |
+| 4 | `S02-18 AC4: "Overdue" comes first in the current month, with "Window ended <MMM d>" and the chip "Overdue", oldest first; tapping opens the log form with today's date`; `S02-18 AC4: with the current month given, "Overdue" shows; from another month, or with nothing overdue, it doesn't`. QA: `QA S02-18 AC6: a past month shows …` (no "Overdue"), `QA S02-18 AC4 AC9: at 2026-10-01 03:00 UTC, a May–Sep practice is overdue only where the local date is Oct 1`, and the 6a-5 test | PASS |
+| 5 | `S02-18 AC5: a month with no items says "Nothing scheduled in <Month Year>."`; `S02-18 AC5: a month with no plan in effect says "No plan in effect for <Month Year>."`; two unit tests. QA: "No plan in effect for December 2024." before a 2025 plan, and the extreme months below | PASS |
+| 6 | `S02-18 AC6: /schedule?propertyId=<B>&month=2027-01 makes B current and shows January 2027 and February 2027` (B becomes `lastPropertyId`, Home then shows B); the route builder; five invalid months; unknown, deleted, and deleted-while-open properties; two unit tests. QA: past months, December 2027 to January 2028, "9999-12" and "0001-01" (observation 94), five more malformed values (`2027-01-01`, ` 2027-01`, `2027/01`, `27-01`, `-001-01`, each the current month), and `QA S02-18 AC6: the current property deleted while "/schedule" (no propertyId) is open leaves the Agenda with no error` (it goes Home) | PASS |
+| 7 | `S02-18 AC7: after logging from the agenda, the row shows the new status and progress` ("Entry saved", "In progress", "50 of 200 acres"; January still "0 of 200 acres") | PASS |
+| 8 | `S02-18 AC8: "Scheduled in December" lists scheduledThisMonth as agenda rows, then "See all in agenda"` (Done brush left out, order, the button after the rows, and it opens the Agenda); `… at most 5 items are listed`; `… tapping a row opens the log form with today's date`; `… "Nothing left to do this month."`. QA: `QA S02-18 AC8 AC10 AC11: Home on 2027-01-15 shows January's work with 2027 statuses; …` | PASS |
+| 9 | `S02-18 AC9: "Overdue practices" lists each with "Window ended …" and "Overdue"; tapping one opens the log form` (Feb 28, Sep 30, Oct 31); `S02-18 AC9: with none overdue, the section is absent`. QA: the Central-time overdue test and the 6a-5 test | PASS |
+| 10 | `S02-18 AC10: with a past year selected, neither "Scheduled in …" nor "Overdue practices" shows`. QA: on 2027-01-15, choosing 2026 hides both, and choosing 2027 again shows them | PASS |
+| 11 | `S02-18 AC11: "Recent entries" shows the year's first 5 entries in the Entries order, as Entries rows, then "See all entries"`; `S02-18 AC11: tapping a recent entry opens its Entry screen route` (written before S02-14 was in the tree, so it checks the route only); `… a past year shows its own entries; with none the section is absent`. QA, against S02-14's screen: `QA S02-18 AC11: a recent entry on Home opens the real Entry screen; deleting it returns to Home with "Entry deleted" and "Undo", and Undo brings the row and the progress back` (the Entry screen's date, practice, "6 acres", "Version 1" and "Logged by"; after Delete, Home with the snackbar, the row gone and "4 of 60 acres"; after Undo, the row and "10 of 60 acres" back, `createdAt` kept) and `QA S02-18 AC11: a recent entry of a past year opens its Entry screen and Back returns to Home on that year` | PASS |
+| 12 | `S02-18 AC12: Home shows the sections in order: …` (each found once and top to bottom). "Retired practices" belongs to S02-16 (Todo); `plan_dashboard.dart` marks where it goes | PASS |
+| 13 | `S02-18 AC13: the Agenda with sample data passes the tap-target and contrast guidelines` and `S02-18 AC13: Home with every section passes …` (light and dark; tap target, labeled tap target and contrast). QA: `QA S02-18 AC13: in Roboto at 2x text on a 320 dp screen, with long names, Home's schedule sections and the Agenda lay out without overflow and meet the guidelines` (light and dark; see observation 92) | PASS |
+
+**The changed `advice_sources_qa_test.dart` cases.** The two `QA S02-19 AC2
+AC5 AC7: with the references still loading` / `failed` cases expected no
+`TextButton` on Home. They now expect exactly one, and that it is "See all
+in agenda", and still no "Source:" or "Based on:" text. The fixture has no
+entries, so "See all entries" can't appear, and an advice link (a
+`TextButton`) would make the count two. The check is as strict as before.
+Accepted.
+
+**The merge.** `EntryTile` (`entries_screen.dart`) always calls
+`openEntry`, which captures the opener's `ScaffoldMessenger` and the
+repository before pushing, so the "Entry deleted" snackbar and "Undo" work
+from Entries (its own messenger) and from Home, even though the tapped row
+has gone by then. QA's AC11 test shows both on Home.
+
+**Observation 6a-5.** `QA S02-18 AC4 AC9 (observation 6a-5): a practice
+added by a version from Jul 1 with a Mar–May window is overdue on Jul 2, as
+S02-17 specifies`: Home's "Overdue practices" and the Agenda's "Overdue"
+list it with "Window ended May 31" on the day after the version takes
+effect. That matches S02-17's rule (`overduePractices` reads the year's
+version and the window, not the effective date) and its AC6 to AC10. It is
+still the analyst's call (observation 91).
+
+**Probes (all pass).**
+
+- The month parameter: invalid (developer's five, QA's five) falls back to
+  the current month; past months show no "Overdue" and no tappable rows,
+  with Dec–Mar "Closes this month" in March 2025 and "No plan in effect"
+  before the plan; December 2027 to January 2028 with Nov–Jan "Closes this
+  month" in January; "9999-12" and "0001-01" render with no error.
+- A property deleted while its Agenda is open (developer's test, with
+  `propertyId`), and the current property deleted under `/schedule` with
+  none (QA): both go Home.
+- The current year against another year on Home: the schedule sections
+  show only for the current year, and come back when it is chosen again;
+  "Recent entries" follows the selected year.
+- Windows that wrap the year end, on 2027-01-15: a Dec–Feb practice Done
+  in December 2026 is "Not started" in "Scheduled in January" (2027's
+  status) and has no tag, Nov–Jan "Closes this month", Dec–Feb "Closes this
+  month" in February; nothing wrapping is overdue.
+- `TZ=America/Chicago` around midnight: at 2027-01-01 03:00 UTC, Home says
+  "Scheduled in December" in Central time (January in UTC), the Agenda
+  shows December 2026 and January 2027 (January and February), and the log
+  form's date is Dec 31, 2026 (Jan 1, 2027). At 2026-10-01 03:00 UTC, the
+  May–Sep practice is "Closes this month" in September in Central time and
+  overdue ("Window ended Sep 30") in UTC. The tests read the expected
+  texts from the local date, so each run checks its own zone.
+- Large text at 320 dp: in Roboto at 2x, Home (3-of-7 card, scheduled,
+  overdue, practice rows, recent entries) and the Agenda have no overflow
+  and pass the three guidelines in both themes. In the test font they
+  don't (observation 92).
+- Code review: no network use, no secrets. "Today" is
+  `localToday(clockProvider)` throughout (D2); the domain refuses another
+  year's dashboard. `/schedule` is outside the shell with a redirect for an
+  unknown property, and `/log/:entryId` comes after the fixed `/log/…`
+  routes.
+
+### D02-40 re-check
+
+QA read `docs/release-signing.md` as the owner would, on each system:
+
+- **Windows (PowerShell):** `& "C:\Program Files\Android\Android
+  Studio\jbr\bin\keytool.exe"` is Android Studio's default install path,
+  quoted for the spaces, with PowerShell's call operator `&`, which a
+  quoted path needs. The guide shows step 1's full form.
+- **macOS:** `"/Applications/Android Studio.app/Contents/jbr/Contents/Home/bin/keytool"`,
+  the bundled JetBrains Runtime's path, quoted for the space.
+- **Linux:** `<Android Studio folder>/jbr/bin/keytool` (for example
+  `/opt/android-studio/jbr/bin/keytool`); "If Android Studio is installed
+  somewhere else, use that folder" covers user installs.
+- The paths sit in "What you need", above both `keytool` commands (step 1
+  and "Reading the key's fingerprints later"), and the text says to use
+  the full path "in the commands below".
+
+D02-40 is **Fixed**. `QA D02-40: …` guards the three paths, the Windows
+example and their place before both commands. Observation 95 is a small
+wording note for macOS.
+
+### Defects (round 8b)
+
+Numbered from D02-60.
+
+#### D02-60 Undo doesn't put a restored entry on the plan version in effect on its date
+
+- **Story:** S02-14 (Undo, beyond the criteria; D7, PLN-9). **Severity:**
+  minor. Not reachable in practice today: "Undo" shows for about 4 seconds
+  after the delete, too short to save a plan edit. It will be reachable
+  with LOG-10 (restoring deleted entries, Next) and with sync.
+- **Failing test (skipped):** `QA S02-14 D02-60 Undo (D7): an entry restored
+  after a new plan version moved the dates is pointed at the version in
+  effect on its date` in `app/test/features/log/entry_screen_qa_test.dart`.
+- **Steps:** a 2026 plan (v1) with two entries for brush, Mar 1 and Aug 15.
+  Delete the Aug 15 entry. Edit the plan and save it as version 2 from
+  Jul 1 (the Mar 1 entry is work under v1, so it is a new version).
+  `restore` the deletion.
+- **Expected:** the restored entry's `plan_version_id` is v2, the version in
+  effect on Aug 15 (PLN-9; D7: derived values are worked out again after
+  anything that affects them), as `add`, `update` and
+  `reassignEntryVersions` would set it.
+- **Actual:** it keeps v1. `reassignEntryVersions` leaves deleted entries
+  alone (S02-12 AC8), and `restore` writes only `deleted_at` and the
+  stamps. The entry's own year still counts it (progress is by date and
+  key), but the Entry screen says "Version 1", and anything that groups by
+  version (S02-12 AC4's "work logged under v1", S02-16's retired practices,
+  reports) reads the wrong one.
+- **Fix suggested:** in `restore`, work out the version with `_versionIdOn`
+  (as `update` does) and write it unstamped beside `deleted_at`, or run
+  `reassignEntryVersions` for the property after the restore, in the same
+  transaction.
+
+### Observations (round 8b)
+
+Numbered from 90.
+
+90. **S02-14 AC7 and S02-19 AC18, a practice dropped mid-year.** With v1
+    (brush) and v2 from Jul 1 without brush, an entry dated Jun 15 under
+    v1 reads "Outside plan years" on the Entry screen and in Entries,
+    because the chip uses the version that sets 2026's targets (v2,
+    `versionForYear`). Its edit form gives no advice, since AC7 checks the
+    version in effect on the date (v1 has brush). Both are as specified,
+    and the handoff says the two differ only in a year with a mid-year
+    version. S02-16 ("Retired practices") is where the two should meet.
+    `QA S02-14 AC7 (observation): …` records the current behaviour.
+91. **S02-18, observation 6a-5 confirmed.** A practice added by a mid-year
+    version, whose window ended before the version took effect, is
+    overdue from the version's first day, on Home and in the Agenda. This
+    is S02-17's rule. For the analyst: its own wording ("Window ended
+    before this plan version") or leaving it out.
+92. **Large text in the test font.** In `flutter test`'s font, where every
+    glyph is 1 em wide, Home at 2x on 320 dp overflows in the 3-of-7 card's
+    activity rows (`three_of_seven_card.dart`, S01-10), the practice rows
+    (`practice_row.dart`) and an agenda row with "In progress"
+    (`schedule_widgets.dart`, the status chip beside the text); Home's
+    AppBar title ("Home Ranch", S01-7) also fails the contrast guideline
+    there. With the SDK's Roboto loaded, nothing overflows and every
+    guideline passes on Home and the Agenda at 2x on 320 dp, so these are
+    test-font artifacts, like observations 14 and 38. QA's S02-18 test
+    loads Roboto from `$FLUTTER_ROOT/bin/cache/artifacts/material_fonts`
+    and is skipped if it isn't there. NFR-10 (200% text) is Next; the
+    device checklist has a step.
+93. **S02-14, two small code notes.** `EditEntryScreen` decides "Date
+    range" with `startDateChanged(saved.startDate, saved.endDate)`, a
+    helper named for AC7; a `isSameDay` or a comment would read better.
+    `openEntry`'s "Undo" ignores `restore`'s `false` (nothing to restore),
+    which is right, but shows nothing either; fine while Undo only lives
+    for 4 seconds.
+94. **S02-18, the month parameter's years.** `parseAgendaMonth` accepts any
+    four digits, so `month=0001-01` shows "January 1" and `9999-12` shows
+    "January 10000", each "No plan in effect". Nothing breaks. S03-3's
+    notification builds the route itself, so limiting it isn't needed.
+95. **D02-40, macOS wording.** A Mac without a JDK most likely has Apple's
+    `/usr/bin/keytool` stub, which answers "Unable to locate a Java
+    Runtime" rather than "command not found". Adding that message to "if
+    typing `keytool` gives …" would make the macOS case as plain as the
+    others. The paths themselves are right.
+
+### Owner's device checklist for round 8b
+
+1. **S02-14 AC14.** In airplane mode, edit an entry (change its amount) and
+   delete another. Force-stop the app (Settings → Apps → Wildlife Plan
+   Tracker → Force stop) and reopen it: the edit is there, with "Last
+   changed by You …", and the deleted entry is gone from Entries and Home.
+2. **Undo.** Delete an entry from Home's "Recent entries"; tap "Undo" on
+   "Entry deleted" within a few seconds: the entry is back. Delete it again
+   and wait: the snackbar goes after a few seconds and the entry stays
+   deleted.
+3. **Large text (observation 92).** Set Settings → Display → Font size to
+   the largest and Display size to the largest on the phone. Check Home
+   (3-of-7 card, "Scheduled in …", "Overdue practices", "Recent entries"),
+   the Agenda, an Entry screen and "Edit entry": nothing is cut off or
+   overlaps, and every row can be tapped.
+4. **Midnight.** Leave Home open across local midnight on the last day of a
+   month, then reopen the app: "Scheduled in …" shows the new month.
+   (While a screen stays open it keeps the old day until reopened; S03-24's
+   `todayProvider` covers that.)
 
 ## Sprint 2 status after round 5
 
