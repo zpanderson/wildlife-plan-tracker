@@ -19,6 +19,8 @@ import 'package:wildlife_plan_tracker/core/catalog/county_directory.dart';
 import 'package:wildlife_plan_tracker/core/catalog/county_directory_provider.dart';
 import 'package:wildlife_plan_tracker/core/catalog/ecoregion_data.dart';
 import 'package:wildlife_plan_tracker/core/catalog/ecoregion_data_provider.dart';
+import 'package:wildlife_plan_tracker/core/catalog/references.dart';
+import 'package:wildlife_plan_tracker/core/catalog/references_provider.dart';
 import 'package:wildlife_plan_tracker/core/data/database.dart';
 import 'package:wildlife_plan_tracker/core/data/document_opener.dart';
 import 'package:wildlife_plan_tracker/core/data/document_store.dart';
@@ -62,6 +64,10 @@ AppDatabase newTestDatabase() {
 /// The starter catalog, read from disk so widget tests need no asset I/O.
 Catalog diskCatalog() =>
     parseCatalog(File('assets/catalog/practices.json').readAsStringSync());
+
+/// The bundled references, read from disk (S02-19).
+References diskReferences() =>
+    parseReferences(File('assets/catalog/references.json').readAsStringSync());
 
 /// A [PlanFilePicker] that returns [nextFiles], or else [next] alone (null
 /// means cancelled), and records what each pick asked for.
@@ -189,7 +195,8 @@ class FakeLinkOpener implements LinkOpener {
 /// [catalog] replaces the catalog read from disk (it may return a future
 /// that fails or never completes). The county directory is read from disk
 /// and the ecoregion data is the fixture in `fixture_ecoregions.dart`,
-/// unless [countyDirectory] or [ecoregionData] replace them. Links open
+/// unless [countyDirectory] or [ecoregionData] replace them. The references
+/// are read from disk unless [references] replaces them. Links open
 /// through the real [BrowserLinkOpener] on [network] and [launcher], unless
 /// [linkOpener] is given.
 class TestApp {
@@ -199,12 +206,17 @@ class TestApp {
     this.linkOpener,
     this.countyDirectory,
     this.ecoregionData,
+    this.references,
   }) : now = now ?? DateTime.utc(2026, 11, 28, 15),
        db = newTestDatabase();
 
   final FutureOr<Catalog> Function()? catalog;
   final FutureOr<CountyDirectory> Function()? countyDirectory;
   final FutureOr<EcoregionData> Function()? ecoregionData;
+
+  /// Replaces the references read from disk (S02-19); it may fail or never
+  /// complete.
+  final FutureOr<References> Function()? references;
   final LinkOpener? linkOpener;
   final network = FakeNetworkCheck();
   final launcher = FakeUrlLauncher();
@@ -270,6 +282,9 @@ class TestApp {
     ),
     ecoregionDataProvider.overrideWith(
       (ref) => (ecoregionData ?? fixtureEcoregionData)(),
+    ),
+    referencesProvider.overrideWith(
+      (ref) => (references ?? diskReferences)(),
     ),
     networkCheckProvider.overrideWithValue(network),
     urlLauncherProvider.overrideWithValue(launcher.call),

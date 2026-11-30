@@ -3,43 +3,18 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/catalog/ecoregion_data_provider.dart';
 import '../../core/domain/property_input.dart';
+import '../plan/advice_view.dart';
 
-/// The minimum acreage text under Wildlife acres (S02-8): the helper (the
-/// range alone), or the note, with `Icons.info_outline`. Both are in the
-/// field's helper style (`onSurfaceVariant`), never the caution style or
-/// the error color, and wrap in full. Nothing in it can be tapped.
-class AcreageNoticeView extends StatelessWidget {
-  const AcreageNoticeView(this.notice, {super.key});
+/// The key of the minimum acreage text, the helper's or the note's.
+const acreageNoticeKey = ValueKey('acreage-notice');
 
-  final AcreageNotice notice;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final color = theme.colorScheme.onSurfaceVariant;
-    final text = Text(
-      notice.text,
-      key: const ValueKey('acreage-notice'),
-      style: theme.textTheme.bodySmall?.copyWith(color: color),
-      softWrap: true,
-    );
-    if (notice.kind == AcreageNoticeKind.helper) return text;
-    return Padding(
-      padding: const EdgeInsets.only(top: 2),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(Icons.info_outline, size: 18, color: color),
-          const SizedBox(width: 8),
-          Expanded(child: text),
-        ],
-      ),
-    );
-  }
-}
-
-/// The notice for [wildlifeAcres] and [ecoregionKey] as a widget for an
-/// `InputDecoration.helper`, or null (none, or the data isn't loaded).
+/// The minimum acreage text under Wildlife acres (S02-8) as a widget for an
+/// `InputDecoration.helper`, or null (none, or the data isn't loaded):
+/// - the helper (the range alone), in the helper style;
+/// - the note, as sourced advice citing 96-354 (S02-19 AC8): the info icon
+///   and the text in the helper style (`onSurfaceVariant`), never the
+///   caution style or the error color, then "Source: <title>". It wraps in
+///   full and asks nothing.
 Widget? acreageNoticeFor(
   WidgetRef ref, {
   required String wildlifeAcres,
@@ -52,5 +27,20 @@ Widget? acreageNoticeFor(
     ecoregionKey: ecoregionKey,
     data: data,
   );
-  return notice == null ? null : AcreageNoticeView(notice);
+  if (notice == null) return null;
+  final advice = notice.advice;
+  if (advice != null) return AdviceView(advice, textKey: acreageNoticeKey);
+  return Builder(
+    builder: (context) {
+      final theme = Theme.of(context);
+      return Text(
+        notice.text,
+        key: acreageNoticeKey,
+        style: theme.textTheme.bodySmall?.copyWith(
+          color: theme.colorScheme.onSurfaceVariant,
+        ),
+        softWrap: true,
+      );
+    },
+  );
 }

@@ -9,6 +9,7 @@ import '../../core/data/providers.dart';
 import '../../core/data/repositories/plan_repository.dart';
 import '../../core/data/watch_providers.dart';
 import '../../core/domain/activity.dart';
+import '../../core/domain/advice.dart';
 import '../../core/domain/formatting.dart';
 import '../../core/domain/frequency.dart';
 import '../../core/domain/number_input.dart';
@@ -19,6 +20,7 @@ import '../../core/domain/text_input.dart';
 import '../../core/domain/timing_window.dart';
 import '../forms/form_validation.dart';
 import '../links/learn_more.dart';
+import '../plan/advice_view.dart';
 
 /// The practice editor (S01-9 AC3–AC9): a new practice under [activity]
 /// (prefilled from the catalog entry [catalogKey] when given), or the draft
@@ -265,7 +267,7 @@ class _PracticeFormState extends ConsumerState<_PracticeForm> {
         .watch(propertyProvider(widget.propertyId))
         .value
         ?.totalAcres;
-    final targetWarning = acresOverTotalWarning(
+    final targetAdvice = acresOverTotalAdvice(
       _target.text,
       inAcres: unit == PracticeUnit.acres,
       totalAcres: totalAcres,
@@ -313,9 +315,9 @@ class _PracticeFormState extends ConsumerState<_PracticeForm> {
                   controller: _target,
                   decoration: _decoration('Target amount').copyWith(
                     suffixText: unit?.label,
-                    helper: targetWarning == null
+                    helper: targetAdvice == null
                         ? null
-                        : FieldWarning(targetWarning),
+                        : AdviceView(targetAdvice),
                   ),
                   // The warning follows the amount as it is typed (AC9).
                   onChanged: (_) => setState(() {}),
@@ -377,9 +379,20 @@ class _PracticeFormState extends ConsumerState<_PracticeForm> {
               ),
               Padding(
                 padding: const EdgeInsets.fromLTRB(4, 8, 4, 16),
-                child: Text(
-                  windowPreview(TimingWindow(_startMonth, _endMonth)),
-                  key: const ValueKey('window-preview'),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(
+                      windowPreview(TimingWindow(_startMonth, _endMonth)),
+                      key: const ValueKey('window-preview'),
+                    ),
+                    _CatalogWindowAdvice(
+                      catalogKey: existing == null
+                          ? widget.catalogEntry?.key
+                          : existing.catalogKey,
+                      window: TimingWindow(_startMonth, _endMonth),
+                    ),
+                  ],
                 ),
               ),
               _gap(
@@ -441,4 +454,34 @@ class _PracticeFormState extends ConsumerState<_PracticeForm> {
 
   static Widget _gap(Widget child) =>
       Padding(padding: const EdgeInsets.only(bottom: 16), child: child);
+}
+
+/// The advice under the window preview while a catalog practice keeps the
+/// catalog's default window (S02-19 AC9). Nothing for a custom practice,
+/// once the window is changed, or while the catalog loads.
+class _CatalogWindowAdvice extends ConsumerWidget {
+  const _CatalogWindowAdvice({required this.catalogKey, required this.window});
+
+  final String? catalogKey;
+  final TimingWindow window;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final key = catalogKey;
+    final entry = key == null
+        ? null
+        : ref.watch(catalogProvider).value?.byKey(key);
+    final first = entry?.references.firstOrNull;
+    final advice = catalogWindowAdvice(
+      defaultWindow: entry?.defaultWindow,
+      window: window,
+      tpwdRef: entry?.tpwdRef,
+      firstReference: first == null
+          ? null
+          : AdviceLink(title: first.title, url: first.url),
+    );
+    return advice == null
+        ? const SizedBox.shrink()
+        : AdviceView(advice, key: const ValueKey('catalog-window-advice'));
+  }
 }

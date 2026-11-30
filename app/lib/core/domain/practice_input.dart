@@ -1,6 +1,7 @@
 /// Rules and labels for the practice editor and practice lists (S01-9).
 library;
 
+import 'advice.dart';
 import 'formatting.dart';
 import 'frequency.dart';
 import 'number_input.dart';
@@ -74,3 +75,32 @@ String catalogPracticeSummary({
   required TimingWindow window,
   required Frequency frequency,
 }) => '${unit.label} · ${window.label} · ${frequency.label}';
+
+/// Shown under the window preview while a catalog practice keeps the
+/// catalog's default window (S02-19 AC9).
+const catalogWindowAdviceText =
+    "Default timing from the app's starter catalog. Use the window your plan "
+    'gives, if it gives one.';
+
+/// The advice under the practice editor's window preview (S02-19 AC9), or
+/// null once [window] differs from the catalog practice's [defaultWindow].
+/// Pass a null [defaultWindow] for a custom practice.
+///
+/// Until S02-3 gives the practice a TPWD source ([tpwdRef] and a first
+/// reference, [firstReference]), it is an info Recommendation with no link;
+/// with one, it is sourced advice citing that reference.
+Advice? catalogWindowAdvice({
+  required TimingWindow? defaultWindow,
+  required TimingWindow window,
+  String? tpwdRef,
+  AdviceLink? firstReference,
+}) {
+  if (defaultWindow == null || window != defaultWindow) return null;
+  if (tpwdRef != null && firstReference != null) {
+    return Advice.sourced(catalogWindowAdviceText, link: firstReference);
+  }
+  return const Advice.recommendation(
+    catalogWindowAdviceText,
+    level: AdviceLevel.info,
+  );
+}

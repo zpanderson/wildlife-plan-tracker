@@ -4,6 +4,7 @@ import 'package:wildlife_plan_tracker/core/data/repositories/plan_repository.dar
 import 'package:wildlife_plan_tracker/core/domain/activity.dart';
 import 'package:wildlife_plan_tracker/core/domain/practice_unit.dart';
 import 'package:wildlife_plan_tracker/core/domain/timing_window.dart';
+import 'package:wildlife_plan_tracker/features/plan/coverage_banner.dart';
 
 import '../../support/home_helpers.dart';
 import '../../support/test_app.dart';
@@ -171,7 +172,15 @@ void main() {
         );
         expect(message, findsOneWidget);
         expect(find.textContaining(text), findsOneWidget);
-        expect(find.byIcon(icon), findsOneWidget);
+        // In the banner itself: the on-track warning, shown in November, is
+        // a caution too since S02-19 AC7.
+        expect(
+          find.descendant(
+            of: find.byType(CoverageBanner),
+            matching: find.byIcon(icon),
+          ),
+          findsOneWidget,
+        );
         expect(
           tester.getBottomLeft(message).dy,
           lessThan(tester.getTopLeft(threeOfSevenCard()).dy),
@@ -188,7 +197,17 @@ void main() {
 
       expect(threeOfSevenCard(), findsOneWidget);
       expect(find.textContaining('This plan covers'), findsNothing);
-      expect(find.byIcon(Icons.warning_amber), findsNothing);
+      // The on-track warning (a caution since S02-19 AC7) may show in
+      // November; the coverage banner doesn't.
+      for (final icon in [Icons.warning_amber, Icons.error_outline]) {
+        expect(
+          find.descendant(
+            of: find.byType(CoverageBanner),
+            matching: find.byIcon(icon),
+          ),
+          findsNothing,
+        );
+      }
       expect(find.byIcon(Icons.error_outline), findsNothing);
     });
   });

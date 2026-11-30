@@ -20,7 +20,7 @@ import 'package:wildlife_plan_tracker/core/data/repositories/property_repository
 import 'package:wildlife_plan_tracker/core/domain/activity.dart';
 import 'package:wildlife_plan_tracker/core/domain/frequency.dart';
 import 'package:wildlife_plan_tracker/core/domain/practice_unit.dart';
-import 'package:wildlife_plan_tracker/features/forms/form_validation.dart';
+import 'package:wildlife_plan_tracker/features/plan/advice_view.dart';
 
 import '../../support/home_helpers.dart';
 import '../../support/test_app.dart';
@@ -977,7 +977,8 @@ void main() {
       );
       expect(
         find.descendant(
-          of: find.byType(FieldWarning),
+          // S02-19 AC8: S02-7's warning shows through AdviceView.
+          of: find.byType(AdviceView),
           matching: find.byIcon(Icons.warning_amber),
         ),
         findsOneWidget,

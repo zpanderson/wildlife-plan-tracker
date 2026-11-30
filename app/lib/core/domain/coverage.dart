@@ -1,4 +1,5 @@
 import 'activity.dart';
+import 'advice.dart';
 import 'three_of_seven.dart';
 
 /// How serious a plan coverage warning is (PLN-12).
@@ -31,6 +32,17 @@ final class CoverageWarning {
         "$covers It doesn't meet the minimum of $minimumActivities.",
     };
   }
+
+  /// The warning as advice (S02-19 AC7): a Recommendation, at error level
+  /// for 0 to 2 activities and caution for 3, based on the 3-of-7 rule.
+  Advice get advice => Advice.recommendation(
+    message,
+    level: switch (severity) {
+      CoverageSeverity.caution => AdviceLevel.caution,
+      CoverageSeverity.error => AdviceLevel.error,
+    },
+    referenceId: ReferenceIds.threeOfSevenRule,
+  );
 
   @override
   String toString() => 'CoverageWarning($activityCount, ${severity.name})';

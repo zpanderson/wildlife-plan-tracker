@@ -7,7 +7,7 @@ import '../../core/domain/dashboard.dart';
 import '../../core/domain/entry_rules.dart';
 import '../../core/domain/formatting.dart';
 import '../plan/coverage_banner.dart';
-import '../plan/notice_banner.dart';
+import '../plan/advice_view.dart';
 import '../plan/status_pill.dart';
 import '../plan/year_providers.dart';
 import 'practice_row.dart';
@@ -45,7 +45,7 @@ class PlanDashboard extends ConsumerWidget {
         .read(completionRepositoryProvider)
         .undoDone(propertyId, practiceKey, year);
 
-    final warning = threeOfSeven.onTrackWarning;
+    final onTrack = threeOfSeven.onTrackAdvice;
     return ListView(
       // Room below the last row for the "Log work" button.
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
@@ -55,13 +55,14 @@ class PlanDashboard extends ConsumerWidget {
           const SizedBox(height: 16),
         ],
         ThreeOfSevenCard(result: threeOfSeven),
-        if (warning != null) ...[
+        // A caution-level Recommendation based on the 3-of-7 rule, no
+        // longer in the error color (S02-19 AC7).
+        if (onTrack != null) ...[
           const SizedBox(height: 16),
-          NoticeBanner(
+          AdviceView(
+            onTrack,
             key: const ValueKey('on-track-warning'),
-            icon: Icons.schedule,
-            message: warning,
-            tone: NoticeTone.error,
+            placement: AdvicePlacement.banner,
           ),
         ],
         const SizedBox(height: 24),

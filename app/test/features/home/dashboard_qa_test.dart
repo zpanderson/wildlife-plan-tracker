@@ -13,6 +13,7 @@ import 'package:wildlife_plan_tracker/core/data/repositories/property_repository
 import 'package:wildlife_plan_tracker/core/domain/activity.dart';
 import 'package:wildlife_plan_tracker/core/domain/practice_unit.dart';
 import 'package:wildlife_plan_tracker/core/domain/timing_window.dart';
+import 'package:wildlife_plan_tracker/features/plan/coverage_banner.dart';
 import 'package:wildlife_plan_tracker/features/properties/property_switcher_sheet.dart';
 
 import '../../support/home_helpers.dart';
@@ -504,7 +505,15 @@ void main() {
         ),
         findsOneWidget,
       );
-      expect(find.byIcon(Icons.warning_amber), findsOneWidget);
+      // In the coverage banner: the on-track warning, shown in November, is
+      // a caution too since S02-19 AC7.
+      expect(
+        find.descendant(
+          of: find.byType(CoverageBanner),
+          matching: find.byIcon(Icons.warning_amber),
+        ),
+        findsOneWidget,
+      );
       expect(textsIn(tester, activityRow(Activity.census)).last, 'Not in plan');
 
       await chooseYear(tester, 2025);

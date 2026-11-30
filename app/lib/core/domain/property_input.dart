@@ -3,6 +3,7 @@
 library;
 
 import '../catalog/ecoregion_data.dart';
+import 'advice.dart';
 import 'formatting.dart';
 import 'number_input.dart';
 import 'text_input.dart';
@@ -143,6 +144,12 @@ final class AcreageNotice {
   final AcreageNoticeKind kind;
   final String text;
 
+  /// The note as sourced advice citing 96-354 (S02-19 AC8); null for the
+  /// helper, which stays the field's plain helper text.
+  Advice? get advice => kind == AcreageNoticeKind.note
+      ? Advice.sourced(text, referenceId: ReferenceIds.comptroller96354)
+      : null;
+
   @override
   bool operator ==(Object other) =>
       other is AcreageNotice && other.kind == kind && other.text == text;
@@ -230,6 +237,21 @@ String? acresOverTotalWarning(
   return amount > totalAcres
       ? "More than this property's ${formatNumber(totalAcres)} total acres"
       : null;
+}
+
+/// [acresOverTotalWarning] as advice (S02-7 AC9, S02-19 AC8): a caution
+/// Recommendation with no link, since no rule is behind it (Q89).
+Advice? acresOverTotalAdvice(
+  String amountText, {
+  required bool inAcres,
+  required double? totalAcres,
+}) {
+  final warning = acresOverTotalWarning(
+    amountText,
+    inAcres: inAcres,
+    totalAcres: totalAcres,
+  );
+  return warning == null ? null : Advice.recommendation(warning);
 }
 
 /// The county as shown in lists: "Llano" and "Llano County" both show as

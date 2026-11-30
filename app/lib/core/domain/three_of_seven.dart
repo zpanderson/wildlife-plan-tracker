@@ -1,4 +1,5 @@
 import 'activity.dart';
+import 'advice.dart';
 import 'practice_progress.dart';
 
 /// The fewest activities that must be met in a year (the 3-of-7 rule).
@@ -80,6 +81,18 @@ final class ThreeOfSeven {
             'with 3 months left in $year. '
             'At least $minimumActivities are needed.'
       : null;
+
+  /// [onTrackWarning] as advice (S02-19 AC7): a caution-level
+  /// Recommendation based on the 3-of-7 rule, never in the error color.
+  Advice? get onTrackAdvice {
+    final warning = onTrackWarning;
+    return warning == null
+        ? null
+        : Advice.recommendation(
+            warning,
+            referenceId: ReferenceIds.threeOfSevenRule,
+          );
+  }
 }
 
 /// Evaluates the 3-of-7 rule for [year] (LOG-7).

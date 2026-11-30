@@ -9,7 +9,7 @@ import 'package:wildlife_plan_tracker/core/data/database.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/property_repository.dart';
 import 'package:wildlife_plan_tracker/core/domain/activity.dart';
 import 'package:wildlife_plan_tracker/core/domain/practice_unit.dart';
-import 'package:wildlife_plan_tracker/features/forms/form_validation.dart';
+import 'package:wildlife_plan_tracker/features/plan/advice_view.dart';
 
 import '../../support/home_helpers.dart';
 import '../../support/test_app.dart';
@@ -533,7 +533,8 @@ void main() {
       await tester.tap(find.text('acres').last);
       await tester.pumpAndSettle();
       await typeInto(tester, 'Target amount', '2,000');
-      expect(find.byType(FieldWarning), findsNothing);
+      // S02-19 AC8: the warning shows through AdviceView.
+      expect(find.byType(AdviceView), findsNothing);
     });
 
     testWidgets('S02-7 AC9: an entry amount of 2,000 acres', (tester) async {
