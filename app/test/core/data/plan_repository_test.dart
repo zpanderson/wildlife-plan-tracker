@@ -441,44 +441,38 @@ void main() {
       },
     );
 
-    test(
-      'S02-19 AC12: a draft with no activities and no practices is saved as version 1',
-      () async {
-        final draft = await data.plans.getOrCreateDraft(propertyId);
-        await data.plans.updateDraft(
-          draft.id,
-          const PlanVersionsCompanion(startYear: Value(2026)),
-        );
-        final saved = await data.plans.activateDraft(draft.id);
-        expect(saved.status, PlanVersionStatus.active);
-        expect(saved.activities, isEmpty);
-        expect(await data.plans.getPractices(saved.id), isEmpty);
-      },
-    );
+    test('S02-19 AC12: a draft with no activities and no practices is saved as version 1', () async {
+      final draft = await data.plans.getOrCreateDraft(propertyId);
+      await data.plans.updateDraft(
+        draft.id,
+        const PlanVersionsCompanion(startYear: Value(2026)),
+      );
+      final saved = await data.plans.activateDraft(draft.id);
+      expect(saved.status, PlanVersionStatus.active);
+      expect(saved.activities, isEmpty);
+      expect(await data.plans.getPractices(saved.id), isEmpty);
+    });
 
-    test(
-      'S02-19 AC12: a draft with no start year still throws, and nothing changes',
-      () async {
-        final draft = await data.plans.getOrCreateDraft(propertyId);
-        await data.plans.updateDraft(
-          draft.id,
-          const PlanVersionsCompanion(activities: Value([Activity.census])),
-        );
-        await expectLater(
-          data.plans.activateDraft(draft.id),
-          throwsA(
-            isA<PlanValidationException>().having(
-              (e) => e.missingStartYear,
-              'missingStartYear',
-              isTrue,
-            ),
+    test('S02-19 AC12: a draft with no start year still throws, and nothing changes', () async {
+      final draft = await data.plans.getOrCreateDraft(propertyId);
+      await data.plans.updateDraft(
+        draft.id,
+        const PlanVersionsCompanion(activities: Value([Activity.census])),
+      );
+      await expectLater(
+        data.plans.activateDraft(draft.id),
+        throwsA(
+          isA<PlanValidationException>().having(
+            (e) => e.missingStartYear,
+            'missingStartYear',
+            isTrue,
           ),
-        );
-        final read = (await data.plans.getVersion(draft.id))!;
-        expect(read.status, PlanVersionStatus.draft);
-        expect(await data.plans.getVersions(propertyId), isEmpty);
-      },
-    );
+        ),
+      );
+      final read = (await data.plans.getVersion(draft.id))!;
+      expect(read.status, PlanVersionStatus.draft);
+      expect(await data.plans.getVersions(propertyId), isEmpty);
+    });
 
     test('a deleted practice does not count toward its activity', () async {
       final draft = await data.plans.getOrCreateDraft(propertyId);

@@ -60,10 +60,8 @@ void main() {
     expect(one.level, AdviceLevel.caution);
     expect(one.referenceId, ReferenceIds.threeOfSevenRule);
     expect(
-      missingPracticesAdvice([
-        Activity.supplementalWater,
-        Activity.census,
-      ])!.text,
+      missingPracticesAdvice([Activity.supplementalWater, Activity.census])!
+          .text,
       "Supplemental water and Census counts have no practices yet, so they "
       "can't count toward 3-of-7. Add practices, or go back and untick them.",
     );

@@ -1,11 +1,14 @@
 // S02-7 AC1–AC4: every rule in the story's table, at its boundaries. The
 // table is embedded below as (field, input, expected message or null).
 import 'package:flutter_test/flutter_test.dart';
+import 'package:wildlife_plan_tracker/core/domain/activity.dart';
+import 'package:wildlife_plan_tracker/core/domain/coverage.dart';
 import 'package:wildlife_plan_tracker/core/domain/entry_validation.dart';
 import 'package:wildlife_plan_tracker/core/domain/plan_input.dart';
 import 'package:wildlife_plan_tracker/core/domain/practice_input.dart';
 import 'package:wildlife_plan_tracker/core/domain/property_input.dart';
 import 'package:wildlife_plan_tracker/core/domain/text_input.dart';
+import 'package:wildlife_plan_tracker/core/domain/timing_window.dart';
 
 final today = DateTime(2026, 11, 29);
 
@@ -188,7 +191,77 @@ final table = <Rule>[
   ('Notes', notesError, chars(2001), 'Use 2,000 characters or fewer'),
 ];
 
+/// S02-7's table, "Blocks / Advises" column (S02-19 AC19): every rule in
+/// [table] blocks. These are the rows marked "Advises" that exist so far,
+/// each as (screen, field, the advice the app shows, the error, which must
+/// be null). Rows for screens not built yet (S02-13's dialog, S02-15's plan
+/// years) come with their stories.
+final advises = <(String, String, Object? Function(), String? Function())>[
+  (
+    'Form and property step',
+    'Wildlife acres below the top of the ecoregion\'s range',
+    () => const AcreageNotice(AcreageNoticeKind.note, 'note').advice,
+    () => wildlifeAcresError(totalAcres: '800', wildlifeAcres: '10'),
+  ),
+  (
+    'Activities step',
+    'None ticked',
+    () => coverageWarning(const {})!.advice,
+    () => null,
+  ),
+  (
+    'Practices step',
+    'A ticked activity with no practice',
+    () => missingPracticesAdvice([Activity.census]),
+    () => null,
+  ),
+  (
+    'Practice editor',
+    'Target amount over the property\'s total acres',
+    () => acresOverTotalWarning('2,000', inAcres: true, totalAcres: 1250),
+    () => targetAmountError('2,000'),
+  ),
+  (
+    'Practice editor',
+    'Still the catalog\'s default window',
+    () => catalogWindowAdvice(
+      defaultWindow: TimingWindow(12, 3),
+      window: TimingWindow(12, 3),
+    ),
+    () => null,
+  ),
+  (
+    'Entry form',
+    'A planned practice that isn\'t in the plan for that year',
+    () => entryPlanYearAdvice(
+      description: 'Brush management',
+      year: 2029,
+      practiceAppliesInYear: false,
+    ),
+    () => validateEntry(
+      EntryInput(startDate: DateTime.utc(2025, 6, 1)),
+      today: today,
+    )[EntryField.startDate],
+  ),
+];
+
 void main() {
+  test('S02-19 AC19: every row marked "Advises" gives advice and no error', () {
+    for (final (screen, field, advice, error) in advises) {
+      expect(advice(), isNotNull, reason: '$screen: $field');
+      expect(error(), isNull, reason: '$screen: $field');
+    }
+  });
+
+  test('S02-19 AC19: every row of the rules table blocks: each gives its message as an error', () {
+    final blocking = [
+      for (final (_, _, _, expected) in table)
+        if (expected != null) expected,
+    ];
+    expect(blocking, isNotEmpty);
+    expect(blocking.every((message) => message.isNotEmpty), isTrue);
+  });
+
   test('S02-7 AC1: every validator gives the table\'s message at its boundaries, and null when valid', () {
     for (final (field, check, input, expected) in table) {
       final shown = input.length > 24
@@ -198,7 +271,7 @@ void main() {
     }
   });
 
-  test('S02-7 AC1: entry form checks — dates, the plan year, the date range and the unit', () {
+  test('S02-7 AC1: entry form checks — dates, the date range and the unit', () {
     expect(
       entryDateError(DateTime(2026, 11, 30), today),
       "Date can't be in the future",
@@ -211,10 +284,6 @@ void main() {
     expect(
       entryRangeError(DateTime(2025, 12, 30), DateTime(2026, 1, 2)),
       "A date range must stay within one year. Log each year's part separately.",
-    );
-    expect(
-      practiceNotInPlanMessage(2026),
-      "This practice isn't in your plan for 2026. Log it as unplanned work.",
     );
     expect(entryUnitError('5', null), 'Choose a unit');
     expect(entryUnitError('', null), isNull);

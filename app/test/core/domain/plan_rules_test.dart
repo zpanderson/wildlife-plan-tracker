@@ -241,11 +241,7 @@ void main() {
         throwsA(
           isA<PlanValidationException>()
               .having((e) => e.missingStartYear, 'missingStartYear', isTrue)
-              .having(
-                (e) => e.endYearBeforeStartYear,
-                'endBefore',
-                isFalse,
-              ),
+              .having((e) => e.endYearBeforeStartYear, 'endBefore', isFalse),
         ),
       );
       expect(
