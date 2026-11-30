@@ -13,9 +13,17 @@ You do this once. It takes about 15 minutes.
 
 ## What you need
 
-- A computer with a Java JDK, which includes `keytool`. Android Studio has one:
-  its `keytool` is in Android Studio's `jbr/bin` folder. Any other JDK 17 or
-  later works too.
+- A computer with a Java JDK, which includes `keytool`. Any JDK 17 or later
+  works, and Android Studio has one. Android Studio doesn't put its `keytool`
+  on the PATH, so if typing `keytool` gives "not recognized" or "command not
+  found", use the full path instead of `keytool` in the commands below:
+  - Windows (PowerShell): `& "C:\Program Files\Android\Android Studio\jbr\bin\keytool.exe"`
+  - macOS: `"/Applications/Android Studio.app/Contents/jbr/Contents/Home/bin/keytool"`
+  - Linux: `<Android Studio folder>/jbr/bin/keytool`
+
+  For example, step 1 on Windows starts
+  `& "C:\Program Files\Android\Android Studio\jbr\bin\keytool.exe" -genkeypair -v …`.
+  If Android Studio is installed somewhere else, use that folder.
 - Admin access to the GitHub repository.
 - A password manager, or another safe place for two passwords.
 

@@ -2893,6 +2893,10 @@ TPWD's text: …` has no `skip:` any more and passes in both zones.
   folder". Android Studio doesn't put that folder on the PATH, so
   PowerShell answers "keytool is not recognized", and on macOS the folder
   is `jbr/Contents/Home/bin`, not `jbr/bin`.
+- **Fixed (main session, 2026-11-30):** "What you need" gives the full path
+  of Android Studio's `keytool` on Windows, macOS and Linux, says to use it in
+  place of `keytool` in every command (step 1 and the fingerprint command),
+  and shows step 1's Windows form. For QA to re-check.
 
 ### Observations (round 7)
 
