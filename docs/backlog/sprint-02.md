@@ -3415,7 +3415,7 @@ This story's parts:
 
 ### S02-19 Rules advise with a source, never block
 
-Status: Ready for QA (batch 1, AC1–AC9, Done in QA round 5; batch 2, AC10–AC12 and AC17–AC20, ready for QA)
+Status: Done
 Traces: NFR-15 (rules advise and cite their source or are labelled "Recommendation"; validations block), PLN-12 (the coverage warning is a recommendation linking the 3-of-7 rule's source, and never blocks saving), LOG-7 (the 3-of-7 indicator and the on-track warning), PLN-11 (work outside the plan is flagged), PLN-6 (practice years), SCH-2 (catalog default windows), CAD-3 (the minimum acreage note); the main session's decisions of 2026-11-29 and the owner's refinement of 2026-11-30 (Q85 to Q90)
 
 Added on 2026-11-30. This is not the earlier S02-19, which moved to Sprint 3
@@ -3871,6 +3871,34 @@ Those stay blocking as built.
     and Home, AC12 with a missing practice, AC17's 2029 example with the
     version kept, AC18's Home section and Entries chips, and no section
     without such work).
+
+**QA (2026-11-30, round 6a)**
+
+- Batch 2 passes at commit `89c3a9d`: AC10, AC11, AC12, AC17, AC18 and
+  AC19 PASS. AC20 is Needs device (airplane mode on a phone; on the
+  owner's checklist in the report). With batch 1 (AC1–AC9, round 5), the
+  story is Done. No defects.
+- What still blocks matches the owner's list: numbers and ranges, lengths,
+  required fields, an end before its start, wildlife acres over total
+  acres or without a total, future entry dates, ranges crossing Dec 31,
+  the Q85 data-shape checks, and S02-12's effective date and change note.
+  No activities, an activity with no practice, and an entry outside the
+  plan's years only advise; nothing in `lib/` still refuses them.
+- `saveEdit` (S02-12, now built) saves a draft with no activities or an
+  empty activity: S02-12's AC10 test covers it.
+- The merge edits are right: `advice_sources_qa_test.dart`'s AC9 tests
+  (a catalog without TPWD sources for the Recommendation, plus a new
+  sourced test on five real practices) and its AC7 test (S02-17's
+  months-left count); `plan_edit_rules_test.dart` lost only the removed
+  `noActivities` field. The batch 2 edits to QA's earlier tests keep
+  every check that still applies.
+- For the developer, analyst and owner: observations 6a-1 (`StepError`
+  is dead code), 6a-2 (`checkDraftComplete` and `checkPlanYears` are the
+  same rule), 6a-3 (thin AC19 unit tests), 6a-6 (a practice dropped by a
+  mid-year version, for S02-16).
+- QA tests: `app/test/core/domain/rules_advise_qa_test.dart` and
+  `app/test/features/plan/rules_advise_qa_test.dart`. Details are in
+  `docs/qa/sprint-02-report.md`, "Round 6a".
 
 ---
 
@@ -4459,7 +4487,7 @@ Screens
 
 ### S02-17 Schedule rules: months left, agenda month and overdue practices (domain)
 
-Status: Ready for QA
+Status: Done
 Traces: LOG-7 (follow-up to S01-5), SCH-1, SCH-3, Home ("this month's scheduled work", "overdue practices")
 
 Pure Dart in `core/domain/`. S02-18 uses these, and so does Sprint 3's monthly
@@ -4632,6 +4660,28 @@ This month
   test/core/domain/three_of_seven_test.dart
   test/core/domain/three_of_seven_qa_test.dart
   test/features/home/dashboard_test.dart`.
+
+**QA (2026-11-30, round 6a)**
+
+- All 11 criteria pass at commit `89c3a9d`. No defects.
+- Probed with an independent oracle: all 144 windows on every day of 2026,
+  2027 and 2028 for overdue (at 00:00 and 23:59:59), and in every month
+  for the agenda and its tags. Jan 1 has nothing overdue; on Dec 31 exactly
+  the 66 windows without December are overdue. Windows that wrap the year
+  end (Dec–Feb, Nov–Jan, Aug–Feb) and year-round ones never are. An
+  Aug–Feb practice Done in December 2026 is Not started in January 2027's
+  agenda, and the wrong year's progress is refused.
+- Time zone: the rules read the local date's own fields and Home passes
+  `localToday`. The S02-17 tests pass with `TZ=America/Chicago`. QA's Home
+  test at four instants just after midnight UTC (Oct 1, Nov 1, Dec 1,
+  Jan 1) shows the text for the local date (in Chicago: none on Sep 30,
+  then "3 months", "2 months", and "1 month left in 2026" on Dec 31).
+- For the analyst (S02-18): observation 6a-5. A practice added by a
+  mid-year version, whose window ended before that version took effect,
+  is overdue at once. That's as specified, but it may need its own wording.
+- QA tests: `app/test/core/domain/schedule_qa_test.dart` and the S02-17
+  group in `app/test/features/plan/rules_advise_qa_test.dart`. Details are
+  in `docs/qa/sprint-02-report.md`, "Round 6a".
 
 ---
 

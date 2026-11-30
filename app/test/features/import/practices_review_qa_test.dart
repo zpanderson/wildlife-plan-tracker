@@ -679,7 +679,9 @@ void main() {
       'QA S01-9 AC16 (S02-19 AC12): Save plan explains an end year before its start year and saves nothing',
       (tester) async {
         // S02-19 AC12: a draft with no activities is saved now, so only the
-        // end year case is left here (plan_saving_test.dart has the save).
+        // end year case is left here (the save is in
+        // test/features/plan/rules_advise_test.dart and QA's
+        // rules_advise_qa_test.dart).
         final (app, property, draft) = await appWithDraft(step: 5);
         await app.plans.updateDraft(
           draft.id,
