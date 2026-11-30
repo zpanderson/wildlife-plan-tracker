@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/data/database.dart';
 import '../../core/data/mappers.dart';
+import '../../core/domain/formatting.dart';
 import '../../core/domain/practice_input.dart';
 
 /// A labelled value of a plan summary: the label in the helper style, the
@@ -50,6 +51,7 @@ class PracticeSummary extends StatelessWidget {
       practice.frequency.label,
     ];
     final location = practice.location;
+    final years = formatPracticeYears(practice.years);
     return Padding(
       padding: const EdgeInsets.only(top: 4, bottom: 8, right: 8),
       child: Column(
@@ -68,6 +70,8 @@ class PracticeSummary extends StatelessWidget {
             ],
           ),
           if (location != null) Text(location),
+          // "Only in 2025 and 2027" (S02-15 AC4).
+          if (years != null) Text(years),
         ],
       ),
     );

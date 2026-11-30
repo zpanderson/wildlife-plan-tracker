@@ -8,6 +8,7 @@ import '../../core/data/mappers.dart';
 import '../../core/data/providers.dart';
 import '../../core/data/watch_providers.dart';
 import '../../core/domain/activity.dart';
+import '../../core/domain/formatting.dart';
 import '../../core/domain/plan_input.dart';
 import '../../core/domain/plan_rules.dart';
 import '../../core/domain/practice_input.dart';
@@ -148,9 +149,12 @@ class _ActivitySection extends StatelessWidget {
                     frequency: practice.frequency,
                   ),
                   ?practice.location,
+                  // "Only in 2025 and 2027" (S02-15 AC4).
+                  ?formatPracticeYears(practice.years),
                 ].join('\n'),
               ),
-              isThreeLine: practice.location != null,
+              isThreeLine:
+                  practice.location != null || practice.years.isNotEmpty,
               trailing: const Icon(Icons.chevron_right),
               onTap: () => context.push(
                 AppRoutes.editPractice(propertyId, practice.id, mode: mode),

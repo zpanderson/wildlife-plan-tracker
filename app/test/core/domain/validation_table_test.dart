@@ -5,7 +5,9 @@ import 'package:wildlife_plan_tracker/core/domain/activity.dart';
 import 'package:wildlife_plan_tracker/core/domain/coverage.dart';
 import 'package:wildlife_plan_tracker/core/domain/entry_validation.dart';
 import 'package:wildlife_plan_tracker/core/domain/plan_input.dart';
+import 'package:wildlife_plan_tracker/core/domain/plan_rules.dart';
 import 'package:wildlife_plan_tracker/core/domain/practice_input.dart';
+import 'package:wildlife_plan_tracker/core/domain/practice_unit.dart';
 import 'package:wildlife_plan_tracker/core/domain/property_input.dart';
 import 'package:wildlife_plan_tracker/core/domain/text_input.dart';
 import 'package:wildlife_plan_tracker/core/domain/timing_window.dart';
@@ -16,6 +18,16 @@ String chars(int n) => 'a' * n;
 
 /// 'abc, abd, …': [n] distinct species names.
 String species(int n) => [for (var i = 0; i < n; i++) 'Species $i'].join(', ');
+
+/// The practice editor's "Plan years" check with "Every plan year" off, for
+/// the chosen years in [text] (comma-separated).
+String? planYearsOff(String text) => practiceYearsError(
+  everyYear: false,
+  selected: [
+    for (final year in text.split(','))
+      if (year.trim().isNotEmpty) int.parse(year),
+  ],
+);
 
 typedef Rule = (
   String field,
@@ -164,6 +176,11 @@ final table = <Rule>[
   ('Times a year', timesAYearError, '100', 'Enter a number from 2 to 99'),
   ('Times a year', timesAYearError, '+5', 'Enter a number from 2 to 99'),
   ('Times a year', timesAYearError, '', 'Enter a number from 2 to 99'),
+  // Plan years (S02-15 AC3), "Every plan year" off: the input is the chosen
+  // years, comma-separated.
+  ('Plan years', planYearsOff, '', 'Choose at least one year'),
+  ('Plan years', planYearsOff, '2027', null),
+  ('Plan years', planYearsOff, '2025,2027', null),
   // Entry form
   ('Amount', entryAmountError, 'abc', 'Enter an amount greater than 0'),
   ('Amount', entryAmountError, '10,000,000', null),
@@ -194,8 +211,7 @@ final table = <Rule>[
 /// S02-7's table, "Blocks / Advises" column (S02-19 AC19): every rule in
 /// [table] blocks. These are the rows marked "Advises" that exist so far,
 /// each as (screen, field, the advice the app shows, the error, which must
-/// be null). Rows for screens not built yet (S02-13's dialog, S02-15's plan
-/// years) come with their stories.
+/// be null). S02-15's plan-years row came with S02-15.
 final advises = <(String, String, Object? Function(), String? Function())>[
   (
     'Form and property step',
@@ -229,6 +245,27 @@ final advises = <(String, String, Object? Function(), String? Function())>[
       window: TimingWindow(12, 3),
     ),
     () => null,
+  ),
+  (
+    'Practice editor, Review',
+    'A practice limited only to years outside the plan years (S02-15 AC7)',
+    () => practiceYearsAdvice(
+      PlannedPracticeInfo(
+        practiceKey: 'k1',
+        activity: Activity.habitatControl,
+        description: 'Brush management',
+        unit: PracticeUnit.acres,
+        years: const [2030],
+      ),
+      const PlanVersionInfo(
+        id: 'v1',
+        versionNumber: 1,
+        status: PlanVersionStatus.draft,
+        startYear: 2024,
+        endYear: 2028,
+      ),
+    ),
+    () => planYearsOff('2030'),
   ),
   (
     'Entry form',

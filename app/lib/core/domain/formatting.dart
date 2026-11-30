@@ -57,6 +57,19 @@ String cappedList(List<String> items, {int max = 3}) {
   return '${items.take(max).join(', ')} and ${items.length - max} more';
 }
 
+/// [years] ascending, without repeats, joined as in the shared labels with
+/// no cap: "2027", "2027 and 2029", "2025, 2026 and 2028".
+String joinYears(Iterable<int> years) {
+  final sorted = years.toSet().toList()..sort();
+  return cappedList([for (final year in sorted) '$year'], max: sorted.length);
+}
+
+/// The line under a practice limited to certain plan years (PLN-6): "Only
+/// in 2027", "Only in 2027 and 2029", "Only in 2025, 2026 and 2028" (years
+/// ascending). Null when [years] is empty, meaning every plan year.
+String? formatPracticeYears(Iterable<int> years) =>
+    years.isEmpty ? null : 'Only in ${joinYears(years)}';
+
 /// "Prepared by" as shown (S02-9, PLN-13, Q39). When [preparedByOwner], the
 /// property's [owners]: "Jane Doe (landowner)", "Jane Doe and John Doe
 /// (landowners)", "A, B, C and 1 more (landowners)", or "The landowner"

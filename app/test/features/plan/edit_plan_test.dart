@@ -567,6 +567,47 @@ void main() {
     );
 
     testWidgets(
+      'S02-13 AC4: a practice limited to certain years (S02-15) shows "Only in 2025 and 2027" on the Plan screen, and keeps its row and key',
+      (tester) async {
+        final plan = await appWithSavedPlan(startYear: 2024, endYear: 2028);
+        final burn = plan.practices.first;
+        await pumpTall(plan.app, tester);
+        await openEditWizard(tester);
+        await toStep(tester, 4);
+
+        await tapVisible(tester, find.text('Prescribed burning'));
+        await tapVisible(
+          tester,
+          find.widgetWithText(SwitchListTile, 'Every plan year'),
+        );
+        await tapVisible(tester, find.widgetWithText(FilterChip, '2025'));
+        await tapVisible(tester, find.widgetWithText(FilterChip, '2027'));
+        await saveEditor(tester);
+        await reviewAndSave(tester);
+
+        expect(
+          find.descendant(
+            of: planActivity(Activity.habitatControl),
+            matching: find.text('Only in 2025 and 2027'),
+          ),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(
+            of: planActivity(Activity.census),
+            matching: find.textContaining('Only in'),
+          ),
+          findsNothing,
+        );
+        final saved = (await plan.app.plans.getPractices(plan.version.id))
+            .firstWhere((p) => p.description == 'Prescribed burning');
+        expect(saved.id, burn.id);
+        expect(saved.practiceKey, burn.practiceKey);
+        expect(saved.years, [2025, 2027]);
+      },
+    );
+
+    testWidgets(
       'S02-13 AC4: a deleted practice no longer shows on the Plan screen',
       (tester) async {
         final plan = await appWithSavedPlan();

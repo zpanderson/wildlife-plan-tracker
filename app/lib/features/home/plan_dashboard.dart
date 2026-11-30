@@ -11,6 +11,7 @@ import '../plan/coverage_banner.dart';
 import '../plan/status_pill.dart';
 import '../plan/year_providers.dart';
 import 'practice_row.dart';
+import 'retired_section.dart';
 import 'three_of_seven_card.dart';
 
 /// Home's view of a property with a saved plan, for the shown year
@@ -87,6 +88,14 @@ class PlanDashboard extends ConsumerWidget {
                   onUndo: () => undo(progress.practice.practiceKey),
                 ),
             ],
+          ),
+        // Practices dropped by a version that took effect this year
+        // (S02-16 AC7).
+        if (data.retired.isNotEmpty)
+          RetiredPracticesSection(
+            key: const ValueKey('retired-practices'),
+            year: year,
+            groups: data.retired,
           ),
         if (data.unplanned.isNotEmpty)
           _UnplannedSection(

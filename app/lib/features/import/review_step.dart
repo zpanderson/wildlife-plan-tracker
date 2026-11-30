@@ -14,6 +14,7 @@ import '../../core/domain/plan_edit_rules.dart';
 import '../../core/domain/plan_input.dart';
 import '../../core/domain/plan_labels.dart';
 import '../../core/domain/plan_rules.dart';
+import '../../core/domain/practice_input.dart';
 import '../../core/domain/property_input.dart';
 import '../home/home_notice.dart';
 import '../plan/advice_view.dart';
@@ -162,6 +163,13 @@ class _ReviewStepState extends ConsumerState<ReviewStep> {
         for (final practice in practices) practice.activity,
       ]),
     );
+    final plan = draft.toInfo();
+    final yearsAdvice = [
+      for (final activity in activities)
+        for (final practice in practices)
+          if (practice.activity == activity)
+            ?practiceYearsAdvice(practice.toInfo(), plan),
+    ];
     return WizardStepBody(
       content: [
         CoverageBanner(activities: activities.toSet()),
@@ -173,6 +181,12 @@ class _ReviewStepState extends ConsumerState<ReviewStep> {
             key: const ValueKey('missing-practices'),
             placement: AdvicePlacement.banner,
           ),
+        ],
+        // A practice limited only to years outside the plan's years is
+        // saved too, and applies in no year (S02-15 AC7, NFR-15).
+        for (final advice in yearsAdvice) ...[
+          const SizedBox(height: 16),
+          AdviceView(advice, placement: AdvicePlacement.banner),
         ],
         _Section(
           key: const ValueKey('review-property'),
