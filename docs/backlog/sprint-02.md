@@ -33,6 +33,40 @@ Sprint 1 tests in the same story. The changed criteria are:
   several, and S01-9 AC13's "Plan document" row (S02-10, S02-11);
 - S01-11 AC12's rows that can't be tapped (S02-14).
 
+Rules advise, never block (NFR-15, owner 2026-11-29), changes these too:
+
+- S01-4 AC8: an entry for a plan's practice in a year the practice doesn't
+  apply in is "Outside plan years", not unplanned (S02-19);
+- S01-5 AC9–AC10, S01-8 AC18, S01-9 AC14 and S01-10 AC4: the coverage banner
+  is labelled "Recommendation" and links the 3-of-7 rule's source (S02-19);
+- S01-10 AC2: the 3-of-7 card cites its source (S02-19);
+- S01-10 AC5: the on-track warning is a "Recommendation", in the caution style
+  instead of the error color (S02-19);
+- S01-6 AC11 and S01-4's `checkDraftComplete`: `activateDraft` no longer
+  refuses a plan with no activities, or with an activity that has no practice.
+  A missing start year still throws (S02-19);
+- S01-6's `log_entries` CHECK that a range stays within one year is dropped
+  (S02-19, in S02-5's version 2 migration);
+- S01-7 AC3: wildlife acres more than total acres is a caution, and Save works
+  (S02-8);
+- S01-8 AC15: a start year outside 1990 to next year is a caution. Only a year
+  that isn't 4 digits, or an end year before the start year, still blocks
+  (S02-19). The acres follow S02-8;
+- S01-8 AC19: Next works with no activity ticked (S02-19);
+- S01-9 AC3: a catalog default window gets a "Recommendation" until S02-3
+  gives it a source (S02-19);
+- S01-9 AC11: Next works with a ticked activity that has no practice (S02-19);
+- S01-9 AC16: "Save plan" works with no activities, or with an activity that
+  has no practice (S02-19);
+- S01-10 AC9 and S01-11 AC12: entries outside the plan's years get the chip
+  "Outside plan years" and their own Home section (S02-19);
+- S01-11 AC4: the date picker allows dates up to Dec 31 of next year (S02-19);
+- S01-11 AC7: a future date, and a range that crosses Dec 31, get notes
+  instead of errors. An end date before the start date still blocks (S02-19,
+  Q4);
+- S01-11 AC9: a planned practice can be logged in a year the plan doesn't cover
+  it, with an explanation (S02-19).
+
 ## 1. Sprint goal
 
 The import works the way the owner expects, a saved plan can be edited, and
@@ -50,6 +84,12 @@ First come the owner's feedback stories (S02-1 to S02-11):
   photos of its pages, mixed in one ordered list (Q41);
 - catalog practices link to TPWD's guidance.
 
+Next comes S02-19, built right after S02-11 and before plan editing: rules
+advise, never block (NFR-15, owner 2026-11-29). Compliance guidance and
+plausibility checks become advice that cites its source, or is labelled
+"Recommendation". Only checks that keep the data usable still stop a save. It
+comes before S02-12 so the stories after it follow NFR-15 from the start.
+
 Then a saved plan can be edited, in place or as a new version (S02-12 and
 S02-13, a must for this sprint). Entries can be edited and deleted, practices
 can be limited to certain years, retired practices are shown, and an agenda and
@@ -65,8 +105,11 @@ are renumbered (`docs/backlog/sprint-03.md`):
 - S02-20 to S02-23, the four reminder stories (SCH-4 to SCH-8), are now S03-2
   to S03-5.
 
-Sprint 2 has the 18 stories S02-1 to S02-18. Nothing in them depends on the
-moved stories, and the agenda and Home's schedule sections (S02-17, S02-18)
+That left Sprint 2 with S02-1 to S02-18. On 2026-11-30 a new S02-19, "Rules
+advise with a source, never block", was added for NFR-15. It reuses the free
+id and is not the earlier S02-19, which is now Sprint 3's S03-1. Sprint 2 has
+19 stories, built in the order S02-1 to S02-11, S02-19, then S02-12 to S02-18.
+Nothing in them depends on the moved stories, and the agenda and Home's schedule sections (S02-17, S02-18)
 show what is due without notifications. Plan editing (S02-12, S02-13) stays, as
 the owner asked. The moved stories' schema (the `reminders` table, its
 `ReminderRepository` and the report columns) stays in S02-5's migration, so the
@@ -97,9 +140,10 @@ and QA check them as written.
 | File type names (S02-10) | "PDF", "Word", "OpenDocument text", "RTF", "text", "JPEG", "PNG", "HEIC", "TIFF" |
 | Warning under a field (S02-7) | `Icons.warning_amber` and the text, in the caution style of S01-10's `NoticeBanner`, never the error color. A warning never blocks saving. |
 | Note under a field (S02-8) | `Icons.info_outline` and the text in the field's helper style (`onSurfaceVariant`), never the caution style or the error color. A note only informs: it never blocks saving and asks nothing. |
+| Advice (S02-19, NFR-15) | One of three kinds, each at level info (`Icons.info_outline`), caution (`Icons.warning_amber`) or error (`Icons.error_outline`, coverage banner only). **Sourced:** the text, then a link "Source: <title>". **Recommendation:** the label "Recommendation", the text, and, when an underlying rule has a source, a link "Based on: <title>". **Note:** the text alone, for what the app does with the data. Titles come from `references.json` (S02-19). Advice never blocks and can't be dismissed. Under a field it replaces S02-7's warning and S02-8's note styles. As a banner it uses S01-10's `NoticeBanner` colors. |
 | Months left (LOG-7) | "3 months", "2 months", "1 month" |
 | Agenda tags | "Opens this month", "Closes this month", "This month only" |
-| Chips added this sprint | "Overdue", "Retired" |
+| Chips added this sprint | "Overdue", "Retired", "Outside plan years" (S02-19) |
 
 The rows for weekdays, ordinal days, the annual report due date and "Report
 required" moved to `sprint-03.md` with the stories that use them.
@@ -1910,63 +1954,92 @@ is the rule set. Rules marked with a story come from that story and are listed
 here so the table is complete. Text is trimmed before it is checked. Lengths
 count characters as the user sees them.
 
-| Screen | Field | Rule | Message |
-| --- | --- | --- | --- |
-| Property form | Name | Required | "Enter a name" |
-| Property form | Name | At most 100 characters | "Use 100 characters or fewer" |
-| Form and property step | County, Ecoregion | Picked from a list (S02-6); optional | — |
-| Form and property step | Total acres | Required when Wildlife acres has a value (S02-8) | "Enter the total acres" |
-| Form and property step | Total acres, Wildlife acres | A number greater than 0 | "Enter a number greater than 0" |
-| Form and property step | Total acres, Wildlife acres | At most 2 decimal places | "Use at most 2 decimal places" |
-| Form and property step | Total acres, Wildlife acres | At most 10,000,000 (D01-3) | "Use 10,000,000 or less" |
-| Form and property step | Wildlife acres | Not more than Total acres (S02-8) | "Wildlife acres can't be more than total acres" |
-| Form and property step | Wildlife acres | Below the top of the ecoregion's minimum range: an informational note, never a warning or a block (S02-8, Q37, Q82) | The minimum acreage note (shared labels) |
-| Property form | Each account number | Blank rows are dropped | — |
-| Property form | Each account number | At most 30 characters | "Use 30 characters or fewer" |
-| Property form | Each account number | Only letters, digits, spaces, `-`, `.` and `/` (Q44) | "Use only letters, numbers, spaces, hyphens, periods and slashes" |
-| Property form | Each account number | Not the same as an earlier row, ignoring case and spaces | "This account number is already listed" |
-| Property form | Each owner | Blank rows are dropped; at most 100 characters | "Use 100 characters or fewer" |
-| Property form | Each owner | Not the same as an earlier row, ignoring case | "This owner is already listed" |
-| Property step | Plan start year | Required | "Enter the plan's start year" |
-| Property step | Plan start year | Exactly 4 digits, from 1990 to next year (Q14) | "Enter a year between 1990 and 2027" (on 2026-11-29) |
-| Property step | Plan end year (Ongoing off) | Required | "Enter the plan's end year" |
-| Property step | Plan end year | Exactly 4 digits, from 1990 to 2100 | "Enter a year between 1990 and 2100" |
-| Property step | Plan end year | Not before the start year | "End year can't be before the start year" |
-| Property step | Target species | Each name at most 100 characters | "Keep each species name to 100 characters or fewer" |
-| Property step | Target species | At most 20 names | "List 20 species or fewer" |
-| Property step | Target species | Repeats, ignoring case, are dropped on save, keeping the first | — |
-| Property step | Prepared by | At most 100 characters; not checked when "I prepared this plan myself" is ticked (S02-9) | "Use 100 characters or fewer" |
-| Activities step | Activities | At least one ticked | "Tick at least one activity to continue." |
-| Practices step | Practices | Each ticked activity has a practice | S01-9 AC11's message |
-| Practice editor | Description | Required | "Enter a description" |
-| Practice editor | Description | At most 200 characters | "Use 200 characters or fewer" |
-| Practice editor | Target amount | Optional; a number greater than 0 | "Enter an amount greater than 0" |
-| Practice editor | Target amount | At most 2 decimal places; at most 10,000,000 | "Use at most 2 decimal places"; "Use 10,000,000 or less" |
-| Practice editor | Target amount | Unit acres and more than the property's total acres: a warning | "More than this property's 1,250 total acres" |
-| Practice editor | Unit | Required | "Choose a unit" |
-| Practice editor | Area or location | At most 200 characters | "Use 200 characters or fewer" |
-| Practice editor | Times a year | Required with "Set number of times"; digits only, 2 to 99 | "Enter a number from 2 to 99" |
-| Practice editor | Plan years | At least one year when "Every plan year" is off (S02-15) | "Choose at least one year" |
-| Entry form | Date, Start date | Not after today | "Date can't be in the future" |
-| Entry form | Date, Start date | A planned practice is in the plan for that year | "This practice isn't in your plan for <year>. Log it as unplanned work." |
-| Entry form | End date | Not before the start date | "End date can't be before the start date" |
-| Entry form | End date | In the same year as the start date (Q4); not after today | "A date range must stay within one year. Log each year's part separately."; "Date can't be in the future" |
-| Entry form | Amount | Optional; a number greater than 0 | "Enter an amount greater than 0" |
-| Entry form | Amount | At most 2 decimal places; at most 10,000,000 | "Use at most 2 decimal places"; "Use 10,000,000 or less" |
-| Entry form | Amount | Unit acres and more than the property's total acres: a warning | "More than this property's 1,250 total acres" |
-| Entry form | Unit (unplanned) | Required when Amount has a value | "Choose a unit" |
-| Entry form | Hours worked | Optional; a number greater than 0 | "Enter hours greater than 0" |
-| Entry form | Hours worked | At most 2 decimal places; at most 10,000 | "Use at most 2 decimal places"; "Use 10,000 or less" |
-| Entry form | Cost | Optional; 0 or more | "Enter a cost of 0 or more" |
-| Entry form | Cost | At most 2 decimal places; at most $10,000,000 | "Use at most 2 decimal places"; "Use 10,000,000 or less" |
-| Entry form | Performed by | At most 100 characters | "Use 100 characters or fewer" |
-| Entry form | What was done (unplanned) | Required; at most 200 characters | "Describe the work"; "Use 200 characters or fewer" |
-| Entry form | Notes | At most 2,000 characters | "Use 2,000 characters or fewer" |
+The "Blocks / Advises" column follows NFR-15 (added 2026-11-30). "Blocks" means
+the message is an error and Save or Next doesn't go ahead. "Advises" means the
+message is advice in the shared labels' format, and Save and Next always work.
+Q85 says why each blocking rule keeps the data usable. A story in brackets
+builds the change: rows that say S02-19 or S02-8 changed from blocking to
+advice on 2026-11-30.
+
+| Screen | Field | Rule | Blocks / Advises | Message |
+| --- | --- | --- | --- | --- |
+| Property form | Name | Required | Blocks | "Enter a name" |
+| Property form | Name | At most 100 characters | Blocks | "Use 100 characters or fewer" |
+| Form and property step | County, Ecoregion | Picked from a list (S02-6); optional | Neither: can't hold an invalid value | — |
+| Form and property step | Total acres | Empty while Wildlife acres has a value. This row is S02-8's (PLN-14) | Advises: caution, Recommendation (S02-8) | "Add the total acres too, so wildlife acres can be checked against them." |
+| Form and property step | Total acres, Wildlife acres | A number greater than 0 | Blocks (Q85) | "Enter a number greater than 0" |
+| Form and property step | Total acres, Wildlife acres | At most 2 decimal places | Blocks (Q85) | "Use at most 2 decimal places" |
+| Form and property step | Total acres, Wildlife acres | At most 10,000,000 (D01-3) | Blocks (Q85) | "Use 10,000,000 or less" |
+| Form and property step | Wildlife acres | More than Total acres (S02-8, PLN-14) | Advises: caution, Recommendation (S02-8) | "Wildlife acres are more than the total acres. Check both numbers." |
+| Form and property step | Wildlife acres | Below the top of the ecoregion's minimum range (S02-8, Q37, Q82) | Advises: info, sourced: 96-354 (S02-8; the link comes with S02-19) | The minimum acreage note (shared labels) |
+| Property form | Each account number | Blank rows are dropped | Neither | — |
+| Property form | Each account number | At most 30 characters | Blocks | "Use 30 characters or fewer" |
+| Property form | Each account number | Only letters, digits, spaces, `-`, `.` and `/` (Q44) | Advises: caution, Recommendation (S02-19) | "Appraisal account numbers usually use only letters, numbers, spaces, hyphens, periods and slashes. Check it against your appraisal notice." |
+| Property form | Each account number | The same as an earlier row, ignoring case and spaces: saved once | Advises: note (S02-19) | "This account number is already listed. It will be saved once." |
+| Property form | Each owner | Blank rows are dropped; at most 100 characters | Blocks | "Use 100 characters or fewer" |
+| Property form | Each owner | The same as an earlier row, ignoring case: saved once | Advises: note (S02-19) | "This owner is already listed. It will be saved once." |
+| Property step | Plan start year | Required | Blocks (Q85) | "Enter the plan's start year" |
+| Property step | Plan start year | Exactly 4 digits | Blocks | "Enter the year as 4 digits, e.g. 2026" (S02-19) |
+| Property step | Plan start year | From 1990 to next year (Q14) | Advises: caution, Recommendation (S02-19) | "Check the year: plans usually start between 1990 and 2027." (on 2026-11-29) |
+| Property step | Plan end year (Ongoing off) | Required | Blocks (Q85) | "Enter the plan's end year" |
+| Property step | Plan end year | Exactly 4 digits | Blocks | "Enter the year as 4 digits, e.g. 2026" (S02-19; the 1990–2100 range is dropped) |
+| Property step | Plan end year | Not before the start year | Blocks | "End year can't be before the start year" |
+| Property step | Target species | Each name at most 100 characters | Blocks | "Keep each species name to 100 characters or fewer" |
+| Property step | Target species | At most 20 names | Blocks | "List 20 species or fewer" |
+| Property step | Target species | Repeats, ignoring case, are dropped on save, keeping the first | Neither | — |
+| Property step | Prepared by | At most 100 characters; not checked when "I prepared this plan myself" is ticked (S02-9) | Blocks | "Use 100 characters or fewer" |
+| Activities step | Activities | None ticked | Advises: error-level coverage banner, Recommendation (S02-19, PLN-12) | S01-5 AC10's banner text. "Tick at least one activity to continue." is gone |
+| Practices step | Practices | A ticked activity with no practice | Advises: caution, Recommendation (S02-19) | S02-19 AC11's text |
+| Practice editor | Description | Required | Blocks (Q85) | "Enter a description" |
+| Practice editor | Description | At most 200 characters | Blocks | "Use 200 characters or fewer" |
+| Practice editor | Target amount | Optional; a number greater than 0 | Blocks (Q85) | "Enter an amount greater than 0" |
+| Practice editor | Target amount | At most 2 decimal places; at most 10,000,000 | Blocks (Q85) | "Use at most 2 decimal places"; "Use 10,000,000 or less" |
+| Practice editor | Target amount | Unit acres and more than the property's total acres | Advises: caution, Recommendation (the label comes with S02-19) | "More than this property's 1,250 total acres" |
+| Practice editor | Unit | Required | Blocks (Q85) | "Choose a unit" |
+| Practice editor | Window starts, Window ends | Picked from the 12 months. The default is the catalog's window (S01-9 AC3), or Jan to Dec for a custom practice (S01-9 AC4). A window may wrap the year end (S01-9 AC7) | Neither: can't hold an invalid value (D02-7) | — |
+| Practice editor | Window starts, Window ends | Still the catalog's default window | Advises: info, Recommendation until S02-3 gives the window a source (S02-19) | S02-19 AC9's text |
+| Practice editor | Frequency | Picked from the 5 frequencies. The default is the catalog's frequency (S01-9 AC3), or "Once" for a custom practice (S01-9 AC4) | Neither: can't hold an invalid value (D02-7) | — |
+| Practice editor | Area or location | At most 200 characters | Blocks | "Use 200 characters or fewer" |
+| Practice editor | Times a year | Required with "Set number of times"; digits only, 2 to 99 | Blocks (Q85) | "Enter a number from 2 to 99" |
+| Practice editor | Plan years | At least one year when "Every plan year" is off (S02-15) | Blocks (Q85) | "Choose at least one year" |
+| Practice editor, Review | Plan years | A practice limited only to years outside the plan years (S02-15) | Advises: caution, Recommendation (S02-15) | S02-15 AC7's text |
+| Entry form (unplanned) | Activity | Picked from the 7 activities, prefilled with the one chosen in the activity list, and can be changed (S01-11 AC11) | Neither: can't hold an invalid value (D02-7) | — |
+| Entry form | Date, Start date | After today | Advises: info, Recommendation (S02-19) | S02-19 AC15's text |
+| Entry form | Date, Start date | A planned practice that isn't in the plan for that year | Advises: caution, Recommendation (S02-19) | S02-19 AC17's text |
+| Entry form | End date | Not before the start date | Blocks | "End date can't be before the start date" |
+| Entry form | End date | In a later year than the start date (Q4) | Advises: note (S02-19) | S02-19 AC16's text |
+| Entry form | End date | After today | Advises: info, Recommendation (S02-19) | S02-19 AC15's text |
+| Entry form | Amount | Optional; a number greater than 0 | Blocks (Q85) | "Enter an amount greater than 0" |
+| Entry form | Amount | At most 2 decimal places; at most 10,000,000 | Blocks (Q85) | "Use at most 2 decimal places"; "Use 10,000,000 or less" |
+| Entry form | Amount | Unit acres and more than the property's total acres | Advises: caution, Recommendation (the label comes with S02-19) | "More than this property's 1,250 total acres" |
+| Entry form | Unit (unplanned) | Required when Amount has a value | Blocks (Q85) | "Choose a unit" |
+| Entry form | Hours worked | Optional; a number greater than 0 | Blocks (Q85) | "Enter hours greater than 0" |
+| Entry form | Hours worked | At most 2 decimal places; at most 10,000 | Blocks (Q85) | "Use at most 2 decimal places"; "Use 10,000 or less" |
+| Entry form | Cost | Optional; 0 or more | Blocks (Q85) | "Enter a cost of 0 or more" |
+| Entry form | Cost | At most 2 decimal places; at most $10,000,000 | Blocks (Q85) | "Use at most 2 decimal places"; "Use 10,000,000 or less" |
+| Entry form | Performed by | At most 100 characters | Blocks | "Use 100 characters or fewer" |
+| Entry form | What was done (unplanned) | Required; at most 200 characters | Blocks (Q85) | "Describe the work"; "Use 200 characters or fewer" |
+| Entry form | Notes | At most 2,000 characters | Blocks | "Use 2,000 characters or fewer" |
+| New version dialog (S02-13) | Takes effect | Required; after the previous version's start (S02-12 AC9) | Blocks (Q85) | "Choose the date the new version takes effect"; "The new version must take effect after Jan 1, 2026." |
+| New version dialog (S02-13) | Takes effect | Later than Dec 31 of next year (S02-12 AC9) | Advises: caution, Recommendation (S02-12) | "Check the date: a new version usually takes effect within the next year." |
+| New version dialog (S02-13) | What changed | Required (PLN-7); at most 500 characters | Blocks (Q85) | "Describe what changed"; "Use 500 characters or fewer" |
 
 "Property step" means step 2 of the import wizard and the Property step of the
 edit wizard (S02-13). "Entry form" means both "Log work" and "Edit entry"
 (S02-14). Number fields accept digits, thousands commas and one decimal point;
 anything else gets the field's "Enter …" message.
+
+S02-7 itself was built with the rules as they were. The rows that say S02-19
+change in S02-19, which updates S02-7's tests and is verified against this
+table. The rows that say S02-8 change in S02-8. AC1, AC3, AC4 and AC8 below
+note which parts move.
+
+D02-7 (QA round 3, minor, for the analyst) is addressed in the table. The
+practice editor's "Window starts", "Window ends" and "Frequency" dropdowns, and
+unplanned "Log work"'s "Activity" dropdown, now have rows: each is picked from
+a fixed list, can't hold an invalid value, and defaults as the stories say. The
+"Total acres" row for wildlife acres entered without total acres belongs to
+S02-8, and under NFR-15 it now advises instead of blocking.
 
 **Acceptance criteria**
 
@@ -1981,18 +2054,21 @@ anything else gets the field's "Enter …" message.
    - start years 1989, 1990, 2027 and 2028 (today 2026-11-29), and end years
      2100 and 2101;
    - 20 and 21 target species.
-   The test embeds the table. [unit]
+   The test embeds the table. (S02-19 turns the start-year boundaries into the
+   caution's boundaries and drops the end-year range, Q85.) [unit]
 2. Given a name of 100 emoji, then it is valid (each emoji is one character on
    screen), and 101 emoji give "Use 100 characters or fewer". "Élan Ranch"
    counts 10 characters. (Sprint 1 QA observation 16.) [unit]
 3. Given the year text "+2026", "02026", "0x7EA", "2026.0" or "２０２６"
    (full-width digits), then it gives the range message. " 2026 " reads as 2026.
-   (Sprint 1 QA observation 17.) [unit]
+   (Sprint 1 QA observation 17.) (S02-19 changes the message to "Enter the year
+   as 4 digits, e.g. 2026"; these values still block.) [unit]
 4. Given account numbers, then "R12345", "0012-0004-0010-00" and "12.345/A" are
    valid, and "R12345#" and "R-12_3" give the characters message. "r 12345"
    after "R12345" is a repeat. Account numbers are saved trimmed, with inner
    spaces collapsed to one. Target species "Deer, deer, Quail" are saved as
-   ["Deer", "Quail"]. [unit]
+   ["Deer", "Quail"]. (S02-19 turns the characters message into a caution and
+   a repeat into a note, and saves a repeat once; AC14 there.) [unit]
 5. Given each of these screens, when "abc" is typed into a number field, then
    its message shows under the field before Save or Next is tapped, and clears
    once the text is valid:
@@ -2015,7 +2091,9 @@ anything else gets the field's "Enter …" message.
    the property form scrolled down to Owners and Name empty, Save brings Name
    into view with "Enter a name". [widget]
 8. Given a second owner "jane doe" after "Jane Doe", then "This owner is already
-   listed" shows under the second row. Removing either row clears it. [widget]
+   listed" shows under the second row. Removing either row clears it. (S02-19
+   turns it into the note "This owner is already listed. It will be saved
+   once." and saves the owner once; AC14 there.) [widget]
 9. Given a property with 1,250 total acres, then a practice target of 2,000
    acres, or an entry amount of 2,000 acres, shows the warning "More than this
    property's 1,250 total acres" under the field. Save still works and stores
@@ -2151,10 +2229,11 @@ anything else gets the field's "Enter …" message.
 
 ---
 
-### S02-8 Wildlife acres: limit to total acres, and the ecoregion's minimum range
+### S02-8 Wildlife acres: checked against total acres, and the ecoregion's minimum range
 
 Status: Ready for QA
-Traces: PLN-1 (total acres, acres under wildlife valuation), PLN-14 (the limit, checked as the user types), CAD-3 ("Wildlife acres below the county's minimum for wildlife valuation get a warning, never a block"; the owner chose an informational note with the ecoregion's range instead on 2026-11-29, Q37, Q82), the Comptroller's *Guidelines for Qualification of Agricultural Land in Wildlife Management Use* (96-354: Exhibit 3's ranges, and when the minimum applies); the owner chose both rules on 2026-11-29
+Changed: AC1 to AC4 on 2026-11-30 (NFR-15: the limit becomes a caution). The developer reworks them; QA can check AC5 to AC8 now, and AC1 to AC4 after the rework.
+Traces: PLN-1 (total acres, acres under wildlife valuation), PLN-14 (a caution under the field, never a block, checked as the user types), NFR-15, CAD-3 ("Wildlife acres below the county's minimum for wildlife valuation get a warning, never a block"; the owner chose an informational note with the ecoregion's range instead on 2026-11-29, Q37, Q82), the Comptroller's *Guidelines for Qualification of Agricultural Land in Wildlife Management Use* (96-354: Exhibit 3's ranges, and when the minimum applies); the owner chose both rules on 2026-11-29
 
 As a landowner, I want to be told at once when my wildlife acres can't be right,
 and to know the minimum acreage range in my ecoregion and when a minimum
@@ -2162,10 +2241,12 @@ applies, so that my plan and appraisal records agree.
 
 Two rules, on the property form and the property step (import and edit):
 
-- **Limit (blocks saving):** wildlife acres can't exceed total acres, and total
-  acres is required whenever wildlife acres is entered. The check runs as the
-  user types. Until now it ran only on Next and was skipped when total acres was
-  blank.
+- **Total acres (a caution, never a block; PLN-14, NFR-15):** wildlife acres
+  more than total acres, and wildlife acres entered without total acres, each
+  get a caution labelled "Recommendation". The checks run as the user types,
+  and Save and Next always work. Until now the first blocked only on Next, and
+  the second wasn't checked. Only a value that isn't a valid number still
+  blocks (S02-7's table).
 - **Minimum (an informational note, never a warning or a block):** no source
   gives a minimum per county, because each appraisal district sets its own
   within its region's range (Q82). So when wildlife acres could be below the
@@ -2179,32 +2260,35 @@ Two rules, on the property form and the property step (import and edit):
 
 **Acceptance criteria**
 
-1. Given `acreageErrors(totalAcres:, wildlifeAcres:)`, then it returns the
-   errors per field:
+1. Given `acreageErrors(totalAcres:, wildlifeAcres:)` and
+   `acreageCautions(totalAcres:, wildlifeAcres:)`, then they return, per field,
+   the errors (which block) and the cautions (which don't):
 
-   | Total acres | Wildlife acres | Total acres error | Wildlife acres error |
+   | Total acres | Wildlife acres | Total acres | Wildlife acres |
    | --- | --- | --- | --- |
-   | "" | "" | none | none |
-   | "800" | "" | none | none |
-   | "800" | "800" | none | none |
-   | "800" | "900" | none | "Wildlife acres can't be more than total acres" |
-   | "1,250" | "1,250.01" | none | "Wildlife acres can't be more than total acres" |
-   | "" | "50" | "Enter the total acres" | none |
-   | "abc" | "50" | "Enter a number greater than 0" | none |
-   | "800" | "0" | none | "Enter a number greater than 0" |
+   | "" | "" | nothing | nothing |
+   | "800" | "" | nothing | nothing |
+   | "800" | "800" | nothing | nothing |
+   | "800" | "900" | nothing | caution "Wildlife acres are more than the total acres. Check both numbers." |
+   | "1,250" | "1,250.01" | nothing | the same caution |
+   | "" | "50" | caution "Add the total acres too, so wildlife acres can be checked against them." | nothing |
+   | "abc" | "50" | error "Enter a number greater than 0" | nothing |
+   | "800" | "0" | nothing | error "Enter a number greater than 0" |
 
-   [unit]
+   (This replaces the earlier errors "Wildlife acres can't be more than total
+   acres" and "Enter the total acres", NFR-15.) [unit]
 2. Given the property form, when Total acres is "800" and "900" is typed into
-   Wildlife acres, then "Wildlife acres can't be more than total acres" shows
-   under Wildlife acres without Save being tapped. Changing Total acres to
-   "1,000" clears it. Clearing Total acres shows "Enter the total acres" under
-   Total acres. [widget]
+   Wildlife acres, then the caution shows under Wildlife acres as the user
+   types, in S02-7's caution style. Changing Total acres to "1,000" clears it.
+   Clearing Total acres shows the other caution under Total acres. Save works
+   with either caution showing, and stores 800 and 900, or no total and 900.
+   (This changes S01-7 AC3's rule for wildlife acres.) [widget]
 3. Given the property step of the import and edit wizards, then AC2 holds the
-   same way, and Next doesn't advance while either error shows. [widget]
+   same way, and Next advances with either caution showing. Next still stops on
+   an error, such as "abc". [widget]
 4. Given a Sprint 1 property with 50 wildlife acres and no total, then opening
-   "Edit property" shows no error until either field is changed or Save is
-   tapped. Save then shows "Enter the total acres" and saves nothing. (Sprint
-   1 accepted wildlife acres with no total.) [widget]
+   "Edit property" shows the total-acres caution at once, and Save works and
+   keeps both values as they are. [widget]
 5. Given `minimumAcreageNotice(wildlifeAcres:, ecoregionKey:, data:)` with
    fixture data where Blackland Prairies has one range, 12.5–16.7 acres; Edwards
    Plateau has two, 14.3–20 acres "in the eastern part" and 25–50 acres "in the
@@ -2247,8 +2331,13 @@ Two rules, on the property form and the property step (import and edit):
 **Notes for the developer**
 
 - Files: `core/domain/property_input.dart` (`acreageErrors`,
-  `minimumAcreageNotice`), the S02-7 field wiring, and the shared acreage
-  fields in `features/properties/`.
+  `acreageCautions`, `minimumAcreageNotice`), the S02-7 field wiring, and the
+  shared acreage fields in `features/properties/`.
+- The two cautions use S02-7's `FieldWarning` for now. S02-19 moves them, and
+  the minimum acreage note, to the shared advice widget, adding the
+  "Recommendation" label and the note's "Source" link. They are plausibility
+  checks with no published rule behind them, so they have no "Based on" link
+  (Q89).
 - The range is compared with wildlife acres, as the owner asked. The note shows
   when wildlife acres are below the top of the range (the highest `max`, for a
   split ecoregion), since a district may set its minimum anywhere in it. With
@@ -2655,6 +2744,219 @@ opens on its own in another app.
 
 ---
 
+### S02-19 Rules advise with a source, never block
+
+Status: Todo
+Traces: NFR-15 (rules advise, never block; advice cites its source or is labelled "Recommendation"), PLN-12 (the coverage warning is a recommendation linking the 3-of-7 rule's source, and never blocks saving), PLN-14 (acreage cautions), LOG-7 (the 3-of-7 indicator and the on-track warning), PLN-11 (work outside the plan is flagged), PLN-6 (practice years), LOG-8, SCH-2 (catalog default windows), CAD-3 (the minimum acreage note); the main session's decisions of 2026-11-29 (Q4, Q85 to Q89)
+
+Added on 2026-11-30. This is not the earlier S02-19, which moved to Sprint 3
+as S03-1. It is built right after S02-11 and before S02-12.
+
+As a landowner, I want the app to tell me what the rules say and where that
+comes from, but still save my plan and my work as they really are, so that I'm
+never stuck and I know why a check matters.
+
+The story has three parts: a references file and one advice widget; sources on
+the advice the app already gives; and the checks that used to block, which now
+advise. S02-7's table, with its "Blocks / Advises" column, is the full list.
+
+**Acceptance criteria**
+
+References and the advice widget
+
+1. Given `app/assets/catalog/references.json`, when it is parsed with
+   `parseReferences(String json)`, then it returns `version` 1, `updated` and
+   `references`. Each reference has:
+   - an `id`, unique and matching `^[a-z][a-z0-9_]*$`;
+   - a `title`, trimmed and non-empty, at most 150 characters;
+   - a `url` starting `https://`, with no spaces;
+   - a `publisher`, trimmed and non-empty;
+   - a `retrievedOn` date that is real and no later than `updated`.
+   Anything else gives a `FormatException` naming the id, or the index when it
+   is missing. The bundled file has at least `comptroller_96_354` (96-354
+   itself) and `three_of_seven_rule` (AC6). S02-1's and S02-2's data sources
+   can be references too, so Sprint 3's About screen (S03-20) can list them
+   all. [unit]
+2. Given `referencesProvider` in a widget test, then it loads the bundled file
+   through `rootBundle`, and a malformed asset gives `AsyncError` at once,
+   without retries. Advice whose reference id isn't in the file, or shown while
+   the file is loading or has failed, shows its text with no link and never
+   throws. [widget]
+3. Given `AdviceView` (the shared labels' "Advice"), then:
+   - sourced advice shows its level's icon, the text and the link "Source:
+     <title>";
+   - a Recommendation shows the label "Recommendation" before the text, and the
+     link "Based on: <title>" only when it names an underlying rule's
+     reference;
+   - a note shows the info icon and the text only.
+   Tapping a link calls S02-4's `openLink` with the reference's `url`, so its
+   offline message and "Copy link" apply. [widget, with a fake opener]
+4. Given advice under a field and as a banner, then it never disables Save or
+   Next and has no close button. Under a field it wraps in full. As a banner it
+   uses S01-10's `NoticeBanner` colors for its level. Each link is at least 48
+   dp tall. A screen with each kind of advice passes `androidTapTargetGuideline`
+   and `textContrastGuideline` in both themes. [widget]
+
+Sources on the advice the app already gives
+
+5. Given Home's 3-of-7 card (S01-10 AC2), then under the status line it shows
+   the link "Source: <title of three_of_seven_rule>". The counts and states are
+   unchanged. [widget]
+6. Given `three_of_seven_rule`, then its title names the rule as 96-354 states
+   it, for example with its Tax Code §23.51(7) citation, and its `url` opens
+   96-354 at that page (`…/96-354.pdf#page=<n>`). The handoff quotes the
+   sentence and gives the page. If 96-354 doesn't state the rule, the developer
+   stops and records it for the analyst (Q88). [unit for the file, manual for
+   the citation, Needs network]
+7. Given the coverage banner on step 3, Review, the Plan screen and Home, then it
+   is a Recommendation with S01-5 AC9 and AC10's texts and the link "Based on:
+   <title of three_of_seven_rule>": caution for 3 activities, error level for 0
+   to 2. Given the on-track warning (S01-5 AC6, with S02-17's text), then it is
+   a caution-level Recommendation with the same link, no longer in the error
+   color (S01-10's handoff). [widget]
+8. Given S02-7's and S02-8's advice under fields (a target or amount over the
+   property's total acres, the two wildlife-acres cautions, and the minimum
+   acreage note), then each shows through `AdviceView`. The cautions are
+   Recommendations with no link (Q89). The note is sourced advice with "Source:
+   <title of comptroller_96_354>". Their texts are unchanged. [widget]
+9. Given the practice editor for a catalog practice whose window is still the
+   catalog's default, then under the window preview an info Recommendation says
+   "Default timing from the app's starter catalog. Use the window your plan
+   gives, if it gives one." Once the window is changed, or for a custom
+   practice, it doesn't show. When the catalog practice has a `tpwdRef` and
+   `references` (S02-3), it shows instead as sourced advice, "Source: <its
+   first reference's title>". Saving is unaffected. [widget]
+
+Plans that used to be refused
+
+10. Given step 3 with no activity ticked, then the error-level coverage banner
+    shows (AC7), "Tick at least one activity to continue." no longer shows, and
+    Next saves the step and opens step 4. (This changes S01-8 AC19 and S02-13
+    AC5.) [widget]
+11. Given step 4 with a ticked activity that has no practice, then a caution
+    Recommendation shows above the sections, and on Review: "Supplemental water
+    has no practice yet, so it can't count toward 3-of-7. Add one, or go back
+    and untick it." With several: "Supplemental water and Census counts have no
+    practices yet, so they can't count toward 3-of-7. Add practices, or go back
+    and untick them." (activities joined as in S01-9 AC11). It links "Based on:
+    <title of three_of_seven_rule>", and Next works. (This changes S01-9 AC11.)
+    [widget]
+12. Given a draft with no activities, or with an activity that has no practice,
+    then:
+    - `checkDraftComplete` no longer reports either, and `activateDraft` and
+      `saveEdit` (S02-12) save the draft;
+    - a draft with no start year still throws `PlanValidationException`, and
+      nothing changes;
+    - "Save plan" saves version 1 with the snackbar "Plan saved as version 1";
+    - Home for a plan with no practices shows the error-level banner, the 3-of-7
+      card with every activity "Not in plan", and "No practices in your plan for
+      2026." where the practice list would be.
+    (This changes S01-6 AC11, S01-9 AC16 and S02-12 AC10.) [unit for the domain
+    and repository, widget for Save plan and Home]
+13. Given the property step, then:
+    - a start year of "26", "+2026", "2026.0" or "２０２６" gives the error
+      "Enter the year as 4 digits, e.g. 2026", and Next doesn't advance;
+    - "1989" or "2028" (today 2026-11-29) gives the caution Recommendation
+      "Check the year: plans usually start between 1990 and 2027.", and Next
+      saves it;
+    - an end year of "999" gives the same 4-digit error, "2101" is accepted,
+      and an end year before the start year still gives "End year can't be
+      before the start year".
+    (This changes S01-8 AC15, and S02-7 AC1 and AC3.) [unit, widget]
+14. Given the property form, then:
+    - account number "R12345#" shows the caution Recommendation "Appraisal
+      account numbers usually use only letters, numbers, spaces, hyphens,
+      periods and slashes. Check it against your appraisal notice.", and Save
+      stores it trimmed;
+    - "r 12345" after "R12345" shows the note "This account number is already
+      listed. It will be saved once.", and Save stores one, the first as typed;
+    - a second owner "jane doe" after "Jane Doe" shows "This owner is already
+      listed. It will be saved once.", and Save stores one, the first as typed.
+    (This changes S02-7 AC4 and AC8.) [unit, widget]
+
+Entries that used to be refused
+
+15. Given the entry form, logging or editing, then the date picker allows dates
+    up to Dec 31 of next year, still from Jan 1 of the oldest selectable year. A
+    date or end date after today shows the info Recommendation "This date is
+    after today. The entry counts toward 2026 as soon as it's saved, so log work
+    once it's done." (the start date's year). Save works, and the entry counts
+    like any other (Q86). (This changes S01-11 AC4 and AC7.) [unit, widget]
+16. Given a range from 2026-12-28 to 2027-01-03, then the note "This range runs
+    into 2027. The whole entry counts toward 2026, the year it starts." shows,
+    and Save stores both dates. The entry is in 2026's list and progress only.
+    Its `plan_version_id`, year and late flag come from its start date (S01-4
+    AC6). S02-5's version 2 migration drops `log_entries`' same-year CHECK, so a
+    row like this inserts, while an end before the start still fails in the
+    database and in the form. (This changes S01-11 AC7, S01-6's CHECK and Q4.)
+    [unit, widget]
+17. Given a 2024–2028 plan with Brush management, when an entry for it is dated
+    2029-03-01 (or a practice limited to [2027] is dated in 2026), then a
+    caution Recommendation says "Brush management isn't in your plan for 2029,
+    so this entry won't count toward 2029's progress or 3-of-7. It's kept with
+    the practice and marked "Outside plan years". If the work is part of your
+    plan, update the plan." with "Based on: <title of comptroller_96_354>". Save
+    works: the entry keeps its `practiceKey`, and its `plan_version_id` is the
+    version in effect on its date, or null (Q87). (This changes S01-11 AC9 and
+    S02-14 AC7.) [unit for the validator, widget for the form]
+18. Given `classifyEntries` for a year, then an entry whose `practiceKey` belongs
+    to a practice of any of the property's saved versions, but not to one that
+    applies in that year, is in an `outsidePlanYears` group, not unplanned. It
+    never counts toward a practice's progress or 3-of-7. (S02-16 later puts
+    retired practices first.) In the Entries list it has the chip "Outside plan
+    years" instead of "Unplanned". On Home, while a plan is in effect for the
+    year, a section "Outside the plan's years" follows "Unplanned work". It says
+    "Logged for practices your plan doesn't include in 2026. They don't count
+    toward this year's targets or 3-of-7." and has one row per practice, with
+    its description, activity label, entry count and the chip. With none, the
+    section is absent. (This changes S01-4 AC8, S01-10 AC9 and S01-11 AC12.)
+    [unit, widget]
+
+The whole table
+
+19. Given S02-7's table, then on each screen it names, every row marked
+    "Advises" never stops Save or Next, and every row marked "Blocks" still
+    does, with its message. The tests embed the table's new column. [unit,
+    widget]
+20. Given a phone in airplane mode, when a plan with 3 activities, one of them
+    without practices, is saved, and then an entry dated tomorrow, a range
+    across Dec 31 and an entry outside the plan's years are logged, then each
+    saves and shows its advice. Tapping a "Source" or "Based on" link shows
+    S02-4's offline message. [manual, Needs device]
+
+**Notes for the developer**
+
+- Files:
+  - `app/assets/catalog/references.json`, `core/catalog/references.dart`
+    (pure Dart) and `references_provider.dart` (`retry: (_, _) => null`);
+  - `core/domain/advice.dart`: `Advice` (level, kind, text, reference id),
+    pure Dart, so the rules in `core/domain/` return advice rather than
+    strings;
+  - `features/plan/advice_view.dart`: `AdviceView`, which replaces S02-7's
+    `FieldWarning` and S02-8's `AcreageNoticeView`, and uses `NoticeBanner`
+    for banners.
+- Validators: each rule's result is an error (blocks) or advice (doesn't), per
+  the table's new column, e.g. `FieldCheck(error:, advice:)`. S02-7's
+  `validateAndReveal` only looks at errors.
+- References: verify each title, URL and publisher on the source itself and
+  record the retrieval date. Handle downloads as untrusted data, as in S02-1.
+  96-354 is at `https://comptroller.texas.gov/taxes/property-tax/docs/96-354.pdf`
+  (retrieved 2026-11-29, S02-2's handoff). A TPWD reference is added only once
+  tpwd.texas.gov can be read. Until then the catalog window advice is a
+  Recommendation without a link.
+- Schema: version 2 isn't released yet, so drop the CHECK in S02-5's version 1
+  to 2 step (rebuild `log_entries` there) and regenerate the v2 dump. If a
+  version 2 build has reached a phone by then, add a version 3 step instead and
+  tell the analyst.
+- Outside plan years: the classifier needs the practice keys of every saved
+  version (S01-10's `PropertyPlans`).
+- Tests to update: those for the criteria marked S02-19 in this file's list of
+  changed Sprint 1 criteria, and S02-7's `validation_table_test.dart`.
+- The story is large. If it doesn't fit, it can be split after AC9 with the
+  main session's agreement.
+
+---
+
 Plan editing (a must for this sprint, owner 2026-11-29).
 
 ### S02-12 Saving plan edits in place or as a new version (data and rules)
@@ -2743,15 +3045,18 @@ Saving as a new version
    - no date gives "Choose the date the new version takes effect";
    - 2026-01-01 or earlier gives "The new version must take effect after Jan
      1, 2026.";
-   - 2028-01-01 gives "Choose a date no later than Dec 31, 2027.";
-   - 2026-01-02 and 2027-12-31 are valid;
+   - 2028-01-01 is valid, with the caution Recommendation "Check the date: a
+     new version usually takes effect within the next year." (NFR-15; it was an
+     error);
+   - 2026-01-02 and 2027-12-31 are valid, with no advice;
    - a blank or spaces-only note gives "Describe what changed";
    - 501 characters gives "Use 500 characters or fewer".
-   `saveEdit` runs the same checks, throws a `PlanEditException` holding the
-   messages, and changes nothing. [unit]
-10. Given a draft with a chosen activity that has no practice, then `saveEdit`
-    throws `PlanValidationException` (S01-4's `checkDraftComplete`), and
-    nothing changes. [unit]
+   `saveEdit` runs the same blocking checks, throws a `PlanEditException`
+   holding their messages, and changes nothing. Advice never stops it. [unit]
+10. Given a draft with a chosen activity that has no practice, or with no
+    activities, then `saveEdit` saves it (S02-19 AC12, NFR-15). A draft with no
+    start year still throws `PlanValidationException`, and nothing changes.
+    (Changed on 2026-11-30.) [unit]
 11. Given v1 has entries and v2 has none, when an edit draft based on v2 is
     saved, then it is saved in place on v2. Work under v1 doesn't count. [unit]
 
@@ -2851,7 +3156,8 @@ when the plan changes.
    [widget]
 5. Given the edit wizard's Activities step, then:
    - the coverage banner updates as boxes are ticked, as in the import (S01-8
-     AC18), and "Tick at least one activity to continue." applies (S01-8 AC19);
+     AC18), as a Recommendation with its link (S02-19 AC7). With none ticked,
+     Next still works (S02-19 AC10; changed on 2026-11-30);
    - Review shows the banner when fewer than 4 activities are covered (S01-9
      AC14), and "Save changes" is still enabled;
    - after a plan covering 3 activities is saved, the Plan screen and Home show
@@ -2932,8 +3238,8 @@ or changed it and when, so that my progress and report are right.
    - the date or range;
    - the practice description, or the "What was done" text for unplanned work;
    - the activity label;
-   - the chips "Unplanned" and "Late" when they apply ("Retired" comes in
-     S02-16);
+   - the chips "Unplanned", "Outside plan years" (S02-19) and "Late" when they
+     apply ("Retired" comes in S02-16);
    - "Amount" ("12.5 acres"), "Hours worked" ("3.5 hours"), "Cost"
      ("$1,250.00"), "Performed by" and "Notes";
    - "Plan version" ("Version 1", or "None" when no version was in effect);
@@ -2958,15 +3264,18 @@ or changed it and when, so that my progress and report are right.
    row for the practice shows "15 of 60 acres" without any navigation. [widget]
 5. Given the edit form, when Save is tapped without any change, then the form
    closes, there is no snackbar, and `updatedAt` is unchanged. [widget]
-6. Given the edit form, then the S01-11 AC7 and AC8 checks and messages apply,
-   with S02-7's rules for the entry form, checked as the user types. [widget]
+6. Given the edit form, then S02-7's rules for the entry form apply, checked as
+   the user types: the rows marked "Blocks" stop Save, and the rows marked
+   "Advises" show their advice and don't (S02-19). [widget]
 7. Given a planned entry whose start date is changed, then the validator checks
    the version in effect on the new start date. If that version has no practice
    with the entry's `practiceKey`, or the practice doesn't apply in the new
-   year, it gives "This practice isn't in your plan for <year>. Log it as
-   unplanned work." When the start date is unchanged, this check is skipped, so
-   an old entry for a dropped practice can still have its notes fixed. [unit for
-   the validator, widget for the message]
+   year, it shows S02-19 AC17's caution Recommendation, and Save still works.
+   The entry becomes "Outside plan years" for that year (S02-19 AC18). When the
+   start date is unchanged, the advice isn't shown, so an old entry for a
+   dropped practice can have its notes fixed without it. (Changed on
+   2026-11-30: it was an error.) [unit for the validator, widget for the
+   advice]
 8. Given an entry dated 2026-06-15 under v1, and v2 in effect from 2026-07-01,
    when its date is changed to 2026-07-15, then the Entry screen shows "Version
    2". [widget]
@@ -3041,9 +3350,11 @@ certain years, so that it isn't expected or counted in the others.
    in plan", and the log picker doesn't offer it. For 2027 all three include it.
    [widget]
 7. Given a practice limited to [2030] when the plan years are changed to
-   2024–2028, then Review shows the error "Brush management is limited to 2030,
-   outside the plan years. Edit the practice or change the plan years." and
-   "Save plan" or "Save changes" doesn't save. [widget]
+   2024–2028, then Review shows the caution Recommendation "Brush management is
+   limited to 2030, outside the plan years, so it won't apply in any year. Edit
+   the practice or change the plan years." "Save plan" and "Save changes" still
+   save, and the practice applies in no year (S01-4 AC2). (Changed on
+   2026-11-30, NFR-15: it was an error that stopped the save.) [widget]
 
 **Notes for the developer**
 
@@ -3114,6 +3425,8 @@ Screens
   section.
 - Retired practices aren't in the log picker, since only the year's version's
   practices are.
+- A retired key's entries go to the retired group, not to S02-19's "Outside
+  plan years" group: retired is checked first (S02-19 AC18).
 
 ---
 
@@ -3268,6 +3581,7 @@ Home
     - "Planned practices";
     - "Retired practices";
     - "Unplanned work";
+    - "Outside the plan's years" (S02-19);
     - "Recent entries". [widget]
 13. Given the Agenda and Home with sample data, then both pass
     `androidTapTargetGuideline` and `textContrastGuideline` in both themes.
@@ -3333,7 +3647,7 @@ files.
 | Q1 | Should unplanned work count toward 3-of-7? (Open in the requirements.) | Unchanged: only flagged. Retired work doesn't count either (Q24). |
 | Q2 | What is "on track", and when do "3 months left" start? | On track = Met or In progress. The warning shows from Oct 1 to Dec 31. **Changed:** the text counts the months left, including the current one: 3 in October, 2 in November, "1 month" in December (S02-17). |
 | Q3 | Do late entries count toward their year? | Unchanged: yes, with a "Late" chip. |
-| Q4 | Can an entry's date range cross Dec 31? | Unchanged: no. This also applies when editing. |
+| Q4 | Can an entry's date range cross Dec 31? | **Changed (main session, 2026-11-29, NFR-15):** yes. A range that crosses Dec 31 gets a note and counts toward its start year only, also when editing. The database CHECK goes (S02-19 AC16). |
 | Q5 | Manual Done marks | Unchanged. Marks count as "work logged" for PLN-7 (Q25). |
 | Q7 | Are the catalog's units, frequencies and non-calendar windows right? | **Being checked against TPWD in S02-3**, which also adds TPWD reference links. Until it is Done, use the S01-3 table. |
 | Q8 | Who is `createdBy` without sign-in? | Unchanged: `local:<uuid>` per install. It is shown as "You" (Q29). |
@@ -3341,7 +3655,7 @@ files.
 | Q11 | Unplanned work needs a name and unit | Unchanged. |
 | Q12 | Should ecoregion be a fixed list? | **Changed (owner, 2026-11-29):** yes. A dropdown of TPWD's ecoregions (S02-2, S02-6), bringing CAD-3 forward from Next. Sprint 1 free text is kept until the user picks (Q48). **Changed again the same day:** the dropdown lists every ecoregion, with no suggestion from the county, until a text county-to-ecoregion list is found (Q81). |
 | Q13 | What does a new entry's date default to? | Dec 31 of the selected past year, or today. **Added:** logging from the Agenda, Home's schedule sections or a notification always defaults to today. |
-| Q14 | Valid plan start years | Unchanged: 1990 to next year. **Added:** exactly 4 digits (S02-7). |
+| Q14 | Valid plan start years | **Changed (2026-11-30, NFR-15):** exactly 4 digits still blocks. A start year outside 1990 to next year gets a caution Recommendation instead of an error (S02-19 AC13). End years only need 4 digits and can't come before the start year. |
 | Q15 | App name | Unchanged: "Wildlife Plan Tracker". |
 
 Q6 (packages for opening documents) and Q10 (no edits in Sprint 1) are
@@ -3384,7 +3698,7 @@ resolved.
 | Q41 | Can one plan version have several non-image files (e.g. a plan PDF and an amendment DOCX), or a document plus photos? | **Answered by the owner on 2026-11-29: allow mixing.** One plan version holds one or more documents (PDF, DOC, DOCX, ODT, RTF, TXT) and page photos (JPG/JPEG, PNG, HEIC/HEIF, TIF/TIFF) together, in one ordered list, e.g. a PDF plus photos of a handwritten amendment. Opening a file opens that one file in another app. Reordering and removing work across the whole list (S02-5, S02-10 to S02-13). Other documents about the property, such as maps, letters and receipts, still wait for PHO-5. |
 | Q42 | What size limits apply? | **Confirmed by the owner on 2026-11-29:** 50 MB per file, and 100 files and 300 MB per plan version. The 100 counts every attached file, documents and page photos together (MB = 1,000,000 bytes, as `formatFileSize`). Originals are kept as picked (S02-10 AC5, S02-11 AC6). |
 | Q43 | How does the app know it is offline before opening a link, without a new package? | A short HTTP request to the link's host with `dart:io` (5-second timeout). `connectivity_plus` isn't published by the Flutter or Dart teams, so it would need the owner's approval, and it isn't needed (S02-4). |
-| Q44 | Is there a format for appraisal account numbers? | No statewide format is known: districts use their own. Letters, digits, spaces, hyphens, periods and slashes, up to 30 characters, with no repeats in a property (S02-7). |
+| Q44 | Is there a format for appraisal account numbers? | No statewide format is known: districts use their own. At most 30 characters, which blocks. **Changed (2026-11-30, NFR-15):** other characters than letters, digits, spaces, hyphens, periods and slashes get a caution Recommendation, and a repeat is saved once with a note (S02-19 AC14). |
 | Q45 | The requirements give no limits for several fields. Which apply? | S02-7's table: location 200 characters, notes 2,000, owners and preparer 100, species 100 each and 20 in all, account numbers 30. The D01-3 maximums stay. Each is a named constant, so the owner can change it in one place. |
 | Q46 | Should S02-19 to S02-23 (annual report fields and Property details, and the four reminder stories) move to Sprint 3, so Sprint 2 has 18 stories? | **Answered by the owner on 2026-11-29: yes.** They are S03-1 to S03-5 in `sprint-03.md`, and Sprint 2 has S02-1 to S02-18. Their schema stays in S02-5. |
 | Q47 | Several owner decisions of 2026-11-29 aren't in `docs/requirements.md` yet: more plan file types and page photos (IMP-1 and PLN-3 say PDF or DOCX), CAD-3 brought forward from Next, the minimum-acreage warning, TPWD reference links in the catalog (which need a connection, outside NFR-2's list), the "prepared by" flag and S02-7's validation rules. Should the requirements doc be updated? | Yes, at the next re-export. Until then this file records them as the owner's decisions and traces them to the nearest requirement. **Update, 2026-11-29:** the current `docs/requirements.md` already has most of them: IMP-1 and PLN-3 (the file types, page photos, mixing and size limits), PLN-13 ("I prepared this plan myself"), PLN-14 (the acreage limit), CAD-3 (now MVP; it says the minimum gets "a warning", but the owner has since chosen an informational note, Q37), IMP-10 ("Learn more" links) and NFR-14 (validation as the user types). The traces that still cite Q47 can point to these IDs. |
@@ -3402,6 +3716,16 @@ Q49 to Q78 are Sprint 3's, in `sprint-03.md`, so these continue at Q79.
 | Q82 | S02-2's round 2 question 2: should the "minimum" be the region's range instead of one county value? | **Answered by the owner on 2026-11-29: yes.** The note under Wildlife acres gives the range for the property's ecoregion, set by appraisal districts, and says to check with theirs. It keeps the explanation of when a minimum applies. For the two split ecoregions it gives both halves' ranges and says the Comptroller splits them. With no ecoregion, it gives no number and says to set the ecoregion (S02-8, shared labels). |
 | Q83 | S02-2's round 2 question 3: should a per-county minimum wait for the districts themselves (CAD-5, CAD-6)? | **Answered by the owner on 2026-11-29:** the app holds no per-county minimum, and the range replaces it (Q82). A district's own figure isn't scheduled. If it is wanted, it would come from CAD-5's district lookup or CAD-6's pooled answers (Later). |
 | Q84 | Where do the ecoregion names come from while tpwd.texas.gov is in maintenance? | **Answered by the owner on 2026-11-29:** from TPWD's published list. Until TPWD can be reached, the developer may use the names as written in the Comptroller's 96-354 or the Texas A&M publication, marked `recheck` (S02-2 AC2), and re-check them against TPWD once it is back, keeping Q79's keys. |
+
+### New with NFR-15, rules advise, never block (2026-11-30)
+
+| # | Question | Assumption for Sprint 2 |
+| --- | --- | --- |
+| Q85 | NFR-15 lets only checks that keep the data usable block: a number must be a number, length limits, a property's name, and an end that can't come before its own start. Which of S02-7's other rules still block? | Analyst's reading, for the owner to confirm. (a) A quantity must be a usable number: acres, amounts and hours greater than 0, cost 0 or more, at most 2 decimal places, the D01-3 maximums, and 2 to 99 times a year. A negative or huge value would corrupt totals and progress. (b) Years must be 4 digits. (c) Fields a record can't be stored or shown without: a practice's description and unit, an unplanned entry's description, and a plan's start year (it sets the version's effective date). (d) Fields that a choice needs: an end year with "Ongoing plan" off, times a year with "Set number of times", plan years with "Every plan year" off, a unit with an unplanned amount, and a new version's effective date. (e) Order: an end date or end year before its start, and a new version that takes effect before the one it replaces. (f) A new version's change note, which PLN-7 requires. Everything else in the table advises. |
+| Q86 | How far ahead can an entry be dated, and how does a future-dated entry count? | Up to Dec 31 of next year, so the date picker has an end. It counts like any other entry as soon as it is saved, and it isn't late. The note asks the user to log work once it's done (S02-19 AC15). |
+| Q87 | How does a planned practice logged in a year the plan doesn't cover count? | The entry keeps its `practiceKey` and gets the chip "Outside plan years". It is listed in its own Home section and never counts toward progress or 3-of-7 (PLN-11: work outside the plan may not count). A retired practice (S02-16) is checked first. Updating the plan's years, or the practice's years, makes it count, with no change to the entry (S02-19 AC17, AC18). |
+| Q88 | What is the 3-of-7 rule's exact citation? | The developer checks 96-354 on comptroller.texas.gov (reachable). The assumption is that it states the rule and cites Tax Code §23.51(7). The reference's title gives the citation as 96-354 does, and its link opens the page. If 96-354 doesn't state it, the developer stops and records it, and the analyst picks another source, for example 34 TAC §9.2001–9.2005, once its host is confirmed reachable (S02-19 AC6). |
+| Q89 | NFR-15 says a "Recommendation" has a one-line reason. When does it link a source? | When an underlying rule has a published source: the coverage banner, the on-track warning and the activity-without-practices advice link the 3-of-7 rule, and work outside the plan links 96-354. Plain plausibility checks with no rule behind them, such as acreage over total acres, unusual years, account-number characters and future dates, have no link. A note that only says what the app does with the data (a repeat saved once, a range counting toward its start year) has neither label nor link. |
 
 **Q79's table** (S02-2). The ranges are 96-354 Exhibit 3's standard ranges in
 acres, as S02-2's handoff read them; the A&M publication's Table 1 gives the
