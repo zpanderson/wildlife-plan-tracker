@@ -544,7 +544,7 @@ the story.
 
 ### S02-2 Ecoregions and their minimum acreage ranges
 
-Status: Ready for QA (re-check: TPWD names, Q84; build script, observation 33)
+Status: Done
 Traces: CAD-3 (ecoregion chosen from TPWD's ecoregions; the county's suggestions wait, owner 2026-11-29, Q81), PLN-1 (ecoregion), the requirements' "Sources for the directory" (TPWD for ecoregions and minimum acreage), NFR-2; the Comptroller's *Guidelines for Qualification of Agricultural Land in Wildlife Management Use* (96-354, Exhibit 3: the ranges); the owner's decisions of 2026-11-29 (Q37, Q79, Q81 to Q84)
 
 Data story, like S02-1. The developer builds
@@ -1066,11 +1066,42 @@ since counties have no minimum.
     Pecos". The "other wording" case is now 96-354's "Trans Pecos".
   - Each change is commented in the file.
 
+**QA (2026-11-30, round 6b)**
+
+- **Done** at commit `89c3a9d`. AC1 to AC9 pass.
+- **Names (Q84).** QA read the agricultural land page's list and the
+  cover of each of TPWD's seven complete guidelines, in its own downloads.
+  - All ten names are written there as in the file. Cross Timbers is
+    "Cross Timbers & Prairies" on the cover, but "Cross Timbers and
+    Prairies Ecological Region" on page 4, where the CSV points, and it
+    is mostly "and" in the text.
+  - "Trans-Pecos" is TPWD's spelling. Exhibit 3's region keeps "Trans
+    Pecos".
+  - Each name has `recheck` false, its guideline as `source` and that
+    guideline's page as `guidelinesUrl`.
+- **Keys unchanged (Q79).** The ten keys are round 4's, in the same order.
+  The diff of `ecoregions.json` changes only names, sources, `recheck`,
+  `guidelinesUrl` and dates.
+- **Rebuild.** `build_ecoregions.dart` on QA's own downloads writes a file
+  byte-identical to `ecoregions.json`.
+- **Observation 33 is fixed.** The four cases now stop the build with a
+  message:
+  - a free-text `part`;
+  - a region given to two ecoregions;
+  - a region cut short at its start;
+  - a `max` of "abc".
+- Nine other wrong inputs stop it too. Left over (observation 60, a
+  suggestion): a `name_pdf_page` of 0 stops with a stack trace, and a name
+  cut short ("Pecos") or a changed key is written. The bundled tests catch
+  both.
+- QA tests: `app/test/core/catalog/ecoregion_names_tpwd_qa_test.dart`.
+  Details are in `docs/qa/sprint-02-report.md` ("Round 6b").
+
 ---
 
 ### S02-3 Check the starter catalog against TPWD's guidelines, with reference links
 
-Status: Ready for QA
+Status: Done
 Traces: Domain background (the starter catalog's wording "must be checked against the current TPWD guidelines before release"), SCH-2, IMP-3, Risks ("Catalog kept as data with a source and date. Check against TPWD yearly."); answers Sprint 1's Q7 where TPWD gives an answer; reference links are the owner's request of 2026-11-29 (CatalogPractice's guidance in the data model; Q47)
 
 Data story. tpwd.texas.gov can now be reached from the cloud environment. While
@@ -1308,6 +1339,40 @@ tpwd.texas.gov answered 200 again, so the review and the data are done.
     that wording.
 - **Manual:** AC11 (QA opens 10 practices' links) and QA's own
   `check_links.dart` run.
+
+**QA (2026-11-30, round 6b)**
+
+- **Done** at commit `89c3a9d`. AC1 to AC11 pass. D02-30 (minor,
+  non-blocking) is open for the developer: the review cites one page
+  wrongly and overstates one quote.
+- QA downloaded TPWD's material itself (32 files, all HTTP 200 with no
+  redirect, kept outside the repository) and checked the review against
+  it:
+  - every practice's heading is on the page its first link opens (all 49);
+  - the quotes for the four changes and the differences list are in
+    TPWD's text on the pages given, except D02-30.
+- **The four changed defaults match the TPWD pages they cite:**
+  - cowbird trapping "from March 1 to May 31 ONLY", in all seven
+    guidelines and Appendix Q, p. 3;
+  - browse surveys "Annually (normally during the winter)", in all seven
+    (Dec–Feb is the developer's reading of "winter"; observation 61, for
+    the owner with Q34);
+  - PWD-885, p. 9: "5 one hour counts per stand required";
+  - transects "run at least 3 times", in all seven.
+- **The requirements' windows are kept.** Against version 1, only those
+  two windows and two frequencies changed. No key, name, activity or unit
+  changed, and no practice was removed. The 11 calendar windows are
+  unchanged. TPWD's differences are listed for the owner (Q34): prescribed
+  burning, warm-season food plots, spotlight counts and the game-camera
+  survey.
+- **AC11:** QA opened the links of 13 practices, at least one per
+  activity. Each is TPWD material on that practice.
+- **AC9:** QA ran `check_links.dart` at 03:46 UTC: 18 URLs, 18 OK, exit 0.
+  It also exited 1 on a scratch catalog with a 301 and a 404.
+- QA tests: `app/test/core/catalog/catalog_tpwd_qa_test.dart` (one test
+  skipped for D02-30) and `app/test/features/import/catalog_version_qa_test.dart`
+  (AC7 with the real catalogs). Details are in `docs/qa/sprint-02-report.md`
+  ("Round 6b").
 
 ---
 
@@ -2932,7 +2997,7 @@ don't type my own name as the preparer.
 
 ### S02-10 Plan documents: more types, and several files in one list
 
-Status: Ready for QA (re-check: QA observations 38 and 39)
+Status: Done
 Traces: IMP-1 (documents: PDF, DOC, DOCX, ODT, RTF and TXT, in one list; 50 MB per file, and 100 files or 300 MB per plan version; each opens in another app), PLN-3, PLN-4, NFR-2; the owner's decisions of 2026-11-29 (Q40 to Q42)
 
 As a landowner whose plan isn't a single PDF, I want to attach its files as they
@@ -3227,6 +3292,20 @@ image rule and the message's ending), the code and tests follow S02-11.
   never called. Tests keep the one-file shorthand through the
   `AttachDocument` extension in `test/support/test_app.dart`, which calls
   `attachFiles`. The test files that use it import it by name.
+
+**QA (2026-11-30, round 6b)**
+
+- **Done** at commit `89c3a9d`. AC1 to AC9 still pass and AC10 is still
+  `Needs device`.
+- Observation 38 is resolved: with Roboto loaded (the font round 4
+  measured with), step 1's empty state doesn't overflow at 320, 360 and
+  411 dp and 1.0x to 2.0x text. "Continue without a document" stays on
+  screen, at least 48 dp tall, wraps at 2.0x on 320 dp and still goes on
+  to step 2. The device checklist step is updated: expect the label to
+  wrap.
+- Observation 39 is resolved: `app/lib/` no longer has `attachDocument`.
+- QA tests: `app/test/features/import/attach_bar_qa_test.dart`. Details
+  are in `docs/qa/sprint-02-report.md` ("Round 6b").
 
 ---
 

@@ -2194,6 +2194,239 @@ above, and for step 2 the app that opened each file.
 No new defect in round 4. Observations 33 to 39 are for the developer,
 analyst and owner.
 
+## Round 6b: S02-2, S02-3 and S02-10
+
+Round 6b ran on 2026-11-30 (03:35 to 05:00 UTC) in its own worktree, after
+`git reset --hard 89c3a9d` ("Architecture: foundations review of Sprints
+1-2"), with Flutter 3.50.1, `flutter pub get` and `dart run build_runner
+build --delete-conflicting-outputs` (the tree stayed clean). The data,
+tools and code under test are the developer's batch in `a92f306` to
+`0defa07` (WIP checkpoints, merged at `c7a4ee7`). S02-12, S02-17 and S02-19
+were not verified here (round 6a has S02-17 and S02-19).
+
+| Story (round 6b) | Criteria | PASS | FAIL | Needs device | Status |
+| --- | --- | --- | --- | --- | --- |
+| S02-2 re-check (Q84 names, observation 33) | 9 (AC1, AC2, AC6, AC7 re-checked; the rest unchanged) | 9 | 0 | 0 | Done |
+| S02-3 Starter catalog checked against TPWD, with reference links | 11 | 11 | 0 | 0 | Done (D02-30 open, minor, non-blocking) |
+| S02-10 re-check (observations 38 and 39) | 2 observations | 2 resolved | 0 | 0 | Done (AC10 still Needs device) |
+
+### Results of analyze and test (round 6b)
+
+| Check | Before QA (at `89c3a9d`) | After QA (with QA tests) |
+| --- | --- | --- |
+| `git status --porcelain` after `pub get` and `build_runner` | empty | only QA's 4 new test files, this report and the sprint file |
+| `flutter analyze` | No issues found! | No issues found! |
+| `flutter test` | 1394 passed (the coordinator's run) | 1417 passed, 1 skipped (D02-30), 0 failed |
+
+QA added 24 tests in four new files. No production code, data file or
+existing test was changed.
+
+- `app/test/core/catalog/catalog_tpwd_qa_test.dart`: 6 unit tests (S02-3
+  AC1–AC4, AC8, AC9 against version 1, the review and QA's reading of TPWD;
+  one skipped for D02-30)
+- `app/test/features/import/catalog_version_qa_test.dart`: 4 widget tests
+  (S02-3 AC7 with the real catalogs, one per changed practice)
+- `app/test/core/catalog/ecoregion_names_tpwd_qa_test.dart`: 2 unit tests
+  (S02-2 AC1 and AC2 after the Q84 re-check)
+- `app/test/features/import/attach_bar_qa_test.dart`: 12 widget tests
+  (S02-10 observation 38 with Roboto at 320, 360 and 411 dp and 1.0x, 1.3x,
+  1.5x and 2.0x text)
+
+`flutter test --run-skipped test/core/catalog/catalog_tpwd_qa_test.dart`
+fails the D02-30 test, as it should until the review is corrected.
+
+### What QA downloaded (untrusted, outside the repository)
+
+Each set went into its own new folder in QA's scratch space. Nothing from
+them was run; text came from `pdftotext` and `sed`, and QA's Python scripts
+ran with `-I` from a separate folder.
+
+- With `curl`, at 03:40 UTC: the 32 addresses in `tool/catalog/tpwd_sources.txt`,
+  every one HTTP 200 with no redirect (the agricultural land page, the seven
+  guideline pages and complete PDFs, PWD-885, the appraisal regions map,
+  EP/XT's seven Appendix A PDFs and Appendices L, N, O, P, Q and S,
+  Pineywoods' Appendix A Habitat Control and "Wild Pigs").
+- The same list again with the developer's `tool/catalog/fetch_tpwd.dart`
+  and `extract_tpwd.dart` into another new folder: 32 fetched, "0 not 200".
+- 96-354 from comptroller.texas.gov (HTTP 200, SHA-256 `eea2f54fe45aebc5…`,
+  the same file as round 4).
+- TPWD's Private Lands "Publications and Forms" page, to look for
+  practice-specific pages (AC8).
+
+### S02-2 re-check: TPWD names (Q84) and the build script (observation 33)
+
+| AC | Evidence | Result |
+| --- | --- | --- |
+| 1 | `S02-2 AC1: …` (developer, updated) and `QA S02-2 AC1 AC2 AC3: …` (round 4, updated by the developer: eight sources, dates 2026-11-30). New: `QA S02-2 AC1 (Q84): the sources are 96-354 for the ranges and the seven TPWD guidelines, each named with its cover title` (ids in order; each URL is the PDF its guideline page links as the complete document; each name is "Texas Parks and Wildlife Department, Comprehensive Wildlife Management Planning Guidelines for the <cover's ecoregions> Ecological Region(s)"; each guideline is used by a name, and no name uses 96-354). Every range's source is still 96-354, `retrievedOn` 2026-11-30 is not after `updated` 2026-11-30. | PASS |
+| 2 | `S02-2 AC2: … each with its name from TPWD's guidelines` and new `QA S02-2 AC2 (Q84): each ecoregion keeps its Q79 key and has the name, guideline and guideline page QA read on TPWD's site; only Trans-Pecos changed its name`. Manual (wording), in QA's own downloads: the agricultural land page lists "Edwards Plateau and Cross Timbers & Prairies", "Gulf Prairies and Marshes", "High Plains and Rolling Plains", "Pineywoods", "Post Oak Savannah and Blackland Prairie", "South Texas Plains" and "Trans-Pecos"; each complete PDF's cover (page 1) gives the same ecoregion names, followed by "Ecological Region(s)". All ten names are on those covers as written, except "Cross Timbers and Prairies", which the EP/XT cover writes with "&" and page 4 writes "Cross Timbers and Prairies Ecological Region" (QA read page 4). In the EP/XT text QA counted "Cross Timbers and Prairies" 21 times and "Cross Timbers & Prairies" 7 times; in POBL "Blackland Prairie" (not followed by "s") 24 times and "Blackland Prairies" 12 times; in TP "Trans-Pecos" 104 times and "Trans Pecos" 16 times (QA's `pdftotext -layout` counts; the developer's differ a little, in the same direction). So the developer's choices follow TPWD. Keys: the same ten as round 4 in the same order (`git diff df3983a 89c3a9d -- app/assets/catalog/ecoregions.json` changes only names, sources, `recheck`, `guidelinesUrl` and dates), so saved properties keep their ecoregion (Q79). `recheck` is false for all ten, each with its own guideline's page as `guidelinesUrl`. | PASS |
+| 3, 4, 5, 8, 9 | Unchanged since round 4; the developer's and QA's tests for them pass at `89c3a9d` (Exhibit 3's region "Trans Pecos" is kept beside the name "Trans-Pecos", and `QA S02-2 AC3: …` expects that). | PASS |
+| 6 | The build's printed lists (below) give every name with its TPWD source and PDF page, Q79's table region by region, no ecoregion without a range and no unmapped region. No county is read from a map: TPWD's `WLAppraisalRegions_MinAcreage.pdf` is the Exhibit 3 map (QA's text extraction gives map labels only), so the file still has no `counties` (Q81). | PASS |
+| 7 | Ranges unchanged since round 4's manual check; each name matches its recorded TPWD source (AC2). | PASS |
+
+**Rebuild.** From the worktree root:
+`dart run tool/ecoregions/build_ecoregions.dart <96-354 folder> --retrieved-on=2026-11-30 --tpwd=<fetch_tpwd folder> --updated=2026-11-30 --out=<scratch>/ecoregions.json`
+exits 0, prints each name with "tpwd_guidelines_…, PDF p. N" (page 4 for
+Cross Timbers, page 1 for the others) and writes a file **byte-identical**
+to `app/assets/catalog/ecoregions.json` (SHA-256 `b187893f…6e2d` for both).
+
+**Observation 33: wrong inputs.** Each on a fresh copy of `tool/`,
+`app/lib/core/{catalog,domain}` and `counties.json` in QA's scratch space,
+with an output file that must stay unchanged when the build refuses:
+
+| Input | Result |
+| --- | --- |
+| A `part` that isn't one of AC3's four ("in the west") | exit 1, "part … isn't one of …", not written (was written in round 4) |
+| A region given to two ecoregions (Rolling Plains also under High Plains) | exit 1, "… is given to both high_plains and rolling_plains", not written (was written) |
+| A region cut short at its start ("Texas Plains", in both CSVs) | exit 1, "Exhibit 3 has no row "Texas Plains 25 50"", not written (was written) |
+| A `max` of "abc" | exit 1, "unreadable row …" in the list, not written (was a stack trace, exit 255) |
+| 16.7 changed to 16.8 | exit 1, not written |
+| "Trans Pecos" as the name with TPWD's TP guideline | exit 1, "isn't on page 1 of tpwd_guidelines_tp" |
+| Cross Timbers' name page changed from 4 to 1 | exit 1, "isn't on page 1 of tpwd_guidelines_epxt" |
+| Pineywoods' name source changed to the TP guideline | exit 1, not on that page |
+| `name_pdf_page` 999 | exit 1, not on page 999 |
+| An unknown name source | exit 1 |
+| One range with a part; two ranges with the same part; two ranges, one without a part | exit 1 each, "one range has no part, and two or more each have their own" |
+| `name_pdf_page` 0 | **exit 255** (`RangeError` at `pages[page - 1]`), not written; observation 60 |
+| A name cut short ("Pecos" for "Trans-Pecos") | **exit 0, written**: the page check is a substring match; the bundled tests (Q79's names) refuse the file; observation 60 |
+| A key changed ("transpecos") | **exit 0, written**: the script doesn't know Q79's keys; the bundled tests refuse the file (Q79) |
+
+So the four cases of observation 33 are fixed. The three cases left (bold)
+write nothing wrong that CI wouldn't catch, or write nothing at all.
+
+### S02-3 Check the starter catalog against TPWD's guidelines, with reference links
+
+Read: the review, `practices.json` version 2 (and version 1 from
+`df3983a`), `catalog.dart`'s `tpwdRef` and `references` parsing,
+`check_links.dart`, `fetch_tpwd.dart`, `extract_tpwd.dart`,
+`tpwd_sources.txt`, and the developer's tests. QA compared version 1 and 2
+field by field with its own script: the only differences besides `tpwdRef`
+and `references` are the four changes below; keys, order, names,
+activities and units are the same.
+
+| AC | Evidence | Result |
+| --- | --- | --- |
+| 1 | Manual: the review lists the documents consulted (title and URL, "All retrieved on 2026-11-30"), the method, and 49 rows with key, name, unit, window, frequency, TPWD source and finding (13 Matches, 4 Changed, 32 No TPWD default, each with a one-line reason). Unit: `S02-3 AC1 AC4: the review has one row per practice, and its unit, window and frequency match the file` and new `QA S02-3 AC1 AC4: the review's rows give the file's names, and its "Changes in version 2" table lists exactly the four changes, with version 1 and 2 values that match`. QA checked the cited text in its own downloads: every practice's section heading is on the page its first Appendix A (or PWD-885, or complete-PDF) link opens (QA's script, all 49), and the quotes in the change table and in the differences table are in TPWD's text on the pages given (EP/XT pp. 11 and 119, GPM p. 113, HPRP pp. 117 and 125, TP p. 30, EP/XT p. 34, Appendix L p. 2, Appendix N p. 4, Appendix Q p. 3, PWD-885 pp. 9 and 10; each guideline's Appendix F census period). Two citations are wrong: D02-30. | PASS (D02-30, minor) |
+| 2 | Manual and unit: new `QA S02-3 AC2: against version 1, no key is removed, renamed or moved, no name, activity or unit changes, and only the four reviewed values differ` (version 1 embedded as QA read it). Each change is stated the same way across TPWD (below). Ecoregion-specific values (burn cycles, stand count length, Appendix F dates, half-cutting, woody cover, hay meadows, fire ants) are noted and not applied. | PASS |
+| 3 | `S02-3 AC3: the 11 calendar practices keep the requirements' windows` and new `QA S02-3 AC3: the review lists the calendar practices TPWD differs on, and accounts for every one of the 11` (the differences table lists prescribed burning, warm-season food plots, spotlight counts and the game-camera survey; the other seven are named as having no TPWD window or as matching; every calendar window equals version 1's). "Candidates to add" is present, and nothing was added (49 practices). | PASS |
+| 4 | `S02-3 AC4: version 2, …`, `… every practice has a tpwdRef`, `… the changed values are the review's four changes`, and new `QA S02-3 AC4: every tpwdRef names a section that one of the practice's links opens at, and the review cites the same heading` (the QA script the AC asks for, as a test; with the AC1 and AC2 tests above it compares the file with the review field by field). `source` names the guidelines, Appendix A and PWD-885 with URLs, "retrieved 2026-11-30", and "Check again against TPWD yearly". | PASS |
+| 5 | `S02-3 AC5: absent gives null; a trimmed string is kept` and `… an empty, padded or non-string value throws in S01-3's format` (empty, spaces, padding either side, a number, a bool, a list, an object, null). | PASS |
+| 6 | The diff of `catalog_test.dart` and `catalog_qa_test.dart`: version 2, 2026-11-30, the four changed rows (each commented), browse surveys a fourth wrapping window; AC2's counts and AC4's calendar windows unchanged (AC5's Jan–Dec check leaves out only TPWD's two windows). | PASS |
+| 7 | `S02-3 AC7: …` (developer, a fixture version 2) and new `QA S02-3 AC7: <key> saved with version 1's defaults keeps them in the editor and after Save under the bundled version 2; added again, it gets version 2's`, for cowbird control, browse surveys, stand counts and daylight herd composition: the editor shows Jan–Dec and Ongoing/Once, the stored row is unchanged after Save, and "Add from catalog" gives Mar–May, Dec–Feb, 5 and 3 times a year. | PASS |
+| 8 | Unit: `S02-3 AC8: every practice has one to three TPWD links …` and `… a practice's first link is TPWD material about that practice …`, and new `QA S02-3 AC8 AC9: every link is one of the 18 addresses QA found answering 200 without a redirect, titled with TPWD's own link text (plus the edition for an Appendix A section)` (each title is the link text on TPWD's epxt2010, pwood2010 or agricultural land page, or the page's title; every fragment is `page=<n>` on a PDF). Manual (choice of links): every practice has two or three links, the first one about that practice (its Appendix A section at the right page, or TPWD's own appendix or page: Q, N, L, PWD-885, the complete EP/XT guideline, Pineywoods' Timber Management); "Wild Pigs" for feral hogs, Appendices O, P and S where they apply. TPWD's agricultural land page and Private Lands "Publications and Forms" page link no practice-specific pages beyond these, so the guideline sections are the right choice. | PASS |
+| 9 | QA ran `dart run tool/catalog/check_links.dart` from the worktree root at 03:46 UTC on 2026-11-30: 18 distinct URLs, "18 OK, 0 failed", exit 0 (the handoff's run: the same). On a scratch catalog it reported "FAIL 301 -> …/agricultural_land/" for the address without its final slash and "FAIL 404" for a missing PDF, and exited 1. QA's own `curl -sIL` of the same 18 addresses: each 200 with no redirect. | PASS |
+| 10 | `S02-3 AC10: …` (seven tests: absent; in order; exactly 100 characters; not a non-empty list of objects, including null and `[]`; a missing, empty, padded, 101-character or numeric title; http, `www.`, a look-alike host, another host with TPWD in the path, a space or trailing space; a repeated URL in one practice, two `#page=` anchors allowed; a URL shared by two practices allowed). The parser refuses any whitespace, not only spaces. | PASS |
+| 11 | Manual, with network access. QA opened (requested and read) the links of 13 practices, at least one per activity: prescribed burning and forest management (habitat control), pond construction (erosion control), cowbird control, feral hog control and fire ant control (predator control), troughs and drinkers (water), warm-season food plots (food), snags (shelter), spotlight counts, stand counts, browse surveys and incidental observations (census). Each answered 200 with no redirect, and each is TPWD material on that practice: the practice's heading on the linked page (for example "Prescribed Burning" on Habitat Control p. 2, "Timber Management" on Pineywoods' Habitat Control p. 3, "TRAP OPERATION: Traps are permitted to operate from March 1 to May 31" on Appendix Q p. 3, "Stand counts of deer (5 one hour counts per stand required)" on PWD-885 p. 9, "Standardized Incidental Observations" on EP/XT p. 34), or a whole TPWD appendix or page on it (Wild Pigs, Appendices O, P, S, L, N). QA's script then checked all 49 practices the same way. | PASS |
+
+**The four changed defaults against the TPWD pages they cite** (QA's own
+downloads, text by `pdftotext`):
+
+| Practice | Change | What TPWD says | Agrees |
+| --- | --- | --- | --- |
+| `cowbird_control` | window Jan–Dec to Mar–May | All seven complete guidelines: "TRAP OPERATION: It is suggested that traps be operated from March 1 to May 31 ONLY." Appendix Q, p. 3: "Traps are permitted to operate from March 1 to May 31 ONLY." | Yes |
+| `browse_surveys` | window Jan–Dec to Dec–Feb | All seven: "BROWSE UTILIZATION SURVEYS Annually (normally during the winter) examine deer browse species …". PWD-885 p. 9 lists browse surveys with no dates. | Yes, with "winter" read as Dec–Feb (observation 61) |
+| `stand_counts` | frequency Once to 5 times a year | PWD-885, p. 9: "Stand counts of deer (5 one hour counts per stand required)." Five guidelines (not HPRP, TP): "On smaller tracts, as least five separate, two hour counts … from deer stands". | Yes (count); the length differs, as the review notes |
+| `daylight_herd_composition` | frequency Once to 3 times a year | All seven: transects "along 5 mile minimum lines and run at least 3 times". Six add "or through other standardized methodology to obtain at least 100 observations"; HPRP doesn't (D02-30). | Yes |
+
+**The requirements' windows are otherwise kept.** Only the two windows
+above changed, and neither practice is in the seasonal calendar. The 11
+calendar practices keep the requirements' windows; where TPWD differs it is
+listed for the owner, not changed (Q34 is still open):
+
+- **Prescribed burning (Dec–Mar):** TPWD sets no window; summer burns are
+  described (EP/XT p. 119 "avoid burning during June and early July"; GPM
+  p. 113 finish "by late February" where prairie chickens are present).
+- **Warm-season food plots (Mar–May):** Appendix N p. 4 "Most plantings
+  should be made after April 15th. Some varieties of peas can be planted
+  into mid-summer".
+- **Spotlight counts (Aug–Oct):** Appendix F census periods QA found:
+  EP/XT "August 1-October 15"; GPM "beginning on August 15th and continuing
+  until bow season"; HPRP, PW, POBL, STX "August 1-September 15"; TP "late
+  August, September and October".
+- **Game-camera survey (Aug–Sep):** no camera window; the census periods
+  above run into October in EP/XT, GPM and TP.
+
+QA found no other difference the review leaves out.
+
+### S02-10 re-check: observations 38 and 39
+
+| Observation | Evidence | Result |
+| --- | --- | --- |
+| 38, step 1's bar at large text | Read the diff: the empty state's only action is now an `Expanded` with the `TextButton` aligned right and its label `textAlign: TextAlign.end`, inside `WizardStepBody`'s `Row`, so the label can wrap. The list state's bar is unchanged (`stepActions`, "Next" only). Developer's test: `S02-10 AC2 (QA observation 38): on a 320 dp screen at 1.0x, 1.5x and 2.0x text, …` (test font). New QA tests with Roboto loaded from the SDK, the font round 4 measured with: `QA S02-10 AC2 (observation 38): with Roboto on a <320/360/411> dp screen at <1.0/1.3/1.5/2.0>x text, step 1's empty state doesn't overflow, "Continue without a document" stays on screen, at least 48 dp tall, and goes on to step 2` (12 cases; at 1.0x the label is one line, proving Roboto is in use; at 2.0x on 320 dp it wraps to two or more lines; no line is cut off; "Choose documents" and "Choose page photos" still show). Round 4 measured an overflow of 11 px at 1.5x and 99 px at 2.0x on 320 dp with the old bar. | Resolved |
+| 39, `attachDocument` | `grep` finds no `attachDocument` in `app/lib/`; `PlanImportService` keeps `attachFiles`, which the wizard calls. The tests' one-file shorthand is the `AttachDocument` extension in `test/support/test_app.dart`, calling `attachFiles`; eight test files use it and pass. | Resolved |
+
+S02-10's criteria are unchanged and its tests pass at `89c3a9d`; AC10 is
+still `Needs device`.
+
+### Defect found in round 6b
+
+#### D02-30 The catalog review cites one page wrongly and overstates one quote
+
+- **Story:** S02-3 (AC1). **Severity:** minor (documentation only; the
+  data, links and every practice row's source are right). Non-blocking.
+- **Where:** `docs/catalog/practices-review.md`.
+- **Steps:** open `https://tpwd.texas.gov/publications/pwdpubs/media/pwd_bk_w7000_0788.pdf`
+  and run `pdftotext -f 121 -l 121` and `-f 157 -l 157` on it; search the
+  High Plains and Rolling Plains guidelines (`pwd_bk_w7000_0793.pdf`) for
+  "100 observations".
+- **Expected:**
+  - "Ecoregion variations noted", fire ant control: "during spring-fall"
+    with the page it is on, EP/XT PDF p. 121 (Appendix J, "Nongame
+    Wildlife Management Recommendations": "Fire ant control - Control fire
+    ants using bait (such as Logic) or other approved product during
+    spring-fall.").
+  - The `daylight_herd_composition` row and the "Changes in version 2"
+    table: "run at least 3 times" in all seven guidelines, and the
+    "at least 100 observations" option in six (HPRP's text stops at "run
+    at least 3 times.").
+- **Actual:** the review says "EP/XT p. 157"; page 157 is Appendix P's fire
+  ant text and has no "spring-fall". It says the 100 observations option is
+  in "All seven guidelines".
+- **Failing test (skipped):** `QA S02-3 AC1 (D02-30): the review's
+  citations match TPWD's text: …` in `app/test/core/catalog/catalog_tpwd_qa_test.dart`.
+  Un-skip it with the fix.
+
+### Observations (round 6b)
+
+Numbered from 60, so they don't clash with round 6a's.
+
+60. **S02-2, the build script's remaining gaps** (observation 33 follow-up).
+    A `name_pdf_page` of 0 adds "unreadable name_pdf_page" and then throws
+    a `RangeError` at `pages[page - 1]` (exit 255, nothing written); the
+    check should skip the page lookup when `page < 1`. The TPWD name check
+    is a substring match on the page, so a name cut short ("Pecos") or a
+    changed key is written; the bundled tests refuse both (Q79's table), so
+    CI catches them. A whole-word match would close the first.
+61. **S02-3, "winter" as Dec–Feb (for the owner, with Q34).** TPWD says
+    browse surveys are made "Annually (normally during the winter)". The
+    catalog reads that as Dec–Feb, which the review states. That is an
+    interpretation, not TPWD's wording: Jan–Feb or Dec–Mar would also fit,
+    and the window now wraps the year end. The owner may want to confirm it
+    with Q34.
+62. **S02-3, `fetch_tpwd.dart` dates a failed run.** It writes
+    `retrieved-on.txt` with today's date even when some downloads failed
+    ("N not 200"), and `build_ecoregions.dart` reads that date for the TPWD
+    sources. A name whose PDF is missing is still refused ("no text for
+    …"), so the effect is only a date on a partial run. Harmless today.
+63. **S02-3, link checks download whole PDFs.** `check_links.dart` drains
+    each body (the EP/XT PDF is 5.3 MB) to read its status. A `HEAD`, or
+    closing the response after the headers, would be lighter for the
+    yearly check. Not a criterion.
+
+### Owner's device checklist for round 6b
+
+Use a debug APK built from the commit under test.
+
+1. **S02-10, observation 38 (replaces step 8 of the S02-10 AC10 and S02-11
+   AC13 checklist).** In Android's display settings, set the largest font
+   size, start a new import and look at step 1 with nothing attached.
+   Expect "Continue without a document" to wrap onto two or more lines at
+   the right of the bottom bar, with no striped warning band, and tapping
+   it to go to step 2.
+2. **S02-3 links.** Open "Add from catalog" for Predator control and tap
+   "Learn more" on "Cowbird control". Expect three links; open "Appendix Q
+   Trapping Brown-headed Cowbirds …" and note whether it opens at page 3
+   ("TRAP OPERATION"), as observation 41 describes for `#page=`.
+
 ## Sprint 2 status after round 5
 
 | Story | Status | Criteria | Open items |
