@@ -222,51 +222,34 @@ void main() {
     });
   });
 
+  // S02-19 AC12 (NFR-15): no activities, or an activity with no practice,
+  // no longer stop a save; only the plan's years do.
   group('checkDraftComplete', () {
-    test('a complete draft passes', () {
-      expect(
-        () => checkDraftComplete(
-          startYear: 2026,
-          endYear: null,
-          activities: [Activity.habitatControl, Activity.census],
-          practiceActivities: [
-            Activity.census,
-            Activity.habitatControl,
-            Activity.habitatControl,
-          ],
-        ),
-        returnsNormally,
-      );
+    test('S02-19 AC12: a draft with a start year passes, with or without activities and practices', () {
+      for (final endYear in [null, 2026, 2030]) {
+        expect(
+          () => checkDraftComplete(startYear: 2026, endYear: endYear),
+          returnsNormally,
+          reason: '$endYear',
+        );
+      }
     });
 
-    test('lists every problem', () {
+    test('S02-19 AC12: no start year, or an end year before the start year, still throws, listing both', () {
       expect(
-        () => checkDraftComplete(
-          startYear: null,
-          endYear: 2025,
-          activities: [Activity.census, Activity.supplementalWater],
-          practiceActivities: [],
-        ),
+        () => checkDraftComplete(startYear: null, endYear: 2025),
         throwsA(
           isA<PlanValidationException>()
               .having((e) => e.missingStartYear, 'missingStartYear', isTrue)
-              .having((e) => e.activitiesWithoutPractices, 'missing', [
-                Activity.supplementalWater,
-                Activity.census,
-              ]),
+              .having((e) => e.endYearBeforeStartYear, 'endBefore', isFalse),
         ),
       );
       expect(
-        () => checkDraftComplete(
-          startYear: 2026,
-          endYear: 2025,
-          activities: [],
-          practiceActivities: [],
-        ),
+        () => checkDraftComplete(startYear: 2026, endYear: 2025),
         throwsA(
           isA<PlanValidationException>()
               .having((e) => e.endYearBeforeStartYear, 'endBefore', isTrue)
-              .having((e) => e.noActivities, 'noActivities', isTrue),
+              .having((e) => e.missingStartYear, 'missingStartYear', isFalse),
         ),
       );
     });

@@ -6,13 +6,17 @@ import '../../app_routes.dart';
 import '../../core/data/database.dart';
 import '../../core/data/providers.dart';
 import '../../core/data/watch_providers.dart';
+import '../../core/domain/plan_document.dart';
+import '../../core/domain/plan_labels.dart';
+import '../plan/discard_edit.dart';
+import '../plan/plan_files.dart';
 import 'activities_step.dart';
 import 'attach_step.dart';
 import 'import_steps.dart';
 import 'practices_step.dart';
 import 'property_step.dart';
 import 'review_step.dart';
-import 'wizard_layout.dart';
+import 'wizard_draft.dart';
 
 enum _WizardMenu { discard }
 
@@ -22,10 +26,20 @@ enum _WizardMenu { discard }
 /// Each step keeps its edits in memory and saves them when Next is tapped.
 /// Leaving keeps every step saved so far. A property that already has a
 /// plan goes to Home instead (S01-9 AC17).
+///
+/// With [mode] [WizardMode.editPlan] it is the "Edit plan" wizard
+/// (S02-13): the same steps on an edit draft of the saved plan, with the
+/// AppBar "Edit plan", step 1 named "Plan document", "Save changes" on
+/// Review, and the Plan screen as where it closes to.
 class ImportWizardScreen extends ConsumerStatefulWidget {
-  const ImportWizardScreen({super.key, required this.propertyId});
+  const ImportWizardScreen({
+    super.key,
+    required this.propertyId,
+    this.mode = WizardMode.importPlan,
+  });
 
   final String propertyId;
+  final WizardMode mode;
 
   @override
   ConsumerState<ImportWizardScreen> createState() => _ImportWizardState();
@@ -35,9 +49,12 @@ class _ImportWizardState extends ConsumerState<ImportWizardScreen> {
   /// The step on screen; null until the draft is open.
   int? _step;
 
-  /// True when the import can't open, e.g. the property already has a
-  /// plan. The router normally redirects to Home before this happens.
+  /// True when the wizard can't open: the property already has a plan
+  /// (import) or has none (edit). The router normally redirects to Home
+  /// before an import gets here.
   var _unavailable = false;
+
+  bool get _editing => widget.mode == WizardMode.editPlan;
 
   @override
   void initState() {
@@ -46,9 +63,10 @@ class _ImportWizardState extends ConsumerState<ImportWizardScreen> {
   }
 
   Future<void> _open() async {
-    final draft = await ref
-        .read(planImportServiceProvider)
-        .openDraft(widget.propertyId);
+    final service = ref.read(planImportServiceProvider);
+    final draft = _editing
+        ? await service.openEditDraft(widget.propertyId)
+        : await service.openDraft(widget.propertyId);
     if (!mounted) return;
     setState(() {
       if (draft == null) {
@@ -71,18 +89,22 @@ class _ImportWizardState extends ConsumerState<ImportWizardScreen> {
     }
   }
 
-  /// Closes to Home. Every step saved with Next is kept (S01-8 AC5).
-  void _close() => context.go(AppRoutes.home);
+  /// Closes to Home, or to the Plan screen when editing. Every step saved
+  /// with Next is kept (S01-8 AC5, S02-13 AC6).
+  void _close() {
+    if (_editing) {
+      leaveToPlanScreen(GoRouter.of(context), widget.propertyId);
+    } else {
+      context.go(AppRoutes.home);
+    }
+  }
 
-  Future<void> _discard(PlanVersion draft) async {
+  Future<void> _discard(PlanVersion draft, int fileCount) async {
     final discard = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('Discard this plan import?'),
-        content: const Text(
-          'The attached document and everything entered in the wizard will '
-          'be deleted.',
-        ),
+        content: Text(discardImportMessage(fileCount)),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(false),
@@ -101,15 +123,28 @@ class _ImportWizardState extends ConsumerState<ImportWizardScreen> {
     router.go(AppRoutes.home);
   }
 
+  /// "Discard changes" (S02-13 AC12): asks, discards the edit draft and
+  /// returns to the Plan screen.
+  Future<void> _discardEdit(PlanVersion draft) async {
+    final router = GoRouter.of(context);
+    if (!await confirmAndDiscardEdit(context, ref, draft)) return;
+    leaveToPlanScreen(router, widget.propertyId);
+  }
+
   @override
   Widget build(BuildContext context) {
     final step = _step;
-    final draft = ref.watch(draftProvider(widget.propertyId)).value;
+    final draft = ref
+        .watch(wizardDraftProvider(widget.mode, widget.propertyId))
+        .value;
     final property = ref.watch(propertyProvider(widget.propertyId)).value;
-    final documentId = draft?.sourceDocumentId;
-    final document = documentId == null
+    // The draft's files, documents and page photos in one list (S02-10,
+    // S02-11).
+    final files = draft == null
         ? null
-        : ref.watch(documentProvider(documentId)).value;
+        : ref.watch(planDocumentsProvider(draft.id));
+    final documents = files?.value ?? const <Document>[];
+    final filesLoading = files == null || (!files.hasValue && !files.hasError);
     if (_unavailable) {
       return _frame(
         body: Center(
@@ -118,14 +153,16 @@ class _ImportWizardState extends ConsumerState<ImportWizardScreen> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Text(
-                  'There is no plan to import for this property. It may '
-                  'already have a saved plan.',
+                Text(
+                  _editing
+                      ? noPlanToEditMessage
+                      : 'There is no plan to import for this property. It '
+                            'may already have a saved plan.',
                   textAlign: TextAlign.center,
                 ),
                 const SizedBox(height: 24),
                 FilledButton(
-                  onPressed: _close,
+                  onPressed: () => context.go(AppRoutes.home),
                   child: const Text('Go to Home'),
                 ),
               ],
@@ -134,34 +171,36 @@ class _ImportWizardState extends ConsumerState<ImportWizardScreen> {
         ),
       );
     }
-    if (step == null || draft == null || property == null) {
+    if (step == null || draft == null || property == null || filesLoading) {
       return _frame(body: const Center(child: CircularProgressIndicator()));
     }
     return _frame(
       actions: [
-        if (step >= 2 && document != null)
+        if (step >= 2 && documents.isNotEmpty)
           IconButton(
             icon: const Icon(Icons.description_outlined),
             tooltip: 'View plan document',
-            onPressed: () => openPlanDocument(context, ref, document),
+            onPressed: () => viewPlanDocuments(context, ref, documents),
           ),
         PopupMenuButton<_WizardMenu>(
-          onSelected: (_) => _discard(draft),
-          itemBuilder: (_) => const [
+          onSelected: (_) => _editing
+              ? _discardEdit(draft)
+              : _discard(draft, documents.length),
+          itemBuilder: (_) => [
             PopupMenuItem(
               value: _WizardMenu.discard,
-              child: Text('Discard import'),
+              child: Text(_editing ? discardChangesLabel : 'Discard import'),
             ),
           ],
         ),
       ],
       body: Column(
         children: [
-          _StepHeader(step: step),
+          _StepHeader(step: step, mode: widget.mode),
           Expanded(
             child: KeyedSubtree(
               key: ValueKey('import-step-$step'),
-              child: _stepContent(step, draft, property, document),
+              child: _stepContent(step, draft, property, documents),
             ),
           ),
         ],
@@ -183,7 +222,7 @@ class _ImportWizardState extends ConsumerState<ImportWizardScreen> {
             tooltip: 'Close',
             onPressed: _close,
           ),
-          title: const Text('Import plan'),
+          title: Text(_editing ? editPlanLabel : 'Import plan'),
           actions: actions,
         ),
         body: body,
@@ -195,11 +234,11 @@ class _ImportWizardState extends ConsumerState<ImportWizardScreen> {
     int step,
     PlanVersion draft,
     Property property,
-    Document? document,
+    List<Document> documents,
   ) {
     void next() => _goTo(step + 1);
     return switch (step) {
-      1 => AttachStep(draft: draft, document: document, onNext: next),
+      1 => AttachStep(draft: draft, documents: documents, onNext: next),
       2 => PropertyStep(
         draft: draft,
         property: property,
@@ -210,13 +249,15 @@ class _ImportWizardState extends ConsumerState<ImportWizardScreen> {
       4 => PracticesStep(
         draft: draft,
         propertyId: property.id,
+        mode: widget.mode,
         onBack: _back,
         onNext: next,
       ),
       _ => ReviewStep(
         draft: draft,
         property: property,
-        document: document,
+        documents: documents,
+        mode: widget.mode,
         onBack: _back,
         onEdit: _goTo,
       ),
@@ -225,9 +266,10 @@ class _ImportWizardState extends ConsumerState<ImportWizardScreen> {
 }
 
 class _StepHeader extends StatelessWidget {
-  const _StepHeader({required this.step});
+  const _StepHeader({required this.step, required this.mode});
 
   final int step;
+  final WizardMode mode;
 
   @override
   Widget build(BuildContext context) {
@@ -239,7 +281,7 @@ class _StepHeader extends StatelessWidget {
           Semantics(
             header: true,
             child: Text(
-              stepHeading(step),
+              stepHeading(step, mode: mode),
               style: Theme.of(context).textTheme.titleMedium,
             ),
           ),

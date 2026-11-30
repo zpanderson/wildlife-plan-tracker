@@ -1,4 +1,5 @@
 import 'activity.dart';
+import 'advice.dart';
 import 'practice_progress.dart';
 
 /// The fewest activities that must be met in a year (the 3-of-7 rule).
@@ -7,6 +8,16 @@ const minimumActivities = 3;
 /// The month from which the on-track warning can show: October, leaving
 /// Oct 1 to Dec 31 of the current year (Q2).
 const onTrackWarningFromMonth = 10;
+
+/// The months left in [today]'s year, counting the current month as one
+/// (S02-17, Q2): 13 − the month, so 3 in October, 1 in December and 12 in
+/// January. Reads [today]'s own month field.
+int monthsLeftInYear(DateTime today) => 13 - today.month;
+
+/// "3 months", "2 months" or "1 month" (the shared label for months left,
+/// LOG-7).
+String monthsLeftLabel(int months) =>
+    months == 1 ? '1 month' : '$months months';
 
 /// An activity's state in the 3-of-7 card (LOG-7).
 enum ActivityState {
@@ -39,6 +50,7 @@ final class ThreeOfSeven {
     required this.isPastYear,
     required this.states,
     required this.showOnTrackWarning,
+    required this._monthsLeft,
   });
 
   final int year;
@@ -55,6 +67,9 @@ final class ThreeOfSeven {
   /// Whether the "on track" warning shows: the current year, on or after
   /// Oct 1, with fewer than [minimumActivities] activities on track.
   final bool showOnTrackWarning;
+
+  /// [monthsLeftInYear] of the evaluation's today.
+  final int _monthsLeft;
 
   /// Activities with at least one Done practice. Activities are counted,
   /// not practices, and unplanned work never counts (Q1).
@@ -74,12 +89,27 @@ final class ThreeOfSeven {
     return 'Not met yet, ${minimumActivities - metCount} more needed';
   }
 
-  /// The warning text when [showOnTrackWarning], else null.
+  /// The warning text when [showOnTrackWarning], else null. It counts the
+  /// months left, the current one included (S02-17 AC1): "with 3 months
+  /// left" in October, "with 2 months left" in November and "with 1 month
+  /// left" in December.
   String? get onTrackWarning => showOnTrackWarning
       ? 'On track: $onTrackCount of ${Activity.values.length} activities, '
-            'with 3 months left in $year. '
+            'with ${monthsLeftLabel(_monthsLeft)} left in $year. '
             'At least $minimumActivities are needed.'
       : null;
+
+  /// [onTrackWarning] as advice (S02-19 AC7): a caution-level
+  /// Recommendation based on the 3-of-7 rule, never in the error color.
+  Advice? get onTrackAdvice {
+    final warning = onTrackWarning;
+    return warning == null
+        ? null
+        : Advice.recommendation(
+            warning,
+            referenceId: ReferenceIds.threeOfSevenRule,
+          );
+  }
 }
 
 /// Evaluates the 3-of-7 rule for [year] (LOG-7).
@@ -117,5 +147,6 @@ ThreeOfSeven evaluateThreeOfSeven({
         isCurrentYear &&
         today.month >= onTrackWarningFromMonth &&
         onTrack < minimumActivities,
+    monthsLeft: monthsLeftInYear(today),
   );
 }

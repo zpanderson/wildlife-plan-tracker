@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/local_settings_repository.dart';
 
+import '../../support/location_helpers.dart';
 import '../../support/test_app.dart';
 
 Finder navTab(String label) =>
@@ -48,16 +49,17 @@ void main() {
 
     expect(appBarText('Add property'), findsOneWidget);
     expect(find.byType(NavigationBar), findsNothing);
-    for (final label in [
-      'Name',
-      'County',
-      'Appraisal district',
-      'Total acres',
-      'Wildlife acres',
-      'Ecoregion',
-    ]) {
+    for (final label in ['Name', 'Total acres', 'Wildlife acres']) {
       expect(field(label), findsOneWidget, reason: label);
     }
+    // County and Ecoregion are pickers since S02-6, and the district shows
+    // once a county is picked (no text field for it).
+    expect(countyField(), findsOneWidget);
+    expect(countyFieldText(tester), 'Choose county');
+    expect(ecoregionDropdown(), findsOneWidget);
+    expect(find.text('Ecoregion'), findsOneWidget);
+    expect(field('County'), findsNothing);
+    expect(field('Appraisal district'), findsNothing);
     expect(find.text('Appraisal account numbers'), findsOneWidget);
     expect(find.text('Add account number'), findsOneWidget);
     expect(find.text('Owners'), findsOneWidget);
@@ -121,7 +123,7 @@ void main() {
       await tester.pumpAndSettle();
 
       await tester.enterText(field('Name'), '  Home Ranch  ');
-      await tester.enterText(field('County'), ' Llano ');
+      await pickCounty(tester, 'llano', 'Llano County');
       await tester.enterText(field('Total acres'), '1,250.5');
       await tester.enterText(field('Wildlife acres'), '800');
       for (final value in [' A-1 ', '   ', 'B-2']) {
@@ -136,10 +138,12 @@ void main() {
 
       final saved = (await app.properties.getAll()).single;
       expect(saved.name, 'Home Ranch');
-      expect(saved.county, 'Llano');
+      expect(saved.county, 'Llano County');
+      expect(saved.countyFips, '48299');
       expect(saved.totalAcres, 1250.5);
       expect(saved.wildlifeAcres, 800);
-      expect(saved.appraisalDistrict, isNull);
+      // Picking the county fills in its district (S02-6).
+      expect(saved.appraisalDistrict, 'Llano Appraisal District');
       expect(saved.accountNumbers, ['A-1', 'B-2']);
       expect(saved.owners, ['Pat Smith']);
       expect(await app.settings.getValue(SettingKeys.lastPropertyId), saved.id);
@@ -282,10 +286,11 @@ void main() {
       String text(String label) =>
           tester.widget<TextFormField>(field(label)).controller!.text;
       expect(text('Name'), 'Home Ranch');
-      expect(text('County'), 'Llano');
+      expect(countyFieldText(tester), 'Llano');
       expect(text('Total acres'), '1,250');
       expect(text('Wildlife acres'), '800');
-      expect(text('Ecoregion'), 'Edwards Plateau');
+      // The saved text matches the list's Edwards Plateau (S02-6 AC9).
+      expect(ecoregionValue(tester), 'edwards_plateau');
 
       await tester.enterText(field('Name'), 'Hill Country Ranch');
       await save(tester);
@@ -333,40 +338,37 @@ void main() {
     },
   );
 
-  testWidgets(
-    'D01-3: a 400-digit acreage is refused with the maximum, and the '
-    'maximum saves and reopens',
-    (tester) async {
-      final app = TestApp();
-      await app.pump(tester);
-      await tester.tap(addPropertyButton());
-      await tester.pumpAndSettle();
+  testWidgets('D01-3: a 400-digit acreage is refused with the maximum, and the '
+      'maximum saves and reopens', (tester) async {
+    final app = TestApp();
+    await app.pump(tester);
+    await tester.tap(addPropertyButton());
+    await tester.pumpAndSettle();
 
-      await tester.enterText(field('Name'), 'Big Ranch');
-      await tester.enterText(field('Total acres'), '9' * 400);
-      await save(tester);
-      expect(find.text('Use 10,000,000 or less'), findsOneWidget);
-      expect(appBarText('Add property'), findsOneWidget);
-      expect(await app.properties.getAll(), isEmpty);
+    await tester.enterText(field('Name'), 'Big Ranch');
+    await tester.enterText(field('Total acres'), '9' * 400);
+    await save(tester);
+    expect(find.text('Use 10,000,000 or less'), findsOneWidget);
+    expect(appBarText('Add property'), findsOneWidget);
+    expect(await app.properties.getAll(), isEmpty);
 
-      await tester.enterText(field('Total acres'), '10,000,000');
-      await save(tester);
-      final saved = (await app.properties.getAll()).single;
-      expect(saved.totalAcres, 10000000);
-      expect(appBarText('Big Ranch'), findsOneWidget);
+    await tester.enterText(field('Total acres'), '10,000,000');
+    await save(tester);
+    final saved = (await app.properties.getAll()).single;
+    expect(saved.totalAcres, 10000000);
+    expect(appBarText('Big Ranch'), findsOneWidget);
 
-      // The Edit form accepts its own saved value.
-      await tester.tap(find.byTooltip('Show menu'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Edit property'));
-      await tester.pumpAndSettle();
-      expect(
-        tester.widget<TextFormField>(field('Total acres')).controller!.text,
-        '10,000,000',
-      );
-      await save(tester);
-      expect(appBarText('Big Ranch'), findsOneWidget);
-      expect(find.text('Use 10,000,000 or less'), findsNothing);
-    },
-  );
+    // The Edit form accepts its own saved value.
+    await tester.tap(find.byTooltip('Show menu'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Edit property'));
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<TextFormField>(field('Total acres')).controller!.text,
+      '10,000,000',
+    );
+    await save(tester);
+    expect(appBarText('Big Ranch'), findsOneWidget);
+    expect(find.text('Use 10,000,000 or less'), findsNothing);
+  });
 }

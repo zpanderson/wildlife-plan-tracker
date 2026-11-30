@@ -526,9 +526,12 @@ void main() {
       },
     );
 
+    // S02-19 AC17 changes S01-11 AC9: the date is no longer refused; a
+    // caution Recommendation explains, and Save keeps the practice (Q87).
     testWidgets(
-      "S01-11 AC9: a date in a year the practice isn't in the plan for is "
-      'refused',
+      "S02-19 AC17: a date in a year the practice isn't in the plan for "
+      'shows a caution Recommendation based on 96-354, and Save keeps the '
+      'entry with its practice',
       (tester) async {
         final app = await openBrushForm(
           tester,
@@ -542,16 +545,40 @@ void main() {
         );
         await pickDay(tester, 'Date', 15, monthsBack: 3);
         expect(dateText(tester, 'Date'), 'Dec 15, 2025');
-        await saveForm(tester);
 
+        final advice = find.byKey(const ValueKey('plan-year-advice'));
         expect(
-          find.text(
-            "This practice isn't in your plan for 2025. Log it as unplanned "
-            'work.',
+          find.descendant(
+            of: advice,
+            matching: find.text(
+              "Brush management isn't in your plan for 2025, so this entry "
+              "won't count toward 2025's progress or 3-of-7. It's kept with "
+              'the practice and marked "Outside plan years". If the work is '
+              'part of your plan, update the plan.',
+            ),
           ),
           findsOneWidget,
         );
-        expect(await storedEntries(app), isEmpty);
+        expect(
+          find.descendant(of: advice, matching: find.text('Recommendation')),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(
+            of: advice,
+            matching: find.textContaining('Based on: Guidelines for '),
+          ),
+          findsOneWidget,
+        );
+        await saveForm(tester);
+
+        final entry = (await storedEntries(app)).single;
+        expect(entry.startDate, DateTime.utc(2025, 12, 15));
+        final brush =
+            (await app.db.select(app.db.plannedPractices).get()).single;
+        expect(entry.practiceKey, brush.practiceKey);
+        // The version in effect on the date: the plan runs from 2025.
+        expect(entry.planVersionId, brush.planVersionId);
       },
     );
   });

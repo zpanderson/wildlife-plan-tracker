@@ -1,0 +1,231 @@
+{
+  "format": 1,
+  "version": 1,
+  "updated": "2026-11-30",
+  "sources": [
+    {
+      "id": "comptroller_96_354",
+      "name": "Texas Comptroller of Public Accounts, Guidelines for Qualification of Agricultural Land in Wildlife Management Use (96-354), Exhibit 3",
+      "url": "https://comptroller.texas.gov/taxes/property-tax/docs/96-354.pdf",
+      "retrievedOn": "2026-11-30"
+    },
+    {
+      "id": "tpwd_guidelines_epxt",
+      "name": "Texas Parks and Wildlife Department, Comprehensive Wildlife Management Planning Guidelines for the Edwards Plateau and Cross Timbers & Prairies Ecological Regions",
+      "url": "https://tpwd.texas.gov/publications/pwdpubs/media/pwd_bk_w7000_0788.pdf",
+      "retrievedOn": "2026-11-30"
+    },
+    {
+      "id": "tpwd_guidelines_gpm",
+      "name": "Texas Parks and Wildlife Department, Comprehensive Wildlife Management Planning Guidelines for the Gulf Prairies and Marshes Ecological Region",
+      "url": "https://tpwd.texas.gov/publications/pwdpubs/media/pwd_bk_w7000_0792.pdf",
+      "retrievedOn": "2026-11-30"
+    },
+    {
+      "id": "tpwd_guidelines_hprp",
+      "name": "Texas Parks and Wildlife Department, Comprehensive Wildlife Management Planning Guidelines for the High Plains and Rolling Plains Ecological Regions",
+      "url": "https://tpwd.texas.gov/publications/pwdpubs/media/pwd_bk_w7000_0793.pdf",
+      "retrievedOn": "2026-11-30"
+    },
+    {
+      "id": "tpwd_guidelines_pwood",
+      "name": "Texas Parks and Wildlife Department, Comprehensive Wildlife Management Planning Guidelines for the Pineywoods Ecological Region",
+      "url": "https://tpwd.texas.gov/publications/pwdpubs/media/pwd_bk_w7000_0790.pdf",
+      "retrievedOn": "2026-11-30"
+    },
+    {
+      "id": "tpwd_guidelines_pobl",
+      "name": "Texas Parks and Wildlife Department, Comprehensive Wildlife Management Planning Guidelines for the Post Oak Savannah and Blackland Prairie Ecological Regions",
+      "url": "https://tpwd.texas.gov/publications/pwdpubs/media/pwd_bk_w7000_0789.pdf",
+      "retrievedOn": "2026-11-30"
+    },
+    {
+      "id": "tpwd_guidelines_stx",
+      "name": "Texas Parks and Wildlife Department, Comprehensive Wildlife Management Planning Guidelines for the South Texas Plains Ecological Region",
+      "url": "https://tpwd.texas.gov/publications/pwdpubs/media/pwd_bk_w7000_0791.pdf",
+      "retrievedOn": "2026-11-30"
+    },
+    {
+      "id": "tpwd_guidelines_tp",
+      "name": "Texas Parks and Wildlife Department, Comprehensive Wildlife Management Planning Guidelines for the Trans-Pecos Ecological Region",
+      "url": "https://tpwd.texas.gov/publications/pwdpubs/media/pwd_bk_w7000_0794.pdf",
+      "retrievedOn": "2026-11-30"
+    }
+  ],
+  "ecoregions": [
+    {
+      "key": "blackland_prairies",
+      "name": "Blackland Prairie",
+      "source": "tpwd_guidelines_pobl",
+      "recheck": false,
+      "guidelinesUrl": "https://tpwd.texas.gov/landwater/land/private/agricultural_land/pobl2010/",
+      "minimumAcresRanges": [
+        {
+          "region": "Blackland Prairie",
+          "part": null,
+          "min": 12.5,
+          "max": 16.7,
+          "source": "comptroller_96_354"
+        }
+      ]
+    },
+    {
+      "key": "cross_timbers_and_prairies",
+      "name": "Cross Timbers and Prairies",
+      "source": "tpwd_guidelines_epxt",
+      "recheck": false,
+      "guidelinesUrl": "https://tpwd.texas.gov/landwater/land/private/agricultural_land/epxt2010/",
+      "minimumAcresRanges": [
+        {
+          "region": "Cross Timbers and Prairies",
+          "part": null,
+          "min": 14.3,
+          "max": 20.0,
+          "source": "comptroller_96_354"
+        }
+      ]
+    },
+    {
+      "key": "edwards_plateau",
+      "name": "Edwards Plateau",
+      "source": "tpwd_guidelines_epxt",
+      "recheck": false,
+      "guidelinesUrl": "https://tpwd.texas.gov/landwater/land/private/agricultural_land/epxt2010/",
+      "minimumAcresRanges": [
+        {
+          "region": "Edwards Plateau (Eastern)",
+          "part": "in the eastern part",
+          "min": 14.3,
+          "max": 20.0,
+          "source": "comptroller_96_354"
+        },
+        {
+          "region": "Edwards Plateau (Western)",
+          "part": "in the western part",
+          "min": 25.0,
+          "max": 50.0,
+          "source": "comptroller_96_354"
+        }
+      ]
+    },
+    {
+      "key": "gulf_prairies_and_marshes",
+      "name": "Gulf Prairies and Marshes",
+      "source": "tpwd_guidelines_gpm",
+      "recheck": false,
+      "guidelinesUrl": "https://tpwd.texas.gov/landwater/land/private/agricultural_land/gpm2010/",
+      "minimumAcresRanges": [
+        {
+          "region": "Gulf Prairies and Marshes (Upper Coast)",
+          "part": "on the upper coast",
+          "min": 12.5,
+          "max": 16.7,
+          "source": "comptroller_96_354"
+        },
+        {
+          "region": "Gulf Prairies and Marshes (Lower Coast)",
+          "part": "on the lower coast",
+          "min": 25.0,
+          "max": 50.0,
+          "source": "comptroller_96_354"
+        }
+      ]
+    },
+    {
+      "key": "high_plains",
+      "name": "High Plains",
+      "source": "tpwd_guidelines_hprp",
+      "recheck": false,
+      "guidelinesUrl": "https://tpwd.texas.gov/landwater/land/private/agricultural_land/hprp2010/",
+      "minimumAcresRanges": [
+        {
+          "region": "High Plains",
+          "part": null,
+          "min": 25.0,
+          "max": 50.0,
+          "source": "comptroller_96_354"
+        }
+      ]
+    },
+    {
+      "key": "pineywoods",
+      "name": "Pineywoods",
+      "source": "tpwd_guidelines_pwood",
+      "recheck": false,
+      "guidelinesUrl": "https://tpwd.texas.gov/landwater/land/private/agricultural_land/pwood2010/",
+      "minimumAcresRanges": [
+        {
+          "region": "Pineywoods",
+          "part": null,
+          "min": 12.5,
+          "max": 16.7,
+          "source": "comptroller_96_354"
+        }
+      ]
+    },
+    {
+      "key": "post_oak_savannah",
+      "name": "Post Oak Savannah",
+      "source": "tpwd_guidelines_pobl",
+      "recheck": false,
+      "guidelinesUrl": "https://tpwd.texas.gov/landwater/land/private/agricultural_land/pobl2010/",
+      "minimumAcresRanges": [
+        {
+          "region": "Post Oak Savannah",
+          "part": null,
+          "min": 12.5,
+          "max": 16.7,
+          "source": "comptroller_96_354"
+        }
+      ]
+    },
+    {
+      "key": "rolling_plains",
+      "name": "Rolling Plains",
+      "source": "tpwd_guidelines_hprp",
+      "recheck": false,
+      "guidelinesUrl": "https://tpwd.texas.gov/landwater/land/private/agricultural_land/hprp2010/",
+      "minimumAcresRanges": [
+        {
+          "region": "Rolling Plains",
+          "part": null,
+          "min": 25.0,
+          "max": 50.0,
+          "source": "comptroller_96_354"
+        }
+      ]
+    },
+    {
+      "key": "south_texas_plains",
+      "name": "South Texas Plains",
+      "source": "tpwd_guidelines_stx",
+      "recheck": false,
+      "guidelinesUrl": "https://tpwd.texas.gov/landwater/land/private/agricultural_land/stx2010/",
+      "minimumAcresRanges": [
+        {
+          "region": "South Texas Plains",
+          "part": null,
+          "min": 25.0,
+          "max": 50.0,
+          "source": "comptroller_96_354"
+        }
+      ]
+    },
+    {
+      "key": "trans_pecos",
+      "name": "Trans-Pecos",
+      "source": "tpwd_guidelines_tp",
+      "recheck": false,
+      "guidelinesUrl": "https://tpwd.texas.gov/landwater/land/private/agricultural_land/tp2010/",
+      "minimumAcresRanges": [
+        {
+          "region": "Trans Pecos",
+          "part": null,
+          "min": 33.3,
+          "max": 100.0,
+          "source": "comptroller_96_354"
+        }
+      ]
+    }
+  ]
+}

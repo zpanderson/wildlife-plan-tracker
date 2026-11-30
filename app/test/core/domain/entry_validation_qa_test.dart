@@ -175,7 +175,11 @@ void main() {
 
     test('QA S01-11 AC8: cost in cents at the edges', () {
       expect(check(today, cost: '0').values!.costCents, 0);
-      expect(check(today, cost: '-0').values!.costCents, 0);
+      // S02-7: a sign isn't accepted, so "-0" gets the cost message.
+      expect(
+        check(today, cost: '-0')[EntryField.cost],
+        'Enter a cost of 0 or more',
+      );
       expect(check(today, cost: '0.01').values!.costCents, 1);
       expect(check(today, cost: '1.15').values!.costCents, 115);
       expect(check(today, cost: '1,250.5').values!.costCents, 125050);
@@ -255,10 +259,10 @@ void main() {
     });
   });
 
+  // S02-19 AC17 changes S01-11 AC9: the plan's years no longer refuse a
+  // date (NFR-15); the form shows entryPlanYearAdvice instead.
   group('the plan for the date (AC9)', () {
-    test('QA S01-11 AC9: the check uses the year of the start date, also for '
-        'a range', () {
-      final asked = <int>[];
+    test('QA S01-11 AC9 (S02-19 AC17): a date in a year outside the plan is accepted, also for a range', () {
       final result = validateEntry(
         EntryInput(
           startDate: DateTime.utc(2025, 12, 30),
@@ -266,26 +270,18 @@ void main() {
           unit: PracticeUnit.acres,
         ),
         today: today,
-        practiceAppliesIn: (year) {
-          asked.add(year);
-          return year == 2026;
-        },
       );
-      expect(asked, [2025]);
-      expect(
-        result[EntryField.startDate],
-        "This practice isn't in your plan for 2025. Log it as unplanned work.",
-      );
+      expect(result[EntryField.startDate], isNull);
+      expect(result.isValid, isTrue);
     });
 
-    test('QA S01-11 AC9: a future date reports the future first', () {
+    test('QA S01-11 AC9: a future date is still refused', () {
       final result = validateEntry(
         EntryInput(
           startDate: DateTime.utc(2027, 1, 1),
           unit: PracticeUnit.acres,
         ),
         today: today,
-        practiceAppliesIn: (_) => false,
       );
       expect(result[EntryField.startDate], "Date can't be in the future");
     });

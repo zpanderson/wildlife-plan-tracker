@@ -17,6 +17,7 @@ import 'package:wildlife_plan_tracker/core/data/document_store.dart';
 import 'package:wildlife_plan_tracker/core/data/plan_file_picker.dart';
 import 'package:wildlife_plan_tracker/core/data/providers.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/plan_repository.dart';
+import 'package:wildlife_plan_tracker/core/data/repositories/property_repository.dart';
 import 'package:wildlife_plan_tracker/core/domain/activity.dart';
 import 'package:wildlife_plan_tracker/core/domain/practice_unit.dart';
 
@@ -316,9 +317,10 @@ void main() {
         final first = (await app.draftOf(property.id))!;
 
         app.picker.next = pickedFile('Plan 2024.PDF');
-        await tapText(tester, 'Choose PDF or DOCX');
+        await tapText(tester, 'Choose documents');
         app.picker.next = pickedFile('Plan 2025.docx');
-        await tapText(tester, 'Replace');
+        // S02-10 AC6: "Replace" is in the file's menu.
+        await fileOption(tester, 'Plan 2024.PDF', 'Replace');
         await next(tester);
         await tester.enterText(field('Plan start year'), '2026');
         await next(tester);
@@ -341,7 +343,7 @@ void main() {
 
         await tapText(tester, 'Import your plan');
         expect(find.text('Step 1 of 5: Attach plan'), findsOneWidget);
-        expect(find.text('Choose PDF or DOCX'), findsOneWidget);
+        expect(find.text('Choose documents'), findsOneWidget);
         expect(find.text('Plan 2025.docx'), findsNothing);
         final fresh = (await app.draftOf(property.id))!;
         expect(fresh.id, isNot(first.id));
@@ -385,12 +387,12 @@ void main() {
         await tapText(tester, 'Import your plan');
 
         app.picker.next = pickedFile('Plan 2024.PDF');
-        await tapText(tester, 'Choose PDF or DOCX');
+        await tapText(tester, 'Choose documents');
 
         expect(find.text("The file couldn't be attached."), findsOneWidget);
         expect(await app.db.select(app.db.documents).get(), isEmpty);
-        expect((await app.draftOf(property.id))!.sourceDocumentId, isNull);
-        expect(find.text('Choose PDF or DOCX'), findsOneWidget);
+        expect(await app.planDocumentIdOf(property.id), isNull);
+        expect(find.text('Choose documents'), findsOneWidget);
       },
     );
 
@@ -401,10 +403,11 @@ void main() {
         await app.pump(tester);
         await tapText(tester, 'Import your plan');
         app.picker.next = pickedFile('Plan 2024.PDF');
-        await tapText(tester, 'Choose PDF or DOCX');
+        await tapText(tester, 'Choose documents');
 
+        // S02-10 AC3: tapping the file's row opens it.
         app.opener.result = DocumentOpenResult.fileNotFound;
-        await tapText(tester, 'Open');
+        await tapText(tester, 'Plan 2024.PDF');
         expect(
           find.text('This file is no longer on this phone.'),
           findsOneWidget,
@@ -414,7 +417,7 @@ void main() {
         await tester.pumpAndSettle();
 
         app.opener.result = DocumentOpenResult.failed;
-        await tapText(tester, 'Open');
+        await tapText(tester, 'Plan 2024.PDF');
         expect(find.text("This file couldn't be opened."), findsOneWidget);
         expect(app.opener.calls, hasLength(2));
       },
@@ -534,14 +537,28 @@ void main() {
       'QA S01-8 AC16: very long county, species and preparer are saved in full and the step does not overflow',
       (tester) async {
         final (app, property) = await appWithProperty();
+        // Since S02-6 the county is picked from a list, so a very long
+        // county is Sprint 1 text already saved on the property.
+        final county = 'Llano ${'and Mason ' * 30}'.trim();
+        await app.properties.update(
+          property.id,
+          PropertyFields.of(property).copyWith(county: county),
+        );
         await seedDraft(app, property, step: 2);
         await app.pump(tester);
         await tapText(tester, 'Continue');
 
-        final county = 'Llano ${'and Mason ' * 30}'.trim();
-        final species = [for (var i = 1; i <= 40; i++) 'Species number $i'];
-        final preparer = 'Texas Parks and Wildlife biologist ' * 10;
-        await tester.enterText(field('County'), county);
+        // S02-7 limits species to 20 names of up to 100 characters, and the
+        // preparer to 100 characters: the longest values still allowed.
+        final species = [
+          for (var i = 1; i <= 20; i++)
+            'Species number $i ${'x' * 100}'.substring(0, 100),
+        ];
+        final preparer = ('Texas Parks and Wildlife biologist ' * 3).substring(
+          0,
+          100,
+        );
+        expect(preparer.trim().length, 100);
         await tester.enterText(field('Plan start year'), '2026');
         await tester.enterText(field('Target species'), species.join(', '));
         await tester.enterText(field('Prepared by'), preparer);
@@ -607,7 +624,7 @@ void main() {
     );
 
     testWidgets(
-      'QA S01-8 AC18 AC19: going from 4 to 3 brings the caution back; unticking to 0 blocks Next again',
+      'QA S01-8 AC18 AC19 (S02-19 AC10): going from 4 to 3 brings the caution back; unticking to 0 shows the error banner and Next still goes on',
       (tester) async {
         final (app, property) = await openStep3(tester);
         for (final activity in Activity.values.take(4)) {
@@ -622,15 +639,16 @@ void main() {
         expect(find.byIcon(Icons.error_outline), findsOneWidget);
         expect(find.textContaining('covers 0 of the 7'), findsOneWidget);
 
+        // S02-19 AC10 (NFR-15): no activity no longer blocks Next.
         await next(tester);
         expect(
           find.text('Tick at least one activity to continue.'),
-          findsOneWidget,
+          findsNothing,
         );
-        expect(find.text('Step 3 of 5: Activities'), findsOneWidget);
+        expect(find.text('Step 4 of 5: Practices'), findsOneWidget);
         final draft = (await app.draftOf(property.id))!;
         expect(draft.activities, isEmpty);
-        expect(draft.importStep, 3);
+        expect(draft.importStep, 4);
       },
     );
   });

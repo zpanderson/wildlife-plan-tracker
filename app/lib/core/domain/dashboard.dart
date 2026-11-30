@@ -6,6 +6,7 @@ import 'activity.dart';
 import 'entry_rules.dart';
 import 'plan_rules.dart';
 import 'practice_progress.dart';
+import 'retired_practices.dart';
 import 'three_of_seven.dart';
 
 /// "No plan in effect for 2026." (S01-10 AC10).
@@ -58,6 +59,15 @@ final class PropertyPlans {
       practices: practicesForYear(version, practicesOf(version.id), year),
     );
   }
+
+  /// The practices retired in [year] on [today] (S02-16): dropped by a
+  /// version that took effect during the year.
+  List<RetiredPractice> retiredIn(int year, DateTime today) => retiredPractices(
+    year: year,
+    today: today,
+    versions: versions,
+    practicesByVersion: _practicesByVersion,
+  );
 
   /// The practice with [practiceKey] in the newest version that has it, for
   /// naming entries whose practice is not in the year's plan.
@@ -138,8 +148,12 @@ final class YearDashboard {
     required List<PracticeProgress> practices,
     required this.threeOfSeven,
     required List<UnplannedGroup> unplanned,
+    List<OutsidePlanYearsGroup> outsidePlanYears = const [],
+    List<RetiredGroup> retired = const [],
   }) : practices = List.unmodifiable(practices),
-       unplanned = List.unmodifiable(unplanned);
+       unplanned = List.unmodifiable(unplanned),
+       outsidePlanYears = List.unmodifiable(outsidePlanYears),
+       retired = List.unmodifiable(retired);
 
   final int year;
 
@@ -156,6 +170,15 @@ final class YearDashboard {
   /// Unplanned work, one group per activity that has any, in enum order.
   /// It never counts toward [threeOfSeven] (Q1).
   final List<UnplannedGroup> unplanned;
+
+  /// Work for practices of the property's plans that don't apply in [year]
+  /// (S02-19 AC18), one group per practice. It never counts toward
+  /// [threeOfSeven] or the practices' progress.
+  final List<OutsidePlanYearsGroup> outsidePlanYears;
+
+  /// The practices retired during [year] with their entries (S02-16 AC7).
+  /// They never count toward [threeOfSeven] or the practices' progress.
+  final List<RetiredGroup> retired;
 
   /// "No plan in effect for `<year>`." when there is no plan, else null.
   String? get noPlanMessage =>
@@ -185,13 +208,17 @@ final class YearDashboard {
 /// [completions]. [today] is today's local calendar date.
 ///
 /// Deleted entries and entries from other years are left out. Entries for
-/// the year's practices count toward them; all other entries are unplanned.
+/// the year's practices count toward them. Entries for the [retired]
+/// practices (S02-16) go to their groups, and the rest are outside the
+/// plan's years or unplanned; none of these count.
 YearDashboard buildYearDashboard({
   required int year,
   required DateTime today,
   required YearPlan? plan,
   required Iterable<EntryInfo> entries,
   Iterable<CompletionInfo> completions = const [],
+  PlannedPracticeInfo? Function(String practiceKey)? savedPractice,
+  Iterable<RetiredPractice> retired = const [],
 }) {
   if (plan == null) {
     return YearDashboard._(
@@ -206,6 +233,8 @@ YearDashboard buildYearDashboard({
     year: year,
     practices: plan.practices,
     entries: entries,
+    savedPractice: savedPractice,
+    retired: retired,
   );
   final progress = [
     for (final practice in plan.practices)
@@ -226,8 +255,19 @@ YearDashboard buildYearDashboard({
       statuses: [for (final p in progress) p.activityStatus],
     ),
     unplanned: classified.unplanned,
+    outsidePlanYears: classified.outsidePlanYears,
+    retired: classified.retired,
   );
 }
+
+/// Shown where Home's practice list would be when no practice of the plan
+/// applies in [year] (S02-19 AC12): "No practices in your plan for 2026."
+String noPracticesMessage(int year) => 'No practices in your plan for $year.';
+
+/// The text under Home's "Outside the plan's years" heading (S02-19 AC18).
+String outsidePlanYearsText(int year) =>
+    "Logged for practices your plan doesn't include in $year. They don't "
+    "count toward this year's targets or 3-of-7.";
 
 /// The value of a practice's progress bar: null without a target, full
 /// when the practice is Done, otherwise [PracticeProgress.fraction] kept

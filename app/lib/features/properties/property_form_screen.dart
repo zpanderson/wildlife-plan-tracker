@@ -3,7 +3,10 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app_routes.dart';
+import '../../core/catalog/ecoregion_data_provider.dart';
+import '../../core/catalog/property_location.dart';
 import '../../core/data/database.dart';
+import '../../core/data/mappers.dart';
 import '../../core/data/providers.dart';
 import '../../core/data/repositories/property_repository.dart';
 import '../../core/data/watch_providers.dart';
@@ -11,7 +14,12 @@ import '../../core/domain/formatting.dart';
 import '../../core/domain/number_input.dart';
 import '../../core/domain/property_input.dart';
 import '../../core/domain/text_input.dart';
+import 'acreage_notice.dart';
+import 'county_field.dart';
+import '../forms/form_validation.dart';
 import 'current_property.dart';
+import 'district_section.dart';
+import 'ecoregion_field.dart';
 
 /// "Add property" (no [propertyId]) or "Edit property" (S01-7 AC2–AC5,
 /// AC9). A full-screen route outside the shell.
@@ -83,6 +91,11 @@ class _TextRows {
 
   List<String> get values => cleanEntries(rows.map((r) => r.controller.text));
 
+  /// The text of the rows above row [index].
+  List<String> textsBefore(int index) => [
+    for (final row in rows.take(index)) row.controller.text,
+  ];
+
   void dispose() {
     for (final row in rows) {
       row.controller.dispose();
@@ -102,24 +115,27 @@ class _PropertyForm extends ConsumerStatefulWidget {
 class _PropertyFormState extends ConsumerState<_PropertyForm> {
   final _formKey = GlobalKey<FormState>();
   late final _name = TextEditingController(text: widget.initial?.name);
-  late final _county = TextEditingController(text: widget.initial?.county);
-  late final _district = TextEditingController(
-    text: widget.initial?.appraisalDistrict,
-  );
+
+  /// County, district and ecoregion (S02-6).
+  late var _location = widget.initial?.location ?? const PropertyLocation();
+
+  /// Whether Sprint 1's ecoregion text was matched to the list yet (AC9).
+  var _ecoregionMatched = false;
   late final _totalAcres = TextEditingController(
     text: _numberText(widget.initial?.totalAcres),
   );
   late final _wildlifeAcres = TextEditingController(
     text: _numberText(widget.initial?.wildlifeAcres),
   );
-  late final _ecoregion = TextEditingController(
-    text: widget.initial?.ecoregion,
-  );
   late final _accountNumbers = _TextRows(
     widget.initial?.accountNumbers ?? const [],
   );
   late final _owners = _TextRows(widget.initial?.owners ?? const []);
-  var _submitted = false;
+
+  /// Total and wildlife acres, each checked again when the other changes
+  /// (S02-7 AC6, S02-8).
+  final _totalKey = GlobalKey<FormFieldState<String>>();
+  final _wildlifeKey = GlobalKey<FormFieldState<String>>();
   var _saving = false;
 
   static String _numberText(double? value) =>
@@ -129,14 +145,7 @@ class _PropertyFormState extends ConsumerState<_PropertyForm> {
 
   @override
   void dispose() {
-    for (final controller in [
-      _name,
-      _county,
-      _district,
-      _totalAcres,
-      _wildlifeAcres,
-      _ecoregion,
-    ]) {
+    for (final controller in [_name, _totalAcres, _wildlifeAcres]) {
       controller.dispose();
     }
     _accountNumbers.dispose();
@@ -146,19 +155,37 @@ class _PropertyFormState extends ConsumerState<_PropertyForm> {
 
   Future<void> _save() async {
     if (_saving) return;
-    setState(() => _submitted = true);
-    if (!_formKey.currentState!.validate()) return;
+    // Every error shows, and the first is brought into view (S02-7 AC7).
+    if (!await validateAndReveal(_formKey.currentState!)) return;
+    if (!mounted) return;
     _saving = true;
-    final fields = PropertyFields(
-      name: _name.text.trim(),
-      county: trimToNull(_county.text),
-      appraisalDistrict: trimToNull(_district.text),
-      totalAcres: readPositiveNumber(_totalAcres.text).value,
-      wildlifeAcres: readPositiveNumber(_wildlifeAcres.text).value,
-      ecoregion: trimToNull(_ecoregion.text),
-      accountNumbers: _accountNumbers.values,
-      owners: _owners.values,
-    );
+    // Start from the saved property, so fields this form doesn't show (such
+    // as the report fields) are kept.
+    final initialProperty = widget.initial;
+    final fields =
+        (initialProperty == null
+                ? const PropertyFields(name: '')
+                : PropertyFields.of(initialProperty))
+            .copyWith(
+              name: _name.text.trim(),
+              county: _location.county,
+              countyFips: _location.countyFips,
+              appraisalDistrict: _location.district,
+              appraisalDistrictWebsite: _location.districtWebsite,
+              appraisalDistrictPhone: _location.districtPhone,
+              appraisalDistrictAddress: _location.districtAddress,
+              totalAcres: readPositiveNumber(_totalAcres.text).value,
+              wildlifeAcres: readPositiveNumber(_wildlifeAcres.text).value,
+              ecoregion: _location.ecoregion,
+              ecoregionKey: _location.ecoregionKey,
+              accountNumbers: [
+                for (final number in _accountNumbers.values)
+                  cleanAccountNumber(number),
+              ],
+              owners: [
+                for (final owner in _owners.values) collapseSpaces(owner),
+              ],
+            );
     final router = GoRouter.of(context);
     final repository = ref.read(propertyRepositoryProvider);
     try {
@@ -175,19 +202,26 @@ class _PropertyFormState extends ConsumerState<_PropertyForm> {
     router.go(AppRoutes.home);
   }
 
+  void _setLocation(PropertyLocation location) =>
+      setState(() => _location = location);
+
   @override
   Widget build(BuildContext context) {
+    final ecoregions = ref.watch(ecoregionDataProvider).value;
+    if (ecoregions != null && !_ecoregionMatched) {
+      _ecoregionMatched = true;
+      _location = _location.matchEcoregionText(ecoregions);
+    }
     final title = _isEdit ? 'Edit property' : 'Add property';
     return Scaffold(
       appBar: AppBar(
         title: Text(title),
         actions: [TextButton(onPressed: _save, child: const Text('Save'))],
       ),
+      // Each field checks itself as the user types (S02-7 AC5); a
+      // form-level mode would check every field once any one changed.
       body: Form(
         key: _formKey,
-        autovalidateMode: _submitted
-            ? AutovalidateMode.onUserInteraction
-            : AutovalidateMode.disabled,
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(16),
           child: Column(
@@ -199,36 +233,40 @@ class _PropertyFormState extends ConsumerState<_PropertyForm> {
                 validator: propertyNameError,
                 capitalization: TextCapitalization.words,
               ),
-              _field(
-                _county,
-                'County',
-                capitalization: TextCapitalization.words,
-              ),
-              _field(
-                _district,
-                'Appraisal district',
-                capitalization: TextCapitalization.words,
-              ),
+              CountyField(location: _location, onChanged: _setLocation),
+              DistrictSection(location: _location),
               _field(
                 _totalAcres,
                 'Total acres',
-                validator: acresError,
+                fieldKey: _totalKey,
+                validator: (text) => acreageErrors(
+                  totalAcres: text,
+                  wildlifeAcres: _wildlifeAcres.text,
+                ).total,
                 number: true,
+                onChanged: (_) => _wildlifeKey.currentState?.validate(),
               ),
               _field(
                 _wildlifeAcres,
                 'Wildlife acres',
-                validator: (text) => wildlifeAcresError(
+                fieldKey: _wildlifeKey,
+                validator: (text) => acreageErrors(
                   totalAcres: _totalAcres.text,
                   wildlifeAcres: text,
-                ),
+                ).wildlife,
                 number: true,
+                // The minimum acreage note follows the typing (S02-8 AC6).
+                helper: acreageNoticeFor(
+                  ref,
+                  wildlifeAcres: _wildlifeAcres.text,
+                  ecoregionKey: _location.ecoregionKey,
+                ),
+                onChanged: (_) {
+                  setState(() {});
+                  _totalKey.currentState?.validate();
+                },
               ),
-              _field(
-                _ecoregion,
-                'Ecoregion',
-                capitalization: TextCapitalization.words,
-              ),
+              EcoregionField(location: _location, onChanged: _setLocation),
               const SizedBox(height: 8),
               _rowsSection(
                 rows: _accountNumbers,
@@ -236,6 +274,8 @@ class _PropertyFormState extends ConsumerState<_PropertyForm> {
                 rowLabel: 'Account number',
                 addLabel: 'Add account number',
                 removeTooltip: 'Remove account number',
+                validator: (text, earlier) =>
+                    accountNumberError(text, earlier: earlier),
               ),
               const SizedBox(height: 8),
               _rowsSection(
@@ -245,6 +285,8 @@ class _PropertyFormState extends ConsumerState<_PropertyForm> {
                 addLabel: 'Add owner',
                 removeTooltip: 'Remove owner',
                 capitalization: TextCapitalization.words,
+                validator: (text, earlier) =>
+                    ownerError(text, earlier: earlier),
               ),
             ],
           ),
@@ -259,14 +301,22 @@ class _PropertyFormState extends ConsumerState<_PropertyForm> {
     String? Function(String text)? validator,
     bool number = false,
     TextCapitalization capitalization = TextCapitalization.none,
+    GlobalKey<FormFieldState<String>>? fieldKey,
+    ValueChanged<String>? onChanged,
+    Widget? helper,
   }) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 16),
       child: TextFormField(
+        autovalidateMode: AutovalidateMode.onUserInteraction,
+        key: fieldKey,
         controller: controller,
+        onChanged: onChanged,
         decoration: InputDecoration(
           labelText: label,
           border: const OutlineInputBorder(),
+          errorMaxLines: 3,
+          helper: helper,
         ),
         validator: validator == null ? null : (text) => validator(text ?? ''),
         keyboardType: number
@@ -284,6 +334,7 @@ class _PropertyFormState extends ConsumerState<_PropertyForm> {
     required String rowLabel,
     required String addLabel,
     required String removeTooltip,
+    required String? Function(String text, List<String> earlier) validator,
     TextCapitalization capitalization = TextCapitalization.none,
   }) {
     return Column(
@@ -299,12 +350,18 @@ class _PropertyFormState extends ConsumerState<_PropertyForm> {
               children: [
                 Expanded(
                   child: TextFormField(
+                    autovalidateMode: AutovalidateMode.onUserInteraction,
                     controller: row.controller,
                     decoration: InputDecoration(
                       labelText: rowLabel,
                       border: const OutlineInputBorder(),
+                      errorMaxLines: 3,
                     ),
                     textCapitalization: capitalization,
+                    // Rows below may now repeat this one, or no longer do.
+                    onChanged: (_) => setState(() {}),
+                    validator: (text) =>
+                        validator(text ?? '', rows.textsBefore(index)),
                   ),
                 ),
                 IconButton(

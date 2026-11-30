@@ -11,7 +11,7 @@ photos, Google Drive sync and a year-end PDF report.
 
 ## Team workflow
 
-Three agents in `.claude/agents/`, coordinated by the main session:
+Four agents in `.claude/agents/`, coordinated by the main session:
 
 1. **analyst** writes `docs/backlog/sprint-NN.md`: small stories (`SNN-M`) traced
    to requirement IDs, with Given/When/Then acceptance criteria tagged
@@ -22,14 +22,40 @@ Three agents in `.claude/agents/`, coordinated by the main session:
    `docs/qa/sprint-NN-report.md`. Stories end `Done` or `Failed QA` with defects
    (`DNN-M`), which go back to the developer.
 
+0. **architect** reviews foundations and designs risky areas before they are
+   built (data model, migrations, sync, map, reports), writing
+   `docs/design/<topic>.md`. Its proposed changes go to the analyst as stories.
+   Accepted architecture decisions (D1, D2, ...) and the owner's design
+   decisions are kept in `docs/design/decisions.md`; everyone follows them.
+
+### Models and effort (set by the owner on 2026-11-30)
+
+Pick the model and effort for each task; architecture must be right first time,
+because refactoring later is expensive.
+
+| Work | Model | Effort |
+| --- | --- | --- |
+| Architecture and design (architect): foundations review, map, sync, reports | Fable | high (xhigh only where a gain is shown) |
+| Stories and acceptance criteria (analyst) | Opus | high |
+| Code and tests (developer) | Opus | high |
+| Verification (qa) | Opus | high |
+| Mechanical tasks: reading web pages, small edits | Sonnet | low |
+
+The agent definitions set these; the main session overrides them only for a
+stated reason. Run at most two or three agents at once to stay within usage
+limits.
+
 Agents do not commit. The main session does:
 
 - Each sprint runs on a branch `sprint-NN`, pushed often so nothing is lost.
 - After a developer batch, the main session commits it to the branch
   (`S01-3: <imperative summary>`). QA verifies that commit in its own git
   worktree, and its tests and report are merged back.
-- When every story is `Done`, the branch merges to `main` and the main session
-  tags a release (`v0.N.0`), which CI attaches an APK to.
+- When every story is `Done`, the main session writes the release notes in
+  `docs/releases/v0.N.0.md` and merges the branch to `main`. The owner then
+  pushes the `v0.N.0` tag (this cloud session's git proxy can't push tags).
+  CI publishes a GitHub Release for the tag, with the APK attached and those
+  notes as its description.
 
 ## Definition of done
 
@@ -49,10 +75,13 @@ Agents do not commit. The main session does:
 | Local database | drift + drift_flutter, build_runner + drift_dev (dev) |
 | IDs | uuid |
 | Dates and formatting | intl |
+| Text length (user-perceived characters) | characters (dart.dev) |
 | Attach and open plan documents | file_picker, open_filex, path_provider, path |
 | Open links and phone numbers | url_launcher |
 | Reminders | flutter_local_notifications + timezone |
 | Map (Sprint 3) | flutter_map + latlong2, showing USGS National Map imagery (public domain; no API key). Tile source set in one place. |
+| Photos (Sprint 3) | image_picker; flutter_image_compress (display copies), exif (date and GPS) and gal (copies of camera photos in the gallery), approved by the owner on 2026-11-29 provided each is still actively maintained when added (if not, ask the owner) |
+| Backup and restore (Sprint 3) | archive (writing and reading the zip) and share_plus (the share sheet), approved by the owner on 2026-11-30 provided each is still actively maintained when added (if not, ask the owner) |
 | Later sprints | geolocator, image_picker, pdf, printing, google_sign_in, googleapis, workmanager, pdfrx, google_mlkit_text_recognition |
 
 Add packages with `flutter pub add <name>` so the latest compatible version is
@@ -75,6 +104,9 @@ app/                         Flutter project (package: wildlife_plan_tracker)
     core/domain/             pure Dart: models and rules (no Flutter imports)
     core/data/               Drift database, tables, repositories
     core/catalog/            catalog loading
+    core/map/                map rules and the MapSurface seam (map.md, D21);
+                             flutter_map types stay in core/map/surface/
+    core/platform/           platform adapters behind interfaces (D10)
     features/<feature>/      screens and widgets: home, properties, plan,
                              import, log, schedule, settings
   test/                      mirrors lib/
@@ -97,9 +129,18 @@ docs/                        requirements, backlog, QA reports
 - The seven activities are a fixed enum: habitatControl, erosionControl,
   predatorControl, supplementalWater, supplementalFood, supplementalShelter,
   census.
-- Android: minSdk 24, applicationId `com.wildlifeplantracker.app` (placeholder
-  until the owner picks one).
+- Android: minSdk 24, applicationId `com.wildlifeplantracker.app` (final,
+  owner's decision on 2026-11-30: it never changes). From v0.2.0, releases are
+  signed with the owner's private release key, held only in GitHub Actions
+  secrets; the committed debug key signs debug builds only.
 - Large touch targets (at least 48 dp), light and dark themes.
+- Rules advise; validations block (NFR-15, a guiding principle set by the
+  owner). Compliance rules and guidance show as advice with their source
+  (or "Recommendation" with a reason) and never stop a save. Data
+  validations block: numbers and their ranges, lengths, required fields,
+  an end before its start, wildlife acres over total acres, future entry
+  dates, and date ranges crossing Dec 31. When a case is unclear, flag it
+  to the owner rather than guessing.
 
 ## Commands
 

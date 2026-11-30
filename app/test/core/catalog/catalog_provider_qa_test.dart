@@ -11,7 +11,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:wildlife_plan_tracker/core/catalog/catalog_provider.dart';
 
 const brokenCatalog =
-    '{"version": 1, "updated": "2026-11-28", "source": "QA", '
+    '{"format": 1, "version": 1, "updated": "2026-11-28", "source": "QA", '
     '"practices": [{"key": "bad_practice", "name": "Bad practice", '
     '"activity": "water"}]}';
 

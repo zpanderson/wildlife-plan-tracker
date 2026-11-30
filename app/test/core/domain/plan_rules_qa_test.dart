@@ -287,16 +287,12 @@ void main() {
     );
   });
 
+  // S02-19 AC12 changes these: no activities, or an activity with no
+  // practice, no longer stop a save (NFR-15). The year checks still do.
   group('checkDraftComplete (used by S01-6 AC11)', () {
-    test('QA S01-4: a one-year plan and a practice under an unchosen activity '
-        'pass', () {
+    test('QA S01-4: a one-year plan passes', () {
       expect(
-        () => checkDraftComplete(
-          startYear: 2026,
-          endYear: 2026,
-          activities: [Activity.census],
-          practiceActivities: [Activity.census, Activity.habitatControl],
-        ),
+        () => checkDraftComplete(startYear: 2026, endYear: 2026),
         returnsNormally,
       );
     });
@@ -305,52 +301,20 @@ void main() {
       Matcher fails(String name, Object? Function(PlanValidationException) f) =>
           throwsA(isA<PlanValidationException>().having(f, name, isTrue));
       expect(
-        () => checkDraftComplete(
-          startYear: null,
-          endYear: null,
-          activities: [Activity.census],
-          practiceActivities: [Activity.census],
-        ),
+        () => checkDraftComplete(startYear: null, endYear: null),
         fails('missingStartYear', (e) => e.missingStartYear),
       );
       expect(
-        () => checkDraftComplete(
-          startYear: 2026,
-          endYear: 2025,
-          activities: [Activity.census],
-          practiceActivities: [Activity.census],
-        ),
+        () => checkDraftComplete(startYear: 2026, endYear: 2025),
         fails('endYearBeforeStartYear', (e) => e.endYearBeforeStartYear),
       );
-      expect(
-        () => checkDraftComplete(
-          startYear: 2026,
-          endYear: null,
-          activities: const [],
-          practiceActivities: [Activity.census],
-        ),
-        fails('noActivities', (e) => e.noActivities),
-      );
       try {
-        checkDraftComplete(
-          startYear: 2026,
-          endYear: null,
-          activities: [Activity.census, Activity.erosionControl],
-          practiceActivities: const [],
-        );
+        checkDraftComplete(startYear: null, endYear: 2025);
         fail('expected a PlanValidationException');
       } on PlanValidationException catch (e) {
-        expect(e.missingStartYear, isFalse);
-        expect(e.noActivities, isFalse);
-        expect(e.activitiesWithoutPractices, [
-          Activity.erosionControl,
-          Activity.census,
-        ]);
-        expect(
-          e.toString(),
-          'PlanValidationException: no practice under Erosion control, '
-          'Census counts',
-        );
+        expect(e.missingStartYear, isTrue);
+        expect(e.endYearBeforeStartYear, isFalse);
+        expect(e.toString(), 'PlanValidationException: no start year');
       }
     });
   });

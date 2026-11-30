@@ -1,4 +1,6 @@
 import 'core/domain/activity.dart';
+import 'core/domain/agenda.dart';
+import 'features/import/import_steps.dart';
 
 /// Router locations. Screens outside the shell (forms, the import wizard)
 /// are opened with `context.push` so the tab underneath keeps its stack.
@@ -19,9 +21,25 @@ abstract final class AppRoutes {
   static String importPlan(String propertyId) =>
       '/properties/$propertyId/import';
 
-  /// The catalog practices of [activity], to add to the import draft.
-  static String importCatalog(String propertyId, Activity activity) => Uri(
-    path: '${importPlan(propertyId)}/catalog',
+  /// The Plan screen (S02-13).
+  static String plan(String propertyId) => '/properties/$propertyId/plan';
+
+  /// The "Edit plan" wizard (S02-13).
+  static String editPlan(String propertyId) => '${plan(propertyId)}/edit';
+
+  /// The wizard of [mode]: the guided import or "Edit plan".
+  static String wizard(String propertyId, WizardMode mode) => switch (mode) {
+    WizardMode.importPlan => importPlan(propertyId),
+    WizardMode.editPlan => editPlan(propertyId),
+  };
+
+  /// The catalog practices of [activity], to add to the wizard's draft.
+  static String importCatalog(
+    String propertyId,
+    Activity activity, {
+    WizardMode mode = WizardMode.importPlan,
+  }) => Uri(
+    path: '${wizard(propertyId, mode)}/catalog',
     queryParameters: {'activity': activity.name},
   ).toString();
 
@@ -31,14 +49,18 @@ abstract final class AppRoutes {
     String propertyId,
     Activity activity, {
     String? catalogKey,
+    WizardMode mode = WizardMode.importPlan,
   }) => Uri(
-    path: '${importPlan(propertyId)}/practices/new',
+    path: '${wizard(propertyId, mode)}/practices/new',
     queryParameters: {'activity': activity.name, 'catalogKey': ?catalogKey},
   ).toString();
 
   /// The practice editor for the draft practice [practiceId].
-  static String editPractice(String propertyId, String practiceId) =>
-      '${importPlan(propertyId)}/practices/$practiceId';
+  static String editPractice(
+    String propertyId,
+    String practiceId, {
+    WizardMode mode = WizardMode.importPlan,
+  }) => '${wizard(propertyId, mode)}/practices/$practiceId';
 
   /// "Pick a practice", the first step of "Log work" (S01-11).
   static const logPick = '/log/pick';
@@ -46,11 +68,40 @@ abstract final class AppRoutes {
   /// The activities to log unplanned work under (S01-11 AC11).
   static const logUnplanned = '/log/unplanned';
 
-  /// The "Log work" form for the planned practice [practiceKey].
-  static String logPractice(String practiceKey) => Uri(
-    path: '/log/new',
-    queryParameters: {'practiceKey': practiceKey},
+  /// The "Log work" form for the planned practice [practiceKey]. With
+  /// [dateToday], the form is for today's year and its date is today,
+  /// whatever year Home shows (S02-18 AC3, Q13).
+  static String logPractice(String practiceKey, {bool dateToday = false}) =>
+      Uri(
+        path: '/log/new',
+        queryParameters: {
+          'practiceKey': practiceKey,
+          if (dateToday) 'date': logDateToday,
+        },
+      ).toString();
+
+  /// The `date` query parameter of [logPractice] with `dateToday`.
+  static const logDateToday = 'today';
+
+  /// The Agenda (S02-18): the current property's current month and the
+  /// next.
+  static const schedule = '/schedule';
+
+  /// The Agenda for [propertyId], from [month] (S02-18 AC6; the monthly
+  /// notification's route, S03-3).
+  static String agenda(String propertyId, CalendarMonth month) => Uri(
+    path: schedule,
+    queryParameters: {
+      'propertyId': propertyId,
+      'month': agendaMonthParam(month),
+    },
   ).toString();
+
+  /// The Entry screen of the log entry [entryId] (S02-14).
+  static String entry(String entryId) => '/log/$entryId';
+
+  /// The "Edit entry" form of the log entry [entryId] (S02-14).
+  static String editEntry(String entryId) => '/log/$entryId/edit';
 
   /// The "Log work" form for unplanned work under [activity].
   static String logUnplannedWork(Activity activity) => Uri(

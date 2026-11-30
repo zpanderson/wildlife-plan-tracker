@@ -74,13 +74,24 @@ final class PlanVersionInfo {
     return start == null ? null : formatPlanYears(start, endYear);
   }
 
-  /// Whether the version is in effect on the calendar date [date]. Drafts
-  /// never are.
-  bool isInEffectOn(DateTime date) {
+  /// Whether the version is in effect on at least one day: it is saved,
+  /// has an effective date, and doesn't end before it begins. A version
+  /// can end the day before it begins when two share an effective date, as
+  /// a sync merge could leave them (`planTimeline`, S02-12 AC7); it was
+  /// never in effect (S02-23 AC12).
+  bool get isEverInEffect {
     final from = effectiveFrom;
     if (status == PlanVersionStatus.draft || from == null) return false;
+    final to = effectiveTo;
+    return to == null || !dateOnly(to).isBefore(dateOnly(from));
+  }
+
+  /// Whether the version is in effect on the calendar date [date]. Drafts,
+  /// and versions that are never in effect ([isEverInEffect]), never are.
+  bool isInEffectOn(DateTime date) {
+    if (!isEverInEffect) return false;
     final day = dateOnly(date);
-    if (day.isBefore(dateOnly(from))) return false;
+    if (day.isBefore(dateOnly(effectiveFrom!))) return false;
     final to = effectiveTo;
     return to == null || !day.isAfter(dateOnly(to));
   }
@@ -217,8 +228,6 @@ final class PlanValidationException implements Exception {
   const PlanValidationException({
     this.missingStartYear = false,
     this.endYearBeforeStartYear = false,
-    this.noActivities = false,
-    this.activitiesWithoutPractices = const [],
   });
 
   /// The draft has no start year.
@@ -227,49 +236,32 @@ final class PlanValidationException implements Exception {
   /// The end year is before the start year.
   final bool endYearBeforeStartYear;
 
-  /// No activity is chosen.
-  final bool noActivities;
-
-  /// Chosen activities with no practice, in enum order.
-  final List<Activity> activitiesWithoutPractices;
-
   @override
   String toString() {
     final problems = [
       if (missingStartYear) 'no start year',
       if (endYearBeforeStartYear) 'end year before start year',
-      if (noActivities) 'no activities chosen',
-      if (activitiesWithoutPractices.isNotEmpty)
-        'no practice under '
-            '${activitiesWithoutPractices.map((a) => a.label).join(', ')}',
     ];
     return 'PlanValidationException: ${problems.join('; ')}';
   }
 }
 
-/// Checks that a draft is complete enough to save as a plan: it has a start
-/// year, an end year (if any) not before it, at least one chosen activity
-/// and at least one practice under every chosen activity.
+/// Checks that a draft can be saved as a plan: it has a start year, and an
+/// end year (if any) not before it. These keep the plan's years usable, so
+/// they block.
+///
+/// A plan with no activities, or with an activity that has no practice, is
+/// saved: the coverage banner and the missing-practices advice tell the
+/// user what that means for 3-of-7 (S02-19 AC12, NFR-15).
 ///
 /// Throws a [PlanValidationException] listing every problem found.
-void checkDraftComplete({
-  required int? startYear,
-  required int? endYear,
-  required Iterable<Activity> activities,
-  required Iterable<Activity> practiceActivities,
-}) {
-  final missing = activitiesWithoutPractices(activities, practiceActivities);
+void checkDraftComplete({required int? startYear, required int? endYear}) {
   final exception = PlanValidationException(
     missingStartYear: startYear == null,
     endYearBeforeStartYear:
         startYear != null && endYear != null && endYear < startYear,
-    noActivities: activities.isEmpty,
-    activitiesWithoutPractices: missing,
   );
-  if (exception.missingStartYear ||
-      exception.endYearBeforeStartYear ||
-      exception.noActivities ||
-      missing.isNotEmpty) {
+  if (exception.missingStartYear || exception.endYearBeforeStartYear) {
     throw exception;
   }
 }

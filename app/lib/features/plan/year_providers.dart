@@ -111,6 +111,8 @@ final yearDashboardProvider = Provider.autoDispose
           plan: plans.requireValue.forYear(key.year, today),
           entries: [for (final e in entries.requireValue) e.toInfo()],
           completions: [for (final c in completions.requireValue) c.toInfo()],
+          savedPractice: plans.requireValue.latestPractice,
+          retired: plans.requireValue.retiredIn(key.year, today),
         ),
       );
     });
@@ -140,12 +142,14 @@ final entryRowsProvider = Provider.autoDispose
       final pending = _pending([yearPlan, entries]);
       if (pending != null) return pending;
       final (:plans, :plan) = yearPlan.requireValue;
+      final today = localToday(ref.read(clockProvider));
       return AsyncData(
         entryRows(
           year: key.year,
           plan: plan,
           plans: plans,
           entries: [for (final e in entries.requireValue) e.toInfo()],
+          retired: plans.retiredIn(key.year, today),
         ),
       );
     });

@@ -504,8 +504,9 @@ void main() {
       },
     );
 
+    // S02-19 AC11 replaces S01-9 AC11's refusal with advice (NFR-15).
     testWidgets(
-      'S01-9 AC11: Next names the ticked activities that have no practice',
+      'S02-19 AC11: ticked activities with no practice get a caution Recommendation above the sections and on Review, "Based on" the 3-of-7 rule, and Next works',
       (tester) async {
         final (app, _, draft) = await appWithDraft(
           activities: [
@@ -517,27 +518,51 @@ void main() {
         await app.plans.addPractice(draft.id, burn());
         await openWizard(app, tester);
 
-        await next(tester);
+        const two =
+            'Supplemental water and Census counts have no practices yet, so '
+            "they can't count toward 3-of-7. Add practices, or go back and "
+            'untick them.';
+        final advice = find.byKey(const ValueKey('missing-practices'));
         expect(
-          find.text(
-            'Add at least one practice under Supplemental water and Census '
-            'counts, or go back and untick them.',
+          find.descendant(of: advice, matching: find.text(two)),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(of: advice, matching: find.text('Recommendation')),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(
+            of: advice,
+            matching: find.byIcon(Icons.warning_amber),
           ),
           findsOneWidget,
         );
-        expect(find.text('Step 4 of 5: Practices'), findsOneWidget);
+        expect(
+          find.descendant(
+            of: advice,
+            matching: find.textContaining('Based on: Tax Code §23.51(7)'),
+          ),
+          findsOneWidget,
+        );
+        expect(
+          tester.getBottomLeft(advice).dy,
+          lessThanOrEqualTo(
+            tester.getTopLeft(section(Activity.habitatControl)).dy,
+          ),
+        );
 
         await app.plans.addPractice(draft.id, spotlight());
         await tester.pumpAndSettle();
+        const one =
+            "Supplemental water has no practice yet, so it can't count toward "
+            '3-of-7. Add one, or go back and untick it.';
+        expect(find.text(one), findsOneWidget);
+
         await next(tester);
-        expect(
-          find.text(
-            'Add at least one practice under Supplemental water, or go back '
-            'and untick it.',
-          ),
-          findsOneWidget,
-        );
-        expect((await app.draftOf(draft.propertyId))!.importStep, 4);
+        expect(find.text('Step 5 of 5: Review'), findsOneWidget);
+        expect(find.text(one), findsOneWidget);
+        expect((await app.draftOf(draft.propertyId))!.importStep, 5);
       },
     );
 

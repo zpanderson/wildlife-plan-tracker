@@ -2,15 +2,18 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/data/providers.dart';
+import '../../core/domain/agenda.dart';
 import '../../core/domain/coverage.dart';
 import '../../core/domain/dashboard.dart';
 import '../../core/domain/entry_rules.dart';
 import '../../core/domain/formatting.dart';
+import '../plan/advice_view.dart';
 import '../plan/coverage_banner.dart';
-import '../plan/notice_banner.dart';
 import '../plan/status_pill.dart';
 import '../plan/year_providers.dart';
 import 'practice_row.dart';
+import 'retired_section.dart';
+import 'schedule_sections.dart';
 import 'three_of_seven_card.dart';
 
 /// Home's view of a property with a saved plan, for the shown year
@@ -28,10 +31,13 @@ class PlanDashboard extends ConsumerWidget {
     final dashboard = ref.watch(
       yearDashboardProvider((propertyId: propertyId, year: year)),
     );
-    if (dashboard.hasError) {
+    // The saved versions, which the dashboard is built from, for the
+    // overdue rows' "added after its window" (S02-23 AC9).
+    final plans = ref.watch(propertyPlansProvider(propertyId));
+    if (dashboard.hasError || plans.hasError) {
       return const _Message("This year's progress couldn't be loaded.");
     }
-    if (!dashboard.hasValue) {
+    if (!dashboard.hasValue || !plans.hasValue) {
       return const Center(child: CircularProgressIndicator());
     }
     final data = dashboard.requireValue;
@@ -45,7 +51,11 @@ class PlanDashboard extends ConsumerWidget {
         .read(completionRepositoryProvider)
         .undoDone(propertyId, practiceKey, year);
 
-    final warning = threeOfSeven.onTrackWarning;
+    final onTrack = threeOfSeven.onTrackAdvice;
+    // This month's work and what is overdue, for the current year only
+    // (S02-18 AC8–AC10).
+    final today = localToday(ref.watch(clockProvider));
+    final isCurrentYear = year == today.year;
     return ListView(
       // Room below the last row for the "Log work" button.
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
@@ -55,17 +65,39 @@ class PlanDashboard extends ConsumerWidget {
           const SizedBox(height: 16),
         ],
         ThreeOfSevenCard(result: threeOfSeven),
-        if (warning != null) ...[
+        // A caution-level Recommendation based on the 3-of-7 rule, no
+        // longer in the error color (S02-19 AC7).
+        if (onTrack != null) ...[
           const SizedBox(height: 16),
-          NoticeBanner(
+          AdviceView(
+            onTrack,
             key: const ValueKey('on-track-warning'),
-            icon: Icons.schedule,
-            message: warning,
-            tone: NoticeTone.error,
+            placement: AdvicePlacement.banner,
           ),
+        ],
+        if (isCurrentYear) ...[
+          const SizedBox(height: 24),
+          ScheduledSection(
+            key: const ValueKey('scheduled-this-month'),
+            month: today.month,
+            items: scheduledThisMonthOf(data, today),
+          ),
+          if (overduePracticesOf(data, today, plans: plans.requireValue)
+              case final overdue when overdue.isNotEmpty)
+            OverdueSection(
+              key: const ValueKey('overdue-practices'),
+              items: overdue,
+            ),
         ],
         const SizedBox(height: 24),
         _SectionTitle('Planned practices'),
+        // A plan can be saved with no practices (S02-19 AC12).
+        if (data.practiceGroups.isEmpty)
+          Padding(
+            key: const ValueKey('no-practices'),
+            padding: const EdgeInsets.only(bottom: 16),
+            child: Text(noPracticesMessage(year)),
+          ),
         for (final group in data.practiceGroups)
           _GroupCard(
             key: ValueKey('practices-${group.activity.name}'),
@@ -80,11 +112,94 @@ class PlanDashboard extends ConsumerWidget {
                 ),
             ],
           ),
+        // Practices dropped by a version that took effect this year
+        // (S02-16 AC7).
+        if (data.retired.isNotEmpty)
+          RetiredPracticesSection(
+            key: const ValueKey('retired-practices'),
+            year: year,
+            groups: data.retired,
+          ),
         if (data.unplanned.isNotEmpty)
           _UnplannedSection(
             key: const ValueKey('unplanned-work'),
             groups: data.unplanned,
           ),
+        if (data.outsidePlanYears.isNotEmpty)
+          _OutsidePlanYearsSection(
+            key: const ValueKey('outside-plan-years'),
+            year: year,
+            groups: data.outsidePlanYears,
+          ),
+        RecentEntriesSection(propertyId: propertyId, year: year),
+      ],
+    );
+  }
+}
+
+/// The chip of work for a practice the plan doesn't include in the year
+/// (S02-19 AC18).
+const outsidePlanYearsLabel = 'Outside plan years';
+
+/// "Outside the plan's years" (S02-19 AC18): one row per practice of the
+/// property's plans that doesn't apply in [year] but has entries in it. It
+/// never changes the 3-of-7 card or the practices' progress.
+class _OutsidePlanYearsSection extends StatelessWidget {
+  const _OutsidePlanYearsSection({
+    super.key,
+    required this.year,
+    required this.groups,
+  });
+
+  final int year;
+  final List<OutsidePlanYearsGroup> groups;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const SizedBox(height: 8),
+        _SectionTitle("Outside the plan's years"),
+        Padding(
+          padding: const EdgeInsets.only(bottom: 8),
+          child: Text(outsidePlanYearsText(year)),
+        ),
+        _GroupCard(
+          children: [
+            for (final group in groups)
+              Padding(
+                key: ValueKey('outside-${group.practice.practiceKey}'),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 12,
+                ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            group.practice.description,
+                            style: theme.textTheme.bodyLarge,
+                          ),
+                          Text(group.practice.activity.label),
+                          Text(entryCountLabel(group.entries.length)),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    const StatusPill(
+                      label: outsidePlanYearsLabel,
+                      tone: PillTone.caution,
+                    ),
+                  ],
+                ),
+              ),
+          ],
+        ),
       ],
     );
   }

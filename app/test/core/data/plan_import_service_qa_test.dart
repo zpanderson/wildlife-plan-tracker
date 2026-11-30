@@ -16,6 +16,7 @@ import 'package:wildlife_plan_tracker/core/domain/activity.dart';
 import 'package:wildlife_plan_tracker/core/domain/plan_rules.dart';
 import 'package:wildlife_plan_tracker/core/domain/practice_unit.dart';
 
+import '../../support/test_app.dart' show AttachDocument;
 import 'data_test_helpers.dart';
 
 PracticeFields practice(Activity activity, [String? description]) =>
@@ -47,6 +48,7 @@ void main() {
       plans: data.plans,
       properties: data.properties,
       documents: data.documents,
+      planDocuments: data.planDocuments,
       store: store,
     );
     property = await data.properties.create(
@@ -101,8 +103,10 @@ void main() {
         draft.id,
         picked('Plan 2024.PDF', [1, 2, 3]),
       );
-      final second = await service.attachDocument(
+      // S02-10 AC6: "Replace" replaces one file of the list.
+      final second = await service.replaceFile(
         draft.id,
+        first.id,
         picked('Plan 2025.docx', [4, 5]),
       );
 
@@ -126,9 +130,13 @@ void main() {
       );
 
       final draft = (await service.openDraft(property.id))!;
-      await service.attachDocument(draft.id, picked('Plan 2024.PDF', [1]));
-      final current = await service.attachDocument(
+      final replaced = await service.attachDocument(
         draft.id,
+        picked('Plan 2024.PDF', [1]),
+      );
+      final current = await service.replaceFile(
+        draft.id,
+        replaced.id,
         picked('Plan 2025.pdf', [2]),
       );
       await service.saveActivitiesStep(draft.id, {Activity.census});
@@ -192,7 +200,7 @@ void main() {
       expect(fresh.activities, isEmpty);
       expect(fresh.targetSpecies, isEmpty);
       expect(fresh.preparer, isNull);
-      expect(fresh.sourceDocumentId, isNull);
+      expect(await data.planDocumentIdOf(fresh.id), isNull);
       expect(await data.plans.getPractices(fresh.id), isEmpty);
     });
 
@@ -386,30 +394,17 @@ void main() {
       ]);
     });
 
-    test('QA S01-9 AC16: a draft with 0 activities or an end year before its start year is not saved', () async {
+    // S02-19 AC12 changes this: a draft with 0 activities is saved now
+    // (NFR-15); an end year before the start year still isn't.
+    test('QA S01-9 AC16 (S02-19 AC12): an end year before its start year is not saved; a draft with 0 activities is', () async {
       final draft = (await service.openDraft(property.id))!;
       await data.plans.updateDraft(
         draft.id,
-        const PlanVersionsCompanion(startYear: Value(2026)),
-      );
-      await expectLater(
-        service.savePlan(draft.id),
-        throwsA(
-          isA<PlanValidationException>().having(
-            (e) => e.noActivities,
-            'noActivities',
-            isTrue,
-          ),
-        ),
-      );
-      await data.plans.updateDraft(
-        draft.id,
         const PlanVersionsCompanion(
+          startYear: Value(2026),
           endYear: Value(2025),
-          activities: Value([Activity.census]),
         ),
       );
-      await data.plans.addPractice(draft.id, practice(Activity.census));
       await expectLater(
         service.savePlan(draft.id),
         throwsA(
@@ -425,6 +420,15 @@ void main() {
         PlanVersionStatus.draft,
       );
       expect(await data.plans.getVersions(property.id), isEmpty);
+
+      await data.plans.updateDraft(
+        draft.id,
+        const PlanVersionsCompanion(endYear: Value(null)),
+      );
+      final saved = await service.savePlan(draft.id);
+      expect(saved.status, PlanVersionStatus.active);
+      expect(saved.versionNumber, 1);
+      expect(saved.activities, isEmpty);
     });
   });
 }

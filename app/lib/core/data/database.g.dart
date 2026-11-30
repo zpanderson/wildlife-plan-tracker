@@ -91,6 +91,17 @@ class $PropertiesTable extends Properties
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _countyFipsMeta = const VerificationMeta(
+    'countyFips',
+  );
+  @override
+  late final GeneratedColumn<String> countyFips = GeneratedColumn<String>(
+    'county_fips',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _appraisalDistrictMeta = const VerificationMeta(
     'appraisalDistrict',
   );
@@ -98,6 +109,39 @@ class $PropertiesTable extends Properties
   late final GeneratedColumn<String> appraisalDistrict =
       GeneratedColumn<String>(
         'appraisal_district',
+        aliasedName,
+        true,
+        type: DriftSqlType.string,
+        requiredDuringInsert: false,
+      );
+  static const VerificationMeta _appraisalDistrictWebsiteMeta =
+      const VerificationMeta('appraisalDistrictWebsite');
+  @override
+  late final GeneratedColumn<String> appraisalDistrictWebsite =
+      GeneratedColumn<String>(
+        'appraisal_district_website',
+        aliasedName,
+        true,
+        type: DriftSqlType.string,
+        requiredDuringInsert: false,
+      );
+  static const VerificationMeta _appraisalDistrictPhoneMeta =
+      const VerificationMeta('appraisalDistrictPhone');
+  @override
+  late final GeneratedColumn<String> appraisalDistrictPhone =
+      GeneratedColumn<String>(
+        'appraisal_district_phone',
+        aliasedName,
+        true,
+        type: DriftSqlType.string,
+        requiredDuringInsert: false,
+      );
+  static const VerificationMeta _appraisalDistrictAddressMeta =
+      const VerificationMeta('appraisalDistrictAddress');
+  @override
+  late final GeneratedColumn<String> appraisalDistrictAddress =
+      GeneratedColumn<String>(
+        'appraisal_district_address',
         aliasedName,
         true,
         type: DriftSqlType.string,
@@ -136,6 +180,17 @@ class $PropertiesTable extends Properties
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _ecoregionKeyMeta = const VerificationMeta(
+    'ecoregionKey',
+  );
+  @override
+  late final GeneratedColumn<String> ecoregionKey = GeneratedColumn<String>(
+    'ecoregion_key',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   @override
   late final GeneratedColumnWithTypeConverter<List<String>, String>
   accountNumbers = GeneratedColumn<String>(
@@ -157,6 +212,40 @@ class $PropertiesTable extends Properties
         defaultValue: const Constant('[]'),
       ).withConverter<List<String>>($PropertiesTable.$converterowners);
   @override
+  late final GeneratedColumnWithTypeConverter<ReportRequirement, String>
+  reportRequired = GeneratedColumn<String>(
+    'report_required',
+    aliasedName,
+    false,
+    check: () =>
+        reportRequired.isIn(const ['unknown', 'required', 'notRequired']),
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('unknown'),
+  ).withConverter<ReportRequirement>($PropertiesTable.$converterreportRequired);
+  static const VerificationMeta _reportDueMonthMeta = const VerificationMeta(
+    'reportDueMonth',
+  );
+  @override
+  late final GeneratedColumn<int> reportDueMonth = GeneratedColumn<int>(
+    'report_due_month',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _reportDueDayMeta = const VerificationMeta(
+    'reportDueDay',
+  );
+  @override
+  late final GeneratedColumn<int> reportDueDay = GeneratedColumn<int>(
+    'report_due_day',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  @override
   List<GeneratedColumn> get $columns => [
     id,
     createdAt,
@@ -166,12 +255,20 @@ class $PropertiesTable extends Properties
     deletedAt,
     name,
     county,
+    countyFips,
     appraisalDistrict,
+    appraisalDistrictWebsite,
+    appraisalDistrictPhone,
+    appraisalDistrictAddress,
     totalAcres,
     wildlifeAcres,
     ecoregion,
+    ecoregionKey,
     accountNumbers,
     owners,
+    reportRequired,
+    reportDueMonth,
+    reportDueDay,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -242,12 +339,45 @@ class $PropertiesTable extends Properties
         county.isAcceptableOrUnknown(data['county']!, _countyMeta),
       );
     }
+    if (data.containsKey('county_fips')) {
+      context.handle(
+        _countyFipsMeta,
+        countyFips.isAcceptableOrUnknown(data['county_fips']!, _countyFipsMeta),
+      );
+    }
     if (data.containsKey('appraisal_district')) {
       context.handle(
         _appraisalDistrictMeta,
         appraisalDistrict.isAcceptableOrUnknown(
           data['appraisal_district']!,
           _appraisalDistrictMeta,
+        ),
+      );
+    }
+    if (data.containsKey('appraisal_district_website')) {
+      context.handle(
+        _appraisalDistrictWebsiteMeta,
+        appraisalDistrictWebsite.isAcceptableOrUnknown(
+          data['appraisal_district_website']!,
+          _appraisalDistrictWebsiteMeta,
+        ),
+      );
+    }
+    if (data.containsKey('appraisal_district_phone')) {
+      context.handle(
+        _appraisalDistrictPhoneMeta,
+        appraisalDistrictPhone.isAcceptableOrUnknown(
+          data['appraisal_district_phone']!,
+          _appraisalDistrictPhoneMeta,
+        ),
+      );
+    }
+    if (data.containsKey('appraisal_district_address')) {
+      context.handle(
+        _appraisalDistrictAddressMeta,
+        appraisalDistrictAddress.isAcceptableOrUnknown(
+          data['appraisal_district_address']!,
+          _appraisalDistrictAddressMeta,
         ),
       );
     }
@@ -270,6 +400,33 @@ class $PropertiesTable extends Properties
       context.handle(
         _ecoregionMeta,
         ecoregion.isAcceptableOrUnknown(data['ecoregion']!, _ecoregionMeta),
+      );
+    }
+    if (data.containsKey('ecoregion_key')) {
+      context.handle(
+        _ecoregionKeyMeta,
+        ecoregionKey.isAcceptableOrUnknown(
+          data['ecoregion_key']!,
+          _ecoregionKeyMeta,
+        ),
+      );
+    }
+    if (data.containsKey('report_due_month')) {
+      context.handle(
+        _reportDueMonthMeta,
+        reportDueMonth.isAcceptableOrUnknown(
+          data['report_due_month']!,
+          _reportDueMonthMeta,
+        ),
+      );
+    }
+    if (data.containsKey('report_due_day')) {
+      context.handle(
+        _reportDueDayMeta,
+        reportDueDay.isAcceptableOrUnknown(
+          data['report_due_day']!,
+          _reportDueDayMeta,
+        ),
       );
     }
     return context;
@@ -313,9 +470,25 @@ class $PropertiesTable extends Properties
         DriftSqlType.string,
         data['${effectivePrefix}county'],
       ),
+      countyFips: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}county_fips'],
+      ),
       appraisalDistrict: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}appraisal_district'],
+      ),
+      appraisalDistrictWebsite: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}appraisal_district_website'],
+      ),
+      appraisalDistrictPhone: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}appraisal_district_phone'],
+      ),
+      appraisalDistrictAddress: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}appraisal_district_address'],
       ),
       totalAcres: attachedDatabase.typeMapping.read(
         DriftSqlType.double,
@@ -329,6 +502,10 @@ class $PropertiesTable extends Properties
         DriftSqlType.string,
         data['${effectivePrefix}ecoregion'],
       ),
+      ecoregionKey: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}ecoregion_key'],
+      ),
       accountNumbers: $PropertiesTable.$converteraccountNumbers.fromSql(
         attachedDatabase.typeMapping.read(
           DriftSqlType.string,
@@ -340,6 +517,20 @@ class $PropertiesTable extends Properties
           DriftSqlType.string,
           data['${effectivePrefix}owners'],
         )!,
+      ),
+      reportRequired: $PropertiesTable.$converterreportRequired.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.string,
+          data['${effectivePrefix}report_required'],
+        )!,
+      ),
+      reportDueMonth: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}report_due_month'],
+      ),
+      reportDueDay: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}report_due_day'],
       ),
     );
   }
@@ -353,6 +544,10 @@ class $PropertiesTable extends Properties
       const StringListConverter();
   static TypeConverter<List<String>, String> $converterowners =
       const StringListConverter();
+  static JsonTypeConverter2<ReportRequirement, String, String>
+  $converterreportRequired = const EnumNameConverter<ReportRequirement>(
+    ReportRequirement.values,
+  );
 }
 
 class Property extends DataClass implements Insertable<Property> {
@@ -363,17 +558,42 @@ class Property extends DataClass implements Insertable<Property> {
   final String updatedBy;
   final DateTime? deletedAt;
   final String name;
+
+  /// "Llano County" when picked from the directory (S02-6), or Sprint 1's
+  /// free text.
   final String? county;
+
+  /// The county's FIPS code ("48299") when picked from the directory.
+  final String? countyFips;
+
+  /// The appraisal district's name, from the directory (or Sprint 1's text).
   final String? appraisalDistrict;
+  final String? appraisalDistrictWebsite;
+  final String? appraisalDistrictPhone;
+
+  /// The district's mailing address (Q22).
+  final String? appraisalDistrictAddress;
   final double? totalAcres;
   final double? wildlifeAcres;
+
+  /// The ecoregion's name, or Sprint 1's free text (S02-6).
   final String? ecoregion;
+
+  /// The S02-2 ecoregion key, when one was chosen from the list.
+  final String? ecoregionKey;
 
   /// Appraisal account numbers, as JSON text.
   final List<String> accountNumbers;
 
   /// Owner names, as JSON text.
   final List<String> owners;
+
+  /// Whether the district requires an annual report (CAD-2), by name.
+  final ReportRequirement reportRequired;
+
+  /// The report's due date, a month and day that repeats every year (Q20).
+  final int? reportDueMonth;
+  final int? reportDueDay;
   const Property({
     required this.id,
     required this.createdAt,
@@ -383,12 +603,20 @@ class Property extends DataClass implements Insertable<Property> {
     this.deletedAt,
     required this.name,
     this.county,
+    this.countyFips,
     this.appraisalDistrict,
+    this.appraisalDistrictWebsite,
+    this.appraisalDistrictPhone,
+    this.appraisalDistrictAddress,
     this.totalAcres,
     this.wildlifeAcres,
     this.ecoregion,
+    this.ecoregionKey,
     required this.accountNumbers,
     required this.owners,
+    required this.reportRequired,
+    this.reportDueMonth,
+    this.reportDueDay,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -405,8 +633,26 @@ class Property extends DataClass implements Insertable<Property> {
     if (!nullToAbsent || county != null) {
       map['county'] = Variable<String>(county);
     }
+    if (!nullToAbsent || countyFips != null) {
+      map['county_fips'] = Variable<String>(countyFips);
+    }
     if (!nullToAbsent || appraisalDistrict != null) {
       map['appraisal_district'] = Variable<String>(appraisalDistrict);
+    }
+    if (!nullToAbsent || appraisalDistrictWebsite != null) {
+      map['appraisal_district_website'] = Variable<String>(
+        appraisalDistrictWebsite,
+      );
+    }
+    if (!nullToAbsent || appraisalDistrictPhone != null) {
+      map['appraisal_district_phone'] = Variable<String>(
+        appraisalDistrictPhone,
+      );
+    }
+    if (!nullToAbsent || appraisalDistrictAddress != null) {
+      map['appraisal_district_address'] = Variable<String>(
+        appraisalDistrictAddress,
+      );
     }
     if (!nullToAbsent || totalAcres != null) {
       map['total_acres'] = Variable<double>(totalAcres);
@@ -417,6 +663,9 @@ class Property extends DataClass implements Insertable<Property> {
     if (!nullToAbsent || ecoregion != null) {
       map['ecoregion'] = Variable<String>(ecoregion);
     }
+    if (!nullToAbsent || ecoregionKey != null) {
+      map['ecoregion_key'] = Variable<String>(ecoregionKey);
+    }
     {
       map['account_numbers'] = Variable<String>(
         $PropertiesTable.$converteraccountNumbers.toSql(accountNumbers),
@@ -426,6 +675,17 @@ class Property extends DataClass implements Insertable<Property> {
       map['owners'] = Variable<String>(
         $PropertiesTable.$converterowners.toSql(owners),
       );
+    }
+    {
+      map['report_required'] = Variable<String>(
+        $PropertiesTable.$converterreportRequired.toSql(reportRequired),
+      );
+    }
+    if (!nullToAbsent || reportDueMonth != null) {
+      map['report_due_month'] = Variable<int>(reportDueMonth);
+    }
+    if (!nullToAbsent || reportDueDay != null) {
+      map['report_due_day'] = Variable<int>(reportDueDay);
     }
     return map;
   }
@@ -444,9 +704,21 @@ class Property extends DataClass implements Insertable<Property> {
       county: county == null && nullToAbsent
           ? const Value.absent()
           : Value(county),
+      countyFips: countyFips == null && nullToAbsent
+          ? const Value.absent()
+          : Value(countyFips),
       appraisalDistrict: appraisalDistrict == null && nullToAbsent
           ? const Value.absent()
           : Value(appraisalDistrict),
+      appraisalDistrictWebsite: appraisalDistrictWebsite == null && nullToAbsent
+          ? const Value.absent()
+          : Value(appraisalDistrictWebsite),
+      appraisalDistrictPhone: appraisalDistrictPhone == null && nullToAbsent
+          ? const Value.absent()
+          : Value(appraisalDistrictPhone),
+      appraisalDistrictAddress: appraisalDistrictAddress == null && nullToAbsent
+          ? const Value.absent()
+          : Value(appraisalDistrictAddress),
       totalAcres: totalAcres == null && nullToAbsent
           ? const Value.absent()
           : Value(totalAcres),
@@ -456,8 +728,18 @@ class Property extends DataClass implements Insertable<Property> {
       ecoregion: ecoregion == null && nullToAbsent
           ? const Value.absent()
           : Value(ecoregion),
+      ecoregionKey: ecoregionKey == null && nullToAbsent
+          ? const Value.absent()
+          : Value(ecoregionKey),
       accountNumbers: Value(accountNumbers),
       owners: Value(owners),
+      reportRequired: Value(reportRequired),
+      reportDueMonth: reportDueMonth == null && nullToAbsent
+          ? const Value.absent()
+          : Value(reportDueMonth),
+      reportDueDay: reportDueDay == null && nullToAbsent
+          ? const Value.absent()
+          : Value(reportDueDay),
     );
   }
 
@@ -475,14 +757,30 @@ class Property extends DataClass implements Insertable<Property> {
       deletedAt: serializer.fromJson<DateTime?>(json['deletedAt']),
       name: serializer.fromJson<String>(json['name']),
       county: serializer.fromJson<String?>(json['county']),
+      countyFips: serializer.fromJson<String?>(json['countyFips']),
       appraisalDistrict: serializer.fromJson<String?>(
         json['appraisalDistrict'],
+      ),
+      appraisalDistrictWebsite: serializer.fromJson<String?>(
+        json['appraisalDistrictWebsite'],
+      ),
+      appraisalDistrictPhone: serializer.fromJson<String?>(
+        json['appraisalDistrictPhone'],
+      ),
+      appraisalDistrictAddress: serializer.fromJson<String?>(
+        json['appraisalDistrictAddress'],
       ),
       totalAcres: serializer.fromJson<double?>(json['totalAcres']),
       wildlifeAcres: serializer.fromJson<double?>(json['wildlifeAcres']),
       ecoregion: serializer.fromJson<String?>(json['ecoregion']),
+      ecoregionKey: serializer.fromJson<String?>(json['ecoregionKey']),
       accountNumbers: serializer.fromJson<List<String>>(json['accountNumbers']),
       owners: serializer.fromJson<List<String>>(json['owners']),
+      reportRequired: $PropertiesTable.$converterreportRequired.fromJson(
+        serializer.fromJson<String>(json['reportRequired']),
+      ),
+      reportDueMonth: serializer.fromJson<int?>(json['reportDueMonth']),
+      reportDueDay: serializer.fromJson<int?>(json['reportDueDay']),
     );
   }
   @override
@@ -497,12 +795,28 @@ class Property extends DataClass implements Insertable<Property> {
       'deletedAt': serializer.toJson<DateTime?>(deletedAt),
       'name': serializer.toJson<String>(name),
       'county': serializer.toJson<String?>(county),
+      'countyFips': serializer.toJson<String?>(countyFips),
       'appraisalDistrict': serializer.toJson<String?>(appraisalDistrict),
+      'appraisalDistrictWebsite': serializer.toJson<String?>(
+        appraisalDistrictWebsite,
+      ),
+      'appraisalDistrictPhone': serializer.toJson<String?>(
+        appraisalDistrictPhone,
+      ),
+      'appraisalDistrictAddress': serializer.toJson<String?>(
+        appraisalDistrictAddress,
+      ),
       'totalAcres': serializer.toJson<double?>(totalAcres),
       'wildlifeAcres': serializer.toJson<double?>(wildlifeAcres),
       'ecoregion': serializer.toJson<String?>(ecoregion),
+      'ecoregionKey': serializer.toJson<String?>(ecoregionKey),
       'accountNumbers': serializer.toJson<List<String>>(accountNumbers),
       'owners': serializer.toJson<List<String>>(owners),
+      'reportRequired': serializer.toJson<String>(
+        $PropertiesTable.$converterreportRequired.toJson(reportRequired),
+      ),
+      'reportDueMonth': serializer.toJson<int?>(reportDueMonth),
+      'reportDueDay': serializer.toJson<int?>(reportDueDay),
     };
   }
 
@@ -515,12 +829,20 @@ class Property extends DataClass implements Insertable<Property> {
     Value<DateTime?> deletedAt = const Value.absent(),
     String? name,
     Value<String?> county = const Value.absent(),
+    Value<String?> countyFips = const Value.absent(),
     Value<String?> appraisalDistrict = const Value.absent(),
+    Value<String?> appraisalDistrictWebsite = const Value.absent(),
+    Value<String?> appraisalDistrictPhone = const Value.absent(),
+    Value<String?> appraisalDistrictAddress = const Value.absent(),
     Value<double?> totalAcres = const Value.absent(),
     Value<double?> wildlifeAcres = const Value.absent(),
     Value<String?> ecoregion = const Value.absent(),
+    Value<String?> ecoregionKey = const Value.absent(),
     List<String>? accountNumbers,
     List<String>? owners,
+    ReportRequirement? reportRequired,
+    Value<int?> reportDueMonth = const Value.absent(),
+    Value<int?> reportDueDay = const Value.absent(),
   }) => Property(
     id: id ?? this.id,
     createdAt: createdAt ?? this.createdAt,
@@ -530,16 +852,32 @@ class Property extends DataClass implements Insertable<Property> {
     deletedAt: deletedAt.present ? deletedAt.value : this.deletedAt,
     name: name ?? this.name,
     county: county.present ? county.value : this.county,
+    countyFips: countyFips.present ? countyFips.value : this.countyFips,
     appraisalDistrict: appraisalDistrict.present
         ? appraisalDistrict.value
         : this.appraisalDistrict,
+    appraisalDistrictWebsite: appraisalDistrictWebsite.present
+        ? appraisalDistrictWebsite.value
+        : this.appraisalDistrictWebsite,
+    appraisalDistrictPhone: appraisalDistrictPhone.present
+        ? appraisalDistrictPhone.value
+        : this.appraisalDistrictPhone,
+    appraisalDistrictAddress: appraisalDistrictAddress.present
+        ? appraisalDistrictAddress.value
+        : this.appraisalDistrictAddress,
     totalAcres: totalAcres.present ? totalAcres.value : this.totalAcres,
     wildlifeAcres: wildlifeAcres.present
         ? wildlifeAcres.value
         : this.wildlifeAcres,
     ecoregion: ecoregion.present ? ecoregion.value : this.ecoregion,
+    ecoregionKey: ecoregionKey.present ? ecoregionKey.value : this.ecoregionKey,
     accountNumbers: accountNumbers ?? this.accountNumbers,
     owners: owners ?? this.owners,
+    reportRequired: reportRequired ?? this.reportRequired,
+    reportDueMonth: reportDueMonth.present
+        ? reportDueMonth.value
+        : this.reportDueMonth,
+    reportDueDay: reportDueDay.present ? reportDueDay.value : this.reportDueDay,
   );
   Property copyWithCompanion(PropertiesCompanion data) {
     return Property(
@@ -551,9 +889,21 @@ class Property extends DataClass implements Insertable<Property> {
       deletedAt: data.deletedAt.present ? data.deletedAt.value : this.deletedAt,
       name: data.name.present ? data.name.value : this.name,
       county: data.county.present ? data.county.value : this.county,
+      countyFips: data.countyFips.present
+          ? data.countyFips.value
+          : this.countyFips,
       appraisalDistrict: data.appraisalDistrict.present
           ? data.appraisalDistrict.value
           : this.appraisalDistrict,
+      appraisalDistrictWebsite: data.appraisalDistrictWebsite.present
+          ? data.appraisalDistrictWebsite.value
+          : this.appraisalDistrictWebsite,
+      appraisalDistrictPhone: data.appraisalDistrictPhone.present
+          ? data.appraisalDistrictPhone.value
+          : this.appraisalDistrictPhone,
+      appraisalDistrictAddress: data.appraisalDistrictAddress.present
+          ? data.appraisalDistrictAddress.value
+          : this.appraisalDistrictAddress,
       totalAcres: data.totalAcres.present
           ? data.totalAcres.value
           : this.totalAcres,
@@ -561,10 +911,22 @@ class Property extends DataClass implements Insertable<Property> {
           ? data.wildlifeAcres.value
           : this.wildlifeAcres,
       ecoregion: data.ecoregion.present ? data.ecoregion.value : this.ecoregion,
+      ecoregionKey: data.ecoregionKey.present
+          ? data.ecoregionKey.value
+          : this.ecoregionKey,
       accountNumbers: data.accountNumbers.present
           ? data.accountNumbers.value
           : this.accountNumbers,
       owners: data.owners.present ? data.owners.value : this.owners,
+      reportRequired: data.reportRequired.present
+          ? data.reportRequired.value
+          : this.reportRequired,
+      reportDueMonth: data.reportDueMonth.present
+          ? data.reportDueMonth.value
+          : this.reportDueMonth,
+      reportDueDay: data.reportDueDay.present
+          ? data.reportDueDay.value
+          : this.reportDueDay,
     );
   }
 
@@ -579,18 +941,26 @@ class Property extends DataClass implements Insertable<Property> {
           ..write('deletedAt: $deletedAt, ')
           ..write('name: $name, ')
           ..write('county: $county, ')
+          ..write('countyFips: $countyFips, ')
           ..write('appraisalDistrict: $appraisalDistrict, ')
+          ..write('appraisalDistrictWebsite: $appraisalDistrictWebsite, ')
+          ..write('appraisalDistrictPhone: $appraisalDistrictPhone, ')
+          ..write('appraisalDistrictAddress: $appraisalDistrictAddress, ')
           ..write('totalAcres: $totalAcres, ')
           ..write('wildlifeAcres: $wildlifeAcres, ')
           ..write('ecoregion: $ecoregion, ')
+          ..write('ecoregionKey: $ecoregionKey, ')
           ..write('accountNumbers: $accountNumbers, ')
-          ..write('owners: $owners')
+          ..write('owners: $owners, ')
+          ..write('reportRequired: $reportRequired, ')
+          ..write('reportDueMonth: $reportDueMonth, ')
+          ..write('reportDueDay: $reportDueDay')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode => Object.hash(
+  int get hashCode => Object.hashAll([
     id,
     createdAt,
     createdBy,
@@ -599,13 +969,21 @@ class Property extends DataClass implements Insertable<Property> {
     deletedAt,
     name,
     county,
+    countyFips,
     appraisalDistrict,
+    appraisalDistrictWebsite,
+    appraisalDistrictPhone,
+    appraisalDistrictAddress,
     totalAcres,
     wildlifeAcres,
     ecoregion,
+    ecoregionKey,
     accountNumbers,
     owners,
-  );
+    reportRequired,
+    reportDueMonth,
+    reportDueDay,
+  ]);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -618,12 +996,20 @@ class Property extends DataClass implements Insertable<Property> {
           other.deletedAt == this.deletedAt &&
           other.name == this.name &&
           other.county == this.county &&
+          other.countyFips == this.countyFips &&
           other.appraisalDistrict == this.appraisalDistrict &&
+          other.appraisalDistrictWebsite == this.appraisalDistrictWebsite &&
+          other.appraisalDistrictPhone == this.appraisalDistrictPhone &&
+          other.appraisalDistrictAddress == this.appraisalDistrictAddress &&
           other.totalAcres == this.totalAcres &&
           other.wildlifeAcres == this.wildlifeAcres &&
           other.ecoregion == this.ecoregion &&
+          other.ecoregionKey == this.ecoregionKey &&
           other.accountNumbers == this.accountNumbers &&
-          other.owners == this.owners);
+          other.owners == this.owners &&
+          other.reportRequired == this.reportRequired &&
+          other.reportDueMonth == this.reportDueMonth &&
+          other.reportDueDay == this.reportDueDay);
 }
 
 class PropertiesCompanion extends UpdateCompanion<Property> {
@@ -635,12 +1021,20 @@ class PropertiesCompanion extends UpdateCompanion<Property> {
   final Value<DateTime?> deletedAt;
   final Value<String> name;
   final Value<String?> county;
+  final Value<String?> countyFips;
   final Value<String?> appraisalDistrict;
+  final Value<String?> appraisalDistrictWebsite;
+  final Value<String?> appraisalDistrictPhone;
+  final Value<String?> appraisalDistrictAddress;
   final Value<double?> totalAcres;
   final Value<double?> wildlifeAcres;
   final Value<String?> ecoregion;
+  final Value<String?> ecoregionKey;
   final Value<List<String>> accountNumbers;
   final Value<List<String>> owners;
+  final Value<ReportRequirement> reportRequired;
+  final Value<int?> reportDueMonth;
+  final Value<int?> reportDueDay;
   final Value<int> rowid;
   const PropertiesCompanion({
     this.id = const Value.absent(),
@@ -651,12 +1045,20 @@ class PropertiesCompanion extends UpdateCompanion<Property> {
     this.deletedAt = const Value.absent(),
     this.name = const Value.absent(),
     this.county = const Value.absent(),
+    this.countyFips = const Value.absent(),
     this.appraisalDistrict = const Value.absent(),
+    this.appraisalDistrictWebsite = const Value.absent(),
+    this.appraisalDistrictPhone = const Value.absent(),
+    this.appraisalDistrictAddress = const Value.absent(),
     this.totalAcres = const Value.absent(),
     this.wildlifeAcres = const Value.absent(),
     this.ecoregion = const Value.absent(),
+    this.ecoregionKey = const Value.absent(),
     this.accountNumbers = const Value.absent(),
     this.owners = const Value.absent(),
+    this.reportRequired = const Value.absent(),
+    this.reportDueMonth = const Value.absent(),
+    this.reportDueDay = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   PropertiesCompanion.insert({
@@ -668,12 +1070,20 @@ class PropertiesCompanion extends UpdateCompanion<Property> {
     this.deletedAt = const Value.absent(),
     required String name,
     this.county = const Value.absent(),
+    this.countyFips = const Value.absent(),
     this.appraisalDistrict = const Value.absent(),
+    this.appraisalDistrictWebsite = const Value.absent(),
+    this.appraisalDistrictPhone = const Value.absent(),
+    this.appraisalDistrictAddress = const Value.absent(),
     this.totalAcres = const Value.absent(),
     this.wildlifeAcres = const Value.absent(),
     this.ecoregion = const Value.absent(),
+    this.ecoregionKey = const Value.absent(),
     this.accountNumbers = const Value.absent(),
     this.owners = const Value.absent(),
+    this.reportRequired = const Value.absent(),
+    this.reportDueMonth = const Value.absent(),
+    this.reportDueDay = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        createdAt = Value(createdAt),
@@ -690,12 +1100,20 @@ class PropertiesCompanion extends UpdateCompanion<Property> {
     Expression<DateTime>? deletedAt,
     Expression<String>? name,
     Expression<String>? county,
+    Expression<String>? countyFips,
     Expression<String>? appraisalDistrict,
+    Expression<String>? appraisalDistrictWebsite,
+    Expression<String>? appraisalDistrictPhone,
+    Expression<String>? appraisalDistrictAddress,
     Expression<double>? totalAcres,
     Expression<double>? wildlifeAcres,
     Expression<String>? ecoregion,
+    Expression<String>? ecoregionKey,
     Expression<String>? accountNumbers,
     Expression<String>? owners,
+    Expression<String>? reportRequired,
+    Expression<int>? reportDueMonth,
+    Expression<int>? reportDueDay,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -707,12 +1125,23 @@ class PropertiesCompanion extends UpdateCompanion<Property> {
       if (deletedAt != null) 'deleted_at': deletedAt,
       if (name != null) 'name': name,
       if (county != null) 'county': county,
+      if (countyFips != null) 'county_fips': countyFips,
       if (appraisalDistrict != null) 'appraisal_district': appraisalDistrict,
+      if (appraisalDistrictWebsite != null)
+        'appraisal_district_website': appraisalDistrictWebsite,
+      if (appraisalDistrictPhone != null)
+        'appraisal_district_phone': appraisalDistrictPhone,
+      if (appraisalDistrictAddress != null)
+        'appraisal_district_address': appraisalDistrictAddress,
       if (totalAcres != null) 'total_acres': totalAcres,
       if (wildlifeAcres != null) 'wildlife_acres': wildlifeAcres,
       if (ecoregion != null) 'ecoregion': ecoregion,
+      if (ecoregionKey != null) 'ecoregion_key': ecoregionKey,
       if (accountNumbers != null) 'account_numbers': accountNumbers,
       if (owners != null) 'owners': owners,
+      if (reportRequired != null) 'report_required': reportRequired,
+      if (reportDueMonth != null) 'report_due_month': reportDueMonth,
+      if (reportDueDay != null) 'report_due_day': reportDueDay,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -726,12 +1155,20 @@ class PropertiesCompanion extends UpdateCompanion<Property> {
     Value<DateTime?>? deletedAt,
     Value<String>? name,
     Value<String?>? county,
+    Value<String?>? countyFips,
     Value<String?>? appraisalDistrict,
+    Value<String?>? appraisalDistrictWebsite,
+    Value<String?>? appraisalDistrictPhone,
+    Value<String?>? appraisalDistrictAddress,
     Value<double?>? totalAcres,
     Value<double?>? wildlifeAcres,
     Value<String?>? ecoregion,
+    Value<String?>? ecoregionKey,
     Value<List<String>>? accountNumbers,
     Value<List<String>>? owners,
+    Value<ReportRequirement>? reportRequired,
+    Value<int?>? reportDueMonth,
+    Value<int?>? reportDueDay,
     Value<int>? rowid,
   }) {
     return PropertiesCompanion(
@@ -743,12 +1180,23 @@ class PropertiesCompanion extends UpdateCompanion<Property> {
       deletedAt: deletedAt ?? this.deletedAt,
       name: name ?? this.name,
       county: county ?? this.county,
+      countyFips: countyFips ?? this.countyFips,
       appraisalDistrict: appraisalDistrict ?? this.appraisalDistrict,
+      appraisalDistrictWebsite:
+          appraisalDistrictWebsite ?? this.appraisalDistrictWebsite,
+      appraisalDistrictPhone:
+          appraisalDistrictPhone ?? this.appraisalDistrictPhone,
+      appraisalDistrictAddress:
+          appraisalDistrictAddress ?? this.appraisalDistrictAddress,
       totalAcres: totalAcres ?? this.totalAcres,
       wildlifeAcres: wildlifeAcres ?? this.wildlifeAcres,
       ecoregion: ecoregion ?? this.ecoregion,
+      ecoregionKey: ecoregionKey ?? this.ecoregionKey,
       accountNumbers: accountNumbers ?? this.accountNumbers,
       owners: owners ?? this.owners,
+      reportRequired: reportRequired ?? this.reportRequired,
+      reportDueMonth: reportDueMonth ?? this.reportDueMonth,
+      reportDueDay: reportDueDay ?? this.reportDueDay,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -780,8 +1228,26 @@ class PropertiesCompanion extends UpdateCompanion<Property> {
     if (county.present) {
       map['county'] = Variable<String>(county.value);
     }
+    if (countyFips.present) {
+      map['county_fips'] = Variable<String>(countyFips.value);
+    }
     if (appraisalDistrict.present) {
       map['appraisal_district'] = Variable<String>(appraisalDistrict.value);
+    }
+    if (appraisalDistrictWebsite.present) {
+      map['appraisal_district_website'] = Variable<String>(
+        appraisalDistrictWebsite.value,
+      );
+    }
+    if (appraisalDistrictPhone.present) {
+      map['appraisal_district_phone'] = Variable<String>(
+        appraisalDistrictPhone.value,
+      );
+    }
+    if (appraisalDistrictAddress.present) {
+      map['appraisal_district_address'] = Variable<String>(
+        appraisalDistrictAddress.value,
+      );
     }
     if (totalAcres.present) {
       map['total_acres'] = Variable<double>(totalAcres.value);
@@ -792,6 +1258,9 @@ class PropertiesCompanion extends UpdateCompanion<Property> {
     if (ecoregion.present) {
       map['ecoregion'] = Variable<String>(ecoregion.value);
     }
+    if (ecoregionKey.present) {
+      map['ecoregion_key'] = Variable<String>(ecoregionKey.value);
+    }
     if (accountNumbers.present) {
       map['account_numbers'] = Variable<String>(
         $PropertiesTable.$converteraccountNumbers.toSql(accountNumbers.value),
@@ -801,6 +1270,17 @@ class PropertiesCompanion extends UpdateCompanion<Property> {
       map['owners'] = Variable<String>(
         $PropertiesTable.$converterowners.toSql(owners.value),
       );
+    }
+    if (reportRequired.present) {
+      map['report_required'] = Variable<String>(
+        $PropertiesTable.$converterreportRequired.toSql(reportRequired.value),
+      );
+    }
+    if (reportDueMonth.present) {
+      map['report_due_month'] = Variable<int>(reportDueMonth.value);
+    }
+    if (reportDueDay.present) {
+      map['report_due_day'] = Variable<int>(reportDueDay.value);
     }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
@@ -819,12 +1299,20 @@ class PropertiesCompanion extends UpdateCompanion<Property> {
           ..write('deletedAt: $deletedAt, ')
           ..write('name: $name, ')
           ..write('county: $county, ')
+          ..write('countyFips: $countyFips, ')
           ..write('appraisalDistrict: $appraisalDistrict, ')
+          ..write('appraisalDistrictWebsite: $appraisalDistrictWebsite, ')
+          ..write('appraisalDistrictPhone: $appraisalDistrictPhone, ')
+          ..write('appraisalDistrictAddress: $appraisalDistrictAddress, ')
           ..write('totalAcres: $totalAcres, ')
           ..write('wildlifeAcres: $wildlifeAcres, ')
           ..write('ecoregion: $ecoregion, ')
+          ..write('ecoregionKey: $ecoregionKey, ')
           ..write('accountNumbers: $accountNumbers, ')
           ..write('owners: $owners, ')
+          ..write('reportRequired: $reportRequired, ')
+          ..write('reportDueMonth: $reportDueMonth, ')
+          ..write('reportDueDay: $reportDueDay, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -1835,6 +2323,21 @@ class $PlanVersionsTable extends PlanVersions
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _preparedByOwnerMeta = const VerificationMeta(
+    'preparedByOwner',
+  );
+  @override
+  late final GeneratedColumn<bool> preparedByOwner = GeneratedColumn<bool>(
+    'prepared_by_owner',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("prepared_by_owner" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
   static const VerificationMeta _changeNoteMeta = const VerificationMeta(
     'changeNote',
   );
@@ -1856,18 +2359,18 @@ class $PlanVersionsTable extends PlanVersions
     requiredDuringInsert: false,
     defaultValue: const Constant('[]'),
   ).withConverter<List<Activity>>($PlanVersionsTable.$converteractivities);
-  static const VerificationMeta _sourceDocumentIdMeta = const VerificationMeta(
-    'sourceDocumentId',
+  static const VerificationMeta _basedOnVersionIdMeta = const VerificationMeta(
+    'basedOnVersionId',
   );
   @override
-  late final GeneratedColumn<String> sourceDocumentId = GeneratedColumn<String>(
-    'source_document_id',
+  late final GeneratedColumn<String> basedOnVersionId = GeneratedColumn<String>(
+    'based_on_version_id',
     aliasedName,
     true,
     type: DriftSqlType.string,
     requiredDuringInsert: false,
     defaultConstraints: GeneratedColumn.constraintIsAlways(
-      'REFERENCES documents (id)',
+      'REFERENCES plan_versions (id)',
     ),
   );
   static const VerificationMeta _importStepMeta = const VerificationMeta(
@@ -1899,9 +2402,10 @@ class $PlanVersionsTable extends PlanVersions
     endYear,
     targetSpecies,
     preparer,
+    preparedByOwner,
     changeNote,
     activities,
-    sourceDocumentId,
+    basedOnVersionId,
     importStep,
   ];
   @override
@@ -1996,18 +2500,27 @@ class $PlanVersionsTable extends PlanVersions
         preparer.isAcceptableOrUnknown(data['preparer']!, _preparerMeta),
       );
     }
+    if (data.containsKey('prepared_by_owner')) {
+      context.handle(
+        _preparedByOwnerMeta,
+        preparedByOwner.isAcceptableOrUnknown(
+          data['prepared_by_owner']!,
+          _preparedByOwnerMeta,
+        ),
+      );
+    }
     if (data.containsKey('change_note')) {
       context.handle(
         _changeNoteMeta,
         changeNote.isAcceptableOrUnknown(data['change_note']!, _changeNoteMeta),
       );
     }
-    if (data.containsKey('source_document_id')) {
+    if (data.containsKey('based_on_version_id')) {
       context.handle(
-        _sourceDocumentIdMeta,
-        sourceDocumentId.isAcceptableOrUnknown(
-          data['source_document_id']!,
-          _sourceDocumentIdMeta,
+        _basedOnVersionIdMeta,
+        basedOnVersionId.isAcceptableOrUnknown(
+          data['based_on_version_id']!,
+          _basedOnVersionIdMeta,
         ),
       );
     }
@@ -2094,6 +2607,10 @@ class $PlanVersionsTable extends PlanVersions
         DriftSqlType.string,
         data['${effectivePrefix}preparer'],
       ),
+      preparedByOwner: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}prepared_by_owner'],
+      )!,
       changeNote: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}change_note'],
@@ -2104,9 +2621,9 @@ class $PlanVersionsTable extends PlanVersions
           data['${effectivePrefix}activities'],
         )!,
       ),
-      sourceDocumentId: attachedDatabase.typeMapping.read(
+      basedOnVersionId: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
-        data['${effectivePrefix}source_document_id'],
+        data['${effectivePrefix}based_on_version_id'],
       ),
       importStep: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
@@ -2158,11 +2675,18 @@ class PlanVersion extends DataClass implements Insertable<PlanVersion> {
   final int? endYear;
   final List<String> targetSpecies;
   final String? preparer;
+
+  /// "I prepared this plan myself" (S02-9): the property's owners are the
+  /// preparer, so [preparer] stays null.
+  final bool preparedByOwner;
   final String? changeNote;
 
   /// The activities chosen in the wizard, as JSON text of enum names.
   final List<Activity> activities;
-  final String? sourceDocumentId;
+
+  /// The saved version a draft made by "Edit plan" started from (S02-12);
+  /// null otherwise. The plan's files are in `plan_documents`.
+  final String? basedOnVersionId;
 
   /// The wizard step (1–5) while a draft; null once saved.
   final int? importStep;
@@ -2182,9 +2706,10 @@ class PlanVersion extends DataClass implements Insertable<PlanVersion> {
     this.endYear,
     required this.targetSpecies,
     this.preparer,
+    required this.preparedByOwner,
     this.changeNote,
     required this.activities,
-    this.sourceDocumentId,
+    this.basedOnVersionId,
     this.importStep,
   });
   @override
@@ -2229,6 +2754,7 @@ class PlanVersion extends DataClass implements Insertable<PlanVersion> {
     if (!nullToAbsent || preparer != null) {
       map['preparer'] = Variable<String>(preparer);
     }
+    map['prepared_by_owner'] = Variable<bool>(preparedByOwner);
     if (!nullToAbsent || changeNote != null) {
       map['change_note'] = Variable<String>(changeNote);
     }
@@ -2237,8 +2763,8 @@ class PlanVersion extends DataClass implements Insertable<PlanVersion> {
         $PlanVersionsTable.$converteractivities.toSql(activities),
       );
     }
-    if (!nullToAbsent || sourceDocumentId != null) {
-      map['source_document_id'] = Variable<String>(sourceDocumentId);
+    if (!nullToAbsent || basedOnVersionId != null) {
+      map['based_on_version_id'] = Variable<String>(basedOnVersionId);
     }
     if (!nullToAbsent || importStep != null) {
       map['import_step'] = Variable<int>(importStep);
@@ -2275,13 +2801,14 @@ class PlanVersion extends DataClass implements Insertable<PlanVersion> {
       preparer: preparer == null && nullToAbsent
           ? const Value.absent()
           : Value(preparer),
+      preparedByOwner: Value(preparedByOwner),
       changeNote: changeNote == null && nullToAbsent
           ? const Value.absent()
           : Value(changeNote),
       activities: Value(activities),
-      sourceDocumentId: sourceDocumentId == null && nullToAbsent
+      basedOnVersionId: basedOnVersionId == null && nullToAbsent
           ? const Value.absent()
-          : Value(sourceDocumentId),
+          : Value(basedOnVersionId),
       importStep: importStep == null && nullToAbsent
           ? const Value.absent()
           : Value(importStep),
@@ -2311,9 +2838,10 @@ class PlanVersion extends DataClass implements Insertable<PlanVersion> {
       endYear: serializer.fromJson<int?>(json['endYear']),
       targetSpecies: serializer.fromJson<List<String>>(json['targetSpecies']),
       preparer: serializer.fromJson<String?>(json['preparer']),
+      preparedByOwner: serializer.fromJson<bool>(json['preparedByOwner']),
       changeNote: serializer.fromJson<String?>(json['changeNote']),
       activities: serializer.fromJson<List<Activity>>(json['activities']),
-      sourceDocumentId: serializer.fromJson<String?>(json['sourceDocumentId']),
+      basedOnVersionId: serializer.fromJson<String?>(json['basedOnVersionId']),
       importStep: serializer.fromJson<int?>(json['importStep']),
     );
   }
@@ -2338,9 +2866,10 @@ class PlanVersion extends DataClass implements Insertable<PlanVersion> {
       'endYear': serializer.toJson<int?>(endYear),
       'targetSpecies': serializer.toJson<List<String>>(targetSpecies),
       'preparer': serializer.toJson<String?>(preparer),
+      'preparedByOwner': serializer.toJson<bool>(preparedByOwner),
       'changeNote': serializer.toJson<String?>(changeNote),
       'activities': serializer.toJson<List<Activity>>(activities),
-      'sourceDocumentId': serializer.toJson<String?>(sourceDocumentId),
+      'basedOnVersionId': serializer.toJson<String?>(basedOnVersionId),
       'importStep': serializer.toJson<int?>(importStep),
     };
   }
@@ -2361,9 +2890,10 @@ class PlanVersion extends DataClass implements Insertable<PlanVersion> {
     Value<int?> endYear = const Value.absent(),
     List<String>? targetSpecies,
     Value<String?> preparer = const Value.absent(),
+    bool? preparedByOwner,
     Value<String?> changeNote = const Value.absent(),
     List<Activity>? activities,
-    Value<String?> sourceDocumentId = const Value.absent(),
+    Value<String?> basedOnVersionId = const Value.absent(),
     Value<int?> importStep = const Value.absent(),
   }) => PlanVersion(
     id: id ?? this.id,
@@ -2383,11 +2913,12 @@ class PlanVersion extends DataClass implements Insertable<PlanVersion> {
     endYear: endYear.present ? endYear.value : this.endYear,
     targetSpecies: targetSpecies ?? this.targetSpecies,
     preparer: preparer.present ? preparer.value : this.preparer,
+    preparedByOwner: preparedByOwner ?? this.preparedByOwner,
     changeNote: changeNote.present ? changeNote.value : this.changeNote,
     activities: activities ?? this.activities,
-    sourceDocumentId: sourceDocumentId.present
-        ? sourceDocumentId.value
-        : this.sourceDocumentId,
+    basedOnVersionId: basedOnVersionId.present
+        ? basedOnVersionId.value
+        : this.basedOnVersionId,
     importStep: importStep.present ? importStep.value : this.importStep,
   );
   PlanVersion copyWithCompanion(PlanVersionsCompanion data) {
@@ -2417,15 +2948,18 @@ class PlanVersion extends DataClass implements Insertable<PlanVersion> {
           ? data.targetSpecies.value
           : this.targetSpecies,
       preparer: data.preparer.present ? data.preparer.value : this.preparer,
+      preparedByOwner: data.preparedByOwner.present
+          ? data.preparedByOwner.value
+          : this.preparedByOwner,
       changeNote: data.changeNote.present
           ? data.changeNote.value
           : this.changeNote,
       activities: data.activities.present
           ? data.activities.value
           : this.activities,
-      sourceDocumentId: data.sourceDocumentId.present
-          ? data.sourceDocumentId.value
-          : this.sourceDocumentId,
+      basedOnVersionId: data.basedOnVersionId.present
+          ? data.basedOnVersionId.value
+          : this.basedOnVersionId,
       importStep: data.importStep.present
           ? data.importStep.value
           : this.importStep,
@@ -2450,9 +2984,10 @@ class PlanVersion extends DataClass implements Insertable<PlanVersion> {
           ..write('endYear: $endYear, ')
           ..write('targetSpecies: $targetSpecies, ')
           ..write('preparer: $preparer, ')
+          ..write('preparedByOwner: $preparedByOwner, ')
           ..write('changeNote: $changeNote, ')
           ..write('activities: $activities, ')
-          ..write('sourceDocumentId: $sourceDocumentId, ')
+          ..write('basedOnVersionId: $basedOnVersionId, ')
           ..write('importStep: $importStep')
           ..write(')'))
         .toString();
@@ -2475,9 +3010,10 @@ class PlanVersion extends DataClass implements Insertable<PlanVersion> {
     endYear,
     targetSpecies,
     preparer,
+    preparedByOwner,
     changeNote,
     activities,
-    sourceDocumentId,
+    basedOnVersionId,
     importStep,
   );
   @override
@@ -2499,9 +3035,10 @@ class PlanVersion extends DataClass implements Insertable<PlanVersion> {
           other.endYear == this.endYear &&
           other.targetSpecies == this.targetSpecies &&
           other.preparer == this.preparer &&
+          other.preparedByOwner == this.preparedByOwner &&
           other.changeNote == this.changeNote &&
           other.activities == this.activities &&
-          other.sourceDocumentId == this.sourceDocumentId &&
+          other.basedOnVersionId == this.basedOnVersionId &&
           other.importStep == this.importStep);
 }
 
@@ -2521,9 +3058,10 @@ class PlanVersionsCompanion extends UpdateCompanion<PlanVersion> {
   final Value<int?> endYear;
   final Value<List<String>> targetSpecies;
   final Value<String?> preparer;
+  final Value<bool> preparedByOwner;
   final Value<String?> changeNote;
   final Value<List<Activity>> activities;
-  final Value<String?> sourceDocumentId;
+  final Value<String?> basedOnVersionId;
   final Value<int?> importStep;
   final Value<int> rowid;
   const PlanVersionsCompanion({
@@ -2542,9 +3080,10 @@ class PlanVersionsCompanion extends UpdateCompanion<PlanVersion> {
     this.endYear = const Value.absent(),
     this.targetSpecies = const Value.absent(),
     this.preparer = const Value.absent(),
+    this.preparedByOwner = const Value.absent(),
     this.changeNote = const Value.absent(),
     this.activities = const Value.absent(),
-    this.sourceDocumentId = const Value.absent(),
+    this.basedOnVersionId = const Value.absent(),
     this.importStep = const Value.absent(),
     this.rowid = const Value.absent(),
   });
@@ -2564,9 +3103,10 @@ class PlanVersionsCompanion extends UpdateCompanion<PlanVersion> {
     this.endYear = const Value.absent(),
     this.targetSpecies = const Value.absent(),
     this.preparer = const Value.absent(),
+    this.preparedByOwner = const Value.absent(),
     this.changeNote = const Value.absent(),
     this.activities = const Value.absent(),
-    this.sourceDocumentId = const Value.absent(),
+    this.basedOnVersionId = const Value.absent(),
     this.importStep = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
@@ -2593,9 +3133,10 @@ class PlanVersionsCompanion extends UpdateCompanion<PlanVersion> {
     Expression<int>? endYear,
     Expression<String>? targetSpecies,
     Expression<String>? preparer,
+    Expression<bool>? preparedByOwner,
     Expression<String>? changeNote,
     Expression<String>? activities,
-    Expression<String>? sourceDocumentId,
+    Expression<String>? basedOnVersionId,
     Expression<int>? importStep,
     Expression<int>? rowid,
   }) {
@@ -2615,9 +3156,10 @@ class PlanVersionsCompanion extends UpdateCompanion<PlanVersion> {
       if (endYear != null) 'end_year': endYear,
       if (targetSpecies != null) 'target_species': targetSpecies,
       if (preparer != null) 'preparer': preparer,
+      if (preparedByOwner != null) 'prepared_by_owner': preparedByOwner,
       if (changeNote != null) 'change_note': changeNote,
       if (activities != null) 'activities': activities,
-      if (sourceDocumentId != null) 'source_document_id': sourceDocumentId,
+      if (basedOnVersionId != null) 'based_on_version_id': basedOnVersionId,
       if (importStep != null) 'import_step': importStep,
       if (rowid != null) 'rowid': rowid,
     });
@@ -2639,9 +3181,10 @@ class PlanVersionsCompanion extends UpdateCompanion<PlanVersion> {
     Value<int?>? endYear,
     Value<List<String>>? targetSpecies,
     Value<String?>? preparer,
+    Value<bool>? preparedByOwner,
     Value<String?>? changeNote,
     Value<List<Activity>>? activities,
-    Value<String?>? sourceDocumentId,
+    Value<String?>? basedOnVersionId,
     Value<int?>? importStep,
     Value<int>? rowid,
   }) {
@@ -2661,9 +3204,10 @@ class PlanVersionsCompanion extends UpdateCompanion<PlanVersion> {
       endYear: endYear ?? this.endYear,
       targetSpecies: targetSpecies ?? this.targetSpecies,
       preparer: preparer ?? this.preparer,
+      preparedByOwner: preparedByOwner ?? this.preparedByOwner,
       changeNote: changeNote ?? this.changeNote,
       activities: activities ?? this.activities,
-      sourceDocumentId: sourceDocumentId ?? this.sourceDocumentId,
+      basedOnVersionId: basedOnVersionId ?? this.basedOnVersionId,
       importStep: importStep ?? this.importStep,
       rowid: rowid ?? this.rowid,
     );
@@ -2725,6 +3269,9 @@ class PlanVersionsCompanion extends UpdateCompanion<PlanVersion> {
     if (preparer.present) {
       map['preparer'] = Variable<String>(preparer.value);
     }
+    if (preparedByOwner.present) {
+      map['prepared_by_owner'] = Variable<bool>(preparedByOwner.value);
+    }
     if (changeNote.present) {
       map['change_note'] = Variable<String>(changeNote.value);
     }
@@ -2733,8 +3280,8 @@ class PlanVersionsCompanion extends UpdateCompanion<PlanVersion> {
         $PlanVersionsTable.$converteractivities.toSql(activities.value),
       );
     }
-    if (sourceDocumentId.present) {
-      map['source_document_id'] = Variable<String>(sourceDocumentId.value);
+    if (basedOnVersionId.present) {
+      map['based_on_version_id'] = Variable<String>(basedOnVersionId.value);
     }
     if (importStep.present) {
       map['import_step'] = Variable<int>(importStep.value);
@@ -2763,9 +3310,10 @@ class PlanVersionsCompanion extends UpdateCompanion<PlanVersion> {
           ..write('endYear: $endYear, ')
           ..write('targetSpecies: $targetSpecies, ')
           ..write('preparer: $preparer, ')
+          ..write('preparedByOwner: $preparedByOwner, ')
           ..write('changeNote: $changeNote, ')
           ..write('activities: $activities, ')
-          ..write('sourceDocumentId: $sourceDocumentId, ')
+          ..write('basedOnVersionId: $basedOnVersionId, ')
           ..write('importStep: $importStep, ')
           ..write('rowid: $rowid')
           ..write(')'))
@@ -6156,6 +6704,2146 @@ class LocalSettingsCompanion extends UpdateCompanion<LocalSetting> {
   }
 }
 
+class $PlanDocumentsTable extends PlanDocuments
+    with TableInfo<$PlanDocumentsTable, PlanDocument> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $PlanDocumentsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _createdByMeta = const VerificationMeta(
+    'createdBy',
+  );
+  @override
+  late final GeneratedColumn<String> createdBy = GeneratedColumn<String>(
+    'created_by',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> updatedAt = GeneratedColumn<DateTime>(
+    'updated_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _updatedByMeta = const VerificationMeta(
+    'updatedBy',
+  );
+  @override
+  late final GeneratedColumn<String> updatedBy = GeneratedColumn<String>(
+    'updated_by',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _deletedAtMeta = const VerificationMeta(
+    'deletedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> deletedAt = GeneratedColumn<DateTime>(
+    'deleted_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _planVersionIdMeta = const VerificationMeta(
+    'planVersionId',
+  );
+  @override
+  late final GeneratedColumn<String> planVersionId = GeneratedColumn<String>(
+    'plan_version_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES plan_versions (id)',
+    ),
+  );
+  static const VerificationMeta _documentIdMeta = const VerificationMeta(
+    'documentId',
+  );
+  @override
+  late final GeneratedColumn<String> documentId = GeneratedColumn<String>(
+    'document_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES documents (id)',
+    ),
+  );
+  static const VerificationMeta _positionMeta = const VerificationMeta(
+    'position',
+  );
+  @override
+  late final GeneratedColumn<int> position = GeneratedColumn<int>(
+    'position',
+    aliasedName,
+    false,
+    check: () => ComparableExpr(position).isBiggerOrEqualValue(1),
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    createdAt,
+    createdBy,
+    updatedAt,
+    updatedBy,
+    deletedAt,
+    planVersionId,
+    documentId,
+    position,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'plan_documents';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<PlanDocument> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    if (data.containsKey('created_by')) {
+      context.handle(
+        _createdByMeta,
+        createdBy.isAcceptableOrUnknown(data['created_by']!, _createdByMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdByMeta);
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_updatedAtMeta);
+    }
+    if (data.containsKey('updated_by')) {
+      context.handle(
+        _updatedByMeta,
+        updatedBy.isAcceptableOrUnknown(data['updated_by']!, _updatedByMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_updatedByMeta);
+    }
+    if (data.containsKey('deleted_at')) {
+      context.handle(
+        _deletedAtMeta,
+        deletedAt.isAcceptableOrUnknown(data['deleted_at']!, _deletedAtMeta),
+      );
+    }
+    if (data.containsKey('plan_version_id')) {
+      context.handle(
+        _planVersionIdMeta,
+        planVersionId.isAcceptableOrUnknown(
+          data['plan_version_id']!,
+          _planVersionIdMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_planVersionIdMeta);
+    }
+    if (data.containsKey('document_id')) {
+      context.handle(
+        _documentIdMeta,
+        documentId.isAcceptableOrUnknown(data['document_id']!, _documentIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_documentIdMeta);
+    }
+    if (data.containsKey('position')) {
+      context.handle(
+        _positionMeta,
+        position.isAcceptableOrUnknown(data['position']!, _positionMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_positionMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  PlanDocument map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return PlanDocument(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}created_at'],
+      )!,
+      createdBy: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}created_by'],
+      )!,
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}updated_at'],
+      )!,
+      updatedBy: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}updated_by'],
+      )!,
+      deletedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}deleted_at'],
+      ),
+      planVersionId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}plan_version_id'],
+      )!,
+      documentId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}document_id'],
+      )!,
+      position: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}position'],
+      )!,
+    );
+  }
+
+  @override
+  $PlanDocumentsTable createAlias(String alias) {
+    return $PlanDocumentsTable(attachedDatabase, alias);
+  }
+}
+
+class PlanDocument extends DataClass implements Insertable<PlanDocument> {
+  final String id;
+  final DateTime createdAt;
+  final String createdBy;
+  final DateTime updatedAt;
+  final String updatedBy;
+  final DateTime? deletedAt;
+  final String planVersionId;
+  final String documentId;
+
+  /// The file's place in the version's list, 1 to n. Not a page number: a
+  /// PDF in the list has many pages. Not UNIQUE, because reordering
+  /// rewrites the numbers in one transaction; the repository keeps them 1
+  /// to n.
+  final int position;
+  const PlanDocument({
+    required this.id,
+    required this.createdAt,
+    required this.createdBy,
+    required this.updatedAt,
+    required this.updatedBy,
+    this.deletedAt,
+    required this.planVersionId,
+    required this.documentId,
+    required this.position,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['created_at'] = Variable<DateTime>(createdAt);
+    map['created_by'] = Variable<String>(createdBy);
+    map['updated_at'] = Variable<DateTime>(updatedAt);
+    map['updated_by'] = Variable<String>(updatedBy);
+    if (!nullToAbsent || deletedAt != null) {
+      map['deleted_at'] = Variable<DateTime>(deletedAt);
+    }
+    map['plan_version_id'] = Variable<String>(planVersionId);
+    map['document_id'] = Variable<String>(documentId);
+    map['position'] = Variable<int>(position);
+    return map;
+  }
+
+  PlanDocumentsCompanion toCompanion(bool nullToAbsent) {
+    return PlanDocumentsCompanion(
+      id: Value(id),
+      createdAt: Value(createdAt),
+      createdBy: Value(createdBy),
+      updatedAt: Value(updatedAt),
+      updatedBy: Value(updatedBy),
+      deletedAt: deletedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(deletedAt),
+      planVersionId: Value(planVersionId),
+      documentId: Value(documentId),
+      position: Value(position),
+    );
+  }
+
+  factory PlanDocument.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return PlanDocument(
+      id: serializer.fromJson<String>(json['id']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+      createdBy: serializer.fromJson<String>(json['createdBy']),
+      updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
+      updatedBy: serializer.fromJson<String>(json['updatedBy']),
+      deletedAt: serializer.fromJson<DateTime?>(json['deletedAt']),
+      planVersionId: serializer.fromJson<String>(json['planVersionId']),
+      documentId: serializer.fromJson<String>(json['documentId']),
+      position: serializer.fromJson<int>(json['position']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+      'createdBy': serializer.toJson<String>(createdBy),
+      'updatedAt': serializer.toJson<DateTime>(updatedAt),
+      'updatedBy': serializer.toJson<String>(updatedBy),
+      'deletedAt': serializer.toJson<DateTime?>(deletedAt),
+      'planVersionId': serializer.toJson<String>(planVersionId),
+      'documentId': serializer.toJson<String>(documentId),
+      'position': serializer.toJson<int>(position),
+    };
+  }
+
+  PlanDocument copyWith({
+    String? id,
+    DateTime? createdAt,
+    String? createdBy,
+    DateTime? updatedAt,
+    String? updatedBy,
+    Value<DateTime?> deletedAt = const Value.absent(),
+    String? planVersionId,
+    String? documentId,
+    int? position,
+  }) => PlanDocument(
+    id: id ?? this.id,
+    createdAt: createdAt ?? this.createdAt,
+    createdBy: createdBy ?? this.createdBy,
+    updatedAt: updatedAt ?? this.updatedAt,
+    updatedBy: updatedBy ?? this.updatedBy,
+    deletedAt: deletedAt.present ? deletedAt.value : this.deletedAt,
+    planVersionId: planVersionId ?? this.planVersionId,
+    documentId: documentId ?? this.documentId,
+    position: position ?? this.position,
+  );
+  PlanDocument copyWithCompanion(PlanDocumentsCompanion data) {
+    return PlanDocument(
+      id: data.id.present ? data.id.value : this.id,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      createdBy: data.createdBy.present ? data.createdBy.value : this.createdBy,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+      updatedBy: data.updatedBy.present ? data.updatedBy.value : this.updatedBy,
+      deletedAt: data.deletedAt.present ? data.deletedAt.value : this.deletedAt,
+      planVersionId: data.planVersionId.present
+          ? data.planVersionId.value
+          : this.planVersionId,
+      documentId: data.documentId.present
+          ? data.documentId.value
+          : this.documentId,
+      position: data.position.present ? data.position.value : this.position,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('PlanDocument(')
+          ..write('id: $id, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('createdBy: $createdBy, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('updatedBy: $updatedBy, ')
+          ..write('deletedAt: $deletedAt, ')
+          ..write('planVersionId: $planVersionId, ')
+          ..write('documentId: $documentId, ')
+          ..write('position: $position')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    createdAt,
+    createdBy,
+    updatedAt,
+    updatedBy,
+    deletedAt,
+    planVersionId,
+    documentId,
+    position,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is PlanDocument &&
+          other.id == this.id &&
+          other.createdAt == this.createdAt &&
+          other.createdBy == this.createdBy &&
+          other.updatedAt == this.updatedAt &&
+          other.updatedBy == this.updatedBy &&
+          other.deletedAt == this.deletedAt &&
+          other.planVersionId == this.planVersionId &&
+          other.documentId == this.documentId &&
+          other.position == this.position);
+}
+
+class PlanDocumentsCompanion extends UpdateCompanion<PlanDocument> {
+  final Value<String> id;
+  final Value<DateTime> createdAt;
+  final Value<String> createdBy;
+  final Value<DateTime> updatedAt;
+  final Value<String> updatedBy;
+  final Value<DateTime?> deletedAt;
+  final Value<String> planVersionId;
+  final Value<String> documentId;
+  final Value<int> position;
+  final Value<int> rowid;
+  const PlanDocumentsCompanion({
+    this.id = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.createdBy = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.updatedBy = const Value.absent(),
+    this.deletedAt = const Value.absent(),
+    this.planVersionId = const Value.absent(),
+    this.documentId = const Value.absent(),
+    this.position = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  PlanDocumentsCompanion.insert({
+    required String id,
+    required DateTime createdAt,
+    required String createdBy,
+    required DateTime updatedAt,
+    required String updatedBy,
+    this.deletedAt = const Value.absent(),
+    required String planVersionId,
+    required String documentId,
+    required int position,
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       createdAt = Value(createdAt),
+       createdBy = Value(createdBy),
+       updatedAt = Value(updatedAt),
+       updatedBy = Value(updatedBy),
+       planVersionId = Value(planVersionId),
+       documentId = Value(documentId),
+       position = Value(position);
+  static Insertable<PlanDocument> custom({
+    Expression<String>? id,
+    Expression<DateTime>? createdAt,
+    Expression<String>? createdBy,
+    Expression<DateTime>? updatedAt,
+    Expression<String>? updatedBy,
+    Expression<DateTime>? deletedAt,
+    Expression<String>? planVersionId,
+    Expression<String>? documentId,
+    Expression<int>? position,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (createdAt != null) 'created_at': createdAt,
+      if (createdBy != null) 'created_by': createdBy,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (updatedBy != null) 'updated_by': updatedBy,
+      if (deletedAt != null) 'deleted_at': deletedAt,
+      if (planVersionId != null) 'plan_version_id': planVersionId,
+      if (documentId != null) 'document_id': documentId,
+      if (position != null) 'position': position,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  PlanDocumentsCompanion copyWith({
+    Value<String>? id,
+    Value<DateTime>? createdAt,
+    Value<String>? createdBy,
+    Value<DateTime>? updatedAt,
+    Value<String>? updatedBy,
+    Value<DateTime?>? deletedAt,
+    Value<String>? planVersionId,
+    Value<String>? documentId,
+    Value<int>? position,
+    Value<int>? rowid,
+  }) {
+    return PlanDocumentsCompanion(
+      id: id ?? this.id,
+      createdAt: createdAt ?? this.createdAt,
+      createdBy: createdBy ?? this.createdBy,
+      updatedAt: updatedAt ?? this.updatedAt,
+      updatedBy: updatedBy ?? this.updatedBy,
+      deletedAt: deletedAt ?? this.deletedAt,
+      planVersionId: planVersionId ?? this.planVersionId,
+      documentId: documentId ?? this.documentId,
+      position: position ?? this.position,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    if (createdBy.present) {
+      map['created_by'] = Variable<String>(createdBy.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<DateTime>(updatedAt.value);
+    }
+    if (updatedBy.present) {
+      map['updated_by'] = Variable<String>(updatedBy.value);
+    }
+    if (deletedAt.present) {
+      map['deleted_at'] = Variable<DateTime>(deletedAt.value);
+    }
+    if (planVersionId.present) {
+      map['plan_version_id'] = Variable<String>(planVersionId.value);
+    }
+    if (documentId.present) {
+      map['document_id'] = Variable<String>(documentId.value);
+    }
+    if (position.present) {
+      map['position'] = Variable<int>(position.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('PlanDocumentsCompanion(')
+          ..write('id: $id, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('createdBy: $createdBy, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('updatedBy: $updatedBy, ')
+          ..write('deletedAt: $deletedAt, ')
+          ..write('planVersionId: $planVersionId, ')
+          ..write('documentId: $documentId, ')
+          ..write('position: $position, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $ChangesTable extends Changes
+    with TableInfo<$ChangesTable, ChangeRecord> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $ChangesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _createdByMeta = const VerificationMeta(
+    'createdBy',
+  );
+  @override
+  late final GeneratedColumn<String> createdBy = GeneratedColumn<String>(
+    'created_by',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> updatedAt = GeneratedColumn<DateTime>(
+    'updated_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _updatedByMeta = const VerificationMeta(
+    'updatedBy',
+  );
+  @override
+  late final GeneratedColumn<String> updatedBy = GeneratedColumn<String>(
+    'updated_by',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _deletedAtMeta = const VerificationMeta(
+    'deletedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> deletedAt = GeneratedColumn<DateTime>(
+    'deleted_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _changedTableMeta = const VerificationMeta(
+    'changedTable',
+  );
+  @override
+  late final GeneratedColumn<String> changedTable = GeneratedColumn<String>(
+    'table_name',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _changedRowIdMeta = const VerificationMeta(
+    'changedRowId',
+  );
+  @override
+  late final GeneratedColumn<String> changedRowId = GeneratedColumn<String>(
+    'row_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _fieldMeta = const VerificationMeta('field');
+  @override
+  late final GeneratedColumn<String> field = GeneratedColumn<String>(
+    'field',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _oldValueMeta = const VerificationMeta(
+    'oldValue',
+  );
+  @override
+  late final GeneratedColumn<String> oldValue = GeneratedColumn<String>(
+    'old_value',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _newValueMeta = const VerificationMeta(
+    'newValue',
+  );
+  @override
+  late final GeneratedColumn<String> newValue = GeneratedColumn<String>(
+    'new_value',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    createdAt,
+    createdBy,
+    updatedAt,
+    updatedBy,
+    deletedAt,
+    changedTable,
+    changedRowId,
+    field,
+    oldValue,
+    newValue,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'changes';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<ChangeRecord> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    if (data.containsKey('created_by')) {
+      context.handle(
+        _createdByMeta,
+        createdBy.isAcceptableOrUnknown(data['created_by']!, _createdByMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdByMeta);
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_updatedAtMeta);
+    }
+    if (data.containsKey('updated_by')) {
+      context.handle(
+        _updatedByMeta,
+        updatedBy.isAcceptableOrUnknown(data['updated_by']!, _updatedByMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_updatedByMeta);
+    }
+    if (data.containsKey('deleted_at')) {
+      context.handle(
+        _deletedAtMeta,
+        deletedAt.isAcceptableOrUnknown(data['deleted_at']!, _deletedAtMeta),
+      );
+    }
+    if (data.containsKey('table_name')) {
+      context.handle(
+        _changedTableMeta,
+        changedTable.isAcceptableOrUnknown(
+          data['table_name']!,
+          _changedTableMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_changedTableMeta);
+    }
+    if (data.containsKey('row_id')) {
+      context.handle(
+        _changedRowIdMeta,
+        changedRowId.isAcceptableOrUnknown(data['row_id']!, _changedRowIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_changedRowIdMeta);
+    }
+    if (data.containsKey('field')) {
+      context.handle(
+        _fieldMeta,
+        field.isAcceptableOrUnknown(data['field']!, _fieldMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_fieldMeta);
+    }
+    if (data.containsKey('old_value')) {
+      context.handle(
+        _oldValueMeta,
+        oldValue.isAcceptableOrUnknown(data['old_value']!, _oldValueMeta),
+      );
+    }
+    if (data.containsKey('new_value')) {
+      context.handle(
+        _newValueMeta,
+        newValue.isAcceptableOrUnknown(data['new_value']!, _newValueMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  ChangeRecord map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return ChangeRecord(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}created_at'],
+      )!,
+      createdBy: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}created_by'],
+      )!,
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}updated_at'],
+      )!,
+      updatedBy: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}updated_by'],
+      )!,
+      deletedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}deleted_at'],
+      ),
+      changedTable: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}table_name'],
+      )!,
+      changedRowId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}row_id'],
+      )!,
+      field: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}field'],
+      )!,
+      oldValue: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}old_value'],
+      ),
+      newValue: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}new_value'],
+      ),
+    );
+  }
+
+  @override
+  $ChangesTable createAlias(String alias) {
+    return $ChangesTable(attachedDatabase, alias);
+  }
+}
+
+class ChangeRecord extends DataClass implements Insertable<ChangeRecord> {
+  final String id;
+  final DateTime createdAt;
+  final String createdBy;
+  final DateTime updatedAt;
+  final String updatedBy;
+  final DateTime? deletedAt;
+
+  /// The changed row's table, e.g. `log_entries`. (`tableName` is taken by
+  /// drift's `Table`.)
+  final String changedTable;
+
+  /// The changed row's id.
+  final String changedRowId;
+
+  /// The changed column, in snake_case, e.g. `amount`.
+  final String field;
+
+  /// The values as JSON text (numbers, strings, `"YYYY-MM-DD"` dates,
+  /// ISO-8601 UTC timestamps with milliseconds); SQL NULL for null.
+  final String? oldValue;
+  final String? newValue;
+  const ChangeRecord({
+    required this.id,
+    required this.createdAt,
+    required this.createdBy,
+    required this.updatedAt,
+    required this.updatedBy,
+    this.deletedAt,
+    required this.changedTable,
+    required this.changedRowId,
+    required this.field,
+    this.oldValue,
+    this.newValue,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['created_at'] = Variable<DateTime>(createdAt);
+    map['created_by'] = Variable<String>(createdBy);
+    map['updated_at'] = Variable<DateTime>(updatedAt);
+    map['updated_by'] = Variable<String>(updatedBy);
+    if (!nullToAbsent || deletedAt != null) {
+      map['deleted_at'] = Variable<DateTime>(deletedAt);
+    }
+    map['table_name'] = Variable<String>(changedTable);
+    map['row_id'] = Variable<String>(changedRowId);
+    map['field'] = Variable<String>(field);
+    if (!nullToAbsent || oldValue != null) {
+      map['old_value'] = Variable<String>(oldValue);
+    }
+    if (!nullToAbsent || newValue != null) {
+      map['new_value'] = Variable<String>(newValue);
+    }
+    return map;
+  }
+
+  ChangesCompanion toCompanion(bool nullToAbsent) {
+    return ChangesCompanion(
+      id: Value(id),
+      createdAt: Value(createdAt),
+      createdBy: Value(createdBy),
+      updatedAt: Value(updatedAt),
+      updatedBy: Value(updatedBy),
+      deletedAt: deletedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(deletedAt),
+      changedTable: Value(changedTable),
+      changedRowId: Value(changedRowId),
+      field: Value(field),
+      oldValue: oldValue == null && nullToAbsent
+          ? const Value.absent()
+          : Value(oldValue),
+      newValue: newValue == null && nullToAbsent
+          ? const Value.absent()
+          : Value(newValue),
+    );
+  }
+
+  factory ChangeRecord.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return ChangeRecord(
+      id: serializer.fromJson<String>(json['id']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+      createdBy: serializer.fromJson<String>(json['createdBy']),
+      updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
+      updatedBy: serializer.fromJson<String>(json['updatedBy']),
+      deletedAt: serializer.fromJson<DateTime?>(json['deletedAt']),
+      changedTable: serializer.fromJson<String>(json['changedTable']),
+      changedRowId: serializer.fromJson<String>(json['changedRowId']),
+      field: serializer.fromJson<String>(json['field']),
+      oldValue: serializer.fromJson<String?>(json['oldValue']),
+      newValue: serializer.fromJson<String?>(json['newValue']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+      'createdBy': serializer.toJson<String>(createdBy),
+      'updatedAt': serializer.toJson<DateTime>(updatedAt),
+      'updatedBy': serializer.toJson<String>(updatedBy),
+      'deletedAt': serializer.toJson<DateTime?>(deletedAt),
+      'changedTable': serializer.toJson<String>(changedTable),
+      'changedRowId': serializer.toJson<String>(changedRowId),
+      'field': serializer.toJson<String>(field),
+      'oldValue': serializer.toJson<String?>(oldValue),
+      'newValue': serializer.toJson<String?>(newValue),
+    };
+  }
+
+  ChangeRecord copyWith({
+    String? id,
+    DateTime? createdAt,
+    String? createdBy,
+    DateTime? updatedAt,
+    String? updatedBy,
+    Value<DateTime?> deletedAt = const Value.absent(),
+    String? changedTable,
+    String? changedRowId,
+    String? field,
+    Value<String?> oldValue = const Value.absent(),
+    Value<String?> newValue = const Value.absent(),
+  }) => ChangeRecord(
+    id: id ?? this.id,
+    createdAt: createdAt ?? this.createdAt,
+    createdBy: createdBy ?? this.createdBy,
+    updatedAt: updatedAt ?? this.updatedAt,
+    updatedBy: updatedBy ?? this.updatedBy,
+    deletedAt: deletedAt.present ? deletedAt.value : this.deletedAt,
+    changedTable: changedTable ?? this.changedTable,
+    changedRowId: changedRowId ?? this.changedRowId,
+    field: field ?? this.field,
+    oldValue: oldValue.present ? oldValue.value : this.oldValue,
+    newValue: newValue.present ? newValue.value : this.newValue,
+  );
+  ChangeRecord copyWithCompanion(ChangesCompanion data) {
+    return ChangeRecord(
+      id: data.id.present ? data.id.value : this.id,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      createdBy: data.createdBy.present ? data.createdBy.value : this.createdBy,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+      updatedBy: data.updatedBy.present ? data.updatedBy.value : this.updatedBy,
+      deletedAt: data.deletedAt.present ? data.deletedAt.value : this.deletedAt,
+      changedTable: data.changedTable.present
+          ? data.changedTable.value
+          : this.changedTable,
+      changedRowId: data.changedRowId.present
+          ? data.changedRowId.value
+          : this.changedRowId,
+      field: data.field.present ? data.field.value : this.field,
+      oldValue: data.oldValue.present ? data.oldValue.value : this.oldValue,
+      newValue: data.newValue.present ? data.newValue.value : this.newValue,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ChangeRecord(')
+          ..write('id: $id, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('createdBy: $createdBy, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('updatedBy: $updatedBy, ')
+          ..write('deletedAt: $deletedAt, ')
+          ..write('changedTable: $changedTable, ')
+          ..write('changedRowId: $changedRowId, ')
+          ..write('field: $field, ')
+          ..write('oldValue: $oldValue, ')
+          ..write('newValue: $newValue')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    createdAt,
+    createdBy,
+    updatedAt,
+    updatedBy,
+    deletedAt,
+    changedTable,
+    changedRowId,
+    field,
+    oldValue,
+    newValue,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is ChangeRecord &&
+          other.id == this.id &&
+          other.createdAt == this.createdAt &&
+          other.createdBy == this.createdBy &&
+          other.updatedAt == this.updatedAt &&
+          other.updatedBy == this.updatedBy &&
+          other.deletedAt == this.deletedAt &&
+          other.changedTable == this.changedTable &&
+          other.changedRowId == this.changedRowId &&
+          other.field == this.field &&
+          other.oldValue == this.oldValue &&
+          other.newValue == this.newValue);
+}
+
+class ChangesCompanion extends UpdateCompanion<ChangeRecord> {
+  final Value<String> id;
+  final Value<DateTime> createdAt;
+  final Value<String> createdBy;
+  final Value<DateTime> updatedAt;
+  final Value<String> updatedBy;
+  final Value<DateTime?> deletedAt;
+  final Value<String> changedTable;
+  final Value<String> changedRowId;
+  final Value<String> field;
+  final Value<String?> oldValue;
+  final Value<String?> newValue;
+  final Value<int> rowid;
+  const ChangesCompanion({
+    this.id = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.createdBy = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.updatedBy = const Value.absent(),
+    this.deletedAt = const Value.absent(),
+    this.changedTable = const Value.absent(),
+    this.changedRowId = const Value.absent(),
+    this.field = const Value.absent(),
+    this.oldValue = const Value.absent(),
+    this.newValue = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  ChangesCompanion.insert({
+    required String id,
+    required DateTime createdAt,
+    required String createdBy,
+    required DateTime updatedAt,
+    required String updatedBy,
+    this.deletedAt = const Value.absent(),
+    required String changedTable,
+    required String changedRowId,
+    required String field,
+    this.oldValue = const Value.absent(),
+    this.newValue = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       createdAt = Value(createdAt),
+       createdBy = Value(createdBy),
+       updatedAt = Value(updatedAt),
+       updatedBy = Value(updatedBy),
+       changedTable = Value(changedTable),
+       changedRowId = Value(changedRowId),
+       field = Value(field);
+  static Insertable<ChangeRecord> custom({
+    Expression<String>? id,
+    Expression<DateTime>? createdAt,
+    Expression<String>? createdBy,
+    Expression<DateTime>? updatedAt,
+    Expression<String>? updatedBy,
+    Expression<DateTime>? deletedAt,
+    Expression<String>? changedTable,
+    Expression<String>? changedRowId,
+    Expression<String>? field,
+    Expression<String>? oldValue,
+    Expression<String>? newValue,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (createdAt != null) 'created_at': createdAt,
+      if (createdBy != null) 'created_by': createdBy,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (updatedBy != null) 'updated_by': updatedBy,
+      if (deletedAt != null) 'deleted_at': deletedAt,
+      if (changedTable != null) 'table_name': changedTable,
+      if (changedRowId != null) 'row_id': changedRowId,
+      if (field != null) 'field': field,
+      if (oldValue != null) 'old_value': oldValue,
+      if (newValue != null) 'new_value': newValue,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  ChangesCompanion copyWith({
+    Value<String>? id,
+    Value<DateTime>? createdAt,
+    Value<String>? createdBy,
+    Value<DateTime>? updatedAt,
+    Value<String>? updatedBy,
+    Value<DateTime?>? deletedAt,
+    Value<String>? changedTable,
+    Value<String>? changedRowId,
+    Value<String>? field,
+    Value<String?>? oldValue,
+    Value<String?>? newValue,
+    Value<int>? rowid,
+  }) {
+    return ChangesCompanion(
+      id: id ?? this.id,
+      createdAt: createdAt ?? this.createdAt,
+      createdBy: createdBy ?? this.createdBy,
+      updatedAt: updatedAt ?? this.updatedAt,
+      updatedBy: updatedBy ?? this.updatedBy,
+      deletedAt: deletedAt ?? this.deletedAt,
+      changedTable: changedTable ?? this.changedTable,
+      changedRowId: changedRowId ?? this.changedRowId,
+      field: field ?? this.field,
+      oldValue: oldValue ?? this.oldValue,
+      newValue: newValue ?? this.newValue,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    if (createdBy.present) {
+      map['created_by'] = Variable<String>(createdBy.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<DateTime>(updatedAt.value);
+    }
+    if (updatedBy.present) {
+      map['updated_by'] = Variable<String>(updatedBy.value);
+    }
+    if (deletedAt.present) {
+      map['deleted_at'] = Variable<DateTime>(deletedAt.value);
+    }
+    if (changedTable.present) {
+      map['table_name'] = Variable<String>(changedTable.value);
+    }
+    if (changedRowId.present) {
+      map['row_id'] = Variable<String>(changedRowId.value);
+    }
+    if (field.present) {
+      map['field'] = Variable<String>(field.value);
+    }
+    if (oldValue.present) {
+      map['old_value'] = Variable<String>(oldValue.value);
+    }
+    if (newValue.present) {
+      map['new_value'] = Variable<String>(newValue.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ChangesCompanion(')
+          ..write('id: $id, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('createdBy: $createdBy, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('updatedBy: $updatedBy, ')
+          ..write('deletedAt: $deletedAt, ')
+          ..write('changedTable: $changedTable, ')
+          ..write('changedRowId: $changedRowId, ')
+          ..write('field: $field, ')
+          ..write('oldValue: $oldValue, ')
+          ..write('newValue: $newValue, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $RemindersTable extends Reminders
+    with TableInfo<$RemindersTable, Reminder> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $RemindersTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _createdByMeta = const VerificationMeta(
+    'createdBy',
+  );
+  @override
+  late final GeneratedColumn<String> createdBy = GeneratedColumn<String>(
+    'created_by',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> updatedAt = GeneratedColumn<DateTime>(
+    'updated_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _updatedByMeta = const VerificationMeta(
+    'updatedBy',
+  );
+  @override
+  late final GeneratedColumn<String> updatedBy = GeneratedColumn<String>(
+    'updated_by',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _deletedAtMeta = const VerificationMeta(
+    'deletedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> deletedAt = GeneratedColumn<DateTime>(
+    'deleted_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _propertyIdMeta = const VerificationMeta(
+    'propertyId',
+  );
+  @override
+  late final GeneratedColumn<String> propertyId = GeneratedColumn<String>(
+    'property_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES properties (id)',
+    ),
+  );
+  static const VerificationMeta _ownerIdMeta = const VerificationMeta(
+    'ownerId',
+  );
+  @override
+  late final GeneratedColumn<String> ownerId = GeneratedColumn<String>(
+    'owner_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _practiceKeyMeta = const VerificationMeta(
+    'practiceKey',
+  );
+  @override
+  late final GeneratedColumn<String> practiceKey = GeneratedColumn<String>(
+    'practice_key',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _titleMeta = const VerificationMeta('title');
+  @override
+  late final GeneratedColumn<String> title = GeneratedColumn<String>(
+    'title',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  @override
+  late final GeneratedColumnWithTypeConverter<ReminderRuleKind, String>
+  ruleKind = GeneratedColumn<String>(
+    'rule_kind',
+    aliasedName,
+    false,
+    check: () => ruleKind.isIn(const ['weekly', 'monthly']),
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  ).withConverter<ReminderRuleKind>($RemindersTable.$converterruleKind);
+  @override
+  late final GeneratedColumnWithTypeConverter<List<int>, String> weekdays =
+      GeneratedColumn<String>(
+        'weekdays',
+        aliasedName,
+        false,
+        type: DriftSqlType.string,
+        requiredDuringInsert: false,
+        defaultValue: const Constant('[]'),
+      ).withConverter<List<int>>($RemindersTable.$converterweekdays);
+  static const VerificationMeta _dayOfMonthMeta = const VerificationMeta(
+    'dayOfMonth',
+  );
+  @override
+  late final GeneratedColumn<int> dayOfMonth = GeneratedColumn<int>(
+    'day_of_month',
+    aliasedName,
+    true,
+    check: () => ComparableExpr(dayOfMonth).isBetweenValues(1, 31),
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _timeOfDayMeta = const VerificationMeta(
+    'timeOfDay',
+  );
+  @override
+  late final GeneratedColumn<int> timeOfDay = GeneratedColumn<int>(
+    'time_of_day',
+    aliasedName,
+    false,
+    check: () => ComparableExpr(timeOfDay).isBetweenValues(0, lastMinuteOfDay),
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _enabledMeta = const VerificationMeta(
+    'enabled',
+  );
+  @override
+  late final GeneratedColumn<bool> enabled = GeneratedColumn<bool>(
+    'enabled',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("enabled" IN (0, 1))',
+    ),
+    defaultValue: const Constant(true),
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    createdAt,
+    createdBy,
+    updatedAt,
+    updatedBy,
+    deletedAt,
+    propertyId,
+    ownerId,
+    practiceKey,
+    title,
+    ruleKind,
+    weekdays,
+    dayOfMonth,
+    timeOfDay,
+    enabled,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'reminders';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<Reminder> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    if (data.containsKey('created_by')) {
+      context.handle(
+        _createdByMeta,
+        createdBy.isAcceptableOrUnknown(data['created_by']!, _createdByMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdByMeta);
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_updatedAtMeta);
+    }
+    if (data.containsKey('updated_by')) {
+      context.handle(
+        _updatedByMeta,
+        updatedBy.isAcceptableOrUnknown(data['updated_by']!, _updatedByMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_updatedByMeta);
+    }
+    if (data.containsKey('deleted_at')) {
+      context.handle(
+        _deletedAtMeta,
+        deletedAt.isAcceptableOrUnknown(data['deleted_at']!, _deletedAtMeta),
+      );
+    }
+    if (data.containsKey('property_id')) {
+      context.handle(
+        _propertyIdMeta,
+        propertyId.isAcceptableOrUnknown(data['property_id']!, _propertyIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_propertyIdMeta);
+    }
+    if (data.containsKey('owner_id')) {
+      context.handle(
+        _ownerIdMeta,
+        ownerId.isAcceptableOrUnknown(data['owner_id']!, _ownerIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_ownerIdMeta);
+    }
+    if (data.containsKey('practice_key')) {
+      context.handle(
+        _practiceKeyMeta,
+        practiceKey.isAcceptableOrUnknown(
+          data['practice_key']!,
+          _practiceKeyMeta,
+        ),
+      );
+    }
+    if (data.containsKey('title')) {
+      context.handle(
+        _titleMeta,
+        title.isAcceptableOrUnknown(data['title']!, _titleMeta),
+      );
+    }
+    if (data.containsKey('day_of_month')) {
+      context.handle(
+        _dayOfMonthMeta,
+        dayOfMonth.isAcceptableOrUnknown(
+          data['day_of_month']!,
+          _dayOfMonthMeta,
+        ),
+      );
+    }
+    if (data.containsKey('time_of_day')) {
+      context.handle(
+        _timeOfDayMeta,
+        timeOfDay.isAcceptableOrUnknown(data['time_of_day']!, _timeOfDayMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_timeOfDayMeta);
+    }
+    if (data.containsKey('enabled')) {
+      context.handle(
+        _enabledMeta,
+        enabled.isAcceptableOrUnknown(data['enabled']!, _enabledMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  Reminder map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return Reminder(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}created_at'],
+      )!,
+      createdBy: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}created_by'],
+      )!,
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}updated_at'],
+      )!,
+      updatedBy: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}updated_by'],
+      )!,
+      deletedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}deleted_at'],
+      ),
+      propertyId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}property_id'],
+      )!,
+      ownerId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}owner_id'],
+      )!,
+      practiceKey: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}practice_key'],
+      ),
+      title: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}title'],
+      ),
+      ruleKind: $RemindersTable.$converterruleKind.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.string,
+          data['${effectivePrefix}rule_kind'],
+        )!,
+      ),
+      weekdays: $RemindersTable.$converterweekdays.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.string,
+          data['${effectivePrefix}weekdays'],
+        )!,
+      ),
+      dayOfMonth: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}day_of_month'],
+      ),
+      timeOfDay: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}time_of_day'],
+      )!,
+      enabled: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}enabled'],
+      )!,
+    );
+  }
+
+  @override
+  $RemindersTable createAlias(String alias) {
+    return $RemindersTable(attachedDatabase, alias);
+  }
+
+  static JsonTypeConverter2<ReminderRuleKind, String, String>
+  $converterruleKind = const EnumNameConverter<ReminderRuleKind>(
+    ReminderRuleKind.values,
+  );
+  static TypeConverter<List<int>, String> $converterweekdays =
+      const IntListConverter();
+}
+
+class Reminder extends DataClass implements Insertable<Reminder> {
+  final String id;
+  final DateTime createdAt;
+  final String createdBy;
+  final DateTime updatedAt;
+  final String updatedBy;
+  final DateTime? deletedAt;
+  final String propertyId;
+
+  /// The user who gets it.
+  final String ownerId;
+
+  /// The planned practice it is for, and/or a title of its own.
+  final String? practiceKey;
+  final String? title;
+  final ReminderRuleKind ruleKind;
+
+  /// ISO weekdays (1 = Monday … 7 = Sunday) as JSON text; weekly only.
+  final List<int> weekdays;
+
+  /// 1–31; monthly only.
+  final int? dayOfMonth;
+
+  /// Minutes after midnight, 0–1439.
+  final int timeOfDay;
+  final bool enabled;
+  const Reminder({
+    required this.id,
+    required this.createdAt,
+    required this.createdBy,
+    required this.updatedAt,
+    required this.updatedBy,
+    this.deletedAt,
+    required this.propertyId,
+    required this.ownerId,
+    this.practiceKey,
+    this.title,
+    required this.ruleKind,
+    required this.weekdays,
+    this.dayOfMonth,
+    required this.timeOfDay,
+    required this.enabled,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['created_at'] = Variable<DateTime>(createdAt);
+    map['created_by'] = Variable<String>(createdBy);
+    map['updated_at'] = Variable<DateTime>(updatedAt);
+    map['updated_by'] = Variable<String>(updatedBy);
+    if (!nullToAbsent || deletedAt != null) {
+      map['deleted_at'] = Variable<DateTime>(deletedAt);
+    }
+    map['property_id'] = Variable<String>(propertyId);
+    map['owner_id'] = Variable<String>(ownerId);
+    if (!nullToAbsent || practiceKey != null) {
+      map['practice_key'] = Variable<String>(practiceKey);
+    }
+    if (!nullToAbsent || title != null) {
+      map['title'] = Variable<String>(title);
+    }
+    {
+      map['rule_kind'] = Variable<String>(
+        $RemindersTable.$converterruleKind.toSql(ruleKind),
+      );
+    }
+    {
+      map['weekdays'] = Variable<String>(
+        $RemindersTable.$converterweekdays.toSql(weekdays),
+      );
+    }
+    if (!nullToAbsent || dayOfMonth != null) {
+      map['day_of_month'] = Variable<int>(dayOfMonth);
+    }
+    map['time_of_day'] = Variable<int>(timeOfDay);
+    map['enabled'] = Variable<bool>(enabled);
+    return map;
+  }
+
+  RemindersCompanion toCompanion(bool nullToAbsent) {
+    return RemindersCompanion(
+      id: Value(id),
+      createdAt: Value(createdAt),
+      createdBy: Value(createdBy),
+      updatedAt: Value(updatedAt),
+      updatedBy: Value(updatedBy),
+      deletedAt: deletedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(deletedAt),
+      propertyId: Value(propertyId),
+      ownerId: Value(ownerId),
+      practiceKey: practiceKey == null && nullToAbsent
+          ? const Value.absent()
+          : Value(practiceKey),
+      title: title == null && nullToAbsent
+          ? const Value.absent()
+          : Value(title),
+      ruleKind: Value(ruleKind),
+      weekdays: Value(weekdays),
+      dayOfMonth: dayOfMonth == null && nullToAbsent
+          ? const Value.absent()
+          : Value(dayOfMonth),
+      timeOfDay: Value(timeOfDay),
+      enabled: Value(enabled),
+    );
+  }
+
+  factory Reminder.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return Reminder(
+      id: serializer.fromJson<String>(json['id']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+      createdBy: serializer.fromJson<String>(json['createdBy']),
+      updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
+      updatedBy: serializer.fromJson<String>(json['updatedBy']),
+      deletedAt: serializer.fromJson<DateTime?>(json['deletedAt']),
+      propertyId: serializer.fromJson<String>(json['propertyId']),
+      ownerId: serializer.fromJson<String>(json['ownerId']),
+      practiceKey: serializer.fromJson<String?>(json['practiceKey']),
+      title: serializer.fromJson<String?>(json['title']),
+      ruleKind: $RemindersTable.$converterruleKind.fromJson(
+        serializer.fromJson<String>(json['ruleKind']),
+      ),
+      weekdays: serializer.fromJson<List<int>>(json['weekdays']),
+      dayOfMonth: serializer.fromJson<int?>(json['dayOfMonth']),
+      timeOfDay: serializer.fromJson<int>(json['timeOfDay']),
+      enabled: serializer.fromJson<bool>(json['enabled']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+      'createdBy': serializer.toJson<String>(createdBy),
+      'updatedAt': serializer.toJson<DateTime>(updatedAt),
+      'updatedBy': serializer.toJson<String>(updatedBy),
+      'deletedAt': serializer.toJson<DateTime?>(deletedAt),
+      'propertyId': serializer.toJson<String>(propertyId),
+      'ownerId': serializer.toJson<String>(ownerId),
+      'practiceKey': serializer.toJson<String?>(practiceKey),
+      'title': serializer.toJson<String?>(title),
+      'ruleKind': serializer.toJson<String>(
+        $RemindersTable.$converterruleKind.toJson(ruleKind),
+      ),
+      'weekdays': serializer.toJson<List<int>>(weekdays),
+      'dayOfMonth': serializer.toJson<int?>(dayOfMonth),
+      'timeOfDay': serializer.toJson<int>(timeOfDay),
+      'enabled': serializer.toJson<bool>(enabled),
+    };
+  }
+
+  Reminder copyWith({
+    String? id,
+    DateTime? createdAt,
+    String? createdBy,
+    DateTime? updatedAt,
+    String? updatedBy,
+    Value<DateTime?> deletedAt = const Value.absent(),
+    String? propertyId,
+    String? ownerId,
+    Value<String?> practiceKey = const Value.absent(),
+    Value<String?> title = const Value.absent(),
+    ReminderRuleKind? ruleKind,
+    List<int>? weekdays,
+    Value<int?> dayOfMonth = const Value.absent(),
+    int? timeOfDay,
+    bool? enabled,
+  }) => Reminder(
+    id: id ?? this.id,
+    createdAt: createdAt ?? this.createdAt,
+    createdBy: createdBy ?? this.createdBy,
+    updatedAt: updatedAt ?? this.updatedAt,
+    updatedBy: updatedBy ?? this.updatedBy,
+    deletedAt: deletedAt.present ? deletedAt.value : this.deletedAt,
+    propertyId: propertyId ?? this.propertyId,
+    ownerId: ownerId ?? this.ownerId,
+    practiceKey: practiceKey.present ? practiceKey.value : this.practiceKey,
+    title: title.present ? title.value : this.title,
+    ruleKind: ruleKind ?? this.ruleKind,
+    weekdays: weekdays ?? this.weekdays,
+    dayOfMonth: dayOfMonth.present ? dayOfMonth.value : this.dayOfMonth,
+    timeOfDay: timeOfDay ?? this.timeOfDay,
+    enabled: enabled ?? this.enabled,
+  );
+  Reminder copyWithCompanion(RemindersCompanion data) {
+    return Reminder(
+      id: data.id.present ? data.id.value : this.id,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      createdBy: data.createdBy.present ? data.createdBy.value : this.createdBy,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+      updatedBy: data.updatedBy.present ? data.updatedBy.value : this.updatedBy,
+      deletedAt: data.deletedAt.present ? data.deletedAt.value : this.deletedAt,
+      propertyId: data.propertyId.present
+          ? data.propertyId.value
+          : this.propertyId,
+      ownerId: data.ownerId.present ? data.ownerId.value : this.ownerId,
+      practiceKey: data.practiceKey.present
+          ? data.practiceKey.value
+          : this.practiceKey,
+      title: data.title.present ? data.title.value : this.title,
+      ruleKind: data.ruleKind.present ? data.ruleKind.value : this.ruleKind,
+      weekdays: data.weekdays.present ? data.weekdays.value : this.weekdays,
+      dayOfMonth: data.dayOfMonth.present
+          ? data.dayOfMonth.value
+          : this.dayOfMonth,
+      timeOfDay: data.timeOfDay.present ? data.timeOfDay.value : this.timeOfDay,
+      enabled: data.enabled.present ? data.enabled.value : this.enabled,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('Reminder(')
+          ..write('id: $id, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('createdBy: $createdBy, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('updatedBy: $updatedBy, ')
+          ..write('deletedAt: $deletedAt, ')
+          ..write('propertyId: $propertyId, ')
+          ..write('ownerId: $ownerId, ')
+          ..write('practiceKey: $practiceKey, ')
+          ..write('title: $title, ')
+          ..write('ruleKind: $ruleKind, ')
+          ..write('weekdays: $weekdays, ')
+          ..write('dayOfMonth: $dayOfMonth, ')
+          ..write('timeOfDay: $timeOfDay, ')
+          ..write('enabled: $enabled')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    createdAt,
+    createdBy,
+    updatedAt,
+    updatedBy,
+    deletedAt,
+    propertyId,
+    ownerId,
+    practiceKey,
+    title,
+    ruleKind,
+    weekdays,
+    dayOfMonth,
+    timeOfDay,
+    enabled,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is Reminder &&
+          other.id == this.id &&
+          other.createdAt == this.createdAt &&
+          other.createdBy == this.createdBy &&
+          other.updatedAt == this.updatedAt &&
+          other.updatedBy == this.updatedBy &&
+          other.deletedAt == this.deletedAt &&
+          other.propertyId == this.propertyId &&
+          other.ownerId == this.ownerId &&
+          other.practiceKey == this.practiceKey &&
+          other.title == this.title &&
+          other.ruleKind == this.ruleKind &&
+          other.weekdays == this.weekdays &&
+          other.dayOfMonth == this.dayOfMonth &&
+          other.timeOfDay == this.timeOfDay &&
+          other.enabled == this.enabled);
+}
+
+class RemindersCompanion extends UpdateCompanion<Reminder> {
+  final Value<String> id;
+  final Value<DateTime> createdAt;
+  final Value<String> createdBy;
+  final Value<DateTime> updatedAt;
+  final Value<String> updatedBy;
+  final Value<DateTime?> deletedAt;
+  final Value<String> propertyId;
+  final Value<String> ownerId;
+  final Value<String?> practiceKey;
+  final Value<String?> title;
+  final Value<ReminderRuleKind> ruleKind;
+  final Value<List<int>> weekdays;
+  final Value<int?> dayOfMonth;
+  final Value<int> timeOfDay;
+  final Value<bool> enabled;
+  final Value<int> rowid;
+  const RemindersCompanion({
+    this.id = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.createdBy = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.updatedBy = const Value.absent(),
+    this.deletedAt = const Value.absent(),
+    this.propertyId = const Value.absent(),
+    this.ownerId = const Value.absent(),
+    this.practiceKey = const Value.absent(),
+    this.title = const Value.absent(),
+    this.ruleKind = const Value.absent(),
+    this.weekdays = const Value.absent(),
+    this.dayOfMonth = const Value.absent(),
+    this.timeOfDay = const Value.absent(),
+    this.enabled = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  RemindersCompanion.insert({
+    required String id,
+    required DateTime createdAt,
+    required String createdBy,
+    required DateTime updatedAt,
+    required String updatedBy,
+    this.deletedAt = const Value.absent(),
+    required String propertyId,
+    required String ownerId,
+    this.practiceKey = const Value.absent(),
+    this.title = const Value.absent(),
+    required ReminderRuleKind ruleKind,
+    this.weekdays = const Value.absent(),
+    this.dayOfMonth = const Value.absent(),
+    required int timeOfDay,
+    this.enabled = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       createdAt = Value(createdAt),
+       createdBy = Value(createdBy),
+       updatedAt = Value(updatedAt),
+       updatedBy = Value(updatedBy),
+       propertyId = Value(propertyId),
+       ownerId = Value(ownerId),
+       ruleKind = Value(ruleKind),
+       timeOfDay = Value(timeOfDay);
+  static Insertable<Reminder> custom({
+    Expression<String>? id,
+    Expression<DateTime>? createdAt,
+    Expression<String>? createdBy,
+    Expression<DateTime>? updatedAt,
+    Expression<String>? updatedBy,
+    Expression<DateTime>? deletedAt,
+    Expression<String>? propertyId,
+    Expression<String>? ownerId,
+    Expression<String>? practiceKey,
+    Expression<String>? title,
+    Expression<String>? ruleKind,
+    Expression<String>? weekdays,
+    Expression<int>? dayOfMonth,
+    Expression<int>? timeOfDay,
+    Expression<bool>? enabled,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (createdAt != null) 'created_at': createdAt,
+      if (createdBy != null) 'created_by': createdBy,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (updatedBy != null) 'updated_by': updatedBy,
+      if (deletedAt != null) 'deleted_at': deletedAt,
+      if (propertyId != null) 'property_id': propertyId,
+      if (ownerId != null) 'owner_id': ownerId,
+      if (practiceKey != null) 'practice_key': practiceKey,
+      if (title != null) 'title': title,
+      if (ruleKind != null) 'rule_kind': ruleKind,
+      if (weekdays != null) 'weekdays': weekdays,
+      if (dayOfMonth != null) 'day_of_month': dayOfMonth,
+      if (timeOfDay != null) 'time_of_day': timeOfDay,
+      if (enabled != null) 'enabled': enabled,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  RemindersCompanion copyWith({
+    Value<String>? id,
+    Value<DateTime>? createdAt,
+    Value<String>? createdBy,
+    Value<DateTime>? updatedAt,
+    Value<String>? updatedBy,
+    Value<DateTime?>? deletedAt,
+    Value<String>? propertyId,
+    Value<String>? ownerId,
+    Value<String?>? practiceKey,
+    Value<String?>? title,
+    Value<ReminderRuleKind>? ruleKind,
+    Value<List<int>>? weekdays,
+    Value<int?>? dayOfMonth,
+    Value<int>? timeOfDay,
+    Value<bool>? enabled,
+    Value<int>? rowid,
+  }) {
+    return RemindersCompanion(
+      id: id ?? this.id,
+      createdAt: createdAt ?? this.createdAt,
+      createdBy: createdBy ?? this.createdBy,
+      updatedAt: updatedAt ?? this.updatedAt,
+      updatedBy: updatedBy ?? this.updatedBy,
+      deletedAt: deletedAt ?? this.deletedAt,
+      propertyId: propertyId ?? this.propertyId,
+      ownerId: ownerId ?? this.ownerId,
+      practiceKey: practiceKey ?? this.practiceKey,
+      title: title ?? this.title,
+      ruleKind: ruleKind ?? this.ruleKind,
+      weekdays: weekdays ?? this.weekdays,
+      dayOfMonth: dayOfMonth ?? this.dayOfMonth,
+      timeOfDay: timeOfDay ?? this.timeOfDay,
+      enabled: enabled ?? this.enabled,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    if (createdBy.present) {
+      map['created_by'] = Variable<String>(createdBy.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<DateTime>(updatedAt.value);
+    }
+    if (updatedBy.present) {
+      map['updated_by'] = Variable<String>(updatedBy.value);
+    }
+    if (deletedAt.present) {
+      map['deleted_at'] = Variable<DateTime>(deletedAt.value);
+    }
+    if (propertyId.present) {
+      map['property_id'] = Variable<String>(propertyId.value);
+    }
+    if (ownerId.present) {
+      map['owner_id'] = Variable<String>(ownerId.value);
+    }
+    if (practiceKey.present) {
+      map['practice_key'] = Variable<String>(practiceKey.value);
+    }
+    if (title.present) {
+      map['title'] = Variable<String>(title.value);
+    }
+    if (ruleKind.present) {
+      map['rule_kind'] = Variable<String>(
+        $RemindersTable.$converterruleKind.toSql(ruleKind.value),
+      );
+    }
+    if (weekdays.present) {
+      map['weekdays'] = Variable<String>(
+        $RemindersTable.$converterweekdays.toSql(weekdays.value),
+      );
+    }
+    if (dayOfMonth.present) {
+      map['day_of_month'] = Variable<int>(dayOfMonth.value);
+    }
+    if (timeOfDay.present) {
+      map['time_of_day'] = Variable<int>(timeOfDay.value);
+    }
+    if (enabled.present) {
+      map['enabled'] = Variable<bool>(enabled.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('RemindersCompanion(')
+          ..write('id: $id, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('createdBy: $createdBy, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('updatedBy: $updatedBy, ')
+          ..write('deletedAt: $deletedAt, ')
+          ..write('propertyId: $propertyId, ')
+          ..write('ownerId: $ownerId, ')
+          ..write('practiceKey: $practiceKey, ')
+          ..write('title: $title, ')
+          ..write('ruleKind: $ruleKind, ')
+          ..write('weekdays: $weekdays, ')
+          ..write('dayOfMonth: $dayOfMonth, ')
+          ..write('timeOfDay: $timeOfDay, ')
+          ..write('enabled: $enabled, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   late final $PropertiesTable properties = $PropertiesTable(this);
@@ -6168,9 +8856,20 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $PracticeCompletionsTable practiceCompletions =
       $PracticeCompletionsTable(this);
   late final $LocalSettingsTable localSettings = $LocalSettingsTable(this);
+  late final $PlanDocumentsTable planDocuments = $PlanDocumentsTable(this);
+  late final $ChangesTable changes = $ChangesTable(this);
+  late final $RemindersTable reminders = $RemindersTable(this);
   late final Index logEntriesPropertyStart = Index(
     'log_entries_property_start',
     'CREATE INDEX log_entries_property_start ON log_entries (property_id, start_date)',
+  );
+  late final Index planDocumentsVersionPosition = Index(
+    'plan_documents_version_position',
+    'CREATE INDEX plan_documents_version_position ON plan_documents (plan_version_id, position)',
+  );
+  late final Index changesTableRow = Index(
+    'changes_table_row',
+    'CREATE INDEX changes_table_row ON changes (table_name, row_id)',
   );
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
@@ -6184,7 +8883,12 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     logEntries,
     practiceCompletions,
     localSettings,
+    planDocuments,
+    changes,
+    reminders,
     logEntriesPropertyStart,
+    planDocumentsVersionPosition,
+    changesTableRow,
   ];
   @override
   DriftDatabaseOptions get options =>

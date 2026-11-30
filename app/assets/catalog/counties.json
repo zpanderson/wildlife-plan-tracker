@@ -1,0 +1,3060 @@
+{
+  "format": 1,
+  "version": 1,
+  "updated": "2026-11-29",
+  "source": {
+    "name": "Texas Comptroller of Public Accounts, appraisal district directory",
+    "url": "https://comptroller.texas.gov/taxes/property-tax/county-directory/",
+    "retrievedOn": "2026-11-29"
+  },
+  "counties": [
+    {
+      "fips": "48001",
+      "name": "Anderson",
+      "appraisalDistrict": {
+        "name": "Anderson Appraisal District",
+        "website": "http://www.andersoncad.net",
+        "phone": "(903) 723-2949",
+        "address": "P.O. Box 279, Palestine, TX 75802-0279"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/anderson.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48003",
+      "name": "Andrews",
+      "appraisalDistrict": {
+        "name": "Andrews Appraisal District",
+        "website": "http://www.andrewscad.org/",
+        "phone": "(432) 523-9111",
+        "address": "600 N. Main St., Andrews, TX 79714-5207"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/andrews.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48005",
+      "name": "Angelina",
+      "appraisalDistrict": {
+        "name": "Angelina Appraisal District",
+        "website": "http://www.angelinacad.org/",
+        "phone": "(936) 634-8456",
+        "address": "P.O. Box 2357, Lufkin, TX 75902-2357"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/angelina.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48007",
+      "name": "Aransas",
+      "appraisalDistrict": {
+        "name": "Aransas Appraisal District",
+        "website": "http://www.aransascad.org/",
+        "phone": "(361) 729-9733",
+        "address": "11 Hwy 35 N, Rockport, TX 78382-4140"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/aransas.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48009",
+      "name": "Archer",
+      "appraisalDistrict": {
+        "name": "Archer Appraisal District",
+        "website": "http://www.archercad.org/",
+        "phone": "(940) 574-2172",
+        "address": "P.O. Box 1141, Archer City, TX 76351-1141"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/archer.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48011",
+      "name": "Armstrong",
+      "appraisalDistrict": {
+        "name": "Armstrong Appraisal District",
+        "website": "http://armstrongcad.org",
+        "phone": "(806) 331-9479",
+        "address": "P.O. Box 149, Claude, TX 79019-0149"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/armstrong.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48013",
+      "name": "Atascosa",
+      "appraisalDistrict": {
+        "name": "Atascosa Appraisal District",
+        "website": "http://www.atascosacad.com/",
+        "phone": "(830) 569-8326",
+        "address": "P.O. Box 600, Pleasanton, TX 78064"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/atascosa.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48015",
+      "name": "Austin",
+      "appraisalDistrict": {
+        "name": "Austin Appraisal District",
+        "website": "http://www.austincad.org/",
+        "phone": "(979) 865-9124",
+        "address": "906 E. Amelia St., Bellville, TX 77418-2843"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/austin.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48017",
+      "name": "Bailey",
+      "appraisalDistrict": {
+        "name": "Bailey Appraisal District",
+        "website": "http://www.bailey-cad.org",
+        "phone": "(806) 272-5501",
+        "address": "302 Main St., Muleshoe, TX 79347-3852"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/bailey.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48019",
+      "name": "Bandera",
+      "appraisalDistrict": {
+        "name": "Bandera Appraisal District",
+        "website": "http://www.bancad.org/",
+        "phone": "(830) 796-3039",
+        "address": "P.O. Box 1119, Bandera, TX 78003-1119"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/bandera.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48021",
+      "name": "Bastrop",
+      "appraisalDistrict": {
+        "name": "Bastrop Appraisal District",
+        "website": "http://www.bastropcad.org/",
+        "phone": "(512) 303-1930",
+        "address": "P.O. Box 578, Bastrop, TX 78602-0578"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/bastrop.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48023",
+      "name": "Baylor",
+      "appraisalDistrict": {
+        "name": "Baylor Appraisal District",
+        "website": "http://www.baylorcad.org",
+        "phone": "(940) 888-5636",
+        "address": "211 N. Washington St., Seymour, TX 76380-2123"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/baylor.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48025",
+      "name": "Bee",
+      "appraisalDistrict": {
+        "name": "Bee Appraisal District",
+        "website": "http://www.beecad.org/",
+        "phone": "(361) 358-0193",
+        "address": "401 N. Washington St., Beeville, TX 78102-3911"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/bee.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48027",
+      "name": "Bell",
+      "appraisalDistrict": {
+        "name": "Bell Appraisal District",
+        "website": "http://www.bellcad.org/",
+        "phone": "(254) 939-5841",
+        "address": "P.O. Box 390, Belton, TX 76513-0390"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/bell.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48029",
+      "name": "Bexar",
+      "appraisalDistrict": {
+        "name": "Bexar Appraisal District",
+        "website": "http://www.bcad.org/",
+        "phone": "(210) 242-2432",
+        "address": "P.O. Box 830248, San Antonio, TX 78283-0248"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/bexar.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48031",
+      "name": "Blanco",
+      "appraisalDistrict": {
+        "name": "Blanco Appraisal District",
+        "website": "http://www.blancocad.com/",
+        "phone": "(830) 868-4013",
+        "address": "P.O. Box 338, Johnson City, TX 78636-0338"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/blanco.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48033",
+      "name": "Borden",
+      "appraisalDistrict": {
+        "name": "Borden Appraisal District",
+        "website": "https://bordencad.org/",
+        "phone": "(806) 756-4484",
+        "address": "P.O. Box 298, Gail, TX 79738-0298"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/borden.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48035",
+      "name": "Bosque",
+      "appraisalDistrict": {
+        "name": "Bosque Appraisal District",
+        "website": "http://www.bosquecad.com/",
+        "phone": "(254) 435-2304",
+        "address": "P.O. Box 393, Meridian, TX 76665-0393"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/bosque.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48037",
+      "name": "Bowie",
+      "appraisalDistrict": {
+        "name": "Bowie Appraisal District",
+        "website": "http://www.bowieappraisal.com/",
+        "phone": "(903) 793-8936",
+        "address": "P.O. Box 6527, Texarkana, TX 75505-6527"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/bowie.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48039",
+      "name": "Brazoria",
+      "appraisalDistrict": {
+        "name": "Brazoria Appraisal District",
+        "website": "http://www.brazoriacad.org/",
+        "phone": "(979) 849-7792",
+        "address": "500 N. Chenango St., Angleton, TX 77515-4650"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/brazoria.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48041",
+      "name": "Brazos",
+      "appraisalDistrict": {
+        "name": "Brazos Appraisal District",
+        "website": "https://brazoscad.org/",
+        "phone": "(979) 774-4100",
+        "address": "4051 Pendleton Dr., Bryan, TX 77802"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/brazos.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48043",
+      "name": "Brewster",
+      "appraisalDistrict": {
+        "name": "Brewster Appraisal District",
+        "website": "http://www.brewstercotad.org/",
+        "phone": "(432) 837-2558",
+        "address": "1604 W. Hwy. 90, Alpine, TX 79830-4315"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/brewster.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48045",
+      "name": "Briscoe",
+      "appraisalDistrict": {
+        "name": "Briscoe Appraisal District",
+        "website": "http://www.briscoecad.org",
+        "phone": "(806) 823-2161",
+        "address": "P.O. Box 728, Silverton, TX 79257-0728"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/briscoe.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48047",
+      "name": "Brooks",
+      "appraisalDistrict": {
+        "name": "Brooks Appraisal District",
+        "website": "http://www.brookscad.org",
+        "phone": "(361) 325-8120",
+        "address": "P.O. Drawer A, Falfurrias, TX 78355-5500"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/brooks.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48049",
+      "name": "Brown",
+      "appraisalDistrict": {
+        "name": "Brown Appraisal District",
+        "website": "http://www.brown-cad.org/",
+        "phone": "(325) 643-5676",
+        "address": "3804 Hwy. 377 S, Brownwood, TX 76801-5120"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/brown.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48051",
+      "name": "Burleson",
+      "appraisalDistrict": {
+        "name": "Burleson Appraisal District",
+        "website": "http://www.burlesonappraisal.com/",
+        "phone": "(979) 567-2318",
+        "address": "P.O. Box 1000, Caldwell, TX 77836-1000"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/burleson.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48053",
+      "name": "Burnet",
+      "appraisalDistrict": {
+        "name": "Burnet Appraisal District",
+        "website": "http://www.burnet-cad.org/",
+        "phone": "(512) 756-8291",
+        "address": "P.O. Box 908, Burnet, TX 78611-0908"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/burnet.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48055",
+      "name": "Caldwell",
+      "appraisalDistrict": {
+        "name": "Caldwell Appraisal District",
+        "website": "http://www.caldwellcad.org/",
+        "phone": "(512) 398-5550",
+        "address": "P.O. Box 900, Lockhart, TX 78644-0900"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/caldwell.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48057",
+      "name": "Calhoun",
+      "appraisalDistrict": {
+        "name": "Calhoun Appraisal District",
+        "website": "http://www.calhouncad.org/",
+        "phone": "(361) 552-8808",
+        "address": "P.O. Box 49, Port Lavaca, TX 77979-0049"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/calhoun.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48059",
+      "name": "Callahan",
+      "appraisalDistrict": {
+        "name": "Callahan Appraisal District",
+        "website": "http://www.callahancad.org/",
+        "phone": "(325) 854-2528",
+        "address": "302 Chestnut St., Baird, TX 79504"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/callahan.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48061",
+      "name": "Cameron",
+      "appraisalDistrict": {
+        "name": "Cameron Appraisal District",
+        "website": "http://www.cameroncad.org/",
+        "phone": "(956) 399-9322",
+        "address": "P.O. Box 1010, San Benito, TX 78586-1010"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/cameron.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48063",
+      "name": "Camp",
+      "appraisalDistrict": {
+        "name": "Camp Appraisal District",
+        "website": "http://www.campcad.org/",
+        "phone": "(903) 856-6538",
+        "address": "143 Quitman St., Pittsburg, TX 75686-1361"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/camp.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48065",
+      "name": "Carson",
+      "appraisalDistrict": {
+        "name": "Carson Appraisal District",
+        "website": "https://www.carsoncad.org/",
+        "phone": "(806) 537-3569",
+        "address": "P.O. Box 970, Panhandle, TX 79068-0970"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/carson.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48067",
+      "name": "Cass",
+      "appraisalDistrict": {
+        "name": "Cass Appraisal District",
+        "website": "http://www.casscad.org/",
+        "phone": "(903) 756-7545",
+        "address": "502 N. Main St., Linden, TX 75563-5218"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/cass.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48069",
+      "name": "Castro",
+      "appraisalDistrict": {
+        "name": "Castro Appraisal District",
+        "website": "https://castrocad.org/",
+        "phone": "(806) 647-5131",
+        "address": "204 S.E. 3rd St. (Rear), Dimmitt, TX 79027-2612"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/castro.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48071",
+      "name": "Chambers",
+      "appraisalDistrict": {
+        "name": "Chambers Appraisal District",
+        "website": "http://www.chamberscad.org/",
+        "phone": "(409) 267-3795",
+        "address": "P.O. Box 1520, Anahuac, TX 77514-1520"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/chambers.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48073",
+      "name": "Cherokee",
+      "appraisalDistrict": {
+        "name": "Cherokee Appraisal District",
+        "website": "http://www.cherokeecad.com/",
+        "phone": "(903) 683-2296",
+        "address": "P.O. Box 494, Rusk, TX 75785-0494"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/cherokee.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48075",
+      "name": "Childress",
+      "appraisalDistrict": {
+        "name": "Childress Appraisal District",
+        "website": "http://www.childresscad.org",
+        "phone": "(940) 937-6062",
+        "address": "1710 Avenue F N.W., Childress, TX 79201-3756"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/childress.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48077",
+      "name": "Clay",
+      "appraisalDistrict": {
+        "name": "Clay Appraisal District",
+        "website": "http://www.claycad.org/",
+        "phone": "(940) 538-4311",
+        "address": "P.O. Box 108, Henrietta, TX 76365-0108"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/clay.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48079",
+      "name": "Cochran",
+      "appraisalDistrict": {
+        "name": "Cochran Appraisal District",
+        "website": "http://www.cochrancad.com",
+        "phone": "(806) 266-5584",
+        "address": "109 S.E. First St., Morton, TX 79346-3101"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/cochran.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48081",
+      "name": "Coke",
+      "appraisalDistrict": {
+        "name": "Coke Appraisal District",
+        "website": "https://cokecad.org/",
+        "phone": "(325) 453-4528",
+        "address": "P.O. Box 2, Robert Lee, TX 76945-0002"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/coke.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48083",
+      "name": "Coleman",
+      "appraisalDistrict": {
+        "name": "Coleman Appraisal District",
+        "website": "http://www.colemancad.net",
+        "phone": "(325) 625-4155",
+        "address": "P.O. Box 914, Coleman, TX 76834-0914"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/coleman.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48085",
+      "name": "Collin",
+      "appraisalDistrict": {
+        "name": "Collin Appraisal District",
+        "website": "http://www.collincad.org/",
+        "phone": "(469) 742-9200",
+        "address": "250 Eldorado Pkwy., McKinney, TX 75069-8023"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/collin.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48087",
+      "name": "Collingsworth",
+      "appraisalDistrict": {
+        "name": "Collingsworth Appraisal District",
+        "website": "http://www.collingsworthcad.org",
+        "phone": "(806) 447-5172",
+        "address": "800 West Ave., Box 9, Wellington, TX 79095-3037"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/collingsworth.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48089",
+      "name": "Colorado",
+      "appraisalDistrict": {
+        "name": "Colorado Appraisal District",
+        "website": "http://www.coloradocad.org/",
+        "phone": "(979) 732-8222",
+        "address": "P.O. Box 10, Columbus, TX 78934-0010"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/colorado.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48091",
+      "name": "Comal",
+      "appraisalDistrict": {
+        "name": "Comal Appraisal District",
+        "website": "http://www.comalad.org/",
+        "phone": "(830) 625-8597",
+        "address": "900 S. Seguin Ave., New Braunfels, TX 78130-7838"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/comal.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48093",
+      "name": "Comanche",
+      "appraisalDistrict": {
+        "name": "Comanche Appraisal District",
+        "website": "http://www.comanchecad.org",
+        "phone": "(325) 356-5253",
+        "address": "8 Huett Cir., Comanche, TX 76442-2049"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/comanche.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48095",
+      "name": "Concho",
+      "appraisalDistrict": {
+        "name": "Concho Appraisal District",
+        "website": "http://www.conchocad.org",
+        "phone": "(325) 732-4389",
+        "address": "P.O. Box 68, Paint Rock, TX 76866-0068"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/concho.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48097",
+      "name": "Cooke",
+      "appraisalDistrict": {
+        "name": "Cooke Appraisal District",
+        "website": "http://www.cookecad.org/",
+        "phone": "(940) 665-7651",
+        "address": "201 N. Dixon St., Gainesville, TX 76240-3974"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/cooke.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48099",
+      "name": "Coryell",
+      "appraisalDistrict": {
+        "name": "Coryell Appraisal District",
+        "website": "http://www.coryellcad.org/",
+        "phone": "(254) 865-6593",
+        "address": "705 E. Main St., Gatesville, TX 76528"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/coryell.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48101",
+      "name": "Cottle",
+      "appraisalDistrict": {
+        "name": "Cottle Appraisal District",
+        "website": "http://www.cottlecad.org/",
+        "phone": "(806) 492-3345",
+        "address": "P.O. Box 459, Paducah, TX 79248-0459"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/cottle.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48103",
+      "name": "Crane",
+      "appraisalDistrict": {
+        "name": "Crane Appraisal District",
+        "website": "http://www.cranecad.org",
+        "phone": "(432) 558-1021",
+        "address": "511 W. 8th St., Crane, TX 79731-3036"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/crane.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48105",
+      "name": "Crockett",
+      "appraisalDistrict": {
+        "name": "Crockett Appraisal District",
+        "website": "http://www.crockettcad.org",
+        "phone": "(325) 392-8258",
+        "address": "P.O. Box 1569, Ozona, TX 76943"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/crockett.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48107",
+      "name": "Crosby",
+      "appraisalDistrict": {
+        "name": "Crosby Appraisal District",
+        "website": "http://www.crosbycentral.org",
+        "phone": "(806) 675-2356",
+        "address": "P.O. Box 505, Crosbyton, TX 79322-0505"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/crosby.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48109",
+      "name": "Culberson",
+      "appraisalDistrict": {
+        "name": "Culberson Appraisal District",
+        "website": "http://www.culbersoncad.org",
+        "phone": "(432) 283-2977",
+        "address": "P.O. Box 550, Van Horn, TX 79855-0550"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/culberson.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48111",
+      "name": "Dallam",
+      "appraisalDistrict": {
+        "name": "Dallam Appraisal District",
+        "website": "http://www.dallamcad.org/",
+        "phone": "(806) 249-6767",
+        "address": "P.O. Box 579, Dalhart, TX 79022-0579"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/dallam.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48113",
+      "name": "Dallas",
+      "appraisalDistrict": {
+        "name": "Dallas Appraisal District",
+        "website": "http://www.dallascad.org/",
+        "phone": "(214) 631-0910",
+        "address": "2949 N Stemmons Fwy, Dallas, TX 75247-6102"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/dallas.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48115",
+      "name": "Dawson",
+      "appraisalDistrict": {
+        "name": "Dawson Appraisal District",
+        "website": "http://www.dawsoncad.org/",
+        "phone": "(806) 872-7060",
+        "address": "P.O. Box 797, Lamesa, TX 79331-0797"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/dawson.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48117",
+      "name": "Deaf Smith",
+      "appraisalDistrict": {
+        "name": "Deaf Smith Appraisal District",
+        "website": "http://www.deafsmithcad.org/",
+        "phone": "(806) 364-0625",
+        "address": "P.O. Box 2298, Hereford, TX 79045-2298"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/deafsmith.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48119",
+      "name": "Delta",
+      "appraisalDistrict": {
+        "name": "Delta Appraisal District",
+        "website": "http://www.delta-cad.org/",
+        "phone": "(903) 395-4118",
+        "address": "P.O. Box 47, Cooper, TX 75432-0047"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/delta.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48121",
+      "name": "Denton",
+      "appraisalDistrict": {
+        "name": "Denton Appraisal District",
+        "website": "http://www.dentoncad.com/",
+        "phone": "(940) 349-3800",
+        "address": "3911 Morse St., Denton, TX 76208-6331"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/denton.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48123",
+      "name": "DeWitt",
+      "appraisalDistrict": {
+        "name": "DeWitt Appraisal District",
+        "website": "http://www.dewittcad.org/",
+        "phone": "(361) 275-5753",
+        "address": "103 E. Bailey St., Cuero, TX 77954-2400"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/dewitt.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48125",
+      "name": "Dickens",
+      "appraisalDistrict": {
+        "name": "Dickens Appraisal District",
+        "website": "http://www.dickenscad.org/",
+        "phone": "(806) 623-5258",
+        "address": "P.O. Box 180, Dickens, TX 79229-0180"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/dickens.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48127",
+      "name": "Dimmit",
+      "appraisalDistrict": {
+        "name": "Dimmit Appraisal District",
+        "website": "http://www.dimmit-cad.org/",
+        "phone": "(830) 876-3420",
+        "address": "203 W Houston St., Carrizo Springs, TX 78834"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/dimmitt.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48129",
+      "name": "Donley",
+      "appraisalDistrict": {
+        "name": "Donley Appraisal District",
+        "website": "http://www.donleycad.org/",
+        "phone": "(806) 874-2744",
+        "address": "P.O. Box 1220, Clarendon, TX 79226-1220"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/donley.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48131",
+      "name": "Duval",
+      "appraisalDistrict": {
+        "name": "Duval Appraisal District",
+        "website": "http://www.duvalcad.org",
+        "phone": "(361) 279-3305",
+        "address": "P.O. Box 809, San Diego, TX 78384-0809"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/duval.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48133",
+      "name": "Eastland",
+      "appraisalDistrict": {
+        "name": "Eastland Appraisal District",
+        "website": "http://www.eastlandcad.org",
+        "phone": "(254) 629-8597",
+        "address": "211 Inspiration Blvd., Eastland, TX 76448-5514"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/eastland.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48135",
+      "name": "Ector",
+      "appraisalDistrict": {
+        "name": "Ector Appraisal District",
+        "website": "http://www.ectorcad.org/",
+        "phone": "(432) 332-6834",
+        "address": "1301 E. 8th St., Odessa, TX 79761-4703"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/ector.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48137",
+      "name": "Edwards",
+      "appraisalDistrict": {
+        "name": "Edwards Appraisal District",
+        "website": "http://www.edwardscad.org",
+        "phone": "(830) 683-4189",
+        "address": "P.O. Box 858, Rocksprings, TX 78880-0858"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/edwards.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48139",
+      "name": "Ellis",
+      "appraisalDistrict": {
+        "name": "Ellis Appraisal District",
+        "website": "http://www.elliscad.org/",
+        "phone": "(972) 937-3552",
+        "address": "P.O. Box 878, Waxahachie, TX 75168-0878"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/ellis.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48141",
+      "name": "El Paso",
+      "appraisalDistrict": {
+        "name": "El Paso Appraisal District",
+        "website": "http://www.epcad.org/",
+        "phone": "(915) 780-2131",
+        "address": "5801 Trowbridge Dr., El Paso, TX 79925-3345"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/elpaso.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48143",
+      "name": "Erath",
+      "appraisalDistrict": {
+        "name": "Erath Appraisal District",
+        "website": "http://www.erath-cad.com",
+        "phone": "(254) 965-5434",
+        "address": "1195 W. South Loop, Stephenville, TX 76401-2026"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/erath.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48145",
+      "name": "Falls",
+      "appraisalDistrict": {
+        "name": "Falls Appraisal District",
+        "website": "http://www.fallscad.net",
+        "phone": "(254) 883-2543",
+        "address": "403 Craik St., Marlin, TX 76661-2817"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/falls.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48147",
+      "name": "Fannin",
+      "appraisalDistrict": {
+        "name": "Fannin Appraisal District",
+        "website": "http://www.fannincad.org/",
+        "phone": "(903) 583-8701",
+        "address": "831 W. State Hwy. 56, Bonham, TX 75418-8604"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/fannin.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48149",
+      "name": "Fayette",
+      "appraisalDistrict": {
+        "name": "Fayette Appraisal District",
+        "website": "http://www.fayettecad.org/",
+        "phone": "(979) 968-8383",
+        "address": "P.O. Box 836, La Grange, TX 78945-0836"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/fayette.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48151",
+      "name": "Fisher",
+      "appraisalDistrict": {
+        "name": "Fisher Appraisal District",
+        "website": "http://www.fishercad.org",
+        "phone": "(325) 776-2733",
+        "address": "P.O. Box 516, Roby, TX 79543-0516"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/fisher.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48153",
+      "name": "Floyd",
+      "appraisalDistrict": {
+        "name": "Floyd Appraisal District",
+        "website": "http://www.floydcad.org",
+        "phone": "(806) 983-5256",
+        "address": "P.O. Box 249, Floydada, TX 79235-0249"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/floyd.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48155",
+      "name": "Foard",
+      "appraisalDistrict": {
+        "name": "Foard Appraisal District",
+        "website": "http://www.foardcad.org/",
+        "phone": "(940) 684-1225",
+        "address": "P.O. Box 419, Crowell, TX 79227-0419"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/foard.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48157",
+      "name": "Fort Bend",
+      "appraisalDistrict": {
+        "name": "Fort Bend Appraisal District",
+        "website": "http://www.fbcad.org/",
+        "phone": "(281) 344-8623",
+        "address": "2801 B.F. Terry Blvd., Rosenberg, TX 77471-5600"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/fortbend.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48159",
+      "name": "Franklin",
+      "appraisalDistrict": {
+        "name": "Franklin Appraisal District",
+        "website": "http://www.franklin-cad.org",
+        "phone": "(903) 537-2286",
+        "address": "P.O. Box 720, Mount Vernon, TX 75457-0720"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/franklin.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48161",
+      "name": "Freestone",
+      "appraisalDistrict": {
+        "name": "Freestone Appraisal District",
+        "website": "http://www.freestonecad.org/",
+        "phone": "(903) 389-5510",
+        "address": "218 N. Mount St., Fairfield, TX 75840-3144"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/freestone.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48163",
+      "name": "Frio",
+      "appraisalDistrict": {
+        "name": "Frio Appraisal District",
+        "website": "http://www.friocad.org",
+        "phone": "(830) 334-4163",
+        "address": "P.O. Box 1129, Pearsall, TX 78061-1129"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/frio.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48165",
+      "name": "Gaines",
+      "appraisalDistrict": {
+        "name": "Gaines Appraisal District",
+        "website": "http://www.gainescad.org/",
+        "phone": "(432) 758-3263",
+        "address": "P.O. Box 490, Seminole, TX 79360-0490"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/gaines.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48167",
+      "name": "Galveston",
+      "appraisalDistrict": {
+        "name": "Galveston Appraisal District",
+        "website": "http://www.galvestoncad.org/",
+        "phone": "(409) 935-1980",
+        "address": "9850 Emmett F. Lowry Expwy, Suite A, Texas City, TX 77591"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/galveston.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48169",
+      "name": "Garza",
+      "appraisalDistrict": {
+        "name": "Garza Appraisal District",
+        "website": "http://www.garzacad.org/",
+        "phone": "(806) 495-3518",
+        "address": "P.O. Drawer F, Post, TX 79356-0290"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/garza.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48171",
+      "name": "Gillespie",
+      "appraisalDistrict": {
+        "name": "Gillespie Appraisal District",
+        "website": "http://www.gillespiecad.org/",
+        "phone": "(830) 997-9807",
+        "address": "1159 S. Milam St., Fredericksburg, TX 78624"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/gillespie.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48173",
+      "name": "Glasscock",
+      "appraisalDistrict": {
+        "name": "Glasscock Appraisal District",
+        "website": "http://www.glasscockcad.org/",
+        "phone": "(432) 203-2215",
+        "address": "P.O. Box 155, Garden City, TX 79739-0155"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/glasscock.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48175",
+      "name": "Goliad",
+      "appraisalDistrict": {
+        "name": "Goliad Appraisal District",
+        "website": "http://goliadcad.org/",
+        "phone": "(361) 645-2507",
+        "address": "P.O. Box 34, Goliad, TX 77963-0034"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/goliad.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48177",
+      "name": "Gonzales",
+      "appraisalDistrict": {
+        "name": "Gonzales Appraisal District",
+        "website": "http://www.gonzalescad.org/",
+        "phone": "(830) 672-2879",
+        "address": "P.O. Box 867, Gonzales, TX 78629-0867"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/gonzales.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48179",
+      "name": "Gray",
+      "appraisalDistrict": {
+        "name": "Gray Appraisal District",
+        "website": "http://www.graycad.org/",
+        "phone": "(806) 665-0791",
+        "address": "P.O. Box 836, Pampa, TX 79066-0836"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/gray.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48181",
+      "name": "Grayson",
+      "appraisalDistrict": {
+        "name": "Grayson Appraisal District",
+        "website": "http://www.graysonappraisal.org/",
+        "phone": "(903) 893-9673",
+        "address": "512 N. Travis St., Sherman, TX 75090"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/grayson.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48183",
+      "name": "Gregg",
+      "appraisalDistrict": {
+        "name": "Gregg Appraisal District",
+        "website": "http://www.gcad.org/",
+        "phone": "(903) 238-8823",
+        "address": "4367 W. Loop 281, Longview, TX 75604-5550"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/gregg.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48185",
+      "name": "Grimes",
+      "appraisalDistrict": {
+        "name": "Grimes Appraisal District",
+        "website": "http://www.grimescad.org/",
+        "phone": "(936) 873-2163",
+        "address": "P.O. Box 489, Anderson, TX 77830-0489"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/grimes.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48187",
+      "name": "Guadalupe",
+      "appraisalDistrict": {
+        "name": "Guadalupe Appraisal District",
+        "website": "http://www.guadalupead.org/",
+        "phone": "(830) 303-3313",
+        "address": "3000 N. Austin St., Seguin, TX 78155-7320"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/guadalupe.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48189",
+      "name": "Hale",
+      "appraisalDistrict": {
+        "name": "Hale Appraisal District",
+        "website": "http://www.halecad.org",
+        "phone": "(806) 293-4226",
+        "address": "P.O. Box 29, Plainview, TX 79073-0029"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/hale.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48191",
+      "name": "Hall",
+      "appraisalDistrict": {
+        "name": "Hall Appraisal District",
+        "website": "http://www.hallcad.org",
+        "phone": "(806) 259-2393",
+        "address": "112 S 5th St., Memphis, TX 79245-3412"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/hall.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48193",
+      "name": "Hamilton",
+      "appraisalDistrict": {
+        "name": "Hamilton Appraisal District",
+        "website": "http://www.hamiltoncad.org/",
+        "phone": "(254) 386-8945",
+        "address": "P.O. Box 352, Hamilton, TX 76531-0352"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/hamilton.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48195",
+      "name": "Hansford",
+      "appraisalDistrict": {
+        "name": "Hansford Appraisal District",
+        "website": "http://www.hansfordcad.org/",
+        "phone": "(806) 659-5575",
+        "address": "709 W. 7th Avenue, Spearman, TX 79081"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/hansford.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48197",
+      "name": "Hardeman",
+      "appraisalDistrict": {
+        "name": "Hardeman Appraisal District",
+        "website": "http://www.hardemancad.org",
+        "phone": "(940) 663-2532",
+        "address": "P.O. Box 388, Quanah, TX 79252-0388"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/hardeman.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48199",
+      "name": "Hardin",
+      "appraisalDistrict": {
+        "name": "Hardin Appraisal District",
+        "website": "http://hardin-cad.org/",
+        "phone": "(409) 246-2507",
+        "address": "P.O. Box 670, Kountze, TX 77625-0670"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/hardin.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48201",
+      "name": "Harris",
+      "appraisalDistrict": {
+        "name": "Harris Appraisal District",
+        "website": "http://www.hcad.org/",
+        "phone": "(713) 957-7800",
+        "address": "P.O. Box 924208, Houston, TX 77292-4208"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/harris.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48203",
+      "name": "Harrison",
+      "appraisalDistrict": {
+        "name": "Harrison Appraisal District",
+        "website": "http://www.harrisoncad.net",
+        "phone": "(903) 935-1991",
+        "address": "P.O. Box 818, Marshall, TX 75671-0818"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/harrison.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48205",
+      "name": "Hartley",
+      "appraisalDistrict": {
+        "name": "Hartley Appraisal District",
+        "website": "http://www.hartleycad.org",
+        "phone": "(806) 365-4515",
+        "address": "P.O. Box 405, Hartley, TX 79044-0405"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/hartley.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48207",
+      "name": "Haskell",
+      "appraisalDistrict": {
+        "name": "Haskell Appraisal District",
+        "website": "http://www.haskellcad.com/",
+        "phone": "(940) 864-3805",
+        "address": "P.O. Box 467, Haskell, TX 79521-0467"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/haskell.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48209",
+      "name": "Hays",
+      "appraisalDistrict": {
+        "name": "Hays Appraisal District",
+        "website": "https://hayscad.com/",
+        "phone": "(512) 268-2522",
+        "address": "21001 N. IH 35, Kyle, TX 78640-4795"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/hays.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48211",
+      "name": "Hemphill",
+      "appraisalDistrict": {
+        "name": "Hemphill Appraisal District",
+        "website": "https://www.hemphillcad.org",
+        "phone": "(806) 323-8022",
+        "address": "102 N. 5th St., Canadian, TX 79014-2228"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/hemphill.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48213",
+      "name": "Henderson",
+      "appraisalDistrict": {
+        "name": "Henderson Appraisal District",
+        "website": "http://www.henderson-cad.org",
+        "phone": "(903) 675-9296",
+        "address": "P.O. Box 430, Athens, TX 75751-0430"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/henderson.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48215",
+      "name": "Hidalgo",
+      "appraisalDistrict": {
+        "name": "Hidalgo Appraisal District",
+        "website": "http://www.hidalgoad.org/",
+        "phone": "(956) 381-8466",
+        "address": "P.O. Box 208, Edinburg, TX 78540-0208"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/hidalgo.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48217",
+      "name": "Hill",
+      "appraisalDistrict": {
+        "name": "Hill Appraisal District",
+        "website": "http://www.hillcad.org/",
+        "phone": "(254) 582-2508",
+        "address": "P.O. Box 416, Hillsboro, TX 76645-0416"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/hill.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48219",
+      "name": "Hockley",
+      "appraisalDistrict": {
+        "name": "Hockley Appraisal District",
+        "website": "http://www.hockleycad.org/",
+        "phone": "(806) 894-9654",
+        "address": "P.O. Box 1090, Levelland, TX 79336-1090"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/hockley.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48221",
+      "name": "Hood",
+      "appraisalDistrict": {
+        "name": "Hood Appraisal District",
+        "website": "http://www.hoodcad.net",
+        "phone": "(817) 573-2471",
+        "address": "P.O. Box 819, Granbury, TX 76048-0819"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/hood.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48223",
+      "name": "Hopkins",
+      "appraisalDistrict": {
+        "name": "Hopkins Appraisal District",
+        "website": "http://www.hopkinscad.com/",
+        "phone": "(903) 885-2173",
+        "address": "P.O. Box 753, Sulphur Springs, TX 75482-0753"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/hopkins.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48225",
+      "name": "Houston",
+      "appraisalDistrict": {
+        "name": "Houston Appraisal District",
+        "website": "http://www.houstoncad.org/",
+        "phone": "(936) 544-9655",
+        "address": "P.O. Box 112, Crockett, TX 75835-0112"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/houston.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48227",
+      "name": "Howard",
+      "appraisalDistrict": {
+        "name": "Howard Appraisal District",
+        "website": "http://www.howardcad.org",
+        "phone": "(432) 263-8301",
+        "address": "P.O. Drawer 1151, Big Spring, TX 79721-1151"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/howard.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48229",
+      "name": "Hudspeth",
+      "appraisalDistrict": {
+        "name": "Hudspeth Appraisal District",
+        "website": "http://www.hudspethcad.org/",
+        "phone": "(915) 369-4118",
+        "address": "P.O. Box 429, Sierra Blanca, TX 79851-0429"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/hudspeth.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48231",
+      "name": "Hunt",
+      "appraisalDistrict": {
+        "name": "Hunt Appraisal District",
+        "website": "http://www.hunt-cad.org/",
+        "phone": "(903) 454-3510",
+        "address": "P.O. Box 1339, Greenville, TX 75403-1339"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/hunt.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48233",
+      "name": "Hutchinson",
+      "appraisalDistrict": {
+        "name": "Hutchinson Appraisal District",
+        "website": "http://www.hutchinsoncad.org",
+        "phone": "(806) 274-2294",
+        "address": "920 Illinois Ave., Borger, TX 79007-6112"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/hutchinson.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48235",
+      "name": "Irion",
+      "appraisalDistrict": {
+        "name": "Irion Appraisal District",
+        "website": "http://www.irioncad.org",
+        "phone": "(325) 835-3551",
+        "address": "P.O. Box 980, Mertzon, TX 76941-0980"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/irion.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48237",
+      "name": "Jack",
+      "appraisalDistrict": {
+        "name": "Jack Appraisal District",
+        "website": "http://www.jackcad.org/",
+        "phone": "(940) 567-6301",
+        "address": "P.O. Box 958, Jacksboro, TX 76458-0958"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/jack.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48239",
+      "name": "Jackson",
+      "appraisalDistrict": {
+        "name": "Jackson Appraisal District",
+        "website": "http://www.jacksoncad.org/",
+        "phone": "(361) 782-7115",
+        "address": "404 N. Allen St., Edna, TX 77957-2604"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/jackson.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48241",
+      "name": "Jasper",
+      "appraisalDistrict": {
+        "name": "Jasper Appraisal District",
+        "website": "http://www.jaspercad.org",
+        "phone": "(409) 384-2544",
+        "address": "137 N. Main St., Jasper, TX 75951-4111"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/jasper.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48243",
+      "name": "Jeff Davis",
+      "appraisalDistrict": {
+        "name": "Jeff Davis Appraisal District",
+        "website": "http://www.jeffdaviscad.org",
+        "phone": "(432) 426-3210",
+        "address": "P.O. Box 373, Fort Davis, TX 79734-0373"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/jeffdavis.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48245",
+      "name": "Jefferson",
+      "appraisalDistrict": {
+        "name": "Jefferson Appraisal District",
+        "website": "http://www.jcad.org/",
+        "phone": "(409) 840-9944",
+        "address": "P.O. Box 21337, Beaumont, TX 77720"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/jefferson.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48247",
+      "name": "Jim Hogg",
+      "appraisalDistrict": {
+        "name": "Jim Hogg Appraisal District",
+        "website": "https://jimhogg-cad.org/",
+        "phone": "(361) 527-4033",
+        "address": "P.O. Box 459, Hebbronville, TX 78361-0459"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/jimhogg.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48249",
+      "name": "Jim Wells",
+      "appraisalDistrict": {
+        "name": "Jim Wells Appraisal District",
+        "website": "http://www.jimwellscad.org/",
+        "phone": "(361) 668-9656",
+        "address": "P.O. Box 607, Alice, TX 78333-0607"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/jimwells.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48251",
+      "name": "Johnson",
+      "appraisalDistrict": {
+        "name": "Johnson Appraisal District",
+        "website": "http://www.johnsoncad.com/",
+        "phone": "(817) 648-3000",
+        "address": "109 N. Main St., Cleburne, TX 76033-4941"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/johnson.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48253",
+      "name": "Jones",
+      "appraisalDistrict": {
+        "name": "Jones Appraisal District",
+        "website": "http://www.jonescad.org/",
+        "phone": "(325) 823-2422",
+        "address": "P.O. Box 348, Anson, TX 79501-0348"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/jones.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48255",
+      "name": "Karnes",
+      "appraisalDistrict": {
+        "name": "Karnes Appraisal District",
+        "website": "http://www.karnescad.org",
+        "phone": "(830) 780-2433",
+        "address": "915 S. Panna Maria Ave., Karnes City, TX 78118-4105"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/karnes.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48257",
+      "name": "Kaufman",
+      "appraisalDistrict": {
+        "name": "Kaufman Appraisal District",
+        "website": "http://www.kaufman-cad.org/",
+        "phone": "(972) 932-6081",
+        "address": "P.O. Box 819, Kaufman, TX 75142-0819"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/kaufman.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48259",
+      "name": "Kendall",
+      "appraisalDistrict": {
+        "name": "Kendall Appraisal District",
+        "website": "http://www.kendallad.org/",
+        "phone": "(830) 249-8012",
+        "address": "118 Market Ave., Boerne, TX 78006"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/kendall.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48261",
+      "name": "Kenedy",
+      "appraisalDistrict": {
+        "name": "Kenedy Appraisal District",
+        "website": "https://kenedycad.org/",
+        "phone": "(361) 294-5333",
+        "address": "P.O. Box 39, Sarita, TX 78385-0039"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/kenedy.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48263",
+      "name": "Kent",
+      "appraisalDistrict": {
+        "name": "Kent Appraisal District",
+        "website": "http://www.kentcad.org/",
+        "phone": "(806) 237-3066",
+        "address": "P.O. Box 68, Jayton, TX 79528-0068"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/kent.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48265",
+      "name": "Kerr",
+      "appraisalDistrict": {
+        "name": "Kerr Appraisal District",
+        "website": "http://www.kerrcad.org/",
+        "phone": "(830) 895-5223",
+        "address": "P.O. Box 294387, Kerrville, TX 78029-4387"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/kerr.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48267",
+      "name": "Kimble",
+      "appraisalDistrict": {
+        "name": "Kimble Appraisal District",
+        "website": "http://www.kimblecad.org/",
+        "phone": "(325) 446-3717",
+        "address": "P.O. Box 307, Junction, TX 76849-0307"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/kimble.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48269",
+      "name": "King",
+      "appraisalDistrict": {
+        "name": "King Appraisal District",
+        "website": "https://www.kingcad.org/",
+        "phone": "(806) 596-4588",
+        "address": "P.O. Box 117, Guthrie, TX 79236-0117"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/king.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48271",
+      "name": "Kinney",
+      "appraisalDistrict": {
+        "name": "Kinney Appraisal District",
+        "website": "http://www.kinneycad.org/",
+        "phone": "(830) 563-2323",
+        "address": "P.O. Box 1377, Brackettville, TX 78832-1377"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/kinney.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48273",
+      "name": "Kleberg",
+      "appraisalDistrict": {
+        "name": "Kleberg Appraisal District",
+        "website": "http://www.kleberg-cad.org/",
+        "phone": "(361) 595-5775",
+        "address": "P.O. Box 1027, Kingsville, TX 78363-1027"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/kleberg.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48275",
+      "name": "Knox",
+      "appraisalDistrict": {
+        "name": "Knox Appraisal District",
+        "website": "https://knoxcad.com/",
+        "phone": "(940) 459-3891",
+        "address": "P.O. Box 47, Benjamin, TX 79505-0047"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/knox.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48277",
+      "name": "Lamar",
+      "appraisalDistrict": {
+        "name": "Lamar Appraisal District",
+        "website": "http://www.lamarcad.org/",
+        "phone": "(903) 785-7822",
+        "address": "P.O. Box 400, Paris, TX 75461-0400"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/lamar.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48279",
+      "name": "Lamb",
+      "appraisalDistrict": {
+        "name": "Lamb Appraisal District",
+        "website": "http://www.lambcad.org/",
+        "phone": "(806) 385-6474",
+        "address": "P.O. Box 950, Littlefield, TX 79339-0950"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/lamb.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48281",
+      "name": "Lampasas",
+      "appraisalDistrict": {
+        "name": "Lampasas Appraisal District",
+        "website": "http://www.lampasascad.com/",
+        "phone": "(512) 556-8058",
+        "address": "P.O. Box 175, Lampasas, TX 76550-0175"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/lampasas.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48283",
+      "name": "La Salle",
+      "appraisalDistrict": {
+        "name": "La Salle Appraisal District",
+        "website": "http://www.lasallecad.com",
+        "phone": "(830) 879-4756",
+        "address": "P.O. Box 1530, Cotulla, TX 78014-1530"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/lasalle.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48285",
+      "name": "Lavaca",
+      "appraisalDistrict": {
+        "name": "Lavaca Appraisal District",
+        "website": "http://www.lavacacad.com/",
+        "phone": "(361) 798-4396",
+        "address": "P.O. Box 386, Hallettsville, TX 77964-0386"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/lavaca.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48287",
+      "name": "Lee",
+      "appraisalDistrict": {
+        "name": "Lee Appraisal District",
+        "website": "http://www.lee-cad.org/",
+        "phone": "(979) 542-9618",
+        "address": "898 E. Richmond St., Suite 100, Giddings, TX 78942-4252"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/lee.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48289",
+      "name": "Leon",
+      "appraisalDistrict": {
+        "name": "Leon Appraisal District",
+        "website": "http://www.leoncad.org/",
+        "phone": "(903) 536-2252",
+        "address": "P.O. Box 536, Centerville, TX 75833-0536"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/leon.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48291",
+      "name": "Liberty",
+      "appraisalDistrict": {
+        "name": "Liberty Appraisal District",
+        "website": "http://www.libertycad.com/",
+        "phone": "(936) 336-5722",
+        "address": "P.O. Box 10016, Liberty, TX 77575-2916"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/liberty.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48293",
+      "name": "Limestone",
+      "appraisalDistrict": {
+        "name": "Limestone Appraisal District",
+        "website": "http://www.limestonecad.com/",
+        "phone": "(254) 729-3009",
+        "address": "303 S. Waco St., Groesbeck, TX 76642-1726"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/limestone.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48295",
+      "name": "Lipscomb",
+      "appraisalDistrict": {
+        "name": "Lipscomb Appraisal District",
+        "website": "http://www.lipscombcad.com",
+        "phone": "(806) 624-2881",
+        "address": "P.O. Box 128, Darrouzett, TX 79024-0128"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/lipscomb.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48297",
+      "name": "Live Oak",
+      "appraisalDistrict": {
+        "name": "Live Oak Appraisal District",
+        "website": "http://www.liveoakappraisal.com/",
+        "phone": "(361) 449-2641",
+        "address": "P.O. Box 2370, George West, TX 78022-2370"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/liveoak.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48299",
+      "name": "Llano",
+      "appraisalDistrict": {
+        "name": "Llano Appraisal District",
+        "website": "http://www.llanocad.net",
+        "phone": "(325) 247-3065",
+        "address": "103 E. Sandstone St., Llano, TX 78643-2039"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/llano.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48301",
+      "name": "Loving",
+      "appraisalDistrict": {
+        "name": "Loving Appraisal District",
+        "website": "http://www.lovingcad.org",
+        "phone": "(432) 377-2201",
+        "address": "P.O. Box 352, Mentone, TX 79754-0352"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/loving.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48303",
+      "name": "Lubbock",
+      "appraisalDistrict": {
+        "name": "Lubbock Appraisal District",
+        "website": "http://www.lubbockcad.org/",
+        "phone": "(806) 762-5000",
+        "address": "P.O. Box 10542, Lubbock, TX 79408-0542"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/lubbock.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48305",
+      "name": "Lynn",
+      "appraisalDistrict": {
+        "name": "Lynn Appraisal District",
+        "website": "http://www.lynncad.org/",
+        "phone": "(806) 561-5477",
+        "address": "P.O. Box 789, Tahoka, TX 79373-0789"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/lynn.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48307",
+      "name": "McCulloch",
+      "appraisalDistrict": {
+        "name": "McCulloch Appraisal District",
+        "website": "http://www.mccullochcad.org",
+        "phone": "(325) 597-1627",
+        "address": "306 W. Lockhart St., Brady, TX 76825-4113"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/mcculloch.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48309",
+      "name": "McLennan",
+      "appraisalDistrict": {
+        "name": "McLennan Appraisal District",
+        "website": "http://www.mclennancad.org/",
+        "phone": "(254) 752-9864",
+        "address": "315 S. 26th St., Waco, TX 76710-7400"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/mclennan.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48311",
+      "name": "McMullen",
+      "appraisalDistrict": {
+        "name": "McMullen Appraisal District",
+        "website": "http://www.mcmullencad.org",
+        "phone": "(361) 274-3638",
+        "address": "P.O. Box 338, Tilden, TX 78072-0038"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/mcmullen.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48313",
+      "name": "Madison",
+      "appraisalDistrict": {
+        "name": "Madison Appraisal District",
+        "website": "http://www.madisoncad.org/",
+        "phone": "(936) 348-2783",
+        "address": "P.O. Box 1328, Madisonville, TX 77864-1328"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/madison.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48315",
+      "name": "Marion",
+      "appraisalDistrict": {
+        "name": "Marion Appraisal District",
+        "website": "http://www.marioncad.org/",
+        "phone": "(903) 665-2519",
+        "address": "801 North Tuttle St., Jefferson, TX 75657"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/marion.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48317",
+      "name": "Martin",
+      "appraisalDistrict": {
+        "name": "Martin Appraisal District",
+        "website": "http://www.martincad.org/",
+        "phone": "(432) 756-2823",
+        "address": "P.O. Box 1349, Stanton, TX 79782-1349"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/martin.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48319",
+      "name": "Mason",
+      "appraisalDistrict": {
+        "name": "Mason Appraisal District",
+        "website": "https://masoncad.org/",
+        "phone": "(325) 347-5989",
+        "address": "P.O. Box 1119, Mason, TX 76856-1119"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/mason.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48321",
+      "name": "Matagorda",
+      "appraisalDistrict": {
+        "name": "Matagorda Appraisal District",
+        "website": "http://www.matagorda-cad.org/",
+        "phone": "(979) 244-2031",
+        "address": "2225 Avenue G, Bay City, TX 77414-5018"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/matagorda.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48323",
+      "name": "Maverick",
+      "appraisalDistrict": {
+        "name": "Maverick Appraisal District",
+        "website": "http://www.maverickcad.org/",
+        "phone": "(830) 773-0255",
+        "address": "P.O. Box 2628, Eagle Pass, TX 78853-2628"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/maverick.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48325",
+      "name": "Medina",
+      "appraisalDistrict": {
+        "name": "Medina Appraisal District",
+        "website": "http://www.medinacad.org",
+        "phone": "(830) 741-3035",
+        "address": "1410 Avenue K, Hondo, TX 78861-1300"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/medina.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48327",
+      "name": "Menard",
+      "appraisalDistrict": {
+        "name": "Menard Appraisal District",
+        "website": "http://www.menardcad.org",
+        "phone": "(325) 396-4784",
+        "address": "P.O. Box 1008, Menard, TX 76859-1008"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/menard.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48329",
+      "name": "Midland",
+      "appraisalDistrict": {
+        "name": "Midland Appraisal District",
+        "website": "http://www.midcad.org/",
+        "phone": "(432) 699-4991",
+        "address": "P.O. Box 908002, Midland, TX 79703-8002"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/midland.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48331",
+      "name": "Milam",
+      "appraisalDistrict": {
+        "name": "Milam Appraisal District",
+        "website": "http://www.milamad.org/",
+        "phone": "(254) 697-6638",
+        "address": "P.O. Box 769, Cameron, TX 76520-0769"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/milam.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48333",
+      "name": "Mills",
+      "appraisalDistrict": {
+        "name": "Mills Appraisal District",
+        "website": "http://www.millscad.org",
+        "phone": "(325) 648-2253",
+        "address": "P.O. Box 565, Goldthwaite, TX 76844-0565"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/mills.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48335",
+      "name": "Mitchell",
+      "appraisalDistrict": {
+        "name": "Mitchell Appraisal District",
+        "website": "https://mitchellcad.southwestdatasolutions.com",
+        "phone": "(325) 728-5028",
+        "address": "2112 Hickory St., Colorado City, TX 79512-3448"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/mitchell.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48337",
+      "name": "Montague",
+      "appraisalDistrict": {
+        "name": "Montague Appraisal District",
+        "website": "https://iswdataclient.azurewebsites.net/webindex.aspx?dbkey=montaguecad&time=202105131421006",
+        "phone": "(940) 894-6011",
+        "address": "P.O. Box 121, Montague, TX 76251-0121"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/montague.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48339",
+      "name": "Montgomery",
+      "appraisalDistrict": {
+        "name": "Montgomery Appraisal District",
+        "website": "http://www.mcad-tx.org/",
+        "phone": "(936) 756-3354",
+        "address": "P.O. Box 2233, Conroe, TX 77305-2233"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/montgomery.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48341",
+      "name": "Moore",
+      "appraisalDistrict": {
+        "name": "Moore Appraisal District",
+        "website": "http://www.moorecad.org/",
+        "phone": "(806) 935-4193",
+        "address": "P.O. Box 717, Dumas, TX 79029-0717"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/moore.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48343",
+      "name": "Morris",
+      "appraisalDistrict": {
+        "name": "Morris Appraisal District",
+        "website": "http://www.morriscad.com/",
+        "phone": "(903) 645-5601",
+        "address": "P.O. Box 563, Daingerfield, TX 75638-0563"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/morris.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48345",
+      "name": "Motley",
+      "appraisalDistrict": {
+        "name": "Motley Appraisal District",
+        "website": null,
+        "phone": "(806) 983-5256",
+        "address": "P.O. Box 249, Floydada, TX 79235-0249"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/motley.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48347",
+      "name": "Nacogdoches",
+      "appraisalDistrict": {
+        "name": "Nacogdoches Appraisal District",
+        "website": "http://www.nacocad.org/",
+        "phone": "(936) 560-3447",
+        "address": "216 W. Hospital St., Nacogdoches, TX 75961-4873"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/nacogdoches.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48349",
+      "name": "Navarro",
+      "appraisalDistrict": {
+        "name": "Navarro Appraisal District",
+        "website": "http://www.navarrocad.com",
+        "phone": "(903) 872-6161",
+        "address": "1250 N. 45th St., Corsicana, TX 75110-3172"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/navarro.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48351",
+      "name": "Newton",
+      "appraisalDistrict": {
+        "name": "Newton Appraisal District",
+        "website": "http://www.newtoncad.org/",
+        "phone": "(409) 379-3710",
+        "address": "109 Court St., Newton, TX 75966-3202"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/newton.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48353",
+      "name": "Nolan",
+      "appraisalDistrict": {
+        "name": "Nolan Appraisal District",
+        "website": "http://www.nolan-cad.org/",
+        "phone": "(325) 235-8421",
+        "address": "P.O. Box 1256, Sweetwater, TX 79556-1256"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/nolan.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48355",
+      "name": "Nueces",
+      "appraisalDistrict": {
+        "name": "Nueces Appraisal District",
+        "website": "http://www.ncadistrict.com/",
+        "phone": "(361) 881-9978",
+        "address": "201 N. Chaparral St., Corpus Christi, TX 78401-2503"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/nueces.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48357",
+      "name": "Ochiltree",
+      "appraisalDistrict": {
+        "name": "Ochiltree Appraisal District",
+        "website": "http://www.ochiltreecad.org",
+        "phone": "(806) 435-9623",
+        "address": "825 S. Main St., Ste. 100, Perryton, TX 79070-3556"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/ochiltree.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48359",
+      "name": "Oldham",
+      "appraisalDistrict": {
+        "name": "Oldham Appraisal District",
+        "website": "https://oldhamcad.org/",
+        "phone": "(806) 267-2442",
+        "address": "P.O. Box 310, Vega, TX 79092-0310"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/oldham.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48361",
+      "name": "Orange",
+      "appraisalDistrict": {
+        "name": "Orange Appraisal District",
+        "website": "http://www.orangecad.net/",
+        "phone": "(409) 745-4777",
+        "address": "P.O. Box 457, Orange, TX 77631"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/orange.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48363",
+      "name": "Palo Pinto",
+      "appraisalDistrict": {
+        "name": "Palo Pinto Appraisal District",
+        "website": "https://azurefrontdoor-gwbqhvc2fyhaghgf.z01.azurefd.net/webindex.aspx?dbkey=PALOPINTOCAD",
+        "phone": "(940) 659-1281",
+        "address": "P.O. Box 250, Palo Pinto, TX 76484-0250"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/palopinto.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48365",
+      "name": "Panola",
+      "appraisalDistrict": {
+        "name": "Panola Appraisal District",
+        "website": "http://www.panolacad.org/",
+        "phone": "(903) 693-2891",
+        "address": "1736 Ball Park Dr., Carthage, TX 75633-3368"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/panola.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48367",
+      "name": "Parker",
+      "appraisalDistrict": {
+        "name": "Parker Appraisal District",
+        "website": "http://www.parkercad.org/",
+        "phone": "(817) 596-0077",
+        "address": "1108 Santa Fe Dr., Weatherford, TX 76086-5818"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/parker.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48369",
+      "name": "Parmer",
+      "appraisalDistrict": {
+        "name": "Parmer Appraisal District",
+        "website": "http://www.parmercad.org/",
+        "phone": "(806) 251-1405",
+        "address": "P.O. Box 56, Bovina, TX 79009-0056"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/parmer.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48371",
+      "name": "Pecos",
+      "appraisalDistrict": {
+        "name": "Pecos Appraisal District",
+        "website": "http://www.pecoscad.org/",
+        "phone": "(432) 336-7587",
+        "address": "P.O. Box 237, Fort Stockton, TX 79735-0237"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/pecos.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48373",
+      "name": "Polk",
+      "appraisalDistrict": {
+        "name": "Polk Appraisal District",
+        "website": "http://www.polkcad.org/",
+        "phone": "(936) 327-2174",
+        "address": "114 Matthews St., Livingston, TX 77351-3425"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/polk.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48375",
+      "name": "Potter",
+      "appraisalDistrict": {
+        "name": "Potter Appraisal District",
+        "website": "http://www.prad.org/",
+        "phone": "(806) 358-1601",
+        "address": "P.O. Box 7190, Amarillo, TX 79114-7190"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/potter.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48377",
+      "name": "Presidio",
+      "appraisalDistrict": {
+        "name": "Presidio Appraisal District",
+        "website": "http://www.presidiocad.org/",
+        "phone": "(432) 729-3431",
+        "address": "P.O. Box 879, Marfa, TX 79843-0879"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/presidio.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48379",
+      "name": "Rains",
+      "appraisalDistrict": {
+        "name": "Rains Appraisal District",
+        "website": "http://www.rainscad.org/",
+        "phone": "(903) 473-2391",
+        "address": "P.O. Box 70, Emory, TX 75440-0070"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/rains.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48381",
+      "name": "Randall",
+      "appraisalDistrict": {
+        "name": "Randall Appraisal District",
+        "website": "http://www.prad.org/",
+        "phone": "(806) 358-1601",
+        "address": "P.O. Box 7190, Amarillo, TX 79114-7190"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/randall.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48383",
+      "name": "Reagan",
+      "appraisalDistrict": {
+        "name": "Reagan Appraisal District",
+        "website": "http://www.reagancad.org",
+        "phone": "(325) 884-3275",
+        "address": "P.O. Box 8, Big Lake, TX 76932-0008"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/reagan.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48385",
+      "name": "Real",
+      "appraisalDistrict": {
+        "name": "Real Appraisal District",
+        "website": "http://www.realcad.org",
+        "phone": "(830) 232-6248",
+        "address": "P.O. Box 158, Leakey, TX 78873-0158"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/real.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48387",
+      "name": "Red River",
+      "appraisalDistrict": {
+        "name": "Red River Appraisal District",
+        "website": "http://www.rrcad.org/",
+        "phone": "(903) 427-4181",
+        "address": "P.O. Box 461, Clarksville, TX 75426-0461"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/redriver.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48389",
+      "name": "Reeves",
+      "appraisalDistrict": {
+        "name": "Reeves Appraisal District",
+        "website": "http://www.reeves-cad.org",
+        "phone": "(432) 445-5122",
+        "address": "P.O. Box 1229, Pecos, TX 79772-1229"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/reeves.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48391",
+      "name": "Refugio",
+      "appraisalDistrict": {
+        "name": "Refugio Appraisal District",
+        "website": "http://www.refugiocad.org/",
+        "phone": "(361) 526-5994",
+        "address": "P.O. Box 156, Refugio, TX 78377-0156"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/refugio.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48393",
+      "name": "Roberts",
+      "appraisalDistrict": {
+        "name": "Roberts Appraisal District",
+        "website": "https://robertscad.org/",
+        "phone": "(806) 868-5281",
+        "address": "300 E. Commercial St., Ste. 102, Miami, TX 79059-2440"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/roberts.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48395",
+      "name": "Robertson",
+      "appraisalDistrict": {
+        "name": "Robertson Appraisal District",
+        "website": "http://robertsoncad.com/",
+        "phone": "(979) 828-5800",
+        "address": "P.O. Box 998, Franklin, TX 77856-0998"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/robertson.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48397",
+      "name": "Rockwall",
+      "appraisalDistrict": {
+        "name": "Rockwall Appraisal District",
+        "website": "http://www.rockwallcad.com/",
+        "phone": "(972) 771-2034",
+        "address": "841 Justin Rd., Rockwall, TX 75087-4842"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/rockwall.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48399",
+      "name": "Runnels",
+      "appraisalDistrict": {
+        "name": "Runnels Appraisal District",
+        "website": "http://www.runnelscad.org",
+        "phone": "(325) 365-3583",
+        "address": "P.O. Box 524, Ballinger, TX 76821-0524"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/runnels.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48401",
+      "name": "Rusk",
+      "appraisalDistrict": {
+        "name": "Rusk Appraisal District",
+        "website": "http://www.ruskcad.org/",
+        "phone": "(903) 657-3578",
+        "address": "P.O. Box 7, Henderson, TX 75652-0007"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/rusk.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48403",
+      "name": "Sabine",
+      "appraisalDistrict": {
+        "name": "Sabine Appraisal District",
+        "website": "https://www.southwestdatasolution.com/webindex.aspx?dbkey=SABINECAD",
+        "phone": "(409) 787-2777",
+        "address": "P.O. Box 137, Hemphill, TX 75948-0137"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/sabine.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48405",
+      "name": "San Augustine",
+      "appraisalDistrict": {
+        "name": "San Augustine Appraisal District",
+        "website": "http://www.sanaugustinecad.org",
+        "phone": "(936) 275-3496",
+        "address": "122 N. Harrison St., San Augustine, TX 75972-1906"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/sanaugustine.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48407",
+      "name": "San Jacinto",
+      "appraisalDistrict": {
+        "name": "San Jacinto Appraisal District",
+        "website": "http://www.sjcad.org/",
+        "phone": "(936) 653-1450",
+        "address": "P.O. Box 1170, Coldspring, TX 77331-1170"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/sanjacinto.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48409",
+      "name": "San Patricio",
+      "appraisalDistrict": {
+        "name": "San Patricio Appraisal District",
+        "website": "http://www.sanpatcad.org",
+        "phone": "(361) 364-5402",
+        "address": "P.O. Box 938, Sinton, TX 78387-0938"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/sanpatricio.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48411",
+      "name": "San Saba",
+      "appraisalDistrict": {
+        "name": "San Saba Appraisal District",
+        "website": "http://www.sansabacad.org",
+        "phone": "(325) 372-5031",
+        "address": "601 W. Wallace St., San Saba, TX 76877"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/sansaba.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48413",
+      "name": "Schleicher",
+      "appraisalDistrict": {
+        "name": "Schleicher Appraisal District",
+        "website": "http://www.schleichercad.org/",
+        "phone": "(325) 853-2617",
+        "address": "P.O. Box 936, Eldorado, TX 76936-0936"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/schleicher.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48415",
+      "name": "Scurry",
+      "appraisalDistrict": {
+        "name": "Scurry Appraisal District",
+        "website": "http://www.scurrytex.com/",
+        "phone": "(325) 573-8549",
+        "address": "2612 College Ave., Snyder, TX 79549-3334"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/scurry.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48417",
+      "name": "Shackelford",
+      "appraisalDistrict": {
+        "name": "Shackelford Appraisal District",
+        "website": "http://www.shackelfordcad.com/",
+        "phone": "(325) 762-2207",
+        "address": "P.O. Box 2247, Albany, TX 76430-8011"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/shackelford.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48419",
+      "name": "Shelby",
+      "appraisalDistrict": {
+        "name": "Shelby Appraisal District",
+        "website": "http://www.shelbycad.com/",
+        "phone": "(936) 598-6171",
+        "address": "724 Shelbyville St., Center, TX 75935-3736"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/shelby.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48421",
+      "name": "Sherman",
+      "appraisalDistrict": {
+        "name": "Sherman Appraisal District",
+        "website": "http://www.shermancad.org/",
+        "phone": "(806) 366-5566",
+        "address": "P.O. Box 239, Stratford, TX 79084-0239"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/sherman.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48423",
+      "name": "Smith",
+      "appraisalDistrict": {
+        "name": "Smith Appraisal District",
+        "website": "http://www.smithcad.org/",
+        "phone": "(903) 510-8600",
+        "address": "245 S. S.E. Loop 323, Tyler, TX 75702-6456"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/smith.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48425",
+      "name": "Somervell",
+      "appraisalDistrict": {
+        "name": "Somervell Appraisal District",
+        "website": "http://www.somervellcad.net",
+        "phone": "(254) 897-4094",
+        "address": "112 Allen Dr., Glen Rose, TX 76043-4526"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/somervell.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48427",
+      "name": "Starr",
+      "appraisalDistrict": {
+        "name": "Starr Appraisal District",
+        "website": "http://www.starrcad.org",
+        "phone": "(956) 487-5613",
+        "address": "100 N. FM 3167, Ste. 300, Rio Grande City, TX 78582-6211"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/starr.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48429",
+      "name": "Stephens",
+      "appraisalDistrict": {
+        "name": "Stephens Appraisal District",
+        "website": "https://stephenscad.com/",
+        "phone": "(254) 559-8233",
+        "address": "P.O. Box 351, Breckenridge, TX 76424-0351"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/stephens.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48431",
+      "name": "Sterling",
+      "appraisalDistrict": {
+        "name": "Sterling Appraisal District",
+        "website": "http://www.sterlingcad.org",
+        "phone": "(325) 378-7711",
+        "address": "P.O. Box 28, Sterling City, TX 76951-0028"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/sterling.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48433",
+      "name": "Stonewall",
+      "appraisalDistrict": {
+        "name": "Stonewall Appraisal District",
+        "website": "https://www.stonewallcad.org/",
+        "phone": "(940) 989-3363",
+        "address": "P.O. Box 308, Aspermont, TX 79502-0308"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/stonewall.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48435",
+      "name": "Sutton",
+      "appraisalDistrict": {
+        "name": "Sutton Appraisal District",
+        "website": "http://www.suttoncad.com/",
+        "phone": "(325) 387-2809",
+        "address": "300 E. Oak St., Ste. 2, Sonora, TX 76950-2671"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/sutton.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48437",
+      "name": "Swisher",
+      "appraisalDistrict": {
+        "name": "Swisher Appraisal District",
+        "website": "http://www.swisher-cad.org/",
+        "phone": "(806) 995-4118",
+        "address": "P.O. Box 8, Tulia, TX 79088-0008"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/swisher.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48439",
+      "name": "Tarrant",
+      "appraisalDistrict": {
+        "name": "Tarrant Appraisal District",
+        "website": "http://www.tad.org/",
+        "phone": "(817) 284-0024",
+        "address": "2500 Handley-Ederville Rd., Fort Worth, TX 76118-6909"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/tarrant.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48441",
+      "name": "Taylor",
+      "appraisalDistrict": {
+        "name": "Taylor Appraisal District",
+        "website": "http://www.taylor-cad.org/",
+        "phone": "(325) 676-9381",
+        "address": "P.O. Box 1800, Abilene, TX 79604-1800"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/taylor.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48443",
+      "name": "Terrell",
+      "appraisalDistrict": {
+        "name": "Terrell Appraisal District",
+        "website": "http://www.terrellcad.org/",
+        "phone": "(432) 345-2251",
+        "address": "P.O. Box 747, Sanderson, TX 79848-0747"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/terrell.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48445",
+      "name": "Terry",
+      "appraisalDistrict": {
+        "name": "Terry Appraisal District",
+        "website": "http://terrycoad.org/",
+        "phone": "(806) 637-6966",
+        "address": "P.O. Box 426, Brownfield, TX 79316-0426"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/terry.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48447",
+      "name": "Throckmorton",
+      "appraisalDistrict": {
+        "name": "Throckmorton Appraisal District",
+        "website": "http://www.throckmortoncad.org",
+        "phone": "(940) 213-1114",
+        "address": "P.O. Box 788, Throckmorton, TX 76483-0788"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/throckmorton.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48449",
+      "name": "Titus",
+      "appraisalDistrict": {
+        "name": "Titus Appraisal District",
+        "website": "http://www.titus-cad.org/",
+        "phone": "(903) 572-7939",
+        "address": "P.O. Box 528, Mount Pleasant, TX 75456-0528"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/titus.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48451",
+      "name": "Tom Green",
+      "appraisalDistrict": {
+        "name": "Tom Green Appraisal District",
+        "website": "http://www.tomgreencad.com/",
+        "phone": "(325) 658-5575",
+        "address": "2302 Pulliam St., San Angelo, TX 76905-5165"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/tomgreen.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48453",
+      "name": "Travis",
+      "appraisalDistrict": {
+        "name": "Travis Appraisal District",
+        "website": "http://www.traviscad.org/",
+        "phone": "(512) 834-9317",
+        "address": "P.O. Box 149012, Austin, TX 78714-9012"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/travis.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48455",
+      "name": "Trinity",
+      "appraisalDistrict": {
+        "name": "Trinity Appraisal District",
+        "website": "http://trinitycad.net/",
+        "phone": "(936) 642-1502",
+        "address": "P.O. Box 950, Groveton, TX 75845-0950"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/trinity.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48457",
+      "name": "Tyler",
+      "appraisalDistrict": {
+        "name": "Tyler Appraisal District",
+        "website": "http://www.tylercad.net/",
+        "phone": "(409) 283-3736",
+        "address": "P.O. Drawer 9, Woodville, TX 75979-0009"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/tyler.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48459",
+      "name": "Upshur",
+      "appraisalDistrict": {
+        "name": "Upshur Appraisal District",
+        "website": "http://www.upshur-cad.org/",
+        "phone": "(903) 843-3041",
+        "address": "105 Diamond Loch Rd., Gilmer, TX 75644-9372"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/upshur.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48461",
+      "name": "Upton",
+      "appraisalDistrict": {
+        "name": "Upton Appraisal District",
+        "website": "http://www.uptoncad.org/",
+        "phone": "(432) 652-3221",
+        "address": "P.O. Box 1110, McCamey, TX 79752-1110"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/upton.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48463",
+      "name": "Uvalde",
+      "appraisalDistrict": {
+        "name": "Uvalde Appraisal District",
+        "website": "http://www.uvaldecad.org/",
+        "phone": "(830) 278-1106",
+        "address": "209 N. High St., Uvalde, TX 78801-5207"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/uvalde.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48465",
+      "name": "Val Verde",
+      "appraisalDistrict": {
+        "name": "Val Verde Appraisal District",
+        "website": "http://www.valverdecad.org/",
+        "phone": "(830) 774-4602",
+        "address": "417 W. Cantu Rd., Del Rio, TX 78840-3049"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/valverde.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48467",
+      "name": "Van Zandt",
+      "appraisalDistrict": {
+        "name": "Van Zandt Appraisal District",
+        "website": "http://www.vzcad.org/",
+        "phone": "(903) 567-6171",
+        "address": "P.O. Box 926, Canton, TX 75103-0926"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/vanzandt.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48469",
+      "name": "Victoria",
+      "appraisalDistrict": {
+        "name": "Victoria Appraisal District",
+        "website": "http://www.victoriacad.org/",
+        "phone": "(361) 576-3621",
+        "address": "2805 N. Navarro St., Ste. 300, Victoria, TX 77901-3947"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/victoria.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48471",
+      "name": "Walker",
+      "appraisalDistrict": {
+        "name": "Walker Appraisal District",
+        "website": "http://www.walkercad.org",
+        "phone": "(936) 295-0402",
+        "address": "P.O. Box 1798, Huntsville, TX 77342-1798"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/walker.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48473",
+      "name": "Waller",
+      "appraisalDistrict": {
+        "name": "Waller Appraisal District",
+        "website": "http://www.waller-cad.org",
+        "phone": "(979) 921-0060",
+        "address": "P.O. Box 887, Hempstead, TX 77445-0887"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/waller.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48475",
+      "name": "Ward",
+      "appraisalDistrict": {
+        "name": "Ward Appraisal District",
+        "website": "http://www.wardcad.org",
+        "phone": "(432) 943-3224",
+        "address": "P.O. Box 905, Monahans, TX 79756-0905"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/ward.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48477",
+      "name": "Washington",
+      "appraisalDistrict": {
+        "name": "Washington Appraisal District",
+        "website": "http://www.washingtoncad.org/",
+        "phone": "(979) 277-3740",
+        "address": "P.O. Box 681, Brenham, TX 77834-0681"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/washington.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48479",
+      "name": "Webb",
+      "appraisalDistrict": {
+        "name": "Webb Appraisal District",
+        "website": "http://www.webbcad.org/",
+        "phone": "(956) 718-4091",
+        "address": "3302 Clark Blvd., Laredo, TX 78043-3346"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/webb.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48481",
+      "name": "Wharton",
+      "appraisalDistrict": {
+        "name": "Wharton Appraisal District",
+        "website": "http://www.whartoncad.net/",
+        "phone": "(979) 532-8931",
+        "address": "308 E. Milam St., Wharton, TX 77488-4918"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/wharton.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48483",
+      "name": "Wheeler",
+      "appraisalDistrict": {
+        "name": "Wheeler Appraisal District",
+        "website": "http://www.wheelercad.org/",
+        "phone": "(806) 826-5900",
+        "address": "P.O. Box 1200, Wheeler, TX 79096-1200"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/wheeler.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48485",
+      "name": "Wichita",
+      "appraisalDistrict": {
+        "name": "Wichita Appraisal District",
+        "website": "http://www.wadtx.com/",
+        "phone": "(940) 322-2435",
+        "address": "P.O. Box 5172, Wichita Falls, TX 76307-5172"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/wichita.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48487",
+      "name": "Wilbarger",
+      "appraisalDistrict": {
+        "name": "Wilbarger Appraisal District",
+        "website": "http://www.wilbargerappraisal.org/",
+        "phone": "(940) 553-1857",
+        "address": "P.O. Box 1519, Vernon, TX 76384-1519"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/wilbarger.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48489",
+      "name": "Willacy",
+      "appraisalDistrict": {
+        "name": "Willacy Appraisal District",
+        "website": "http://www.willacycad.org/",
+        "phone": "(956) 689-5979",
+        "address": "688 FM 3168, Raymondville, TX 78580"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/willacy.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48491",
+      "name": "Williamson",
+      "appraisalDistrict": {
+        "name": "Williamson Appraisal District",
+        "website": "http://www.wcad.org/",
+        "phone": "(512) 930-3787",
+        "address": "625 FM 1460, Georgetown, TX 78626-8050"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/williamson.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48493",
+      "name": "Wilson",
+      "appraisalDistrict": {
+        "name": "Wilson Appraisal District",
+        "website": "http://wilson-cad.org/",
+        "phone": "(830) 393-3065",
+        "address": "1611 Railroad St., Floresville, TX 78114-1825"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/wilson.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48495",
+      "name": "Winkler",
+      "appraisalDistrict": {
+        "name": "Winkler Appraisal District",
+        "website": "http://www.winklercad.org",
+        "phone": "(432) 586-2832",
+        "address": "P.O. Box 1219, Kermit, TX 79745-1219"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/winkler.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48497",
+      "name": "Wise",
+      "appraisalDistrict": {
+        "name": "Wise Appraisal District",
+        "website": "http://www.wise-cad.com",
+        "phone": "(940) 627-3081",
+        "address": "400 E. Business 380, Decatur, TX 76234-3165"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/wise.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48499",
+      "name": "Wood",
+      "appraisalDistrict": {
+        "name": "Wood Appraisal District",
+        "website": "http://www.woodcad.net/",
+        "phone": "(903) 763-4891",
+        "address": "P.O. Box 1706, Quitman, TX 75783-1706"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/wood.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48501",
+      "name": "Yoakum",
+      "appraisalDistrict": {
+        "name": "Yoakum Appraisal District",
+        "website": "https://www.yoakumcad.org/",
+        "phone": "(806) 456-7101",
+        "address": "P.O. Box 748, Plains, TX 79355-0748"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/yoakum.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48503",
+      "name": "Young",
+      "appraisalDistrict": {
+        "name": "Young Appraisal District",
+        "website": "http://www.youngcad.org/",
+        "phone": "(940) 549-2392",
+        "address": "P.O. Box 337, Graham, TX 76450-0337"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/young.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48505",
+      "name": "Zapata",
+      "appraisalDistrict": {
+        "name": "Zapata Appraisal District",
+        "website": "http://zapatacad.com/",
+        "phone": "(956) 765-9988",
+        "address": "200 E. 7th Ave., Ste. 240, Zapata, TX 78076-9998"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/zapata.php",
+      "suggestedReportDue": null
+    },
+    {
+      "fips": "48507",
+      "name": "Zavala",
+      "appraisalDistrict": {
+        "name": "Zavala Appraisal District",
+        "website": "http://www.zavalacad.com",
+        "phone": "(830) 374-3475",
+        "address": "323 W. Zavala St., Crystal City, TX 78839-3240"
+      },
+      "sourceUrl": "https://comptroller.texas.gov/taxes/property-tax/county-directory/zavala.php",
+      "suggestedReportDue": null
+    }
+  ]
+}

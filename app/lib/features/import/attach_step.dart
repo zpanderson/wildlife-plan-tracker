@@ -2,22 +2,32 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/data/database.dart';
+import '../../core/data/mappers.dart';
+import '../../core/data/plan_file_picker.dart';
+import '../../core/data/plan_import_service.dart';
 import '../../core/data/providers.dart';
 import '../../core/domain/plan_document.dart';
+import '../plan/plan_files.dart';
 import 'wizard_layout.dart';
 
-/// Step 1: attach the plan's PDF or DOCX, or continue without one (S01-8
-/// AC7–AC12). A picked file is copied and attached at once.
+enum _FileAction { moveUp, moveDown, replace, remove }
+
+/// Step 1: attach the plan's files, documents and page photos in one
+/// ordered list, or continue without them (S01-8, S02-10, S02-11). Each
+/// pick is copied and attached at once; reordering, replacing and removing
+/// are saved at once too.
 class AttachStep extends ConsumerStatefulWidget {
   const AttachStep({
     super.key,
     required this.draft,
-    required this.document,
+    required this.documents,
     required this.onNext,
   });
 
   final PlanVersion draft;
-  final Document? document;
+
+  /// The draft's files, in their order.
+  final List<Document> documents;
   final VoidCallback onNext;
 
   @override
@@ -26,6 +36,20 @@ class AttachStep extends ConsumerStatefulWidget {
 
 class _AttachStepState extends ConsumerState<AttachStep> {
   var _busy = false;
+
+  /// The order shown after a drag, until the saved order arrives, so the
+  /// row doesn't jump back meanwhile.
+  List<Document>? _reordered;
+
+  PlanImportService get _service => ref.read(planImportServiceProvider);
+
+  String get _draftId => widget.draft.id;
+
+  @override
+  void didUpdateWidget(AttachStep oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.documents, widget.documents)) _reordered = null;
+  }
 
   Future<void> _run(Future<void> Function() action) async {
     if (_busy) return;
@@ -37,89 +61,273 @@ class _AttachStepState extends ConsumerState<AttachStep> {
     }
   }
 
-  Future<void> _pick() => _run(() async {
+  void _show(ScaffoldMessengerState messenger, String message) =>
+      messenger.showSnackBar(SnackBar(content: Text(message)));
+
+  Future<List<PickedFile>?> _pickFiles(
+    PlanFileKind kind, {
+    required bool several,
+  }) => ref
+      .read(planFilePickerProvider)
+      .pickFiles(extensions: planFileExtensions(kind), allowMultiple: several);
+
+  /// "Choose documents", "Choose page photos" and their "Add …" forms. The
+  /// button only chooses which picker opens; each file's kind comes from
+  /// its extension (S02-11 AC7).
+  Future<void> _add(PlanFileKind kind) => _run(() async {
     final messenger = ScaffoldMessenger.of(context);
-    final file = await ref.read(planFilePickerProvider).pickPlanDocument();
-    if (file == null) return;
-    if (planDocumentExtension(file.name) == null) {
-      messenger.showSnackBar(
-        const SnackBar(
-          content: Text('Only PDF or DOCX files can be attached.'),
-        ),
-      );
-      return;
-    }
+    final files = await _pickFiles(kind, several: true);
+    if (files == null || files.isEmpty) return;
     try {
-      await ref
-          .read(planImportServiceProvider)
-          .attachDocument(widget.draft.id, file);
+      await _service.attachFiles(_draftId, files);
+    } on PlanFileRefused catch (e) {
+      _show(messenger, e.message);
     } on Exception {
-      messenger.showSnackBar(
-        const SnackBar(content: Text("The file couldn't be attached.")),
+      _show(
+        messenger,
+        files.length == 1
+            ? "The file couldn't be attached."
+            : "The files couldn't be attached.",
       );
     }
   });
 
+  Future<void> _replace(Document document) => _run(() async {
+    final messenger = ScaffoldMessenger.of(context);
+    final files = await _pickFiles(document.fileKind, several: false);
+    if (files == null || files.isEmpty) return;
+    try {
+      await _service.replaceFile(_draftId, document.id, files.first);
+    } on PlanFileRefused catch (e) {
+      _show(messenger, e.message);
+    } on Exception {
+      _show(messenger, "The file couldn't be attached.");
+    }
+  });
+
+  Future<void> _remove(Document document) async {
+    final remove = await _confirm(
+      title: 'Remove ${document.fileName}?',
+      text:
+          'It will be removed from the plan. Nothing else in the plan '
+          'changes.',
+    );
+    if (remove != true || !mounted) return;
+    await _run(() => _service.removeFile(_draftId, document.id));
+  }
+
+  Future<void> _removeAll(int count) async {
+    final remove = await _confirm(
+      title: 'Remove all $count files?',
+      text:
+          'They will be removed from the plan. Nothing else in the plan '
+          'changes.',
+    );
+    if (remove != true || !mounted) return;
+    await _run(() => _service.removeAllFiles(_draftId));
+  }
+
+  Future<bool?> _confirm({required String title, required String text}) =>
+      showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: Text(title),
+          content: Text(text),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(false),
+              child: const Text('Cancel'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(true),
+              child: const Text('Remove'),
+            ),
+          ],
+        ),
+      );
+
+  /// Moves [document] to [position] (1 to n), saved at once (S02-11 AC3).
+  Future<void> _move(Document document, int position) => _run(() async {
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await _service.moveFile(_draftId, document.id, position);
+    } on Object {
+      // E.g. the list changed meanwhile: show the saved order again.
+      if (mounted) setState(() => _reordered = null);
+      _show(messenger, "The file couldn't be moved.");
+    }
+  });
+
+  /// A row dragged from [oldIndex] to [newIndex], both counted in the list
+  /// as it is after the move.
+  void _onReorder(List<Document> documents, int oldIndex, int newIndex) {
+    if (newIndex == oldIndex) return;
+    final reordered = [...documents];
+    final moved = reordered.removeAt(oldIndex);
+    reordered.insert(newIndex, moved);
+    setState(() => _reordered = reordered);
+    _move(moved, newIndex + 1);
+  }
+
+  void _onAction(_FileAction action, Document document, int index) {
+    switch (action) {
+      case _FileAction.moveUp:
+        _move(document, index);
+      case _FileAction.moveDown:
+        _move(document, index + 2);
+      case _FileAction.replace:
+        _replace(document);
+      case _FileAction.remove:
+        _remove(document);
+    }
+  }
+
   Future<void> _next() => _run(() async {
-    await ref
-        .read(planImportServiceProvider)
-        .completeAttachStep(widget.draft.id);
+    await _service.completeAttachStep(_draftId);
     widget.onNext();
   });
 
   @override
   Widget build(BuildContext context) {
-    final document = widget.document;
-    if (document == null) {
-      return WizardStepBody(
-        content: [
-          const Text(
-            'Attach your plan so you can open it while you enter it. You can '
-            'also enter your plan without it.',
-          ),
-          const SizedBox(height: 24),
-          FilledButton.icon(
-            onPressed: _busy ? null : _pick,
-            icon: const Icon(Icons.attach_file),
-            label: const Text('Choose PDF or DOCX'),
-          ),
-        ],
-        actions: [
-          const Spacer(),
-          TextButton(
-            onPressed: _busy ? null : _next,
-            child: const Text('Continue without a document'),
-          ),
-        ],
-      );
-    }
-    return WizardStepBody(
-      content: [
-        Card(
-          child: ListTile(
-            leading: const Icon(Icons.description_outlined),
-            title: Text(document.fileName),
-            subtitle: Text(formatFileSize(document.sizeBytes ?? 0)),
+    final documents = _reordered ?? widget.documents;
+    if (documents.isEmpty) return _empty();
+    return WizardStepBody.slivers(
+      slivers: [
+        SliverPadding(
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+          sliver: SliverReorderableList(
+            itemCount: documents.length,
+            onReorderItem: (from, to) => _onReorder(documents, from, to),
+            proxyDecorator: (child, index, animation) =>
+                Material(elevation: 4, child: child),
+            itemBuilder: (context, index) =>
+                _fileRow(documents, index, key: ValueKey(documents[index].id)),
           ),
         ),
-        const SizedBox(height: 8),
-        Wrap(
-          spacing: 8,
-          children: [
-            OutlinedButton.icon(
-              onPressed: () => openPlanDocument(context, ref, document),
-              icon: const Icon(Icons.open_in_new),
-              label: const Text('Open'),
+        SliverPadding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+          sliver: SliverToBoxAdapter(
+            child: Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                OutlinedButton.icon(
+                  onPressed: _busy ? null : () => _add(PlanFileKind.document),
+                  icon: const Icon(Icons.note_add_outlined),
+                  label: const Text('Add documents'),
+                ),
+                OutlinedButton.icon(
+                  onPressed: _busy ? null : () => _add(PlanFileKind.image),
+                  icon: const Icon(Icons.add_photo_alternate_outlined),
+                  label: const Text('Add page photos'),
+                ),
+                if (documents.length >= 2)
+                  OutlinedButton.icon(
+                    onPressed: _busy
+                        ? null
+                        : () => _removeAll(documents.length),
+                    icon: const Icon(Icons.delete_outline),
+                    label: const Text('Remove all'),
+                  ),
+              ],
             ),
-            OutlinedButton.icon(
-              onPressed: _busy ? null : _pick,
-              icon: const Icon(Icons.swap_horiz),
-              label: const Text('Replace'),
-            ),
-          ],
+          ),
         ),
       ],
       actions: stepActions(primary: 'Next', onPrimary: _busy ? null : _next),
+    );
+  }
+
+  Widget _fileRow(List<Document> documents, int index, {required Key key}) {
+    final document = documents[index];
+    final last = documents.length - 1;
+    return Card(
+      key: key,
+      margin: const EdgeInsets.only(bottom: 8),
+      child: PlanFileTile(
+        document: document,
+        onTap: () => openPlanDocument(context, ref, document),
+        trailing: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            PopupMenuButton<_FileAction>(
+              tooltip: 'File options',
+              enabled: !_busy,
+              onSelected: (action) => _onAction(action, document, index),
+              itemBuilder: (_) => [
+                if (index > 0)
+                  const PopupMenuItem(
+                    value: _FileAction.moveUp,
+                    child: Text('Move up'),
+                  ),
+                if (index < last)
+                  const PopupMenuItem(
+                    value: _FileAction.moveDown,
+                    child: Text('Move down'),
+                  ),
+                const PopupMenuItem(
+                  value: _FileAction.replace,
+                  child: Text('Replace'),
+                ),
+                const PopupMenuItem(
+                  value: _FileAction.remove,
+                  child: Text('Remove'),
+                ),
+              ],
+            ),
+            if (documents.length >= 2)
+              ReorderableDragStartListener(
+                index: index,
+                enabled: !_busy,
+                child: const SizedBox.square(
+                  dimension: 48,
+                  child: Icon(Icons.drag_handle),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _empty() {
+    return WizardStepBody(
+      content: [
+        const Text(
+          'Attach your plan so you can open it while you enter it: documents '
+          '(PDF, Word, OpenDocument, RTF or text), photos or scans of its '
+          'pages (JPG, PNG, HEIC or TIFF), or both. You can also enter your '
+          'plan without it.',
+        ),
+        const SizedBox(height: 24),
+        FilledButton.icon(
+          onPressed: _busy ? null : () => _add(PlanFileKind.document),
+          icon: const Icon(Icons.attach_file),
+          label: const Text('Choose documents'),
+        ),
+        const SizedBox(height: 8),
+        OutlinedButton.icon(
+          onPressed: _busy ? null : () => _add(PlanFileKind.image),
+          icon: const Icon(Icons.add_photo_alternate_outlined),
+          label: const Text('Choose page photos'),
+        ),
+      ],
+      // The button takes the bar's width, so at large text or on a narrow
+      // screen its label wraps instead of overflowing (QA observation 38).
+      actions: [
+        Expanded(
+          child: Align(
+            alignment: Alignment.centerRight,
+            child: TextButton(
+              onPressed: _busy ? null : _next,
+              child: const Text(
+                'Continue without a document',
+                textAlign: TextAlign.end,
+              ),
+            ),
+          ),
+        ),
+      ],
     );
   }
 }

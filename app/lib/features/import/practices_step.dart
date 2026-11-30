@@ -8,9 +8,12 @@ import '../../core/data/mappers.dart';
 import '../../core/data/providers.dart';
 import '../../core/data/watch_providers.dart';
 import '../../core/domain/activity.dart';
+import '../../core/domain/formatting.dart';
 import '../../core/domain/plan_input.dart';
 import '../../core/domain/plan_rules.dart';
 import '../../core/domain/practice_input.dart';
+import '../plan/advice_view.dart';
+import 'import_steps.dart';
 import 'wizard_layout.dart';
 
 /// Step 4: one section per ticked activity, with its practices and buttons
@@ -21,12 +24,17 @@ class PracticesStep extends ConsumerStatefulWidget {
     super.key,
     required this.draft,
     required this.propertyId,
+    this.mode = WizardMode.importPlan,
     required this.onBack,
     required this.onNext,
   });
 
   final PlanVersion draft;
   final String propertyId;
+
+  /// The wizard the step is in; its editor and catalog open in the same
+  /// one (S02-13).
+  final WizardMode mode;
   final VoidCallback onBack;
   final VoidCallback onNext;
 
@@ -35,33 +43,18 @@ class PracticesStep extends ConsumerStatefulWidget {
 }
 
 class _PracticesStepState extends ConsumerState<PracticesStep> {
-  String? _error;
   var _saving = false;
 
-  Future<void> _next(List<PlannedPractice> practices) async {
+  /// Opens Review, also with a ticked activity that has no practice yet:
+  /// the advice above the sections says what that means (S02-19 AC11).
+  Future<void> _next() async {
     if (_saving) return;
-    final missing = activitiesWithoutPractices(widget.draft.activities, [
-      for (final practice in practices) practice.activity,
-    ]);
-    if (missing.isNotEmpty) {
-      setState(() => _error = missingPracticesMessage(missing));
-      return;
-    }
-    setState(() {
-      _error = null;
-      _saving = true;
-    });
+    setState(() => _saving = true);
     try {
       await ref
           .read(planImportServiceProvider)
           .completePracticesStep(widget.draft.id);
       widget.onNext();
-    } on PlanValidationException catch (e) {
-      if (mounted) {
-        setState(
-          () => _error = missingPracticesMessage(e.activitiesWithoutPractices),
-        );
-      }
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -71,30 +64,44 @@ class _PracticesStepState extends ConsumerState<PracticesStep> {
   Widget build(BuildContext context) {
     final loaded = ref.watch(practicesProvider(widget.draft.id));
     final practices = loaded.value;
-    final error = _error;
+    final missing = practices == null
+        ? null
+        : missingPracticesAdvice(
+            activitiesWithoutPractices(widget.draft.activities, [
+              for (final practice in practices) practice.activity,
+            ]),
+          );
     return WizardStepBody(
       content: [
         const Text(
           "Add each practice in your plan, from the catalog or in your plan's "
           'own words.',
         ),
+        if (missing != null) ...[
+          const SizedBox(height: 16),
+          AdviceView(
+            missing,
+            key: const ValueKey('missing-practices'),
+            placement: AdvicePlacement.banner,
+          ),
+        ],
         for (final activity in Activity.values)
           if (widget.draft.activities.contains(activity))
             _ActivitySection(
               key: ValueKey('practices-${activity.name}'),
               propertyId: widget.propertyId,
+              mode: widget.mode,
               activity: activity,
               practices: [
                 for (final practice in practices ?? const <PlannedPractice>[])
                   if (practice.activity == activity) practice,
               ],
             ),
-        if (error != null) StepError(error),
       ],
       actions: stepActions(
         onBack: widget.onBack,
         primary: 'Next',
-        onPrimary: _saving || practices == null ? null : () => _next(practices),
+        onPrimary: _saving || practices == null ? null : _next,
       ),
     );
   }
@@ -104,11 +111,13 @@ class _ActivitySection extends StatelessWidget {
   const _ActivitySection({
     super.key,
     required this.propertyId,
+    required this.mode,
     required this.activity,
     required this.practices,
   });
 
   final String propertyId;
+  final WizardMode mode;
   final Activity activity;
   final List<PlannedPractice> practices;
 
@@ -140,12 +149,16 @@ class _ActivitySection extends StatelessWidget {
                     frequency: practice.frequency,
                   ),
                   ?practice.location,
+                  // "Only in 2025 and 2027" (S02-15 AC4).
+                  ?formatPracticeYears(practice.years),
                 ].join('\n'),
               ),
-              isThreeLine: practice.location != null,
+              isThreeLine:
+                  practice.location != null || practice.years.isNotEmpty,
               trailing: const Icon(Icons.chevron_right),
-              onTap: () =>
-                  context.push(AppRoutes.editPractice(propertyId, practice.id)),
+              onTap: () => context.push(
+                AppRoutes.editPractice(propertyId, practice.id, mode: mode),
+              ),
             ),
           const SizedBox(height: 8),
           Wrap(
@@ -153,14 +166,16 @@ class _ActivitySection extends StatelessWidget {
             runSpacing: 8,
             children: [
               OutlinedButton.icon(
-                onPressed: () =>
-                    context.push(AppRoutes.importCatalog(propertyId, activity)),
+                onPressed: () => context.push(
+                  AppRoutes.importCatalog(propertyId, activity, mode: mode),
+                ),
                 icon: const Icon(Icons.list_alt),
                 label: const Text('Add from catalog'),
               ),
               OutlinedButton.icon(
-                onPressed: () =>
-                    context.push(AppRoutes.newPractice(propertyId, activity)),
+                onPressed: () => context.push(
+                  AppRoutes.newPractice(propertyId, activity, mode: mode),
+                ),
                 icon: const Icon(Icons.edit_note),
                 label: const Text('Add custom practice'),
               ),

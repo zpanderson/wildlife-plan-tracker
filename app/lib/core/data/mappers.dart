@@ -1,5 +1,7 @@
+import '../catalog/property_location.dart';
 import '../domain/entry_rules.dart';
 import '../domain/frequency.dart';
+import '../domain/plan_document.dart';
 import '../domain/plan_rules.dart';
 import '../domain/practice_progress.dart';
 import '../domain/timing_window.dart';
@@ -60,4 +62,29 @@ extension PracticeCompletionMapping on PracticeCompletion {
     year: year,
     deletedAt: deletedAt,
   );
+}
+
+/// A property's county, district and ecoregion, as the property form and
+/// the wizard's property step edit them (S02-6).
+extension PropertyLocationOf on Property {
+  PropertyLocation get location => PropertyLocation(
+    county: county,
+    countyFips: countyFips,
+    district: appraisalDistrict,
+    districtWebsite: appraisalDistrictWebsite,
+    districtPhone: appraisalDistrictPhone,
+    districtAddress: appraisalDistrictAddress,
+    ecoregion: ecoregion,
+    ecoregionKey: ecoregionKey,
+  );
+}
+
+/// A stored file's type and kind (S02-10 AC1), read from its name or its
+/// MIME type.
+extension DocumentFileType on Document {
+  PlanFileType? get fileType => storedFileType(fileName, mimeType);
+
+  PlanFileKind get fileKind => storedFileKind(fileName, mimeType);
+
+  PlanFileSummary get summary => (fileName: fileName, kind: fileKind);
 }

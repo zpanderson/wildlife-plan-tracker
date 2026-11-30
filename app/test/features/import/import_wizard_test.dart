@@ -8,6 +8,7 @@ import 'package:wildlife_plan_tracker/core/domain/activity.dart';
 import 'package:wildlife_plan_tracker/core/domain/document_kind.dart';
 import 'package:wildlife_plan_tracker/core/domain/practice_unit.dart';
 
+import '../../support/location_helpers.dart';
 import '../../support/test_app.dart';
 
 /// A test app with one current property, "Home Ranch".
@@ -152,7 +153,7 @@ void main() {
         expect(find.text('Step 2 of 5: Property'), findsOneWidget);
         expect(fieldText(tester, 'Plan start year'), '2025');
         expect(fieldText(tester, 'Prepared by'), 'Pat Smith');
-        expect(fieldText(tester, 'County'), 'Llano');
+        expect(countyFieldText(tester), 'Llano');
 
         await tapVisible(tester, find.widgetWithText(TextButton, 'Back'));
         expect(find.text('Step 1 of 5: Attach plan'), findsOneWidget);
@@ -184,10 +185,11 @@ void main() {
       await tester.tap(find.text('Discard import'));
       await tester.pumpAndSettle();
       expect(find.text('Discard this plan import?'), findsOneWidget);
+      // S02-10 AC8 replaces S01-8 AC6's text; nothing is attached here.
       expect(
         find.text(
-          'The attached document and everything entered in the wizard will '
-          'be deleted.',
+          'The plan entered in the wizard will be deleted. Property details, '
+          'such as county and acres, stay on the property.',
         ),
         findsOneWidget,
       );
@@ -259,7 +261,8 @@ void main() {
         await tapText(tester, 'Import your plan');
 
         app.picker.next = pickedFile('Plan 2024.PDF', size: 2400000);
-        await tapText(tester, 'Choose PDF or DOCX');
+        // S02-10 AC2 renames the button.
+        await tapText(tester, 'Choose documents');
 
         final document = (await app.db.select(app.db.documents).get()).single;
         expect(document.kind, DocumentKind.planSource);
@@ -271,11 +274,14 @@ void main() {
           'documents/${property.id}/${document.id}.pdf',
         );
         expect(app.store.files.keys, [document.localPath]);
-        expect((await app.draftOf(property.id))!.sourceDocumentId, document.id);
+        expect(await app.planDocumentIdOf(property.id), document.id);
+        // S02-10 AC3: the file shows as a row with a menu, instead of the
+        // "Open" and "Replace" buttons.
         expect(find.text('Plan 2024.PDF'), findsOneWidget);
-        expect(find.text('2.4 MB'), findsOneWidget);
-        expect(find.text('Open'), findsOneWidget);
-        expect(find.text('Replace'), findsOneWidget);
+        expect(find.text('Document · 2.4 MB'), findsOneWidget);
+        expect(find.byTooltip('File options'), findsOneWidget);
+        expect(find.text('Open'), findsNothing);
+        expect(find.text('Replace'), findsNothing);
       },
     );
 
@@ -287,28 +293,34 @@ void main() {
       await tapText(tester, 'Import your plan');
 
       app.picker.next = null;
-      await tapText(tester, 'Choose PDF or DOCX');
+      await tapText(tester, 'Choose documents');
 
       expect(app.picker.calls, 1);
       expect(await app.db.select(app.db.documents).get(), isEmpty);
       expect(app.store.files, isEmpty);
-      expect((await app.draftOf(property.id))!.sourceDocumentId, isNull);
-      expect(find.text('Choose PDF or DOCX'), findsOneWidget);
+      expect(await app.planDocumentIdOf(property.id), isNull);
+      expect(find.text('Choose documents'), findsOneWidget);
       expect(find.byType(SnackBar), findsNothing);
     });
 
+    // S02-10 AC4 (as S02-11 AC7 ends it) replaces S01-8 AC9's types and
+    // message: DOC and JPG are attached now.
     testWidgets(
-      'S01-8 AC9: .doc, .jpg and no extension are refused; .PDF and .Docx are accepted',
+      'S01-8 AC9: unknown types and no extension are refused; .PDF and .Docx are accepted',
       (tester) async {
         final (app, property) = await appWithProperty();
         await app.pump(tester);
         await tapText(tester, 'Import your plan');
 
-        for (final name in ['Plan.doc', 'Photo.jpg', 'Plan']) {
+        for (final name in ['Plan.pages', 'Photo.gif', 'Plan']) {
           app.picker.next = pickedFile(name);
-          await tapText(tester, 'Choose PDF or DOCX');
+          await tapText(tester, 'Choose documents');
           expect(
-            find.text('Only PDF or DOCX files can be attached.'),
+            find.text(
+              "$name can't be attached. Choose PDF, Word (DOC or DOCX), "
+              'OpenDocument (ODT), RTF or text (TXT) files, or photos of the '
+              'pages (JPG, PNG, HEIC or TIFF).',
+            ),
             findsOneWidget,
             reason: name,
           );
@@ -320,12 +332,12 @@ void main() {
         }
 
         app.picker.next = pickedFile('Plan.Docx');
-        await tapText(tester, 'Choose PDF or DOCX');
+        await tapText(tester, 'Choose documents');
         expect(find.text('Plan.Docx'), findsOneWidget);
         app.picker.next = pickedFile('Plan 2024.PDF');
-        await tapText(tester, 'Replace');
+        await fileOption(tester, 'Plan.Docx', 'Replace');
         expect(find.text('Plan 2024.PDF'), findsOneWidget);
-        expect((await app.draftOf(property.id))!.sourceDocumentId, isNotNull);
+        expect(await app.planDocumentIdOf(property.id), isNotNull);
       },
     );
 
@@ -336,11 +348,12 @@ void main() {
         await app.pump(tester);
         await tapText(tester, 'Import your plan');
         app.picker.next = pickedFile('Plan 2024.PDF');
-        await tapText(tester, 'Choose PDF or DOCX');
+        await tapText(tester, 'Choose documents');
         final old = (await app.db.select(app.db.documents).get()).single;
 
+        // S02-10 AC6 moves "Replace" into the file's menu.
         app.picker.next = pickedFile('Plan 2025.docx', size: 50000);
-        await tapText(tester, 'Replace');
+        await fileOption(tester, 'Plan 2024.PDF', 'Replace');
 
         final rows = await app.db.select(app.db.documents).get();
         expect(rows, hasLength(2));
@@ -351,9 +364,9 @@ void main() {
         expect(current.fileName, 'Plan 2025.docx');
         expect(app.store.deleted, [old.localPath]);
         expect(app.store.files.keys, [current.localPath]);
-        expect((await app.draftOf(property.id))!.sourceDocumentId, current.id);
+        expect(await app.planDocumentIdOf(property.id), current.id);
         expect(find.text('Plan 2025.docx'), findsOneWidget);
-        expect(find.text('<0.1 MB'), findsOneWidget);
+        expect(find.text('Document · <0.1 MB'), findsOneWidget);
       },
     );
 
@@ -368,7 +381,7 @@ void main() {
 
         expect(find.text('Step 2 of 5: Property'), findsOneWidget);
         final draft = (await app.draftOf(property.id))!;
-        expect(draft.sourceDocumentId, isNull);
+        expect(await app.planDocumentIdOf(property.id), isNull);
         expect(draft.importStep, 2);
         // Nothing attached: no "View plan document" action.
         expect(find.byTooltip('View plan document'), findsNothing);
@@ -382,12 +395,13 @@ void main() {
         await app.pump(tester);
         await tapText(tester, 'Import your plan');
         app.picker.next = pickedFile('Plan 2024.PDF');
-        await tapText(tester, 'Choose PDF or DOCX');
+        await tapText(tester, 'Choose documents');
         final document = (await app.db.select(app.db.documents).get()).single;
-        // Step 1 has "Open" rather than the AppBar action.
+        // Step 1 opens a file from its row rather than the AppBar action.
         expect(find.byTooltip('View plan document'), findsNothing);
 
-        await tapText(tester, 'Open');
+        // S02-10 AC3: tapping the row replaces S01-8 AC12's "Open".
+        await tapText(tester, 'Plan 2024.PDF');
         expect(app.opener.calls.single.path, '/app-docs/${document.localPath}');
         expect(app.opener.calls.single.mimeType, 'application/pdf');
         expect(find.byType(SnackBar), findsNothing);
@@ -400,8 +414,12 @@ void main() {
         expect(app.opener.calls, hasLength(2));
         expect(app.opener.calls.last.path, '/app-docs/${document.localPath}');
         expect(app.opener.calls.last.mimeType, 'application/pdf');
+        // S02-10 AC7 replaces S01-8 AC12's message.
         expect(
-          find.text('No app on this phone can open this file.'),
+          find.text(
+            'No app on this phone can open PDF files. Install one from the '
+            'Play Store and try again.',
+          ),
           findsOneWidget,
         );
         expect((await app.draftOf(property.id))!.importStep, 2);
@@ -419,11 +437,13 @@ void main() {
         await tapText(tester, 'Continue');
 
         expect(find.text('Step 2 of 5: Property'), findsOneWidget);
-        expect(fieldText(tester, 'County'), 'Llano');
-        expect(fieldText(tester, 'Appraisal district'), '');
+        // County and Ecoregion are pickers since S02-6; the district shows
+        // only when there is one.
+        expect(countyFieldText(tester), 'Llano');
+        expect(find.byKey(const ValueKey('district-section')), findsNothing);
         expect(fieldText(tester, 'Total acres'), '1,250');
         expect(fieldText(tester, 'Wildlife acres'), '800');
-        expect(fieldText(tester, 'Ecoregion'), 'Edwards Plateau');
+        expect(ecoregionValue(tester), 'edwards_plateau');
         expect(field('Plan start year'), findsOneWidget);
         final ongoing = find.widgetWithText(SwitchListTile, 'Ongoing plan');
         expect(tester.widget<SwitchListTile>(ongoing).value, isTrue);
@@ -486,11 +506,10 @@ void main() {
         await app.pump(tester);
         await tapText(tester, 'Continue');
 
-        await tester.enterText(field('County'), ' Mason ');
-        await tester.enterText(field('Appraisal district'), 'Mason CAD');
+        await pickCounty(tester, 'mason', 'Mason County');
         await tester.enterText(field('Total acres'), '1,300.5');
         await tester.enterText(field('Wildlife acres'), '900');
-        await tester.enterText(field('Ecoregion'), 'Llano Uplift');
+        await chooseEcoregion(tester, 'Blackland Prairies');
         await tester.enterText(field('Plan start year'), '2026');
         await tester.enterText(
           field('Target species'),
@@ -501,11 +520,13 @@ void main() {
 
         expect(find.text('Step 3 of 5: Activities'), findsOneWidget);
         final updated = (await app.properties.getById(property.id))!;
-        expect(updated.county, 'Mason');
-        expect(updated.appraisalDistrict, 'Mason CAD');
+        expect(updated.county, 'Mason County');
+        expect(updated.countyFips, '48319');
+        expect(updated.appraisalDistrict, 'Mason Appraisal District');
         expect(updated.totalAcres, 1300.5);
         expect(updated.wildlifeAcres, 900);
-        expect(updated.ecoregion, 'Llano Uplift');
+        expect(updated.ecoregion, 'Blackland Prairies');
+        expect(updated.ecoregionKey, 'blackland_prairies');
         expect(updated.name, 'Home Ranch');
         final draft = (await app.draftOf(property.id))!;
         expect(draft.startYear, 2026);
@@ -599,27 +620,31 @@ void main() {
       expect(find.byIcon(Icons.error_outline), findsNothing);
     });
 
+    // S02-19 AC10 replaces S01-8 AC19's refusal (NFR-15).
     testWidgets(
-      'S01-8 AC19: Next needs one ticked activity; 1 to 3 are allowed',
+      'S02-19 AC10: with no activity ticked, the error-level banner shows and Next saves the step and opens step 4',
       (tester) async {
         final app = await openStep3(tester);
         final propertyId = (await app.properties.getAll()).single.id;
 
-        await next(tester);
+        expect(find.byIcon(Icons.error_outline), findsOneWidget);
+        expect(find.text('Recommendation'), findsOneWidget);
         expect(
-          find.text('Tick at least one activity to continue.'),
+          find.text(
+            "This plan covers 0 of the 7 activities. It doesn't meet the "
+            'minimum of 3.',
+          ),
           findsOneWidget,
         );
-        expect(find.text('Step 3 of 5: Activities'), findsOneWidget);
-        expect((await app.draftOf(propertyId))!.importStep, 3);
-
-        await tapVisible(tester, checkbox(Activity.census));
+        await next(tester);
         expect(
           find.text('Tick at least one activity to continue.'),
           findsNothing,
         );
-        await next(tester);
         expect(find.text('Step 4 of 5: Practices'), findsOneWidget);
+        final draft = (await app.draftOf(propertyId))!;
+        expect(draft.importStep, 4);
+        expect(draft.activities, isEmpty);
       },
     );
 

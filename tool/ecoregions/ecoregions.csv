@@ -1,0 +1,21 @@
+# Q79's table (docs/backlog/sprint-02.md): TPWD's ecoregions with their
+# permanent keys, their names and the Exhibit 3 regions whose ranges each
+# ecoregion gets. An ecoregion with two rows gets both ranges, with "part"
+# saying where each applies (one of S02-2 AC3's four).
+# name_source and name_pdf_page say where the name was read: a TPWD
+# guidelines id from tpwd_guidelines.csv (checked on 2026-11-30, Q84; the
+# name gets `recheck` false), or comptroller_96_354 (`recheck` true). A row
+# with an empty key continues the ecoregion above. Keys never change (Q79).
+key,name,name_source,name_pdf_page,region,part
+blackland_prairies,Blackland Prairie,tpwd_guidelines_pobl,1,Blackland Prairie,
+cross_timbers_and_prairies,Cross Timbers and Prairies,tpwd_guidelines_epxt,4,Cross Timbers and Prairies,
+edwards_plateau,Edwards Plateau,tpwd_guidelines_epxt,1,Edwards Plateau (Eastern),in the eastern part
+,,,,Edwards Plateau (Western),in the western part
+gulf_prairies_and_marshes,Gulf Prairies and Marshes,tpwd_guidelines_gpm,1,Gulf Prairies and Marshes (Upper Coast),on the upper coast
+,,,,Gulf Prairies and Marshes (Lower Coast),on the lower coast
+high_plains,High Plains,tpwd_guidelines_hprp,1,High Plains,
+pineywoods,Pineywoods,tpwd_guidelines_pwood,1,Pineywoods,
+post_oak_savannah,Post Oak Savannah,tpwd_guidelines_pobl,1,Post Oak Savannah,
+rolling_plains,Rolling Plains,tpwd_guidelines_hprp,1,Rolling Plains,
+south_texas_plains,South Texas Plains,tpwd_guidelines_stx,1,South Texas Plains,
+trans_pecos,Trans-Pecos,tpwd_guidelines_tp,1,Trans Pecos,

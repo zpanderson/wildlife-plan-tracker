@@ -38,11 +38,13 @@ void main() {
     }
   });
 
-  test('readDecimal accepts leading or trailing points and a sign', () {
+  // S02-7: number fields accept only digits, commas and one decimal point,
+  // so a sign is no longer read (Sprint 1 read "+5" as 5 and "-5" as -5).
+  test('readDecimal accepts leading or trailing points but no sign', () {
     expect(readDecimal('.5')!.value, 0.5);
     expect(readDecimal('5.')!.value, 5);
-    expect(readDecimal('+5')!.value, 5);
-    expect(readDecimal('-5')!.value, -5);
+    expect(readDecimal('+5'), isNull);
+    expect(readDecimal('-5'), isNull);
     expect(readDecimal('0.70')!.decimalPlaces, 1);
     expect(readDecimal(''), isNull);
     expect(readDecimal('five'), isNull);

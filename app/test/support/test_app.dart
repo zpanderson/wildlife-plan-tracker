@@ -1,6 +1,8 @@
 // Shared setup for widget tests that pump the app or its screens: an
 // in-memory database, a fixed clock, the catalog read from disk, and fakes
-// for the file picker, document store and document opener.
+// for the file picker, document store, document opener, network check and
+// URL launcher.
+import 'dart:async';
 import 'dart:io';
 
 import 'package:drift/drift.dart' show DatabaseConnection, Value;
@@ -9,12 +11,21 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:url_launcher/url_launcher.dart' show LaunchMode;
 import 'package:wildlife_plan_tracker/app.dart';
 import 'package:wildlife_plan_tracker/core/catalog/catalog.dart';
 import 'package:wildlife_plan_tracker/core/catalog/catalog_provider.dart';
+import 'package:wildlife_plan_tracker/core/catalog/county_directory.dart';
+import 'package:wildlife_plan_tracker/core/catalog/county_directory_provider.dart';
+import 'package:wildlife_plan_tracker/core/catalog/ecoregion_data.dart';
+import 'package:wildlife_plan_tracker/core/catalog/ecoregion_data_provider.dart';
+import 'package:wildlife_plan_tracker/core/catalog/references.dart';
+import 'package:wildlife_plan_tracker/core/catalog/references_provider.dart';
 import 'package:wildlife_plan_tracker/core/data/database.dart';
 import 'package:wildlife_plan_tracker/core/data/document_opener.dart';
 import 'package:wildlife_plan_tracker/core/data/document_store.dart';
+import 'package:wildlife_plan_tracker/core/data/link_opener.dart';
+import 'package:wildlife_plan_tracker/core/data/network_check.dart';
 import 'package:wildlife_plan_tracker/core/data/plan_file_picker.dart';
 import 'package:wildlife_plan_tracker/core/data/plan_import_service.dart';
 import 'package:wildlife_plan_tracker/core/data/providers.dart';
@@ -22,10 +33,13 @@ import 'package:wildlife_plan_tracker/core/data/repositories/completion_reposito
 import 'package:wildlife_plan_tracker/core/data/repositories/document_repository.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/local_settings_repository.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/log_entry_repository.dart';
+import 'package:wildlife_plan_tracker/core/data/repositories/plan_document_repository.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/plan_repository.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/property_repository.dart';
 import 'package:wildlife_plan_tracker/core/domain/activity.dart';
 import 'package:wildlife_plan_tracker/core/domain/practice_unit.dart';
+
+import 'fixture_ecoregions.dart';
 
 /// An in-memory database for a widget test, closed when the test ends.
 ///
@@ -51,15 +65,34 @@ AppDatabase newTestDatabase() {
 Catalog diskCatalog() =>
     parseCatalog(File('assets/catalog/practices.json').readAsStringSync());
 
-/// A [PlanFilePicker] that returns [next] (null means cancelled).
+/// The bundled references, read from disk (S02-19).
+References diskReferences() =>
+    parseReferences(File('assets/catalog/references.json').readAsStringSync());
+
+/// A [PlanFilePicker] that returns [nextFiles], or else [next] alone (null
+/// means cancelled), and records what each pick asked for.
 class FakePlanFilePicker implements PlanFilePicker {
   PickedFile? next;
+
+  /// The files the next picks return, in the picker's order. Overrides
+  /// [next] when set.
+  List<PickedFile>? nextFiles;
   var calls = 0;
 
+  /// The extensions and multiple-selection flag of each pick, in order.
+  final requests = <({List<String> extensions, bool allowMultiple})>[];
+
   @override
-  Future<PickedFile?> pickPlanDocument() async {
+  Future<List<PickedFile>?> pickFiles({
+    required List<String> extensions,
+    required bool allowMultiple,
+  }) async {
     calls++;
-    return next;
+    requests.add((extensions: extensions, allowMultiple: allowMultiple));
+    final files = nextFiles;
+    if (files != null) return files;
+    final file = next;
+    return file == null ? null : [file];
   }
 }
 
@@ -70,7 +103,9 @@ PickedFile pickedFile(String name, {int size = 2400000}) => PickedFile(
   openRead: () => Stream.value(List.filled(4, 0)),
 );
 
-/// A [DocumentStore] that remembers which copies exist, without files.
+/// A [DocumentStore] that remembers which copies exist, without files. A
+/// copy's size is the one the picker gave; when it gave none, the file is
+/// read to count its bytes.
 class FakeDocumentStore implements DocumentStore {
   /// Copies that exist, by local path, with their size.
   final files = <String, int>{};
@@ -86,7 +121,9 @@ class FakeDocumentStore implements DocumentStore {
     required String extension,
   }) async {
     final localPath = 'documents/$propertyId/$documentId.$extension';
-    final size = file.sizeBytes ?? 0;
+    final size =
+        file.sizeBytes ??
+        await file.openRead().fold<int>(0, (n, chunk) => n + chunk.length);
     files[localPath] = size;
     return StoredFile(localPath: localPath, sizeBytes: size);
   }
@@ -113,12 +150,76 @@ class FakeDocumentOpener implements DocumentOpener {
   }
 }
 
+/// A [NetworkCheck] that answers [online] and records the URLs it checked.
+class FakeNetworkCheck implements NetworkCheck {
+  var online = true;
+  final checked = <Uri>[];
+
+  @override
+  Future<bool> isOnline(Uri url) async {
+    checked.add(url);
+    return online;
+  }
+}
+
+/// Stands in for `launchUrl`: records each call and returns [result], or
+/// throws [error] when set.
+class FakeUrlLauncher {
+  var result = true;
+  Object? error;
+  final calls = <({Uri url, LaunchMode mode})>[];
+
+  Future<bool> call(Uri url, {LaunchMode mode = LaunchMode.platformDefault}) {
+    calls.add((url: url, mode: mode));
+    final thrown = error;
+    if (thrown != null) return Future.error(thrown);
+    return Future.value(result);
+  }
+}
+
+/// A [LinkOpener] that records the URLs it was asked to open.
+class FakeLinkOpener implements LinkOpener {
+  var result = LinkOpenResult.opened;
+  final opened = <Uri>[];
+
+  @override
+  Future<LinkOpenResult> open(Uri url) async {
+    opened.add(url);
+    return result;
+  }
+}
+
 /// The app with test doubles, plus repositories on the same database for
 /// setting up and checking data.
+///
+/// [catalog] replaces the catalog read from disk (it may return a future
+/// that fails or never completes). The county directory is read from disk
+/// and the ecoregion data is the fixture in `fixture_ecoregions.dart`,
+/// unless [countyDirectory] or [ecoregionData] replace them. The references
+/// are read from disk unless [references] replaces them. Links open
+/// through the real [BrowserLinkOpener] on [network] and [launcher], unless
+/// [linkOpener] is given.
 class TestApp {
-  TestApp({DateTime? now})
-    : now = now ?? DateTime.utc(2026, 11, 28, 15),
-      db = newTestDatabase();
+  TestApp({
+    DateTime? now,
+    this.catalog,
+    this.linkOpener,
+    this.countyDirectory,
+    this.ecoregionData,
+    this.references,
+  }) : now = now ?? DateTime.utc(2026, 11, 28, 15),
+       db = newTestDatabase();
+
+  final FutureOr<Catalog> Function()? catalog;
+  final FutureOr<CountyDirectory> Function()? countyDirectory;
+  final FutureOr<EcoregionData> Function()? ecoregionData;
+
+  /// Replaces the references read from disk (S02-19); it may fail or never
+  /// complete.
+  final FutureOr<References> Function()? references;
+  final LinkOpener? linkOpener;
+  final network = FakeNetworkCheck();
+  final launcher = FakeUrlLauncher();
 
   /// The injected clock's time (UTC).
   DateTime now;
@@ -128,6 +229,9 @@ class TestApp {
   final opener = FakeDocumentOpener();
 
   DateTime clock() => now;
+
+  static final _directory = diskCountyDirectory();
+  static CountyDirectory _diskDirectory() => _directory;
   Future<String> _user() async => 'local:test-user';
 
   late final properties = PropertyRepository(
@@ -152,11 +256,17 @@ class TestApp {
     currentUserId: _user,
   );
   late final settings = LocalSettingsRepository(db, clock: clock);
+  late final planDocuments = PlanDocumentRepository(
+    db,
+    clock: clock,
+    currentUserId: _user,
+  );
   late final importService = PlanImportService(
     db: db,
     plans: plans,
     properties: properties,
     documents: documents,
+    planDocuments: planDocuments,
     store: store,
   );
 
@@ -166,7 +276,18 @@ class TestApp {
     planFilePickerProvider.overrideWithValue(picker),
     documentStoreProvider.overrideWithValue(store),
     documentOpenerProvider.overrideWithValue(opener),
-    catalogProvider.overrideWith((ref) => diskCatalog()),
+    catalogProvider.overrideWith((ref) => (catalog ?? diskCatalog)()),
+    countyDirectoryProvider.overrideWith(
+      (ref) => (countyDirectory ?? _diskDirectory)(),
+    ),
+    ecoregionDataProvider.overrideWith(
+      (ref) => (ecoregionData ?? fixtureEcoregionData)(),
+    ),
+    referencesProvider.overrideWith((ref) => (references ?? diskReferences)()),
+    networkCheckProvider.overrideWithValue(network),
+    urlLauncherProvider.overrideWithValue(launcher.call),
+    if (linkOpener case final opener?)
+      linkOpenerProvider.overrideWithValue(opener),
   ];
 
   /// Pumps the whole app and waits for it to settle.
@@ -203,6 +324,13 @@ class TestApp {
   /// stream that the app also watches can stall later queries inside the
   /// test's fake-async zone.
   Future<PlanVersion?> draftOf(String propertyId) => plans.getDraft(propertyId);
+
+  /// The id of the property's draft's first file (Sprint 1's one plan
+  /// document), or null when it has none. The draft must exist.
+  Future<String?> planDocumentIdOf(String propertyId) async {
+    final draft = (await draftOf(propertyId))!;
+    return (await planDocuments.documentsFor(draft.id)).firstOrNull?.id;
+  }
 
   /// Makes [propertyId] the remembered current property.
   Future<void> setLastProperty(String propertyId) =>
@@ -297,3 +425,29 @@ Future<void> tapVisible(WidgetTester tester, Finder finder) async {
 
 /// The text field labelled [label].
 Finder field(String label) => find.widgetWithText(TextFormField, label);
+
+/// Opens the "File options" menu on the row of the attached file
+/// [fileName] (S02-10 AC6, S02-11 AC3) and taps [option].
+Future<void> fileOption(
+  WidgetTester tester,
+  String fileName,
+  String option,
+) async {
+  final row = find.ancestor(
+    of: find.text(fileName),
+    matching: find.byType(ListTile),
+  );
+  await tapVisible(
+    tester,
+    find.descendant(of: row, matching: find.byTooltip('File options')),
+  );
+  await tester.tap(find.text(option));
+  await tester.pumpAndSettle();
+}
+
+/// One file attached through [PlanImportService.attachFiles], for tests that
+/// set up a single file. The app attaches whole picks (QA observation 39).
+extension AttachDocument on PlanImportService {
+  Future<Document> attachDocument(String draftId, PickedFile file) async =>
+      (await attachFiles(draftId, [file])).single;
+}

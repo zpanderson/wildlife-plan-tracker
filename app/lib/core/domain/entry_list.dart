@@ -6,6 +6,7 @@ import 'dashboard.dart';
 import 'entry_rules.dart';
 import 'formatting.dart';
 import 'plan_rules.dart';
+import 'retired_practices.dart';
 
 /// One row of the year's entry list (S01-11 AC12).
 final class EntryRow {
@@ -16,6 +17,8 @@ final class EntryRow {
     required this.amountLabel,
     required this.isUnplanned,
     required this.isLate,
+    this.isOutsidePlanYears = false,
+    this.isRetired = false,
   });
 
   final EntryInfo entry;
@@ -29,8 +32,17 @@ final class EntryRow {
   /// "12.5 acres", or null when no amount was logged.
   final String? amountLabel;
 
-  /// Not for one of the year's practices (PLN-11).
+  /// Not for one of the year's practices, nor for another practice of the
+  /// property's plans (PLN-11).
   final bool isUnplanned;
+
+  /// For a practice of the property's plans that doesn't apply in the year
+  /// (S02-19 AC18): the chip "Outside plan years" instead of "Unplanned".
+  final bool isOutsidePlanYears;
+
+  /// For a practice retired during the year (S02-16 AC8): the chip
+  /// "Retired" instead of "Unplanned" or "Outside plan years".
+  final bool isRetired;
 
   /// Saved after its year had ended (LOG-8).
   final bool isLate;
@@ -42,31 +54,43 @@ final class EntryRow {
 /// newest-first order). Deleted entries and entries from other years are
 /// left out.
 ///
-/// An entry is unplanned when it has no `practiceKey` or its key is not one
-/// of the practices of [plan] (null when no plan is in effect). Its title
-/// is the year's practice description, else the newest description of that
-/// practice in [plans], else its "What was done" text, else the activity
-/// label. It is late when its `createdAt`, in local time, falls after its
+/// An entry is retired when its `practiceKey` is one of the [retired]
+/// practices and not of [plan] (S02-16 AC8). Otherwise it is outside the
+/// plan's years when its `practiceKey` is a practice of [plans] but not of
+/// [plan] (null when no plan is in effect), and unplanned when it has no
+/// `practiceKey` or its key is in neither (S02-19 AC18). Its title is the
+/// year's practice description, else the retired practice's, else the
+/// newest description of that practice in [plans], else its "What was
+/// done" text, else the activity label. It is late when its `createdAt`, in local time, falls after its
 /// year.
 List<EntryRow> entryRows({
   required int year,
   required YearPlan? plan,
   required PropertyPlans? plans,
   required Iterable<EntryInfo> entries,
-}) => [
-  for (final entry in entries)
-    if (!entry.isDeleted && entry.year == year)
-      _row(entry, plan: plan, plans: plans),
-];
+  Iterable<RetiredPractice> retired = const [],
+}) {
+  final retiredByKey = {
+    for (final practice in retired) practice.practiceKey: practice.practice,
+  };
+  return [
+    for (final entry in entries)
+      if (!entry.isDeleted && entry.year == year)
+        _row(entry, plan: plan, plans: plans, retired: retiredByKey),
+  ];
+}
 
 EntryRow _row(
   EntryInfo entry, {
   required YearPlan? plan,
   required PropertyPlans? plans,
+  required Map<String, PlannedPracticeInfo> retired,
 }) {
   final key = entry.practiceKey;
   final planned = key == null ? null : plan?.practice(key);
-  final named = planned ?? (key == null ? null : plans?.latestPractice(key));
+  final dropped = key == null || planned != null ? null : retired[key];
+  final saved = key == null ? null : plans?.latestPractice(key);
+  final named = planned ?? dropped ?? saved;
   final amount = entry.amount;
   final createdAt = entry.createdAt;
   return EntryRow(
@@ -74,7 +98,9 @@ EntryRow _row(
     dateLabel: formatDateRange(entry.startDate, entry.endDate),
     title: named?.description ?? entry.description ?? entry.activity.label,
     amountLabel: amount == null ? null : formatAmount(amount, entry.unit),
-    isUnplanned: planned == null,
+    isUnplanned: planned == null && dropped == null && saved == null,
+    isOutsidePlanYears: planned == null && dropped == null && saved != null,
+    isRetired: dropped != null,
     isLate: createdAt != null && isLate(entry.startDate, createdAt.toLocal()),
   );
 }

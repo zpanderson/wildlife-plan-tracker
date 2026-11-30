@@ -3,28 +3,37 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app_routes.dart';
+import '../../core/catalog/catalog.dart';
 import '../../core/catalog/catalog_provider.dart';
 import '../../core/data/database.dart';
 import '../../core/data/watch_providers.dart';
 import '../../core/domain/activity.dart';
 import '../../core/domain/practice_input.dart';
+import '../links/learn_more.dart';
+import 'import_steps.dart';
+import 'wizard_draft.dart';
 
 /// The catalog practices of one activity, in catalog order (S01-9 AC2,
-/// AC10). Picking one opens the practice editor prefilled from it.
+/// AC10). Picking one opens the practice editor prefilled from it; a
+/// practice with TPWD links has a "Learn more" button (S02-4 AC1).
 class CatalogPickerScreen extends ConsumerWidget {
   const CatalogPickerScreen({
     super.key,
     required this.propertyId,
     required this.activity,
+    this.mode = WizardMode.importPlan,
   });
 
   final String propertyId;
   final Activity activity;
 
+  /// The wizard whose draft the practice is added to (S02-13).
+  final WizardMode mode;
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final catalog = ref.watch(catalogProvider);
-    final draft = ref.watch(draftProvider(propertyId)).value;
+    final draft = ref.watch(wizardDraftProvider(mode, propertyId)).value;
     final practices = draft == null
         ? null
         : ref.watch(practicesProvider(draft.id)).value;
@@ -57,14 +66,16 @@ class CatalogPickerScreen extends ConsumerWidget {
                     frequency: entry.defaultFrequency,
                   ),
                 ),
-                trailing: added.contains(entry.key)
-                    ? const _AddedLabel()
-                    : null,
+                trailing: _trailing(
+                  added: added.contains(entry.key),
+                  practice: entry,
+                ),
                 onTap: () => context.pushReplacement(
                   AppRoutes.newPractice(
                     propertyId,
                     activity,
                     catalogKey: entry.key,
+                    mode: mode,
                   ),
                 ),
               ),
@@ -80,6 +91,19 @@ class CatalogPickerScreen extends ConsumerWidget {
       },
     );
   }
+}
+
+/// "Added" and the "Learn more" button, whichever apply.
+Widget? _trailing({required bool added, required CatalogPractice practice}) {
+  final hasLinks = practice.references.isNotEmpty;
+  if (!added && !hasLinks) return null;
+  return Row(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      if (added) const _AddedLabel(),
+      if (hasLinks) LearnMoreButton(practice: practice),
+    ],
+  );
 }
 
 /// "Added", beside a catalog practice already in the plan. It can still be

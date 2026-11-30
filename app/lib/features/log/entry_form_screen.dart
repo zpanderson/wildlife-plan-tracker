@@ -3,29 +3,50 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/data/providers.dart';
+import '../../core/data/watch_providers.dart';
+import '../../core/data/database.dart';
 import '../../core/data/repositories/log_entry_repository.dart';
 import '../../core/domain/activity.dart';
+import '../../core/domain/advice.dart';
 import '../../core/domain/dashboard.dart';
 import '../../core/domain/entry_validation.dart';
 import '../../core/domain/formatting.dart';
 import '../../core/domain/plan_rules.dart';
 import '../../core/domain/practice_unit.dart';
+import '../../core/domain/property_input.dart';
+import '../forms/form_validation.dart';
+import '../plan/advice_view.dart';
 import '../plan/year_providers.dart';
 import '../properties/current_property.dart';
+import 'entry_providers.dart';
+import 'entry_screen.dart' show EntryGone;
+import 'entry_texts.dart';
 
 /// The "Log work" form (S01-11 AC3–AC11): for the planned practice
 /// [practiceKey] of the shown year's plan, or for unplanned work under
 /// [activity]. Saving stores the entry and closes the form with `true`.
+///
+/// With [dateToday] (from the Agenda and Home's schedule sections, S02-18
+/// AC3), the form is for today's year, so its date is today even when Home
+/// shows a past year.
 class EntryFormScreen extends ConsumerWidget {
-  const EntryFormScreen({super.key, this.practiceKey, this.activity});
+  const EntryFormScreen({
+    super.key,
+    this.practiceKey,
+    this.activity,
+    this.dateToday = false,
+  });
 
   final String? practiceKey;
   final Activity? activity;
+  final bool dateToday;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final propertyId = ref.watch(currentPropertyIdProvider);
-    final year = ref.watch(shownYearProvider);
+    final year = dateToday
+        ? localToday(ref.watch(clockProvider)).year
+        : ref.watch(shownYearProvider);
     if (propertyId == null) return const _Message('Add a property first.');
     final yearPlan = ref.watch(
       yearPlanProvider((propertyId: propertyId, year: year)),
@@ -47,7 +68,7 @@ class EntryFormScreen extends ConsumerWidget {
         propertyId: propertyId,
         year: year,
         plans: plans,
-        practice: practice,
+        planned: _plannedOf(practice),
         activity: practice.activity,
       );
     }
@@ -63,28 +84,107 @@ class EntryFormScreen extends ConsumerWidget {
   }
 }
 
-/// A "Log work" screen with [text], or a loading indicator when it is null.
+/// The "Log work" form's title.
+const _logWorkTitle = 'Log work';
+
+/// A "Log work" (or [title]) screen with [text], or a loading indicator
+/// when it is null. [child], when given, is shown instead of [text].
 class _Message extends StatelessWidget {
-  const _Message(this.text);
+  const _Message(this.text, {this.title = _logWorkTitle, this.child});
 
   final String? text;
+  final String title;
+  final Widget? child;
 
   @override
   Widget build(BuildContext context) {
     final message = text;
     return Scaffold(
-      appBar: AppBar(title: const Text('Log work')),
-      body: Center(
-        child: message == null
-            ? const CircularProgressIndicator()
-            : Padding(
-                padding: const EdgeInsets.all(24),
-                child: Text(message, textAlign: TextAlign.center),
-              ),
-      ),
+      appBar: AppBar(title: Text(title)),
+      body:
+          child ??
+          Center(
+            child: message == null
+                ? const CircularProgressIndicator()
+                : Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Text(message, textAlign: TextAlign.center),
+                  ),
+          ),
     );
   }
 }
+
+/// The "Edit entry" form at `/log/<id>/edit` (S02-14 AC3–AC9): the "Log
+/// work" form in edit mode, filled with the saved entry. Saving closes it
+/// with `true` when the entry changed, and `false` when nothing did.
+class EditEntryScreen extends ConsumerWidget {
+  const EditEntryScreen({super.key, required this.entryId});
+
+  final String entryId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final entry = ref.watch(entryProvider(entryId));
+    if (entry.hasError) {
+      return const _Message(EntryTexts.loadFailed, title: EntryTexts.editTitle);
+    }
+    if (!entry.hasValue) {
+      return const _Message(null, title: EntryTexts.editTitle);
+    }
+    final saved = entry.requireValue;
+    if (saved == null) {
+      return const _Message(
+        EntryTexts.gone,
+        title: EntryTexts.editTitle,
+        child: EntryGone(),
+      );
+    }
+    final plans = ref.watch(propertyPlansProvider(saved.propertyId));
+    if (plans.hasError) {
+      return const _Message(EntryTexts.loadFailed, title: EntryTexts.editTitle);
+    }
+    if (!plans.hasValue) {
+      return const _Message(null, title: EntryTexts.editTitle);
+    }
+    final key = saved.practiceKey;
+    final latest = key == null ? null : plans.requireValue.latestPractice(key);
+    return _EntryForm(
+      key: ValueKey('edit-${saved.id}'),
+      propertyId: saved.propertyId,
+      year: saved.startDate.year,
+      plans: plans.requireValue,
+      planned: key == null
+          ? null
+          : (
+              practiceKey: key,
+              description:
+                  latest?.description ??
+                  saved.description ??
+                  saved.activity.label,
+              activity: saved.activity,
+              unit: saved.unit ?? latest?.unit,
+            ),
+      activity: saved.activity,
+      saved: saved,
+    );
+  }
+}
+
+/// The planned practice an entry is for: what the form shows and saves.
+typedef _Planned = ({
+  String practiceKey,
+  String description,
+  Activity activity,
+  PracticeUnit? unit,
+});
+
+_Planned _plannedOf(PlannedPracticeInfo practice) => (
+  practiceKey: practice.practiceKey,
+  description: practice.description,
+  activity: practice.activity,
+  unit: practice.unit,
+);
 
 class _EntryForm extends ConsumerStatefulWidget {
   const _EntryForm({
@@ -93,21 +193,25 @@ class _EntryForm extends ConsumerStatefulWidget {
     required this.year,
     required this.plans,
     required this.activity,
-    this.practice,
+    this.planned,
+    this.saved,
   });
 
   final String propertyId;
 
   /// The shown year: the date defaults to today in the current year, and
-  /// to Dec 31 in a past one (Q13).
+  /// to Dec 31 in a past one (Q13). When editing, the entry's year.
   final int year;
   final PropertyPlans plans;
 
   /// The planned practice; null for unplanned work.
-  final PlannedPracticeInfo? practice;
+  final _Planned? planned;
 
   /// The practice's activity, or the activity picked for unplanned work.
   final Activity activity;
+
+  /// The entry being edited (S02-14); null when logging new work.
+  final LogEntry? saved;
 
   @override
   ConsumerState<_EntryForm> createState() => _EntryFormState();
@@ -128,25 +232,53 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
   late Activity _activity;
   PracticeUnit? _unit;
   var _range = false;
-  var _submitted = false;
   var _saving = false;
 
-  bool get _isUnplanned => widget.practice == null;
+  /// Fields checked again when another changes (S02-7 AC6).
+  final _startKey = GlobalKey<FormFieldState<String>>();
+  final _endKey = GlobalKey<FormFieldState<String>>();
+  final _unitKey = GlobalKey<FormFieldState<PracticeUnit>>();
+
+  bool get _isUnplanned => widget.planned == null;
 
   DateTime _today() => localToday(ref.read(clockProvider));
 
   @override
   void initState() {
     super.initState();
-    final today = _today();
-    _start = widget.year >= today.year
-        ? today
-        : DateTime.utc(widget.year, 12, 31);
-    _end = _start;
+    final saved = widget.saved;
+    if (saved != null) {
+      // Edit mode: the saved values, as the user would type them (S02-14
+      // AC3).
+      _start = saved.startDate;
+      _end = saved.endDate;
+      _range = startDateChanged(saved.startDate, saved.endDate);
+      _amount.text = _numberText(saved.amount);
+      _hours.text = _numberText(saved.hours);
+      _cost.text = switch (saved.costCents) {
+        final cents? => formatCents(cents),
+        null => '',
+      };
+      _performedBy.text = saved.performedBy ?? '';
+      _notes.text = saved.notes ?? '';
+      if (_isUnplanned) {
+        _whatWasDone.text = saved.description ?? '';
+        _unit = saved.unit;
+      }
+    } else {
+      final today = _today();
+      _start = widget.year >= today.year
+          ? today
+          : DateTime.utc(widget.year, 12, 31);
+      _end = _start;
+    }
     _startText = TextEditingController(text: formatDate(_start));
     _endText = TextEditingController(text: formatDate(_end));
     _activity = widget.activity;
   }
+
+  static String _numberText(double? value) =>
+      value == null ? '' : formatNumber(value);
 
   @override
   void dispose() {
@@ -167,13 +299,12 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
 
   EntryValidation _validate() {
     final today = _today();
-    final practiceKey = widget.practice?.practiceKey;
     return validateEntry(
       EntryInput(
         startDate: _start,
         endDate: _range ? _end : null,
         isUnplanned: _isUnplanned,
-        unit: widget.practice?.unit ?? _unit,
+        unit: _isUnplanned ? _unit : widget.planned?.unit,
         amount: _amount.text,
         hours: _hours.text,
         cost: _cost.text,
@@ -182,11 +313,37 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
         whatWasDone: _whatWasDone.text,
       ),
       today: today,
-      practiceAppliesIn: practiceKey == null
-          ? null
-          : (year) =>
-                widget.plans.forYear(year, today)?.practice(practiceKey) !=
-                null,
+    );
+  }
+
+  /// The advice under the date when the practice isn't in the plan for the
+  /// date's year (S02-19 AC17); null for unplanned work. When editing, only
+  /// once the start date changed, and for the version in effect on it
+  /// (S02-14 AC7), naming "Retired" for a practice retired that year
+  /// (S02-23 AC7).
+  Advice? _planYearAdvice() {
+    final practice = widget.planned;
+    if (practice == null) return null;
+    final saved = widget.saved;
+    if (saved != null) {
+      return editedEntryPlanYearAdvice(
+        plans: widget.plans,
+        practiceKey: practice.practiceKey,
+        description: practice.description,
+        savedStartDate: saved.startDate,
+        startDate: _start,
+        today: _today(),
+      );
+    }
+    final year = _start.year;
+    return entryPlanYearAdvice(
+      description: practice.description,
+      year: year,
+      practiceAppliesInYear:
+          widget.plans
+              .forYear(year, _today())
+              ?.practice(practice.practiceKey) !=
+          null,
     );
   }
 
@@ -205,10 +362,12 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
 
   /// Opens the date picker for the start (or only) date, or for the end
   /// date when [end]. It offers Jan 1 of the oldest selectable year through
-  /// today (S01-11 AC4).
+  /// today (S01-11 AC4), or from the edited entry's year when it is older.
   Future<void> _pickDate({required bool end}) async {
     final today = _today();
-    final oldest = selectableYears(widget.plans.oldestStartYear, today).last;
+    var oldest = selectableYears(widget.plans.oldestStartYear, today).last;
+    final savedYear = widget.saved?.startDate.year;
+    if (savedYear != null && savedYear < oldest) oldest = savedYear;
     final first = DateTime(oldest);
     final last = DateTime(today.year, today.month, today.day);
     final current = end ? _end : _start;
@@ -224,7 +383,12 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
     if (picked == null || !mounted) return;
     final day = DateTime.utc(picked.year, picked.month, picked.day);
     setState(() => end ? _setEnd(day) : _setStart(day));
-    if (_submitted) _formKey.currentState?.validate();
+    // A picked date is checked at once, and the end date again when the
+    // start changes (S02-7 AC6).
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!end) _startKey.currentState?.validate();
+      if (_range) _endKey.currentState?.validate();
+    });
   }
 
   void _setRange(bool on) {
@@ -232,40 +396,75 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
       _range = on;
       if (on) _setEnd(_start);
     });
-    if (_submitted) _formKey.currentState?.validate();
+  }
+
+  /// Amount changed: the acreage warning follows it, and an unplanned
+  /// entry's unit is checked again (S02-7 AC6, AC9).
+  void _amountChanged(String _) {
+    setState(() {});
+    if (_isUnplanned) _unitKey.currentState?.validate();
   }
 
   Future<void> _save() async {
     if (_saving) return;
-    setState(() => _submitted = true);
-    if (!_formKey.currentState!.validate()) return;
+    // Every error shows, and the first is brought into view (S02-7 AC7).
+    if (!await validateAndReveal(_formKey.currentState!)) return;
+    if (!mounted) return;
     final values = _validate().values;
     if (values == null) return;
     setState(() => _saving = true);
     final router = GoRouter.of(context);
     final messenger = ScaffoldMessenger.of(context);
-    final practice = widget.practice;
+    final practice = widget.planned;
+    final saved = widget.saved;
+    final entries = ref.read(logEntryRepositoryProvider);
     try {
-      await ref
-          .read(logEntryRepositoryProvider)
-          .add(
-            EntryFields(
-              propertyId: widget.propertyId,
-              practiceKey: practice?.practiceKey,
-              activity: practice?.activity ?? _activity,
-              startDate: values.startDate,
-              endDate: values.endDate,
-              amount: values.amount,
-              // The practice's unit is copied onto the entry (LOG-3).
-              unit: practice?.unit ?? values.unit,
-              description: values.description,
-              hours: values.hours,
-              costCents: values.costCents,
-              performedBy: values.performedBy,
-              notes: values.notes,
-            ),
-          );
-      router.pop(true);
+      if (saved == null) {
+        await entries.add(
+          EntryFields(
+            propertyId: widget.propertyId,
+            practiceKey: practice?.practiceKey,
+            activity: practice?.activity ?? _activity,
+            startDate: values.startDate,
+            endDate: values.endDate,
+            amount: values.amount,
+            // The practice's unit is copied onto the entry (LOG-3).
+            unit: practice?.unit ?? values.unit,
+            description: values.description,
+            hours: values.hours,
+            costCents: values.costCents,
+            performedBy: values.performedBy,
+            notes: values.notes,
+          ),
+        );
+        router.pop(true);
+        return;
+      }
+      // A planned entry keeps its practice, activity, unit and text; an
+      // unplanned one takes the form's (Q27).
+      final updated = await entries.update(
+        saved.id,
+        EntryFields(
+          propertyId: saved.propertyId,
+          practiceKey: saved.practiceKey,
+          activity: practice == null ? _activity : saved.activity,
+          startDate: values.startDate,
+          endDate: values.endDate,
+          amount: values.amount,
+          unit: practice == null
+              ? values.unit
+              : saved.unit ?? (values.amount == null ? null : practice.unit),
+          description: practice == null
+              ? values.description
+              : saved.description,
+          hours: values.hours,
+          costCents: values.costCents,
+          performedBy: values.performedBy,
+          notes: values.notes,
+        ),
+      );
+      // Unchanged, nothing was written: no "Entry updated" (S02-14 AC5).
+      router.pop(!updated.updatedAt.isAtSameMomentAs(saved.updatedAt));
     } on Exception {
       messenger.showSnackBar(
         const SnackBar(content: Text("The entry couldn't be saved.")),
@@ -278,11 +477,23 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final practice = widget.practice;
+    final practice = widget.planned;
     const number = TextInputType.numberWithOptions(decimal: true);
+    final totalAcres = ref
+        .watch(propertyProvider(widget.propertyId))
+        .value
+        ?.totalAcres;
+    final amountWarning = acresOverTotalWarning(
+      _amount.text,
+      inAcres: (practice == null ? _unit : practice.unit) == PracticeUnit.acres,
+      totalAcres: totalAcres,
+    );
+    final warning = amountWarning == null ? null : FieldWarning(amountWarning);
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Log work'),
+        title: Text(
+          widget.saved == null ? _logWorkTitle : EntryTexts.editTitle,
+        ),
         actions: [
           TextButton(
             onPressed: _saving ? null : _save,
@@ -290,164 +501,187 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
           ),
         ],
       ),
+      // Each field checks itself as the user types (S02-7 AC5); a
+      // form-level mode would check every field once any one changed.
       body: Form(
         key: _formKey,
-        autovalidateMode: _submitted
-            ? AutovalidateMode.onUserInteraction
-            : AutovalidateMode.disabled,
-        child: ListView(
+        // A column, not a lazy list, so every field is built and checked.
+        child: SingleChildScrollView(
           padding: const EdgeInsets.all(16),
-          children: [
-            if (practice != null)
-              Padding(
-                key: const ValueKey('log-header'),
-                padding: const EdgeInsets.only(bottom: 16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      practice.description,
-                      style: theme.textTheme.titleMedium,
-                    ),
-                    Text(
-                      practice.activity.label,
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (practice != null)
+                Padding(
+                  key: const ValueKey('log-header'),
+                  padding: const EdgeInsets.only(bottom: 16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        practice.description,
+                        style: theme.textTheme.titleMedium,
                       ),
-                    ),
-                  ],
+                      Text(
+                        practice.activity.label,
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ),
+                )
+              else ...[
+                _gap(
+                  DropdownButtonFormField<Activity>(
+                    autovalidateMode: AutovalidateMode.onUserInteraction,
+                    initialValue: _activity,
+                    decoration: _decoration('Activity'),
+                    isExpanded: true,
+                    items: [
+                      for (final activity in Activity.values)
+                        DropdownMenuItem(
+                          value: activity,
+                          child: Text(activity.label),
+                        ),
+                    ],
+                    onChanged: (value) =>
+                        setState(() => _activity = value ?? _activity),
+                  ),
                 ),
-              )
-            else ...[
-              _gap(
-                DropdownButtonFormField<Activity>(
-                  initialValue: _activity,
-                  decoration: _decoration('Activity'),
-                  isExpanded: true,
-                  items: [
-                    for (final activity in Activity.values)
-                      DropdownMenuItem(
-                        value: activity,
-                        child: Text(activity.label),
+                _gap(
+                  TextFormField(
+                    autovalidateMode: AutovalidateMode.onUserInteraction,
+                    controller: _whatWasDone,
+                    decoration: _decoration('What was done'),
+                    validator: (_) => _error(EntryField.whatWasDone),
+                    textCapitalization: TextCapitalization.sentences,
+                  ),
+                ),
+              ],
+              if (!_range)
+                _dateField(
+                  'Date',
+                  _startText,
+                  EntryField.startDate,
+                  end: false,
+                ),
+              Padding(
+                padding: const EdgeInsets.only(bottom: 16),
+                child: SwitchListTile(
+                  title: const Text('Date range'),
+                  value: _range,
+                  onChanged: _setRange,
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 4),
+                ),
+              ),
+              if (_range) ...[
+                _dateField(
+                  'Start date',
+                  _startText,
+                  EntryField.startDate,
+                  end: false,
+                ),
+                _dateField('End date', _endText, EntryField.endDate, end: true),
+              ],
+              if (practice != null)
+                _gap(
+                  TextFormField(
+                    autovalidateMode: AutovalidateMode.onUserInteraction,
+                    controller: _amount,
+                    decoration: _decoration('Amount').copyWith(
+                      suffixText: practice.unit?.label,
+                      floatingLabelBehavior: FloatingLabelBehavior.always,
+                      helper: warning,
+                    ),
+                    onChanged: _amountChanged,
+                    validator: (_) => _error(EntryField.amount),
+                    keyboardType: number,
+                  ),
+                )
+              else
+                _gap(
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(
+                        flex: 3,
+                        child: TextFormField(
+                          autovalidateMode: AutovalidateMode.onUserInteraction,
+                          controller: _amount,
+                          decoration: _decoration('Amount')
+                              .copyWith(helper: warning),
+                          onChanged: _amountChanged,
+                          validator: (_) => _error(EntryField.amount),
+                          keyboardType: number,
+                        ),
                       ),
-                  ],
-                  onChanged: (value) =>
-                      setState(() => _activity = value ?? _activity),
+                      const SizedBox(width: 16),
+                      Expanded(
+                        flex: 2,
+                        child: DropdownButtonFormField<PracticeUnit>(
+                          autovalidateMode: AutovalidateMode.onUserInteraction,
+                          key: _unitKey,
+                          initialValue: _unit,
+                          decoration: _decoration('Unit'),
+                          isExpanded: true,
+                          items: [
+                            for (final unit in PracticeUnit.values)
+                              DropdownMenuItem(
+                                value: unit,
+                                child: Text(unit.label),
+                              ),
+                          ],
+                          validator: (_) => _error(EntryField.unit),
+                          onChanged: (value) => setState(() => _unit = value),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              _gap(
+                TextFormField(
+                  autovalidateMode: AutovalidateMode.onUserInteraction,
+                  controller: _hours,
+                  decoration: _decoration('Hours worked'),
+                  validator: (_) => _error(EntryField.hours),
+                  keyboardType: number,
                 ),
               ),
               _gap(
                 TextFormField(
-                  controller: _whatWasDone,
-                  decoration: _decoration('What was done'),
-                  validator: (_) => _error(EntryField.whatWasDone),
+                  autovalidateMode: AutovalidateMode.onUserInteraction,
+                  controller: _cost,
+                  decoration: _decoration('Cost').copyWith(
+                    prefixText: r'$',
+                    floatingLabelBehavior: FloatingLabelBehavior.always,
+                  ),
+                  validator: (_) => _error(EntryField.cost),
+                  keyboardType: number,
+                ),
+              ),
+              _gap(
+                TextFormField(
+                  autovalidateMode: AutovalidateMode.onUserInteraction,
+                  controller: _performedBy,
+                  decoration: _decoration('Performed by'),
+                  validator: (_) => _error(EntryField.performedBy),
+                  textCapitalization: TextCapitalization.words,
+                ),
+              ),
+              _gap(
+                TextFormField(
+                  autovalidateMode: AutovalidateMode.onUserInteraction,
+                  controller: _notes,
+                  decoration: _decoration('Notes'),
+                  validator: (_) => _error(EntryField.notes),
+                  minLines: 2,
+                  maxLines: 6,
                   textCapitalization: TextCapitalization.sentences,
                 ),
               ),
             ],
-            if (!_range)
-              _dateField('Date', _startText, EntryField.startDate, end: false),
-            Padding(
-              padding: const EdgeInsets.only(bottom: 16),
-              child: SwitchListTile(
-                title: const Text('Date range'),
-                value: _range,
-                onChanged: _setRange,
-                contentPadding: const EdgeInsets.symmetric(horizontal: 4),
-              ),
-            ),
-            if (_range) ...[
-              _dateField(
-                'Start date',
-                _startText,
-                EntryField.startDate,
-                end: false,
-              ),
-              _dateField('End date', _endText, EntryField.endDate, end: true),
-            ],
-            if (practice != null)
-              _gap(
-                TextFormField(
-                  controller: _amount,
-                  decoration: _decoration('Amount').copyWith(
-                    suffixText: practice.unit.label,
-                    floatingLabelBehavior: FloatingLabelBehavior.always,
-                  ),
-                  validator: (_) => _error(EntryField.amount),
-                  keyboardType: number,
-                ),
-              )
-            else
-              _gap(
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(
-                      flex: 3,
-                      child: TextFormField(
-                        controller: _amount,
-                        decoration: _decoration('Amount'),
-                        validator: (_) => _error(EntryField.amount),
-                        keyboardType: number,
-                      ),
-                    ),
-                    const SizedBox(width: 16),
-                    Expanded(
-                      flex: 2,
-                      child: DropdownButtonFormField<PracticeUnit>(
-                        initialValue: _unit,
-                        decoration: _decoration('Unit'),
-                        isExpanded: true,
-                        items: [
-                          for (final unit in PracticeUnit.values)
-                            DropdownMenuItem(
-                              value: unit,
-                              child: Text(unit.label),
-                            ),
-                        ],
-                        validator: (_) => _error(EntryField.unit),
-                        onChanged: (value) => setState(() => _unit = value),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            _gap(
-              TextFormField(
-                controller: _hours,
-                decoration: _decoration('Hours worked'),
-                validator: (_) => _error(EntryField.hours),
-                keyboardType: number,
-              ),
-            ),
-            _gap(
-              TextFormField(
-                controller: _cost,
-                decoration: _decoration('Cost').copyWith(
-                  prefixText: r'$',
-                  floatingLabelBehavior: FloatingLabelBehavior.always,
-                ),
-                validator: (_) => _error(EntryField.cost),
-                keyboardType: number,
-              ),
-            ),
-            _gap(
-              TextFormField(
-                controller: _performedBy,
-                decoration: _decoration('Performed by'),
-                validator: (_) => _error(EntryField.performedBy),
-                textCapitalization: TextCapitalization.words,
-              ),
-            ),
-            _gap(
-              TextFormField(
-                controller: _notes,
-                decoration: _decoration('Notes'),
-                minLines: 2,
-                maxLines: 6,
-                textCapitalization: TextCapitalization.sentences,
-              ),
-            ),
-          ],
+          ),
         ),
       ),
     );
@@ -459,19 +693,36 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
     EntryField field, {
     required bool end,
   }) => _gap(
-    TextFormField(
+    KeyedSubtree(
       key: ValueKey('date-$label'),
-      controller: controller,
-      readOnly: true,
-      decoration: _decoration(label)
-          .copyWith(suffixIcon: const Icon(Icons.calendar_today_outlined)),
-      validator: (_) => _error(field),
-      onTap: () => _pickDate(end: end),
+      child: TextFormField(
+        autovalidateMode: AutovalidateMode.onUserInteraction,
+        key: field == EntryField.startDate ? _startKey : _endKey,
+        controller: controller,
+        readOnly: true,
+        decoration: _decoration(label).copyWith(
+          suffixIcon: const Icon(Icons.calendar_today_outlined),
+          helper: switch (field == EntryField.startDate
+              ? _planYearAdvice()
+              : null) {
+            final advice? => AdviceView(
+              advice,
+              key: const ValueKey('plan-year-advice'),
+            ),
+            null => null,
+          },
+        ),
+        validator: (_) => _error(field),
+        onTap: () => _pickDate(end: end),
+      ),
     ),
   );
 
-  static InputDecoration _decoration(String label) =>
-      InputDecoration(labelText: label, border: const OutlineInputBorder());
+  static InputDecoration _decoration(String label) => InputDecoration(
+    labelText: label,
+    border: const OutlineInputBorder(),
+    errorMaxLines: 3,
+  );
 
   static Widget _gap(Widget child) =>
       Padding(padding: const EdgeInsets.only(bottom: 16), child: child);

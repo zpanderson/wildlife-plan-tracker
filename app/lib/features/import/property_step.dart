@@ -1,7 +1,9 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/catalog/ecoregion_data_provider.dart';
 import '../../core/data/database.dart';
+import '../../core/data/mappers.dart';
 import '../../core/data/plan_import_service.dart';
 import '../../core/data/providers.dart';
 import '../../core/domain/formatting.dart';
@@ -9,6 +11,11 @@ import '../../core/domain/number_input.dart';
 import '../../core/domain/plan_input.dart';
 import '../../core/domain/property_input.dart';
 import '../../core/domain/text_input.dart';
+import '../properties/acreage_notice.dart';
+import '../properties/county_field.dart';
+import '../properties/district_section.dart';
+import '../forms/form_validation.dart';
+import '../properties/ecoregion_field.dart';
 import 'wizard_layout.dart';
 
 /// Step 2: the property's location and acreage and the plan's years,
@@ -33,18 +40,17 @@ class PropertyStep extends ConsumerStatefulWidget {
 
 class _PropertyStepState extends ConsumerState<PropertyStep> {
   final _formKey = GlobalKey<FormState>();
-  late final _county = TextEditingController(text: widget.property.county);
-  late final _district = TextEditingController(
-    text: widget.property.appraisalDistrict,
-  );
+
+  /// County, district and ecoregion (S02-6).
+  late var _location = widget.property.location;
+
+  /// Whether Sprint 1's ecoregion text was matched to the list yet.
+  var _ecoregionMatched = false;
   late final _totalAcres = TextEditingController(
     text: _numberText(widget.property.totalAcres),
   );
   late final _wildlifeAcres = TextEditingController(
     text: _numberText(widget.property.wildlifeAcres),
-  );
-  late final _ecoregion = TextEditingController(
-    text: widget.property.ecoregion,
   );
   late final _startYear = TextEditingController(
     text: widget.draft.startYear?.toString(),
@@ -56,8 +62,16 @@ class _PropertyStepState extends ConsumerState<PropertyStep> {
     text: widget.draft.targetSpecies.join(', '),
   );
   late final _preparer = TextEditingController(text: widget.draft.preparer);
+
+  /// "I prepared this plan myself" (S02-9). The typed preparer is kept while
+  /// it is ticked, so unticking brings it back.
+  late var _preparedByOwner = widget.draft.preparedByOwner;
   late var _ongoing = widget.draft.endYear == null;
-  var _submitted = false;
+
+  /// Fields checked again when another changes (S02-7 AC6, S02-8).
+  final _totalKey = GlobalKey<FormFieldState<String>>();
+  final _wildlifeKey = GlobalKey<FormFieldState<String>>();
+  final _endYearKey = GlobalKey<FormFieldState<String>>();
   var _saving = false;
 
   static String _numberText(double? value) =>
@@ -66,11 +80,8 @@ class _PropertyStepState extends ConsumerState<PropertyStep> {
   @override
   void dispose() {
     for (final controller in [
-      _county,
-      _district,
       _totalAcres,
       _wildlifeAcres,
-      _ecoregion,
       _startYear,
       _endYear,
       _targetSpecies,
@@ -91,8 +102,9 @@ class _PropertyStepState extends ConsumerState<PropertyStep> {
 
   Future<void> _next() async {
     if (_saving) return;
-    setState(() => _submitted = true);
-    if (!_formKey.currentState!.validate()) return;
+    // Every error shows, and the first is brought into view (S02-7 AC7).
+    if (!await validateAndReveal(_formKey.currentState!)) return;
+    if (!mounted) return;
     setState(() => _saving = true);
     try {
       await ref
@@ -100,15 +112,21 @@ class _PropertyStepState extends ConsumerState<PropertyStep> {
           .savePropertyStep(
             widget.draft.id,
             PropertyStepValues(
-              county: trimToNull(_county.text),
-              appraisalDistrict: trimToNull(_district.text),
+              county: _location.county,
+              countyFips: _location.countyFips,
+              appraisalDistrict: _location.district,
+              appraisalDistrictWebsite: _location.districtWebsite,
+              appraisalDistrictPhone: _location.districtPhone,
+              appraisalDistrictAddress: _location.districtAddress,
               totalAcres: readPositiveNumber(_totalAcres.text).value,
               wildlifeAcres: readPositiveNumber(_wildlifeAcres.text).value,
-              ecoregion: trimToNull(_ecoregion.text),
+              ecoregion: _location.ecoregion,
+              ecoregionKey: _location.ecoregionKey,
               startYear: int.parse(_startYear.text.trim()),
               endYear: _ongoing ? null : int.parse(_endYear.text.trim()),
-              targetSpecies: splitCommaList(_targetSpecies.text),
+              targetSpecies: cleanSpecies(_targetSpecies.text),
               preparer: trimToNull(_preparer.text),
+              preparedByOwner: _preparedByOwner,
             ),
           );
       widget.onNext();
@@ -119,34 +137,58 @@ class _PropertyStepState extends ConsumerState<PropertyStep> {
 
   @override
   Widget build(BuildContext context) {
+    final ecoregions = ref.watch(ecoregionDataProvider).value;
+    if (ecoregions != null && !_ecoregionMatched) {
+      _ecoregionMatched = true;
+      _location = _location.matchEcoregionText(ecoregions);
+    }
     final headingStyle = Theme.of(context).textTheme.titleMedium;
     return Form(
       key: _formKey,
-      autovalidateMode: _submitted
-          ? AutovalidateMode.onUserInteraction
-          : AutovalidateMode.disabled,
       child: WizardStepBody(
         content: [
           Text(widget.property.name, style: headingStyle),
           const SizedBox(height: 16),
-          _field(_county, 'County', words: true),
-          _field(_district, 'Appraisal district', words: true),
+          CountyField(
+            location: _location,
+            onChanged: (value) => setState(() => _location = value),
+          ),
+          DistrictSection(location: _location),
           _field(
             _totalAcres,
             'Total acres',
-            validator: acresError,
+            fieldKey: _totalKey,
+            validator: (text) => acreageErrors(
+              totalAcres: text,
+              wildlifeAcres: _wildlifeAcres.text,
+            ).total,
             keyboard: const TextInputType.numberWithOptions(decimal: true),
+            onChanged: (_) => _wildlifeKey.currentState?.validate(),
           ),
           _field(
             _wildlifeAcres,
             'Wildlife acres',
-            validator: (text) => wildlifeAcresError(
+            fieldKey: _wildlifeKey,
+            validator: (text) => acreageErrors(
               totalAcres: _totalAcres.text,
               wildlifeAcres: text,
-            ),
+            ).wildlife,
             keyboard: const TextInputType.numberWithOptions(decimal: true),
+            // The minimum acreage note follows the typing (S02-8 AC6).
+            helperWidget: acreageNoticeFor(
+              ref,
+              wildlifeAcres: _wildlifeAcres.text,
+              ecoregionKey: _location.ecoregionKey,
+            ),
+            onChanged: (_) {
+              setState(() {});
+              _totalKey.currentState?.validate();
+            },
           ),
-          _field(_ecoregion, 'Ecoregion', words: true),
+          EcoregionField(
+            location: _location,
+            onChanged: (value) => setState(() => _location = value),
+          ),
           const SizedBox(height: 8),
           Text('Plan', style: headingStyle),
           const SizedBox(height: 16),
@@ -155,18 +197,22 @@ class _PropertyStepState extends ConsumerState<PropertyStep> {
             'Plan start year',
             validator: (text) => planStartYearError(text, today: _today),
             keyboard: TextInputType.number,
+            // The end year follows the start year once the user has
+            // reached it (S02-7 AC6, D02-6).
+            onChanged: (_) => revalidateDependent(_endYearKey.currentState),
           ),
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
             title: const Text('Ongoing plan'),
             value: _ongoing,
-            onChanged: (value) => setState(() => _ongoing = value),
+            onChanged: _setOngoing,
           ),
           const SizedBox(height: 8),
           if (!_ongoing)
             _field(
               _endYear,
               'Plan end year',
+              fieldKey: _endYearKey,
               validator: (text) =>
                   planEndYearError(text, startYear: _validStartYear),
               keyboard: TextInputType.number,
@@ -175,8 +221,26 @@ class _PropertyStepState extends ConsumerState<PropertyStep> {
             _targetSpecies,
             'Target species',
             helper: 'Separate with commas',
+            validator: targetSpeciesError,
           ),
-          _field(_preparer, 'Prepared by', words: true),
+          if (_preparedByOwner)
+            _ownersAsPreparer()
+          else
+            _field(
+              _preparer,
+              'Prepared by',
+              words: true,
+              validator: preparerError,
+            ),
+          CheckboxListTile(
+            contentPadding: EdgeInsets.zero,
+            controlAffinity: ListTileControlAffinity.leading,
+            title: const Text('I prepared this plan myself'),
+            value: _preparedByOwner,
+            onChanged: (value) =>
+                setState(() => _preparedByOwner = value ?? false),
+          ),
+          const SizedBox(height: 8),
         ],
         actions: stepActions(
           onBack: widget.onBack,
@@ -187,6 +251,39 @@ class _PropertyStepState extends ConsumerState<PropertyStep> {
     );
   }
 
+  /// "Prepared by" as the property's owners, read-only (S02-9 AC2).
+  Widget _ownersAsPreparer() {
+    final owners = widget.property.owners;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: InputDecorator(
+        key: const ValueKey('prepared-by-owners'),
+        decoration: InputDecoration(
+          labelText: 'Prepared by',
+          border: const OutlineInputBorder(),
+          helperText: owners.isEmpty ? noOwnersHelper : null,
+          helperMaxLines: 3,
+        ),
+        child: Text(
+          preparerLabel(preparedByOwner: true, owners: owners)!,
+          style: Theme.of(context).textTheme.bodyLarge,
+        ),
+      ),
+    );
+  }
+
+  /// "Ongoing plan" changed: a typed end year is checked again (S02-7
+  /// AC6). An empty end year that appears is checked on Next or when typed
+  /// into, like any other field.
+  void _setOngoing(bool value) {
+    setState(() => _ongoing = value);
+    if (!value) {
+      WidgetsBinding.instance.addPostFrameCallback(
+        (_) => revalidateDependent(_endYearKey.currentState),
+      );
+    }
+  }
+
   Widget _field(
     TextEditingController controller,
     String label, {
@@ -194,15 +291,23 @@ class _PropertyStepState extends ConsumerState<PropertyStep> {
     TextInputType keyboard = TextInputType.text,
     String? helper,
     bool words = false,
+    GlobalKey<FormFieldState<String>>? fieldKey,
+    ValueChanged<String>? onChanged,
+    Widget? helperWidget,
   }) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 16),
       child: TextFormField(
+        autovalidateMode: AutovalidateMode.onUserInteraction,
+        key: fieldKey,
         controller: controller,
+        onChanged: onChanged,
         decoration: InputDecoration(
           labelText: label,
-          helperText: helper,
+          helperText: helperWidget == null ? helper : null,
+          helper: helperWidget,
           border: const OutlineInputBorder(),
+          errorMaxLines: 3,
         ),
         validator: validator == null ? null : (text) => validator(text ?? ''),
         keyboardType: keyboard,

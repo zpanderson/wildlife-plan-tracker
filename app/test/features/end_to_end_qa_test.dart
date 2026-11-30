@@ -15,6 +15,7 @@ import 'package:wildlife_plan_tracker/core/domain/activity.dart';
 import 'package:wildlife_plan_tracker/core/domain/practice_unit.dart';
 
 import '../support/home_helpers.dart';
+import '../support/location_helpers.dart';
 import '../support/test_app.dart';
 
 Finder logWorkFab() => find.widgetWithText(FloatingActionButton, 'Log work');
@@ -73,10 +74,10 @@ Future<void> expectStep15(WidgetTester tester) async {
     ['Supplemental food', '1 entry', 'Unplanned'],
   );
   // Nov 28 is after Oct 1: habitat (In progress) and water (Met) are on
-  // track.
+  // track. November and December are left (S02-17 AC1).
   expect(
     find.text(
-      'On track: 2 of 7 activities, with 3 months left in 2026. At least 3 '
+      'On track: 2 of 7 activities, with 2 months left in 2026. At least 3 '
       'are needed.',
     ),
     findsOneWidget,
@@ -130,7 +131,8 @@ void main() {
         find.widgetWithText(FilledButton, 'Add property'),
       );
       await tester.enterText(field('Name'), 'Test Ranch');
-      await tester.enterText(field('County'), 'Llano');
+      // The county is picked from a list since S02-6.
+      await pickCounty(tester, 'llano', 'Llano County');
       await tester.enterText(field('Total acres'), '1,250');
       await save(tester);
       expect(appBarText('Test Ranch'), findsOneWidget);
@@ -139,12 +141,14 @@ void main() {
       // 3
       await tapVisible(tester, find.text('Import your plan'));
       expect(find.text('Step 1 of 5: Attach plan'), findsOneWidget);
-      await tapVisible(tester, find.text('Choose PDF or DOCX'));
+      // S02-10 AC2 and AC3: "Choose documents", and a row per file that
+      // opens it when tapped.
+      await tapVisible(tester, find.text('Choose documents'));
       expect(find.text('Wildlife plan.pdf'), findsOneWidget);
-      expect(find.text('2.4 MB'), findsOneWidget);
+      expect(find.text('Document · 2.4 MB'), findsOneWidget);
 
       // 4
-      await tapVisible(tester, find.text('Open'));
+      await tapVisible(tester, find.text('Wildlife plan.pdf'));
       expect(app.opener.calls.single.mimeType, 'application/pdf');
       await next(tester);
 

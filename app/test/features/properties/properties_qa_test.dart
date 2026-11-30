@@ -112,21 +112,23 @@ void main() {
       },
     );
 
-    testWidgets('QA S01-7 AC3: wildlife acres alone, with no total, save', (
-      tester,
-    ) async {
-      final app = TestApp();
-      await app.pump(tester);
-      await openAddForm(tester);
+    // S02-8 changed this rule: total acres are now required whenever
+    // wildlife acres are entered (Sprint 1 saved wildlife acres alone).
+    testWidgets(
+      'QA S01-7 AC3 (S02-8): wildlife acres alone, with no total, don\'t save',
+      (tester) async {
+        final app = TestApp();
+        await app.pump(tester);
+        await openAddForm(tester);
 
-      await tester.enterText(field('Name'), 'Ranch');
-      await tester.enterText(field('Wildlife acres'), '900');
-      await save(tester);
+        await tester.enterText(field('Name'), 'Ranch');
+        await tester.enterText(field('Wildlife acres'), '900');
+        await save(tester);
 
-      final saved = (await app.properties.getAll()).single;
-      expect(saved.totalAcres, isNull);
-      expect(saved.wildlifeAcres, 900);
-    });
+        expect(find.text('Enter the total acres'), findsOneWidget);
+        expect(await app.properties.getAll(), isEmpty);
+      },
+    );
 
     testWidgets(
       'QA S01-7 AC3: an error on wildlife acres alone blocks Save, and every error shows at once',
@@ -393,7 +395,15 @@ void main() {
         await tester.tap(find.text('Edit property'));
         await tester.pumpAndSettle();
 
-        expect(fieldText(tester, 'Appraisal district'), 'Llano CAD');
+        // Since S02-6 the district is a read-only section; Sprint 1's text
+        // shows there until a county is picked.
+        expect(
+          find.descendant(
+            of: find.byKey(const ValueKey('district-section')),
+            matching: find.text('Llano CAD'),
+          ),
+          findsOneWidget,
+        );
         expect(fieldText(tester, 'Total acres'), '1,250.5');
         expect(fieldText(tester, 'Wildlife acres'), '0.25');
         expect(field('Account number'), findsNWidgets(2));
@@ -414,6 +424,10 @@ void main() {
 
         // Remove the first owner, then save with the shown values.
         await tester.enterText(field('Total acres'), '1,250.5');
+        // Let the focused field finish scrolling its caret into view first;
+        // since S02-8 the minimum acreage note makes the form taller, and that
+        // scroll would otherwise undo ensureVisible below.
+        await tester.pumpAndSettle();
         final removeOwner = find.byTooltip('Remove owner').first;
         await tester.ensureVisible(removeOwner);
         await tester.pumpAndSettle();

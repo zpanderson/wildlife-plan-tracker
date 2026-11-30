@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wildlife_plan_tracker/core/domain/activity.dart';
+import 'package:wildlife_plan_tracker/core/domain/advice.dart';
 import 'package:wildlife_plan_tracker/core/domain/plan_input.dart';
 import 'package:wildlife_plan_tracker/core/domain/text_input.dart';
 
@@ -46,25 +47,71 @@ void main() {
     },
   );
 
-  test('S01-9 AC11: missing practices message for one, two and three', () {
+  // S02-19 AC11 replaces S01-9 AC11's refusal with this advice.
+  test('S02-19 AC11: the missing practices advice for one, two and three, based on the 3-of-7 rule', () {
+    expect(missingPracticesAdvice(const []), isNull);
+    final one = missingPracticesAdvice([Activity.supplementalWater])!;
     expect(
-      missingPracticesMessage([Activity.supplementalWater]),
-      'Add at least one practice under Supplemental water, or go back and '
-      'untick it.',
+      one.text,
+      "Supplemental water has no practice yet, so it can't count toward "
+      '3-of-7. Add one, or go back and untick it.',
+    );
+    expect(one.kind, AdviceKind.recommendation);
+    expect(one.level, AdviceLevel.caution);
+    expect(one.referenceId, ReferenceIds.threeOfSevenRule);
+    expect(
+      missingPracticesAdvice([Activity.supplementalWater, Activity.census])!
+          .text,
+      'Supplemental water and Census counts have no practices yet, so they '
+      "can't count toward 3-of-7. Add practices, or go back and untick them.",
     );
     expect(
-      missingPracticesMessage([Activity.supplementalWater, Activity.census]),
-      'Add at least one practice under Supplemental water and Census counts, '
-      'or go back and untick them.',
-    );
-    expect(
-      missingPracticesMessage([
+      missingPracticesAdvice([
         Activity.habitatControl,
         Activity.supplementalWater,
         Activity.census,
-      ]),
-      'Add at least one practice under Habitat control, Supplemental water '
-      'and Census counts, or go back and untick them.',
+      ])!.text,
+      'Habitat control, Supplemental water and Census counts have no '
+      "practices yet, so they can't count toward 3-of-7. Add practices, or go "
+      'back and untick them.',
+    );
+  });
+
+  test('S02-23 AC6: the Plan screen\'s missing practices advice for none, '
+      'one, two and three, based on the 3-of-7 rule', () {
+    expect(planScreenMissingPracticesAdvice(const []), isNull);
+    final one = planScreenMissingPracticesAdvice([Activity.supplementalWater])!;
+    expect(
+      one.text,
+      "Supplemental water has no practice yet, so it can't count toward "
+      '3-of-7. Edit the plan to add one, or untick it.',
+    );
+    expect(one.kind, AdviceKind.recommendation);
+    expect(one.level, AdviceLevel.caution);
+    expect(one.referenceId, ReferenceIds.threeOfSevenRule);
+    expect(
+      planScreenMissingPracticesAdvice([
+        Activity.supplementalWater,
+        Activity.census,
+      ])!.text,
+      'Supplemental water and Census counts have no practices yet, so they '
+      "can't count toward 3-of-7. Edit the plan to add practices, or untick "
+      'them.',
+    );
+    expect(
+      planScreenMissingPracticesAdvice([
+        Activity.habitatControl,
+        Activity.supplementalWater,
+        Activity.census,
+      ])!.text,
+      'Habitat control, Supplemental water and Census counts have no '
+      "practices yet, so they can't count toward 3-of-7. Edit the plan to "
+      'add practices, or untick them.',
+    );
+    // The wizard's texts don't change.
+    expect(
+      missingPracticesAdvice([Activity.supplementalWater])!.text,
+      endsWith('Add one, or go back and untick it.'),
     );
   });
 

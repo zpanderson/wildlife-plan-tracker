@@ -1,0 +1,15 @@
+# TPWD's Comprehensive Wildlife Management Planning Guidelines, one set per
+# ecoregion or pair of ecoregions (Q84), listed on
+# https://tpwd.texas.gov/landwater/land/private/agricultural_land/.
+# build_ecoregions.dart checks each ecoregion's name against the text of
+# its guideline PDF (fetched with tool/catalog/fetch_tpwd.dart and turned
+# into text with tool/catalog/extract_tpwd.dart). page_url becomes the
+# ecoregion's guidelinesUrl.
+id,name,pdf_url,page_url
+tpwd_guidelines_epxt,"Texas Parks and Wildlife Department, Comprehensive Wildlife Management Planning Guidelines for the Edwards Plateau and Cross Timbers & Prairies Ecological Regions",https://tpwd.texas.gov/publications/pwdpubs/media/pwd_bk_w7000_0788.pdf,https://tpwd.texas.gov/landwater/land/private/agricultural_land/epxt2010/
+tpwd_guidelines_gpm,"Texas Parks and Wildlife Department, Comprehensive Wildlife Management Planning Guidelines for the Gulf Prairies and Marshes Ecological Region",https://tpwd.texas.gov/publications/pwdpubs/media/pwd_bk_w7000_0792.pdf,https://tpwd.texas.gov/landwater/land/private/agricultural_land/gpm2010/
+tpwd_guidelines_hprp,"Texas Parks and Wildlife Department, Comprehensive Wildlife Management Planning Guidelines for the High Plains and Rolling Plains Ecological Regions",https://tpwd.texas.gov/publications/pwdpubs/media/pwd_bk_w7000_0793.pdf,https://tpwd.texas.gov/landwater/land/private/agricultural_land/hprp2010/
+tpwd_guidelines_pwood,"Texas Parks and Wildlife Department, Comprehensive Wildlife Management Planning Guidelines for the Pineywoods Ecological Region",https://tpwd.texas.gov/publications/pwdpubs/media/pwd_bk_w7000_0790.pdf,https://tpwd.texas.gov/landwater/land/private/agricultural_land/pwood2010/
+tpwd_guidelines_pobl,"Texas Parks and Wildlife Department, Comprehensive Wildlife Management Planning Guidelines for the Post Oak Savannah and Blackland Prairie Ecological Regions",https://tpwd.texas.gov/publications/pwdpubs/media/pwd_bk_w7000_0789.pdf,https://tpwd.texas.gov/landwater/land/private/agricultural_land/pobl2010/
+tpwd_guidelines_stx,"Texas Parks and Wildlife Department, Comprehensive Wildlife Management Planning Guidelines for the South Texas Plains Ecological Region",https://tpwd.texas.gov/publications/pwdpubs/media/pwd_bk_w7000_0791.pdf,https://tpwd.texas.gov/landwater/land/private/agricultural_land/stx2010/
+tpwd_guidelines_tp,"Texas Parks and Wildlife Department, Comprehensive Wildlife Management Planning Guidelines for the Trans-Pecos Ecological Region",https://tpwd.texas.gov/publications/pwdpubs/media/pwd_bk_w7000_0794.pdf,https://tpwd.texas.gov/landwater/land/private/agricultural_land/tp2010/

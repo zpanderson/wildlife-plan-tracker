@@ -1,0 +1,19 @@
+# Standard acreage ranges from the Texas Comptroller's 96-354 (July 2023),
+# Exhibit 3 "Wildlife Use Requirement Ranges for Appraisal Districts (when
+# applicable*)", read by hand from the PDF table (S02-2). Only the "Standard
+# Acreage" columns; the WMPA/ES columns aren't used. build_ecoregions.dart
+# checks each row against the PDF's text before using it.
+# The Texas A&M publication's Table 1 (nri.tamu.edu, p. 5) gives the same.
+region,min,max,pdf_page,printed_page
+Blackland Prairie,12.5,16.7,9,7
+Cross Timbers and Prairies,14.3,20,9,7
+Edwards Plateau (Eastern),14.3,20,9,7
+Edwards Plateau (Western),25,50,9,7
+Gulf Prairies and Marshes (Lower Coast),25,50,9,7
+Gulf Prairies and Marshes (Upper Coast),12.5,16.7,9,7
+High Plains,25,50,9,7
+Pineywoods,12.5,16.7,9,7
+Post Oak Savannah,12.5,16.7,9,7
+Rolling Plains,25,50,9,7
+South Texas Plains,25,50,9,7
+Trans Pecos,33.3,100,9,7

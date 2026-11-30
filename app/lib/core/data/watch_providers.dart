@@ -35,6 +35,15 @@ final draftProvider = StreamProvider.autoDispose.family<PlanVersion?, String>(
   retry: noRetry,
 );
 
+/// The "Edit plan" draft of the property with this id, or null (S02-12,
+/// S02-13).
+final editDraftProvider = StreamProvider.autoDispose
+    .family<PlanVersion?, String>(
+      (ref, propertyId) =>
+          ref.watch(planRepositoryProvider).watchEditDraft(propertyId),
+      retry: noRetry,
+    );
+
 /// The saved plan versions (no drafts) of the property with this id.
 final planVersionsProvider = StreamProvider.autoDispose
     .family<List<PlanVersion>, String>(
@@ -50,12 +59,6 @@ final practicesProvider = StreamProvider.autoDispose
           ref.watch(planRepositoryProvider).watchPractices(versionId),
       retry: noRetry,
     );
-
-/// The document with this id, or null when there is none or it is deleted.
-final documentProvider = StreamProvider.autoDispose.family<Document?, String>(
-  (ref, id) => ref.watch(documentRepositoryProvider).watchById(id),
-  retry: noRetry,
-);
 
 /// A property and a year: the key of the per-year providers.
 typedef PropertyYear = ({String propertyId, int year});
@@ -95,5 +98,15 @@ final recentPracticeKeysProvider = StreamProvider.autoDispose
       (ref, propertyId) => ref
           .watch(logEntryRepositoryProvider)
           .watchRecentPracticeKeys(propertyId),
+      retry: noRetry,
+    );
+
+/// The files linked to the plan version with this id, by position
+/// (S02-5).
+final planDocumentsProvider = StreamProvider.autoDispose
+    .family<List<Document>, String>(
+      (ref, versionId) => ref
+          .watch(planDocumentRepositoryProvider)
+          .watchDocumentsFor(versionId),
       retry: noRetry,
     );

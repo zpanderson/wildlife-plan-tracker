@@ -5,17 +5,28 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/catalog/catalog.dart';
 import '../../core/catalog/catalog_provider.dart';
 import '../../core/data/database.dart';
+import '../../core/data/mappers.dart';
 import '../../core/data/providers.dart';
 import '../../core/data/repositories/plan_repository.dart';
 import '../../core/data/watch_providers.dart';
 import '../../core/domain/activity.dart';
+import '../../core/domain/advice.dart';
 import '../../core/domain/formatting.dart';
 import '../../core/domain/frequency.dart';
 import '../../core/domain/number_input.dart';
+import '../../core/domain/plan_labels.dart';
+import '../../core/domain/plan_rules.dart';
 import '../../core/domain/practice_input.dart';
 import '../../core/domain/practice_unit.dart';
+import '../../core/domain/property_input.dart';
 import '../../core/domain/text_input.dart';
 import '../../core/domain/timing_window.dart';
+import '../forms/form_validation.dart';
+import '../links/learn_more.dart';
+import '../plan/advice_view.dart';
+import '../plan/year_providers.dart';
+import 'import_steps.dart';
+import 'wizard_draft.dart';
 
 /// The practice editor (S01-9 AC3–AC9): a new practice under [activity]
 /// (prefilled from the catalog entry [catalogKey] when given), or the draft
@@ -27,6 +38,7 @@ class PracticeEditorScreen extends ConsumerWidget {
     this.practiceId,
     this.activity,
     this.catalogKey,
+    this.mode = WizardMode.importPlan,
   });
 
   final String propertyId;
@@ -34,10 +46,13 @@ class PracticeEditorScreen extends ConsumerWidget {
   final Activity? activity;
   final String? catalogKey;
 
+  /// The wizard whose draft the practice belongs to (S02-13).
+  final WizardMode mode;
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final title = practiceId == null ? 'Add practice' : 'Edit practice';
-    final draft = ref.watch(draftProvider(propertyId));
+    final draft = ref.watch(wizardDraftProvider(mode, propertyId));
     if (!draft.hasValue) {
       return _Message(title: title, loading: !draft.hasError);
     }
@@ -45,7 +60,10 @@ class PracticeEditorScreen extends ConsumerWidget {
     if (version == null) {
       return _Message(
         title: title,
-        text: 'This plan import is no longer open.',
+        text: switch (mode) {
+          WizardMode.importPlan => 'This plan import is no longer open.',
+          WizardMode.editPlan => editNoLongerOpenMessage,
+        },
       );
     }
 
@@ -63,7 +81,9 @@ class PracticeEditorScreen extends ConsumerWidget {
       }
       return _PracticeForm(
         key: ValueKey(practice.id),
+        propertyId: propertyId,
         draftId: version.id,
+        plan: version.toInfo(),
         activity: practice.activity,
         existing: practice,
       );
@@ -83,7 +103,9 @@ class PracticeEditorScreen extends ConsumerWidget {
       entry = catalog.requireValue.byKey(key);
     }
     return _PracticeForm(
+      propertyId: propertyId,
       draftId: version.id,
+      plan: version.toInfo(),
       activity: forActivity,
       catalogEntry: entry,
     );
@@ -128,13 +150,19 @@ const _frequencyLabels = {
 class _PracticeForm extends ConsumerStatefulWidget {
   const _PracticeForm({
     super.key,
+    required this.propertyId,
     required this.draftId,
+    required this.plan,
     required this.activity,
     this.existing,
     this.catalogEntry,
   });
 
+  final String propertyId;
   final String draftId;
+
+  /// The draft the practice belongs to, for its plan years (S02-15).
+  final PlanVersionInfo plan;
   final Activity activity;
   final PlannedPractice? existing;
   final CatalogPractice? catalogEntry;
@@ -153,7 +181,16 @@ class _PracticeFormState extends ConsumerState<_PracticeForm> {
   late int _startMonth;
   late int _endMonth;
   late FrequencyKind _frequency;
-  var _submitted = false;
+
+  /// "Every plan year" (S02-15 AC1): on means `years` is empty.
+  late bool _everyYear;
+
+  /// The chosen plan years while "Every plan year" is off.
+  late final Set<int> _years;
+
+  /// The years offered as chips, worked out once from the plan's years,
+  /// today and the saved years (S02-15 AC1, AC2).
+  late final List<int> _yearChoices;
   var _saving = false;
 
   @override
@@ -180,7 +217,21 @@ class _PracticeFormState extends ConsumerState<_PracticeForm> {
         : Frequency.of(existing.frequencyKind, existing.frequencyCount);
     _frequency = frequency.kind;
     _times = TextEditingController(text: frequency.count?.toString());
+    final savedYears = existing?.years ?? const <int>[];
+    _everyYear = savedYears.isEmpty;
+    _years = {...savedYears};
+    _yearChoices = practiceYearChoices(
+      startYear: widget.plan.startYear,
+      endYear: widget.plan.endYear,
+      currentYear: localToday(ref.read(clockProvider)).year,
+      saved: savedYears,
+    );
   }
+
+  /// The years to save: empty for every plan year, else the chosen ones,
+  /// ascending (S02-15 AC4).
+  List<int> get _savedYears =>
+      _everyYear ? const [] : (_years.toList()..sort());
 
   @override
   void dispose() {
@@ -193,8 +244,9 @@ class _PracticeFormState extends ConsumerState<_PracticeForm> {
 
   Future<void> _save() async {
     if (_saving) return;
-    setState(() => _submitted = true);
-    if (!_formKey.currentState!.validate()) return;
+    // Every error shows, and the first is brought into view (S02-7 AC7).
+    if (!await validateAndReveal(_formKey.currentState!)) return;
+    if (!mounted) return;
     setState(() => _saving = true);
     final existing = widget.existing;
     final fields = PracticeFields(
@@ -202,11 +254,11 @@ class _PracticeFormState extends ConsumerState<_PracticeForm> {
       description: _description.text.trim(),
       unit: _unit!,
       targetAmount: readPositiveNumber(_target.text).value,
-      location: trimToNull(_location.text),
+      location: trimToNull(collapseSpaces(_location.text)),
       catalogKey: existing == null
           ? widget.catalogEntry?.key
           : existing.catalogKey,
-      years: existing?.years ?? const [],
+      years: _savedYears,
       window: TimingWindow(_startMonth, _endMonth),
       frequency: _frequency == FrequencyKind.times
           ? Frequency.times(int.parse(_times.text.trim()))
@@ -226,11 +278,19 @@ class _PracticeFormState extends ConsumerState<_PracticeForm> {
     }
   }
 
+  /// "Delete this practice?" (S01-9 AC9), which also says the practice's
+  /// logged work is kept when it has entries (S02-13 AC13).
   Future<void> _delete(PlannedPractice practice) async {
+    final keys = await ref
+        .read(logEntryRepositoryProvider)
+        .getRecentPracticeKeys(widget.propertyId);
+    if (!mounted) return;
+    final hasWork = keys.contains(practice.practiceKey);
     final delete = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('Delete this practice?'),
+        content: hasWork ? const Text(workLoggedKeptMessage) : null,
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(false),
@@ -254,6 +314,15 @@ class _PracticeFormState extends ConsumerState<_PracticeForm> {
   Widget build(BuildContext context) {
     final existing = widget.existing;
     final unit = _unit;
+    final totalAcres = ref
+        .watch(propertyProvider(widget.propertyId))
+        .value
+        ?.totalAcres;
+    final targetWarning = acresOverTotalWarning(
+      _target.text,
+      inAcres: unit == PracticeUnit.acres,
+      totalAcres: totalAcres,
+    );
     final monthItems = [
       for (var month = 1; month <= 12; month++)
         DropdownMenuItem(value: month, child: Text(monthShortName(month))),
@@ -268,11 +337,10 @@ class _PracticeFormState extends ConsumerState<_PracticeForm> {
           ),
         ],
       ),
+      // Each field checks itself as the user types (S02-7 AC5); a
+      // form-level mode would check every field once any one changed.
       body: Form(
         key: _formKey,
-        autovalidateMode: _submitted
-            ? AutovalidateMode.onUserInteraction
-            : AutovalidateMode.disabled,
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(16),
           child: Column(
@@ -285,17 +353,27 @@ class _PracticeFormState extends ConsumerState<_PracticeForm> {
               const SizedBox(height: 16),
               _gap(
                 TextFormField(
+                  autovalidateMode: AutovalidateMode.onUserInteraction,
                   controller: _description,
                   decoration: _decoration('Description'),
                   validator: (text) => practiceDescriptionError(text ?? ''),
+                  // The plan-years advice names the practice (S02-15 AC7).
+                  onChanged: (_) => setState(() {}),
                   textCapitalization: TextCapitalization.sentences,
                 ),
               ),
               _gap(
                 TextFormField(
+                  autovalidateMode: AutovalidateMode.onUserInteraction,
                   controller: _target,
-                  decoration: _decoration('Target amount')
-                      .copyWith(suffixText: unit?.label),
+                  decoration: _decoration('Target amount').copyWith(
+                    suffixText: unit?.label,
+                    helper: targetWarning == null
+                        ? null
+                        : FieldWarning(targetWarning),
+                  ),
+                  // The warning follows the amount as it is typed (AC9).
+                  onChanged: (_) => setState(() {}),
                   validator: (text) => targetAmountError(text ?? ''),
                   keyboardType: const TextInputType.numberWithOptions(
                     decimal: true,
@@ -304,7 +382,9 @@ class _PracticeFormState extends ConsumerState<_PracticeForm> {
               ),
               _gap(
                 DropdownButtonFormField<PracticeUnit>(
+                  autovalidateMode: AutovalidateMode.onUserInteraction,
                   initialValue: unit,
+                  isExpanded: true,
                   decoration: _decoration('Unit'),
                   items: [
                     for (final value in PracticeUnit.values)
@@ -316,8 +396,10 @@ class _PracticeFormState extends ConsumerState<_PracticeForm> {
               ),
               _gap(
                 TextFormField(
+                  autovalidateMode: AutovalidateMode.onUserInteraction,
                   controller: _location,
                   decoration: _decoration('Area or location'),
+                  validator: (text) => locationError(text ?? ''),
                   textCapitalization: TextCapitalization.sentences,
                 ),
               ),
@@ -325,7 +407,9 @@ class _PracticeFormState extends ConsumerState<_PracticeForm> {
                 children: [
                   Expanded(
                     child: DropdownButtonFormField<int>(
+                      autovalidateMode: AutovalidateMode.onUserInteraction,
                       initialValue: _startMonth,
+                      isExpanded: true,
                       decoration: _decoration('Window starts'),
                       items: monthItems,
                       onChanged: (value) =>
@@ -335,7 +419,9 @@ class _PracticeFormState extends ConsumerState<_PracticeForm> {
                   const SizedBox(width: 16),
                   Expanded(
                     child: DropdownButtonFormField<int>(
+                      autovalidateMode: AutovalidateMode.onUserInteraction,
                       initialValue: _endMonth,
+                      isExpanded: true,
                       decoration: _decoration('Window ends'),
                       items: monthItems,
                       onChanged: (value) =>
@@ -346,14 +432,29 @@ class _PracticeFormState extends ConsumerState<_PracticeForm> {
               ),
               Padding(
                 padding: const EdgeInsets.fromLTRB(4, 8, 4, 16),
-                child: Text(
-                  windowPreview(TimingWindow(_startMonth, _endMonth)),
-                  key: const ValueKey('window-preview'),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(
+                      windowPreview(TimingWindow(_startMonth, _endMonth)),
+                      key: const ValueKey('window-preview'),
+                    ),
+                    _CatalogWindowAdvice(
+                      catalogKey: existing == null
+                          ? widget.catalogEntry?.key
+                          : existing.catalogKey,
+                      window: TimingWindow(_startMonth, _endMonth),
+                    ),
+                  ],
                 ),
               ),
               _gap(
                 DropdownButtonFormField<FrequencyKind>(
+                  autovalidateMode: AutovalidateMode.onUserInteraction,
                   initialValue: _frequency,
+                  // Long labels ("Set number of times") wrap to the width
+                  // instead of overflowing on narrow screens or large text.
+                  isExpanded: true,
                   decoration: _decoration('Frequency'),
                   items: [
                     for (final MapEntry(:key, :value)
@@ -367,12 +468,40 @@ class _PracticeFormState extends ConsumerState<_PracticeForm> {
               if (_frequency == FrequencyKind.times)
                 _gap(
                   TextFormField(
+                    autovalidateMode: AutovalidateMode.onUserInteraction,
                     controller: _times,
                     decoration: _decoration('Times a year'),
                     validator: (text) => timesAYearError(text ?? ''),
                     keyboardType: TextInputType.number,
                   ),
                 ),
+              _PlanYearsSection(
+                choices: _yearChoices,
+                everyYear: _everyYear,
+                selected: _years,
+                advice: practiceYearsAdvice(
+                  PlannedPracticeInfo(
+                    practiceKey: existing?.practiceKey ?? '',
+                    activity: widget.activity,
+                    description: _description.text.trim().isEmpty
+                        ? thisPracticeLabel
+                        : _description.text.trim(),
+                    unit: unit ?? PracticeUnit.acres,
+                    years: _savedYears,
+                  ),
+                  widget.plan,
+                ),
+                onEveryYearChanged: (value) =>
+                    setState(() => _everyYear = value),
+                onToggle: (year, selected) => setState(
+                  () => selected ? _years.add(year) : _years.remove(year),
+                ),
+              ),
+              LearnMoreSection(
+                catalogKey: existing == null
+                    ? widget.catalogEntry?.key
+                    : existing.catalogKey,
+              ),
               if (existing != null)
                 Align(
                   alignment: Alignment.centerLeft,
@@ -392,9 +521,131 @@ class _PracticeFormState extends ConsumerState<_PracticeForm> {
     );
   }
 
-  static InputDecoration _decoration(String label) =>
-      InputDecoration(labelText: label, border: const OutlineInputBorder());
+  static InputDecoration _decoration(String label) => InputDecoration(
+    labelText: label,
+    border: const OutlineInputBorder(),
+    errorMaxLines: 3,
+  );
 
   static Widget _gap(Widget child) =>
       Padding(padding: const EdgeInsets.only(bottom: 16), child: child);
+}
+
+/// The advice under the window preview while a catalog practice keeps the
+/// catalog's default window (S02-19 AC9). Nothing for a custom practice,
+/// once the window is changed, or while the catalog loads.
+class _CatalogWindowAdvice extends ConsumerWidget {
+  const _CatalogWindowAdvice({required this.catalogKey, required this.window});
+
+  final String? catalogKey;
+  final TimingWindow window;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final key = catalogKey;
+    final entry = key == null
+        ? null
+        : ref.watch(catalogProvider).value?.byKey(key);
+    final first = entry?.references.firstOrNull;
+    final advice = catalogWindowAdvice(
+      defaultWindow: entry?.defaultWindow,
+      window: window,
+      tpwdRef: entry?.tpwdRef,
+      firstReference: first == null
+          ? null
+          : AdviceLink(title: first.title, url: first.url),
+    );
+    return advice == null
+        ? const SizedBox.shrink()
+        : AdviceView(advice, key: const ValueKey('catalog-window-advice'));
+  }
+}
+
+/// The editor's "Plan years" (S02-15 AC1–AC3, AC7): the switch "Every plan
+/// year" and, when it is off, one `FilterChip` per year in [choices]. With
+/// none chosen, Save shows "Choose at least one year" under the chips and
+/// doesn't save. A practice limited only to years outside the plan's shows
+/// [advice], which never blocks.
+class _PlanYearsSection extends StatelessWidget {
+  const _PlanYearsSection({
+    required this.choices,
+    required this.everyYear,
+    required this.selected,
+    required this.advice,
+    required this.onEveryYearChanged,
+    required this.onToggle,
+  });
+
+  final List<int> choices;
+  final bool everyYear;
+  final Set<int> selected;
+  final Advice? advice;
+  final ValueChanged<bool> onEveryYearChanged;
+  final void Function(int year, bool selected) onToggle;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final advice = this.advice;
+    return Padding(
+      key: const ValueKey('practice-years'),
+      padding: const EdgeInsets.only(bottom: 16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Semantics(
+            header: true,
+            child: Text(
+              practiceYearsSectionLabel,
+              style: theme.textTheme.titleSmall,
+            ),
+          ),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text(everyPlanYearLabel),
+            value: everyYear,
+            onChanged: onEveryYearChanged,
+          ),
+          if (!everyYear)
+            FormField<Set<int>>(
+              key: const ValueKey('practice-years-field'),
+              autovalidateMode: AutovalidateMode.onUserInteraction,
+              validator: (_) =>
+                  practiceYearsError(everyYear: everyYear, selected: selected),
+              builder: (field) => Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Wrap(
+                    spacing: 8,
+                    children: [
+                      for (final year in choices)
+                        FilterChip(
+                          label: Text('$year'),
+                          selected: selected.contains(year),
+                          onSelected: (value) {
+                            onToggle(year, value);
+                            field.didChange(selected);
+                          },
+                        ),
+                    ],
+                  ),
+                  if (field.errorText case final error?)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 4, left: 12),
+                      child: Text(
+                        error,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: theme.colorScheme.error,
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          if (!everyYear && advice != null)
+            AdviceView(advice, key: const ValueKey('practice-years-advice')),
+        ],
+      ),
+    );
+  }
 }

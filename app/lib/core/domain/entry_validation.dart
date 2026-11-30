@@ -1,6 +1,9 @@
 /// Checking and reading the "Log work" form (S01-11 AC7–AC9, AC11).
 library;
 
+import 'advice.dart';
+import 'dashboard.dart';
+import 'formatting.dart';
 import 'number_input.dart';
 import 'plan_rules.dart';
 import 'practice_unit.dart';
@@ -13,6 +16,9 @@ const maxPerformedByLength = 100;
 /// practice description).
 const maxWhatWasDoneLength = 200;
 
+/// The longest "Notes" text, in characters (Q45).
+const maxNotesLength = 2000;
+
 /// "Date can't be in the future".
 const futureDateMessage = "Date can't be in the future";
 
@@ -24,9 +30,99 @@ const rangeAcrossYearsMessage =
     'A date range must stay within one year. Log each year\'s part '
     'separately.';
 
-/// "This practice isn't in your plan for 2026. Log it as unplanned work."
-String practiceNotInPlanMessage(int year) =>
-    "This practice isn't in your plan for $year. Log it as unplanned work.";
+/// The advice when a planned practice's entry is dated in a year the plan
+/// doesn't include the practice (S02-19 AC17, Q87): a caution
+/// Recommendation based on 96-354, or null when the practice is in the
+/// plan for [year]. The entry is still saved, with its practice, and shows
+/// as "Outside plan years".
+Advice? entryPlanYearAdvice({
+  required String description,
+  required int year,
+  required bool practiceAppliesInYear,
+}) {
+  if (practiceAppliesInYear) return null;
+  return Advice.recommendation(
+    "$description isn't in your plan for $year, so this entry won't count "
+    "toward $year's progress or 3-of-7. It's kept with the practice and "
+    'marked "Outside plan years". If the work is part of your plan, update '
+    'the plan.',
+    referenceId: ReferenceIds.comptroller96354,
+  );
+}
+
+/// Whether an edited entry's start date is another calendar day than the
+/// saved one (S02-14 AC7).
+bool startDateChanged(DateTime saved, DateTime edited) =>
+    dateOnly(saved) != dateOnly(edited);
+
+/// The practice [practiceKey] as the version in effect on [date] has it
+/// (PLN-9), when that version is in effect and the practice applies in
+/// [date]'s year; null when there is no such version, the version has no
+/// practice with the key, or the practice doesn't apply that year.
+PlannedPracticeInfo? practiceInEffectOn(
+  PropertyPlans plans,
+  String practiceKey,
+  DateTime date,
+) {
+  final version = versionInEffectOn(plans.versions, date);
+  if (version == null) return null;
+  for (final practice in plans.practicesOf(version.id)) {
+    if (practice.practiceKey != practiceKey) continue;
+    return practice.appliesInYear(date.year, plan: version) ? practice : null;
+  }
+  return null;
+}
+
+/// The advice when an edited entry of a practice retired in [year] is
+/// dated where the plan no longer has it (S02-23 AC7): a caution
+/// Recommendation based on 96-354, with the day the practice was dropped
+/// ([droppedOn]) in the shared date format.
+Advice retiredEntryAdvice({
+  required String description,
+  required int year,
+  required DateTime droppedOn,
+}) => Advice.recommendation(
+  '$description was dropped from your plan on ${formatDate(droppedOn)}, so '
+  "this entry won't count toward $year's targets or 3-of-7. It's kept with "
+  'the practice and marked "Retired". If the work is part of your plan, '
+  'update the plan.',
+  referenceId: ReferenceIds.comptroller96354,
+);
+
+/// The advice under the date when a planned entry is edited (S02-14 AC7):
+/// a caution Recommendation when the start date moved to a day whose
+/// version in effect doesn't include the practice [practiceKey] for that
+/// year. When the practice is retired in the new date's year on [today]
+/// (a local calendar date; [PropertyPlans.retiredIn], S02-16), it is
+/// [retiredEntryAdvice] (S02-23 AC7, AC8); otherwise S02-19 AC17's
+/// [entryPlanYearAdvice]. Null when the start date is unchanged, so an old
+/// entry for a dropped practice can be fixed without it, or when the
+/// practice is in the plan then. It never blocks Save.
+Advice? editedEntryPlanYearAdvice({
+  required PropertyPlans plans,
+  required String practiceKey,
+  required String description,
+  required DateTime savedStartDate,
+  required DateTime startDate,
+  required DateTime today,
+}) {
+  if (!startDateChanged(savedStartDate, startDate)) return null;
+  if (practiceInEffectOn(plans, practiceKey, startDate) != null) return null;
+  final year = startDate.year;
+  for (final retired in plans.retiredIn(year, today)) {
+    if (retired.practiceKey != practiceKey) continue;
+    return retiredEntryAdvice(
+      description: description,
+      year: year,
+      droppedOn: retired.droppedOn,
+    );
+  }
+  return entryPlanYearAdvice(
+    description: description,
+    year: year,
+    practiceAppliesInYear: false,
+  );
+}
 
 /// The form fields that can show an error.
 enum EntryField {
@@ -39,6 +135,7 @@ enum EntryField {
   cost,
   performedBy,
   whatWasDone,
+  notes,
 }
 
 /// What the user entered on the "Log work" form. Number and text fields
@@ -177,19 +274,16 @@ String? entryCostError(String text) {
 
 /// The error for "Performed by", or null. Empty is valid.
 String? performedByError(String text) =>
-    text.trim().length > maxPerformedByLength
-    ? 'Use $maxPerformedByLength characters or fewer'
-    : null;
+    maxLengthError(text, maxPerformedByLength);
 
 /// The error for "What was done" (unplanned work), or null.
 String? whatWasDoneError(String text) {
-  final description = text.trim();
-  if (description.isEmpty) return 'Describe the work';
-  if (description.length > maxWhatWasDoneLength) {
-    return 'Use $maxWhatWasDoneLength characters or fewer';
-  }
-  return null;
+  if (text.trim().isEmpty) return 'Describe the work';
+  return maxLengthError(text, maxWhatWasDoneLength);
 }
+
+/// The error for "Notes", or null. Empty is valid.
+String? notesError(String text) => maxLengthError(text, maxNotesLength);
 
 /// The error for the unplanned "Unit": "Choose a unit" when an amount is
 /// entered without one, else null.
@@ -200,16 +294,11 @@ String? entryUnitError(String amountText, PracticeUnit? unit) =>
 
 /// Checks the "Log work" form and reads its values.
 ///
-/// [today] is today's local calendar date. For a planned practice,
-/// [practiceAppliesIn] tells whether the practice is in the plan for a year
-/// (S01-11 AC9); it is not called for unplanned work. Every field except
-/// the date is optional, apart from "What was done" (and a unit with an
-/// amount) for unplanned work.
-EntryValidation validateEntry(
-  EntryInput input, {
-  required DateTime today,
-  bool Function(int year)? practiceAppliesIn,
-}) {
+/// [today] is today's local calendar date. Every field except the date is
+/// optional, apart from "What was done" (and a unit with an amount) for
+/// unplanned work. A planned practice dated in a year the plan doesn't
+/// include it isn't refused: see [entryPlanYearAdvice] (S02-19 AC17).
+EntryValidation validateEntry(EntryInput input, {required DateTime today}) {
   final errors = <EntryField, String>{};
   void check(EntryField field, String? error) {
     if (error != null) errors[field] = error;
@@ -217,14 +306,7 @@ EntryValidation validateEntry(
 
   final start = dateOnly(input.startDate);
   final end = input.endDate == null ? start : dateOnly(input.endDate!);
-  final appliesIn = input.isUnplanned ? null : practiceAppliesIn;
-  check(
-    EntryField.startDate,
-    entryDateError(start, today) ??
-        (appliesIn == null || appliesIn(start.year)
-            ? null
-            : practiceNotInPlanMessage(start.year)),
-  );
+  check(EntryField.startDate, entryDateError(start, today));
   if (input.endDate != null) {
     check(
       EntryField.endDate,
@@ -239,6 +321,7 @@ EntryValidation validateEntry(
   check(EntryField.hours, entryHoursError(input.hours));
   check(EntryField.cost, entryCostError(input.cost));
   check(EntryField.performedBy, performedByError(input.performedBy));
+  check(EntryField.notes, notesError(input.notes));
 
   if (errors.isNotEmpty) return EntryValidation._(errors, null);
   return EntryValidation._(

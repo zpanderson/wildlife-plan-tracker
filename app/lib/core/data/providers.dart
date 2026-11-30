@@ -1,18 +1,23 @@
 import 'package:drift_flutter/drift_flutter.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
+import 'package:url_launcher/url_launcher.dart' show launchUrl;
 
 import 'database.dart';
 import 'document_opener.dart';
 import 'document_store.dart';
+import 'link_opener.dart';
+import 'network_check.dart';
 import 'plan_file_picker.dart';
 import 'plan_import_service.dart';
 import 'repositories/completion_repository.dart';
 import 'repositories/document_repository.dart';
 import 'repositories/local_settings_repository.dart';
 import 'repositories/log_entry_repository.dart';
+import 'repositories/plan_document_repository.dart';
 import 'repositories/plan_repository.dart';
 import 'repositories/property_repository.dart';
+import 'repositories/reminder_repository.dart';
 import 'repositories/stamped_repository.dart';
 
 /// File name of the app's SQLite database.
@@ -69,6 +74,24 @@ final planRepositoryProvider = Provider<PlanRepository>(
   ),
 );
 
+/// The files linked to each plan version (S02-5).
+final planDocumentRepositoryProvider = Provider<PlanDocumentRepository>(
+  (ref) => PlanDocumentRepository(
+    ref.watch(databaseProvider),
+    clock: ref.watch(clockProvider),
+    currentUserId: ref.watch(currentUserIdProvider),
+  ),
+);
+
+/// Chore reminders (S02-5; used from Sprint 3).
+final reminderRepositoryProvider = Provider<ReminderRepository>(
+  (ref) => ReminderRepository(
+    ref.watch(databaseProvider),
+    clock: ref.watch(clockProvider),
+    currentUserId: ref.watch(currentUserIdProvider),
+  ),
+);
+
 final logEntryRepositoryProvider = Provider<LogEntryRepository>(
   (ref) => LogEntryRepository(
     ref.watch(databaseProvider),
@@ -101,12 +124,30 @@ final documentOpenerProvider = Provider<DocumentOpener>(
   (ref) => const OpenFilexDocumentOpener(),
 );
 
+/// Checks a link's host before it is opened (S02-4). Widget tests override
+/// it with a fake.
+final networkCheckProvider = Provider<NetworkCheck>(
+  (ref) => const HttpNetworkCheck(),
+);
+
+/// Launches a URL; `url_launcher`'s `launchUrl`. Widget tests override it.
+final urlLauncherProvider = Provider<UrlLauncher>((ref) => launchUrl);
+
+/// Opens web links in the browser after a network check (S02-4).
+final linkOpenerProvider = Provider<LinkOpener>(
+  (ref) => BrowserLinkOpener(
+    networkCheck: ref.watch(networkCheckProvider),
+    launch: ref.watch(urlLauncherProvider),
+  ),
+);
+
 final planImportServiceProvider = Provider<PlanImportService>(
   (ref) => PlanImportService(
     db: ref.watch(databaseProvider),
     plans: ref.watch(planRepositoryProvider),
     properties: ref.watch(propertyRepositoryProvider),
     documents: ref.watch(documentRepositoryProvider),
+    planDocuments: ref.watch(planDocumentRepositoryProvider),
     store: ref.watch(documentStoreProvider),
   ),
 );

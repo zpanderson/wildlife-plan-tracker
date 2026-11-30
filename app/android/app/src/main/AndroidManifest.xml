@@ -6,8 +6,13 @@
     <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" tools:node="remove" />
     <uses-permission android:name="android.permission.READ_MEDIA_VIDEO" tools:node="remove" />
     <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" tools:node="remove" />
+    <!-- "Learn more" links (S02-4): the network check sends one HEAD request
+         to the link's host before the browser opens it. Debug builds get
+         this permission from the debug manifest; release builds need it
+         here. -->
+    <uses-permission android:name="android.permission.INTERNET" />
     <application
-        android:label="Wildlife Plan Tracker"
+        android:label="${appLabel}"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity
@@ -47,6 +52,17 @@
         <intent>
             <action android:name="android.intent.action.PROCESS_TEXT"/>
             <data android:mimeType="text/plain"/>
+        </intent>
+        <!-- url_launcher: lets the app see browsers for web links
+             (Android 11+ package visibility). Most district websites are
+             http (S02-6). The app doesn't call canLaunchUrl today. -->
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="https" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="http" />
         </intent>
     </queries>
 </manifest>
