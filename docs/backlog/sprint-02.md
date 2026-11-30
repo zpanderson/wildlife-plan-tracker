@@ -6471,6 +6471,21 @@ The release signing guide (observation 95)
     the full path, as for "not recognized" and "command not found". QA's `QA
     D02-40: …` test still passes. [manual: read the guide]
 
+A version that was never in effect (observation 101; added 2026-11-30 after
+QA round 9, batch 2, built with AC7–AC10)
+
+12. Given saved versions where one ends before it begins (two versions with
+    the same effective date, as a sync merge could leave them: `planTimeline`
+    ends the first the day before it starts, S02-12 AC7), then
+    `retiredPractices` treats that version as never in effect. QA's case: v1
+    from 2026-01-01 to 2026-06-30 with K1; v2 from 2026-07-01 with
+    `effective_to` 2026-06-30, with K1 and K5; v3 from 2026-07-01 with K1;
+    today 2026-11-30. Then 2026 has no retired practice: K5 is not retired.
+    The same result for any order of the versions given. The app can't make
+    such a tie (S02-12 AC9), so the test builds the versions by hand. Any
+    other reader of "was this version in effect in the year" that S02-23
+    touches uses the same check. [unit]
+
 **Notes for the developer**
 
 - AC1, AC2: do what D01-5 did for Home. Give the Plan screen its own
@@ -6543,8 +6558,10 @@ reminder stories to Sprint 3's out-of-scope list.
 ## Triage before v0.2.0 (2026-11-30)
 
 By the analyst, from `docs/qa/sprint-02-report.md` (rounds 1 to 8b) and the
-handoff notes in this file, while QA round 9 (S02-15, S02-16) runs. Each open
-defect, observation and handoff question gets one decision:
+handoff notes in this file, while QA round 9 (S02-15, S02-16) ran. Round 9's
+observations 100 to 103 were added the same day, after round 9 was merged
+(S02-15 and S02-16 Done, no defects). Each open defect, observation and
+handoff question gets one decision:
 
 - **(a)** fix in Sprint 2, before v0.2.0: small and user-visible, or dearer to
   fix later, or against a decision in `docs/design/decisions.md`. All of them
@@ -6553,8 +6570,8 @@ defect, observation and handoff question gets one decision:
 - **(c)** no change, with the reason.
 
 Where the report lists one point twice (an observation and a handoff
-question), it is one row. Totals: 7 (a), 8 (b), 15 (c). New owner questions:
-Q105 and Q106 (section 4).
+question), it is one row. Totals: 8 (a), 9 (b), 16 (c). New owner questions:
+Q105 to Q107 (section 4).
 
 | Item | Decision | Reason | Where it goes |
 | --- | --- | --- | --- |
@@ -6565,7 +6582,7 @@ Q105 and Q106 (section 4).
 | 6a-3 (S02-19): thin AC19 unit tests | (c) | The criterion is met by S02-7 AC1's boundary test and the screen tests, as QA found. S03-21 AC4 tests each "Blocks" row again, below the forms. | — |
 | 6a-4: widget tests assume a zone within 12 hours of UTC | (c) | The fixtures, not the app. UTC and Central time (CI's two runs, the owner's zone) pass, and QA's new tests pass in Auckland too. | — |
 | 6a-5, 91 and S02-18's open point: a practice added by a mid-year version is overdue at once if its window ended before the version took effect | (a): word it | Decided: keep it listed with its own wording. It is one of the year's targets (the version in effect at year end sets them) and isn't done, and work logged now still counts, so hiding it would hide an unmet target. "Window ended May 31" alone reads as if the user missed it. v0.2.0 is the first release that can make mid-year versions, so the owner meets this case at once. One rule and one label. | S02-23 AC9, AC10 |
-| 6a-6, 90 and S02-16's open point: "Edit entry"'s advice for a retired practice's entry moved within its year | (a) | S02-16 settled Home's grouping, the Entries chip and the Entry screen ("Retired"). The form's advice still says the entry will be marked "Outside plan years" while the screens show "Retired": wrong text, small to fix. Decided: when the practice is retired in the new date's year, the advice says it was dropped on its date and is marked "Retired" (text in S02-23 AC7). It keeps S02-19 AC17's kind, level and source, since the work is dated after the plan dropped the practice. | S02-23 AC7, AC8 |
+| 6a-6, 90, S02-16's open point and round 9's 100: "Edit entry"'s advice for a retired practice's entry moved within its year | (a) | S02-16 settled Home's grouping, the Entries chip and the Entry screen ("Retired"). The form's advice still says the entry will be marked "Outside plan years" while the screens show "Retired": wrong text, small to fix. Decided: when the practice is retired in the new date's year, the advice says it was dropped on its date and is marked "Retired" (text in S02-23 AC7). It keeps S02-19 AC17's kind, level and source, since the work is dated after the plan dropped the practice. Round 9 (observation 100) confirmed the gap with a burning entry moved from Apr 10 to Aug 10, 2026, and no advice for a move within v1's months, which is what AC7 asks. AC7's text differs from QA's suggestion on purpose: "targets", not "progress", because a retired practice still shows its progress (S02-16 AC6, AC7: "doesn't count toward this year's targets"), and it keeps AC17's last sentence. QA's `QA S02-16 AC8, S02-14 AC7: …` test (in `app/test/features/home/retired_practices_qa_test.dart`), which records AC17's text as built, changes to AC7's text in S02-23. | S02-23 AC7, AC8 |
 | 60 (S02-2): the `tool/ecoregions` build script's remaining gaps | (b) | Tooling only; CI's bundled tests refuse the bad outputs. | Later: the next change to `tool/ecoregions`, or CAD-4 (Next), whichever comes first |
 | 61 (S02-3): TPWD's "normally during the winter" read as Dec–Feb for browse surveys | (c) until answered | An interpretation of TPWD's wording, so the owner's call. The plan's own window always overrides the default. | Q105 |
 | 62 (S02-3): `fetch_tpwd.dart` dates a run that partly failed | (b) | Harmless today: a name whose PDF is missing is still refused. | Later, with 60 |
@@ -6588,6 +6605,9 @@ Q105 and Q106 (section 4).
 | 93 (S02-14): `startDateChanged`'s name in the edit form; Undo ignores `restore`'s `false` | (c) | Naming only, and a `false` can't reach a user within Undo's 4 seconds. Restoring from a list (LOG-10, Next) will need its own message. | — |
 | 94 (S02-18): the month parameter accepts years 0001 to 9999 | (c) | Nothing breaks, and S03-3 builds the route itself. | — |
 | 95 (D02-40): the guide's macOS wording when `keytool` is Apple's stub | (a) | The owner follows `docs/release-signing.md` before tagging v0.2.0. One sentence. | S02-23 AC11 |
+| 101 (S02-16): `retiredPractices` reads a version that ends before it begins (a tie on the effective date, which only a merge can make) as in effect, so a practice never in the plan shows as retired | (a) | Not reachable in v0.2.0, but D7 asks that derived values read right after any merge, and the guard is one condition plus one unit test in code the developer is changing in batch 2 anyway (AC7, AC8 use `retiredIn`). Left for later, it would have to be found again during sync work. `planTimeline` itself is right (it never puts such a version in effect, round 7); only this reader needs the check. How a tie should be ordered after a merge stays the sync design's. | S02-23 AC12 (batch 2) |
+| 102 (S02-16): a mid-year v2 whose plan years start next year leaves 2026 with "No plan in effect" while every v1 practice is "Retired" | (b) | As specified: the version in effect at year end sets the year's targets, and v2 has none for 2026, so v1's practices are dropped. The result is consistent, but it comes from an unusual choice in the new-version dialog (an effective date in a year before the version's plan years), and whether that choice should get advice or be refused is the owner's (NFR-15). Not changed for v0.2.0. | Q107; once answered, a criterion on S02-13's new-version dialog in a later sprint |
+| 103 (S02-16): every entry of a retired key in the year is "Retired", also after `droppedOn` | (c) | S02-16 AC5 allows it, and it matches the mid-year rule ("retired with the work logged against them"). With S02-23 AC7, moving such an entry gives the retired advice, so the screens agree. | — |
 
 ## 4. Open questions
 
@@ -6732,3 +6752,4 @@ The sequence is shared with `sprint-03.md`, where Q95 to Q104 are.
 | --- | --- | --- |
 | Q105 | S02-3 reads TPWD's timing for browse surveys, "Annually (normally during the winter)" (all seven guidelines, Appendix A), as Dec–Feb (`browse_surveys`, `docs/catalog/practices-review.md`). TPWD names no months, so Jan–Feb or Dec–Mar would fit too, and Dec–Feb wraps the year end (observation 61). Is Dec–Feb the default the owner wants? | **For the owner.** Recommendation and assumption: keep Dec–Feb, the usual meaning of winter; the app handles windows that wrap the year end throughout. It is only a default: the plan's own window always overrides it, and practices already in a plan keep theirs (S02-3 AC7). A different window would be a `practices.json` data revision (version 4, D13) with a row in the review, and no code change. |
 | Q106 | Opening "Edit plan" makes the edit draft at once, so opening it and closing it without a change leaves the card "Unsaved plan changes" on the Plan screen (S02-13 AC6, observation 84). Should a draft with no change be discarded when the wizard closes? | **For the owner.** Recommendation: yes, but with PLN-10 (version history with what changed, Next), which needs the same comparison of a version with its base: a draft equal to its base is then discarded on close, with no dialog. Until then, as built: the card shows, and "Discard changes" removes it with nothing lost. |
+| Q107 | The new-version dialog (S02-13 AC8) accepts an effective date in a year before the new version's plan years, e.g. v2 from Jul 1, 2026 with plan years from 2027. The version in effect at year end then sets 2026's targets and has none, so Home says "No plan in effect for 2026." from then on and every v1 practice shows as retired (QA observation 102). Should the dialog advise against this, refuse it, or leave it? | **For the owner.** Recommendation: advise, never block (NFR-15: it is a plan choice, not malformed data). When the effective date's year is before the draft's start year, the dialog shows a caution Recommendation under "Takes effect": "Version 2's plan years start in 2027, so 2026 will have no plan from Jul 1. To keep version 1 for the rest of 2026, choose Jan 1, 2027." Until answered: as built, with no advice. |
