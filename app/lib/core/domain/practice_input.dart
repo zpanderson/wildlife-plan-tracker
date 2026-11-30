@@ -5,6 +5,7 @@ import 'advice.dart';
 import 'formatting.dart';
 import 'frequency.dart';
 import 'number_input.dart';
+import 'plan_rules.dart';
 import 'practice_unit.dart';
 import 'text_input.dart';
 import 'timing_window.dart';
@@ -109,5 +110,72 @@ Advice? catalogWindowAdvice({
   return const Advice.recommendation(
     catalogWindowAdviceText,
     level: AdviceLevel.info,
+  );
+}
+
+/// Names a practice in advice while its description is still empty.
+const thisPracticeLabel = 'This practice';
+
+/// The practice editor's "Plan years" section (S02-15, PLN-6).
+const practiceYearsSectionLabel = 'Plan years';
+
+/// The switch that leaves a practice in every plan year (S02-15 AC1).
+const everyPlanYearLabel = 'Every plan year';
+
+/// The error when "Every plan year" is off and no year is chosen (S02-15
+/// AC3). A data validation, so it blocks (Q85).
+const chooseAtLeastOneYearMessage = 'Choose at least one year';
+
+/// How many years after the current one the editor offers for an ongoing
+/// plan (S02-15 AC2).
+const ongoingPlanYearsAhead = 5;
+
+/// The years the practice editor offers as chips (S02-15 AC1, AC2),
+/// ascending: the plan's years from [startYear] to [endYear]; for an
+/// ongoing plan ([endYear] null), from [startYear] to [currentYear] + 5 (at
+/// least [startYear]). Any year in [saved] outside that range is added, so
+/// a year already saved on the practice can still be seen and unselected.
+/// With no [startYear] (a draft before step 2), the range starts at
+/// [currentYear].
+List<int> practiceYearChoices({
+  required int? startYear,
+  required int? endYear,
+  required int currentYear,
+  Iterable<int> saved = const [],
+}) {
+  final first = startYear ?? currentYear;
+  final ongoingEnd = currentYear + ongoingPlanYearsAhead;
+  final last = endYear ?? (ongoingEnd < first ? first : ongoingEnd);
+  return {for (var year = first; year <= last; year++) year, ...saved}.toList()
+    ..sort();
+}
+
+/// The error for the practice editor's "Plan years", or null: with "Every
+/// plan year" off ([everyYear] false), at least one year must be chosen
+/// (S02-15 AC3).
+String? practiceYearsError({
+  required bool everyYear,
+  required Iterable<int> selected,
+}) => !everyYear && selected.isEmpty ? chooseAtLeastOneYearMessage : null;
+
+/// The caution Recommendation for a practice limited only to years outside
+/// its plan's years (S02-15 AC7): "Brush management is limited to 2030,
+/// outside the plan years, so it won't apply in any year. Edit the practice
+/// or change the plan years." Null when the practice isn't limited, or
+/// applies in at least one of its years
+/// ([PlannedPracticeInfo.appliesInYear]). It never blocks a save (NFR-15).
+Advice? practiceYearsAdvice(
+  PlannedPracticeInfo practice,
+  PlanVersionInfo plan,
+) {
+  final years = practice.years;
+  if (years.isEmpty) return null;
+  if (years.any((year) => practice.appliesInYear(year, plan: plan))) {
+    return null;
+  }
+  return Advice.recommendation(
+    '${practice.description} is limited to ${joinYears(years)}, outside the '
+    "plan years, so it won't apply in any year. Edit the practice or change "
+    'the plan years.',
   );
 }

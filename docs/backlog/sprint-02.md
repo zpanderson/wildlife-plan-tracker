@@ -5471,7 +5471,7 @@ the generated code unchanged.
 
 ### S02-15 Limit a practice to certain plan years
 
-Status: Todo
+Status: Ready for QA
 Traces: PLN-6 (UI; the rule exists from S01-4)
 
 As a landowner with a multi-year plan, I want to say a practice happens only in
@@ -5512,11 +5512,100 @@ certain years, so that it isn't expected or counted in the others.
 - On a plan with logged work, changing a practice's years goes through a new
   version (S02-12 and S02-13), like any other edit.
 
+**Handoff (developer, 2026-11-30)**
+
+Built on `a0b9bf2`. No schema change (`planned_practices.years` exists since
+Sprint 1), no new packages; build_runner leaves the generated code unchanged.
+
+- Domain (pure Dart):
+  - `core/domain/formatting.dart`: `formatPracticeYears(years)` (AC5) and
+    `joinYears(years)`, which sorts, drops repeats and joins with no cap.
+  - `core/domain/practice_input.dart`:
+    - the texts `practiceYearsSectionLabel`, `everyPlanYearLabel`,
+      `chooseAtLeastOneYearMessage` and `thisPracticeLabel`;
+    - `practiceYearChoices(startYear:, endYear:, currentYear:, saved:)`
+      (AC1, AC2);
+    - `practiceYearsError(everyYear:, selected:)` (AC3), a blocking
+      validation (Q85);
+    - `practiceYearsAdvice(practice, plan)` (AC7), a caution
+      Recommendation with no link. It is null unless the practice is
+      limited and `PlannedPracticeInfo.appliesInYear` is false for every
+      one of its years.
+- Practice editor (`features/import/practice_editor_screen.dart`, import
+  and edit wizards):
+  - a "Plan years" section after Frequency, with a `SwitchListTile`
+    "Every plan year" and, when it is off, one `FilterChip` per offered
+    year (48 dp targets);
+  - the chips sit in a `FormField`, so Save shows "Choose at least one
+    year" through `validateAndReveal` and saves nothing. Once a chip has
+    been tapped, the error follows the chips;
+  - Save stores `years` ascending, or `[]` with the switch on;
+  - the editor now gets the draft's `PlanVersionInfo` for its plan years.
+    "Today" is `localToday(clock)`, as on Home.
+- "Only in …" (AC4): added to the practice's row on step 4
+  (`practices_step.dart`) and to `PracticeSummary` (`plan_summary.dart`),
+  so Review and the Plan screen show it.
+- Review (`review_step.dart`): one caution banner (AC7's text) per
+  practice limited only to years outside the plan's, after the
+  missing-practices advice. "Save plan" and "Save changes" are unchanged,
+  so both save.
+- S02-7's table row "Practice editor, Review | … outside the plan years"
+  names the editor too. The same advice therefore also shows under the
+  editor's chips (key `practice-years-advice`), and never blocks.
+- Assumptions:
+  - AC2's "plus any later year already saved" covers any saved year
+    outside the range, earlier ones too, so it can be unselected. That is
+    how AC7's 2030 shows under a 2024–2028 plan.
+  - An ongoing plan that starts after the current year + 5 offers its
+    start year only. With no start year (a draft before step 2), the
+    range starts at the current year. Neither can happen through the
+    wizard today.
+  - With several years outside the plan, AC7's text joins them ("limited
+    to 2029 and 2030, …"). With an empty description in the editor, it
+    names "This practice".
+  - AC6 needed no code: Home, the 3-of-7 card and the picker already use
+    `appliesInYear` (S01-4). It is tested with today in 2027, because the
+    year button offers only years up to the current one.
+- S02-13's deferred AC4 row is now tested: `S02-13 AC4: a practice limited
+  to certain years (S02-15) shows "Only in 2025 and 2027" on the Plan
+  screen, and keeps its row and key`, in `edit_plan_test.dart`.
+- S02-19 AC19: `validation_table_test.dart` now has the "Plan years" rows:
+  "Choose at least one year" blocks, and AC7's advice advises, with no
+  error.
+- Tests (25 new):
+  - `app/test/core/domain/practice_years_test.dart` (12 unit): AC5, the
+    chips for AC1 and AC2, AC3 and AC7;
+  - `app/test/features/import/practice_years_test.dart` (12 widget):
+    - AC1 in the import and the edit wizard;
+    - AC2, with and without saved later years;
+    - AC3;
+    - AC4: the row, Review and the Plan screen, and the switch clearing
+      the years;
+    - AC6 for 2026 and 2027;
+    - AC7 through "Save plan" and "Save changes";
+    - the editor and Review against the tap-target and contrast
+      guidelines, in light and dark;
+  - `edit_plan_test.dart` (1 widget, S02-13 AC4).
+- Mutation checks, both caught: Review without the advice, and years saved
+  in tap order instead of ascending.
+- Shared files touched, for the merge with S02-14 and S02-18:
+  - `practices_step.dart`, `plan_summary.dart` and `review_step.dart`: a
+    few lines each;
+  - `validation_table_test.dart`.
+- Results: `flutter analyze` reports no issues. `flutter test` passes, with
+  S02-16 in the same tree: 1,601 tests with 2 skipped in UTC, and 1,603 with
+  `TZ=America/Chicago`.
+- Verify (from `app/`): `flutter test
+  test/core/domain/practice_years_test.dart
+  test/features/import/practice_years_test.dart
+  test/features/plan/edit_plan_test.dart
+  test/core/domain/validation_table_test.dart`.
+
 ---
 
 ### S02-16 Retired practices after a mid-year change
 
-Status: Todo
+Status: Ready for QA
 Traces: "Mid-year changes" (practices dropped earlier in the year appear as "retired" with their logged work), PLN-8, PLN-11
 
 As a landowner whose plan changed mid-year, I want to see work I logged on a
@@ -5575,6 +5664,118 @@ Screens
   practices are.
 - A retired key's entries go to the retired group, not to S02-19's "Outside
   plan years" group: retired is checked first (S02-19 AC18).
+
+**Handoff (developer, 2026-11-30)**
+
+Built on `a0b9bf2`, in the same tree as S02-15. No schema change, no new
+packages; build_runner leaves the generated code unchanged.
+
+- Domain (pure Dart):
+  - `core/domain/retired_practices.dart` (new):
+    - `retiredPractices(year:, today:, versions:, practicesByVersion:)`
+      follows the notes' definition. V is `versionForYear`; W is any other
+      saved version with an `effective_to` that was in effect on some day
+      from Jan 1 to the earlier of Dec 31 and today. A key retires when it
+      applies in the year under W (`appliesInYear`) and not among V's
+      practices that apply in the year. The latest W gives the
+      description, activity and target, and `droppedOn` is the day after
+      its `effective_to`;
+    - the result is ordered by activity, then `droppedOn`, then plan order;
+    - `RetiredPractice` (`practice`, `droppedOn`, `subtitle`: "Habitat
+      control · Dropped Jul 1, 2026");
+    - `retiredProgressLabel` (AC6) reuses `evaluatePractice` without done
+      marks;
+    - the texts `retiredLabel`, `retiredPracticesTitle` and
+      `retiredPracticesText`.
+  - `classifyEntries` (`entry_rules.dart`) takes an optional `retired`.
+    Its entries go to `EntryClassification.retired`: one `RetiredGroup`
+    per retired practice, also with no entries. This is checked before
+    "Outside plan years". A key that is also one of the year's practices
+    stays planned.
+  - `buildYearDashboard` takes `retired` and exposes
+    `YearDashboard.retired`. `PropertyPlans.retiredIn(year, today)` wraps
+    `retiredPractices`. `entryRows` takes `retired` and sets
+    `EntryRow.isRetired`. The row's title is the retired practice's
+    description.
+  - Without the new inputs, every function behaves as before.
+- Screens:
+  - Home: `features/home/retired_section.dart` (new),
+    `RetiredPracticesSection` (key `retired-practices`, rows
+    `retired-<practiceKey>`). In `plan_dashboard.dart` it sits right after
+    the planned practices' groups, before "Unplanned work". It shows only
+    while the year has a plan in effect, like the other sections.
+  - Entries list (`entries_screen.dart`): the chip "Retired" (neutral
+    tone) instead of "Unplanned" or "Outside plan years".
+  - `year_providers.dart`: `yearDashboardProvider` and `entryRowsProvider`
+    pass `retiredIn(year, localToday(clock))`.
+- **AC8's Entry screen part is not done.** The Entry screen is S02-14's,
+  built in parallel and not in this tree. Its rows can show the chip with
+  `EntryRow.isRetired` and `retiredLabel`, as the Entries list does (S02-14
+  AC1 says "Retired" comes in S02-16). That is one `StatusPill` to add, and
+  a widget test, once both stories are merged. The Entries list part and
+  "doesn't change" are tested.
+- Observation 6a-6, as the criteria allow:
+  - Settled: Home's grouping and the Entries chip. Work logged for a
+    dropped practice while the earlier version was in effect now shows
+    as "Retired", under "Retired practices", no longer under "Outside the
+    plan's years". This matches the repository's link to v1.
+  - **Not covered, for the analyst:** the entry form's plan-year advice
+    (S02-19 AC17). A new entry can't be logged for a retired practice,
+    since the picker offers only the year's practices. But S02-14's
+    "Edit entry" shows the advice when an entry's start date changes
+    (S02-14 AC7). For a retired practice's entry moved within its year,
+    the advice would say "isn't in your plan for 2026 … marked "Outside
+    plan years"" while the entry is shown as "Retired". No criterion says
+    what the form should say for a retired practice, so nothing was
+    changed.
+  - All of a retired key's entries in the year are retired, including any
+    dated after `droppedOn`. AC5 doesn't split them by date, and no rule
+    was added.
+- Assumptions:
+  - A version with no `effective_to` other than V is skipped; that only
+    happens with two active versions, which `planTimeline` puts right.
+  - The chip's tone is neutral, since "Retired" isn't a warning. The
+    shared labels give no tone.
+  - Home's text says "this year" for a past year too, as AC7 gives it.
+- Tests (24 new):
+  - `app/test/core/domain/retired_practices_test.dart` (19 unit):
+    - AC1 to AC4, including:
+      - a past year running to Dec 31;
+      - a version that starts and ends after today;
+      - three versions, where the latest W's description and day win;
+      - a practice that didn't apply under W;
+      - drafts and the activity order;
+    - AC5: the groups, the order against "Outside plan years", the 3-of-7
+      states and progress unchanged with 200 acres of retired work, and a
+      retired key that is also planned;
+    - AC6's labels;
+    - AC7's subtitle;
+    - AC8's `EntryRow.isRetired`.
+  - `app/test/features/home/retired_practices_test.dart` (5 widget):
+    - AC7: the section, its text and row, and its place after "Planned
+      practices";
+    - AC7: no section without retired practices, also for 2025;
+    - AC8: the Entries chip, plus Habitat control "Not in plan" on the
+      3-of-7 card with 200 acres of retired work, and "Unplanned work"
+      holding only the unplanned entry;
+    - the section against the tap-target and contrast guidelines, in light
+      and dark.
+- Mutation check: ignoring "up to today" was first missed. The test for a
+  version that starts and ends after today was added for it, and now fails
+  on that change.
+- Shared files touched, for the merge with S02-14 and S02-18:
+  - `plan_dashboard.dart`: 9 lines after the planned practices' loop, and
+    one import;
+  - `entries_screen.dart`: the chip;
+  - `year_providers.dart`: 3 lines;
+  - `entry_rules.dart`, `entry_list.dart` and `dashboard.dart`: optional
+    parameters only.
+- Results: `flutter analyze` reports no issues. `flutter test` passes, with
+  S02-15 in the same tree: 1,601 tests with 2 skipped in UTC, and 1,603 with
+  `TZ=America/Chicago`.
+- Verify (from `app/`): `flutter test
+  test/core/domain/retired_practices_test.dart
+  test/features/home/retired_practices_test.dart`.
 
 ---
 

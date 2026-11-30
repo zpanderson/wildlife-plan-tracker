@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/data/database.dart';
 import '../../core/domain/entry_list.dart';
+import '../../core/domain/retired_practices.dart';
 import '../plan/status_pill.dart';
 import '../plan/year_button.dart';
 import '../plan/year_providers.dart';
@@ -116,7 +117,10 @@ class EntryTile extends ConsumerWidget {
                   Text(row.dateLabel, style: secondary),
                   Text(row.title, style: theme.textTheme.bodyLarge),
                   Text(row.activity.label, style: secondary),
-                  if (row.isUnplanned || row.isOutsidePlanYears || row.isLate)
+                  if (row.isUnplanned ||
+                      row.isOutsidePlanYears ||
+                      row.isRetired ||
+                      row.isLate)
                     Padding(
                       padding: const EdgeInsets.only(top: 6),
                       child: Wrap(
@@ -134,6 +138,13 @@ class EntryTile extends ConsumerWidget {
                             const StatusPill(
                               label: 'Outside plan years',
                               tone: PillTone.caution,
+                            ),
+                          // S02-16 AC8: work for a practice a mid-year
+                          // version dropped.
+                          if (row.isRetired)
+                            const StatusPill(
+                              label: retiredLabel,
+                              tone: PillTone.neutral,
                             ),
                           if (row.isLate)
                             const StatusPill(

@@ -12,6 +12,7 @@ import '../plan/coverage_banner.dart';
 import '../plan/status_pill.dart';
 import '../plan/year_providers.dart';
 import 'practice_row.dart';
+import 'retired_section.dart';
 import 'schedule_sections.dart';
 import 'three_of_seven_card.dart';
 
@@ -108,7 +109,14 @@ class PlanDashboard extends ConsumerWidget {
                 ),
             ],
           ),
-        // S02-16's "Retired practices" goes here (S02-18 AC12).
+        // Practices dropped by a version that took effect this year
+        // (S02-16 AC7).
+        if (data.retired.isNotEmpty)
+          RetiredPracticesSection(
+            key: const ValueKey('retired-practices'),
+            year: year,
+            groups: data.retired,
+          ),
         if (data.unplanned.isNotEmpty)
           _UnplannedSection(
             key: const ValueKey('unplanned-work'),

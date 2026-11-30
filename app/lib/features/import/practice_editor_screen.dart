@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/catalog/catalog.dart';
 import '../../core/catalog/catalog_provider.dart';
 import '../../core/data/database.dart';
+import '../../core/data/mappers.dart';
 import '../../core/data/providers.dart';
 import '../../core/data/repositories/plan_repository.dart';
 import '../../core/data/watch_providers.dart';
@@ -14,6 +15,7 @@ import '../../core/domain/formatting.dart';
 import '../../core/domain/frequency.dart';
 import '../../core/domain/number_input.dart';
 import '../../core/domain/plan_labels.dart';
+import '../../core/domain/plan_rules.dart';
 import '../../core/domain/practice_input.dart';
 import '../../core/domain/practice_unit.dart';
 import '../../core/domain/property_input.dart';
@@ -22,6 +24,7 @@ import '../../core/domain/timing_window.dart';
 import '../forms/form_validation.dart';
 import '../links/learn_more.dart';
 import '../plan/advice_view.dart';
+import '../plan/year_providers.dart';
 import 'import_steps.dart';
 import 'wizard_draft.dart';
 
@@ -80,6 +83,7 @@ class PracticeEditorScreen extends ConsumerWidget {
         key: ValueKey(practice.id),
         propertyId: propertyId,
         draftId: version.id,
+        plan: version.toInfo(),
         activity: practice.activity,
         existing: practice,
       );
@@ -101,6 +105,7 @@ class PracticeEditorScreen extends ConsumerWidget {
     return _PracticeForm(
       propertyId: propertyId,
       draftId: version.id,
+      plan: version.toInfo(),
       activity: forActivity,
       catalogEntry: entry,
     );
@@ -147,6 +152,7 @@ class _PracticeForm extends ConsumerStatefulWidget {
     super.key,
     required this.propertyId,
     required this.draftId,
+    required this.plan,
     required this.activity,
     this.existing,
     this.catalogEntry,
@@ -154,6 +160,9 @@ class _PracticeForm extends ConsumerStatefulWidget {
 
   final String propertyId;
   final String draftId;
+
+  /// The draft the practice belongs to, for its plan years (S02-15).
+  final PlanVersionInfo plan;
   final Activity activity;
   final PlannedPractice? existing;
   final CatalogPractice? catalogEntry;
@@ -172,6 +181,16 @@ class _PracticeFormState extends ConsumerState<_PracticeForm> {
   late int _startMonth;
   late int _endMonth;
   late FrequencyKind _frequency;
+
+  /// "Every plan year" (S02-15 AC1): on means `years` is empty.
+  late bool _everyYear;
+
+  /// The chosen plan years while "Every plan year" is off.
+  late final Set<int> _years;
+
+  /// The years offered as chips, worked out once from the plan's years,
+  /// today and the saved years (S02-15 AC1, AC2).
+  late final List<int> _yearChoices;
   var _saving = false;
 
   @override
@@ -198,7 +217,21 @@ class _PracticeFormState extends ConsumerState<_PracticeForm> {
         : Frequency.of(existing.frequencyKind, existing.frequencyCount);
     _frequency = frequency.kind;
     _times = TextEditingController(text: frequency.count?.toString());
+    final savedYears = existing?.years ?? const <int>[];
+    _everyYear = savedYears.isEmpty;
+    _years = {...savedYears};
+    _yearChoices = practiceYearChoices(
+      startYear: widget.plan.startYear,
+      endYear: widget.plan.endYear,
+      currentYear: localToday(ref.read(clockProvider)).year,
+      saved: savedYears,
+    );
   }
+
+  /// The years to save: empty for every plan year, else the chosen ones,
+  /// ascending (S02-15 AC4).
+  List<int> get _savedYears =>
+      _everyYear ? const [] : (_years.toList()..sort());
 
   @override
   void dispose() {
@@ -225,7 +258,7 @@ class _PracticeFormState extends ConsumerState<_PracticeForm> {
       catalogKey: existing == null
           ? widget.catalogEntry?.key
           : existing.catalogKey,
-      years: existing?.years ?? const [],
+      years: _savedYears,
       window: TimingWindow(_startMonth, _endMonth),
       frequency: _frequency == FrequencyKind.times
           ? Frequency.times(int.parse(_times.text.trim()))
@@ -324,6 +357,8 @@ class _PracticeFormState extends ConsumerState<_PracticeForm> {
                   controller: _description,
                   decoration: _decoration('Description'),
                   validator: (text) => practiceDescriptionError(text ?? ''),
+                  // The plan-years advice names the practice (S02-15 AC7).
+                  onChanged: (_) => setState(() {}),
                   textCapitalization: TextCapitalization.sentences,
                 ),
               ),
@@ -440,6 +475,28 @@ class _PracticeFormState extends ConsumerState<_PracticeForm> {
                     keyboardType: TextInputType.number,
                   ),
                 ),
+              _PlanYearsSection(
+                choices: _yearChoices,
+                everyYear: _everyYear,
+                selected: _years,
+                advice: practiceYearsAdvice(
+                  PlannedPracticeInfo(
+                    practiceKey: existing?.practiceKey ?? '',
+                    activity: widget.activity,
+                    description: _description.text.trim().isEmpty
+                        ? thisPracticeLabel
+                        : _description.text.trim(),
+                    unit: unit ?? PracticeUnit.acres,
+                    years: _savedYears,
+                  ),
+                  widget.plan,
+                ),
+                onEveryYearChanged: (value) =>
+                    setState(() => _everyYear = value),
+                onToggle: (year, selected) => setState(
+                  () => selected ? _years.add(year) : _years.remove(year),
+                ),
+              ),
               LearnMoreSection(
                 catalogKey: existing == null
                     ? widget.catalogEntry?.key
@@ -501,5 +558,94 @@ class _CatalogWindowAdvice extends ConsumerWidget {
     return advice == null
         ? const SizedBox.shrink()
         : AdviceView(advice, key: const ValueKey('catalog-window-advice'));
+  }
+}
+
+/// The editor's "Plan years" (S02-15 AC1–AC3, AC7): the switch "Every plan
+/// year" and, when it is off, one `FilterChip` per year in [choices]. With
+/// none chosen, Save shows "Choose at least one year" under the chips and
+/// doesn't save. A practice limited only to years outside the plan's shows
+/// [advice], which never blocks.
+class _PlanYearsSection extends StatelessWidget {
+  const _PlanYearsSection({
+    required this.choices,
+    required this.everyYear,
+    required this.selected,
+    required this.advice,
+    required this.onEveryYearChanged,
+    required this.onToggle,
+  });
+
+  final List<int> choices;
+  final bool everyYear;
+  final Set<int> selected;
+  final Advice? advice;
+  final ValueChanged<bool> onEveryYearChanged;
+  final void Function(int year, bool selected) onToggle;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final advice = this.advice;
+    return Padding(
+      key: const ValueKey('practice-years'),
+      padding: const EdgeInsets.only(bottom: 16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Semantics(
+            header: true,
+            child: Text(
+              practiceYearsSectionLabel,
+              style: theme.textTheme.titleSmall,
+            ),
+          ),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text(everyPlanYearLabel),
+            value: everyYear,
+            onChanged: onEveryYearChanged,
+          ),
+          if (!everyYear)
+            FormField<Set<int>>(
+              key: const ValueKey('practice-years-field'),
+              autovalidateMode: AutovalidateMode.onUserInteraction,
+              validator: (_) =>
+                  practiceYearsError(everyYear: everyYear, selected: selected),
+              builder: (field) => Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Wrap(
+                    spacing: 8,
+                    children: [
+                      for (final year in choices)
+                        FilterChip(
+                          label: Text('$year'),
+                          selected: selected.contains(year),
+                          onSelected: (value) {
+                            onToggle(year, value);
+                            field.didChange(selected);
+                          },
+                        ),
+                    ],
+                  ),
+                  if (field.errorText case final error?)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 4, left: 12),
+                      child: Text(
+                        error,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: theme.colorScheme.error,
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          if (!everyYear && advice != null)
+            AdviceView(advice, key: const ValueKey('practice-years-advice')),
+        ],
+      ),
+    );
   }
 }
