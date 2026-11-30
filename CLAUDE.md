@@ -105,6 +105,13 @@ docs/                        requirements, backlog, QA reports
 - Android: minSdk 24, applicationId `com.wildlifeplantracker.app` (placeholder
   until the owner picks one).
 - Large touch targets (at least 48 dp), light and dark themes.
+- Rules advise; validations block (NFR-15, a guiding principle set by the
+  owner). Compliance rules and guidance show as advice with their source
+  (or "Recommendation" with a reason) and never stop a save. Data
+  validations block: numbers and their ranges, lengths, required fields,
+  an end before its start, wildlife acres over total acres, future entry
+  dates, and date ranges crossing Dec 31. When a case is unclear, flag it
+  to the owner rather than guessing.
 
 ## Commands
 
