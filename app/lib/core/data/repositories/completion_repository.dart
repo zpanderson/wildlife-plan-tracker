@@ -1,5 +1,6 @@
 import 'package:drift/drift.dart';
 
+import '../../domain/ids.dart';
 import '../database.dart';
 import 'stamped_repository.dart';
 
@@ -25,6 +26,11 @@ class CompletionRepository extends StampedRepository {
 
   /// Marks the practice done for [year] and returns the mark. Marking it
   /// again returns the same mark.
+  ///
+  /// The mark's id is [practiceCompletionId] (S03-25, D1), so every phone
+  /// makes the same row. Marking again after an undo restores that row
+  /// (clears `deleted_at`) rather than adding one. A live mark made before
+  /// S03-25, with a random id, is kept and returned as it is.
   Future<PracticeCompletion> markDone(
     String propertyId,
     String practiceKey,
@@ -38,9 +44,18 @@ class CompletionRepository extends StampedRepository {
                 ..limit(1))
               .getSingleOrNull();
       if (existing != null) return existing;
+      final id = practiceCompletionId(propertyId, practiceKey, year);
+      final restored = await writer.update(
+        db.practiceCompletions,
+        id,
+        const PracticeCompletionsCompanion(deletedAt: Value(null)),
+        s,
+      );
+      if (restored != null) return restored;
       return writer.insert(
         db.practiceCompletions,
         PracticeCompletionsCompanion(
+          id: Value(id),
           propertyId: Value(propertyId),
           practiceKey: Value(practiceKey),
           year: Value(year),
