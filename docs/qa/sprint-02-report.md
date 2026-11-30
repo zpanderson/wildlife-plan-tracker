@@ -2194,6 +2194,435 @@ above, and for step 2 the app that opened each file.
 No new defect in round 4. Observations 33 to 39 are for the developer,
 analyst and owner.
 
+## Round 6a: S02-19 batch 2 and S02-17
+
+Run on 2026-11-30 in QA's own worktree after `git reset --hard 89c3a9d`
+(the latest `sprint-02` commit: QA round 5, S02-17 and S02-12 merged, and
+the architect's review), `flutter pub get` and
+`dart run build_runner build --delete-conflicting-outputs`. Only S02-19
+batch 2 (AC10–AC12, AC17–AC20) and S02-17 were checked. S02-2, S02-3 and
+S02-10 are round 6b's (another QA agent), and S02-12 waits for a design
+change. Read: the batch 2 diff `64f2898..89c3a9d` in `plan_rules.dart`,
+`plan_edit_rules.dart` (`checkPlanYears`), `plan_input.dart`,
+`entry_validation.dart`, `entry_rules.dart`, `entry_list.dart`,
+`dashboard.dart`, `plan_import_service.dart`, `plan_repository.dart`
+(`activateDraft`, `saveEdit`), `activities_step.dart`, `practices_step.dart`,
+`review_step.dart`, `entry_form_screen.dart`, `entries_screen.dart`,
+`plan_dashboard.dart` and `year_providers.dart`; and S02-17's
+`schedule.dart` and `three_of_seven.dart`, with every test the two
+handoffs name.
+
+### Results of analyze and test
+
+| Check | Before QA (at `89c3a9d`) | After QA (with QA tests) |
+| --- | --- | --- |
+| `flutter analyze` | No issues found! | No issues found! |
+| `flutter test` | 1394 passed, 0 skipped | 1419 passed, 0 skipped, 0 failed |
+| S02-17's tests and QA's new files with `TZ=America/Chicago` | — | 140 passed (`schedule_test`, `three_of_seven_test`, `three_of_seven_qa_test`, `dashboard_test`, `advice_sources_test`, `advice_sources_qa_test`, and QA's `schedule_qa_test` and `rules_advise_qa_test` files) |
+| QA's three new files with `TZ=Pacific/Auckland` and `TZ=UTC` | — | 25 passed in each |
+
+QA added 25 tests in three new files, all passing. No production code or
+data file was changed. One comment in an existing QA test was corrected
+(below).
+
+- `app/test/core/domain/schedule_qa_test.dart`: 8 unit tests (S02-17 AC1–AC7, AC9, AC11, every window against an independent oracle, and the time zone)
+- `app/test/core/domain/rules_advise_qa_test.dart`: 9 unit tests (S02-19 AC11, AC12, AC17–AC19)
+- `app/test/features/plan/rules_advise_qa_test.dart`: 8 widget tests (S02-19 AC10–AC12 from step 3 to Home, AC17 and AC19 on the entry form; S02-17 AC1 on Home at four instants near midnight UTC)
+- `app/test/features/import/practices_review_qa_test.dart`: comment only. The batch 2 edit pointed to a `plan_saving_test.dart` that doesn't exist; it now names `rules_advise_test.dart` and QA's `rules_advise_qa_test.dart`.
+
+### S02-19 batch 2: AC10–AC12 and AC17–AC20
+
+| AC | Evidence | Result |
+| --- | --- | --- |
+| 10 | Widget: the developer's `S02-19 AC10: with no activity ticked, the error-level banner shows and Next saves the step and opens step 4` (the error icon, "Recommendation" and S01-5 AC10's 0-of-7 text; no "Tick at least one activity to continue."; `importStep` 4, no activities). QA's changed `QA S01-8 AC18 AC19 (S02-19 AC10)` (4 to 3 to 0, then Next goes on) and `QA S01-9 D01-4` (resumes at step 3 with nothing ticked, then Next goes on). QA: `QA S02-19 AC10 AC11 AC12: with nothing ticked, Next on step 3 and step 4 goes on, step 4 shows no missing-practices advice, Review shows the error-level banner, and Save plan saves version 1 with Home's "No practices" line`. Read: `activities_step.dart` lost `_error` and the check; `StepError` is no longer used anywhere (observation 6a-1). | PASS |
+| 11 | Unit: the developer's `S02-19 AC11: the missing practices advice for one, two and three, based on the 3-of-7 rule` and `S02-19 AC11: ticked activities without practices still save step 5` (and with none). QA: `QA S02-19 AC11: none missing gives no advice; one is singular; all seven are joined with commas and "and", in enum order` (caution, Recommendation, `three_of_seven_rule`). Widget: the developer's `S02-19 AC11: ticked activities with no practice get a caution Recommendation above the sections and on Review, "Based on" the 3-of-7 rule, and Next works` (the two-activity text, label, `Icons.warning_amber`, "Based on: Tax Code §23.51(7)…", above the first section; the one-activity text after a practice is added; Review shows it; `importStep` 5). QA's changed round 4 tests: the three-name text on step 4 and on Review, and Habitat control's text after D01-4's path. Read: `completePracticesStep` no longer throws. | PASS |
+| 12 | Unit and repository: the developer's `S02-19 AC12` tests in `plan_rules_test.dart` and `plan_repository_test.dart` (no activities, an activity with no practice, and no start year throwing with nothing changed) and S02-12's `S02-12 AC10: a draft with no activities, or an activity with no practice, is saved; one with no start year or an end year before it is refused and nothing changes` (`saveEdit`, which is now built: as a new version with an empty activity, and in place with no activities). QA: `QA S02-19 AC12: checkDraftComplete and checkPlanYears agree: …` (each names only its own problem) and the changed `QA S01-9 AC16 (S02-19 AC12)` tests (service and Review: an end year before the start year still refuses with its message; 0 activities saves). Widget: the developer's `S02-19 AC12: a draft with no activities saves as version 1, and Home shows the error-level banner, every activity "Not in plan" and "No practices in your plan for 2026."` and `… with an activity that has no practice saves as version 1`; QA's wizard walk in AC10's row. | PASS |
+| 17 | Unit: the developer's `S02-19 AC17: the date is no longer refused for the plan` and `… entryPlanYearAdvice gives the caution Recommendation based on 96-354, or null in a plan year`. QA: `QA S02-19 AC17: a year the practice is in gives no advice; otherwise a caution Recommendation based on 96-354 that quotes a 200-character description whole` and `QA S02-19 AC17 AC19: validateEntry never refuses for the plan, but tomorrow and a range across Dec 31 still block with their messages`. Widget: the developer's `S02-19 AC17: in a 2024–2028 plan, Brush management dated 2029-03-01 gets the Recommendation for 2029 and saves with its practice and version` (AC17's own example) and `S02-19 AC17: a date in a year the practice isn't in the plan for shows a caution Recommendation based on 96-354, and Save keeps the entry with its practice` ("Based on: Guidelines for …"). QA: `QA S02-19 AC17: a practice limited to [2026] dated in 2025 shows the advice, a 2026 date clears it, a 2025 date brings it back, and Save keeps the practice and the version in effect (Q87)` and `QA S02-19 AC17: unplanned work, in a year with no plan in effect and in a plan year, gets no plan-year advice`. The null `plan_version_id` case (a date before any plan) can't be picked in the form, whose picker starts Jan 1 of the oldest start year (S01-11 AC4); the repository sets it to null (`log_entry_repository_test.dart`, `log_work_data_test.dart`). | PASS |
+| 18 | Unit: the developer's six tests in `outside_plan_years_test.dart`. QA: `QA S02-19 AC18: a deleted entry, or one from another year, is in no group; a key of the year's practices stays with it even when savedPractice knows it; savedPractice is never asked about unplanned work` (a key no saved version has is unplanned), `… with no plan in effect for the year, a saved practice's entry row is "Outside plan years", not "Unplanned"…` and `… outside-plan-years work never moves progress or 3-of-7: the year's dashboard is the same with or without it` (five entries for a practice limited to 2027: same statuses, labels and 3-of-7 states; census stays "Not in plan"). Widget: the developer's `S02-19 AC18: Home lists work … under "Outside the plan's years", after "Unplanned work", and Entries shows the chip` (text, row texts, order on screen, chips) and `… with no work outside the plan's years, the section is absent`; QA's changed `dashboard_qa_test.dart` row ("Outside plan years"). Read: `propertyPlansProvider` holds saved versions only (no drafts), so `latestPractice` matches AC18's "saved versions". | PASS |
+| 19 | Unit: the developer's `S02-19 AC19` tests in `validation_table_test.dart` embed the six "Advises" rows that exist (the acreage note, none ticked, a missing practice, a target over total acres, the catalog window, the plan year) and S02-7's table of blocking rules. The "every row blocks" test only checks that each blocking message is non-empty, and two Advises rows check a trivial `null` error (observation 6a-3); the real evidence is S02-7 AC1's boundary test of the same table and the screens' tests. QA checked each "Advises" row on its screen: AC10, AC11, AC12 and AC17 above, S02-7 AC9's warning, S02-8 AC6's note and batch 1's AC9 (all pass). QA checked the owner's blocking list against the code and tests: numbers and ranges, lengths and required fields (S02-7's table and its widget tests, all passing); an end before its start (`entryRangeError`, and the plan's end year on Review); wildlife acres over total acres or without a total (`QA S02-19 AC19: wildlife acres over total acres, or without a total, and zero or negative amounts still block with their messages`, plus S02-8's round 5 tests); future entry dates and ranges crossing Dec 31 (QA's unit test in AC17's row, and `QA S02-19 AC17 AC19 AC20: with the advice showing, a range across Dec 31 is still refused with its message and nothing is saved, and the date picker ends today`); the Q85 data-shape checks (start year required, unit required, times a year; S02-7's tests); and S02-12's effective date and change note (`QA S02-19 AC19: a new version's effective date and change note (S02-12) still block`). Nothing else blocks: `grep` finds no remaining refusal for no activities, a missing practice or the plan's years in `lib/` (`noActivities`, `activitiesWithoutPractices` on the exception, `missingPracticesMessage` and `practiceNotInPlanMessage` are gone), and `log_entries`' same-year CHECK is unchanged (no schema change). | PASS |
+| 20 | Manual, Needs device: airplane mode, a plan with 3 activities and one without practices, an entry outside the plan's years, the offline "Source"/"Based on" links, and tomorrow and a range across Dec 31 refused. The parts that can run on the host pass (AC10–AC12, AC17, AC19 above; the offline message through the real opener in round 5). On the owner's checklist below. | Needs device |
+
+Batch 1 (AC1–AC9) passed in round 5 and its tests still pass. AC7's Plan
+screen part is still checked with S02-13. AC13–AC16 were removed by the
+owner's refinement.
+
+**Earlier tests changed at the merge and for batch 2.** Each was read
+against its criterion:
+
+- `advice_sources_qa_test.dart` (QA round 5), three edits:
+  - AC9's Recommendation tests now use `_catalogWithoutTpwdSources` (the
+    bundled `practices.json` with `tpwdRef` and `references` removed), as
+    S02-3 now gives every practice a source. The new `QA S02-19 AC9 with
+    S02-3` test checks the bundled, sourced case on five real practices
+    (no label, "Source: <first reference's title>", gone once the start
+    month changes). The editor's guideline test runs both forms. Right,
+    and stronger than before: both forms of AC9 are now covered on real
+    data.
+  - AC7's on-track text expects "3 months" on Oct 1 and "1 month" on
+    Dec 31, which is S02-17 AC1's count. The clock is noon UTC, so the
+    date is the same in the Americas. Right; the colors, label and link
+    checks are unchanged.
+- `plan_edit_rules_test.dart` (`checkPlanYears`): the
+  `.having(noActivities, isFalse)` check went with the field. The test
+  still checks both refusals and three valid cases. Nothing weakened that
+  still exists; QA's new `checkDraftComplete and checkPlanYears agree`
+  test adds the missing "names only its own problem" checks.
+- The batch 2 changes to QA's tests (`import_wizard_qa_test`,
+  `practices_review_qa_test`, `plan_import_service_qa_test`,
+  `plan_repository_qa_test`, `plan_rules_qa_test`,
+  `entry_validation_qa_test`, `validation_qa_test`, `dashboard_qa_test`):
+  each turns a refusal the criteria removed into "goes on" or "saves",
+  and keeps every check that still applies (the end year before the
+  start year on the service, the repository and Review; the future date;
+  D01-4's resume at step 3). `validation_qa_test` now also checks the
+  advice appears and goes. Agreed. One stale file name in a comment was
+  fixed (above).
+
+**S02-19: Done.** Batch 1 (AC1–AC9, round 5) and batch 2 (AC10–AC12,
+AC17–AC19) pass; AC20 is Needs device (a phone in airplane mode).
+
+### S02-17: Schedule rules (domain)
+
+| AC | Evidence | Result |
+| --- | --- | --- |
+| 1 | Unit: the developer's `S02-17 AC1` tests (Oct 1 and Oct 31 "3 months", Nov 1 and Nov 30 "2 months", Dec 1 and Dec 31 "1 month"; the time of day; S01-5 AC6 unchanged on Sep 30, with 3 on track and for a past year; an empty plan in December; the advice keeps its kind, level and reference) and the changed `S01-5 AC7 (changed by S02-17 AC1)` and `QA S01-5 AC7` tests. Widget: the developer's Home tests on 2026-11-30 and 2026-12-01, and QA round 5's Oct 1 and Dec 31 tests. QA: `QA S02-17 AC1: at <instant> Home's on-track warning follows the local date` for 2026-10-01, 2026-11-01, 2026-12-01 and 2027-01-01 at 03:00 UTC (in Chicago: Sep 30 no warning, Oct 31 "3 months", Nov 30 "2 months", Dec 31 "1 month left in 2026"; in UTC: Oct 1, Nov 1, Dec 1, and Jan 1 with no warning), and the unit `QA S02-17 AC1 AC6: with today taken as the local date of an instant near midnight UTC, …`. | PASS |
+| 2 | Unit: the developer's `S02-17 AC2` test (every month, Feb 29, Dec 31 23:59:59). QA: `QA S02-17 AC2: every day of 2026, including the days daylight saving starts and ends, gives 13 - the month`. | PASS |
+| 3 | Unit: the developer's `S02-17 AC3` test (AC3's six practices in December: burning "Opens this month", brush, feeders and harvest records with no tag, in enum then plan order, with status and progress label; nest boxes and cool-season plots left out), the missing-progress and wrong-year tests. QA: `QA S02-17 AC3 AC4: for all 144 windows in each month, the agenda holds exactly the windows that contain the month, in activity enum order then plan order, with the oracle's tag` (an oracle written without `containsMonth`, activities mixed in plan order). | PASS |
+| 4 | Unit: the developer's `S02-17 AC4` tests (January 2027 with 2027 progress: harvest records "Closes", nest boxes "Opens", the others none, 2027's statuses; May–May "This month only" and in no other month; Jan–Dec and Feb–Jan never tagged; `agendaTag` over all 144 windows; Dec–Feb and Nov–Jan across the year end; Feb of a leap year). QA: the 144-window oracle above and `QA S02-17 AC3 AC4 AC11: across the year end, an Aug–Feb practice Done in December 2026 is Done in December's agenda but Not started in January 2027's, and scheduledThisMonth follows each year` (2026's progress for January 2027 is refused). | PASS |
+| 5 | Unit: the developer's `S02-17 AC5` tests ([2027] in no 2026 month; no version; ended plan years and practices limited to another year; no practices). QA: `QA S02-17 AC5: a 2024–2026 plan has an agenda in December 2026 and none in January 2027; a practice limited to [2026, 2028] skips 2027` (also for overdue). | PASS |
+| 6 | Unit: the developer's `S02-17 AC6` tests (May–Sep on Sep 30, also at 23:59:59, and Oct 1 with `windowEndedOn` 2026-09-30; In progress overdue, Done not; a target partly met; wrong-year progress refused; S02-16's dropped practice). QA: `QA S02-17 AC6 AC7 AC9: for all 144 windows on every day of 2026, 2027 and 2028, a practice is overdue exactly when its window ended before today, with the oracle's windowEndedOn, oldest first then plan order` (at 00:00 and 23:59:59 each day; `windowEndedOn` is UTC). | PASS |
+| 7 | Unit: the developer's `S02-17 AC7` tests (Dec–Feb, Nov–Jan and Aug–Feb on every day of 2026 and 2028; Jan–Dec and Feb–Jan). QA: `QA S02-17 AC7: on Jan 1 nothing is overdue; on Dec 31 every window without December is (66 of 144), and none that wraps the year end or covers it` and `… a Dec–Feb practice Not started in 2026 isn't overdue on 2027-03-01 under 2027's progress either`. | PASS |
+| 8 | Unit: the developer's `S02-17 AC8` tests (AC8's example, oldest first even against plan order; ties keep plan order, not activity order). QA: the oracle test's order check on every day. | PASS |
+| 9 | Unit: the developer's `S02-17 AC9` test (Feb 29 and Mar 1, 2028; Feb 28, 2027). QA: the oracle test over 2027 and 2028. | PASS |
+| 10 | Unit: the developer's `S02-17 AC10` tests ([2027] on every day of 2026, in 2027 and not in 2028; no version, ended years, no practices). QA: the [2026, 2028] case in AC5's row. | PASS |
+| 11 | Unit: the developer's `S02-17 AC11` tests (the agenda less Done items, same order and items; Feb 29; all Done, no version, no practices; never both scheduled and overdue on any day of 2026). QA: the year-end case in AC4's row. | PASS |
+
+Time zone. `overduePractices`, `scheduledThisMonth` and `monthsLeftInYear`
+read the given date's own year, month and day fields (`dateOnly`), and Home
+passes `localToday(clock)` (the UTC clock turned local), so the rules
+follow the device's calendar day. The S02-17 test files above all pass with
+`TZ=America/Chicago`. As an extra probe, with `TZ=Pacific/Auckland`
+(UTC+13 in summer) two of the developer's `dashboard_test.dart` tests fail
+(`S01-10 AC5: on 2026-09-30 it does not show` and `… on 2026-11-30 Home
+says "with 2 months left"`): their clock is noon UTC, which is already the
+next day there. That is the fixture, not the app (observation 6a-4).
+
+Review: `schedule.dart` is pure Dart (only `core/domain` imports, covered
+by `no_flutter_imports_test`), reads no database and needs no network. No
+secrets. No dead code. The sort breaks ties by plan index explicitly.
+
+**S02-17: Done.** All 11 criteria pass.
+
+### Observations (round 6a, not defects)
+
+- **6a-1, dead code (S02-19).** `StepError` in `wizard_layout.dart` has no
+  caller left, and its doc comment still quotes "Tick at least one activity
+  to continue.". Remove it, or keep it for a later refusal and fix the
+  comment.
+- **6a-2, two copies of one rule (S02-19, S02-12).** `checkDraftComplete`
+  (`plan_rules.dart`, used by `activateDraft`) and `checkPlanYears`
+  (`plan_edit_rules.dart`, used by `saveEdit`) now do the same thing. QA's
+  test checks they agree; one could call the other.
+- **6a-3, thin AC19 unit tests.** In `validation_table_test.dart`, `S02-19
+  AC19: every row of the rules table blocks` only checks that the expected
+  messages are non-empty, and the "None ticked" and "A ticked activity with
+  no practice" rows check a constant `null` error. The criterion is met by
+  S02-7 AC1's boundary test and the screen tests, so this is not a defect.
+- **6a-4, time zones east of UTC+12 (tests only).** Widget tests that set
+  the clock to noon UTC assume the device is within 12 hours of UTC. All
+  pass in UTC and America/Chicago (the owner's zone and CI's). QA's new
+  tests compute their expectations from `toLocal()` and pass in
+  Pacific/Auckland too.
+- **6a-5, for the analyst (S02-18).** `overduePractices` doesn't look at a
+  version's effective dates, as S02-17's notes say. So a practice that a
+  mid-year version adds (say, from Jul 1) with a Mar–May window is overdue
+  from the day the version takes effect, although its window ended before
+  the version existed. S02-18 might want "Window ended before this plan
+  version" or to leave such practices out.
+- **6a-6, for the analyst (S02-16).** The entry form's plan-year advice
+  and Home's grouping use the version that counts for the year (today's
+  version in the current year). A practice that v1 had and v2 dropped, with
+  an entry dated while v1 was in effect, shows the "isn't in your plan"
+  advice and sits under "Outside the plan's years", while the repository
+  links the entry to v1. The handoff says so; S02-16's retired practices
+  are where this is settled.
+
+### Defects (round 6a)
+
+None. QA round 6a found no new defect in S02-19 batch 2 or S02-17.
+
+### Owner's device checklist for S02-19 AC20
+
+On an Android phone with the APK from this sprint's build:
+
+1. Turn on airplane mode.
+2. Start the guided import for a property with no plan. On the property
+   step enter last year as both the start and the end year (so this year
+   is outside the plan's years). On step 3 tick Habitat control,
+   Supplemental water and Census counts. Next works.
+3. On step 4 add a practice under Habitat control (e.g. Brush management)
+   and one under Census counts only. Check the caution Recommendation
+   above the sections says "Supplemental water has no practice yet, so it
+   can't count toward 3-of-7. Add one, or go back and untick it." with
+   "Based on: Tax Code §23.51(7)…". Tap Next: Review opens and shows it
+   again.
+4. Tap "Save plan": "Plan saved as version 1".
+5. Tap the "Based on" link: S02-4's offline message shows, with "Copy
+   link".
+6. On Home choose last year with the year button, tap "Log work" and pick
+   Brush management. Change the date to a day this year. Check the
+   caution Recommendation under the date: "Brush management isn't in
+   your plan for <this year>, …" with "Based on: Guidelines for
+   Qualification of Agricultural Land in Wildlife Management Use
+   (96-354)". Tap that link: the offline message shows.
+7. Tap Save: it works, and in Entries (this year) the entry has the chip
+   "Outside plan years", not "Unplanned".
+8. In the date picker, tomorrow can't be chosen. With "Date range" on,
+   choose Dec 30 last year to Jan 2 this year and tap Save: "A date range
+   must stay within one year. Log each year's part separately." shows and
+   nothing is saved.
+9. Turn airplane mode off. Nothing above needed the network.
+
+### Sprint 2 status after round 6a (S02-19 and S02-17 only)
+
+| Story | Status | Criteria | Open items |
+| --- | --- | --- | --- |
+| S02-17 Schedule rules (domain) | Done | 11 PASS | observation 6a-5 for S02-18 |
+| S02-19 Rules advise with a source, never block | Done | 15 PASS (AC1–AC12, AC17–AC19), 1 Needs device (AC20); AC13–AC16 removed | AC20 and batch 1's links on the owner's checklist; AC7's Plan screen with S02-13; observations 6a-1 to 6a-3 and 6a-6 |
+
+## Round 6b: S02-2, S02-3 and S02-10
+
+Round 6b ran on 2026-11-30 (03:35 to 05:00 UTC) in its own worktree, after
+`git reset --hard 89c3a9d` ("Architecture: foundations review of Sprints
+1-2"), with Flutter 3.50.1, `flutter pub get` and `dart run build_runner
+build --delete-conflicting-outputs` (the tree stayed clean). The data,
+tools and code under test are the developer's batch in `a92f306` to
+`0defa07` (WIP checkpoints, merged at `c7a4ee7`). S02-12, S02-17 and S02-19
+were not verified here (round 6a has S02-17 and S02-19).
+
+| Story (round 6b) | Criteria | PASS | FAIL | Needs device | Status |
+| --- | --- | --- | --- | --- | --- |
+| S02-2 re-check (Q84 names, observation 33) | 9 (AC1, AC2, AC6, AC7 re-checked; the rest unchanged) | 9 | 0 | 0 | Done |
+| S02-3 Starter catalog checked against TPWD, with reference links | 11 | 11 | 0 | 0 | Done (D02-30 open, minor, non-blocking) |
+| S02-10 re-check (observations 38 and 39) | 2 observations | 2 resolved | 0 | 0 | Done (AC10 still Needs device) |
+
+### Results of analyze and test (round 6b)
+
+| Check | Before QA (at `89c3a9d`) | After QA (with QA tests) |
+| --- | --- | --- |
+| `git status --porcelain` after `pub get` and `build_runner` | empty | only QA's 4 new test files, this report and the sprint file |
+| `flutter analyze` | No issues found! | No issues found! |
+| `flutter test` | 1394 passed (the coordinator's run) | 1417 passed, 1 skipped (D02-30), 0 failed |
+
+QA added 24 tests in four new files. No production code, data file or
+existing test was changed.
+
+- `app/test/core/catalog/catalog_tpwd_qa_test.dart`: 6 unit tests (S02-3
+  AC1–AC4, AC8, AC9 against version 1, the review and QA's reading of TPWD;
+  one skipped for D02-30)
+- `app/test/features/import/catalog_version_qa_test.dart`: 4 widget tests
+  (S02-3 AC7 with the real catalogs, one per changed practice)
+- `app/test/core/catalog/ecoregion_names_tpwd_qa_test.dart`: 2 unit tests
+  (S02-2 AC1 and AC2 after the Q84 re-check)
+- `app/test/features/import/attach_bar_qa_test.dart`: 12 widget tests
+  (S02-10 observation 38 with Roboto at 320, 360 and 411 dp and 1.0x, 1.3x,
+  1.5x and 2.0x text)
+
+`flutter test --run-skipped test/core/catalog/catalog_tpwd_qa_test.dart`
+fails the D02-30 test, as it should until the review is corrected.
+
+### What QA downloaded (untrusted, outside the repository)
+
+Each set went into its own new folder in QA's scratch space. Nothing from
+them was run; text came from `pdftotext` and `sed`, and QA's Python scripts
+ran with `-I` from a separate folder.
+
+- With `curl`, at 03:40 UTC: the 32 addresses in `tool/catalog/tpwd_sources.txt`,
+  every one HTTP 200 with no redirect (the agricultural land page, the seven
+  guideline pages and complete PDFs, PWD-885, the appraisal regions map,
+  EP/XT's seven Appendix A PDFs and Appendices L, N, O, P, Q and S,
+  Pineywoods' Appendix A Habitat Control and "Wild Pigs").
+- The same list again with the developer's `tool/catalog/fetch_tpwd.dart`
+  and `extract_tpwd.dart` into another new folder: 32 fetched, "0 not 200".
+- 96-354 from comptroller.texas.gov (HTTP 200, SHA-256 `eea2f54fe45aebc5…`,
+  the same file as round 4).
+- TPWD's Private Lands "Publications and Forms" page, to look for
+  practice-specific pages (AC8).
+
+### S02-2 re-check: TPWD names (Q84) and the build script (observation 33)
+
+| AC | Evidence | Result |
+| --- | --- | --- |
+| 1 | `S02-2 AC1: …` (developer, updated) and `QA S02-2 AC1 AC2 AC3: …` (round 4, updated by the developer: eight sources, dates 2026-11-30). New: `QA S02-2 AC1 (Q84): the sources are 96-354 for the ranges and the seven TPWD guidelines, each named with its cover title` (ids in order; each URL is the PDF its guideline page links as the complete document; each name is "Texas Parks and Wildlife Department, Comprehensive Wildlife Management Planning Guidelines for the <cover's ecoregions> Ecological Region(s)"; each guideline is used by a name, and no name uses 96-354). Every range's source is still 96-354, `retrievedOn` 2026-11-30 is not after `updated` 2026-11-30. | PASS |
+| 2 | `S02-2 AC2: … each with its name from TPWD's guidelines` and new `QA S02-2 AC2 (Q84): each ecoregion keeps its Q79 key and has the name, guideline and guideline page QA read on TPWD's site; only Trans-Pecos changed its name`. Manual (wording), in QA's own downloads: the agricultural land page lists "Edwards Plateau and Cross Timbers & Prairies", "Gulf Prairies and Marshes", "High Plains and Rolling Plains", "Pineywoods", "Post Oak Savannah and Blackland Prairie", "South Texas Plains" and "Trans-Pecos"; each complete PDF's cover (page 1) gives the same ecoregion names, followed by "Ecological Region(s)". All ten names are on those covers as written, except "Cross Timbers and Prairies", which the EP/XT cover writes with "&" and page 4 writes "Cross Timbers and Prairies Ecological Region" (QA read page 4). In the EP/XT text QA counted "Cross Timbers and Prairies" 21 times and "Cross Timbers & Prairies" 7 times; in POBL "Blackland Prairie" (not followed by "s") 24 times and "Blackland Prairies" 12 times; in TP "Trans-Pecos" 104 times and "Trans Pecos" 16 times (QA's `pdftotext -layout` counts; the developer's differ a little, in the same direction). So the developer's choices follow TPWD. Keys: the same ten as round 4 in the same order (`git diff df3983a 89c3a9d -- app/assets/catalog/ecoregions.json` changes only names, sources, `recheck`, `guidelinesUrl` and dates), so saved properties keep their ecoregion (Q79). `recheck` is false for all ten, each with its own guideline's page as `guidelinesUrl`. | PASS |
+| 3, 4, 5, 8, 9 | Unchanged since round 4; the developer's and QA's tests for them pass at `89c3a9d` (Exhibit 3's region "Trans Pecos" is kept beside the name "Trans-Pecos", and `QA S02-2 AC3: …` expects that). | PASS |
+| 6 | The build's printed lists (below) give every name with its TPWD source and PDF page, Q79's table region by region, no ecoregion without a range and no unmapped region. No county is read from a map: TPWD's `WLAppraisalRegions_MinAcreage.pdf` is the Exhibit 3 map (QA's text extraction gives map labels only), so the file still has no `counties` (Q81). | PASS |
+| 7 | Ranges unchanged since round 4's manual check; each name matches its recorded TPWD source (AC2). | PASS |
+
+**Rebuild.** From the worktree root:
+`dart run tool/ecoregions/build_ecoregions.dart <96-354 folder> --retrieved-on=2026-11-30 --tpwd=<fetch_tpwd folder> --updated=2026-11-30 --out=<scratch>/ecoregions.json`
+exits 0, prints each name with "tpwd_guidelines_…, PDF p. N" (page 4 for
+Cross Timbers, page 1 for the others) and writes a file **byte-identical**
+to `app/assets/catalog/ecoregions.json` (SHA-256 `b187893f…6e2d` for both).
+
+**Observation 33: wrong inputs.** Each on a fresh copy of `tool/`,
+`app/lib/core/{catalog,domain}` and `counties.json` in QA's scratch space,
+with an output file that must stay unchanged when the build refuses:
+
+| Input | Result |
+| --- | --- |
+| A `part` that isn't one of AC3's four ("in the west") | exit 1, "part … isn't one of …", not written (was written in round 4) |
+| A region given to two ecoregions (Rolling Plains also under High Plains) | exit 1, "… is given to both high_plains and rolling_plains", not written (was written) |
+| A region cut short at its start ("Texas Plains", in both CSVs) | exit 1, "Exhibit 3 has no row "Texas Plains 25 50"", not written (was written) |
+| A `max` of "abc" | exit 1, "unreadable row …" in the list, not written (was a stack trace, exit 255) |
+| 16.7 changed to 16.8 | exit 1, not written |
+| "Trans Pecos" as the name with TPWD's TP guideline | exit 1, "isn't on page 1 of tpwd_guidelines_tp" |
+| Cross Timbers' name page changed from 4 to 1 | exit 1, "isn't on page 1 of tpwd_guidelines_epxt" |
+| Pineywoods' name source changed to the TP guideline | exit 1, not on that page |
+| `name_pdf_page` 999 | exit 1, not on page 999 |
+| An unknown name source | exit 1 |
+| One range with a part; two ranges with the same part; two ranges, one without a part | exit 1 each, "one range has no part, and two or more each have their own" |
+| `name_pdf_page` 0 | **exit 255** (`RangeError` at `pages[page - 1]`), not written; observation 60 |
+| A name cut short ("Pecos" for "Trans-Pecos") | **exit 0, written**: the page check is a substring match; the bundled tests (Q79's names) refuse the file; observation 60 |
+| A key changed ("transpecos") | **exit 0, written**: the script doesn't know Q79's keys; the bundled tests refuse the file (Q79) |
+
+So the four cases of observation 33 are fixed. The three cases left (bold)
+write nothing wrong that CI wouldn't catch, or write nothing at all.
+
+### S02-3 Check the starter catalog against TPWD's guidelines, with reference links
+
+Read: the review, `practices.json` version 2 (and version 1 from
+`df3983a`), `catalog.dart`'s `tpwdRef` and `references` parsing,
+`check_links.dart`, `fetch_tpwd.dart`, `extract_tpwd.dart`,
+`tpwd_sources.txt`, and the developer's tests. QA compared version 1 and 2
+field by field with its own script: the only differences besides `tpwdRef`
+and `references` are the four changes below; keys, order, names,
+activities and units are the same.
+
+| AC | Evidence | Result |
+| --- | --- | --- |
+| 1 | Manual: the review lists the documents consulted (title and URL, "All retrieved on 2026-11-30"), the method, and 49 rows with key, name, unit, window, frequency, TPWD source and finding (13 Matches, 4 Changed, 32 No TPWD default, each with a one-line reason). Unit: `S02-3 AC1 AC4: the review has one row per practice, and its unit, window and frequency match the file` and new `QA S02-3 AC1 AC4: the review's rows give the file's names, and its "Changes in version 2" table lists exactly the four changes, with version 1 and 2 values that match`. QA checked the cited text in its own downloads: every practice's section heading is on the page its first Appendix A (or PWD-885, or complete-PDF) link opens (QA's script, all 49), and the quotes in the change table and in the differences table are in TPWD's text on the pages given (EP/XT pp. 11 and 119, GPM p. 113, HPRP pp. 117 and 125, TP p. 30, EP/XT p. 34, Appendix L p. 2, Appendix N p. 4, Appendix Q p. 3, PWD-885 pp. 9 and 10; each guideline's Appendix F census period). Two citations are wrong: D02-30. | PASS (D02-30, minor) |
+| 2 | Manual and unit: new `QA S02-3 AC2: against version 1, no key is removed, renamed or moved, no name, activity or unit changes, and only the four reviewed values differ` (version 1 embedded as QA read it). Each change is stated the same way across TPWD (below). Ecoregion-specific values (burn cycles, stand count length, Appendix F dates, half-cutting, woody cover, hay meadows, fire ants) are noted and not applied. | PASS |
+| 3 | `S02-3 AC3: the 11 calendar practices keep the requirements' windows` and new `QA S02-3 AC3: the review lists the calendar practices TPWD differs on, and accounts for every one of the 11` (the differences table lists prescribed burning, warm-season food plots, spotlight counts and the game-camera survey; the other seven are named as having no TPWD window or as matching; every calendar window equals version 1's). "Candidates to add" is present, and nothing was added (49 practices). | PASS |
+| 4 | `S02-3 AC4: version 2, …`, `… every practice has a tpwdRef`, `… the changed values are the review's four changes`, and new `QA S02-3 AC4: every tpwdRef names a section that one of the practice's links opens at, and the review cites the same heading` (the QA script the AC asks for, as a test; with the AC1 and AC2 tests above it compares the file with the review field by field). `source` names the guidelines, Appendix A and PWD-885 with URLs, "retrieved 2026-11-30", and "Check again against TPWD yearly". | PASS |
+| 5 | `S02-3 AC5: absent gives null; a trimmed string is kept` and `… an empty, padded or non-string value throws in S01-3's format` (empty, spaces, padding either side, a number, a bool, a list, an object, null). | PASS |
+| 6 | The diff of `catalog_test.dart` and `catalog_qa_test.dart`: version 2, 2026-11-30, the four changed rows (each commented), browse surveys a fourth wrapping window; AC2's counts and AC4's calendar windows unchanged (AC5's Jan–Dec check leaves out only TPWD's two windows). | PASS |
+| 7 | `S02-3 AC7: …` (developer, a fixture version 2) and new `QA S02-3 AC7: <key> saved with version 1's defaults keeps them in the editor and after Save under the bundled version 2; added again, it gets version 2's`, for cowbird control, browse surveys, stand counts and daylight herd composition: the editor shows Jan–Dec and Ongoing/Once, the stored row is unchanged after Save, and "Add from catalog" gives Mar–May, Dec–Feb, 5 and 3 times a year. | PASS |
+| 8 | Unit: `S02-3 AC8: every practice has one to three TPWD links …` and `… a practice's first link is TPWD material about that practice …`, and new `QA S02-3 AC8 AC9: every link is one of the 18 addresses QA found answering 200 without a redirect, titled with TPWD's own link text (plus the edition for an Appendix A section)` (each title is the link text on TPWD's epxt2010, pwood2010 or agricultural land page, or the page's title; every fragment is `page=<n>` on a PDF). Manual (choice of links): every practice has two or three links, the first one about that practice (its Appendix A section at the right page, or TPWD's own appendix or page: Q, N, L, PWD-885, the complete EP/XT guideline, Pineywoods' Timber Management); "Wild Pigs" for feral hogs, Appendices O, P and S where they apply. TPWD's agricultural land page and Private Lands "Publications and Forms" page link no practice-specific pages beyond these, so the guideline sections are the right choice. | PASS |
+| 9 | QA ran `dart run tool/catalog/check_links.dart` from the worktree root at 03:46 UTC on 2026-11-30: 18 distinct URLs, "18 OK, 0 failed", exit 0 (the handoff's run: the same). On a scratch catalog it reported "FAIL 301 -> …/agricultural_land/" for the address without its final slash and "FAIL 404" for a missing PDF, and exited 1. QA's own `curl -sIL` of the same 18 addresses: each 200 with no redirect. | PASS |
+| 10 | `S02-3 AC10: …` (seven tests: absent; in order; exactly 100 characters; not a non-empty list of objects, including null and `[]`; a missing, empty, padded, 101-character or numeric title; http, `www.`, a look-alike host, another host with TPWD in the path, a space or trailing space; a repeated URL in one practice, two `#page=` anchors allowed; a URL shared by two practices allowed). The parser refuses any whitespace, not only spaces. | PASS |
+| 11 | Manual, with network access. QA opened (requested and read) the links of 13 practices, at least one per activity: prescribed burning and forest management (habitat control), pond construction (erosion control), cowbird control, feral hog control and fire ant control (predator control), troughs and drinkers (water), warm-season food plots (food), snags (shelter), spotlight counts, stand counts, browse surveys and incidental observations (census). Each answered 200 with no redirect, and each is TPWD material on that practice: the practice's heading on the linked page (for example "Prescribed Burning" on Habitat Control p. 2, "Timber Management" on Pineywoods' Habitat Control p. 3, "TRAP OPERATION: Traps are permitted to operate from March 1 to May 31" on Appendix Q p. 3, "Stand counts of deer (5 one hour counts per stand required)" on PWD-885 p. 9, "Standardized Incidental Observations" on EP/XT p. 34), or a whole TPWD appendix or page on it (Wild Pigs, Appendices O, P, S, L, N). QA's script then checked all 49 practices the same way. | PASS |
+
+**The four changed defaults against the TPWD pages they cite** (QA's own
+downloads, text by `pdftotext`):
+
+| Practice | Change | What TPWD says | Agrees |
+| --- | --- | --- | --- |
+| `cowbird_control` | window Jan–Dec to Mar–May | All seven complete guidelines: "TRAP OPERATION: It is suggested that traps be operated from March 1 to May 31 ONLY." Appendix Q, p. 3: "Traps are permitted to operate from March 1 to May 31 ONLY." | Yes |
+| `browse_surveys` | window Jan–Dec to Dec–Feb | All seven: "BROWSE UTILIZATION SURVEYS Annually (normally during the winter) examine deer browse species …". PWD-885 p. 9 lists browse surveys with no dates. | Yes, with "winter" read as Dec–Feb (observation 61) |
+| `stand_counts` | frequency Once to 5 times a year | PWD-885, p. 9: "Stand counts of deer (5 one hour counts per stand required)." Five guidelines (not HPRP, TP): "On smaller tracts, as least five separate, two hour counts … from deer stands". | Yes (count); the length differs, as the review notes |
+| `daylight_herd_composition` | frequency Once to 3 times a year | All seven: transects "along 5 mile minimum lines and run at least 3 times". Six add "or through other standardized methodology to obtain at least 100 observations"; HPRP doesn't (D02-30). | Yes |
+
+**The requirements' windows are otherwise kept.** Only the two windows
+above changed, and neither practice is in the seasonal calendar. The 11
+calendar practices keep the requirements' windows; where TPWD differs it is
+listed for the owner, not changed (Q34 is still open):
+
+- **Prescribed burning (Dec–Mar):** TPWD sets no window; summer burns are
+  described (EP/XT p. 119 "avoid burning during June and early July"; GPM
+  p. 113 finish "by late February" where prairie chickens are present).
+- **Warm-season food plots (Mar–May):** Appendix N p. 4 "Most plantings
+  should be made after April 15th. Some varieties of peas can be planted
+  into mid-summer".
+- **Spotlight counts (Aug–Oct):** Appendix F census periods QA found:
+  EP/XT "August 1-October 15"; GPM "beginning on August 15th and continuing
+  until bow season"; HPRP, PW, POBL, STX "August 1-September 15"; TP "late
+  August, September and October".
+- **Game-camera survey (Aug–Sep):** no camera window; the census periods
+  above run into October in EP/XT, GPM and TP.
+
+QA found no other difference the review leaves out.
+
+### S02-10 re-check: observations 38 and 39
+
+| Observation | Evidence | Result |
+| --- | --- | --- |
+| 38, step 1's bar at large text | Read the diff: the empty state's only action is now an `Expanded` with the `TextButton` aligned right and its label `textAlign: TextAlign.end`, inside `WizardStepBody`'s `Row`, so the label can wrap. The list state's bar is unchanged (`stepActions`, "Next" only). Developer's test: `S02-10 AC2 (QA observation 38): on a 320 dp screen at 1.0x, 1.5x and 2.0x text, …` (test font). New QA tests with Roboto loaded from the SDK, the font round 4 measured with: `QA S02-10 AC2 (observation 38): with Roboto on a <320/360/411> dp screen at <1.0/1.3/1.5/2.0>x text, step 1's empty state doesn't overflow, "Continue without a document" stays on screen, at least 48 dp tall, and goes on to step 2` (12 cases; at 1.0x the label is one line, proving Roboto is in use; at 2.0x on 320 dp it wraps to two or more lines; no line is cut off; "Choose documents" and "Choose page photos" still show). Round 4 measured an overflow of 11 px at 1.5x and 99 px at 2.0x on 320 dp with the old bar. | Resolved |
+| 39, `attachDocument` | `grep` finds no `attachDocument` in `app/lib/`; `PlanImportService` keeps `attachFiles`, which the wizard calls. The tests' one-file shorthand is the `AttachDocument` extension in `test/support/test_app.dart`, calling `attachFiles`; eight test files use it and pass. | Resolved |
+
+S02-10's criteria are unchanged and its tests pass at `89c3a9d`; AC10 is
+still `Needs device`.
+
+### Defect found in round 6b
+
+#### D02-30 The catalog review cites one page wrongly and overstates one quote
+
+- **Story:** S02-3 (AC1). **Severity:** minor (documentation only; the
+  data, links and every practice row's source are right). Non-blocking.
+- **Where:** `docs/catalog/practices-review.md`.
+- **Steps:** open `https://tpwd.texas.gov/publications/pwdpubs/media/pwd_bk_w7000_0788.pdf`
+  and run `pdftotext -f 121 -l 121` and `-f 157 -l 157` on it; search the
+  High Plains and Rolling Plains guidelines (`pwd_bk_w7000_0793.pdf`) for
+  "100 observations".
+- **Expected:**
+  - "Ecoregion variations noted", fire ant control: "during spring-fall"
+    with the page it is on, EP/XT PDF p. 121 (Appendix J, "Nongame
+    Wildlife Management Recommendations": "Fire ant control - Control fire
+    ants using bait (such as Logic) or other approved product during
+    spring-fall.").
+  - The `daylight_herd_composition` row and the "Changes in version 2"
+    table: "run at least 3 times" in all seven guidelines, and the
+    "at least 100 observations" option in six (HPRP's text stops at "run
+    at least 3 times.").
+- **Actual:** the review says "EP/XT p. 157"; page 157 is Appendix P's fire
+  ant text and has no "spring-fall". It says the 100 observations option is
+  in "All seven guidelines".
+- **Failing test (skipped):** `QA S02-3 AC1 (D02-30): the review's
+  citations match TPWD's text: …` in `app/test/core/catalog/catalog_tpwd_qa_test.dart`.
+  Un-skip it with the fix.
+
+### Observations (round 6b)
+
+Numbered from 60, so they don't clash with round 6a's.
+
+60. **S02-2, the build script's remaining gaps** (observation 33 follow-up).
+    A `name_pdf_page` of 0 adds "unreadable name_pdf_page" and then throws
+    a `RangeError` at `pages[page - 1]` (exit 255, nothing written); the
+    check should skip the page lookup when `page < 1`. The TPWD name check
+    is a substring match on the page, so a name cut short ("Pecos") or a
+    changed key is written; the bundled tests refuse both (Q79's table), so
+    CI catches them. A whole-word match would close the first.
+61. **S02-3, "winter" as Dec–Feb (for the owner, with Q34).** TPWD says
+    browse surveys are made "Annually (normally during the winter)". The
+    catalog reads that as Dec–Feb, which the review states. That is an
+    interpretation, not TPWD's wording: Jan–Feb or Dec–Mar would also fit,
+    and the window now wraps the year end. The owner may want to confirm it
+    with Q34.
+62. **S02-3, `fetch_tpwd.dart` dates a failed run.** It writes
+    `retrieved-on.txt` with today's date even when some downloads failed
+    ("N not 200"), and `build_ecoregions.dart` reads that date for the TPWD
+    sources. A name whose PDF is missing is still refused ("no text for
+    …"), so the effect is only a date on a partial run. Harmless today.
+63. **S02-3, link checks download whole PDFs.** `check_links.dart` drains
+    each body (the EP/XT PDF is 5.3 MB) to read its status. A `HEAD`, or
+    closing the response after the headers, would be lighter for the
+    yearly check. Not a criterion.
+
+### Owner's device checklist for round 6b
+
+Use a debug APK built from the commit under test.
+
+1. **S02-10, observation 38 (replaces step 8 of the S02-10 AC10 and S02-11
+   AC13 checklist).** In Android's display settings, set the largest font
+   size, start a new import and look at step 1 with nothing attached.
+   Expect "Continue without a document" to wrap onto two or more lines at
+   the right of the bottom bar, with no striped warning band, and tapping
+   it to go to step 2.
+2. **S02-3 links.** Open "Add from catalog" for Predator control and tap
+   "Learn more" on "Cowbird control". Expect three links; open "Appendix Q
+   Trapping Brown-headed Cowbirds …" and note whether it opens at page 3
+   ("TRAP OPERATION"), as observation 41 describes for `#page=`.
+
 ## Sprint 2 status after round 5
 
 | Story | Status | Criteria | Open items |
