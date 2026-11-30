@@ -422,6 +422,31 @@ class PlanImportService {
     await _deletePaths(released);
   }
 
+  /// Saves the "Edit plan" draft [draftId] in place or as a new version
+  /// (S02-12), as [PlanRepository.saveEdit] does, then deletes the copies of
+  /// the files it released. Throws as that does, changing nothing.
+  Future<PlanEditResult> saveEdit(
+    String draftId, {
+    DateTime? effectiveFrom,
+    String? changeNote,
+  }) async {
+    final result = await plans.saveEdit(
+      draftId,
+      effectiveFrom: effectiveFrom,
+      changeNote: changeNote,
+    );
+    await _deletePaths(result.releasedPaths);
+    return result;
+  }
+
+  /// Discards the "Edit plan" draft [draftId] (S02-12 AC14), as
+  /// [PlanRepository.discardEdit] does, then deletes the copies of the
+  /// files attached during the edit that no other version links. The saved
+  /// plan and its files don't change.
+  Future<void> discardEdit(String draftId) async {
+    await _deletePaths(await plans.discardEdit(draftId));
+  }
+
   /// Unlinks every file of [versionId] and soft-deletes each one no other
   /// version links. Returns the local paths of their copies, to delete
   /// after the commit.

@@ -3545,7 +3545,7 @@ Plan editing (a must for this sprint, owner 2026-11-29).
 
 ### S02-12 Saving plan edits in place or as a new version (data and rules)
 
-Status: Todo
+Status: Ready for QA
 Traces: PLN-7, PLN-8, PLN-9, PLN-3 (each version keeps its own attachments), "Mid-year changes" rule (effective dates), NFR-4
 
 Plumbing story for S02-13. The rules are pure Dart; the repository work happens
@@ -3683,6 +3683,117 @@ Effects
   effective dates, so the earlier version stays in effect until the day before.
 - Documents are deleted only through `releaseIfUnlinked` (S02-5), after the
   commit.
+
+**Handoff (developer, 2026-11-30)**
+
+- Domain (pure Dart): `app/lib/core/domain/plan_edit_rules.dart`.
+  - `validateNewVersion(effectiveFrom:, previousEffectiveFrom:,
+    changeNote:, today:)` returns `NewVersionErrors`. It has one message
+    per field (`effectiveFrom`, `changeNote`), `isValid` and `messages`, so
+    S02-13's dialog can put each message under its field.
+    - Dates are compared by calendar day.
+    - The note is trimmed and counted in user-perceived characters with
+      S02-7's `maxLengthError`. `maxChangeNoteLength` is 500.
+  - `PlanEditException` holds the `NewVersionErrors` and their `messages`.
+  - `defaultEffectiveDate(today, previousEffectiveFrom)` and
+    `latestEffectiveDate(today)` (Dec 31 of next year).
+  - `checkPlanYears(startYear:, endYear:)` throws S01-4's
+    `PlanValidationException` only for a missing start year or an end year
+    before it.
+- `PlanRepository` (`app/lib/core/data/repositories/plan_repository.dart`):
+  - `startEdit`: AC1, AC2 and AC15.
+  - `watchEditDraft` and `getEditDraft`.
+  - `hasWorkLogged`.
+  - `saveEdit(draftId, {effectiveFrom, changeNote})` returns
+    `PlanEditResult` (`version`, `inPlace`, `releasedPaths`).
+  - `discardEdit(draftId)` returns the released copies' paths.
+  - All of them run in one transaction.
+  - The constructor's signature is unchanged. It now builds its own
+    `PlanDocumentRepository` and `LogEntryRepository` on the same database,
+    clock and user.
+- Changes to existing code, kept small for the merge with S02-19:
+  - `_draftOf` (used by `getOrCreateDraft`, `watchDraft` and `getDraft`)
+    has one more condition, `based_on_version_id IS NULL` (AC3).
+  - The new methods sit right after `getDraft`, away from `activateDraft`,
+    which is unchanged.
+  - `PlanDocumentRepository.replaceLinks(versionId, documentIds)` (new)
+    makes a version's list exactly the given files. It keeps the link rows
+    of files it keeps and returns the ids it removed.
+  - `LogEntryRepository.reassignVersions(propertyId)` (new) points each
+    live entry at the version in effect on its start date. Each moved
+    entry is stamped and gets a `changes` row for `plan_version_id`.
+  - `PlanImportService.saveEdit` and `discardEdit` (new) call the
+    repository, then delete the released copies after the commit, as
+    `discardDraft` already did. S02-13 should call these.
+- Decisions and assumptions:
+  - AC10 and S02-19: `saveEdit` uses `checkPlanYears`, not
+    `checkDraftComplete`. So it saves a plan with no activities, or with
+    an activity that has no practice, already, whether or not S02-19
+    batch 2 has changed `checkDraftComplete`. A missing start year and an
+    end year before the start year still block (data validations). Once
+    S02-19's `checkDraftComplete` reports only those two, either function
+    serves.
+  - Date limit: today for "no later than Dec 31 of next year" is the
+    clock's time in local time, the same as Home's `localToday`.
+  - In-place saves:
+    - Practices are matched by `practiceKey`. A kept practice's row is
+      written only if a field or its sort order changed.
+    - The version's row is always restamped.
+  - Entries move after every save, in place too, not only for a new
+    version. So when an in-place save moves version 1's start year from
+    2026 to 2025, a 2025 entry that had no version joins v1 (PLN-9). It is
+    tested with AC6.
+  - Q25's Done marks count for any year, as written. So a 2025 mark for a
+    key that v2 carries over makes `hasWorkLogged(v2)` true. Limiting
+    marks to the years a version is in effect would be a refinement for
+    the analyst.
+  - A saved v2 keeps `based_on_version_id` (v1), as a record of where it
+    came from. Only drafts with it set are edit drafts, so this changes
+    nothing else.
+  - `saveEdit` refuses (`StateError`) when the base version is no longer
+    the active one, or when the draft isn't an edit draft. `discardEdit`
+    refuses an import draft and a saved version.
+  - AC3, read literally: with an active plan and an edit draft,
+    `getOrCreateDraft` makes a separate import draft rather than returning
+    the edit draft. The app never calls it then, because `openDraft`
+    checks `canImport` first.
+  - AC5's files: the expected order "(the DOCX, then the photo)" fits a v1
+    with only the PDF, so AC5's test starts from that. Another test starts
+    from AC1's two files and reorders them.
+- Tests: 38 new.
+  - `app/test/core/domain/plan_edit_rules_test.dart` has 10 unit tests:
+    AC9's messages and edges, user-perceived characters, both fields
+    wrong at once, `defaultEffectiveDate` (including Feb 29) and
+    `checkPlanYears`.
+  - `app/test/core/data/plan_edit_test.dart` has 28 unit tests on an
+    in-memory database with a fake store. They cover AC1 to AC16, plus
+    `replaceLinks` and `reassignVersions`. Two tests, one in place (AC5)
+    and one for a new version (AC7, AC8), make a late write fail with a
+    trigger. Every table is then unchanged, and no copy is deleted.
+- Mutation checks: 15 changes to the code were tried. 14 made the tests
+  fail:
+  - edit drafts showing as import drafts;
+  - Done marks ignored;
+  - dropped practices kept;
+  - entries not moved;
+  - always saving in place;
+  - `effectiveTo` on the same day as the new date;
+  - no validation;
+  - `checkDraftComplete` instead of `checkPlanYears`;
+  - discard or in-place saves releasing no files;
+  - version 1 keeping its `effectiveFrom`;
+  - this year's Dec 31 as the limit;
+  - the note's length counted untrimmed;
+  - copies getting new keys.
+
+  The 15th, ordering active versions oldest first, is equivalent, since
+  only one version is ever active.
+- No new packages, no schema change, and build_runner leaves the
+  generated code unchanged.
+- Results: `flutter analyze` reports no issues, and `flutter test` passes
+  (1,316 tests).
+- Verify (from `app/`): `flutter test test/core/data/plan_edit_test.dart
+  test/core/domain/plan_edit_rules_test.dart test/core/data`.
 
 ---
 
