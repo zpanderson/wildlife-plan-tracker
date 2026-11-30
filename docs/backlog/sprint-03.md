@@ -723,7 +723,7 @@ same change stream.
 
 ### S03-23 One file store with checked paths
 
-Status: Ready for QA (re-check: D03-1, D03-2)
+Status: Done
 Traces: F7, F3, D12 (a file's path is built from checked ids, never read from a row); PLN-3, NFR-4; prepares SYN-7 and SYN-10
 
 Plumbing story, before S03-7 and S03-15. Today `LocalDocumentStore` joins the
@@ -933,6 +933,41 @@ another phone, that value is untrusted input.
   extensions, S03-18) is unchanged: naming is still `Document.fileKey`'s,
   and QA's guard test passes as before. The fix only removes candidates
   (linked folders, files that resolve elsewhere); it never adds one.
+
+**QA (2026-11-30, round 2b)**
+
+- **Done** at commit `83b1925` (the fixes `b470874`, merged with S03-21).
+  AC1 to AC4 pass on the merged tree. D03-1 and D03-2 are fixed; no new
+  defect.
+- **D03-1.** QA's 36 new tests (`app/test/core/data/file_sweep_links_qa_test.dart`)
+  run the real sweep over a database, with the database, its journal,
+  `device_id`, shared prefs, a kept receipt and files in the parent and
+  elsewhere all a year old. `documents/` or `photos/` as a link to the app
+  folder, its parent (absolute and relative), elsewhere, a dangling target,
+  a chain, or the other store folder; either as a plain file or a named
+  pipe; links inside to the database, `device_id` and the kept file; a hard
+  link to the database; four swaps made between the listing and the delete
+  (the top folder to the app folder, a property folder to `..`, a property
+  folder to another property's folder holding a kept file of the same name,
+  a file to a link to the database) and a folder swapped for a file; the
+  app folder through an absolute link (as `/data/user/0`), a relative link,
+  two links, `..` and `.` in its path; names such as `..pdf`, `...`, `..x/`
+  and backslashes. Nothing it must keep was ever deleted, and real strays
+  were still swept. 18 of the 36 fail on the code before the fix.
+- **D03-2.** Read in riverpod 3.5.0: the provider's `retry` wins over the
+  container's and the default (`element.dart:818`), and null ends in
+  `AsyncError(retrying: false)`. QA's 7 tests (`app/test/start_up_qa_test.dart`)
+  show no retry even under a container that retries every millisecond,
+  the sweep held exactly 10 s by a device id that never comes (not at
+  9.999 s), run at 3 s when the id comes at 3 s, and a normal start done
+  well within a second.
+- **Observation 9 (for S03-26):** a process swapping a folder for a link
+  continuously can still win the tiny window between the resolve check and
+  the delete (18 of 2,964 sweeps in a 20-second probe). Nothing in the app
+  makes links, so it isn't a defect, but S03-26's restore must refuse link
+  entries in a zip and must not unpack while the sweep runs.
+- `flutter analyze`: no issues. `flutter test`: 2,069 passed, 2 skipped
+  in UTC; 2,071 passed with `TZ=America/Chicago`.
 
 ### S03-24 Shared state and adapters move to `core/`, and one "today"
 
@@ -1144,6 +1179,15 @@ package policy says).
 ---
 
 The Drive sharing spike (O6), run alongside the other stories.
+
+
+**Note from QA round 2b (main session, 2026-11-30), for the developer.** QA's
+observation 9 on S03-23's sweep: a tiny race remains between the sweep's
+resolve check and its delete, which only another writer inside the app's
+folder could use. So the restore must refuse any zip entry that is a link
+(symbolic or hard), never unpack while the start-up sweep runs, and unpack
+into a fresh folder before the swap (AC7). See `docs/qa/sprint-03-report.md`,
+round 2b.
 
 ### S03-27 Drive sharing spike: two accounts, one folder, `drive.file`
 

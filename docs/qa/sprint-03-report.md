@@ -153,6 +153,10 @@ first runs in the release build of the next tag (observation 6).
   folder swapped for a link between listing and delete (fails before the
   fix); an app folder reached through a link is still swept (a guard for
   the resolve, passes before and after).
+- **Verified fixed (QA, round 2b, 2026-11-30, at `83b1925`).** QA's 36
+  tests in `app/test/core/data/file_sweep_links_qa_test.dart` pass, and 18
+  of them fail on the sweep before the fix. See "Round 2b" below. One
+  residual race remains, which isn't a defect (observation 9).
 
 ### D03-2 An I/O error in the device id step holds up the start-up sweep (and any reader of `deviceIdProvider`) for minutes
 
@@ -195,6 +199,11 @@ first runs in the release build of the next tag (observation 6).
   (fails before the `retry` line, with the timeout in place), and
   `S03-23 AC3 D03-2: a device id that never comes doesn't hold up the sweep
   past the wait` (fails before the timeout).
+- **Verified fixed (QA, round 2b, 2026-11-30, at `83b1925`).** QA read
+  the riverpod 3.5.0 source and confirmed the developer's reading. QA's 7
+  tests in `app/test/start_up_qa_test.dart` pass. Without the `retry`
+  line, 2 of them fail, and without the timeout, 2 others fail. See
+  "Round 2b" below.
 
 ## Observations (not defects)
 
@@ -321,3 +330,192 @@ upgrades it in place (both are `com.wildlifeplantracker.app.debug`).
 | --- | --- | --- |
 | S03-22 | Done | D03-2 (minor, non-blocking) |
 | S03-23 | Failed QA | D03-1 (major), D03-2 (minor) |
+
+## Round 2b: S03-23 re-check (D03-1, D03-2)
+
+On 2026-11-30, in its own git worktree, with Flutter 3.50.1 and no Android
+SDK. QA ran `git reset --hard 83b1925` ("Merge the D03-1 and D03-2 fixes
+for Sprint 3"), then `flutter pub get` and `dart run build_runner build
+--delete-conflicting-outputs`. That commit holds the fixes (`b470874`) and
+the S03-21 merge (`e64a878`, the single write path). Another QA agent
+verified S03-21's own criteria, so this round doesn't cover them.
+
+**Result: S03-23 is Done.** D03-1 and D03-2 are fixed, and there is no
+new defect. One residual race is recorded as observation 9, for S03-26.
+
+| Story | Criteria | PASS | FAIL | Needs device | Status |
+| --- | --- | --- | --- | --- | --- |
+| S03-23 One file store with checked paths | 4 | 4 | 0 | 0 | Done |
+
+### Results of analyze and test (round 2b)
+
+| Check | Before QA (at `83b1925`) | After QA (with QA's 43 new tests) |
+| --- | --- | --- |
+| `git status --porcelain` after codegen | empty | QA's 2 new test files, this report and the sprint file |
+| `flutter analyze` | No issues found! | No issues found! |
+| `flutter test` (UTC) | 2026 passed, 2 skipped | 2069 passed, 2 skipped, 0 failed |
+| `TZ=America/Chicago flutter test` | not run | 2071 passed, 0 skipped, 0 failed |
+
+The two skipped tests are the Central-time guards, which run in the
+Chicago run. QA's new tests are:
+
+- `app/test/core/data/file_sweep_links_qa_test.dart`: 36 tests (D03-1, and
+  release followed by the sweep);
+- `app/test/start_up_qa_test.dart`: 7 tests (D03-2).
+
+No production code, Android file or fixture was changed. Probes ran in a
+copy of `app/` in the scratchpad, outside the repository. They swapped in
+the sweep from before the fix and three cut-down versions of the fix
+(below), and ran a 20-second race (observation 9).
+
+### D03-1: trying to break the sweep
+
+QA read the fix in `LocalFileStore.sweep`. It resolves the app folder
+first. It lists `documents/` or `photos/` only when
+`FileSystemEntity.type(folder, followLinks: false)` is a directory. Just
+before each delete, it requires the file's resolved path to equal the
+listed path and to lie inside that folder.
+
+Every test runs the real `LocalFileStore` and the real `FileSweep` over a
+database with a kept receipt row. All the files are a year old, so the
+sweep would delete anything it reached. The sentinels must stay as they
+are, each still a regular file with the same contents:
+
+- in the app folder: the database, its `-journal`, `device_id`,
+  `shared_prefs/…xml` and the kept receipt's copy;
+- outside it: a file in the app folder's parent, and three files elsewhere
+  (one named `wildlife_plan_tracker.sqlite`).
+
+Each test checks all of them.
+
+| Attack | Tests (`QA S03-23 AC3 D03-1: …`) | Result |
+| --- | --- | --- |
+| `documents/` or `photos/` as a link to the app folder (absolute, and `.`), its parent (absolute, and `..`), a folder elsewhere, a dangling target, or a link to a link to the app folder | 14 tests, `<name>/ as a link to <target>: nothing under it is offered or deleted, the other folder is still swept, …`. Nothing under the link is offered. The link stays. The real other folder's stray is deleted, and nothing else is. | PASS |
+| `photos/` as a link to the real `documents/`; both folders as links back to the app folder | `… documents/ is swept once, through its own name only` (no path offered twice); `… the sweep deletes nothing at all` | PASS |
+| A folder replaced by a file | `documents and photos as plain files, a year old: both are left as they are`; `photos as a named pipe is skipped (never opened)` (`mkfifo`; listing it would hang); `a listed folder replaced by a plain file after the listing: … the error is caught, and the next file is still swept` | PASS |
+| A file inside that is a link to the database | `files inside documents/ and photos/ that are links to the database, its journal and device_id (absolute and relative) are never offered or deleted`, with a link to the kept copy too; `folders inside that are links to the app folder, its parent or elsewhere are never entered` | PASS |
+| A hard link to the database inside `documents/` | `… is only a second name`. The sweep deletes that name, an unnamed old regular file, and the database keeps its own name and contents. | PASS |
+| A link made between the listing and the delete, beyond the developer's case (a property folder moved and linked to a folder outside) | Made in the sweep's predicate, which runs after the listing and before the check: `photos/` swapped for a link to the app folder, with a listed `photos/wildlife_plan_tracker.sqlite` and `photos/device_id`; a property folder swapped for a relative `..` link, with a listed `device_id`; a property folder swapped for a link to the kept receipt's folder, with a listed file of the same name (resolved inside `documents/` but not the listed path, so only the `p.equals` half of the guard stops it); a listed file replaced by a link to the database | PASS |
+| The app folder reached through a link, as on Android's `/data/user/0`, which must still sweep | 6 tests: an absolute link, a relative link, two links in a row, a link to the parent followed by `app`, a path with `..` in it, and `.` with a trailing separator. In each, the old strays in `documents/` and `photos/<id>/display/` are deleted and reported by their paths under the app folder, so `FileSweepRule` matches them. Also `an app folder that doesn't exist sweeps nothing and doesn't throw`. | PASS |
+| Names with `..` | `files and folders named "..x", "...", "a..b" or with backslashes and newlines are offered by their real path and deleted where they are`: `..pdf`, `...`, `a..b.pdf`, `..x/a.pdf`, `.../wildlife_plan_tracker.sqlite`, `..\..\wildlife_plan_tracker.sqlite`, `..device_id` and a newline. Only those 8 are deleted. | PASS |
+
+The tests do fail when the guards are missing:
+
+- On the sweep from before the fix (`38b34a2`), 18 of the 36 fail:
+  - the 12 tests with a top folder linked to a real folder (the 2
+    dangling-link tests pass, because the old `exists()` check skipped a
+    dangling link too);
+  - the other 2 top-folder tests;
+  - the 4 link swap tests.
+
+  The old code deleted sentinels through the links.
+- Dropping only the `p.equals` half of the second guard fails one test,
+  the swap to another property's folder.
+- Dropping the whole second guard fails the four link swap tests.
+
+The developer's three `D03-1` tests in `file_store_test.dart`, and QA's
+round-1 test (now un-skipped), pass.
+
+### D03-2: retries and the wait
+
+**Riverpod 3.5.0 source** (pub cache, `riverpod-3.5.0/lib/src/core/`):
+
+- `element.dart:813–844`, `triggerRetry`: the retry used is
+  `origin.retry ?? container.retry ?? ProviderContainer.defaultRetry`,
+  so the provider's own `retry` wins. When it returns null, no timer is
+  set and the state is `AsyncError(…, retrying: false)`, which completes
+  `.future` with the error.
+- Async errors from the provider's future take the same path
+  (`element.dart:324`, `modifiers/future.dart:181`).
+- `provider_container.dart:1057`, `defaultRetry`, retries anything but an
+  `Error` or `ProviderException` up to 10 times, from 200 ms up to 6.4 s.
+  So a `FileSystemException` would have been retried.
+- `deviceIdProvider` in `providers.dart` has `retry: (_, _) => null`, and
+  `main.dart`'s `ProviderScope` sets no retry of its own.
+
+**Tests** (`app/test/start_up_qa_test.dart`):
+
+| Check | Test (`QA … D03-2: …`) | Result |
+| --- | --- | --- |
+| Without the fix, the default would retry | `Riverpod's default would retry a FileSystemException, so the provider's own retry is what stops it` (`defaultRetry(0, e)` and `defaultRetry(9, e)` are not null) | PASS |
+| No retry, even when the container asks for one | `even under a container that retries everything every millisecond, a FileSystemException fails deviceIdProvider once, with no retry pending, and renews the id once`. After 300 ms: `hasError`, not `retrying`, not loading; one write attempt; the `deviceId` setting unchanged. | PASS |
+| A read error too | `a read error (the file can't be opened) is not retried either, and the sweep runs at once` (under 2 s, stray deleted) | PASS |
+| The sweep runs after at most 10 seconds | `with the default wait, a device id that never comes holds the sweep for exactly 10 seconds: not at 9.999 s, done at 10 s` (`runStartUpTasks` with no override of the wait, in fake time); `deviceIdWait` is 10 s | PASS |
+| An id that comes sooner is waited for, no longer | `a device id that comes after 3 seconds is waited for, and the sweep runs then, not at 10 seconds` (not at 2.999 s, done at 3 s) | PASS |
+| A late failure is harmless | `a device id that fails after the wait has passed raises no uncaught error, and the sweep ran at 10 seconds` (fails at 12 s; one sweep; no exception) | PASS |
+| A normal start isn't slowed | `a normal start isn't slowed: the id is made and the sweep done well within a second, with the default wait` (real provider and the fake store: one write, stray deleted, under 1 s). `AppStartUp` still runs the tasks unawaited after the first frame, so the first frame never waits (the developer's widget test). | PASS |
+
+The tests do fail without each half of the fix:
+
+- Without the `retry` line, the container test and the read-error test
+  fail; the read-error run takes 10 s, the timeout's length.
+- Without `.timeout`, the 10-second test and the late-failure test fail.
+
+The developer's two D03-2 tests, and QA's round-1 test (now un-skipped),
+pass.
+
+### S03-23's criteria on the merged tree (`83b1925`)
+
+After round 1, the S03-21 merge changed these S03-23 files: the
+repositories and `providers.dart`. `file_store.dart` and `start_up.dart`
+changed only in the fix. `git diff 38b34a2 83b1925` shows no change to
+`plan_import_service.dart`, `mappers.dart`, `document_files.dart`,
+`file_sweep.dart` or `stored_files.dart`.
+
+The S03-23 test files pass together: 185 tests in 11 files (the
+developer's `file_store_test`, `stored_files_test`, `file_sweep_test`,
+`stored_paths_test`, `stored_paths_widget_test`, `start_up_test` and
+`plan_edit_test`; QA's round-1 `stored_files_qa_test` and
+`device_identity_qa_test`; and this round's two files). The full suite
+passes too.
+
+| AC | Evidence on the merged tree | Result |
+| --- | --- | --- |
+| 1 | Round 1's evidence still holds: the developer's `S03-23 AC1` tests, including `no method of FileStore takes a path`, and QA's `FileKey` refusals all pass. `FileStore`'s interface is unchanged by the fix; only `sweep`'s body and doc comment changed. | PASS |
+| 2 | Round 1's tests pass: the 18-row fixture, and the v0.1.0/v0.2.0 comparison over 51 chosen and 3,000 random names. QA's stricter `local_path` scan passes. Its allow-list was extended at the S03-21 merge with two lines. QA checked both: `document_repository.dart:36` (`localPath: Value(localPath)`, the write through `RowWriter`) and `table_registry.dart:260` (`'local_path': ColumnRole.derived`, naming the column). Neither is a read. A grep of `lib/` finds no other mention outside comments and generated code. | PASS |
+| 3 | Round 1's tests pass, D03-1 is fixed (above), and the sweep no longer waits on a retried device id (D03-2). **Release through the write path:** `PlanDocumentRepository.release` now soft-deletes through `writer.softDelete`, which writes `deleted_at` (and the stamp) only when the row isn't deleted. QA's `release() (now through RowWriter) stamps the row deleted and returns it as it was; the sweep then deletes its copy, even a new one, and keeps the linked plan file and the deleted receipt` checks four things: still linked → null; unlinked → the row as it was (`deletedAt` null), stored with `deletedAt` = `updatedAt` and `updatedBy` set; a second release → null; the sweep deletes only the released copy, which is brand new. `a plan file unlinked from an edit draft but still linked by the active version is not released, and the sweep keeps it`. Round 1's `a plan file released by an edit whose after-commit delete failed is deleted at the next start` goes through `PlanImportService.saveEdit` → `PlanRepository` → `release`, and passes. So release-and-sweep behaves as round 1 found. | PASS |
+| 4 | Round 1's tests pass, including the developer's sentinel files for `../shared_prefs/x.xml`, `wildlife_plan_tracker.sqlite` and an absolute path, and QA's extension tricks. The fix touches only `sweep`, not `open`, `delete` or `release`'s paths. | PASS |
+
+### Diff review (`b470874`)
+
+- No secrets, and nothing that needs the network.
+- No dead code. `deviceIdTimeout` is used by the developer's test, and
+  `deviceIdWait` is its default.
+- The doc comments on `FileStore.sweep`, `deviceIdProvider` and
+  `runStartUpTasks` match the behaviour.
+- **One point for the owner's device run.** If `resolveSymbolicLinks()`
+  on the app folder ever failed on a phone, the sweep would silently do
+  nothing. That is safe, but strays would pile up. QA expects it to work,
+  since the app already opens files through `/data/user/0`. Step 3 of
+  "Owner's device checklist for S03-23" (`stray.pdf` gone after the
+  upgrade) confirms that the sweep really runs on Android.
+
+### Observations (round 2b)
+
+9. **S03-23 and S03-26: a race remains between the check and the
+   delete.**
+   - **What remains.** The second guard (resolve, compare, then
+     `delete()`) narrows the window but can't close it. Dart has no
+     `unlinkat` on a directory handle, so a path is looked up again at
+     the delete.
+   - **QA's probe.** A second isolate swapped `photos/` between a real
+     folder and a link to the app folder as fast as it could, while the
+     sweep ran over a stray named `photos/wildlife_plan_tracker.sqlite`.
+     In 20 seconds, 18 of 2,964 sweeps deleted the database.
+   - **Why it isn't a defect.** It needs another writer, inside the
+     app's private folder, changing a folder into a link at the moment
+     of the sweep. Nothing in the app makes links. Anything with that
+     access could delete the database directly. The realistic case
+     (D03-1: a link already in place, for example from an unpacked zip)
+     is fixed.
+   - **What S03-26 (restore) must do.** It must refuse link entries
+     (and absolute or `..` paths) when it unpacks a zip. It must not
+     unpack into the store while the start-up sweep runs. S03-26's
+     acceptance criteria should say so.
+
+### Sprint 3 status after round 2b
+
+| Story | Status | Open defects |
+| --- | --- | --- |
+| S03-22 | Done (round 1) | none (D03-2 fixed) |
+| S03-23 | Done | none (D03-1 and D03-2 fixed) |
