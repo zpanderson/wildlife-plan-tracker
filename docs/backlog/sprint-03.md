@@ -400,7 +400,7 @@ attach there.
 
 ### S03-22 Device identity, and Android backup limited to the database
 
-Status: Ready for QA
+Status: Done
 Traces: F2, D4 (actor id and device id kept apart), O4 (Android backup keeps only the database file); prepares SYN-3 (one stream per device) and SYN-10 (restore); NFR-4
 
 Plumbing story. `created_by` and `updated_by` hold the actor id, today's
@@ -527,9 +527,29 @@ same change stream.
   (`app_flutter/`), next to the database. Any folder works, since only the
   database is included.
 
+**QA (2026-11-30, round 1)**
+
+- **Done** at commit `38b34a2`. AC1 to AC3 pass; AC4 is `Needs device`
+  (a backup transport, a reinstall or a second phone), with the owner's
+  checklist in `docs/qa/sprint-03-report.md`. CI run 46478853438 built the
+  debug APK with both rule files.
+- QA read `drift_flutter` 0.3.1 and `path_provider_android` 2.3.1 in the
+  pub cache: the database is `<data>/app_flutter/wildlife_plan_tracker.sqlite`
+  (`getDir('flutter')`), so `root` + `app_flutter/…` is right, and there is
+  no WAL. QA's 15 tests on a real database file cover two starts in a row,
+  a restore onto a second phone (with and without its own `device_id`), a
+  reinstall, seven non-UUID `deviceId` values, and the actor id row, which
+  is never rewritten.
+- **D03-2 (minor, non-blocking):** a `FileSystemException` in the device id
+  step is retried by Riverpod 3 for minutes, and the start-up sweep waits
+  on it. Suggested fix: `retry: (_, _) => null` on `deviceIdProvider`.
+- The device checklist must use the debug id
+  `com.wildlifeplantracker.app.debug` for `run-as` and `bmgr`
+  (observation 7).
+
 ### S03-23 One file store with checked paths
 
-Status: Ready for QA
+Status: Failed QA (D03-1, D03-2)
 Traces: F7, F3, D12 (a file's path is built from checked ids, never read from a row); PLN-3, NFR-4; prepares SYN-7 and SYN-10
 
 Plumbing story, before S03-7 and S03-15. Today `LocalDocumentStore` joins the
@@ -693,6 +713,27 @@ another phone, that value is untrusted input.
      reword S02-5 AC11 to say so.
   3. The sweep runs only at start-up. If the app isn't restarted, a file
      whose after-commit delete failed stays until the next start.
+
+**QA (2026-11-30, round 1)**
+
+- **Failed QA** at commit `38b34a2`: AC1, AC2 and AC4 pass; AC3 fails on
+  D03-1.
+- **D03-1 (major):** when `documents/` or `photos/` is itself a link, the
+  sweep lists the folder through it (`followLinks: false` applies only
+  inside); with `photos` linked to the app folder it deleted the database
+  and `device_id`. Skip a top folder that isn't a real directory, and check
+  each file stays inside it. The test `QA S03-23 AC3 D03-1: …` is skipped
+  with the ID.
+- **D03-2 (minor):** see S03-22; the sweep waits on a retried device id.
+- AC2 holds for every row v0.1.0 and v0.2.0 could write: QA copied both
+  versions' naming code from the tags and compared it with
+  `Document.fileKey` over 51 chosen and 3,000 random names (case, no
+  extension, two dots, HEIC/HEIF, TIFF/TIF, folders, long names). A
+  database as those versions left it, every file a year old, loses only the
+  released plan file and an old stray.
+- The two decisions for the analyst are judged in the report: reword S02-5
+  AC11 with a dated note (`release` returns the row; D12 wins), and accept
+  the "Notes" row's new message (no release could write that row).
 
 ### S03-24 Shared state and adapters move to `core/`, and one "today"
 
