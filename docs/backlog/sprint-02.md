@@ -1397,6 +1397,13 @@ tpwd.texas.gov answered 200 again, so the review and the data are done.
   (AC7 with the real catalogs). Details are in `docs/qa/sprint-02-report.md`
   ("Round 6b").
 
+**QA (2026-11-30, round 7): D02-30 Fixed**
+
+- The review now cites fire ant control's "during spring-fall" as EP/XT
+  p. 121 (Appendix J), and says the "at least 100 observations" option is
+  in six guidelines (all but HPRP). QA's D02-30 test is no longer skipped
+  and passes. S02-3 stays Done.
+
 ---
 
 ### S02-4 "Learn more" links in the catalog picker and practice editor
@@ -4013,7 +4020,7 @@ Plan editing (a must for this sprint, owner 2026-11-29).
 
 ### S02-12 Saving plan edits in place or as a new version (data and rules)
 
-Status: Ready for QA (reworked after the foundations review, 2026-11-30)
+Status: Done
 Traces: PLN-7, PLN-8, PLN-9, PLN-3 (each version keeps its own attachments), "Mid-year changes" rule (effective dates), NFR-4; F4, D7, O7 (derived values aren't a user's edit)
 
 Plumbing story for S02-13. The rules are pure Dart; the repository work happens
@@ -4431,6 +4438,34 @@ failed first.
   test/core/data/entry_history_test.dart
   test/core/data/entry_history_qa_test.dart`.
 
+**QA (2026-11-30, round 7)**
+
+- **Done** at commit `3833d1a` (the rework in `3e30296`). AC1 to AC17
+  pass. This was S02-12's first QA; every criterion was checked, not only
+  the changed ones.
+- **AC7 (`planTimeline`, D7):** the same result for all 120 orderings of
+  five versions; ties on `effective_from` go by `created_at`, then id, and
+  the first of a tie is never in effect. Two versions marked `active` and a
+  stale number (as after a merge) are put right by the next save, without
+  stamping the earlier version.
+- **AC8 (`reassignEntryVersions`, O7):** the entry on the effective date and
+  later ones move; the day before, a deleted entry, another property's and
+  one before any plan are byte-for-byte unchanged. Moved rows differ only
+  in `plan_version_id`: no stamp and no `changes` row. A second run changes
+  nothing.
+- **In-place saves:** moving version 1's start year back takes in an earlier
+  entry, unstamped. Moving it forward again needs a new version, because
+  the entry now counts as work, so no entry leaves its version.
+- **AC4 (Q92):** checked on Dec 30, Dec 31 and Jan 1 with v2 from Jan 1 and
+  from Dec 31, for a year before any plan, and at 2027-01-01 00:30 UTC,
+  where "today" is the local date (v1 in UTC, v2 in Central time).
+- **The weakened assertions** in `plan_edit_test.dart`,
+  `entry_history_test.dart` and `entry_history_qa_test.dart` each follow
+  AC8 or AC17; nothing else was lost (details in the report).
+- QA tests: `app/test/core/domain/plan_edit_rules_qa_test.dart` (4) and
+  `app/test/core/data/plan_edit_qa_test.dart` (11). Observation 64. Details
+  in `docs/qa/sprint-02-report.md` ("Round 7").
+
 ---
 
 Three small stories from the foundations review (2026-11-30), built after
@@ -4439,7 +4474,7 @@ earlier S02-20 to S02-22, which are now Sprint 3's S03-2 to S03-4.
 
 ### S02-20 Signed release APK for release tags
 
-Status: Ready for QA
+Status: Done (D02-40 open, minor, non-blocking; AC2 and AC6 need the v0.2.0 tag, AC7 and AC9's icons a device)
 Traces: NFR-9 (GitHub Actions builds a signed APK; see Q93), F6, O1 (the application id stays `com.wildlifeplantracker.app`), O2 (a private release key from v0.2.0); CLAUDE.md's definition of done (no secrets or keys in the repository)
 
 As the owner, I want the app I install to be signed with a key only I hold,
@@ -4648,9 +4683,34 @@ debug key. Nothing secret goes in the repository.
   (device; R8 in release mode is untested), AC8 (main session), and AC9's
   two icons on one phone.
 
+**QA (2026-11-30, round 7)**
+
+- **Done** at commit `3833d1a`. AC1, AC3, AC4, AC5 and AC9's ids and labels
+  pass. AC2 and AC6 need the v0.2.0 tag run, AC7 and AC9's two icons need
+  the owner's phone, and AC8 is the main session's at release: all on the
+  owner's checklist in the report.
+- **CI run 46423368426** (`sprint-02`, head `3833d1a`): the build job
+  passed; "Test" skipped S02-21's two tests (1472 passed, 2 skipped); "Test
+  in Central time" passed them (1474 passed); the badging step printed
+  `package: name='com.wildlifeplantracker.app.debug' …` and
+  `application-label:'WPT debug'`; `release-build` and `release` were
+  skipped. No step of the build job reads a secret.
+- **Security:** no secret, keystore, password, alias or fingerprint in the
+  repository; `contents: write` only in `release`; every action in the tag
+  jobs pinned to a commit that matches its tag on GitHub (`git ls-remote`);
+  `persist-credentials: false`; the keystore under `$RUNNER_TEMP`, deleted
+  with `if: always()`; secrets only through `env:`, never echoed.
+- **D02-40 (minor, non-blocking):** `docs/release-signing.md` doesn't say
+  how to run `keytool` when it isn't on the PATH (Windows PowerShell, and
+  macOS's `jbr/Contents/Home/bin`). The rest of the guide is correct and
+  complete.
+- QA test: `app/test/release_signing_qa_test.dart` (10, reading the
+  workflow, Gradle file, manifest, keystores folder and guide).
+  Observations 66 and 67.
+
 ### S02-21 Run the tests in Central time as well as UTC
 
-Status: Ready for QA
+Status: Done
 Traces: F11, D2 (the year boundary is the phone's local date), LOG-8 (the "Late" flag at the year end), LOG-7, NFR-9 (CI runs the unit tests)
 
 Plumbing story. In Texas, 6 pm on Dec 31 is already Jan 1 in UTC, and CI only
@@ -4716,9 +4776,20 @@ date where it means the local one would pass CI and fail on the phone.
   from `app/` (2 pass) and without `TZ` (2 skipped). On CI, the "Test in
   Central time" log shows both passing, and "Test" shows them skipped.
 
+**QA (2026-11-30, round 7)**
+
+- **Done** at commit `3833d1a`. AC1 to AC4 pass.
+- CI run 46423368426: "Test in Central time" follows "Test" with `TZ:
+  America/Chicago`; "Test" shows AC2's and AC3's tests skipped (1472
+  passed, 2 skipped) and "Test in Central time" shows them passing (1474
+  passed). Neither step can be skipped on failure.
+- QA's runs, with its 25 new tests: see the report. One new QA test
+  (`QA S02-12 AC4: "today" is the local date …`) checks a different,
+  zone-correct answer in each run.
+
 ### S02-22 Data file format and revision, and the warm-season food plot window
 
-Status: Ready for QA
+Status: Done
 Traces: F12, D13 (data files carry `format` and `version`), CAD-4 (prepares the directory refresh; nothing is downloaded yet), SCH-2 (default windows), the owner's answer to Q34 (2026-11-30); Domain background (the catalog is checked against TPWD)
 
 Data story. Build it after S02-3 is Done, because S02-3 last changed
@@ -4866,6 +4937,21 @@ S02-3 AC3's rule for that one practice, and S02-19 AC1's `version` 1.
   should raise it there (or add a flag).
 - New tests: `test/core/catalog/data_file_format_test.dart` (AC1 to AC5, 18
   tests) and the AC8 widget test.
+
+**QA (2026-11-30, round 7)**
+
+- **Done** at commit `3833d1a`. AC1 to AC8 pass.
+- All four files start with `"format": 1`; each parser refuses a missing
+  format and "1", 1.0, 0, 2, -1, null and true, naming the file, the field
+  and the value, before reading anything else.
+- QA compared `practices.json` with `git show ea3d5fa:…` field by field:
+  only `format` (added), `version` (2 → 3), one added `source` sentence and
+  `food_plots_warm_season`'s window (Mar–May → Apr–May) differ; burning,
+  camera survey and spotlight counts keep Dec–Mar, Aug–Sep and Aug–Oct.
+  The test fixture `practices_v2.json` is byte-identical to `ea3d5fa`'s
+  file. The three other files gain only the `format` line.
+- The review's counts (12 Matches, 5 Changed, 32 No TPWD default) match its
+  49 rows. Observation 65 (a long doc comment line).
 
 ---
 
