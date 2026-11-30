@@ -8,6 +8,15 @@ S03-14 to S03-18, and the tables they need are folded into S03-7's schema.
 Updated again after the owner's decisions on LOG-14, PHO-10 and RPT-11, which
 add S03-19 and S03-20.
 
+Updated on 2026-11-30 from the architect's foundations review
+(`docs/design/foundations-review.md`) and the decisions the owner accepted on
+it (`docs/design/decisions.md`: D1 to D14, O1 to O7). It adds a foundation
+batch, S03-21 to S03-26, built **first**, before the schema story S03-7, and
+the Drive sharing spike, S03-27 (O6). It changes S03-7's schema (F1, F3, F7,
+F8), the photo and document stories that use it (S03-15, S03-18), and the
+reminder stories for chores shared per person (O5). With 27 stories the
+sprint is large; Q98 proposes a split for the owner.
+
 Status values: `Todo` → `In progress` → `Ready for QA` → `Done` or `Failed QA`.
 Name tests after the story and criterion, e.g. `S03-4 AC2: ...`.
 
@@ -35,7 +44,19 @@ so. Update the affected tests in the same story. The changed criteria are:
   from Sprint 2, so those stories state the additions;
 - S03-10 AC1 and AC6: the feature sheet gets a "Photos" section, and the
   delete dialog a line for the feature's photos (S03-17);
-- S02-7's validation table gets the rows in section 1 below (NFR-14).
+- S02-7's validation table gets the rows in section 1 below (NFR-14);
+- S02-5's repositories and S02-12's write methods: every write to a shared
+  table goes through one write path, and the `…Fields` classes validate below
+  the forms (S03-21). Their tests pass with their assertions unchanged;
+- S02-10 and S02-11: plan files are stored through one `FileStore`, and
+  `documents.local_path` is no longer read (S03-23);
+- S01-7's Properties tab gets an AppBar overflow menu with "Backup and
+  restore" (S03-26); S03-20 adds "About" to the same menu;
+- S01-1's app start: the database is opened before the first screen, with an
+  error screen when it can't be (S03-7 AC15);
+- S03-4 AC1's footer, since chores are shared per person and only the settings
+  are per phone (O5). The other reminder criteria are unchanged; the notes of
+  S03-3 to S03-5 say how O5 applies.
 
 ## 1. Sprint goal
 
@@ -49,6 +70,16 @@ records where it was logged, and shows "Logged on site" when that was inside
 the property boundary. An About screen says what the app can't promise.
 Everything works offline on one phone; only map imagery that isn't cached
 needs a connection (NFR-2).
+
+First, the foundations are made ready for sync while that is still cheap
+(foundations review, sections 4 and 9): one write path and a table registry
+(S03-21), a device id kept apart from the person (S03-22), one file store with
+checked paths (S03-23), shared state moved out of the feature folders (S03-24),
+done marks that keep one row (S03-25), and a backup the owner can export and
+restore (S03-26, O3). They change no screen except the new Backup and restore
+screen. Alongside, the owner and the developer run the Drive sharing spike
+(S03-27, O6), a throwaway prototype outside the app whose results go to the
+architect's sync design pass.
 
 The first five stories moved from Sprint 2 (Q46, answered by the owner on
 2026-11-29). They are copied verbatim, with their ids renumbered:
@@ -72,6 +103,8 @@ with fakes. Everything works offline except loading
 imagery that isn't cached (NFR-2).
 
 The photo stories (S03-14 to S03-18) follow the map stories, in build order.
+(Since 2026-11-30 they come after S03-19 and S03-20; see "Build order" at the
+start of section 2.)
 The owner decided on 2026-11-29 that photos on log entries come in this sprint,
 together with the map, so photos on map features (MAP-4) move in from the
 out-of-scope list too. The rules come first, in pure Dart (S03-14). Then come
@@ -192,6 +225,502 @@ under the field as the user types, as in S02-7.
 | Receipts and documents | Type, size, count | S02-10 AC1's types; at most 50 MB each; at most 10 on an entry and 100 on a property (Q61) | S03-18 AC4 and AC10 |
 
 ## 2. Stories
+
+### Build order
+
+Changed on 2026-11-30. The ids keep their numbers; build in this order:
+
+1. The foundation batch, S03-21 to S03-26, in that order. It comes first
+   because S03-7's schema and every later repository build on it (foundations
+   review, section 9).
+2. Reminders and the annual report: S03-1 to S03-5.
+3. The map: S03-6, S03-7 (schema v3), then S03-8 to S03-13.
+4. S03-19 and S03-20. They need only the map (S03-19) or nothing (S03-20), and
+   S03-14 AC11 uses S03-19's logged position, so they come before the photos.
+   S03-19 AC8 (photos without GPS showing the logged position) needs photos on
+   entries, so it is built and checked with S03-16, and S03-19 can be Done
+   without it.
+5. Photos, receipts and documents: S03-14 to S03-18, last, so that they can
+   move to Sprint 4 as one block if the owner agrees to Q98's split.
+
+S03-27, the Drive sharing spike, runs alongside once the owner's setup (Q96) is
+done and S02-20's release key exists. It changes nothing in `app/`, so it
+neither waits for nor blocks the other stories.
+
+From S03-21 on, every repository that a later story adds or changes writes to
+shared tables through S03-21's `RowWriter`, with a registry entry for each new
+table and column. Every stored file goes through S03-23's `FileStore`, and
+app-wide providers and platform adapters go in `core/app/` and
+`core/platform/` (S03-24). The stories below don't repeat this.
+
+The foundation batch (S03-21 to S03-26), from the foundations review (F1 to
+F13), added on 2026-11-30.
+
+### S03-21 One write path for shared tables, and the table registry
+
+Status: Todo
+Traces: F1, F5, F9; D5 (one write path and a registry), D6 (names are a wire format), D7 (derived values), D8, D11 (validations below the forms), D14 (every row names its property); LOG-9, USR-6, NFR-14, NFR-15; prepares SYN-3 and SYN-4
+
+Plumbing story, with no change a user can see. Today seven repositories write
+to shared tables with about 35 hand-built statements, and only log entry edits
+are recorded (F1). After this story every write passes one place, which
+stamps, compares, validates and reports it. Sync, roles and history then
+attach there.
+
+**Acceptance criteria**
+
+1. Given `core/data/write/`, then a `TableRegistry` lists every table as shared
+   or local, with how to find a row's property (its own `property_id`, or one
+   parent's), each column as shared, local, derived or set once, whether the
+   table has history on, and the column groups in F5. A test fails when a table
+   or column in the Drift schema is missing from it. [unit]
+2. Given a repository write to a shared table, then it goes through
+   `RowWriter.insert`, `update` or `softDelete`, which stamps the common columns
+   with `stampTime`, writes nothing when no shared column differs, and passes
+   the change (table, row id, property id, fields before and after, stamp) to a
+   `ChangeSink` in the same transaction. A test scans `lib/` and fails on any
+   other `insert`, `update` or `write` to a shared table. [unit]
+3. Given the default sink, then `changes` rows are written exactly as S02-5 AC5
+   to AC8 describe, for tables whose registry entry has history on (log
+   entries), and never for derived columns. All existing tests pass with their
+   assertions unchanged. [unit]
+4. Given each `…Fields` class, then `validate()` runs the blocking rules of
+   S02-7's table for those fields (the rows marked "Blocks") and throws an
+   `ArgumentError` naming the first failure, and the repository's `add` and
+   `update` call it before writing. A future date or a negative amount passed
+   straight to `LogEntryRepository.add` is refused. Advice is never checked
+   here (D11). [unit]
+5. Given a write with a column set to its current value, then `updated_at` does
+   not change. (This extends S02-5 AC7 to every table.) [unit]
+6. Given a write of derived columns only, `RowWriter.setDerived`, as S02-12's
+   `reassignEntryVersions` and `planTimeline` do, then `updated_at` and
+   `updated_by` are unchanged and the sink gets nothing (D7, O7). Given an
+   update that would change a set-once column (`id`, `created_at`,
+   `created_by`, `property_id`), then it throws a `StateError` and writes
+   nothing. [unit]
+7. Given a committed list of the shared tables' names, their columns' names and
+   the stored enum values (activities, statuses, frequency kinds, report
+   requirement and the rest), then a test fails when one of them is missing
+   from the schema or the enums, so a rename can't pass unnoticed (D6). New
+   names are added to the list. [unit]
+
+**Notes for the developer**
+
+- Files: `core/data/write/table_registry.dart`, `row_writer.dart` and
+  `change_sink.dart`, and every repository under `core/data/repositories/`.
+  `ChangeRecorder` becomes the default sink.
+- Registry content from today's schema:
+  - local: `local_settings`. `changes` is written only by the default sink and
+    stays append-only (S02-5 AC10);
+  - derived: `log_entries.plan_version_id`; `plan_versions.version_number`,
+    `status` and `effective_to`; `documents.local_path` (F3, S03-23); the
+    property's appraisal district columns (F12; designed with CAD-4, nothing
+    to build now);
+  - set once: `id`, `created_at` and `created_by` everywhere, and
+    `property_id` wherever a table has it. S03-7 adds its own (`origin` and
+    the logged position);
+  - column groups (F5): `log_entries` start and end date; `properties` report
+    due month and day, county with FIPS and the four district columns,
+    ecoregion name and key, total and wildlife acres; `plan_versions` preparer
+    and `prepared_by_owner`, start and end year; `planned_practices` frequency
+    kind and count, window start and end month, target amount and unit;
+    `reminders` rule kind, weekdays and day of month;
+  - history on: `log_entries` only (Q28, Q71).
+- Migration steps in `database.dart` are exempt from AC2's scan: they use the
+  versioned schema objects and raw SQL (D9).
+- Applying changes from another phone will skip `validate()` and rely on the
+  CHECKs and column groups (D11). Nothing to build for that now.
+- The sink is an interface so the sync pass can add its own. No wire format is
+  decided here.
+- The story touches every repository. It may be built and checked in two
+  batches, as S02-19 was: AC1 to AC3 and AC5 to AC7 (the path and the
+  registry), then AC4 (`validate()`). The id stays S03-21.
+
+### S03-22 Device identity, and Android backup limited to the database
+
+Status: Todo
+Traces: F2, D4 (actor id and device id kept apart), O4 (Android backup keeps only the database file); prepares SYN-3 (one stream per device) and SYN-10 (restore); NFR-4
+
+Plumbing story. `created_by` and `updated_by` hold the actor id, today's
+`local:<uuid>` (`currentUserId`, Q8), which never changes (D4). The phone gets
+its own device id, which isn't backed up and is renewed whenever the database
+arrives from another phone or an older backup, so two phones never write the
+same change stream.
+
+**Acceptance criteria**
+
+1. Given a first start, then a device id (UUID v4) is created, stored in a file
+   in the app's folder (through a `DeviceIdStore` interface) and in
+   `local_settings` as `deviceId`. [unit, with a fake store]
+2. Given a start where the file is missing or differs from `local_settings`
+   (a restored database), then a new device id is created and stored in both,
+   and `currentUserId` is unchanged. Given both match, then the id is kept.
+   [unit]
+3. Given the Android manifest, then its backup rules (`fullBackupContent` for
+   Android 11 and earlier, `dataExtractionRules` for 12 and later, cloud backup
+   and phone-to-phone transfer alike) include only the database file. The
+   device id file, `documents/`, the photo folders and S03-7's pre-upgrade copy
+   are left out. A unit test reads both XML files and checks that they include
+   only the database file. [unit]
+4. Given a phone with Google backup on: restore onto a second phone or after a
+   reinstall, and check that the entries are there, the device id is new, and
+   attached files show as missing in the way the app already handles
+   (`DocumentOpenResult.fileNotFound`). [manual, device checklist]
+
+**Notes for the developer**
+
+- Files: `core/platform/device_id_store.dart` (or under `core/data/` until
+  S03-24 moves the adapters), the start-up code that reads it,
+  `app/android/app/src/main/res/xml/backup_rules.xml` and
+  `data_extraction_rules.xml`, and the manifest's two attributes.
+- Expose the id through a `deviceIdProvider`, read once at start. S03-7 writes
+  it into `changes.device_id`, and S03-26 renews it after a restore.
+- Keep the setting's name `currentUserId`: it is the actor id (D4), and
+  renaming a key gains nothing.
+- The database is in the folder `getApplicationDocumentsDirectory()` gives
+  (drift_flutter's default), `app_flutter/` under the app's data folder on
+  Android, so the rule's domain is `root`. Check the real path on the phone.
+  If the database uses a journal or WAL file, include it with the database so a
+  restored copy is consistent, and say so in the handoff.
+- QA can force a backup and restore with `adb shell bmgr backupnow
+  com.wildlifeplantracker.app` and `adb shell bmgr restore …`, with a backup
+  transport set up on the phone. Record what was done.
+- Android's backup is the owner's choice for now (O4). Revisit it once the
+  app's own backup (S03-26) and sync exist.
+
+### S03-23 One file store with checked paths
+
+Status: Todo
+Traces: F7, F3, D12 (a file's path is built from checked ids, never read from a row); PLN-3, NFR-4; prepares SYN-7 and SYN-10
+
+Plumbing story, before S03-7 and S03-15. Today `LocalDocumentStore` joins the
+app folder with whatever `local_path` it is given, so a value such as
+`../shared_prefs/x.xml` or `wildlife_plan_tracker.sqlite` would reach outside
+`documents/` or the database itself (F7). Once rows arrive from a backup or
+another phone, that value is untrusted input.
+
+**Acceptance criteria**
+
+1. Given `FileStore`, then `save`, `open`, `exists` and `delete` take a kind
+   (plan file, document, photo original, photo display copy), a property id, a
+   row id and an extension. Ids that aren't UUIDs, and extensions outside the
+   kind's list, throw an `ArgumentError`. No method takes a path. [unit]
+2. Given S02-10's and S02-11's stories, then they pass unchanged on
+   `FileStore`, and `documents.local_path` is still written but never read.
+   For every plan file saved before this story, the path `FileStore` builds
+   equals the row's stored `local_path`, so no file moves. [unit, widget]
+3. Given a start-up sweep, then a file under the store's folders that no row
+   names (deleted or not), older than a day, is deleted, and nothing else is.
+   A plan file whose `documents` row is deleted and linked by no version is
+   deleted too (catching a copy that S02-5's after-commit delete missed).
+   (Changed from the review's "no live row", because deleted photos, receipts
+   and documents keep their files for 30 days (Q63); S03-15 and S03-18 add
+   that rule to this sweep.) [unit]
+4. Given a `documents` row whose `local_path` is `../shared_prefs/x.xml`,
+   `wildlife_plan_tracker.sqlite` or an absolute path, then opening, deleting
+   or releasing that document touches nothing outside its own `documents/`
+   path. [unit]
+
+**Notes for the developer**
+
+- Files: `core/data/file_store.dart` (or `core/platform/` after S03-24),
+  replacing `DocumentStore` and `LocalDocumentStore`, and their callers
+  (`PlanImportService`, the wizard's file steps and the document opener).
+- Paths: plan files and documents keep `documents/<propertyId>/<rowId>.<ext>`
+  (S01-8). Photos will use `photos/<propertyId>/<rowId>.<ext>` and
+  `photos/<propertyId>/display/<rowId>.jpg` (S03-15).
+- The extension has to come from the row (its MIME type or file name), the
+  same way S01-8 and S02-10 chose it at save. Check how they did it, and make
+  AC2's comparison a test over a fixture of existing rows.
+- The sweep runs after the first frame and never delays start-up (NFR-3).
+- Later readers of file contents (reports, text extraction, KML and zip
+  import, S03-26's restore) treat every file as untrusted: a size limit, and a
+  failure caught per file (F7).
+
+### S03-24 Shared state and adapters move to `core/`, and one "today"
+
+Status: Todo
+Traces: F10, F11, D2 ("today" is the phone's local date, from one provider), D10 (a feature imports `core/` and itself); LOG-8, LOG-7, SCH-5 (notifications open the right property)
+
+Plumbing story: one mechanical change, so the map, photos, schedule, census,
+reports and settings don't import two unrelated feature folders each. Nothing
+a user sees changes, except that "today" now moves on at midnight and on
+resume (AC2) and outside routes name their property (AC4).
+
+**Acceptance criteria**
+
+1. Given the moves listed in F10, then every test passes unchanged, and a new
+   test fails if a file under `features/<a>/` imports `features/<b>/`.
+   [unit]
+2. Given `todayProvider`, then it gives the phone's local date, and updates
+   when the app resumes and at local midnight; the dashboard, the plan
+   providers and the selected year follow it. [unit, with a fake clock]
+3. Given the domain import test, then it also fails on `package:drift`, an
+   import from outside `core/domain/`, `toLocal()` and `DateTime.now()`.
+   `entry_list.dart` takes the local creation time as a parameter. [unit]
+4. Given a route that can be opened from outside the app (today a notification;
+   later a shared link), then it names its property, and opening it makes that
+   property current first. `/log/new?propertyId=B&practiceKey=K` opened while
+   A is current makes B current and opens B's log form for K. Without
+   `propertyId`, the route keeps today's behaviour (the current property). An
+   unknown or deleted property id opens Home for the current property and no
+   form. [widget]
+
+**Notes for the developer**
+
+- Moves (F10): `core/app/` for the current property, `todayProvider`, the
+  selected year, and the plan and dashboard providers (from
+  `features/plan/year_providers.dart` and
+  `features/properties/current_property.dart`); `core/widgets/` for widgets
+  several features use (`notice_banner.dart`, `advice_view.dart` and the
+  like); `core/platform/` for the adapters now in `core/data/`
+  (`link_opener.dart`, `plan_file_picker.dart`, `document_opener.dart`,
+  `network_check.dart`). Sprint 3's location, camera, gallery and notification
+  services go there too.
+- When the selected year is the current year and the date passes New Year, it
+  follows to the new year. A past year the user picked stays picked.
+- S03-5 AC8 relies on AC4 for its log form route.
+- Do it as one commit with only moves and import fixes, then the provider, so
+  the review is easy.
+
+### S03-25 Done marks keep one row
+
+Status: Todo
+Traces: F13, D1 (a row fully named by other ids gets a UUID v5 made from them); Q5 and Q25 (marks count as work logged); prepares SYN-4
+
+Plumbing story. A done mark is "this practice, this property, this year", so
+two phones marking the same practice should make the same row.
+
+**Acceptance criteria**
+
+1. Given a done mark, then its id is the UUID v5 of the property id, practice
+   key and year. Marking, undoing and marking again leaves one row with
+   `deleted_at` null. [unit]
+2. Given marks made before this story, with random ids, then they still count,
+   undoing them works as before, and marking again after an undo uses the new
+   id. No migration is needed. [unit]
+
+**Notes for the developer**
+
+- Put the namespace and the helper in `core/domain/ids.dart`: one fixed app
+  namespace UUID, written once and never changed, and
+  `derivedId(List<String> parts)` with an unambiguous join of the parts. The
+  `uuid` package (approved) makes v5 ids. Migration steps that create rows use
+  the same helper (D9).
+- Marking again clears `deleted_at` on the same row, through S03-21's write
+  path, rather than inserting a new one.
+- `plan_documents` keeps random ids: only an Owner edits a plan (F13). New link
+  tables follow D1.
+
+### S03-26 Export a backup and restore it
+
+Status: Todo
+Traces: SYN-10 (the export and restore part, brought forward by the owner, O3), F6, F7 (the zip is untrusted input), D4 (a restore gets a new device id), D9; NFR-2, NFR-4
+
+As a landowner, I want to save everything in the app to one file and bring it
+back on another phone, so that a new phone, a reinstall or a failed upgrade
+never costs me my records.
+
+Writing a zip and opening the share sheet use `archive` and `share_plus`,
+approved by the owner on 2026-11-30 (O3), provided each is still actively
+maintained when added. The SHA-256 of each file uses `crypto` (publisher
+`dart.dev`, so it may be added without asking; record it, as CLAUDE.md's
+package policy says).
+
+**Acceptance criteria**
+
+1. Given `app/pubspec.yaml`, then `archive`, `share_plus` and `crypto` are added
+   with `flutter pub add` and pinned in `pubspec.lock`. Before adding `archive`
+   and `share_plus`, the developer checks on pub.dev that each is actively
+   maintained and supports the project's Flutter version and Android's minSdk
+   24, and records each one's version, latest release date, SDK constraint and
+   platforms in the handoff. If one fails the check, it isn't added: the
+   handoff says why, the question goes back to the owner, and the story is
+   built against its adapter's fake. Each sits behind an interface
+   (`BackupArchive`, `ShareSheet`) that tests fake. [manual]
+2. Given the Properties tab's AppBar, then an overflow menu has "Backup and
+   restore", and so does Home's overflow menu. Both open a screen "Backup and
+   restore" at `/settings/backup`, outside the shell, which also works with no
+   property. It has:
+   - a button "Export a backup", with the text "Saves everything in the app on
+     this phone, every property with its plans, entries, photos and files, in
+     one zip file, and opens the share sheet so you can keep it somewhere
+     safe, such as your computer or cloud storage.";
+   - a button "Restore from a backup", with the text "Replaces everything in
+     the app on this phone with a backup you exported before."
+   [widget]
+3. Given "Export a backup" is tapped, then a zip named
+   `wildlife-plan-tracker-backup-<yyyy-MM-dd>.zip` (local date) is written to
+   the app's cache folder and handed to the share sheet. It holds
+   `manifest.json`, a copy of the database made with `VACUUM INTO`, and every
+   file under `FileStore`'s folders. While it runs, the button shows "Preparing
+   the backup…" and is disabled. If it fails, a snackbar says "The backup
+   couldn't be made. Check that the phone has free space, then try again." and
+   the partial zip is deleted. If the data is over Q97's size limit, a snackbar
+   says "Your data is larger than 4 GB, so it can't be saved in one backup
+   yet." and nothing is written. [widget, with fakes; manual for the share
+   sheet]
+4. Given a backup, then `manifest.json` has `format` 1, `createdAt` (UTC),
+   `schemaVersion`, and for each file its path in the zip, size and SHA-256.
+   Exporting a fixture and restoring it into an empty app folder gives the
+   same rows, value for value, and the same files, byte for byte. [unit]
+5. Given "Restore from a backup" and a picked zip, then each of these is refused
+   with its message, and nothing on the phone changes:
+   - not a zip, or no manifest or database: "This file isn't a Wildlife Plan
+     Tracker backup.";
+   - an entry whose name is absolute, contains `..` or a backslash, or isn't
+     a path `FileStore` would build (S03-23); a file whose size or SHA-256
+     differs from the manifest; a database that fails `PRAGMA
+     integrity_check`: "This backup is damaged or unsafe, so it can't be
+     restored.";
+   - a database from a newer schema version: "This backup was made by a newer
+     version of the app. Update the app, then restore it.";
+   - a zip, or its unpacked contents, over the size limit (Q97): "This backup
+     is larger than 4 GB, so it can't be restored.";
+   - less free space than the unpacked contents need: "There isn't enough free
+     space on this phone to restore this backup."
+   [unit for the checks, widget for one message]
+6. Given a valid backup, then a dialog "Replace everything on this phone?"
+   says "The backup from Mar 14, 2026 at 3:42 PM replaces all properties,
+   plans, entries, photos and files now in the app. This can't be undone.
+   Export a backup first if you might need what's here now." with "Cancel" and
+   "Replace". Cancel changes nothing. Replace:
+   - copies the current database with `VACUUM INTO` to
+     `wildlife_plan_tracker.before-restore.bak`, keeping only the newest;
+   - replaces the database and the files with the backup's;
+   - opens it through the normal start-up path, which upgrades an older
+     backup (S02-5, and S03-7 once it exists);
+   - makes a new device id (S03-22), whatever the backup holds;
+   - returns to the Properties tab with the snackbar "Backup restored".
+   [unit, widget]
+7. Given the restore is stopped at any step (an error injected before each
+   file move and before the database swap), then the next start finds either
+   the data from before the restore or the restored data, complete, never a
+   mix, and a leftover staging folder is cleaned up. [unit]
+8. Given two phones (or one, with an uninstall between), in airplane mode on
+   the second: export on the first, share the zip to Files or the computer,
+   restore it on the second. The entries, plans and their files are there, a
+   plan file and a photo open, and the device id differs from the first
+   phone's. A zip with a renamed `../` entry, made by QA, is refused. [manual,
+   Needs device]
+
+**Notes for the developer**
+
+- Files: `features/settings/backup_screen.dart`, a `BackupService` in
+  `core/data/` (or `core/services/`), the adapters in `core/platform/`, and the
+  menu items in `features/properties/` and `features/home/`. S03-20 later adds
+  "About" to the same Properties menu.
+- Write and read the zip as streams (one entry at a time), so a backup with
+  photos doesn't have to fit in memory. Unpack into a staging folder beside the
+  app's data, check everything there, and only then swap, by renames, with a
+  marker file that tells the next start whether to finish or discard (AC7).
+- Close the database before the swap and reopen it through
+  `databaseProvider`, so screens restart on the new data.
+- Local state comes along in the database (`local_settings`, and S03-7's
+  `file_states`). After a restore, `deviceId` is renewed (AC6) and
+  `reminders.permissionAsked` is cleared, since they describe a phone; the
+  reminder settings and map filters are kept (Q97). S03-15's housekeeping
+  rebuilds `file_states` from the files actually present.
+- The share sheet's targets may need a connection (Drive, e-mail). Writing the
+  zip doesn't, and saving to Files works offline.
+- The zip is read as untrusted input (F7): check names before anything is
+  written, and never follow a symbolic link.
+- Delete earlier export zips from the cache folder at the next export or
+  start.
+- The story is larger than most. It may be built and checked in two batches,
+  export (AC1 to AC4) then restore (AC5 to AC8). The id stays S03-26.
+
+---
+
+The Drive sharing spike (O6), run alongside the other stories.
+
+### S03-27 Drive sharing spike: two accounts, one folder, `drive.file`
+
+Status: Todo
+Traces: Release phases (Phase 0 spike: "Drive sharing between two accounts under drive.file"), Risks ("A spouse's app can't read a shared folder under the narrow drive.file permission"), SYN-2, SYN-3, SYN-7, SYN-9, USR-4, USR-7, NFR-6; O6 (the spike runs during Sprint 3)
+
+Spike story. A throwaway prototype, kept out of the app, answers the
+requirements' biggest open risk before any sync code is written: can a
+second Google account's app read, and write into, a folder the owner shares,
+including files added later, under the narrow `drive.file` scope? Its output is
+`docs/design/drive-spike.md`, the input to the architect's sync design pass.
+
+It needs an OAuth client that the owner creates in their own Google Cloud
+project, tied to the release key's SHA-1 (S02-20), and two Google accounts and a
+phone (Q96). The client id, any token, the SHA-1 and the accounts' addresses
+never go in the repository.
+
+**Acceptance criteria**
+
+1. Given the repository, then the prototype is its own Flutter project in
+   `spikes/drive_sharing/`, with its own `pubspec.yaml`, an application id of
+   its own (`com.wildlifeplantracker.drivespike`, so it installs beside the
+   app) and a README saying how to build and run it. Nothing under `app/`
+   changes, `app/pubspec.yaml` gains no package, and the build job in CI
+   doesn't build or test the spike. [manual: the diff]
+2. Given the spike's `pubspec.yaml`, then it uses `google_sign_in` and
+   `googleapis` (approved, CLAUDE.md's "Later sprints" row), added with
+   `flutter pub add`. Their versions and release dates are recorded in
+   `drive-spike.md`. [manual]
+3. Given the repository, then it holds no OAuth client id or secret, no token,
+   no key fingerprint and no account address. If the installed
+   `google_sign_in` needs a web client id at run time, it is passed at build
+   time with `--dart-define`, from the owner's machine or a CI secret. A
+   search for `apps.googleusercontent.com` finds nothing. [manual]
+4. Given the prototype, then it asks only for
+   `https://www.googleapis.com/auth/drive.file`. It has one button per check in
+   AC5, and shows each call's result, or its full error, on screen and in a log
+   that can be copied. [manual]
+5. Given account A (the owner) and account B (a second account), on one or two
+   phones, then each of these is run and recorded as passed or failed, with
+   the exact error where it failed:
+   1. A's app creates a folder "WPT spike <date>" and a file `a1.json` in it;
+   2. A's app shares the folder with B as a writer through the Drive API; a
+      second folder is shared from Drive's web page instead;
+   3. B's app finds each shared folder, both by listing what is shared with B
+      and by the folder's id pasted in;
+   4. B's app reads `a1.json`;
+   5. A's app adds `a2.json` after sharing, and B's app reads it, with nothing
+      done in Drive's own apps;
+   6. B's app creates `b1.json` and `b2.json` in the folder (SYN-3's
+      append-only files, one writer each), and A's app lists and reads both;
+   7. B's app replaces `b1.json`'s content, and A's app reads the new content;
+   8. A's app finds B's new file without listing everything again, through the
+      Drive changes feed or by `modifiedTime`, and the time it took is noted;
+   9. A removes B's access, and B's next read fails (USR-7); the error is noted.
+   [manual, Needs device and two Google accounts]
+6. Given a check that fails under `drive.file`, then the spike notes what would
+   make it pass (for example Google's file picker opening the folder in B's
+   app, or the broader `drive` scope, which would need Google's verification
+   for the Play Store) and may try that in the prototype if it needs no new
+   package. It never changes the app's scope. [manual]
+7. Given `docs/design/drive-spike.md`, then it records: the date; the phones and
+   Android versions; the package versions; the consent screen's status
+   (Testing or In production) and what each account saw when signing in; a
+   table of AC5's checks with their results; the timings; and a conclusion,
+   with the evidence, on whether SYN-2, SYN-3, SYN-7 and SYN-9 can work under
+   `drive.file`, and what the architect's sync pass must decide. It names no
+   account and holds no id. [manual; the architect reads it]
+8. Given the spike is done, then the prototype stays out of `app/`, and it can
+   be deleted once the architect's sync pass no longer needs it. [manual]
+
+**Notes for the developer**
+
+- Building the APK: the cloud environment has no Android SDK. Add a workflow
+  that runs only when started by hand (`workflow_dispatch`), builds
+  `spikes/drive_sharing/` with `flutter build apk --release` signed with
+  S02-20's release key secrets, and uploads the APK as an artifact kept for 7
+  days. The owner may build it on their own machine instead. The OAuth client
+  is tied to the spike's application id and the release key's SHA-1 (Q96).
+- The owner runs AC5 with the two accounts and sends the copied logs. The
+  developer turns them into `drive-spike.md`, without addresses or ids.
+- Check `google_sign_in`'s current API for asking for a scope (it has changed
+  between major versions) and use `googleapis`' `DriveApi` with the access
+  token it gives.
+- Keep the code short and plain. It is evidence, not a base for the sync
+  code, which waits for the architect's design pass.
+
+---
 
 Reminders and the annual report, moved from Sprint 2 (S03-1 to S03-5).
 
@@ -533,7 +1062,11 @@ Combined
   is scheduled. S03-5 reschedules after every change, so the content stays
   current while the app is used (Q30).
 - `ChoreInfo` holds the S02-5 `reminders` row's fields. The data layer passes
-  only the current user's reminders (SCH-8).
+  only the current person's chores (SCH-8): today, the rows whose `owner_id`
+  is this install's actor id (`currentUserId`, D4); once members exist, any of
+  the member's actor ids. Chores are shared per person (O5), so the same chore
+  can be scheduled on each of that person's phones; whether a phone shows
+  them is its own setting (Q33).
 - Files: `core/domain/reminders/chore_reminders.dart`, `monthly_plan.dart` and
   `plan_reminders.dart`.
 
@@ -543,7 +1076,7 @@ Combined
 
 Status: Todo
 Moved from: S02-22 (Q46)
-Traces: SCH-4 (user chooses which reminders), SCH-5 (adjustable day and time; keep only this one), SCH-6, SCH-7 (report reminder switch), SCH-8 (set per phone)
+Traces: SCH-4 (user chooses which reminders), SCH-5 (adjustable day and time; keep only this one), SCH-6, SCH-7 (report reminder switch), SCH-8 (set per phone); O5 (chores shared per person, settings per phone)
 
 As a landowner, I want to choose which reminders I get, and when, and to set up
 reminders for chores such as filling feeders, so that the app nudges me without
@@ -561,8 +1094,10 @@ nagging.
    - "Reminder time", "8:00 AM";
    - "Annual report: 30 and 7 days before it's due", on;
    - "Chore reminders", on, and a row "Repeating chores".
-   A footer reads "Reminders are set on this phone and work without signal.
-   Everyone who uses the app sets their own." [widget]
+   A footer reads "These settings are for this phone, and reminders work
+   without signal. Everyone who uses the app sets their own." (Changed on
+   2026-11-30 for O5: chores belong to the person, not the phone, so the
+   footer speaks of the settings.) [widget]
 2. Given "Only the monthly plan notification" is turned on, then "Monthly plan
    notification" turns on, and the window, annual report and chore switches are
    disabled while keeping their saved values. Turning it off enables them again
@@ -623,6 +1158,13 @@ nagging.
   (SCH-8, Q33).
 - Settings apply to every property on the phone. Chores belong to one property
   and to the current user (`owner_id`).
+- Owner's decision O5 (2026-11-30): repeating chores are shared per person.
+  A chore is a shared row (`reminders`, through S03-21's write path), and its
+  `owner_id` is the person's actor id (D4), set when it is made and never
+  changed. Once sync exists it appears on that person's other phones, and not
+  for anyone else. Which notifications a phone shows stays per phone: the
+  `local_settings` keys above. A chore's own switch (AC9) is part of the chore,
+  so it applies on all of the person's phones (Q95).
 - Files: `features/settings/reminders_screen.dart`,
   `features/schedule/chores_screen.dart` and `chore_editor.dart`, and
   `core/domain/reminders/reminder_settings.dart` (the model and defaults; the
@@ -634,7 +1176,7 @@ nagging.
 
 Status: Todo
 Moved from: S02-23 (Q46)
-Traces: SCH-8, SCH-4, SCH-5 (tapping opens that month's agenda), SCH-6, SCH-7, NFR-2, NFR-4 (reminders come back after a restart)
+Traces: SCH-8, SCH-4, SCH-5 (tapping opens that month's agenda), SCH-6, SCH-7, NFR-2, NFR-4 (reminders come back after a restart); O5, F10 (routes name their property)
 
 Plumbing story that connects S03-2 to S03-4 to Android notifications through
 `flutter_local_notifications` and `timezone` (both in CLAUDE.md).
@@ -719,6 +1261,13 @@ Plumbing story that connects S03-2 to S03-4 to Android notifications through
   `reminder_sync.dart` (builds the S03-2 inputs from the database for every
   property, using only the current user's chores, then diffs and applies), and
   `notification_ids.dart`.
+- "The current user's chores" means the current person's (O5, D4): today the
+  rows whose `owner_id` is this install's actor id, and once members exist any
+  of the member's actor ids. A chore's notification key (`<choreId>|<date>`)
+  is the same on each of the person's phones, and each phone schedules its own
+  copy, following its own settings (Q33, Q95).
+- Notification routes name their property (S03-24 AC4), including the
+  practice chore's log form route.
 - Use `AndroidScheduleMode.inexactAllowWhileIdle`, so no exact-alarm permission
   is needed. A reminder may arrive a few minutes late (Q30). Use two channels:
   "Reminders" (window, report and chore reminders) and "Monthly plan".
@@ -882,11 +1431,27 @@ Points inside the boundary (LOG-14, added for S03-14 and S03-19)
 ### S03-7 Schema v3: map features, entry locations, the property boundary and photos
 
 Status: Todo
-Traces: MAP-2, MAP-4, MAP-5 (an entry points to a feature), MAP-6 and PLN-1 (the boundary), MAP-9 (filters remembered per property), NFR-4; PHO-1 to PHO-4, PHO-6 and PHO-10 (the `photos` table, with the queued-for-upload state and each photo's origin), LOG-2 and PHO-5 (documents on an entry: `documents.log_entry_id` becomes a foreign key), LOG-14 (where each entry was logged)
+Traces: MAP-2, MAP-4, MAP-5 (an entry points to a feature), MAP-6 and PLN-1 (the boundary), MAP-9 (filters remembered per property), NFR-4; PHO-1 to PHO-4, PHO-6 and PHO-10 (the `photos` table, with the queued-for-upload state and each photo's origin), LOG-2 and PHO-5 (documents on an entry: `documents.log_entry_id` becomes a foreign key), LOG-14 (where each entry was logged); F1, F3, F7, F8, D9, D12 (foundations review); SYN-3 and SYN-6 (prepared: a device and an order on every change)
 
 Plumbing story. One migration moves the database from version 2 to 3. It also
 carries the tables the photo stories need (S03-14 to S03-18), so the schema
 changes once this sprint. Their repositories come with those stories.
+
+**Changed on 2026-11-30 by the foundations review** (section 9; F1, F3, F7,
+F8; D9, D12), before it was built. It is built after the foundation batch
+(S03-21 to S03-26):
+
+- `changes` gains `device_id`, `seq` and `property_id` (F1, AC11);
+- `photos` keeps only what is true on every phone. Its per-phone columns
+  (`upload_state`, `gallery_copy`, `original_path`, `display_path` and
+  `display_size_bytes`) move to a new local table, `file_states` (F3, AC9,
+  AC12);
+- `documents` gets `content_hash` instead of `gallery_copy` (F3, F7, AC1,
+  AC13);
+- `log_entries`' two dates get a format CHECK (F8, AC10);
+- the database is copied before the upgrade, a database that can't be opened
+  gets one screen, and the interruption tests run for 2→3 and 1→3 (F8, AC14
+  to AC16).
 
 **Acceptance criteria**
 
@@ -897,15 +1462,22 @@ changes once this sprint. Their repositories come with those stories.
      and `logged_accuracy_m`;
    - `properties` has `boundary`;
    - a table `photos` exists with the common columns plus the columns in the
-     notes;
+     notes, and none of `upload_state`, `gallery_copy`, `original_path`,
+     `display_path` and `display_size_bytes`;
+   - a local table `file_states` exists with the columns in the notes;
+   - `changes` has `device_id`, `seq` and `property_id`;
    - `documents.log_entry_id` is a foreign key to `log_entries`, and
-     `documents` has `gallery_copy`. [unit]
+     `documents` has `content_hash` and no `gallery_copy`.
+   (Changed on 2026-11-30.) [unit]
 2. Given a version 2 database built from the committed v2 schema dump, holding
-   a property, an active plan with two plan files, entries, a reminder and
-   settings, when version 3 code opens it, then every row and value is
-   unchanged (the rebuilt `documents` table included), the new columns are
-   null, `photos` is empty, and drift's schema verifier finds the migrated
-   schema equal to a new version 3 schema. [unit]
+   a property, an active plan with two plan files, entries, entry changes, a
+   reminder and settings, when version 3 code opens it, then every row and
+   value is unchanged (the rebuilt `documents` and `log_entries` tables
+   included), the new columns are null (old `changes` rows have no device,
+   `seq` or property), `photos` and `file_states` are empty, and drift's
+   schema verifier finds the migrated schema equal to a new version 3 schema.
+   Given S02-5 AC2's version 1 file, when version 3 code opens it, then it
+   upgrades straight to version 3 with the same checks. [unit]
 3. Given a `map_features` row with a `type` outside the 16, an `activity`
    outside the 7, an empty or spaces-only `name`, or a `geometry` that isn't
    JSON, then writing it fails. [unit]
@@ -937,24 +1509,82 @@ changes once this sprint. Their repositories come with those stories.
 9. Given a `photos` row, then writing it fails when:
    - both or neither of `log_entry_id` and `map_feature_id` are set;
    - `position` is 0, `orientation` is 0 or 9, or `size_bytes` is 0;
-   - `mime_type` is `image/gif`, `origin` is `scanner` or `upload_state` is
-     `sent`;
+   - `mime_type` is `image/gif` or `origin` is `scanner`;
    - only one of `latitude` and `longitude` is set, or the latitude is 90.5 or
      the longitude −180.5;
    - `location_source` is set without coordinates or left out with them, or
      `location_accuracy_m` is set when the source is `exif`;
-   - only one of `taken_at` and `taken_at_source` is set, or only one of
-     `display_path` and `display_size_bytes`;
+   - only one of `taken_at` and `taken_at_source` is set;
    - `content_hash` isn't 64 characters;
-   - `origin` is missing, `origin` is `camera` with no `gallery_copy` or
-     `gallery` with one, or `gallery_copy` is `maybe`.
-   A row written without `upload_state` gets `queued`. A `documents` row whose
-   `log_entry_id` names no entry, or whose `gallery_copy` is `maybe`, fails.
-   [unit]
+   - `origin` is missing.
+   A `documents` row whose `log_entry_id` names no entry, or whose
+   `content_hash` is set but isn't 64 characters, fails; one with no
+   `content_hash` passes. (Changed on 2026-11-30: the cases for
+   `upload_state`, `gallery_copy` and the display copy moved to AC12.) [unit]
 10. Given a `log_entries` row, then writing it fails when only one of
     `logged_latitude` and `logged_longitude` is set, the latitude is 90.5 or the
     longitude −180.5, or `logged_accuracy_m` is negative or set without
-    coordinates. An entry with all three null, or all three set, passes. [unit]
+    coordinates. An entry with all three null, or all three set, passes. Its
+    `start_date` and `end_date` must each match
+    `GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'`: `2026-07-15` passes,
+    and `2026-7-15`, `2026-07-15T00:00` and an empty string fail, written as
+    raw SQL. (Date CHECK added on 2026-11-30, F8.) [unit]
+
+Added on 2026-11-30 (foundations review)
+
+11. Given a change recorded after the upgrade, then its `changes` row has
+    `device_id` (S03-22's device id), `property_id` (the changed row's
+    property, found through S03-21's registry) and `seq`: a counter per phone,
+    kept in `local_settings`, read and raised in the same transaction, so it
+    only goes up and never repeats. Two changes in the same millisecond get
+    consecutive numbers, and `changesFor` returns them in the order they were
+    made: by `created_at`, then `seq` where set, then id. An index on
+    (`device_id`, `seq`) exists. Old rows keep nulls. [unit]
+12. Given a `file_states` row, then:
+    - it is local to the phone in S03-21's registry, and never written through
+      the shared write path's sink;
+    - a second row for the same `file_id` fails (`file_id` is UNIQUE, which is
+      allowed because the table is local);
+    - `kind` outside (`photo`, `document`), `upload_state` `sent`,
+      `gallery_copy` `maybe`, a `display_size_bytes` without `has_display`, or
+      `has_display` without a `display_size_bytes` above 0, fails;
+    - a row written without `upload_state` has none (null), since a phone that
+      doesn't hold the original has nothing to upload.
+    [unit]
+13. Given a plan file or document saved after the upgrade, then its
+    `content_hash` is the file's SHA-256 in lowercase hex. Given documents
+    saved before it, then a pass that runs after the database opens, not in
+    the migration, fills each live document's missing hash from its file,
+    skips a missing file without stopping, and never delays the first screen.
+    [unit]
+14. Given an upgrade from version 2 (or 1), then before it starts the database
+    is copied with `VACUUM INTO` to `wildlife_plan_tracker.v2.bak` (or
+    `.v1.bak`) in the same folder, and only the newest copy is kept. After a
+    successful upgrade the copy exists and opens as version 2 with the same
+    rows. If the copy can't be made, the upgrade doesn't start, and the
+    database stays as it was. [unit]
+15. Given the database fails to open (a newer version's file, a failed
+    upgrade or a failed copy), then the app shows one screen before any other,
+    titled "Wildlife Plan Tracker can't open its data", with:
+    - for a newer version's file: "This data was saved by a newer version of
+      the app. Update the app.";
+    - otherwise: "Something went wrong while opening the data on this phone.
+      It hasn't been changed. Share the database file with whoever helps you
+      with the app, and keep a copy." and the error's text below it;
+    - a button "Share database file", which hands the database file to the
+      share sheet (S03-26's `ShareSheet`).
+    The database is opened before the first screen, so no other screen shows
+    its own error. [widget, with a fake database opener]
+16. Given QA's stop-at-every-statement and crash-copy checks for the version 1
+    to 2 upgrade (`test/drift/app_database/migration_recheck_qa_test.dart`),
+    then they become a helper that takes a version pair and a seeded file. It
+    is run for 1→2 (the existing checks keep passing), 2→3 and 1→3, with data.
+    Every stop before the commit leaves the old file exactly as it was, and the
+    next start upgrades it. [unit]
+17. Given S03-21's registry, then it has `map_features` and `photos` as shared
+    tables with their own `property_id`, `file_states` as local, and
+    `logged_latitude`, `logged_longitude`, `logged_accuracy_m` and `origin` as
+    set once. AC1 of S03-21 fails without them. [unit]
 
 **Notes for the developer**
 
@@ -981,7 +1611,10 @@ changes once this sprint. Their repositories come with those stories.
   logged is its `created_at` (Q74), so no column is added for it. Migrated
   entries have none.
 - Feature edits aren't written to `changes`, which covers entries (LOG-9). The
-  common columns record who and when.
+  common columns record who and when. (Since S03-21, every feature write still
+  passes the write path; the registry has history off for `map_features`,
+  `photos` and `documents`, so the default sink writes no `changes` rows for
+  them.)
 - Deleting a feature leaves its entries' `map_feature_id` as it is (Q57).
 - `MapFilterStore` keeps filters in `local_settings` under
   `map.filters.<propertyId>`. They are device-local and never synced, so each
@@ -1001,13 +1634,14 @@ changes once this sprint. Their repositories come with those stories.
   - `file_name` TEXT NOT NULL: the name the picker gave;
   - `mime_type` TEXT NOT NULL, CHECK IN (`image/jpeg`, `image/png`,
     `image/heic`, `image/heif`);
-  - `original_path` TEXT NOT NULL and `size_bytes` INTEGER NOT NULL, CHECK > 0:
-    the original, unmodified (PHO-3);
+  - `size_bytes` INTEGER NOT NULL, CHECK > 0: the original's size, unmodified
+    (PHO-3). No path is stored: `FileStore` builds it from the kind, property
+    id, row id and extension (S03-23, D12);
   - `width` and `height` INTEGER, nullable: the original's pixels as stored,
     before orientation;
   - `orientation` INTEGER NOT NULL DEFAULT 1, CHECK BETWEEN 1 AND 8 (EXIF);
-  - `display_path` TEXT and `display_size_bytes` INTEGER, nullable, both or
-    neither: the 2,048-px copy (null when it couldn't be made, Q62);
+  - whether this phone has the 2,048-px display copy, and its size, are in
+    `file_states` (below), not here;
   - `content_hash` TEXT NOT NULL, CHECK `length(content_hash) = 64`: the
     original's SHA-256 in lowercase hex. If `crypto` can't be added (Q65),
     make it nullable and say so in the handoff;
@@ -1020,14 +1654,29 @@ changes once this sprint. Their repositories come with those stories.
   - `caption` TEXT, nullable;
   - `include_in_report` BOOLEAN NOT NULL. Its default depends on what the photo
     is on (Q68), so the repository always sets it;
-  - `upload_state` TEXT NOT NULL DEFAULT `'queued'`, CHECK IN (`queued`,
-    `uploaded`), and `drive_file_id` TEXT, nullable. Only `queued` is used this
-    sprint (PHO-6); the sync sprint may add states;
-  - `gallery_copy` TEXT, CHECK IN (`saved`, `failed`): whether a camera photo
-    was also saved to the phone's gallery (S03-15 AC15, Q69). It is set for
-    every `camera` photo and null for every `gallery` one;
+  - `drive_file_id` TEXT, nullable: the same for every account that can see
+    the file, so it belongs in the shared row. Nothing sets it this sprint;
   - indexes on (`log_entry_id`, `position`), (`map_feature_id`, `position`)
     and `property_id`.
+  - (Removed on 2026-11-30, F3: `upload_state`, `gallery_copy`,
+    `original_path`, `display_path` and `display_size_bytes`. Each describes
+    one phone, so after sync it would be wrong on every other phone.)
+- `file_states` (new, local like `local_settings`, never synced; F3): one row
+  per file this phone holds something of. No row means this phone has nothing
+  for that file yet.
+  - the common columns, as `local_settings` has them;
+  - `file_id` TEXT NOT NULL UNIQUE: the photo's or document's id. No foreign
+    key, since it can name either table;
+  - `kind` TEXT NOT NULL, CHECK IN (`photo`, `document`);
+  - `has_original` and `has_display` BOOLEAN NOT NULL DEFAULT false;
+  - `display_size_bytes` INTEGER, set (and > 0) exactly when `has_display`;
+  - `upload_state` TEXT, nullable, CHECK IN (`queued`, `uploaded`). Only
+    `queued` is used this sprint (PHO-6); the sync sprint may add states;
+  - `gallery_copy` TEXT, nullable, CHECK IN (`saved`, `failed`): whether a
+    photo taken with the app's camera, or a camera receipt photo, was also
+    saved to this phone's gallery (S03-15 AC15, S03-18 AC2, Q69, Q73). That it
+    is set for camera photos and null for gallery ones is the photo
+    repository's rule, since a CHECK can't look at `photos.origin`.
 - A photo stores a location only when it has its own: from EXIF, or the phone's
   GPS when taken in the app. The fallback to the entry's or feature's location
   is worked out when shown (S03-14 AC11, Q67), so it follows the feature.
@@ -1035,10 +1684,31 @@ changes once this sprint. Their repositories come with those stories.
   Sprint 1 left it plain because of a cycle through
   `plan_versions.source_document_id`, which S02-5 dropped. Rebuild the table
   with `TableMigration`; its rows don't change. The rebuild also adds
-  `gallery_copy` (TEXT, nullable, CHECK IN `saved`, `failed`), set only for a
-  receipt photo taken with the app's camera (S03-18 AC2, Q73).
+  `content_hash` (TEXT, nullable, CHECK `length(content_hash) = 64` when set),
+  filled as AC13 says (F7). (Changed on 2026-11-30: it no longer adds
+  `gallery_copy`, which is in `file_states`.) `documents.local_path` stays, is
+  still written, and is marked derived in the registry; nothing reads it
+  (S03-23).
 - Photo and document edits aren't written to `changes`, like feature edits
   (Q71). The common columns record who and when.
+- `changes` (F1): `device_id` TEXT, `seq` INTEGER and `property_id` TEXT, all
+  nullable for old rows; new rows always set them. The counter's key is
+  `changes.seq` in `local_settings`. `log_entries` is rebuilt for its new
+  columns anyway, so the date CHECKs (AC10) come with that rebuild;
+  `plan_versions`' dates get the same when that table is next rebuilt.
+- Migration rules (D9): one transaction with the foreign key check, as S02-5's
+  `_upgrade` does; steps use only the versioned schema objects and SQL; a step
+  that creates rows derives their ids from the rows it reads (UUID v5, S03-25's
+  helper), and never does file or network work. Slow backfills such as AC13's
+  run after the database opens.
+- The copy (AC14) is made outside the upgrade's transaction (`VACUUM INTO`
+  can't run inside one), before it starts. It isn't in Android's backup
+  (S03-22) or in an exported backup (S03-26).
+- The start-up gate (AC15): open the database in `main.dart`, or in a provider
+  that the first screen waits on, before the router builds any screen. Its
+  screen needs no database and no property.
+- `crypto` (publisher `dart.dev`) is added here for AC13 if S03-26 hasn't
+  already added it.
 
 ---
 
@@ -1658,7 +2328,7 @@ Location and labels
 ### S03-15 Taking, picking and storing photos
 
 Status: Todo
-Traces: PHO-1 (taken in the app or picked from the gallery), PHO-2 (date, time and GPS kept, or recorded when taken in the app), PHO-3 (the original unmodified on the phone, plus the 2,048-px copy), PHO-6 (queued for upload), PHO-10 (each photo's origin stored), NFR-2, NFR-4, NFR-8 (GPS only while adding); the owner's decisions of 2026-11-29 (the packages, Q65; camera photos also saved to the gallery, Q69); Q61 to Q66, Q72, Q73
+Traces: PHO-1 (taken in the app or picked from the gallery), PHO-2 (date, time and GPS kept, or recorded when taken in the app), PHO-3 (the original unmodified on the phone, plus the 2,048-px copy), PHO-6 (queued for upload), PHO-10 (each photo's origin stored), NFR-2, NFR-4, NFR-8 (GPS only while adding); the owner's decisions of 2026-11-29 (the packages, Q65; camera photos also saved to the gallery, Q69); Q61 to Q66, Q72, Q73; F3, F7, D12 (foundations review)
 
 As a landowner in the field, I want to take a photo, or pick one I took
 earlier, and know it is kept as it was taken, even if the app is uninstalled,
@@ -1668,6 +2338,14 @@ Mostly plumbing, plus the shared "Add photos" sheet. S03-16 and S03-17 put the
 photos on entries and features. Each package sits behind a thin adapter that
 tests fake: `PhotoSource` (image_picker), `ExifReader` (exif),
 `DisplayCopyMaker` (flutter_image_compress) and `GallerySaver` (gal, Q72).
+
+**Changed on 2026-11-30 by the foundations review (F3, F7, D12).** Files are
+stored through S03-23's `FileStore`, which builds every path, so no path is
+stored in a row. What this phone holds of a photo (the original, the display
+copy and its size, the upload state and the gallery copy) is in its local
+`file_states` row (S03-7), not in `photos`. AC5, AC8 to AC11, AC15 and AC16
+and the notes say so. The behaviour a user sees is unchanged, except AC11's
+last sentence.
 
 **Acceptance criteria**
 
@@ -1729,9 +2407,10 @@ Preparing a photo
 5. Given `PhotoIntake.prepare(picked, target)` with fake `ExifReader`,
    `ImageSizeReader`, `DisplayCopyMaker` and `GallerySaver` and a temporary
    folder, then each photo that S03-14 AC9 accepts is handled like this:
-   - the original is copied to `photos/<propertyId>/<photoId>.<extension>`
-     (S03-14 AC1's extension) under the app documents folder, and the copy's
-     bytes and SHA-256 equal the picked file's;
+   - the original is copied through `FileStore` (kind photo original, S03-23),
+     which puts it at `photos/<propertyId>/<photoId>.<extension>` (S03-14
+     AC1's extension) under the app documents folder, and the copy's bytes and
+     SHA-256 equal the picked file's;
    - `ExifReader` reads the copy's EXIF values, and S03-14 maps them. A
      wall-clock date becomes UTC with the phone's time zone: with the host zone
      America/Chicago, 2026-03-14 15:42:07 gives 20:42:07Z (skipped unless the
@@ -1739,11 +2418,13 @@ Preparing a photo
    - the original's stored size comes from `ImageSizeReader`, or from S03-14
      AC6's EXIF size when that can't read it;
    - `DisplayCopyMaker` is asked for a JPEG of S03-14 AC10's size, at quality
-     85 and upright, at `photos/<propertyId>/display/<photoId>.jpg`;
+     85 and upright, at the path `FileStore` gives for the display copy,
+     `photos/<propertyId>/display/<photoId>.jpg`;
    - a camera photo is saved to the gallery (AC15);
    - the result is a `PreparedPhoto`, not yet in the database. It holds the
-     paths, sizes, MIME type, hash, orientation, date, location and their
-     sources, and the gallery copy's state. It also holds its origin (PHO-10):
+     photo's id, sizes (the original's, and the display copy's if made), MIME
+     type, hash, orientation, date, location and their sources, and the
+     gallery copy's state. It holds no path. It also holds its origin (PHO-10):
      `camera` for `takePhoto()` and `gallery` for `pickPhotos()`, whatever the
      file holds;
    - image_picker's own temporary file is deleted.
@@ -1776,9 +2457,12 @@ Storing
 8. Given `PhotoRepository`, then:
    - `addAll(prepared, entryId:)` or `addAll(prepared, featureId:)` writes the
      rows after the target's last position, stamps the common columns, stores
-     each photo's `origin`, sets `upload_state` to `queued` and
-     `include_in_report` as Q68 says, and can share the caller's transaction.
-     No method changes `origin` afterwards;
+     each photo's `origin` and `include_in_report` as Q68 says, and can share
+     the caller's transaction. In the same transaction it writes each photo's
+     `file_states` row: `has_original` true, `has_display` and
+     `display_size_bytes` from the display copy, `upload_state` `queued`, and
+     `gallery_copy` for a camera photo (null for a gallery one). No method
+     changes `origin` afterwards;
    - it throws an `ArgumentError` before writing when the target is deleted,
      belongs to another property, or would pass 20 photos;
    - `watchForEntry(entryId)` and `watchForFeature(featureId)` return the
@@ -1791,21 +2475,30 @@ Storing
      their entry's or feature's `deletedAt` (Q63). [unit]
 9. Given `watchPhotoStorage(propertyId)`, then for the photos that aren't
    deleted it returns:
-   - how many there are, and the bytes of their originals and display copies;
-   - how many are queued for upload;
-   - how many camera photos have no gallery copy (`gallery_copy` `failed`).
+   - how many there are, and the bytes of their originals and display copies
+     on this phone (the originals' `size_bytes` where `has_original`, and
+     `file_states.display_size_bytes`);
+   - how many are queued for upload (`file_states.upload_state` `queued`);
+   - how many camera photos have no gallery copy (`file_states.gallery_copy`
+     `failed`).
    [unit]
 
 Keeping files tidy
 
-10. Given `PhotoHousekeeping.run()` at start-up, with a fake clock, then:
+10. Given S03-23's start-up sweep, extended for photos, with a fake clock,
+    then:
     - a file under `photos/` that no `photos` row names is deleted, e.g. a
       photo picked for an entry that was never saved;
     - the files of a photo deleted more than 30 days ago are deleted, and its
       row stays (Q63);
     - the files of a photo deleted 29 days ago, and of photos that aren't
       deleted, are kept;
-    - it runs after the first frame and doesn't delay start-up (NFR-3). [unit]
+    - each `file_states` row is brought in line with the files actually there
+      (`has_original`, `has_display` and `display_size_bytes`), so a database
+      restored from another phone or a backup (S03-22, S03-26) never claims a
+      file this phone doesn't have;
+    - it runs after the first frame and doesn't delay start-up (NFR-3).
+    (Changed on 2026-11-30: one sweep for every kind of file, F7.) [unit]
 
 Storage on the phone
 
@@ -1817,7 +2510,10 @@ Storage on the phone
     this phone. Photos you take in the app are also saved to the phone's
     gallery, in the album "Wildlife Plan Tracker". Uninstalling the app or
     clearing its storage deletes everything else, including captions and which
-    entry each photo belongs to."
+    entry each photo belongs to. To keep everything, export a backup from
+    "Backup and restore"."
+
+    (The last sentence was added on 2026-11-30 for S03-26.)
 
     With camera photos that have no gallery copy, it adds "2 photos you took
     aren't in the gallery and are kept only in the app." ("1 photo you took
@@ -1826,7 +2522,8 @@ Storage on the phone
 On a phone
 
 12. Given a phone in airplane mode, with the debug APK so that
-    `adb shell run-as` can read the app's files:
+    `adb shell run-as` can read the app's files (on a phone that doesn't hold
+    the owner's real data in the release app, until Q94 is answered):
     - "Take photo" opens the camera, and with the camera app's location
       tagging off, the photo gets the phone's GPS position;
     - a gallery photo keeps its EXIF date, and QA records whether its GPS
@@ -1868,16 +2565,17 @@ Saving camera photos to the gallery (Q69)
     - the name follows the photo's local time taken, e.g.
       `WPT_20260314_154207.jpg`, with S03-14 AC1's extension, and `_2`, `_3` …
       when the name is taken (Q73);
-    - the photo's `gallery_copy` is `saved`.
+    - the photo's `file_states.gallery_copy` is `saved`.
     It is saved as soon as the camera returns, before the entry is saved, so
     it survives a discarded entry or a closed app. A photo picked from the
-    gallery is never saved again: its `gallery_copy` is null. [unit, with a
+    gallery is never saved again: its `file_states.gallery_copy` is null. [unit, with a
     fake saver]
 16. Given Android 10 or later, then saving asks for no permission. Given
     Android 7 to 9, then storage access (`WRITE_EXTERNAL_STORAGE`) is asked for
     when a camera photo is first saved, and again for later photos while it is
     refused, as far as Android allows. If saving is refused or fails, the photo
-    is still attached, its `gallery_copy` is `failed`, and a snackbar says, at
+    is still attached, its `file_states.gallery_copy` is `failed`, and a
+    snackbar says, at
     most once while the form or sheet is open:
     - refused: "The photo was added, but it wasn't saved to the phone's gallery
       because storage access is off for Wildlife Plan Tracker. Allow it in
@@ -1910,8 +2608,10 @@ Saving camera photos to the gallery (Q69)
   - `image_size_reader.dart` (`dart:ui`);
   - `display_copy_maker.dart` (flutter_image_compress);
   - `gallery_saver.dart` (gal, Q72).
-  Also `photo_store.dart` (paths, copies and deletes), `photo_intake.dart`,
-  `photo_housekeeping.dart`, `core/data/repositories/photo_repository.dart`,
+  Also `photo_intake.dart`, the photo rules of S03-23's sweep (no separate
+  `photo_store.dart`: copies, paths and deletes are `FileStore`'s),
+  `core/data/repositories/photo_repository.dart` (with the `file_states`
+  writes),
   `features/photos/add_photos_sheet.dart`, and the "Photos on this phone"
   section in `features/properties/`. No package type appears outside its
   adapter.
@@ -1960,8 +2660,8 @@ Saving camera photos to the gallery (Q69)
   rules for `limit`; if it must be at least 2, use `pickImage` from the gallery
   when one photo fits. Follow its Android setup for the installed version.
 - Read each picked file once for its hash (`crypto`'s chunked SHA-256) before
-  S03-14 AC9's screening, then copy the accepted ones as `LocalDocumentStore`
-  does (S01-8), deleting partial copies on failure. Run metadata reading and
+  S03-14 AC9's screening, then copy the accepted ones through `FileStore`
+  (S03-23), which deletes partial copies on failure. Run metadata reading and
   hashing with `Isolate.run`, so the screen stays smooth.
 - Storage until sync (PHO-3, PHO-6): originals and display copies live in the
   app's private documents folder, under `photos/<propertyId>/` and
@@ -1970,8 +2670,9 @@ Saving camera photos to the gallery (Q69)
   real sizes in AC12. Nothing this sprint deletes the original of a photo that
   isn't deleted. Photos taken in the app are also in the gallery (AC15), and
   gallery photos are already there, so an uninstall loses only the app's data
-  about them. Q69 also asks you to check Android's Auto Backup: record what you
-  find in the handoff, and don't change its settings.
+  about them. Android's Auto Backup is settled by S03-22 (owner's decision O4,
+  2026-11-30): it keeps only the database, so photos are never in it. Don't
+  change those rules here.
 - Wall-clock to UTC: build the local `DateTime(y, m, d, h, min, s)` and call
   `toUtc()`, as S03-5 AC7 does.
 - If Android closes the app while the camera is open, the photo is lost before
@@ -2209,16 +2910,19 @@ On an entry
    thumbnail for a JPEG or PNG or the file type's icon otherwise, and a "File
    options" menu. [widget, with fake pickers]
 2. Given a file or photo is added, then:
-   - it is kept as picked, with no resizing or conversion, at
-     `documents/<propertyId>/<documentId>.<extension>` (S01-8's path);
+   - it is kept as picked, with no resizing or conversion, through `FileStore`
+     (kind document, S03-23), at `documents/<propertyId>/<documentId>.<extension>`
+     (S01-8's path), with its `content_hash` (S03-7 AC13);
    - it gets a `documents` row of kind `receipt` with its MIME type (S02-10
      AC1, or S03-14 AC1 for a photo) and size, and `log_entry_id` is set when
      the entry is saved, in the entry's transaction (as in S03-16 AC3);
    - a camera photo is named after the local date and time, e.g. "Receipt
      2026-03-14 1542.jpg". Like every photo taken with the app's camera, it is
      also saved to the phone's gallery, in the "Wildlife Plan Tracker" album,
-     under that name, as S03-15 AC15 to AC17 say (Q73). Its document's
-     `gallery_copy` records the result, and S03-15 AC16's messages apply;
+     under that name, as S03-15 AC15 to AC17 say (Q73). Its `file_states`
+     row (kind `document`) records the result in `gallery_copy`, and S03-15
+     AC16's messages apply (changed on 2026-11-30: the column moved from
+     `documents` to `file_states`, F3);
    - no metadata is read and no position is asked for. [unit for the service,
      widget for the rows]
 3. Given "File options", then it lists "Receipt", "Letter or correspondence"
@@ -2284,9 +2988,10 @@ Data and tidying
       belongs to another property;
     - `releaseIfUnlinked` (S02-5) never touches a receipt or a property
       document. [unit]
-12. Given S03-15's housekeeping, then it also deletes files under `documents/`
-    that no `documents` row names, and the files of receipts and property
-    documents deleted more than 30 days ago. Plan files keep S02-5's rules.
+12. Given S03-23's start-up sweep, with S03-15's photo rules, then it also
+    deletes the files of receipts and property documents deleted more than 30
+    days ago. Files under `documents/` that no row names are already S03-23's.
+    Plan files keep S02-5's rules. (Changed on 2026-11-30: one sweep, F7.)
     [unit]
 
 Checks
@@ -2310,7 +3015,7 @@ Checks
   extensions to offer, without changing the plan flow.
 - A receipt photo from the gallery or camera comes through `PhotoSource`
   (S03-15) but not `PhotoIntake`: it is copied as a document with
-  `DocumentStore`, so it has no display copy and isn't a photo row. A camera
+  `FileStore` (S03-23), so it has no display copy and isn't a photo row. A camera
   receipt photo then goes to `GallerySaver` (S03-15), like any photo taken in
   the app.
 - `documents.log_entry_id` is a foreign key from S03-7.
@@ -2481,7 +3186,9 @@ where its data comes from, so that I rely on it the right way.
 **Notes for the developer**
 
 - Files: `features/settings/about_screen.dart`, `core/app_version.dart`, and the
-  menu items in `features/properties/` and `features/home/`.
+  menu items in `features/properties/` and `features/home/`. The Properties
+  tab's overflow menu already exists from S03-26 ("Backup and restore"); add
+  "About" to it.
 - No package: `package_info_plus` would need the owner's approval (Q78). Bump
   `appVersion` with `pubspec.yaml`; AC4's test catches a missed bump.
 - The screen reads the catalog and directory providers (S02-1, S02-2, S02-3)
@@ -2526,7 +3233,11 @@ Provisional, like the sprint: this covers the stories above.
 | Practice windows and report deadline in Google Calendar | SCH-10 | Later |
 | Assigning a practice's reminders to a member | SCH-9 | Next |
 | iOS notification and location setup | NFR-12 | Later |
-| Google sign-in, Drive sync, members and sharing | USR-3 (sign-in), USR-4, SYN-2 to SYN-6 | Later sprint; the app stays local-only |
+| Google sign-in, Drive sync, members and sharing | USR-3 (sign-in), USR-4, SYN-2 to SYN-6 | Later sprint; the app stays local-only. S03-27's spike is a prototype outside the app |
+| The sync design: change-file format, comparing phones' clocks, snapshots, merge rules per registry entry, whether drafts sync, file transfer, sharing the database across isolates, members and roles | SYN-2 to SYN-6, SYN-9, SYN-12, USR-4 | The architect's sync design pass, after S03-27 and before Sprint 4 is planned (O6) |
+| Automatic or scheduled backups, backups straight to Drive, restoring one property, or merging a backup with what is on the phone | SYN-10 (extensions) | Only if the owner asks. S03-26 replaces everything on the phone |
+| Showing an appraisal district's details from the directory by FIPS instead of the property's stored copy | CAD-4, F12 | With CAD-4 (Next) |
+| Checking roles in the write path | LOG-9 (role part), USR-4 | Next, with members; S03-21's write path is where it attaches |
 
 ## 4. Open questions
 
@@ -2549,7 +3260,7 @@ These are copied from `sprint-02.md`. Record an answer in both files.
 | Q30 | How far ahead are reminders scheduled, and how exact are they? | 90 days, at most 400 pending, rebuilt on start, resume and every change. Alarms are inexact, so a reminder may be a few minutes late, and no exact-alarm permission is needed. If the app isn't opened for 90 days, reminders stop until it is. |
 | Q31 | Is there one monthly notification per property, and what goes in it? | One per property. "In season" leaves out Done practices. "Chores" lists Weekly and Monthly practices in season plus custom chores. Reminder settings are per phone and apply to every property. |
 | Q32 | When is the notification permission requested? | Once, the first time Home shows an active plan. The Reminders screen shows "Try again" when notifications are off. |
-| Q33 | The data model says a Reminder belongs to a Member, and SCH-8 says each member sets their own. How before members exist? | Chores carry `owner_id` (the current user). Reminder settings live in `local_settings` on each phone. |
+| Q33 | The data model says a Reminder belongs to a Member, and SCH-8 says each member sets their own. How before members exist? | Chores carry `owner_id` (the current user). Reminder settings live in `local_settings` on each phone. **Answered by the owner on 2026-11-30 (O5):** repeating chores are shared per person. A chore is a shared row whose `owner_id` is the person's actor id (D4), so once sync exists it follows that person to their other phones, and nobody else gets it. Which notifications a phone shows stays a per-phone setting in `local_settings` (S03-3 to S03-5). A chore's own on/off switch is Q95. |
 
 ### New in Sprint 3 (the map)
 
@@ -2580,7 +3291,7 @@ These are copied from `sprint-02.md`. Record an answer in both files.
 | Q66 | What do photos without a date or GPS get? | A camera photo without EXIF GPS gets one GPS fix from the phone when it returns (S03-15 AC7), and without an EXIF date, the time it was taken. A gallery photo gets nothing from the app: without EXIF values it shows "Date taken unknown" and the entry's or feature's location (Q67). The file's modified time isn't used, since the picker may hand over a fresh copy. GPS that reads exactly 0, 0 counts as missing. Android may remove the location from photos shared through its photo picker, and the app doesn't ask for `ACCESS_MEDIA_LOCATION`. QA records whether a gallery photo's GPS survives on the test phone (S03-15 AC12); if it doesn't, the owner decides whether that permission is worth asking for. |
 | Q67 | PHO-2 says a gallery photo without GPS takes the entry's location. Which location is it? An entry has a "Location on map" feature (S03-10) and, with LOG-14, the position where it was logged (S03-19), but no work location pin yet (LOG-2's pin is later). | **Updated for LOG-14.** First the entry's "Location on map" feature, since it says where the work was: a point's position, a line's midpoint or an area's centroid (S03-14 AC11). Then the position where the entry was logged, but only when it was logged on site (S03-6 AC15), since a position logged at home or with a rough fix would put the photo in the wrong place. Otherwise "No location". A photo on a map feature takes the feature's. The fallback isn't stored on the photo but worked out when shown, so it follows the entry's feature and the boundary when they change, and the label says where it came from. When entries get a work location pin (LOG-2), it would come before the feature. |
 | Q68 | What does "Include in report" default to? | On for entry photos, since they are evidence of the year's work. Off for map feature photos, which show a place rather than the year's work. Receipts and documents have no such setting. The re-exported requirements put them in the report's "Supporting documents" section (section 8, RPT-2), and the reports sprint decides which go there. |
-| Q69 | Where are originals kept until Drive sync exists, and what if the app is uninstalled? | **Answered by the owner on 2026-11-29: also save camera photos to the gallery.** Originals stay in the app's private storage, unchanged and queued for upload (PHO-6), beside their display copies (S03-15). A photo taken with the app's camera is also saved to the phone's gallery, in an album named "Wildlife Plan Tracker", so it survives an uninstall. Gallery-picked photos are already in the gallery and aren't copied again. The copy is saved through Android's MediaStore. That needs no permission on Android 10 and later, and the storage permission on Android 7 to 9, asked when first needed. If saving fails, the photo is still attached and a message says so. Deleting a photo in the app doesn't delete the gallery copy (S03-15 AC15 to AC18). Property details says photos taken in the app are also in the gallery (S03-15 AC11). How the copy is saved is Q72, and what goes there is Q73. Unchanged from the original assumptions: nothing deletes the original of a photo that isn't deleted. The developer checks Android's Auto Backup, which is on unless the manifest turns it off and has a per-app size limit, records the finding in S03-15's handoff, and doesn't change backup settings without the owner. What the phone keeps after upload is decided with sync. |
+| Q69 | Where are originals kept until Drive sync exists, and what if the app is uninstalled? | **Answered by the owner on 2026-11-29: also save camera photos to the gallery.** Originals stay in the app's private storage, unchanged and queued for upload (PHO-6), beside their display copies (S03-15). A photo taken with the app's camera is also saved to the phone's gallery, in an album named "Wildlife Plan Tracker", so it survives an uninstall. Gallery-picked photos are already in the gallery and aren't copied again. The copy is saved through Android's MediaStore. That needs no permission on Android 10 and later, and the storage permission on Android 7 to 9, asked when first needed. If saving fails, the photo is still attached and a message says so. Deleting a photo in the app doesn't delete the gallery copy (S03-15 AC15 to AC18). Property details says photos taken in the app are also in the gallery (S03-15 AC11). How the copy is saved is Q72, and what goes there is Q73. Unchanged from the original assumptions: nothing deletes the original of a photo that isn't deleted. The developer checks Android's Auto Backup, which is on unless the manifest turns it off and has a per-app size limit, records the finding in S03-15's handoff, and doesn't change backup settings without the owner. What the phone keeps after upload is decided with sync. **Updated on 2026-11-30:** the owner decided Android's backup (O4): it is kept, limited to the database file (S03-22), so photos and documents are never in it. Everything, files included, can be carried across in an exported backup (S03-26, O3). What this phone holds of each photo is in the local `file_states` table (S03-7). |
 | Q70 | How are receipts and other documents kept? | As `documents` rows (the requirements' Document entity), not as photos: LOG-2's receipt photo and PHO-5's PDF receipt are the same thing, kept apart from the evidence photos and opened in another app. An entry can have several. The kinds stay the data model's receipt, letter and other, shown as "Receipt", "Letter or correspondence" and "Other"; a contract is "Other" unless the owner wants its own kind. A new item is a receipt on an entry and a letter on the property, and its kind can be changed. |
 | Q71 | Are changes to an entry's photos and documents part of its change history (LOG-9)? | No. Each photo and document records who added or last changed it, and when, in its common columns. The `changes` table keeps entry fields only (Q28), as for map features (S03-7), and an entry's `updatedAt` doesn't change when only its photos do (S03-16 AC4). |
 | Q72 | Saving to the gallery (Q69) needs Android's MediaStore, and no package from the Flutter or Dart teams does it. Should it use a package, or a small channel in the app? | **Answered by the owner on 2026-11-29: use the `gal` package** (approved, listed in CLAUDE.md), provided it is still actively maintained and supports the project's Flutter version and minSdk 24 when added; record version, release date and SDK constraint in the handoff, and if it fails that check, ask the owner. `GallerySaver` wraps `gal` so tests can fake it; no custom MethodChannel. |
@@ -2593,5 +3304,17 @@ These are copied from `sprint-02.md`. Record an answer in both files.
 | Q74 | LOG-14: when is the position taken, and what is "the time saved"? | One fix, asked for when a new entry's form opens (30-second timeout), so it is usually ready by Save. Save waits at most 5 more seconds, then saves without it (S03-19 AC2). The time saved is the entry's `created_at`, which already records when it was first saved and which edits never change, so no separate column is added. Edits never take a new position. The position stays on the phone. Whether the report shows off-site coordinates, or only "Logged on site", is for the reports sprint. |
 | Q75 | When does an entry count as "Logged on site"? | When its position is inside the property boundary, or on its edge, and accurate to 100 ft or better, the threshold S03-9 already warns at. A fix inside the boundary but less accurate shows as too rough, so a rough network fix from a house near the property can't claim "on site". The status is worked out from the current boundary each time it is shown, never stored. Drawing or changing the boundary later updates earlier entries too (S03-6 AC15, S03-19 AC7). |
 | Q76 | How does the location prompt fit LOG-1's 4 taps? | Android's prompt appears at most once per install, the first time a new entry's form opens (unless the map or camera asked first), and isn't counted in LOG-1's taps. After that, quick add takes S01-11 AC5's taps whatever the answer. Refusing never blocks saving, and entry forms don't ask again (S03-19 AC3, AC4). |
-| Q77 | PHO-10: what is the origin of a gallery photo that the app took earlier (it is in the "Wildlife Plan Tracker" album, Q69)? And do receipt photos show an origin? | "Imported from gallery": the origin says how the photo was added this time, and the photo's own EXIF is what it has. Matching it by content hash to a photo the app took, and copying that photo's origin, location and time, is left for later if the owner wants it. Receipt and document photos (S03-18) are documents and show no origin. PHO-10 covers photos, and S03-18's camera receipt photos already carry a `gallery_copy`. |
+| Q77 | PHO-10: what is the origin of a gallery photo that the app took earlier (it is in the "Wildlife Plan Tracker" album, Q69)? And do receipt photos show an origin? | "Imported from gallery": the origin says how the photo was added this time, and the photo's own EXIF is what it has. Matching it by content hash to a photo the app took, and copying that photo's origin, location and time, is left for later if the owner wants it. Receipt and document photos (S03-18) are documents and show no origin. PHO-10 covers photos, and S03-18's camera receipt photos already carry a `gallery_copy` (in `file_states` since 2026-11-30). |
 | Q78 | How does the About screen get the app version without a new package? | A constant in `core/app_version.dart`, checked against `pubspec.yaml` by a unit test (S03-20 AC4). `package_info_plus` would read it at run time, but as far as the analyst knows it isn't published by the Flutter or Dart teams (the developer can confirm on pub.dev), so it would need the owner's approval. Reports (RPT-5) will use the same constant. |
+
+### New from the foundations review (2026-11-30)
+
+The questions in both sprint files share one sequence: Q91 to Q94 are in
+`sprint-02.md`.
+
+| # | Question | Assumption |
+| --- | --- | --- |
+| Q95 | With O5, a chore belongs to the person and follows them to their other phones once sync exists. Its own on/off switch (S03-4 AC9, the `reminders` row's `enabled`) is part of that shared row, so turning one chore off on one phone turns it off on all of that person's phones. Is that what the owner wants, or should a phone be able to mute a single chore? | Recommendation and assumption: the switch is per person, as the row is. A phone that shouldn't show chores at all turns off "Chore reminders" in its own settings (Q33). A per-phone mute for single chores would be a list in `local_settings`, added only if the owner asks. |
+| Q96 | The Drive spike (S03-27) needs an OAuth client in the owner's own Google Cloud project. What does the owner set up, and when? | **For the owner**, once S02-20's release key exists. None of these values goes in the repository. (1) In the Google Cloud console, create a project for the app, or pick one; use the one the app will use for sign-in later, since Drive's `drive.file` access is granted to the project's app rather than to one build (the spike notes whether Google's documentation confirms this). (2) Enable the Google Drive API. (3) Set up the OAuth consent screen: external users, an app name such as "Wildlife Plan Tracker (spike)", the owner's support address, and the scope `https://www.googleapis.com/auth/drive.file`. Leave it in Testing and add both accounts as test users (sign-ins in Testing expire after 7 days, which is fine for a spike), or set it In production without verification, which shows a warning screen (requirements, Risks); the spike records which. (4) Read the release key's SHA-1 with keytool, as `docs/release-signing.md` shows. (5) Create an OAuth client id of type Android for the package `com.wildlifeplantracker.drivespike` with that SHA-1. If the developer finds that `google_sign_in` also needs a web client id, create a "Web application" client too and pass its id only at build time. (6) Have two Google accounts ready, the owner's and a second one (for example a spouse's or a spare), and one or two Android phones. Until this is done, the developer builds the prototype and its workflow, and AC5 to AC7 wait. |
+| Q97 | S03-26's backup needs details SYN-10 doesn't give ("export a full backup (zip) and restore it on another phone"): a size limit, what a restore replaces, what happens to the replaced data, and which per-phone settings come along. | Recommendation and assumption: (1) at most 4 GB, for the zip and for its unpacked contents, the classic zip format's limit; a larger export is refused with S03-26 AC3's message, and the limit is a named constant. (2) A restore replaces everything in the app on the phone, every property, with no merge and no picking of one property (section 3). (3) Of the replaced data, only its database is kept, as `wildlife_plan_tracker.before-restore.bak` (newest only); its files are not kept. (4) Everything in the backup's database comes along, including the reminder settings and map filters, except what describes a phone: the device id is renewed, `reminders.permissionAsked` is cleared, and `file_states` is rebuilt from the files present. (5) The zip isn't encrypted. It holds names, account numbers and photos, and where it is shared to is the user's choice; the screen doesn't add a warning. If the owner wants a password on backups, that is a separate story and needs a package check. |
+| Q98 | Sprint 3 now has 27 stories (S03-1 to S03-27), more than Sprint 2's 22. Should part of it move to Sprint 4? | **For the owner.** Proposal: move the photo, receipt and document stories, S03-14 to S03-18 (5 stories), to Sprint 4, leaving 22. They are built last already, so the move is a clean cut. S03-7 keeps their tables (`photos`, `file_states`, `documents.content_hash`) in schema v3, so Sprint 4 needs no migration for them, and S03-23's `FileStore` already knows the photo kinds. S03-19 stays, except its AC8, which moves with S03-16. The cost: photos as evidence on entries and features (PHO-1 to PHO-6, PHO-10, LOG-2's receipt, PHO-5) wait one more sprint, although the owner brought them into this sprint on 2026-11-29. The other cut, moving the map instead, would move 9 stories (S03-6, S03-8 to S03-13, S03-17, S03-19), and photos would lose S03-6's fallback location. Until the owner decides: nothing moves, and the stories are built in the order at the start of section 2. |

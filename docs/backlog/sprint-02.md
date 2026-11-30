@@ -60,6 +60,22 @@ blocking rules, since they are data validations.
 - S01-11 AC9: a planned practice can be logged in a year the plan doesn't cover
   it, with an explanation (S02-19).
 
+The architect's foundations review (`docs/design/foundations-review.md`, section
+9) and the owner's decisions on it (`docs/design/decisions.md`, 2026-11-30)
+change these:
+
+- S02-5 AC6's last sentence: moving an entry's dates writes `changes` rows for
+  `start_date` and `end_date` only, not `plan_version_id` (S02-12 AC17, F4, D7);
+- S02-12 AC7 and AC8: version numbers, statuses and `effective_to` come from
+  `planTimeline`, and entries moved to a new version keep `updatedAt` and
+  `updatedBy` and get no `changes` rows (S02-12, back to In progress; O7);
+- S02-14 AC2: no "Last changed" line for an entry that only moved to a new plan
+  version;
+- S01-3 AC4 and S02-3 AC3: Warm-season food plots' default window becomes
+  Apr–May (S02-22, the owner's answer to Q34);
+- S02-19 AC1: `references.json`'s `version` becomes its data revision, and every
+  data file gets `format` (S02-22, D13).
+
 ## 1. Sprint goal
 
 The import works the way the owner expects, a saved plan can be edited, and
@@ -100,8 +116,15 @@ are renumbered (`docs/backlog/sprint-03.md`):
 
 That left Sprint 2 with S02-1 to S02-18. On 2026-11-30 a new S02-19, "Rules
 advise with a source, never block", was added for NFR-15. It reuses the free
-id and is not the earlier S02-19, which is now Sprint 3's S03-1. Sprint 2 has
-19 stories, built in the order S02-1 to S02-11, S02-19, then S02-12 to S02-18.
+id and is not the earlier S02-19, which is now Sprint 3's S03-1.
+
+On 2026-11-30 the foundations review added three small stories, S02-20 to
+S02-22: a signed release APK from v0.2.0 (O2, F6), a second CI test run in
+Central time (F11), and a revision of the bundled data files (F12, Q34). They
+reuse free ids too and are not the earlier S02-20 to S02-22, which are now
+Sprint 3's S03-2 to S03-4. They come right after S02-12 and before S02-13.
+Sprint 2 has 22 stories, built in the order S02-1 to S02-11, S02-19, S02-12,
+S02-20 to S02-22, then S02-13 to S02-18.
 Nothing in them depends on the moved stories, and the agenda and Home's schedule sections (S02-17, S02-18)
 show what is due without notifications. Plan editing (S02-12, S02-13) stays, as
 the owner asked. The moved stories' schema (the `reminders` table, its
@@ -1480,6 +1503,11 @@ edit it, so that I enter it the way TPWD expects.
 
 Status: Done
 Traces: LOG-9 (records who changed what, and when), USR-6, PLN-3 (attachments stored with each plan version), PLN-7 (data for edit drafts), PLN-1 and CAD-1 (property fields), CAD-3 (ecoregion key), PLN-2 (preparer), CAD-2 and SCH-7 (report fields), SCH-6 and SCH-8 (reminder table), NFR-4
+
+**Changed after Done (foundations review, 2026-11-30):** AC6's last sentence is
+replaced by S02-12 AC17: `changes` rows are written for `start_date` and
+`end_date` only, not `plan_version_id`, which is derived (F4, D7). The story
+stays Done; the rework and its tests are part of S02-12.
 
 Plumbing story. All of the sprint's schema changes go in one migration, so the
 database moves from version 1 to 2 once. The `reminders` table and the report
@@ -3878,11 +3906,48 @@ Plan editing (a must for this sprint, owner 2026-11-29).
 
 ### S02-12 Saving plan edits in place or as a new version (data and rules)
 
-Status: Ready for QA
-Traces: PLN-7, PLN-8, PLN-9, PLN-3 (each version keeps its own attachments), "Mid-year changes" rule (effective dates), NFR-4
+Status: In progress (AC7 and AC8 changed by the foundations review, 2026-11-30)
+Traces: PLN-7, PLN-8, PLN-9, PLN-3 (each version keeps its own attachments), "Mid-year changes" rule (effective dates), NFR-4; F4, D7, O7 (derived values aren't a user's edit)
 
 Plumbing story for S02-13. The rules are pure Dart; the repository work happens
 in transactions.
+
+**Rework after the foundations review (2026-11-30).** The story was built and
+handed off for QA, but not verified. The review (F4) and the owner (O7) treat
+an entry's plan version, and a version's number, status and `effective_to`, as
+derived values (D7): worked out by one function each, and never shown or
+recorded as a person's edit. Before QA, the developer reworks:
+
+- **AC7, added:** a pure `planTimeline(versions)` in
+  `core/domain/plan_edit_rules.dart`. `saveEdit` and `activateDraft` take the
+  numbers, statuses and `effective_to` dates from it instead of setting them
+  by hand. Writing them leaves a version's `updatedAt` and `updatedBy` as
+  they were.
+- **AC8, changed:** `LogEntryRepository.reassignVersions` becomes
+  `reassignEntryVersions(propertyId)`. It no longer stamps `updatedAt` or
+  `updatedBy` and writes no `changes` rows, and a second run changes nothing.
+- **AC17, new (was S02-5 AC6's last sentence):** `LogEntryRepository.update`
+  stops writing a `changes` row for `plan_version_id`.
+- Tests: `plan_edit_test.dart` (AC7, AC8 and the `reassignVersions` tests),
+  `plan_edit_rules_test.dart` (`planTimeline`), and S02-5's
+  `entry_history_test.dart` and QA's `entry_history_qa_test.dart` where they
+  expect a `plan_version_id` change row. Each changed test says which criterion
+  changed it.
+
+The developer's two judgment calls in the handoff were checked by the analyst
+on 2026-11-30:
+
+- *Entries move after every save, in place too.* This fits the requirements and
+  stays. PLN-9 says every entry records the version in effect on its date, and
+  D7 says a derived value is rerun after anything that affects it. An in-place
+  save can only change which dates a version covers (AC6), so moving entries
+  then is the same rule. With the rework the moved entries aren't stamped, so
+  nothing shows as changed. An in-place save never takes an entry away from its
+  version, because a version with entries is saved as a new one (AC4, AC7).
+- *Done marks from any year count as work logged.* That is what Q25 says, but
+  it is a real choice for the owner, because it decides when an edit has to
+  become a new version. It is Q92, with a recommendation. Keep the behaviour as
+  built until it is answered.
 
 **Acceptance criteria**
 
@@ -3951,11 +4016,24 @@ Saving as a new version
    - carried-over practices keep their keys;
    - v2 has the draft's document links, and v1 keeps its own.
    The result reports `inPlace: false` and version number 2. [unit]
+
+   **Added on 2026-11-30 (foundations review, F4, D7):** the version numbers,
+   statuses and `effective_to` dates come from one pure function,
+   `planTimeline(versions)` in `core/domain/plan_edit_rules.dart`, which orders
+   saved versions by `effective_from`, then `created_at`, then id: the last is
+   `active`, the others `superseded`, each ending the day before the next
+   begins, numbered from 1. Given versions in any order, or two marked
+   `active`, then it returns the same result. Writing these values doesn't
+   change v1's `updatedAt` or `updatedBy`. [unit]
 8. Given entries for the property dated 2026-06-30, 2026-07-01 and 2026-08-15
    (all under v1) and a soft-deleted entry dated 2026-09-01, when v2 is saved as
    in AC7, then the 2026-06-30 entry stays on v1. The 2026-07-01 and 2026-08-15
-   entries move to v2 (PLN-9), with `updatedAt` and `updatedBy` stamped and a
-   `changes` row for `plan_version_id`. The deleted entry is untouched. [unit]
+   entries move to v2 (PLN-9) through
+   `LogEntryRepository.reassignEntryVersions(propertyId)`. Their `updatedAt`
+   and `updatedBy` are unchanged, and no `changes` rows are written, because
+   nobody edited them. Running it again changes nothing. The deleted entry is
+   untouched. (Changed on 2026-11-30 by the foundations review, F4, D7, O7: the
+   moved entries used to be stamped and get a `changes` row.) [unit]
 9. Given `validateNewVersion(effectiveFrom:, previousEffectiveFrom:,
    changeNote:, today:)` with a previous version effective from 2026-01-01 and
    today 2026-11-29, then:
@@ -4000,8 +4078,27 @@ Effects
     replacing, reordering or removing files in a draft never changes the base
     version's links or their order. [unit]
 
+Entry edits and the derived version (added on 2026-11-30)
+
+17. Given versions v1 (to 2026-06-30) and v2 (from 2026-07-01) and an entry
+    dated 2026-06-15 under v1, when `LogEntryRepository.update` moves its start
+    and end dates to 2026-07-15, then `plan_version_id` becomes v2's id
+    (PLN-9). `changes` rows are written for `start_date` (`"2026-06-15"` →
+    `"2026-07-15"`) and `end_date` only, not for `plan_version_id`. `updatedAt`
+    and `updatedBy` are stamped, because the user changed the dates. Given an
+    update whose fields all equal the stored ones, then `updatedAt` is
+    unchanged and no `changes` rows are written, even when `plan_version_id`
+    is corrected by it (S02-5 AC7). (This replaces S02-5 AC6's last sentence,
+    F4 and D7. Update `entry_history_test.dart` and QA's
+    `entry_history_qa_test.dart`.) [unit]
+
 **Notes for the developer**
 
+- Rework of 2026-11-30: see the box under the Traces line. `planTimeline` takes
+  only saved versions; a draft's number is still set when it is made (AC1) and
+  is replaced by `planTimeline`'s when it is saved. The write path and table
+  registry (Sprint 3's S03-21) will mark these columns as derived; nothing in
+  this story waits for that.
 - Files: `core/domain/plan_edit_rules.dart` (`validateNewVersion`,
   `PlanEditException`, `defaultEffectiveDate`) and `PlanRepository`
   (`startEdit`, `watchEditDraft`, `hasWorkLogged`, `saveEdit`, `discardEdit`).
@@ -4055,6 +4152,8 @@ Effects
   - `LogEntryRepository.reassignVersions(propertyId)` (new) points each
     live entry at the version in effect on its start date. Each moved
     entry is stamped and gets a `changes` row for `plan_version_id`.
+    (Superseded on 2026-11-30: AC8 now asks for
+    `reassignEntryVersions`, with no stamp and no `changes` rows.)
   - `PlanImportService.saveEdit` and `discardEdit` (new) call the
     repository, then delete the released copies after the commit, as
     `discardDraft` already did. S02-13 should call these.
@@ -4127,6 +4226,251 @@ Effects
   (1,316 tests).
 - Verify (from `app/`): `flutter test test/core/data/plan_edit_test.dart
   test/core/domain/plan_edit_rules_test.dart test/core/data`.
+
+---
+
+Three small stories from the foundations review (2026-11-30), built after
+S02-12 and before S02-13. They reuse free ids, like S02-19: they are not the
+earlier S02-20 to S02-22, which are now Sprint 3's S03-2 to S03-4.
+
+### S02-20 Signed release APK for release tags
+
+Status: Todo
+Traces: NFR-9 (GitHub Actions builds a signed APK; see Q93), F6, O1 (the application id stays `com.wildlifeplantracker.app`), O2 (a private release key from v0.2.0); CLAUDE.md's definition of done (no secrets or keys in the repository)
+
+As the owner, I want the app I install to be signed with a key only I hold,
+so that nobody else can build an update that replaces it and reads my data.
+
+From v0.2.0, the CI release job (tags only) builds `flutter build apk
+--release`, signed with the owner's release key from GitHub Actions secrets.
+Branch builds and pull requests keep building the debug APK with the committed
+debug key. Nothing secret goes in the repository.
+
+**Acceptance criteria**
+
+1. Given `app/android/app/build.gradle.kts`, then the release build type is
+   signed from four environment variables, `WPT_RELEASE_KEYSTORE` (the path of
+   the keystore file), `WPT_RELEASE_KEYSTORE_PASSWORD`, `WPT_RELEASE_KEY_ALIAS`
+   and `WPT_RELEASE_KEY_PASSWORD`, only when all four are set:
+   - with none set, a release build has no signing config, as today, and never
+     uses the debug key;
+   - with some but not all set, the build fails with a message naming the
+     missing ones;
+   - debug builds keep the committed debug key (`keystores/debug.keystore`);
+   - the file holds no password, alias or path other than the debug key's, and
+     no release keystore is committed (`git ls-files` shows only
+     `debug.keystore` under `app/android/keystores/`);
+   - the application id's comment no longer says "placeholder": it is final
+     (O1) and never changes.
+   [manual: the main session reads the file and checks the CI runs, since the
+   Android SDK isn't in the cloud environment]
+2. Given `.github/workflows/ci.yml` and a pushed `v*` tag, then a release-build
+   job, which runs only for tags and only after the build job's analyze and
+   tests pass:
+   - sets up Java and Flutter as the build job does;
+   - decodes the `RELEASE_KEYSTORE_BASE64` secret into a file under
+     `$RUNNER_TEMP`, never in the workspace, and passes the four variables
+     from the secrets;
+   - runs `flutter build apk --release`;
+   - checks with `apksigner verify --print-certs` that the APK is signed and
+     that its certificate's SHA-256 digest differs from the debug key's;
+   - deletes the keystore file in a step that always runs;
+   - and the publish job attaches `wildlife-plan-tracker-<tag>.apk` (no
+     "-debug") to the GitHub Release, with the notes from
+     `docs/releases/<tag>.md`, as today.
+   Only the job that needs the secrets can read them. [manual: the main session
+   checks the v0.2.0 run]
+3. Given a tag pushed while any of the four secrets is missing or empty, then
+   the release-build job fails before building, with a message naming the
+   missing secrets, and no GitHub Release is published: never an unsigned or
+   debug-signed APK in its place. [manual: read the workflow; the main session
+   checks the first tag run if the secrets aren't set yet]
+4. Given a push to any branch, or a pull request, then the build job runs as
+   today (analyze, tests, the debug APK artifact), and no step reads a release
+   secret. [manual: a branch run's log]
+5. Given `docs/release-signing.md`, then it gives the owner's one-time setup in
+   numbered steps:
+   - creating the key with `keytool -genkeypair -v -keystore
+     wildlife-plan-tracker-release.jks -keyalg RSA -keysize 4096 -validity
+     10000 -alias wildlife-plan-tracker` (keytool comes with any JDK, for
+     example Android Studio's), choosing the passwords;
+   - keeping the keystore file and both passwords safe and backed up, off the
+     repository and off the phone. If they are lost, no later version can be
+     installed over the app, which means a fresh install and re-entering the
+     data;
+   - turning the keystore into one line of base64 (`base64 -w 0` on Linux,
+     `base64 -i … | tr -d '\n'` on macOS, `[Convert]::ToBase64String(...)` in
+     Windows PowerShell);
+   - adding the four repository secrets, under the GitHub repository's
+     Settings → Secrets and variables → Actions → New repository secret:
+     `RELEASE_KEYSTORE_BASE64`, `RELEASE_KEYSTORE_PASSWORD`,
+     `RELEASE_KEY_ALIAS` and `RELEASE_KEY_PASSWORD`;
+   - reading the key's SHA-1 and SHA-256 fingerprints later with `keytool
+     -list -v -keystore wildlife-plan-tracker-release.jks -alias
+     wildlife-plan-tracker`. The owner needs the SHA-1 for the Drive spike's
+     OAuth client (Sprint 3's S03-27). The fingerprints are read from the
+     owner's own keytool output when needed and are not written into the
+     repository;
+   - what changes for the owner: v0.2.0 can't be installed over v0.1.0 (AC7).
+   [manual: the analyst or QA reads it; no secret, fingerprint or real alias
+   appears in it beyond the example]
+6. Given the owner follows `docs/release-signing.md`, then the four secrets
+   exist and the v0.2.0 tag's run publishes a release-signed APK. [manual,
+   owner's one-time setup]
+7. Given the owner's phone with v0.1.0 (debug key), when the v0.2.0 APK is
+   installed over it, then Android refuses, because the signing key differs.
+   After v0.1.0 is uninstalled, which deletes its data, v0.2.0 installs. On it,
+   in release mode:
+   - the app opens, a property is created, a plan is imported with a PDF and a
+     page photo, an entry is logged, and after a force stop all of it is still
+     there;
+   - a "Learn more" link and an `http` appraisal district website open in the
+     browser when online, and show S02-4's offline message in airplane mode.
+     QA records whether the `http` link's network check works in a release
+     build (foundations review 5.7);
+   - QA records the cold start time and the time to save an entry (NFR-3),
+     once, as a first measurement on a release build.
+   [manual, Needs device]
+8. Given `docs/releases/v0.2.0.md` (written by the main session when the sprint
+   ends), then it says first that v0.2.0 can't be installed over v0.1.0: v0.1.0
+   must be uninstalled, which deletes its data, so properties, plans and
+   entries are entered again; and that later versions install over v0.2.0 as
+   usual. [manual, main session]
+
+**Notes for the developer**
+
+- Files: `app/android/app/build.gradle.kts`, `.github/workflows/ci.yml` and the
+  new `docs/release-signing.md`.
+- The debug key stays for debug builds, so debug APKs still install over each
+  other. They can't install over the release-signed app, because the keys
+  differ; Q94 asks the owner whether debug builds should get their own
+  application id so both can be on one phone. Until it is answered, change
+  nothing about debug builds.
+- In Gradle, read the variables with `System.getenv(...)` and build the release
+  signing config only when all four are set. Keep the existing "never the
+  debug key for release" rule.
+- `apksigner` is in the Android build tools on GitHub's Ubuntu runners; find it
+  under `$ANDROID_HOME/build-tools/<version>/`. Get the debug certificate's
+  digest from the committed debug keystore with `keytool`, so nothing is
+  hard-coded.
+- Pass secrets to steps through `env:`, never on the command line, so they
+  don't show in the log. GitHub masks them, but don't echo them.
+- Flutter's release build shrinks code with R8. If a plugin breaks in release
+  mode (AC7), record it in the handoff with the fix.
+- v0.2.0's version number in `pubspec.yaml` is set by the main session before
+  it tags.
+
+### S02-21 Run the tests in Central time as well as UTC
+
+Status: Todo
+Traces: F11, D2 (the year boundary is the phone's local date), LOG-8 (the "Late" flag at the year end), LOG-7, NFR-9 (CI runs the unit tests)
+
+Plumbing story. In Texas, 6 pm on Dec 31 is already Jan 1 in UTC, and CI only
+runs in UTC, where local time and UTC are the same. A rule that reads the UTC
+date where it means the local one would pass CI and fail on the phone.
+
+**Acceptance criteria**
+
+1. Given `.github/workflows/ci.yml`, then the build job has a step "Test in
+   Central time", right after "Test", that runs `flutter test` with
+   `TZ=America/Chicago` in its `env:`. A failure in either test step fails the
+   build job, so no APK is built or released. [manual: the main session checks
+   a CI run]
+2. Given `app/test/central_time_check_test.dart`, then when the environment's
+   `TZ` is `America/Chicago` it checks that the host really is on Central time:
+   `DateTime.utc(2027, 1, 1).toLocal()` is 2026-12-31 18:00, and
+   `DateTime.utc(2027, 7, 1, 12).toLocal()` is 07:00. Otherwise it is skipped
+   with the reason "Runs only with TZ=America/Chicago". The Central step's log
+   shows it passed, and the UTC step's shows it skipped. [unit; manual for the
+   logs]
+3. Given an injected clock at 2027-01-01 00:30 UTC (Dec 31, 2026 at 6:30 PM in
+   Central) and a host in Central time, then the selected year is 2026, a new
+   entry's date defaults to Dec 31, 2026, and an entry dated 2026-12-31 created
+   at that moment has no "Late" chip. Skipped unless `TZ` is
+   `America/Chicago`. [unit, run with TZ=America/Chicago]
+4. Given the whole suite, then it passes in both runs. A test that fails only
+   in Central time is fixed in the code when a rule reads the wrong date
+   (D2), or in the test when the test assumed UTC. The handoff lists each.
+   [unit]
+
+**Notes for the developer**
+
+- Run locally with `TZ=America/Chicago flutter test` from `app/`. The review
+  ran the whole suite this way at `87e9e6c` and got the same result as in UTC.
+- S03-5 AC7 and S03-15 AC5 already plan tests that run only in Central time.
+  This step is where CI runs them.
+- Don't hard-code a zone in the app: it uses the phone's zone, and El Paso and
+  Hudspeth counties are on Mountain time (F11).
+
+### S02-22 Data file format and revision, and the warm-season food plot window
+
+Status: Todo
+Traces: F12, D13 (data files carry `format` and `version`), CAD-4 (prepares the directory refresh; nothing is downloaded yet), SCH-2 (default windows), the owner's answer to Q34 (2026-11-30); Domain background (the catalog is checked against TPWD)
+
+Data story. Build it after S02-3 is Done, because S02-3 last changed
+`practices.json`. This changes S01-3 AC4's window for Warm-season food plots,
+S02-3 AC3's rule for that one practice, and S02-19 AC1's `version` 1.
+
+**Acceptance criteria**
+
+1. Given `practices.json`, `counties.json`, `ecoregions.json` and
+   `references.json` under `app/assets/catalog/`, then each has a top-level
+   `"format": 1` as its first field. [unit, over the bundled files]
+2. Given each parser (`parseCatalog`, the county directory's, the ecoregion
+   data's and `parseReferences`), then a missing `format`, one that isn't an
+   integer, or any number but 1 (0, 2) throws a `FormatException` whose message
+   names the file, the field `format` and the value, and says the app reads
+   format 1. Nothing else in the file is read after that. [unit]
+3. Given `version`, then each parser requires a positive integer and accepts any
+   one: it is the data's revision, which only goes up (D13).
+   `parseReferences` no longer requires 1, so S02-19 AC1's "version 1" is the
+   bundled file's first revision. Each parsed result exposes `format` and
+   `version`. [unit]
+4. Given `practices.json`, then:
+   - `version` is 3 and `updated` is the date of the change;
+   - `food_plots_warm_season`'s `defaultWindow` is Apr–May (`startMonth` 4,
+     `endMonth` 5), following TPWD's Appendix N, "Most plantings should be made
+     after April 15th" (the owner's answer to Q34);
+   - `prescribed_burning` (Dec–Mar), `camera_survey` (Aug–Sep) and
+     `spotlight_counts` (Aug–Oct) keep their windows;
+   - `source` adds one sentence saying the warm-season window follows Appendix
+     N, by the owner's decision of 2026-11-30.
+   A test compares version 3 with version 2 field by field: only `format`,
+   `version`, `updated`, `source` and that one window differ. [unit]
+5. Given `counties.json`, `ecoregions.json` and `references.json`, then their
+   `version` and data are unchanged: adding `format` isn't a data revision.
+   [unit]
+6. Given `docs/catalog/practices-review.md`, then Warm-season food plots' row
+   reads "Changed: window Mar–May to Apr–May (owner's decision, Q34)", the
+   summary counts are updated, and "Differences from the requirements'
+   seasonal calendar" records the owner's decision for each practice it lists:
+   warm-season food plots adopt TPWD's timing; prescribed burning, game-camera
+   surveys and spotlight counts keep their windows, because TPWD gives none or
+   it varies by ecoregion. [manual]
+7. Given the tests of the calendar windows (S01-3 AC4 in `catalog_test.dart`,
+   QA's `catalog_qa_test.dart`, and S02-3 AC3 in `catalog_tpwd_test.dart`), then
+   they expect Apr–May for Warm-season food plots and are otherwise unchanged.
+   Tests that build their own practices with a Mar–May window, such as S02-17's
+   fixtures, are planned practices and don't change. [unit]
+8. Given a plan whose Warm-season food plots was added from the version 2
+   catalog with Mar–May, when the version 3 catalog loads, then the practice
+   keeps Mar–May (S02-3 AC7), and since its window no longer equals the
+   catalog's default, S02-19 AC9's catalog window advice no longer shows for
+   it. A Warm-season food plots added afterwards gets Apr–May and shows the
+   advice. [widget]
+
+**Notes for the developer**
+
+- Files: the four data files, their parsers under `core/catalog/`, the S01-3,
+  S02-1, S02-2, S02-3 and S02-19 parser tests, and
+  `docs/catalog/practices-review.md`.
+- Put the `format` check in one small helper shared by the four parsers, so a
+  downloaded file (CAD-4, later) gets the same check.
+- Keys never change (D13, F12). Nothing is renamed or removed.
+- `tool/` scripts that write these files (S02-1's and S02-2's builders) write
+  `"format": 1` too, so a rebuilt file doesn't lose it.
+- `docs/requirements.md`'s seasonal calendar still says Mar–May. It is updated
+  at the next re-export (Q34).
 
 ---
 
@@ -4244,6 +4588,26 @@ when the plan changes.
   or removed.
 - Version history (PLN-10) is Next. The Plan screen shows only the latest
   version.
+- **Foundations review (2026-11-30): the criteria don't change.** The architect
+  confirmed the plan version model (review 5.1: carry-over by `practiceKey`,
+  inclusive effective dates, drafts as rows told apart by status and
+  `based_on_version_id`). What it changes is underneath this story, in
+  S02-12's rework:
+  - "Version <n>", "In effect from …" and "Takes effect …" (AC1, AC2) read the
+    saved values, which now come from `planTimeline` (S02-12 AC7). AC8's
+    "Save as version 2" shows the number the new version will get, the
+    highest saved number plus one, and AC9's snackbar shows the number
+    `saveEdit` returns;
+  - entries that move to a new version aren't shown as changed (S02-12 AC8,
+    O7), so saving a version through AC8's dialog adds no "Last changed" line
+    to any entry (S02-14 AC2);
+  - the routes already name the property (`/properties/:id/plan`), as F10
+    asks of routes that can be opened from outside the app;
+  - "today" for AC2 is the phone's local date, read as Home reads it. Sprint
+    3's `todayProvider` (S03-24) replaces it later; nothing to do here.
+  The review also says a property should tolerate finding two edit drafts
+  once phones sync. Nothing to build now: `watchEditDraft` returns the newest
+  if there are ever two.
 
 ---
 
@@ -4276,7 +4640,10 @@ or changed it and when, so that my progress and report are right.
 2. Given an entry whose `updatedAt` differs from its `createdAt`, then the
    Entry screen also shows "Last changed by You on Mar 15, 2026 at 9:05 AM".
    Given `createdBy` is not this install's user id, then the text reads
-   "Logged by Another user on …". [widget]
+   "Logged by Another user on …". Given an entry whose plan version changed
+   because a new plan version was saved (S02-12 AC8), then no "Last changed"
+   line shows. (Added on 2026-11-30 by the foundations review, F4, O7.)
+   [widget]
 3. Given the Entry screen, when the AppBar action with tooltip "Edit entry" is
    tapped, then a form titled "Edit entry" opens, filled with the saved values:
    - the date (or range, with "Date range" on);
@@ -4728,7 +5095,8 @@ Home
 | Item | Requirement IDs | When |
 | --- | --- | --- |
 | Annual report fields and the Property details screen; window, report and chore reminders, the reminder settings and the monthly plan notification (moved to Sprint 3 as S03-1 to S03-5; their schema stays in S02-5) | CAD-2, SCH-4 to SCH-8 | Sprint 3 (owner, 2026-11-29, Q46) |
-| Google sign-in, Drive sync, sync status, backup export and restore | USR-3 (sign-in part), SYN-2 to SYN-6, SYN-10, SYN-11 | Later sprint; the app stays local-only |
+| Google sign-in, Drive sync, sync status, backup export and restore | USR-3 (sign-in part), SYN-2 to SYN-6, SYN-10, SYN-11 | Later sprint; the app stays local-only. **Changed on 2026-11-30:** export and restore of a backup come in Sprint 3 (S03-26, O3), and the Drive sharing spike runs during Sprint 3 (S03-27, O6) |
+| The write path, table registry, device id, one file store, moving shared state to `core/` and done marks with derived ids (foundations review) | F1 to F3, F7, F10, F13 | Sprint 3's foundation batch, S03-21 to S03-25, before its schema story S03-7 |
 | Members, roles, invitations, sharing; Owner and Editor checks on edits; assigning a practice's reminders to a member | USR-4, USR-5, USR-7, LOG-9 (role part), SCH-9 | Next |
 | The satellite map, map features and the property boundary; GPS on entries | MAP-*, LOG-1 (GPS), LOG-2 (location), PLN-1 (boundary) | Map and boundary: Sprint 3 (S03-6 to S03-13). GPS on entries: later |
 | Photos, receipts and other documents on a property or entry; taking photos of plan pages inside the app (pick them from the gallery or files meanwhile) | PHO-*, LOG-2 (photos) | Later |
@@ -4771,7 +5139,7 @@ files.
 | Q4 | Can an entry's date range cross Dec 31? | No. This also applies when editing: "A date range must stay within one year. Log each year's part separately." **Restored by the owner on 2026-11-30:** a range crossing Dec 31 is a data validation, so it blocks (NFR-15). `log_entries`' same-year CHECK stays (S02-19 AC16 removed). |
 | Q5 | Manual Done marks | Unchanged. Marks count as "work logged" for PLN-7 (Q25). |
 | Q7 | Are the catalog's units, frequencies and non-calendar windows right? | **Being checked against TPWD in S02-3**, which also adds TPWD reference links. Until it is Done, use the S01-3 table. |
-| Q8 | Who is `createdBy` without sign-in? | Unchanged: `local:<uuid>` per install. It is shown as "You" (Q29). |
+| Q8 | Who is `createdBy` without sign-in? | Unchanged: `local:<uuid>` per install. It is shown as "You" (Q29). **Recorded on 2026-11-30 (D4):** this is the first *actor id*. It never changes and rows are never re-stamped: signing in later links it to an account, and a member can have several actor ids. The device id is separate (Sprint 3's S03-22). |
 | Q9 | Are generated files committed? | Unchanged: yes, now including the drift schema dumps and migration helpers (S02-5). |
 | Q11 | Unplanned work needs a name and unit | Unchanged. |
 | Q12 | Should ecoregion be a fixed list? | **Changed (owner, 2026-11-29):** yes. A dropdown of TPWD's ecoregions (S02-2, S02-6), bringing CAD-3 forward from Next. Sprint 1 free text is kept until the user picks (Q48). **Changed again the same day:** the dropdown lists every ecoregion, with no suggestion from the county, until a text county-to-ecoregion list is found (Q81). |
@@ -4795,7 +5163,7 @@ resolved.
 | Q22 | Which Comptroller page is the source, how often is it rechecked, and which address is wanted? | S02-1 builds the file from the Comptroller's appraisal district directory, records the page URL and retrieval date, and keeps the build script. It stores the mailing address. Refreshing is CAD-4 (Next). Until then, rerun the script before each release. |
 | Q23 | Opening a district's website or phone number needs `url_launcher`, which isn't in CLAUDE.md. Is it approved? | **Answered by the owner on 2026-11-29: approved.** `LinkOpener` (S02-4) opens web links in the browser, with an offline message, behind an interface so tests can fake it. |
 | Q24 | Does work on a practice retired mid-year count toward the 3-of-7 rule? (Related to the requirements' open question on the mid-year rule.) | No. It is shown under "Retired practices" with its progress, apart from the year's targets. |
-| Q25 | What counts as "work logged" for PLN-7? | Any entry that isn't deleted (planned or unplanned) with `plan_version_id` equal to the version, or an active Done mark for one of its practice keys. |
+| Q25 | What counts as "work logged" for PLN-7? | Any entry that isn't deleted (planned or unplanned) with `plan_version_id` equal to the version, or an active Done mark for one of its practice keys. Which years' marks count is Q92. |
 | Q26 | What effective dates can a new version have, and what happens to entries after a backdated date? | After the previous version's start, up to Dec 31 of next year. Entries on or after the date move to the new version (PLN-9). Their practices count if carried over, and otherwise show as retired or unplanned. |
 | Q27 | When editing an entry, can its practice be changed? | No for planned entries: delete the entry and log it again. Unplanned entries can change their activity, description and unit. |
 | Q28 | LOG-9 says "who changed what" is recorded. Where, and is a history view wanted? | A `changes` table shaped like the requirements' Change entity, written on every entry update and delete. The sync engine may reuse or replace it once the spike decides. No history view this sprint. |
@@ -4803,8 +5171,8 @@ resolved.
 | Q30 | How far ahead are reminders scheduled, and how exact are they? | 90 days, at most 400 pending, rebuilt on start, resume and every change. Alarms are inexact, so a reminder may be a few minutes late, and no exact-alarm permission is needed. If the app isn't opened for 90 days, reminders stop until it is. |
 | Q31 | Is there one monthly notification per property, and what goes in it? | One per property. "In season" leaves out Done practices. "Chores" lists Weekly and Monthly practices in season plus custom chores. Reminder settings are per phone and apply to every property. |
 | Q32 | When is the notification permission requested? | Once, the first time Home shows an active plan. The Reminders screen shows "Try again" when notifications are off. |
-| Q33 | The data model says a Reminder belongs to a Member, and SCH-8 says each member sets their own. How before members exist? | Chores carry `owner_id` (the current user). Reminder settings live in `local_settings` on each phone. |
-| Q34 | If TPWD's guidelines give different timing for one of the 11 practices in the requirements' seasonal calendar, which wins? | The requirements' calendar, until the owner decides. S02-3 lists each difference for the owner. |
+| Q33 | The data model says a Reminder belongs to a Member, and SCH-8 says each member sets their own. How before members exist? | Chores carry `owner_id` (the current user). Reminder settings live in `local_settings` on each phone. **Answered by the owner on 2026-11-30 (O5):** repeating chores are shared per person. A chore is a shared row whose `owner_id` is the person's actor id (D4), so once sync exists it follows that person to their other phones, and nobody else gets it. Which notifications a phone shows stays a per-phone setting in `local_settings` (Sprint 3's S03-3 to S03-5). A chore's own on/off switch is Q95, in `sprint-03.md`. |
+| Q34 | If TPWD's guidelines give different timing for one of the 11 practices in the requirements' seasonal calendar, which wins? | **Answered by the owner on 2026-11-30 (`docs/design/decisions.md`):** adopt TPWD where it is clear. Warm-season food plots become Apr–May (TPWD's Appendix N: most plantings after April 15). Prescribed burning, game-camera surveys and spotlight counts keep their windows, since TPWD gives none or it varies by ecoregion. This is `practices.json`'s version 3 (S02-22). The plan's own window always overrides the default, and practices already in a plan keep theirs (S02-3 AC7). `docs/requirements.md`'s seasonal calendar still says Mar–May for warm-season food plots; update it at the next re-export. |
 
 ### New from the owner's feedback on the guided import (2026-11-29)
 
@@ -4848,6 +5216,18 @@ Q49 to Q78 are Sprint 3's, in `sprint-03.md`, so these continue at Q79.
 | Q88 | What is the 3-of-7 rule's exact citation? | The developer checks 96-354 on comptroller.texas.gov (reachable). The assumption is that it states the rule and cites Tax Code §23.51(7). The reference's title gives the citation as 96-354 does, and its link opens the page. If 96-354 doesn't state it, the developer stops and records it, and the analyst picks another source, for example 34 TAC §9.2001–9.2005, once its host is confirmed reachable (S02-19 AC6). |
 | Q89 | NFR-15 says a "Recommendation" has a one-line reason. When does it link a source? | When an underlying rule has a published source: the coverage banner, the on-track warning and the activity-without-practices advice link the 3-of-7 rule, and work outside the plan links 96-354. Plain plausibility checks with no rule behind them, such as acreage over total acres, unusual years, account-number characters and future dates, have no link. A note that only says what the app does with the data (a repeat saved once, a range counting toward its start year) has neither label nor link. **Refined by the owner on 2026-11-30:** the acreage, future-date and cross-year checks block again, so they aren't advice. That leaves, with no link: the catalog window Recommendation until TPWD can be read, and the year and account-number advice if Q90 keeps it. The target and amount warnings stay S02-7's, unlabelled (S02-19 AC8). |
 | Q90 | The refined NFR-15 says "numbers and their ranges" and required fields block, but doesn't name formats or repeats. Are these data validations that block, or advice: the plan start year's 1990-to-next-year range and the end year's 1990–2100 range (S02-19 AC13), an account number's allowed characters, and a repeated account number or owner (S02-19 AC14)? | **Answered by the main session on 2026-11-30, under the owner's rule that data validations absolutely block:** the start- and end-year ranges, account-number characters, and repeated account numbers or owners all keep blocking as S02-7 built them. S02-19 AC13 and AC14 are removed. |
+
+### New from the foundations review (2026-11-30)
+
+The questions in both sprint files share one sequence. Q95 onward are in
+`sprint-03.md`.
+
+| # | Question | Assumption for Sprint 2 |
+| --- | --- | --- |
+| Q91 | S02-19 AC9 gives the catalog window advice's text for a practice without a TPWD source, but none for one with a source, which every practice has since S02-3. S02-3's developer used "Default timing from the app's starter catalog. See TPWD's guidance on this practice, and use the window your plan gives, if it gives one." with "Source: <first reference's title>". Is that right? | **Answered by the analyst on 2026-11-30: confirmed as built.** For a catalog practice whose window is still the catalog's default and that has `tpwdRef` and `references`, the advice is sourced, at info level, with exactly that text and the link "Source: <its first reference's title>" (key `catalog-window-advice`). Without a source it keeps AC9's Recommendation text. The extra sentence is needed because TPWD gives a window for only a few practices (S02-3 found 32 of 49 with no TPWD default), so the text mustn't suggest TPWD chose the window; the link leads to TPWD's material on the practice. It still holds for Warm-season food plots after S02-22, whose window now follows TPWD. QA checks the text as written here; S02-19's criteria aren't edited while it is being verified. |
+| Q92 | S02-12's `hasWorkLogged(v)` counts an active Done mark for any of v's practice keys from any year, as Q25 says. So a 2025 mark for a practice that v2 carries over makes v2 count as having work, and the next edit of v2 has to be a new version, although nothing was logged under v2. Should a mark count only for the version whose targets it completes? | **For the owner.** Recommendation: yes. A mark for year Y counts as work under the version that sets Y's targets, `versionForYear(Y, today)` (the "Mid-year changes" rule), just as an entry counts only under its own version. Fewer edits would be forced into new versions, and nothing is lost either way. Until answered: as built (any year). It errs toward a new version, which keeps every record, and changing it later is one function and its tests (S02-12 AC4). |
+| Q93 | NFR-9 says "GitHub Actions builds a signed APK on every push to main". The owner's decision O2 has CI build the release-signed APK for release tags only, and branch builds keep the debug APK. Does a push to `main` also need a release-signed APK? | Recommendation: no, tags only, as S02-20 builds it. Every APK the owner installs then comes from a tag with release notes, only one job can read the key, and every push still builds and tests a debug-signed APK. Update NFR-9's wording at the next re-export, e.g. "builds an APK on every push, and one signed with the release key for each release tag". |
+| Q94 | From v0.2.0, release builds and debug builds share the application id but not the key. A debug APK (a branch build, or the one QA needs for `adb shell run-as` in S03-15 AC12) can then be installed on a phone that has the release app only by uninstalling it first, which deletes the owner's data. Should debug builds get their own id, `com.wildlifeplantracker.app.debug` (Gradle's `applicationIdSuffix`), and the label "WPT debug", so both can be on one phone, each with its own data? | **For the owner.** Recommendation: yes. It changes debug builds only; the release id stays as decided (O1). A debug build would then need its own OAuth client if sign-in is tested on it later. Until answered: nothing changes, debug APKs are installed only on a phone or emulator that doesn't hold the owner's real data, and device checks on the owner's phone use the release APK. |
 
 **Q79's table** (S02-2). The ranges are 96-354 Exhibit 3's standard ranges in
 acres, as S02-2's handoff read them; the A&M publication's Table 1 gives the
