@@ -9,7 +9,8 @@ import 'package:wildlife_plan_tracker/core/domain/document_kind.dart';
 import 'package:wildlife_plan_tracker/core/domain/plan_rules.dart';
 import 'package:wildlife_plan_tracker/core/domain/practice_unit.dart';
 
-import '../../support/test_app.dart' show FakeDocumentStore, pickedFile;
+import '../../support/test_app.dart'
+    show AttachDocument, FakeDocumentStore, pickedFile;
 import 'data_test_helpers.dart';
 
 PracticeFields practice(Activity activity, [String? description]) =>
@@ -93,18 +94,21 @@ void main() {
     });
 
     // S02-10 AC4 replaces S01-8 AC9: DOC and JPG are now attached.
-    test('S02-10 AC4: a file type S02-10 AC1 doesn\'t know stores nothing', () async {
-      final draft = (await service.openDraft(property.id))!;
-      for (final name in ['Plan.pages', 'Photo.gif', 'plan']) {
-        await expectLater(
-          service.attachDocument(draft.id, pickedFile(name)),
-          throwsA(isA<UnsupportedPlanDocument>()),
-          reason: name,
-        );
-      }
-      expect(store.files, isEmpty);
-      expect(await data.rawCount('documents'), 0);
-    });
+    test(
+      'S02-10 AC4: a file type S02-10 AC1 doesn\'t know stores nothing',
+      () async {
+        final draft = (await service.openDraft(property.id))!;
+        for (final name in ['Plan.pages', 'Photo.gif', 'plan']) {
+          await expectLater(
+            service.attachDocument(draft.id, pickedFile(name)),
+            throwsA(isA<UnsupportedPlanDocument>()),
+            reason: name,
+          );
+        }
+        expect(store.files, isEmpty);
+        expect(await data.rawCount('documents'), 0);
+      },
+    );
 
     // S02-10 AC6 moves S01-8 AC10's "Replace" into each file's menu.
     test(

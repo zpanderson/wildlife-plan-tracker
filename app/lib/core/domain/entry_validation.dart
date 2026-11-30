@@ -1,6 +1,7 @@
 /// Checking and reading the "Log work" form (S01-11 AC7–AC9, AC11).
 library;
 
+import 'advice.dart';
 import 'number_input.dart';
 import 'plan_rules.dart';
 import 'practice_unit.dart';
@@ -27,9 +28,25 @@ const rangeAcrossYearsMessage =
     'A date range must stay within one year. Log each year\'s part '
     'separately.';
 
-/// "This practice isn't in your plan for 2026. Log it as unplanned work."
-String practiceNotInPlanMessage(int year) =>
-    "This practice isn't in your plan for $year. Log it as unplanned work.";
+/// The advice when a planned practice's entry is dated in a year the plan
+/// doesn't include the practice (S02-19 AC17, Q87): a caution
+/// Recommendation based on 96-354, or null when the practice is in the
+/// plan for [year]. The entry is still saved, with its practice, and shows
+/// as "Outside plan years".
+Advice? entryPlanYearAdvice({
+  required String description,
+  required int year,
+  required bool practiceAppliesInYear,
+}) {
+  if (practiceAppliesInYear) return null;
+  return Advice.recommendation(
+    "$description isn't in your plan for $year, so this entry won't count "
+    "toward $year's progress or 3-of-7. It's kept with the practice and "
+    'marked "Outside plan years". If the work is part of your plan, update '
+    'the plan.',
+    referenceId: ReferenceIds.comptroller96354,
+  );
+}
 
 /// The form fields that can show an error.
 enum EntryField {
@@ -201,16 +218,11 @@ String? entryUnitError(String amountText, PracticeUnit? unit) =>
 
 /// Checks the "Log work" form and reads its values.
 ///
-/// [today] is today's local calendar date. For a planned practice,
-/// [practiceAppliesIn] tells whether the practice is in the plan for a year
-/// (S01-11 AC9); it is not called for unplanned work. Every field except
-/// the date is optional, apart from "What was done" (and a unit with an
-/// amount) for unplanned work.
-EntryValidation validateEntry(
-  EntryInput input, {
-  required DateTime today,
-  bool Function(int year)? practiceAppliesIn,
-}) {
+/// [today] is today's local calendar date. Every field except the date is
+/// optional, apart from "What was done" (and a unit with an amount) for
+/// unplanned work. A planned practice dated in a year the plan doesn't
+/// include it isn't refused: see [entryPlanYearAdvice] (S02-19 AC17).
+EntryValidation validateEntry(EntryInput input, {required DateTime today}) {
   final errors = <EntryField, String>{};
   void check(EntryField field, String? error) {
     if (error != null) errors[field] = error;
@@ -218,14 +230,7 @@ EntryValidation validateEntry(
 
   final start = dateOnly(input.startDate);
   final end = input.endDate == null ? start : dateOnly(input.endDate!);
-  final appliesIn = input.isUnplanned ? null : practiceAppliesIn;
-  check(
-    EntryField.startDate,
-    entryDateError(start, today) ??
-        (appliesIn == null || appliesIn(start.year)
-            ? null
-            : practiceNotInPlanMessage(start.year)),
-  );
+  check(EntryField.startDate, entryDateError(start, today));
   if (input.endDate != null) {
     check(
       EntryField.endDate,

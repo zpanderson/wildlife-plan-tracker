@@ -84,7 +84,7 @@ class _PropertyEntries extends ConsumerWidget {
 }
 
 /// One entry: date or range, practice (or "What was done"), activity, the
-/// amount with its unit, and the "Unplanned" and "Late" chips. Not
+/// amount with its unit, and the "Unplanned", "Outside plan years" and "Late" chips. Not
 /// tappable this sprint.
 class _EntryTile extends StatelessWidget {
   const _EntryTile({required this.row});
@@ -111,7 +111,7 @@ class _EntryTile extends StatelessWidget {
                 Text(row.dateLabel, style: secondary),
                 Text(row.title, style: theme.textTheme.bodyLarge),
                 Text(row.activity.label, style: secondary),
-                if (row.isUnplanned || row.isLate)
+                if (row.isUnplanned || row.isOutsidePlanYears || row.isLate)
                   Padding(
                     padding: const EdgeInsets.only(top: 6),
                     child: Wrap(
@@ -121,6 +121,13 @@ class _EntryTile extends StatelessWidget {
                         if (row.isUnplanned)
                           const StatusPill(
                             label: 'Unplanned',
+                            tone: PillTone.caution,
+                          ),
+                        // S02-19 AC18: a practice of the plan, in a year
+                        // the plan doesn't include it.
+                        if (row.isOutsidePlanYears)
+                          const StatusPill(
+                            label: 'Outside plan years',
                             tone: PillTone.caution,
                           ),
                         if (row.isLate)

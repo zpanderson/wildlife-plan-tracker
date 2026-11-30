@@ -205,10 +205,6 @@ class PlanImportService {
     }
   }
 
-  /// [attachFiles] for one file.
-  Future<Document> attachDocument(String draftId, PickedFile file) async =>
-      (await attachFiles(draftId, [file])).single;
-
   /// Replaces the draft's file [documentId] with [file], which takes its
   /// place in the list (S02-10 AC6). The old file is unlinked and, when no
   /// other version links it, soft-deleted and its copy deleted after the
@@ -388,20 +384,12 @@ class PlanImportService {
         );
       });
 
-  /// Finishes step 4: the saved step becomes 5.
-  ///
-  /// Throws a [PlanValidationException] listing ticked activities that
-  /// have no practice (S01-9 AC11); nothing changes then.
+  /// Finishes step 4: the saved step becomes 5. A ticked activity with no
+  /// practice doesn't stop it: step 4 and Review advise instead (S02-19
+  /// AC11, NFR-15).
   Future<void> completePracticesStep(String draftId) =>
       db.transaction(() async {
-        final draft = await _draft(draftId);
-        final practices = await plans.getPractices(draftId);
-        final missing = activitiesWithoutPractices(draft.activities, [
-          for (final practice in practices) practice.activity,
-        ]);
-        if (missing.isNotEmpty) {
-          throw PlanValidationException(activitiesWithoutPractices: missing);
-        }
+        await _draft(draftId);
         await plans.updateDraft(
           draftId,
           const PlanVersionsCompanion(importStep: Value(5)),

@@ -312,11 +312,20 @@ class _AttachStepState extends ConsumerState<AttachStep> {
           label: const Text('Choose page photos'),
         ),
       ],
+      // The button takes the bar's width, so at large text or on a narrow
+      // screen its label wraps instead of overflowing (QA observation 38).
       actions: [
-        const Spacer(),
-        TextButton(
-          onPressed: _busy ? null : _next,
-          child: const Text('Continue without a document'),
+        Expanded(
+          child: Align(
+            alignment: Alignment.centerRight,
+            child: TextButton(
+              onPressed: _busy ? null : _next,
+              child: const Text(
+                'Continue without a document',
+                textAlign: TextAlign.end,
+              ),
+            ),
+          ),
         ),
       ],
     );

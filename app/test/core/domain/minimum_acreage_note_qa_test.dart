@@ -31,7 +31,8 @@ const _sentences = <(String, String, double)>[
   ('post_oak_savannah', 'Appraisal districts in the Post Oak Savannah set a minimum between 12.5 and 16.7 acres', 16.7),
   ('rolling_plains', 'Appraisal districts in the Rolling Plains set a minimum between 25 and 50 acres', 50),
   ('south_texas_plains', 'Appraisal districts in the South Texas Plains set a minimum between 25 and 50 acres', 50),
-  ('trans_pecos', 'Appraisal districts in the Trans Pecos set a minimum between 33.3 and 100 acres', 100),
+  // TPWD's "Trans-Pecos" since the Q84 re-check (2026-11-30).
+  ('trans_pecos', 'Appraisal districts in the Trans-Pecos set a minimum between 33.3 and 100 acres', 100),
 ];
 // dart format on
 

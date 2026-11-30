@@ -104,8 +104,8 @@ void main(List<String> args) {
       problems.add('$tpwdFolder has no valid retrieved-on.txt.');
     }
   }
-  final guidelinePages = <String, List<String>>{};
-  List<String>? pagesOf(String id) => guidelinePages[id] ??= () {
+  final guidelinePages = <String, List<String>?>{};
+  List<String>? pagesOf(String id) => guidelinePages.putIfAbsent(id, () {
     final row = guidelines[id];
     if (row == null || tpwdFolder == null) return null;
     final file = File(
@@ -120,11 +120,13 @@ void main(List<String> args) {
         .skip(1)
         .map((page) => page.replaceAll(RegExp(r'\s+'), ' ').trim())
         .toList();
-  }();
+  });
 
   // Exhibit 3's ranges, each checked against the PDF's text.
+  final rangeRows = readCsv('$here/exhibit3_ranges.csv');
+  final knownRegions = {for (final row in rangeRows) row['region'] ?? ''};
   final ranges = <String, ({double min, double max, String page})>{};
-  for (final row in readCsv('$here/exhibit3_ranges.csv')) {
+  for (final row in rangeRows) {
     final region = row['region'] ?? '';
     final min = double.tryParse(row['min'] ?? '');
     final max = double.tryParse(row['max'] ?? '');
@@ -134,17 +136,7 @@ void main(List<String> args) {
       );
       continue;
     }
-    // At the start of a line or after a space, so a name cut short at its
-    // start ("Texas Plains" for "South Texas Plains") doesn't match.
-    final pattern = RegExp(
-      '(?:^| )${RegExp.escape(region)} ${RegExp.escape(row['min']!)} '
-      '${RegExp.escape(row['max']!)}(?: |\$)',
-    );
-    final line = pdfText.where(pattern.hasMatch).firstOrNull;
-    final prefix = line?.substring(0, line.indexOf(pattern)).trimRight();
-    if (line == null ||
-        ranges.keys.any((other) => '$prefix $region'.endsWith(' $other')) ||
-        _endsWithKnownRegionWord(prefix!, region)) {
+    if (!_inExhibit(pdfText, region, row['min']!, row['max']!, knownRegions)) {
       problems.add(
         'Exhibit 3 has no row "$region ${row['min']} ${row['max']}".',
       );
@@ -338,13 +330,33 @@ List<String> _lines(File file) => utf8
     .map((line) => line.replaceAll(RegExp(r'\s+'), ' ').trim())
     .toList();
 
-/// Whether the text before a match ends with a word that belongs to a
-/// longer name ending in [region], such as "South" before "Texas Plains".
-bool _endsWithKnownRegionWord(String prefix, String region) {
-  final word = prefix.split(' ').last;
-  return word.isNotEmpty && RegExp(r'^[A-Z][a-z]+$').hasMatch(word) &&
-      const {'South', 'North', 'East', 'West', 'Upper', 'Lower', 'High',
-        'Rolling', 'Coastal', 'Central'}.contains(word);
+/// Whether a line of [pdfText] reads "<region> <min> <max>" with nothing
+/// after it but a space or the line's end. Exhibit 3's lines can start with
+/// the map legend's text, so the text before the region must be empty, end
+/// with ")" or end with one of [knownRegions]. A region name cut short at
+/// its start ("Texas Plains" in "South Texas Plains 25 50") doesn't count.
+bool _inExhibit(
+  List<String> pdfText,
+  String region,
+  String min,
+  String max,
+  Set<String> knownRegions,
+) {
+  final pattern = RegExp(
+    '(?:^| )${RegExp.escape(region)} ${RegExp.escape(min)} '
+    '${RegExp.escape(max)}(?: |\$)',
+  );
+  for (final line in pdfText) {
+    for (final match in pattern.allMatches(line)) {
+      final before = line.substring(0, match.start).trimRight();
+      if (before.isEmpty ||
+          before.endsWith(')') ||
+          knownRegions.any((r) => before == r || before.endsWith(' $r'))) {
+        return true;
+      }
+    }
+  }
+  return false;
 }
 
 /// The rows of a simple CSV, skipping `#` comments. A field may be quoted

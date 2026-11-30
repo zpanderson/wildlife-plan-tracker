@@ -18,7 +18,8 @@ import '../../support/fixture_ecoregions.dart';
 import '../../support/location_helpers.dart';
 import '../../support/test_app.dart';
 
-/// The ten names in ecoregions.json, in the file's order.
+/// The ten names in ecoregions.json, in the file's order. Since the Q84
+/// re-check (2026-11-30) they are TPWD's, so "Trans-Pecos" has its hyphen.
 const _bundledNames = [
   'Blackland Prairie',
   'Cross Timbers and Prairies',
@@ -29,7 +30,7 @@ const _bundledNames = [
   'Post Oak Savannah',
   'Rolling Plains',
   'South Texas Plains',
-  'Trans Pecos',
+  'Trans-Pecos',
 ];
 
 Map<String, Object?> _bundledJson() =>
@@ -164,12 +165,12 @@ void main() {
       expect(_entries(tester), _expectedEntries);
       await _expectOpenMenu(tester);
 
-      await chooseEcoregion(tester, 'Trans Pecos');
+      await chooseEcoregion(tester, 'Trans-Pecos');
       expect(ecoregionValue(tester), 'trans_pecos');
       _expectNoSuggestion();
       await _save(tester);
       final saved = (await app.properties.getById(property.id))!;
-      expect(saved.ecoregion, 'Trans Pecos');
+      expect(saved.ecoregion, 'Trans-Pecos');
       expect(saved.ecoregionKey, 'trans_pecos');
     },
   );
@@ -224,7 +225,7 @@ void main() {
         expect(_entries(tester), _expectedEntries);
 
         // An ecoregion that isn't any of these counties' in the list.
-        await chooseEcoregion(tester, 'Trans Pecos');
+        await chooseEcoregion(tester, 'Trans-Pecos');
         for (final (search, county) in [
           ('travis', 'Travis County'),
           ('loving', 'Loving County'),
@@ -265,13 +266,13 @@ void main() {
   }
 
   testWidgets(
-    'QA S02-6 D02-8: with the bundled file, a saved key whose name was TPWD\'s spelling shows and saves the file\'s name; a key with no name gets it too',
+    'QA S02-6 D02-8: with the bundled file, a saved key whose name was 96-354\'s spelling (the file\'s before the Q84 re-check) shows and saves the file\'s name; a key with no name gets it too',
     (tester) async {
       final (app, property) = await _editForm(
         tester,
         const PropertyFields(
           name: 'Home Ranch',
-          ecoregion: 'Trans-Pecos',
+          ecoregion: 'Trans Pecos',
           ecoregionKey: 'trans_pecos',
         ),
       );
@@ -279,7 +280,7 @@ void main() {
       _expectNoSuggestion();
       await _save(tester);
       var saved = (await app.properties.getById(property.id))!;
-      expect(saved.ecoregion, 'Trans Pecos');
+      expect(saved.ecoregion, 'Trans-Pecos');
       expect(saved.ecoregionKey, 'trans_pecos');
 
       // A key with no saved name (not possible from the UI, but data can
@@ -346,7 +347,7 @@ void main() {
   );
 
   testWidgets(
-    'QA S02-6 AC9: with the bundled file, Sprint 1 text "  BLACKLAND PRAIRIE " is selected; other wordings ("Trans-Pecos", "Blackland Prairies") show "Saved as" and Save keeps them',
+    'QA S02-6 AC9: with the bundled file, Sprint 1 text "  BLACKLAND PRAIRIE " is selected; other wordings ("Trans Pecos", "Blackland Prairies") show "Saved as" and Save keeps them',
     (tester) async {
       final (app, property) = await _editForm(
         tester,
@@ -362,7 +363,9 @@ void main() {
       expect(saved.ecoregion, 'Blackland Prairie');
       expect(saved.ecoregionKey, 'blackland_prairies');
 
-      for (final text in ['Trans-Pecos', 'Blackland Prairies']) {
+      // Since the Q84 re-check the file has "Trans-Pecos", so 96-354's
+      // "Trans Pecos" is the other wording.
+      for (final text in ['Trans Pecos', 'Blackland Prairies']) {
         await app.properties.update(
           property.id,
           PropertyFields(name: 'Home Ranch', ecoregion: text),

@@ -13,7 +13,8 @@ import 'package:wildlife_plan_tracker/core/data/plan_file_picker.dart';
 import 'package:wildlife_plan_tracker/core/data/plan_import_service.dart';
 import 'package:wildlife_plan_tracker/core/domain/document_kind.dart';
 
-import '../../support/test_app.dart' show FakeDocumentStore, pickedFile;
+import '../../support/test_app.dart'
+    show AttachDocument, FakeDocumentStore, pickedFile;
 import 'data_test_helpers.dart';
 
 const _tooMany =

@@ -71,14 +71,40 @@ final class UnplannedGroup {
   String toString() => 'UnplannedGroup(${activity.name}, ${entries.length})';
 }
 
-/// A year's entries sorted into the year's practices and unplanned work.
+/// Entries for a practice of the property's saved plans that doesn't apply
+/// in the year (S02-19 AC18, Q87): "Outside plan years". They never count
+/// toward the practice's progress or 3-of-7.
+final class OutsidePlanYearsGroup {
+  OutsidePlanYearsGroup(this.practice, List<EntryInfo> entries)
+    : entries = List.unmodifiable(entries);
+
+  /// The practice, as the newest saved version that has it describes it.
+  final PlannedPracticeInfo practice;
+  final List<EntryInfo> entries;
+
+  @override
+  String toString() =>
+      'OutsidePlanYearsGroup(${practice.practiceKey}, ${entries.length})';
+}
+
+/// A year's entries sorted into the year's practices, the plans' practices
+/// that don't apply in the year, and unplanned work.
 final class EntryClassification {
-  EntryClassification._(this._byPracticeKey, this.unplanned);
+  EntryClassification._(
+    this._byPracticeKey,
+    this.unplanned,
+    this.outsidePlanYears,
+  );
 
   final Map<String, List<EntryInfo>> _byPracticeKey;
 
   /// Unplanned work, one group per activity that has any, in enum order.
   final List<UnplannedGroup> unplanned;
+
+  /// Work for practices of the property's plans that don't apply in the
+  /// year, one group per practice: by activity in enum order, then in the
+  /// order their first entry comes.
+  final List<OutsidePlanYearsGroup> outsidePlanYears;
 
   /// The entries logged against the practice with [practiceKey]; empty when
   /// it has none or is not one of the year's practices.
@@ -95,32 +121,50 @@ final class EntryClassification {
 /// (PLN-11).
 ///
 /// An entry whose `practiceKey` is one of those practices is grouped under
-/// it. An entry with no `practiceKey`, or one that matches none of the
-/// year's practices, is unplanned for that year; unplanned entries are
-/// grouped by their activity in enum order. Entries from other years and
-/// deleted entries are left out. Entries keep their given order in each
-/// group.
+/// it. An entry whose `practiceKey` is another practice of the property's
+/// saved plans ([savedPractice] finds it) is outside the plan's years for
+/// that year (S02-19 AC18). Any other entry is unplanned for that year;
+/// unplanned entries are grouped by their activity in enum order. Entries
+/// from other years and deleted entries are left out. Entries keep their
+/// given order in each group.
 EntryClassification classifyEntries({
   required int year,
   required Iterable<PlannedPracticeInfo> practices,
   required Iterable<EntryInfo> entries,
+  PlannedPracticeInfo? Function(String practiceKey)? savedPractice,
 }) {
   final byPracticeKey = <String, List<EntryInfo>>{
     for (final practice in practices) practice.practiceKey: <EntryInfo>[],
   };
   final unplannedByActivity = <Activity, List<EntryInfo>>{};
+  final outside = <String, (PlannedPracticeInfo, List<EntryInfo>)>{};
   for (final entry in entries) {
     if (entry.isDeleted || entry.year != year) continue;
-    final group = byPracticeKey[entry.practiceKey];
+    final key = entry.practiceKey;
+    final group = byPracticeKey[key];
+    final saved = group == null && key != null
+        ? savedPractice?.call(key)
+        : null;
     if (group != null) {
       group.add(entry);
+    } else if (saved != null) {
+      outside.putIfAbsent(key!, () => (saved, [])).$2.add(entry);
     } else {
       unplannedByActivity.putIfAbsent(entry.activity, () => []).add(entry);
     }
   }
-  return EntryClassification._(byPracticeKey, [
-    for (final activity in Activity.values)
-      if (unplannedByActivity[activity] case final entries?)
-        UnplannedGroup(activity, entries),
-  ]);
+  return EntryClassification._(
+    byPracticeKey,
+    [
+      for (final activity in Activity.values)
+        if (unplannedByActivity[activity] case final entries?)
+          UnplannedGroup(activity, entries),
+    ],
+    [
+      for (final activity in Activity.values)
+        for (final (practice, entries) in outside.values)
+          if (practice.activity == activity)
+            OutsidePlanYearsGroup(practice, entries),
+    ],
+  );
 }

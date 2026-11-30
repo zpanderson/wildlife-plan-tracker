@@ -6,8 +6,8 @@ import '../../core/domain/coverage.dart';
 import '../../core/domain/dashboard.dart';
 import '../../core/domain/entry_rules.dart';
 import '../../core/domain/formatting.dart';
-import '../plan/coverage_banner.dart';
 import '../plan/advice_view.dart';
+import '../plan/coverage_banner.dart';
 import '../plan/status_pill.dart';
 import '../plan/year_providers.dart';
 import 'practice_row.dart';
@@ -67,6 +67,13 @@ class PlanDashboard extends ConsumerWidget {
         ],
         const SizedBox(height: 24),
         _SectionTitle('Planned practices'),
+        // A plan can be saved with no practices (S02-19 AC12).
+        if (data.practiceGroups.isEmpty)
+          Padding(
+            key: const ValueKey('no-practices'),
+            padding: const EdgeInsets.only(bottom: 16),
+            child: Text(noPracticesMessage(year)),
+          ),
         for (final group in data.practiceGroups)
           _GroupCard(
             key: ValueKey('practices-${group.activity.name}'),
@@ -86,6 +93,80 @@ class PlanDashboard extends ConsumerWidget {
             key: const ValueKey('unplanned-work'),
             groups: data.unplanned,
           ),
+        if (data.outsidePlanYears.isNotEmpty)
+          _OutsidePlanYearsSection(
+            key: const ValueKey('outside-plan-years'),
+            year: year,
+            groups: data.outsidePlanYears,
+          ),
+      ],
+    );
+  }
+}
+
+/// The chip of work for a practice the plan doesn't include in the year
+/// (S02-19 AC18).
+const outsidePlanYearsLabel = 'Outside plan years';
+
+/// "Outside the plan's years" (S02-19 AC18): one row per practice of the
+/// property's plans that doesn't apply in [year] but has entries in it. It
+/// never changes the 3-of-7 card or the practices' progress.
+class _OutsidePlanYearsSection extends StatelessWidget {
+  const _OutsidePlanYearsSection({
+    super.key,
+    required this.year,
+    required this.groups,
+  });
+
+  final int year;
+  final List<OutsidePlanYearsGroup> groups;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const SizedBox(height: 8),
+        _SectionTitle("Outside the plan's years"),
+        Padding(
+          padding: const EdgeInsets.only(bottom: 8),
+          child: Text(outsidePlanYearsText(year)),
+        ),
+        _GroupCard(
+          children: [
+            for (final group in groups)
+              Padding(
+                key: ValueKey('outside-${group.practice.practiceKey}'),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 12,
+                ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            group.practice.description,
+                            style: theme.textTheme.bodyLarge,
+                          ),
+                          Text(group.practice.activity.label),
+                          Text(entryCountLabel(group.entries.length)),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    const StatusPill(
+                      label: outsidePlanYearsLabel,
+                      tone: PillTone.caution,
+                    ),
+                  ],
+                ),
+              ),
+          ],
+        ),
       ],
     );
   }

@@ -433,13 +433,7 @@ class PlanRepository extends StampedRepository {
       if (draft == null || draft.status != PlanVersionStatus.draft) {
         throw StateError('No draft $versionId');
       }
-      final practices = await getPractices(versionId);
-      checkDraftComplete(
-        startYear: draft.startYear,
-        endYear: draft.endYear,
-        activities: draft.activities,
-        practiceActivities: [for (final p in practices) p.activity],
-      );
+      checkDraftComplete(startYear: draft.startYear, endYear: draft.endYear);
       final active =
           await (db.select(db.planVersions)..where(
                 (v) =>

@@ -118,6 +118,34 @@ Future<void> openDiscardDialog(WidgetTester tester) async {
 }
 
 void main() {
+  for (final scale in [1.0, 1.5, 2.0]) {
+    testWidgets(
+      'S02-10 AC2 (QA observation 38): on a 320 dp screen at ${scale}x text, step 1\'s empty state fits and "Continue without a document" wraps instead of overflowing',
+      (tester) async {
+        tester.view.physicalSize = const Size(640, 1280);
+        tester.view.devicePixelRatio = 2;
+        tester.platformDispatcher.textScaleFactorTestValue = scale;
+        addTearDown(tester.view.reset);
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        final (app, _, _) = await appWithDraft();
+        await openWizard(tester, app);
+
+        expect(tester.takeException(), isNull);
+        final button = find.widgetWithText(
+          TextButton,
+          'Continue without a document',
+        );
+        expect(button, findsOneWidget);
+        final rect = tester.getRect(button);
+        expect(rect.left, greaterThanOrEqualTo(0));
+        expect(rect.right, lessThanOrEqualTo(320));
+        await tester.tap(button);
+        await tester.pumpAndSettle();
+        expect(find.text('Step 2 of 5: Property'), findsOneWidget);
+      },
+    );
+  }
+
   group('S02-10: documents', () {
     testWidgets(
       'S02-10 AC2: with nothing attached, step 1 offers "Choose documents" and "Continue without a document", and the picker asks for the six document extensions and several files',

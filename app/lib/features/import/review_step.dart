@@ -15,6 +15,7 @@ import '../../core/domain/plan_rules.dart';
 import '../../core/domain/practice_input.dart';
 import '../../core/domain/property_input.dart';
 import '../home/home_notice.dart';
+import '../plan/advice_view.dart';
 import '../plan/coverage_banner.dart';
 import 'wizard_layout.dart';
 
@@ -75,11 +76,7 @@ class _ReviewStepState extends ConsumerState<ReviewStep> {
     if (e.missingStartYear) {
       return "Enter the plan's start year on the Property step.";
     }
-    if (e.endYearBeforeStartYear) {
-      return "The plan's end year can't be before its start year.";
-    }
-    if (e.noActivities) return 'Tick at least one activity.';
-    return missingPracticesMessage(e.activitiesWithoutPractices);
+    return "The plan's end year can't be before its start year.";
   }
 
   @override
@@ -92,9 +89,23 @@ class _ReviewStepState extends ConsumerState<ReviewStep> {
         if (draft.activities.contains(activity)) activity,
     ];
     final startYear = draft.startYear;
+    final missing = missingPracticesAdvice(
+      activitiesWithoutPractices(activities, [
+        for (final practice in practices) practice.activity,
+      ]),
+    );
     return WizardStepBody(
       content: [
         CoverageBanner(activities: activities.toSet()),
+        // A ticked activity with no practice is saved too (S02-19 AC11).
+        if (missing != null) ...[
+          const SizedBox(height: 16),
+          AdviceView(
+            missing,
+            key: const ValueKey('missing-practices'),
+            placement: AdvicePlacement.banner,
+          ),
+        ],
         _Section(
           key: const ValueKey('review-property'),
           title: 'Property',

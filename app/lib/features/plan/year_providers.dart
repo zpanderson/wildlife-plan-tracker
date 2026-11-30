@@ -111,6 +111,7 @@ final yearDashboardProvider = Provider.autoDispose
           plan: plans.requireValue.forYear(key.year, today),
           entries: [for (final e in entries.requireValue) e.toInfo()],
           completions: [for (final c in completions.requireValue) c.toInfo()],
+          savedPractice: plans.requireValue.latestPractice,
         ),
       );
     });

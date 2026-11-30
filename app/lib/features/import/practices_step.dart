@@ -11,6 +11,7 @@ import '../../core/domain/activity.dart';
 import '../../core/domain/plan_input.dart';
 import '../../core/domain/plan_rules.dart';
 import '../../core/domain/practice_input.dart';
+import '../plan/advice_view.dart';
 import 'wizard_layout.dart';
 
 /// Step 4: one section per ticked activity, with its practices and buttons
@@ -35,33 +36,18 @@ class PracticesStep extends ConsumerStatefulWidget {
 }
 
 class _PracticesStepState extends ConsumerState<PracticesStep> {
-  String? _error;
   var _saving = false;
 
-  Future<void> _next(List<PlannedPractice> practices) async {
+  /// Opens Review, also with a ticked activity that has no practice yet:
+  /// the advice above the sections says what that means (S02-19 AC11).
+  Future<void> _next() async {
     if (_saving) return;
-    final missing = activitiesWithoutPractices(widget.draft.activities, [
-      for (final practice in practices) practice.activity,
-    ]);
-    if (missing.isNotEmpty) {
-      setState(() => _error = missingPracticesMessage(missing));
-      return;
-    }
-    setState(() {
-      _error = null;
-      _saving = true;
-    });
+    setState(() => _saving = true);
     try {
       await ref
           .read(planImportServiceProvider)
           .completePracticesStep(widget.draft.id);
       widget.onNext();
-    } on PlanValidationException catch (e) {
-      if (mounted) {
-        setState(
-          () => _error = missingPracticesMessage(e.activitiesWithoutPractices),
-        );
-      }
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -71,13 +57,27 @@ class _PracticesStepState extends ConsumerState<PracticesStep> {
   Widget build(BuildContext context) {
     final loaded = ref.watch(practicesProvider(widget.draft.id));
     final practices = loaded.value;
-    final error = _error;
+    final missing = practices == null
+        ? null
+        : missingPracticesAdvice(
+            activitiesWithoutPractices(widget.draft.activities, [
+              for (final practice in practices) practice.activity,
+            ]),
+          );
     return WizardStepBody(
       content: [
         const Text(
           "Add each practice in your plan, from the catalog or in your plan's "
           'own words.',
         ),
+        if (missing != null) ...[
+          const SizedBox(height: 16),
+          AdviceView(
+            missing,
+            key: const ValueKey('missing-practices'),
+            placement: AdvicePlacement.banner,
+          ),
+        ],
         for (final activity in Activity.values)
           if (widget.draft.activities.contains(activity))
             _ActivitySection(
@@ -89,12 +89,11 @@ class _PracticesStepState extends ConsumerState<PracticesStep> {
                   if (practice.activity == activity) practice,
               ],
             ),
-        if (error != null) StepError(error),
       ],
       actions: stepActions(
         onBack: widget.onBack,
         primary: 'Next',
-        onPrimary: _saving || practices == null ? null : () => _next(practices),
+        onPrimary: _saving || practices == null ? null : _next,
       ),
     );
   }

@@ -283,9 +283,7 @@ class TestApp {
     ecoregionDataProvider.overrideWith(
       (ref) => (ecoregionData ?? fixtureEcoregionData)(),
     ),
-    referencesProvider.overrideWith(
-      (ref) => (references ?? diskReferences)(),
-    ),
+    referencesProvider.overrideWith((ref) => (references ?? diskReferences)()),
     networkCheckProvider.overrideWithValue(network),
     urlLauncherProvider.overrideWithValue(launcher.call),
     if (linkOpener case final opener?)
@@ -445,4 +443,11 @@ Future<void> fileOption(
   );
   await tester.tap(find.text(option));
   await tester.pumpAndSettle();
+}
+
+/// One file attached through [PlanImportService.attachFiles], for tests that
+/// set up a single file. The app attaches whole picks (QA observation 39).
+extension AttachDocument on PlanImportService {
+  Future<Document> attachDocument(String draftId, PickedFile file) async =>
+      (await attachFiles(draftId, [file])).single;
 }

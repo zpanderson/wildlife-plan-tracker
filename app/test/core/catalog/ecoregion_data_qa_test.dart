@@ -108,19 +108,29 @@ void main() {
         'sources',
         'ecoregions',
       ]);
+      // Since the Q84 re-check (2026-11-30): 96-354 for the ranges, plus
+      // TPWD's seven planning guidelines for the names.
       expect(raw['version'], 1);
-      expect(raw['updated'], '2026-11-29');
+      expect(raw['updated'], '2026-11-30');
       final sources = _list(raw['sources']);
-      expect(sources, hasLength(1));
-      expect(sources.single, {
+      expect(sources, hasLength(8));
+      expect(sources.first, {
         'id': 'comptroller_96_354',
         'name':
             'Texas Comptroller of Public Accounts, Guidelines for '
             'Qualification of Agricultural Land in Wildlife Management Use '
             '(96-354), Exhibit 3',
         'url': _comptrollerUrl,
-        'retrievedOn': '2026-11-29',
+        'retrievedOn': '2026-11-30',
       });
+      for (final s in sources.skip(1)) {
+        expect(s['id'], startsWith('tpwd_guidelines_'));
+        expect(
+          s['url'],
+          startsWith('https://tpwd.texas.gov/publications/pwdpubs/media/'),
+        );
+        expect(s['retrievedOn'], '2026-11-30');
+      }
       for (final e in _list(raw['ecoregions'])) {
         expect(e.keys.toList(), [
           'key',
@@ -130,9 +140,19 @@ void main() {
           'guidelinesUrl',
           'minimumAcresRanges',
         ], reason: '${e['key']}');
-        expect(e['guidelinesUrl'], isNull, reason: '${e['key']}');
-        expect(e['recheck'], isTrue, reason: '${e['key']}');
-        expect(e['source'], 'comptroller_96_354', reason: '${e['key']}');
+        expect(
+          e['guidelinesUrl'],
+          startsWith(
+            'https://tpwd.texas.gov/landwater/land/private/agricultural_land/',
+          ),
+          reason: '${e['key']}',
+        );
+        expect(e['recheck'], isFalse, reason: '${e['key']}');
+        expect(
+          e['source'],
+          startsWith('tpwd_guidelines_'),
+          reason: '${e['key']}',
+        );
         for (final r in _list(e['minimumAcresRanges'])) {
           expect(r.keys.toList(), [
             'region',
@@ -187,7 +207,12 @@ void main() {
         final ranges = e.minimumAcresRanges;
         if (ranges.length == 1) {
           expect(ranges.single.part, isNull, reason: e.key);
-          expect(ranges.single.region, e.name, reason: e.key);
+          // TPWD's "Trans-Pecos" is Exhibit 3's "Trans Pecos" (Q84).
+          expect(
+            ranges.single.region,
+            e.key == 'trans_pecos' ? 'Trans Pecos' : e.name,
+            reason: e.key,
+          );
           continue;
         }
         expect(ranges, hasLength(2), reason: e.key);
@@ -238,11 +263,13 @@ void main() {
         expect(data.minimumAcresRangesFor(e.key), e.minimumAcresRanges);
       }
       // Lookups are exact: keys are case-sensitive, and other wordings
-      // (TPWD's "Trans-Pecos", Exhibit 4's "Blackland Prairies") match no
-      // name until the names are re-checked (Q84).
+      // match no name. Since the Q84 re-check the file has TPWD's
+      // "Trans-Pecos", so 96-354's "Trans Pecos" no longer matches, and
+      // Exhibit 4's "Blackland Prairies" still doesn't.
       expect(data.minimumAcresRangesFor('EDWARDS_PLATEAU'), isNull);
       expect(data.minimumAcresRangesFor('llano_uplift'), isNull);
-      expect(data.matchName('Trans-Pecos'), isNull);
+      expect(data.matchName('Trans-Pecos')?.key, 'trans_pecos');
+      expect(data.matchName('Trans Pecos'), isNull);
       expect(data.matchName('Blackland Prairies'), isNull);
       expect(data.matchName('Edwards Plateau (Eastern)'), isNull);
       // No county list: every one of the 254 counties gets [].
@@ -269,8 +296,11 @@ void main() {
           key = row['key'];
           final e = data.byKey(key!)!;
           expect(row['name'], e.name);
-          expect(row['name_source'], 'comptroller_96_354');
-          expect(row['name_pdf_page'], '9');
+          // Since the Q84 re-check: the TPWD guideline the name was read
+          // in, and that PDF's page.
+          expect(row['name_source'], e.source);
+          expect(row['name_source'], startsWith('tpwd_guidelines_'));
+          expect(int.parse(row['name_pdf_page']!), greaterThan(0));
         }
         final part = row['part'] ?? '';
         regionsByKey.putIfAbsent(key!, () => []).add((
@@ -344,7 +374,10 @@ void main() {
         'https://TPWD.texas.gov/list',
       ]) {
         final d = doc();
-        _list(d['sources']).single['url'] = url;
+        // Since the Q84 re-check the file has eight sources: change the
+        // one Pineywoods' name comes from.
+        final id = ecoregion(d, 'pineywoods')['source'];
+        _list(d['sources']).singleWhere((s) => s['id'] == id)['url'] = url;
         ecoregion(d, 'pineywoods')['recheck'] = false;
         expect(
           () => _parse(d),
@@ -401,20 +434,22 @@ void main() {
 
     test('QA S02-2 AC5: a duplicate source id, a source with padding, version 1.0 or "1", and dates that aren\'t real are refused', () {
       final cases =
+          // The Comptroller's source is the first of the file's eight since
+          // the Q84 re-check, and `updated` is 2026-11-30.
           <(String, void Function(Map<String, Object?>), List<String>)>[
             (
               'duplicate source',
-              (d) => _list(d['sources']).add({..._list(d['sources']).single}),
+              (d) => _list(d['sources']).add({..._list(d['sources']).first}),
               ['comptroller_96_354', 'duplicate'],
             ),
             (
               'padded source name',
-              (d) => _list(d['sources']).single['name'] = 'Comptroller ',
+              (d) => _list(d['sources']).first['name'] = 'Comptroller ',
               ['comptroller_96_354', 'name'],
             ),
             (
               'source id with a capital',
-              (d) => _list(d['sources']).single['id'] = 'Comptroller',
+              (d) => _list(d['sources']).first['id'] = 'Comptroller',
               ['Comptroller', 'id'],
             ),
             ('version 1.0', (d) => d['version'] = 1.0, ['version']),
@@ -427,12 +462,12 @@ void main() {
             ),
             (
               'retrievedOn Feb 29 2026',
-              (d) => _list(d['sources']).single['retrievedOn'] = '2026-02-29',
+              (d) => _list(d['sources']).first['retrievedOn'] = '2026-02-29',
               ['comptroller_96_354', 'retrievedOn'],
             ),
             (
               'retrievedOn the day after updated',
-              (d) => _list(d['sources']).single['retrievedOn'] = '2026-11-30',
+              (d) => _list(d['sources']).first['retrievedOn'] = '2026-12-01',
               ['comptroller_96_354', 'retrievedOn'],
             ),
             (

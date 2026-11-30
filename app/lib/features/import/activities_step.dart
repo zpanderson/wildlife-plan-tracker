@@ -30,15 +30,11 @@ class ActivitiesStep extends ConsumerStatefulWidget {
 
 class _ActivitiesStepState extends ConsumerState<ActivitiesStep> {
   late final Set<Activity> _ticked = widget.draft.activities.toSet();
-  String? _error;
   var _saving = false;
 
   Future<void> _toggle(Activity activity, bool tick) async {
     if (tick) {
-      setState(() {
-        _ticked.add(activity);
-        _error = null;
-      });
+      setState(() => _ticked.add(activity));
       return;
     }
     final practices =
@@ -71,12 +67,10 @@ class _ActivitiesStepState extends ConsumerState<ActivitiesStep> {
     if (mounted) setState(() => _ticked.remove(activity));
   }
 
+  /// Saves the ticks and opens step 4, even with none ticked: the
+  /// error-level coverage banner advises instead (S02-19 AC10, NFR-15).
   Future<void> _next() async {
     if (_saving) return;
-    if (_ticked.isEmpty) {
-      setState(() => _error = 'Tick at least one activity to continue.');
-      return;
-    }
     setState(() => _saving = true);
     try {
       await ref
@@ -92,7 +86,6 @@ class _ActivitiesStepState extends ConsumerState<ActivitiesStep> {
   Widget build(BuildContext context) {
     // Keep the practices loaded so unticking can count them at once.
     ref.watch(practicesProvider(widget.draft.id));
-    final error = _error;
     return WizardStepBody(
       content: [
         const Text('Tick each activity your plan includes.'),
@@ -107,7 +100,6 @@ class _ActivitiesStepState extends ConsumerState<ActivitiesStep> {
             value: _ticked.contains(activity),
             onChanged: (tick) => _toggle(activity, tick ?? false),
           ),
-        if (error != null) StepError(error),
       ],
       actions: stepActions(
         onBack: widget.onBack,

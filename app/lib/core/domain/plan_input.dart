@@ -2,6 +2,7 @@
 library;
 
 import 'activity.dart';
+import 'advice.dart';
 import 'text_input.dart';
 
 /// The earliest plan start year accepted (Q14).
@@ -92,14 +93,22 @@ String? targetSpeciesError(String text) {
 /// The error text for "Prepared by", or null. Empty is valid.
 String? preparerError(String text) => maxLengthError(text, maxPreparerLength);
 
-/// The wizard's message when ticked activities have no practice (S01-9
-/// AC11), with [missing] in enum order: "Add at least one practice under
-/// Supplemental water, or go back and untick it."
-String missingPracticesMessage(List<Activity> missing) {
+/// The advice for ticked activities that have no practice yet (S02-19
+/// AC11), shown on step 4 and Review: a caution Recommendation based on the
+/// 3-of-7 rule, or null when every ticked activity has one. Activities are
+/// joined as in S01-9 AC11 ("A, B and C").
+Advice? missingPracticesAdvice(List<Activity> missing) {
+  if (missing.isEmpty) return null;
   final names = joinWithAnd([for (final activity in missing) activity.label]);
-  final pronoun = missing.length == 1 ? 'it' : 'them';
-  return 'Add at least one practice under $names, or go back and untick '
-      '$pronoun.';
+  final text = missing.length == 1
+      ? "$names has no practice yet, so it can't count toward 3-of-7. Add "
+            'one, or go back and untick it.'
+      : "$names have no practices yet, so they can't count toward 3-of-7. "
+            'Add practices, or go back and untick them.';
+  return Advice.recommendation(
+    text,
+    referenceId: ReferenceIds.threeOfSevenRule,
+  );
 }
 
 /// The question asked before unticking an activity that has practices

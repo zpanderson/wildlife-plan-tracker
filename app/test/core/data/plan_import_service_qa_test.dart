@@ -16,6 +16,7 @@ import 'package:wildlife_plan_tracker/core/domain/activity.dart';
 import 'package:wildlife_plan_tracker/core/domain/plan_rules.dart';
 import 'package:wildlife_plan_tracker/core/domain/practice_unit.dart';
 
+import '../../support/test_app.dart' show AttachDocument;
 import 'data_test_helpers.dart';
 
 PracticeFields practice(Activity activity, [String? description]) =>

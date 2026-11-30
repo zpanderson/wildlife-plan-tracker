@@ -6,6 +6,7 @@ import '../../core/data/providers.dart';
 import '../../core/data/watch_providers.dart';
 import '../../core/data/repositories/log_entry_repository.dart';
 import '../../core/domain/activity.dart';
+import '../../core/domain/advice.dart';
 import '../../core/domain/dashboard.dart';
 import '../../core/domain/entry_validation.dart';
 import '../../core/domain/formatting.dart';
@@ -13,6 +14,7 @@ import '../../core/domain/plan_rules.dart';
 import '../../core/domain/practice_unit.dart';
 import '../../core/domain/property_input.dart';
 import '../forms/form_validation.dart';
+import '../plan/advice_view.dart';
 import '../plan/year_providers.dart';
 import '../properties/current_property.dart';
 
@@ -174,7 +176,6 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
 
   EntryValidation _validate() {
     final today = _today();
-    final practiceKey = widget.practice?.practiceKey;
     return validateEntry(
       EntryInput(
         startDate: _start,
@@ -189,11 +190,23 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
         whatWasDone: _whatWasDone.text,
       ),
       today: today,
-      practiceAppliesIn: practiceKey == null
-          ? null
-          : (year) =>
-                widget.plans.forYear(year, today)?.practice(practiceKey) !=
-                null,
+    );
+  }
+
+  /// The advice under the date when the practice isn't in the plan for the
+  /// date's year (S02-19 AC17); null for unplanned work.
+  Advice? _planYearAdvice() {
+    final practice = widget.practice;
+    if (practice == null) return null;
+    final year = _start.year;
+    return entryPlanYearAdvice(
+      description: practice.description,
+      year: year,
+      practiceAppliesInYear:
+          widget.plans
+              .forYear(year, _today())
+              ?.practice(practice.practiceKey) !=
+          null,
     );
   }
 
@@ -518,8 +531,18 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
         key: field == EntryField.startDate ? _startKey : _endKey,
         controller: controller,
         readOnly: true,
-        decoration: _decoration(label)
-            .copyWith(suffixIcon: const Icon(Icons.calendar_today_outlined)),
+        decoration: _decoration(label).copyWith(
+          suffixIcon: const Icon(Icons.calendar_today_outlined),
+          helper: switch (field == EntryField.startDate
+              ? _planYearAdvice()
+              : null) {
+            final advice? => AdviceView(
+              advice,
+              key: const ValueKey('plan-year-advice'),
+            ),
+            null => null,
+          },
+        ),
         validator: (_) => _error(field),
         onTap: () => _pickDate(end: end),
       ),

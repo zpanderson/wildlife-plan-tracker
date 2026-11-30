@@ -28,8 +28,9 @@ const _setEnding = 'Set the ecoregion to see its range.';
 const _blackland =
     'Appraisal districts in the Blackland Prairie set a minimum between 12.5 '
     'and 16.7 acres';
+// TPWD's "Trans-Pecos" since the Q84 re-check (2026-11-30).
 const _transPecos =
-    'Appraisal districts in the Trans Pecos set a minimum between 33.3 and '
+    'Appraisal districts in the Trans-Pecos set a minimum between 33.3 and '
     '100 acres';
 const _edwards =
     'The Comptroller splits the Edwards Plateau in two: appraisal districts '
@@ -201,7 +202,7 @@ void main() {
       for (final (name, expected) in [
         ('Blackland Prairie', '$_blackland.'),
         ('Edwards Plateau', _note(_edwards)),
-        ('Trans Pecos', _note(_transPecos)),
+        ('Trans-Pecos', _note(_transPecos)),
         ('Gulf Prairies and Marshes', _note(_gulf)),
         ('Not set', '$_explanation $_setEnding'),
         ('Edwards Plateau', _note(_edwards)),
@@ -241,7 +242,7 @@ void main() {
       await tester.enterText(_wildlife(), '150');
       await tester.pumpAndSettle();
       expect(_noticeText(tester), isNull);
-      await chooseEcoregion(tester, 'Trans Pecos');
+      await chooseEcoregion(tester, 'Trans-Pecos');
       expect(_noticeText(tester), '$_transPecos.');
     },
   );

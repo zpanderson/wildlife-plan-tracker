@@ -1,5 +1,6 @@
 // S02-2 AC1–AC3 and AC6: the bundled ecoregions.json, built from the
-// Comptroller's 96-354 Exhibit 3 through Q79's table (embedded below).
+// Comptroller's 96-354 Exhibit 3 through Q79's table (embedded below), with
+// the names checked against TPWD's planning guidelines on 2026-11-30 (Q84).
 import 'dart:convert';
 import 'dart:io';
 
@@ -28,7 +29,8 @@ const q79 = <(String, String, List<(String, double, double, String?)>)>[
   ('post_oak_savannah', 'Post Oak Savannah', [('Post Oak Savannah', 12.5, 16.7, null)]),
   ('rolling_plains', 'Rolling Plains', [('Rolling Plains', 25, 50, null)]),
   ('south_texas_plains', 'South Texas Plains', [('South Texas Plains', 25, 50, null)]),
-  ('trans_pecos', 'Trans Pecos', [('Trans Pecos', 33.3, 100, null)]),
+  // TPWD spells it "Trans-Pecos"; Exhibit 3's region is "Trans Pecos".
+  ('trans_pecos', 'Trans-Pecos', [('Trans Pecos', 33.3, 100, null)]),
 ];
 // dart format on
 
@@ -45,7 +47,7 @@ void main() {
 
   test('S02-2 AC1: version 1, the build date, and the Comptroller\'s 96-354 as the source of every range', () {
     expect(data.version, 1);
-    expect(data.updated, DateTime.utc(2026, 11, 29));
+    expect(data.updated, DateTime.utc(2026, 11, 30));
     expect(data.sources, isNotEmpty);
     for (final source in data.sources) {
       expect(source.url, startsWith('https://'));
@@ -67,7 +69,7 @@ void main() {
     }
   });
 
-  test('S02-2 AC2: the 10 ecoregions of Q79\'s table, sorted by name, each marked to re-check against TPWD', () {
+  test('S02-2 AC2: the 10 ecoregions of Q79\'s table, sorted by name, each with its name from TPWD\'s guidelines', () {
     expect(data.ecoregions, hasLength(10));
     final names = data.ecoregions.map((e) => e.name).toList();
     final sorted = [...names]
@@ -80,9 +82,20 @@ void main() {
     for (final (key, name, _) in q79) {
       final ecoregion = data.byKey(key)!;
       expect(ecoregion.name, name, reason: key);
-      // TPWD is in maintenance: the names come from 96-354 (Q84).
-      expect(ecoregion.recheck, isTrue, reason: key);
-      expect(data.sourceById(ecoregion.source)!.url, comptroller, reason: key);
+      // Checked against TPWD's planning guidelines on 2026-11-30 (Q84).
+      expect(ecoregion.recheck, isFalse, reason: key);
+      expect(
+        data.sourceById(ecoregion.source)!.url,
+        startsWith('https://tpwd.texas.gov/publications/pwdpubs/media/'),
+        reason: key,
+      );
+      expect(
+        ecoregion.guidelinesUrl,
+        startsWith(
+          'https://tpwd.texas.gov/landwater/land/private/agricultural_land/',
+        ),
+        reason: key,
+      );
       expect(RegExp(r'^[a-z][a-z0-9_]*$').hasMatch(key), isTrue);
     }
   });
