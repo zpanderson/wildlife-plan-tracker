@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/app/app_routes.dart';
+import '../../core/app/backup.dart' show backupAndRestoreLabel;
 import '../../core/app/current_property.dart';
 import '../../core/data/database.dart';
 import '../../core/data/watch_providers.dart';
@@ -19,7 +20,21 @@ class PropertiesScreen extends ConsumerWidget {
     final properties = ref.watch(propertiesProvider);
     final list = properties.value;
     return Scaffold(
-      appBar: AppBar(title: const Text('Properties')),
+      appBar: AppBar(
+        title: const Text('Properties'),
+        actions: [
+          PopupMenuButton<String>(
+            onSelected: (route) => context.push(route),
+            itemBuilder: (_) => const [
+              // S03-26 AC2.
+              PopupMenuItem(
+                value: AppRoutes.backup,
+                child: Text(backupAndRestoreLabel),
+              ),
+            ],
+          ),
+        ],
+      ),
       floatingActionButton: list == null || list.isEmpty
           ? null
           : FloatingActionButton.extended(

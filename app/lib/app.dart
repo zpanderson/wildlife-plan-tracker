@@ -22,6 +22,7 @@ import 'features/plan/plan_screen.dart';
 import 'features/properties/properties_screen.dart';
 import 'features/properties/property_form_screen.dart';
 import 'features/schedule/agenda_screen.dart';
+import 'features/settings/backup_screen.dart';
 
 export 'core/app/app_routes.dart';
 
@@ -98,6 +99,7 @@ GoRouter buildRouter({
       ],
     ),
     // Full-screen routes outside the shell, opened with `context.push`.
+    GoRoute(path: AppRoutes.backup, builder: (_, _) => const BackupScreen()),
     GoRoute(
       path: AppRoutes.newProperty,
       builder: (_, _) => const PropertyFormScreen(),

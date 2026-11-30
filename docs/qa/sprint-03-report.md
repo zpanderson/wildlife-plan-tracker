@@ -688,6 +688,23 @@ every write onto `RowWriter`, and the tests' subjects are unchanged.
   - treat a receiver that ends in `)` like a database.
 
   Then un-skip QA's test.
+- **Fixed (developer, 2026-11-30):** in the test only,
+  `app/test/core/data/write/write_path_scan_test.dart`. The SQL pattern is
+  case-insensitive (`insert`, `update`, `delete from`, `replace into`,
+  `insert or … into`), takes a name quoted with `""`, `[]` or backquotes,
+  and looks the name up in lower case. The drift pattern takes a receiver
+  that ends in `)` as the database, and a table argument that is a chain
+  with calls in it (`ref.read(databaseProvider).logEntries`). A second
+  pattern matches `into(`, `update(` and `delete(` with no receiver (not
+  after a word character or a `.`, across white space) when the argument
+  names a shared table, so a repository's own `update(id, fields)` and
+  `delete(entryId)`, and local tables, stay allowed. QA's test
+  (`write_path_scan_qa_test.dart`) is un-skipped and passes; it failed
+  before the fix. The developer's `S03-21 AC2: the scan catches the ways a
+  repository could bypass it` gained eight more forms (lower case, `[…]`,
+  backquotes, mixed case, receiverless `into` and `delete`, a database
+  from `ref.read(…)` across lines) and four that stay allowed. The scan of
+  `lib/` still finds nothing.
 
 ### Observations (round 2a; not defects)
 

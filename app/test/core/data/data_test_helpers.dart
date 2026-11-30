@@ -50,7 +50,9 @@ class TestStamps {
 
 /// An in-memory database and its repositories, sharing one [TestStamps].
 class TestData {
-  TestData() : db = AppDatabase(NativeDatabase.memory());
+  /// On [db], an in-memory database by default (S03-26 uses one in a
+  /// file).
+  TestData([AppDatabase? db]) : db = db ?? AppDatabase(NativeDatabase.memory());
 
   final AppDatabase db;
   final stamps = TestStamps();

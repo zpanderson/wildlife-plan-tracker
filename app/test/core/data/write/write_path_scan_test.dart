@@ -29,6 +29,13 @@ TableSpec? tableNamed(String name) {
   return null;
 }
 
+/// A table argument: a name, a chain of names (`db.logEntries`) or a chain
+/// with calls in it (`ref.read(databaseProvider).logEntries`).
+const _target = r'((?:[\w$]+(?:\([^()]*\))?\s*\.\s*)*[\w$]+)';
+
+/// The last name in a [_target] chain.
+String _lastName(String chain) => chain.split('.').last.trim();
+
 /// The writes in [source] (the text of [path]) that bypass RowWriter, as
 /// `path: match`.
 List<String> bypassingWrites(String path, String source) {
@@ -49,14 +56,28 @@ List<String> bypassingWrites(String path, String source) {
   // db.into(db.logEntries), db.update(db.logEntries), db.delete(...), spread
   // over lines as the formatter leaves them. A table passed in a variable
   // counts when the receiver is the database; other receivers' methods of
-  // the same name (a file store's delete(path)) are not database writes.
+  // the same name (a file store's delete(path)) are not database writes. A
+  // receiver that ends in `)` (`ref.read(databaseProvider).into(...)`) is
+  // taken to be the database (D03-10).
   for (final m in RegExp(
-    r'([\w$]+)\s*\.\s*(?:into|update|delete)\(\s*([\w$]+(?:\.[\w$]+)*)\s*,?\s*\)',
+    r'([\w$]+|\))\s*\.\s*(?:into|update|delete)\(\s*' + _target + r'\s*,?\s*\)',
   ).allMatches(source)) {
-    final target = m[2]!.split('.').last;
-    if (tableNamed(target) != null || databaseReceiver.hasMatch(m[1]!)) {
-      check(target, m[0]!);
+    final table = _lastName(m[2]!);
+    if (tableNamed(table) != null ||
+        m[1] == ')' ||
+        databaseReceiver.hasMatch(m[1]!)) {
+      check(table, m[0]!);
     }
+  }
+  // drift's own style inside a DatabaseAccessor or the database class:
+  // into(logEntries), update(properties), with no receiver (D03-10).
+  for (final m in RegExp(
+    r'(?<![\w$])(?<!\.\s*)(?:into|update|delete)\(\s*' +
+        _target +
+        r'\s*,?\s*\)',
+  ).allMatches(source)) {
+    final table = _lastName(m[1]!);
+    if (tableNamed(table) != null) check(table, m[0]!);
   }
   // drift's table extensions: db.logEntries.insertOne(...), .deleteWhere(...).
   for (final m in RegExp(
@@ -71,11 +92,15 @@ List<String> bypassingWrites(String path, String source) {
     ).allMatches(source)) {
       offenders.add('$path: ${m[0]}');
     }
+    // SQL keywords and names are case-insensitive, and a name may be quoted
+    // with "", [] or `` (D03-10).
     for (final m in RegExp(
-      r'\b(?:INSERT\s+(?:OR\s+\w+\s+)?INTO|UPDATE|DELETE\s+FROM|'
-      r'REPLACE\s+INTO)\s+"?(\w+)"?',
+      r'\b(?:insert\s+(?:or\s+\w+\s+)?into|update|delete\s+from|'
+      r'replace\s+into)\s+["\[`]?(\w+)["\]`]?',
+      caseSensitive: false,
     ).allMatches(source)) {
-      if (tableNamed(m[1]!) != null) check(m[1]!, m[0]!);
+      final table = m[1]!.toLowerCase();
+      if (tableNamed(table) != null) check(table, m[0]!);
     }
   }
   return offenders;
@@ -112,6 +137,19 @@ void main() {
       'await db.batch((b) => b.insert(db.properties, row));',
       "await db.customSelect('SELECT 1').get(); // DELETE FROM plan_documents",
       'await db.into(db.changes).insert(row);',
+      // D03-10: lower-case and quoted SQL, receiverless drift calls and a
+      // database reached through an expression.
+      "await db.customSelect('update log_entries set notes = null').get();",
+      "await db.customSelect('UPDATE [log_entries] SET notes = NULL').get();",
+      "await db.customSelect('delete from `reminders`').get();",
+      "await db.customSelect('Insert Or Replace Into Properties (id) "
+          "VALUES (?)').get();",
+      'await into(logEntries).insert(row);',
+      'await (delete(reminders)..where(...)).go();',
+      'await ref.read(databaseProvider).update(table).write(v);',
+      'await ref\n    .read(databaseProvider)\n    .into(\n'
+          '      ref.read(databaseProvider).documents,\n    )\n'
+          '    .insert(row);',
     ]) {
       expect(bypassingWrites(repo, source), isNotEmpty, reason: source);
     }
@@ -124,6 +162,12 @@ void main() {
       'await writer.update(db.logEntries, id, values, s);',
       'await repository.update(initial.id, fields);',
       'await store.delete(localPath);',
+      // D03-10: receiverless calls of a repository's own methods, and local
+      // tables, stay allowed.
+      'await update(id, fields);',
+      'await delete(entryId);',
+      'await into(localSettings).insert(row);',
+      "await db.customSelect('update local_settings set value = ?').get();",
     ]) {
       expect(bypassingWrites(repo, source), isEmpty, reason: source);
     }

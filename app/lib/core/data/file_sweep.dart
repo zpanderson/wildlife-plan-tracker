@@ -5,6 +5,7 @@ import 'mappers.dart';
 import 'repositories/document_repository.dart';
 import 'repositories/plan_document_repository.dart';
 import 'repositories/stamped_repository.dart';
+import 'store_lock.dart';
 
 /// The start-up sweep of stored files (S03-23 AC3, F7). It runs after the
 /// first frame and never delays start-up (NFR-3).
@@ -23,6 +24,7 @@ class FileSweep {
     required this.documents,
     required this.planDocuments,
     required this.clock,
+    this.lock,
   });
 
   final FileStore store;
@@ -30,8 +32,14 @@ class FileSweep {
   final PlanDocumentRepository planDocuments;
   final Clock clock;
 
+  /// Held for the whole sweep, so a restore never unpacks or swaps files
+  /// while it runs (S03-26).
+  final StoreLock? lock;
+
   /// Sweeps once and returns the paths deleted.
-  Future<List<String>> run() async {
+  Future<List<String>> run() => lock?.run(_run) ?? _run();
+
+  Future<List<String>> _run() async {
     final rule = await this.rule();
     return store.sweep(
       (file) => rule.removes(file.relativePath, file.modified),

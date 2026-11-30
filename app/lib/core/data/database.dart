@@ -56,6 +56,38 @@ class AppDatabase extends _$AppDatabase {
     },
   );
 
+  /// The database's size in bytes, as its pages count it (S03-26 AC3).
+  Future<int> sizeInBytes() async {
+    final count = await customSelect('PRAGMA page_count').getSingle();
+    final size = await customSelect('PRAGMA page_size').getSingle();
+    return (count.data.values.first as int) * (size.data.values.first as int);
+  }
+
+  /// Writes a consistent copy of the whole database to the new file at
+  /// [path] with `VACUUM INTO` (S03-26 AC3, AC6). It writes no table here;
+  /// outside a transaction only.
+  Future<void> vacuumInto(String path) =>
+      customStatement('VACUUM INTO ?', [path]);
+
+  /// Checks the database file at [path] without opening it as the app's
+  /// (S03-26 AC5): attached for a moment, it runs `PRAGMA integrity_check`
+  /// and reads its `user_version`, writing nothing. A file that isn't a
+  /// database fails the check.
+  Future<({bool intact, int schemaVersion})> inspectFile(String path) async {
+    const name = 'backup_check';
+    await customStatement('ATTACH DATABASE ? AS $name', [path]);
+    try {
+      final check = await customSelect('PRAGMA $name.integrity_check').get();
+      final intact =
+          check.length == 1 && check.single.data.values.single == 'ok';
+      final version = await customSelect('PRAGMA $name.user_version')
+          .getSingle();
+      return (intact: intact, schemaVersion: version.data.values.first as int);
+    } finally {
+      await customStatement('DETACH DATABASE $name');
+    }
+  }
+
   /// Upgrades in one transaction, so a failed or interrupted upgrade leaves
   /// the old file exactly as it was, and the next start tries again (NFR-4,
   /// D02-2).

@@ -33,29 +33,25 @@ void main() {
     }
   });
 
-  test(
-    'QA S03-21 AC2 D03-10: the scan catches SQL written in lower case, '
-    "drift's receiverless into/update/delete (a DAO or the database class), "
-    'and a database reached through an expression',
-    () {
-      for (final source in [
-        // SQL is case-insensitive; this writes and isn't stamped.
-        "await db.customSelect('update log_entries set notes = null "
-            "returning id').get();",
-        "await db.executor.runUpdate('update properties set name = ?', "
-            "['x']);",
-        "await db.executor.runDelete('delete from reminders', []);",
-        // Inside a DatabaseAccessor or AppDatabase, drift's own style.
-        'await into(logEntries).insert(row);',
-        'await (update(properties)..where((p) => p.id.equals(id)))'
-            '.write(v);',
-        // A database read from a provider.
-        'await ref.read(databaseProvider).into('
-            'ref.read(databaseProvider).logEntries).insert(row);',
-      ]) {
-        expect(bypassingWrites(_repo, source), isNotEmpty, reason: source);
-      }
-    },
-    skip: 'D03-10: the scan misses these writes to shared tables',
-  );
+  test('QA S03-21 AC2 D03-10: the scan catches SQL written in lower case, '
+      "drift's receiverless into/update/delete (a DAO or the database class), "
+      'and a database reached through an expression', () {
+    for (final source in [
+      // SQL is case-insensitive; this writes and isn't stamped.
+      "await db.customSelect('update log_entries set notes = null "
+          "returning id').get();",
+      "await db.executor.runUpdate('update properties set name = ?', "
+          "['x']);",
+      "await db.executor.runDelete('delete from reminders', []);",
+      // Inside a DatabaseAccessor or AppDatabase, drift's own style.
+      'await into(logEntries).insert(row);',
+      'await (update(properties)..where((p) => p.id.equals(id)))'
+          '.write(v);',
+      // A database read from a provider.
+      'await ref.read(databaseProvider).into('
+          'ref.read(databaseProvider).logEntries).insert(row);',
+    ]) {
+      expect(bypassingWrites(_repo, source), isNotEmpty, reason: source);
+    }
+  });
 }

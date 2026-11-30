@@ -1,7 +1,8 @@
 // Shared setup for widget tests that pump the app or its screens: an
 // in-memory database, a fixed clock, the catalog read from disk, and fakes
 // for the file picker, file store, device id store, document opener,
-// network check and URL launcher.
+// network check, URL launcher, and the backup's service, share sheet and
+// picker.
 import 'dart:async';
 import 'dart:io';
 import 'dart:math' show max;
@@ -14,6 +15,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart' show LaunchMode;
 import 'package:wildlife_plan_tracker/app.dart';
+import 'package:wildlife_plan_tracker/core/app/backup.dart';
 import 'package:wildlife_plan_tracker/core/catalog/catalog.dart';
 import 'package:wildlife_plan_tracker/core/catalog/catalog_provider.dart';
 import 'package:wildlife_plan_tracker/core/catalog/county_directory.dart';
@@ -44,7 +46,10 @@ import 'package:wildlife_plan_tracker/core/platform/link_opener.dart';
 import 'package:wildlife_plan_tracker/core/platform/network_check.dart';
 import 'package:wildlife_plan_tracker/core/platform/plan_file_picker.dart';
 
+import 'backup_fakes.dart';
 import 'fixture_ecoregions.dart';
+
+export 'backup_fakes.dart';
 
 /// An in-memory database for a widget test, closed when the test ends.
 ///
@@ -279,6 +284,11 @@ class TestApp {
   final deviceIds = FakeDeviceIdStore();
   final opener = FakeDocumentOpener();
 
+  /// Export and restore, the share sheet and the backup picker (S03-26).
+  final backup = FakeBackupService();
+  final shareSheet = FakeShareSheet();
+  final backupPicker = FakeBackupFilePicker();
+
   DateTime clock() => now;
 
   static final _directory = diskCountyDirectory();
@@ -328,6 +338,9 @@ class TestApp {
     fileStoreProvider.overrideWithValue(store),
     deviceIdStoreProvider.overrideWithValue(deviceIds),
     documentOpenerProvider.overrideWithValue(opener),
+    backupServiceProvider.overrideWithValue(backup),
+    shareSheetProvider.overrideWithValue(shareSheet),
+    backupFilePickerProvider.overrideWithValue(backupPicker),
     catalogProvider.overrideWith((ref) => (catalog ?? diskCatalog)()),
     countyDirectoryProvider.overrideWith(
       (ref) => (countyDirectory ?? _diskDirectory)(),

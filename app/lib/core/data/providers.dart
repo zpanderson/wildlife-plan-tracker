@@ -22,6 +22,7 @@ import 'repositories/plan_repository.dart';
 import 'repositories/property_repository.dart';
 import 'repositories/reminder_repository.dart';
 import 'repositories/stamped_repository.dart';
+import 'store_lock.dart';
 
 /// File name of the app's SQLite database.
 const databaseName = 'wildlife_plan_tracker';
@@ -140,6 +141,10 @@ final fileStoreProvider = Provider<FileStore>(
   (ref) => LocalFileStore(getApplicationDocumentsDirectory),
 );
 
+/// One at a time: the start-up sweep, and a backup's export, unpacking and
+/// swap (S03-26).
+final storeLockProvider = Provider<StoreLock>((ref) => StoreLock());
+
 /// The start-up sweep of stored files (S03-23 AC3).
 final fileSweepProvider = Provider<FileSweep>(
   (ref) => FileSweep(
@@ -147,6 +152,7 @@ final fileSweepProvider = Provider<FileSweep>(
     documents: ref.watch(documentRepositoryProvider),
     planDocuments: ref.watch(planDocumentRepositoryProvider),
     clock: ref.watch(clockProvider),
+    lock: ref.watch(storeLockProvider),
   ),
 );
 
