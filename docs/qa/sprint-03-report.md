@@ -519,3 +519,238 @@ passes too.
 | --- | --- | --- |
 | S03-22 | Done (round 1) | none (D03-2 fixed) |
 | S03-23 | Done | none (D03-1 and D03-2 fixed) |
+
+## Round 2a: S03-21
+
+Round 2a, on 2026-11-30, in its own git worktree, with Flutter 3.50.1
+(`/opt/flutter`), after `git reset --hard 83b1925` ("Merge the D03-1 and
+D03-2 fixes for Sprint 3"). That commit holds S03-21 (`114141c`, merged in
+`e64a878`) on top of S03-22, S03-23 and the D03-1/D03-2 fixes. Another QA
+agent re-checked S03-23 at the same time; this round doesn't verify it.
+
+| Story | Criteria | PASS | FAIL | Needs device | Status |
+| --- | --- | --- | --- | --- | --- |
+| S03-21 One write path for shared tables, and the table registry | 7 | 6 | 1 (AC2: D03-10) | 0 | Failed QA (D03-10, minor) |
+
+### Results of analyze and test (round 2a)
+
+Run from `app/` after `flutter pub get` and
+`dart run build_runner build --delete-conflicting-outputs`:
+
+| Check | Before QA (at `83b1925`) | After QA (with QA tests) |
+| --- | --- | --- |
+| `git status --porcelain` after codegen | empty | only QA's 2 new test files, this report and the sprint file |
+| `flutter analyze` | not run separately | No issues found! |
+| `flutter test` (UTC) | 2026 passed, 2 skipped | 2041 passed, 3 skipped, 0 failed |
+| `TZ=America/Chicago flutter test` | not run separately | 2043 passed, 1 skipped, 0 failed (the Central-time guards run here) |
+
+The two tests skipped before QA are the Central-time guards. The new
+skipped test is D03-10's failing test. Run it with:
+
+```
+flutter test --run-skipped --plain-name D03-10 test/core/data/write/write_path_scan_qa_test.dart
+```
+
+QA added 16 tests (15 run, 1 skipped) in two new files. No production code
+was changed. Throwaway probes ran in a copy of `app/` in the scratchpad
+(outside the repository), each regenerated with `build_runner`:
+- a repository in `lib/` with three writes that bypass `RowWriter` (D03-10);
+- a new column in `reminders` (AC1, AC7);
+- `reminders.title` renamed to `heading` (AC1, AC7).
+
+- `app/test/core/data/write/row_writer_qa_test.dart`: 14 tests (AC2 to
+  AC6).
+- `app/test/core/data/write/write_path_scan_qa_test.dart`: 2 tests, 1 run
+  and 1 skipped for D03-10 (AC2).
+
+### S03-21 One write path for shared tables, and the table registry
+
+| AC | Evidence | Result |
+| --- | --- | --- |
+| 1 | The developer's ten `S03-21 AC1` tests in `table_registry_test.dart`: the registry against `db.allTables`, both ways; a registry without `reminders` or `log_entries.notes` fails; only `local_settings` is local and only `changes` is append-only; each table's property path (D14); the derived columns are exactly the notes' list; `id`, `created_*` and `property_id` are set once everywhere, and nothing else is except in `changes`; history is on for `log_entries` only; the column groups; observation 64's `RowRule`; unknown names are refused. **Scratch-copy probes:** a new nullable column `qa_note` on `reminders`, regenerated with `build_runner`, failed `… lists every table and column of the Drift schema` with `column reminders.qa_note is missing from the registry`. Renaming `reminders.title` to `heading` failed it too. QA compared the groups with F5's list item by item: `log_entries` start and end date; `properties` report due month and day, county with FIPS and the four district columns, ecoregion name and key, total and wildlife acres; `plan_versions` preparer and `prepared_by_owner`, start and end year; `planned_practices` frequency kind and count, window months, target amount and unit; `reminders` rule kind, weekdays and day of month. They are identical, and no column is in two groups. QA read `table_registry.dart` against the ten tables in `tables/`. | PASS |
+| 2 | The developer's `S03-21 AC2` tests in `row_writer_test.dart`: insert stamps with `stampTime` and reports every shared column; update reports only the shared columns that changed, before and after; the property is found by its own column or through `plan_versions`; a write with no shared change writes nothing; a failing sink rolls back an insert, an update and a soft delete; `softDelete`; the writer refuses `created_*`, `updated_*` and `deleted_at` on insert, `updated_*` on update, `local_settings` and `changes`; every repository's writes reach the sink (16 changes, each with the property id). Also `write_path_scan_test.dart`. QA: `QA S03-21 AC2: discardDraft, deletePracticesUnder, unlinkAll and undoDone each give their rows one deleted_at, with a clock that moves between reads` (D3, with a clock that moves 7 ms per read); `… a sink that fails on the third change of discardDraft leaves the draft and all its practices as they were`; `… a sink that fails during an entry update leaves the entry and its history unwritten`; `QA S03-21 AC2: the scan catches direct drift writes, table extensions, raw SQL in upper case and batches` (13 more forms). QA grepped `lib/` for `into(`, `update(`, `delete(`, `customStatement`, `customUpdate`, `customInsert`, `batch(` and `.write(`. Every write in the seven repositories and `PlanImportService` goes through `writer`. The only other writers are `ChangeRecorder` (on `changes`), `LocalSettingsRepository` (on `local_settings`) and the migration's `customStatement`s. **But the scan doesn't catch every bypass. SQL in lower case, drift's receiverless `into(…)`/`update(…)`, and a database reached through an expression all pass it. In the scratch copy, two writes in a repository updated the row with no stamp and no report, and the scan still passed: `db.customSelect('update practice_completions set year = 2030 … returning id')` and `db.executor.runUpdate('update practice_completions …')`. D03-10 (minor).** | FAIL (D03-10) |
+| 3 | The developer's `S03-21 AC3` tests: no `changes` rows for writes to other tables or for creating an entry; an entry update records the changed shared field and never `plan_version_id`; a derived-only update records nothing. S02-5's and QA's history tests (`entry_history_test.dart`, `entry_history_qa_test.dart`, `entry_restore*_test.dart`) all pass. QA: `QA S03-21 AC3: LogEntryRepository.update with every editable field changed (valid values) records one changes row per field with its column name and JSON value, and none for plan_version_id`. It goes through the repository, which the S02-5 QA test of the same name no longer does (see "AC3 and AC4" below). Also `… a delete and its Undo record deleted_at as an ISO-8601 UTC string with milliseconds, then SQL NULL`. QA read `ChangeRecorder.rowChanged`: it records history tables only, never an insert, and one row per field of `RowChange.after`, which never holds derived, local or set-once columns. S02-23's Undo (`restore`) writes `deleted_at` and the derived `plan_version_id` in one update, and only `deleted_at` is recorded (`entry_restore_test.dart`, `S02-23 AC3`). | PASS |
+| 4 | The developer's `fields_validate_test.dart` covers every blocking row of S02-7's table for the entry form, the property form and the practice editor, at the boundaries, with the field's name and the form's message. It also covers: the repositories refuse before writing; a future date and a negative amount passed straight to `LogEntryRepository.add` are refused; today is the clock's local date; `ReminderFields.validate`; `checkPlanYears` in both plan writers. QA checked each `validate()` against S02-7's table row by row: the entry form's 14 "Blocks" rows, the property form's 12 and the practice editor's 8. `PracticeFields.validate()` checks the description (2 rows), the target amount (2) and the location. "Times a year" is checked by the `Frequency.times` constructor (2 to 99), and the window months by `TimingWindow`'s. Unit can't be null (its type is non-nullable). "Choose at least one year" can't arise, since an empty list means every year. None of the checks is an "Advises" row. QA, through the repositories: `QA S03-21 AC4: a plan with no activities is saved by activateDraft`; `… a plan with a ticked activity that has no practice, and fewer than 4 activities, is saved`; `… a planned entry dated in a year outside the plan's years, and before any plan, is saved`; `… a practice limited to years outside the plan's, and a target over the property's total acres, is saved` (added, updated, then the draft saved); `… boundary values the forms accept are accepted: an entry dated today, a cost of 0, unplanned work with no amount and no unit`. The developer's test covers an entry amount over the total acres and the minimum-acreage note. Plan version fields have no `…Fields` class, so `updateDraft` checks none of the property step's rules (the developer's gap; observation 22). | PASS |
+| 5 | The developer's `S03-21 AC5` tests: every column of a row written back, in all 8 shared tables that RowWriter writes, gives no stamp and no report; the property, draft, practice and reminder updates with unchanged fields keep `updated_*`; an in-place plan save that changes nothing keeps the version's and practices' `updated_*` (observation 64). S02-5 AC7's entry test (`entry_history_test.dart`) passes through the repository. QA: `QA S03-21 AC5: marking done twice, moving a file to its own place, and a time that differs only below the millisecond write nothing`. | PASS |
+| 6 | The developer's `S03-21 AC6` tests: `setDerived` writes without a stamp or a report, and a second call writes nothing; it refuses a shared column; `reassignEntryVersions` and the timeline in `saveEdit` stamp and report nothing; changing an entry's `id`, `created_at`, `created_by` or `property_id` throws a `StateError` and writes nothing, and the same values pass. QA: `QA S03-21 AC6: changing property_id on documents, plan_versions, practice_completions and reminders, or created_at on a property, throws a StateError and writes nothing`; `… setDerived refuses set-once and shared columns, and returns null for a missing row`; `… a property's district columns (derived) change without stamping it or reaching the sink`. | PASS |
+| 7 | The developer's five `S03-21 AC7` tests in `wire_names_test.dart` check the committed list (9 shared tables' columns and 7 enums' stored values) against the schema, the enums, the schema dump's converters and the CHECK lists. **Scratch-copy probe:** `reminders.title` was renamed to `heading`, with its CHECK edited to match, so only the list could catch it. Two tests failed: `… every listed shared table and column is in the schema` with `['reminders.title']`, and `… new shared tables, columns and enum values are added to the list` with `['reminders.heading']`. A new column also failed the second test. QA read the schema dump: every column with an enum converter (`EnumNameConverter`, or a list of an enum) is in the list. | PASS |
+
+### At the merge with S03-23 (checked as asked)
+
+- **`PlanDocumentRepository.release`** (`plan_document_repository.dart`)
+  reads the document live and counts the live links from live versions.
+  Only then does it call `writer.softDelete(db.documents, documentId, s)`,
+  in the same transaction, and it returns the row as read before the
+  delete. That keeps S03-23's contract (it returns the row, so the caller
+  builds the path from its ids, and `local_path` is never read) and adds
+  S03-21's write path (stamped, reported, null when already deleted).
+  `_saveInPlace` and `discardEdit` collect `Document`s, and
+  `PlanEditResult.releasedFiles` carries them. S03-23's tests of `release`
+  (`plan_files_*`, `stored_files_qa_test.dart`, `file_sweep_test.dart`)
+  pass, and so do S02-5 AC11's, through the `releaseIfUnlinked` test
+  extension. Correct.
+- **The two `local_path` scans.** `stored_paths_test.dart` skips exactly
+  one line, `'local_path': ColumnRole.derived,` in `table_registry.dart`.
+  `stored_files_qa_test.dart` allows exactly that line and
+  `localPath: Value(localPath),` in `document_repository.dart` (the write
+  through `RowWriter`). Both lines name the column without reading it, and
+  neither pattern would let a read through (`.localPath` on a row, or the
+  column in SQL). `RowWriter` reads every column through `toColumns` to
+  compare, but never by name and never to build a path. Correct. The old
+  allowance `^localPath: localPath,$` no longer matches any line
+  (observation 25).
+
+### AC3 and AC4: the developer's question, decided
+
+QA read every changed test in the handoff's list
+(`git diff 114141c^ 114141c -- app/test`). Only four removed lines held an
+`expect`, a matcher or a test name: one `throwsA(isA<SqliteException>())`
+(covered below) and the three `checkDraftComplete` names that the story's
+notes asked to change. Every other change is setup:
+- clocks moved later;
+- entries dated earlier where no assertion reads the date;
+- a "What was done" added to unplanned entries;
+- fixtures seeded with `TestApp.seedProperty`/`seedPractice` or
+  `TestData.writer`. These write the same columns as the repositories'
+  `_values` (QA compared them).
+
+For the eight tests that now write through `RowWriter`:
+
+- **Six keep their point.** Their subject sits below the repository, and
+  `RowWriter` is now where it lives:
+  - the two CHECK tests: `database_test`'s range test and
+    `database_qa_test`'s rollback test (which still creates its property
+    through the repository);
+  - the 10,000-character name;
+  - the list values with commas and quotes (converters and storage);
+  - the zero and negative amounts' JSON;
+  - "an update equal to the stored row": the comparison now happens in
+    `RowWriter`, and S02-5 AC7 in `entry_history_test.dart` still covers
+    the repository's own equal update.
+- **One proves less than before.** `QA S02-5 AC5: every editable field is
+  recorded with its column name and JSON value` no longer goes through
+  `LogEntryRepository.update`, so a field missing from the repository's
+  `_fieldValues` would go unnoticed. QA added
+  `QA S03-21 AC3: LogEntryRepository.update with every editable field
+  changed (valid values) …`, which expects the same rows through the
+  repository (hours 0.5 instead of 0), so the coverage is back. No defect.
+- **One assertion changed.** `QA S02-5 AC6: a range that would cross the
+  year end is refused and nothing is written` expected the repository to
+  throw `SqliteException`. It now expects `ArgumentError`, and the old
+  assertion is kept on `RowWriter`, which still meets the CHECK. **Here AC3
+  and AC4 really conflict:** AC4 requires `LogEntryRepository` to refuse
+  the range before the database, so AC3's "assertions unchanged" can't hold
+  for this line. QA accepts the change: AC4 is the more specific rule, and
+  the test now proves more (the refusal, the CHECK behind it, and nothing
+  written). **For the analyst:** amend AC3 to "…pass with their assertions
+  unchanged, except where AC4's refusals change the outcome; such a test
+  keeps its old assertion one layer down, on `RowWriter`."
+
+QA doesn't read AC3 as requiring the same write path: AC2 itself moves
+every write onto `RowWriter`, and the tests' subjects are unchanged.
+
+### Defects (round 2a)
+
+#### D03-10 The write-path scan misses SQL in lower case, drift's receiverless writes, and a database reached through an expression
+
+- Story: S03-21 (AC2). Severity: **minor**. AC2 says the scan "fails on
+  any other insert, update or write to a shared table". QA's grep found
+  nothing in `lib/` that bypasses `RowWriter` today, so no data is at risk
+  now. But the scan is the guard for every repository Sprint 3 adds next:
+  S03-7's migration, photos, map features and receipts.
+- Failing test: `QA S03-21 AC2 D03-10: the scan catches SQL written in
+  lower case, drift's receiverless into/update/delete (a DAO or the
+  database class), and a database reached through an expression` in
+  `app/test/core/data/write/write_path_scan_qa_test.dart`, skipped with the
+  ID. Run
+  `flutter test --run-skipped --plain-name D03-10 test/core/data/write/write_path_scan_qa_test.dart`.
+  It fails on its first source with `Expected: non-empty`.
+- Steps (in a scratch copy of `app/`): add two methods to
+  `CompletionRepository`. One runs `db.customSelect('update
+  practice_completions set year = 2030 where id = ? returning id', …)`.
+  The other runs `db.executor.runUpdate('update practice_completions set
+  year = 2030 where id = ?', [id])`. Both write the row (year 2030,
+  `updated_at` unchanged, nothing reported), and `S03-21 AC2: nothing in
+  lib/ writes a shared table except through RowWriter` still passes. A
+  direct `db.update(db.practiceCompletions)` in the same file is caught.
+- Expected: the scan fails on each of them.
+- Actual: `bypassingWrites` matches the SQL keywords case-sensitively
+  (`INSERT … INTO`, `UPDATE`, `DELETE FROM`). Its drift patterns need a
+  `name.` receiver, so they miss `into(logEntries)` inside a
+  `DatabaseAccessor` or `AppDatabase` (drift's own style) and
+  `ref.read(databaseProvider).into(…)`. A bracketed table name
+  (`UPDATE [log_entries]`) is missed too.
+- Suggested fix (in the test only, `write_path_scan_test.dart`):
+  - make the SQL pattern case-insensitive, and allow `[…]` and backquoted
+    names;
+  - match `into(`, `update(` and `delete(` with no receiver (not after `.`
+    or a word character) when the argument names a shared table;
+  - treat a receiver that ends in `)` like a database.
+
+  Then un-skip QA's test.
+
+### Observations (round 2a; not defects)
+
+20. **D3 across methods.** Each repository method gives the rows it deletes
+    one `deleted_at` (QA's test). But `discardEdit` and an in-place
+    `saveEdit` call `discardDraft`, `unlinkAll` and `release`, and each of
+    those reads the clock again. In a scratch probe, with a clock that moves
+    7 ms per read, one `discardEdit` gave three different `deleted_at`
+    values: `…00.028Z` for the draft and its practices, `…00.035Z` for its
+    file link and `…00.042Z` for the released file. D3 says a delete that
+    takes other rows with it gives them all the same `deleted_at`. It was
+    the same before S03-21 (each method stamped itself), no criterion names
+    it, and nothing restores a discarded draft today. Before S03-26
+    (restore) or sync, pass the caller's `Stamp` down, with an optional
+    `stamp:` on `discardDraft`, `unlinkAll` and `release`.
+21. **AC3's wording** conflicts with AC4 for one assertion (see "AC3 and
+    AC4" above). For the analyst.
+22. **Plan version fields aren't validated below the wizard** (the
+    developer's gap). `updateDraft` takes a companion, so a writer other
+    than the wizard can store a start year of 1800, 21 target species or a
+    101-character "Prepared by". `checkPlanYears` only checks that there is
+    a start year and that the end year isn't before it. F9 and D11 expect a
+    `validate()` for these before CEN-8, LOG-4, MAP-7 and RPT-10 add
+    writers. For the analyst: a `PlanFields` story, or checks in
+    `updateDraft`.
+23. **A stored property that breaks a rule stops the wizard's property step
+    with no message.** `PlanImportService.savePropertyStep` updates the
+    whole `PropertyFields`. So a name over 100 characters or an account
+    number with `#` throws an `ArgumentError`. That data can only come from
+    outside the app (a restore or another phone). `PropertyStep._next` has
+    `try`/`finally` and no `catch`, so Next just stops. No v0.2.0 data can
+    be like this (the handoff's edge). S03-26 should show a message here,
+    or repair such data on restore.
+24. **`TestApp.addProperty` now seeds below the repository for every widget
+    test**, not only the few that need invalid data, so widget tests no
+    longer go through `PropertyRepository.create`. Today it writes the same
+    columns as `_values`. Keeping `addProperty` on the repository, and
+    calling `seedProperty` only where a test needs invalid data, would keep
+    the real path covered.
+25. **Dead allowance.** `stored_files_qa_test.dart`'s `local_path` scan
+    still allows `^localPath: localPath,$` in `document_repository.dart`, a
+    line that no longer exists after the merge. Harmless; it can go.
+26. **History values for list columns.** `RowChange` carries lists as their
+    stored JSON text. If history were turned on for a table with list
+    columns (`properties.account_numbers`, `plan_versions.activities`,
+    `reminders.weekdays`), `changeValue` would encode that text a second
+    time (`"[\"a\"]"` instead of `["a"]`). Today only `log_entries` has
+    history, and it has no list column, so S02-5's rows are unchanged.
+    S03-7 and the sync sink should decode stored JSON first.
+27. **Columns that never change but are `shared`.** As the handoff says,
+    the app never changes `planned_practices.plan_version_id` and
+    `practice_key`, or `plan_documents.plan_version_id` and `document_id`.
+    `planned_practices` and `plan_documents` find their property through
+    `plan_version_id` (D14), so a change to it from another phone would
+    move a row to another property. The sync design pass should consider
+    marking these columns set once.
+28. **Scratchpad.** QA made its first throwaway copy at `<scratchpad>/probe`,
+    after removing a folder of that name that may have belonged to an
+    earlier session. The probes then moved to `<scratchpad>/qa2a/probe`.
+    Nothing in the repository was affected.
+
+### Sprint 3 status after round 2a (S03-21)
+
+| Story | Status | Open defects |
+| --- | --- | --- |
+| S03-21 | Failed QA | D03-10 (minor) |

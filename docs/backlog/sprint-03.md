@@ -338,7 +338,7 @@ F13), added on 2026-11-30.
 
 ### S03-21 One write path for shared tables, and the table registry
 
-Status: Ready for QA
+Status: Failed QA (D03-10, minor)
 Traces: F1, F5, F9; D5 (one write path and a registry), D6 (names are a wire format), D7 (derived values), D8, D11 (validations below the forms), D14 (every row names its property); LOG-9, USR-6, NFR-14, NFR-15; prepares SYN-3 and SYN-4
 
 Plumbing story, with no change a user can see. Today seven repositories write
@@ -571,6 +571,46 @@ change.
   in UTC and with `TZ=America/Chicago`. Here: no analyzer issues; 1,902
   passed and 2 skipped in UTC, and 1,904 passed in Central time (55 new
   tests).
+
+**QA (2026-11-30, round 2a)**
+
+- **Failed QA** at `83b1925` (S03-21 merged on top of S03-22, S03-23 and
+  the D03-1/D03-2 fixes). AC1 and AC3 to AC7 pass; AC2 fails on D03-10
+  only. Details are in `docs/qa/sprint-03-report.md`, "Round 2a: S03-21".
+- **D03-10 (minor):** the scan of `lib/` misses SQL written in lower case,
+  drift's receiverless `into(…)`/`update(…)` (a DAO or the database class)
+  and a database reached through an expression. In a scratch copy,
+  `db.customSelect('update practice_completions … returning id')` in a
+  repository wrote the row, unstamped and unreported, and the scan passed.
+  Nothing in `lib/` bypasses `RowWriter` today. The fix is in the test
+  only; QA's failing test is skipped with the ID.
+- **The developer's AC3 question, decided.** No assertion lost its point.
+  - Six of the eight tests moved to `RowWriter` test what now lives there:
+    the CHECKs, converters, JSON encoding and the equal-update comparison.
+  - The S02-5 QA test of "every editable field" no longer passed through
+    the repository, so QA added a test of the same rows through
+    `LogEntryRepository.update`.
+  - One assertion changed: the year-end range now expects the repository's
+    `ArgumentError`, and the old `SqliteException` is kept on `RowWriter`.
+    That is a real AC3/AC4 conflict, and QA accepts the change. For the
+    analyst: amend AC3 to allow it.
+- QA checked the merge with S03-23. `release` soft-deletes through
+  `RowWriter` and returns the row read before the delete. Each of the two
+  `local_path` scans admits exactly the registry's line and the writer's
+  companion line. Both are right.
+- The advice-only cases save through the repositories: a plan with no
+  activities, a ticked activity with no practice, an entry outside the
+  plan's years, and a practice outside its years or over the total acres.
+  Every `validate()` matches S02-7's "Blocks" rows.
+- QA added 16 tests (15 run, 1 skipped for D03-10):
+  `test/core/data/write/row_writer_qa_test.dart` and
+  `write_path_scan_qa_test.dart`.
+- Analyze: no issues. Tests: 2,041 passed and 3 skipped in UTC; 2,043
+  passed and 1 skipped with `TZ=America/Chicago`.
+- Observations 20 to 28 are for the analyst and the sync design pass. They
+  cover D3 across `discardEdit`/`saveEdit` (one user action, three
+  `deleted_at` values), the missing `PlanFields` validation, and the
+  property step stopping silently on out-of-rule stored data.
 
 ### S03-22 Device identity, and Android backup limited to the database
 
