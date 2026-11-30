@@ -4474,7 +4474,7 @@ earlier S02-20 to S02-22, which are now Sprint 3's S03-2 to S03-4.
 
 ### S02-20 Signed release APK for release tags
 
-Status: Done (D02-40 fixed, re-checked in QA round 8b; AC2 and AC6 need the v0.2.0 tag, AC7 and AC9's icons a device)
+Status: Done (D02-40 fixed, re-checked in QA round 8b; D02-90 found by the owner's signing test tag and fixed, to re-check with the next tag; AC2 and AC6 need the v0.2.0 tag, AC7 and AC9's icons a device)
 Traces: NFR-9 (GitHub Actions builds a signed APK; see Q93), F6, O1 (the application id stays `com.wildlifeplantracker.app`), O2 (a private release key from v0.2.0); CLAUDE.md's definition of done (no secrets or keys in the repository)
 
 As the owner, I want the app I install to be signed with a key only I hold,
@@ -4707,6 +4707,21 @@ debug key. Nothing secret goes in the repository.
 - QA test: `app/test/release_signing_qa_test.dart` (10, reading the
   workflow, Gradle file, manifest, keystores folder and guide).
   Observations 66 and 67.
+
+
+**D02-90 (main session, 2026-11-30): found by the owner's signing test tag.**
+The owner added the four secrets and pushed `v0.2.0-signing-test`. In CI run
+46460360077 the secrets check passed, the release APK built signed with the
+owner's key (63.8 MB), and `apksigner verify` accepted it. The "Verify the
+APK's signature" step then failed with "Could not read a certificate digest
+from the APK or the debug keystore": the release digest was empty because its
+`sed` pattern only matched `Signer #1 certificate SHA-256 digest:`, while the
+debug digest was read. Nothing was published. Severity: major for the release
+(it blocks every tag), no effect on the app. Fix: the step runs `apksigner
+verify --verbose --print-certs`, prints the schemes and signer lines (public
+data), and reads the digest from the first line matching `Signer.*certificate
+SHA-256 digest:`. To re-check: the next tag's run passes this step and prints
+a release digest different from the debug one.
 
 ### S02-21 Run the tests in Central time as well as UTC
 

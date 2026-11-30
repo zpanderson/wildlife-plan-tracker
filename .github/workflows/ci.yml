@@ -170,8 +170,12 @@ jobs:
         run: |
           apk=build/app/outputs/flutter-apk/app-release.apk
           build_tools="$(printf '%s\n' "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -n 1)"
-          certs="$("${build_tools}apksigner" verify --print-certs "$apk")"
-          release_digest="$(sed -n 's/^Signer #1 certificate SHA-256 digest: *//p' <<<"$certs")"
+          certs="$("${build_tools}apksigner" verify --verbose --print-certs "$apk")"
+          # The schemes used and each signer's certificate (public data: it is
+          # in every copy of the APK). Newer apksigner versions may name a
+          # signer by its SDK range instead of "#1", so match any signer.
+          grep -E '^(Verified using|Signer.*certificate (DN|SHA-256 digest))' <<<"$certs" || true
+          release_digest="$(sed -n 's/^Signer.*certificate SHA-256 digest: *//p' <<<"$certs" | head -n 1)"
           debug_digest="$(keytool -list -v -keystore android/keystores/debug.keystore \
             -storepass android -alias androiddebugkey \
             | sed -n 's/^[[:space:]]*SHA256: *//p' | tr -d ':' | tr 'A-F' 'a-f')"
