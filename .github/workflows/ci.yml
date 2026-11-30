@@ -99,7 +99,7 @@ jobs:
             exit 1
           }
           printf '%s\n' "$certs"
-          apk_digest="$(grep -ioE 'sha-?256 digest: *[0-9a-f:]+' <<<"$certs" | head -n 1 \
+          apk_digest="$(grep -ioE 'certificate sha-?256 digest: *[0-9a-f:]+' <<<"$certs" | head -n 1 \
             | sed -E 's/^.*[Dd]igest: *//' | tr -d ':' | tr 'A-F' 'a-f')"
           debug_digest="$(keytool -list -v -keystore android/keystores/debug.keystore \
             -storepass android -alias androiddebugkey \
@@ -207,7 +207,7 @@ jobs:
             exit 1
           }
           printf '%s\n' "$certs"
-          release_digest="$(grep -ioE 'sha-?256 digest: *[0-9a-f:]+' <<<"$certs" | head -n 1 \
+          release_digest="$(grep -ioE 'certificate sha-?256 digest: *[0-9a-f:]+' <<<"$certs" | head -n 1 \
             | sed -E 's/^.*[Dd]igest: *//' | tr -d ':' | tr 'A-F' 'a-f')"
           debug_digest="$(keytool -list -v -keystore android/keystores/debug.keystore \
             -storepass android -alias androiddebugkey \

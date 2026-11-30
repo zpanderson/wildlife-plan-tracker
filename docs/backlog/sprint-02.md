@@ -4734,6 +4734,12 @@ the debug keystore's. The release step uses the same parser (any line with
 "SHA-256 digest:", any case, with or without colons). The owner re-tags only
 after a branch build shows the debug check passing.
 
+The branch build of `7cac5c4` (run 46483771685) passed the new debug check and
+showed the cause: build-tools 37's apksigner prints `V2 Signer: certificate
+SHA-256 digest: …`, which neither earlier pattern matched. The parser now
+matches `certificate SHA-256 digest:` only, so the "public key SHA-256 digest"
+line below it can't be picked up.
+
 ### S02-21 Run the tests in Central time as well as UTC
 
 Status: Done
