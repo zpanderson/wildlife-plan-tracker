@@ -507,7 +507,7 @@ the story.
 
 ### S02-2 Ecoregions and their minimum acreage ranges
 
-Status: In progress
+Status: Ready for QA
 Traces: CAD-3 (ecoregion chosen from TPWD's ecoregions; the county's suggestions wait, owner 2026-11-29, Q81), PLN-1 (ecoregion), the requirements' "Sources for the directory" (TPWD for ecoregions and minimum acreage), NFR-2; the Comptroller's *Guidelines for Qualification of Agricultural Land in Wildlife Management Use* (96-354, Exhibit 3: the ranges); the owner's decisions of 2026-11-29 (Q37, Q79, Q81 to Q84)
 
 Data story, like S02-1. The developer builds
@@ -868,6 +868,86 @@ AC1 to AC8 and the notes are rewritten for this; AC9 is unchanged. The data
 no longer waits for TPWD: build it from 96-354's Exhibit 3 and Q79's table.
 The round 1 ranges fix and the `minimumAcresFor` fix above no longer apply,
 since counties have no minimum.
+
+**Handoff, round 3 (developer, 2026-11-30)**
+
+- tpwd.texas.gov still answered 503 at 23:46 UTC on 2026-11-29, so every
+  name comes from 96-354 with `recheck` true (Q84).
+- Data: `app/assets/catalog/ecoregions.json`:
+  - `version` 1, `updated` 2026-11-29;
+  - one source, `comptroller_96_354`, the 96-354 PDF, `retrievedOn`
+    2026-11-29;
+  - 10 ecoregions, sorted by name, with Q79's keys;
+  - no `counties` (Q81).
+- **Rebuild** (folder outside the repository), from the repository root:
+  ```
+  curl -o <folder>/96-354.pdf https://comptroller.texas.gov/taxes/property-tax/docs/96-354.pdf
+  pdftotext -layout <folder>/96-354.pdf <folder>/96-354.txt
+  dart run tool/ecoregions/build_ecoregions.dart <folder> --retrieved-on=YYYY-MM-DD --updated=YYYY-MM-DD
+  ```
+  - `build_ecoregions.dart` uses only `dart:` libraries and reads two CSVs
+    in `tool/ecoregions/`:
+    - `exhibit3_ranges.csv`: Exhibit 3's standard ranges, read by hand,
+      with PDF and printed page;
+    - `ecoregions.csv`: Q79's table, with keys, names, the page each name
+      was read on, regions and `part`.
+  - It stops without writing if a range row isn't in the PDF's text as
+    "<region> <min> <max>", a name isn't in the text, or an Exhibit 3
+    region is unmapped. A test with 16.7 changed to 16.8 stopped it.
+  - It validates its output with the app's `parseEcoregionData`.
+  - Rerunning on the same text gives the same file.
+- **Names with `recheck` true** (AC6): all 10, from 96-354, Exhibit 3
+  (PDF page 9, printed page 7). Each is Q79's name as written there:
+  - Blackland Prairie;
+  - Cross Timbers and Prairies;
+  - Edwards Plateau (Exhibit 3 has it only as "Edwards Plateau (Eastern)" and
+    "(Western)");
+  - Gulf Prairies and Marshes (only with "(Upper Coast)" and "(Lower
+    Coast)");
+  - High Plains;
+  - Pineywoods;
+  - Post Oak Savannah;
+  - Rolling Plains;
+  - South Texas Plains;
+  - Trans Pecos.
+  - For the re-check against TPWD: 96-354's Exhibit 4 list (PDF page 14)
+    words several differently: "East Texas Pineywoods", "Gulf Coast Prairies
+    and Marshes", "Blackland Prairies", "Trans-Pecos".
+- **Q79's table as built** (AC6): every Exhibit 3 region is mapped, and every
+  ecoregion has a range.
+  - Blackland Prairie 12.5–16.7.
+  - Cross Timbers and Prairies 14.3–20.
+  - Edwards Plateau (Eastern) 14.3–20 "in the eastern part" and (Western)
+    25–50 "in the western part".
+  - Gulf Prairies and Marshes (Upper Coast) 12.5–16.7 "on the upper coast"
+    and (Lower Coast) 25–50 "on the lower coast".
+  - 12.5–16.7: Pineywoods, Post Oak Savannah.
+  - 25–50: High Plains, Rolling Plains, South Texas Plains.
+  - Trans Pecos 33.3–100.
+  - The highest `max` is 100. The values match the Texas A&M Table 1, as
+    round 2 found.
+- Code: `app/lib/core/catalog/ecoregion_data.dart` follows the new shape.
+  - `Ecoregion` has `recheck` and `minimumAcresRanges` (`MinimumAcresRange`:
+    `region`, `part`, `min`, `max`, `source`).
+  - `counties` is optional, and `CountyEcoregions` has only `fips` and
+    `ecoregions`. A county with `minimumAcres` is refused.
+  - New lookups `minimumAcresRangesFor` and `highestMinimumAcresMax`.
+  - `MinimumAcres`, `minimumAcresFor`, `needsEcoregion` and `AcreageRange`
+    are gone. `ecoregionsForCounty` and `matchName` stay.
+  - The parser checks everything in AC5. A name with `recheck` false must
+    come from a `https://tpwd.texas.gov/` source.
+- Tests (24):
+  - `app/test/core/catalog/ecoregion_data_test.dart` (16 unit: AC4, AC5,
+    AC8, on fixtures), rewritten for the new criteria;
+  - `ecoregion_data_bundled_test.dart` (4 unit: AC1–AC4 and AC6 on the
+    bundled file, with Q79's table embedded);
+  - `ecoregion_data_provider_test.dart` (2 widget: AC9's bundled load
+    through `rootBundle`, and the malformed asset);
+  - `pure_dart_parsers_test.dart` still guards the parser's imports.
+- `test/support/fixture_ecoregions.dart` has the new shape: Blackland
+  Prairies, Edwards Plateau (two ranges), South Texas Plains and
+  Trans-Pecos, plus a county list the app must ignore.
+- AC7 is QA's manual check against 96-354 and the A&M publication.
 
 ---
 
@@ -1539,7 +1619,7 @@ to S03-5, Q46).
 
 ### S02-6 County, appraisal district and ecoregion pickers
 
-Status: Done
+Status: Ready for QA (re-check AC6–AC8 and AC12)
 Traces: CAD-1, CAD-3 (ecoregion chosen from TPWD's ecoregions; a county's suggestions wait for a text county list, owner 2026-11-29, Q81), PLN-1 (county, appraisal district, ecoregion), Plan import step 2 ("county (fills in the appraisal district), acres, ecoregion"), NFR-2
 Re-check: AC6, AC7, AC8 and AC12 changed on 2026-11-29 (the owner's decision on the ecoregion picker). The developer updates the code and tests, and QA re-checks only those four criteria. The others stay Done.
 
@@ -1767,6 +1847,52 @@ Both
   - `D02-5: a renamed key whose name is still in the list ...`.
 - QA's `QA S02-6 D02-4` (both themes) and `QA S02-6 D02-5` are un-skipped
   and pass.
+
+**Handoff, AC6–AC8 and AC12 changes (developer, 2026-11-30)**
+
+- **The dropdown is the full list, with no suggestions from the county:**
+  - `PropertyLocation.pickCounty(county)` no longer takes the county's
+    ecoregions and never changes the ecoregion. Picking, changing and
+    clearing a county keep it.
+  - `ecoregionHelper(location, data:)` gives only AC9's `Saved as "…"`.
+  - "Suggested for <County>", `severalEcoregionsNote`, the chips and "Not one
+    of <County>'s ecoregions" are gone.
+  - The county field no longer reads the ecoregion data.
+  - `EcoregionField` lists "Not set" and every ecoregion in the file's order,
+    whatever the county. `ecoregionsForCounty` stays in the data layer
+    (S02-2).
+- With S02-2's file in place, the app now shows the 10 ecoregions (names
+  marked `recheck`). "The ecoregion list couldn't be loaded." shows only if
+  the file can't be read.
+- **Tests updated for the changed criteria:**
+  - `property_location_test.dart`: AC3 chooses its ecoregion first. Two new
+    tests: AC7 (pick, change and clear keep the ecoregion, even with the
+    fixture's county lists) and AC7/AC8 (the only helper is for unmatched
+    text).
+  - `location_pickers_test.dart`:
+    - AC6 expects the fixture's new order (Blackland Prairies, Edwards
+      Plateau, South Texas Plains, Trans-Pecos), and the same list after a
+      county is picked;
+    - AC7 is rewritten (no suggestion, helper or chips for Llano, Travis or
+      Loving; clearing keeps the value);
+    - AC8 is rewritten (no comparing helper; any ecoregion saves);
+    - AC4's wizard test chooses the ecoregion in the dropdown instead of
+      with a chip.
+  - `location_pickers_qa_test.dart` (QA's; each change is commented in the
+    file):
+    - the AC3 step test checks there are no chips;
+    - the two AC7 tests now check the ecoregion is kept with no helper or
+      chips;
+    - the AC8 test checks there is no comparing helper;
+    - the AC9 "picking replaces unmatched text" test now checks the text
+      and its helper stay;
+    - the AC11 step test checks guidelines without chips.
+    - The tests that used "the real provider with no ecoregions.json" now
+      make the ecoregion data fail on purpose (`_realEcoregions`), since
+      the file exists. Their checks are unchanged; "today's" is dropped
+      from their names.
+- AC12 (airplane mode, on a device) needs QA again: the district fills in,
+  and Ecoregion keeps its value and lists all 10 ecoregions.
 
 ---
 
@@ -2027,7 +2153,7 @@ anything else gets the field's "Enter …" message.
 
 ### S02-8 Wildlife acres: limit to total acres, and the ecoregion's minimum range
 
-Status: Todo
+Status: Ready for QA
 Traces: PLN-1 (total acres, acres under wildlife valuation), PLN-14 (the limit, checked as the user types), CAD-3 ("Wildlife acres below the county's minimum for wildlife valuation get a warning, never a block"; the owner chose an informational note with the ecoregion's range instead on 2026-11-29, Q37, Q82), the Comptroller's *Guidelines for Qualification of Agricultural Land in Wildlife Management Use* (96-354: Exhibit 3's ranges, and when the minimum applies); the owner chose both rules on 2026-11-29
 
 As a landowner, I want to be told at once when my wildlife acres can't be right,
@@ -2145,6 +2271,63 @@ Two rules, on the property form and the property step (import and edit):
   `minimumAcreageNotice`, so the wording changes in one place. The range
   sentence uses each range's `part` from the data (S02-2 AC3).
 - Widget tests use fixture ecoregion data. The real values come from S02-2.
+
+**Handoff (developer, 2026-11-30)**
+
+- Domain (`app/lib/core/domain/property_input.dart`):
+  - `acreageErrors(totalAcres:, wildlifeAcres:)` returns `(total:,
+    wildlife:)`. Total acres is required ("Enter the total acres") whenever
+    Wildlife acres has any text. `wildlifeAcresError` (S02-7's table) still
+    gives the wildlife side.
+  - `minimumAcreageNotice(wildlifeAcres:, ecoregionKey:, data:)` returns
+    `AcreageNotice(kind, text)`, with kind `helper` or `note`, or null:
+    - with ranges: below the top of the ecoregion's range, the note (the
+      range sentence, then the explanation); at or above, the helper;
+    - with no ecoregion (or a key the data doesn't have, as in D02-5), or one
+      with no range: below `highestMinimumAcresMax`, the note with no
+      number and the matching ending; otherwise nothing.
+  - The fixed sentences are constants beside it: `minimumAcreageExplanation`,
+    `setEcoregionEnding`, `checkDistrictEnding` and
+    `totalAcresRequiredMessage`. The range sentence uses each range's
+    `part` from the data.
+  - The domain file now imports `core/catalog/ecoregion_data.dart` (pure
+    Dart) for AC5's signature.
+- UI:
+  - `app/lib/features/properties/acreage_notice.dart`: `AcreageNoticeView`
+    shows the note with `Icons.info_outline`, or the helper alone. Both use
+    `bodySmall` in `onSurfaceVariant`, wrapping in full, with nothing to
+    tap.
+  - `acreageNoticeFor` gives that widget, or nothing while the data is
+    loading or failed.
+  - Property form and property step:
+    - Total and Wildlife acres validate through `acreageErrors`, and each
+      re-checks the other as the user types.
+    - The notice is Wildlife acres' `InputDecoration.helper`. It updates
+      as the user types, and when the ecoregion changes, since both rebuild
+      the field.
+    - The county plays no part.
+  - The edit wizard (S02-13) will reuse `PropertyStep`.
+- In the app with the real data, the ranges come from 96-354 through Q79's
+  table, so a note reads, e.g., "… in the Blackland Prairie set a minimum
+  between 12.5 and 16.7 acres; check yours." (the name as the file has it,
+  `recheck` true).
+- Sprint 1 tests changed:
+  - `properties_qa_test.dart`'s "wildlife acres alone, with no total,
+    save" (S01-7 AC3) now expects S02-8's rule: "Enter the total acres", and
+    nothing saved.
+  - The same file's AC9 edit test now lets the focused Total acres field
+    finish scrolling its caret into view before scrolling to "Remove owner".
+    The note makes the form taller, and that scroll undid the test's
+    `ensureVisible`, so the tap missed. It's test timing only; the app is
+    unchanged.
+- Tests (17):
+  - `app/test/core/domain/acreage_test.dart` (7 unit: AC1's table, AC5 with
+    its fixture, the shared labels' texts embedded, and the "never a county
+    or one number" check);
+  - `app/test/features/properties/acreage_test.dart` (10 widget: AC2, AC3,
+    AC4 twice, AC6 on the form and on the step, AC7, AC8 contrast in both
+    themes, and AC8 on 360 × 640, where the text wraps in full with no
+    ellipsis and no overflow).
 
 ---
 

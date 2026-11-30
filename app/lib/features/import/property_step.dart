@@ -11,6 +11,7 @@ import '../../core/domain/number_input.dart';
 import '../../core/domain/plan_input.dart';
 import '../../core/domain/property_input.dart';
 import '../../core/domain/text_input.dart';
+import '../properties/acreage_notice.dart';
 import '../properties/county_field.dart';
 import '../properties/district_section.dart';
 import '../forms/form_validation.dart';
@@ -67,7 +68,8 @@ class _PropertyStepState extends ConsumerState<PropertyStep> {
   late var _preparedByOwner = widget.draft.preparedByOwner;
   late var _ongoing = widget.draft.endYear == null;
 
-  /// Fields checked again when another changes (S02-7 AC6).
+  /// Fields checked again when another changes (S02-7 AC6, S02-8).
+  final _totalKey = GlobalKey<FormFieldState<String>>();
   final _wildlifeKey = GlobalKey<FormFieldState<String>>();
   final _endYearKey = GlobalKey<FormFieldState<String>>();
   var _saving = false;
@@ -155,7 +157,11 @@ class _PropertyStepState extends ConsumerState<PropertyStep> {
           _field(
             _totalAcres,
             'Total acres',
-            validator: acresError,
+            fieldKey: _totalKey,
+            validator: (text) => acreageErrors(
+              totalAcres: text,
+              wildlifeAcres: _wildlifeAcres.text,
+            ).total,
             keyboard: const TextInputType.numberWithOptions(decimal: true),
             onChanged: (_) => _wildlifeKey.currentState?.validate(),
           ),
@@ -163,11 +169,21 @@ class _PropertyStepState extends ConsumerState<PropertyStep> {
             _wildlifeAcres,
             'Wildlife acres',
             fieldKey: _wildlifeKey,
-            validator: (text) => wildlifeAcresError(
+            validator: (text) => acreageErrors(
               totalAcres: _totalAcres.text,
               wildlifeAcres: text,
-            ),
+            ).wildlife,
             keyboard: const TextInputType.numberWithOptions(decimal: true),
+            // The minimum acreage note follows the typing (S02-8 AC6).
+            helperWidget: acreageNoticeFor(
+              ref,
+              wildlifeAcres: _wildlifeAcres.text,
+              ecoregionKey: _location.ecoregionKey,
+            ),
+            onChanged: (_) {
+              setState(() {});
+              _totalKey.currentState?.validate();
+            },
           ),
           EcoregionField(
             location: _location,
@@ -275,6 +291,7 @@ class _PropertyStepState extends ConsumerState<PropertyStep> {
     bool words = false,
     GlobalKey<FormFieldState<String>>? fieldKey,
     ValueChanged<String>? onChanged,
+    Widget? helperWidget,
   }) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 16),
@@ -285,7 +302,8 @@ class _PropertyStepState extends ConsumerState<PropertyStep> {
         onChanged: onChanged,
         decoration: InputDecoration(
           labelText: label,
-          helperText: helper,
+          helperText: helperWidget == null ? helper : null,
+          helper: helperWidget,
           border: const OutlineInputBorder(),
           errorMaxLines: 3,
         ),

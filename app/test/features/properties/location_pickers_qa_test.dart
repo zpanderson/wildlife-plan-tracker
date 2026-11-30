@@ -2,8 +2,9 @@
 // on the property form and on the wizard's property step. The county
 // directory is the bundled file (read from disk); the ecoregion data is the
 // fixture in test/support/fixture_ecoregions.dart (not the real values),
-// except where a test uses the real provider to show today's app, which has
-// no ecoregions.json yet (S02-2 is blocked).
+// except where a test makes the ecoregion data fail to load. (Those tests
+// used the real provider while ecoregions.json didn't exist; S02-2 now ships
+// it, so the missing file is simulated.)
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
@@ -51,12 +52,16 @@ Future<void> _save(WidgetTester tester) =>
 Future<void> _next(WidgetTester tester) =>
     tapVisible(tester, find.widgetWithText(FilledButton, 'Next'));
 
-/// The app's overrides without the ecoregion fixture, so the real
-/// `ecoregionDataProvider` loads `assets/catalog/ecoregions.json` through
-/// rootBundle, as the app does today.
+/// The app's overrides with the ecoregion data failing to load, as it did
+/// while `assets/catalog/ecoregions.json` didn't exist.
 List<Override> _realEcoregions(TestApp app) => [
   for (final o in app.overrides)
     if (o.origin != ecoregionDataProvider) o,
+  ecoregionDataProvider.overrideWith(
+    (ref) => Future<EcoregionData>.error(
+      Exception('Unable to load asset: "$ecoregionDataAssetPath".'),
+    ),
+  ),
 ];
 
 Future<void> _pumpReal(WidgetTester tester, TestApp app) async {
@@ -343,7 +348,8 @@ void main() {
             ecoregionKey: 'blackland_prairies',
           ),
         );
-        expect(_chip('Blackland Prairies'), findsOneWidget);
+        // S02-6 AC7 changed on 2026-11-29: no chips for the county (Q81).
+        expect(find.byType(ActionChip), findsNothing);
         await tapVisible(tester, find.byTooltip('Clear county'));
         expect(countyFieldText(tester), 'Choose county');
         expect(_district(), findsNothing);
@@ -423,35 +429,28 @@ void main() {
 
   group('Ecoregion', () {
     testWidgets(
-      'QA S02-6 AC7: on the property step, Llano suggests Edwards Plateau; Travis keeps it with both chips; Loving keeps it with no helper',
+      // Changed on 2026-11-29 (S02-6 AC7, Q81): the county suggests nothing,
+      // even though the fixture lists Llano's and Travis's ecoregions.
+      'QA S02-6 AC7: on the property step, picking Llano, then Travis, then Loving keeps the ecoregion, with no helper or chips',
       (tester) async {
         final (app, property) = await _propertyStep(
           tester,
           const PropertyFields(name: 'Home Ranch'),
         );
         await pickCounty(tester, 'llano', 'Llano County');
-        expect(ecoregionValue(tester), 'edwards_plateau');
-        expect(find.text('Suggested for Llano County'), findsOneWidget);
+        expect(ecoregionValue(tester), '');
+        expect(find.textContaining('Suggested for'), findsNothing);
         expect(find.byType(ActionChip), findsNothing);
+        await chooseEcoregion(tester, 'Edwards Plateau');
 
         await pickCounty(tester, 'travis', 'Travis County');
         expect(ecoregionValue(tester), 'edwards_plateau');
         expect(find.textContaining('Suggested for'), findsNothing);
         expect(
-          find.text(
-            'Travis County spans more than one ecoregion. Choose the one your plan follows.',
-          ),
-          findsOneWidget,
+          find.textContaining('spans more than one ecoregion'),
+          findsNothing,
         );
-        expect(
-          [
-            for (final c in tester.widgetList<ActionChip>(
-              find.byType(ActionChip),
-            ))
-              (c.label as Text).data,
-          ],
-          ['Edwards Plateau', 'Blackland Prairies'],
-        );
+        expect(find.byType(ActionChip), findsNothing);
 
         await pickCounty(tester, 'loving', 'Loving County');
         expect(ecoregionValue(tester), 'edwards_plateau');
@@ -468,7 +467,8 @@ void main() {
     );
 
     testWidgets(
-      'QA S02-6 AC7: from Travis with Blackland Prairies chosen by its chip, picking Llano sets Edwards Plateau',
+      // Changed on 2026-11-29 (S02-6 AC7, Q81).
+      'QA S02-6 AC7: from Travis with Blackland Prairies chosen, picking Llano keeps Blackland Prairies',
       (tester) async {
         _tallScreen(tester);
         final app = TestApp();
@@ -479,16 +479,19 @@ void main() {
         );
         await pickCounty(tester, 'travis', 'Travis County');
         expect(ecoregionValue(tester), '');
-        await tapVisible(tester, _chip('Blackland Prairies'));
+        expect(_chip('Blackland Prairies'), findsNothing);
+        await chooseEcoregion(tester, 'Blackland Prairies');
         expect(ecoregionValue(tester), 'blackland_prairies');
         await pickCounty(tester, 'llano', 'Llano County');
-        expect(ecoregionValue(tester), 'edwards_plateau');
-        expect(find.text('Suggested for Llano County'), findsOneWidget);
+        expect(ecoregionValue(tester), 'blackland_prairies');
+        expect(find.textContaining('Suggested for'), findsNothing);
       },
     );
 
     testWidgets(
-      'QA S02-6 AC8: Llano County with Blackland Prairies chosen shows "Not one of Llano County\'s ecoregions in TPWD\'s list." and saves it',
+      // Changed on 2026-11-29 (S02-6 AC8): no helper compares the ecoregion
+      // with the county.
+      'QA S02-6 AC8: Llano County with Blackland Prairies chosen shows no helper comparing them, and saves it',
       (tester) async {
         final (app, property) = await _editForm(
           tester,
@@ -501,13 +504,10 @@ void main() {
             ecoregionKey: 'edwards_plateau',
           ),
         );
-        expect(find.text('Suggested for Llano County'), findsOneWidget);
+        expect(find.textContaining('Suggested for'), findsNothing);
         await chooseEcoregion(tester, 'Blackland Prairies');
-        expect(
-          find.text("Not one of Llano County's ecoregions in TPWD's list."),
-          findsOneWidget,
-        );
-        expect(find.text('Suggested for Llano County'), findsNothing);
+        expect(find.textContaining('Not one of'), findsNothing);
+        expect(find.textContaining('Suggested for'), findsNothing);
         await _save(tester);
         final saved = (await app.properties.getById(property.id))!;
         expect(saved.ecoregion, 'Blackland Prairies');
@@ -603,19 +603,26 @@ void main() {
     );
 
     testWidgets(
-      'QA S02-6 AC9: picking a county with one ecoregion replaces unmatched Sprint 1 text',
+      // Changed on 2026-11-29 (S02-6 AC7, Q81): picking a county no longer
+      // sets the ecoregion, so the Sprint 1 text and its helper stay.
+      'QA S02-6 AC9: picking a county keeps unmatched Sprint 1 text and its helper',
       (tester) async {
         final (app, property) = await _editForm(
           tester,
           const PropertyFields(name: 'Home Ranch', ecoregion: 'Hill Country'),
         );
         await pickCounty(tester, 'llano', 'Llano County');
-        expect(ecoregionValue(tester), 'edwards_plateau');
-        expect(find.textContaining('Saved as'), findsNothing);
+        expect(ecoregionValue(tester), '');
+        expect(
+          find.text(
+            'Saved as "Hill Country". Choose an ecoregion from the list.',
+          ),
+          findsOneWidget,
+        );
         await _save(tester);
         final saved = (await app.properties.getById(property.id))!;
-        expect(saved.ecoregion, 'Edwards Plateau');
-        expect(saved.ecoregionKey, 'edwards_plateau');
+        expect(saved.ecoregion, 'Hill Country');
+        expect(saved.ecoregionKey, isNull);
       },
     );
   });
@@ -685,7 +692,7 @@ void main() {
     );
 
     testWidgets(
-      'QA S02-6 AC10 (today\'s app): with the real provider and no ecoregions.json, the form says the list couldn\'t be loaded and Save keeps the text',
+      'QA S02-6 AC10 (ecoregions.json missing): the form says the list couldn\'t be loaded and Save keeps the text',
       (tester) async {
         final (app, property) = await _editForm(
           tester,
@@ -710,7 +717,7 @@ void main() {
     );
 
     testWidgets(
-      'QA S02-6 AC10 (today\'s app): a new property on the property step shows "Not set" with the message, and Next stores no ecoregion',
+      'QA S02-6 AC10 (ecoregions.json missing): a new property on the property step shows "Not set" with the message, and Next stores no ecoregion',
       (tester) async {
         final (app, property) = await _propertyStep(
           tester,
@@ -730,11 +737,10 @@ void main() {
     );
 
     for (final brightness in Brightness.values) {
-      // Today's app shows this message on every property form and step.
-      // The field is a disabled InputDecorator, so its helper text takes the
-      // disabled color: 2.33:1 (light) and 3.04:1 (dark), under 4.5:1.
+      // D02-4: the field was a disabled InputDecorator, so its helper text
+      // took the disabled color: 2.33:1 (light) and 3.04:1 (dark).
       testWidgets(
-        'QA S02-6 D02-4: today\'s "The ecoregion list couldn\'t be loaded." meets the contrast guideline (${brightness.name})',
+        'QA S02-6 D02-4: "The ecoregion list couldn\'t be loaded." meets the contrast guideline (${brightness.name})',
         (tester) async {
           tester.platformDispatcher.platformBrightnessTestValue = brightness;
           addTearDown(
@@ -810,7 +816,9 @@ void main() {
       );
 
       testWidgets(
-        'QA S02-6 AC11: the property step with Travis\'s chips and the picker with no match meet the guidelines (${brightness.name})',
+        // Changed on 2026-11-29 (S02-6 AC7, AC8): no chips or comparing
+        // helper any more.
+        'QA S02-6 AC11: the property step with Travis County and the picker with no match meet the guidelines (${brightness.name})',
         (tester) async {
           tester.platformDispatcher.platformBrightnessTestValue = brightness;
           addTearDown(
@@ -818,10 +826,10 @@ void main() {
           );
           await _propertyStep(tester, const PropertyFields(name: 'Home Ranch'));
           await pickCounty(tester, 'travis', 'Travis County');
-          expect(_chip('Edwards Plateau'), findsOneWidget);
+          expect(find.byType(ActionChip), findsNothing);
           await _checkGuidelines(tester, 'Property step, Travis County');
           await chooseEcoregion(tester, 'South Texas Plains');
-          await _checkGuidelines(tester, 'Property step, not one of Travis\'s');
+          await _checkGuidelines(tester, 'Property step, an ecoregion chosen');
 
           await tapVisible(tester, countyField());
           await tester.enterText(

@@ -1,0 +1,19 @@
+# Q79's table (docs/backlog/sprint-02.md): TPWD's ecoregions with their
+# permanent keys, the name to show until TPWD's list can be checked (Q84),
+# and the Exhibit 3 regions whose ranges each ecoregion gets. An ecoregion
+# with two rows gets both ranges, with "part" saying where each applies.
+# name_source and name_pdf_page say where the name was read; a row with an
+# empty key continues the ecoregion above.
+key,name,name_source,name_pdf_page,region,part
+blackland_prairies,Blackland Prairie,comptroller_96_354,9,Blackland Prairie,
+cross_timbers_and_prairies,Cross Timbers and Prairies,comptroller_96_354,9,Cross Timbers and Prairies,
+edwards_plateau,Edwards Plateau,comptroller_96_354,9,Edwards Plateau (Eastern),in the eastern part
+,,,,Edwards Plateau (Western),in the western part
+gulf_prairies_and_marshes,Gulf Prairies and Marshes,comptroller_96_354,9,Gulf Prairies and Marshes (Upper Coast),on the upper coast
+,,,,Gulf Prairies and Marshes (Lower Coast),on the lower coast
+high_plains,High Plains,comptroller_96_354,9,High Plains,
+pineywoods,Pineywoods,comptroller_96_354,9,Pineywoods,
+post_oak_savannah,Post Oak Savannah,comptroller_96_354,9,Post Oak Savannah,
+rolling_plains,Rolling Plains,comptroller_96_354,9,Rolling Plains,
+south_texas_plains,South Texas Plains,comptroller_96_354,9,South Texas Plains,
+trans_pecos,Trans Pecos,comptroller_96_354,9,Trans Pecos,

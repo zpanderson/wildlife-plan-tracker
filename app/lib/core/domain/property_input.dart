@@ -2,6 +2,7 @@
 /// (S01-8).
 library;
 
+import '../catalog/ecoregion_data.dart';
 import 'formatting.dart';
 import 'number_input.dart';
 import 'text_input.dart';
@@ -82,6 +83,137 @@ String? wildlifeAcresError({
     return "Wildlife acres can't be more than total acres";
   }
   return null;
+}
+
+/// "Enter the total acres": total acres are required with wildlife acres
+/// (S02-8, PLN-14).
+const totalAcresRequiredMessage = 'Enter the total acres';
+
+/// The errors of Total acres and Wildlife acres, checked together (S02-8
+/// AC1): each field's own number rules, total acres required whenever
+/// wildlife acres has text, and wildlife acres not more than total acres.
+({String? total, String? wildlife}) acreageErrors({
+  required String totalAcres,
+  required String wildlifeAcres,
+}) {
+  final totalEmpty = totalAcres.replaceAll(',', '').trim().isEmpty;
+  final wildlifeEmpty = wildlifeAcres.replaceAll(',', '').trim().isEmpty;
+  final total = totalEmpty
+      ? (wildlifeEmpty ? null : totalAcresRequiredMessage)
+      : acresError(totalAcres);
+  return (
+    total: total,
+    wildlife: wildlifeAcresError(
+      totalAcres: totalAcres,
+      wildlifeAcres: wildlifeAcres,
+    ),
+  );
+}
+
+/// The explanation in the minimum acreage note, always exactly this (shared
+/// labels, Q37): when a minimum applies, from the Comptroller's 96-354.
+const minimumAcreageExplanation =
+    "Under the Texas Comptroller's guidelines (96-354), a minimum applies "
+    'only to a tract that is smaller than it was on Jan 1 last year. Tracts in '
+    'a wildlife management property association, or managed for an '
+    'endangered or threatened species or species of concern, have a lower '
+    'minimum that applies every year. Other tracts have no minimum acreage.';
+
+/// The note's ending with no ecoregion chosen.
+const setEcoregionEnding = 'Set the ecoregion to see its range.';
+
+/// The note's ending for an ecoregion with no range.
+const checkDistrictEnding =
+    'Check with your appraisal district for its '
+    'minimum.';
+
+/// Whether the text under Wildlife acres is a plain helper or the note.
+enum AcreageNoticeKind {
+  /// The range alone, in the helper style.
+  helper,
+
+  /// `Icons.info_outline` and the text in the helper style: informs only.
+  note,
+}
+
+/// The text under Wildlife acres about the minimum acreage (S02-8).
+final class AcreageNotice {
+  const AcreageNotice(this.kind, this.text);
+
+  final AcreageNoticeKind kind;
+  final String text;
+
+  @override
+  bool operator ==(Object other) =>
+      other is AcreageNotice && other.kind == kind && other.text == text;
+
+  @override
+  int get hashCode => Object.hash(kind, text);
+
+  @override
+  String toString() => 'AcreageNotice(${kind.name}, $text)';
+}
+
+/// "between 12.5 and 16.7 acres" (shared labels).
+String _between(MinimumAcresRange range) =>
+    'between ${formatNumber(range.min)} and ${formatNumber(range.max)} acres';
+
+/// The range sentence for [name]'s [ranges], ending with [end]: "; check
+/// yours." in the note, "." in the helper.
+String _rangeSentence(String name, List<MinimumAcresRange> ranges, String end) {
+  if (ranges.length == 1) {
+    return 'Appraisal districts in the $name set a minimum '
+        '${_between(ranges.single)}$end';
+  }
+  final [first, second] = ranges;
+  return 'The Comptroller splits the $name in two: appraisal districts '
+      '${first.part} set a minimum ${_between(first)}, and ${second.part} '
+      '${_between(second)}$end';
+}
+
+/// The note or helper under Wildlife acres (S02-8 AC5, Q37, Q82), or null.
+///
+/// - With an ecoregion that has ranges: below the top of its range, the
+///   note (the range sentence, then [minimumAcreageExplanation]); at or
+///   above it, the helper (the range sentence alone).
+/// - With no ecoregion (or a key [data] doesn't have), or one with no
+///   range: below [EcoregionData.highestMinimumAcresMax], the note with no
+///   number ([minimumAcreageExplanation], then [setEcoregionEnding] or
+///   [checkDistrictEnding]); otherwise nothing.
+/// - Empty or invalid wildlife acres: nothing.
+///
+/// It never returns a warning or an error, never names a county, and never
+/// gives one number as the minimum.
+AcreageNotice? minimumAcreageNotice({
+  required String wildlifeAcres,
+  required String? ecoregionKey,
+  required EcoregionData data,
+}) {
+  final acres = readPositiveNumber(wildlifeAcres).value;
+  if (acres == null) return null;
+  final ecoregion = ecoregionKey == null ? null : data.byKey(ecoregionKey);
+  final ranges = ecoregion?.minimumAcresRanges ?? const <MinimumAcresRange>[];
+  if (ecoregion != null && ranges.isNotEmpty) {
+    final top = ranges.map((r) => r.max).reduce((a, b) => a > b ? a : b);
+    if (acres < top) {
+      return AcreageNotice(
+        AcreageNoticeKind.note,
+        '${_rangeSentence(ecoregion.name, ranges, '; check yours.')} '
+        '$minimumAcreageExplanation',
+      );
+    }
+    return AcreageNotice(
+      AcreageNoticeKind.helper,
+      _rangeSentence(ecoregion.name, ranges, '.'),
+    );
+  }
+  final top = data.highestMinimumAcresMax;
+  if (top == null || acres >= top) return null;
+  return AcreageNotice(
+    AcreageNoticeKind.note,
+    '$minimumAcreageExplanation '
+    '${ecoregion == null ? setEcoregionEnding : checkDistrictEnding}',
+  );
 }
 
 /// The warning under a target amount or entry amount in acres that is more

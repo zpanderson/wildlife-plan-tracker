@@ -9,6 +9,28 @@ import 'package:wildlife_plan_tracker/core/catalog/county_directory_provider.dar
 import 'package:wildlife_plan_tracker/core/catalog/ecoregion_data_provider.dart';
 
 void main() {
+  testWidgets(
+    'S02-2 AC9: ecoregionDataProvider loads the bundled file through rootBundle',
+    (tester) async {
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+      // The county directory it waits for is over 50 KB and is decoded on
+      // another isolate, so the load runs outside the fake-async zone.
+      final data = await tester.runAsync(
+        () => container.read(ecoregionDataProvider.future),
+      );
+      expect(data!.ecoregions, hasLength(10));
+      expect(data.highestMinimumAcresMax, 100);
+      final bundled = await tester.runAsync(
+        () => rootBundle.loadString(ecoregionDataAssetPath),
+      );
+      expect(
+        bundled,
+        File('assets/catalog/ecoregions.json').readAsStringSync(),
+      );
+    },
+  );
+
   group('malformed asset', () {
     late List<String> requested;
 

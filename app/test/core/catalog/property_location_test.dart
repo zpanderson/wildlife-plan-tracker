@@ -43,7 +43,10 @@ void main() {
   });
 
   test('S02-6 AC3: clearing the county clears the district and keeps the ecoregion', () {
-    final cleared = pick(const PropertyLocation(), '48299').clearCounty();
+    final cleared = pick(
+      const PropertyLocation().chooseEcoregion(edwards),
+      '48299',
+    ).clearCounty();
     expect(
       cleared,
       const PropertyLocation(

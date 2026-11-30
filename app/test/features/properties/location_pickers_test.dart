@@ -231,10 +231,7 @@ void main() {
       expect(find.text('Step 2 of 5: Property'), findsOneWidget);
 
       await pickCounty(tester, 'travis', 'Travis County');
-      await tapVisible(
-        tester,
-        find.widgetWithText(ActionChip, 'Blackland Prairies'),
-      );
+      await chooseEcoregion(tester, 'Blackland Prairies');
       await tester.enterText(field('Plan start year'), '2026');
       await tapVisible(tester, find.widgetWithText(FilledButton, 'Next'));
 
@@ -306,7 +303,7 @@ void main() {
 
   group('Ecoregion', () {
     testWidgets(
-      'S02-6 AC6: a dropdown of "Not set" and the ecoregions in file order; choosing one stores its name and key',
+      'S02-6 AC6: a dropdown of "Not set" and every ecoregion in file order; choosing one stores its name and key',
       (tester) async {
         final app = await openAddForm(tester);
         expect(ecoregionValue(tester), '');
@@ -315,9 +312,22 @@ void main() {
         );
         expect(
           [for (final item in dropdown.items!) item.value],
-          ['', 'edwards_plateau', 'blackland_prairies', 'south_texas_plains'],
+          [
+            '',
+            'blackland_prairies',
+            'edwards_plateau',
+            'south_texas_plains',
+            'trans_pecos',
+          ],
         );
         expect(find.text('Not set'), findsOneWidget);
+
+        // The list never depends on the county (changed on 2026-11-29).
+        await pickCounty(tester, 'travis', 'Travis County');
+        expect(
+          tester.widget<DropdownButton<String>>(ecoregionDropdown()).items,
+          hasLength(5),
+        );
 
         await chooseEcoregion(tester, 'Blackland Prairies');
         await tester.enterText(field('Name'), 'Home Ranch');
@@ -328,77 +338,49 @@ void main() {
       },
     );
 
+    // AC7 and AC8 changed on 2026-11-29 (Q81): the county suggests nothing,
+    // even though the fixture lists Llano's and Travis's ecoregions.
     testWidgets(
-      'S02-6 AC7: Llano County sets its one ecoregion, with "Suggested for Llano County"',
+      'S02-6 AC7: picking, changing or clearing a county keeps the ecoregion, with no suggestion',
       (tester) async {
         await openAddForm(tester);
         await pickCounty(tester, 'llano', 'Llano County');
-        expect(ecoregionValue(tester), 'edwards_plateau');
-        expect(find.text('Suggested for Llano County'), findsOneWidget);
-      },
-    );
-
-    testWidgets(
-      'S02-6 AC7: Travis County keeps one of its two ecoregions, otherwise "Not set", and offers both as chips',
-      (tester) async {
-        await openAddForm(tester);
-        await chooseEcoregion(tester, 'Edwards Plateau');
-        await pickCounty(tester, 'travis', 'Travis County');
-        expect(ecoregionValue(tester), 'edwards_plateau');
-        expect(
-          find.text(
-            'Travis County spans more than one ecoregion. Choose the one your '
-            'plan follows.',
-          ),
-          findsOneWidget,
-        );
-        expect(
-          find.widgetWithText(ActionChip, 'Edwards Plateau'),
-          findsOneWidget,
-        );
-        expect(
-          find.widgetWithText(ActionChip, 'Blackland Prairies'),
-          findsOneWidget,
-        );
-        await tapVisible(
-          tester,
-          find.widgetWithText(ActionChip, 'Blackland Prairies'),
-        );
-        expect(ecoregionValue(tester), 'blackland_prairies');
-
-        // From an ecoregion that isn't Travis County's: "Not set".
-        await tapVisible(tester, find.byTooltip('Clear county'));
-        await chooseEcoregion(tester, 'South Texas Plains');
-        await pickCounty(tester, 'travis', 'Travis County');
         expect(ecoregionValue(tester), '');
-      },
-    );
-
-    testWidgets(
-      'S02-6 AC7: a county with no ecoregions in the data leaves Ecoregion as it is',
-      (tester) async {
-        await openAddForm(tester);
         await chooseEcoregion(tester, 'South Texas Plains');
-        await pickCounty(tester, 'loving', 'Loving County');
+        for (final (search, name) in [
+          ('travis', 'Travis County'),
+          ('llano', 'Llano County'),
+          ('loving', 'Loving County'),
+        ]) {
+          await pickCounty(tester, search, name);
+          expect(ecoregionValue(tester), 'south_texas_plains', reason: name);
+          expect(find.textContaining('Suggested for'), findsNothing);
+          expect(find.textContaining('spans more than one'), findsNothing);
+          expect(find.byType(ActionChip), findsNothing);
+        }
+        await tapVisible(tester, find.byTooltip('Clear county'));
         expect(ecoregionValue(tester), 'south_texas_plains');
-        expect(find.textContaining('Suggested for'), findsNothing);
       },
     );
 
     testWidgets(
-      'S02-6 AC8: an ecoregion that isn\'t the county\'s can be chosen and saved, with a helper',
+      'S02-6 AC8: no helper compares the ecoregion with the county, and any ecoregion saves',
       (tester) async {
         final app = await openAddForm(tester);
         await tester.enterText(field('Name'), 'Home Ranch');
         await pickCounty(tester, 'travis', 'Travis County');
-        await chooseEcoregion(tester, 'South Texas Plains');
-        expect(
-          find.text("Not one of Travis County's ecoregions in TPWD's list."),
-          findsOneWidget,
-        );
+        for (final name in [
+          'South Texas Plains',
+          'Edwards Plateau',
+          'Trans-Pecos',
+        ]) {
+          await chooseEcoregion(tester, name);
+          expect(find.textContaining('Not one of'), findsNothing, reason: name);
+          expect(find.textContaining('Suggested for'), findsNothing);
+        }
         await save(tester);
         final saved = (await app.properties.getAll()).single;
-        expect(saved.ecoregionKey, 'south_texas_plains');
+        expect(saved.ecoregionKey, 'trans_pecos');
       },
     );
 

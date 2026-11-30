@@ -14,6 +14,7 @@ import '../../core/domain/formatting.dart';
 import '../../core/domain/number_input.dart';
 import '../../core/domain/property_input.dart';
 import '../../core/domain/text_input.dart';
+import 'acreage_notice.dart';
 import 'county_field.dart';
 import '../forms/form_validation.dart';
 import 'current_property.dart';
@@ -131,7 +132,9 @@ class _PropertyFormState extends ConsumerState<_PropertyForm> {
   );
   late final _owners = _TextRows(widget.initial?.owners ?? const []);
 
-  /// Wildlife acres, checked again when total acres changes (S02-7 AC6).
+  /// Total and wildlife acres, each checked again when the other changes
+  /// (S02-7 AC6, S02-8).
+  final _totalKey = GlobalKey<FormFieldState<String>>();
   final _wildlifeKey = GlobalKey<FormFieldState<String>>();
   var _saving = false;
 
@@ -235,7 +238,11 @@ class _PropertyFormState extends ConsumerState<_PropertyForm> {
               _field(
                 _totalAcres,
                 'Total acres',
-                validator: acresError,
+                fieldKey: _totalKey,
+                validator: (text) => acreageErrors(
+                  totalAcres: text,
+                  wildlifeAcres: _wildlifeAcres.text,
+                ).total,
                 number: true,
                 onChanged: (_) => _wildlifeKey.currentState?.validate(),
               ),
@@ -243,11 +250,21 @@ class _PropertyFormState extends ConsumerState<_PropertyForm> {
                 _wildlifeAcres,
                 'Wildlife acres',
                 fieldKey: _wildlifeKey,
-                validator: (text) => wildlifeAcresError(
+                validator: (text) => acreageErrors(
                   totalAcres: _totalAcres.text,
                   wildlifeAcres: text,
-                ),
+                ).wildlife,
                 number: true,
+                // The minimum acreage note follows the typing (S02-8 AC6).
+                helper: acreageNoticeFor(
+                  ref,
+                  wildlifeAcres: _wildlifeAcres.text,
+                  ecoregionKey: _location.ecoregionKey,
+                ),
+                onChanged: (_) {
+                  setState(() {});
+                  _totalKey.currentState?.validate();
+                },
               ),
               EcoregionField(location: _location, onChanged: _setLocation),
               const SizedBox(height: 8),
@@ -286,6 +303,7 @@ class _PropertyFormState extends ConsumerState<_PropertyForm> {
     TextCapitalization capitalization = TextCapitalization.none,
     GlobalKey<FormFieldState<String>>? fieldKey,
     ValueChanged<String>? onChanged,
+    Widget? helper,
   }) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 16),
@@ -298,6 +316,7 @@ class _PropertyFormState extends ConsumerState<_PropertyForm> {
           labelText: label,
           border: const OutlineInputBorder(),
           errorMaxLines: 3,
+          helper: helper,
         ),
         validator: validator == null ? null : (text) => validator(text ?? ''),
         keyboardType: number
