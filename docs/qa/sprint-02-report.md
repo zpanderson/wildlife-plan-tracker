@@ -3775,6 +3775,212 @@ Numbered from 100.
      not "Outside plan years", as the handoff says and AC5 allows. QA
      tested it (`QA S02-16 AC5: … before, on and after the drop …`).
 
+## Round 10: S02-23
+
+Round 10 ran on 2026-11-30 in its own worktree, after `git reset --hard
+d040398` (the latest `sprint-02`, with both batches of S02-23: batch 1 in
+`8379a77`, merged at `2916c21`, and batch 2 in `d040398`), with Flutter
+3.50.1, `flutter pub get` and `dart run build_runner build
+--delete-conflicting-outputs` (the tree stayed clean). This is the first QA
+of S02-23 and the last round before v0.2.0.
+
+QA read the story, both handoff notes, the "Triage before v0.2.0" table,
+D02-50, D02-60, observations 85, 87, 95, 6a-5, 91, 6a-6, 90, 100 and 101,
+the whole `app/lib/` diff from `041b2b6` to `d040398` (16 files), the 15
+test files it adds or changes, and `docs/release-signing.md`.
+
+| Story (round 10) | Criteria | PASS | FAIL | Needs device | Status |
+| --- | --- | --- | --- | --- | --- |
+| S02-23 Fixes before v0.2.0 | 12 | 12 | 0 | 0 | Done |
+| D02-50 (S02-13) "Plan updated" covers the edit wizard's Next | 1 defect | Fixed | | | S02-13 stays Done |
+| D02-60 (S02-14) Undo keeps the old plan version | 1 defect | Fixed | | | S02-14 stays Done |
+
+No new defect. Observations 110 to 113 are for the analyst and the owner;
+none blocks v0.2.0.
+
+### Results of analyze and test (round 10)
+
+| Check | Before QA (at `d040398`) | After QA (with QA's tests) |
+| --- | --- | --- |
+| `git status --porcelain` after `pub get` and `build_runner` | empty | QA's 6 new test files, this report and the sprint file |
+| `flutter analyze` | No issues found! | No issues found! |
+| `flutter test` (UTC) | 1800 passed, 2 skipped (S02-21's two) | 1847 passed, 2 skipped (S02-21's two), 0 failed |
+| `TZ=America/Chicago flutter test` | 1802 passed (developer's run) | 1849 passed, 0 skipped, 0 failed |
+
+QA added 47 tests in six new files. No production code, data file or
+existing test was changed.
+
+- `app/test/core/domain/fixes_before_release_qa_test.dart`: 17 unit tests
+  (AC8, AC10, AC12 at their edges).
+- `app/test/core/data/entry_restore_qa_test.dart`: 4 unit tests (AC3,
+  AC4: Undo's plan version).
+- `app/test/features/plan/plan_fixes_qa_test.dart`: 8 widget tests (AC1,
+  AC2, AC5, AC6; Roboto at 320 and 360 dp).
+- `app/test/features/plan/advice_contrast_qa_test.dart`: 9 tests (the
+  advice colours' contrast by the WCAG formula; see "The contrast
+  reading" below).
+- `app/test/features/log/retired_entry_advice_qa_test.dart`: 4 widget
+  tests (AC7, AC8 through "Edit entry", and its guidelines in both
+  themes).
+- `app/test/features/schedule/added_after_window_qa_test.dart`: 5 widget
+  tests (AC9, AC10 on Home and the Agenda, wrapping windows, 320 dp with
+  Roboto and 2x text).
+
+### S02-23 Fixes before v0.2.0
+
+| AC | Evidence | Result |
+| --- | --- | --- |
+| 1 | `S02-23 AC1: right after "Plan updated", "Edit plan" then "Next" can be tapped at 360 x 640 dp` and `… at 320 x 568 dp` (Roboto; the snackbar is inside `PlanScreen`, not hit-testable on the wizard, and "Next" takes the tap). QA's `QA S02-13 D02-50: right after "Plan updated", "Edit plan" then "Next" can be tapped at 360 x 640 dp` runs: the diff removes only its `skip:` line. QA: `QA S02-23 AC2 AC1: at 320 x 568 dp, "Plan saved as version 2", then at once "Edit plan", a change and "Save changes" (now in place) shows "Plan updated" once, and "Edit plan" then "Next" can be tapped again` (two saves inside 4 seconds: the second notice waits in the Plan screen's queue, one snackbar at a time, never over the wizard); `QA S02-23 AC1: at 360 x 640 dp, "Plan updated" then Back from the wizard and Back to Home: Home doesn't show it, "Log work" can be tapped, and the Plan screen opened again doesn't show it again` | PASS |
+| 2 | `S02-23 AC2: right after "Plan saved as version 2", "Edit plan" then "Next" can be tapped at 360 x 640 dp` and `… 320 x 568 dp`; `S02-23 AC2: the wizard opened on its own at /properties/<id>/plan/edit lands on the Plan screen, which shows "Plan updated"` (and only once, after it times out). S02-13 AC7's and AC9's tests are unchanged (`git diff 041b2b6 d040398` touches no S02-13 test but the skip line above) and pass | PASS |
+| 3 | Unit `S02-23 AC3: an entry restored after version 2 took effect before its date is under version 2, with no change recorded for it` (the whole row equals the deleted row with `plan_version_id` v2 and the Undo's stamp; `changes` is `deleted_at`, `deleted_at`); widget `entry_restore_version_test.dart` (the Entry screen shows "Version 2"). QA's `QA S02-14 D02-60 Undo (D7): an entry restored after a new plan version moved the dates is pointed at the version in effect on its date` runs: the diff removes only its two `skip` lines. QA: `QA S02-23 AC3: v2 from Jul 1 that drops the practice still takes the restored Aug 15 entry …`; `QA S02-23 AC3: a second restore of the same delete changes nothing and returns false` | PASS |
+| 4 | Unit `S02-23 AC4: with the same version still in effect, the row is written as before` and `S02-23 AC4: dated before any plan, the restored entry still has no version`. S02-14's Undo tests in `entry_restore_test.dart` and QA's in `entry_screen_qa_test.dart` are unchanged (the diff only adds) and pass. QA: `QA S02-23 AC4: v2 taking effect after the entry's date (Sep 1 vs Aug 15) leaves the restored entry on v1, written as before`; `QA S02-23 AC3 AC4: v1 edited in place to start in 2027 while the 2026 entry is deleted: the restored entry has no version (null), with no change row for it` (the version in effect on the date is gone, not just "never there") | PASS |
+| 5 | `S02-23 AC5: a tap outside the dialog keeps it open with the date and note; Back and Cancel close it and save nothing`; `S02-23 AC5: with work logged, "Save changes" tapped twice opens one dialog that stays open`. Read: `barrierDismissible: false` in `showNewVersionDialog`; `_saving` already ignores a second tap. QA: `QA S02-23 AC5: at 320 x 568 dp, taps at each corner and each side of the barrier keep the dialog open with its date and note; Cancel saves nothing` (a 487-character note kept) | PASS |
+| 6 | Unit `S02-23 AC6: the Plan screen's missing practices advice for none, one, two and three, based on the 3-of-7 rule` (exact texts; the wizard's text unchanged). Widget: `S02-23 AC6: 4 ticked activities with no practice under Supplemental water show no coverage banner and the caution Recommendation above the activity cards`; `… two activities without practices are joined in one advice`; `… with a practice under every ticked activity, there is no missing-practices advice`; `S02-23 AC6: the Plan screen with the advice meets the tap target and contrast guidelines (light)` and `(dark)`. QA: `QA S02-23 AC6: with a practice under every ticked activity, no frame shows the missing-practices advice while the Plan screen loads` (60 frames of 16 ms after "View plan"); `QA S02-23 AC6: with Supplemental water missing, the advice shows only once the practices have loaded, never with an empty list`; `QA S02-23 AC6: 3 ticked activities with one missing show the coverage banner (counting 3) and the advice, banner first`; `QA S02-23 AC6: a plan whose every ticked activity lacks a practice …` (four joined). The contrast guideline's failure with Roboto is a measuring artefact: the colours are 7.26:1 (below) | PASS |
+| 7 | `S02-23 AC7: a retired practice's entry moved to Aug 1 shows "dropped from your plan on Jul 1, 2026 … marked "Retired"", saves, and shows "Retired" and "Version 2"` (exact text, "Recommendation", the caution icon, "Based on: <96-354 title>", no "Outside plan years"); `S02-23 AC7: the same entry moved to Apr 1 instead shows no advice, since v1 has the practice`. QA: `QA S02-23 AC7: moved onto the drop date (Jul 1) the retired advice shows; moved back to Mar 15 it goes; moved to Jul 1 again and saved, "Retired" on Version 2`; `QA S02-23 AC7: "Edit entry" with the retired advice meets the tap target and contrast guidelines (light)` and `(dark)` | PASS |
+| 8 | Unit, `entry_detail_test.dart`: `S02-14 AC7, S02-23 AC8: … retired in that year, gives AC7's caution Recommendation with the day it was dropped`; `S02-23 AC8: before the version that drops it takes effect, brush isn't retired yet, so the advice is S02-19 AC17's`; `S02-23 AC8: v2 from 2027-01-01 dropping brush retires nothing, so an entry moved from 2026-12-15 to 2027-01-15 gets S02-19 AC17's advice` (and null when unchanged); `S02-23 AC8: retiredEntryAdvice gives the date in the shared format`. QA unit: Jul 1, Nov 30 and Dec 31 give the retired text, Jun 30 and Jan 1 none; an entry already after the drop moved again; the same day at another time is no change; into 2025 (before any plan) and into 2027 (today Feb 1, 2027) give AC17's text for that year; before v2 takes effect AC17's, on its first day the retired text; dropped and brought back in the year gives AC17's (observation 110); a drop on Dec 31 names "Dec 31, 2026". Each is a caution Recommendation based on 96-354 (advice has no blocking level). QA widget: `QA S02-23 AC8: today Feb 1, 2027, moved into 2027 the advice is S02-19 AC17's for 2027 …, and Save works; moved within 2026 it is the retired advice` (saved; "Outside plan years", Version 2). Save is never blocked in any case | PASS |
+| 9 | `S02-23 AC9: Home's "Overdue practices" lists a practice v2 added after its Apr–May window with "Window ended May 31, before it was added to your plan" and "Overdue"; v1's Apr–May practice reads "Window ended May 31"; tapping opens the log form with today`; `S02-23 AC9: the Agenda's "Overdue" shows the same labels, and tapping opens the log form with today`; QA's `QA S02-18 AC4 AC9 (observation 6a-5): …` now expects the worded label (as the story says). QA: `QA S02-23 AC9 AC10: Dec–Feb and Nov–Jan practices v2 added on Jul 1 wrap the year end, so they are not overdue on Home or the Agenda (7/2)` and `(12/10)` (in December both are listed in the month, not overdue; the Apr–May one is worded); `QA S02-23 AC9: the worded row at 320 dp with Roboto and 2x text wraps in full, with nothing cut off (light)` and `(dark)` | PASS |
+| 10 | Unit, `agenda_test.dart`: `S02-23 AC9: on 2026-07-02, …`; `S02-23 AC10: carried over Mar–May is not added after its window; added Apr–Jun (ended Jun 30, v1's last day) is; added Jun–Aug (overdue from Sep 1) is not` (order, statuses and dates equal `overduePractices`'s), and the cases for Jul 1, a version whose practice doesn't apply that year, and AC12's tie. QA unit: a v2 from the window's last day (May 31) isn't worded, from the day after (Jun 1) is; worded on Jul 1 and Dec 31; a key v1 had with another window isn't worded (observation 111); a key v1 had only for 2027 is worded in 2026; wrapping windows are never overdue; a first plan is never worded; a key only a never-in-effect version had is still worded, in all 24 orders. QA widget: `QA S02-23 AC10: on Sep 2, a Jun–Aug practice v2 added on Jul 1 reads "Window ended Aug 31" (not worded) and an Apr–Jun one is worded, on Home and the Agenda` (oldest first). S03-3's "Overdue:" line isn't built; `OverdueRow` is the only reader of `windowEndedLabel` | PASS |
+| 11 | Manual: QA read "What you need" in `docs/release-signing.md`. The sentence that names "not recognized" and "command not found" now also gives macOS's "Unable to locate a Java Runtime" from Apple's `/usr/bin/keytool` stub and sends the reader to the same full paths (the macOS one is Android Studio's bundled JBR). `QA D02-40: the guide gives Android Studio's keytool path on …` passes. A small wording note in observation 113 | PASS |
+| 12 | Unit, `retired_practices_test.dart`: `S02-23 AC12: v2 was never in effect, so 2026 has no retired practice, in any order of the versions` (QA's case, all six orders); `S02-23 AC12: isEverInEffect is false only for a draft, a version with no effective date, or one ending before it begins`. QA: `QA S02-23 AC12: the never-in-effect version is the higher number (v3 ends before it begins); nothing is retired and K5 is not` (six orders; `versionInEffectOn` and `versionForYear` give v2); `QA S02-23 AC12: a key dropped only by the never-in-effect version is not retired; one dropped by the version in effect is, dropped Jul 1`; `QA S02-23 AC12: isEverInEffect and isInEffectOn for a draft, a version with no date, a one-day version and a reversed one` (times of day ignored). Read: the other readers S02-23 touches (`isAddedAfterWindow`, `editedEntryPlanYearAdvice` through `practiceInEffectOn`) use `isInEffectOn`, which now checks `isEverInEffect`; its results are unchanged for every other version | PASS |
+
+**D02-50: Fixed.** "Plan updated" and "Plan saved as version n" go to
+`planNoticeProvider` and show in the Plan screen's own
+`ScaffoldMessenger`, so the wizard pushed over it is never covered: the
+developer's tests and QA's at 360 x 640 and 320 x 568 dp with Roboto,
+including both notices, two saves inside 4 seconds, and Back to Home.
+Home's notices (D01-5) still work: `home_screen.dart` uses the same
+`ScreenNoticeHost` mixin with `homeNoticeProvider`, D01-5's tests
+(`practices_review_test.dart`, `end_to_end_qa_test.dart`) are unchanged and
+pass, and `QA S02-23 AC1 (D01-5 still): …` shows the Plan screen's notice
+doesn't reach Home's Scaffold.
+
+**D02-60: Fixed.** `restore` works out `_versionIdOn(propertyId,
+startDate)` in its transaction and writes it with `deleted_at` and the
+stamp, with no `changes` row. Checked for a new version that moved the
+date (v2), one that took effect after it (v1 kept), a version that
+dropped the practice (v2: the version in effect, whatever its
+practices), a date with no version any more after an in-place edit (null)
+and a date before any plan (null).
+
+**The contrast reading (AC6).** The 12 sp "Based on" link of a caution
+advice banner is painted in `colorScheme.onTertiaryContainer` on
+`colorScheme.tertiaryContainer` (`noticeColors`; QA read both from the
+Plan screen's widget tree; the `TextButton` adds no background). From
+`ColorScheme.fromSeed(0xFF2E7D32)`:
+
+| Theme | Text (onTertiaryContainer) | Background (tertiaryContainer) | WCAG 2.x ratio |
+| --- | --- | --- | --- |
+| Light | `#1F4D52` | `#BCEBF0` | 7.26:1 |
+| Dark | `#BCEBF0` | `#1F4D52` | 7.26:1 |
+
+The other tones are as good: error 7.24:1 and info 7.24:1 in both themes.
+All are above 4.5:1 (and 7:1, AAA). With Roboto loaded, QA reproduced the
+guideline's failure and read the colours it measured: in light it took
+the background as `#BCEBF0` (right) and the text as `#8EBDC2`, and in
+dark the background as `#1F4D52` (right) and the text as `#4D7B80`. Neither
+"text" colour is in the theme: both are anti-aliased edge pixels, a blend
+of the two, which the guideline picks as the most common "dark" (or
+"light") colour in the 440 x 48 dp button, where thin 12 sp strokes have
+few fully covered pixels. With the test font, whose glyphs are solid
+boxes, it reads the exact colours and passes. **Verdict: a measuring
+artefact, not a colour problem.** No defect. The ratio is guarded by
+`QA S02-23 AC6: the caution advice banner's text and "Based on" link are
+at least 4.5:1 on its background (light)` and `(dark)` (and the other
+tones), which compute it from the theme, and by `QA S02-23 AC6: on the
+Plan screen, the "Based on" link's Text is painted in
+onTertiaryContainer inside a tertiaryContainer box, at least 4.5:1`.
+Round 8a's observation 89 is the same effect.
+
+**Tests changed by the story.** QA read the diff of each existing test the
+batch 2 handoff lists. None is weakened beyond what the changed criteria
+ask:
+
+- `QA S02-16 AC8, S02-14 AC7: …` (`retired_practices_qa_test.dart`): the
+  `textContaining('marked "Outside plan years"')` check becomes the exact
+  AC7 text plus a check that "Outside plan years" is absent: stricter.
+  The rest (Version 1 for the Apr move, "Retired" and Version 2 after
+  Save) is unchanged.
+- `QA S02-18 AC4 AC9 (observation 6a-5): …` (`agenda_qa_test.dart`): one
+  expected label, now AC9's text; the row's three texts are still checked
+  in order.
+- S02-14's `moving a planned entry to a date whose version doesn't have
+  the practice …` (`entry_screen_test.dart`): the exact AC17 text becomes
+  the exact AC7 text, as S02-23 says; the year-boundary test gains a check
+  that AC17's 2027 text stays (AC8's example).
+- The S02-14 AC7 unit test in `entry_detail_test.dart`: the exact text,
+  kind, level and source are still checked, with AC7's text; AC17's text
+  moves to a new test with today Jun 20, so it is still covered.
+- The two `skip` removals (D02-50, D02-60) change nothing else, and the two
+  S02-18 calls of `overduePracticesOf` only gain `plans:` with the same
+  expected values.
+
+### Review of the diff (round 10)
+
+- No network use, no secrets, no new package, no schema change;
+  `build_runner` leaves the generated code unchanged. `home_notice.dart`
+  is removed and nothing imports it (`flutter analyze` is clean).
+- `ScreenNoticeHost` is Home's old code moved into a mixin, unchanged in
+  behaviour: listen with `fireImmediately`, show after the frame, `take`
+  once. `planNoticeProvider` is app-wide, like `homeNoticeProvider`; only
+  one Plan screen is ever open, so that is enough.
+- `PlanDashboard` and `overduePracticesProvider` now also wait for
+  `propertyPlansProvider`, which the dashboard is built from, so neither
+  adds a visible loading step.
+- `isInEffectOn`'s results are unchanged: a version that ends before it
+  begins could never contain a date. Only `retiredPractices`'s own
+  `_inEffectBetween` needed the guard, and it gets it through the
+  `isEverInEffect` filter.
+- `editedEntryPlanYearAdvice` now returns early when the practice is in
+  effect on the new date, and passes `practiceAppliesInYear: false` to
+  `entryPlanYearAdvice`: the same results as before for every non-retired
+  case.
+- No dead code found: `addedAfterWindowText`, `addedAfterItsWindow`,
+  `isAddedAfterWindow`, `retiredEntryAdvice`,
+  `planScreenMissingPracticesAdvice` and `isEverInEffect` all have callers.
+
+### Observations (round 10)
+
+Numbered from 110.
+
+110. **S02-14 AC7 and S02-19 AC17, for the analyst (as before S02-23):
+     a practice dropped and brought back in the same year.** With v1 (Jan
+     1) having Brush management, v2 from Jul 1 dropping it and v3 from Oct
+     1 bringing it back, today Nov 30, 2026: moving a Brush management
+     entry to Aug 1 shows AC17's "Brush management isn't in your plan for
+     2026, so this entry won't count toward 2026's progress or 3-of-7.
+     It's kept with the practice and marked "Outside plan years"." But v3
+     sets 2026's targets and has the key, so `classifyEntries` counts the
+     entry under the practice: it does count and isn't marked. The advice
+     follows the version in effect on the date (S02-14 AC7), while the
+     screens follow the year's version. S02-23 AC8 keeps AC17's text here
+     on purpose ("as before"), so this is not a defect, and it needs two
+     mid-year versions. A later criterion could give no advice when the
+     key is among the year's practices (`PropertyPlans.forYear`). Recorded
+     in `QA S02-23 AC8: dropped by v2 (Jul 1), brought back by v3 (Oct 1)
+     …`, which also shows `classifyEntries` grouping the Aug 1 entry under
+     the practice, with nothing "Outside plan years".
+111. **S02-23 AC10, for the analyst: a window moved into the past.** AC10
+     reads by key, so a practice that v1 had with an Aug–Sep window and
+     that v2 (from Jul 1) moves to Apr–May reads "Window ended May 31"
+     alone on Jul 2, although on May 31 the plan said Aug–Sep. It is the
+     same "reads as if the user missed it" case as 6a-5, from a window
+     change rather than an addition. As specified; rare. Recorded in `QA
+     S02-23 AC10: a key v1 had with another window (Aug–Sep) …`.
+112. **S02-23 AC6, for the developer: the contrast guideline with Roboto.**
+     As worked out above, `textContrastGuideline` misreads 12 sp text
+     drawn in Roboto (anti-aliased edges taken as the text colour). The
+     developer's split, contrast checks in files that don't load Roboto,
+     is the right way to keep them; QA's two new Roboto files
+     (`plan_fixes_qa_test.dart`, `added_after_window_qa_test.dart`) run no
+     contrast check for that reason. Nothing to change in the app.
+113. **S02-23 AC11, a wording note for the owner.** Apple's `keytool`
+     stub says "Unable to locate a Java Runtime" when macOS finds no JDK
+     installed where it looks (`/Library/Java/JavaVirtualMachines`, or
+     `JAVA_HOME`); Android Studio's bundled one isn't there. The guide
+     says "when no JDK is on the PATH", which is close enough: the
+     remedy, the full path, is right either way. No change needed for
+     v0.2.0.
+
 ## Sprint 2 status after round 5
 
 | Story | Status | Criteria | Open items |
@@ -3824,3 +4030,53 @@ defect. Observations 40 to 44 are for the developer, analyst and owner.
 
 Open defects: D02-40 (S02-20, minor, documentation, non-blocking).
 D02-1 to D02-8 and D02-30 are closed.
+
+## Sprint 2 status after round 10
+
+All 23 stories are Done. Where a criterion needs a device or the v0.2.0
+tag, it is on an owner's checklist in this report, with the reason.
+
+| Story | Status | Criteria | Open items |
+| --- | --- | --- | --- |
+| S02-1 County directory | Done | 9 PASS | none |
+| S02-2 Ecoregions and their minimum acreage ranges | Done | 9 PASS | observation 60 (build script; triage: later) |
+| S02-3 Starter catalog check and reference links | Done | 11 PASS | D02-30 Fixed (round 7); observations 61–63 (triage: Q105, later, none) |
+| S02-4 "Learn more" links | Done | 7 PASS, 1 Needs device (AC8) | AC8 on the owner's checklist |
+| S02-5 Schema v2 | Done | 12 PASS | none |
+| S02-6 County, district and ecoregion pickers | Done | 11 PASS, 1 Needs device (AC12) | AC12 on the owner's checklist |
+| S02-7 Validation as you type | Done | 11 PASS | none |
+| S02-8 Wildlife acres and the minimum range note | Done | 8 PASS | none |
+| S02-9 "I prepared this plan myself" | Done | 6 PASS | none |
+| S02-10 Plan documents: more types, several files in one list | Done | 9 PASS, 1 Needs device (AC10) | AC10 on the owner's checklist |
+| S02-11 Page photos in the same list | Done | 12 PASS, 1 Needs device (AC13) | AC13 on the owner's checklist |
+| S02-12 Saving plan edits in place or as a new version | Done | 17 PASS | observation 64 (triage: S03-21) |
+| S02-13 Plan screen and editing a saved plan | Done | 14 PASS (AC4's last row in round 9) | D02-50 Fixed (round 10, S02-23); round 8a's optional device checklist |
+| S02-14 Edit and delete log entries | Done | 13 PASS, 1 Needs device (AC14) | D02-60 Fixed (round 10, S02-23); AC14 on round 8b's checklist |
+| S02-15 Limit a practice to certain plan years | Done | 7 PASS | none |
+| S02-16 Retired practices after a mid-year change | Done | 8 PASS | observation 102 (triage: Q107) |
+| S02-17 Schedule rules (domain) | Done | 11 PASS | none (6a-5 worded by S02-23) |
+| S02-18 Agenda screen and Home's sections | Done | 13 PASS | round 8b's checklist |
+| S02-19 Rules advise with a source, never block | Done | 15 PASS, 1 Needs device (AC20) | AC20 on the owner's checklist |
+| S02-20 Signed release APK for release tags | Done | 5 PASS; AC2 and AC6 Needs tag; AC7 and AC9's icons Needs device; AC8 for the main session | D02-40 Fixed (round 8b); D02-90 Fixed, to re-check on the next tag; round 7 checklist items 1–8; observations 66 and 67 (triage: early Sprint 3, none) |
+| S02-21 Tests in Central time | Done | 4 PASS | none |
+| S02-22 Data file format and revision; warm-season food plots | Done | 8 PASS | observation 65; `docs/requirements.md`'s calendar at the next re-export (Q34) |
+| S02-23 Fixes before v0.2.0 | Done | 12 PASS | observations 110–113 (for the analyst and owner; none blocks v0.2.0) |
+
+**Open defects: none.** D02-1 to D02-8, D02-30, D02-40, D02-50 and D02-60
+are all closed. Round 10 found no new defect.
+
+**D02-90 (S02-20, found after round 10 by the owner's signing test tag;
+main session, 2026-11-30).** The owner's test tag `v0.2.0-signing-test`
+(CI run 46460360077) showed the secrets, the release build and the owner's
+key all working, but the "Verify the APK's signature" step read no release
+digest: its pattern only matched `Signer #1 certificate SHA-256 digest:`.
+Nothing was published. Severity: major for releases (it blocked every tag);
+no effect on the app. Fixed at `5b0fff3` and `a1a40e2`: the step matches any
+`Signer…certificate SHA-256 digest:` line and prints the scheme and signer
+lines. QA's `release_signing_qa_test.dart` passes. **To re-check:** the next
+tag's run passes the step and prints a release digest that differs from the
+debug key's. Details under S02-20 in the sprint file.
+
+Test results at the end of round 10 (`d040398` with QA's tests):
+`flutter analyze` no issues; `flutter test` 1847 passed and 2 skipped (S02-21's two) in UTC, and
+1849 passed with `TZ=America/Chicago`.

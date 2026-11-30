@@ -5311,7 +5311,7 @@ Then the rest of the sprint.
 
 ### S02-14 Edit and delete log entries, showing who and when
 
-Status: Done (D02-60 open, minor, in Undo beyond the criteria; AC14 needs a device)
+Status: Done (D02-60 Fixed by S02-23, QA round 10; AC14 needs a device)
 Traces: LOG-9, USR-6 (display), PLN-9, LOG-8 (late flag after a date change)
 
 As a landowner, I want to fix or remove an entry I got wrong, and see who logged
@@ -6345,7 +6345,7 @@ Home
 
 ### S02-23 Fixes before v0.2.0
 
-Status: Ready for QA
+Status: Done (QA round 10; D02-50 and D02-60 Fixed)
 Traces: D02-50 (S02-13 AC7, AC9; as D01-5), D02-60 (S02-14; PLN-9, D7),
 observation 87 (S02-13 AC8), observation 85 (PLN-12, S02-19 AC11),
 observations 6a-6 and 90 and S02-16's open point (S02-14 AC7, S02-19 AC17,
@@ -6699,6 +6699,48 @@ QA.
   skipped in UTC (the Central-time checks), and 1,802 passed with
   `TZ=America/Chicago`.
 - No schema change, no new package, no network.
+
+**QA (2026-11-30, round 10)**
+
+- **Done** at commit `d040398`. AC1 to AC12 pass. **D02-50 and D02-60 are
+  Fixed.** No new defect.
+- **D02-50:** both notices, then "Edit plan" again at once, at 360 x 640
+  and 320 x 568 dp with Roboto; two saves inside 4 seconds; Back to Home.
+  Home's notices (D01-5) still show in Home's own Scaffold, and the Plan
+  screen's don't reach it.
+- **D02-60:** Undo after a new version moved the date (v2), after one
+  taking effect later (v1 kept), after one dropping the practice (v2),
+  after an in-place edit left the date with no version (null), and before
+  any plan (null); no `changes` row for the version.
+- **Probed:** the new-version dialog's barrier at every corner and side;
+  the Plan screen's advice over 60 loading frames (never shown before the
+  practices load), with 3 ticked activities (banner and advice) and with
+  none covered; a retired practice's entry moved onto the drop date, back,
+  into 2025 and 2027 (unit and widget), with a drop on Dec 31, and a
+  practice brought back later in the year; versions on each side of a
+  window's end, a window moved by v2, a practice limited to other years,
+  windows wrapping the year end on Home and the Agenda, and 320 dp with
+  Roboto and 2x text; ties with either version never in effect, in every
+  order. All also pass with `TZ=America/Chicago`.
+- **Contrast (AC6):** the "Based on" link is `onTertiaryContainer` on
+  `tertiaryContainer`: `#1F4D52` on `#BCEBF0` in light and the reverse in
+  dark, 7.26:1 by the WCAG formula. The guideline's failure with Roboto
+  reads anti-aliased edge pixels as the text colour: a measuring
+  artefact, not a defect.
+- **Changed tests:** each one the batch 2 handoff lists checks the new
+  text exactly, or more strictly; none is weakened.
+- Observations 110 to 113 (a practice brought back in the same year gets
+  AC17's text though its entry counts; a window moved into the past reads
+  "Window ended" alone; the contrast guideline with Roboto; a wording note
+  in the signing guide) are for the analyst and the owner and don't block
+  v0.2.0.
+- QA tests (47): `app/test/core/domain/fixes_before_release_qa_test.dart`
+  (17), `app/test/core/data/entry_restore_qa_test.dart` (4),
+  `app/test/features/plan/plan_fixes_qa_test.dart` (8),
+  `app/test/features/plan/advice_contrast_qa_test.dart` (9),
+  `app/test/features/log/retired_entry_advice_qa_test.dart` (4),
+  `app/test/features/schedule/added_after_window_qa_test.dart` (5).
+  Details in `docs/qa/sprint-02-report.md` ("Round 10: S02-23").
 ---
 
 ## 3. Out of scope for Sprint 2
