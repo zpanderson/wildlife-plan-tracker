@@ -4015,7 +4015,7 @@ Screens
 
 ### S02-17 Schedule rules: months left, agenda month and overdue practices (domain)
 
-Status: Todo
+Status: Ready for QA
 Traces: LOG-7 (follow-up to S01-5), SCH-1, SCH-3, Home ("this month's scheduled work", "overdue practices")
 
 Pure Dart in `core/domain/`. S02-18 uses these, and so does Sprint 3's monthly
@@ -4094,6 +4094,100 @@ This month
   can't be overdue before the year ends.
 - Inputs are the S01-4 models (`PlanVersionInfo`, `PlannedPracticeInfo`,
   `PracticeProgress` by key), so nothing here reads the database.
+
+**Handoff (developer, 2026-11-30)**
+
+- Files (pure Dart, no Flutter imports; `no_flutter_imports_test` covers
+  the new file):
+  - `app/lib/core/domain/three_of_seven.dart`: `monthsLeftInYear(today)`
+    (13 − the month) and `monthsLeftLabel(n)` ("3 months", "2 months", "1
+    month"). `onTrackWarning` now says "with <months left> left in <year>".
+    When the warning shows (S01-5 AC6) is unchanged.
+  - `app/lib/core/domain/schedule.dart` (new):
+    - `AgendaTag` ("Opens this month", "Closes this month", "This month
+      only") and `agendaTag(window, month)`. A window covering all 12
+      months, or a month outside the window, gets no tag.
+    - `windowEndInYear(window, year)`: the end of the last range of
+      `periodsInYear`, so Dec 31 for any wrapping or year-round window.
+    - `AgendaItem` (`practice`, `progress`, `status`, `progressLabel`,
+      `tag`, `year`, `month`) and `agendaForMonth(year:, month:, version:,
+      practices:, progress:)`.
+    - `OverduePractice` (`practice`, `progress`, `status`, `progressLabel`,
+      `windowEndedOn`) and `overduePractices(today:, version:, practices:,
+      progress:)`.
+    - `scheduledThisMonth(today:, version:, practices:, progress:)`, and
+      `progressByKey(progress)` to build the `progress` map from a list.
+- On-track warning (AC1): Home reads `ThreeOfSeven.onTrackAdvice`, which
+  wraps `onTrackWarning`. So the counted text reaches Home with no widget
+  change, still as S02-19 batch 1's caution Recommendation "Based on" the
+  3-of-7 rule. `AdviceView`, `plan_dashboard.dart` and the advice and
+  reference code are untouched.
+- Decisions and assumptions:
+  - Plan order is the order of `practices` as given
+    (`PropertyPlans.practicesOf` already returns plan order). The agenda
+    sorts by activity enum, then that order. Overdue sorts by
+    `windowEndedOn`, then that order (not by activity).
+  - A practice missing from `progress` has nothing logged: Not started,
+    with "0 of 60 acres" for a 60-acre target.
+  - Progress for another year (for example 2026 progress passed for
+    January 2027) throws an `ArgumentError`. This guards S02-18 AC1, where
+    December and January use different years' progress.
+  - Items carry the version's own `PlannedPracticeInfo`, not the one the
+    progress was computed from.
+  - Overdue uses today's year and ignores the time of day. `windowEndedOn`
+    is a date-only UTC value. A practice is overdue from the day after its
+    window ends.
+  - The agenda keeps Done items, with their status. `scheduledThisMonth`
+    drops them. A practice is never both scheduled this month and overdue
+    (tested on every day of 2026).
+  - These functions don't check the version's effective dates. The caller
+    picks the version with `versionForYear`, as S02-18 AC1 says.
+  - Retired practices: the inputs are the year's version's practices, so
+    a practice the version dropped is neither scheduled nor overdue, even
+    with work logged. Tested with S02-16 AC1's v1/v2 example. S02-16's
+    `retiredPractices` isn't built yet.
+  - Not built: the "Window ended Sep 30" text. S02-18 builds it from
+    `windowEndedOn` with the shared "Month and day" format.
+- Earlier tests changed (their criteria changed):
+  - `three_of_seven_test.dart`: S01-5 AC7's test is renamed "(changed by
+    S02-17 AC1)". Its Oct 1 text is still "3 months left".
+  - `three_of_seven_qa_test.dart` (QA's `QA S01-5 AC7`): 2027-11-15 now
+    expects "2 months left" and 2026-12-31 "1 month left". The comment about
+    the fixed text being accepted is replaced.
+  - `end_to_end_qa_test.dart` (QA, clock Nov 28): "2 months left".
+  - `advice_sources_test.dart` (S02-19 AC7's Home test, clock Nov 28): only
+    the expected string, now "2 months left". S02-19 AC7 already says the
+    warning uses S02-17's text. This is a one-line overlap with the S02-19
+    work in progress.
+  - `dashboard_test.dart` (S01-10 AC5): two new widget tests on Home, "2
+    months left" on 2026-11-30 and "1 month left" on 2026-12-01. The Oct 1
+    and Sep 30 tests are unchanged. QA's Oct 1 tests in both
+    `dashboard_qa_test.dart` files still pass unchanged.
+- Tests: 38 new.
+  - 29 unit tests in `app/test/core/domain/schedule_test.dart` (AC3–AC11).
+    They cover Dec–Feb, Nov–Jan and Aug–Feb on every day of 2026 and 2028,
+    Jan–Dec and Feb–Jan, Feb 29, Done and In progress, a retired practice,
+    no version, ended plan years and a plan with no practices.
+    `agendaTag` is checked against all 144 windows in every month.
+  - 7 unit tests in `three_of_seven_test.dart` (AC1, AC2). They include an
+    empty plan in December and the advice keeping its kind, level and
+    reference.
+  - 2 widget tests in `dashboard_test.dart` (AC1 on Home).
+- Mutation checks, each failing the tests:
+  - dropping the whole-year check in `agendaTag`;
+  - making a practice overdue on its window's last day;
+  - letting a Done practice be overdue;
+  - reversing the plan-order tie-break;
+  - restoring the fixed "3 months";
+  - ignoring `appliesInYear` in the agenda;
+  - dropping the enum order.
+- No new packages, no schema change and no generated code.
+- Results: `flutter analyze` reports no issues, and `flutter test` passes
+  (1,278 tests).
+- Verify (from `app/`): `flutter test test/core/domain/schedule_test.dart
+  test/core/domain/three_of_seven_test.dart
+  test/core/domain/three_of_seven_qa_test.dart
+  test/features/home/dashboard_test.dart`.
 
 ---
 

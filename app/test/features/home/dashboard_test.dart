@@ -264,6 +264,42 @@ void main() {
       expect(threeOfSevenCard(), findsOneWidget);
       expect(find.textContaining('On track:'), findsNothing);
     });
+
+    // S02-17 AC1 replaces S01-5 AC7's fixed "3 months left".
+    testWidgets('S01-10 AC5 (S02-17 AC1): on 2026-11-30 Home says "with 2 '
+        'months left"', (tester) async {
+      useTallScreen(tester);
+      final app = await twoOnTrack(DateTime.utc(2026, 11, 30, 12));
+      await app.pump(tester);
+
+      expect(
+        find.text(
+          'On track: 2 of 7 activities, with 2 months left in 2026. At least '
+          '3 are needed.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.textContaining('3 months left'), findsNothing);
+    });
+
+    testWidgets('S01-10 AC5 (S02-17 AC1): on 2026-12-01 Home says "with 1 '
+        'month left"', (tester) async {
+      useTallScreen(tester);
+      final app = await twoOnTrack(DateTime.utc(2026, 12, 1, 12));
+      await app.pump(tester);
+
+      expect(
+        find.text(
+          'On track: 2 of 7 activities, with 1 month left in 2026. At least '
+          '3 are needed.',
+        ),
+        findsOneWidget,
+      );
+      expect(
+        tester.getTopLeft(find.textContaining('On track:')).dy,
+        greaterThan(tester.getBottomLeft(threeOfSevenCard()).dy),
+      );
+    });
   });
 
   testWidgets(

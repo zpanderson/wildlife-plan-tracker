@@ -74,10 +74,10 @@ Future<void> expectStep15(WidgetTester tester) async {
     ['Supplemental food', '1 entry', 'Unplanned'],
   );
   // Nov 28 is after Oct 1: habitat (In progress) and water (Met) are on
-  // track.
+  // track. November and December are left (S02-17 AC1).
   expect(
     find.text(
-      'On track: 2 of 7 activities, with 3 months left in 2026. At least 3 '
+      'On track: 2 of 7 activities, with 2 months left in 2026. At least 3 '
       'are needed.',
     ),
     findsOneWidget,
