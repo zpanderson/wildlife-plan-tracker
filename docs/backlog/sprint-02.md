@@ -3098,7 +3098,7 @@ This story's parts:
 
 ### S02-19 Rules advise with a source, never block
 
-Status: Todo
+Status: In progress (batch 1 ready for QA: AC1–AC9)
 Traces: NFR-15 (rules advise and cite their source or are labelled "Recommendation"; validations block), PLN-12 (the coverage warning is a recommendation linking the 3-of-7 rule's source, and never blocks saving), LOG-7 (the 3-of-7 indicator and the on-track warning), PLN-11 (work outside the plan is flagged), PLN-6 (practice years), SCH-2 (catalog default windows), CAD-3 (the minimum acreage note); the main session's decisions of 2026-11-29 and the owner's refinement of 2026-11-30 (Q85 to Q90)
 
 Added on 2026-11-30. This is not the earlier S02-19, which moved to Sprint 3
@@ -3300,6 +3300,132 @@ The whole table
   and checked in two batches, AC1–AC9 (references, the advice widget and
   sources on existing advice) first, then AC10–AC20 (the checks that used to
   block). The ID stays S02-19.
+
+**Handoff, batch 1: AC1–AC9 (developer, 2026-11-30)**
+
+Built to AC8 as the owner's refinement of 2026-11-30 left it: only the
+minimum acreage note changes. The wildlife-acres errors, the target and
+amount warnings (S02-7's `FieldWarning`) and the date checks are as they
+were before this story.
+
+- References (AC1, AC2, AC6):
+  - `app/assets/catalog/references.json` (version 1, updated 2026-11-30)
+    holds three references, all published by the Texas Comptroller of
+    Public Accounts and each checked on the source today:
+    - `comptroller_96_354`: "Guidelines for Qualification of Agricultural
+      Land in Wildlife Management Use (96-354)", the PDF itself;
+    - `three_of_seven_rule`: "Tax Code §23.51(7): at least three of the
+      seven wildlife management practices (Comptroller's guidelines 96-354,
+      p. 2)", linking `…/96-354.pdf#page=4`;
+    - `comptroller_county_directory` (S02-1's source): "Local Property
+      Appraisal and Tax Information", the page's own title.
+  - `core/catalog/references.dart` (pure Dart): `parseReferences`,
+    `Reference` and `References.byId`. It also refuses unknown fields and a
+    url with no host.
+  - `core/catalog/references_provider.dart`: `referencesProvider`, read
+    through `rootBundle`, with no retries.
+  - `TestApp` reads the file from disk (`diskReferences()`), and a new
+    `references:` parameter replaces it.
+- AC6, the citation, checked on the 96-354 PDF:
+  - Retrieved 2026-11-30 from comptroller.texas.gov. It is the July 2023
+    edition, 26 pages. The download was saved outside the repository and
+    read as text only.
+  - Printed page 2 (PDF page 4, hence `#page=4`): "Tax Code Section 23.51(7)
+    defines wildlife management as: Actively using land that at the time
+    the wildlife management use began was appraised as qualified open-space
+    land under this subchapter or as qualified timberland under Subchapter E
+    in at least three of the following ways to propagate a sustaining
+    breeding, migrating or wintering population of indigenous wild animals
+    for human use, including food, medicine or recreation:". The seven
+    practices follow.
+  - Printed page 4 (PDF page 6) says it again: "Under the law, a property
+    owner must perform at least three of seven listed wildlife management
+    practices on the land. A property owner may qualify by doing more than
+    three but may not engage in fewer than three of the practices." That
+    sentence's footnote cites 34 Tex. Admin. Code §9.2001(4).
+  - So 96-354 states the rule and cites §23.51(7), as Q88 assumed. The
+    title says "p. 2", the printed page, and the link opens that page.
+- Advice (AC3, AC4):
+  - `core/domain/advice.dart`: `Advice` (`sourced`, `recommendation`,
+    `note`) with an `AdviceLevel` (`info`, `caution`, `error`), a reference
+    id or an inline `AdviceLink`, and `ReferenceIds`.
+  - `features/plan/advice_view.dart`:
+    - `AdviceView` shows the level's icon, "Recommendation" before the text
+      for a Recommendation, and the link "Source: <title>" or "Based on:
+      <title>", which opens through `openLink`.
+    - Under a field, info advice is in the helper style and caution advice
+      in S02-7's caution box.
+    - As a banner (`AdvicePlacement.banner`) it is a `NoticeBanner`.
+    - It has no close button. Links are `TextButton`s at least 48 dp tall.
+    - A missing reference, or the file still loading or failed, gives the
+      text with no link.
+    - `ReferenceLink` is the link on its own.
+  - `NoticeBanner` gains an info tone, a `label` and a `footer`.
+    `noticeColors` gives each tone's colors.
+- Sources on existing advice:
+  - AC5: the 3-of-7 card has `ReferenceLink(three_of_seven_rule)` under the
+    status line.
+  - AC7:
+    - `CoverageWarning.advice` is a Recommendation based on the 3-of-7 rule,
+      at error level for 0–2 activities and caution for 3, with the same
+      texts. `CoverageBanner` shows it, so step 3, Review and Home have it,
+      and S02-13's Plan screen will when it reuses the banner.
+    - `ThreeOfSeven.onTrackAdvice` is a caution Recommendation with the
+      same link. On Home it is a caution banner with `Icons.warning_amber`,
+      no longer the error color or the clock icon.
+    - The on-track text is still Sprint 1's "3 months left": S02-17 isn't
+      built yet.
+  - AC8:
+    - `AcreageNotice.advice` makes the note sourced advice citing 96-354.
+      `acreageNoticeFor` shows it through `AdviceView`, which replaces
+      `AcreageNoticeView`.
+    - The text is unchanged and keeps its key (`acreage-notice`).
+    - The helper (at or above the range) stays plain helper text with no
+      link.
+  - AC9: `catalogWindowAdvice` (in `practice_input.dart`, pure). In the
+    editor, `_CatalogWindowAdvice` sits under the window preview:
+    - it shows the info Recommendation while the window equals the catalog
+      practice's default, for a new or an existing catalog practice;
+    - with a `tpwdRef` and references it is sourced advice citing the first
+      reference;
+    - its key is `catalog-window-advice`.
+    - Assumption: the sourced form keeps the same text. The AC gives no
+      other wording.
+- Not changed: no schema change, so `log_entries`' same-year CHECK stays as
+  S02-5 has it. No new packages.
+- Earlier tests changed:
+  - `dashboard_test.dart` (S01-10 AC4, both tests) and QA's
+    `dashboard_qa_test.dart` (`QA S01-10 AC4: the coverage banner counts …`):
+    they look for the caution and error icons inside `CoverageBanner`. In
+    November the on-track warning, now also a caution, shows
+    `Icons.warning_amber` too.
+  - `acreage_test.dart` (S02-8 AC6): "nothing to answer" now checks every
+    button type exactly. The only button allowed in the note is AC8's
+    "Source: …" link. The old check matched only the exact
+    `ButtonStyleButton` type, so it never saw a `TextButton`.
+  - The other tests of the changed Sprint 1 criteria still pass unchanged.
+    Their new parts are tested in the files below, under names that cite the
+    criterion, e.g. `S02-19 AC7 (S01-8 AC18): …`.
+- Tests (41 new):
+  - `app/test/core/catalog/references_test.dart` (9 unit: AC1 and AC6's
+    file side);
+  - `app/test/core/domain/advice_test.dart` (7 unit: AC3, AC7, AC8, AC9);
+  - `app/test/core/catalog/references_provider_test.dart` (2 widget: AC2);
+  - `app/test/features/plan/advice_view_test.dart` (14 widget: AC2–AC4,
+    including every kind and level against both guidelines in both
+    themes);
+  - `app/test/features/plan/advice_sources_test.dart` (9 widget: AC4 on
+    step 3, Review and the editor, AC5, AC7, AC8 on the form and the step,
+    AC9).
+- For QA: S02-8 AC6's note now has one tappable thing, the source link. A
+  round 4 test that expects no button in the note will need the same change
+  as `acreage_test.dart`.
+- Manual, Needs network: AC6's citation, quoted above. Tapping a link
+  offline shows S02-4's message (tested with a fake opener; on a device it
+  is part of AC20, batch 2).
+- Verify (from `app/`): `flutter test test/core/catalog/references_test.dart
+  test/core/catalog/references_provider_test.dart
+  test/core/domain/advice_test.dart test/features/plan/`.
 
 ---
 

@@ -35,7 +35,11 @@ String file(
 });
 
 Matcher formatError(String containing) => throwsA(
-  isA<FormatException>().having((e) => e.message, 'message', contains(containing)),
+  isA<FormatException>().having(
+    (e) => e.message,
+    'message',
+    contains(containing),
+  ),
 );
 
 void main() {
@@ -62,15 +66,18 @@ void main() {
       expect(parsed.byId('no_such_source'), isNull);
     });
 
-    test('S02-19 AC1: the app\'s reference ids are all in the bundled file', () {
-      final parsed = parseReferences(bundled);
-      for (final id in [
-        ReferenceIds.comptroller96354,
-        ReferenceIds.threeOfSevenRule,
-      ]) {
-        expect(parsed.byId(id), isNotNull, reason: id);
-      }
-    });
+    test(
+      'S02-19 AC1: the app\'s reference ids are all in the bundled file',
+      () {
+        final parsed = parseReferences(bundled);
+        for (final id in [
+          ReferenceIds.comptroller96354,
+          ReferenceIds.threeOfSevenRule,
+        ]) {
+          expect(parsed.byId(id), isNotNull, reason: id);
+        }
+      },
+    );
 
     test('S02-19 AC1: a valid file reads every field', () {
       final parsed = parseReferences(file([reference()]));
@@ -84,18 +91,27 @@ void main() {
       expect(parsed.byId('some_source'), same(r));
     });
 
-    test('S02-19 AC1: a title of exactly 150 characters is accepted, 151 is not', () {
-      expect(
-        parseReferences(
-          file([reference({'title': '§' * 150})]),
-        ).references.single.title.runes.length,
-        150,
-      );
-      expect(
-        () => parseReferences(file([reference({'title': '§' * 151})])),
-        formatError('Reference some_source: "title"'),
-      );
-    });
+    test(
+      'S02-19 AC1: a title of exactly 150 characters is accepted, 151 is not',
+      () {
+        expect(
+          parseReferences(
+            file([
+              reference({'title': '§' * 150}),
+            ]),
+          ).references.single.title.runes.length,
+          150,
+        );
+        expect(
+          () => parseReferences(
+            file([
+              reference({'title': '§' * 151}),
+            ]),
+          ),
+          formatError('Reference some_source: "title"'),
+        );
+      },
+    );
 
     test('S02-19 AC1: a bad field names the reference\'s id', () {
       final bad = <String, Map<String, Object?>>{
@@ -151,30 +167,33 @@ void main() {
       );
     });
 
-    test('S02-19 AC1: the file needs version 1, a real updated date and a list', () {
-      expect(
-        () => parseReferences(file([reference()], version: 2)),
-        throwsFormatException,
-      );
-      expect(
-        () => parseReferences(file([reference()], version: null)),
-        throwsFormatException,
-      );
-      expect(
-        () => parseReferences(file([reference()], updated: '2026-13-01')),
-        throwsFormatException,
-      );
-      expect(
-        () => parseReferences(file([reference()], updated: null)),
-        throwsFormatException,
-      );
-      expect(
-        () => parseReferences('{"version": 1, "updated": "2026-11-30"}'),
-        throwsFormatException,
-      );
-      expect(() => parseReferences('[]'), throwsFormatException);
-      expect(() => parseReferences('{'), throwsFormatException);
-    });
+    test(
+      'S02-19 AC1: the file needs version 1, a real updated date and a list',
+      () {
+        expect(
+          () => parseReferences(file([reference()], version: 2)),
+          throwsFormatException,
+        );
+        expect(
+          () => parseReferences(file([reference()], version: null)),
+          throwsFormatException,
+        );
+        expect(
+          () => parseReferences(file([reference()], updated: '2026-13-01')),
+          throwsFormatException,
+        );
+        expect(
+          () => parseReferences(file([reference()], updated: null)),
+          throwsFormatException,
+        );
+        expect(
+          () => parseReferences('{"version": 1, "updated": "2026-11-30"}'),
+          throwsFormatException,
+        );
+        expect(() => parseReferences('[]'), throwsFormatException);
+        expect(() => parseReferences('{'), throwsFormatException);
+      },
+    );
   });
 
   test('S02-19 AC6: three_of_seven_rule cites Tax Code §23.51(7) as 96-354 states it and opens 96-354 at that page', () {

@@ -195,13 +195,29 @@ void main() {
         expect(style.color, scheme.onSurfaceVariant);
         expect(style.color, isNot(scheme.error));
         expect(errorOf(tester, 'Wildlife acres'), isNull);
-        // Nothing to answer: no button, checkbox or switch in the note.
-        for (final type in [ButtonStyleButton, Checkbox, Switch, IconButton]) {
+        // Nothing to answer: no checkbox, switch or icon button in the
+        // note. Its only button is the source link S02-19 AC8 adds, which
+        // opens 96-354 and asks nothing.
+        for (final type in [Checkbox, Switch, IconButton]) {
           expect(
             find.descendant(of: field, matching: find.byType(type)),
             findsNothing,
           );
         }
+        final buttons = find.descendant(
+          of: field,
+          matching: find.byWidgetPredicate((w) => w is ButtonStyleButton),
+        );
+        expect(buttons, findsOneWidget);
+        expect(
+          find.descendant(
+            of: buttons,
+            matching: find.textContaining(
+              'Source: Guidelines for Qualification',
+            ),
+          ),
+          findsOneWidget,
+        );
 
         await typeInto(tester, 'Wildlife acres', '20');
         expect(noticeText(tester), blacklandHelper);

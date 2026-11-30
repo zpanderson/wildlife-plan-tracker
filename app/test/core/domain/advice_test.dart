@@ -86,7 +86,7 @@ void main() {
   });
 
   group('S02-19 AC9: catalogWindowAdvice', () {
-    const dec = TimingWindow(12, 3);
+    final dec = TimingWindow(12, 3);
 
     test('S02-19 AC9: the catalog\'s default window gets an info Recommendation with no link', () {
       final advice = catalogWindowAdvice(defaultWindow: dec, window: dec)!;
@@ -103,11 +103,11 @@ void main() {
 
     test('S02-19 AC9: a changed window or a custom practice gets none', () {
       expect(
-        catalogWindowAdvice(defaultWindow: dec, window: const TimingWindow(1, 3)),
+        catalogWindowAdvice(defaultWindow: dec, window: TimingWindow(1, 3)),
         isNull,
       );
       expect(
-        catalogWindowAdvice(defaultWindow: dec, window: const TimingWindow(12, 2)),
+        catalogWindowAdvice(defaultWindow: dec, window: TimingWindow(12, 2)),
         isNull,
       );
       expect(catalogWindowAdvice(defaultWindow: null, window: dec), isNull);
