@@ -2588,6 +2588,9 @@ still `Needs device`.
   "at least 100 observations" option in six (all but HPRP). The test's
   `skip:` is removed and it passes; it failed before the fix, which is why
   it was skipped.
+- **Verified (QA, round 7, 2026-11-30):** Fixed. The review reads as
+  expected above, and the un-skipped test passes in UTC and in Central
+  time. See "Round 7".
 
 ### Observations (round 6b)
 
@@ -2631,6 +2634,339 @@ Use a debug APK built from the commit under test.
    Trapping Brown-headed Cowbirds …" and note whether it opens at page 3
    ("TRAP OPERATION"), as observation 41 describes for `#page=`.
 
+## Round 7: S02-12, S02-20, S02-21, S02-22 and D02-30
+
+Round 7 ran on 2026-11-30 (12:55 to 13:20 UTC) in its own worktree, after
+`git reset --hard 3833d1a` (the latest `sprint-02`), with Flutter 3.50.1,
+`flutter pub get` and `dart run build_runner build
+--delete-conflicting-outputs` (the tree stayed clean). The code under test
+is the developer's S02-12 rework in `3e30296` (merged at `e17084c`) and the
+S02-20, S02-21, S02-22 and D02-30 batch in `a57cdf8` (merged at `b7f3c13`).
+This is S02-12's first QA. S02-13 was being built at the same time and was
+not looked at.
+
+| Story (round 7) | Criteria | PASS | FAIL | Needs device or tag | Status |
+| --- | --- | --- | --- | --- | --- |
+| S02-12 Saving plan edits in place or as a new version | 17 | 17 | 0 | 0 | Done |
+| S02-20 Signed release APK for release tags | 9 | 5 (AC1, AC3, AC4, AC5, AC9's ids and labels) | 0 | AC2 and AC6 Needs tag; AC7 and AC9's two icons Needs device; AC8 for the main session | Done (D02-40 open, minor, non-blocking) |
+| S02-21 Tests in Central time | 4 | 4 | 0 | 0 | Done |
+| S02-22 Data file format and revision; warm-season food plots | 8 | 8 | 0 | 0 | Done |
+| D02-30 (S02-3) The review's citations | 1 defect | Fixed | | | S02-3 stays Done |
+
+### Results of analyze and test (round 7)
+
+| Check | Before QA (at `3833d1a`) | After QA (with QA's tests) |
+| --- | --- | --- |
+| `git status --porcelain` after `pub get` and `build_runner` | empty | QA's 3 new test files, this report and the sprint file |
+| `flutter analyze` | No issues found! | No issues found! |
+| `flutter test` (UTC) | 1472 passed, 2 skipped (S02-21's two) | 1497 passed, 2 skipped (S02-21's two), 0 failed |
+| `TZ=America/Chicago flutter test` | 1474 passed (CI run below; QA's local run at this point already had 15 of its tests: 1489 passed) | 1499 passed, 0 skipped, 0 failed |
+| CI run 46423368426 on `sprint-02` (head `3833d1a`) | build job success in 11m9s; "Test": 1472 passed, 2 skipped; "Test in Central time": 1474 passed; `release-build` and `release` skipped | not re-run (QA does not push) |
+
+QA added 25 tests in three new files. No production code, data file,
+workflow, Gradle file or existing test was changed.
+
+- `app/test/core/domain/plan_edit_rules_qa_test.dart`: 4 unit tests
+  (S02-12 AC7, `planTimeline`: all 120 orderings of five versions with a
+  tie, ties by calendar day then `created_at` then id, a tied version never
+  being in effect, `effective_to` across the year end and Feb 29).
+- `app/test/core/data/plan_edit_qa_test.dart`: 11 unit tests (S02-12 AC4,
+  AC6, AC7 and AC8 on an in-memory database: two versions marked active, a
+  third version, `reassignEntryVersions` on the effective date and the day
+  before, twice, with deleted and other-property entries; entries moved by
+  an in-place save; Done marks on Dec 30, Dec 31 and Jan 1, and at
+  2027-01-01 00:30 UTC in both zones).
+- `app/test/release_signing_qa_test.dart`: 10 unit tests that read
+  `.github/workflows/ci.yml`, `app/android/app/build.gradle.kts`, the
+  manifest, `app/android/keystores/` and `docs/release-signing.md` (S02-20
+  AC1–AC5 and AC9; S02-21 AC1). They guard the structure QA reviewed; the
+  CI run shows it works.
+
+### S02-12 Saving plan edits in place or as a new version (data and rules)
+
+QA read F4 (`docs/design/foundations-review.md`), D7 and O7
+(`docs/design/decisions.md`), the rework box, AC1–AC17, both handoff notes
+and the diff of `3e30296` (`plan_edit_rules.dart`, `plan_repository.dart`,
+`log_entry_repository.dart` and the four test files).
+
+| AC | Evidence | Result |
+| --- | --- | --- |
+| 1 | `S02-12 AC1: startEdit makes draft version 2 from v1: its fields, the same files in order, and practice copies with the same keys` (number 2, `based_on_version_id`, step 1, every plan field, the two links in order with no new document or copy, practice copies with new ids and the same keys and sort orders; v1's row, practices and links unchanged; a second call returns the same draft); `S02-12 AC1: a plan "I prepared myself", with no files and an end year, is copied as it is` | PASS |
+| 2 | `S02-12 AC2: a property with no active version can't be edited` (also with only an import draft) | PASS |
+| 3 | `S02-12 AC3: getOrCreateDraft and watchDraft ignore an edit draft; watchEditDraft returns it` | PASS |
+| 4 | `S02-12 AC4: entries under v1, deleted or not, planned or unplanned, and Done marks for its keys`; `S02-12 AC4: entries that point to another version don't count`; `S02-12 AC4 (Q92): a Done mark for year Y counts only under the version that sets Y's targets`. QA: `QA S02-12 AC4: v2 from Jan 1, 2027; marks for 2026 and 2027 on Dec 31, 2026 and on Jan 1, 2027`, `… v2 from Dec 31, 2026: a 2026 mark is v1's on Dec 30 and v2's from Dec 31 on`, `… a mark for a year before any version counts for none`, `… a 2025 mark for a key v2 carries over doesn't stop an edit of v2 being saved in place`, `… "today" is the local date: at 2027-01-01 00:30 UTC …` (v1 in UTC, v2 in Central time; it passes in both runs) | PASS |
+| 5 | `S02-12 AC5: with no work logged, the edit is saved in place on v1, in one transaction` (every bullet, including the DOCX then the photo, the PDF released after the commit, number 1 and `active`, the date and note ignored); `… if any write fails, nothing changes and no copy is deleted`; `… files moved and kept are relinked in the draft's order, keeping their link rows` | PASS |
+| 6 | `S02-12 AC6: in place, version 1 whose start year moves to 2025 is in effect from 2025-01-01, and a 2025 entry moves onto it`; `… a version 2 keeps its effective date when its start year changes`. QA: `QA S02-12 AC6: moving v1's start year back takes in an earlier entry without stamping it; moving it forward again is a new version, so the entry never leaves`; `… moves v1's start year forward leaves an entry with no version where it is` | PASS |
+| 7 | `S02-12 AC7: with work logged, the draft becomes v2 from 2026-07-01 and v1 is superseded the day before`; `… superseding v1 leaves its updatedAt and updatedBy as they were` (and no `changes` row for v1; v2 is stamped with the saving user); `… saveEdit takes the version numbers and statuses from planTimeline` (a draft numbered 7 becomes 2); `… activateDraft takes version 1, active and no end from planTimeline`; `… the change note is saved trimmed`; the five `planTimeline` tests in `plan_edit_rules_test.dart`. QA: the four `QA S02-12 AC7` tests in `plan_edit_rules_qa_test.dart`; `QA S02-12 AC7: two versions marked active and a stale number are put right by the next save, without stamping v1; a stale entry moves unstamped`; `… a third version renumbers and ends each earlier one; earlier versions keep their stamps` | PASS |
+| 8 | `S02-12 AC8: entries from the effective date move to v2 without being stamped or recorded; earlier and deleted entries stay` (the 2026-06-30 row byte-for-byte unchanged, the two moved rows keep `updatedAt`/`updatedBy`, no `changes` rows, the deleted row unchanged, a second run returns 0 and changes no row); `S02-12 AC8: reassignEntryVersions moves only entries whose version changed, and a second run moves none`; `S02-12 AC7 AC8: if moving the entries fails, nothing is saved`. QA: `QA S02-12 AC8: the effective date and the day before, deleted entries, another property and entries before any plan; twice` (every moved row equal to before except `plan_version_id`); `… with no saved version, entries lose a version that no longer exists, unstamped` | PASS |
+| 9 | the eight `validateNewVersion (S02-12 AC9)` tests in `plan_edit_rules_test.dart` (each message and edge, user-perceived characters, both fields at once, calendar days); `S02-12 AC9: saveEdit runs validateNewVersion's checks, throws PlanEditException with the messages, and changes nothing` (a snapshot of seven tables after each refusal); `… 2026-01-02 is valid …` | PASS |
+| 10 | `S02-12 AC10: a draft with no activities, or an activity with no practice, is saved; one with no start year or an end year before it is refused and nothing changes`; `checkPlanYears (S02-12 AC10)` | PASS |
+| 11 | `S02-12 AC11: an edit of v2 with no work under it is saved in place, though v1 has entries` | PASS |
+| 12 | `S02-12 AC12: new entries get the version in effect on their date, and versionForYear follows today` | PASS |
+| 13 | `S02-12 AC13: work under v1 and v2 counts toward the carried-over practice: "50 of 60 acres" (PLN-8)` | PASS |
+| 14 | `S02-12 AC14: discardEdit soft-deletes the draft, its copies and links, and the files attached during the edit; the base keeps its files`; `… discardEdit refuses an import draft and a saved version` | PASS |
+| 15 | `S02-12 AC15: a v2 from 2027-01-01 saved on 2026-11-29 leaves v1 in effect through 2026; startEdit copies from v2` | PASS |
+| 16 | `S02-12 AC16: with work logged, a replaced document needs a date and a note; v2 links the new file and v1 keeps the old one`; `… attaching, replacing, reordering and removing files in a draft never changes the base version's links or their order` | PASS |
+| 17 | `S02-5 AC6 (changed by S02-12 AC17): moving the dates into the next version changes plan_version_id and records only the dates` (exactly the `start_date` and `end_date` rows, `"2026-06-15"` → `"2026-07-15"`; stamped); `S02-12 AC17: an update equal to the stored fields corrects plan_version_id without stamping or recording it`; QA's two `QA S02-5 AC6 (changed by S02-12 AC17)` tests (the last day of v1 and the first of v2 both ways, the year end, before any plan) | PASS |
+
+**Probes (all pass).**
+
+- `planTimeline`: every one of the 120 orderings of five versions gives the
+  same result. Two versions on the same day are ordered by `created_at`,
+  then id, and the time of day in `effective_from` doesn't count. The first
+  of a tie ends the day before it began; `versionInEffectOn` never returns
+  it on any day of the year. A row's own status or number can't affect the
+  result, since `TimelineVersion` holds only the id and the two dates.
+- Two versions marked `active` in the database, with v2 numbered 5 (as
+  after a merge): the next in-place save of v2 writes v1 back to
+  superseded, ending 2026-06-30, and v2 back to number 2, without changing
+  v1's `updated_at` or `updated_by`. An entry left pointing at v1 moves to
+  v2 with only `plan_version_id` changed.
+- `reassignEntryVersions`: the entry on the effective date and one on Dec 31
+  move; the day before, an entry before any plan, a deleted entry (still
+  on v1) and another property's entry are byte-for-byte unchanged; the
+  moved rows differ only in `plan_version_id`; no `changes` row; a second
+  run returns 0 and changes nothing.
+- In-place saves: moving version 1's start year back takes in a 2025 entry,
+  unstamped. Moving it forward again is refused without a date and note,
+  because the entry now counts as work (AC4), so an in-place save never
+  takes an entry away from its version (the analyst's note). An entry
+  before the plan stays as it is when the start year moves forward.
+- Q92 at the year end: with v2 from 2027-01-01, a 2026 mark is v1's and a
+  2027 mark is v2's, on Dec 31 and on Jan 1. With v2 from 2026-12-31, a
+  2026 mark is v1's on Dec 30 and v2's from Dec 31. A mark for a year
+  before any version counts for none, and a 2025 mark for a key v2 carries
+  over leaves an edit of v2 in place. "Today" is the clock's local date: at
+  2027-01-01 00:30 UTC a 2027 mark counts for v1 in UTC and for v2 in
+  Central time (where 2027 is next year), and the test checks whichever
+  zone it runs in.
+- No moved entry is stamped and none gets a `changes` row, in the AC8
+  test, the `reassignEntryVersions` tests, the in-place probes and the
+  merge probe.
+
+**The weakened assertions.** Each change follows a changed criterion, and
+nothing else was lost:
+
+- `plan_edit_test.dart`, AC8: the expected stamp (`user-2`, the save's
+  time) and the one `plan_version_id` change row per moved entry are
+  replaced by "stamps unchanged, no rows" (AC8 as changed by F4, D7, O7).
+  The other checks stay: the 2026-06-30 row byte-for-byte, the deleted
+  row and its change count, `createdAt`. A second-run check was added.
+- `plan_edit_test.dart`, `reassignVersions` → `reassignEntryVersions`:
+  renamed; the counts 0, 1, 0 stay and a no-stamp, no-rows check was added.
+  "The change note is saved trimmed" moved down, unchanged.
+- `entry_history_test.dart`, S02-5 AC6: the `plan_version_id` row is gone
+  from the expected map (AC17). The map is still compared exactly, so an
+  extra row would fail, and `plan_version_id` = v2 is still checked; stamps
+  were added.
+- `entry_history_qa_test.dart`, both QA S02-5 AC6 tests: the expected
+  `plan_version_id` rows (v1 → v2 → v1; v1 → SQL NULL) become none (AC17).
+  The forward and back `plan_version_id` values and the exact `start_date`
+  rows stay, and the stored row is now checked as well. The second test's
+  check that a null new value is stored as SQL NULL has no row left to
+  check; SQL NULL in `changes` is still covered by `entry_history_test.dart`
+  (`oldValue` null for a field set from nothing) and QA's notes test.
+
+**Code review.** `planTimeline` is pure Dart. `_applyTimeline` writes only
+values that differ and never the stamp. `_saveAsNewVersion` no longer
+writes the base version. `activateDraft` keeps its refusal of a second
+active plan. `reassignEntryVersions` writes only `plan_version_id`.
+`update` drops `plan_version_id` from the recorded fields, and corrects it
+without a stamp when nothing else changed. `hasWorkLogged` reads the clock
+through `stamp()` inside the transaction; the user id is cached or read in
+the caller's zone, so it can't wait on the transaction. Nothing touches the
+network. Observation 64 has two small notes.
+
+### S02-20 Signed release APK for release tags
+
+QA read `app/android/app/build.gradle.kts`, the manifest,
+`.github/workflows/ci.yml` and `docs/release-signing.md`, checked the pinned
+actions against GitHub with `git ls-remote`, and read the log of CI run
+46423368426 (`sprint-02`, head `3833d1a`, success).
+
+| AC | Evidence | Result |
+| --- | --- | --- |
+| 1 | Read the Gradle file: the four `WPT_RELEASE_*` variables are read with `System.getenv`, an empty value counts as missing; none set gives a release build type with no signing config (never the debug key); some set throws a `GradleException` naming the missing ones; all four create the `release` config. Debug keeps `keystores/debug.keystore`. The only password, alias and path are the debug key's. The application id's comment says it is final (O1). `git ls-files app/android/keystores/` shows only `debug.keystore`. The branch run configured the file with none set and built the debug APK. `QA S02-20 AC1: the only password, alias and keystore path are the debug key's …`, `QA S02-20 AC1: the only keystore under app/android/keystores is the debug one`. The "some set" failure itself can only run where Gradle runs (first tag run, or a local build). | PASS |
+| 2 | Read the workflow: `release-build` runs only for `push` of `refs/tags/v*`, `needs: build`; the same Java 17 and Flutter 3.50.1 (with `cache: false`); the keystore decoded to `$RUNNER_TEMP/wpt-release.jks` with `umask 077`; the four variables from the secrets through step `env:`; `flutter build apk --release`; `apksigner verify --print-certs`, its SHA-256 compared with the debug keystore's read by `keytool`; `aapt2` checks `com.wildlifeplantracker.app` and "Wildlife Plan Tracker"; "Delete the release keystore" with `if: always()`; the `release` job attaches `wildlife-plan-tracker-<tag>.apk` with `docs/releases/<tag>.md`. Only `release-build` reads secrets. QA tests: `QA S02-20 AC2: …` (4). The tag run itself is on the checklist. | Needs tag |
+| 3 | Read: the first step checks all four secrets and exits 1 naming the missing or empty ones, before checkout or build; `release` needs `release-build`, so nothing is published. The message prints names only. `QA S02-20 AC2 AC3: the secrets check comes first; …` | PASS (by reading, as the AC allows; the first tag run is on the checklist) |
+| 4 | CI run 46423368426: the build job ran analyze, both test steps, the debug build, the badging check and the `app-debug-apk` artifact; `release-build` and `release` skipped. The only "secret" in the log is the runner's "Secret source: Actions" line. No step of `build` names a secret. `QA S02-20 AC4: the build job reads no secret; …` | PASS |
+| 5 | Read `docs/release-signing.md` as the owner will follow it (below). Every bullet of AC5 is there, with the exact `keytool` commands, the three base64 commands, the Settings path and the four secret names; no secret or fingerprint, and the alias is only the example's. `QA S02-20 AC5: …`. D02-40: step 1 doesn't say how to run `keytool` when it isn't on the PATH. | PASS (D02-40, minor) |
+| 6 | The owner's one-time setup and the v0.2.0 tag run. | Needs tag |
+| 7 | Installing v0.2.0 over v0.1.0, release-mode checks, NFR-3 timings. | Needs device |
+| 8 | `docs/releases/v0.2.0.md` is written by the main session when the sprint ends; it doesn't exist yet. | For the main session (at release) |
+| 9 | Gradle: debug has `applicationIdSuffix = ".debug"` and `appLabel` "WPT debug"; `defaultConfig`'s "Wildlife Plan Tracker" is what release keeps; the manifest reads `${appLabel}`. CI's badging step printed `package: name='com.wildlifeplantracker.app.debug' versionCode='1' versionName='0.1.0' …` and `application-label:'WPT debug'`. The release APK's id and label are checked by `release-build` at the tag. The only plugin provider, `open_filex`'s, uses `${applicationId}`, so the two apps don't clash. `QA S02-20 AC9: …`. Two icons on one phone: checklist. | PASS (ids and labels); Needs device (two icons) |
+
+**Security review.**
+
+- No secret, keystore, password, alias or fingerprint in the repository:
+  the Gradle file holds only the public debug key's values; the only
+  keystore is `debug.keystore`; the doc has no fingerprint (QA's test
+  looks for colon-separated hex and 40–64 digit hex) and only the example
+  alias. `git ls-files` lists no `.jks`, `.p12`, `.pem` or `.key` file.
+- Least privilege: `contents: read` at the top and in `build` and
+  `release-build`; `contents: write` only in `release`, which reads no
+  secret.
+- Pinned SHAs: every action in `release-build` and `release` is pinned to a
+  40-digit commit, and each matches its tag on GitHub (`git ls-remote`):
+  checkout `11d5960a…` = `v4` (= `v4.4.0`), setup-java `cf277c60…` =
+  `v4.9.1`, flutter-action `1a449444…` = `v2.23.0`, upload-artifact
+  `ea165f8d…` = `v4.6.2`, download-artifact `d3f86a10…` = `v4.3.0`,
+  action-gh-release `3bb12739…` = `v2.6.2`. `build` keeps tags, as the
+  story allows.
+- `persist-credentials: false` on both checkouts in the tag jobs.
+- The keystore is written under `$RUNNER_TEMP`, never the workspace, and
+  deleted in a step with `if: always()`.
+- No secret is echoed: the check prints names; secrets reach steps only
+  through `env:`; no `${{ github.* }}` or secret is expanded inside a
+  `run:` script (the tag name is read from `GITHUB_REF_NAME`). The
+  release certificate's SHA-256 is printed; it is public (anyone with the
+  APK can read it).
+- `release-build` doesn't run `build_runner`; it relies on the committed
+  generated code, which the `build` job it needs checks is up to date.
+
+**`docs/release-signing.md`, read as the owner.** Steps 1 to 6 are in
+order and each is correct: the `keytool -genkeypair` command is AC5's; the
+note that recent JDKs make PKCS12 keystores with no separate key password
+is right, and the table says what to enter then; the macOS `base64 -i … |
+tr -d '\n'` and Linux `base64 -w 0` produce one line; the PowerShell line
+(`[Convert]::ToBase64String(...)`, `Set-Content -NoNewline`) writes one
+line of ASCII; the Settings path and secret names match the workflow;
+"Re-run all jobs" after adding a missing secret works, since secrets are
+read when the job runs. The fingerprints section and "What changes for
+you" cover AC5's last two bullets. One gap: D02-40.
+
+### S02-21 Run the tests in Central time as well as UTC
+
+| AC | Evidence | Result |
+| --- | --- | --- |
+| 1 | Read the workflow: "Test in Central time" is the step right after "Test", runs `flutter test` with `TZ: America/Chicago` in its `env:`, and neither test step has `continue-on-error`, so a failure stops the job before "Build debug APK" (and `release-build` needs `build`). CI run 46423368426 ran both steps. `QA S02-21 AC1: "Test in Central time" runs flutter test with TZ=America/Chicago right after "Test", before the APK is built` | PASS |
+| 2 | `S02-21 AC2: the host really is on Central time` (the two instants, skip reason "Runs only with TZ=America/Chicago"). CI: "Test" lists it as skipped, "Test in Central time" as passed. Locally: skipped in UTC, passed with `TZ=America/Chicago`. | PASS |
+| 3 | `S02-21 AC3: at 2027-01-01 00:30 UTC (Dec 31, 6:30 PM Central) …` (the year button shows 2026, a new entry defaults to "Dec 31, 2026", it is stored as 2026-12-31 with `createdAt` 00:30 UTC, and its row has no "Late" chip). Skipped unless `TZ` is `America/Chicago` (`testWidgets` takes no skip reason, so the skip is a bare `true`), passed in Central time in CI and locally. | PASS |
+| 4 | Whole suite in both zones: CI 1472 passed + 2 skipped (UTC) and 1474 passed (Central); QA's runs below. The handoff lists no test that failed only in Central time. QA's new tests pass in both zones; one of them (`QA S02-12 AC4: "today" is the local date …`) asserts a different, zone-correct answer in each. | PASS |
+
+### S02-22 Data file format and revision, and the warm-season food plot window
+
+| AC | Evidence | Result |
+| --- | --- | --- |
+| 1 | QA's own read of the four files: `format` is the first key and 1 in each. `S02-22 AC1: each bundled data file has "format": 1 as its first field` | PASS |
+| 2 | `checkDataFormat` (`core/catalog/data_file_checks.dart`) runs in each parser straight after the "JSON object" check. `S02-22 AC2: <file> names the file, the field and the value` (missing, "1", 1.0, 0, 2, -1, null, true) and `… reads nothing else once the format is wrong` for all four files; `S02-22 AC2: checkDataFormat, the shared check` | PASS |
+| 3 | `S02-22 AC3: <file> accepts any positive integer version and exposes format and version` (1, 2, 7, 1000 read; 0, -1, "1", 1.5, null and a missing version refused) for all four; `references_test.dart` S02-19 AC1 reads version 2; `referencesVersion` is gone (no reference left in `app/` or `tool/`) | PASS |
+| 4 | QA compared `practices.json` with `git show ea3d5fa:app/assets/catalog/practices.json` field by field (its own script): top-level `format` added, `version` 2 → 3, `source` one sentence longer; 49 practices, same keys in the same order; the only practice difference is `food_plots_warm_season.defaultWindow` 3–5 → 4–5; prescribed burning Dec–Mar, camera survey Aug–Sep, spotlight counts Aug–Oct. `updated` stays 2026-11-30, the day of the change. The test fixture `practices_v2.json` is byte-identical to `ea3d5fa`'s file (`cmp`). `S02-22 AC4: …` (3 tests) | PASS |
+| 5 | `git diff ea3d5fa 3833d1a` on the three other files adds only the `"format": 1` line. `S02-22 AC5: … keep version 1 and their data` | PASS |
+| 6 | Read `docs/catalog/practices-review.md`: the warm-season row reads "Changed: window Mar–May to Apr–May (owner's decision, Q34)" with the Appendix N quote; "Findings: 12 Matches, 5 Changed, 32 No TPWD default" (QA counted the 49 rows: 12, 5, 32); "How the check was made" records the decision; a new "Changes in version 3" table; the differences table has an "Owner's decision" column: adopt TPWD's timing for warm-season food plots, keep Dec–Mar, Aug–Oct and Aug–Sep because TPWD gives none or it varies by ecoregion | PASS |
+| 7 | `catalog_test.dart` (S01-3 AC4 table and AC6 windows: `(4, 5)`), `catalog_qa_test.dart` (`'Apr–May'`), `catalog_tpwd_test.dart` (S02-3 AC3: `(4, 5)`), `catalog_tpwd_qa_test.dart` (`version3Changes`), each with an S02-22 comment; S02-17's own Mar–May fixtures unchanged | PASS |
+| 8 | `S02-22 AC8: a version 2 Warm-season food plots keeps Mar–May with no catalog window advice; one added from version 3 gets Apr–May and the advice` (widget test on the import's practices step with the bundled catalog) | PASS |
+
+The `tool/` builders write `'format': supportedDataFormat` first.
+`parseReferences`'s doc comment has one line over 80 characters
+(observation 65).
+
+### D02-30 (S02-3): fixed
+
+`docs/catalog/practices-review.md` now cites fire ant control's "during
+spring-fall" as "EP/XT p. 121, Appendix J, 'Nongame Wildlife Management
+Recommendations'", the page QA found it on in round 6b, and no longer
+cites p. 157. The `daylight_herd_composition` row and the "Changes in
+version 2" row say transects "run at least 3 times" in all seven
+guidelines and the "at least 100 observations" option in six, all but
+HPRP. The test `QA S02-3 AC1 (D02-30): the review's citations match
+TPWD's text: …` has no `skip:` any more and passes in both zones.
+**D02-30 is Fixed.**
+
+### Defect found in round 7
+
+#### D02-40 The release signing guide doesn't say how to run keytool when it isn't on the PATH
+
+- **Story:** S02-20 (AC5). **Severity:** minor (documentation; the
+  commands are right). Non-blocking.
+- **Where:** `docs/release-signing.md`, "What you need" and step 1.
+- **Steps:** on a Windows PC with only Android Studio installed, open
+  PowerShell and run step 1's command as written.
+- **Expected:** the guide gives `keytool`'s full path for each system and
+  how to run it from there, for example on Windows
+  `& "C:\Program Files\Android\Android Studio\jbr\bin\keytool.exe" -genkeypair …`,
+  on macOS `"/Applications/Android Studio.app/Contents/jbr/Contents/Home/bin/keytool"`,
+  and on Linux `<Android Studio folder>/jbr/bin/keytool`, or says to add
+  that folder to the PATH first. The fingerprint command (`keytool -list
+  …`, "Reading the key's fingerprints later") needs the same.
+- **Actual:** it says only "its `keytool` is in Android Studio's `jbr/bin`
+  folder". Android Studio doesn't put that folder on the PATH, so
+  PowerShell answers "keytool is not recognized", and on macOS the folder
+  is `jbr/Contents/Home/bin`, not `jbr/bin`.
+
+### Observations (round 7)
+
+Numbered from 64, after round 6b's.
+
+64. **S02-12, two small notes.** `_saveInPlace` restamps the version row
+    on every in-place save, even one that changes nothing. That is the
+    user's own save, so it fits O7. `_applyTimeline` reads `effectiveFrom!` on every saved
+    version; a saved row with no `effective_from` (not possible through
+    the app) would throw inside the save. The sync design (S03-21's
+    registry) may want a repair rule for it.
+65. **S02-22, a long doc line.** `parseReferences`'s doc comment has one
+    line of about 120 characters ("a positive integer `version` (its data
+    revision) whose references each have a unique id, a trimmed title of
+    at most"). `dart format` doesn't wrap comments and the lints allow it.
+66. **S02-20, deprecations in CI.** The run's annotations say Node.js 20
+    actions are forced onto Node.js 24 (checkout, setup-java,
+    upload-artifact at v4) and that setup-java v4 gets no more updates.
+    Nothing fails today. Moving to `actions/setup-java@v5` and the other
+    actions' current majors (pinned by SHA in the tag jobs) is a small
+    follow-up. The checkout pin's comment says `# v4`; the commit is also
+    `v4.4.0`, which would be a clearer comment.
+67. **S02-20, the profile build type.** Flutter's `profile` build type is
+    not changed. CI never builds it; if the owner ever does, check its id
+    and label with `aapt2 dump badging`.
+
+### Owner's checklist for round 7 (tag and device)
+
+S02-20 (from the v0.2.0 release on):
+
+1. **Secrets (AC6).** Follow `docs/release-signing.md` steps 1 to 5 (see
+   D02-40 for running `keytool`). In the repository's Settings → Secrets
+   and variables → Actions, expect the four names
+   `RELEASE_KEYSTORE_BASE64`, `RELEASE_KEYSTORE_PASSWORD`,
+   `RELEASE_KEY_ALIAS` and `RELEASE_KEY_PASSWORD`.
+2. **Tag without secrets (AC3, only if the tag is pushed before step 1).**
+   In the tag's run, expect "Build release-signed APK" to fail at "Check
+   the release signing secrets" with "Missing or empty repository secrets:
+   …" naming the missing ones, "Publish GitHub Release" skipped, and no
+   Release on the Releases page. Add the secrets, then "Re-run all jobs".
+3. **The v0.2.0 tag run (AC2, AC6).** In the run for `v0.2.0`:
+   - "Analyze, test and build debug APK" passes first, with "Test" and
+     "Test in Central time";
+   - "Build release-signed APK" passes; in "Verify the APK's signature",
+     "Release certificate SHA-256" differs from "Debug certificate
+     SHA-256", and the badging lines are `package:
+     name='com.wildlifeplantracker.app' …` and `application-label:'Wildlife
+     Plan Tracker'`; "Delete the release keystore" ran;
+   - "Publish GitHub Release" attaches `wildlife-plan-tracker-v0.2.0.apk`
+     (no "-debug") with the text of `docs/releases/v0.2.0.md`.
+   - Compare "Release certificate SHA-256" with the SHA256 line of `keytool
+     -list -v` on your own keystore (lower case, no colons): they match.
+4. **Install over v0.1.0 (AC7).** On the phone with v0.1.0, open the
+   v0.2.0 APK. Expect Android to refuse it ("App not installed" or a
+   conflict message). Uninstall v0.1.0 (its data goes) and install
+   v0.2.0.
+5. **Release mode (AC7).** In v0.2.0: create a property, import a plan
+   with a PDF and a page photo, log an entry; force-stop the app (Settings
+   → Apps → Wildlife Plan Tracker → Force stop) and reopen it: all of it
+   is there.
+6. **Links in release mode (AC7, foundations review 5.7).** Online, tap a
+   "Learn more" link in "Add from catalog", and a property's appraisal
+   district website that starts with `http://`: each opens in the
+   browser. In airplane mode, tap both again: each shows S02-4's offline
+   message instead. Record whether the `http` link's check behaved the
+   same as the `https` one.
+7. **Timings (AC7, NFR-3).** Once, on the release build: force-stop the
+   app, then time from tapping its icon to Home showing (cold start), and
+   from tapping "Save" on a new entry to the list showing it. Record both.
+8. **Two apps (AC9).** Install a debug APK from a branch build (the
+   `app-debug-apk` artifact) on the same phone. Expect two icons,
+   "Wildlife Plan Tracker" and "WPT debug", and that a property added in
+   one doesn't appear in the other.
+
 ## Sprint 2 status after round 5
 
 | Story | Status | Criteria | Open items |
@@ -2650,3 +2986,33 @@ Use a debug APK built from the commit under test.
 
 No defect is open: D02-1 to D02-8 are closed, and round 5 found no new
 defect. Observations 40 to 44 are for the developer, analyst and owner.
+
+## Sprint 2 status after round 7
+
+| Story | Status | Criteria | Open items |
+| --- | --- | --- | --- |
+| S02-1 County directory | Done | 9 PASS | none |
+| S02-2 Ecoregions and their minimum acreage ranges | Done | 9 PASS (round 6b re-check) | observation 60 (build script) |
+| S02-3 Starter catalog check and reference links | Done | 11 PASS | D02-30 Fixed in round 7; observations 61–63 |
+| S02-4 "Learn more" links | Done | 7 PASS, 1 Needs device | AC8 on the owner's checklist |
+| S02-5 Schema v2 | Done | 12 PASS | AC6's last sentence is now S02-12 AC17; its changed tests pass |
+| S02-6 County, district and ecoregion pickers | Done | 11 PASS, 1 Needs device (AC12) | AC12 on the owner's checklist |
+| S02-7 Validation as you type | Done | 11 PASS | none |
+| S02-8 Wildlife acres and the minimum range note | Done | 8 PASS | the edit wizard's property step with S02-13 |
+| S02-9 "I prepared this plan myself" | Done | 6 PASS | the Plan screen and edit wizard parts with S02-13 |
+| S02-10 Plan documents: more types, several files in one list | Done | 9 PASS, 1 Needs device (AC10) | AC10 on the owner's checklist |
+| S02-11 Page photos in the same list | Done | 12 PASS, 1 Needs device (AC13) | AC13 on the owner's checklist |
+| S02-12 Saving plan edits in place or as a new version | Done | 17 PASS | observation 64 |
+| S02-13 Plan screen and editing a saved plan | Todo (being built) | not verified | — |
+| S02-14 Edit and delete log entries | Todo | not verified | — |
+| S02-15 Limit a practice to certain plan years | Todo | not verified | — |
+| S02-16 Retired practices after a mid-year change | Todo | not verified | — |
+| S02-17 Schedule rules (domain) | Done | 11 PASS | observation 6a-5 for S02-18 |
+| S02-18 Agenda screen and Home's sections | Todo | not verified | — |
+| S02-19 Rules advise with a source, never block | Done | 15 PASS, 1 Needs device (AC20) | AC20 on the owner's checklist; AC7's Plan screen with S02-13 |
+| S02-20 Signed release APK for release tags | Done | 5 PASS (AC1, AC3, AC4, AC5, AC9's ids and labels); AC2 and AC6 Needs tag; AC7 and AC9's icons Needs device; AC8 for the main session | D02-40 (minor, open); round 7 checklist items 1–8; observations 66 and 67 |
+| S02-21 Tests in Central time | Done | 4 PASS | none |
+| S02-22 Data file format and revision; warm-season food plots | Done | 8 PASS | observation 65; `docs/requirements.md`'s calendar at the next re-export (Q34) |
+
+Open defects: D02-40 (S02-20, minor, documentation, non-blocking).
+D02-1 to D02-8 and D02-30 are closed.
