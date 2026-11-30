@@ -6330,7 +6330,7 @@ Home
 
 ### S02-23 Fixes before v0.2.0
 
-Status: Todo
+Status: In progress (batch 1 ready for QA; AC7–AC10 to do)
 Traces: D02-50 (S02-13 AC7, AC9; as D01-5), D02-60 (S02-14; PLN-9, D7),
 observation 87 (S02-13 AC8), observation 85 (PLN-12, S02-19 AC11),
 observations 6a-6 and 90 and S02-16's open point (S02-14 AC7, S02-19 AC17,
@@ -6521,6 +6521,82 @@ QA round 9, batch 2, built with AC7–AC10)
 - AC11: a sentence in `docs/release-signing.md`; no code.
 - Nothing here changes the schema, adds a package or touches the network.
 - D02-50 and D02-60 close when QA re-checks this story.
+
+**Handoff, batch 1 (developer, 2026-11-30)**
+
+Built AC1 to AC6 and AC11. AC7 to AC10 wait for S02-16 (batch 2).
+
+- AC1, AC2 (D02-50): the notice provider is generalised.
+  `app/lib/features/home/home_notice.dart` is replaced by
+  `app/lib/features/notices/screen_notice.dart`, which holds
+  `ScreenNotice` (was `HomeNotice`, same `post` and `take`), both
+  `homeNoticeProvider` and the new `planNoticeProvider`, and the
+  `ScreenNoticeHost` mixin. The mixin holds the listen-and-show-after-frame
+  code Home had, so Home and the Plan screen share it. `home_screen.dart`
+  uses the mixin and behaves as before. `plan_screen.dart`: `PlanScreen`
+  is now a `ConsumerStatefulWidget` with its own `ScaffoldMessenger`.
+  `review_step.dart`: `_saveEdit` leaves to the Plan screen and posts
+  "Plan updated" or "Plan saved as version n" to `planNoticeProvider`. The
+  snackbar then stays in the Plan screen's Scaffold, under the wizard.
+  Review's error snackbars still use the nearest messenger. The plan
+  files sheet's snackbars on the Plan screen now show in its own
+  messenger too.
+- AC3, AC4 (D02-60): `LogEntryRepository.restore`
+  (`app/lib/core/data/repositories/log_entry_repository.dart`) works out
+  `_versionIdOn(row.propertyId, row.startDate)` inside its transaction
+  and writes it in the same update as `deleted_at` and the stamp. It gets
+  no `changes` row and no stamp of its own. When the version is the same,
+  or null (dated before any plan), the row is written as before.
+- AC5 (observation 87): `barrierDismissible: false` in
+  `showNewVersionDialog` (`app/lib/features/plan/new_version_dialog.dart`).
+  "Cancel" and the system Back button still close it. A second quick tap
+  on "Save changes" was already ignored while the first is in progress
+  (`_saving`). Once the dialog is up, a tap there lands on the barrier,
+  which now does nothing.
+- AC6 (observation 85): `planScreenMissingPracticesAdvice` sits beside
+  `missingPracticesAdvice` in `app/lib/core/domain/plan_input.dart`. Both
+  share one private builder, and the wizard's texts are unchanged. The
+  Plan screen shows the advice (key `missing-practices`, banner placement)
+  after the version lines, where the coverage banner goes, and above the
+  summary and activity cards. The coverage count is unchanged. The advice
+  waits until the practices have loaded, so it doesn't flash.
+- AC11 (observation 95): `docs/release-signing.md` now also names macOS's
+  "Unable to locate a Java Runtime" from Apple's `/usr/bin/keytool` stub,
+  in the same sentence as "not recognized" and "command not found", and
+  points to the full paths below it. Manual check: read "What you need".
+  QA's `QA D02-40: …` test passes.
+- Tests (each fails before its fix; checked by reverting the fix):
+  - Un-skipped `QA S02-13 D02-50: …` in
+    `app/test/features/plan/plan_edit_qa_test.dart` and `QA S02-14 D02-60
+    Undo (D7): …` in `app/test/features/log/entry_screen_qa_test.dart`.
+    Neither test was changed otherwise.
+  - New `app/test/features/plan/plan_fixes_test.dart`: AC1 and AC2 at
+    360 x 640 and 320 x 568 dp (with Roboto, as QA's 320 dp tests use).
+    "Next" is hit-testable and takes the tap, and the snackbar is inside
+    `PlanScreen`. Also AC2's wizard opened on its own route, and AC5's
+    tap outside, Back, Cancel and double tap.
+  - New `app/test/features/plan/plan_screen_advice_test.dart`: AC6 with one
+    and two missing (no coverage banner, the text, "Recommendation", the
+    caution icon, "Based on: <3-of-7 rule title>", placed above the
+    activity cards), none missing, and the tap-target and contrast
+    guidelines in light and dark. It is a separate file because Roboto
+    loaded in one isolate makes `textContrastGuideline` misread the 12 sp
+    "Based on" link: the thin strokes blend into the background. That is a
+    checker artefact. With the test font the colours read exactly and
+    pass.
+  - `app/test/core/data/entry_restore_test.dart`: AC3 (v2, the Undo's
+    stamp, only the two `deleted_at` rows) and AC4 (same version, and no
+    version for a 2025 date).
+  - New `app/test/features/log/entry_restore_version_test.dart`: AC3's
+    Entry screen shows "Version 2".
+  - `app/test/core/domain/plan_input_test.dart`: AC6's texts for 0, 1, 2
+    and 3 activities, and that the wizard's text is unchanged.
+- S02-13 AC7's and AC9's tests, D01-5's Home tests, and S02-14's and QA's
+  Undo tests pass unchanged.
+- `flutter analyze`: no issues. `flutter test`: 1,767 passed and 2
+  skipped in UTC (the two Central-time checks), and 1,769 passed with
+  `TZ=America/Chicago`.
+- No schema change, no new package, no network.
 
 ---
 

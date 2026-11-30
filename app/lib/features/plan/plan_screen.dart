@@ -10,9 +10,12 @@ import '../../core/data/watch_providers.dart';
 import '../../core/domain/activity.dart';
 import '../../core/domain/formatting.dart';
 import '../../core/domain/plan_document.dart';
+import '../../core/domain/plan_input.dart';
 import '../../core/domain/plan_labels.dart';
 import '../../core/domain/plan_rules.dart';
 import '../import/import_steps.dart';
+import '../notices/screen_notice.dart';
+import 'advice_view.dart';
 import 'coverage_banner.dart';
 import 'discard_edit.dart';
 import 'plan_files.dart';
@@ -22,13 +25,25 @@ import 'year_providers.dart';
 /// "Plan" (S02-13 AC1, AC2): the property's latest saved version as the app
 /// holds it, with "Edit plan", and a card while unsaved changes exist
 /// (AC6). Version history is Next (PLN-10).
-class PlanScreen extends ConsumerWidget {
+class PlanScreen extends ConsumerStatefulWidget {
   const PlanScreen({super.key, required this.propertyId});
 
   final String propertyId;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<PlanScreen> createState() => _PlanScreenState();
+}
+
+class _PlanScreenState extends ConsumerState<PlanScreen> with ScreenNoticeHost {
+  // Its own messenger, so "Plan updated" and "Plan saved as version n" show
+  // in this Scaffold and not over the "Edit plan" wizard (D02-50).
+  @override
+  NotifierProvider<ScreenNotice, String?> get noticeProvider =>
+      planNoticeProvider;
+
+  @override
+  Widget build(BuildContext context) {
+    final propertyId = widget.propertyId;
     final property = ref.watch(propertyProvider(propertyId));
     final versions = ref.watch(planVersionsProvider(propertyId));
     final draft = ref.watch(editDraftProvider(propertyId));
@@ -49,22 +64,25 @@ class PlanScreen extends ConsumerWidget {
         draft: draft.value,
       );
     }
-    return Scaffold(
-      appBar: AppBar(
-        // Opened on its own (e.g. by a link), back goes to Home.
-        leading: context.canPop()
-            ? null
-            : BackButton(onPressed: () => context.go(AppRoutes.home)),
-        title: const Text(planScreenTitle),
-        actions: [
-          if (active != null)
-            TextButton(
-              onPressed: () => context.push(AppRoutes.editPlan(propertyId)),
-              child: const Text(editPlanLabel),
-            ),
-        ],
+    return ScaffoldMessenger(
+      key: messengerKey,
+      child: Scaffold(
+        appBar: AppBar(
+          // Opened on its own (e.g. by a link), back goes to Home.
+          leading: context.canPop()
+              ? null
+              : BackButton(onPressed: () => context.go(AppRoutes.home)),
+          title: const Text(planScreenTitle),
+          actions: [
+            if (active != null)
+              TextButton(
+                onPressed: () => context.push(AppRoutes.editPlan(propertyId)),
+                child: const Text(editPlanLabel),
+              ),
+          ],
+        ),
+        body: body,
       ),
-      body: body,
     );
   }
 }
@@ -86,7 +104,8 @@ class _PlanView extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final today = localToday(ref.watch(clockProvider));
-    final practices = ref.watch(practicesProvider(version.id)).value ?? [];
+    final loaded = ref.watch(practicesProvider(version.id));
+    final practices = loaded.value ?? [];
     final documents = ref.watch(planDocumentsProvider(version.id)).value ?? [];
     final activities = [
       for (final activity in Activity.values)
@@ -96,6 +115,14 @@ class _PlanView extends ConsumerWidget {
     final note = version.changeNote;
     final effectiveFrom = version.effectiveFrom;
     final unsaved = draft;
+    // Not while the practices load, so it doesn't flash.
+    final missing = loaded.hasValue
+        ? planScreenMissingPracticesAdvice(
+            activitiesWithoutPractices(activities, [
+              for (final practice in practices) practice.activity,
+            ]),
+          )
+        : null;
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
       children: [
@@ -128,6 +155,16 @@ class _PlanView extends ConsumerWidget {
         if (activities.length < 4) ...[
           const SizedBox(height: 16),
           CoverageBanner(activities: activities.toSet()),
+        ],
+        // A ticked activity with no practice can't count toward 3-of-7; the
+        // count above stays the ticked activities' (S02-23 AC6).
+        if (missing != null) ...[
+          const SizedBox(height: 16),
+          AdviceView(
+            missing,
+            key: const ValueKey('missing-practices'),
+            placement: AdvicePlacement.banner,
+          ),
         ],
         Card(
           margin: const EdgeInsets.only(top: 16),

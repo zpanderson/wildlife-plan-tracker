@@ -846,7 +846,6 @@ void main() {
       await tester.pump(const Duration(seconds: 5));
       await tester.pumpAndSettle();
     },
-    skip: true, // D02-50: the snackbar covers the wizard's bar.
   );
 
   group('320 dp at 2.0x text, light and dark', () {

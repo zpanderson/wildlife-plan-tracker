@@ -97,14 +97,34 @@ String? preparerError(String text) => maxLengthError(text, maxPreparerLength);
 /// AC11), shown on step 4 and Review: a caution Recommendation based on the
 /// 3-of-7 rule, or null when every ticked activity has one. Activities are
 /// joined as in S01-9 AC11 ("A, B and C").
-Advice? missingPracticesAdvice(List<Activity> missing) {
+Advice? missingPracticesAdvice(List<Activity> missing) => _missingPractices(
+  missing,
+  one: 'Add one, or go back and untick it.',
+  many: 'Add practices, or go back and untick them.',
+);
+
+/// The same advice on the Plan screen (S02-23 AC6, observation 85), which
+/// points to "Edit plan": null when every ticked activity has a practice.
+Advice? planScreenMissingPracticesAdvice(List<Activity> missing) =>
+    _missingPractices(
+      missing,
+      one: 'Edit the plan to add one, or untick it.',
+      many: 'Edit the plan to add practices, or untick them.',
+    );
+
+/// The missing-practices advice ending with [one] for one activity, or
+/// [many] for several.
+Advice? _missingPractices(
+  List<Activity> missing, {
+  required String one,
+  required String many,
+}) {
   if (missing.isEmpty) return null;
   final names = joinWithAnd([for (final activity in missing) activity.label]);
   final text = missing.length == 1
-      ? "$names has no practice yet, so it can't count toward 3-of-7. Add "
-            'one, or go back and untick it.'
+      ? "$names has no practice yet, so it can't count toward 3-of-7. $one"
       : "$names have no practices yet, so they can't count toward 3-of-7. "
-            'Add practices, or go back and untick them.';
+            '$many';
   return Advice.recommendation(
     text,
     referenceId: ReferenceIds.threeOfSevenRule,

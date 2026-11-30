@@ -357,6 +357,10 @@ class LogEntryRepository extends StampedRepository {
               ))
               .getSingleOrNull();
       if (row == null) return false;
+      // A version saved while it was deleted may have moved its date to
+      // another version (PLN-9): worked out again in the same update.
+      // Derived (D7), so it is neither recorded nor stamped on its own.
+      final versionId = await _versionIdOn(row.propertyId, row.startDate);
       await (db.update(
         db.logEntries,
       )..where((e) => e.id.equals(deletion.entryId))).write(
@@ -364,6 +368,7 @@ class LogEntryRepository extends StampedRepository {
           updatedAt: Value(s.at),
           updatedBy: Value(s.by),
           deletedAt: const Value(null),
+          planVersionId: Value(versionId),
         ),
       );
       await ChangeRecorder(db).record(

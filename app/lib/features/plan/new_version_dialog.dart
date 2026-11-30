@@ -20,6 +20,9 @@ Future<NewVersionValues?> showNewVersionDialog(
   required DateTime today,
 }) => showDialog<NewVersionValues>(
   context: context,
+  // A tap outside doesn't lose a typed note; "Cancel" and Back close it
+  // (S02-23 AC5, observation 87).
+  barrierDismissible: false,
   builder: (_) => NewVersionDialog(
     versionNumber: versionNumber,
     baseVersionNumber: baseVersionNumber,

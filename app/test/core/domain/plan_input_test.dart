@@ -77,6 +77,44 @@ void main() {
     );
   });
 
+  test('S02-23 AC6: the Plan screen\'s missing practices advice for none, '
+      'one, two and three, based on the 3-of-7 rule', () {
+    expect(planScreenMissingPracticesAdvice(const []), isNull);
+    final one = planScreenMissingPracticesAdvice([Activity.supplementalWater])!;
+    expect(
+      one.text,
+      "Supplemental water has no practice yet, so it can't count toward "
+      '3-of-7. Edit the plan to add one, or untick it.',
+    );
+    expect(one.kind, AdviceKind.recommendation);
+    expect(one.level, AdviceLevel.caution);
+    expect(one.referenceId, ReferenceIds.threeOfSevenRule);
+    expect(
+      planScreenMissingPracticesAdvice([
+        Activity.supplementalWater,
+        Activity.census,
+      ])!.text,
+      'Supplemental water and Census counts have no practices yet, so they '
+      "can't count toward 3-of-7. Edit the plan to add practices, or untick "
+      'them.',
+    );
+    expect(
+      planScreenMissingPracticesAdvice([
+        Activity.habitatControl,
+        Activity.supplementalWater,
+        Activity.census,
+      ])!.text,
+      'Habitat control, Supplemental water and Census counts have no '
+      "practices yet, so they can't count toward 3-of-7. Edit the plan to "
+      'add practices, or untick them.',
+    );
+    // The wizard's texts don't change.
+    expect(
+      missingPracticesAdvice([Activity.supplementalWater])!.text,
+      endsWith('Add one, or go back and untick it.'),
+    );
+  });
+
   test('S01-9 AC12: remove question uses practice or practices', () {
     expect(
       removePracticesQuestion(Activity.habitatControl, 2),

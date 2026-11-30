@@ -16,7 +16,7 @@ import '../../core/domain/plan_labels.dart';
 import '../../core/domain/plan_rules.dart';
 import '../../core/domain/practice_input.dart';
 import '../../core/domain/property_input.dart';
-import '../home/home_notice.dart';
+import '../notices/screen_notice.dart';
 import '../plan/advice_view.dart';
 import '../plan/coverage_banner.dart';
 import '../plan/discard_edit.dart';
@@ -97,10 +97,10 @@ class _ReviewStepState extends ConsumerState<ReviewStep> {
   /// "Save changes" (S02-13 AC7 to AC9): in place when no work is logged
   /// under the version being edited; otherwise as a new version, once the
   /// "Save as version `n`" dialog gives its date and note. Then back to the
-  /// Plan screen with a snackbar.
+  /// Plan screen, which shows a snackbar.
   Future<void> _saveEdit() async {
-    final messenger = ScaffoldMessenger.of(context);
     final router = GoRouter.of(context);
+    final planNotice = ref.read(planNoticeProvider.notifier);
     final plans = ref.read(planRepositoryProvider);
     final draft = widget.draft;
     final base = await plans.getVersion(draft.basedOnVersionId!);
@@ -130,14 +130,13 @@ class _ReviewStepState extends ConsumerState<ReviewStep> {
           changeNote: changeNote,
         );
     leaveToPlanScreen(router, draft.propertyId);
-    messenger.showSnackBar(
-      SnackBar(
-        content: Text(
-          result.inPlace
-              ? planUpdatedMessage
-              : planSavedAsVersionMessage(result.version.versionNumber),
-        ),
-      ),
+    // The Plan screen shows it in its own Scaffold, so it stays there and
+    // doesn't cover the wizard's bar when "Edit plan" is tapped again
+    // (D02-50, as D01-5).
+    planNotice.post(
+      result.inPlace
+          ? planUpdatedMessage
+          : planSavedAsVersionMessage(result.version.versionNumber),
     );
   }
 
