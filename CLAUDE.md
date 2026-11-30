@@ -157,8 +157,11 @@ docs/                        requirements, backlog, QA reports
   (or "Recommendation" with a reason) and never stop a save. Data
   validations block: numbers and their ranges, lengths, required fields,
   an end before its start, wildlife acres over total acres, future entry
-  dates, and date ranges crossing Dec 31. When a case is unclear, flag it
-  to the owner rather than guessing.
+  dates, and date ranges crossing Dec 31. A mismatch between related records
+  (for example an account whose county is no longer on the property) is
+  advice that highlights it, never a block, because the app itself may have
+  caused it (O18). When a case is unclear, flag it to the owner rather than
+  guessing.
 
 ## Commands
 
