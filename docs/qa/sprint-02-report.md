@@ -2971,6 +2971,245 @@ S02-20 (from the v0.2.0 release on):
    "Wildlife Plan Tracker" and "WPT debug", and that a property added in
    one doesn't appear in the other.
 
+## Round 9: S02-15 and S02-16
+
+Round 9 ran on 2026-11-30 (14:55 to 15:25 UTC) in its own worktree, after
+`git reset --hard c442d9a` (the latest `sprint-02`, where S02-13 to S02-16
+and S02-18 are merged), with Flutter 3.50.1, `flutter pub get` and `dart
+run build_runner build --delete-conflicting-outputs` (the tree stayed
+clean). The code under test is S02-15 and S02-16 from `32b3229` (merged
+at `f755350`) and the S02-16 follow-up in `c442d9a`. This is the first QA
+of both stories. S02-13, S02-14 and S02-18 were not verified here (rounds
+8a and 8b have them); only S02-13 AC4's deferred row and S02-14 AC7's
+changed tests were read, as asked.
+
+| Story (round 9) | Criteria | PASS | FAIL | Needs device | Status |
+| --- | --- | --- | --- | --- | --- |
+| S02-15 Limit a practice to certain plan years | 7 | 7 | 0 | 0 | Done |
+| S02-16 Retired practices after a mid-year change | 8 | 8 | 0 | 0 | Done |
+
+No defect was found. Observations 100 to 103 are for the analyst (100 is
+the known gap the main session asked about).
+
+### Results of analyze and test (round 9)
+
+| Check | Before QA (at `c442d9a`) | After QA (with QA's tests) |
+| --- | --- | --- |
+| `git status --porcelain` after `pub get` and `build_runner` | empty | QA's 3 new test files, this report and the sprint file |
+| `flutter analyze` | No issues found! | No issues found! |
+| `flutter test` (UTC) | 1693 passed, 2 skipped (S02-21's two) | 1712 passed, 2 skipped (S02-21's two), 0 failed |
+| `TZ=America/Chicago flutter test` | 1695 passed (developer's run; not re-run by QA before its tests) | 1714 passed, 0 skipped, 0 failed |
+
+QA added 19 tests in three new files. No production code and no existing
+test was changed.
+
+- `app/test/core/domain/retired_practices_qa_test.dart`: 10 unit tests
+  (S02-16 AC1, AC2, AC4, AC5, AC6, AC8: versions from Jan 1, Jul 1 and
+  Dec 31 on each side of the day; two mid-year versions; a practice
+  dropped and brought back; dropped, brought back and dropped again;
+  entries before, on and after the drop, deleted and in other years; the
+  3-of-7 count with 200 acres of retired work).
+- `app/test/features/home/retired_practices_qa_test.dart`: 4 widget tests
+  (the day v2 takes effect at 03:00 UTC, which is Jun 30 in Central time;
+  a retired practice's entry moved in "Edit entry"; Home's section with a
+  200-character name at 320 dp, Roboto and 2x text, light and dark).
+- `app/test/features/import/practice_years_qa_test.dart`: 5 widget tests
+  (S02-15: plan years changed after a practice was limited; a new version
+  carrying the limit; a limit saved as a new version mid-year, which
+  retires the practice (S02-16 AC3 through the screens); the editor and
+  Review at 320 dp, Roboto and 2x text, light and dark).
+
+### S02-15 Limit a practice to certain plan years
+
+QA read PLN-6, the criteria, the handoff and the diff of
+`formatting.dart`, `practice_input.dart`, `practice_editor_screen.dart`,
+`practices_step.dart`, `review_step.dart` and `plan_summary.dart`, and
+the 25 developer tests.
+
+| AC | Evidence | Result |
+| --- | --- | --- |
+| 1 | `S02-15 AC1: in the import wizard on a 2024–2028 plan, "Plan years" has "Every plan year" on; off shows one FilterChip per year, 2024 to 2028` and `… in the edit wizard, an existing practice of a 2024–2028 plan shows the same section and chips`; unit `S02-15 AC1: a 2024–2028 plan offers 2024 to 2028`. QA: `QA S02-15 AC1 AC3 AC7: at 320 dp with Roboto and text at 2x (light)` and `(dark)`: the switch and all six chips (2024–2028 and a saved 2030) are inside 320 dp, each chip at least 48 dp high, no S02-15 text is cut off, nothing overflows, and the tap-target, labelled tap-target and contrast guidelines pass | PASS |
+| 2 | `S02-15 AC2: an ongoing plan starting in 2026, today in 2026, offers 2026 to 2031` and `… a later year already saved on the practice is offered too, selected, with the switch off` (2035); unit tests for the range, a saved later year, an earlier-started plan and one starting after the current year + 5. QA: `QA S02-15 AC7: a practice limited to [2024, 2030] …` shows a saved year before the plan's new start (2024) offered and still chosen | PASS |
+| 3 | `S02-15 AC3: "Every plan year" off with no chip selected, Save shows "Choose at least one year" and doesn't save` (the error stays quiet until Save, follows the chips once tapped, and the switch back on saves `[]`); unit `S02-15 AC3: …`; `validation_table_test.dart`'s "Plan years" rows (blocks). QA's 320 dp test shows the error again after the last chip is unchosen | PASS |
+| 4 | `S02-15 AC4: chips 2025 and 2027 save years [2025, 2027]; the list row, Review and the Plan screen show "Only in 2025 and 2027"` (tapped 2027 then 2025; saved ascending); `… with "Every plan year" on, years is empty and no line shows; turning it on clears saved years`; `S02-13 AC4: a practice limited to certain years (S02-15) shows "Only in 2025 and 2027" on the Plan screen, and keeps its row and key` (S02-13's deferred row: same id and key, Census has no line). QA: `QA S02-15: a new version saved for another change carries the practice's years, under the same key …`; `QA S02-15 AC4, S02-16 AC3: limiting a practice to 2027 through a new version …` ("Only in 2027" on step 4 and Review) | PASS |
+| 5 | Unit `S02-15 AC5: …` ("Only in 2025, 2026 and 2028" from [2028, 2025, 2026]), `[2027] gives "Only in 2027", and [] gives null`, and two years / more than three not capped | PASS |
+| 6 | `S02-15 AC6: a practice limited to [2027], the only one under Erosion control: in 2026 Home, the 3-of-7 card and the picker leave it out; in 2027 all three include it` (today Mar 1, 2027, since the year button offers only past and current years; read: Home, the card and the picker all use `appliesInYear`) | PASS |
+| 7 | `S02-15 AC7: import: … Review shows the caution Recommendation and "Save plan" saves it` (exact text, caution icon, "Recommendation", no link; saved with years [2030] and applying in no year 2024–2030) and `S02-15 AC7: edit: … "Save changes" saves, and the editor shows it under the chips`; unit tests (joined years, an ongoing plan, one year inside gives none); `validation_table_test.dart`'s "Advises" row. QA: `QA S02-15 AC7: a practice limited to [2024, 2030]: moving the plan from 2024–2030 to 2026–2030 keeps 2030 (no advice …); moving it to 2026–2028 gives the advice naming both years, and Save plan still saves` | PASS |
+
+Edge cases probed for S02-15:
+
+- **Years outside the plan.** Saved years before the start and after the
+  end both show as chips, chosen, so they can be unchosen (AC2's
+  assumption). With one year inside, there is no advice; with all
+  outside, the advice joins them ("limited to 2024 and 2030").
+- **The switch off with no year** blocks with "Choose at least one year"
+  and saves nothing; it is a data validation (Q85).
+- **Plan years changed after a practice was limited.** Step 2's change
+  reaches the editor's chips and Review's advice at once (QA test above).
+  A start year may only be up to next year (Q14), so QA moved the end
+  year to leave both years outside.
+- **A new version that carries the practice.** `startEdit` copies
+  `years`; v2's copy has a new id, the same key and [2025, 2027]. Home in
+  2026 shows it neither as planned nor as retired, since it applied in
+  2026 under neither version.
+- **The 3-of-7 card, the picker and Home in an excluded year**: covered
+  by the developer's AC6 test. Through the screens, a practice limited to
+  2027 by a version from Nov 28, 2026 leaves 2026's Planned practices,
+  shows under "Retired practices" ("Habitat control · Dropped Nov 28,
+  2026", "40 of 200 acres"), Habitat control is "Not in plan" (it was the
+  only one), and the entry's chip is "Retired".
+- **Large text, 320 dp, light and dark.** With Roboto loaded from the SDK
+  and text at 2x, the section, the switch, six chips, the error, the
+  advice (with a 113-character name) and Review's advice and "Only in"
+  line fit and aren't cut off, and both themes pass the guidelines. The
+  editor's older texts "Window starts", "Window ends" and the AppBar's
+  "Edit practice" are ellipsized at that size (observation 28, NFR-10 is
+  a Next item). In the test font (1 em glyphs) Review's bottom bar
+  ("Back", "Save plan") overflows at 2x on 320 dp; with Roboto it fits,
+  so it is a test-font artifact like observation 38's.
+
+### S02-16 Retired practices after a mid-year change
+
+QA read the story's notes, the criteria, both handoff notes (including
+"Follow-up after the merge"), S02-19 AC17 and AC18, S02-14 AC7, Q87, and
+the diff of `retired_practices.dart`, `entry_rules.dart`,
+`entry_list.dart`, `entry_detail.dart`, `dashboard.dart`,
+`retired_section.dart`, `plan_dashboard.dart`, `entries_screen.dart`,
+`entry_screen.dart` and `year_providers.dart`, and the 27 developer
+tests.
+
+| AC | Evidence | Result |
+| --- | --- | --- |
+| 1 | `S02-16 AC1: K1, dropped by v2 from Jul 1, is retired in 2026 with v1's description and activity, dropped on 2026-07-01`; `… 2027 (today 2027-02-01) and 2025 have no retired practices`; `… the versions' order doesn't matter, and a past year runs to Dec 31`. QA: `QA S02-16 AC1 AC4: v2 from Jul 1 retires K1 from Jul 1 on, not on Jun 30` (Jun 30, Jul 1, Dec 31 and from 2027) | PASS |
+| 2 | `S02-16 AC2: a change at the year boundary retires nothing`. QA: `QA S02-16 AC2: v2 from Jan 1, 2026 retires nothing in 2025 or 2026, whatever today is` (six year and day pairs) | PASS |
+| 3 | `S02-16 AC3: K1 kept in v2 but limited to [2027], having applied every year in v1, is retired in 2026, dropped on 2026-07-01`. QA, through the screens: `QA S02-15 AC4, S02-16 AC3: limiting a practice to 2027 through a new version from Nov 28, 2026 retires it in 2026 on Home, the 3-of-7 card and the Entries list` | PASS |
+| 4 | `S02-16 AC4: v2 taking effect 2027-03-01, today 2026-11-29: 2026 has no retired practices`; `… a version in effect only after today doesn't count, even when it is the latest`; `… a version that starts and ends after today, before the year ends, counts only once today reaches it`. QA: `QA S02-16 AC1 AC4: v2 from Dec 31 retires K1 only from Dec 31, dropped Dec 31; 2027 has none`; `QA S02-16 AC4: in June, while v2 is in effect and v3 is still to come, only K1 is retired`; `QA S02-16 AC4 AC7 AC8: at 2026-07-01 03:00 UTC …` (retired in UTC, still planned in Central time, where the local date is Jun 30) | PASS |
+| 5 | `S02-16 AC5: K1's entries go to a retired group for K1, K3's to K3, and a key in no version and no key are unplanned`; `… without the retired input, …outside the plan's years, as before`; `… a retired practice with no entries still has its group; a retired key that is also a year's practice stays planned`; `… retired practices are never part of the 3-of-7 input or the year's progress (Q24)`. QA: `QA S02-16 AC5: K1 entries dated before, on and after the drop all go to its retired group; deleted and other years' don't`; `QA S02-16 AC5 (Q24): 200 acres of retired K1 work don't make Habitat control met; K2 alone sets its state` | PASS |
+| 6 | `S02-16 AC6: K1 (target 200 acres) with 40 acres logged in 2026 reads "40 of 200 acres"`; `… a no-target retired practice reads "No entries", "1 entry" or "<n> entries"`. QA: "60 of 200 acres" for entries before, on and after the drop | PASS |
+| 7 | `S02-16 AC7: Home for 2026 shows "Retired practices" after "Planned practices", with its text and a row for Prescribed burning` (title, text, the row's four texts in order, after the last planned group, not planned, no "Outside the plan's years"); `… with no retired practices the section is absent, also in a year before the change`; the subtitle unit test; `S02-16 AC7: Home's "Retired practices" meets the tap-target and contrast guidelines (light)` and `(dark)`; `S02-18 AC12: Home shows every section in order, with Retired practices (S02-16) between Planned practices and Unplanned work` (all ten sections). QA: `QA S02-16 AC7: at 320 dp with Roboto and text at 2x (light)` and `(dark)` (a 200-character name wraps; subtitle, progress, chip and title inside 320 dp and not cut off; guidelines pass) | PASS |
+| 8 | `S02-16 AC8: a K1 entry shows "Retired" in the Entries list, not "Unplanned"; "Unplanned work" and the 3-of-7 card don't change` (Habitat control "Not in plan" with 200 acres of retired work; the unplanned entry stays "Unplanned"); `S02-16 AC8: the Entry screen of a K1 entry shows the chip "Retired", not "Unplanned" or "Outside plan years"; an unplanned entry's doesn't` (Version 1 kept); unit `S02-16 AC8: the Entries list marks K1's entries "Retired" …`. QA: `QA S02-16 AC5 AC8: the Entries rows for K1 in 2026 are all "Retired"; in 2025 and 2027 they are not`; `QA S02-16 AC8, S02-14 AC7: a retired practice's entry moved within v1's months … stays "Retired" …`. Read: Home's "Recent entries" (S02-18) uses the same `EntryTile` and `entryRowsProvider`, so it shows "Retired" too | PASS |
+
+**S02-14 AC7 after the follow-up.** QA read the diff of
+`entry_screen_test.dart` in `c442d9a`. The first two AC7 tests drop
+brush with v2 from Jul 1, 2026, so brush is retired in 2026 (S02-16 AC1),
+and "Retired" is checked first (S02-16's notes, S02-19 AC18's note, Q87).
+Their entries showing "Retired" is right; each changed line cites S02-16
+AC8. AC7 is still fully tested:
+
+- the validator: the eight `S02-14 AC7` unit tests in
+  `entry_detail_test.dart` (the version on the new date decides, a
+  practice not applying in the new year, no version, calendar-day
+  comparison, no advice with the date unchanged, never invalid);
+- the advice on the form, its exact S02-19 AC17 text and "Recommendation",
+  and Save working: the first AC7 widget test (Jun 15 to Jul 15, 2026);
+- "The entry becomes "Outside plan years"": the new third test, with v2
+  from 2027-01-01, which retires nothing (S02-16 AC2), the entry moved
+  from Dec 15, 2026 to Jan 15, 2027, the advice shown, saved, "Outside
+  plan years" and not "Retired", Version 2;
+- no advice with the start date unchanged: the notes test (now showing
+  "Retired" before the edit).
+
+**The known gap (observation 100).** QA confirmed it with `QA S02-16 AC8,
+S02-14 AC7: …`: a retired burning entry moved from Apr 10 to Aug 10,
+2026 (after v2 from Jul 1 dropped it) shows S02-19 AC17's advice, which
+ends "It's kept with the practice and marked "Outside plan years"", and
+after Save the Entry screen shows "Retired", not "Outside plan years".
+Moved within v1's months (Mar 10 to Apr 10), no advice shows and it stays
+"Retired" on Version 1. Every criterion is met as written: S02-14 AC7 and
+S02-19 AC17 fix the advice's text, and S02-14 AC7's "becomes Outside plan
+years" is overridden for retired practices by S02-19 AC18's note and
+S02-16 AC8. So QA records it as an observation, not a defect.
+
+Edge cases probed for S02-16:
+
+- **Versions taking effect Jan 1** (nothing retires, in either year),
+  **Jul 1** (retired from Jul 1, not Jun 30) and **Dec 31** (retired only
+  on Dec 31, "Dropped Dec 31, 2026"; and from 2027 looking back at 2026;
+  2027 has none).
+- **Two mid-year versions in one year**: each practice takes the day of
+  the version that dropped it (May 1, Sep 1). In June, with v3 saved
+  ahead for Sep 1, only v2's drop counts.
+- **Dropped and brought back**: retired while v2 is in effect; once v3
+  brings it back, it is planned again and its March and June work counts
+  ("100 of 200 acres"). Dropped again by v4: retired from v4's day, with
+  v3's description and target.
+- **Entries before and after the drop**: all of the year's entries for
+  the key are retired, including on the drop day and after it (AC5 doesn't
+  split them; the handoff says so). Deleted entries and other years'
+  entries are left out; 2025's and 2027's are "Outside plan years".
+- **The 3-of-7 count**: 200 acres of retired work never make an activity
+  met; Habitat control stays "Not started" with brush, or "Not in plan"
+  when the retired practice was its only one.
+- **Home's section order**: the developer's ten-section test, read.
+- **The Entries list, Recent entries and the Entry screen chips**:
+  "Retired" (neutral tone) in all three; never with "Unplanned" or
+  "Outside plan years".
+- **`TZ=America/Chicago`**: at 2026-07-01 03:00 UTC the app's local date
+  is Jun 30 in Central time, so v2 isn't in effect and burning is still
+  planned; in UTC it is retired. `droppedOn` is a date-only UTC value and
+  `formatDate` doesn't convert it, so "Dropped Jul 1, 2026" reads the same
+  in both zones (the full suite passes in both).
+- **Long names at 320 dp and 2x text**: the row wraps, nothing overflows.
+
+### Review of the diff (round 9)
+
+- No network use, no secrets, no new packages, no schema change;
+  `build_runner` leaves the generated code unchanged.
+- `retiredPractices` follows the notes' definition. `classifyEntries`,
+  `entryRows`, `entryDetail` and the dashboard take `retired` as an
+  optional input, and every caller in `lib/` passes it
+  (`yearDashboardProvider`, `entryRowsProvider`, `entryDetail`), each
+  with `localToday(clock)`.
+- The editor's `_yearChoices` is worked out once in `initState`; the
+  editor is a new screen each time it opens, so a plan-years change on
+  step 2 reaches it (QA test above).
+- No dead code found: `joinYears`, `thisPracticeLabel` and the new
+  labels all have callers.
+
+### Observations (round 9)
+
+Numbered from 100.
+
+100. **S02-16 and S02-14 AC7, for the analyst: the edit form's advice
+     for a retired practice.** Moving a retired practice's entry to a
+     date whose version doesn't have it (for example Apr 10 to Aug 10,
+     2026, after v2 from Jul 1 dropped it) shows S02-19 AC17's advice,
+     which says the entry will be "marked "Outside plan years"". After
+     Save the entry is "Retired" (S02-16 AC8), so the advice names the
+     wrong chip. The rest of the advice is true: the entry doesn't count.
+     No criterion covers the form for a retired practice, so this is not
+     a defect. A criterion could give a retired practice its own text,
+     for example "Prescribed burning was dropped from your plan on Jul 1,
+     2026, so this entry won't count toward 2026's progress or 3-of-7.
+     It's kept with the practice and marked "Retired"." Tested as built
+     in `QA S02-16 AC8, S02-14 AC7: …`.
+101. **S02-16, for the architect and analyst (sync): a version that was
+     never in effect.** `planTimeline` leaves the first of two versions
+     with the same effective date ending the day before it began (S02-12
+     AC7, D7). The app can't make such a tie (S02-12 AC9 needs a later
+     date), but a sync merge can. `retiredPractices` reads such a version
+     as in effect, since only its start is checked against the end of the
+     window and its end against Jan 1. QA's throwaway probe: v1 Jan 1 to
+     Jun 30 (K1), v2 from Jul 1 ending Jun 30 (K1 and K5), v3 from Jul 1
+     (K1) gives K5 as retired, "Dropped Jul 1, 2026", although K5 was
+     never in the plan. Skipping a version whose `effective_to` is before
+     its `effective_from` would fix it. Sync is a Sprint 3 matter.
+102. **S02-16, for the analyst: a mid-year version whose plan years start
+     next year.** If v2 takes effect on Jul 1, 2026 with plan years from
+     2027 (S02-12 AC6 lets a new version's start year change), the year's
+     version for 2026 is v2, which doesn't apply in 2026. Home then says
+     "No plan in effect for 2026." and shows no sections, while every
+     practice of v1 is retired: the Entries list and the Entry screen show
+     "Retired" for v1's work, where before S02-16 they showed "Outside
+     plan years". This follows the notes' definition ("not among V's
+     practices that apply in Y"). Whether 2026 should have a plan for its
+     first half at all is S02-12's question, not S02-16's.
+103. **S02-16, a note: all of a retired key's entries are retired.** An
+     entry dated after `droppedOn` (possible when a version is saved with
+     an effective date before work already logged) is also "Retired",
+     not "Outside plan years", as the handoff says and AC5 allows. QA
+     tested it (`QA S02-16 AC5: … before, on and after the drop …`).
+
 ## Sprint 2 status after round 5
 
 | Story | Status | Criteria | Open items |

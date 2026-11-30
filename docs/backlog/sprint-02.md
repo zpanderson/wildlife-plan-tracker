@@ -5471,7 +5471,7 @@ the generated code unchanged.
 
 ### S02-15 Limit a practice to certain plan years
 
-Status: Ready for QA
+Status: Done
 Traces: PLN-6 (UI; the rule exists from S01-4)
 
 As a landowner with a multi-year plan, I want to say a practice happens only in
@@ -5601,11 +5601,29 @@ Sprint 1), no new packages; build_runner leaves the generated code unchanged.
   test/features/plan/edit_plan_test.dart
   test/core/domain/validation_table_test.dart`.
 
+**QA (2026-11-30, round 9)**
+
+- **Done** at commit `c442d9a`. AC1 to AC7 pass. This was S02-15's first
+  QA.
+- **S02-13 AC4's deferred row** (a practice limited to certain years on
+  the Plan screen) is tested by `S02-13 AC4: a practice limited to certain
+  years (S02-15) shows "Only in 2025 and 2027" …`: same row, id and key.
+- **Probed:** saved years outside the plan, before and after it, offered
+  and chosen; the switch off with no year blocks; plan years changed on
+  step 2 after the limit (2024–2030 to 2026–2030: no advice; to 2026–2028:
+  the advice names both years, and "Save plan" saves); a new version
+  carries `years` under the same key; a limit saved as a new version from
+  Nov 28, 2026 retires the practice in 2026 on Home, the 3-of-7 card and
+  the Entries list (S02-16 AC3 through the screens); 320 dp with Roboto
+  and 2x text, light and dark.
+- QA tests: `app/test/features/import/practice_years_qa_test.dart` (5).
+  No defect. Details in `docs/qa/sprint-02-report.md` ("Round 9").
+
 ---
 
 ### S02-16 Retired practices after a mid-year change
 
-Status: Ready for QA
+Status: Done
 Traces: "Mid-year changes" (practices dropped earlier in the year appear as "retired" with their logged work), PLN-8, PLN-11
 
 As a landowner whose plan changed mid-year, I want to see work I logged on a
@@ -5815,6 +5833,33 @@ merged. AC8 is now complete.
   test/features/home/retired_practices_test.dart
   test/features/home/schedule_sections_test.dart
   test/features/log/entry_screen_test.dart`.
+
+**QA (2026-11-30, round 9)**
+
+- **Done** at commit `c442d9a`. AC1 to AC8 pass, including AC8's Entry
+  screen part from the follow-up. This was S02-16's first QA.
+- **S02-14 AC7's changed tests are right:** brush, dropped by v2 from
+  Jul 1, is retired in 2026, and retired is checked first (S02-19 AC18's
+  note, Q87). AC7 stays fully tested: the validator's unit tests, the
+  advice's text on the form, and the new year-boundary test for "Outside
+  plan years".
+- **Probed:** versions from Jan 1 (nothing retires), Jul 1 and Dec 31 on
+  each side of the day; two mid-year versions; a practice dropped,
+  brought back and dropped again; entries before, on and after the drop;
+  the 3-of-7 count with 200 acres of retired work; Home's section order;
+  the Entries list, Recent entries and the Entry screen chips; the day v2
+  takes effect at 03:00 UTC, which is still Jun 30 in Central time; a
+  200-character name at 320 dp with 2x text.
+- **The known gap is observation 100, for the analyst:** a retired
+  practice's entry moved past the drop in "Edit entry" shows S02-19
+  AC17's advice saying it will be marked "Outside plan years", and the
+  Entry screen then shows "Retired". No criterion covers the form for a
+  retired practice, so it is not a defect. Observations 101 (a version
+  never in effect after a sync merge), 102 (a mid-year version whose plan
+  years start next year) and 103 are for the analyst and architect.
+- QA tests: `app/test/core/domain/retired_practices_qa_test.dart` (10) and
+  `app/test/features/home/retired_practices_qa_test.dart` (4). No defect.
+  Details in `docs/qa/sprint-02-report.md` ("Round 9").
 
 ---
 
