@@ -25,6 +25,8 @@ Four agents in `.claude/agents/`, coordinated by the main session:
 0. **architect** reviews foundations and designs risky areas before they are
    built (data model, migrations, sync, map, reports), writing
    `docs/design/<topic>.md`. Its proposed changes go to the analyst as stories.
+   Accepted architecture decisions (D1, D2, ...) and the owner's design
+   decisions are kept in `docs/design/decisions.md`; everyone follows them.
 
 ### Models and effort (set by the owner on 2026-11-30)
 
@@ -79,6 +81,7 @@ Agents do not commit. The main session does:
 | Reminders | flutter_local_notifications + timezone |
 | Map (Sprint 3) | flutter_map + latlong2, showing USGS National Map imagery (public domain; no API key). Tile source set in one place. |
 | Photos (Sprint 3) | image_picker; flutter_image_compress (display copies), exif (date and GPS) and gal (copies of camera photos in the gallery), approved by the owner on 2026-11-29 provided each is still actively maintained when added (if not, ask the owner) |
+| Backup and restore (Sprint 3) | archive (writing and reading the zip) and share_plus (the share sheet), approved by the owner on 2026-11-30 provided each is still actively maintained when added (if not, ask the owner) |
 | Later sprints | geolocator, image_picker, pdf, printing, google_sign_in, googleapis, workmanager, pdfrx, google_mlkit_text_recognition |
 
 Add packages with `flutter pub add <name>` so the latest compatible version is
@@ -123,8 +126,10 @@ docs/                        requirements, backlog, QA reports
 - The seven activities are a fixed enum: habitatControl, erosionControl,
   predatorControl, supplementalWater, supplementalFood, supplementalShelter,
   census.
-- Android: minSdk 24, applicationId `com.wildlifeplantracker.app` (placeholder
-  until the owner picks one).
+- Android: minSdk 24, applicationId `com.wildlifeplantracker.app` (final,
+  owner's decision on 2026-11-30: it never changes). From v0.2.0, releases are
+  signed with the owner's private release key, held only in GitHub Actions
+  secrets; the committed debug key signs debug builds only.
 - Large touch targets (at least 48 dp), light and dark themes.
 - Rules advise; validations block (NFR-15, a guiding principle set by the
   owner). Compliance rules and guidance show as advice with their source
