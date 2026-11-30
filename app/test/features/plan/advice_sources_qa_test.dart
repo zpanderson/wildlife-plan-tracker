@@ -282,7 +282,13 @@ void main() {
             _in(_onTrack(), find.textContaining('On track: 0 of 7')),
             findsOneWidget,
           );
-          expect(find.byType(TextButton), findsNothing);
+          // The only text button is Home's "See all in agenda" (S02-18
+          // AC8): no advice link shows.
+          expect(find.byType(TextButton), findsOneWidget);
+          expect(
+            find.widgetWithText(TextButton, 'See all in agenda'),
+            findsOneWidget,
+          );
           expect(find.textContaining('Source:'), findsNothing);
           expect(find.textContaining('Based on:'), findsNothing);
         },

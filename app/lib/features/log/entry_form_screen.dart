@@ -25,16 +25,28 @@ import 'entry_texts.dart';
 /// The "Log work" form (S01-11 AC3–AC11): for the planned practice
 /// [practiceKey] of the shown year's plan, or for unplanned work under
 /// [activity]. Saving stores the entry and closes the form with `true`.
+///
+/// With [dateToday] (from the Agenda and Home's schedule sections, S02-18
+/// AC3), the form is for today's year, so its date is today even when Home
+/// shows a past year.
 class EntryFormScreen extends ConsumerWidget {
-  const EntryFormScreen({super.key, this.practiceKey, this.activity});
+  const EntryFormScreen({
+    super.key,
+    this.practiceKey,
+    this.activity,
+    this.dateToday = false,
+  });
 
   final String? practiceKey;
   final Activity? activity;
+  final bool dateToday;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final propertyId = ref.watch(currentPropertyIdProvider);
-    final year = ref.watch(shownYearProvider);
+    final year = dateToday
+        ? localToday(ref.watch(clockProvider)).year
+        : ref.watch(shownYearProvider);
     if (propertyId == null) return const _Message('Add a property first.');
     final yearPlan = ref.watch(
       yearPlanProvider((propertyId: propertyId, year: year)),

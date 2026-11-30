@@ -66,7 +66,7 @@ class _PropertyEntries extends ConsumerWidget {
         itemCount: list.length,
         separatorBuilder: (_, _) =>
             const Divider(height: 1, indent: 16, endIndent: 16),
-        itemBuilder: (_, index) => _EntryTile(row: list[index]),
+        itemBuilder: (_, index) => EntryTile(row: list[index]),
       );
     }
     // Its own messenger, so "Entry saved" shows in this Scaffold, above
@@ -86,9 +86,11 @@ class _PropertyEntries extends ConsumerWidget {
 
 /// One entry: date or range, practice (or "What was done"), activity, the
 /// amount with its unit, and the "Unplanned", "Outside plan years" and
-/// "Late" chips. Tapping it opens the Entry screen (S02-14 AC1).
-class _EntryTile extends ConsumerWidget {
-  const _EntryTile({required this.row});
+/// "Late" chips. Tapping it opens the Entry screen (S02-14 AC1), from the
+/// Entries tab and from Home's "Recent entries" (S02-18 AC11), with "Undo"
+/// after a delete.
+class EntryTile extends ConsumerWidget {
+  const EntryTile({super.key, required this.row});
 
   final EntryRow row;
 

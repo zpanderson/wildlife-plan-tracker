@@ -31,6 +31,30 @@ String formatDateRange(DateTime start, DateTime end) {
       : '${formatDate(start)} – ${formatDate(end)}';
 }
 
+final _monthDayFormat = DateFormat('MMM d', 'en_US');
+final _monthYearFormat = DateFormat('MMMM y', 'en_US');
+final _monthNameFormat = DateFormat('MMMM', 'en_US');
+
+/// A month and day as shown to the user: "Sep 30", "Feb 29". Reads the
+/// date's own fields, so a date-only UTC value never shifts.
+String formatMonthDay(DateTime date) => _monthDayFormat.format(date);
+
+/// A month of a year as shown to the user: "December 2026".
+///
+/// Throws a [RangeError] when [month] is outside 1–12.
+String formatMonthYear(int year, int month) {
+  RangeError.checkValueInInterval(month, 1, 12, 'month');
+  return _monthYearFormat.format(DateTime.utc(year, month));
+}
+
+/// A month's full name: "December".
+///
+/// Throws a [RangeError] when [month] is outside 1–12.
+String formatMonthName(int month) {
+  RangeError.checkValueInInterval(month, 1, 12, 'month');
+  return _monthNameFormat.format(DateTime.utc(2000, month));
+}
+
 /// "No entries", "1 entry" or `"<n> entries"`.
 String entryCountLabel(int count) => switch (count) {
   0 => 'No entries',

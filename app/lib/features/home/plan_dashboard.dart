@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/data/providers.dart';
+import '../../core/domain/agenda.dart';
 import '../../core/domain/coverage.dart';
 import '../../core/domain/dashboard.dart';
 import '../../core/domain/entry_rules.dart';
@@ -11,6 +12,7 @@ import '../plan/coverage_banner.dart';
 import '../plan/status_pill.dart';
 import '../plan/year_providers.dart';
 import 'practice_row.dart';
+import 'schedule_sections.dart';
 import 'three_of_seven_card.dart';
 
 /// Home's view of a property with a saved plan, for the shown year
@@ -46,6 +48,10 @@ class PlanDashboard extends ConsumerWidget {
         .undoDone(propertyId, practiceKey, year);
 
     final onTrack = threeOfSeven.onTrackAdvice;
+    // This month's work and what is overdue, for the current year only
+    // (S02-18 AC8–AC10).
+    final today = localToday(ref.watch(clockProvider));
+    final isCurrentYear = year == today.year;
     return ListView(
       // Room below the last row for the "Log work" button.
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
@@ -64,6 +70,20 @@ class PlanDashboard extends ConsumerWidget {
             key: const ValueKey('on-track-warning'),
             placement: AdvicePlacement.banner,
           ),
+        ],
+        if (isCurrentYear) ...[
+          const SizedBox(height: 24),
+          ScheduledSection(
+            key: const ValueKey('scheduled-this-month'),
+            month: today.month,
+            items: scheduledThisMonthOf(data, today),
+          ),
+          if (overduePracticesOf(data, today) case final overdue
+              when overdue.isNotEmpty)
+            OverdueSection(
+              key: const ValueKey('overdue-practices'),
+              items: overdue,
+            ),
         ],
         const SizedBox(height: 24),
         _SectionTitle('Planned practices'),
@@ -88,6 +108,7 @@ class PlanDashboard extends ConsumerWidget {
                 ),
             ],
           ),
+        // S02-16's "Retired practices" goes here (S02-18 AC12).
         if (data.unplanned.isNotEmpty)
           _UnplannedSection(
             key: const ValueKey('unplanned-work'),
@@ -99,6 +120,7 @@ class PlanDashboard extends ConsumerWidget {
             year: year,
             groups: data.outsidePlanYears,
           ),
+        RecentEntriesSection(propertyId: propertyId, year: year),
       ],
     );
   }

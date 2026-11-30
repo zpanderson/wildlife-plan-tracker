@@ -1,4 +1,5 @@
 import 'core/domain/activity.dart';
+import 'core/domain/agenda.dart';
 import 'features/import/import_steps.dart';
 
 /// Router locations. Screens outside the shell (forms, the import wizard)
@@ -67,10 +68,33 @@ abstract final class AppRoutes {
   /// The activities to log unplanned work under (S01-11 AC11).
   static const logUnplanned = '/log/unplanned';
 
-  /// The "Log work" form for the planned practice [practiceKey].
-  static String logPractice(String practiceKey) => Uri(
-    path: '/log/new',
-    queryParameters: {'practiceKey': practiceKey},
+  /// The "Log work" form for the planned practice [practiceKey]. With
+  /// [dateToday], the form is for today's year and its date is today,
+  /// whatever year Home shows (S02-18 AC3, Q13).
+  static String logPractice(String practiceKey, {bool dateToday = false}) =>
+      Uri(
+        path: '/log/new',
+        queryParameters: {
+          'practiceKey': practiceKey,
+          if (dateToday) 'date': logDateToday,
+        },
+      ).toString();
+
+  /// The `date` query parameter of [logPractice] with `dateToday`.
+  static const logDateToday = 'today';
+
+  /// The Agenda (S02-18): the current property's current month and the
+  /// next.
+  static const schedule = '/schedule';
+
+  /// The Agenda for [propertyId], from [month] (S02-18 AC6; the monthly
+  /// notification's route, S03-3).
+  static String agenda(String propertyId, CalendarMonth month) => Uri(
+    path: schedule,
+    queryParameters: {
+      'propertyId': propertyId,
+      'month': agendaMonthParam(month),
+    },
   ).toString();
 
   /// The Entry screen of the log entry [entryId] (S02-14).

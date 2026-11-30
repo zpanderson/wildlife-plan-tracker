@@ -5780,7 +5780,7 @@ This month
 
 ### S02-18 Agenda screen and Home's schedule and recent-entries sections
 
-Status: Todo
+Status: Ready for QA
 Traces: SCH-3, SCH-5 (the agenda a notification opens), Home (requirements' "Activity logging and progress": this month's scheduled work, overdue practices, recent entries), LOG-1, NFR-5
 
 As a landowner, I want to see what is in season this month and next and what I
@@ -5863,6 +5863,99 @@ Home
   Take the first 5 rather than running a second query (NFR-3).
 - Home's "See all in agenda" is the only way in from the UI. Add no fourth tab,
   so S01-1 AC4's three tabs stay.
+
+**Handoff (developer, 2026-11-30)**
+
+- New files:
+  - `app/lib/core/domain/agenda.dart` (pure Dart): `CalendarMonth`,
+    `monthOf`, `monthAfter`, `parseAgendaMonth` ("2027-01"; anything not
+    `YYYY-MM` with month 01–12 is null) and `agendaMonthParam`;
+    `AgendaMonth` and `agendaMonthOf(dashboard, month)`;
+    `scheduledThisMonthOf` and `overduePracticesOf` (S02-17's rules fed
+    from a `YearDashboard`, refusing another year's dashboard); the texts
+    `agendaSubtitle`, `windowEndedLabel`, `scheduledInTitle`,
+    `nothingScheduledMessage`, `noPlanInEffectForMonthMessage`; and
+    `maxScheduledOnHome` and `maxRecentEntries` (5).
+  - `app/lib/features/schedule/agenda_screen.dart`: the Agenda.
+  - `app/lib/features/schedule/schedule_providers.dart`:
+    `agendaMonthProvider` and `overduePracticesProvider`, both on
+    `yearDashboardProvider`, so each month uses its own year's version
+    and statuses.
+  - `app/lib/features/schedule/schedule_widgets.dart`: `AgendaRow`,
+    `OverdueRow`, the section title and card, `logPracticeToday`, and the
+    fixed texts as named constants.
+  - `app/lib/features/home/schedule_sections.dart`: Home's "Scheduled in
+    <Month>", "Overdue practices" and "Recent entries".
+- Shared files changed (small; for the merge with S02-13 and S02-14):
+  - `app/lib/app.dart`: the `/schedule` route (outside the shell) with a
+    redirect to Home for an unknown or deleted `propertyId`, through a new
+    optional `propertyExists` guard on `buildRouter` (set in
+    `routerProvider`, like `canImport`); `/log/new` reads `date=today`.
+  - `app/lib/app_routes.dart`: `schedule`, `agenda(propertyId, month)`
+    (S03-3's route), `entry(id)` (`/log/<id>`, S02-14's route; S02-14 may
+    add the same helper) and `logPractice(key, dateToday:)`.
+  - `app/lib/features/log/entry_form_screen.dart`: `dateToday`. With it
+    the form uses today's year instead of Home's shown year, so the
+    practice is looked up in today's plan and the date is today (AC3).
+  - `app/lib/features/log/entries_screen.dart`: `_EntryTile` is now the
+    public `EntryTile` with an optional `onTap` (an `InkWell`). Entries
+    rows still pass none; S02-14 makes them tappable.
+  - `app/lib/features/home/plan_dashboard.dart`: the three sections, in
+    AC12's order, with a comment where S02-16's "Retired practices" goes.
+  - `app/lib/core/domain/formatting.dart`: `formatMonthDay` ("Sep 30"),
+    `formatMonthYear` ("December 2026") and `formatMonthName`
+    ("December"), with the shared formats.
+- How it works:
+  - "Today" is `localToday(clockProvider)`, as Home already reads it (D2).
+    It isn't refreshed at midnight while a screen stays open; S03-24's
+    `todayProvider` covers that.
+  - Recent entries take the first 5 of `entryRowsProvider`, which watches
+    the same `entriesForYearProvider` stream as the dashboard (NFR-3).
+  - The Agenda's rows open the log form only when their month is the
+    current month. The "Overdue" section shows only then (AC4).
+  - Opening `/schedule?propertyId=<B>` makes B current, by writing
+    `lastPropertyId` as the property switcher does. A property deleted
+    while its Agenda is open also leads to Home.
+  - Saving from the Agenda or Home shows "Entry saved", as "Log work"
+    does.
+- Assumptions and deferrals:
+  - AC11: tapping a recent entry pushes `/log/<id>`. S02-14 isn't built
+    in this tree, so the route shows "Page not found" until it merges. The
+    test checks the route, not the Entry screen.
+  - AC12: "Retired practices" (S02-16) isn't built yet, so the order test
+    skips it and says where it goes.
+  - "See all in agenda" shows even when nothing is left this month, since
+    it is the only way into the Agenda (and the next month).
+  - Overdue rows show the description, "Window ended …" and the chip, as
+    AC9 lists, with no progress text.
+  - Home imports `features/schedule/` for the shared rows. S03-24 (F10)
+    moves shared widgets to `core/`.
+- For the analyst (QA observation 6a-5): the criteria don't cover a
+  practice added by a mid-year version whose window ended before that
+  version took effect. I added no rule. Such a practice shows under
+  "Overdue" and "Overdue practices" from the day the version takes effect,
+  as S02-17 specifies (`overduePractices` doesn't read effective dates).
+  QA suggested two options: its own wording (say "Window ended before
+  this plan version"), or leaving it out.
+- Earlier test changed: `advice_sources_qa_test.dart` (QA S02-19 AC2 AC5
+  AC7, two cases) expected no `TextButton` on Home, meaning no advice link.
+  Home now has "See all in agenda", so the test expects exactly one text
+  button and that it is "See all in agenda". It is as strict about advice
+  links as before.
+- Tests: 46 new, named `S02-18 ACn: …`.
+  - 12 unit tests in `app/test/core/domain/agenda_test.dart`.
+  - 21 widget tests in `app/test/features/schedule/agenda_screen_test.dart`
+    (AC1–AC7, AC13 in both themes).
+  - 13 widget tests in `app/test/features/home/schedule_sections_test.dart`
+    (AC8–AC13, AC13 in both themes).
+  - Shared setup: `app/test/support/schedule_helpers.dart`.
+  - Mutation check: without `date=today`, the AC3 test fails.
+- No new packages, no schema change and no generated code.
+- Results: `flutter analyze` reports no issues. `flutter test` passes in
+  UTC (1,543 passed, 2 skipped) and with `TZ=America/Chicago` (1,545
+  passed).
+- Verify (from `app/`): `flutter test test/core/domain/agenda_test.dart
+  test/features/schedule test/features/home/schedule_sections_test.dart`.
 
 ---
 
