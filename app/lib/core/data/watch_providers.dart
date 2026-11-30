@@ -35,6 +35,15 @@ final draftProvider = StreamProvider.autoDispose.family<PlanVersion?, String>(
   retry: noRetry,
 );
 
+/// The "Edit plan" draft of the property with this id, or null (S02-12,
+/// S02-13).
+final editDraftProvider = StreamProvider.autoDispose
+    .family<PlanVersion?, String>(
+      (ref, propertyId) =>
+          ref.watch(planRepositoryProvider).watchEditDraft(propertyId),
+      retry: noRetry,
+    );
+
 /// The saved plan versions (no drafts) of the property with this id.
 final planVersionsProvider = StreamProvider.autoDispose
     .family<List<PlanVersion>, String>(

@@ -7,12 +7,14 @@ import 'core/data/providers.dart';
 import 'core/domain/activity.dart';
 import 'features/home/home_screen.dart';
 import 'features/import/catalog_picker_screen.dart';
+import 'features/import/import_steps.dart';
 import 'features/import/import_wizard_screen.dart';
 import 'features/import/practice_editor_screen.dart';
 import 'features/log/entries_screen.dart';
 import 'features/log/entry_form_screen.dart';
 import 'features/log/pick_practice_screen.dart';
 import 'features/log/unplanned_activity_screen.dart';
+import 'features/plan/plan_screen.dart';
 import 'features/properties/properties_screen.dart';
 import 'features/properties/property_form_screen.dart';
 
@@ -103,31 +105,22 @@ GoRouter buildRouter({
       },
       builder: (_, state) =>
           ImportWizardScreen(propertyId: state.pathParameters['propertyId']!),
+      routes: _wizardRoutes(WizardMode.importPlan),
+    ),
+    // The Plan screen and "Edit plan" (S02-13). The wizard is the screen's
+    // child, so closing it opened on its own still leads to the Plan screen.
+    GoRoute(
+      path: '/properties/:propertyId/plan',
+      builder: (_, state) =>
+          PlanScreen(propertyId: state.pathParameters['propertyId']!),
       routes: [
         GoRoute(
-          path: 'catalog',
-          redirect: (_, state) => _activityParam(state) == null
-              ? AppRoutes.importPlan(state.pathParameters['propertyId']!)
-              : null,
-          builder: (_, state) => CatalogPickerScreen(
+          path: 'edit',
+          builder: (_, state) => ImportWizardScreen(
             propertyId: state.pathParameters['propertyId']!,
-            activity: _activityParam(state)!,
+            mode: WizardMode.editPlan,
           ),
-        ),
-        GoRoute(
-          path: 'practices/new',
-          builder: (_, state) => PracticeEditorScreen(
-            propertyId: state.pathParameters['propertyId']!,
-            activity: _activityParam(state),
-            catalogKey: state.uri.queryParameters['catalogKey'],
-          ),
-        ),
-        GoRoute(
-          path: 'practices/:practiceId',
-          builder: (_, state) => PracticeEditorScreen(
-            propertyId: state.pathParameters['propertyId']!,
-            practiceId: state.pathParameters['practiceId'],
-          ),
+          routes: _wizardRoutes(WizardMode.editPlan),
         ),
       ],
     ),
@@ -150,6 +143,38 @@ GoRouter buildRouter({
   ],
   errorBuilder: (_, _) => const NotFoundScreen(),
 );
+
+/// The catalog and practice editor routes under the wizard of [mode].
+List<RouteBase> _wizardRoutes(WizardMode mode) => [
+  GoRoute(
+    path: 'catalog',
+    redirect: (_, state) => _activityParam(state) == null
+        ? AppRoutes.wizard(state.pathParameters['propertyId']!, mode)
+        : null,
+    builder: (_, state) => CatalogPickerScreen(
+      propertyId: state.pathParameters['propertyId']!,
+      activity: _activityParam(state)!,
+      mode: mode,
+    ),
+  ),
+  GoRoute(
+    path: 'practices/new',
+    builder: (_, state) => PracticeEditorScreen(
+      propertyId: state.pathParameters['propertyId']!,
+      activity: _activityParam(state),
+      catalogKey: state.uri.queryParameters['catalogKey'],
+      mode: mode,
+    ),
+  ),
+  GoRoute(
+    path: 'practices/:practiceId',
+    builder: (_, state) => PracticeEditorScreen(
+      propertyId: state.pathParameters['propertyId']!,
+      practiceId: state.pathParameters['practiceId'],
+      mode: mode,
+    ),
+  ),
+];
 
 /// The `activity` query parameter, or null when it is missing or unknown.
 Activity? _activityParam(GoRouterState state) =>
