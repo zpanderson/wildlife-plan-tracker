@@ -7,10 +7,30 @@ on:
     # the owner's release key, and `release` publishes it as a GitHub Release.
     tags: ['v*']
   pull_request:
+  # The "Release" button, for releasing without git (owner's request,
+  # 2026-11-30): Actions -> CI -> Run workflow, on `main`, with the version.
+  # It runs the same jobs as a pushed release tag, then creates the tag.
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version to release, like v0.3.0. Needs docs/releases/<version>.md and the same app version in pubspec.yaml.'
+        required: true
+        type: string
+      move_unreleased_tag:
+        description: 'Move the tag to this commit if it already exists with no published release (an earlier attempt that failed).'
+        required: false
+        type: boolean
+        default: false
 
 # Read-only unless a job needs more; only `release` may write.
 permissions:
   contents: read
+
+# The release's tag: the button's version, or the pushed tag. Only the
+# release steps use it. It reaches scripts through the environment, never
+# pasted into a script, so the typed version can't inject commands.
+env:
+  RELEASE_TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.version || github.ref_name }}
 
 jobs:
   build:
@@ -24,6 +44,47 @@ jobs:
     steps:
       - name: Check out
         uses: actions/checkout@v4
+
+      # Releases only, before the long steps: the version's form, the branch,
+      # the notes, the app version and, for the button, the tag's state.
+      - name: Check the release version
+        if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MOVE_UNRELEASED_TAG: ${{ inputs.move_unreleased_tag }}
+        run: |
+          if ! [[ "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::A release version looks like v0.3.0."
+            exit 1
+          fi
+          if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ] && [ "$GITHUB_REF" != refs/heads/main ]; then
+            echo "::error::Run the release from the main branch."
+            exit 1
+          fi
+          if [ ! -f "../docs/releases/$RELEASE_TAG.md" ]; then
+            echo "::error::docs/releases/$RELEASE_TAG.md is missing. The release needs its notes."
+            exit 1
+          fi
+          app_version="$(sed -n 's/^version: *\([^+]*\).*/\1/p' pubspec.yaml)"
+          if [ "v$app_version" != "$RELEASE_TAG" ]; then
+            echo "::error::pubspec.yaml's version is $app_version, not ${RELEASE_TAG#v}."
+            exit 1
+          fi
+          if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then
+            api="repos/$GITHUB_REPOSITORY"
+            existing="$(gh api "$api/git/ref/tags/$RELEASE_TAG" --jq '.object.sha' 2>/dev/null || true)"
+            if [ -n "$existing" ] && [ "$existing" != "$GITHUB_SHA" ]; then
+              if gh api "$api/releases/tags/$RELEASE_TAG" >/dev/null 2>&1; then
+                echo "::error::$RELEASE_TAG is already published. Release a new version."
+                exit 1
+              fi
+              if [ "$MOVE_UNRELEASED_TAG" != "true" ]; then
+                echo "::error::Tag $RELEASE_TAG already exists at another commit, with no release. Run again with the box to move an unreleased tag ticked, or choose a new version."
+                exit 1
+              fi
+            fi
+          fi
+          echo "Releasing $RELEASE_TAG from $GITHUB_SHA."
 
       - name: Set up Java
         uses: actions/setup-java@v4
@@ -123,7 +184,7 @@ jobs:
   # each secret is passed only to the step that needs it, through `env:`.
   release-build:
     name: Build release-signed APK
-    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v'))
     needs: build
     runs-on: ubuntu-latest
     permissions:
@@ -245,7 +306,7 @@ jobs:
   # permission in the workflow. It reads no secrets.
   release:
     name: Publish GitHub Release
-    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v'))
     needs: [build, release-build]
     runs-on: ubuntu-latest
     permissions:
@@ -258,7 +319,7 @@ jobs:
           path: apk
 
       - name: Name the APK after the tag
-        run: mv apk/app-release.apk "apk/wildlife-plan-tracker-${GITHUB_REF_NAME}.apk"
+        run: mv apk/app-release.apk "apk/wildlife-plan-tracker-${RELEASE_TAG}.apk"
 
       # Release notes live in docs/releases/<tag>.md. Only that folder is
       # checked out, and the token is not left in the git config.
@@ -272,19 +333,44 @@ jobs:
       - name: Find release notes
         id: notes
         run: |
-          file="src/docs/releases/${GITHUB_REF_NAME}.md"
+          file="src/docs/releases/${RELEASE_TAG}.md"
           if [ -f "$file" ]; then
             echo "path=$file" >> "$GITHUB_OUTPUT"
           else
             echo "No $file; the release is published without notes."
           fi
 
+      # The button only: tag the commit that was built and tested. A tag made
+      # with this job's token starts no other workflow run. The build job
+      # already refused a published tag, or one at another commit unless
+      # the box to move an unreleased tag was ticked.
+      - name: Tag the release commit
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          api="repos/$GITHUB_REPOSITORY"
+          existing="$(gh api "$api/git/ref/tags/$RELEASE_TAG" --jq '.object.sha' 2>/dev/null || true)"
+          if [ -z "$existing" ]; then
+            gh api "$api/git/refs" -f ref="refs/tags/$RELEASE_TAG" -f sha="$GITHUB_SHA" >/dev/null
+            echo "Created tag $RELEASE_TAG at $GITHUB_SHA."
+          elif [ "$existing" = "$GITHUB_SHA" ]; then
+            echo "Tag $RELEASE_TAG already points at $GITHUB_SHA."
+          elif gh api "$api/releases/tags/$RELEASE_TAG" >/dev/null 2>&1; then
+            echo "::error::$RELEASE_TAG was published while this run was building."
+            exit 1
+          else
+            gh api -X PATCH "$api/git/refs/tags/$RELEASE_TAG" -f sha="$GITHUB_SHA" -F force=true >/dev/null
+            echo "Moved tag $RELEASE_TAG from $existing to $GITHUB_SHA (it had no release)."
+          fi
+
       - name: Create GitHub Release
         # Pinned to a commit; the tag can't be moved under us.
         uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2.6.2
         with:
-          tag_name: ${{ github.ref_name }}
-          name: ${{ github.ref_name }}
+          tag_name: ${{ env.RELEASE_TAG }}
+          name: ${{ env.RELEASE_TAG }}
+          target_commitish: ${{ github.sha }}
           body_path: ${{ steps.notes.outputs.path }}
-          files: apk/wildlife-plan-tracker-${{ github.ref_name }}.apk
+          files: apk/wildlife-plan-tracker-${{ env.RELEASE_TAG }}.apk
           fail_on_unmatched_files: true
