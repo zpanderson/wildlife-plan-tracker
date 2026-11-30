@@ -4,8 +4,11 @@ import 'package:path_provider/path_provider.dart';
 import 'package:url_launcher/url_launcher.dart' show launchUrl;
 
 import 'database.dart';
+import 'device_id_store.dart';
+import 'device_identity.dart';
 import 'document_opener.dart';
-import 'document_store.dart';
+import 'file_store.dart';
+import 'file_sweep.dart';
 import 'link_opener.dart';
 import 'network_check.dart';
 import 'plan_file_picker.dart';
@@ -48,6 +51,23 @@ final localSettingsRepositoryProvider = Provider<LocalSettingsRepository>(
 /// `local:<uuid>` from `local_settings` (Q8). Tests override it.
 final currentUserIdProvider = Provider<CurrentUserId>(
   (ref) => ref.watch(localSettingsRepositoryProvider).currentUserId,
+);
+
+/// The file that keeps this phone's device id, in the app's folder, left
+/// out of Android's backup (S03-22). Tests override it with a fake.
+final deviceIdStoreProvider = Provider<DeviceIdStore>(
+  (ref) => FileDeviceIdStore(getApplicationDocumentsDirectory),
+);
+
+/// This phone's device id (S03-22, D4), worked out once per start: kept
+/// when the file and `local_settings` match, renewed when they don't. It is
+/// not the actor id ([currentUserIdProvider]). The app reads it right after
+/// the first frame (`AppStartUp`).
+final deviceIdProvider = FutureProvider<String>(
+  (ref) => DeviceIdentity(
+    store: ref.watch(deviceIdStoreProvider),
+    settings: ref.watch(localSettingsRepositoryProvider),
+  ).ensure(),
 );
 
 final propertyRepositoryProvider = Provider<PropertyRepository>(
@@ -108,10 +128,20 @@ final completionRepositoryProvider = Provider<CompletionRepository>(
   ),
 );
 
-/// Copies of attached files, in the app documents folder. Widget tests
-/// override it with a fake.
-final documentStoreProvider = Provider<DocumentStore>(
-  (ref) => LocalDocumentStore(getApplicationDocumentsDirectory),
+/// The one store for the app's files, in the app documents folder (S03-23).
+/// Widget tests override it with a fake.
+final fileStoreProvider = Provider<FileStore>(
+  (ref) => LocalFileStore(getApplicationDocumentsDirectory),
+);
+
+/// The start-up sweep of stored files (S03-23 AC3).
+final fileSweepProvider = Provider<FileSweep>(
+  (ref) => FileSweep(
+    store: ref.watch(fileStoreProvider),
+    documents: ref.watch(documentRepositoryProvider),
+    planDocuments: ref.watch(planDocumentRepositoryProvider),
+    clock: ref.watch(clockProvider),
+  ),
 );
 
 /// The system picker for plan documents. Widget tests override it.
@@ -148,6 +178,6 @@ final planImportServiceProvider = Provider<PlanImportService>(
     properties: ref.watch(propertyRepositoryProvider),
     documents: ref.watch(documentRepositoryProvider),
     planDocuments: ref.watch(planDocumentRepositoryProvider),
-    store: ref.watch(documentStoreProvider),
+    store: ref.watch(fileStoreProvider),
   ),
 );

@@ -591,7 +591,7 @@ void main() {
         await tapVisible(tester, find.widgetWithText(TextButton, 'Open'));
         expect(
           plan.app.opener.calls.single.path,
-          '${FakeDocumentStore.root}/${saved.localPath}',
+          '${FakeFileStore.root}/${saved.localPath}',
         );
       },
     );

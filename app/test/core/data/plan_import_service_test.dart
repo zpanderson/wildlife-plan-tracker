@@ -10,7 +10,7 @@ import 'package:wildlife_plan_tracker/core/domain/plan_rules.dart';
 import 'package:wildlife_plan_tracker/core/domain/practice_unit.dart';
 
 import '../../support/test_app.dart'
-    show AttachDocument, FakeDocumentStore, pickedFile;
+    show AttachDocument, FakeFileStore, pickedFile;
 import 'data_test_helpers.dart';
 
 PracticeFields practice(Activity activity, [String? description]) =>
@@ -22,13 +22,13 @@ PracticeFields practice(Activity activity, [String? description]) =>
 
 void main() {
   late TestData data;
-  late FakeDocumentStore store;
+  late FakeFileStore store;
   late PlanImportService service;
   late Property property;
 
   setUp(() async {
     data = TestData();
-    store = FakeDocumentStore();
+    store = FakeFileStore();
     service = PlanImportService(
       db: data.db,
       plans: data.plans,

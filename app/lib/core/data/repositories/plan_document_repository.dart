@@ -6,9 +6,9 @@ import 'stamped_repository.dart';
 /// The attached files of each plan version (PLN-3, IMP-1): documents and
 /// page photos in one ordered list (Q41), kept at positions 1 to n.
 ///
-/// The files themselves are the document store's job. A document's copy is
+/// The files themselves are the file store's job. A document's copy is
 /// deleted only when no version or draft links it any more: see
-/// [releaseIfUnlinked].
+/// [release].
 class PlanDocumentRepository extends StampedRepository {
   PlanDocumentRepository(
     super.db, {
@@ -116,7 +116,7 @@ class PlanDocumentRepository extends StampedRepository {
 
   /// Removes document [documentId] from version [versionId]'s list (the
   /// link is soft-deleted) and closes the gap. The document itself stays:
-  /// call [releaseIfUnlinked] afterwards. Does nothing when it isn't
+  /// call [release] afterwards. Does nothing when it isn't
   /// linked.
   Future<void> unlink(String versionId, String documentId) async {
     final s = await stamp();
@@ -189,7 +189,7 @@ class PlanDocumentRepository extends StampedRepository {
   /// (S02-12): links to documents it keeps are renumbered, documents it
   /// didn't link are linked, and the others are removed (their links
   /// soft-deleted). Returns the ids of the documents removed, for
-  /// [releaseIfUnlinked].
+  /// [release].
   ///
   /// Throws an [ArgumentError] as [link] does, or when a document is listed
   /// twice; nothing is written then.
@@ -250,10 +250,12 @@ class PlanDocumentRepository extends StampedRepository {
   }
 
   /// Soft-deletes document [documentId] when no version or draft that isn't
-  /// deleted links it any more, and returns its local path, so the caller
-  /// can delete the file after the transaction commits. Returns null, and
-  /// changes nothing, while any link remains or when it is already deleted.
-  Future<String?> releaseIfUnlinked(String documentId) async {
+  /// deleted links it any more, and returns its row as it was before, so
+  /// the caller can delete its copy after the transaction commits, at the
+  /// path the file store builds from the row's ids (S03-23, D12; its stored
+  /// `local_path` is never read). Returns null, and changes nothing, while
+  /// any link remains or when it is already deleted.
+  Future<Document?> release(String documentId) async {
     final s = await stamp();
     return db.transaction(() async {
       final document =
@@ -285,8 +287,22 @@ class PlanDocumentRepository extends StampedRepository {
           deletedAt: Value(s.at),
         ),
       );
-      return document.localPath;
+      return document;
     });
+  }
+
+  /// The ids of the documents that a version or draft that isn't deleted
+  /// links (S03-23's sweep).
+  Future<Set<String>> linkedDocumentIds() async {
+    final l = db.planDocuments;
+    final v = db.planVersions;
+    final query =
+        db.selectOnly(l, distinct: true).join([
+            innerJoin(v, v.id.equalsExp(l.planVersionId), useColumns: false),
+          ])
+          ..addColumns([l.documentId])
+          ..where(l.deletedAt.isNull() & v.deletedAt.isNull());
+    return {for (final row in await query.get()) row.read(l.documentId)!};
   }
 
   Future<PlanVersion> _version(String versionId) async {

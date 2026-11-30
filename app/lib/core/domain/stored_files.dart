@@ -1,0 +1,148 @@
+/// Where the app's stored files live, worked out from checked ids (S03-23,
+/// D12, F7). A file's path is built from its kind, its property id, its row
+/// id and its extension, and is never read from a row: once rows arrive
+/// from a backup or another phone, a stored path is untrusted input.
+library;
+
+import 'plan_document.dart';
+
+final _uuid = RegExp(
+  r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$',
+);
+
+/// Whether [value] has the shape of a UUID (any version, either case), so
+/// it can be part of a path: hex digits and hyphens only.
+bool isUuid(String value) => _uuid.hasMatch(value);
+
+/// The extensions of S02-10 AC1's file types, lowercase.
+final List<String> _planExtensions = List.unmodifiable([
+  for (final type in planFileTypes) ...type.extensions,
+]);
+
+/// What a stored file is. Each kind has its folder and the extensions it
+/// allows.
+enum FileKind {
+  /// A plan version's document or page photo (S01-8, S02-10, S02-11).
+  planFile,
+
+  /// A receipt or other document kept with a property or entry. Its list
+  /// is the plan files' for now; S03-18 sets its own.
+  document,
+
+  /// A photo as taken or imported (S03-15).
+  photoOriginal,
+
+  /// A photo's smaller copy for showing on the phone (S03-15).
+  photoDisplay;
+
+  /// The lowercase extensions, without the dot, a file of this kind may
+  /// have.
+  List<String> get extensions => switch (this) {
+    planFile || document => _planExtensions,
+    photoOriginal => const ['jpg', 'jpeg', 'png', 'heic', 'heif'],
+    photoDisplay => const ['jpg'],
+  };
+}
+
+/// The folders, under the app's folder, that hold stored files. The start-up
+/// sweep looks only in these.
+const storedFileFolders = ['documents', 'photos'];
+
+/// One stored file, named by checked parts. The only way to a path in the
+/// file store.
+final class FileKey {
+  /// Throws an [ArgumentError] when [propertyId] or [rowId] isn't a UUID,
+  /// or [extension] isn't one of [kind]'s (lowercase, without the dot).
+  FileKey({
+    required this.kind,
+    required this.propertyId,
+    required this.rowId,
+    required this.extension,
+  }) {
+    if (!isUuid(propertyId)) {
+      throw ArgumentError.value(propertyId, 'propertyId', 'not a UUID');
+    }
+    if (!isUuid(rowId)) {
+      throw ArgumentError.value(rowId, 'rowId', 'not a UUID');
+    }
+    if (!kind.extensions.contains(extension)) {
+      throw ArgumentError.value(
+        extension,
+        'extension',
+        'not allowed for ${kind.name}',
+      );
+    }
+  }
+
+  final FileKind kind;
+  final String propertyId;
+  final String rowId;
+  final String extension;
+
+  /// The path under the app's folder, with `/` separators:
+  /// - plan files and documents: `documents/<propertyId>/<rowId>.<ext>`
+  ///   (S01-8);
+  /// - photos: `photos/<propertyId>/<rowId>.<ext>`, and their display
+  ///   copies `photos/<propertyId>/display/<rowId>.jpg` (S03-15).
+  String get relativePath => switch (kind) {
+    FileKind.planFile ||
+    FileKind.document => 'documents/$propertyId/$rowId.$extension',
+    FileKind.photoOriginal => 'photos/$propertyId/$rowId.$extension',
+    FileKind.photoDisplay => 'photos/$propertyId/display/$rowId.$extension',
+  };
+
+  @override
+  bool operator ==(Object other) =>
+      other is FileKey &&
+      other.kind == kind &&
+      other.propertyId == propertyId &&
+      other.rowId == rowId &&
+      other.extension == extension;
+
+  @override
+  int get hashCode => Object.hash(kind, propertyId, rowId, extension);
+
+  @override
+  String toString() => 'FileKey($relativePath)';
+}
+
+/// The extension a stored document's copy was saved with, worked out from
+/// its row as S01-8 and S02-10 chose it at save: the lowercase extension of
+/// its [fileName], or else the first extension of its [mimeType]'s type.
+/// Null when neither is known.
+String? storedDocumentExtension(String fileName, String? mimeType) =>
+    planDocumentExtension(fileName) ??
+    storedFileType(fileName, mimeType)?.extensions.first;
+
+/// How long a file no row names is kept, so a copy whose row is still being
+/// saved is never taken (S03-23 AC3).
+const unnamedFileGrace = Duration(days: 1);
+
+/// What the start-up sweep deletes (S03-23 AC3).
+final class FileSweepRule {
+  const FileSweepRule({
+    required this.named,
+    required this.released,
+    required this.now,
+  });
+
+  /// The paths of files a row names, deleted or not, that keep their file.
+  final Set<String> named;
+
+  /// The paths of plan files whose `documents` row is deleted and linked by
+  /// no version: deleted whatever their age, catching a copy that the
+  /// after-commit delete missed.
+  final Set<String> released;
+
+  /// The time the sweep runs (UTC).
+  final DateTime now;
+
+  /// Whether the file at [relativePath], last modified at [modified], is
+  /// deleted: a released plan file, or a file no row names that is older
+  /// than [unnamedFileGrace]. Anything else is kept.
+  bool removes(String relativePath, DateTime modified) {
+    if (released.contains(relativePath)) return true;
+    if (named.contains(relativePath)) return false;
+    return now.difference(modified) > unnamedFileGrace;
+  }
+}

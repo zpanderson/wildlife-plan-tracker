@@ -1,9 +1,11 @@
 import '../catalog/property_location.dart';
+import '../domain/document_kind.dart';
 import '../domain/entry_rules.dart';
 import '../domain/frequency.dart';
 import '../domain/plan_document.dart';
 import '../domain/plan_rules.dart';
 import '../domain/practice_progress.dart';
+import '../domain/stored_files.dart';
 import '../domain/timing_window.dart';
 import 'database.dart';
 
@@ -87,4 +89,24 @@ extension DocumentFileType on Document {
   PlanFileKind get fileKind => storedFileKind(fileName, mimeType);
 
   PlanFileSummary get summary => (fileName: fileName, kind: fileKind);
+
+  /// Where this document's copy is, built from its checked ids (S03-23,
+  /// D12): a plan file for a `planSource` row, else a document, with the
+  /// extension it was saved with ([storedDocumentExtension]). Its stored
+  /// `local_path` is never read. Null when the row's ids aren't UUIDs or
+  /// its extension isn't known, so it names no file the store can reach.
+  FileKey? get fileKey {
+    final extension = storedDocumentExtension(fileName, mimeType);
+    if (extension == null || !isUuid(id) || !isUuid(propertyId)) return null;
+    final kind = this.kind == DocumentKind.planSource
+        ? FileKind.planFile
+        : FileKind.document;
+    if (!kind.extensions.contains(extension)) return null;
+    return FileKey(
+      kind: kind,
+      propertyId: propertyId,
+      rowId: id,
+      extension: extension,
+    );
+  }
 }

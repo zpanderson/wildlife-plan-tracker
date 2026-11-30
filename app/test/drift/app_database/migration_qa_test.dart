@@ -17,6 +17,7 @@ import 'package:wildlife_plan_tracker/core/data/repositories/log_entry_repositor
 import 'package:wildlife_plan_tracker/core/data/repositories/plan_document_repository.dart';
 import 'package:wildlife_plan_tracker/core/domain/activity.dart';
 
+import '../../core/data/data_test_helpers.dart' show ReleaseIfUnlinked;
 import 'generated/schema_v1.dart' as v1;
 
 final _uuidV4 = RegExp(

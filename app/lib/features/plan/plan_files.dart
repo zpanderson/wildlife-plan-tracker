@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/data/database.dart';
 import '../../core/data/document_opener.dart';
+import '../../core/data/document_files.dart';
 import '../../core/data/mappers.dart';
 import '../../core/data/providers.dart';
 import '../../core/domain/plan_document.dart';
@@ -46,12 +47,12 @@ Future<void> openPlanDocument(
   Document document,
 ) async {
   final messenger = ScaffoldMessenger.of(context);
-  final path = await ref
-      .read(documentStoreProvider)
-      .absolutePath(document.localPath);
-  final result = await ref
-      .read(documentOpenerProvider)
-      .open(path, mimeType: document.mimeType);
+  final file = await documentFile(ref.read(fileStoreProvider), document);
+  final result = file == null
+      ? DocumentOpenResult.fileNotFound
+      : await ref
+            .read(documentOpenerProvider)
+            .open(file.path, mimeType: document.mimeType);
   final message = switch (result) {
     DocumentOpenResult.opened => null,
     DocumentOpenResult.noAppToOpen => noAppToOpenMessage(

@@ -5,7 +5,8 @@ import '../domain/document_kind.dart';
 import '../domain/plan_document.dart';
 import '../domain/plan_rules.dart';
 import 'database.dart';
-import 'document_store.dart';
+import 'file_store.dart';
+import 'mappers.dart';
 import 'plan_file_picker.dart';
 import 'repositories/document_repository.dart';
 import 'repositories/plan_document_repository.dart';
@@ -82,7 +83,7 @@ final class _TooLarge implements Exception {
 }
 
 /// A picked file copied into app storage, not yet saved as a row.
-typedef _Copy = ({_Pick pick, StoredFile stored});
+typedef _Copy = ({_Pick pick, FileKey key, int sizeBytes});
 
 /// What the wizard's property step saves (S01-8 step 2).
 final class PropertyStepValues {
@@ -145,7 +146,7 @@ class PlanImportService {
   final PropertyRepository properties;
   final DocumentRepository documents;
   final PlanDocumentRepository planDocuments;
-  final DocumentStore store;
+  final FileStore store;
 
   /// Whether the property exists and has no saved plan yet, so the guided
   /// import can open for it (S01-9 AC17). Replacing a plan is Sprint 2.
@@ -229,7 +230,7 @@ class PlanImportService {
     ]);
     final copies = await _copy(draft.propertyId, [pick]);
     final Document replacement;
-    final String? released;
+    final Document? released;
     try {
       (replacement, released) = await db.transaction(() async {
         final current = await _draft(draftId);
@@ -246,13 +247,13 @@ class PlanImportService {
         await planDocuments.unlink(draftId, documentId);
         await planDocuments.link(draftId, [document.id]);
         await planDocuments.move(draftId, document.id, index + 1);
-        return (document, await planDocuments.releaseIfUnlinked(documentId));
+        return (document, await planDocuments.release(documentId));
       });
     } catch (_) {
       await _deleteCopies(copies);
       rethrow;
     }
-    if (released != null) await _deleteCopy(released);
+    if (released != null) await _deleteDocumentCopy(released);
     return replacement;
   }
 
@@ -266,9 +267,9 @@ class PlanImportService {
       final links = await planDocuments.linksFor(draftId);
       if (!links.any((l) => l.documentId == documentId)) return null;
       await planDocuments.unlink(draftId, documentId);
-      return planDocuments.releaseIfUnlinked(documentId);
+      return planDocuments.release(documentId);
     });
-    if (released != null) await _deleteCopy(released);
+    if (released != null) await _deleteDocumentCopy(released);
   }
 
   /// Removes every file from the draft's list (S02-11 AC4), each as
@@ -278,7 +279,7 @@ class PlanImportService {
       await _draft(draftId);
       return _releaseAll(draftId);
     });
-    await _deletePaths(released);
+    await _deleteDocumentCopies(released);
   }
 
   /// Moves the draft's file [documentId] to [position] (1 to n) in its list,
@@ -407,7 +408,7 @@ class PlanImportService {
       await plans.discardDraft(draftId);
       return _releaseAll(draftId);
     });
-    await _deletePaths(released);
+    await _deleteDocumentCopies(released);
   }
 
   /// The property's "Edit plan" draft (S02-13), started from its active
@@ -434,7 +435,7 @@ class PlanImportService {
       effectiveFrom: effectiveFrom,
       changeNote: changeNote,
     );
-    await _deletePaths(result.releasedPaths);
+    await _deleteDocumentCopies(result.releasedFiles);
     return result;
   }
 
@@ -443,19 +444,19 @@ class PlanImportService {
   /// files attached during the edit that no other version links. The saved
   /// plan and its files don't change.
   Future<void> discardEdit(String draftId) async {
-    await _deletePaths(await plans.discardEdit(draftId));
+    await _deleteDocumentCopies(await plans.discardEdit(draftId));
   }
 
   /// Unlinks every file of [versionId] and soft-deletes each one no other
-  /// version links. Returns the local paths of their copies, to delete
-  /// after the commit.
-  Future<List<String>> _releaseAll(String versionId) async {
-    final paths = <String>[];
+  /// version links. Returns those files, whose copies are deleted after the
+  /// commit.
+  Future<List<Document>> _releaseAll(String versionId) async {
+    final released = <Document>[];
     for (final id in await planDocuments.unlinkAll(versionId)) {
-      final path = await planDocuments.releaseIfUnlinked(id);
-      if (path != null) paths.add(path);
+      final document = await planDocuments.release(id);
+      if (document != null) released.add(document);
     }
-    return paths;
+    return released;
   }
 
   /// The checked [files], or [UnsupportedPlanDocument] for the first one
@@ -483,8 +484,7 @@ class PlanImportService {
   }
 
   static List<PickedSize> _copiedSizes(List<_Copy> copies) => [
-    for (final copy in copies)
-      (name: copy.pick.name, bytes: copy.stored.sizeBytes),
+    for (final copy in copies) (name: copy.pick.name, bytes: copy.sizeBytes),
   ];
 
   /// Copies [picks] into app storage, in order. If one fails, the copies
@@ -494,13 +494,14 @@ class PlanImportService {
     final copies = <_Copy>[];
     try {
       for (final pick in picks) {
-        final stored = await store.save(
-          file: pick.limited,
+        final key = FileKey(
+          kind: FileKind.planFile,
           propertyId: propertyId,
-          documentId: pick.documentId,
+          rowId: pick.documentId,
           extension: pick.extension,
         );
-        copies.add((pick: pick, stored: stored));
+        final size = await store.save(key, pick.limited);
+        copies.add((pick: pick, key: key, sizeBytes: size));
       }
     } on _TooLarge catch (e) {
       await _deleteCopies(copies);
@@ -517,18 +518,31 @@ class PlanImportService {
     propertyId: propertyId,
     kind: DocumentKind.planSource,
     fileName: copy.pick.name,
-    localPath: copy.stored.localPath,
+    // Still written, never read (S03-23 AC2): the path the store builds.
+    localPath: copy.key.relativePath,
     mimeType: copy.pick.type!.mimeType,
-    sizeBytes: copy.stored.sizeBytes,
+    sizeBytes: copy.sizeBytes,
   );
 
-  Future<void> _deleteCopies(List<_Copy> copies) =>
-      _deletePaths([for (final copy in copies) copy.stored.localPath]);
-
-  Future<void> _deletePaths(List<String> localPaths) async {
-    for (final path in localPaths) {
-      await _deleteCopy(path);
+  Future<void> _deleteCopies(List<_Copy> copies) async {
+    for (final copy in copies) {
+      await _deleteCopy(copy.key);
     }
+  }
+
+  /// Deletes the copies of released [documents], at the paths the store
+  /// builds from their ids: a stored path is never used (S03-23 AC4).
+  Future<void> _deleteDocumentCopies(List<Document> documents) async {
+    for (final document in documents) {
+      await _deleteDocumentCopy(document);
+    }
+  }
+
+  /// A document whose ids or extension can't name a file has no copy the
+  /// store can reach; the start-up sweep takes care of strays.
+  Future<void> _deleteDocumentCopy(Document document) async {
+    final key = document.fileKey;
+    if (key != null) await _deleteCopy(key);
   }
 
   Future<PlanVersion> _draft(String draftId) async {
@@ -541,9 +555,9 @@ class PlanImportService {
 
   /// Deletes a file copy. A copy that can't be deleted only wastes space,
   /// so it never undoes a saved change.
-  Future<void> _deleteCopy(String localPath) async {
+  Future<void> _deleteCopy(FileKey key) async {
     try {
-      await store.delete(localPath);
+      await store.delete(key);
     } on Object {
       // Left behind; the row that pointed to it is already gone or deleted.
     }

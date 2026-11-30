@@ -400,7 +400,7 @@ attach there.
 
 ### S03-22 Device identity, and Android backup limited to the database
 
-Status: Todo
+Status: Ready for QA
 Traces: F2, D4 (actor id and device id kept apart), O4 (Android backup keeps only the database file); prepares SYN-3 (one stream per device) and SYN-10 (restore); NFR-4
 
 Plumbing story. `created_by` and `updated_by` hold the actor id, today's
@@ -450,9 +450,86 @@ same change stream.
 - Android's backup is the owner's choice for now (O4). Revisit it once the
   app's own backup (S03-26) and sync exist.
 
+**Handoff (developer, 2026-11-30)**
+
+- **What changed.** The phone gets a device id (UUID v4), kept apart from the
+  actor id. `DeviceIdentity.ensure()` reads the device id file and
+  `local_settings.deviceId`. It keeps the id when both hold the same UUID.
+  Otherwise (first start, file missing, setting missing or removed, the two
+  differing, or a value that isn't a UUID) it makes a new one with `renew()`
+  and stores it in the setting, then in the file. `currentUserId` is never
+  touched, and the key keeps its name (D4). `renew()` is public for S03-26.
+  `deviceIdProvider` (a `FutureProvider`) works it out once. The new
+  `AppStartUp` widget in `main.dart` reads it right after the first frame,
+  so start-up isn't delayed. Nothing uses the id yet; S03-7 writes it into
+  `changes.device_id`.
+- **Backup rules.** `backup_rules.xml` (`fullBackupContent`, Android 11 and
+  earlier) and `data_extraction_rules.xml` (12 and later, `<cloud-backup>`
+  and `<device-transfer>`) include only `root`
+  `app_flutter/wildlife_plan_tracker.sqlite` and its rollback journal
+  `…sqlite-journal`. Once an include is listed, nothing else is backed up,
+  so the device id file (`app_flutter/device_id`), `documents/`, `photos/`
+  and `wildlife_plan_tracker.v2.bak` are left out. No `<exclude>` is
+  listed, because Android lint (`FullBackupContent`) fails a release build
+  on an exclude outside an include. The manifest sets
+  `android:allowBackup="true"`, both attributes, and `tools:targetApi="31"`.
+  - **Journal.** drift_flutter doesn't turn on WAL and the app sets no
+    `journal_mode`, so SQLite uses its default rollback journal. That file
+    exists only during a write, or after a crash in one. It is included so
+    a copy taken then restores consistent. There are no `-wal` or `-shm`
+    files.
+- **Files.** New: `lib/core/data/device_id_store.dart` (`DeviceIdStore`,
+  `FileDeviceIdStore`), `lib/core/data/device_identity.dart`,
+  `lib/start_up.dart`, `android/app/src/main/res/xml/backup_rules.xml` and
+  `data_extraction_rules.xml`. Changed: `lib/main.dart`,
+  `lib/core/data/providers.dart` (`deviceIdStoreProvider`,
+  `deviceIdProvider`), `android/app/src/main/AndroidManifest.xml`,
+  `test/support/test_app.dart` (`FakeDeviceIdStore`, overridden in
+  `TestApp`). Repository touched: `local_settings_repository.dart`, which
+  only gets the constant `SettingKeys.deviceId` (no write code changed).
+  The adapters are under `core/data/`, next to today's. S03-24 should move
+  `device_id_store.dart` to `core/platform/` along with the others.
+- **Tests** (20): `test/core/data/device_identity_test.dart` (AC1, AC2,
+  including the provider and the real file), `test/android_backup_rules_test.dart`
+  (AC3: reads both XML files and the manifest; the only includes are the
+  database and its journal, in every section; none covers the device id
+  file, `documents/`, `photos/` or the `.v2.bak`; any exclude must lie
+  inside an include), and `test/start_up_test.dart` (the start-up tasks
+  run after the first frame; a device id failure doesn't stop the sweep).
+- **Not checkable here.** No Android SDK, so the XML hasn't been through
+  aapt or lint. CI's APK build is the first check, and lint's
+  `FullBackupContent` check runs in the release build.
+- **Device checklist (AC4, and the checks only a phone can make).** Use a
+  debug build for `run-as`:
+  1. Install, add a property with a plan, attach a PDF and log two entries.
+     Run `adb shell run-as com.wildlifeplantracker.app ls -la app_flutter`
+     and check that the database is `app_flutter/wildlife_plan_tracker.sqlite`
+     (the rules' path), with `device_id` and `documents/` beside it and no
+     `-wal` or `-shm` file. Note the id from
+     `run-as … cat app_flutter/device_id`.
+  2. Run `adb shell bmgr enable true` and `adb shell bmgr list transports`,
+     then pick a transport (`bmgr transport …`, e.g. the local transport)
+     and run `adb shell bmgr backupnow com.wildlifeplantracker.app`. The
+     backup should succeed and be small (`adb shell dumpsys backup` shows
+     its size). Then attach a file over 25 MB and back up again: it should
+     still succeed, because the file isn't included.
+  3. Restore after a reinstall (`adb uninstall`, then install with the
+     transport kept, or `adb shell bmgr restore <token>
+     com.wildlifeplantracker.app`), or set up a second phone from the
+     Google backup (cloud), or use phone-to-phone transfer on Android 12+.
+  4. After the restore: the property, plan and entries are there, and
+     entries still read "You" (`currentUserId` unchanged).
+     `app_flutter/device_id` holds a new id, different from step 1's, and
+     `documents/` is empty or missing. Opening the plan file shows "This file
+     is no longer on this phone." (`DocumentOpenResult.fileNotFound`).
+  5. Restart the app: the device id stays the same as step 4's.
+- **Assumed.** The device id file sits in the app documents folder
+  (`app_flutter/`), next to the database. Any folder works, since only the
+  database is included.
+
 ### S03-23 One file store with checked paths
 
-Status: Todo
+Status: Ready for QA
 Traces: F7, F3, D12 (a file's path is built from checked ids, never read from a row); PLN-3, NFR-4; prepares SYN-7 and SYN-10
 
 Plumbing story, before S03-7 and S03-15. Today `LocalDocumentStore` joins the
@@ -498,6 +575,124 @@ another phone, that value is untrusted input.
 - Later readers of file contents (reports, text extraction, KML and zip
   import, S03-26's restore) treat every file as untrusted: a size limit, and a
   failure caught per file (F7).
+
+**Handoff (developer, 2026-11-30)**
+
+- **What changed.**
+  - `FileStore` and `LocalFileStore` replace `DocumentStore` and
+    `LocalDocumentStore`, which are deleted. `save`, `open`, `exists` and
+    `delete` each take a `FileKey`: a kind (`planFile`, `document`,
+    `photoOriginal`, `photoDisplay`), a property id, a row id and an
+    extension. The key's constructor throws an `ArgumentError` for ids that
+    aren't UUIDs (any version, either case) and for extensions outside the
+    kind's list. `FileKey.relativePath` builds the path.
+  - Plan files and documents keep `documents/<propertyId>/<rowId>.<ext>`.
+    Photos get `photos/<propertyId>/<rowId>.<ext>` and
+    `photos/<propertyId>/display/<rowId>.jpg`.
+  - Extension lists: plan files and documents take S02-10 AC1's 13. S03-18
+    may give documents their own list. Photo originals take jpg, jpeg, png,
+    heic and heif; display copies take jpg. S03-15 can adjust these.
+  - `sweep(removes)` is the store's fifth method. It takes a predicate, not
+    a path. It lists only regular files under `documents/` and `photos/`:
+    links are neither followed nor deleted. Files are collected first, then
+    deleted one by one, and a failure is caught per file.
+  - The domain rules are in `core/domain/stored_files.dart`: `isUuid`,
+    `FileKind`, `FileKey`, `storedDocumentExtension` and `FileSweepRule`.
+    They are pure Dart.
+- **A row's path (AC2).** `Document.fileKey` (in `mappers.dart`) is a plan
+  file for a `planSource` row, and a document otherwise. Its extension
+  comes from the row the way S01-8 and S02-10 chose it at save: the
+  lowercase extension of the stored file name, or else the first extension
+  of its MIME type. It is null when the ids aren't UUIDs or the type is
+  unknown. `PlanImportService` still writes `local_path`, now as
+  `key.relativePath`, which is the same value as before. Nothing in `lib/`
+  reads it any more, and a test scans `lib/` for `.localPath` and
+  `local_path`.
+  - Releasing returns rows, not paths. `PlanDocumentRepository.release(id)`
+    returns the released `Document` (it was `releaseIfUnlinked`, which
+    returned `local_path`). `PlanEditResult.releasedFiles` holds the rows,
+    and `releasedPaths` is now a getter that builds the paths.
+    `PlanRepository.discardEdit` returns the rows. The service deletes each
+    copy at the path built from `fileKey`.
+  - Opening goes through `documentFile(store, document)`
+    (`core/data/document_files.dart`). A row with no `fileKey` gets the
+    existing "This file is no longer on this phone." and the opener isn't
+    called.
+- **Sweep (AC3).** `FileSweep` (`core/data/file_sweep.dart`) reads every
+  `documents` row, deleted or not, and the ids that live versions link
+  (`DocumentRepository.allIncludingDeleted`,
+  `PlanDocumentRepository.linkedDocumentIds`, both new read methods). From
+  them it builds `FileSweepRule`:
+  - a `planSource` row that is deleted and linked by no live version is
+    released: its file is deleted whatever its age;
+  - every other row's path is named and kept, whatever its age (Q63);
+  - a file no row names is deleted when it is more than one day older than
+    the clock (exactly one day is kept).
+
+  So a file that a deleted receipt, letter or other document names is kept,
+  ready for the 30-day rule that S03-15 and S03-18 add. The sweep runs from
+  `AppStartUp` after the first frame (shared with S03-22, NFR-3), and its
+  failures are caught.
+- **AC4.** Since no path is read from a row, a `local_path` of
+  `../shared_prefs/x.xml`, `wildlife_plan_tracker.sqlite` or an absolute
+  path is ignored. Opening, deleting and releasing reach only
+  `documents/<propertyId>/<rowId>.pdf`. A row whose own ids are path tricks
+  names no file.
+- **Files.**
+  - New in `lib/`: `core/domain/stored_files.dart`,
+    `core/data/file_store.dart`, `core/data/document_files.dart` and
+    `core/data/file_sweep.dart`.
+  - Changed in `lib/`: `core/data/plan_import_service.dart`,
+    `core/data/providers.dart` (`fileStoreProvider` replaces
+    `documentStoreProvider`; `fileSweepProvider`),
+    `core/data/mappers.dart` and `features/plan/plan_files.dart`.
+  - Deleted: `core/data/document_store.dart`.
+  - **Repositories touched** (kept small, for S03-21):
+    - `plan_document_repository.dart`: `releaseIfUnlinked` renamed to
+      `release`, returning the row. Its soft-delete write is unchanged.
+      Added `linkedDocumentIds()`, a read.
+    - `plan_repository.dart`: `PlanEditResult.releasedFiles`, and
+      `discardEdit`'s return type. The release loops call `release`.
+    - `document_repository.dart`: added `allIncludingDeleted()`, a read.
+  - S03-24 should move `file_store.dart` and `document_files.dart` to
+    `core/platform/` with the other adapters.
+- **Tests** (63 new): `test/core/data/file_store_test.dart`, which replaces
+  `document_store_test.dart` (S01-8 AC7 and AC10 now on `FileKey`, with
+  UUIDs), `test/core/domain/stored_files_test.dart`,
+  `test/core/data/file_sweep_test.dart` (real files, set modification
+  times, links), `test/core/data/stored_paths_test.dart` (AC2's fixture of
+  18 rows as v0.1.0 and v0.2.0 wrote them, the scan of `lib/`, and AC4 on
+  real files) and `test/features/import/stored_paths_widget_test.dart`
+  (AC2 and AC4 in the wizard).
+- **Existing tests.** No assertion of S02-10's or S02-11's tests changed,
+  except one QA fixture (below). Only the test harness moved to the new
+  API:
+  - `FakeDocumentStore` became `FakeFileStore`, with the same `files`,
+    `deleted` and `root`, plus `modified` for the sweep. `TestApp` overrides
+    `fileStoreProvider`.
+  - Three subclass fakes now override `save(FileKey, PickedFile)`.
+  - `plan_import_service_qa_test`'s `copyOf` opens `fileKey`.
+  - S02-5 AC11's tests call `releaseIfUnlinked` through a test extension in
+    `data_test_helpers.dart`. It returns `release(id)?.localPath`, so their
+    assertions are unchanged; `migration_qa_test.dart` imports it.
+- **For QA and the analyst.**
+  1. `plan_files_qa_test.dart`, "QA S02-10 AC7 S02-11 AC8 …", used two made-up
+     "Sprint 1" rows whose `local_path` the app never wrote (`legacy.pdf`
+     for a row whose copy S01-8 would have named `<id>.pdf`, and `notes.bin`
+     for a type v0.1.0 refused). The `Plan` row now has the path S01-8
+     would have written, and its assertion is unchanged. The `Notes` row
+     (`application/octet-stream`) can't be opened without reading its stored
+     path, so it now shows "This file is no longer on this phone." where it
+     used to say "No app on this phone can open this file". The test's name
+     says so. The app never stores such a row, so users see no change. With
+     this, `noAppToOpenMessage(null)` ("this file") can't be reached from
+     opening a file any more.
+  2. S02-5 AC11 says `releaseIfUnlinked` "returns its local path, so the
+     caller can delete". That conflicts with this story's "never read" and
+     D12, so the app's method now returns the row. The analyst may want to
+     reword S02-5 AC11 to say so.
+  3. The sweep runs only at start-up. If the app isn't restarted, a file
+     whose after-commit delete failed stays until the next start.
 
 ### S03-24 Shared state and adapters move to `core/`, and one "today"
 

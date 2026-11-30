@@ -1,0 +1,54 @@
+import 'dart:async';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+
+import 'core/data/providers.dart';
+
+/// Runs the start-up work that no screen waits for, once, right after the
+/// first frame, so it never delays start-up (NFR-3):
+/// 1. this phone's device id is read, or made when the database came from
+///    another phone or an older backup (S03-22);
+/// 2. the stored files are swept (S03-23 AC3).
+///
+/// A failure in either is caught: it is tried again on the next start.
+/// `main.dart` wraps the app in it; widget tests pump the app without it.
+class AppStartUp extends StatefulWidget {
+  const AppStartUp({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  State<AppStartUp> createState() => _AppStartUpState();
+}
+
+class _AppStartUpState extends State<AppStartUp> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      unawaited(
+        runStartUpTasks(ProviderScope.containerOf(context, listen: false)),
+      );
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
+}
+
+/// The work [AppStartUp] runs, in order; each step's failure is caught so
+/// the next still runs.
+Future<void> runStartUpTasks(ProviderContainer container) async {
+  try {
+    await container.read(deviceIdProvider.future);
+  } on Object {
+    // Made on the next start; nothing uses it before S03-7.
+  }
+  try {
+    await container.read(fileSweepProvider).run();
+  } on Object {
+    // Swept on the next start.
+  }
+}

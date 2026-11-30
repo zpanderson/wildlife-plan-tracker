@@ -11,6 +11,16 @@ import 'package:wildlife_plan_tracker/core/data/repositories/property_repository
 import 'package:wildlife_plan_tracker/core/domain/activity.dart';
 import 'package:wildlife_plan_tracker/core/domain/practice_unit.dart';
 
+/// S02-5 AC11's `releaseIfUnlinked`, which returned the released
+/// document's stored local path. Since S03-23 the app calls
+/// [PlanDocumentRepository.release], which returns the row, and never reads
+/// `local_path` (AC2, D12); S02-5's tests read it here, so their assertions
+/// stay as they were.
+extension ReleaseIfUnlinked on PlanDocumentRepository {
+  Future<String?> releaseIfUnlinked(String documentId) async =>
+      (await release(documentId))?.localPath;
+}
+
 /// A UUID v4 string, lowercase as the `uuid` package writes it.
 final uuidV4 = RegExp(
   r'^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$',

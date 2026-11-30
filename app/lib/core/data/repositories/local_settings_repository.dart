@@ -10,6 +10,10 @@ abstract final class SettingKeys {
 
   /// The property Home opened last (S01-7).
   static const lastPropertyId = 'lastPropertyId';
+
+  /// This phone's device id, a copy of the one in the device id file
+  /// (S03-22, D4). It isn't the actor id: see `DeviceIdentity`.
+  static const deviceId = 'deviceId';
 }
 
 /// Device-local settings, never synced.

@@ -818,7 +818,7 @@ void main() {
               databaseProvider.overrideWithValue(app.db),
               clockProvider.overrideWithValue(app.clock),
               planFilePickerProvider.overrideWithValue(app.picker),
-              documentStoreProvider.overrideWithValue(app.store),
+              fileStoreProvider.overrideWithValue(app.store),
               documentOpenerProvider.overrideWithValue(app.opener),
             ],
             child: const WildlifePlanTrackerApp(),

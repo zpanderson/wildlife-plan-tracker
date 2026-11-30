@@ -1,7 +1,7 @@
 // Shared setup for widget tests that pump the app or its screens: an
 // in-memory database, a fixed clock, the catalog read from disk, and fakes
-// for the file picker, document store, document opener, network check and
-// URL launcher.
+// for the file picker, file store, device id store, document opener,
+// network check and URL launcher.
 import 'dart:async';
 import 'dart:io';
 
@@ -23,7 +23,8 @@ import 'package:wildlife_plan_tracker/core/catalog/references.dart';
 import 'package:wildlife_plan_tracker/core/catalog/references_provider.dart';
 import 'package:wildlife_plan_tracker/core/data/database.dart';
 import 'package:wildlife_plan_tracker/core/data/document_opener.dart';
-import 'package:wildlife_plan_tracker/core/data/document_store.dart';
+import 'package:wildlife_plan_tracker/core/data/device_id_store.dart';
+import 'package:wildlife_plan_tracker/core/data/file_store.dart';
 import 'package:wildlife_plan_tracker/core/data/link_opener.dart';
 import 'package:wildlife_plan_tracker/core/data/network_check.dart';
 import 'package:wildlife_plan_tracker/core/data/plan_file_picker.dart';
@@ -103,39 +104,84 @@ PickedFile pickedFile(String name, {int size = 2400000}) => PickedFile(
   openRead: () => Stream.value(List.filled(4, 0)),
 );
 
-/// A [DocumentStore] that remembers which copies exist, without files. A
-/// copy's size is the one the picker gave; when it gave none, the file is
-/// read to count its bytes.
-class FakeDocumentStore implements DocumentStore {
-  /// Copies that exist, by local path, with their size.
+/// A [FileStore] that remembers which copies exist, by path, without files.
+/// A copy's size is the one the picker gave; when it gave none, the file is
+/// read to count its bytes. [sweep] sees each copy as modified at
+/// [modified] (default: when it was saved, by [clock]).
+class FakeFileStore implements FileStore {
+  FakeFileStore({DateTime Function()? clock})
+    : clock = clock ?? (() => DateTime.utc(2026, 11, 28, 15));
+
+  /// Copies that exist, by path under the app's folder, with their size.
   final files = <String, int>{};
   final deleted = <String>[];
+
+  /// When each copy was last modified, by path.
+  final modified = <String, DateTime>{};
+  final DateTime Function() clock;
 
   static const root = '/app-docs';
 
   @override
-  Future<StoredFile> save({
-    required PickedFile file,
-    required String propertyId,
-    required String documentId,
-    required String extension,
-  }) async {
-    final localPath = 'documents/$propertyId/$documentId.$extension';
+  Future<int> save(FileKey key, PickedFile file) async {
     final size =
         file.sizeBytes ??
         await file.openRead().fold<int>(0, (n, chunk) => n + chunk.length);
-    files[localPath] = size;
-    return StoredFile(localPath: localPath, sizeBytes: size);
+    files[key.relativePath] = size;
+    modified[key.relativePath] = clock();
+    return size;
   }
 
   @override
-  Future<void> delete(String localPath) async {
-    files.remove(localPath);
-    deleted.add(localPath);
+  Future<File> open(FileKey key) async => File('$root/${key.relativePath}');
+
+  @override
+  Future<bool> exists(FileKey key) async => files.containsKey(key.relativePath);
+
+  @override
+  Future<void> delete(FileKey key) async {
+    files.remove(key.relativePath);
+    deleted.add(key.relativePath);
   }
 
   @override
-  Future<String> absolutePath(String localPath) async => '$root/$localPath';
+  Future<List<String>> sweep(
+    bool Function(StoredFileEntry file) removes,
+  ) async {
+    final swept = [
+      for (final path in files.keys)
+        if (removes((relativePath: path, modified: modified[path] ?? clock())))
+          path,
+    ];
+    for (final path in swept) {
+      files.remove(path);
+      deleted.add(path);
+    }
+    return swept;
+  }
+}
+
+/// A [DeviceIdStore] in memory: [id] is the file's content, null when
+/// there is no file. Reads and writes fail with [error] when it is set.
+class FakeDeviceIdStore implements DeviceIdStore {
+  FakeDeviceIdStore([this.id]);
+
+  String? id;
+  var writes = 0;
+  Object? error;
+
+  @override
+  Future<String?> read() async {
+    if (error case final e?) throw e;
+    return id;
+  }
+
+  @override
+  Future<void> write(String deviceId) async {
+    if (error case final e?) throw e;
+    writes++;
+    id = deviceId;
+  }
 }
 
 /// A [DocumentOpener] that records calls and returns [result].
@@ -225,7 +271,8 @@ class TestApp {
   DateTime now;
   final AppDatabase db;
   final picker = FakePlanFilePicker();
-  final store = FakeDocumentStore();
+  late final store = FakeFileStore(clock: clock);
+  final deviceIds = FakeDeviceIdStore();
   final opener = FakeDocumentOpener();
 
   DateTime clock() => now;
@@ -274,7 +321,8 @@ class TestApp {
     databaseProvider.overrideWithValue(db),
     clockProvider.overrideWithValue(clock),
     planFilePickerProvider.overrideWithValue(picker),
-    documentStoreProvider.overrideWithValue(store),
+    fileStoreProvider.overrideWithValue(store),
+    deviceIdStoreProvider.overrideWithValue(deviceIds),
     documentOpenerProvider.overrideWithValue(opener),
     catalogProvider.overrideWith((ref) => (catalog ?? diskCatalog)()),
     countyDirectoryProvider.overrideWith(

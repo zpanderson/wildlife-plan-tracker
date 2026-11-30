@@ -11,10 +11,17 @@
          this permission from the debug manifest; release builds need it
          here. -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Android's backup keeps only the database (O4, S03-22): the rules
+         are in res/xml. fullBackupContent applies on Android 11 and
+         earlier, dataExtractionRules on 12 and later. -->
     <application
         android:label="${appLabel}"
         android:name="${applicationName}"
-        android:icon="@mipmap/ic_launcher">
+        android:icon="@mipmap/ic_launcher"
+        android:allowBackup="true"
+        android:fullBackupContent="@xml/backup_rules"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        tools:targetApi="31">
         <activity
             android:name=".MainActivity"
             android:exported="true"

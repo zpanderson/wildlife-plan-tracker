@@ -50,7 +50,7 @@ final class PlanEditResult {
   const PlanEditResult({
     required this.version,
     required this.inPlace,
-    this.releasedPaths = const [],
+    this.releasedFiles = const [],
   });
 
   /// The saved version: the edited one when [inPlace], else the new one.
@@ -60,10 +60,17 @@ final class PlanEditResult {
   /// version) rather than as a new version.
   final bool inPlace;
 
-  /// The local paths of the copies of files that no version or draft links
-  /// any more, which were soft-deleted. The caller deletes the copies after
-  /// the commit (`PlanImportService.saveEdit` does).
-  final List<String> releasedPaths;
+  /// The files that no version or draft links any more, which were
+  /// soft-deleted, as they were before. The caller deletes their copies
+  /// after the commit (`PlanImportService.saveEdit` does).
+  final List<Document> releasedFiles;
+
+  /// Where [releasedFiles]' copies are, as the file store builds the paths
+  /// from their ids (S03-23); a file it can't name is left out.
+  List<String> get releasedPaths => [
+    for (final document in releasedFiles)
+      if (document.fileKey case final key?) key.relativePath,
+  ];
 
   @override
   String toString() =>
@@ -381,8 +388,8 @@ class PlanRepository extends StampedRepository {
   ///   soft-deleted. Sort orders follow the draft;
   /// - the version links the draft's files, in the draft's order;
   /// - the draft, its practices and its links are soft-deleted, and so is
-  ///   each file no version or draft links any more. Its copy's path is in
-  ///   [PlanEditResult.releasedPaths], to delete after the commit;
+  ///   each file no version or draft links any more. It is in
+  ///   [PlanEditResult.releasedFiles], to delete its copy after the commit;
   /// - [effectiveFrom] and [changeNote] are ignored.
   ///
   /// With work logged, it is saved as a **new version** (AC7): the old
@@ -436,7 +443,7 @@ class PlanRepository extends StampedRepository {
       return PlanEditResult(
         version: (await getVersion(result.version.id))!,
         inPlace: result.inPlace,
-        releasedPaths: result.releasedPaths,
+        releasedFiles: result.releasedFiles,
       );
     });
   }
@@ -555,15 +562,15 @@ class PlanRepository extends StampedRepository {
     final removed = await _files.replaceLinks(base.id, draftFiles);
     await discardDraft(draft.id);
     await _files.unlinkAll(draft.id);
-    final released = <String>[];
+    final released = <Document>[];
     for (final documentId in removed) {
-      final path = await _files.releaseIfUnlinked(documentId);
-      if (path != null) released.add(path);
+      final document = await _files.release(documentId);
+      if (document != null) released.add(document);
     }
     return PlanEditResult(
       version: saved.single,
       inPlace: true,
-      releasedPaths: released,
+      releasedFiles: released,
     );
   }
 
@@ -598,25 +605,26 @@ class PlanRepository extends StampedRepository {
   /// the draft, its practices and its file links are soft-deleted, and so
   /// is each file attached during the edit that no other version links.
   /// The version it is based on, and its files, don't change. Returns the
-  /// local paths of the released files' copies, to delete after the commit
+  /// released files, whose copies are deleted after the commit
   /// (`PlanImportService.discardEdit` does).
   ///
   /// Throws a [StateError] when [draftId] isn't an "Edit plan" draft.
-  Future<List<String>> discardEdit(String draftId) => db.transaction(() async {
-    final draft = await getVersion(draftId);
-    if (draft == null ||
-        draft.status != PlanVersionStatus.draft ||
-        draft.basedOnVersionId == null) {
-      throw StateError('No plan edit draft $draftId');
-    }
-    await discardDraft(draftId);
-    final released = <String>[];
-    for (final documentId in await _files.unlinkAll(draftId)) {
-      final path = await _files.releaseIfUnlinked(documentId);
-      if (path != null) released.add(path);
-    }
-    return released;
-  });
+  Future<List<Document>> discardEdit(String draftId) =>
+      db.transaction(() async {
+        final draft = await getVersion(draftId);
+        if (draft == null ||
+            draft.status != PlanVersionStatus.draft ||
+            draft.basedOnVersionId == null) {
+          throw StateError('No plan edit draft $draftId');
+        }
+        await discardDraft(draftId);
+        final released = <Document>[];
+        for (final documentId in await _files.unlinkAll(draftId)) {
+          final document = await _files.release(documentId);
+          if (document != null) released.add(document);
+        }
+        return released;
+      });
 
   /// The version [id], or null when there is none or it is deleted.
   Future<PlanVersion?> getVersion(String id) => _version(id).getSingleOrNull();

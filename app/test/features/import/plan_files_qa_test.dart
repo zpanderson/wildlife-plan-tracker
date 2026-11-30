@@ -374,7 +374,7 @@ void main() {
   );
 
   testWidgets(
-    'QA S02-10 AC7 S02-11 AC8: with no app, the message names each type, each file opens alone with its MIME type, a Sprint 1 file without an extension uses its MIME type, and an unknown one says "this file"',
+    'QA S02-10 AC7 S02-11 AC8: with no app, the message names each type, each file opens alone with its MIME type, a Sprint 1 file without an extension uses its MIME type, and an unknown one reads as missing (S03-23)',
     (tester) async {
       _screen(tester, height: 2400);
       final (app, property, draft) = await _appWithDraft();
@@ -404,12 +404,16 @@ void main() {
       await app.importService.attachFiles(draft.id, [
         for (final (name, _, _) in types) pickedFile(name),
       ]);
-      // Rows written before S02-10, with no extension in the name.
+      // Rows written before S02-10, with no extension in the name. S03-23:
+      // the copy is where S01-8 put it, `<documentId>.pdf`, and the path is
+      // built from the row's ids and MIME type, never read from it.
+      const legacyId = '5d6e7f80-91a2-4b3c-8d4e-5f60718293a4';
       final legacy = await app.documents.add(
+        id: legacyId,
         propertyId: property.id,
         kind: DocumentKind.planSource,
         fileName: 'Plan',
-        localPath: 'documents/${property.id}/legacy.pdf',
+        localPath: 'documents/${property.id}/$legacyId.pdf',
         mimeType: 'application/pdf',
         sizeBytes: 2400000,
       );
@@ -429,7 +433,6 @@ void main() {
       final all = <(String, String, String?)>[
         for (final (name, mime, type) in types) (name, mime, type),
         ('Plan', 'application/pdf', 'PDF'),
-        ('Notes', 'application/octet-stream', null),
       ];
       for (final (i, (name, mime, type)) in all.indexed) {
         await tapVisible(tester, find.text(name));
@@ -452,6 +455,18 @@ void main() {
         _dismissSnackBar(tester);
         await tester.pumpAndSettle();
       }
+      // S03-23: a row whose type isn't known names no file the store can
+      // reach (the app never stored one), so nothing is opened and it reads
+      // as missing. Before S03-23 its stored path was opened and the
+      // message said "this file".
+      await tapVisible(tester, find.text('Notes'));
+      expect(app.opener.calls, hasLength(all.length));
+      expect(
+        find.text('This file is no longer on this phone.'),
+        findsOneWidget,
+      );
+      _dismissSnackBar(tester);
+      await tester.pumpAndSettle();
       // The Sprint 1 rows show by their MIME type's kind.
       expect(find.text('Document · 2.4 MB'), findsWidgets);
       expect(

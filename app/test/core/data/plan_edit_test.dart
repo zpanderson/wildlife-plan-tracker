@@ -19,7 +19,7 @@ import 'package:wildlife_plan_tracker/core/domain/practice_progress.dart';
 import 'package:wildlife_plan_tracker/core/domain/practice_unit.dart';
 import 'package:wildlife_plan_tracker/core/domain/timing_window.dart';
 
-import '../../support/test_app.dart' show FakeDocumentStore, pickedFile;
+import '../../support/test_app.dart' show FakeFileStore, pickedFile;
 import 'data_test_helpers.dart';
 
 PracticeFields brush({double target = 60, String? description}) =>
@@ -70,7 +70,7 @@ const _tables = [
 
 void main() {
   late TestData data;
-  late FakeDocumentStore store;
+  late FakeFileStore store;
   late PlanImportService service;
   late Property property;
 
@@ -80,7 +80,7 @@ void main() {
   setUp(() async {
     data = TestData();
     data.stamps.now = saveDay;
-    store = FakeDocumentStore();
+    store = FakeFileStore();
     service = PlanImportService(
       db: data.db,
       plans: data.plans,

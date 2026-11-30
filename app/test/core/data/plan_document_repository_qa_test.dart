@@ -8,7 +8,7 @@ import 'package:wildlife_plan_tracker/core/data/plan_import_service.dart';
 import 'package:wildlife_plan_tracker/core/domain/document_kind.dart';
 
 import '../../support/test_app.dart'
-    show AttachDocument, FakeDocumentStore, pickedFile;
+    show AttachDocument, FakeFileStore, pickedFile;
 import 'data_test_helpers.dart';
 
 void main() {
@@ -248,11 +248,11 @@ void main() {
   });
 
   group('QA S02-5 AC12: the Sprint 1 import flow on plan_documents', () {
-    late FakeDocumentStore store;
+    late FakeFileStore store;
     late PlanImportService service;
 
     setUp(() {
-      store = FakeDocumentStore();
+      store = FakeFileStore();
       service = PlanImportService(
         db: data.db,
         plans: data.plans,

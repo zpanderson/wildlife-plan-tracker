@@ -1,0 +1,199 @@
+// S03-23 AC3: the start-up sweep of stored files, on real files.
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:path/path.dart' as p;
+import 'package:wildlife_plan_tracker/core/data/database.dart';
+import 'package:wildlife_plan_tracker/core/data/file_store.dart';
+import 'package:wildlife_plan_tracker/core/data/file_sweep.dart';
+import 'package:wildlife_plan_tracker/core/data/mappers.dart';
+import 'package:wildlife_plan_tracker/core/data/repositories/stamped_repository.dart';
+import 'package:wildlife_plan_tracker/core/domain/document_kind.dart';
+
+import 'data_test_helpers.dart';
+
+void main() {
+  late TestData data;
+  late Directory root;
+  late LocalFileStore store;
+  late FileSweep sweep;
+  late Property property;
+  late PlanVersion draft;
+  final now = DateTime.utc(2026, 11, 30, 12);
+  final old = now.subtract(const Duration(days: 2));
+  final recent = now.subtract(const Duration(hours: 2));
+
+  setUp(() async {
+    data = TestData();
+    root = await Directory.systemTemp.createTemp('file_sweep_test');
+    store = LocalFileStore(() async => root);
+    sweep = FileSweep(
+      store: store,
+      documents: data.documents,
+      planDocuments: data.planDocuments,
+      clock: () => now,
+    );
+    property = await data.property();
+    draft = await data.plans.getOrCreateDraft(property.id);
+  });
+  tearDown(() async {
+    await data.close();
+    await root.delete(recursive: true);
+  });
+
+  File onDisk(String relativePath) =>
+      File(p.joinAll([root.path, ...p.posix.split(relativePath)]));
+
+  /// Writes a file at [relativePath], last modified at [modified].
+  File put(String relativePath, DateTime modified) {
+    final file = onDisk(relativePath)
+      ..parent.createSync(recursive: true)
+      ..writeAsStringSync(relativePath);
+    file.setLastModifiedSync(modified);
+    return file;
+  }
+
+  /// A document row of [kind] and its copy, modified at [modified].
+  Future<Document> document(
+    DocumentKind kind, {
+    required DateTime modified,
+    String name = 'Plan.pdf',
+  }) async {
+    final row = await data.documents.add(
+      id: newId(),
+      propertyId: property.id,
+      kind: kind,
+      fileName: name,
+      localPath: 'unused',
+      mimeType: 'application/pdf',
+    );
+    put(row.fileKey!.relativePath, modified);
+    return row;
+  }
+
+  bool exists(Document row) => onDisk(row.fileKey!.relativePath).existsSync();
+
+  test('S03-23 AC3: a file no row names is deleted when older than a day, and kept when newer', () async {
+    final stray = 'documents/${property.id}/${newId()}.pdf';
+    final fresh = 'documents/${property.id}/${newId()}.pdf';
+    final photo = 'photos/${property.id}/display/${newId()}.jpg';
+    final odd = 'documents/${property.id}/notes.txt';
+    final elsewhere = 'documents/${newId()}/${newId()}.jpg';
+    put(stray, old);
+    put(fresh, recent);
+    put(photo, old);
+    put(odd, old);
+    put(elsewhere, old);
+
+    final deleted = await sweep.run();
+
+    expect(deleted, unorderedEquals([stray, photo, odd, elsewhere]));
+    expect(onDisk(stray).existsSync(), isFalse);
+    expect(onDisk(fresh).existsSync(), isTrue);
+  });
+
+  test('S03-23 AC3: a file a row names is kept however old, whether the row is deleted or not (Q63)', () async {
+    final live = await document(DocumentKind.planSource, modified: old);
+    await data.planDocuments.link(draft.id, [live.id]);
+    final unlinked = await document(DocumentKind.planSource, modified: old);
+    final receipt = await document(DocumentKind.receipt, modified: old);
+    final letter = await document(DocumentKind.letter, modified: old);
+    final other = await document(DocumentKind.other, modified: old);
+    for (final row in [receipt, letter, other]) {
+      await data.documents.softDelete(row.id);
+    }
+
+    expect(await sweep.run(), isEmpty);
+    for (final row in [live, unlinked, receipt, letter, other]) {
+      expect(exists(row), isTrue, reason: row.kind.name);
+    }
+  });
+
+  test('S03-23 AC3: a plan file whose row is deleted and linked by no version is deleted, however new', () async {
+    final released = await document(DocumentKind.planSource, modified: now);
+    await data.planDocuments.link(draft.id, [released.id]);
+    await data.planDocuments.unlink(draft.id, released.id);
+    // As S02-5's release does, with the after-commit delete missed.
+    await data.documents.softDelete(released.id);
+
+    expect(await sweep.run(), [released.fileKey!.relativePath]);
+    expect(exists(released), isFalse);
+  });
+
+  test('S03-23 AC3: a deleted plan file still linked by a live version is kept; a link from a deleted draft keeps nothing', () async {
+    final plan = await data.activePlan((await data.property('Second')).id);
+    final kept = await data.documents.add(
+      id: newId(),
+      propertyId: plan.propertyId,
+      kind: DocumentKind.planSource,
+      fileName: 'Kept.pdf',
+      localPath: 'unused',
+    );
+    put(kept.fileKey!.relativePath, old);
+    await data.planDocuments.link(plan.id, [kept.id]);
+    await data.documents.softDelete(kept.id);
+
+    final dropped = await document(DocumentKind.planSource, modified: recent);
+    await data.planDocuments.link(draft.id, [dropped.id]);
+    await data.documents.softDelete(dropped.id);
+    await data.plans.discardDraft(draft.id);
+
+    expect(await sweep.run(), [dropped.fileKey!.relativePath]);
+    expect(exists(kept), isTrue);
+    expect(exists(dropped), isFalse);
+  });
+
+  test('S03-23 AC3: nothing outside documents/ and photos/ is touched, links are never followed, and a row\'s stored path is never used', () async {
+    final outside = await Directory.systemTemp.createTemp('file_sweep_out');
+    addTearDown(() => outside.delete(recursive: true));
+    final target = File(p.join(outside.path, 'target.pdf'))
+      ..writeAsStringSync('keep');
+    target.setLastModifiedSync(old);
+    final link = Link(p.join(root.path, 'documents', property.id, 'link.pdf'))
+      ..createSync(target.path, recursive: true);
+    final kept = [
+      put('wildlife_plan_tracker.sqlite', old),
+      put('wildlife_plan_tracker.sqlite-journal', old),
+      put('wildlife_plan_tracker.v2.bak', old),
+      put('device_id', old),
+      put('shared_prefs/x.xml', old),
+      put('app_flutter_other/y.pdf', old),
+    ];
+    // A deleted plan row naming files outside its own path.
+    for (final path in [
+      '../shared_prefs/x.xml',
+      'wildlife_plan_tracker.sqlite',
+      target.path,
+    ]) {
+      final row = await data.documents.add(
+        id: newId(),
+        propertyId: property.id,
+        kind: DocumentKind.planSource,
+        fileName: 'Plan.pdf',
+        localPath: path,
+      );
+      await data.documents.softDelete(row.id);
+    }
+
+    expect(await sweep.run(), isEmpty);
+    for (final file in kept) {
+      expect(file.existsSync(), isTrue, reason: file.path);
+    }
+    expect(target.existsSync(), isTrue);
+    expect(link.existsSync(), isTrue);
+  });
+
+  test('S03-23 AC3: a row whose ids aren\'t UUIDs names no file and doesn\'t stop the sweep', () async {
+    await data.db.customStatement(
+      'INSERT INTO documents (id, created_at, created_by, updated_at, '
+      'updated_by, property_id, kind, file_name, local_path) VALUES '
+      "('document-1', '2026-01-01T00:00:00.000Z', 'u', "
+      "'2026-01-01T00:00:00.000Z', 'u', ?, 'planSource', 'Plan.pdf', "
+      "'documents/x/document-1.pdf')",
+      [property.id],
+    );
+    final stray = 'documents/${property.id}/${newId()}.pdf';
+    put(stray, old);
+    expect(await sweep.run(), [stray]);
+  });
+}

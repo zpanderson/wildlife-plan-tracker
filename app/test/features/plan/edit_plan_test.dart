@@ -1008,8 +1008,8 @@ void main() {
         expect(
           [for (final c in plan.app.opener.calls) c.path],
           [
-            '${FakeDocumentStore.root}/${saved[0].localPath}',
-            '${FakeDocumentStore.root}/${saved[1].localPath}',
+            '${FakeFileStore.root}/${saved[0].localPath}',
+            '${FakeFileStore.root}/${saved[1].localPath}',
           ],
         );
       },

@@ -5,7 +5,7 @@ import '../database.dart';
 import 'stamped_repository.dart';
 
 /// Rows for files kept with a property. Copying and deleting the files
-/// themselves is the document store's job (S01-8).
+/// themselves is the file store's job (S01-8, S03-23).
 class DocumentRepository extends StampedRepository {
   DocumentRepository(
     super.db, {
@@ -65,6 +65,9 @@ class DocumentRepository extends StampedRepository {
               (d) => OrderingTerm.asc(d.id),
             ]))
           .watch();
+
+  /// Every document row, deleted or not (S03-23's sweep).
+  Future<List<Document>> allIncludingDeleted() => db.select(db.documents).get();
 
   /// Marks the document [id] deleted. The row stays, for sync.
   Future<void> softDelete(String id) async {
