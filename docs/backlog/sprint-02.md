@@ -544,7 +544,7 @@ the story.
 
 ### S02-2 Ecoregions and their minimum acreage ranges
 
-Status: Done
+Status: Ready for QA (re-check: TPWD names, Q84; build script, observation 33)
 Traces: CAD-3 (ecoregion chosen from TPWD's ecoregions; the county's suggestions wait, owner 2026-11-29, Q81), PLN-1 (ecoregion), the requirements' "Sources for the directory" (TPWD for ecoregions and minimum acreage), NFR-2; the Comptroller's *Guidelines for Qualification of Agricultural Land in Wildlife Management Use* (96-354, Exhibit 3: the ranges); the owner's decisions of 2026-11-29 (Q37, Q79, Q81 to Q84)
 
 Data story, like S02-1. The developer builds
@@ -1008,11 +1008,69 @@ since counties have no minimum.
 - QA tests: `app/test/core/catalog/ecoregion_data_qa_test.dart`. Details
   are in `docs/qa/sprint-02-report.md`.
 
+**Follow-up: TPWD names re-checked (Q84) and the build script hardened
+(observation 33) (developer, 2026-11-30)**
+
+- **Names.** Each name was checked against TPWD's planning guidelines (the
+  cover page of each complete PDF, retrieved 2026-11-30 with
+  `tool/catalog/fetch_tpwd.dart`).
+  - Nine are confirmed as written, keys unchanged (Q79).
+  - **"Trans Pecos" becomes "Trans-Pecos"**, TPWD's spelling. Exhibit 3's
+    region keeps the Comptroller's "Trans Pecos".
+  - "Blackland Prairie" stays: TPWD's cover writes it so, and its text uses
+    it 26 times to "Blackland Prairies" 13 times.
+  - "Cross Timbers and Prairies" stays: TPWD's text uses "and" 27 times to
+    "&" 8 times (EP/XT PDF p. 4).
+  - Each ecoregion now has `recheck` false, its TPWD guideline as
+    `source`, and that ecoregion's guideline page as `guidelinesUrl`.
+  - The file lists the seven TPWD guidelines as sources, beside 96-354 for
+    the ranges. `updated` and the retrieval dates are 2026-11-30.
+  - D02-8's fix means a saved `trans_pecos` with the old name shows and
+    saves "Trans-Pecos".
+- **Inputs.**
+  - New `tool/ecoregions/tpwd_guidelines.csv` lists each guideline: id,
+    name, PDF and page.
+  - `ecoregions.csv` gives each name's TPWD source and PDF page.
+  - Build:
+    `dart run tool/ecoregions/build_ecoregions.dart <folder>
+    --retrieved-on=2026-11-30 --tpwd=<tpwd-folder> --updated=2026-11-30`.
+    It checks each TPWD name on its page of the guideline's text.
+- **Counties by ecoregion.** No TPWD text lists them. The guidelines name
+  counties only in passing. TPWD's `WLAppraisalRegions_MinAcreage.pdf` is
+  the Exhibit 3 map, with county names as map labels, not a list (Q81). So
+  there are still no county suggestions.
+- **Observation 33.** The script now refuses each of these, listing every
+  problem before it stops:
+  - a `part` that isn't one of AC3's four, or that doesn't fit the number
+    of ranges (one range has none; two each have their own);
+  - a region given to two ecoregions, or to none;
+  - a region name cut short at its start. The text before an Exhibit 3
+    match must be empty, end with ")" or end with a known region name, so
+    "Texas Plains" (after "South") isn't found;
+  - an unreadable value, such as a `max` of "abc". This is a problem in the
+    list, not a stack trace.
+
+  Each case was tried on a copy of the CSVs, and each stopped the build
+  with its message. The CSV reader also takes quoted fields.
+- **Tests changed:**
+  - `ecoregion_data_bundled_test.dart`: TPWD names, `recheck` false,
+    `guidelinesUrl`, the new date.
+  - QA's `ecoregion_data_qa_test.dart`:
+    - the eight sources and the new dates;
+    - Trans-Pecos's region differs from its name;
+    - "Trans-Pecos" now matches, and "Trans Pecos" doesn't;
+    - the CSVs' name sources;
+    - the source-based malformed-file cases use the first source.
+  - QA's round 4 `ecoregion_list_recheck_qa_test.dart` and both
+    `minimum_acreage_note_qa_test.dart`: "Trans-Pecos" instead of "Trans
+    Pecos". The "other wording" case is now 96-354's "Trans Pecos".
+  - Each change is commented in the file.
+
 ---
 
 ### S02-3 Check the starter catalog against TPWD's guidelines, with reference links
 
-Status: In progress
+Status: Ready for QA
 Traces: Domain background (the starter catalog's wording "must be checked against the current TPWD guidelines before release"), SCH-2, IMP-3, Risks ("Catalog kept as data with a source and date. Check against TPWD yearly."); answers Sprint 1's Q7 where TPWD gives an answer; reference links are the owner's request of 2026-11-29 (CatalogPractice's guidance in the data model; Q47)
 
 Data story. tpwd.texas.gov can now be reached from the cloud environment. While
@@ -1138,6 +1196,118 @@ AC8 (every practice has one to three links).
 
 Round 2 (2026-11-29): tpwd.texas.gov still served its maintenance page (503)
 at 20:20 UTC, so nothing changed here and the story stays In progress.
+
+**Handoff, round 3 (developer, 2026-11-30)**
+
+tpwd.texas.gov answered 200 again, so the review and the data are done.
+
+- **Fetching and reading TPWD** (untrusted, saved outside the repository):
+  - `tool/catalog/fetch_tpwd.dart` downloads the list in
+    `tool/catalog/tpwd_sources.txt`, from tpwd.texas.gov only:
+    - redirects are reported, not followed;
+    - at most 80 MB a file;
+    - file names come from the URL;
+    - it writes `index.tsv` and `retrieved-on.txt`.
+  - `tool/catalog/extract_tpwd.dart` writes text: HTML without its tags,
+    with each page's links; PDFs through `pdftotext -layout` as a separate
+    process, with `=== page n ===` markers.
+  - Both use only `dart:` libraries and run nothing they download.
+  - The 2026-11-30 run fetched 32 files, all 200: the agricultural appraisal
+    page, the seven guideline pages and their complete PDFs, EP/XT's seven
+    Appendix A PDFs and Appendices L, N, O, P, Q and S, Pineywoods'
+    Appendix A Habitat Control, PWD-885, TPWD's appraisal-regions map and
+    "Wild Pigs".
+- **The review** is `docs/catalog/practices-review.md` (AC1–AC3): the
+  documents with their URLs and retrieval date, the method, and 49 rows
+  (key, name, unit, window, frequency, TPWD source, finding).
+  - 13 Matches, 4 Changed, 32 No TPWD default.
+  - Appendix A mostly gives intensities (for example "10% of the area or 10
+    acres annually"), not windows. Those are noted and no defaults change.
+  - No names or keys changed, and nothing was removed.
+- **Version 2 changes** (each stated the same way in all seven guidelines,
+  or on PWD-885, which is statewide):
+  - `cowbird_control` window Jan–Dec to **Mar–May**: traps "operated from
+    March 1 to May 31 ONLY";
+  - `browse_surveys` window Jan–Dec to **Dec–Feb**: "Annually (normally
+    during the winter)", with winter taken as Dec–Feb;
+  - `stand_counts` frequency Once to **5 times a year**: PWD-885, "5 one
+    hour counts per stand required";
+  - `daylight_herd_composition` frequency Once to **3 times a year**:
+    transects "run at least 3 times".
+- **Differences from the requirements' seasonal calendar, for the owner
+  (Q34).** The catalog keeps the requirements' windows; the review quotes
+  TPWD for each:
+  - **Prescribed burning (Dec–Mar):** TPWD sets no window; each plan gives
+    its burn dates. The guidelines also describe late-summer burns, which
+    fall outside Dec–Mar. EP/XT says to avoid June and early July, and in
+    prairie-chicken habitat (GPM) to finish by late February.
+  - **Warm-season food plots (Mar–May):** Appendix N (central Texas) says
+    "Most plantings should be made after April 15th", and some peas can go
+    into mid-summer.
+  - **Spotlight counts (Aug–Oct):** each guideline's yearly census period
+    differs:
+    - EP/XT: Aug 1–Oct 15;
+    - GPM: Aug 15 to bow season;
+    - HPRP, PW, POBL and STX: Aug 1–Sep 15;
+    - TP: late Aug–Oct, plus January post-season counts.
+    Appendix L says Aug–early Oct.
+  - **Game-camera survey (Aug–Sep):** TPWD gives no window for cameras. The
+    census periods above run into October in EP/XT, GPM and TP.
+  - TPWD gives no window to compare for brush management, pre-fawning
+    predator control, feral hogs (no season, which fits Jan–Dec), water
+    source checks, nest boxes or harvest records.
+  - Cool-season food plots match TPWD: "September and October".
+- **`practices.json` version 2** (AC4, AC8):
+  - `updated` 2026-11-30. `source` names the guidelines, Appendix A and
+    PWD-885 with their URLs and retrieval date, and says to check again
+    yearly.
+  - Every practice has a `tpwdRef`, e.g. `Edwards Plateau and Cross
+    Timbers & Prairies guidelines, Appendix A: Habitat Control, p. 2
+    ("Prescribed Burning")`.
+  - Every practice has two or three links:
+    - first, the EP/XT Appendix A section that covers it (`#page=n`), or
+      TPWD's own page or appendix where there is one (Wild Pigs, Appendices
+      L, N, O, P, Q and S, PWD-885, Pineywoods' Timber Management);
+    - then the agricultural appraisal page, which lists every ecoregion's
+      guidelines.
+  - TPWD has no statewide edition, so the first link is EP/XT's. Links
+    chosen by the property's ecoregion would be an ecoregion-specific
+    default, which this story leaves out.
+- **`check_links.dart`** (AC9), run on 2026-11-30 from the repository root:
+  18 distinct URLs, 18 OK (200, no redirect), exit 0.
+- **"Learn more" and the catalog window advice:**
+  - With links in the data, S02-4's info buttons and "Learn more" show for
+    every practice.
+  - S02-19 AC9's advice becomes sourced advice ("Source: <first link's
+    title>").
+  - Its text changes for the sourced case. "Default timing from the app's
+    starter catalog. See TPWD's guidance on this practice, and use the
+    window your plan gives, if it gives one." doesn't claim TPWD set the
+    window, which it mostly doesn't.
+  - AC9 gives no wording for this case; the analyst may want to confirm it.
+  - Practices without a source keep AC9's Recommendation text.
+- **Tests:**
+  - `catalog_test.dart` (AC6): version 2, the date, and the four changed
+    values. AC5's "Jan–Dec" check now leaves out TPWD's two statewide
+    windows. AC2's counts and AC4's calendar windows are unchanged.
+  - QA's `catalog_qa_test.dart`:
+    - the practice fields now include `tpwdRef` and `references`;
+    - `browse_surveys` is a fourth wrapping window.
+  - QA's `learn_more_qa_test.dart`: the "today's data has no links" test
+    becomes "every practice has links, and they show". Each change is
+    commented in the file.
+  - New `catalog_tpwd_test.dart` (7 unit):
+    - AC4: version, source and `tpwdRef`, and the four changes;
+    - AC1/AC4: the review's table agrees with the file field by field;
+    - AC3: the calendar windows are kept;
+    - AC8: one to three links, titles of at most 100 characters,
+      tpwd.texas.gov URLs, no repeats, and a specific first link.
+  - `advice_sources_test.dart`: AC9's no-link test uses the catalog without
+    TPWD sources. A new test checks the bundled "Prescribed burning" cites
+    its section with the sourced wording. `advice_test.dart` is updated for
+    that wording.
+- **Manual:** AC11 (QA opens 10 practices' links) and QA's own
+  `check_links.dart` run.
 
 ---
 
@@ -2742,7 +2912,7 @@ don't type my own name as the preparer.
 
 ### S02-10 Plan documents: more types, and several files in one list
 
-Status: Done
+Status: Ready for QA (re-check: QA observations 38 and 39)
 Traces: IMP-1 (documents: PDF, DOC, DOCX, ODT, RTF and TXT, in one list; 50 MB per file, and 100 files or 300 MB per plan version; each opens in another app), PLN-3, PLN-4, NFR-2; the owner's decisions of 2026-11-29 (Q40 to Q42)
 
 As a landowner whose plan isn't a single PDF, I want to attach its files as they
@@ -3023,6 +3193,21 @@ image rule and the message's ending), the code and tests follow S02-11.
   `app/test/features/import/plan_files_qa_test.dart`. Details are in
   `docs/qa/sprint-02-report.md`.
 
+**Follow-up: QA observations 38 and 39 (developer, 2026-11-30)**
+
+- **38, step 1's bar at large text.** The empty state's "Continue without
+  a document" now takes the bar's width (an `Expanded` with the button
+  aligned right), so its label wraps instead of overflowing.
+  - New test (failed before the change at all three sizes): `S02-10 AC2
+    (QA observation 38): on a 320 dp screen at 1.0x, 1.5x and 2.0x text,
+    step 1's empty state fits and "Continue without a document" wraps
+    instead of overflowing`, in `plan_files_test.dart`.
+  - Each size taps the button and reaches step 2.
+- **39, `attachDocument`.** Removed from `PlanImportService`, which the app
+  never called. Tests keep the one-file shorthand through the
+  `AttachDocument` extension in `test/support/test_app.dart`, which calls
+  `attachFiles`. The test files that use it import it by name.
+
 ---
 
 ### S02-11 Photos or scans of a plan's pages, in one list with its documents
@@ -3210,7 +3395,7 @@ This story's parts:
 
 ### S02-19 Rules advise with a source, never block
 
-Status: In progress (batch 1 ready for QA: AC1–AC9)
+Status: Ready for QA (batch 2: AC10–AC12 and AC17–AC20; batch 1, AC1–AC9, is in QA round 5)
 Traces: NFR-15 (rules advise and cite their source or are labelled "Recommendation"; validations block), PLN-12 (the coverage warning is a recommendation linking the 3-of-7 rule's source, and never blocks saving), LOG-7 (the 3-of-7 indicator and the on-track warning), PLN-11 (work outside the plan is flagged), PLN-6 (practice years), SCH-2 (catalog default windows), CAD-3 (the minimum acreage note); the main session's decisions of 2026-11-29 and the owner's refinement of 2026-11-30 (Q85 to Q90)
 
 Added on 2026-11-30. This is not the earlier S02-19, which moved to Sprint 3
@@ -3538,6 +3723,109 @@ were before this story.
 - Verify (from `app/`): `flutter test test/core/catalog/references_test.dart
   test/core/catalog/references_provider_test.dart
   test/core/domain/advice_test.dart test/features/plan/`.
+
+**Handoff, batch 2: AC10–AC12 and AC17–AC20 (developer, 2026-11-30)**
+
+AC13 to AC16 were removed by the owner's refinement, so batch 2 doesn't
+touch the year range, account numbers, future dates or ranges across Dec 31.
+Those stay blocking as built.
+
+- **AC10, step 3:** "Tick at least one activity to continue." is gone.
+  Next saves the step and opens step 4 with none ticked. The error-level
+  coverage banner (a Recommendation since batch 1) is what's left.
+- **AC11, step 4 and Review:**
+  - `missingPracticesAdvice` (`plan_input.dart`, replacing
+    `missingPracticesMessage`) gives AC11's texts for one or several
+    activities, joined as in S01-9 AC11. It is a caution Recommendation
+    "Based on" the 3-of-7 rule.
+  - It shows above step 4's sections and on Review (key
+    `missing-practices`).
+  - `completePracticesStep` no longer throws, so Next works.
+- **AC12:**
+  - `checkDraftComplete(startYear:, endYear:)` checks only the plan's
+    years. `PlanValidationException` no longer has `noActivities` or
+    `activitiesWithoutPractices`.
+  - `activateDraft` saves a draft with no activities or an empty activity.
+    A missing start year still throws and changes nothing.
+  - "Save plan" gives "Plan saved as version 1". Review's other refusals
+    are gone.
+  - Home with no practices in the year shows "No practices in your plan
+    for 2026." under "Planned practices" (key `no-practices`). The banner
+    and the card (every activity "Not in plan") come from the existing
+    code.
+  - `saveEdit` is S02-12's, not built yet.
+- **AC17:**
+  - `validateEntry` no longer refuses a planned practice dated in a year
+    the plan doesn't include it, and its `practiceAppliesIn` parameter is
+    gone.
+  - `entryPlanYearAdvice(description:, year:, practiceAppliesInYear:)`
+    gives AC17's caution Recommendation "Based on" 96-354. The form shows
+    it under Date or Start date (key `plan-year-advice`) as soon as the
+    date is picked.
+  - Save stores the entry with its `practiceKey`. The repository already
+    gave it the version in effect on its date, or null.
+- **AC18:**
+  - `classifyEntries(…, savedPractice:)` puts entries whose key is another
+    saved practice in `outsidePlanYears` (one `OutsidePlanYearsGroup` per
+    practice, by activity, then first entry). They never count toward
+    progress or 3-of-7.
+  - Home passes `PropertyPlans.latestPractice`.
+  - Home's "Outside the plan's years" section (key `outside-plan-years`)
+    follows "Unplanned work". It has AC18's text and one row per practice:
+    description, activity label, entry count and the "Outside plan years"
+    chip. It is absent with none.
+  - The Entries list shows "Outside plan years" instead of "Unplanned"
+    (`EntryRow.isOutsidePlanYears`).
+  - Retired practices (S02-16) aren't built, so a practice dropped from a
+    later version also shows as outside the plan's years for now.
+- **AC19:** `validation_table_test.dart` embeds the table's "Advises" rows
+  that exist so far:
+  - the acreage note, no activities, a missing practice, a target over
+    total acres, the catalog window and the plan year;
+  - each gives advice and no error;
+  - every other row of the existing table blocks with its message.
+
+  Rows for S02-13's dialog and S02-15's plan years come with those
+  stories. On the screens, each Advises row has a widget test showing Save
+  or Next still works: AC10, AC11, AC12, AC17, S02-7 AC9's warning, S02-8
+  AC6's note and batch 1's AC9. The Blocks rows keep their S02-7 tests.
+- **AC20** is the device check.
+- **Earlier tests changed** for the criteria this changes:
+  - `import_wizard_test.dart`: S01-8 AC19 becomes S02-19 AC10.
+  - `practices_review_test.dart`: S01-9 AC11 becomes S02-19 AC11.
+  - `plan_input_test.dart`: AC11's texts.
+  - `plan_rules_test.dart`: `checkDraftComplete`.
+  - `plan_repository_test.dart`:
+    - S01-6 AC11 becomes three S02-19 AC12 tests;
+    - a deleted practice is still not part of the plan, and the plan now
+      saves.
+  - `plan_import_service_test.dart`: step 4 saves with missing practices,
+    or with none.
+  - `entry_validation_test.dart`: S01-11 AC9 becomes AC17's validator and
+    advice.
+  - `log_work_test.dart`: S01-11 AC9 becomes AC17 on the form.
+  - `entry_list_test.dart`: S01-11 AC12's dropped practice is "Outside plan
+    years".
+  - QA's tests, each change commented:
+    - `import_wizard_qa_test.dart` (0 ticked goes on);
+    - `practices_review_qa_test.dart` (AC11's three names; D01-4's
+      resume-at-step-3 still checked, then Next goes on; AC16 keeps the
+      end-year refusal);
+    - `plan_import_service_qa_test.dart`, `plan_repository_qa_test.dart`
+      and `plan_rules_qa_test.dart`;
+    - `entry_validation_qa_test.dart`;
+    - `validation_qa_test.dart` (the plan-year date is advice, not an
+      error);
+    - `dashboard_qa_test.dart` (a 2026 entry under a 2024–2025 plan shows
+      "Outside plan years").
+- **New tests:**
+  - `test/core/domain/outside_plan_years_test.dart` (6 unit: AC18's
+    classification, its order, the dashboard and the rows, and Home's
+    texts);
+  - `test/features/plan/rules_advise_test.dart` (5 widget: AC12 Save plan
+    and Home, AC12 with a missing practice, AC17's 2029 example with the
+    version kept, AC18's Home section and Entries chips, and no section
+    without such work).
 
 ---
 

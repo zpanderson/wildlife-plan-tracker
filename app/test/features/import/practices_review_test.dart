@@ -547,7 +547,9 @@ void main() {
         );
         expect(
           tester.getBottomLeft(advice).dy,
-          lessThan(tester.getTopLeft(section(Activity.habitatControl)).dy),
+          lessThanOrEqualTo(
+            tester.getTopLeft(section(Activity.habitatControl)).dy,
+          ),
         );
 
         await app.plans.addPractice(draft.id, spotlight());

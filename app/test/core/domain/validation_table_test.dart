@@ -254,10 +254,7 @@ void main() {
   });
 
   test('S02-19 AC19: every row of the rules table blocks: each gives its message as an error', () {
-    final blocking = [
-      for (final (_, _, _, expected) in table)
-        if (expected != null) expected,
-    ];
+    final blocking = [for (final (_, _, _, expected) in table) ?expected];
     expect(blocking, isNotEmpty);
     expect(blocking.every((message) => message.isNotEmpty), isTrue);
   });

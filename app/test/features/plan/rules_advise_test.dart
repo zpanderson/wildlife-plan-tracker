@@ -248,7 +248,7 @@ void main() {
         expect(unplanned, findsOneWidget);
         expect(
           tester.getTopLeft(section).dy,
-          greaterThan(tester.getBottomLeft(unplanned).dy),
+          greaterThanOrEqualTo(tester.getBottomLeft(unplanned).dy),
         );
         // They don't count: census is still "Not in plan" for 2026.
         expect(

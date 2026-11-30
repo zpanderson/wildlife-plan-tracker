@@ -62,7 +62,7 @@ void main() {
     expect(
       missingPracticesAdvice([Activity.supplementalWater, Activity.census])!
           .text,
-      "Supplemental water and Census counts have no practices yet, so they "
+      'Supplemental water and Census counts have no practices yet, so they '
       "can't count toward 3-of-7. Add practices, or go back and untick them.",
     );
     expect(
