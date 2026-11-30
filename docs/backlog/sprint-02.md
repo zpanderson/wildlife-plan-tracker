@@ -1293,7 +1293,7 @@ edit it, so that I enter it the way TPWD expects.
 
 ### S02-5 Schema v2: migration, entry change history, plan documents and new columns
 
-Status: Ready for QA (re-check: D02-2 and D02-3 fixed)
+Status: Done
 Traces: LOG-9 (records who changed what, and when), USR-6, PLN-3 (attachments stored with each plan version), PLN-7 (data for edit drafts), PLN-1 and CAD-1 (property fields), CAD-3 (ecoregion key), PLN-2 (preparer), CAD-2 and SCH-7 (report fields), SCH-6 and SCH-8 (reminder table), NFR-4
 
 Plumbing story. All of the sprint's schema changes go in one migration, so the
@@ -1659,11 +1659,40 @@ to S03-5, Q46).
 - From QA's observations: the unused `documentProvider` is removed from
   `watch_providers.dart`.
 
+**QA (2026-11-30, round 3)**
+
+- **Done** at commit `0f0df2a`. All 12 criteria pass. **D02-2 and D02-3
+  are closed.**
+- Codegen and `make-migrations` leave the tree unchanged.
+- A probe on the executor that drift gives `beforeOpen` recorded the
+  upgrade: foreign keys off, then one transaction holding every step (each
+  table rebuild a savepoint), the `user_version` write and the foreign key
+  check, then the commit, then foreign keys on.
+- The upgrade was stopped at each of its 38 steps, by an error, on the same
+  isolate and on a background isolate (as the app opens it). Every start
+  stopped before the commit leaves the version 1 file exactly as it was
+  (schema, rows and `user_version`), and the next start upgrades it, with
+  foreign keys on and checked.
+- A copy of the file and its journal taken before each statement, as a
+  crash would leave it, opens as the unchanged version 1 and upgrades.
+- Also checked:
+  - seven kinds of broken reference stop the first, second and third starts
+    and upgrade once repaired;
+  - soft-deleted rows in every table come through unchanged and stay hidden;
+  - a file with 5 years and 5,000 entries upgrades in well under a second
+    and rolls back fully when stopped at its last step;
+  - foreign keys are on after every kind of start, including a connection
+    that turns them on as it opens (which shows why they are turned off
+    before the transaction).
+- On `database.dart` as it was before the fix, 14 of these 16 tests fail.
+- QA tests: `app/test/drift/app_database/migration_recheck_qa_test.dart`.
+  Details are in `docs/qa/sprint-02-report.md`.
+
 ---
 
 ### S02-6 County, appraisal district and ecoregion pickers
 
-Status: Ready for QA (re-check AC6–AC8 and AC12)
+Status: Ready for QA (re-check: AC6–AC8 and AC12 rewritten, D02-8 fixed)
 Traces: CAD-1, CAD-3 (ecoregion chosen from TPWD's ecoregions; a county's suggestions wait for a text county list, owner 2026-11-29, Q81), PLN-1 (county, appraisal district, ecoregion), Plan import step 2 ("county (fills in the appraisal district), acres, ecoregion"), NFR-2
 Re-check: AC6, AC7, AC8 and AC12 changed on 2026-11-29 (the owner's decision on the ecoregion picker). The developer updates the code and tests, and QA re-checks only those four criteria. The others stay Done.
 
@@ -1892,6 +1921,28 @@ Both
 - QA's `QA S02-6 D02-4` (both themes) and `QA S02-6 D02-5` are un-skipped
   and pass.
 
+**QA (2026-11-30, round 3: D02-4 and D02-5 only)**
+
+- **D02-4 and D02-5 are closed** at commit `0f0df2a`. The status stays
+  Done. AC6–AC8 and AC12 were not re-checked: they were rewritten on
+  2026-11-29 and their code is being changed; a later round checks them.
+- D02-4: on the form and the property step, in both themes, "The ecoregion
+  list couldn't be loaded." is in `onSurfaceVariant` and passes the
+  contrast and tap-target guidelines; the field can't be tapped. While
+  loading it shows "Loading…".
+- D02-5: an unknown saved key, with or without a saved name, shows "Not
+  set" with no error box on the form and the step. Save and Next keep the
+  saved name and key unless one is chosen; choosing one, or "Not set",
+  works as usual. A renamed key whose name matches in another case is
+  selected.
+- **D02-8 (minor, non-blocking), new:** the reverse of D02-5. A saved key
+  that the data has, with a saved name the data no longer has (a rename,
+  which Q79 expects), shows the data's name in the dropdown, but Save and
+  Next keep the old name, so Review shows it. The fix could go with the
+  current S02-6 changes: take the data's name when the key matches.
+- QA tests: `app/test/features/properties/ecoregion_defects_recheck_qa_test.dart`.
+  Details are in `docs/qa/sprint-02-report.md`.
+
 **Handoff, AC6–AC8 and AC12 changes (developer, 2026-11-30)**
 
 - **The dropdown is the full list, with no suggestions from the county:**
@@ -1966,7 +2017,7 @@ Both
 
 ### S02-7 Validation for every input field, checked as the user types
 
-Status: Ready for QA
+Status: Ready for QA (re-check: D02-6 fixed, D02-7 table rows added)
 Traces: PLN-1, PLN-2, LOG-2 (the fields checked), IMP-2 (the wizard steps), NFR-9 (import-validation logic has unit tests), NFR-5 (errors readable outdoors); the owner's request of 2026-11-29 ("overall just more validation", Q45)
 
 As a landowner, I want each field to tell me at once what is wrong with it, so
@@ -2251,6 +2302,46 @@ S02-8, and under NFR-15 it now advises instead of blocking.
     - the 320 dp, 2× text Frequency check.
 - AC11 is QA's manual comparison of the table with the screens.
 
+**QA (2026-11-30, round 3)**
+
+- **Failed QA** at commit `0f0df2a` (code from `b41022c`). 9 of 11
+  criteria pass. AC5 fails because of D02-6, and AC11 because of D02-7.
+  Both defects are minor.
+- Checked on the four screens that exist (the property form, the import's
+  property step, the practice editor and "Log work"):
+  - every row of the table, typed into its field: the exact message shows
+    under that field before Save or Next, and a valid value clears it;
+  - untouched fields stay quiet, also for Sprint 1 data that breaks the new
+    rules;
+  - each dependent field is checked again;
+  - Save and Next show every error, bring the first into view and focus it,
+    save nothing and stay enabled;
+  - emoji, ZWJ families, flags, skin tones and combining accents count as
+    one character and are saved whole;
+  - the Frequency dropdown on a 320 dp screen with text at 2x shows every
+    choice in full, with no overflow.
+- Not checked, because they don't exist yet: the edit wizard (S02-13), "Edit
+  entry" (S02-14), "Plan years" (S02-15), and S02-8's two rows. Besides the
+  minimum acreage note, "Total acres: required when Wildlife acres has a
+  value" is S02-8's too, and isn't built.
+- **D02-6 (minor), for the developer:** on the property step, with "Ongoing
+  plan" off and the end year still empty, typing a start year shows "Enter
+  the plan's end year" under the end year before the user reaches it. The
+  start year's `onChanged` validates the end year even when it is empty;
+  `_setOngoing` already avoids that. The test is `QA S02-7 AC5 D02-6: …` in
+  `app/test/features/forms/validation_qa_test.dart`, skipped with the
+  defect ID.
+- **D02-7 (minor), for the analyst:** the table has no row for the practice
+  editor's "Window starts", "Window ends" and "Frequency" dropdowns, or for
+  "Log work"'s "Activity" dropdown (unplanned). None of them can hold an
+  invalid value, so no code is missing; rows with "—" would complete the
+  table.
+- The three Sprint 1 tests changed for the new rules still test what their
+  criteria need.
+- QA tests: `app/test/features/forms/validation_qa_test.dart` and
+  `app/test/core/domain/validation_table_qa_test.dart`. Details are in
+  `docs/qa/sprint-02-report.md`.
+
 **Defect fix (developer, 2026-11-30)**
 
 - **D02-6: Fixed, awaiting QA re-check.** From QA round 3 (`3f4f226`).
@@ -2482,7 +2573,7 @@ Two rules, on the property form and the property step (import and edit):
 
 ### S02-9 "I prepared this plan myself"
 
-Status: Ready for QA
+Status: Done
 Traces: PLN-2 (preparer), PLN-1 (owners); the owner's request of 2026-11-29
 
 As a landowner who wrote my own plan, I want to say so with one tick, so that I
@@ -2557,6 +2648,28 @@ don't type my own name as the preparer.
     for one, two and no owners, AC3, AC4 both ways, and AC6 on Review).
     For AC6 the owners are changed through `PropertyRepository.update`, as
     Edit property saves them, while Review is open.
+
+**QA (2026-11-30, round 3)**
+
+- **Done** at commit `0f0df2a` (code from `b41022c`). All 6 criteria pass
+  for the import wizard and Review.
+- Checked:
+  - a saved flag opens the box ticked;
+  - three, four and seven owners, blank and padded names, and four
+    100-character names at 320 dp;
+  - the read-only box can't be typed into, and the step meets both
+    guidelines in both themes;
+  - ticking and unticking twice brings back the typed text, and a
+    101-character preparer isn't checked while ticked;
+  - the raw `prepared_by_owner` and `preparer` values, and "Save plan"
+    keeping the flag on the active version;
+  - Review after the owners are changed in the real Edit property screen
+    while the import is open, after they are removed, and unticked.
+- Still to check with S02-12 and S02-13, which don't exist yet: AC1 on the
+  edit wizard's property step, AC6 on the Plan screen, and edit drafts
+  copying the flag (S02-12 AC1).
+- QA tests: `app/test/features/import/prepared_by_qa_test.dart`. Details
+  are in `docs/qa/sprint-02-report.md`.
 
 ---
 
@@ -2877,7 +2990,7 @@ opens on its own in another app.
    AC2's four puts it fifth. [widget]
 6. Given a pick, then S02-10 AC5's limits count documents and page photos
    together:
-   - with a PDF and 99 photos attached, a pick of 1 photo is accepted (100
+   - with a PDF and 98 photos attached, a pick of 1 photo is accepted (100
      files), and a pick of 2 gives "A plan can have up to 100 attached files,
      counting documents and page photos together." and attaches neither;
    - with a 40,000,000-byte PDF and photos totalling 259,000,000 bytes
@@ -3201,8 +3314,10 @@ The whole table
   version (S01-10's `PropertyPlans`).
 - Tests to update: those for the criteria marked S02-19 in this file's list of
   changed Sprint 1 criteria, and S02-7's `validation_table_test.dart`.
-- The story is large. If it doesn't fit, it can be split after AC9 with the
-  main session's agreement.
+- The story is large. Agreed by the main session on 2026-11-30: it is built
+  and checked in two batches, AC1–AC9 (references, the advice widget and
+  sources on existing advice) first, then AC10–AC20 (the checks that used to
+  block). The ID stays S02-19.
 
 ---
 
@@ -3970,7 +4085,7 @@ Q49 to Q78 are Sprint 3's, in `sprint-03.md`, so these continue at Q79.
 
 | # | Question | Assumption for Sprint 2 |
 | --- | --- | --- |
-| Q85 | NFR-15 lets only checks that keep the data usable block: a number must be a number, length limits, a property's name, and an end that can't come before its own start. Which of S02-7's other rules still block? | Analyst's reading, for the owner to confirm. (a) A quantity must be a usable number: acres, amounts and hours greater than 0, cost 0 or more, at most 2 decimal places, the D01-3 maximums, and 2 to 99 times a year. A negative or huge value would corrupt totals and progress. (b) Years must be 4 digits. (c) Fields a record can't be stored or shown without: a practice's description and unit, an unplanned entry's description, and a plan's start year (it sets the version's effective date). (d) Fields that a choice needs: an end year with "Ongoing plan" off, times a year with "Set number of times", plan years with "Every plan year" off, a unit with an unplanned amount, and a new version's effective date. (e) Order: an end date or end year before its start, and a new version that takes effect before the one it replaces. (f) A new version's change note, which PLN-7 requires. Everything else in the table advises. |
+| Q85 | NFR-15 lets only checks that keep the data usable block: a number must be a number, length limits, a property's name, and an end that can't come before its own start. Which of S02-7's other rules still block? | **Answered by the owner on 2026-11-29: yes, keep them blocking.** Data-shape checks (numbers greater than 0, decimal places, maximums, 2–99 times a year, 4-digit years, the required descriptions, units and start year, fields a choice needs, order rules and the PLN-7 change note) block; everything that comes from regulations or guidance advises with its source (NFR-15). |
 | Q86 | How far ahead can an entry be dated, and how does a future-dated entry count? | Up to Dec 31 of next year, so the date picker has an end. It counts like any other entry as soon as it is saved, and it isn't late. The note asks the user to log work once it's done (S02-19 AC15). |
 | Q87 | How does a planned practice logged in a year the plan doesn't cover count? | The entry keeps its `practiceKey` and gets the chip "Outside plan years". It is listed in its own Home section and never counts toward progress or 3-of-7 (PLN-11: work outside the plan may not count). A retired practice (S02-16) is checked first. Updating the plan's years, or the practice's years, makes it count, with no change to the entry (S02-19 AC17, AC18). |
 | Q88 | What is the 3-of-7 rule's exact citation? | The developer checks 96-354 on comptroller.texas.gov (reachable). The assumption is that it states the rule and cites Tax Code §23.51(7). The reference's title gives the citation as 96-354 does, and its link opens the page. If 96-354 doesn't state it, the developer stops and records it, and the analyst picks another source, for example 34 TAC §9.2001–9.2005, once its host is confirmed reachable (S02-19 AC6). |

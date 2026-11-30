@@ -39,6 +39,25 @@ checkpoint `27fec32`. In the merge, QA's D02-1 test was un-skipped.
 S02-2 and S02-3 are still `In progress` (tpwd.texas.gov) and were not
 verified in round 2.
 
+Round 3 ran on 2026-11-29 and 2026-11-30 in a new worktree, after `git reset
+--hard 0f0df2a` ("Fix D02-2 to D02-5: atomic schema upgrade, ecoregion field
+fixes"), with the same Flutter. `0f0df2a` follows `237df03` and `df2e419`
+(backlog and requirements only) and the merge `f07d569` of round 2's QA into
+`b41022c` ("S02-7 and S02-9: validation as you type; 'I prepared this plan
+myself'").
+
+| Story (round 3) | Criteria | PASS | FAIL | Needs device | Status |
+| --- | --- | --- | --- | --- | --- |
+| S02-5 re-check (D02-2 and D02-3 fixed) | 12 | 12 | 0 | 0 | Done; D02-2 and D02-3 closed |
+| S02-6 defect re-check (D02-4, D02-5) | 2 defects | 2 closed | 0 | 0 | Done (unchanged); D02-8 opened (minor, non-blocking); AC6–AC8 and AC12 are re-checked in a later round |
+| S02-7 Validation for every input field, checked as the user types | 11 | 9 | 2 (AC5: D02-6; AC11: D02-7) | 0 | Failed QA (D02-6, D02-7, both minor) |
+| S02-9 "I prepared this plan myself" | 6 | 6 | 0 | 0 | Done (the Plan screen and edit-wizard parts are checked with S02-13) |
+
+Not verified in round 3, as agreed: S02-6 AC6–AC8 and AC12 (rewritten for
+the owner's decision; the developer is changing that code), S02-7's minimum
+acreage row (S02-8, not built), and the parts of S02-7 and S02-9 that need
+the edit wizard (S02-13), "Edit entry" (S02-14) or "Plan years" (S02-15).
+
 ## Results of analyze and test
 
 ### Round 1 (S02-1, S02-4, CI)
@@ -125,6 +144,57 @@ Throwaway probes, all deleted (none is in the commit):
   whose `onUpgrade` wraps the same step and the foreign key check in one
   `transaction`. All six tests passed with it, which supports the fix
   suggested for D02-2 and D02-3.
+
+### Round 3 (S02-5 re-check, D02-4 and D02-5, S02-7, S02-9)
+
+Run from `app/` after `git reset --hard 0f0df2a`, `flutter pub get`,
+`dart run build_runner build --delete-conflicting-outputs` and
+`dart run drift_dev make-migrations`:
+
+| Check | Before QA (at `0f0df2a`) | After QA (with QA tests) |
+| --- | --- | --- |
+| `git status --porcelain` after codegen and `make-migrations` | empty: the generated code, schema dumps, steps and migration tests are unchanged | only QA's 5 new test files, this report and the sprint file |
+| `flutter analyze` | No issues found! | No issues found! |
+| `flutter test` | 984 passed, 0 skipped | 1045 passed, 1 skipped, 0 failed |
+
+The skipped test is the failing test for D02-6. Run it with
+`flutter test --run-skipped --plain-name D02-6 test/features/forms/validation_qa_test.dart`.
+Today it fails with `Expected: null`, `Actual: 'Enter the plan\'s end year'`.
+
+The four tests that round 2 skipped for D02-2 to D02-5 now run and pass, and
+the developer changed nothing else in QA's files (`git diff f07d569 0f0df2a
+-- app/test/drift/app_database/migration_qa_test.dart
+app/test/features/properties/location_pickers_qa_test.dart` removes only
+the four `skip`s).
+
+QA added 62 tests (61 run, 1 skipped) in five new files. No production code,
+data file or existing test was changed.
+
+- `app/test/drift/app_database/migration_recheck_qa_test.dart`: 16 tests (S02-5 AC2, D02-2, D02-3, NFR-4)
+- `app/test/features/properties/ecoregion_defects_recheck_qa_test.dart`: 9 widget tests (D02-4, D02-5)
+- `app/test/features/forms/validation_qa_test.dart`: 23 widget tests, 22 run and 1 skipped for D02-6 (S02-7 AC1, AC2, AC5–AC10)
+- `app/test/core/domain/validation_table_qa_test.dart`: 5 unit tests (S02-7 AC1–AC3)
+- `app/test/features/import/prepared_by_qa_test.dart`: 9 tests, 8 widget and 1 unit (S02-9 AC1–AC6)
+
+Throwaway probes, all in QA's scratch folder outside the repository (none is
+in the commit):
+
+- A copy of `app/` with `database.dart` as it was before the fix
+  (`f07d569`): 14 of the 16 new migration tests fail on it, including every
+  interruption, crash, repeated-start and broken-reference test. The two that
+  pass test a clean upgrade (soft-deleted rows, and foreign keys on after the
+  background-isolate and eager-connection starts).
+- The same copy with today's `database.dart` minus its `PRAGMA foreign_keys
+  = OFF` line: the test with a connection that turns foreign keys on as it
+  opens fails with "FOREIGN KEY constraint failed", which confirms the
+  handoff's reason for that line.
+- A widget probe of a saved ecoregion whose key is in the data but whose name
+  isn't (the data renamed it): D02-8.
+- A widget probe of the practice editor's labels at 320 dp with text at 2x:
+  observation 28.
+- `curl https://pub.dev/api/packages/characters/publisher` gave
+  `{"publisherId":"dart.dev"}`; the package's latest version is 1.4.1, the
+  one pinned.
 
 ## S02-1 County directory from the Comptroller's appraisal district directory
 
@@ -403,6 +473,142 @@ replaced by this story). QA read each diff:
 - `TestApp` now gives the fixture ecoregion data to every widget test. So
   only QA's "today's app" tests show the real app's ecoregion field.
 
+## Round 3: S02-5 re-check (D02-2 and D02-3)
+
+At `0f0df2a`. The fix is in `app/lib/core/data/database.dart` only:
+`onUpgrade` is `_upgrade`, which runs `PRAGMA foreign_keys = OFF`, then
+`stepByStep(...)` and `PRAGMA foreign_key_check` inside one
+`transaction(...)`, throwing there on a broken reference; `beforeOpen` only
+turns foreign keys on. QA read drift 2.35.4's source to confirm the
+mechanism: `DelegatedDatabase._runMigrations` writes `user_version` only
+after `beforeOpen` returns; `VersionedSchema.runMigrationSteps` writes
+`pragma user_version = 2` through `customStatement`, so inside the
+transaction; `Migrator.alterTable` opens its own `transaction`, which nests
+as a savepoint, and turns foreign keys off itself only if they are on; a
+failed migration is remembered (`_migrationError`), so the same database
+object never tries again, and the next start is a new connection. Codegen
+and `make-migrations` leave the tree unchanged.
+
+A probe (a drift `QueryInterceptor` wrapped around the executor that drift
+gives `beforeOpen`) records every statement of the upgrade and can stop it at
+any of them. The test files are seeded with raw SQL through the committed v1
+schema: three properties (one deleted, still owning a live version, file and
+entry), a version a year with its own file, a deleted draft with a deleted
+file, four practices carried over in every version plus a deleted one, a
+Dec–Feb window, entries from Jan 1 to Dec 31 with ranges, zero amounts,
+unplanned work, notes with quotes and an emoji and every seventh deleted,
+done marks (every third deleted) and three settings (one deleted).
+
+| AC | Evidence | Result |
+| --- | --- | --- |
+| 2 | **D02-2 and D02-3 hold.** `QA S02-5 D02-2 re-check: foreign keys go off before one transaction that holds every step, the user_version write and the foreign key check; they go on after it`: the recorded upgrade is `PRAGMA foreign_keys = OFF`, `BEGIN`, 34 steps at depth 1 or 2 (both table rebuilds are savepoints; `pragma user_version = 2` and `PRAGMA foreign_key_check` are inside), `COMMIT`, then `PRAGMA foreign_keys = ON`; there is no rollback and alterTable never tries to turn foreign keys off inside the transaction. `QA S02-5 D02-2 re-check: stopped by an error at each statement of the upgrade (on the same isolate)` and `(on a background isolate, as the app opens it)` (`NativeDatabase.createInBackground`, the path `driftDatabase` takes): for each of the 38 recorded steps, a fresh copy of the v1 file is started with the upgrade stopped there; every start stopped before the commit leaves `user_version` 1, the v1 schema (every object's SQL, columns and foreign keys) and every raw row exactly as before, with no journal left; the next start upgrades it to the same content as a clean upgrade, with foreign keys on, `foreign_key_check` empty, `integrity_check` ok and `legacy_alter_table` back to 0. Three steps don't stop the start because drift ignores their failure by design (`pragma user_version = 2`, and `pragma legacy_alter_table = 1` in each rebuild, which falls back to another way); the upgrade then completes and the file is a full, healthy version 2. A failure after the commit (turning foreign keys on) fails that start, and the next start opens the saved version 2 without upgrading again. `QA S02-5 NFR-4: a crash at each statement of the upgrade (the file and its journal as they are on disk then) opens as version 1 with nothing changed, and that start upgrades it`: a copy of the file and its `-journal` is taken before each of the 35 statements, as a power cut would leave them (most have a hot journal); every copy taken before the commit opens as the unchanged version 1 and upgrades on that start; the one taken after the commit is already version 2 and opens without upgrading. `QA S02-5 D02-2 re-check: while the cause stays, the second and third starts fail the same way (never "already exists") and leave version 1; once it goes, the next start upgrades`. The seven `QA S02-5 D02-3 re-check: … stops every start with the foreign key error and leaves version 1; once repaired, the next start upgrades` tests: an entry whose version or property is missing, a practice whose version is missing, a version whose property is missing, a version whose source document is missing (it would become a broken `plan_documents` link), a document and a done mark whose property is missing; three starts each fail with the `StateError` naming the table, the file stays exactly version 1, and after repairing the row the next start upgrades with foreign keys on and the check empty. `QA S02-5 AC2: soft-deleted rows in every table, and live rows under a deleted property, come through unchanged and stay hidden from the version 2 repositories` (each link copies its version's deletion, not its document's; the deleted property, the deleted draft's file and a deleted entry stay hidden; a live version whose file is deleted lists no file). `QA S02-5 AC2 NFR-3: a large version 1 file (5 years, 5,000 entries) …`: 5,001 entries, 8 versions and 7 links; stopped at the last rebuild's rename it rolls back fully, and the next start upgrades in 16 to 55 ms on this host (`log_entries` isn't rebuilt), every value equal. The developer's two new tests and round 2's six QA tests, two of them un-skipped, pass. | PASS |
+| 1, 3–12 | Unchanged since round 2 apart from the removal of the unused `documentProvider` (`watch_providers.dart`); their round 2 tests, the developer's and QA's, pass again in the full run. | PASS |
+
+**Foreign keys are back on afterwards**, checked by `QA S02-5: foreign keys
+are on after every kind of start` (two tests): a new database, an upgraded
+file, the same file reopened, a file upgraded on its second start after a
+failed one, a file upgraded on a background isolate, and a file opened by a
+connection that turns foreign keys on as it opens (a phone's SQLite could be
+built that way). In each, `PRAGMA foreign_keys` is 1 and an insert with
+missing parents fails with "FOREIGN KEY constraint failed".
+
+**D02-2 re-check: closed. D02-3 re-check: closed.** S02-5 is Done.
+
+## Round 3: S02-6 defect re-check (D02-4, D02-5)
+
+At `0f0df2a`. Only the defects were re-checked. AC6–AC8 and AC12 were
+rewritten on 2026-11-29 and the developer is changing that code, so they are
+left for a later round; the new tests avoid the county suggestions. The
+other criteria stay Done, and their tests pass in the full run.
+
+| Defect | Evidence | Result |
+| --- | --- | --- |
+| D02-4 | Read `ecoregion_field.dart`: the loading and failed states are an `InputDecorator` that is no longer `enabled: false`; nothing in it can be tapped. Round 2's `QA S02-6 D02-4: today's "The ecoregion list couldn't be loaded." meets the contrast guideline (light)` and `(dark)`, which use the real provider and the missing `ecoregions.json`, run (not skipped) and pass, as do the developer's two `D02-4` tests. New: `QA S02-6 D02-4: on the form and the property step the message is in onSurfaceVariant, not the disabled color, and passes both guidelines (light)` and `(dark)` (the decorator is enabled, the helper's color is the theme's `onSurfaceVariant`, the saved text still shows, and tapping the field opens nothing and throws nothing) and `QA S02-6 D02-4: while the list is loading, "Loading…" shows with no message and nothing to tap, then the dropdown` (and the failure message once the load fails). | Closed |
+| D02-5 | Read `property_location.dart` and `ecoregion_field.dart`: the dropdown's value is the key only when the data has it, otherwise "Not set"; `isUnmatchedIn` and `matchEcoregionText` treat an unknown key like unmatched Sprint 1 text. Round 2's `QA S02-6 D02-5: a saved key the data doesn't have …` runs and passes, as do the developer's two `D02-5` tests. New: `QA S02-6 D02-5: on the property step, an unknown saved key shows "Not set" with "Saved as", and Next keeps the saved name and key`; `… from an unknown key, choosing an ecoregion stores its name and key, and "Not set" then clears both`; `… a renamed key whose name matches in another case and with spaces is selected on the property step, and Next stores the new key and the list's name`; `… an unknown key with no saved name shows "Not set" without an error box, and Save keeps the row as it was`; `… the form with an unknown key and its "Saved as" helper passes both guidelines (light)` and `(dark)` (with a long saved name). No assertion or error box in any of them. | Closed |
+
+New, from the probes: **D02-8 (minor, non-blocking)**, the reverse case of
+D02-5. A saved key that the data has, with a saved name it no longer has
+(the data renamed the ecoregion, which Q79 allows: keys stay fixed when
+names are re-checked), selects the right ecoregion, but Save and Next keep
+the old name, so Review shows a name that isn't in `ecoregions.json`.
+Details under Defects.
+
+## Round 3: S02-7 Validation for every input field, checked as the user types
+
+At `0f0df2a` (the code is `b41022c`'s). The table was checked on the four
+screens that exist: the property form, the import wizard's property step,
+the practice editor and "Log work". Not checked, because the screens or rules
+don't exist yet:
+
+- the edit wizard's property step (S02-13), "Edit entry" (S02-14) and the
+  editor's "Plan years" row (S02-15);
+- S02-8's two rows: "Total acres: required when Wildlife acres has a value"
+  and the minimum acreage note ("below the top of the ecoregion's minimum
+  range"). The second was to be skipped. The first is also marked S02-8 in
+  the table and isn't built either: wildlife acres with no total still save
+  (Sprint 1's `QA S01-7 AC3: wildlife acres alone, with no total, save`
+  passes). Both are S02-8's criteria (its AC1 to AC4).
+
+| AC | Evidence | Result |
+| --- | --- | --- |
+| 1 | The developer's `S02-7 AC1: every validator gives the table's message at its boundaries, and null when valid` embeds the table (about 70 rows) at every boundary the criterion lists; also `… entry form checks — dates, the plan year, the date range and the unit`, `… Notes over 2,000 characters fail the whole entry` and `S02-7 Q45: every limit is a named constant`. QA compared the embedded rows with the story's table: every message matches word for word. QA: `QA S02-7 AC1: anything but digits, commas and one decimal point gets each number field's "Enter …" message` (16 inputs such as `1e3`, `Infinity`, `NaN`, `0x10`, `1.2.3`, `1 000`, `+5`, `-5`, Arabic-Indic and full-width digits, `5%`, `$5`, `1_000`, for acres, target, amount, hours and cost), `… digits with a leading or trailing point, thousands commas and surrounding spaces are read`, `… a number too long to be finite gets the maximum message, not a crash (D01-3)` and the on-screen tests below. Read: each limit is a named constant in `text_input.dart`, `number_input.dart`, `property_input.dart`, `plan_input.dart`, `practice_input.dart` and `entry_validation.dart`. | PASS |
+| 2 | `S02-7 AC2: characters are counted as the user sees them` (100 and 101 deer emoji, a ZWJ family, "Élan Ranch" written both ways). QA: `QA S02-7 AC1 AC2: limits count characters after trimming, as the user sees them` (a four-person family, flags, a keycap, combining accents, at 100, 200 and 2,000), and on the screens `QA S02-7 AC2: emoji (single, ZWJ families, flags, skin tones) and accents written two ways count once each, and are saved whole` (Name and Owner), `… in the practice editor and "Log work", 200 and 2,000 emoji are allowed and one more is not` (Description, Area or location, Notes, Performed by; saved whole) and `… on the property step, species names and "Prepared by" count emoji once`. `characters` 1.4.1 is published by `dart.dev` (checked on pub.dev), so CLAUDE.md's policy allows it; it is in CLAUDE.md's table. | PASS |
+| 3 | `S02-7 AC3: years must be exactly 4 digits; " 2026 " reads as 2026` ("+2026", "02026", "0x7EA", "2026.0", "２０２６", "-2026", "2 026"). QA: `QA S02-7 AC3: years: exactly four ASCII digits after trimming; the start year range moves with today` (a tab or newline around the year; on Jan 1, 2027 the range ends at 2028; "20 26", "2026a", Arabic-Indic digits, "0", "-1990") and, on the step, "26", "+2026", "02026", "２０２６" and "2026.0" (below). | PASS |
+| 4 | `S02-7 AC4: account numbers` and `… target species drop repeats ignoring case, keeping the first`, and the widget test `S02-7 AC4: account numbers are checked as typed and saved trimmed with spaces collapsed`. QA, on the screens: "R12345#", "R-12_3" and "Ñ-1" give the characters message; "r 12345" and "  R1 2345 " after "R12345" are repeats; 30 characters pass and 31 don't; blank rows are dropped on save; "Deer, deer, Quail, DEER" is saved as ["Deer", "Quail"] on Next. | PASS |
+| 5 | The developer's four `S02-7 AC5` tests (one per screen). QA typed every table row into its field on each screen and checked the exact message under that field, before Save or Next, and that a valid value clears it: `QA S02-7: the property form` (Name, Total and Wildlife acres including wildlife over total, account number and owner rows; then saved), `QA S02-7: the property step` (acres, start year, end year with "Ongoing plan" off, species, "Prepared by"; then Next), `QA S02-7: the practice editor` (Description, Target amount, Area or location, Times a year, and Unit on Save), `QA S02-7: "Log work" for a planned practice` (Amount, Hours worked, Cost, Performed by, Notes), `… for unplanned work` (What was done, Unit with an amount) and `QA S02-7: "Log work" dates: the future, a year the practice isn't in, and an end before the start`. Untouched fields: `QA S02-7 AC5: a Sprint 1 property that breaks the new rules opens with no errors; Save shows them all, reveals Name's row first and saves nothing`. **But on the property step, an empty end year that the user hasn't reached shows "Enter the plan's end year" as soon as the start year is typed: D02-6 (minor).** The test is `QA S02-7 AC5 D02-6: …`, skipped with the defect ID. The edit wizard and "Edit entry" don't exist yet. | FAIL (D02-6) |
+| 6 | The developer's four `S02-7 AC6` tests. QA: `QA S02-7 AC6: on the property step, Wildlife acres is checked again when Total acres changes, both ways` (and not compared with an invalid total), `QA S02-7 AC6: with "Ongoing plan" back on, a hidden invalid end year is not checked, and Next stores an ongoing plan` and `QA S02-7 AC6: a range across the year end shows its message on End date as soon as Start date moves into the year before`. The unplanned Unit is checked again when Amount changes, and cleared by choosing a unit (`QA S02-7: "Log work" for unplanned work`). | PASS |
+| 7 | The developer's four `S02-7 AC7` tests, including AC7's example (400 × 700, scrolled to Owners, Name in view and focused). QA: `QA S02-7 AC7: Next on the property step, scrolled to "Prepared by", brings Total acres (the first error) into view, focused; Next stays enabled` (360 × 520), `… Save in the practice editor, scrolled to the bottom, brings Description into view, focused; with Description valid, the Unit dropdown comes into view`, `… Save on unplanned "Log work", scrolled to Notes, brings "What was done" into view, focused, and saves nothing` (the focus leaves Notes) and `… Save on planned "Log work" with only Hours wrong brings Hours into view, focused`; and `QA S02-7 AC5: a Sprint 1 property …` (Edit property, 400 × 700). Each checks every error, the button enabled and nothing saved. Read `form_validation.dart`: `validateGranularly`, the top-most invalid field by position, `ensureVisible`, and focus only for a writable `EditableText` under it (a read-only date field or a dropdown isn't focused). | PASS |
+| 8 | `S02-7 AC8: a repeated owner shows an error on the later row, cleared by removing either`. QA: "jane doe" and "  JANE   DOE " after "Jane Doe" are repeats; the earlier row never shows the error (`QA S02-7: the property form`). | PASS |
+| 9 | The developer's three `S02-7 AC9` tests. QA: `QA S02-7 AC9: the acreage warning follows the unit and the amount, sits under its field in the caution style, and never blocks` (no unit, then acres; `Icons.warning_amber` inside `FieldWarning`; the text in `onTertiaryContainer`, not the error color; 1,250 gives none; an error replaces it; 2,000 is saved) and `QA S02-7 AC9: on unplanned "Log work" the warning follows the chosen unit: acres warn, hours don't`. | PASS |
+| 10 | `S02-7 AC10: each screen with an error and a warning passes the contrast guideline (light)` and `(dark)`. QA: `QA S02-7 AC10: many errors at once, wrapped at 320 dp, with the warning, on the form, the step and unplanned "Log work" pass the contrast guideline (light)` and `(dark)` (the repeat and characters messages, three errors on the step, the unit error, the warning and a cost error). | PASS |
+| 11 | Manual, by reading every input in `app/lib/features/` (`grep` for `TextFormField`, `TextField`, `DropdownButton`, `DropdownButtonFormField`, `SwitchListTile`, `CheckboxListTile` and `showDatePicker`) and comparing with the table. In the table: every text and number field, County, Ecoregion, the Unit dropdowns, the activity checkboxes, the practices step, the dates and "Ongoing plan" (in the end year's row). **Not in the table: the practice editor's "Window starts", "Window ends" and "Frequency" dropdowns, and "Log work"'s "Activity" dropdown (unplanned work), all Sprint 1 fields: D02-7 (minor, for the analyst).** None of them can hold an invalid value (each always has a choice, and any pair of months is a valid window, including one that wraps the year), so no rule is missing from the code; only the table is incomplete, and the criterion asks for every field. Also outside the table: the "Date range" switch, and step 1's file picker, whose type and size rules belong to S01-8 and S02-10. | FAIL (D02-7) |
+
+**The Frequency dropdown at 320 dp with text at 2x.** `QA S02-7: the
+Frequency dropdown on a 320 dp screen with text at 2x: every choice shows in
+full in the menu and in the field, with no overflow, and stays tappable`:
+all five choices fit the menu and none is cut off; "Set number of times"
+wraps inside the field (not past its edge), the field is at least 48 dp
+high, "Times a year" appears, and the tap-target guideline passes. The
+developer's own test only checks that nothing throws. Read: all four
+dropdowns in the editor have `isExpanded: true`, and the form field's
+`itemHeight` is null, so the menu's items take their natural height. Other
+labels in the editor are cut off with an ellipsis at that size
+(observation 28).
+
+**Sprint 1 tests changed for S02-7's rules.** QA read each diff in `b41022c`:
+
+- `number_input_test.dart`, `readDecimal accepts leading or trailing points
+  but no sign`: it still checks ".5", "5.", the decimal places of "0.70",
+  "", "five" and the other Sprint 1 cases; "+5" and "-5" are now null, as
+  the table's number rule says. Negative acres still give "Enter a number
+  greater than 0", so S01-7 AC3 is still tested.
+- `entry_validation_qa_test.dart`, `QA S01-11 AC8: cost in cents at the
+  edges`: only "-0" changed, from 0 cents to "Enter a cost of 0 or more";
+  0, 0.01, 1.15, 1,250.5 and the maximum keep their exact cents.
+- `import_wizard_qa_test.dart`, `QA S01-8 AC16: very long county, species
+  and preparer are saved in full and the step does not overflow`: it now uses
+  the longest values still allowed (20 species of exactly 100 characters and
+  a 100-character preparer, about 2,000 characters in all) and still checks
+  that they are saved in full, restored on Back and don't overflow.
+- Each still tests what its criterion needs. No other Sprint 1 test changed
+  (`git show --stat b41022c`).
+
+## Round 3: S02-9 "I prepared this plan myself"
+
+At `0f0df2a` (the code is `b41022c`'s). Not checked, because the screens
+don't exist yet: the edit wizard's property step (AC1, S02-13), the Plan
+screen's "Prepared by" (AC6, S02-13) and edit drafts copying the flag (S02-12
+AC1). Those halves are checked with S02-12 and S02-13.
+
+| AC | Evidence | Result |
+| --- | --- | --- |
+| 1 | `S02-9 AC1: the checkbox shows under "Prepared by", unticked for a new draft`. QA: `QA S02-9 AC1: a draft saved with the box ticked opens ticked, showing the owners; a new draft opens unticked; the box sits right under "Prepared by"` and `QA S02-9 AC1 AC2: ticked with no owners (helper shown) and unticked, the step meets the tap-target and contrast guidelines (light)` and `(dark)` (the box's row is at least 48 dp high). Import wizard only. | PASS |
+| 2 | The developer's three `S02-9 AC2` tests (one, two and no owners). QA: `QA S02-9 AC2: three and four owners, blank names skipped, and long names wrapping at 320 dp; the box can't be typed into` ("Ann, Bob and Cy (landowners)", "Ann, Bob, Cy and 1 more (landowners)", blank names left out, padded names trimmed, four 100-character names at 320 dp with no overflow, no `EditableText` in the box) and `QA S02-9 AC2: the property step reads the owners each time too`. | PASS |
+| 3 | `S02-9 AC3: unticked again, the field returns with what was typed and keeps S02-7's rules`. QA: `QA S02-9 AC3: ticking and unticking twice brings back the typed text; while ticked a 101-character preparer is not checked, and once unticked it is` (the text comes back with its spaces; ticked, Next is allowed and stores no text; after Back the box is still ticked, and unticked the 100-character rule blocks Next). | PASS |
+| 4 | The developer's two `S02-9 AC4` tests. QA: `QA S02-9 AC4: what is stored: unticked with only spaces stores false and NULL; ticked stores 1 and NULL, kept by "Save plan" on the active version` (raw SQL: `prepared_by_owner` 0 or 1 and `preparer` NULL; after "Save plan" the same row is `active` with the flag). The S02-5 CHECK (`NOT prepared_by_owner OR preparer IS NULL`) backs this up. | PASS |
+| 5 | The developer's three unit tests in `preparer_label_test.dart`. QA: `QA S02-9 AC5: preparerLabel at the edges` (7 owners give "and 4 more"; blank names don't count toward "more"; an emoji name; "" and a tab and newline around the preparer; owners ignored when not ticked). Read: `preparerLabel` and `cappedList` are in `core/domain/formatting.dart`. | PASS |
+| 6 | `S02-9 AC6: Review shows the owners under "Prepared by", and the new names after the owners change` (through `PropertyRepository.update`). QA: `QA S02-9 AC6: Review reads the owners each time, also after Edit property is used for real while the import is open, and when the owners are removed` (Close the import, add three owners in the real Edit property screen, Save, Continue: "Jane Doe, John Doe, Pat Roe and 1 more (landowners)"; owners removed: "The landowner"; unticked: the preparer text; neither: "Not set"). Read: only the flag is stored; `ReviewStep` builds the label from the watched property each time. Review only; the Plan screen is S02-13. | PASS |
+
 ## CI change `fed8c53` (`.github/workflows/ci.yml`)
 
 Reviewed by reading the file and `git show fed8c53 -- .github/workflows/ci.yml`.
@@ -500,7 +706,12 @@ developer:
 
 ### D02-2 An upgrade to version 2 that stops partway can never finish, so the app can't open its database
 
-- **Fixed, awaiting QA re-check** (developer, 2026-11-29). `onUpgrade` runs
+- **Closed in round 3** (fixed in `0f0df2a`). The upgrade is stopped at
+  each of its 38 steps, by an error and by a simulated crash, on the same
+  isolate and on a background isolate: every start stopped before the commit
+  leaves the version 1 file exactly as it was, and the next start upgrades
+  it. See "Round 3: S02-5 re-check".
+- Fixed by the developer on 2026-11-29. `onUpgrade` runs
   `stepByStep` and the foreign key check in one transaction, after turning
   foreign keys off outside it. The test is un-skipped and passes, with the
   developer's `D02-2: an upgrade that fails partway changes nothing, and
@@ -544,7 +755,11 @@ developer:
 
 ### D02-3 The foreign key check after the upgrade stops only the first start
 
-- **Fixed, awaiting QA re-check** (developer, 2026-11-29). The check now
+- **Closed in round 3** (fixed in `0f0df2a`). Seven kinds of broken
+  reference each stop the first, second and third starts with the foreign
+  key error and leave the file exactly version 1; once repaired, the next
+  start upgrades. See "Round 3: S02-5 re-check".
+- Fixed by the developer on 2026-11-29. The check now
   runs inside the upgrade's transaction, so a broken reference rolls back
   the step and `user_version` on every start. The test is un-skipped and
   passes, with the developer's `D02-3: ...` in `migration_test.dart`.
@@ -572,7 +787,10 @@ developer:
 
 ### D02-4 "The ecoregion list couldn't be loaded." fails the contrast guideline
 
-- **Fixed, awaiting QA re-check** (developer, 2026-11-29). The decorator
+- **Closed in round 3** (fixed in `0f0df2a`). The message is in
+  `onSurfaceVariant` and passes both guidelines on the form and the step, in
+  both themes. See "Round 3: S02-6 defect re-check".
+- Fixed by the developer on 2026-11-29. The decorator
   is no longer marked disabled, so the helper takes `onSurfaceVariant`.
   Both themes' tests are un-skipped and pass.
 - Opened in round 2. Story: S02-6 (AC10's message, checked with AC11's guidelines).
@@ -596,7 +814,12 @@ developer:
 
 ### D02-5 A saved ecoregion key that the data doesn't have breaks the Ecoregion dropdown
 
-- **Fixed, awaiting QA re-check** (developer, 2026-11-29). An unknown key
+- **Closed in round 3** (fixed in `0f0df2a`). An unknown key, with or
+  without a saved name, shows "Not set" with no error box, on the form and
+  the step; Save and Next keep the saved values unless one is chosen. See
+  "Round 3: S02-6 defect re-check". The reverse case (a known key with a
+  renamed name) is D02-8.
+- Fixed by the developer on 2026-11-29. An unknown key
   shows "Not set" with the "Saved as" helper, and Save keeps it unless one
   is chosen. A renamed key whose name is still in the list selects it. The
   test is un-skipped and passes.
@@ -619,6 +842,70 @@ developer:
 - Cause: `EcoregionField` passes `location.ecoregionKey` as the dropdown's
   `value` without checking that it is in the list. `hasUnmatchedEcoregion`
   only covers a null key.
+
+### D02-6 On the property step, an empty end year shows its error before the user reaches it
+
+- **Open.** Opened in round 3. Story: S02-7 (AC5: "A field the user
+  hasn't changed shows no error until Save or Next"). Severity: **minor**.
+  The message is right and nothing is saved wrongly; it shows too early.
+- Steps: run `flutter test --run-skipped --plain-name D02-6
+  test/features/forms/validation_qa_test.dart`. By hand: open the import's
+  "Step 2 of 5: Property" for a new draft (start year empty, "Ongoing plan"
+  on), turn "Ongoing plan" off, and type a start year, e.g. "2026".
+- Expected: the end year, which appeared empty and hasn't been typed into,
+  shows no error until Next (or until it is typed into), as when "Ongoing
+  plan" is turned off.
+- Actual: "Enter the plan's end year" shows under "Plan end year" as soon as
+  the start year is typed.
+- Cause: the start year's `onChanged` calls `_endYearKey.currentState
+  ?.validate()` whatever the end year holds, in `property_step.dart`.
+  `_setOngoing` already checks the end year only when it has text.
+- Suggested fix: check the end year again on a start year change only when
+  the end year has text or has been checked before (e.g. after Next), as
+  `_setOngoing` does. Then un-skip `QA S02-7 AC5 D02-6: …`.
+
+### D02-7 The validation table leaves out four Sprint 1 fields
+
+- **Open, for the analyst.** Opened in round 3. Story: S02-7 (AC11: "every
+  Sprint 1 input field is in it. QA … records any missing field as a
+  defect"). Severity: **minor**. No code change is needed.
+- Steps: compare the table in S02-7 with the practice editor and "Log work"
+  for unplanned work (`practice_editor_screen.dart`,
+  `entry_form_screen.dart`).
+- Expected: a row for every input field, as for County and Ecoregion ("Picked
+  from a list; optional | —").
+- Actual: no row for the practice editor's "Window starts", "Window ends"
+  and "Frequency" dropdowns, or for "Log work"'s "Activity" dropdown
+  (unplanned work).
+- Note: none of the four can hold an invalid value. Each always has a choice
+  (the window and frequency start from the plan, the catalog or Jan–Dec and
+  Once; the activity from the one picked), and any pair of months is a valid
+  window, including one that wraps the year (SCH-1). Rows such as "Practice
+  editor | Window starts, Window ends | Picked from a list; always set; any
+  months, including a window that wraps the year | —" would complete the
+  table. The analyst may also want the "Date range" switch next to the date
+  rows.
+
+### D02-8 A saved ecoregion whose name the data has changed keeps the old name
+
+- **Open, non-blocking.** Opened in round 3, from a D02-5 probe. Story:
+  S02-6 (the shared labels: an ecoregion shows "the name as written in
+  `ecoregions.json`"). Severity: **minor**. It can't happen until the real
+  data file exists and a later version renames an ecoregion, which Q79
+  expects: keys stay fixed when TPWD's names are re-checked.
+- Steps (QA's throwaway probe, outside the repository): open Edit property
+  for a property with `ecoregion` "Edwards Plateau (old name)" and
+  `ecoregion_key` `edwards_plateau`, with the fixture data, and tap Save.
+- Expected: the field shows the data's name, and saving stores it, so Review
+  (and later the Plan screen) show the same name as the dropdown.
+- Actual: the dropdown shows "Edwards Plateau" with no helper, but Save
+  stores "Edwards Plateau (old name)" with the key, so Review shows the old
+  name.
+- Cause: `matchEcoregionText` returns the location unchanged when the key is
+  in the data, without updating the name.
+- Suggested fix: when the key is in the data, take the data's name (in
+  `matchEcoregionText`, which the form and the step already call once the
+  data loads). It belongs with the S02-6 changes being made now.
 
 ## Observations (not defects)
 
@@ -731,6 +1018,58 @@ and `isOnline` returns false for other schemes. New observations:
     failed state has its message (AC10). On a phone, the bundled directory
     loads in well under a second, so this should rarely be seen.
 
+Round 3: observation 21's `documentProvider` is **resolved** (removed in
+`0f0df2a`), and observation 17 is addressed by the developer's change to
+`BrowserLinkOpener` (see observation 30). New observations:
+
+24. **S02-5, steps whose failure drift ignores.** Inside the upgrade, drift
+    swallows a failure of `pragma user_version = 2` (stepByStep) and of
+    `pragma legacy_alter_table = 1` (alterTable, which then drops and
+    re-creates views instead). QA's interruption tests confirm the upgrade
+    still completes correctly in both cases. If the `user_version` write
+    ever failed, drift would set it only after `beforeOpen`, outside the
+    transaction, so a crash in that instant would leave a version 2 schema
+    marked version 1. SQLite doesn't fail that pragma, so this is
+    theoretical.
+25. **S02-5, a version 1 file with a broken reference can never open.** As
+    D02-3 asked, every start fails with the foreign key error and the file
+    stays version 1, so the app shows nothing but errors until someone
+    repairs the file. v0.1.0 turned foreign keys on, so such a file is very
+    unlikely; if it ever happens, there is no message that explains it.
+26. **S02-5, upgrade time.** A version 1 file with 5 years of data (5,001
+    entries) upgrades in 16 to 55 ms on this host, because only
+    `properties` and `plan_versions` are rebuilt. NFR-3's 2-second cold
+    start isn't at risk from the upgrade.
+27. **S02-7, commas.** Number fields ignore commas anywhere, as Sprint 1
+    did: "12,5" reads as 125 and "1,2,3" as 123, and text of only commas
+    (",") counts as empty, so it shows no error and saves nothing. The
+    requirements assume US formats, so this is as designed, but a user who
+    types a decimal comma gets a number 10 or 100 times too big with no
+    message (the acreage warning catches some cases).
+28. **S02-7, other labels at 2x text on 320 dp.** In the test font, the
+    practice editor's field labels "Window starts" and "Window ends" (two
+    half-width fields side by side), and also "Description", "Target
+    amount" and "Area or location", are cut off with an ellipsis at 320 dp
+    with text at 2x. Roboto is narrower, so on a phone "Window starts" and
+    "Window ends" are the likely ones. Nothing overflows. NFR-10 (200% text)
+    is a Next release item; the device checklist has a step for it.
+29. **S02-7, `PropertyFields.copyWith`** takes `Object?` parameters and
+    casts them, so `copyWith(totalAcres: 1250)` (an `int`) compiles and
+    throws a `TypeError` at run time. The app always passes doubles; QA hit
+    it in a test.
+30. **S02-4 and S03-1, links that aren't web links.** Since `0f0df2a`,
+    `BrowserLinkOpener` launches every link whose scheme isn't http or https
+    without a network check (for `tel:` and `mailto:`, observation 17). Today
+    only https catalog links reach it. When S03-1 opens the district's phone,
+    an allow-list of `tel:` and `mailto:` would keep other schemes (`file:`,
+    `intent:`) from being launched if bad data ever reached it.
+31. **S02-9, the typed preparer after Next.** With the box ticked, Next
+    stores `preparer` NULL (the S02-5 CHECK requires it), so after Back,
+    unticking shows an empty "Prepared by". Within the open step, unticking
+    brings the typed text back, which is what AC3 asks.
+32. **S02-6, `ecoregionHelper`'s `data == null` branch** is only reached
+    from unit tests; the field always passes the data.
+
 ## Edge cases probed
 
 | Area | Covered by |
@@ -770,6 +1109,24 @@ Round 2:
 | Sprint 1 text | county without district, district without county, ecoregion text in other cases and padding, unmatched text then a county pick (`QA S02-6 AC5`, `AC9`) |
 | Today's app with no ecoregion data | the two `QA S02-6 AC10 (today's app)` tests and D02-4 |
 | A key the data doesn't have | D02-5 |
+
+Round 3:
+
+| Area | Covered by |
+| --- | --- |
+| An upgrade interrupted at every step, by an error and by a crash, on both isolates | `QA S02-5 D02-2 re-check: stopped by an error at each statement …` (two) and `QA S02-5 NFR-4: a crash at each statement …` |
+| Broken references of seven kinds; repeated starts; repair | the seven `QA S02-5 D02-3 re-check` tests and `… while the cause stays, the second and third starts …` |
+| Soft-deleted rows in every table, and live rows under a deleted property | `QA S02-5 AC2: soft-deleted rows in every table …` |
+| A large file (5 years, 5,000 entries) | `QA S02-5 AC2 NFR-3: a large version 1 file …` |
+| Foreign keys on after every kind of start, including a connection that turns them on itself | the two `QA S02-5: foreign keys are on after every kind of start` tests |
+| Year boundaries and wrapping windows | entries on Jan 1 and Dec 31 of each of five years and a Dec–Feb practice in every version through the upgrade; a "Log work" range whose start moves into the year before (`QA S02-7 AC6: a range across the year end …`); a year the practice isn't in (`QA S02-7: "Log work" dates …`); the start year range on Dec 31 and Jan 1 (`QA S02-7 AC3: years …`) |
+| Plan version carry-over | four practice keys carried through five versions in the upgrade; "Save plan" keeps the preparer flag on the activated version (`QA S02-9 AC4`) |
+| Zero and negative amounts | 0, −2, −5, −0 and −0.01 in every number field (`QA S02-7` screen tests and `QA S02-7 AC1: anything but digits …`); zero amounts through the upgrade |
+| Very long names | 100 and 101 characters in every limited field; four 100-character owners at 320 dp (`QA S02-9 AC2`); a long unknown ecoregion name with its helper (`QA S02-6 D02-5: … passes both guidelines`) |
+| Emoji and accents | single emoji, ZWJ families, flags, skin tones, keycaps and combining accents (`QA S02-7 AC2` tests) |
+| Sprint 1 data that breaks Sprint 2 rules | a 101-character name, wildlife over total, "R12345#" and repeated owners opened in Edit property (`QA S02-7 AC5: a Sprint 1 property …`) |
+| Unknown, renamed and nameless ecoregion keys | the `QA S02-6 D02-5` tests and D02-8 |
+| Narrow screens and 2x text | the Frequency test at 320 dp and 2x; AC10's 320 dp contrast test; observation 28 |
 
 ## Review of the diff
 
@@ -818,6 +1175,31 @@ dumps and `test/drift/app_database/generated/`).
   rebuild keeps every other value (QA's raw comparison). The
   `make-migrations` test scaffold's generated files are committed and
   current.
+- Generated code: after build_runner and `make-migrations` the tree is
+  clean.
+
+Round 3: `git diff 2e28678 0f0df2a -- app/lib app/pubspec.yaml
+app/pubspec.lock app/android .github`, 19 files under `app/lib/` (S02-7,
+S02-9 and the defect fixes) plus `pubspec.yaml` and `pubspec.lock`.
+
+- Packages: `characters: ^1.4.1` becomes a direct dependency (it was
+  already pinned as a transitive one; `pubspec.lock` changes only its
+  `dependency` line). Its verified publisher is `dart.dev` (pub.dev's API,
+  checked by QA), so CLAUDE.md's policy allows it, and it is in CLAUDE.md's
+  package table. `core/domain/` still imports no Flutter library.
+- Android and `.github/`: unchanged.
+- Network use in `app/lib/`: still only `HttpNetworkCheck` and `launchUrl`.
+  The validation, the forms and the migration are local. The one network
+  related change is `BrowserLinkOpener` skipping the check for non-web
+  links (observation 30).
+- Secrets: the same `git grep` as rounds 1 and 2 finds nothing. No new
+  keystore, `.env` or key file.
+- No `TODO`, `FIXME` or `print` in `app/lib/`.
+- Dead code: none new; `documentProvider` is gone. `ecoregionsForCounty`
+  stays for later county suggestions, as S02-6's notes ask.
+- The migration: one `transaction` around stepByStep and the foreign key
+  check, foreign keys off before it (QA's probe recorded the order; see
+  "Round 3: S02-5 re-check").
 - Generated code: after build_runner and `make-migrations` the tree is
   clean.
 
@@ -876,7 +1258,29 @@ above.
    - **Once `ecoregions.json` ships:** expect Ecoregion to fill in with the
      county's ecoregion and "Suggested for Llano County". For a county with
      several ecoregions, expect the note and one chip each.
+   - Round 3 note: this step is out of date. AC12 was rewritten on
+     2026-11-29 (the full ecoregion list, no county suggestions), and the
+     round that re-checks AC6–AC8 and AC12 will replace it.
 5. Turn airplane mode off. Nothing on the form should change.
+
+## Owner's device checklist for round 3 (S02-5 upgrade, S02-7 at large text)
+
+Not criteria (S02-5 AC2 and the S02-7 checks are passed by tests), but worth
+doing once on a phone with real v0.1.0 data. Record the same values as
+above.
+
+1. On a phone with v0.1.0 and some real data (a property, a saved plan with
+   its PDF, a few entries), install the v0.2.0 debug APK over it without
+   uninstalling. Open the app. Expect Home as before: the same property, the
+   plan, the entries, and "View plan document" opening the same PDF.
+2. Force-stop the app and open it again. Expect the same, with no error.
+3. In Android's display settings, set the largest font size. Open the
+   practice editor. Expect "Frequency" to show "Set number of times" in
+   full (it may wrap), and note whether the "Window starts" and "Window
+   ends" labels are cut off (observation 28).
+4. In the import's property step, turn "Ongoing plan" off, then type a start
+   year. Today "Enter the plan's end year" shows at once under the empty end
+   year (D02-6).
 
 ## Sprint 2 status after round 1
 
@@ -909,3 +1313,27 @@ above.
 | D02-3 The foreign key check after the upgrade stops only the first start | S02-5 | minor | Open |
 | D02-4 "The ecoregion list couldn't be loaded." fails the contrast guideline | S02-6 | minor | Open (non-blocking) |
 | D02-5 A saved ecoregion key the data doesn't have breaks the dropdown | S02-6 | minor | Open (non-blocking) |
+
+## Sprint 2 status after round 3
+
+| Story | Status | Criteria | Open items |
+| --- | --- | --- | --- |
+| S02-1 County directory | Done | 9 PASS | none |
+| S02-2 Ecoregions and their minimum acreage ranges | In progress | not verified | |
+| S02-3 Starter catalog check and reference links | In progress | not verified | |
+| S02-4 "Learn more" links | Done | 7 PASS, 1 Needs device | AC8 on the owner's checklist |
+| S02-5 Schema v2 | Done | 12 PASS | none (D02-2 and D02-3 closed) |
+| S02-6 County, district and ecoregion pickers | Done | 11 PASS, 1 Needs device (round 2) | AC6–AC8 and AC12 to be re-checked after the developer's change; D02-8 (minor, open) |
+| S02-7 Validation as you type | Failed QA | 9 PASS, 2 FAIL (AC5, AC11) | D02-6 (minor, developer), D02-7 (minor, analyst) |
+| S02-9 "I prepared this plan myself" | Done | 6 PASS | the Plan screen and edit wizard parts are checked with S02-12 and S02-13 |
+
+| Defect | Story | Severity | Status |
+| --- | --- | --- | --- |
+| D02-1 Terrell's mailing address lines are joined by a space | S02-1 | minor | Closed (round 2) |
+| D02-2 An upgrade to version 2 that stops partway can never finish | S02-5 | major | Closed (round 3) |
+| D02-3 The foreign key check after the upgrade stops only the first start | S02-5 | minor | Closed (round 3) |
+| D02-4 "The ecoregion list couldn't be loaded." fails the contrast guideline | S02-6 | minor | Closed (round 3) |
+| D02-5 A saved ecoregion key the data doesn't have breaks the dropdown | S02-6 | minor | Closed (round 3) |
+| D02-6 On the property step, an empty end year shows its error before the user reaches it | S02-7 | minor | Open |
+| D02-7 The validation table leaves out four Sprint 1 fields | S02-7 | minor | Open (analyst) |
+| D02-8 A saved ecoregion whose name the data has changed keeps the old name | S02-6 | minor | Open (non-blocking) |
