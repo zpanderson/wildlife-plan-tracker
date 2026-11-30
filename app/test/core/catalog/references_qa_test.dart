@@ -36,6 +36,7 @@ String _file(
   Object? version = 1,
   Object? updated = '2026-11-30',
 }) => jsonEncode({
+  'format': 1,
   'version': version,
   'updated': updated,
   'references': references,
@@ -273,7 +274,7 @@ void main() {
       );
     });
 
-    test('QA S02-19 AC1: a null or non-object entry names its index; the version must be the number 1; an empty list parses', () {
+    test('QA S02-19 AC1: a null or non-object entry names its index; the version must be a positive integer (S02-22 AC3); an empty list parses', () {
       expect(
         () => parseReferences(_file([null])),
         _formatError('Reference 0: must be an object'),
@@ -282,7 +283,7 @@ void main() {
         () => parseReferences(_file([_reference(), 3])),
         _formatError('Reference 1: must be an object'),
       );
-      for (final version in ['1', 0, 2, 1.5, null]) {
+      for (final version in ['1', 0, -1, 1.5, null]) {
         expect(
           () => parseReferences(_file([_reference()], version: version)),
           _formatError('"version"'),
@@ -291,7 +292,7 @@ void main() {
       }
       expect(
         () => parseReferences(
-          jsonEncode({'version': 1, 'updated': '2026-11-30'}),
+          jsonEncode({'format': 1, 'version': 1, 'updated': '2026-11-30'}),
         ),
         _formatError('"references" must be a list'),
       );

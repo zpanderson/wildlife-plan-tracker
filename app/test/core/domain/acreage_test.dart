@@ -46,6 +46,7 @@ Map<String, Object?> range(String region, num min, num max, [String? part]) => {
 /// 100 acres is the highest max.
 final data = parseEcoregionData(
   jsonEncode({
+    'format': 1,
     'version': 1,
     'updated': '2026-11-30',
     'sources': [

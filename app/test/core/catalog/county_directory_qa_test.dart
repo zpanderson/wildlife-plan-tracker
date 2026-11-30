@@ -32,6 +32,7 @@ String editedBundle(void Function(Map<String, Object?> doc) edit) {
 
 /// A small valid directory: DeWitt, Llano, Loving.
 Map<String, Object?> fixtureDoc() => {
+  'format': 1,
   'version': 1,
   'updated': '2026-11-30',
   'source': <String, Object?>{
@@ -123,7 +124,14 @@ void main() {
       expect(directory.source.retrievedOn.isUtc, isTrue);
       expect(directory.source.url, directoryPage);
       expect(source.keys.toSet(), {'name', 'url', 'retrievedOn'});
-      expect(raw.keys.toSet(), {'version', 'updated', 'source', 'counties'});
+      // S02-22 AC1: plus `format`.
+      expect(raw.keys.toSet(), {
+        'format',
+        'version',
+        'updated',
+        'source',
+        'counties',
+      });
     });
 
     test('QA S02-1 AC1: retrievedOn equal to updated is accepted, one day later is not; leap days are checked', () {

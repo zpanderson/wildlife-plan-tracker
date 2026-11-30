@@ -103,6 +103,7 @@ void main() {
     test('QA S02-2 AC1 AC2 AC3: the file has exactly the notes\' shape, one source, and the build script\'s formatting', () {
       final raw = _bundled();
       expect(raw.keys.toList(), [
+        'format', // S02-22 AC1
         'version',
         'updated',
         'sources',

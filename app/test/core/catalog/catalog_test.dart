@@ -40,7 +40,8 @@ final expectedRows = <(String, Activity, String, PracticeUnit, (int, int), Frequ
   ('spring_development', Activity.supplementalWater, 'Spring development', PracticeUnit.each, (1, 12), Frequency.once),
   ('pond_tank_improvements', Activity.supplementalWater, 'Pond and tank improvements', PracticeUnit.each, (1, 12), Frequency.once),
   ('water_source_checks', Activity.supplementalWater, 'Water source checks', PracticeUnit.each, (5, 9), Frequency.monthly),
-  ('food_plots_warm_season', Activity.supplementalFood, 'Warm-season food plots', PracticeUnit.acres, (3, 5), Frequency.once),
+  // S02-22 AC4: TPWD's Appendix N timing, by the owner's decision (Q34).
+  ('food_plots_warm_season', Activity.supplementalFood, 'Warm-season food plots', PracticeUnit.acres, (4, 5), Frequency.once),
   ('food_plots_cool_season', Activity.supplementalFood, 'Cool-season food plots', PracticeUnit.acres, (9, 10), Frequency.once),
   ('feeders_and_minerals', Activity.supplementalFood, 'Feeders and mineral supplements', PracticeUnit.each, (1, 12), Frequency.weekly),
   ('tame_pasture_old_fields_cropland', Activity.supplementalFood, 'Managing tame pasture, old fields and cropland', PracticeUnit.acres, (1, 12), Frequency.ongoing),
@@ -75,7 +76,8 @@ final calendarWindows = <String, TimingWindow>{
   'predator_control_pre_fawning': TimingWindow(2, 5),
   'feral_hog_control': TimingWindow(1, 12),
   'water_source_checks': TimingWindow(5, 9),
-  'food_plots_warm_season': TimingWindow(3, 5),
+  // S02-22 AC4: Apr-May, TPWD's Appendix N timing (the owner's Q34 answer).
+  'food_plots_warm_season': TimingWindow(4, 5),
   'food_plots_cool_season': TimingWindow(9, 10),
   'nest_boxes': TimingWindow(1, 2),
   'spotlight_counts': TimingWindow(8, 10),
@@ -101,6 +103,7 @@ String catalogJson({
   };
   edit?.call(practice);
   return jsonEncode({
+    'format': 1,
     'version': 1,
     'updated': '2026-11-28',
     'source': 'Test catalog',
@@ -120,9 +123,10 @@ void main() {
   });
 
   // S02-3 AC4 and AC6: version 2, checked against TPWD on 2026-11-30.
+  // S02-22 AC4: version 3 changes warm-season food plots' window.
   test('S01-3 AC1: the bundled file parses to 49 practices with metadata', () {
     expect(catalog.practices, hasLength(49));
-    expect(catalog.version, 2);
+    expect(catalog.version, 3);
     expect(catalog.updated, '2026-11-30');
     expect(catalog.source.trim(), isNotEmpty);
   });
@@ -343,6 +347,7 @@ void main() {
     expect(
       () => parseCatalog(
         jsonEncode({
+          'format': 1,
           'version': 1,
           'updated': '2026-11-28',
           'source': '',
@@ -354,6 +359,7 @@ void main() {
     expect(
       () => parseCatalog(
         jsonEncode({
+          'format': 1,
           'version': 1,
           'updated': 'Nov 28',
           'source': 'x',

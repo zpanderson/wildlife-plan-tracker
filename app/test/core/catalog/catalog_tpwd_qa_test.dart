@@ -428,6 +428,10 @@ const changes = {
   'daylight_herd_composition': ('frequency', 'once', 'times:3'),
 };
 
+/// S02-22 AC4's one version 3 change (the owner's Q34 answer): field,
+/// version 1 and 2, version 3.
+const version3Changes = {'food_plots_warm_season': ('window', '3–5', '4–5')};
+
 /// Every distinct reference address (without `#…`) QA's own run of
 /// tool/catalog/check_links.dart found answering 200 without a redirect on
 /// 2026-11-30, with TPWD's own link text or page title for it.
@@ -468,7 +472,7 @@ const checkedLinks = {
 };
 
 void main() {
-  test('QA S02-3 AC2: against version 1, no key is removed, renamed or moved, no name, activity or unit changes, and only the four reviewed values differ', () {
+  test('QA S02-3 AC2: against version 1, no key is removed, renamed or moved, no name, activity or unit changes, and only the four reviewed values differ (with the S02-22 version 3 window)', () {
     expect(catalog.practices.map((p) => p.key), [
       for (final row in version1) row.$1,
     ]);
@@ -487,7 +491,10 @@ void main() {
       if (f != frequency) changed[key] = 'frequency $frequency -> $f';
     }
     expect(changed, {
-      for (final MapEntry(:key, value: (field, from, to)) in changes.entries)
+      for (final MapEntry(:key, value: (field, from, to)) in {
+        ...changes,
+        ...version3Changes,
+      }.entries)
         key: '$field $from -> $to',
     });
   });
@@ -641,51 +648,51 @@ void main() {
       };
       expect(text, contains(word), reason: key);
     }
-    // A calendar practice keeps its version 1 window, whatever TPWD says.
+    // A calendar practice keeps its version 1 window, whatever TPWD says,
+    // except warm-season food plots, which the owner moved to TPWD's
+    // Apr-May (S02-22 AC4, Q34).
     for (final key in calendarNames.keys) {
       final v1 = version1.singleWhere((r) => r.$1 == key);
       final w = catalog.byKey(key)!.defaultWindow;
-      expect((w.startMonth, w.endMonth), (v1.$5, v1.$6), reason: key);
+      expect(
+        (w.startMonth, w.endMonth),
+        key == 'food_plots_warm_season' ? (4, 5) : (v1.$5, v1.$6),
+        reason: key,
+      );
     }
     expect(section('Candidates to add'), isNotEmpty);
   });
 
-  test(
-    'QA S02-3 AC1 (D02-30): the review\'s citations match TPWD\'s text: the fire ant "during spring-fall" is on EP/XT PDF p. 121, and the High Plains and Rolling Plains guidelines give no "100 observations" option',
-    () {
-      final review = reviewLines.join('\n');
-      // QA found "during spring-fall" on PDF page 121 of
-      // pwd_bk_w7000_0788.pdf (Appendix J), not on page 157.
-      expect(review, contains('"during spring-fall" (EP/XT p. 121'));
-      expect(review, isNot(contains('EP/XT p. 157')));
-      // HPRP's Daylight Deer Herd text stops at "run at least 3 times."; the
-      // other six guidelines add "at least 100 observations".
-      final rows = reviewRows();
-      expect(
-        rows['daylight_herd_composition']![6],
-        isNot(
-          contains(
-            'All seven guidelines: transects "run at least 3 '
-            'times" (or 100 observations)',
-          ),
+  test('QA S02-3 AC1 (D02-30): the review\'s citations match TPWD\'s text: the fire ant "during spring-fall" is on EP/XT PDF p. 121, and the High Plains and Rolling Plains guidelines give no "100 observations" option', () {
+    final review = reviewLines.join('\n');
+    // QA found "during spring-fall" on PDF page 121 of
+    // pwd_bk_w7000_0788.pdf (Appendix J), not on page 157.
+    expect(review, contains('"during spring-fall" (EP/XT p. 121'));
+    expect(review, isNot(contains('EP/XT p. 157')));
+    // HPRP's Daylight Deer Herd text stops at "run at least 3 times."; the
+    // other six guidelines add "at least 100 observations".
+    final rows = reviewRows();
+    expect(
+      rows['daylight_herd_composition']![6],
+      isNot(
+        contains(
+          'All seven guidelines: transects "run at least 3 '
+          'times" (or 100 observations)',
         ),
-      );
-      final change = reviewLines.singleWhere(
-        (l) => l.startsWith('| `daylight_herd_composition` | frequency'),
-      );
-      expect(
-        change,
-        isNot(
-          contains(
-            'All seven guidelines, Appendix A: '
-            'Census: transects "run at least 3 times", or other methods '
-            'reaching "at least 100 observations"',
-          ),
+      ),
+    );
+    final change = reviewLines.singleWhere(
+      (l) => l.startsWith('| `daylight_herd_composition` | frequency'),
+    );
+    expect(
+      change,
+      isNot(
+        contains(
+          'All seven guidelines, Appendix A: '
+          'Census: transects "run at least 3 times", or other methods '
+          'reaching "at least 100 observations"',
         ),
-      );
-    },
-    skip:
-        'D02-30: the review cites EP/XT p. 157 and "all seven" for 100 '
-        'observations',
-  );
+      ),
+    );
+  });
 }

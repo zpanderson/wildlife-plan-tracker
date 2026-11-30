@@ -82,6 +82,7 @@ final class DirectorySource {
 /// The bundled county directory, loaded from `assets/catalog/counties.json`.
 final class CountyDirectory {
   CountyDirectory({
+    this.format = supportedDataFormat,
     required this.version,
     required this.updated,
     required this.source,
@@ -91,7 +92,11 @@ final class CountyDirectory {
        _byName = {for (final county in counties) _nameKey(county.name): county},
        _sorted = _sortedByName(counties);
 
-  /// Version of the file's contents.
+  /// The file's format (D13): always [supportedDataFormat], since the
+  /// parser refuses any other.
+  final int format;
+
+  /// The directory's data revision (D13), which only goes up.
   final int version;
 
   /// The date the file was built (date-only UTC).
@@ -179,6 +184,7 @@ CountyDirectory parseCountyDirectory(String json) {
   if (decoded is! Map<String, Object?>) {
     throw const FormatException('County directory must be a JSON object');
   }
+  final format = checkDataFormat(decoded, 'counties.json');
 
   final version = decoded['version'];
   if (version is! int || version < 1) {
@@ -206,6 +212,7 @@ CountyDirectory parseCountyDirectory(String json) {
       _parseCounty(rawCounties[i], i, seenFips, seenNames),
   ];
   return CountyDirectory(
+    format: format,
     version: version,
     updated: updated,
     source: source,

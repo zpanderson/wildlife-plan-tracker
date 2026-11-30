@@ -4,6 +4,7 @@ import '../domain/activity.dart';
 import '../domain/frequency.dart';
 import '../domain/practice_unit.dart';
 import '../domain/timing_window.dart';
+import 'data_file_checks.dart';
 
 /// A link to TPWD material about a catalog practice ("Learn more", IMP-10).
 final class CatalogReference {
@@ -78,6 +79,7 @@ final class CatalogPractice {
 /// The starter practice catalog, loaded from `assets/catalog/practices.json`.
 final class Catalog {
   Catalog({
+    this.format = supportedDataFormat,
     required this.version,
     required this.updated,
     required this.source,
@@ -85,7 +87,11 @@ final class Catalog {
   }) : practices = List.unmodifiable(practices),
        _byKey = {for (final p in practices) p.key: p};
 
-  /// Version of the catalog file's contents.
+  /// The file's format (D13): always [supportedDataFormat], since the
+  /// parser refuses any other.
+  final int format;
+
+  /// The catalog's data revision (D13), which only goes up.
   final int version;
 
   /// Date the catalog was last updated, as written in the file (YYYY-MM-DD).
@@ -126,6 +132,7 @@ Catalog parseCatalog(String json) {
   if (decoded is! Map<String, Object?>) {
     throw const FormatException('Catalog must be a JSON object');
   }
+  final format = checkDataFormat(decoded, 'practices.json');
 
   final version = decoded['version'];
   if (version is! int || version < 1) {
@@ -150,6 +157,7 @@ Catalog parseCatalog(String json) {
       _parsePractice(rawPractices[i], i, seenKeys),
   ];
   return Catalog(
+    format: format,
     version: version,
     updated: updated,
     source: source,

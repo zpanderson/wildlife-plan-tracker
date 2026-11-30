@@ -114,6 +114,7 @@ final class CountyEcoregions {
 /// The bundled ecoregion data, loaded from `assets/catalog/ecoregions.json`.
 final class EcoregionData {
   EcoregionData({
+    this.format = supportedDataFormat,
     required this.version,
     required this.updated,
     required List<EcoregionSource> sources,
@@ -126,6 +127,11 @@ final class EcoregionData {
        _ecoregions = {for (final e in ecoregions) e.key: e},
        _counties = {for (final c in counties) c.fips: c};
 
+  /// The file's format (D13): always [supportedDataFormat], since the
+  /// parser refuses any other.
+  final int format;
+
+  /// The data's revision (D13), which only goes up.
   final int version;
 
   /// The date the file was built (date-only UTC).
@@ -224,6 +230,7 @@ EcoregionData parseEcoregionData(
   if (decoded is! Map<String, Object?>) {
     throw const FormatException('Ecoregion data must be a JSON object');
   }
+  final format = checkDataFormat(decoded, 'ecoregions.json');
   final version = decoded['version'];
   if (version is! int || version < 1) {
     throw const FormatException(
@@ -291,6 +298,7 @@ EcoregionData parseEcoregionData(
   }
 
   return EcoregionData(
+    format: format,
     version: version,
     updated: updated,
     sources: sources.values.toList(),

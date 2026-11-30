@@ -43,7 +43,9 @@ void main() {
             requested.add(key);
             final bytes = key == countyDirectoryAssetPath
                 ? File('assets/catalog/counties.json').readAsBytesSync()
-                : utf8.encode('{"version": 1, "ecoregions": "none"}');
+                : utf8.encode(
+                    '{"format": 1, "version": 1, "ecoregions": "none"}',
+                  );
             return ByteData.sublistView(Uint8List.fromList(bytes));
           });
     });

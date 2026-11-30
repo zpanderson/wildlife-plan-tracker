@@ -3,8 +3,8 @@ name: CI
 on:
   push:
     branches: ['**']
-    # Release tags (v0.1.0, ...): the `release` job also publishes a GitHub
-    # Release with the debug APK attached.
+    # Release tags (v0.2.0, ...): `release-build` builds the APK signed with
+    # the owner's release key, and `release` publishes it as a GitHub Release.
     tags: ['v*']
   pull_request:
 
@@ -61,8 +61,27 @@ jobs:
       - name: Test
         run: flutter test
 
+      # S02-21: the runner's zone is UTC, where local and UTC dates agree.
+      # Texas is not: 6 pm on Dec 31 is already Jan 1 in UTC (D2).
+      - name: Test in Central time
+        env:
+          TZ: America/Chicago
+        run: flutter test
+
       - name: Build debug APK
         run: flutter build apk --debug
+
+      # Q94: debug builds are com.wildlifeplantracker.app.debug, "WPT debug".
+      - name: Check the debug APK's application id and label
+        run: |
+          build_tools="$(printf '%s\n' "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -n 1)"
+          badging="$("${build_tools}aapt2" dump badging build/app/outputs/flutter-apk/app-debug.apk)"
+          grep -E "^(package|application-label):" <<<"$badging" || true
+          if ! grep -q "^package: name='com.wildlifeplantracker.app.debug'" <<<"$badging" \
+            || ! grep -q "^application-label:'WPT debug'$" <<<"$badging"; then
+            echo "::error::The debug APK must be com.wildlifeplantracker.app.debug, labelled WPT debug."
+            exit 1
+          fi
 
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
@@ -71,29 +90,143 @@ jobs:
           path: app/build/app/outputs/flutter-apk/app-debug.apk
           if-no-files-found: error
 
-  # Release tags only: publishes the APK the build job tested, with the
-  # only write permission in the workflow.
-  release:
-    name: Publish GitHub Release
+  # Release tags only, after the build job's analyze and tests pass. The only
+  # job that can read the signing secrets; it has read-only permissions, and
+  # each secret is passed only to the step that needs it, through `env:`.
+  release-build:
+    name: Build release-signed APK
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
     needs: build
     runs-on: ubuntu-latest
     permissions:
+      contents: read
+    steps:
+      # Fails before anything is built, so a tag without the secrets never
+      # publishes an unsigned or debug-signed APK. Prints names, never values.
+      - name: Check the release signing secrets
+        env:
+          RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+          RELEASE_KEYSTORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
+          RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
+          RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
+        run: |
+          missing=""
+          for name in RELEASE_KEYSTORE_BASE64 RELEASE_KEYSTORE_PASSWORD RELEASE_KEY_ALIAS RELEASE_KEY_PASSWORD; do
+            if [ -z "${!name}" ]; then
+              missing="${missing:+$missing, }$name"
+            fi
+          done
+          if [ -n "$missing" ]; then
+            echo "::error::Missing or empty repository secrets: $missing. Add them as docs/release-signing.md describes. Nothing is built or published."
+            exit 1
+          fi
+
+      # Pinned to commits, like every action in this job and in `release`.
+      - name: Check out
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: Set up Java
+        uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4.9.1
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      # As in the build job, but nothing is restored from the Actions cache
+      # into the job that holds the signing key.
+      - name: Set up Flutter
+        uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+        with:
+          channel: stable
+          flutter-version: 3.50.1
+          cache: false
+
+      - name: Get packages
+        working-directory: app
+        run: flutter pub get
+
+      # Outside the workspace, readable only by the runner's user.
+      - name: Decode the release keystore
+        env:
+          RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+        run: |
+          umask 077
+          printf '%s' "$RELEASE_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/wpt-release.jks"
+
+      - name: Build release APK
+        working-directory: app
+        env:
+          WPT_RELEASE_KEYSTORE: ${{ runner.temp }}/wpt-release.jks
+          WPT_RELEASE_KEYSTORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
+          WPT_RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
+          WPT_RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
+        run: flutter build apk --release
+
+      # Signed, and not with the committed debug key, whose digest is read
+      # from debug.keystore so nothing is hard-coded.
+      - name: Verify the APK's signature
+        working-directory: app
+        run: |
+          apk=build/app/outputs/flutter-apk/app-release.apk
+          build_tools="$(printf '%s\n' "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -n 1)"
+          certs="$("${build_tools}apksigner" verify --print-certs "$apk")"
+          release_digest="$(sed -n 's/^Signer #1 certificate SHA-256 digest: *//p' <<<"$certs")"
+          debug_digest="$(keytool -list -v -keystore android/keystores/debug.keystore \
+            -storepass android -alias androiddebugkey \
+            | sed -n 's/^[[:space:]]*SHA256: *//p' | tr -d ':' | tr 'A-F' 'a-f')"
+          echo "Release certificate SHA-256: $release_digest"
+          echo "Debug certificate SHA-256:   $debug_digest"
+          if [ -z "$release_digest" ] || [ -z "$debug_digest" ]; then
+            echo "::error::Could not read a certificate digest from the APK or the debug keystore."
+            exit 1
+          fi
+          if [ "$release_digest" = "$debug_digest" ]; then
+            echo "::error::The release APK is signed with the debug key."
+            exit 1
+          fi
+          badging="$("${build_tools}aapt2" dump badging "$apk")"
+          grep -E "^(package|application-label):" <<<"$badging" || true
+          if ! grep -q "^package: name='com.wildlifeplantracker.app'" <<<"$badging" \
+            || ! grep -q "^application-label:'Wildlife Plan Tracker'$" <<<"$badging"; then
+            echo "::error::The release APK must be com.wildlifeplantracker.app, labelled Wildlife Plan Tracker."
+            exit 1
+          fi
+
+      - name: Delete the release keystore
+        if: always()
+        run: rm -f "$RUNNER_TEMP/wpt-release.jks"
+
+      - name: Upload release APK
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: app-release-apk
+          path: app/build/app/outputs/flutter-apk/app-release.apk
+          if-no-files-found: error
+
+  # Release tags only: publishes the release-signed APK, with the only write
+  # permission in the workflow. It reads no secrets.
+  release:
+    name: Publish GitHub Release
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    needs: [build, release-build]
+    runs-on: ubuntu-latest
+    permissions:
       contents: write
     steps:
-      - name: Download debug APK
-        uses: actions/download-artifact@v4
+      - name: Download release APK
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
-          name: app-debug-apk
+          name: app-release-apk
           path: apk
 
       - name: Name the APK after the tag
-        run: mv apk/app-debug.apk "apk/wildlife-plan-tracker-${GITHUB_REF_NAME}-debug.apk"
+        run: mv apk/app-release.apk "apk/wildlife-plan-tracker-${GITHUB_REF_NAME}.apk"
 
       # Release notes live in docs/releases/<tag>.md. Only that folder is
       # checked out, and the token is not left in the git config.
       - name: Check out release notes
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           path: src
           sparse-checkout: docs/releases
@@ -116,5 +249,5 @@ jobs:
           tag_name: ${{ github.ref_name }}
           name: ${{ github.ref_name }}
           body_path: ${{ steps.notes.outputs.path }}
-          files: apk/wildlife-plan-tracker-${{ github.ref_name }}-debug.apk
+          files: apk/wildlife-plan-tracker-${{ github.ref_name }}.apk
           fail_on_unmatched_files: true

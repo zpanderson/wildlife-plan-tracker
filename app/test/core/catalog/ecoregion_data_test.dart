@@ -32,6 +32,7 @@ Map<String, Object?> range(
 /// A valid fixture: Blackland Prairies with one range, Edwards Plateau with
 /// two, Llano Uplift with none, and Trans-Pecos with the highest max (100).
 Map<String, Object?> fixture() => {
+  'format': 1,
   'version': 1,
   'updated': '2026-12-01',
   'sources': [

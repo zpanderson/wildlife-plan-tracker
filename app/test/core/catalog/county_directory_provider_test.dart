@@ -59,7 +59,9 @@ void main() {
           .setMockMessageHandler('flutter/assets', (message) async {
             requested.add(utf8.decode(message!.buffer.asUint8List()));
             return ByteData.sublistView(
-              utf8.encode('{"version": 1, "updated": "2026-11-29"}'),
+              utf8.encode(
+                '{"format": 1, "version": 1, "updated": "2026-11-29"}',
+              ),
             );
           });
     });

@@ -4346,7 +4346,7 @@ earlier S02-20 to S02-22, which are now Sprint 3's S03-2 to S03-4.
 
 ### S02-20 Signed release APK for release tags
 
-Status: Todo
+Status: Ready for QA
 Traces: NFR-9 (GitHub Actions builds a signed APK; see Q93), F6, O1 (the application id stays `com.wildlifeplantracker.app`), O2 (a private release key from v0.2.0); CLAUDE.md's definition of done (no secrets or keys in the repository)
 
 As the owner, I want the app I install to be signed with a key only I hold,
@@ -4479,9 +4479,85 @@ debug key. Nothing secret goes in the repository.
 - v0.2.0's version number in `pubspec.yaml` is set by the main session before
   it tags.
 
+**Handoff (developer, 2026-11-30)**
+
+- Files: `app/android/app/build.gradle.kts`,
+  `app/android/app/src/main/AndroidManifest.xml` (the label is now
+  `${appLabel}`), `.github/workflows/ci.yml`, new `docs/release-signing.md`.
+- Not run here: the Android SDK isn't in the cloud environment, so neither
+  Gradle file was built. Both use only standard features: `System.getenv`,
+  `signingConfigs.create`, `applicationIdSuffix` and `manifestPlaceholders`
+  (AGP), and `needs`, `if`, step `env:`, `if: always()` (Actions). The
+  workflow passes `actionlint` with `shellcheck` (run from the scratchpad;
+  neither is added to the repository). The secrets check was run locally with
+  some and all variables set, and the debug digest command was run on the
+  committed `debug.keystore` (`0197c59b…5e450e`, lower case, no colons, the
+  form `apksigner` prints).
+- AC1, Gradle: the four `WPT_RELEASE_*` variables are read at configuration
+  time; an empty value counts as missing. None set: the release build type
+  has no signing config (unsigned, never the debug key). Some set: the build
+  stops with "Release signing needs all four of … Missing or empty: …",
+  naming them; this fails any Gradle build, debug too, since a half-set
+  environment is a mistake either way. All four: a `release` signing config
+  from them. The debug config is unchanged. `git ls-files
+  app/android/keystores/` shows only `debug.keystore`. The application id's
+  comment now says it is final (O1).
+- AC9: the debug build type has `applicationIdSuffix = ".debug"` and
+  `manifestPlaceholders["appLabel"] = "WPT debug"`; `defaultConfig` sets
+  "Wildlife Plan Tracker", which release keeps. Flutter's `profile` build
+  type is not changed (CI never builds it).
+- AC2 and AC3, workflow, three jobs:
+  - `build` (every push and PR): as before, plus "Test in Central time"
+    (S02-21) and "Check the debug APK's application id and label", which
+    prints `aapt2 dump badging`'s `package:` and `application-label:` lines
+    and fails unless they are `com.wildlifeplantracker.app.debug` and
+    `WPT debug`. No step reads a secret.
+  - `release-build` (tags `v*` only, `needs: build`, `contents: read`): first
+    "Check the release signing secrets", which fails naming each missing or
+    empty secret before anything is checked out or built; then checkout
+    (`persist-credentials: false`), Java 17 and Flutter 3.50.1 as in `build`
+    but with `cache: false` (nothing from the Actions cache is restored into
+    the job that holds the key), `flutter pub get`, the keystore decoded to
+    `$RUNNER_TEMP/wpt-release.jks` (`umask 077`), `flutter build apk
+    --release` with the four variables, "Verify the APK's signature"
+    (`apksigner verify --print-certs` must pass; its SHA-256 must differ
+    from the debug keystore's, read with `keytool`; `aapt2` must show
+    `com.wildlifeplantracker.app` and "Wildlife Plan Tracker"), "Delete the
+    release keystore" (`if: always()`), and the `app-release-apk` artifact.
+    Each secret goes only to the steps that use it, through `env:`.
+  - `release` (publish, `needs: [build, release-build]`, the only
+    `contents: write`, reads no secret): renames the artifact to
+    `wildlife-plan-tracker-<tag>.apk` and publishes it with
+    `docs/releases/<tag>.md`, as before. It can't run if `release-build`
+    failed, so a tag without secrets publishes nothing.
+  - Every action in `release-build` and `release` is pinned to a commit
+    (checkout v4, setup-java v4.9.1, flutter-action v2.23.0,
+    upload-artifact v4.6.2, download-artifact v4.3.0, resolved with `git
+    ls-remote`; action-gh-release as before). `build` keeps its tags.
+- What the branch build should show: the `build` job passes with the steps
+  "Test" and "Test in Central time" (the latter's log shows S02-21's two
+  tests passing; the former's shows them skipped), and "Check the debug
+  APK's application id and label" printing `package:
+  name='com.wildlifeplantracker.app.debug' …` and
+  `application-label:'WPT debug'`. `release-build` and `release` show as
+  skipped. If only the badging step fails, for example because `aapt2`
+  isn't found or prints another form, the APK itself was built; the step's
+  log line says which, and the step needs fixing before the tag.
+- AC5: `docs/release-signing.md`, six numbered steps (create, keep safe,
+  base64 on Linux, macOS and PowerShell, the four secrets, delete the text
+  copy, check the first tag run), reading the fingerprints later, and what
+  changes for the owner (v0.2.0 over v0.1.0, later versions, the separate
+  debug app). It has no secret or fingerprint; the alias is only the
+  example's. It notes that recent JDKs make PKCS12 keystores whose key
+  password is the keystore password, so `RELEASE_KEY_PASSWORD` is then that
+  same password.
+- Not verifiable here: AC2 (tag run), AC3 (a tag without secrets), AC6, AC7
+  (device; R8 in release mode is untested), AC8 (main session), and AC9's
+  two icons on one phone.
+
 ### S02-21 Run the tests in Central time as well as UTC
 
-Status: Todo
+Status: Ready for QA
 Traces: F11, D2 (the year boundary is the phone's local date), LOG-8 (the "Late" flag at the year end), LOG-7, NFR-9 (CI runs the unit tests)
 
 Plumbing story. In Texas, 6 pm on Dec 31 is already Jan 1 in UTC, and CI only
@@ -4521,9 +4597,35 @@ date where it means the local one would pass CI and fail on the phone.
 - Don't hard-code a zone in the app: it uses the phone's zone, and El Paso and
   Hudspeth counties are on Mountain time (F11).
 
+**Handoff (developer, 2026-11-30)**
+
+- Files: `.github/workflows/ci.yml` (the build job's "Test in Central time"
+  step, right after "Test", with `TZ: America/Chicago` in its `env:`; a
+  failure in either step fails the job, so nothing after it is built or
+  released) and the new `app/test/central_time_check_test.dart`.
+- AC2: `S02-21 AC2: the host really is on Central time` checks
+  `DateTime.utc(2027, 1, 1).toLocal()` is 2026-12-31 18:00 and
+  `DateTime.utc(2027, 7, 1, 12).toLocal()` is 07:00 (CDT). It is skipped
+  with "Runs only with TZ=America/Chicago" unless the environment's `TZ` is
+  exactly that.
+- AC3: `S02-21 AC3: at 2027-01-01 00:30 UTC …`, a widget test on the whole
+  app with the injected clock at 2027-01-01 00:30 UTC: the year button shows
+  2026, a new entry from the Entries tab defaults to "Dec 31, 2026", it is
+  saved with that date and `createdAt` 00:30 UTC, and its row has no "Late"
+  chip. Same skip rule (`testWidgets` takes no skip reason, so it is
+  `skip: true` without one). In UTC it would fail at the year (2027), so it
+  only means something on a Central host.
+- AC4: run locally both ways. UTC: 1462 passed, 2 skipped (the two above).
+  `TZ=America/Chicago`: 1464 passed, 0 skipped. Both at the end of this
+  batch, with S02-22. No test failed only in Central time, before or after
+  S02-22, so nothing was fixed in the code or the tests for it.
+- To check: `TZ=America/Chicago flutter test test/central_time_check_test.dart`
+  from `app/` (2 pass) and without `TZ` (2 skipped). On CI, the "Test in
+  Central time" log shows both passing, and "Test" shows them skipped.
+
 ### S02-22 Data file format and revision, and the warm-season food plot window
 
-Status: Todo
+Status: Ready for QA
 Traces: F12, D13 (data files carry `format` and `version`), CAD-4 (prepares the directory refresh; nothing is downloaded yet), SCH-2 (default windows), the owner's answer to Q34 (2026-11-30); Domain background (the catalog is checked against TPWD)
 
 Data story. Build it after S02-3 is Done, because S02-3 last changed
@@ -4590,6 +4692,87 @@ S02-3 AC3's rule for that one practice, and S02-19 AC1's `version` 1.
   `"format": 1` too, so a rebuilt file doesn't lose it.
 - `docs/requirements.md`'s seasonal calendar still says Mar–May. It is updated
   at the next re-export (Q34).
+
+**Handoff (developer, 2026-11-30)**
+
+- AC1: `"format": 1` is the first field of `practices.json`,
+  `counties.json`, `ecoregions.json` and `references.json`. No other line in
+  the three other files changed.
+- AC2: one helper, `checkDataFormat(decoded, file)` in
+  `core/catalog/data_file_checks.dart` (with `supportedDataFormat = 1`),
+  runs in each parser straight after the "must be a JSON object" check,
+  before `version` or anything else. Anything but the integer 1 throws
+  `FormatException('<file>: "format" is <value>; this app reads format
+  1')`, where the value is `missing` or its JSON (`"1"`, `1.0`, `0`, `2`,
+  `null`).
+- AC3: `parseCatalog`, `parseCountyDirectory` and `parseEcoregionData`
+  already required a positive integer version, and keep their messages.
+  `parseReferences` now does too: `referencesVersion` is gone and any
+  positive integer is read. `Catalog`, `CountyDirectory`, `EcoregionData` and
+  `References` expose `format` (a constructor parameter defaulting to
+  `supportedDataFormat`, so the test fixtures that build them directly don't
+  change) and `version`.
+- AC4: `practices.json` is version 3, `updated` 2026-11-30 (today, the same
+  date as version 2), `food_plots_warm_season` Apr–May, and `source` ends
+  with one added sentence: "Warm-season food plots' window, Apr–May, follows
+  TPWD's Appendix N ("Most plantings should be made after April 15th"), by
+  the owner's decision of 2026-11-30." The field-by-field test compares it
+  with `app/test/core/catalog/fixtures/practices_v2.json`, a byte-for-byte
+  copy of version 2 from `ea3d5fa`. Because `updated` didn't change, the
+  test asserts it is 2026-11-30 rather than that it differs.
+- AC5: version 1 and the data of the three other files are pinned by a
+  64-bit FNV-1a hash of each file's JSON without `format`, taken from
+  `ea3d5fa` before the change. (Copying the 107 KB `counties.json` as a
+  fixture seemed too much.)
+- AC6: `docs/catalog/practices-review.md`: the warm-season row reads
+  "Changed: window Mar–May to Apr–May (owner's decision, Q34)"; the
+  practices section says the values are version 3's and gives the counts,
+  "12 Matches, 5 Changed, 32 No TPWD default" (counted from the rows);
+  "How the check was made" says the owner decided; a new "Changes in
+  version 3" table gives the one change; and "Differences from the
+  requirements' seasonal calendar" has an "Owner's decision" column: adopt
+  TPWD's timing for warm-season food plots, keep Dec–Mar, Aug–Oct and
+  Aug–Sep for the other three (no TPWD window, or it varies by ecoregion).
+- AC7: Apr–May for warm-season food plots in `catalog_test.dart` (S01-3 AC4
+  and AC6's table), `catalog_qa_test.dart` (QA S01-3 AC4) and
+  `catalog_tpwd_test.dart` (S02-3 AC3), with a comment citing S02-22. Tests
+  that pinned the bundled file at version 2 or exactly four changes follow
+  this story's AC4 and AC6, each with a comment:
+  - `catalog_test.dart` S01-3 AC1, `catalog_tpwd_test.dart` S02-3 AC4 and
+    `catalog_version_qa_test.dart` QA S02-3 AC7: version 3;
+  - `catalog_qa_test.dart` QA S01-3 AC1: the top-level fields include
+    `format`, version 3;
+  - `catalog_tpwd_test.dart` S02-3 AC1 AC4: the review's Changed rows add
+    warm-season food plots;
+  - `catalog_tpwd_qa_test.dart` QA S02-3 AC2: the differences from version 1
+    add S02-22's window (`version3Changes`); QA S02-3 AC3: every calendar
+    practice keeps its version 1 window except warm-season food plots,
+    Apr–May;
+  - `county_directory_qa_test.dart` and `ecoregion_data_qa_test.dart`: the
+    file's top-level fields include `format`.
+  - `references_test.dart` S02-19 AC1 and `references_qa_test.dart` QA
+    S02-19 AC1: version 2 is now read (AC3); 0, -1, "1", 1.5 and null are
+    still refused.
+  - Every JSON fixture that goes through a parser gains `'format': 1`
+    (`catalog_test`, `catalog_qa_test`, `catalog_references_test`,
+    `catalog_provider_qa_test`, `county_directory_test`,
+    `county_directory_qa_test`, `county_directory_provider_test`,
+    `ecoregion_data_test`, `ecoregion_data_provider_test`, `references_test`,
+    `references_qa_test`, `references_provider_test`, `acreage_test`,
+    `practices_review_qa_test` and `support/fixture_ecoregions.dart`), so
+    they still reach the error they were written for.
+  S02-17's fixtures, which build their own Mar–May practices, are unchanged.
+- AC8: `test/features/import/warm_season_window_test.dart`: a draft whose
+  Warm-season food plots was saved with Mar–May opens with Mar–May and no
+  catalog window advice, and saves unchanged. "Add from catalog" then gives
+  Apr–May with the advice.
+- `tool/`: `build_counties.dart` and `build_ecoregions.dart` write
+  `'format': supportedDataFormat` as the first field. `dart analyze ../tool`
+  has no issues. Not re-run: they need the downloaded source pages. They
+  still write `'version': 1`, so the next data revision of either file
+  should raise it there (or add a flag).
+- New tests: `test/core/catalog/data_file_format_test.dart` (AC1 to AC5, 18
+  tests) and the AC8 widget test.
 
 ---
 

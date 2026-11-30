@@ -2580,6 +2580,14 @@ still `Needs device`.
 - **Failing test (skipped):** `QA S02-3 AC1 (D02-30): the review's
   citations match TPWD's text: …` in `app/test/core/catalog/catalog_tpwd_qa_test.dart`.
   Un-skip it with the fix.
+- **Fixed (developer, 2026-11-30):** in `docs/catalog/practices-review.md`,
+  "Ecoregion variations noted" now cites fire ant control's "during
+  spring-fall" as EP/XT p. 121 (Appendix J, "Nongame Wildlife Management
+  Recommendations"). The `daylight_herd_composition` row and the "Changes in
+  version 2" row say "run at least 3 times" in all seven guidelines and the
+  "at least 100 observations" option in six (all but HPRP). The test's
+  `skip:` is removed and it passes; it failed before the fix, which is why
+  it was skipped.
 
 ### Observations (round 6b)
 

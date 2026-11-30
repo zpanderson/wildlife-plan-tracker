@@ -44,6 +44,7 @@ Map<String, Object?> _ecoregion(
 
 /// The fixture as JSON, so tests can change it before parsing.
 Map<String, Object?> fixtureEcoregionJson() => {
+  'format': 1,
   'version': 1,
   'updated': '2026-11-30',
   'sources': [

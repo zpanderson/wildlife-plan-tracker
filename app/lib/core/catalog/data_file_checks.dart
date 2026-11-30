@@ -1,6 +1,29 @@
-// Checks shared by the bundled data files' parsers (counties.json,
-// ecoregions.json). Pure Dart with only `dart:` imports, so the build
-// scripts under `tool/` can import the parsers and validate their output.
+// Checks shared by the bundled data files' parsers (practices.json,
+// counties.json, ecoregions.json, references.json). Pure Dart with only
+// `dart:` imports, so the build scripts under `tool/` can import the parsers
+// and validate their output.
+import 'dart:convert';
+
+/// The data file format this app reads (D13). `format` changes only when a
+/// file's structure changes in a way this app can't read; `version` is the
+/// data's revision.
+const supportedDataFormat = 1;
+
+/// The top-level `format` of the data file named [file] (such as
+/// `practices.json`), decoded into [decoded] (D13, S02-22 AC2).
+///
+/// Throws a [FormatException] naming the file, the field and its value
+/// unless it is the integer [supportedDataFormat]. Parsers call it before
+/// they read anything else in the file, so a downloaded file (CAD-4) gets
+/// the same check.
+int checkDataFormat(Map<String, Object?> decoded, String file) {
+  final format = decoded['format'];
+  if (format is int && format == supportedDataFormat) return format;
+  final value = decoded.containsKey('format') ? jsonEncode(format) : 'missing';
+  throw FormatException(
+    '$file: "format" is $value; this app reads format $supportedDataFormat',
+  );
+}
 
 final _isoDatePattern = RegExp(r'^(\d{4})-(\d{2})-(\d{2})$');
 

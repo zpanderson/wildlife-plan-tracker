@@ -1,7 +1,9 @@
 # Starter catalog review against TPWD (S02-3)
 
 Checked by the developer on 2026-11-30 for S02-3. It answers Sprint 1's Q7
-where TPWD gives an answer. Check again yearly, with the same method:
+where TPWD gives an answer. Updated the same day for S02-22: catalog version
+3 records the owner's Q34 decisions on the calendar practices TPWD differs
+on. Check again yearly, with the same method:
 
 - `tool/catalog/fetch_tpwd.dart` downloads the files in
   `tool/catalog/tpwd_sources.txt`, from tpwd.texas.gov only, into a folder
@@ -40,9 +42,11 @@ Page numbers are the PDF's own pages, the ones a `#page=` link opens.
 - A value of the 38 practices outside the requirements' seasonal calendar
   changed only when TPWD states it the same way in all seven guidelines, or
   on PWD-885, which applies statewide.
-- The 11 calendar practices keep the requirements' windows (Q34). Where TPWD
-  says otherwise, it is listed under "Differences from the requirements'
-  seasonal calendar".
+- The 11 calendar practices kept the requirements' windows until the owner
+  decided (Q34). Where TPWD says otherwise, it is listed under "Differences
+  from the requirements' seasonal calendar", with the owner's decision of
+  2026-11-30: warm-season food plots follow TPWD (version 3), and the others
+  keep their windows.
 - Keys don't change, and no practice is removed. No name changed: each
   row's source gives TPWD's heading.
 - Appendix A mostly gives intensities (for example "10% of the area or 10
@@ -54,7 +58,8 @@ Page numbers are the PDF's own pages, the ones a `#page=` link opens.
 
 ## Practices
 
-Unit, window and frequency are the version 2 values.
+Unit, window and frequency are the version 3 values. Findings: 12 Matches,
+5 Changed, 32 No TPWD default.
 
 | Key | Name | Unit | Window | Frequency | TPWD source | Finding |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -85,7 +90,7 @@ Unit, window and frequency are the version 2 values.
 | `spring_development` | Spring development | each | Jan–Dec | Once | EP/XT Appendix A: Supplemental Water, p. 2, "Spring Development and/or Enhancement" | No TPWD default: a project, with no window or frequency. |
 | `pond_tank_improvements` | Pond and tank improvements | each | Jan–Dec | Once | EP/XT Appendix A: Supplemental Water, p. 1, "Well/Troughs/Windmill Overflow/Other"; Appendix O | No TPWD default: TPWD covers ponds under watering facilities, with no window or frequency. |
 | `water_source_checks` | Water source checks | each | May–Sep | Monthly | EP/XT Appendix A: Supplemental Water, pp. 1–2, "Wildlife Watering Facilities"; Appendix O | No TPWD default: TPWD asks for consistent water management but gives no checking schedule. Calendar window kept (Q34). |
-| `food_plots_warm_season` | Warm-season food plots | acres | Mar–May | Once | EP/XT Appendix A: Supplemental Food, p. 1, "Food Plots"; Appendix N, p. 4 | Matches the requirements' calendar, which stays (Q34); TPWD differs, see the differences list. |
+| `food_plots_warm_season` | Warm-season food plots | acres | Apr–May | Once | EP/XT Appendix A: Supplemental Food, p. 1, "Food Plots"; Appendix N, p. 4 | Changed: window Mar–May to Apr–May (owner's decision, Q34). Appendix N, p. 4 (central Texas): "Most plantings should be made after April 15th". |
 | `food_plots_cool_season` | Cool-season food plots | acres | Sep–Oct | Once | EP/XT Appendix A: Supplemental Food, p. 1, "Food Plots"; Appendix N, p. 4 | Matches: "Fall planting of cool season annuals should be conducted during September and October" (Appendix N, central Texas). |
 | `feeders_and_minerals` | Feeders and mineral supplements | each | Jan–Dec | Weekly | EP/XT Appendix A: Supplemental Food, p. 2, "Feeders and Mineral Supplementation" | No TPWD default: feeders in use "during the recommended time period" or year round; no frequency. |
 | `tame_pasture_old_fields_cropland` | Managing tame pasture, old fields and cropland | acres | Jan–Dec | Ongoing | EP/XT Appendix A: Supplemental Food, p. 3, "Managing Tame Pasture, Old Fields and Croplands" | No TPWD default: TPWD describes the practice without a window or frequency. |
@@ -102,7 +107,7 @@ Unit, window and frequency are the version 2 values.
 | `stand_counts` | Stand counts | each | Jan–Dec | 5 times a year | PWD-885, p. 9, "Stand counts of deer (5 one hour counts per stand required)"; EP/XT Appendix A: Census, p. 2 | Changed: frequency Once to 5 times a year. PWD-885 (statewide): "5 one hour counts per stand required". |
 | `aerial_counts` | Aerial counts | each | Jan–Dec | Once | EP/XT Appendix A: Census, p. 1, "Aerial Counts" | Matches: "performed by a trained individual annually", so once a year; no window. |
 | `track_scent_stations` | Track counts and scent stations | each | Jan–Dec | Once | Edwards Plateau and Cross Timbers & Prairies guidelines, p. 34, "Track Counts"; PWD-885, p. 9 | No TPWD default: TPWD lists the method without a window or frequency. |
-| `daylight_herd_composition` | Daylight herd composition counts | each | Jan–Dec | 3 times a year | EP/XT Appendix A: Census, pp. 1–2, "Daylight Deer Herd/Wildlife Composition Counts/Photo Stations" | Changed: frequency Once to 3 times a year. All seven guidelines: transects "run at least 3 times" (or 100 observations). Survey dates vary by ecoregion (noted). |
+| `daylight_herd_composition` | Daylight herd composition counts | each | Jan–Dec | 3 times a year | EP/XT Appendix A: Census, pp. 1–2, "Daylight Deer Herd/Wildlife Composition Counts/Photo Stations" | Changed: frequency Once to 3 times a year. All seven guidelines: transects "run at least 3 times"; six (all but HPRP) also allow other methods reaching "at least 100 observations". Survey dates vary by ecoregion (noted). |
 | `harvest_records` | Harvest records | head | Nov–Jan | Ongoing | EP/XT Appendix A: Census, p. 2, "Harvest Data Collection/Record Keeping" | No TPWD default: data from every harvested animal; the hunting seasons set the timing. Calendar window kept (Q34). |
 | `browse_surveys` | Browse surveys | each | Dec–Feb | Once | EP/XT Appendix A: Census, p. 2, "Browse Utilization Surveys"; PWD-885, p. 9 | Changed: window Jan–Dec to Dec–Feb. All seven guidelines: "Annually (normally during the winter)". Winter is taken as Dec–Feb. |
 | `nongame_species_surveys` | Nongame and protected species surveys | each | Jan–Dec | Once | EP/XT Appendix A: Census, p. 2, "Census of Endangered, Threatened, or Protected Wildlife" and "Census and Monitoring of Nongame Wildlife Species" | No TPWD default: "regular, periodic counts", with no window or frequency. |
@@ -115,21 +120,29 @@ Unit, window and frequency are the version 2 values.
 | `cowbird_control` | window | Jan–Dec | Mar–May | Every guideline's cowbird appendix: "It is suggested that traps be operated from March 1 to May 31 ONLY." EP/XT Appendix Q, p. 3: "Traps are permitted to operate from March 1 to May 31." |
 | `browse_surveys` | window | Jan–Dec | Dec–Feb | All seven guidelines, Appendix A: Census: "Annually (normally during the winter)". Winter is taken as Dec–Feb. |
 | `stand_counts` | frequency | Once | 5 times a year | PWD-885, p. 9: "Stand counts of deer (5 one hour counts per stand required)". |
-| `daylight_herd_composition` | frequency | Once | 3 times a year | All seven guidelines, Appendix A: Census: transects "run at least 3 times", or other methods reaching "at least 100 observations". |
+| `daylight_herd_composition` | frequency | Once | 3 times a year | All seven guidelines, Appendix A: Census: transects "run at least 3 times". Six of them (all but HPRP) also allow other methods reaching "at least 100 observations". |
 
 Every practice also gets `tpwdRef` and one to three `references`.
 
+## Changes in version 3
+
+| Key | Field | Version 2 | Version 3 | Source |
+| --- | --- | --- | --- | --- |
+| `food_plots_warm_season` | window | Mar–May | Apr–May | The owner's decision of 2026-11-30 (Q34) to follow TPWD: EP/XT Appendix N, p. 4 (central Texas), "Most plantings should be made after April 15th". |
+
+Version 3 also adds `"format": 1` to the file, which is not a data change.
+
 ## Differences from the requirements' seasonal calendar
 
-For the owner (Q34): the catalog keeps the requirements' window for each of
-these until the owner decides.
+The owner decided each of these on 2026-11-30 (Q34), as the last column
+says.
 
-| Practice | Requirements | TPWD |
-| --- | --- | --- |
-| Prescribed burning | Dec–Mar | No fixed window: each plan gives its burn months (Appendix A, p. 2). The guidelines describe late-summer burns as well as winter ones. EP/XT p. 11: "A winter burn used to target certain evergreen trees or shrubs … is less likely to harm deciduous trees such as oaks than a late summer fire". EP/XT p. 119: "Summer burns are more effective at woody plant control but avoid burning during June and early July". GPM p. 113: in occupied prairie-chicken habitat, burning "should be completed by late February; however, when prairie chickens are absent, summer burns may be helpful". Summer burns fall outside Dec–Mar. |
-| Warm-season food plots | Mar–May | Appendix N, p. 4 (central Texas): "Most plantings should be made after April 15th. Some varieties of peas can be planted into mid-summer". So March and early April are earlier than TPWD advises there, and planting can go past May. |
-| Spotlight counts | Aug–Oct | Each guideline's Appendix F gives the yearly census period: EP/XT "August 1-October 15"; GPM "beginning on August 15th and continuing until bow season"; HPRP, PW, POBL and STX "August 1-September 15"; TP "late August, September and October", with post-season counts "in January". Appendix L (central Texas): "August, September and early October". In four ecoregions TPWD's period ends on September 15. |
-| Game-camera survey | Aug–Sep | TPWD gives no window for cameras. Appendix F's census periods (previous row) run into October in EP/XT, GPM and TP. |
+| Practice | Requirements | TPWD | Owner's decision |
+| --- | --- | --- | --- |
+| Prescribed burning | Dec–Mar | No fixed window: each plan gives its burn months (Appendix A, p. 2). The guidelines describe late-summer burns as well as winter ones. EP/XT p. 11: "A winter burn used to target certain evergreen trees or shrubs … is less likely to harm deciduous trees such as oaks than a late summer fire". EP/XT p. 119: "Summer burns are more effective at woody plant control but avoid burning during June and early July". GPM p. 113: in occupied prairie-chicken habitat, burning "should be completed by late February; however, when prairie chickens are absent, summer burns may be helpful". Summer burns fall outside Dec–Mar. | Keep Dec–Mar: TPWD gives no window. |
+| Warm-season food plots | Mar–May | Appendix N, p. 4 (central Texas): "Most plantings should be made after April 15th. Some varieties of peas can be planted into mid-summer". So March and early April are earlier than TPWD advises there, and planting can go past May. | Adopt TPWD's timing: Apr–May from version 3. |
+| Spotlight counts | Aug–Oct | Each guideline's Appendix F gives the yearly census period: EP/XT "August 1-October 15"; GPM "beginning on August 15th and continuing until bow season"; HPRP, PW, POBL and STX "August 1-September 15"; TP "late August, September and October", with post-season counts "in January". Appendix L (central Texas): "August, September and early October". In four ecoregions TPWD's period ends on September 15. | Keep Aug–Oct: TPWD's period varies by ecoregion. |
+| Game-camera survey | Aug–Sep | TPWD gives no window for cameras. Appendix F's census periods (previous row) run into October in EP/XT, GPM and TP. | Keep Aug–Sep: TPWD gives no window. |
 
 The other calendar practices have no TPWD window to compare:
 
@@ -167,8 +180,8 @@ The defaults stay, since none of these applies statewide.
 - **Half-cutting:** early in the growing season (EP/XT p. 90, TP p. 30).
 - **Woody cover planting:** "Plant during March-April" (HPRP pp. 117 and
   125).
-- **Fire ant control:** "during spring-fall" (EP/XT p. 157, in a species
-  appendix).
+- **Fire ant control:** "during spring-fall" (EP/XT p. 121, Appendix J,
+  "Nongame Wildlife Management Recommendations").
 
 ## Candidates to add
 

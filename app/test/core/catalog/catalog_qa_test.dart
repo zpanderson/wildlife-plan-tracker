@@ -31,6 +31,7 @@ String onePractice(void Function(Map<String, Object?> p) edit) {
   };
   edit(p);
   return jsonEncode({
+    'format': 1,
     'version': 1,
     'updated': '2026-11-28',
     'source': 'QA',
@@ -66,10 +67,17 @@ void main() {
 
   // S02-3 AC4 and AC8: version 2 adds each practice's tpwdRef and
   // references; still no guidance.
-  test('QA S01-3 AC1: the file has only the four top-level fields and six fields per practice (no guidance)', () {
+  test('QA S01-3 AC1: the file has only the four top-level fields (and S02-22\'s format) and six fields per practice (no guidance)', () {
     final doc = bundledJson();
-    expect(doc.keys.toSet(), {'version', 'updated', 'source', 'practices'});
-    expect(doc['version'], 2);
+    // S02-22 AC1 and AC4: `format` comes first, and the data is version 3.
+    expect(doc.keys.toSet(), {
+      'format',
+      'version',
+      'updated',
+      'source',
+      'practices',
+    });
+    expect(doc['version'], 3);
     expect(doc['updated'], '2026-11-30');
     for (final p in practicesOf(doc)) {
       expect(p.keys.toSet(), {
@@ -92,7 +100,7 @@ void main() {
       'predator_control_pre_fawning': 'Feb–May',
       'feral_hog_control': 'Year-round',
       'water_source_checks': 'May–Sep',
-      'food_plots_warm_season': 'Mar–May',
+      'food_plots_warm_season': 'Apr–May', // S02-22 AC4 (Q34)
       'food_plots_cool_season': 'Sep–Oct',
       'nest_boxes': 'Jan–Feb',
       'spotlight_counts': 'Aug–Oct',
@@ -305,6 +313,7 @@ void main() {
 
   test('QA S01-3: top-level metadata errors are FormatExceptions', () {
     String doc(Map<String, Object?> overrides) => jsonEncode({
+      'format': 1,
       'version': 1,
       'updated': '2026-11-28',
       'source': 'QA',
@@ -331,7 +340,7 @@ void main() {
       );
     }
     expect(
-      () => parseCatalog(jsonEncode({'version': 1})),
+      () => parseCatalog(jsonEncode({'format': 1, 'version': 1})),
       throwsFormatException,
     );
     expect(() => parseCatalog(''), throwsFormatException);
@@ -339,6 +348,7 @@ void main() {
     expect(
       () => parseCatalog(
         jsonEncode({
+          'format': 1,
           'version': 1,
           'updated': '2026-11-28',
           'source': 'QA',
