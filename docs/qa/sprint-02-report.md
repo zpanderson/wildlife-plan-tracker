@@ -2971,6 +2971,247 @@ S02-20 (from the v0.2.0 release on):
    "Wildlife Plan Tracker" and "WPT debug", and that a property added in
    one doesn't appear in the other.
 
+## Round 8a: S02-13
+
+Round 8a ran on 2026-11-30 in its own worktree, after `git reset --hard
+2db9c35` (the latest `sprint-02`, with S02-13, S02-14 and S02-18 merged),
+with Flutter 3.50.1, `flutter pub get` and `dart run build_runner build
+--delete-conflicting-outputs` (the tree stayed clean). The code under test
+is S02-13's commit `6317f41` (merged at `a0b9bf2`). S02-14 and S02-18's
+merges after it change none of S02-13's files under `app/lib/` except
+`app.dart` and `app_routes.dart`, where they only add their own routes. S02-14 and
+S02-18 were verified by another QA agent at the same time and were not
+looked at here. S02-15 and S02-16 are still being built.
+
+| Story (round 8a) | Criteria | PASS | FAIL | Waits or Needs device | Status |
+| --- | --- | --- | --- | --- | --- |
+| S02-13 Plan screen and editing a saved plan | 14 | 14 (AC4 with one row waiting) | 0 | AC4's row "limit one to certain years" Waits for S02-15 | Done (D02-50 open, minor, non-blocking) |
+
+### Results of analyze and test (round 8a)
+
+| Check | Before QA (at `2db9c35`) | After QA (with QA's tests) |
+| --- | --- | --- |
+| `git status --porcelain` after `pub get` and `build_runner` | empty | QA's new test file, this report and the sprint file |
+| `flutter analyze` | No issues found! | No issues found! |
+| `flutter test` (UTC) | 1641 passed, 2 skipped (S02-21's two) | 1663 passed, 3 skipped (S02-21's two and D02-50's), 0 failed |
+| `TZ=America/Chicago flutter test` | not run before QA's tests | 1665 passed, 1 skipped (D02-50's), 0 failed |
+
+QA added 23 tests in one new file,
+`app/test/features/plan/plan_edit_qa_test.dart` (22 run, 1 skipped for
+D02-50). No production code, data file or existing test was changed.
+
+### S02-13 Plan screen and editing a saved plan
+
+QA read AC1–AC14, the developer's notes, the foundations-review box, the
+handoff, S02-12 (Done in round 7) and the diff of `6317f41`
+(`plan_screen.dart`, `new_version_dialog.dart`, `discard_edit.dart`,
+`plan_summary.dart`, `plan_labels.dart`, `wizard_draft.dart`, the wizard,
+Review, the practice editor, the catalog picker, Home's menu and the
+routes), and ran the developer's 55 tests and QA's 23.
+
+| AC | Evidence | Result |
+| --- | --- | --- |
+| 1 | `S02-13 AC1: "View plan" in Home's menu opens "Plan" at /properties/<id>/plan with the version, fields, document, banner and practices` (the route, "Version 1", "In effect from Jan 1, 2026", the four rows, "Open", the error-level banner, each activity's practices in order with description, target, window, frequency and location); `… with one file, "Open" opens it with DocumentOpener`; `… with a document and 3 page photos, "View files" opens "Plan files", where each file opens on its own`; `… with no file, … "No document attached" with no button`; `… a plan covering 4 activities shows no coverage banner`; `S02-13 AC1, S02-9 AC6: "Prepared by" shows the owners …`; `… without a saved plan, Home has no "View plan"`. QA's 2.0x test (below) shows the screen with 200-character names and a 500-character note. Code read: the screen waits for the property, versions and draft; observation 88 notes it doesn't wait for files and practices | PASS |
+| 2 | `S02-13 AC2: v2 in effect from Jul 1, 2026 shows "Version 2", its date and "What changed: Dropped burning"`; `… v2 taking effect on Jan 1, 2027, seen on Nov 29, 2026, reads "Takes effect Jan 1, 2027"`; the four `versionEffectLabel` unit tests (today, the time of day). QA: `QA S02-13 AC2 AC7 AC8 AC9: v2 from Jul 1, 2026 edited in place keeps "In effect from Jul 1, 2026" …`, `QA S02-13 AC2 AC7 AC8 AC9 (Q92): v2 from Jan 1, 2027 …` (v3 "Takes effect Jan 2, 2027"), `QA S02-13 AC9: a new version from Jan 1, 2027 reads "Takes effect Jan 1, 2027" …`. Both pass in UTC and in Central time | PASS |
+| 3 | `S02-13 AC3: "Edit plan" opens a wizard "Edit plan" on "Step 1 of 5: Plan document", with the saved values on each step` (AppBar, each step's heading, the file, acres, years, species, preparer, the ticked boxes, the practices, "Save changes" and no "Save plan"); `S02-13 AC3: the edit wizard's steps are the import's with step 1 renamed` (unit) | PASS |
+| 4 | One test per row in `edit_plan_test.dart` (`S02-13 AC4: …`): DOCX for the PDF; one attached to none; the only one removed (its copy deleted after the save, not before); 3 photos after a PDF with one moved above it (the saved list unchanged until the save); one photo of several removed; county with district, acres and ecoregion (in Edit property and the database); a new start year (v1 then in effect from Jan 1, 2025); "Ongoing plan" off with 2030; species and "Prepared by" as text, then ticked; tick and add; untick through S01-9 AC12's dialog; from the catalog; custom; target, window and frequency changed (same row id and key); deleted. QA: an in-place save after leaving the wizard and coming back, and a v2 start year changed in place. **The row "limit one to certain years (S02-15)" Waits for S02-15**: the editor has no years control yet, and the editor saves a practice's `years` unchanged (`existing?.years`, read in `practice_editor_screen.dart`); S02-15 AC4 checks the Plan screen's "Only in …" line | PASS (one row Waits for S02-15) |
+| 5 | `S02-13 AC5: the Activities step's banner follows the boxes as a Recommendation with its link, and Next works with none ticked` (4 → 3 caution with "Based on:", 0 error, Next to step 4); `S02-13 AC5: Review shows the banner with "Save changes" enabled; once 3 activities are saved, the Plan screen and Home show the caution banner`. Observation 85 on the Plan screen and Home counting differently | PASS |
+| 6 | `S02-13 AC6: after the wizard is closed, the Plan screen shows "Unsaved plan changes"; "Continue editing" reopens the saved step; Home has no import card`; `… "Discard changes" on the card asks, then removes the card and keeps the saved plan`. QA: `QA S02-13 AC6: edits made before leaving are kept; the Plan screen shows the saved plan meanwhile; "Edit plan" and "Continue editing" reopen the same draft at its step; Save then removes the card` (one draft row throughout, system Back steps back, step 4 kept, the step 2 edit still there); `… the wizard opened on its own at /properties/<id>/plan/edit closes to the Plan screen with the card; Back on step 1 does the same`; `QA S02-13 AC6 AC12: "Discard changes" on the Plan screen's card names 2 attached files …`. Observations 82 and 84 | PASS |
+| 7 | `S02-13 AC7: with no work logged, "Save changes" saves in place: still "Version 1" with the edits, and "Plan updated"` (one version, same id, the draft gone). QA: `QA S02-13 AC7: with only a soft-deleted entry under v1, "Save changes" saves in place with "Plan updated"`; the in-place edits of v2 in the two mid-year and Jan 1 tests (work only under v1, or a 2026 Done mark that v1 sets, Q92). D02-50: the snackbar then covers the wizard's bar if "Edit plan" is tapped again within 4 seconds | PASS |
+| 8 | `S02-13 AC8: with work logged under version 1, "Save changes" asks "Save as version 2" with its text, fields and buttons; Cancel saves nothing`; `… the default date is the day after v1 began when today isn't after it`. QA: `QA S02-13 AC8 (Q92): a Done mark for the year v1 sets, with no entries, asks "Save as version 2"`; `QA S02-13 AC8: the picker opens on the default date and offers Jan 1, 2026 (v1's first day) to Dec 31, 2028; Dec 31, 2025 is out of its range`; "Save as version 3" and "under version 2" in the two v3 tests (the number is the highest saved plus one) | PASS |
+| 9 | `S02-13 AC9: the S02-12 AC9 messages show under their fields and nothing is saved; valid values save v2 with "Plan saved as version 2"`. QA: `QA S02-13 AC9: dates on and around the edges …` (Jan 1, 2026 refused; Jan 2 and Dec 31, 2026, Jan 1 and Dec 31, 2027 accepted; Jan 1 and Dec 31, 2028 refused; each message under "Takes effect"); `… an empty, spaces-only or 501-character note is refused under its field and nothing is saved; 500 characters, and 500 emoji, are accepted` (the note saved trimmed, shown in full on the Plan screen); `… "Save version" with both fields wrong shows both messages and saves nothing; "Cancel" then keeps the draft on Review`; the two v3 tests ("must take effect after Jan 1, 2027." and "… after Jul 1, 2026."). "Choose the date the new version takes effect" can't show in the app (observation 81) | PASS |
+| 10 | `S02-13 AC10: with work logged, replacing only the document and saving v2 shows the new file, and v1's document still exists` (v1 links the PDF, v2 the DOCX, no copy deleted) | PASS |
+| 11 | `S02-13 AC11: v2 effective today adding "Food plots" under Supplemental food shows on Home at once` (Home's "Planned practices" group, no restart) | PASS |
+| 12 | `S02-13 AC12: "Discard changes" names the 3 files attached while editing; Discard returns to the saved plan, whose files keep their order and open`; `… with one file attached …; Cancel keeps editing`; `… with no file attached …`; the three `discardEditMessage` and `attachedDuringEdit` unit tests. QA: `QA S02-13 AC12: a replaced file counts as one attached; Discard deletes only the replacement, and the saved PDF stays linked and opens`; `… a file attached then removed during the edit is deleted at once and not counted; a saved file removed from the draft is kept`; `QA S02-13 AC6 AC12: … the card names 2 attached files and deletes them; changed acres are kept` | PASS |
+| 13 | `S02-13 AC13: deleting a practice with logged entries also says "Work already logged for it is kept."; one without entries doesn't`. QA: `QA S02-13 AC13: a practice whose only entry was deleted gets no "Work already logged" line`; `… deleting a practice with entries and saving v2 keeps its entries under v1, where the practice stays` (the entry keeps its key and v1; v1 still has the practice). Observation 86 | PASS |
+| 14 | `S02-13 AC14: the Plan screen, each edit step, the new-version dialog and the unsaved-changes card meet the tap-target and contrast guidelines` (light and dark: the Plan screen, steps 1–5, the dialog with and without an error, the card). QA: `QA S02-13 AC2 AC14: the Plan screen with v2's header, "What changed" and the unsaved-changes card meets both guidelines` (light, dark); `QA S02-13 AC14: at 2.0x text, the new-version dialog with both messages meets both guidelines` (light, dark) | PASS |
+
+**The handoff's five points, judged against the criteria and NFR-15.**
+
+1. *AC4's years row is untested.* Not a defect: the control is S02-15's.
+   Marked `Waits for S02-15`; it doesn't hold S02-13.
+2. *The date picker's range* (the previous version's first day through
+   Dec 31 of today's year + 2). Not a defect. NFR-15 makes the date limits
+   a data validation that blocks; it doesn't say the picker must hide
+   refused dates. With this range, both messages can be picked and show
+   under the field, and "Save version" does nothing while one shows (AC9).
+   A question for the analyst (observation 80): keep it, or limit the
+   picker to valid dates, which would make AC9's two date messages
+   unreachable in the app.
+3. *"Choose the date the new version takes effect" can't appear.* Not a
+   defect: the field always holds a date (the default), the picker can't
+   clear it, and the check still runs in `validateNewVersion` and
+   `saveEdit`. AC9 asks for the messages "under their fields", which holds
+   for every message that can arise. For the analyst (observation 81).
+4. *The card shows the draft's step.* Not a defect: AC6 names the card and
+   its buttons and doesn't forbid more text; "Step 3 of 5: Activities"
+   matches Home's "Plan import in progress" card and tells the user where
+   "Continue editing" goes. For the analyst to confirm (observation 82).
+5. *`watchEditDraft` returns the oldest draft*, though the story's note
+   says the newest. Not an S02-13 defect: no criterion depends on it and
+   nothing in Sprint 2 makes two edit drafts. The note's sentence is wrong
+   about S02-12's code (`_editDraftOf` orders by `created_at` ascending,
+   then id). A question for the analyst before sync (observation 83).
+
+**Probes.** All in QA's file; all pass except D02-50's.
+
+- *Work logged.* No entries: in place. An entry soft-deleted: in place.
+  A Done mark for 2026 (v1 sets 2026): "Save as version 2". With v2 from
+  Jan 1, 2027: a 2026 mark leaves v2 edited in place ("Plan updated",
+  "Takes effect Jan 1, 2027" kept); a 2027 mark makes it "Save as version
+  3", "Work is already logged under version 2", defaulting to Jan 2, 2027
+  (today, Nov 28, 2026, isn't after v2's start).
+- *The dialog's validations.* On v1's first day (Jan 1, 2026): "must take
+  effect after Jan 1, 2026." Before it: the picker refuses it ("Out of
+  range."), so it can't reach the field. Jan 2 and Dec 31, 2026, Jan 1 and
+  Dec 31, 2027: accepted. Jan 1, 2028 and Dec 31, 2028: "no later than
+  Dec 31, 2027." Note empty, or only spaces and new lines: "Describe what
+  changed". 501 characters: "Use 500 characters or fewer"; 500, padded
+  with spaces, and 500 emoji with skin tones: accepted; the saved note is
+  trimmed. Both wrong at once: both messages, nothing saved, the draft
+  kept. Cancelling the picker keeps the default.
+- *Discarding with files.* A replaced file counts as one attached; Discard
+  deletes only the replacement's copy, and the saved PDF stays linked and
+  opens. A file attached and removed during the edit is deleted at once and
+  not counted; a saved file removed from the draft isn't deleted, and the
+  saved plan keeps both files. From the card: "The 2 files …", both copies
+  deleted, and acres changed on step 2 kept.
+- *Deleting a practice with entries.* With a live entry the line shows;
+  with only a deleted entry it doesn't. Deleted and saved as v2 from Jul 1,
+  the entry keeps v1 and its key, and v1 keeps the practice.
+- *Leaving mid-edit.* Step 2 edited, closed on step 4: the card says "Step
+  4 of 5: Practices"; the Plan screen still shows the saved species, not
+  the draft's; "Edit plan" and "Continue editing" reopen the same draft row
+  on step 4; Back twice reaches step 2 with the edit; "Save changes" saves
+  in place and the card goes. Opened at `/properties/<id>/plan/edit` on its
+  own, Close and Back on step 1 both land on the Plan screen. A double tap
+  on "Edit plan" opens one wizard and makes one draft. Without a plan,
+  `/properties/<id>/plan` has no "Edit plan" and `…/plan/edit` says "There
+  is no saved plan to edit for this property." without making a draft.
+- *A mid-year version.* v2 from Jul 1, 2026 with work only under v1:
+  edited in place, it stays "Version 2", "In effect from Jul 1, 2026",
+  though its start year moves to 2025 ("2025 onward"; S02-12 AC6). With an
+  Aug 1 entry under v2: "Save as version 3", Jul 1 refused, Oct 1 saved:
+  "Version 3", "In effect from Oct 1, 2026"; v1 ends Jun 30 and v2 Sep 30.
+- *320 dp at 2.0x, light and dark,* with Roboto loaded (as in
+  `attach_bar_qa_test.dart`, so text has real widths): the Plan screen with
+  the card, v2's header, a 500-character note, a 200-character practice
+  with a 200-character location and 3 files, scrolled to the end; the
+  discard dialog; steps 1 to 5; the dialog with both messages. No overflow,
+  and the dialog's buttons are at least 48 dp tall. Two test-font
+  artefacts are in observation 89.
+
+**Code review.** No secrets, no network in the offline core, no new
+package. The texts are named constants in the pure-Dart `plan_labels.dart`.
+`ReviewStep` guards against a second save while one runs. A
+`PlanEditException` from `saveEdit` shows in a snackbar; a `StateError`
+(the base no longer active, not reachable on one phone) isn't caught.
+`review_step.dart` keeps a private `_notSet` beside `notSetLabel`, the
+same text. One defect (D02-50) and observations 80 to 89.
+
+### Defect found in round 8a
+
+#### D02-50 "Plan updated" covers the edit wizard's Next button for 4 seconds
+
+- **Story:** S02-13 (AC7's snackbar; the developer's handoff notes it).
+  **Severity:** minor. Non-blocking: no criterion fails as written, and it
+  lasts only the snackbar's 4 seconds. Same cause and shape as D01-5.
+- **Steps:** on the Plan screen, "Edit plan", make a change, "Save
+  changes" (no work logged, so in place). The Plan screen shows "Plan
+  updated". Within 4 seconds, tap "Edit plan" again, then "Next".
+- **Failing test:** `QA S02-13 D02-50: right after "Plan updated", "Edit
+  plan" then "Next" can be tapped at 360 x 640 dp`, skipped with the
+  defect ID. With `--run-skipped` it fails with `Expected: false`,
+  `Actual: <true>`: the snackbar's rectangle overlaps Next's.
+- **Expected:** Next can be tapped at once; the snackbar either stays on
+  the Plan screen (its own `ScaffoldMessenger`, as Home does since D01-5)
+  or is hidden when the wizard opens.
+- **Actual:** the snackbar goes through the root `ScaffoldMessenger`, so it
+  moves to the wizard's Scaffold and lies over the step's bar (a throwaway
+  probe on a 540 dp tall screen: Next at y 2344–2392, the snackbar at
+  2352–2400; a tap at Next's centre hits the snackbar). "Plan saved as
+  version 2" is shown the same way (read in `review_step.dart`, not
+  probed).
+
+### Observations (round 8a)
+
+Numbered from 80.
+
+80. **S02-13, the picker's range (for the analyst).** "Takes effect" offers
+    the previous version's first day through Dec 31 of today's year + 2,
+    so a refused date can be picked and its message shows. That fits AC9
+    and NFR-15. If the analyst prefers a picker limited to valid dates
+    (the day after the previous start through Dec 31 of next year), AC9's
+    two date messages would become guards the app never shows.
+81. **S02-13, "Choose the date the new version takes effect" (for the
+    analyst).** The field always holds a date, so this message can't
+    appear in the app; `validateNewVersion` and `saveEdit` still check it.
+    AC9 could say so, or the message could stay as a guard.
+82. **S02-13, the card's step line (for the analyst).** "Unsaved plan
+    changes" shows the draft's step ("Step 3 of 5: Activities"), text AC6
+    doesn't give. It matches Home's import card; QA suggests keeping it
+    and adding it to AC6.
+83. **S02-12/S02-13, the oldest or the newest edit draft (for the analyst,
+    before sync).** S02-13's foundations note says `watchEditDraft`
+    "returns the newest if there are ever two"; the code returns the
+    oldest (`created_at` ascending, then id). Either is safe in Sprint 2.
+    The analyst should settle which one, and what happens to the other,
+    with the sync design (S03-21's registry), then correct the note.
+84. **S02-13, "Unsaved plan changes" with no change (for the analyst).**
+    Opening "Edit plan" makes the draft at once (`openEditDraft`), so
+    tapping "Edit plan" and closing straight away leaves the card "Unsaved
+    plan changes" though nothing changed. That is what AC6 says ("when it
+    is closed"). If the owner finds it odd, the card could show only once
+    the draft differs from its base, or closing an untouched draft could
+    discard it.
+85. **S02-13, coverage on the Plan screen and on Home (for the analyst).**
+    The Plan screen counts the version's ticked activities, as Review does
+    (S01-9 AC14); Home counts the activities whose practices apply in the
+    year (S01-10). They differ when a ticked activity has no practice: a
+    throwaway probe with 4 ticked activities, one with no practice, showed
+    Home's caution "This plan covers 3 of the 7 activities…" and no banner
+    on the Plan screen, which also shows an empty "Supplemental water" card
+    without Review's "missing practices" advice (S02-19 AC11). AC1 says
+    "covers"; which count it means is for the analyst.
+86. **S02-13 AC13's line and Done marks (for the analyst).** The added line
+    depends on live entries only (`getRecentPracticeKeys`). A practice with
+    only a Done mark, which counts as work logged for versioning (Q92),
+    gets no line, and unticking an activity whose practices have entries
+    (S01-9 AC12's "Remove N practices under …?") doesn't say the work is
+    kept. Both keep the work. Worth one sentence each if the owner wants
+    them.
+87. **S02-13, the new-version dialog closes on a tap outside it.**
+    `showNewVersionDialog` uses `showDialog`'s default
+    `barrierDismissible: true`, so a tap outside closes it and loses a
+    typed note (the draft stays). A throwaway probe also showed a double
+    tap on "Save changes" closing the dialog as it opens: the second tap
+    lands on its barrier. A form dialog would usually set
+    `barrierDismissible: false`.
+88. **S02-13, a moment of "No document attached".** The Plan screen waits
+    for the property, the versions and the draft, but reads the version's
+    files and practices with `.value ?? []`. Until those streams answer
+    (milliseconds), "Plan document" reads "No document attached" and the
+    activity cards are empty. Cosmetic.
+89. **Test-font artefacts at 2.0x (not defects).** Under Flutter's test
+    font (square glyphs), Review's bar ("Back" and "Save changes" in one
+    `Row`) overflows by 202 px at 320 dp and 2.0x; with Roboto it fits,
+    as on a phone. With Roboto, `textContrastGuideline` reported 3.90 on
+    the error-state "Takes effect" field (anti-aliased glyphs read as
+    grey); with the test font, as the guideline is meant to run, it
+    passes in both themes. A check on a phone at the largest font is on
+    the checklist below.
+
+### Owner's device checklist for round 8a (optional)
+
+1. **Large text.** Settings → Display → Font size at the largest, on the
+   smallest phone to hand. Open a plan's "Edit plan", go to Review: "Back"
+   and "Save changes" sit on one line, both whole. With work logged, open
+   "Save as version 2", pick Jan 1 of the plan's first year: the message
+   under "Takes effect" is readable in light and dark.
+2. **D02-50.** Save an edit in place, and within 4 seconds tap "Edit plan"
+   and "Next": record whether the snackbar is in the way (until fixed, it
+   is).
+
 ## Sprint 2 status after round 5
 
 | Story | Status | Criteria | Open items |

@@ -4957,7 +4957,7 @@ S02-3 AC3's rule for that one practice, and S02-19 AC1's `version` 1.
 
 ### S02-13 Plan screen and editing a saved plan
 
-Status: Ready for QA
+Status: Done
 Traces: PLN-7, PLN-12 (warning on the plan screen and while editing), PLN-3 (each version's attachments open in another app), PLN-1 and PLN-2 (every field can be edited), PLN-8
 
 As a landowner, I want to see my plan as the app holds it and correct or amend
@@ -5251,6 +5251,41 @@ no new packages. build_runner leaves the generated code unchanged.
   - with `TZ=America/Chicago`, 1,529 tests (the Central-time guards run).
 - Verify (from `app/`): `flutter test test/features/plan
   test/core/domain/plan_labels_test.dart`.
+
+**QA (2026-11-30, round 8a)**
+
+- **Done** at `2db9c35` (S02-13's commit `6317f41`). AC1 to AC14 pass.
+  AC4's row "limit one to certain years (S02-15)" **Waits for S02-15**;
+  it doesn't hold this story.
+- **D02-50 (minor, open, non-blocking):** "Plan updated" (and "Plan saved
+  as version 2") goes through the root `ScaffoldMessenger`, so if "Edit
+  plan" is tapped again within 4 seconds the snackbar lies over the
+  wizard's Next button, as D01-5 did on Home. Skipped test `QA S02-13
+  D02-50: …`.
+- **The handoff's points:** none is a defect. The picker's wide range lets
+  AC9's date messages show and still blocks (NFR-15); "Choose the date …"
+  can't arise because the field always has a date; the card's step line
+  is extra text AC6 doesn't forbid; `watchEditDraft` returning the oldest
+  draft contradicts this story's note but nothing in Sprint 2 makes two.
+  Each is a question for the analyst (observations 80 to 83).
+- **Probes passed:** in place with no or only deleted entries; a new
+  version after an entry or a Done mark for the version's year (Q92),
+  including "Save as version 3" from a v2 that takes effect next year; the
+  dialog on v1's first day, Jan 2, Dec 31 and Jan 1 around both year ends,
+  after Dec 31 of next year, an empty, spaces-only, 500- and 501-character
+  or emoji note; discarding with replaced, attached and removed files,
+  from the wizard and the card; deleting a practice with entries (kept
+  under v1); leaving mid-edit and coming back through the card and "Edit
+  plan"; a mid-year v2 edited in place, then a v3; 320 dp at 2.0x in both
+  themes with long names and a 500-character note.
+- **For the analyst:** observations 84 (the card shows after opening and
+  closing with no change), 85 (the Plan screen and Home count coverage
+  differently when a ticked activity has no practice), 86 (AC13's line
+  ignores Done marks and the untick dialog), 87 (the dialog closes on a
+  tap outside it).
+- QA tests: `app/test/features/plan/plan_edit_qa_test.dart` (23: 22 run, 1
+  skipped for D02-50). Details in `docs/qa/sprint-02-report.md` ("Round
+  8a: S02-13").
 
 ---
 
