@@ -126,6 +126,12 @@ docs/                        requirements, backlog, QA reports
 - Every table row has: `id` (UUID), `createdAt`, `createdBy`, `updatedAt`,
   `updatedBy`, `deletedAt` (soft delete, for sync).
 - Months are 1–12. Dates are stored in UTC; shown in local time.
+- Compatibility (owner, 2026-11-30, O15): before v1.0, keep upgrades simple: a
+  release upgrades the previous release's database through drift's
+  make-migrations steps, and heavier migration safety work isn't needed. From
+  v1.0, every release is backwards compatible: it opens and upgrades any
+  earlier v1.x database, backup and data file without losing data. Design
+  everything now so that this stays possible (`docs/design/decisions.md`).
 - The seven activities are a fixed enum: habitatControl, erosionControl,
   predatorControl, supplementalWater, supplementalFood, supplementalShelter,
   census.
