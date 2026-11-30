@@ -400,15 +400,17 @@ void main() {
         );
         await openWizard(app, tester);
 
-        await next(tester);
-        expect(
-          find.text(
-            'Add at least one practice under Habitat control, Supplemental '
-            'food and Census counts, or go back and untick them.',
-          ),
-          findsOneWidget,
-        );
+        // S02-19 AC11: the names join the same way in the advice, which
+        // shows at once; Next goes on to Review.
+        const text =
+            'Habitat control, Supplemental food and Census counts have no '
+            "practices yet, so they can't count toward 3-of-7. Add practices, "
+            'or go back and untick them.';
+        expect(find.text(text), findsOneWidget);
         expect(find.text('Step 4 of 5: Practices'), findsOneWidget);
+        await next(tester);
+        expect(find.text('Step 5 of 5: Review'), findsOneWidget);
+        expect(find.text(text), findsOneWidget);
       },
     );
   });
@@ -492,7 +494,7 @@ void main() {
     );
 
     testWidgets(
-      'QA S01-9 D01-4: after removing the last activity, the wizard does not reach Review with no activities',
+      'QA S01-9 D01-4: after removing the last activity, the wizard resumes at step 3 with nothing ticked, and Next then goes on (S02-19 AC10)',
       (tester) async {
         final (app, property, _) = await appWithPractices(
           step: 4,
@@ -515,7 +517,8 @@ void main() {
         expect(find.text('Step 5 of 5: Review'), findsNothing);
         expect((await app.draftOf(property.id))!.importStep, lessThan(5));
 
-        // Round 4 re-check: step 3 opens, and its Next refuses (S01-8 AC19).
+        // Round 4 re-check: step 3 opens with nothing ticked. Since S02-19
+        // AC10 (NFR-15) its Next no longer refuses: it saves step 4.
         expect(find.text('Step 3 of 5: Activities'), findsOneWidget);
         for (final activity in Activity.values) {
           expect(
@@ -527,11 +530,11 @@ void main() {
         await next(tester);
         expect(
           find.text('Tick at least one activity to continue.'),
-          findsOneWidget,
+          findsNothing,
         );
-        expect(find.text('Step 3 of 5: Activities'), findsOneWidget);
+        expect(find.text('Step 4 of 5: Practices'), findsOneWidget);
         final saved = (await app.draftOf(property.id))!;
-        expect(saved.importStep, 3);
+        expect(saved.importStep, 4);
         expect(saved.activities, isEmpty);
       },
     );
@@ -558,21 +561,19 @@ void main() {
         expect(find.text('Step 3 of 5: Activities'), findsOneWidget);
         expect(await app.plans.getPractices(draft.id), isEmpty);
 
-        // Tick another activity: Next goes to step 4, which asks for a
-        // practice before Review.
+        // Tick another activity: Next goes to step 4, which advises adding
+        // a practice (S02-19 AC11) and lets Next go on to Review.
         await tapVisible(tester, checkbox(Activity.habitatControl));
         await next(tester);
         expect(find.text('Step 4 of 5: Practices'), findsOneWidget);
+        const advice =
+            "Habitat control has no practice yet, so it can't count toward "
+            '3-of-7. Add one, or go back and untick it.';
+        expect(find.text(advice), findsOneWidget);
         await next(tester);
-        expect(
-          find.text(
-            'Add at least one practice under Habitat control, or go back and '
-            'untick it.',
-          ),
-          findsOneWidget,
-        );
-        expect(find.text('Step 5 of 5: Review'), findsNothing);
-        expect((await app.draftOf(property.id))!.importStep, 4);
+        expect(find.text('Step 5 of 5: Review'), findsOneWidget);
+        expect(find.text(advice), findsOneWidget);
+        expect((await app.draftOf(property.id))!.importStep, 5);
       },
     );
 
@@ -675,18 +676,11 @@ void main() {
     );
 
     testWidgets(
-      'QA S01-9 AC16: Save plan explains a draft with no activities or an end year before its start year, and saves nothing',
+      'QA S01-9 AC16 (S02-19 AC12): Save plan explains an end year before its start year and saves nothing',
       (tester) async {
-        final (app, property, draft) = await appWithDraft(
-          step: 5,
-          activities: const [],
-        );
-        await openWizard(app, tester);
-        expect(find.textContaining('covers 0 of the 7'), findsOneWidget);
-        await savePlan(tester);
-        expect(find.text('Tick at least one activity.'), findsOneWidget);
-        expect(find.text('Step 5 of 5: Review'), findsOneWidget);
-
+        // S02-19 AC12: a draft with no activities is saved now, so only the
+        // end year case is left here (plan_saving_test.dart has the save).
+        final (app, property, draft) = await appWithDraft(step: 5);
         await app.plans.updateDraft(
           draft.id,
           const PlanVersionsCompanion(
@@ -695,10 +689,7 @@ void main() {
           ),
         );
         await app.plans.addPractice(draft.id, practice(Activity.census));
-        await tester.pumpAndSettle();
-        ScaffoldMessenger.of(tester.element(find.byType(Scaffold).last))
-            .removeCurrentSnackBar();
-        await tester.pumpAndSettle();
+        await openWizard(app, tester);
         await savePlan(tester);
         expect(
           find.text("The plan's end year can't be before its start year."),

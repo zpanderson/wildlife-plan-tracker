@@ -474,6 +474,8 @@ void main() {
       expect(await data.plans.getVersions(propertyId), isEmpty);
     });
 
+    // S02-19 AC12: an activity left with no practice no longer stops
+    // activation; the deleted practice still isn't part of the plan.
     test('a deleted practice does not count toward its activity', () async {
       final draft = await data.plans.getOrCreateDraft(propertyId);
       await data.plans.updateDraft(
@@ -485,10 +487,9 @@ void main() {
       );
       final practice = await data.plans.addPractice(draft.id, burn());
       await data.plans.deletePractice(practice.id);
-      await expectLater(
-        data.plans.activateDraft(draft.id),
-        throwsA(isA<PlanValidationException>()),
-      );
+      final saved = await data.plans.activateDraft(draft.id);
+      expect(saved.status, PlanVersionStatus.active);
+      expect(await data.plans.getPractices(saved.id), isEmpty);
     });
 
     test('a second active plan for the property is refused', () async {

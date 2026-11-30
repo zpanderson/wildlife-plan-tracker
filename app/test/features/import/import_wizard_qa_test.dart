@@ -624,7 +624,7 @@ void main() {
     );
 
     testWidgets(
-      'QA S01-8 AC18 AC19: going from 4 to 3 brings the caution back; unticking to 0 blocks Next again',
+      'QA S01-8 AC18 AC19 (S02-19 AC10): going from 4 to 3 brings the caution back; unticking to 0 shows the error banner and Next still goes on',
       (tester) async {
         final (app, property) = await openStep3(tester);
         for (final activity in Activity.values.take(4)) {
@@ -639,15 +639,16 @@ void main() {
         expect(find.byIcon(Icons.error_outline), findsOneWidget);
         expect(find.textContaining('covers 0 of the 7'), findsOneWidget);
 
+        // S02-19 AC10 (NFR-15): no activity no longer blocks Next.
         await next(tester);
         expect(
           find.text('Tick at least one activity to continue.'),
-          findsOneWidget,
+          findsNothing,
         );
-        expect(find.text('Step 3 of 5: Activities'), findsOneWidget);
+        expect(find.text('Step 4 of 5: Practices'), findsOneWidget);
         final draft = (await app.draftOf(property.id))!;
         expect(draft.activities, isEmpty);
-        expect(draft.importStep, 3);
+        expect(draft.importStep, 4);
       },
     );
   });

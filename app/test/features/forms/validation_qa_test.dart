@@ -606,14 +606,18 @@ void main() {
           await pickDay(tester, 'Date', 28);
           expect(dateError(tester, 'Date'), isNull);
 
-          // A year the practice isn't in: shown as soon as it is picked.
+          // A year the practice isn't in: since S02-19 AC17 (NFR-15) it is
+          // advice under the date, shown as soon as it is picked, and not an
+          // error.
           await pickDay(tester, 'Date', 15, months: -11);
+          expect(dateError(tester, 'Date'), isNull);
           expect(
-            dateError(tester, 'Date'),
-            "This practice isn't in your plan for 2025. Log it as unplanned work.",
+            find.byKey(const ValueKey('plan-year-advice')),
+            findsOneWidget,
           );
           await pickDay(tester, 'Date', 28, months: 11);
           expect(dateError(tester, 'Date'), isNull);
+          expect(find.byKey(const ValueKey('plan-year-advice')), findsNothing);
 
           // A range: an end before the start, then a valid range in January.
           await tapVisible(

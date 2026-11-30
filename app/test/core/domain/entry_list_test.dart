@@ -97,8 +97,11 @@ void main() {
       expect(second.isUnplanned, isTrue);
     });
 
-    test("S01-11 AC12: an entry for a practice outside the year's plan is "
-        'unplanned and keeps its practice name', () {
+    // S02-19 AC18 changes S01-11 AC12: a practice of a saved plan that
+    // isn't in the year's plan is "Outside plan years", not unplanned.
+    test("S01-11 AC12 (S02-19 AC18): an entry for a practice outside the "
+        "year's plan is outside the plan's years and keeps its practice name; "
+        'an unknown key is unplanned', () {
       final rows = entryRows(
         year: 2026,
         plan: plan,
@@ -118,9 +121,9 @@ void main() {
           ),
         ],
       );
-      expect(rows.map((r) => (r.title, r.isUnplanned)), [
-        ('Dropped practice', true),
-        ('Erosion control', true),
+      expect(rows.map((r) => (r.title, r.isUnplanned, r.isOutsidePlanYears)), [
+        ('Dropped practice', false, true),
+        ('Erosion control', true, false),
       ]);
       final noPlan = entryRows(
         year: 2026,

@@ -620,27 +620,31 @@ void main() {
       expect(find.byIcon(Icons.error_outline), findsNothing);
     });
 
+    // S02-19 AC10 replaces S01-8 AC19's refusal (NFR-15).
     testWidgets(
-      'S01-8 AC19: Next needs one ticked activity; 1 to 3 are allowed',
+      'S02-19 AC10: with no activity ticked, the error-level banner shows and Next saves the step and opens step 4',
       (tester) async {
         final app = await openStep3(tester);
         final propertyId = (await app.properties.getAll()).single.id;
 
-        await next(tester);
+        expect(find.byIcon(Icons.error_outline), findsOneWidget);
+        expect(find.text('Recommendation'), findsOneWidget);
         expect(
-          find.text('Tick at least one activity to continue.'),
+          find.text(
+            "This plan covers 0 of the 7 activities. It doesn't meet the "
+            'minimum of 3.',
+          ),
           findsOneWidget,
         );
-        expect(find.text('Step 3 of 5: Activities'), findsOneWidget);
-        expect((await app.draftOf(propertyId))!.importStep, 3);
-
-        await tapVisible(tester, checkbox(Activity.census));
+        await next(tester);
         expect(
           find.text('Tick at least one activity to continue.'),
           findsNothing,
         );
-        await next(tester);
         expect(find.text('Step 4 of 5: Practices'), findsOneWidget);
+        final draft = (await app.draftOf(propertyId))!;
+        expect(draft.importStep, 4);
+        expect(draft.activities, isEmpty);
       },
     );
 
