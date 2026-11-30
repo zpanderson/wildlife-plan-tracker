@@ -27,6 +27,20 @@ the finding that gives its context.
 | D13 | Data files have `format` (which parser reads it) and `version` (the data's revision, only going up). Keys are permanent. A downloaded file passes the same parser as the bundled one, which stays the fallback. (F12) | CAD-4 needs no app release and can't break an old app. |
 | D14 | Every shared row can name its property directly or through one parent. New shared tables carry `property_id`. (F1) | Each property syncs, and is shared, on its own (USR-5). |
 
+### From the map design
+
+Accepted on 2026-11-30, from [map.md](map.md), section 4.
+
+| # | Decision | Consequences |
+| --- | --- | --- |
+| D15 | A shape is one GeoJSON geometry in one text column: WGS84, longitude then latitude, 6 decimal places, in one written form. A shape is one merge field. A feature's kind (point, line or area) never changes. (M4, M2) | Shapes merge whole, compare as text, and are readable in a change file and in Drive. |
+| D16 | Shapes are written strictly and read tolerantly. Forms and imports validate (D11). Reading never throws on a row: a shape or a type this version doesn't know is listed, not drawn, and never rewritten. (M3) | A newer app's or an imported shape can't blank the map. |
+| D17 | A list that will grow is stored as text with no CHECK and read with a fallback (feature types). A list that can't grow keeps its CHECK (the 7 activities). (M2) | New types need no migration and aren't refused by older apps. |
+| D18 | Lengths and areas are measured on the WGS84 ellipsoid by pure functions in `core/domain/map/`, worked out when shown and never stored. (M6, D7) | One number everywhere, and it matches a survey. |
+| D19 | A link between two rows that can be many-to-many is a row of its own, with a UUID v5 id from the two ids. (M1, D1) | Entries can name several features, and unlinking and relinking is one row. |
+| D20 | Imagery is a local cache in one tile store, shown from the store first. It is never in the database, a backup, an export or sync. Everything except imagery works without it. The base layer is a data file (D13). (M7, M8) | The map works in the field, and the report and a downloader share the store. |
+| D21 | Map-package types stay inside `core/map/surface/`. Screens draw a pure `MapScene` through `MapSurface`, and the report draws the same scene. (M9) | The package, or the renderer, can change without touching screens. |
+
 ## Owner's decisions
 
 | # | Question | Decision (2026-11-30) | Consequences |
@@ -39,3 +53,10 @@ the finding that gives its context.
 | O6 | When to run the Drive sharing spike (requirements, phase 0) | During Sprint 3. | The sync design pass follows it, before Sprint 4 is planned. It needs two Google accounts, the owner's phone, and an OAuth client the owner creates (never in the repository). |
 | O7 | Do entries moved to a new plan version read "Last changed by You" (F4)? | No. Only a person's own edits show as changes. | `reassignEntryVersions` changes neither `updated_at` nor `updated_by` and writes no `changes` rows (D7). |
 | Q34 | The starter catalog's default windows where TPWD's guidelines differ (S02-3) | Adopt TPWD where it is clear: warm-season food plots become Apr–May (TPWD: most plantings after April 15). Prescribed burning, game-camera surveys and spotlight counts keep their windows (TPWD gives none, or it varies by ecoregion). | A `practices.json` data revision. The plan's own window always overrides the default. |
+| O8 | Check the USGS imagery on the owner's phone before the map screens are built (map.md) | Skipped. | The developer checks the tile URL, deepest zoom, labels, credit text and headers from the service itself when building S03-8, and the imagery's sharpness is judged in the first release with the map. If it isn't sharp enough, another source is the owner's decision; only the base layer file changes. |
+| O9 | Can one log entry name several map features? | Yes, and Sprint 3's picker lets the user choose several. | Links are rows (`entry_features`, D19). |
+| O10 | Must a gate, road or fence belong to an activity (Q52)? | No. "No activity" is allowed, shown in grey with its own filter chip. | `map_features.activity` is nullable. |
+| O11 | One tract or several? | One tract. | Storage and the "Logged on site" rule handle several parts (M5); "Add another tract" waits until asked for. |
+| O12 | An area whose edges cross | Blocked in the drawing tools, as a data validation. Never blocked when read from an import or another phone; shown with a note. | M11, D16. |
+| O13 | Imagery kept on the phone up to 500 MB, and imagery requests tell USGS roughly where the property is | Accepted. The About screen says the second. | D20. |
+| O14 | Bring MAP-11 (save a property's imagery for use with no signal) forward | Yes, into Sprint 3 (28 stories), after checking USGS's guidance on bulk requests. | A story on the tile store; if USGS discourages bulk requests, the story stops at that check and the owner decides. |
