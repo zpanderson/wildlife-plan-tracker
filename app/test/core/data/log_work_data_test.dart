@@ -34,12 +34,16 @@ void main() {
         practiceKey: practiceKey,
         activity: activity,
         startDate: start,
+        // S03-21 AC4: unplanned work says what was done.
+        description: practiceKey == null ? 'Unplanned work' : null,
       ),
     );
   }
 
   test('S01-11 AC10: an entry records the version in effect on its start '
       'date, or none', () async {
+    // S03-21 AC4: the clock is after the entries' dates (up to 2026-07-01).
+    data.stamps.now = DateTime.utc(2026, 8, 1, 10, 30);
     final v1 = await data.activePlan(propertyId, startYear: 2024);
     final v2 = await data.plans.getOrCreateDraft(propertyId);
     await data.plans.updateDraft(

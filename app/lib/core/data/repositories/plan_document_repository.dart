@@ -14,6 +14,7 @@ class PlanDocumentRepository extends StampedRepository {
     super.db, {
     required super.clock,
     required super.currentUserId,
+    super.changeSink,
   });
 
   Selectable<Document> _documents(String versionId) {
@@ -95,20 +96,15 @@ class PlanDocumentRepository extends StampedRepository {
       var position = existing.length;
       for (final documentId in documentIds) {
         position++;
-        await db
-            .into(db.planDocuments)
-            .insert(
-              PlanDocumentsCompanion.insert(
-                id: newId(),
-                createdAt: s.at,
-                createdBy: s.by,
-                updatedAt: s.at,
-                updatedBy: s.by,
-                planVersionId: versionId,
-                documentId: documentId,
-                position: position,
-              ),
-            );
+        await writer.insert(
+          db.planDocuments,
+          PlanDocumentsCompanion(
+            planVersionId: Value(versionId),
+            documentId: Value(documentId),
+            position: Value(position),
+          ),
+          s,
+        );
       }
       return linksFor(versionId);
     });
@@ -125,15 +121,7 @@ class PlanDocumentRepository extends StampedRepository {
       final removed = links.where((l) => l.documentId == documentId).toList();
       if (removed.isEmpty) return;
       for (final link in removed) {
-        await (db.update(
-          db.planDocuments,
-        )..where((l) => l.id.equals(link.id))).write(
-          PlanDocumentsCompanion(
-            updatedAt: Value(s.at),
-            updatedBy: Value(s.by),
-            deletedAt: Value(s.at),
-          ),
-        );
+        await writer.softDelete(db.planDocuments, link.id, s);
       }
       await _renumber([
         for (final link in links)
@@ -148,16 +136,9 @@ class PlanDocumentRepository extends StampedRepository {
     final s = await stamp();
     return db.transaction(() async {
       final links = await linksFor(versionId);
-      await (db.update(db.planDocuments)..where(
-            (l) => l.planVersionId.equals(versionId) & l.deletedAt.isNull(),
-          ))
-          .write(
-            PlanDocumentsCompanion(
-              updatedAt: Value(s.at),
-              updatedBy: Value(s.by),
-              deletedAt: Value(s.at),
-            ),
-          );
+      for (final link in links) {
+        await writer.softDelete(db.planDocuments, link.id, s);
+      }
       return [for (final link in links) link.documentId];
     });
   }
@@ -208,15 +189,7 @@ class PlanDocumentRepository extends StampedRepository {
       final removed = <String>[];
       for (final l in existing) {
         if (kept.contains(l.documentId)) continue;
-        await (db.update(
-          db.planDocuments,
-        )..where((row) => row.id.equals(l.id))).write(
-          PlanDocumentsCompanion(
-            updatedAt: Value(s.at),
-            updatedBy: Value(s.by),
-            deletedAt: Value(s.at),
-          ),
-        );
+        await writer.softDelete(db.planDocuments, l.id, s);
         removed.add(l.documentId);
       }
       final added = [
@@ -237,14 +210,11 @@ class PlanDocumentRepository extends StampedRepository {
   Future<void> _renumber(List<PlanDocument> links, Stamp s) async {
     for (var i = 0; i < links.length; i++) {
       if (links[i].position == i + 1) continue;
-      await (db.update(
+      await writer.update(
         db.planDocuments,
-      )..where((l) => l.id.equals(links[i].id))).write(
-        PlanDocumentsCompanion(
-          position: Value(i + 1),
-          updatedAt: Value(s.at),
-          updatedBy: Value(s.by),
-        ),
+        links[i].id,
+        PlanDocumentsCompanion(position: Value(i + 1)),
+        s,
       );
     }
   }
@@ -276,15 +246,7 @@ class PlanDocumentRepository extends StampedRepository {
             );
       final links = await query.map((row) => row.read(count)!).getSingle();
       if (links > 0) return null;
-      await (db.update(
-        db.documents,
-      )..where((d) => d.id.equals(documentId))).write(
-        DocumentsCompanion(
-          updatedAt: Value(s.at),
-          updatedBy: Value(s.by),
-          deletedAt: Value(s.at),
-        ),
-      );
+      await writer.softDelete(db.documents, documentId, s);
       return document.localPath;
     });
   }

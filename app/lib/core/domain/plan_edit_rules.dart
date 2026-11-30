@@ -128,6 +128,11 @@ final class PlanEditException implements Exception {
 /// (NFR-15). A plan with no activities, or an activity with no practice,
 /// isn't refused: that is advice (S02-19 AC12).
 ///
+/// The one check both writers of a saved plan call (D11): saving an
+/// import draft as the plan (`activateDraft`) and saving an edit
+/// (`saveEdit`). It replaces Sprint 1's `checkDraftComplete` (S03-21,
+/// observation 6a-2).
+///
 /// Throws a [PlanValidationException] listing the problems found.
 void checkPlanYears({required int? startYear, required int? endYear}) {
   final missingStart = startYear == null;

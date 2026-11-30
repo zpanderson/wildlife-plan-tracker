@@ -1,6 +1,8 @@
 import 'package:drift/drift.dart';
 
 import '../../domain/month_day.dart';
+import '../../domain/number_input.dart';
+import '../../domain/property_input.dart';
 import '../../domain/report_requirement.dart';
 import '../database.dart';
 import 'stamped_repository.dart';
@@ -123,6 +125,45 @@ final class PropertyFields {
   }
 
   static const _keep = Object();
+
+  /// Runs the blocking rules of S02-7's table for a property (NFR-15, D11):
+  /// the name, the total and wildlife acres (numbers, total acres required
+  /// with wildlife acres, wildlife acres not over the total; S02-8), and
+  /// each account number and owner. The minimum acreage note is advice and
+  /// is never checked here. The report due date is checked by [MonthDay].
+  ///
+  /// Throws an [ArgumentError] naming the first failure, with the form's
+  /// message.
+  void validate() {
+    void check(String field, Object? value, String? message) {
+      if (message != null) throw ArgumentError.value(value, field, message);
+    }
+
+    check('name', name, propertyNameError(name));
+    final acres = acreageErrors(
+      totalAcres: numberText(totalAcres),
+      wildlifeAcres: numberText(wildlifeAcres),
+    );
+    check('totalAcres', totalAcres, acres.total);
+    check('wildlifeAcres', wildlifeAcres, acres.wildlife);
+    for (var i = 0; i < accountNumbers.length; i++) {
+      check(
+        'accountNumbers',
+        accountNumbers[i],
+        accountNumberError(
+          accountNumbers[i],
+          earlier: accountNumbers.sublist(0, i),
+        ),
+      );
+    }
+    for (var i = 0; i < owners.length; i++) {
+      check(
+        'owners',
+        owners[i],
+        ownerError(owners[i], earlier: owners.sublist(0, i)),
+      );
+    }
+  }
 }
 
 /// Properties: create, edit, list.
@@ -131,74 +172,53 @@ class PropertyRepository extends StampedRepository {
     super.db, {
     required super.clock,
     required super.currentUserId,
+    super.changeSink,
   });
 
   /// Stores a new property and returns it.
+  ///
+  /// Throws an [ArgumentError] when [fields] breaks a blocking rule
+  /// ([PropertyFields.validate]); nothing is written then.
   Future<Property> create(PropertyFields fields) async {
+    fields.validate();
     final s = await stamp();
-    return db
-        .into(db.properties)
-        .insertReturning(
-          PropertiesCompanion.insert(
-            id: newId(),
-            createdAt: s.at,
-            createdBy: s.by,
-            updatedAt: s.at,
-            updatedBy: s.by,
-            name: fields.name,
-            county: Value(fields.county),
-            countyFips: Value(fields.countyFips),
-            appraisalDistrict: Value(fields.appraisalDistrict),
-            appraisalDistrictWebsite: Value(fields.appraisalDistrictWebsite),
-            appraisalDistrictPhone: Value(fields.appraisalDistrictPhone),
-            appraisalDistrictAddress: Value(fields.appraisalDistrictAddress),
-            totalAcres: Value(fields.totalAcres),
-            wildlifeAcres: Value(fields.wildlifeAcres),
-            ecoregion: Value(fields.ecoregion),
-            ecoregionKey: Value(fields.ecoregionKey),
-            accountNumbers: Value(fields.accountNumbers),
-            owners: Value(fields.owners),
-            reportRequired: Value(fields.reportRequired),
-            reportDueMonth: Value(fields.reportDue?.month),
-            reportDueDay: Value(fields.reportDue?.day),
-          ),
-        );
+    return writer.insert(db.properties, _values(fields), s);
   }
 
-  /// Replaces the editable fields of property [id] and returns it.
+  /// Replaces the editable fields of property [id] and returns it. Nothing
+  /// is written when no field differs.
   ///
-  /// Throws a [StateError] when there is no such property (or it is
-  /// deleted).
+  /// Throws an [ArgumentError] when [fields] breaks a blocking rule
+  /// ([PropertyFields.validate]), and a [StateError] when there is no such
+  /// property (or it is deleted). Nothing is written then.
   Future<Property> update(String id, PropertyFields fields) async {
+    fields.validate();
     final s = await stamp();
-    final rows =
-        await (db.update(
-          db.properties,
-        )..where((p) => p.id.equals(id) & p.deletedAt.isNull())).writeReturning(
-          PropertiesCompanion(
-            updatedAt: Value(s.at),
-            updatedBy: Value(s.by),
-            name: Value(fields.name),
-            county: Value(fields.county),
-            countyFips: Value(fields.countyFips),
-            appraisalDistrict: Value(fields.appraisalDistrict),
-            appraisalDistrictWebsite: Value(fields.appraisalDistrictWebsite),
-            appraisalDistrictPhone: Value(fields.appraisalDistrictPhone),
-            appraisalDistrictAddress: Value(fields.appraisalDistrictAddress),
-            totalAcres: Value(fields.totalAcres),
-            wildlifeAcres: Value(fields.wildlifeAcres),
-            ecoregion: Value(fields.ecoregion),
-            ecoregionKey: Value(fields.ecoregionKey),
-            accountNumbers: Value(fields.accountNumbers),
-            owners: Value(fields.owners),
-            reportRequired: Value(fields.reportRequired),
-            reportDueMonth: Value(fields.reportDue?.month),
-            reportDueDay: Value(fields.reportDue?.day),
-          ),
-        );
-    if (rows.isEmpty) throw StateError('No property $id');
-    return rows.single;
+    return db.transaction(() async {
+      if (await getById(id) == null) throw StateError('No property $id');
+      return (await writer.update(db.properties, id, _values(fields), s))!;
+    });
   }
+
+  static PropertiesCompanion _values(PropertyFields fields) =>
+      PropertiesCompanion(
+        name: Value(fields.name),
+        county: Value(fields.county),
+        countyFips: Value(fields.countyFips),
+        appraisalDistrict: Value(fields.appraisalDistrict),
+        appraisalDistrictWebsite: Value(fields.appraisalDistrictWebsite),
+        appraisalDistrictPhone: Value(fields.appraisalDistrictPhone),
+        appraisalDistrictAddress: Value(fields.appraisalDistrictAddress),
+        totalAcres: Value(fields.totalAcres),
+        wildlifeAcres: Value(fields.wildlifeAcres),
+        ecoregion: Value(fields.ecoregion),
+        ecoregionKey: Value(fields.ecoregionKey),
+        accountNumbers: Value(fields.accountNumbers),
+        owners: Value(fields.owners),
+        reportRequired: Value(fields.reportRequired),
+        reportDueMonth: Value(fields.reportDue?.month),
+        reportDueDay: Value(fields.reportDue?.day),
+      );
 
   SimpleSelectStatement<$PropertiesTable, Property> _byId(String id) =>
       db.select(db.properties)

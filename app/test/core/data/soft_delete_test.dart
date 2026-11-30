@@ -120,11 +120,14 @@ void main() {
 
   test('S01-6 AC4: a deleted entry is not listed but stays', () async {
     final property = await data.property();
+    // S03-21 AC4: dated before the clock's today (2026-03-14), and unplanned
+    // work says what was done.
     Future<LogEntry> add() => data.entries.add(
       EntryFields(
         propertyId: property.id,
         activity: Activity.census,
-        startDate: DateTime.utc(2026, 5, 1),
+        startDate: DateTime.utc(2026, 3, 1),
+        description: 'Spotlight count',
       ),
     );
     final kept = await add();

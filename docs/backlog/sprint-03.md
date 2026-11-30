@@ -305,7 +305,7 @@ F13), added on 2026-11-30.
 
 ### S03-21 One write path for shared tables, and the table registry
 
-Status: Todo
+Status: Ready for QA
 Traces: F1, F5, F9; D5 (one write path and a registry), D6 (names are a wire format), D7 (derived values), D8, D11 (validations below the forms), D14 (every row names its property); LOG-9, USR-6, NFR-14, NFR-15; prepares SYN-3 and SYN-4
 
 Plumbing story, with no change a user can see. Today seven repositories write
@@ -397,6 +397,147 @@ attach there.
     or another phone could bring one. Record `effective_from` as required
     for saved versions in the registry, and name the case in the handoff, so
     the sync design pass gives it a repair rule. Don't invent one here.
+
+**Handoff (developer, 2026-11-30)**
+
+Built in one batch (AC1 to AC7). No schema change, no new package, no screen
+change.
+
+- **The write path** (`app/lib/core/data/write/`):
+  - `table_registry.dart`: `TableRegistry`, `TableSpec`, `ColumnRole`
+    (shared, local, derived, set once), `PropertyPath` (the row is the
+    property, its own `property_id`, or one parent's), column groups,
+    `history`, `appendOnly`, and `RowRule`. `tableRegistry` holds today's
+    schema as the notes list it.
+  - `row_writer.dart`: `RowWriter.insert`, `update`, `softDelete` and
+    `setDerived`.
+    - It stamps the common columns with `stampTime` and compares stored
+      values (after type converters).
+    - It writes nothing when nothing differs, and doesn't stamp when only
+      derived or local columns differ.
+    - It throws a `StateError` before changing a set-once column, and an
+      `ArgumentError` when a caller sets `updated_*`.
+    - It calls the sink inside the write's transaction, so a failing sink
+      rolls the write back.
+  - `change_sink.dart`: `ChangeSink` and `RowChange` (table, kind, row id,
+    property id, the changed shared fields before and after, stamp).
+    Derived, local and set-once columns never reach a sink.
+  - `stamp.dart`: `Clock`, `CurrentUserId`, `newId`, `stampTime` and `Stamp`,
+    moved from `stamped_repository.dart`, which re-exports them.
+- **Repositories** (`app/lib/core/data/repositories/`):
+  - `StampedRepository` now has a `writer`, an optional `changeSink:`
+    (default `ChangeRecorder`; every repository constructor passes it on,
+    and `PlanRepository` hands it to its inner repositories) and `today()`.
+  - `ChangeRecorder` implements `ChangeSink`. It records only tables with
+    history on (log entries), and never an insert, so S02-5 AC5 to AC8's
+    rows are unchanged.
+  - Every write to a shared table in all seven repositories now goes
+    through the writer. Bulk soft deletes (a draft's practices, a version's
+    links, an activity's practices, done marks) became one `softDelete` per
+    row with one stamp, so the rows share `deleted_at` (D3). `_applyTimeline`
+    and `reassignEntryVersions` use `setDerived`. `local_settings` stays a
+    direct write (local table).
+- **Validation below the forms (AC4, D11):**
+  - `validate()` is added to `EntryFields` (it takes `today`), `PropertyFields`
+    and `PracticeFields`. `ReminderFields.check()` is renamed `validate()`.
+  - Each one runs the same domain validators as its form. Stored numbers go
+    through the new `numberText` (`number_input.dart`) and `costText`
+    (`entry_validation.dart`). It throws an `ArgumentError` whose `name` is
+    the field and whose `message` is the form's message.
+  - These call it before writing: `LogEntryRepository.add` and `update`
+    (today is the clock's local date), `PropertyRepository.create` and
+    `update`, and `PlanRepository.addPractice` and `updatePractice`.
+  - Observation 6a-2: `checkDraftComplete` is removed. `activateDraft` and
+    `saveEdit` both call `checkPlanYears`.
+- **Behaviour a user can't see, but QA should know:**
+  - A write that changes nothing no longer stamps the row. This applies to a
+    property, a reminder, a practice, a draft, and an in-place plan save
+    (AC5, observation 64).
+  - The district columns are derived (F12), so a change to them alone
+    wouldn't stamp a property. Today's screens can't make one.
+- **Registry decisions, for the sync design pass:**
+  - `changes` is shared, append-only, with every column set once. It finds
+    its property through the changed row until S03-7 adds `property_id`.
+    Whether `changes` itself syncs or is an outbox is for that pass.
+  - The district columns are both derived (the notes) and in the county
+    group (F5). I read a derived member of a group as worked out again after
+    a merge, not merged.
+  - Only `id`, `created_*` and `property_id` are set once, as the notes say.
+    `planned_practices.plan_version_id` and `practice_key`, and the two ids
+    of a `plan_documents` link, never change either. They could be marked
+    set once later.
+  - **Observation 64, the case to repair:** a saved version (`active` or
+    `superseded`) with no `effective_from` makes `_applyTimeline` throw on
+    every plan save for that property. The app never writes one, but a
+    restore (S03-26) or another phone could bring one. It is recorded as a
+    `RowRule` on `plan_versions`. I invented no repair rule.
+- **Seams left open:** a sink takes the device id when it is made (S03-22,
+  then S03-7's `changes.device_id`, `seq` and `property_id`). `RowChange`
+  already carries the property id. `StampedRepository.today()` reads the
+  clock, so S03-24's `todayProvider` can replace it.
+- **Gap (for the analyst):** plan version fields have no `…Fields` class.
+  `updateDraft` takes a companion, so the property step's start and end
+  year ranges, target species and "Prepared by" limits aren't checked
+  below the wizard. Saving does check the plan years (`checkPlanYears`) and
+  the new-version date and note (`validateNewVersion`). A `PlanFields` class,
+  or checks in `updateDraft`, would close it.
+- **Edge:** a stored property that already breaks a rule (only possible
+  from outside the app) can't be saved from the wizard's property step. The
+  repository checks the whole `PropertyFields`, including fields that step
+  doesn't show. Every v0.2.0 property went through forms with the same
+  rules.
+- **AC3, a question for QA:** no `expect` line of an existing test changed,
+  but AC4 refuses inputs that 56 existing tests used as fixtures. I changed
+  their setup only:
+  - **Entries dated after the fixed test clock (2026-03-14):** the clock
+    moves later in `setUp` or in the test, or the entry is dated earlier
+    when no assertion reads its date. Files: `entry_history_test`,
+    `entry_history_qa_test`, `entry_restore_test`, `entry_restore_qa_test`,
+    `soft_delete_test`, `log_entry_repository_test`, `log_work_data_test`,
+    `plan_edit_qa_test`, `plan_repository_qa_test`, `database_test`,
+    `database_qa_test` and `repositories_qa_test`.
+  - **Unplanned entries with no "What was done":** a description is added
+    (the same files, and `plan_edit_test`).
+  - **Seeded "Sprint 1" data that breaks a later rule** (wildlife acres with
+    no total, a 101-character name, invalid account numbers, a
+    235-character location): it is stored with the new `TestApp.seedProperty`
+    and `seedPractice` (`test/support/test_app.dart`) or `TestData.writer`,
+    which write below the repository's checks. `TestApp.addProperty` uses
+    `seedProperty`. Files: `acreage_test`, `acreage_limit_qa_test`,
+    `properties_test`, `validation_qa_test` and `practices_review_qa_test`.
+  - **Eight tests whose subject is now refused by the repository** keep
+    their assertions, but write one layer down, through `RowWriter`, which
+    now does the comparing and recording:
+    - `database_test` "an entry range must end on or after its start";
+    - `database_qa_test` "a CHECK failure later in a transaction";
+    - `entry_history_qa_test`: the range across the year end (it also now
+      expects the repository's `ArgumentError`), the two JSON-encoding tests
+      (zero hours, zero and negative amounts), and "an update equal to the
+      stored row";
+    - `repositories_qa_test`: the 10,000-character name, and the list values
+      with commas and quotes.
+    If QA reads "assertions unchanged" as also "same write path", then AC3
+    and AC4 conflict for these eight, and the analyst decides.
+  - `checkDraftComplete` becomes `checkPlanYears` in `plan_rules_test`,
+    `plan_rules_qa_test` and `rules_advise_qa_test`, as the notes ask.
+- **Tests** (`app/test/core/data/write/`):
+  - `table_registry_test.dart`: AC1, including a registry with a table or
+    column missing.
+  - `row_writer_test.dart`: AC2, AC3, AC5 and AC6, with a recording sink.
+    It covers every repository's writes and every shared table written back
+    unchanged.
+  - `write_path_scan_test.dart`: AC2's scan of `lib/`, and a check that the
+    scan catches each kind of bypass.
+  - `wire_names_test.dart`: AC7's committed list of shared table, column
+    and enum names, read against the schema, the enums, the schema dump's
+    enum columns and the CHECK lists.
+  - `fields_validate_test.dart`: AC4, every blocking rule per `…Fields`
+    class, the repositories refusing before writing, and both plan writers
+    using `checkPlanYears`.
+- **How to verify:** from `app/`, run `flutter analyze`, then `flutter test`
+  in UTC and with `TZ=America/Chicago`. Here: no analyzer issues; 1,902
+  passed and 2 skipped in UTC, and 1,904 passed in Central time (55 new
+  tests).
 
 ### S03-22 Device identity, and Android backup limited to the database
 

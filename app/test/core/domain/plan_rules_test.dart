@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wildlife_plan_tracker/core/domain/activity.dart';
+import 'package:wildlife_plan_tracker/core/domain/plan_edit_rules.dart';
 import 'package:wildlife_plan_tracker/core/domain/plan_rules.dart';
 import 'package:wildlife_plan_tracker/core/domain/practice_unit.dart';
 
@@ -224,11 +225,11 @@ void main() {
 
   // S02-19 AC12 (NFR-15): no activities, or an activity with no practice,
   // no longer stop a save; only the plan's years do.
-  group('checkDraftComplete', () {
+  group('checkPlanYears (was checkDraftComplete; S03-21)', () {
     test('S02-19 AC12: a draft with a start year passes, with or without activities and practices', () {
       for (final endYear in [null, 2026, 2030]) {
         expect(
-          () => checkDraftComplete(startYear: 2026, endYear: endYear),
+          () => checkPlanYears(startYear: 2026, endYear: endYear),
           returnsNormally,
           reason: '$endYear',
         );
@@ -237,7 +238,7 @@ void main() {
 
     test('S02-19 AC12: no start year, or an end year before the start year, still throws, listing both', () {
       expect(
-        () => checkDraftComplete(startYear: null, endYear: 2025),
+        () => checkPlanYears(startYear: null, endYear: 2025),
         throwsA(
           isA<PlanValidationException>()
               .having((e) => e.missingStartYear, 'missingStartYear', isTrue)
@@ -245,7 +246,7 @@ void main() {
         ),
       );
       expect(
-        () => checkDraftComplete(startYear: 2026, endYear: 2025),
+        () => checkPlanYears(startYear: 2026, endYear: 2025),
         throwsA(
           isA<PlanValidationException>()
               .having((e) => e.endYearBeforeStartYear, 'endBefore', isTrue)

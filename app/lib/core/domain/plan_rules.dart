@@ -245,23 +245,3 @@ final class PlanValidationException implements Exception {
     return 'PlanValidationException: ${problems.join('; ')}';
   }
 }
-
-/// Checks that a draft can be saved as a plan: it has a start year, and an
-/// end year (if any) not before it. These keep the plan's years usable, so
-/// they block.
-///
-/// A plan with no activities, or with an activity that has no practice, is
-/// saved: the coverage banner and the missing-practices advice tell the
-/// user what that means for 3-of-7 (S02-19 AC12, NFR-15).
-///
-/// Throws a [PlanValidationException] listing every problem found.
-void checkDraftComplete({required int? startYear, required int? endYear}) {
-  final exception = PlanValidationException(
-    missingStartYear: startYear == null,
-    endYearBeforeStartYear:
-        startYear != null && endYear != null && endYear < startYear,
-  );
-  if (exception.missingStartYear || exception.endYearBeforeStartYear) {
-    throw exception;
-  }
-}

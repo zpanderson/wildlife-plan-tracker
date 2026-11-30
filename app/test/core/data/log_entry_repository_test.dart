@@ -13,7 +13,12 @@ import 'data_test_helpers.dart';
 void main() {
   late TestData data;
 
-  setUp(() => data = TestData());
+  setUp(() {
+    data = TestData();
+    // S03-21 AC4: an entry can't be dated after the clock's today, so the
+    // clock starts after this file's dates (up to 2026-12-31).
+    data.stamps.now = DateTime.utc(2027, 1, 15, 10, 30, 15, 123);
+  });
   tearDown(() => data.close());
 
   Future<LogEntry> add(
@@ -31,6 +36,8 @@ void main() {
         startDate: start,
         practiceKey: practiceKey,
         notes: notes,
+        // S03-21 AC4: unplanned work says what was done.
+        description: practiceKey == null ? 'Unplanned work' : null,
       ),
     );
   }
