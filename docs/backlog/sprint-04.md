@@ -14,6 +14,19 @@ architect's sync design pass (O6). Sprint 4 builds on Sprint 3
    point." MAP-14 reaches `docs/requirements.md` at the next re-export
    (`sprint-03.md`, section 5).
 
+2. **The Drive sharing spike's results** (S03-27, O6), once the owner has done
+   the Google Cloud setup (Q96). They feed the next item.
+3. **The architect's sync design pass** (O6), one design for sign-in, Drive
+   sync, members, roles, invites and removing a member: how an actor id maps
+   to a Google account (D4), where roles are checked (S03-21's write path),
+   and what happens to a removed member's entries (USR-7).
+
+The order the owner agreed on 2026-11-30 after that: a sprint for sign-in
+and Drive sync of the owner's own properties (USR-3, SYN-2 to SYN-7,
+SYN-11; MVP), then a sprint for members, roles and invites (USR-4, USR-5,
+USR-7, SYN-9; Next), built and verified before any property is shared.
+Sharing never ships without user management in front of it.
+
 ### MAP-14: what it needs
 
 It builds on three things Sprint 3 makes. The map points come from S03-29:
