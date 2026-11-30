@@ -6,12 +6,12 @@ import '../../app_routes.dart';
 import '../../core/data/database.dart';
 import '../../core/domain/plan_labels.dart';
 import '../log/log_work_fab.dart';
+import '../notices/screen_notice.dart';
 import '../plan/year_button.dart';
 import '../plan/year_providers.dart';
 import '../properties/add_property_prompt.dart';
 import '../properties/current_property.dart';
 import '../properties/property_switcher_sheet.dart';
-import 'home_notice.dart';
 import 'plan_dashboard.dart';
 import 'plan_status_card.dart';
 
@@ -56,42 +56,20 @@ class _PropertyHome extends ConsumerStatefulWidget {
   ConsumerState<_PropertyHome> createState() => _PropertyHomeState();
 }
 
-class _PropertyHomeState extends ConsumerState<_PropertyHome> {
+class _PropertyHomeState extends ConsumerState<_PropertyHome>
+    with ScreenNoticeHost {
   // Its own messenger, so "Entry saved" and Home's notices ("Plan saved as
   // version 1") show in this Scaffold, above the "Log work" button (D01-5).
-  final _messenger = GlobalKey<ScaffoldMessengerState>();
-
   @override
-  void initState() {
-    super.initState();
-    // Fires at once too, for a notice posted before this Home was built
-    // (the wizard opened by a link, with no Home underneath).
-    ref.listenManual<String?>(homeNoticeProvider, (_, message) {
-      if (message != null) _showNoticeAfterFrame();
-    }, fireImmediately: true);
-  }
-
-  /// Shows the waiting notice once this frame is built: the listener can
-  /// fire during a build, where neither the notice nor the messenger may
-  /// change.
-  void _showNoticeAfterFrame() {
-    WidgetsBinding.instance
-      ..addPostFrameCallback((_) {
-        final messenger = _messenger.currentState;
-        if (!mounted || messenger == null) return;
-        final message = ref.read(homeNoticeProvider.notifier).take();
-        if (message == null) return;
-        messenger.showSnackBar(SnackBar(content: Text(message)));
-      })
-      ..ensureVisualUpdate();
-  }
+  NotifierProvider<ScreenNotice, String?> get noticeProvider =>
+      homeNoticeProvider;
 
   @override
   Widget build(BuildContext context) {
     final property = widget.property;
     final hasPlan = ref.watch(hasActivePlanProvider(property.id));
     return ScaffoldMessenger(
-      key: _messenger,
+      key: messengerKey,
       child: Scaffold(
         appBar: AppBar(
           title: _PropertyTitle(name: property.name),

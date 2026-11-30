@@ -1,5 +1,6 @@
 // S02-14 AC10 and D3: deleting an entry returns which delete it made, and
 // "Undo" restores that delete, stamped like an edit.
+import 'package:drift/drift.dart' show Value;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wildlife_plan_tracker/core/data/database.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/change_recorder.dart';
@@ -139,4 +140,105 @@ void main() {
       expect(await data.entries.getEntry(entry.id), isNotNull);
     },
   );
+
+  group('S02-23 AC3 AC4 (D02-60): Undo works out the plan version again', () {
+    /// v1 of a 2026 plan with "Brush management", and an entry of it on
+    /// [date].
+    Future<(PlanVersion, String)> planWithBrush() async {
+      final v1 = await data.activePlan(property.id);
+      final brush = (await data.plans.getPractices(v1.id)).single;
+      return (v1, brush.practiceKey);
+    }
+
+    Future<LogEntry> brushEntry(String key, DateTime date) => data.entries.add(
+      EntryFields(
+        propertyId: property.id,
+        practiceKey: key,
+        activity: Activity.habitatControl,
+        startDate: date,
+        amount: 5,
+        unit: PracticeUnit.acres,
+      ),
+    );
+
+    test(
+      'S02-23 AC3: an entry restored after version 2 took effect before '
+      'its date is under version 2, with no change recorded for it',
+      () async {
+        final (v1, key) = await planWithBrush();
+        await brushEntry(key, DateTime.utc(2026, 3, 1));
+        final entry = await brushEntry(key, DateTime.utc(2026, 8, 15));
+        expect(entry.planVersionId, v1.id);
+        final before = await rawEntry(entry.id);
+
+        data.stamps.advance(const Duration(minutes: 1));
+        final deletion = (await data.entries.softDelete(entry.id))!;
+        data.stamps.advance(const Duration(minutes: 1));
+        final draft = await data.plans.startEdit(property.id);
+        final v2 = (await data.plans.saveEdit(
+          draft.id,
+          effectiveFrom: DateTime.utc(2026, 7, 1),
+          changeNote: 'New targets',
+        )).version;
+        expect(v2.id, isNot(v1.id));
+
+        data.stamps.advance(const Duration(seconds: 3));
+        data.stamps.user = 'user-2';
+        expect(await data.entries.restore(deletion), isTrue);
+
+        expect(
+          await rawEntry(entry.id),
+          before.copyWith(
+            planVersionId: Value(v2.id),
+            updatedAt: data.stamps.now,
+            updatedBy: 'user-2',
+          ),
+        );
+        final changes = await changesOf(entry.id);
+        expect(
+          [for (final c in changes) c.field],
+          ['deleted_at', 'deleted_at'],
+        );
+        expect(changes.last.newValue, isNull);
+        expect(changes.last.createdAt, data.stamps.now);
+      },
+    );
+
+    test('S02-23 AC4: with the same version still in effect, the row is '
+        'written as before', () async {
+      final (v1, key) = await planWithBrush();
+      final entry = await brushEntry(key, DateTime.utc(2026, 8, 15));
+      final before = await rawEntry(entry.id);
+      final deletion = (await data.entries.softDelete(entry.id))!;
+      data.stamps.advance(const Duration(seconds: 3));
+      expect(await data.entries.restore(deletion), isTrue);
+
+      final restored = await rawEntry(entry.id);
+      expect(restored.planVersionId, v1.id);
+      expect(
+        restored,
+        before.copyWith(updatedAt: data.stamps.now, updatedBy: 'user-1'),
+      );
+      expect(
+        [for (final c in await changesOf(entry.id)) c.field],
+        ['deleted_at', 'deleted_at'],
+      );
+    });
+
+    test('S02-23 AC4: dated before any plan, the restored entry still has '
+        'no version', () async {
+      final (_, key) = await planWithBrush();
+      final entry = await brushEntry(key, DateTime.utc(2025, 8, 15));
+      expect(entry.planVersionId, isNull);
+      final before = await rawEntry(entry.id);
+      final deletion = (await data.entries.softDelete(entry.id))!;
+      data.stamps.advance(const Duration(seconds: 3));
+      expect(await data.entries.restore(deletion), isTrue);
+
+      expect(
+        await rawEntry(entry.id),
+        before.copyWith(updatedAt: data.stamps.now, updatedBy: 'user-1'),
+      );
+    });
+  });
 }

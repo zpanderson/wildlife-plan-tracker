@@ -204,8 +204,6 @@ void main() {
         // PLN-9 and D7: the derived version follows the entry's date.
         expect((await stored(app, entry.id)).planVersionId, saved.version.id);
       },
-      // Fails: restore keeps the version the entry had when deleted.
-      skip: true, // D02-60
     );
 
     testWidgets(
