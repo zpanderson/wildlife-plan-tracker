@@ -4051,10 +4051,10 @@ on 2026-11-30:
   then is the same rule. With the rework the moved entries aren't stamped, so
   nothing shows as changed. An in-place save never takes an entry away from its
   version, because a version with entries is saved as a new one (AC4, AC7).
-- *Done marks from any year count as work logged.* That is what Q25 says, but
-  it is a real choice for the owner, because it decides when an edit has to
-  become a new version. It is Q92, with a recommendation. Keep the behaviour as
-  built until it is answered.
+- *Done marks from any year count as work logged.* The owner answered Q92 on
+  2026-11-30: a Done mark for year Y counts only under the version that sets
+  Y's targets (`versionForYear(Y, today)`). AC4 is changed to match, so the
+  rework includes it.
 
 **Acceptance criteria**
 
@@ -4086,7 +4086,11 @@ Work logged (PLN-7, Q25)
    - true with one entry that isn't deleted and has `plan_version_id` = v1,
      planned or unplanned;
    - false again after that entry is soft-deleted;
-   - true with an active completion mark for one of v1's practice keys;
+   - true with an active completion mark for one of v1's practice keys, for a
+     year whose targets v1 sets (`versionForYear(Y, today)` is v1);
+   - false when the only active mark is for a year whose targets another
+     version sets, e.g. a 2025 mark for a key that v2 carries over, when v1
+     sets 2025's targets (Q92, answered 2026-11-30);
    - false when the only entries point to another version. [unit]
 
 Saving in place
@@ -4443,6 +4447,14 @@ debug key. Nothing secret goes in the repository.
    must be uninstalled, which deletes its data, so properties, plans and
    entries are entered again; and that later versions install over v0.2.0 as
    usual. [manual, main session]
+9. Given the debug build type (Q94, answered by the owner on 2026-11-30), then
+   it has `applicationIdSuffix = ".debug"` (application id
+   `com.wildlifeplantracker.app.debug`) and the launcher label "WPT debug",
+   and the release build keeps `com.wildlifeplantracker.app` and "Wildlife Plan
+   Tracker". A debug APK then installs beside the release app, each with its
+   own data. [manual: read the Gradle file and the merged manifest from the CI
+   build log or `aapt dump badging` on both APKs; device checklist: install
+   both on one phone and see two icons]
 
 **Notes for the developer**
 
@@ -5354,9 +5366,9 @@ The questions in both sprint files share one sequence. Q95 onward are in
 | # | Question | Assumption for Sprint 2 |
 | --- | --- | --- |
 | Q91 | S02-19 AC9 gives the catalog window advice's text for a practice without a TPWD source, but none for one with a source, which every practice has since S02-3. S02-3's developer used "Default timing from the app's starter catalog. See TPWD's guidance on this practice, and use the window your plan gives, if it gives one." with "Source: <first reference's title>". Is that right? | **Answered by the analyst on 2026-11-30: confirmed as built.** For a catalog practice whose window is still the catalog's default and that has `tpwdRef` and `references`, the advice is sourced, at info level, with exactly that text and the link "Source: <its first reference's title>" (key `catalog-window-advice`). Without a source it keeps AC9's Recommendation text. The extra sentence is needed because TPWD gives a window for only a few practices (S02-3 found 32 of 49 with no TPWD default), so the text mustn't suggest TPWD chose the window; the link leads to TPWD's material on the practice. It still holds for Warm-season food plots after S02-22, whose window now follows TPWD. QA checks the text as written here; S02-19's criteria aren't edited while it is being verified. |
-| Q92 | S02-12's `hasWorkLogged(v)` counts an active Done mark for any of v's practice keys from any year, as Q25 says. So a 2025 mark for a practice that v2 carries over makes v2 count as having work, and the next edit of v2 has to be a new version, although nothing was logged under v2. Should a mark count only for the version whose targets it completes? | **For the owner.** Recommendation: yes. A mark for year Y counts as work under the version that sets Y's targets, `versionForYear(Y, today)` (the "Mid-year changes" rule), just as an entry counts only under its own version. Fewer edits would be forced into new versions, and nothing is lost either way. Until answered: as built (any year). It errs toward a new version, which keeps every record, and changing it later is one function and its tests (S02-12 AC4). |
-| Q93 | NFR-9 says "GitHub Actions builds a signed APK on every push to main". The owner's decision O2 has CI build the release-signed APK for release tags only, and branch builds keep the debug APK. Does a push to `main` also need a release-signed APK? | Recommendation: no, tags only, as S02-20 builds it. Every APK the owner installs then comes from a tag with release notes, only one job can read the key, and every push still builds and tests a debug-signed APK. Update NFR-9's wording at the next re-export, e.g. "builds an APK on every push, and one signed with the release key for each release tag". |
-| Q94 | From v0.2.0, release builds and debug builds share the application id but not the key. A debug APK (a branch build, or the one QA needs for `adb shell run-as` in S03-15 AC12) can then be installed on a phone that has the release app only by uninstalling it first, which deletes the owner's data. Should debug builds get their own id, `com.wildlifeplantracker.app.debug` (Gradle's `applicationIdSuffix`), and the label "WPT debug", so both can be on one phone, each with its own data? | **For the owner.** Recommendation: yes. It changes debug builds only; the release id stays as decided (O1). A debug build would then need its own OAuth client if sign-in is tested on it later. Until answered: nothing changes, debug APKs are installed only on a phone or emulator that doesn't hold the owner's real data, and device checks on the owner's phone use the release APK. |
+| Q92 | S02-12's `hasWorkLogged(v)` counts an active Done mark for any of v's practice keys from any year, as Q25 says. So a 2025 mark for a practice that v2 carries over makes v2 count as having work, and the next edit of v2 has to be a new version, although nothing was logged under v2. Should a mark count only for the version whose targets it completes? | **For the owner.** Recommendation: yes. A mark for year Y counts as work under the version that sets Y's targets, `versionForYear(Y, today)` (the "Mid-year changes" rule), just as an entry counts only under its own version. Fewer edits would be forced into new versions, and nothing is lost either way. Until answered: as built (any year). It errs toward a new version, which keeps every record, and changing it later is one function and its tests (S02-12 AC4). **Answered by the owner on 2026-11-30:** yes. A mark for year Y counts as work only under the version that sets Y's targets. S02-12 AC4 is changed to match. |
+| Q93 | NFR-9 says "GitHub Actions builds a signed APK on every push to main". The owner's decision O2 has CI build the release-signed APK for release tags only, and branch builds keep the debug APK. Does a push to `main` also need a release-signed APK? | Recommendation: no, tags only, as S02-20 builds it. Every APK the owner installs then comes from a tag with release notes, only one job can read the key, and every push still builds and tests a debug-signed APK. Update NFR-9's wording at the next re-export, e.g. "builds an APK on every push, and one signed with the release key for each release tag". **Answered by the owner on 2026-11-30:** release tags only, as S02-20 builds it. NFR-9's wording is updated at the next re-export. |
+| Q94 | From v0.2.0, release builds and debug builds share the application id but not the key. A debug APK (a branch build, or the one QA needs for `adb shell run-as` in S03-15 AC12) can then be installed on a phone that has the release app only by uninstalling it first, which deletes the owner's data. Should debug builds get their own id, `com.wildlifeplantracker.app.debug` (Gradle's `applicationIdSuffix`), and the label "WPT debug", so both can be on one phone, each with its own data? | **For the owner.** Recommendation: yes. It changes debug builds only; the release id stays as decided (O1). A debug build would then need its own OAuth client if sign-in is tested on it later. Until answered: nothing changes, debug APKs are installed only on a phone or emulator that doesn't hold the owner's real data, and device checks on the owner's phone use the release APK. **Answered by the owner on 2026-11-30:** yes. Debug builds get `applicationIdSuffix = ".debug"` (`com.wildlifeplantracker.app.debug`) and the label "WPT debug", so they install beside the release app with their own data. S02-20 includes this. |
 
 **Q79's table** (S02-2). The ranges are 96-354 Exhibit 3's standard ranges in
 acres, as S02-2's handoff read them; the A&M publication's Table 1 gives the
