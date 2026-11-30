@@ -11,7 +11,7 @@ photos, Google Drive sync and a year-end PDF report.
 
 ## Team workflow
 
-Three agents in `.claude/agents/`, coordinated by the main session:
+Four agents in `.claude/agents/`, coordinated by the main session:
 
 1. **analyst** writes `docs/backlog/sprint-NN.md`: small stories (`SNN-M`) traced
    to requirement IDs, with Given/When/Then acceptance criteria tagged
@@ -21,6 +21,27 @@ Three agents in `.claude/agents/`, coordinated by the main session:
 3. **qa** verifies each criterion with evidence, adds missing tests, and writes
    `docs/qa/sprint-NN-report.md`. Stories end `Done` or `Failed QA` with defects
    (`DNN-M`), which go back to the developer.
+
+0. **architect** reviews foundations and designs risky areas before they are
+   built (data model, migrations, sync, map, reports), writing
+   `docs/design/<topic>.md`. Its proposed changes go to the analyst as stories.
+
+### Models and effort (set by the owner on 2026-11-30)
+
+Pick the model and effort for each task; architecture must be right first time,
+because refactoring later is expensive.
+
+| Work | Model | Effort |
+| --- | --- | --- |
+| Architecture and design (architect): foundations review, map, sync, reports | Fable | high (xhigh only where a gain is shown) |
+| Stories and acceptance criteria (analyst) | Opus | high |
+| Code and tests (developer) | Opus | high |
+| Verification (qa) | Opus | high |
+| Mechanical tasks: reading web pages, small edits | Sonnet | low |
+
+The agent definitions set these; the main session overrides them only for a
+stated reason. Run at most two or three agents at once to stay within usage
+limits.
 
 Agents do not commit. The main session does:
 
