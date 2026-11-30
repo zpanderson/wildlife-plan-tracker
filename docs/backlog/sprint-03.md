@@ -36,6 +36,17 @@ removes S03-7's migration safety extras (AC14 to AC16, and the 1→3 data check
 in AC2) and keeps them for a "Ready for v1.0" item (section 3.1). See the note
 at the start of section 2.
 
+Updated again on 2026-11-30 from the owner's decision O16 (property and owner
+details for TPWD's forms PWD-885 and PWD-888), with the owner's addition of the
+same day (a physical address and a map point on each property), and from the
+owner's answers to Q106 and Q107 (`sprint-02.md`, now in PLN-7). It changes
+S03-7's schema (AC18 to AC20: new property columns, and owners as rows of their
+own) and adds two stories: S03-29, property and owner details for TPWD's forms,
+built right after S03-7 (its map point part after S03-12), and S03-30, plan
+editing follow-ups, built after the reminders. It also amends S03-21 AC3 (QA
+observation 21). The sprint now has 30 stories. New questions are Q108 and
+Q109.
+
 Status values: `Todo` → `In progress` → `Ready for QA` → `Done` or `Failed QA`.
 Name tests after the story and criterion, e.g. `S03-4 AC2: ...`.
 
@@ -67,7 +78,9 @@ so. Update the affected tests in the same story. The changed criteria are:
 - S02-7's validation table gets the rows in section 1 below (NFR-14);
 - S02-5's repositories and S02-12's write methods: every write to a shared
   table goes through one write path, and the `…Fields` classes validate below
-  the forms (S03-21). Their tests pass with their assertions unchanged;
+  the forms (S03-21). Their tests pass with their assertions unchanged,
+  except where S03-21 AC4's refusals change the outcome (S03-21 AC3, amended
+  on 2026-11-30);
 - S02-10 and S02-11: plan files are stored through one `FileStore`, and
   `documents.local_path` is no longer read (S03-23);
 - S01-7's Properties tab gets an AppBar overflow menu with "Backup and
@@ -78,6 +91,19 @@ so. Update the affected tests in the same story. The changed criteria are:
 - S03-4 AC1's footer, since chores are shared per person and only the settings
   are per phone (O5). The other reminder criteria are unchanged; the notes of
   S03-3 to S03-5 say how O5 applies.
+- (Added on 2026-11-30, O16.) S01-7 AC2 and AC4's "Owners" list of text rows
+  becomes a list of owner cards, each with a name, a mailing address and a
+  phone, and the property form gets "Additional counties", a physical
+  address, "Location", "Legal description" and "High fence" (S03-29). S01-6's
+  `owners` list and S02-7's owner rows are kept: `properties.owners` becomes
+  the derived list of the owners' names (S03-29 AC4), and the owner rules
+  move to each owner card;
+- (Added on 2026-11-30, O16.) S03-1 AC4: the Property details screen gets
+  S03-29's fields, an "Owners" section and "Place on map" (S03-29 AC13 and
+  AC19);
+- (Added on 2026-11-30, Q106 and Q107.) S02-13 AC6: closing "Edit plan" with
+  no change to the plan first offers to discard the draft (S03-30). S02-13
+  AC8's "Save as version" dialog gets advice under "Takes effect" (S03-30).
 
 ## 1. Sprint goal
 
@@ -91,7 +117,10 @@ records where it was logged, and shows "Logged on site" when that was inside
 the property boundary. An About screen says what the app can't promise.
 Everything works offline on one phone; only map imagery that isn't cached
 needs a connection (NFR-2), and a property's imagery can be saved ahead for
-use with no signal (MAP-11, S03-28).
+use with no signal (MAP-11, S03-28). The property also keeps the details
+TPWD's forms ask for, with each owner's mailing address and phone, and its
+place on the map (S03-29, O16). Editing a plan gets the owner's two
+follow-ups from Sprint 2 (S03-30, Q106 and Q107).
 
 First, the foundations are made ready for sync while that is still cheap
 (foundations review, sections 4 and 9): one write path and a table registry
@@ -271,6 +300,28 @@ under the field as the user types, as in S02-7.
 | Adding photos | Type, size, repeats, count | JPEG, PNG or HEIC by content; at most 50 MB each; not already on the entry or feature; at most 20 there (Q61) | S03-14 AC9 |
 | Receipts and documents | Type, size, count | S02-10 AC1's types; at most 50 MB each; at most 10 on an entry and 100 on a property (Q61) | S03-18 AC4 and AC10 |
 
+Added on 2026-11-30 (O16, S03-29; Q107, S03-30). Every S03-29 field is
+optional: a property with none of them saves as before. Lengths count
+characters as the user sees them, after trimming, as in S02-7.
+
+| Screen | Field | Rule | Message |
+| --- | --- | --- | --- |
+| Property form | Additional counties | Picked from the county list (S02-6), so the form can't hold an invalid value; the list leaves out the County and counties already added. Below the form, the repository refuses a value that isn't `48` and 3 digits, a repeat, or the County's FIPS code (S03-29 AC3) | — |
+| Property form | Physical address: Street | Optional; at most 200 characters | "Use 200 characters or fewer" |
+| Property form | Physical address: City | Optional; at most 100 characters | "Use 100 characters or fewer" |
+| Property form, owner card | State | Optional; a 2-letter US postal code (the 50 states, DC, AS, GU, MP, PR, VI, AA, AE, AP), any case, saved in capitals. Prefilled "TX"; saved only when the street, city or ZIP has a value (S03-29 AC2) | "Use a 2-letter state code, such as TX" |
+| Property form, owner card | ZIP | Optional; 5 digits, or ZIP+4 as 9 digits with or without the hyphen, saved as "78643" or "78643-1234" | "Enter a 5-digit ZIP code, or ZIP+4 such as 78643-1234" |
+| Property form | Location | Optional; at most 500 characters | "Use 500 characters or fewer" |
+| Property form | Legal description | Optional; at most 10,000 characters | "Use 10,000 characters or fewer" |
+| Property form | High fence | Yes, No, Partial or none chosen; can't hold an invalid value | — |
+| Property form | High fence note | Optional; at most 500 characters | "Use 500 characters or fewer" |
+| Property form | High fence note | "Partial" with no note: advice (info, Recommendation), never a block (S03-29 AC7) | S03-29 AC7's text |
+| Owner card | Name | Required when any other field of the owner has a value; a card with every field blank is dropped. At most 100 characters; not the same as an earlier owner, ignoring case (S02-7's rows, unchanged) | "Enter the owner's name"; "Use 100 characters or fewer"; "This owner is already listed" |
+| Owner card | Mailing address: Street or PO box | Optional; at most 200 characters | "Use 200 characters or fewer" |
+| Owner card | Mailing address: City | Optional; at most 100 characters | "Use 100 characters or fewer" |
+| Owner card | Phone | Optional; at most 30 characters. No format rule: extensions and numbers outside the US are allowed | "Use 30 characters or fewer" |
+| New version dialog (S02-13) | Takes effect | In a year before the new version's plan years start: advice (caution, Recommendation), never a block (S03-30 AC5, Q107) | S03-30 AC5's text |
+
 ## 2. Stories
 
 ### Build order
@@ -306,9 +357,15 @@ Changed on 2026-11-30. The ids keep their numbers; build in this order:
 1. The foundation batch, S03-21 to S03-26, in that order. It comes first
    because S03-7's schema and every later repository build on it (foundations
    review, section 9).
-2. Reminders and the annual report: S03-1 to S03-5.
-3. The map: S03-6, S03-7 (schema v3), then S03-8 to S03-13, then S03-28
-   (saving a property's imagery, MAP-11, O14). S03-28 needs S03-8's tile store
+2. Reminders and the annual report: S03-1 to S03-5. Then S03-30, the plan
+   editing follow-ups (Q106, Q107; added on 2026-11-30). It needs only Sprint
+   2's edit wizard and the foundation batch, so it may also be built at any
+   point after S03-26.
+3. The map: S03-6, S03-7 (schema v3), then S03-29's first batch (AC1 to AC15,
+   property and owner details; added on 2026-11-30, O16), then S03-8 to
+   S03-13, then S03-29's second batch (AC16 to AC22, the map point, which
+   needs S03-8's map, S03-9's `LocationService` and S03-12's boundary), then
+   S03-28 (saving a property's imagery, MAP-11, O14). S03-28 needs S03-8's tile store
    and S03-12's boundary, so it comes last in the map block. Its AC1, the
    check of USGS's guidance on bulk requests, can be done while S03-8 is
    built, since S03-8 AC15 reads the same service; if the guidance
@@ -363,7 +420,11 @@ attach there.
 3. Given the default sink, then `changes` rows are written exactly as S02-5 AC5
    to AC8 describe, for tables whose registry entry has history on (log
    entries), and never for derived columns. All existing tests pass with their
-   assertions unchanged. [unit]
+   assertions unchanged, except where AC4's refusals change the outcome; such
+   a test keeps its old assertion on `RowWriter`. (Amended on 2026-11-30, QA
+   observation 21: the year-end range test now expects the repository's
+   `ArgumentError`, and keeps the old `SqliteException` on `RowWriter`.)
+   [unit]
 4. Given each `…Fields` class, then `validate()` runs the blocking rules of
    S02-7's table for those fields (the rows marked "Blocks") and throws an
    `ArgumentError` naming the first failure, and the repository's `add` and
@@ -2117,7 +2178,7 @@ Added on 2026-11-30 (map design)
 ### S03-7 Schema v3: map features, entry locations, the property boundary and photos
 
 Status: Todo
-Traces: MAP-2, MAP-4, MAP-5 (an entry points to one or more features, through `entry_features`, O9), MAP-6 and PLN-1 (the boundary, which may have several parts), MAP-9 (filters remembered per property), NFR-4; map design M1, M2, M4, M5 and M10, D15 to D17 and D19, O10 and O11; PHO-1 to PHO-4, PHO-6 and PHO-10 (the `photos` table, with the queued-for-upload state and each photo's origin), LOG-2 and PHO-5 (documents on an entry: `documents.log_entry_id` becomes a foreign key), LOG-14 (where each entry was logged); F1, F3, F7, F8, D9, D12 (foundations review); O15 (D9's safety extras deferred to v1.0); SYN-3 and SYN-6 (prepared: a device and an order on every change)
+Traces: MAP-2, MAP-4, MAP-5 (an entry points to one or more features, through `entry_features`, O9), MAP-6 and PLN-1 (the boundary, which may have several parts), MAP-9 (filters remembered per property), NFR-4; map design M1, M2, M4, M5 and M10, D15 to D17 and D19, O10 and O11; PHO-1 to PHO-4, PHO-6 and PHO-10 (the `photos` table, with the queued-for-upload state and each photo's origin), LOG-2 and PHO-5 (documents on an entry: `documents.log_entry_id` becomes a foreign key), LOG-14 (where each entry was logged); F1, F3, F7, F8, D9, D12 (foundations review); O15 (D9's safety extras deferred to v1.0); SYN-3 and SYN-6 (prepared: a device and an order on every change); PLN-1, RPT-9 and O16 (property and owner details for TPWD's forms, with the owner's addition of 2026-11-30: a physical address and a map point; AC18 to AC20), D5, D6, D7, D14, D15
 
 Plumbing story. One migration moves the database from version 2 to 3. It also
 carries the tables the photo stories need (S03-14 to S03-18), so the schema
@@ -2168,6 +2229,23 @@ tests:
 - unchanged: the steps derive the ids of rows they create (D1, D9), one
   transaction with the foreign key check, the date-format CHECKs (AC10, D8),
   and every new table and column.
+
+**Changed again on 2026-11-30 by the owner's decision O16** (property and
+owner details for TPWD's forms), with the owner's addition of the same day (a
+physical address and a map point on each property), before it was built:
+
+- `properties` gains `location_description`, `legal_description`,
+  `additional_counties`, `high_fence`, `high_fence_note`, a physical address
+  (`address_street`, `address_city`, `address_state`, `address_zip`) and
+  `map_point` (AC18);
+- owners become rows of a new shared table, `property_owners`, each with a
+  mailing address and a phone (AC18). The step makes one row per name in
+  `properties.owners` (AC19). `properties.owners` stays, and S03-29 makes it
+  derived: the owners' names in order (D6, D7). Why rows, and why one map
+  point column, are in the notes ("Owners: rows of their own" and "The map
+  point");
+- the registry gets the new table and columns (AC20).
+S03-29 builds the repository, the rules and the screens.
 
 **Acceptance criteria**
 
@@ -2333,6 +2411,60 @@ Added on 2026-11-30 (foundations review)
       only a feature's name writes none. One save of a drawing is one change.
     [unit]
 
+Added on 2026-11-30 (O16)
+
+18. Given a new in-memory database, then:
+    - `properties` has `location_description`, `legal_description`,
+      `high_fence`, `high_fence_note`, `address_street`, `address_city`,
+      `address_state`, `address_zip` and `map_point`, all nullable, and
+      `additional_counties`, NOT NULL with the default `[]`;
+    - a table `property_owners` exists with the common columns plus
+      `property_id`, `position`, `name`, `mailing_street`, `mailing_city`,
+      `mailing_state`, `mailing_zip` and `phone`, and an index on
+      `property_id`;
+    - writing fails when `high_fence` is outside (`yes`, `no`, `partial`), or
+      a `property_owners` row has an empty or spaces-only `name`, a
+      `position` of 0, or a `property_id` that names no property;
+    - writing succeeds for a property with `high_fence_note` and no
+      `high_fence`, and for an owner with `mailing_state` "ZZ" and
+      `mailing_zip` "1": formats are the forms' and repositories' rules, not
+      CHECKs (D8).
+    [unit]
+19. Given AC2's version 2 database with a property whose `owners` is
+    `["Jane Doe", "John Doe"]`, one whose `owners` is `[]`, and one whose
+    `owners` is `["", "Ann Lee"]`, when version 3 code opens it, then:
+    - the first property has two `property_owners` rows, at positions 1 and 2,
+      named "Jane Doe" and "John Doe", with no address or phone. Each id is
+      the UUID v5 of the property id and the position (S03-25's helper), so
+      it is the same on every phone. Their `created_at` and `created_by` are
+      the property's, and their `updated_at` and `updated_by` are the
+      property's too;
+    - the second property has none; the third has one, "Ann Lee", at
+      position 1 (a blank name is skipped);
+    - every property's `owners` is unchanged, `additional_counties` is `[]`,
+      and the other new columns are null;
+    - an `owners` value written by SQL that isn't a JSON list of strings gives
+      no rows for that property, and the upgrade still succeeds.
+    (Added to AC2's upgrade test; the generated schema checks cover the new
+    table and columns.) [unit]
+20. Given S03-21's registry, then:
+    - `property_owners` is a shared table with its own `property_id` (set
+      once, D14), history off, and these merge fields: `mailing_street`,
+      `mailing_city`, `mailing_state` and `mailing_zip` are one group, so two
+      phones can't mix two addresses; `name`, `phone` and `position` each
+      stand alone;
+    - on `properties`: `address_street`, `address_city`, `address_state` and
+      `address_zip` are one group; `high_fence` and `high_fence_note` are one
+      group; `location_description`, `legal_description`,
+      `additional_counties` and `map_point` each stand alone; all are shared,
+      with history off;
+    - AC7's committed list of wire names (S03-21) has the new table, its
+      columns, the new property columns and the values `yes`, `no` and
+      `partial`.
+    S03-21 AC1 fails without them. `properties.owners` stays shared here;
+    S03-29 AC6 makes it derived, together with the code that writes it.
+    [unit]
+
 **Notes for the developer**
 
 - Use S02-5's `make-migrations` workflow: dump, change the tables, set
@@ -2489,6 +2621,78 @@ Added on 2026-11-30 (foundations review)
   v0.2.0 the content hash that D12 makes part of a file's identity.
 - `crypto` (publisher `dart.dev`) is added here for AC13 if S03-26 hasn't
   already added it.
+
+Added on 2026-11-30 (O16, AC18 to AC20):
+
+- **Owners: rows of their own (`property_owners`), not a column.** Today
+  `properties.owners` is a JSON list of names (S01-6), and each owner now
+  needs a mailing address and a phone. Three designs were weighed:
+  1. *Turn `owners` into a list of records.* Refused by D6: a shared column
+     is never given a new meaning, and a phone on an older version would
+     read records as names.
+  2. *A second JSON column of addresses beside `owners`.* The smallest
+     schema, but two lists that must stay in step by position. They would
+     merge as one group (D8), so two phones editing two different owners
+     lose one edit (SYN-4 keeps the later), and a record inside JSON can't be
+     checked or merged field by field.
+  3. *Rows* (chosen). One table with its own `property_id` (D14), one
+     registry entry (D5), and only new names (D6). Each owner merges field by
+     field; an address merges as one group. It is what the map design chose
+     for an entry's features (M1, D19) for the same reason. The cost is one
+     table, one repository method and a save of the property and its owners
+     in one transaction (S03-29).
+  `properties.owners` is kept, not dropped or renamed (D6). S03-29 makes it
+  derived (D7): the live owners' names in order, rewritten by one function
+  after every owner write, and after a restore or a merge. So the three
+  screens that read owners' names (PLN-13's "Prepared by" on the property
+  step, Review and the Plan screen) and the backup stay as they are, and the
+  names stay readable in a copy of the data.
+- `property_owners` columns, after the common ones: `property_id` TEXT NOT
+  NULL (FK to `properties`); `position` INTEGER NOT NULL, CHECK ≥ 1, with no
+  UNIQUE (D8; the repository keeps 1 to n, and a reader orders by `position`,
+  then `created_at`, then id, so two phones' additions both show); `name`
+  TEXT NOT NULL, CHECK `length(trim(name)) > 0`; `mailing_street`,
+  `mailing_city`, `mailing_state`, `mailing_zip` and `phone`, TEXT, nullable,
+  with no format CHECKs (D8: the state and ZIP rules are validations, S03-29,
+  and a format rule may be relaxed later without a table rebuild). New owner
+  rows made by the app get UUID v4 ids (D1: an owner isn't fully named by
+  other ids); only the step's rows are derived.
+- `properties` columns: `location_description`, `legal_description` and
+  `high_fence_note` TEXT; `high_fence` TEXT, CHECK IN (`yes`, `no`,
+  `partial`) or NULL (a list that can't grow keeps its CHECK, D17), stored by
+  name with `textEnum<HighFence>`; `additional_counties` TEXT NOT NULL DEFAULT
+  `'[]'`, a JSON list of county FIPS codes such as `["48053"]` (the county
+  directory's permanent keys, D13), with no CHECK on the list (as
+  `account_numbers`); `address_street`, `address_city`, `address_state` and
+  `address_zip` TEXT; `map_point` TEXT, below. Add them with `addColumn`, or
+  rebuild the table with `TableMigration` if a column's CHECK needs it; either
+  way every existing value is unchanged (AC2).
+- **The map point: one column, for the point the user places; the point from
+  the boundary is worked out when shown, not stored.** The owner asked for a
+  point on each property for a future overview map, taken from the boundary
+  when there is one, and placed by the user otherwise.
+  - One column for both can't be right: the registry marks a column, not a
+    value, as shared or derived. A point worked out from the boundary would
+    overwrite the user's point (lost for good if the boundary is later
+    deleted), or be merged as a user's edit.
+  - Two columns, one shared and one derived, would work, but the derived one
+    must be rerun after every boundary write, restore and merge to stay right
+    (D7), for a value that takes milliseconds to work out from the boundary.
+    D18 already settles the same case for areas and lengths: worked out when
+    shown, never stored.
+  - So `map_point` holds only the placed point, and is shared. S03-29's
+    `propertyMapPoint` gives a point inside the boundary when there is a
+    readable one, and the placed point otherwise. The placed point is kept
+    while a boundary exists, so deleting the boundary brings it back.
+    `setBoundary` and `clearBoundary` never touch it.
+  - It is a GeoJSON `Point` in D15's written form (WGS84, longitude first, 6
+    decimal places), like a feature's point, so S03-6's writer and tolerant
+    reader serve it, it merges as one field, and it reads the same in a copy
+    of the data. Add a `json_valid(map_point)` CHECK on the same terms as
+    `map_features.geometry`.
+- No form fills these columns yet; S03-29 does. The step writes nothing to the
+  new property columns. A v0.2.0 backup restored by S03-26 goes through the
+  same step, so it gets owner rows too.
 
 ---
 
@@ -4379,6 +4583,427 @@ where its data comes from, so that I rely on it the right way.
 
 ---
 
+The two stories below were added on 2026-11-30. Their places in the build
+order are at the start of section 2: S03-29 right after S03-7 (its map point,
+AC16 to AC22, after S03-12), and S03-30 after S03-5.
+
+### S03-29 Property and owner details for TPWD's forms
+
+Status: Todo
+Traces: PLN-1 (the property's details and its owners), RPT-9 (the fields TPWD's PWD-888 asks for; filling the form waits for the reports sprint), O16 (owner's decision of 2026-11-30) and the owner's addition of the same day (a physical address and a map point); NFR-14 and NFR-15 (validations block, advice never does); D5, D7, D10, D11, D14, D15, D16, D18; MAP-6 (the boundary gives the map point); S02-6, S02-7, S03-1 AC4, S03-7 AC18 to AC20
+
+As a landowner, I want to keep the property and owner details that TPWD's
+wildlife management plan and annual report forms ask for, so that I don't
+have to look them up every year and the report can fill them in later.
+
+TPWD's PWD-885 (Parts I and II) and PWD-888 (Part I) ask for the owner's
+name, mailing address and phone, the tract name, the majority and additional
+counties, the account number, and, in PWD-885 Part II, the legal description,
+the location, high fence, total acreage, ecoregion, and habitat types with
+their acres. The owner chose what to add (O16); the rest already exists or
+waits (section 3). S03-7 AC18 to AC20 build the columns and the
+`property_owners` table, and say why owners are rows and why the map point is
+one column.
+
+The story is built and checked in two batches with one id, as S03-21 was:
+AC1 to AC15 (the details and owners) right after S03-7, and AC16 to AC22 (the
+map point) after S03-12, since they need S03-8's map, S03-9's
+`LocationService` and S03-12's boundary. QA may verify the first batch when it
+is built; the story is Done when both pass.
+
+**Acceptance criteria**
+
+Rules (pure Dart)
+
+1. Given the validators in `core/domain/property_details_input.dart`, then
+   each returns exactly the message in section 1's table "Added on
+   2026-11-30" for a failing value, and null for a valid or empty one, at these
+   boundaries: Location and High fence note at 500 and 501 characters; Legal
+   description at 10,000 and 10,001; Street at 200 and 201; City at 100 and
+   101; Phone at 30 and 31. Also:
+   - State: "TX", "tx", "ok", "DC", "PR" and "AE" are valid; "Tex", "T", "ZZ"
+     and "T1" fail;
+   - ZIP: "78643", "78643-1234" and "786431234" are valid; "7864", "786430",
+     "78643-12", "78643 1234" and "ABCDE" fail;
+   - owner name: blank while any other field of that owner has a value gives
+     "Enter the owner's name"; blank with every field blank gives null (the
+     card is dropped). The 100-character and repeat rules are S02-7's
+     `ownerError`, unchanged.
+   [unit]
+2. Given `cleanAddress(street:, city:, state:, zip:)`, then values are
+   trimmed, the inner spaces of single-line fields are collapsed, blanks
+   become null, the state is upper-cased ("tx" → "TX"), a 9-digit ZIP gets
+   its hyphen ("786431234" → "78643-1234"), and the state is null when street,
+   city and ZIP are all blank, so the prefilled "TX" alone is never saved. The
+   same function cleans an owner's mailing address. Location, Legal
+   description and High fence note are multi-line: trimmed only, blank → null.
+   [unit]
+3. Given `PropertyFields`, then:
+   - it has `locationDescription`, `legalDescription`, `additionalCounties`
+     (FIPS codes), `highFence` (`HighFence?`: `yes`, `no`, `partial`),
+     `highFenceNote` and the physical address (`addressStreet`,
+     `addressCity`, `addressState`, `addressZip`), and `copyWith` covers them;
+   - `PropertyFields.of` copies them, so the import and edit wizards'
+     Property step, which doesn't show them, saves them unchanged;
+   - `validate()` runs AC1's rules on them, and refuses an additional county
+     that isn't `48` and 3 digits, appears twice, or equals `countyFips`,
+     throwing an `ArgumentError` that names the first failure (D11);
+   - `owners` is no longer one of its fields: owners are written by AC4 only.
+   [unit]
+4. Given `PropertyOwnerRepository`, then:
+   - `watchForProperty(propertyId)` and `getForProperty(propertyId)` return
+     the live owners ordered by `position`, then `created_at`, then id;
+   - `setOwners(propertyId, owners)`, given a list of `OwnerFields` (an `id`,
+     null for a new owner; the name; the mailing address; the phone), makes
+     the property's live owners exactly that list, in that order. It checks
+     every owner (`OwnerFields.validate()`, AC1, with "This owner is already
+     listed" against the owners before it) before writing anything. It updates
+     an owner only when one of its fields differs, so an unchanged owner isn't
+     stamped (S03-21 AC5); inserts new ones with UUID v4 ids; soft-deletes
+     the live owners left out, with one `deleted_at` (D3); and sets positions
+     1 to n;
+   - an `id` that names another property's owner, or a deleted owner, throws
+     an `ArgumentError` before anything is written;
+   - it runs inside the caller's transaction when there is one;
+   - afterwards, `properties.owners` holds the live owners' names in order,
+     written by one function through `RowWriter.setDerived` (AC6). When only
+     owners changed, the property's `updated_at` and `updated_by` are
+     unchanged and no `changes` row is written (D7). `setOwners(id, [])`
+     removes every owner and sets `owners` to `[]`.
+   [unit]
+5. Given `PropertyService.save` (`core/data/`, D10: a service owns a write
+   across repositories), then creating or updating a property and setting its
+   owners is one transaction: when an owner fails its check, nothing is
+   written, the property included. Creating returns the new property, with
+   its owners readable at once. [unit]
+6. Given S03-21's registry, then `properties.owners` is derived, worked out
+   by AC4's function and written only through `setDerived`; S03-21 AC2's scan
+   finds no other write to it. A test writes an owner row through `RowWriter`
+   alone, runs the function, and `owners` follows; running it again changes
+   nothing. S03-21 AC7's list keeps the name `owners`. [unit]
+7. Given `highFenceAdvice(highFence, note)`, then "Partial" with a blank note
+   gives an info Recommendation with no link: "TPWD's wildlife management plan
+   form asks you to describe a partial high fence." Every other combination
+   gives null. It never blocks a save (NFR-15). [unit]
+
+The property form and Property details
+
+8. Given the property form (Add property and Edit property), then it has:
+   - under County's "Appraisal district" section, "Additional counties": each
+     chosen county as a chip with a remove button, then "Add county", which
+     opens S02-6's "Choose county" screen without the County above and the
+     counties already chosen, and the helper "Other counties this property is
+     in, besides the county above.";
+   - after Ecoregion, a section "Where the property is" with "Street
+     address", "City", "State" (prefilled "TX" when the property has no
+     physical address) and "ZIP"; "Location" (multi-line) with the helper
+     "Distance and direction from the nearest town, with highway or road
+     numbers. A 911 or gate address can go here too."; and "Legal
+     description" (multi-line) with the helper "As on your appraisal
+     district's records or your deed.";
+   - "High fence", a `SegmentedButton` with "Yes", "No" and "Partial", where
+     none need be chosen and tapping the chosen one clears it, and "High
+     fence note" under it;
+   - "Owners" in place of S01-7's list: a card per owner with "Name",
+     "Street or PO box", "City", "State" (prefilled "TX" on a new card),
+     "ZIP" and "Phone"; on each card "Remove owner", and on every card but
+     the first, "Move up"; below the cards, "Add owner", which adds an empty
+     card.
+   [widget]
+9. Given the form, then each new field shows its message from section 1
+   under it as the user types, and Save does nothing while any error shows.
+   A property with every new field empty, or with only a name, saves as
+   before. An owner with State "CO" and ZIP "80202-1234" saves. [widget]
+10. Given the owner cards, then:
+    - a card with every field blank is dropped on Save;
+    - a card with only "City" filled shows "Enter the owner's name";
+    - "Move up" on the second card puts it first, and after Save, Property
+      details lists it first;
+    - "Remove owner" then Save soft-deletes that owner, and the remaining
+      owners keep their ids.
+    [widget]
+11. Given "Burnet County" in Additional counties, when County is changed to
+    Burnet County, then Burnet County leaves Additional counties, since it is
+    now the county above. When County is cleared, Additional counties stays as
+    it is. [widget]
+12. Given valid values, when Save is tapped and Edit property is opened again,
+    then every field shows what was saved: "tx" shows as "TX" and "786431234"
+    as "78643-1234". A physical address left with only the prefilled "TX" is
+    stored as no address (AC2), and the form shows "TX" again. [widget]
+13. Given the Property details screen (S03-1 AC4), then:
+    - the property fields add "Additional counties" ("Burnet County, San Saba
+      County" in the order chosen, or "None"), "Physical address" on one line
+      ("1234 County Road 102, Llano, TX 78643", leaving out parts not set, or
+      "Not set"), "Location" and "Legal description" (in full, or "Not set"),
+      and "High fence" ("Yes", "No" or "Partial", with the note on the next
+      line when there is one, or "Not set");
+    - a section "Owners" lists each owner in order: the name; the mailing
+      address on one line ("PO Box 12, Llano, TX 78643", leaving out parts not
+      set), or "No mailing address"; and the phone, or "No phone". With no
+      owners it reads "No owners listed. Add them in Edit property."
+    [widget]
+14. Given "Partial" with an empty note, then AC7's advice shows under "High
+    fence note" in the form, and under "High fence" on Property details, and
+    Save still works. [widget]
+15. Given the form with three owners and every field filled, and Property
+    details with the same data, then both pass `androidTapTargetGuideline` and
+    `textContrastGuideline` in both themes, and scroll on a 320 × 568 screen.
+    [widget]
+
+The map point (second batch, after S03-12)
+
+16. Given `areaInnerPoint(area)` in `core/domain/map/`, then it returns a
+    point that S03-6 AC14's `containsPoint` puts inside the area, rounded to 6
+    decimal places (`GeoPoint`, D15), and the same area always gives the same
+    point:
+    - for S03-6 AC5's rectangle, its centroid;
+    - for S03-6 AC14's U-shaped area, whose centroid is in the notch: the
+      middle of the widest stretch inside the area along the east–west line
+      through the centroid's latitude. Both arms are 0.003° wide there, and a
+      tie goes to the western stretch, so the point is in the west arm, at
+      about (30.0044, −97.9985);
+    - for an area of several parts, a point in the largest part by
+      `areaAcres`: S03-6 AC5's rectangle with a second, smaller part (30.00
+      to 30.002, −97.98 to −97.978), as in S03-14 AC11, gives the rectangle's
+      centroid, (30.005, −97.995);
+    - for S03-6 AC14's rectangle with a hole round its centroid, a point
+      outside the hole: by the same rule, the west stretch's middle, about
+      (30.005, −97.998);
+    - null when no point inside can be found, e.g. an area that fails S03-6
+      AC4.
+    [unit]
+17. Given `propertyMapPoint(boundary:, mapPoint:)`, taking the stored texts,
+    then:
+    - a readable boundary with an inner point (AC16) gives that point and the
+      source `boundary`, whether or not a point was placed;
+    - otherwise a readable placed point gives it, with the source `placed`;
+    - otherwise null. A boundary that can't be read (D16), or has no inner
+      point, falls through to the placed point; a placed point that can't be
+      read gives null and a reason, and is never rewritten.
+    The point from the boundary is worked out when shown and never stored
+    (S03-7's notes, D18). [unit]
+18. Given `PropertyRepository.setMapPoint(propertyId, point)`, then
+    `map_point` is written as a GeoJSON `Point` in S03-6 AC2's written form,
+    and the property's `updatedAt` is stamped. A latitude outside −90 to 90 or
+    a longitude outside −180 to 180 throws an `ArgumentError` before writing.
+    `clearMapPoint` sets it to null. `setBoundary` and `clearBoundary` leave
+    `map_point` as it is. [unit]
+19. Given Property details, then a row "Place on map" shows:
+    - with a boundary: the point's coordinates (section 1's format) and "From
+      the property boundary", with no buttons;
+    - with no boundary and a placed point: its coordinates and "Placed on the
+      map", with the buttons "Place on map", "Use my current location" and
+      "Remove";
+    - with neither: "Not placed", with "Place on map" and "Use my current
+      location".
+    After the boundary is deleted (S03-12 AC7), the placed point shows again,
+    if there is one. [widget]
+20. Given "Place on map", then a screen "Place on map" opens at
+    `/properties/<id>/place-on-map`, with S03-8's map, a cross fixed at the
+    centre and the hint "Move the map to put the cross on your property". It
+    starts at the placed point, or where S03-8's Map tab starts. "Save" stores
+    the map's centre (AC18) and returns to Property details, which shows
+    "Placed on the map"; closing the screen changes nothing. [widget, with the
+    fake surface]
+21. Given "Use my current location", then one fix is asked for through S03-9's
+    `LocationService` (30-second timeout) and stored (AC18). A fix less
+    accurate than 100 ft is still stored, and the row adds "Accurate to about
+    650 ft" (section 1's position accuracy), as a warning that never blocks
+    (S03-9 AC2). With location refused, turned off or timed out, the message
+    "Couldn't get your location." shows and nothing changes. [widget, with a
+    fake `LocationService`]
+22. Given a phone in airplane mode, then "Use my current location" stores a
+    point; "Place on map" works over cached imagery; drawing a boundary
+    changes the row to "From the property boundary", with a point inside the
+    boundary; and deleting the boundary brings back the placed point.
+    [manual, Needs device]
+
+**Notes for the developer**
+
+- Files: `core/domain/property_details_input.dart` (AC1, AC2, AC7),
+  `core/domain/high_fence.dart` (`HighFence` and its labels),
+  `core/domain/map/inner_point.dart` (AC16, AC17);
+  `core/data/repositories/property_owner_repository.dart` (`OwnerFields`,
+  AC4), `property_repository.dart` (AC3, AC18), `core/data/property_service.dart`
+  (AC5), `core/data/write/table_registry.dart` (AC6);
+  `features/properties/property_form_screen.dart` (owner cards replace the
+  owners' `_TextRows`; account numbers keep it),
+  `property_details_screen.dart` and `place_on_map_screen.dart`; the routes.
+- **Additional counties and the appraisal district.** Additional counties are
+  a list of counties, stored as FIPS codes and named from the county
+  directory (S02-1) when shown, e.g. "Burnet County". A code the directory
+  doesn't have shows as "County 48999"; if the directory can't be loaded, S02-6
+  AC10's message shows. The property's appraisal district, its annual report
+  fields and its reminders stay those of the County above, the majority
+  county, and no screen shows an additional county's district this sprint.
+  Whether account numbers and annual reports should be kept per county is
+  Q108.
+- Reading is tolerant (D16): an `additional_counties` value that isn't a JSON
+  list of strings reads as none; a code equal to the County's (possible after
+  a merge) is left out when shown. Neither is rewritten until the user saves
+  the form.
+- Owners: the form passes the owners' ids back, so an edited owner keeps its
+  row. The repeat rule ("This owner is already listed") blocks as built until
+  Q90 is answered, as in S02-7.
+- A mailing address outside the US goes in "Street or PO box" and "City",
+  with State and ZIP blank (clear the prefilled "TX"). Nothing blocks it.
+- The physical address is separate from "Location" (the form's text) and from
+  the owners' mailing addresses; it fills no form field. It is for the user,
+  and for a later overview map (Q109). The app never looks it up online
+  (section 3).
+- The map point: "Place on map" reuses S03-8's map surface and scene; the
+  cross is a widget over the map, not a feature. S03-14 AC11's photo fallback
+  keeps its own rule for an area's point. Nothing else uses the map point this
+  sprint (Q109).
+- D3: properties can't be deleted yet. When they can, their owner rows take
+  the property's `deleted_at`.
+- Existing tests that pass `owners:` to `PropertyFields` (fixtures, and
+  `TestApp.seedProperty` and `addProperty`) change their setup to
+  `setOwners` or a seeding helper that writes owner rows, and keep their
+  assertions (S03-21 AC3). Name them in the handoff.
+- No new package: `geolocator` is already behind S03-9's `LocationService`.
+
+**Which TPWD form fields each field fills** (for the reports sprint; the PDF
+isn't designed here, RPT-9):
+
+| Form, part: field | Filled from |
+| --- | --- |
+| PWD-885 Part I and PWD-888 Part I: owner's name | The owners' names, in order (`owners`) |
+| Same: current mailing address; city, town or post office; state and ZIP | The first owner's mailing street, city, state and ZIP |
+| Same: phone | The first owner's phone |
+| Same: tract name | The property's name |
+| Same: majority county | County (S02-6) |
+| Same: additional counties | Additional counties |
+| Same: account number | Appraisal account numbers (one list until Q108 is answered) |
+| PWD-885 Part II: legal description | Legal description |
+| PWD-885 Part II: location of property | Location |
+| PWD-885 Part II: high fence (Yes, No or Partial, with a description) | High fence and its note |
+| PWD-885 Part II: total acreage | Total acres (S01-7) |
+| PWD-885 Part II: ecoregion | Ecoregion (S02-6) |
+| PWD-885 Part II: habitat types and their acres | Not stored (section 3) |
+
+Which owner fills the single owner block when there are several, and whether
+the others are listed, is for the reports sprint; "Move up" lets the user
+choose the first.
+
+---
+
+### S03-30 Plan editing follow-ups: discarding an unchanged edit, and advice on the new version's date
+
+Status: Todo
+Traces: PLN-7 (leaving "Edit plan" with no changes offers to discard the draft, asking first; the new-version dialog warns, and never blocks, when the effective date falls in a year before the new version's plan years start), NFR-15; Q106 and Q107 (answered by the owner on 2026-11-30, `sprint-02.md`); Sprint 2 QA observations 84 and 102; S02-12 AC9, S02-13 AC6, AC8, AC9 and AC12, S02-19 (advice)
+
+As a landowner, I want "Edit plan" to offer to tidy up when I changed nothing,
+and to warn me when a new version's date would leave a year with no plan, so
+that the Plan screen stays clear and my targets don't vanish by mistake.
+
+Leaving an unchanged edit (Q106)
+
+1. Given `editDraftUnchanged(base:, draft:)` in
+   `core/domain/plan_edit_rules.dart`, taking each version with its
+   practices and its files in order, then it is true for a draft just made by
+   `startEdit`, and false after any one of these changes (one test each):
+   - the start year, the end year or "Ongoing"; target species (names or
+     order); the preparer, or "I prepared this plan myself";
+   - an activity ticked or unticked;
+   - a practice added or deleted, or any of its fields changed: activity,
+     catalog entry, description, target amount, unit, area or location,
+     years, window start or end, frequency kind or count, or its place in the
+     order;
+   - a file added, removed, replaced or moved.
+   It is true again when a change is undone by hand (a target changed from 10
+   to 12 and back to 10; an activity ticked and unticked again). It ignores
+   row ids, stamps, version number, status, effective dates, change note,
+   wizard step and `based_on_version_id`. Activities and a practice's years
+   compare as sets. Practices are matched by `practiceKey`, so deleting a
+   practice and adding the same catalog practice again is a change. [unit]
+2. Given the edit wizard with no change to the plan (AC1), when it is closed
+   with the close button, or with system back on step 1, then a dialog
+   "Discard this edit?" says "You haven't changed the plan. Property details
+   you changed, such as county and acres, are kept either way." with the
+   buttons "Keep draft" and "Discard". A tap outside it does nothing; system
+   back closes the dialog and leaves the wizard open. [widget]
+3. Given that dialog, when "Discard" is tapped, then the draft is discarded as
+   S02-13 AC12's "Discard" does it (`PlanImportService.discardEdit`), and the
+   Plan screen shows the saved plan with no "Unsaved plan changes" card. When
+   "Keep draft" is tapped instead, the wizard closes as before and the card
+   shows (S02-13 AC6). [widget]
+4. Given the edit wizard with a change to the plan, when it is closed, then
+   no dialog shows, and it closes with the card, as before (S02-13 AC6).
+   Given only property details were changed on the Property step, then AC2's
+   dialog shows, and after "Discard" the property keeps its new values. "Discard
+   changes" in the overflow menu and on the card keeps S02-13 AC12's dialog,
+   and "Save changes" is unchanged. [widget]
+
+Advice on the new version's date (Q107)
+
+5. Given `effectiveDateAdvice(effectiveFrom:, startYear:, newVersionNumber:,
+   previousVersionNumber:)` in `core/domain/plan_edit_rules.dart`, then:
+   - effective Jul 1, 2026, plan years from 2027, versions 2 and 1: a caution
+     Recommendation with no link: "Version 2's plan years start in 2027, so
+     2026 will have no plan from Jul 1. To keep version 1 for the rest of
+     2026, choose Jan 1, 2027.";
+   - effective Jan 1, 2026, from 2027: "Version 2's plan years start in 2027,
+     so 2026 will have no plan from Jan 1. To keep version 1 for the rest of
+     2026, choose Jan 1, 2027.";
+   - effective Jul 1, 2026, from 2028: "Version 2's plan years start in 2028,
+     so 2026 and 2027 will have no plan from Jul 1, 2026. To keep version 1
+     until then, choose Jan 1, 2028.";
+   - effective Jul 1, 2025, from 2028: "Version 2's plan years start in 2028,
+     so 2025 to 2027 will have no plan from Jul 1, 2025. To keep version 1
+     until then, choose Jan 1, 2028.";
+   - null when the effective date is in the start year or later (Jan 1, 2027
+     with plan years from 2027; Jul 1, 2026 with plan years from 2025), or
+     when there is no date or no start year.
+   It is advice only: `validateNewVersion` and `saveEdit` don't call it, and
+   `saveEdit` saves version 2 effective Jul 1, 2026 with plan years from 2027
+   (S02-12 AC9, NFR-15). [unit]
+6. Given the "Save as version 2" dialog (S02-13 AC8) for a draft whose plan
+   years start in 2027, when "Takes effect" is Jul 1, 2026, then AC5's advice
+   shows under the field, with a button "Use Jan 1, 2027". The advice follows
+   the date when another is picked, and doesn't show while the field shows an
+   error (S02-12 AC9's messages). [widget]
+7. Given AC6's advice, when "Use Jan 1, 2027" is tapped, then "Takes effect"
+   reads Jan 1, 2027 and the advice goes. When instead "Save version" is
+   tapped with Jul 1, 2026, then version 2 is saved effective Jul 1, 2026,
+   with the snackbar "Plan saved as version 2" (S02-13 AC9), and Home for 2026
+   then says "No plan in effect for 2026." as specified (Sprint 2 QA
+   observation 102). [widget]
+8. Given AC2's dialog and AC6's dialog with the advice, then both pass
+   `androidTapTargetGuideline` and `textContrastGuideline` in both themes,
+   and AC6's dialog scrolls at 2.0x text on a 320 × 568 screen. [widget]
+
+**Notes for the developer**
+
+- Files: `core/domain/plan_edit_rules.dart` (AC1, AC5),
+  `core/domain/plan_labels.dart` (the texts),
+  `features/import/import_wizard_screen.dart` (closing in edit mode),
+  `features/plan/discard_edit.dart` and `features/plan/new_version_dialog.dart`.
+- AC1's comparison is pure; the wizard reads the draft, the base and their
+  practices and file links when it closes. Sprint 2's triage left Q106 for
+  PLN-10 (version history with what changed, Next) because it needs this
+  comparison; the owner brought it forward, and PLN-10 can build on it.
+- Only the plan counts as a change. The Property step writes the property on
+  Next (S02-13's notes), so property edits are never part of the draft, which
+  AC2's text says.
+- If the app is closed while the wizard is open, no dialog shows; the card
+  shows next time, as now.
+- AC5's previous version number is the latest saved version's, one less than
+  the new version's (`nextSavedVersionNumber`). One year reads "2026", two
+  "2026 and 2027", three or more "2025 to 2027". The date reads "Jul 1" when
+  one year is affected and "Jul 1, 2026" when more are.
+- Jan 1 of the start year is always a valid effective date when the advice
+  shows: it is after the chosen date, so after the previous version's start,
+  and the start year is at most next year (S02-7), within S02-12 AC9's limit.
+  A draft written from outside the app with a later start year would show
+  AC9's error after "Use", which is right.
+- Saving with no change through "Save changes" is unchanged by this story.
+- S03-21's QA notes record that one discard leaves several `deleted_at`
+  values (D3). That is for S03-21's follow-up and the sync design pass; this
+  story calls `discardEdit` as it is.
+
+---
+
 ## 3. Out of scope for Sprint 3
 
 Provisional, like the sprint: this covers the stories above.
@@ -4427,6 +5052,13 @@ Provisional, like the sprint: this covers the stories above.
 | Automatic or scheduled backups, backups straight to Drive, restoring one property, or merging a backup with what is on the phone | SYN-10 (extensions) | Only if the owner asks. S03-26 replaces everything on the phone |
 | Showing an appraisal district's details from the directory by FIPS instead of the property's stored copy | CAD-4, F12 | With CAD-4 (Next) |
 | Checking roles in the write path | LOG-9 (role part), USR-4 | Next, with members; S03-21's write path is where it attaches |
+| An overview map of all the user's properties, each at its map point (S03-29 stores and shows the point; nothing else shows it) | PLN-1, O16 (the owner's addition of 2026-11-30); a new requirement is proposed in Q109 | When the owner answers Q109 (recommended: Next) |
+| Finding a property's map point from its physical address (address lookup, or geocoding). It needs an online service, against offline first, and rural addresses often geocode badly | — | A possible later extra, only if the owner asks (Q109) |
+| Account numbers kept per county, and an annual report setting, due date and reminders for each additional county's appraisal district | PLN-1, CAD-2, SCH-7, O16 | When the owner answers Q108 |
+| PWD-885 Part II's habitat types and their acres (not among O16's additions) | RPT-9 | Left for the user on the form, unless the owner asks |
+| Filling TPWD's forms from the property and owner details (S03-29's notes say which field fills which) | RPT-9 | Reports sprint |
+| Calling an owner's phone, or opening a map app at the property, from Property details | — | Only if the owner asks |
+| Saving a new plan version when nothing changed ("Save changes" with work logged and no change still makes one) | PLN-7 | Not changed by S03-30; only if the owner asks |
 | "Ready for v1.0": a copy of the database before each upgrade, a start-up gate for a database that won't open, interruption tests on every upgrade path from the first v1.0 schema, and a policy test that every earlier v1.x database, backup and data file opens and upgrades without loss (section 3.1). Removed from S03-7 (AC14 to AC16) on 2026-11-30 | O15, D9, F8; NFR-4 | A story in the sprint of the release before v1.0 |
 
 ### 3.1 Ready for v1.0 (deferred by O15)
@@ -4578,3 +5210,14 @@ are what they leave open. The sequence is shared with `sprint-02.md`.
 | Q102 | MAP-11 says only that a property's imagery "can be downloaded for use with no signal". S03-28 needs: which area and zoom levels, a limit, how fast to ask, whether saved tiles are protected from the 500 MB cap, and what to do if USGS's guidance is silent. | Recommendation and assumption: (1) the tiles over the bounds of each part of the boundary, so a property with no boundary can't save yet; (2) from zoom 10 (`savedImageryMinZoom`) to the layer's deepest real zoom (`maxNativeZoom`); (3) at most 5,000 tiles (`maxSavedTiles`), dropping the deepest levels until it fits, and saying so; (4) at most 2 requests at a time (`maxConcurrentTileRequests`), slower if USGS asks; (5) saved tiles are ordinary tiles under the same 500 MB cap, not pinned, since the least recently used go first and a property's saved imagery is likely far below the cap (the architect estimated tens of MB for 1,262 acres, sizes not verified); (6) only while the app is open, never in the background; no Wi-Fi check, but the dialog advises Wi-Fi; (7) if USGS's guidance is silent, go ahead with these defaults and say so in the handoff. If it discourages bulk requests, the story stops at AC1 and the owner decides (O14). Each limit is a named constant. |
 | Q103 | A stored area can have several parts or holes (M3, M5), but Sprint 3's tools draw only one ring (O11). What can be done to such an area, which can come only from another phone or a later import? | It is drawn, measured (S03-6 AC5) and used for "Logged on site", and can be deleted (the boundary) or have its other fields edited (a feature), but it has no "Edit shape" this sprint, so its parts are never lost by an edit that understands only one ring. Editing parts and holes comes with MAP-7's import, or with "Add another tract" if the owner asks for it (O11). |
 | Q104 | O9 lets one entry name several features. How many, and how do the screens show them? | No limit beyond the property's features. The entry form's picker is a checklist (S03-10 AC8); the form and the Entry screen show up to two names, then "and N more" (section 1); the Entry screen's row opens a list of them (S03-10 AC9). The Entries list and Home show no features, as before. "Log work here" preselects its feature, and more can be added. A photo without GPS takes a feature's location only when the entry has exactly one (S03-14 AC11, Q67). The entry counts once toward its practice whatever the number of features. |
+
+### New from O16 (2026-11-30)
+
+From the owner's decision O16 and the owner's addition of the same day (a
+physical address and a map point). The sequence is shared with
+`sprint-02.md`, where Q105 to Q107 are.
+
+| # | Question | Assumption |
+| --- | --- | --- |
+| Q108 | O16 adds "additional counties" for a tract that crosses county lines. Each Texas county has its own appraisal district, and, as far as the analyst knows, the land in each county is appraised by that county's district under its own account number, with its own wildlife valuation application and, where the district requires one, its own annual report. TPWD's PWD-885 and PWD-888 ask for one majority county, the additional counties and "account number". Today a property has one district (the County's), one "Report required" and due date (S03-1), and one list of account numbers. (1) Should each account number name its county, so each district's form and report can list only its own accounts? (2) Should each additional county's district get its own "Report required", due date and reminders (CAD-2, SCH-7)? | **For the owner.** Recommendation: (1) yes. Each account number names one of the property's counties, the County above unless chosen otherwise. That would be rows of their own, as owners are (S03-7's notes), with `account_numbers` kept as a derived list (D6, D7). If answered before S03-7 is built, it joins schema v3; later, it is a schema change in a later sprint, which O15 keeps cheap before v1.0. (2) Not yet: one report setting and one set of reminders per property, for the County's district, until the owner has a tract that needs more; then each additional county's district would show its name and website from the directory (CAD-1) with its own report fields. Assumption until answered (S03-29): additional counties are a list of counties only (FIPS codes). The property's appraisal district, its annual report fields and its reminders are the County's (the majority county's). Account numbers stay one list, not tied to a county. No screen shows an additional county's district. |
+| Q109 | The owner added a map point to each property for a future overview map of all properties (S03-7, S03-29). No requirement covers that map. Should one be added? | **For the owner.** Recommendation: a new requirement, **MAP-14** (MAP-13 is taken: colours and legend), "An overview map shows all of the user's properties, each at its map point: a point inside its boundary, or one the user placed", released as **Next**. Finding the point from the physical address (geocoding) stays out: it needs an online service, against offline first, and rural addresses often geocode badly; it is a possible later extra, only if asked (section 3). Assumption until answered: the `map_point` column exists, Property details shows the point and lets the user place it (S03-29 AC19 to AC21), and nothing else shows it. PLN-1 and the data model gain the new property and owner fields at the next requirements re-export (O16). |
