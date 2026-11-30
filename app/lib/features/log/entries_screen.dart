@@ -65,7 +65,7 @@ class _PropertyEntries extends ConsumerWidget {
         itemCount: list.length,
         separatorBuilder: (_, _) =>
             const Divider(height: 1, indent: 16, endIndent: 16),
-        itemBuilder: (_, index) => _EntryTile(row: list[index]),
+        itemBuilder: (_, index) => EntryTile(row: list[index]),
       );
     }
     // Its own messenger, so "Entry saved" shows in this Scaffold, above
@@ -84,12 +84,14 @@ class _PropertyEntries extends ConsumerWidget {
 }
 
 /// One entry: date or range, practice (or "What was done"), activity, the
-/// amount with its unit, and the "Unplanned", "Outside plan years" and "Late" chips. Not
-/// tappable this sprint.
-class _EntryTile extends StatelessWidget {
-  const _EntryTile({required this.row});
+/// amount with its unit, and the "Unplanned", "Outside plan years" and
+/// "Late" chips. Tappable when [onTap] is set (Home's "Recent entries",
+/// S02-18 AC11).
+class EntryTile extends StatelessWidget {
+  const EntryTile({super.key, required this.row, this.onTap});
 
   final EntryRow row;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -98,7 +100,7 @@ class _EntryTile extends StatelessWidget {
       color: theme.colorScheme.onSurfaceVariant,
     );
     final amount = row.amountLabel;
-    return Padding(
+    final tile = Padding(
       key: ValueKey('entry-${row.entry.id}'),
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       child: Row(
@@ -157,6 +159,8 @@ class _EntryTile extends StatelessWidget {
         ],
       ),
     );
+    final tap = onTap;
+    return tap == null ? tile : InkWell(onTap: tap, child: tile);
   }
 }
 

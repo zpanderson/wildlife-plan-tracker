@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'app_routes.dart';
 import 'core/data/providers.dart';
 import 'core/domain/activity.dart';
+import 'core/domain/agenda.dart';
 import 'features/home/home_screen.dart';
 import 'features/import/catalog_picker_screen.dart';
 import 'features/import/import_wizard_screen.dart';
@@ -15,6 +16,7 @@ import 'features/log/pick_practice_screen.dart';
 import 'features/log/unplanned_activity_screen.dart';
 import 'features/properties/properties_screen.dart';
 import 'features/properties/property_form_screen.dart';
+import 'features/schedule/agenda_screen.dart';
 
 export 'app_routes.dart';
 
@@ -42,12 +44,18 @@ final ThemeData darkTheme = buildAppTheme(Brightness.dark);
 /// Whether the guided import may open for a property (S01-9 AC17).
 typedef ImportGuard = Future<bool> Function(String propertyId);
 
+/// Whether the property exists and isn't deleted (S02-18 AC6).
+typedef PropertyGuard = Future<bool> Function(String propertyId);
+
 /// Builds the app's router: a shell with one navigation stack per tab.
 ///
 /// [canImport] guards the import routes: a property that already has a
-/// plan goes to Home instead, before the wizard opens.
+/// plan goes to Home instead, before the wizard opens. [propertyExists]
+/// guards the Agenda's `propertyId`: an unknown or deleted property goes to
+/// Home before the Agenda opens.
 GoRouter buildRouter({
   ImportGuard? canImport,
+  PropertyGuard? propertyExists,
   String initialLocation = AppRoutes.home,
 }) => GoRouter(
   initialLocation: initialLocation,
@@ -145,6 +153,22 @@ GoRouter buildRouter({
       builder: (_, state) => EntryFormScreen(
         practiceKey: state.uri.queryParameters['practiceKey'],
         activity: _activityParam(state),
+        dateToday: state.uri.queryParameters['date'] == AppRoutes.logDateToday,
+      ),
+    ),
+    // The Agenda (S02-18), opened from Home's "See all in agenda" or, with
+    // a property and month, by Sprint 3's monthly notification.
+    GoRoute(
+      path: AppRoutes.schedule,
+      redirect: (_, state) async {
+        final guard = propertyExists;
+        final propertyId = state.uri.queryParameters['propertyId'];
+        if (guard == null || propertyId == null) return null;
+        return await guard(propertyId) ? null : AppRoutes.home;
+      },
+      builder: (_, state) => AgendaScreen(
+        propertyId: state.uri.queryParameters['propertyId'],
+        month: parseAgendaMonth(state.uri.queryParameters['month']),
       ),
     ),
   ],
@@ -160,6 +184,8 @@ final routerProvider = Provider<GoRouter>((ref) {
   final router = buildRouter(
     canImport: (propertyId) =>
         ref.read(planImportServiceProvider).canImport(propertyId),
+    propertyExists: (propertyId) async =>
+        await ref.read(propertyRepositoryProvider).getById(propertyId) != null,
   );
   ref.onDispose(router.dispose);
   return router;
