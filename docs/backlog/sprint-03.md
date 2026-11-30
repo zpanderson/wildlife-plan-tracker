@@ -57,6 +57,23 @@ requirement, MAP-14, planned for Sprint 4 (`sprint-04.md`); nothing in Sprint
 3 changes for it. The notes for the next requirements re-export are at the
 end of this file (section 5). No new questions.
 
+Updated again on 2026-11-30 from the owner's decision O18: a mismatch between
+related records is advice that highlights it, never a block; blocks stay for a
+value's own shape and range (`docs/design/decisions.md`, NFR-15 in CLAUDE.md).
+An appraisal account whose county isn't one of the property's counties now
+saves, keeps its county, and is highlighted with caution advice in the form
+and on Property details: section 1's O17 rows, S03-29 AC4, AC23 to AC27 and
+its notes, and S03-7 AC21's wording. O18 also applies to other stories not yet
+built: a feature's stored practice that isn't in this year's plan under its
+activity is advice (section 1's Practice row, S03-6 AC10, S03-9 AC5, S03-10
+AC4), as is a chore's practice that left the plan (S03-4 AC10); and a write
+that names a deleted row is no longer refused: a feature link (S03-7 AC5),
+photos (S03-15 AC8), a receipt or document (S03-18 AC11), an owner or an
+account (S03-29 AC4, AC24). Writes that cross into another property's rows
+are still refused. Built stories (S03-21 to S03-25) and S03-26 don't change.
+Each change is marked "(O18, 2026-11-30)". Section 5 gains NFR-15's rule, and
+Q110 records the two cases O18 doesn't name.
+
 Status values: `Todo` → `In progress` → `Ready for QA` → `Done` or `Failed QA`.
 Name tests after the story and criterion, e.g. `S03-4 AC2: ...`.
 
@@ -116,7 +133,9 @@ so. Update the affected tests in the same story. The changed criteria are:
   one (S03-29 AC26). S02-7's repeat rule for account numbers applies within
   one county (section 1). `properties.account_numbers` becomes the derived
   list of the accounts' numbers (S03-29 AC24), and `PropertyFields` loses
-  `accountNumbers`, as it loses `owners`;
+  `accountNumbers`, as it loses `owners`. (O18, 2026-11-30: an account whose
+  county isn't one of the property's counties is highlighted with advice and
+  never blocks Save, S03-29 AC26 and AC27);
 - (Added on 2026-11-30, Q106 and Q107.) S02-13 AC6: closing "Edit plan" with
   no change to the plan first offers to discard the draft (S03-30). S02-13
   AC8's "Save as version" dialog gets advice under "Takes effect" (S03-30).
@@ -302,7 +321,7 @@ under the field as the user types, as in S02-7.
 | Feature form | Type | Required | "Choose a type" |
 | Feature form | Name | Required; at most 100 characters | "Enter a name"; "Use 100 characters or fewer" |
 | Feature form | Activity | One of the 7, or "No activity" (O10, changed on 2026-11-30 from "Required", Q52). The form always has one selected, so it shows no error | — |
-| Feature form | Practice | Optional; one of the current version's practices under the chosen activity | "Choose a practice under <activity label>, or none." |
+| Feature form | Practice | Optional; picked from the practices under the chosen activity that S03-9 AC5 lists (the version in effect today, applying this year), so the form can't make a mismatch. A stored practice that isn't among them (a later version dropped it, moved it to another activity or limited its years, or, later, another phone changed the plan) is kept and highlighted: advice (caution, Recommendation, no link), never a block, and Save keeps it until the user picks another (O18, 2026-11-30; was a blocking "Choose a practice under <activity label>, or none.") | "Prescribed burning isn't in this year's plan under Habitat control. The feature keeps it until you choose another practice, or none." (the practice's description from the latest version that has it, S03-10 AC3, and the activity's label) |
 | Feature form | Practice | None when the activity is "No activity" (a practice needs an activity, M2) | "A practice needs an activity. Choose one, or no practice." |
 | Feature form | Notes | At most 2,000 characters | "Use 2,000 characters or fewer" |
 | Drawing | Line | At least 2 points | "A line needs at least 2 points." |
@@ -345,14 +364,31 @@ directory, so it has a FIPS code) followed by the additional counties, in
 order. S02-7's rows for account numbers (blank rows dropped, 30 characters,
 the allowed characters) are unchanged; Q90 keeps them blocking.
 
+Changed on 2026-11-30 by O18: an account whose county isn't one of the
+property's counties, or a stored account with no county when the property has
+counties, is a mismatch between related records (the account and the
+property). It is advice that highlights the account wherever it shows, and
+never blocks a save, in the form or below it. What stays blocking is about the
+account's own values: the number (S02-7), a repeat within its county, a county
+code that isn't `48` and 3 digits, and a county on a new row where the form
+asks for one. The import and edit wizards' Property step and Review don't show
+accounts, so nothing there changes.
+
+The advice texts below use Burnet County as the account's county. For a code
+the directory doesn't have, the name is "County 48999" and the last choice is
+left out, since that county can't be added: "… Choose another county, or
+remove the account." and "… Edit the property to choose another county, or
+remove the account."
+
 | Screen | Field | Rule | Message |
 | --- | --- | --- | --- |
 | Property form | Each account number | Not the same as an earlier row **in the same county**, ignoring case and spaces. Changes S02-7's row, which compared every row: each appraisal district numbers its own accounts, so two counties may use the same number. With no county on either row (the property has no counties), they count as the same county. Blocks (Q90) | "This account number is already listed" (unchanged) |
-| Property form | Account number: County | Shown on every row when the property has two or more counties, and on any row whose county isn't one of them (next rows). Picked from the property's counties, so it can't hold another unless a county is removed or the County changes. A row with no county, new or stored, is preset to the County when there is one. Where it is hidden, a row with no county takes the property's one county on Save, or keeps no county when there is none; a row's county is never changed without the user | — |
-| Property form | Account number: County | Required when the property has two or more counties. Arises only on a row with no county when the property has no County but has two or more additional counties, since a row is otherwise preset. Blocks (a required field, NFR-15) | "Choose a county" |
-| Property form | Account number: County | One of the property's counties. An account whose county was removed from Additional counties, or was the County before the County changed, keeps it in the form and blocks Save until the user chooses another county, removes the account, or adds the county back. Blocks: a data validation, like the feature form's Practice under its activity (NFR-15). Removing the county itself is never blocked | "Burnet County isn't one of this property's counties. Choose another, or add it under Additional counties." (the county's name, or "County 48999") |
-| Property details | Each account number | An account stored with a county that isn't one of the property's counties (the edit or import wizard's Property step changed the County, or, later, a change from another phone): advice (info, Recommendation, no link), never a block (S03-29 AC27) | "Burnet County isn't one of this property's counties. Edit the property to choose another." |
-| (below the form) | Account numbers | `AppraisalAccountRepository.setAccounts` runs S02-7's rules, the repeat rule within a county, and refuses a county that isn't one of the property's counties as saved, or no county when the property has any (S03-29 AC24, D11) | — |
+| Property form | Account number: County | Shown on every row when the property has two or more counties, and on any row whose county isn't one of them (next rows). Its choices are the property's counties; a row whose county isn't one of them also lists that county last, as "Burnet County (not on this property)", selected, until the user picks another. A row with no county, new or stored, is preset to the County when there is one. Where it is hidden, a row with no county takes the property's one county on Save, or keeps no county when there is none; a row's county is never changed without the user | — |
+| Property form | Account number: County | Required on a **new** row (one added in this edit) when the property has two or more counties. Arises only when the property has no County but has two or more additional counties, since a row is otherwise preset. Blocks (a required field for the user's own input, NFR-15). A stored row with no county in that case isn't blocked: it gets the advice two rows down (O18, Q110) | "Choose a county" |
+| Property form | Account number: County | One of the property's counties. An account stored with a county that isn't one of them (removed from Additional counties, the County before the County changed, or, later, a change from another phone) keeps that county. The row is highlighted and shows the advice under its County field: advice (caution, Recommendation, no link), never a block. Save works and stores the account with its county unchanged, unless the user picks another. Choosing one of the property's counties, removing the account, or adding the county back clears it. Removing a county is never blocked (O18, 2026-11-30; was a block) | "Burnet County isn't one of this property's counties. Each account should name one of them, for its appraisal district's forms. Choose another county, remove the account, or add Burnet County back under Additional counties." |
+| Property form | Account number: County | A stored account with no county when the property has no County and two or more additional counties (so the row isn't preset): highlighted, with advice (caution, Recommendation, no link), never a block. Save keeps it with no county until the user picks one (O18, 2026-11-30, Q110) | "This account has no county. Each account should name one of this property's counties, for its appraisal district's forms. Choose one." |
+| Property details | Each account number | An account stored with a county that isn't one of the property's counties, or with no county when the property has any (the edit or import wizard's Property step changed the County, a form saved with the mismatch, or, later, a change from another phone): the same highlight and advice as the form (caution, Recommendation, no link), never a block (S03-29 AC27; changed from info on 2026-11-30, O18, to match the form) | "Burnet County isn't one of this property's counties. Each account should name one of them, for its appraisal district's forms. Edit the property to choose another county, remove the account, or add Burnet County back."; with no county: "This account has no county. Each account should name one of this property's counties, for its appraisal district's forms. Edit the property to choose one." |
+| (below the form) | Account numbers | `AppraisalAccountRepository.setAccounts` refuses only what is about the account's own values: S02-7's number rules, a repeat within its county, and a county code that isn't `48` and 3 digits (as S03-7 AC21's CHECK). It doesn't read the property's counties: an account whose county isn't one of them, or with no county when the property has some, is stored as given (S03-29 AC24, D11; changed on 2026-11-30 by O18, which removed the refusal of both) | — |
 
 ## 2. Stories
 
@@ -2017,7 +2053,12 @@ nagging.
    [widget]
 10. Given a chore linked to a practice that isn't in the current version, then
     its row also shows "Not in the current plan". It gets no reminders
-    (S03-3 AC4). [widget]
+    (S03-3 AC4). (Added on 2026-11-30, O18.) When the row is tapped, the
+    editor's "For" shows that practice's description from the latest version
+    that has it, listed last and selected, with "Not in the current plan"
+    under it as caution advice (Recommendation, no link). Save works and keeps
+    the chore's practice unless the user picks another; the mismatch never
+    blocks. [widget]
 11. Given both screens with sample data, then they pass
     `androidTapTargetGuideline` and `textContrastGuideline` in both themes.
     [widget]
@@ -2293,11 +2334,19 @@ Features
      "Camera 1". [unit]
 10. Given `validateFeatureFields`, then it returns the section 1 messages for
     Type, Name, Practice and Notes, at these boundaries: names of 100 and 101
-    characters (counted as in S02-7 AC2), notes of 2,000 and 2,001, a practice
-    under another activity, and a practice with no activity ("A practice needs
-    an activity. Choose one, or no practice."). No activity with no practice
-    is valid (O10). (Changed on 2026-11-30: no activity is no longer an
-    error.) [unit]
+    characters (counted as in S02-7 AC2), notes of 2,000 and 2,001, and a
+    practice with no activity ("A practice needs an activity. Choose one, or
+    no practice."). No activity with no practice is valid (O10). (Changed on
+    2026-11-30: no activity is no longer an error.) A practice under another
+    activity is no longer an error (O18, 2026-11-30): given
+    `featurePracticeAdvice(practiceKey:, activity:, choices:, description:,
+    activityLabel:)`, where `choices` are the practice keys S03-9 AC5 lists
+    for the activity, then it gives null with no practice or a practice in
+    `choices`, and otherwise a caution Recommendation with no link, with
+    section 1's text: "Prescribed burning isn't in this year's plan under
+    Habitat control. The feature keeps it until you choose another practice,
+    or none." It never blocks, and the repository's checks (S03-7 AC4) don't
+    call it (D11). [unit]
 
 Filters and camera
 
@@ -2544,9 +2593,12 @@ nothing else in the schema changes.
    id (D1, D19), so linking, unlinking and linking again uses one row. (With
    S03-25's helper, table name first: `derivedId(['entry_features', entryId,
    featureId])`; clarified on 2026-11-30.) A
-   feature of another property, or a deleted feature that isn't already
-   linked, throws an `ArgumentError`; a link to a feature deleted since is
-   kept when it is in `featureIds`. Each link, unlink and relink leaves a
+   feature of another property throws an `ArgumentError` before anything is
+   written. A deleted feature is linked like a live one, whether or not it was
+   linked already, and screens show it with " (deleted)" (section 1, S03-10
+   AC8 and AC9). (O18, 2026-11-30: a deleted feature that wasn't already
+   linked was refused; a link to something removed is shown, not refused.)
+   Each link, unlink and relink leaves a
    `changes` row for the link's `row_id` (history on, AC17), and the entry's
    `updated_at` doesn't change. An empty list unlinks everything. `setFeatures`
    runs inside the caller's transaction when there is one, so the entry form
@@ -2718,8 +2770,10 @@ Added on 2026-11-30 (O17)
     - writing succeeds with `county_fips` null, with "48999" (a code the
       county directory doesn't have), with `account_number` "R#1" or 31
       characters long, and for two rows of one property with the same number
-      and county: the format, length, repeat and "one of the property's
-      counties" rules are the form's and the repository's, not CHECKs (D8).
+      and county: the format, length and repeat rules are the form's and the
+      repository's, not CHECKs (D8). Whether the county is one of the
+      property's counties is S03-29's advice, never a refusal (O18,
+      2026-11-30; it was listed here as a rule).
     [unit]
 22. Given AC2's version 2 database with these properties, when version 3
     code opens it, then:
@@ -3033,7 +3087,9 @@ Added on 2026-11-30 (O17, AC21 to AC23):
 - Why `county_fips` is nullable: a property whose County is Sprint 1's free
   text, or not set, has no FIPS code, and its accounts can't name a county
   until one is picked. "Is the county one of the property's counties" can't
-  be a CHECK (it reads `properties`), so it is S03-29's rule (D8, D11).
+  be a CHECK (it reads `properties`). Since O18 (2026-11-30) it is S03-29's
+  advice, shown on the account, and nothing refuses it (it was S03-29's rule,
+  D8, D11).
 - The step (D9): inside the same transaction as AC19's owners, for each
   property, read `account_numbers` with the versioned schema, skip blank
   numbers, and insert the rest at positions 1 to n with the property's
@@ -3327,7 +3383,10 @@ bird house is.
    - "Practice": "None", then the practices of the version in effect today
      under the chosen activity that apply this year, in plan order. With "No
      activity", only "None". Changing Activity clears a practice under another
-     activity;
+     activity. (O18, 2026-11-30.) A feature's stored practice that isn't in
+     that list (S03-10 AC4) is listed last, with its description from the
+     latest version that has it, and selected; the field is highlighted with
+     S03-6 AC10's caution advice under it, and Save keeps the practice;
    - "Notes";
    - for a point, its coordinates, e.g. "30.75102, -98.67541", and, for a GPS
      point, its accuracy.
@@ -3409,7 +3468,12 @@ shape can't be shown (AC1). AC1, AC7, AC8 and AC9 changed.
    current plan". [widget]
 4. Given "Edit", then the feature form (S03-9 AC5) opens with the saved values.
    The type can change only to another type of the same kind. Save updates the
-   feature and the map. [widget]
+   feature and the map. (Added on 2026-11-30, O18.) Given AC3's feature,
+   linked to K under Habitat control while the version in effect today has no
+   K (or has it under another activity, or not for this year), then "Practice"
+   shows K's description, selected, with S03-6 AC10's advice; renaming the
+   feature and tapping Save works, and the feature keeps K. Choosing "None" or
+   a listed practice clears the advice. [widget]
 5. Given "Move" on a point, then its marker can be dragged. On release, a dialog
    "Move Feeder 4 here?" with "Cancel" and "Move" saves the new position. "Use
    my location" in the sheet moves it to a GPS fix, showing S03-9 AC2's
@@ -4170,8 +4234,13 @@ Storing
      `display_size_bytes` from the display copy, `upload_state` `queued`, and
      `gallery_copy` for a camera photo (null for a gallery one). No method
      changes `origin` afterwards;
-   - it throws an `ArgumentError` before writing when the target is deleted,
-     belongs to another property, or would pass 20 photos;
+   - it throws an `ArgumentError` before writing when the target belongs to
+     another property, or would pass 20 photos. A deleted target doesn't stop
+     the write: the photos are stored on it as given, aren't shown while it
+     is deleted, and come back with it when it is restored (LOG-10). (O18,
+     2026-11-30: a deleted target was refused. On one phone it arises only
+     through a mistake in the app, and the user's photos shouldn't be lost to
+     it.);
    - `watchForEntry(entryId)` and `watchForFeature(featureId)` return the
      photos that aren't deleted, by position;
    - `setCaption` (S03-14 AC12's rule) and `setIncludeInReport` stamp
@@ -4695,8 +4764,9 @@ Data and tidying
     - `watchForEntry(entryId)` and `watchForProperty(propertyId)` (no entry,
       no `planSource`) leave out deleted documents;
     - `setKind` and `softDelete` stamp the common columns;
-    - adding to an entry throws an `ArgumentError` when the entry is deleted or
-      belongs to another property;
+    - adding to an entry throws an `ArgumentError` when the entry belongs to
+      another property. A deleted entry doesn't stop it, as for photos
+      (S03-15 AC8; O18, 2026-11-30: a deleted entry was refused);
     - `releaseIfUnlinked` (S02-5) never touches a receipt or a property
       document. [unit]
 12. Given S03-23's start-up sweep, with S03-15's photo rules, then it also
@@ -4940,7 +5010,7 @@ AC16 to AC22, after S03-12), and S03-30 after S03-5.
 ### S03-29 Property and owner details for TPWD's forms
 
 Status: Todo
-Traces: PLN-1 (the property's details and its owners), RPT-9 (the fields TPWD's PWD-888 asks for; filling the form waits for the reports sprint), O16 (owner's decision of 2026-11-30) and the owner's addition of the same day (a physical address and a map point); NFR-14 and NFR-15 (validations block, advice never does); D5, D7, D10, D11, D14, D15, D16, D18; MAP-6 (the boundary gives the map point); S02-6, S02-7, S03-1 AC4, S03-7 AC18 to AC20; O17 (each appraisal account number names its county; AC23 to AC27), S03-7 AC21 to AC23, CAD-1 (the counties' names from the directory)
+Traces: PLN-1 (the property's details and its owners), RPT-9 (the fields TPWD's PWD-888 asks for; filling the form waits for the reports sprint), O16 (owner's decision of 2026-11-30) and the owner's addition of the same day (a physical address and a map point); NFR-14 and NFR-15 (validations block, advice never does); D5, D7, D10, D11, D14, D15, D16, D18; MAP-6 (the boundary gives the map point); S02-6, S02-7, S03-1 AC4, S03-7 AC18 to AC20; O17 (each appraisal account number names its county; AC23 to AC27), S03-7 AC21 to AC23, CAD-1 (the counties' names from the directory); O18 (a mismatch between an account and the property's counties is advice, never a block; AC4, AC23 to AC27), S02-19 (advice)
 
 As a landowner, I want to keep the property and owner details that TPWD's
 wildlife management plan and annual report forms ask for, so that I don't
@@ -4961,6 +5031,16 @@ its own accounts. S03-7 AC21 to AC23 build the `appraisal_accounts` table and
 say why accounts are rows. AC23 to AC27 below add the rules, the repository,
 the form's county per account and Property details. Report settings and
 reminders stay with the County, the majority county (O17).
+
+Changed on 2026-11-30 by O18, before it was built: an account whose county
+isn't one of the property's counties (or a stored account with no county when
+the property has counties) no longer blocks anything. Saving always works; the
+account keeps its stored county until the user changes it, and the mismatch is
+highlighted with caution advice wherever the account shows: the form and
+Property details. `setAccounts` refuses only what is about the account's own
+values, and no longer reads the property's counties. A save that names a
+deleted owner or account brings it back rather than failing. AC4, AC23 to
+AC27 and the notes changed.
 
 The story is built and checked in two batches with one id, as S03-21 was:
 AC1 to AC15 (the details and owners) and AC23 to AC27 (account numbers per
@@ -5022,8 +5102,11 @@ Rules (pure Dart)
      stamped (S03-21 AC5); inserts new ones with UUID v4 ids; soft-deletes
      the live owners left out, with one `deleted_at` (D3); and sets positions
      1 to n;
-   - an `id` that names another property's owner, or a deleted owner, throws
-     an `ArgumentError` before anything is written;
+   - an `id` that names another property's owner throws an `ArgumentError`
+     before anything is written. An `id` that names a deleted owner of this
+     property brings it back: its `deleted_at` is cleared and its fields are
+     written, through `RowWriter`, so a form opened before the delete still
+     saves (O18, 2026-11-30: it was refused);
    - it runs inside the caller's transaction when there is one;
    - afterwards, `properties.owners` holds the live owners' names in order,
      written by one function through `RowWriter.setDerived` (AC6). When only
@@ -5107,8 +5190,9 @@ The property form and Property details
     fence note" in the form, and under "High fence" on Property details, and
     Save still works. [widget]
 15. Given the form with three owners, two additional counties, three account
-    numbers in two counties (added on 2026-11-30, O17) and every field
-    filled, and Property
+    numbers in two counties (added on 2026-11-30, O17), a fourth account in a
+    county that isn't one of the property's, highlighted with its advice
+    (added the same day, O18), and every field filled, and Property
     details with the same data, then both pass `androidTapTargetGuideline` and
     `textContrastGuideline` in both themes, and scroll on a 320 × 568 screen.
     [widget]
@@ -5191,16 +5275,33 @@ Account numbers per county (first batch, with AC1 to AC15; added on
       County's (S03-29's tolerant reading). `("48299", ["48053", "48411"])`
       gives `["48299", "48053", "48411"]`; `(null, ["48053"])` gives
       `["48053"]`; `(null, [])` gives `[]`;
-    - `accountCountyError(countyFips, counties:, countyName:)` gives null
-      when the county is one of `counties`, or when both are empty (no
-      county, no counties); "Choose a county" when the county is null and
-      `counties` isn't empty; and, for a county not in `counties`, section
-      1's message with `countyName`'s name: "Burnet County isn't one of this
-      property's counties. Choose another, or add it under Additional
-      counties.", or "County 48999 isn't …" for a code the directory doesn't
-      have. This holds whatever the number of counties: it is the
-      repository's rule, and the form calls it on the rows where the
-      dropdown shows (AC26);
+    - `accountCountyError(countyFips, counties:, isNew:)` is the form's
+      required rule only: "Choose a county" for a new row (`isNew`) with no
+      county when `counties` isn't empty, and null otherwise, including for a
+      county not in `counties`. The repository doesn't call it (AC24).
+      (Changed on 2026-11-30 by O18: it gave the blocking "isn't one of this
+      property's counties" message, and was the repository's rule.);
+    - `accountCountyAdvice(countyFips, counties:, countyName:, inForm:)`
+      (added on 2026-11-30, O18) gives null when the county is one of
+      `counties`, or when both are empty (no county, no counties). Otherwise
+      it gives a caution Recommendation with no link, with section 1's texts
+      (the form's when `inForm`, otherwise Property details'):
+      - a county not in `counties`, named by `countyName`: "Burnet County
+        isn't one of this property's counties. Each account should name one
+        of them, for its appraisal district's forms. Choose another county,
+        remove the account, or add Burnet County back under Additional
+        counties." With `inForm` false the last sentence is "Edit the
+        property to choose another county, remove the account, or add Burnet
+        County back.";
+      - a code the directory doesn't have (`countyName` null): the same,
+        naming "County 48999", with the last sentence "Choose another
+        county, or remove the account." or "Edit the property to choose
+        another county, or remove the account.";
+      - no county while `counties` isn't empty: "This account has no county.
+        Each account should name one of this property's counties, for its
+        appraisal district's forms. Choose one." or, with `inForm` false,
+        "… Edit the property to choose one."
+      It is advice only (NFR-15, D11): no save checks it;
     - the repeat rule is S02-7's `accountNumberError`, unchanged, given only
       the earlier rows in the same county: "R12345" in 48299 and "r 12345" in
       48053 are both valid; a second "r 12345" in 48299 gives "This account
@@ -5213,17 +5314,23 @@ Account numbers per county (first batch, with AC1 to AC15; added on
     - `setAccounts(propertyId, accounts)`, given a list of `AccountFields`
       (an `id`, null for a new account; the number; the county's FIPS code
       or null), makes the property's live accounts exactly that list, in
-      that order. Before writing anything, it reads the property's counties
-      as stored (AC23's `accountCounties`) and checks every account: S02-7's
+      that order. Before writing anything, it checks every account: S02-7's
       number rules (blank, 30 characters, the allowed characters), the
-      repeat rule within its county against the accounts before it, and
-      `accountCountyError`, throwing an `ArgumentError` that names the first
-      failure. It updates an account only when its number or county
+      repeat rule within its county against the accounts before it, and a
+      county code that isn't `48` and 3 digits (S03-7 AC21's CHECK, refused
+      here first so the caller gets an `ArgumentError`), throwing an
+      `ArgumentError` that names the first failure. It doesn't read the
+      property's counties: an account in 48053 on a property whose counties
+      are 48299 alone, and an account with no county on a property with
+      counties, are both stored as given (O18, 2026-11-30: both were
+      refused). It updates an account only when its number or county
       differs, so an unchanged account isn't stamped (S03-21 AC5); inserts
       new ones with UUID v4 ids; soft-deletes the live accounts left out,
       with one `deleted_at` (D3); and sets positions 1 to n;
-    - an `id` that names another property's account, or a deleted account,
-      throws an `ArgumentError` before anything is written;
+    - an `id` that names another property's account throws an
+      `ArgumentError` before anything is written. An `id` that names a
+      deleted account of this property brings it back, as for owners (AC4;
+      O18, 2026-11-30: it was refused);
     - it runs inside the caller's transaction when there is one;
     - afterwards, `properties.account_numbers` holds the live accounts'
       numbers in order, written by one function through
@@ -5239,19 +5346,26 @@ Account numbers per county (first batch, with AC1 to AC15; added on
     [unit]
 25. Given `PropertyService.save` (AC5), then the property, its owners and
     its accounts are written in one transaction, the accounts after the
-    property, so they are checked against the counties being saved:
+    property (a new property's row must exist first):
     - a new property with County 48299, additional county 48053 and an
       account in 48053 saves in one call;
     - saving with 48053 removed from the additional counties while an
-      account still names it throws an `ArgumentError` with AC23's message,
-      and nothing is written, the property's counties included.
+      account still names it saves both: the property's counties without
+      48053, and the account still in 48053 (O18, 2026-11-30: this threw and
+      wrote nothing). AC23's `accountCountyAdvice` then gives its advice for
+      that account;
+    - an account that fails AC24's own checks (for example a second
+      "R12345" in the same county) throws an `ArgumentError`, and nothing is
+      written, the property included.
     Given the import or edit wizard's Property step
     (`PlanImportService.savePropertyStep`), when it saves a County that is
     among the property's additional counties, then that county leaves the
     additional counties, by the same pure function the form uses for AC11
     (`withoutCounty(additionalCounties, countyFips)`), so AC3's refusal
     doesn't stop the step. The step leaves the accounts as they are, even
-    when one now names a county that isn't one of the property's (AC27).
+    when one now names a county that isn't one of the property's, or has no
+    county while the property now has one; Property details then shows
+    AC27's advice for it.
     [unit]
 26. Given the property form, then "Appraisal account numbers" has a row per
     account, each with "Account number" and "Remove account number", then
@@ -5265,30 +5379,59 @@ Account numbers per county (first batch, with AC1 to AC15; added on
     - "R12345" in Llano and "r 12345" in Burnet both save; changing the
       second to Llano shows "This account number is already listed" under
       it;
-    - given accounts R1 in Llano and R2 in Burnet, when Burnet County is
-      removed from Additional counties, then R1's dropdown goes, R2's stays
-      with "Llano County" as its only choice and none chosen, and R2 shows
-      "Burnet County isn't one of this property's counties. Choose another,
-      or add it under Additional counties." Save does nothing. Choosing
-      Llano County, removing R2, or adding Burnet County back clears it, and
-      Save then works;
+    - (Changed on 2026-11-30 by O18: the next three cases blocked Save.)
+      Given accounts R1 in Llano and R2 in Burnet, when Burnet County is
+      removed from Additional counties, then R1's dropdown goes; R2's stays,
+      listing "Llano County", then "Burnet County (not on this property)",
+      which is selected; R2's row is highlighted in the caution level's
+      colour, and under its County field AC23's form advice shows: "Burnet
+      County isn't one of this property's counties. Each account should name
+      one of them, for its appraisal district's forms. Choose another county,
+      remove the account, or add Burnet County back under Additional
+      counties." No error shows. Save works: the property is stored without
+      Burnet County, R2 stays in Burnet (48053), and Property details shows
+      AC27's advice for it. Before saving, choosing Llano County, removing
+      R2, or adding Burnet County back clears the highlight and the advice;
     - given a property with only County Llano and an account in Llano, when
-      County is changed to Burnet County, then the account's dropdown shows
-      with the Llano message, and Save does nothing until Burnet County is
-      chosen. (A row's county never changes without the user, section 1.)
+      County is changed to Burnet County, then the account's dropdown shows,
+      listing "Burnet County", then "Llano County (not on this property)",
+      selected, with the highlight and the Llano advice. Save works and keeps
+      the account in Llano. (A row's county never changes without the user,
+      section 1.) Editing the property again shows the same highlight and
+      advice, and choosing Burnet County then saving clears them;
+    - given a property with no County, Additional counties Burnet and San
+      Saba, and a stored account R3 with no county, then R3's dropdown shows
+      with none chosen, the highlight and the no-county advice ("This account
+      has no county. … Choose one."), and Save works, keeping R3 with no
+      county. When "Add account number" adds R4 there and no county is
+      chosen, R4 shows "Choose a county" and Save does nothing until one is
+      chosen (a required field on the user's new row, Q110);
     - after Save, Edit property shows each row's number and county as saved.
     [widget]
 27. Given Property details (S03-1 AC4, AC13), then:
     - "Appraisal account numbers" lists each account in order, in section
       1's format ("R12345 · Llano County"; "R12345" with no county), or
       "None";
-    - an account whose county isn't one of the property's counties shows,
-      under it, the info advice (Recommendation, no link): "Burnet County
-      isn't one of this property's counties. Edit the property to choose
-      another." It never blocks anything. For example, after the edit
-      wizard's Property step changes County from Llano to Burnet (AC25), a
-      property with account R1 in Llano shows "R1 · Llano County" with "Llano
-      County isn't one of this property's counties. …".
+    - an account whose county isn't one of the property's counties, or that
+      has no county while the property has counties, is highlighted as in
+      the form (AC26) and shows, under it, AC23's caution advice for
+      Property details (Recommendation, no link), e.g. "Burnet County isn't
+      one of this property's counties. Each account should name one of them,
+      for its appraisal district's forms. Edit the property to choose another
+      county, remove the account, or add Burnet County back." It never blocks
+      anything. (Changed on 2026-11-30 by O18 from info advice with a shorter
+      text, so the form and Property details say the same thing.) For
+      example:
+      - after the edit wizard's Property step changes County from Llano to
+        Burnet (AC25), a property with account R1 in Llano shows "R1 · Llano
+        County" with "Llano County isn't one of this property's counties. …";
+      - after the form saves with R2 left in a removed Burnet County (AC26),
+        "R2 · Burnet County" shows with the Burnet advice;
+      - after the wizard's Property step picks County Llano for a property
+        whose County was Sprint 1's free text, an account with no county
+        shows "R1" with "This account has no county. … Edit the property to
+        choose one." Opening Edit property presets it to Llano, and Save
+        stores it there (section 1).
     [widget]
 
 **Notes for the developer**
@@ -5323,21 +5466,39 @@ Account numbers per county (first batch, with AC1 to AC15; added on
   doesn't count; its accounts have no county until a County is picked, and
   then the form presets it.
   - The form keeps each row's county in its own state, apart from the
-    dropdown. Give the dropdown a null value when the row's county isn't
-    among its items (Flutter's `DropdownButtonFormField` asserts that its
-    value is one of them), and show AC23's message, which names the old
-    county, as the field's error.
+    dropdown. (Changed on 2026-11-30 by O18.) When the row's county isn't
+    one of the property's, add it to the dropdown's items as the last item,
+    labelled "<name> (not on this property)", and select it, so the value is
+    always one of the items (Flutter's `DropdownButtonFormField` asserts
+    that) and the user sees what is stored. Drop that item once the row's
+    county is one of the property's. Show AC23's advice under the field with
+    S02-19's `AdviceView`, never as the field's error, and highlight the row
+    with the caution level's colours (S01-10's `NoticeBanner`), e.g. a
+    caution-coloured border round the row; AC15's contrast check covers it.
+    A stored row with no county and no preset (no County, two or more
+    additional counties) gets the no-county advice the same way; a new row
+    in that case gets `accountCountyError`'s "Choose a county" as its error.
+    A row counts as new until it has been saved (its id is null).
   - Rows are re-checked when the County or Additional counties change, and
     when another row's number or county changes (repeats are per county).
   - Numbers are saved trimmed with inner spaces collapsed
     (`cleanAccountNumber`, S02-7), as now. The form passes each row's id
     back, so an edited account keeps its row.
-  - The rule "one of the property's counties" blocks only a save of the
-    accounts (the form, `setAccounts`). A property write that changes its
-    counties (the wizard's Property step, or later a change from another
-    phone, D11) never checks or changes the accounts; what it leaves is
-    shown with AC27's advice and fixed the next time the form is saved.
-    Removing a county is never blocked.
+  - (O18, 2026-11-30.) "One of the property's counties" is advice
+    everywhere: no save checks it, in the form, `setAccounts`, the service
+    or the wizard. A property write that changes its counties (the form,
+    the wizard's Property step, or later a change from another phone, D11)
+    never checks or changes the accounts. What it leaves is highlighted
+    with AC23's advice in the form and on Property details until the user
+    picks a county, removes the account, or adds the county back. Removing a
+    county is never blocked. Review and the wizard's Property step don't
+    show accounts.
+  - (O18, 2026-11-30.) Still refused, since they are about which rows a
+    write may touch rather than a mismatch the user can see or fix: an
+    owner or account id of another property (AC4, AC24). A deleted owner or
+    account named by id is brought back instead (AC4, AC24): the form only
+    holds ids it read as live, so this happens only with two writers, or
+    later another phone.
   - `withoutCounty` is the one rule for "the County leaves Additional
     counties" (AC11, AC25); put it in `core/domain/property_details_input.dart`.
   - Existing tests that pass `accountNumbers:` to `PropertyFields` change
@@ -5731,9 +5892,18 @@ physical address and a map point). The sequence is shared with
 | Q108 | O16 adds "additional counties" for a tract that crosses county lines. Each Texas county has its own appraisal district, and, as far as the analyst knows, the land in each county is appraised by that county's district under its own account number, with its own wildlife valuation application and, where the district requires one, its own annual report. TPWD's PWD-885 and PWD-888 ask for one majority county, the additional counties and "account number". Today a property has one district (the County's), one "Report required" and due date (S03-1), and one list of account numbers. (1) Should each account number name its county, so each district's form and report can list only its own accounts? (2) Should each additional county's district get its own "Report required", due date and reminders (CAD-2, SCH-7)? | **For the owner.** Recommendation: (1) yes. Each account number names one of the property's counties, the County above unless chosen otherwise. That would be rows of their own, as owners are (S03-7's notes), with `account_numbers` kept as a derived list (D6, D7). If answered before S03-7 is built, it joins schema v3; later, it is a schema change in a later sprint, which O15 keeps cheap before v1.0. (2) Not yet: one report setting and one set of reminders per property, for the County's district, until the owner has a tract that needs more; then each additional county's district would show its name and website from the directory (CAD-1) with its own report fields. Assumption until answered (S03-29): additional counties are a list of counties only (FIPS codes). The property's appraisal district, its annual report fields and its reminders are the County's (the majority county's). Account numbers stay one list, not tied to a county. No screen shows an additional county's district. **Answered by the owner on 2026-11-30:** yes, each account number names its county, in schema v3 (S03-7 and S03-29 to be updated). Report settings and reminders stay with the majority county for now. **Applied the same day (O17):** S03-7 AC21 to AC23 (`appraisal_accounts`, rows of their own) and S03-29 AC23 to AC27; the rules are in section 1's validation table. |
 | Q109 | The owner added a map point to each property for a future overview map of all properties (S03-7, S03-29). No requirement covers that map. Should one be added? | **For the owner.** Recommendation: a new requirement, **MAP-14** (MAP-13 is taken: colours and legend), "An overview map shows all of the user's properties, each at its map point: a point inside its boundary, or one the user placed", released as **Next**. Finding the point from the physical address (geocoding) stays out: it needs an online service, against offline first, and rural addresses often geocode badly; it is a possible later extra, only if asked (section 3). Assumption until answered: the `map_point` column exists, Property details shows the point and lets the user place it (S03-29 AC19 to AC21), and nothing else shows it. PLN-1 and the data model gain the new property and owner fields at the next requirements re-export (O16). **Answered by the owner on 2026-11-30:** yes, in the MVP: a new requirement MAP-14, "Overview map of all properties, from each property's map point", built in the sprint after Sprint 3. **Applied the same day (O17):** MAP-14 is the first planned item in `sprint-04.md`, and section 3 points there. |
 
+### New from O18 (2026-11-30)
+
+From the owner's decision O18 (`docs/design/decisions.md`). The sequence is
+shared with `sprint-02.md`.
+
+| # | Question | Assumption |
+| --- | --- | --- |
+| Q110 | O18 names the removed-county case. Applying its general rule (a mismatch between related records is advice; blocks are for a value's own shape and range) left two cases where the analyst had to choose. (1) An account with no county on a property with no County and two or more additional counties: a required field (which NFR-15 keeps blocking) or a mismatch with the property's counties (which O18 makes advice)? (2) A write that names a row which has since been deleted (an owner or account id in the property form, a feature linked to an entry, photos or a document added to a deleted entry or feature): refuse it, or keep it? | **For the owner.** Assumption until answered: (1) both, split by whose data it is. A **new** row the user adds in this edit must have a county: "Choose a county" blocks, as a required field. A **stored** account with no county is advice ("This account has no county. …"), highlighted, and saves as it is, since the property's counties may have changed under it (S03-29 AC23, AC26, AC27). (2) Kept, never refused: a deleted owner or account named by the form is brought back with the form's values; a deleted feature is linked and shown with " (deleted)"; photos and documents are stored on a deleted entry or feature and come back with it (S03-7 AC5, S03-15 AC8, S03-18 AC11, S03-29 AC4 and AC24). A write that names another property's row is still refused, since it isn't a mismatch the user can see or fix. On one phone, before sync, (2) arises only through a mistake in the app. If the owner prefers, (1) can become advice for new rows too (they would save with no county), and (2) can go back to refusals; each is a small change to those criteria. |
+
 ## 5. For the next requirements re-export
 
-Added on 2026-11-30. What `docs/requirements.md` needs from O16 and O17
+Added on 2026-11-30. What `docs/requirements.md` needs from O16, O17 and O18
 (`docs/design/decisions.md`); the main session updates the doc from this
 list. The wording is a suggestion.
 
@@ -5770,3 +5940,10 @@ list. The wording is a suggestion.
    - New, AppraisalAccount: account number, county. Belongs to Property.
    - Optionally, a note that the property row keeps the owners' names and
      the account numbers as lists worked out from those rows (S03-7, D7).
+5. **NFR-15, mismatches between related records (O18, added on
+   2026-11-30).** After its list of blocking validations, add: "A mismatch
+   between related records, such as an appraisal account whose county is no
+   longer one of the property's counties, or a map feature whose practice is
+   no longer in the plan under its activity, is advice that highlights the
+   mismatch where the record shows. It never blocks a save, since the
+   mismatch may come from the app's own mistakes." Release MVP, unchanged.
