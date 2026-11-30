@@ -291,6 +291,73 @@ void main() {
       expect(await store.sweep((_) => true), isEmpty);
     });
   });
+
+  group('D03-1', () {
+    late Directory outside;
+
+    setUp(() async {
+      outside = await Directory.systemTemp.createTemp('file_store_outside');
+    });
+    tearDown(() => outside.delete(recursive: true));
+
+    File putOutside(String name) =>
+        File(p.join(outside.path, name))..writeAsStringSync(name);
+
+    test('S03-23 AC3 D03-1: a photos/ folder that is a link to a folder outside is skipped whole: nothing in it is offered or deleted, and the link stays', () async {
+      final target = putOutside('$documentId.jpg');
+      final photos = Link(p.join(root.path, 'photos'))
+        ..createSync(outside.path);
+      final real = onDisk('documents/$propertyId/$documentId.pdf')
+        ..parent.createSync(recursive: true)
+        ..writeAsStringSync('x');
+
+      final seen = <String>[];
+      final deleted = await store.sweep((file) {
+        seen.add(file.relativePath);
+        return true;
+      });
+
+      expect(seen, ['documents/$propertyId/$documentId.pdf']);
+      expect(deleted, seen);
+      expect(real.existsSync(), isFalse);
+      expect(target.existsSync(), isTrue);
+      expect(photos.existsSync(), isTrue);
+    });
+
+    test('S03-23 AC3 D03-1: a file whose folder is swapped for a link after the listing is not deleted through it', () async {
+      final target = putOutside('$documentId.pdf');
+      final listed = onDisk('documents/$propertyId/$documentId.pdf')
+        ..parent.createSync(recursive: true)
+        ..writeAsStringSync('x');
+      final moved = p.join(outside.path, 'moved');
+
+      final deleted = await store.sweep((file) {
+        // Between the listing and the delete, the property's folder is
+        // moved away and a link to the outside folder takes its place.
+        listed.parent.renameSync(moved);
+        Link(listed.parent.path).createSync(outside.path);
+        return true;
+      });
+
+      expect(deleted, isEmpty);
+      expect(target.existsSync(), isTrue);
+      expect(File(p.join(moved, '$documentId.pdf')).existsSync(), isTrue);
+    });
+
+    test('S03-23 AC3 D03-1: an app folder reached through a link is still swept, with paths under the app folder', () async {
+      final viaLink = Link(p.join(outside.path, 'app'))
+        ..createSync(root.path);
+      final linkedStore = LocalFileStore(() async => Directory(viaLink.path));
+      final copy = onDisk('documents/$propertyId/$documentId.pdf')
+        ..parent.createSync(recursive: true)
+        ..writeAsStringSync('x');
+
+      expect(await linkedStore.sweep((_) => true), [
+        'documents/$propertyId/$documentId.pdf',
+      ]);
+      expect(copy.existsSync(), isFalse);
+    });
+  });
 }
 
 String _show(String id) => '"${id.replaceAll('\n', r'\n')}"';

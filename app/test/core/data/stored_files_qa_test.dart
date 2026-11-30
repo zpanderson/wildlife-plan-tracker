@@ -830,7 +830,6 @@ void main() {
           reason: 'deleted: $deleted',
         );
       },
-      skip: 'D03-1: today the sweep lists a linked top folder, deleting the database through it',
     );
 
     test('QA S03-23 AC3: a row whose ids aren\'t UUIDs names no file; a file at its stored path outside documents/ is untouched', () async {

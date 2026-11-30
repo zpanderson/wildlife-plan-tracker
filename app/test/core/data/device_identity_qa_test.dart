@@ -240,9 +240,6 @@ void main() {
 
         expect(app.store.deleted, [stray]);
       },
-      skip:
-          'D03-2: today the sweep waits on the retried device id for over '
-          '100 seconds',
     );
 
     test('QA S03-22 AC2: a crash between the setting and the file (setting written, file not) gives a new id on the next start', () async {

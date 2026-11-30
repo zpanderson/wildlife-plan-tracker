@@ -38,11 +38,20 @@ class _AppStartUpState extends State<AppStartUp> {
   Widget build(BuildContext context) => widget.child;
 }
 
+/// How long start-up waits for the device id before it sweeps anyway
+/// (D03-2). The id is a small file read and a settings row; this is far
+/// beyond a working phone's time.
+const deviceIdWait = Duration(seconds: 10);
+
 /// The work [AppStartUp] runs, in order; each step's failure is caught so
-/// the next still runs.
-Future<void> runStartUpTasks(ProviderContainer container) async {
+/// the next still runs, and the sweep waits at most [deviceIdWait] for the
+/// device id ([deviceIdTimeout] in tests).
+Future<void> runStartUpTasks(
+  ProviderContainer container, {
+  Duration deviceIdTimeout = deviceIdWait,
+}) async {
   try {
-    await container.read(deviceIdProvider.future);
+    await container.read(deviceIdProvider.future).timeout(deviceIdTimeout);
   } on Object {
     // Made on the next start; nothing uses it before S03-7.
   }

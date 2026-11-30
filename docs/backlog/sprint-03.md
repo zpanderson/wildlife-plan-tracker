@@ -690,7 +690,7 @@ same change stream.
 
 ### S03-23 One file store with checked paths
 
-Status: Failed QA (D03-1, D03-2)
+Status: Ready for QA (re-check: D03-1, D03-2)
 Traces: F7, F3, D12 (a file's path is built from checked ids, never read from a row); PLN-3, NFR-4; prepares SYN-7 and SYN-10
 
 Plumbing story, before S03-7 and S03-15. Today `LocalDocumentStore` joins the
@@ -875,6 +875,31 @@ another phone, that value is untrusted input.
 - The two decisions for the analyst are judged in the report: reword S02-5
   AC11 with a dated note (`release` returns the row; D12 wins), and accept
   the "Notes" row's new message (no release could write that row).
+
+**Follow-up: D03-1 and D03-2 fixed (developer, 2026-11-30)**
+
+- **D03-1.** `LocalFileStore.sweep` resolves the app folder, skips a
+  `documents/` or `photos/` that isn't a real directory (a link is
+  skipped whole, nothing logged), and deletes a file only when its
+  resolved path is the listed path, inside the real store folder.
+- **D03-2.** `deviceIdProvider` has `retry: (_, _) => null` (the Riverpod
+  3.5 API, checked in its source), and `runStartUpTasks` waits at most
+  10 seconds (`deviceIdWait`) for the device id before it sweeps.
+- **Files.** `app/lib/core/data/file_store.dart`,
+  `app/lib/core/data/providers.dart` (only `deviceIdProvider`),
+  `app/lib/start_up.dart`; tests in `app/test/core/data/file_store_test.dart`
+  (3 new), `app/test/start_up_test.dart` (2 new), and QA's two tests
+  un-skipped in `stored_files_qa_test.dart` and
+  `device_identity_qa_test.dart`. No repository was touched.
+- **Verify.** `flutter test --plain-name D03 test/core/data/file_store_test.dart test/core/data/stored_files_qa_test.dart test/start_up_test.dart test/core/data/device_identity_qa_test.dart`.
+  Full suite: 1,971 passed, 2 skipped (the Central-time guards) in UTC;
+  1,973 passed with `TZ=America/Chicago`. `flutter analyze`: no issues.
+- **QA's observations.** Observation 3 (photos, S03-15) is unchanged: a
+  real `photos/` folder is still swept, and S03-15 must still name photo
+  rows in `FileSweep` before it stores one. Observation 4 (receipts'
+  extensions, S03-18) is unchanged: naming is still `Document.fileKey`'s,
+  and QA's guard test passes as before. The fix only removes candidates
+  (linked folders, files that resolve elsewhere); it never adds one.
 
 ### S03-24 Shared state and adapters move to `core/`, and one "today"
 

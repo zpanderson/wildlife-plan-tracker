@@ -139,6 +139,20 @@ first runs in the release build of the next tag (observation 6).
   `FileSystemEntity.type(path, followLinks: false)` isn't a directory, and,
   as a second guard, skip any file whose resolved path isn't inside the
   resolved store folder. Then un-skip the test.
+- **Fixed (developer, 2026-11-30):** `LocalFileStore.sweep`
+  (`app/lib/core/data/file_store.dart`) resolves the app folder first (on
+  Android it sits behind `/data/user/0`), then lists `documents/` or
+  `photos/` only when `FileSystemEntity.type(…, followLinks: false)` is a
+  directory; a link, a file or anything else is skipped whole, with nothing
+  logged. As a second guard, just before each delete the file's resolved
+  path must equal the listed path and lie inside that real folder, so a
+  folder swapped for a link after the listing deletes nothing through it.
+  QA's test is un-skipped and passes. New tests in
+  `app/test/core/data/file_store_test.dart`, group `D03-1`: a `photos/`
+  link to a folder outside is skipped whole (fails before the fix); a
+  folder swapped for a link between listing and delete (fails before the
+  fix); an app folder reached through a link is still swept (a guard for
+  the resolve, passes before and after).
 
 ### D03-2 An I/O error in the device id step holds up the start-up sweep (and any reader of `deviceIdProvider`) for minutes
 
@@ -166,6 +180,21 @@ first runs in the release build of the next tag (observation 6).
 - Suggested fix: give `deviceIdProvider` `retry: (_, _) => null` (or run
   the two start-up steps independently), and test with a
   `FileSystemException`.
+- **Fixed (developer, 2026-11-30):** checked in riverpod 3.5.0's source:
+  `FutureProvider` takes `retry`, a `Duration? Function(int retryCount,
+  Object error)`, and returning null stops the retry
+  (`ProviderElement` falls back to `ProviderContainer.defaultRetry` only
+  when the provider and container give none). `deviceIdProvider`
+  (`app/lib/core/data/providers.dart`) now has `retry: (_, _) => null`, so
+  an error ends `.future` at once and `renew()` runs once per start. As a
+  second guard, `runStartUpTasks` (`app/lib/start_up.dart`) waits at most
+  `deviceIdWait` (10 seconds) for the id, then sweeps anyway; the wait is
+  a parameter (`deviceIdTimeout`) for tests. QA's test is un-skipped and
+  passes. New tests in `app/test/start_up_test.dart`:
+  `S03-22 D03-2: a FileSystemException … is not retried (no second renew)`
+  (fails before the `retry` line, with the timeout in place), and
+  `S03-23 AC3 D03-2: a device id that never comes doesn't hold up the sweep
+  past the wait` (fails before the timeout).
 
 ## Observations (not defects)
 

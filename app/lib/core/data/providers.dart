@@ -63,11 +63,17 @@ final deviceIdStoreProvider = Provider<DeviceIdStore>(
 /// when the file and `local_settings` match, renewed when they don't. It is
 /// not the actor id ([currentUserIdProvider]). The app reads it right after
 /// the first frame (`AppStartUp`).
+///
+/// A failure is never retried in this start (D03-2): Riverpod 3 would
+/// otherwise retry an `Exception` such as a `FileSystemException` with
+/// back-off for minutes, keeping `.future` pending and renewing the id each
+/// time. It is worked out again on the next start.
 final deviceIdProvider = FutureProvider<String>(
   (ref) => DeviceIdentity(
     store: ref.watch(deviceIdStoreProvider),
     settings: ref.watch(localSettingsRepositoryProvider),
   ).ensure(),
+  retry: (_, _) => null,
 );
 
 final propertyRepositoryProvider = Provider<PropertyRepository>(
