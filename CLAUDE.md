@@ -53,9 +53,12 @@ Agents do not commit. The main session does:
   worktree, and its tests and report are merged back.
 - When every story is `Done`, the main session bumps the app version in
   `app/pubspec.yaml`, writes the release notes in `docs/releases/v0.N.0.md`
-  and merges the branch to `main`. The owner then releases it with the
-  Release button (Actions, CI, Run workflow on `main` with the version) or by
-  pushing the `v0.N.0` tag; this cloud session's git proxy can't push tags.
+  and merges the branch to `main`. The main session then starts the Release
+  button run itself (`gh workflow run ci.yml --ref main -f version=v0.N.0`;
+  the owner authorized this on 2026-11-30), watches it and reports the
+  result. The owner can also release with the button (Actions, CI, Run
+  workflow on `main`) or by pushing the `v0.N.0` tag; this cloud session's git
+  proxy can't push tags.
   CI checks the version, builds and signs the APK, and publishes a GitHub
   Release with the APK attached and those notes as its description
   (`docs/releasing.md`).
