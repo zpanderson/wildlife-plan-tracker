@@ -273,6 +273,8 @@ void main(List<String> args) {
   }
 
   final document = {
+    // D13: the file's format first; `version` is the data's revision.
+    'format': supportedDataFormat,
     'version': 1,
     'updated': updated,
     'sources': [

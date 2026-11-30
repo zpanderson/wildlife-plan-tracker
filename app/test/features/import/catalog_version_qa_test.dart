@@ -86,7 +86,9 @@ void main() {
       'QA S02-3 AC7: ${c.key} saved with version 1\'s defaults keeps them in the editor and after Save under the bundled version 2; added again, it gets version 2\'s',
       (tester) async {
         final v2 = diskCatalog();
-        expect(v2.version, 2);
+        // S02-22 made the bundled catalog version 3; it keeps these four
+        // version 2 values.
+        expect(v2.version, 3);
         expect(v2.byKey(c.key)!.defaultWindow, c.v2Window);
         expect(v2.byKey(c.key)!.defaultFrequency, c.v2Frequency);
 

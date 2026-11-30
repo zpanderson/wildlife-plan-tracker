@@ -4,6 +4,29 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
+// Release signing (S02-20, O2). The owner's release key is never in the
+// repository: CI decodes it from GitHub Actions secrets into a temporary file
+// and passes these four environment variables to release-tag builds only.
+// With none set, release builds have no signing config (and never the debug
+// key). With some but not all set, the build stops and names the missing ones.
+val releaseSigningVariables = listOf(
+    "WPT_RELEASE_KEYSTORE", // path of the keystore file
+    "WPT_RELEASE_KEYSTORE_PASSWORD",
+    "WPT_RELEASE_KEY_ALIAS",
+    "WPT_RELEASE_KEY_PASSWORD",
+)
+val releaseSigning: Map<String, String> = releaseSigningVariables
+    .mapNotNull { name -> System.getenv(name)?.takeIf { it.isNotEmpty() }?.let { name to it } }
+    .toMap()
+val missingReleaseSigning = releaseSigningVariables.filter { it !in releaseSigning }
+if (releaseSigning.isNotEmpty() && missingReleaseSigning.isNotEmpty()) {
+    throw GradleException(
+        "Release signing needs all four of ${releaseSigningVariables.joinToString()}. " +
+            "Missing or empty: ${missingReleaseSigning.joinToString()}.",
+    )
+}
+val hasReleaseSigning = missingReleaseSigning.isEmpty()
+
 android {
     namespace = "com.wildlifeplantracker.app"
     compileSdk = flutter.compileSdkVersion
@@ -15,12 +38,15 @@ android {
     }
 
     defaultConfig {
-        // Placeholder until the owner picks the final application ID.
+        // Final application ID (O1, the owner's decision on 2026-11-30). It
+        // never changes: Android treats a different ID as a different app.
         applicationId = "com.wildlifeplantracker.app"
         minSdk = 24
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+        // Launcher label, read by AndroidManifest.xml as ${appLabel}.
+        manifestPlaceholders["appLabel"] = "Wildlife Plan Tracker"
     }
 
     signingConfigs {
@@ -33,15 +59,31 @@ android {
             keyAlias = "androiddebugkey"
             keyPassword = "android"
         }
+        if (hasReleaseSigning) {
+            create("release") {
+                storeFile = file(releaseSigning.getValue("WPT_RELEASE_KEYSTORE"))
+                storePassword = releaseSigning.getValue("WPT_RELEASE_KEYSTORE_PASSWORD")
+                keyAlias = releaseSigning.getValue("WPT_RELEASE_KEY_ALIAS")
+                keyPassword = releaseSigning.getValue("WPT_RELEASE_KEY_PASSWORD")
+            }
+        }
     }
 
     buildTypes {
         debug {
             signingConfig = signingConfigs.getByName("debug")
+            // Q94 (the owner, 2026-11-30): debug builds are a separate app,
+            // com.wildlifeplantracker.app.debug labelled "WPT debug", so one
+            // installs beside the release app, each with its own data.
+            applicationIdSuffix = ".debug"
+            manifestPlaceholders["appLabel"] = "WPT debug"
         }
         release {
-            // No release signing yet (NFR-9 signed part comes when a keystore secret exists).
-            // Release builds are unsigned and must not use the debug key.
+            // Signed with the owner's release key only when all four
+            // variables are set; otherwise unsigned. Never the debug key.
+            if (hasReleaseSigning) {
+                signingConfig = signingConfigs.getByName("release")
+            }
         }
     }
 }

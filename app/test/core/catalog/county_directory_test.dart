@@ -100,6 +100,7 @@ String directoryJson({
   void Function(Map<String, Object?> doc)? edit,
 }) {
   final doc = <String, Object?>{
+    'format': 1,
     'version': 1,
     'updated': '2026-11-30',
     'source': <String, Object?>{

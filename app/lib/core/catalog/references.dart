@@ -41,12 +41,18 @@ final class Reference {
 /// The bundled references file.
 final class References {
   References({
+    this.format = supportedDataFormat,
     required this.version,
     required this.updated,
     required List<Reference> references,
   }) : references = List.unmodifiable(references),
        _byId = {for (final r in references) r.id: r};
 
+  /// The file's format (D13): always [supportedDataFormat], since the
+  /// parser refuses any other.
+  final int format;
+
+  /// The file's data revision (D13), which only goes up.
   final int version;
 
   /// The date the file was last updated (date-only UTC).
@@ -61,9 +67,6 @@ final class References {
   Reference? byId(String id) => _byId[id];
 }
 
-/// The only file version this app reads.
-const referencesVersion = 1;
-
 /// The longest a reference title may be, in characters.
 const maxReferenceTitle = 150;
 
@@ -74,8 +77,8 @@ const _referenceKeys = {'id', 'title', 'url', 'publisher', 'retrievedOn'};
 
 /// Parses `references.json` (S02-19 AC1).
 ///
-/// Throws a [FormatException] for anything but a version 1 file whose
-/// references each have a unique id, a trimmed title of at most
+/// Throws a [FormatException] for anything but a format 1 file (D13) with
+/// a positive integer `version` (its data revision) whose references each have a unique id, a trimmed title of at most
 /// [maxReferenceTitle] characters, an `https://` url with no spaces, a
 /// trimmed publisher and a real `retrievedOn` date no later than `updated`.
 /// The message names the reference's id, or its index when the id is
@@ -90,10 +93,11 @@ References parseReferences(String json) {
   if (decoded is! Map<String, Object?>) {
     throw const FormatException('references.json must be a JSON object');
   }
+  final format = checkDataFormat(decoded, 'references.json');
   final version = decoded['version'];
-  if (version != referencesVersion) {
+  if (version is! int || version < 1) {
     throw FormatException(
-      'references.json "version" must be $referencesVersion, not $version',
+      'references.json "version" must be a positive integer, not $version',
     );
   }
   final updatedText = decoded['updated'];
@@ -117,7 +121,8 @@ References parseReferences(String json) {
     references.add(reference);
   }
   return References(
-    version: referencesVersion,
+    format: format,
+    version: version,
     updated: updated,
     references: references,
   );

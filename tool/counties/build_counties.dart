@@ -18,6 +18,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import '../../app/lib/core/catalog/county_directory.dart';
+import '../../app/lib/core/catalog/data_file_checks.dart';
 import 'texas_fips.dart';
 
 const directoryUrl =
@@ -121,6 +122,8 @@ void main(List<String> args) {
   }
 
   final document = {
+    // D13: the file's format first; `version` is the data's revision.
+    'format': supportedDataFormat,
     'version': 1,
     'updated': updated,
     'source': {

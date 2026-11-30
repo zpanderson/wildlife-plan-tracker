@@ -784,7 +784,7 @@ void main() {
 
   group('D01-1 re-check', () {
     const brokenCatalog =
-        '{"version": 1, "updated": "2026-11-28", "source": "QA", '
+        '{"format": 1, "version": 1, "updated": "2026-11-28", "source": "QA", '
         '"practices": [{"key": "bad_practice", "name": "Bad practice", '
         '"activity": "water"}]}';
 

@@ -1,7 +1,8 @@
 {
-  "version": 2,
+  "format": 1,
+  "version": 3,
   "updated": "2026-11-30",
-  "source": "Starter catalog following TPWD's seven activities, checked on 2026-11-30 against TPWD's Comprehensive Wildlife Management Planning Guidelines for each ecoregion (listed at https://tpwd.texas.gov/landwater/land/private/agricultural_land/, Appendix A of the Edwards Plateau and Cross Timbers & Prairies edition at https://tpwd.texas.gov/landwater/land/private/agricultural_land/epxt2010/) and form PWD-885 (https://tpwd.texas.gov/publications/pwdforms/media/pwd_885_w7000_open_space_agric_valuation_wildlife_mgmt_plan.pdf), retrieved 2026-11-30. Each practice's tpwdRef and references give its section. The review is docs/catalog/practices-review.md. Check again against TPWD yearly.",
+  "source": "Starter catalog following TPWD's seven activities, checked on 2026-11-30 against TPWD's Comprehensive Wildlife Management Planning Guidelines for each ecoregion (listed at https://tpwd.texas.gov/landwater/land/private/agricultural_land/, Appendix A of the Edwards Plateau and Cross Timbers & Prairies edition at https://tpwd.texas.gov/landwater/land/private/agricultural_land/epxt2010/) and form PWD-885 (https://tpwd.texas.gov/publications/pwdforms/media/pwd_885_w7000_open_space_agric_valuation_wildlife_mgmt_plan.pdf), retrieved 2026-11-30. Each practice's tpwdRef and references give its section. The review is docs/catalog/practices-review.md. Check again against TPWD yearly. Warm-season food plots' window, Apr–May, follows TPWD's Appendix N (\"Most plantings should be made after April 15th\"), by the owner's decision of 2026-11-30.",
   "practices": [
     {
       "key": "grazing_management",
@@ -366,7 +367,7 @@
       "activity": "supplementalFood",
       "name": "Warm-season food plots",
       "defaultUnit": "acres",
-      "defaultWindow": { "startMonth": 3, "endMonth": 5 },
+      "defaultWindow": { "startMonth": 4, "endMonth": 5 },
       "defaultFrequency": { "kind": "once" },
       "tpwdRef": "Edwards Plateau and Cross Timbers & Prairies guidelines, Appendix A: Supplemental Food, p. 1 (\"Food Plots\")",
       "references": [

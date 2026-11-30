@@ -29,6 +29,7 @@ String file(
   Object? version = 1,
   Object? updated = '2026-11-30',
 }) => jsonEncode({
+  'format': 1,
   'version': ?version,
   'updated': ?updated,
   'references': references,
@@ -167,33 +168,34 @@ void main() {
       );
     });
 
-    test(
-      'S02-19 AC1: the file needs version 1, a real updated date and a list',
-      () {
-        expect(
-          () => parseReferences(file([reference()], version: 2)),
-          throwsFormatException,
-        );
-        expect(
-          () => parseReferences(file([reference()], version: null)),
-          throwsFormatException,
-        );
-        expect(
-          () => parseReferences(file([reference()], updated: '2026-13-01')),
-          throwsFormatException,
-        );
-        expect(
-          () => parseReferences(file([reference()], updated: null)),
-          throwsFormatException,
-        );
-        expect(
-          () => parseReferences('{"version": 1, "updated": "2026-11-30"}'),
-          throwsFormatException,
-        );
-        expect(() => parseReferences('[]'), throwsFormatException);
-        expect(() => parseReferences('{'), throwsFormatException);
-      },
-    );
+    test('S02-19 AC1 (S02-22 AC3): the file needs a positive integer version, a real updated date and a list', () {
+      // S02-22 AC3: version is the data's revision, so 2 is read.
+      expect(parseReferences(file([reference()], version: 2)).version, 2);
+      expect(
+        () => parseReferences(file([reference()], version: 0)),
+        throwsFormatException,
+      );
+      expect(
+        () => parseReferences(file([reference()], version: null)),
+        throwsFormatException,
+      );
+      expect(
+        () => parseReferences(file([reference()], updated: '2026-13-01')),
+        throwsFormatException,
+      );
+      expect(
+        () => parseReferences(file([reference()], updated: null)),
+        throwsFormatException,
+      );
+      expect(
+        () => parseReferences(
+          '{"format": 1, "version": 1, "updated": "2026-11-30"}',
+        ),
+        throwsFormatException,
+      );
+      expect(() => parseReferences('[]'), throwsFormatException);
+      expect(() => parseReferences('{'), throwsFormatException);
+    });
   });
 
   test('S02-19 AC6: three_of_seven_rule cites Tax Code §23.51(7) as 96-354 states it and opens 96-354 at that page', () {

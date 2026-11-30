@@ -35,8 +35,9 @@ String windowLabel(TimingWindow window) {
 }
 
 void main() {
+  // S02-22 AC4 made it version 3 on the same day.
   test('S02-3 AC4: version 2, dated the day of the check, with a source naming TPWD\'s documents, their retrieval date and a yearly re-check', () {
-    expect(catalog.version, 2);
+    expect(catalog.version, 3);
     expect(catalog.updated, '2026-11-30');
     expect(catalog.source, contains('https://tpwd.texas.gov/'));
     expect(catalog.source, contains('PWD-885'));
@@ -92,6 +93,8 @@ void main() {
       'browse_surveys',
       'stand_counts',
       'daylight_herd_composition',
+      // S02-22 AC6: the owner's Q34 decision, in version 3.
+      'food_plots_warm_season',
     });
   });
 
@@ -104,7 +107,7 @@ void main() {
         'predator_control_pre_fawning': (2, 5),
         'feral_hog_control': (1, 12),
         'water_source_checks': (5, 9),
-        'food_plots_warm_season': (3, 5),
+        'food_plots_warm_season': (4, 5), // S02-22 AC4 (Q34)
         'food_plots_cool_season': (9, 10),
         'nest_boxes': (1, 2),
         'spotlight_counts': (8, 10),

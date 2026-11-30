@@ -39,7 +39,9 @@ void main() {
           .setMockMessageHandler('flutter/assets', (message) async {
             final key = utf8.decode(message!.buffer.asUint8List());
             requested.add(key);
-            final bytes = utf8.encode('{"version": 1, "references": "none"}');
+            final bytes = utf8.encode(
+              '{"format": 1, "version": 1, "references": "none"}',
+            );
             return ByteData.sublistView(Uint8List.fromList(bytes));
           });
     });

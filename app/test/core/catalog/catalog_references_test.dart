@@ -16,6 +16,7 @@ String onePractice(void Function(Map<String, Object?> p) edit) {
   };
   edit(p);
   return jsonEncode({
+    'format': 1,
     'version': 2,
     'updated': '2026-11-29',
     'source': 'Test',
