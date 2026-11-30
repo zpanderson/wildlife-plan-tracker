@@ -30,6 +30,12 @@ S03-28, saving a property's imagery for use with no signal (MAP-11, O14),
 built after the map stories. The sprint now has 28 stories. New questions are
 Q99 to Q104.
 
+Updated again on 2026-11-30 from the owner's decision O15 (upgrades before
+v1.0 need little care; from v1.0 every release is backwards compatible). It
+removes S03-7's migration safety extras (AC14 to AC16, and the 1→3 data check
+in AC2) and keeps them for a "Ready for v1.0" item (section 3.1). See the note
+at the start of section 2.
+
 Status values: `Todo` → `In progress` → `Ready for QA` → `Done` or `Failed QA`.
 Name tests after the story and criterion, e.g. `S03-4 AC2: ...`.
 
@@ -66,8 +72,9 @@ so. Update the affected tests in the same story. The changed criteria are:
   `documents.local_path` is no longer read (S03-23);
 - S01-7's Properties tab gets an AppBar overflow menu with "Backup and
   restore" (S03-26); S03-20 adds "About" to the same menu;
-- S01-1's app start: the database is opened before the first screen, with an
-  error screen when it can't be (S03-7 AC15);
+- (Removed on 2026-11-30 by O15: S01-1's app start no longer changes in this
+  sprint. The start-up gate, S03-7's former AC15, waits for "Ready for v1.0",
+  section 3.1.)
 - S03-4 AC1's footer, since chores are shared per person and only the settings
   are per phone (O5). The other reminder criteria are unchanged; the notes of
   S03-3 to S03-5 say how O5 applies.
@@ -267,6 +274,32 @@ under the field as the user types, as in S02-7.
 ## 2. Stories
 
 ### Build order
+
+**What O15 changed (2026-11-30).** The owner decided that upgrades before
+v1.0 need little care, because nobody else has the app yet; from v1.0 every
+release must open and upgrade any earlier v1.x database, backup and data file
+without losing data (`docs/design/decisions.md`, O15). Until v1.0, a release
+only has to upgrade the previous release's database, with drift's
+`make-migrations` steps and their generated schema tests. In this sprint:
+
+- **Removed from S03-7:** AC14 (the `VACUUM INTO` copy before the upgrade),
+  AC15 (the start-up gate screen for a database that won't open), AC16 (the
+  stop-at-every-statement and crash-copy tests for 2→3 and 1→3), and AC2's
+  1→3 check with data (v0.1.0's database can't reach v0.3.0: installing
+  v0.2.0 needed a fresh install, O2). Their numbers are kept, marked
+  "Removed", so AC17 keeps its number.
+- **Deferred:** that work, plus a compatibility policy test, is the "Ready for
+  v1.0" item in section 3.1 (O15, D9, F8), built in the release before v1.0.
+- **Kept in S03-7:** `make-migrations` with the generated schema tests for
+  each step, the 2→3 upgrade test with data (AC2), steps that derive the ids
+  of rows they create (D1, D9), one transaction with the foreign key check,
+  the date-format CHECKs (AC10, D8), and every new table and column.
+- **Kept elsewhere, because v1.0's compatibility needs them:** S03-26
+  refusing a backup from a newer version (AC5) and upgrading an older one
+  (AC6), D6's permanent wire names, D13's `format` and `version`, and D16's
+  tolerant reading. S03-21 to S03-23 are built and don't change (S03-22 AC3
+  still leaves out a `.v2.bak` that will now not exist, which is harmless).
+- Nothing else in the sprint changes; the build order below is the same.
 
 Changed on 2026-11-30. The ids keep their numbers; build in this order:
 
@@ -1097,6 +1130,16 @@ package policy says).
   start.
 - The story is larger than most. It may be built and checked in two batches,
   export (AC1 to AC4) then restore (AC5 to AC8). The id stays S03-26.
+- O15 (2026-11-30) changes nothing here. Refusing a backup from a newer
+  version (AC5), upgrading an older one through the normal start-up path
+  (AC6) and the manifest's `format` and `schemaVersion` (AC4, D13) are what
+  v1.0's compatibility rests on, so they stay. The `before-restore.bak` copy
+  (AC6) and the all-or-nothing swap (AC7) protect the phone's data from the
+  restore itself, not from an upgrade, so they stay too. Before v1.0 the
+  only promise is that the next release restores this release's backup
+  (O15; v0.3.0 is the first with export), and AC6's upgrade needs no test
+  beyond S03-7's. The "Ready for v1.0" policy test (section 3.1) later
+  covers a backup from every earlier v1.x release.
 
 ---
 
@@ -1990,7 +2033,7 @@ Added on 2026-11-30 (map design)
 ### S03-7 Schema v3: map features, entry locations, the property boundary and photos
 
 Status: Todo
-Traces: MAP-2, MAP-4, MAP-5 (an entry points to one or more features, through `entry_features`, O9), MAP-6 and PLN-1 (the boundary, which may have several parts), MAP-9 (filters remembered per property), NFR-4; map design M1, M2, M4, M5 and M10, D15 to D17 and D19, O10 and O11; PHO-1 to PHO-4, PHO-6 and PHO-10 (the `photos` table, with the queued-for-upload state and each photo's origin), LOG-2 and PHO-5 (documents on an entry: `documents.log_entry_id` becomes a foreign key), LOG-14 (where each entry was logged); F1, F3, F7, F8, D9, D12 (foundations review); SYN-3 and SYN-6 (prepared: a device and an order on every change)
+Traces: MAP-2, MAP-4, MAP-5 (an entry points to one or more features, through `entry_features`, O9), MAP-6 and PLN-1 (the boundary, which may have several parts), MAP-9 (filters remembered per property), NFR-4; map design M1, M2, M4, M5 and M10, D15 to D17 and D19, O10 and O11; PHO-1 to PHO-4, PHO-6 and PHO-10 (the `photos` table, with the queued-for-upload state and each photo's origin), LOG-2 and PHO-5 (documents on an entry: `documents.log_entry_id` becomes a foreign key), LOG-14 (where each entry was logged); F1, F3, F7, F8, D9, D12 (foundations review); O15 (D9's safety extras deferred to v1.0); SYN-3 and SYN-6 (prepared: a device and an order on every change)
 
 Plumbing story. One migration moves the database from version 2 to 3. It also
 carries the tables the photo stories need (S03-14 to S03-18), so the schema
@@ -2008,9 +2051,9 @@ F8; D9, D12), before it was built. It is built after the foundation batch
 - `documents` gets `content_hash` instead of `gallery_copy` (F3, F7, AC1,
   AC13);
 - `log_entries`' two dates get a format CHECK (F8, AC10);
-- the database is copied before the upgrade, a database that can't be opened
-  gets one screen, and the interruption tests run for 2→3 and 1→3 (F8, AC14
-  to AC16).
+- ~~the database is copied before the upgrade, a database that can't be
+  opened gets one screen, and the interruption tests run for 2→3 and 1→3
+  (F8, AC14 to AC16).~~ Withdrawn later the same day by O15; see below.
 
 **Changed again on 2026-11-30 by the map design** (`docs/design/map.md`,
 sections 3.1 and 6; D15 to D17, D19; O9 to O11), before it was built:
@@ -2026,6 +2069,21 @@ sections 3.1 and 6; D15 to D17, D19; O9 to O11), before it was built:
   rewritten (D16, AC4);
 - `setBoundary` takes an area of one or more parts (M5, O11, AC6);
 - history is on for shapes, the boundary and links (M10, AC17).
+
+**Changed again on 2026-11-30 by the owner's decision O15**, before it was
+built. Before v1.0 an upgrade only has to carry the previous release's
+database (v0.2.0, schema 2), with `make-migrations` and its generated schema
+tests:
+
+- AC14 (the `VACUUM INTO` copy before the upgrade), AC15 (the start-up gate)
+  and AC16 (the interruption tests for 2→3 and 1→3) are **removed**. Their
+  numbers stay, marked "Removed", so AC17 keeps its number. They move to the
+  "Ready for v1.0" item (section 3.1);
+- AC2 keeps the 2→3 upgrade with data and drops the 1→3 upgrade with data.
+  The generated schema tests still check every version pair's schema;
+- unchanged: the steps derive the ids of rows they create (D1, D9), one
+  transaction with the foreign key check, the date-format CHECKs (AC10, D8),
+  and every new table and column.
 
 **Acceptance criteria**
 
@@ -2054,8 +2112,12 @@ sections 3.1 and 6; D15 to D17, D19; O9 to O11), before it was built:
    `seq` or property), `photos`, `file_states`, `map_features` and
    `entry_features` are empty, and drift's
    schema verifier finds the migrated schema equal to a new version 3 schema.
-   Given S02-5 AC2's version 1 file, when version 3 code opens it, then it
-   upgrades straight to version 3 with the same checks. [unit]
+   Given the tests `make-migrations` generates, then each version pair's
+   schema check passes (1→2, 1→3 and 2→3), and the existing 1→2 tests keep
+   passing (change one only where it assumed version 2 is the latest, and say
+   so in the handoff). (Changed on 2026-11-30 by O15: the 1→3 upgrade of S02-5
+   AC2's version 1 file with data is no longer required; only the previous
+   release's database, version 2, is upgraded with data.) [unit]
 3. Given a `map_features` row with an `activity` outside the 7, an empty or
    spaces-only `name` or `type`, a `practice_key` with no activity, or a
    `geometry` that isn't JSON, then writing it fails. A row with a `type` the
@@ -2157,30 +2219,18 @@ Added on 2026-11-30 (foundations review)
     the migration, fills each live document's missing hash from its file,
     skips a missing file without stopping, and never delays the first screen.
     [unit]
-14. Given an upgrade from version 2 (or 1), then before it starts the database
-    is copied with `VACUUM INTO` to `wildlife_plan_tracker.v2.bak` (or
-    `.v1.bak`) in the same folder, and only the newest copy is kept. After a
-    successful upgrade the copy exists and opens as version 2 with the same
-    rows. If the copy can't be made, the upgrade doesn't start, and the
-    database stays as it was. [unit]
-15. Given the database fails to open (a newer version's file, a failed
-    upgrade or a failed copy), then the app shows one screen before any other,
-    titled "Wildlife Plan Tracker can't open its data", with:
-    - for a newer version's file: "This data was saved by a newer version of
-      the app. Update the app.";
-    - otherwise: "Something went wrong while opening the data on this phone.
-      It hasn't been changed. Share the database file with whoever helps you
-      with the app, and keep a copy." and the error's text below it;
-    - a button "Share database file", which hands the database file to the
-      share sheet (S03-26's `ShareSheet`).
-    The database is opened before the first screen, so no other screen shows
-    its own error. [widget, with a fake database opener]
-16. Given QA's stop-at-every-statement and crash-copy checks for the version 1
-    to 2 upgrade (`test/drift/app_database/migration_recheck_qa_test.dart`),
-    then they become a helper that takes a version pair and a seeded file. It
-    is run for 1→2 (the existing checks keep passing), 2→3 and 1→3, with data.
-    Every stop before the commit leaves the old file exactly as it was, and the
-    next start upgrades it. [unit]
+14. **Removed on 2026-11-30 (O15). Don't build.** Was: copy the database with
+    `VACUUM INTO` to `wildlife_plan_tracker.v2.bak` before the upgrade.
+    Deferred to "Ready for v1.0" (section 3.1, item 1).
+15. **Removed on 2026-11-30 (O15). Don't build.** Was: a start-up gate, one
+    screen shown when the database fails to open, with "Share database file".
+    The app keeps opening the database as it does today. Deferred to "Ready
+    for v1.0" (section 3.1, item 2, which keeps the screen's texts).
+16. **Removed on 2026-11-30 (O15). Don't build.** Was: QA's
+    stop-at-every-statement and crash-copy checks turned into a helper and
+    run for 2→3 and 1→3. The existing 1→2 checks
+    (`test/drift/app_database/migration_recheck_qa_test.dart`) stay and keep
+    passing, as AC2 says; they aren't extended. Deferred to "Ready for v1.0" (section 3.1, item 3).
 17. Given S03-21's registry, then it has `map_features`, `entry_features` and
     `photos` as shared tables with their own `property_id`, `file_states` as
     local, and `logged_latitude`, `logged_longitude`, `logged_accuracy_m` and
@@ -2340,17 +2390,19 @@ Added on 2026-11-30 (foundations review)
   `changes.seq` in `local_settings`. `log_entries` is rebuilt for its new
   columns anyway, so the date CHECKs (AC10) come with that rebuild;
   `plan_versions`' dates get the same when that table is next rebuilt.
-- Migration rules (D9): one transaction with the foreign key check, as S02-5's
-  `_upgrade` does; steps use only the versioned schema objects and SQL; a step
-  that creates rows derives their ids from the rows it reads (UUID v5, S03-25's
-  helper), and never does file or network work. Slow backfills such as AC13's
-  run after the database opens.
-- The copy (AC14) is made outside the upgrade's transaction (`VACUUM INTO`
-  can't run inside one), before it starts. It isn't in Android's backup
-  (S03-22) or in an exported backup (S03-26).
-- The start-up gate (AC15): open the database in `main.dart`, or in a provider
-  that the first screen waits on, before the router builds any screen. Its
-  screen needs no database and no property.
+- Migration rules (D9, as O15 leaves them): one transaction with the foreign
+  key check, as S02-5's `_upgrade` does; steps use only the versioned schema
+  objects and SQL; a step that creates rows derives their ids from the rows it
+  reads (UUID v5, S03-25's helper), and never does file or network work. Slow
+  backfills such as AC13's run after the database opens. These stay because
+  they cost little now and are what lets v1.0 upgrade every earlier v1.x
+  database the same way on every phone.
+- (Removed on 2026-11-30 by O15: the notes on AC14's copy and AC15's start-up
+  gate. Don't add a pre-upgrade copy or open the database before the first
+  screen in this story. S03-22's backup rules still leave out a `.v2.bak`;
+  nothing needs to change there, since the file simply won't exist.)
+- AC13's backfill stays: it isn't upgrade safety, it gives documents saved in
+  v0.2.0 the content hash that D12 makes part of a file's identity.
 - `crypto` (publisher `dart.dev`) is added here for AC13 if S03-26 hasn't
   already added it.
 
@@ -4291,6 +4343,62 @@ Provisional, like the sprint: this covers the stories above.
 | Automatic or scheduled backups, backups straight to Drive, restoring one property, or merging a backup with what is on the phone | SYN-10 (extensions) | Only if the owner asks. S03-26 replaces everything on the phone |
 | Showing an appraisal district's details from the directory by FIPS instead of the property's stored copy | CAD-4, F12 | With CAD-4 (Next) |
 | Checking roles in the write path | LOG-9 (role part), USR-4 | Next, with members; S03-21's write path is where it attaches |
+| "Ready for v1.0": a copy of the database before each upgrade, a start-up gate for a database that won't open, interruption tests on every upgrade path from the first v1.0 schema, and a policy test that every earlier v1.x database, backup and data file opens and upgrades without loss (section 3.1). Removed from S03-7 (AC14 to AC16) on 2026-11-30 | O15, D9, F8; NFR-4 | A story in the sprint of the release before v1.0 |
+
+### 3.1 Ready for v1.0 (deferred by O15)
+
+Added on 2026-11-30 from the owner's decision O15, so the migration safety
+work taken out of S03-7 isn't lost. It is written up as a story in the
+sprint that makes the release before v1.0, and finished before v1.0 ships,
+since from v1.0 every release must open and upgrade any earlier v1.x
+database, backup and data file without losing data. Traces: O15, D9 (a copy
+of the file first; interruption tests for each version pair), F8 (items 1, 3
+and 4 of its recommendation); NFR-4. The drafts below keep what S03-7 had
+worked out; the analyst updates them when the story is written.
+
+1. **A copy before each upgrade** (was S03-7 AC14). Given an upgrade from any
+   earlier version N, then before it starts the database is copied with
+   `VACUUM INTO` to `wildlife_plan_tracker.vN.bak` in the same folder, outside
+   the upgrade's transaction, and only the newest copy is kept. After a
+   successful upgrade the copy exists and opens as version N with the same
+   rows. If the copy can't be made, the upgrade doesn't start, and the
+   database stays as it was. The copy isn't in Android's backup (S03-22 AC3
+   already leaves it out) or in an exported backup (S03-26). [unit]
+2. **A start-up gate** (was S03-7 AC15). Given the database fails to open (a
+   newer version's file, a failed upgrade or a failed copy), then the app
+   shows one screen before any other, titled "Wildlife Plan Tracker can't
+   open its data", with:
+   - for a newer version's file: "This data was saved by a newer version of
+     the app. Update the app.";
+   - otherwise: "Something went wrong while opening the data on this phone.
+     It hasn't been changed. Share the database file with whoever helps you
+     with the app, and keep a copy." and the error's text below it;
+   - a button "Share database file", which hands the database file to the
+     share sheet (S03-26's `ShareSheet`).
+   The database is opened before the first screen (in `main.dart`, or a
+   provider the first screen waits on), so no other screen shows its own
+   error; the gate's screen needs no database and no property. [widget, with
+   a fake database opener]
+3. **Interruption tests on every upgrade path** (was S03-7 AC16). Given QA's
+   stop-at-every-statement and crash-copy checks
+   (`test/drift/app_database/migration_recheck_qa_test.dart`), then they
+   become a helper that takes a version pair and a seeded file, and it runs
+   with data for every path from the first v1.0 schema to the current one
+   (each step, and each earlier v1.x version straight to the current one).
+   Every stop before the commit leaves the old file exactly as it was, and
+   the next start upgrades it. [unit]
+4. **A compatibility policy test** (new, from O15). Given a fixture kept for
+   each v1.x release (its database with data, an exported backup, and each
+   bundled data file such as `practices.json`, `species.json` and
+   `base_layer.json`), then the current app opens and upgrades the database,
+   restores the backup and reads each data file, and every row, value and
+   file is still there. Each v1.x release adds its fixtures before it ships,
+   and they are never removed. [unit]
+
+Until then, O15 keeps the rules that make this cheap: stable ids (D1),
+permanent wire names (D6), CHECKs that hold for every writer (D8), one schema
+change per sprint with `make-migrations` (D9), `format` and `version` on data
+files (D13), and tolerant reading (D16).
 
 ## 4. Open questions
 
