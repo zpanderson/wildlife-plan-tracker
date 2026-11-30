@@ -551,7 +551,7 @@ the story.
 
 ### S02-2 Ecoregions and their minimum acreage ranges
 
-Status: Ready for QA
+Status: Done
 Traces: CAD-3 (ecoregion chosen from TPWD's ecoregions; the county's suggestions wait, owner 2026-11-29, Q81), PLN-1 (ecoregion), the requirements' "Sources for the directory" (TPWD for ecoregions and minimum acreage), NFR-2; the Comptroller's *Guidelines for Qualification of Agricultural Land in Wildlife Management Use* (96-354, Exhibit 3: the ranges); the owner's decisions of 2026-11-29 (Q37, Q79, Q81 to Q84)
 
 Data story, like S02-1. The developer builds
@@ -992,6 +992,28 @@ since counties have no minimum.
   Prairies, Edwards Plateau (two ranges), South Texas Plains and
   Trans-Pecos, plus a county list the app must ignore.
 - AC7 is QA's manual check against 96-354 and the A&M publication.
+
+**QA (2026-11-30, round 4)**
+
+- **Done** at commit `ad888db`. AC1 to AC9 pass.
+- AC7, with network access: QA downloaded 96-354 itself, rendered Exhibit 3
+  (PDF page 9, printed page 7) and read both columns. Every range and
+  region name in the file is Exhibit 3's standard range, never the WMPA/ES
+  one. The Texas A&M publication's Table 1 (p. 5) gives the same twelve.
+  Each name is written as in Exhibit 3, and its source is 96-354 with
+  `recheck` true.
+- `build_ecoregions.dart` on QA's own `pdftotext` output writes a file
+  byte-identical to `ecoregions.json`. It refused 20 of 23 wrong inputs;
+  a free-text `part`, a region mapped twice and a region name cut short at
+  its start were written, and the bundled tests would catch each
+  (observation 33, a suggestion).
+- **tpwd.texas.gov answers again:** HTTP 200 for the home page, the
+  agricultural land page and the PWD 885-W7000 PDF at 01:26 UTC on
+  2026-11-30. The names can now be re-checked as the notes say
+  (observation 34: that page writes "Trans-Pecos"; the other names match as
+  written there).
+- QA tests: `app/test/core/catalog/ecoregion_data_qa_test.dart`. Details
+  are in `docs/qa/sprint-02-report.md`.
 
 ---
 
@@ -1692,7 +1714,7 @@ to S03-5, Q46).
 
 ### S02-6 County, appraisal district and ecoregion pickers
 
-Status: Ready for QA (re-check: AC6–AC8 and AC12 rewritten, D02-8 fixed)
+Status: Done
 Traces: CAD-1, CAD-3 (ecoregion chosen from TPWD's ecoregions; a county's suggestions wait for a text county list, owner 2026-11-29, Q81), PLN-1 (county, appraisal district, ecoregion), Plan import step 2 ("county (fills in the appraisal district), acres, ecoregion"), NFR-2
 Re-check: AC6, AC7, AC8 and AC12 changed on 2026-11-29 (the owner's decision on the ecoregion picker). The developer updates the code and tests, and QA re-checks only those four criteria. The others stay Done.
 
@@ -2013,11 +2035,29 @@ Both
 - QA's round 3 file `ecoregion_defects_recheck_qa_test.dart` also passes
   against this change.
 
+**QA (2026-11-30, round 4: AC6–AC8, AC12 and D02-8)**
+
+- **Done** at commit `ad888db`. AC6 to AC8 pass and AC12 is `Needs
+  device`; the other criteria stay as round 2 found them, and their tests
+  pass.
+- With the real `ecoregions.json`, on the form and the property step: the
+  dropdown lists "Not set" and the ten names in the file's order; picking,
+  changing and clearing a county never changes the ecoregion or shows a
+  suggestion, note, chip or comparison, even with a county list added to
+  the data.
+- **D02-8 is closed:** a saved key whose name the data has changed shows and
+  saves the data's name, on Save, Next and Review.
+- QA's earlier tests that the developer changed follow the new criteria and
+  weaken nothing else.
+- AC12's device checklist is rewritten for the full list.
+- QA tests: `app/test/features/properties/ecoregion_list_recheck_qa_test.dart`.
+  Details are in `docs/qa/sprint-02-report.md`.
+
 ---
 
 ### S02-7 Validation for every input field, checked as the user types
 
-Status: Ready for QA (re-check: D02-6 fixed, D02-7 table rows added)
+Status: Done
 Traces: PLN-1, PLN-2, LOG-2 (the fields checked), IMP-2 (the wizard steps), NFR-9 (import-validation logic has unit tests), NFR-5 (errors readable outdoors); the owner's request of 2026-11-29 ("overall just more validation", Q45)
 
 As a landowner, I want each field to tell me at once what is wrong with it, so
@@ -2378,11 +2418,27 @@ S02-8, and under NFR-15 it now advises instead of blocking.
   `validation_qa_test.dart`) passes against the fix with `--run-skipped`.
   It can be un-skipped when QA's branch is merged.
 
+**QA (2026-11-30, round 4: D02-6 and D02-7)**
+
+- **Done** at commit `ad888db`. AC5 and AC11 now pass, so all 11 criteria
+  pass for what is built.
+- **D02-6 is closed:** QA's round 3 test runs un-skipped and passes, and
+  two new tests cover "Ongoing plan" toggled several times, the end year
+  tapped but not typed, and a saved end year following the start year.
+- **D02-7 is closed:** the new rows for the editor's window and frequency
+  and unplanned "Activity" match the code's defaults, and every input field
+  is now in the table.
+- The rows that S02-19 and S02-8 turn into advice aren't built yet; the app
+  still blocks there with the round 3 messages. Those stories are verified
+  against the "Blocks / Advises" column.
+- QA tests: `app/test/features/forms/validation_recheck_qa_test.dart`.
+  Details are in `docs/qa/sprint-02-report.md`.
+
 ---
 
 ### S02-8 Wildlife acres: checked against total acres, and the ecoregion's minimum range
 
-Status: Ready for QA
+Status: In progress (QA round 4: AC5–AC8 pass; AC1–AC4 are checked after the NFR-15 rework)
 Changed: AC1 to AC4 on 2026-11-30 (NFR-15: the limit becomes a caution). The developer reworks them; QA can check AC5 to AC8 now, and AC1 to AC4 after the rework.
 Traces: PLN-1 (total acres, acres under wildlife valuation), PLN-14 (a caution under the field, never a block, checked as the user types), NFR-15, CAD-3 ("Wildlife acres below the county's minimum for wildlife valuation get a warning, never a block"; the owner chose an informational note with the ecoregion's range instead on 2026-11-29, Q37, Q82), the Comptroller's *Guidelines for Qualification of Agricultural Land in Wildlife Management Use* (96-354: Exhibit 3's ranges, and when the minimum applies); the owner chose both rules on 2026-11-29
 
@@ -2569,6 +2625,27 @@ Two rules, on the property form and the property step (import and edit):
     themes, and AC8 on 360 × 640, where the text wraps in full with no
     ellipsis and no overflow).
 
+**QA (2026-11-30, round 4: AC5–AC8 only)**
+
+- AC5 to AC8 pass at commit `ad888db`. AC1 to AC4 were not checked, as
+  agreed: they were rewritten under NFR-15 and are reworked with S02-19.
+  The status is In progress until then.
+- With the real data: every ecoregion's note and helper read as the shared
+  labels say, strictly below the top of the range; no ecoregion, a key the
+  data lacks and Sprint 1 text give the explanation and "Set the ecoregion
+  to see its range."; invalid acres give nothing; the note follows each
+  keystroke and each ecoregion change, and the county changes nothing; the
+  longest real note (Gulf Prairies and Marshes) wraps in full at 320 and
+  360 dp and passes the contrast guideline in both themes.
+- For the rework (observation 36): today Total acres blocks with "Enter the
+  total acres" when wildlife acres are entered alone, and QA's
+  `QA S01-7 AC3 (S02-8): wildlife acres alone, with no total, don't save`
+  (changed by the developer) expects that. AC2 and AC4 now say Save works
+  with a caution, so that test changes back with the rework.
+- QA tests: `app/test/core/domain/minimum_acreage_note_qa_test.dart` and
+  `app/test/features/properties/minimum_acreage_note_qa_test.dart`. Details
+  are in `docs/qa/sprint-02-report.md`.
+
 ---
 
 ### S02-9 "I prepared this plan myself"
@@ -2675,7 +2752,7 @@ don't type my own name as the preparer.
 
 ### S02-10 Plan documents: more types, and several files in one list
 
-Status: Ready for QA
+Status: Done
 Traces: IMP-1 (documents: PDF, DOC, DOCX, ODT, RTF and TXT, in one list; 50 MB per file, and 100 files or 300 MB per plan version; each opens in another app), PLN-3, PLN-4, NFR-2; the owner's decisions of 2026-11-29 (Q40 to Q42)
 
 As a landowner whose plan isn't a single PDF, I want to attach its files as they
@@ -2935,11 +3012,32 @@ image rule and the message's ending), the code and tests follow S02-11.
   test/features/import/plan_files_test.dart
   test/features/import/import_wizard_test.dart`.
 
+**QA (2026-11-30, round 4)**
+
+- **Done** at commit `ad888db`. AC1 to AC9 pass and AC10 is `Needs
+  device` (on the owner's checklist with S02-11 AC13).
+- Checked beyond the developer's tests: sizes the picker gets wrong are
+  caught on the measured copies (300 MB exactly accepted, one byte more
+  refused, every copy of the pick deleted); Replace at 100 files and at
+  300 MB; the "no app" message and MIME type for all 13 extensions and for
+  Sprint 1 rows; the "Plan files" sheet on steps 2 to 5; Cancel in every
+  dialog; nothing else starts while a pick is copied.
+- Untrusted names: folders, controls and bidi overrides are dropped, the
+  copy's path never holds the name, and names over 255 characters keep
+  their extension and wrap at 320 dp. `planFileName` keeps U+061C, U+2028,
+  U+2029, U+200B and U+FFFE; none can disguise a type (observation 37).
+- Step 1's empty state, from S01-8, overflows at large text sizes
+  (observation 38; a device checklist step).
+- QA's earlier tests that the developer changed keep their assertions.
+- QA tests: `app/test/core/data/plan_files_qa_test.dart` and
+  `app/test/features/import/plan_files_qa_test.dart`. Details are in
+  `docs/qa/sprint-02-report.md`.
+
 ---
 
 ### S02-11 Photos or scans of a plan's pages, in one list with its documents
 
-Status: Ready for QA
+Status: Done
 Traces: IMP-1 (photos or scans of the pages: JPG, PNG, HEIC and TIFF, mixed with documents in one list in page order that can be reordered), PLN-3, PLN-4, NFR-2; the owner's decisions of 2026-11-29 (Q40 to Q42)
 
 As a landowner with a paper plan, or a plan with a handwritten amendment, I want
@@ -3103,6 +3201,20 @@ This story's parts:
 - Manual, Needs device: AC13. Also worth checking on the phone: dragging a
   row, and whether the system picker shows HEIC photos from the camera.
 - Verify: as in S02-10's handoff.
+
+**QA (2026-11-30, round 4)**
+
+- **Done** at commit `ad888db`. AC1 to AC12 pass and AC13 is `Needs
+  device` (on the owner's checklist).
+- AC6 is checked as corrected: with a PDF and 98 photos attached, one more
+  photo is accepted (100 files, positions 1 to 100) and two are refused with
+  the 100-files message, attaching and copying neither, in the service and
+  on screen. Documents count the same way.
+- Moves at the ends of the list (menu and drag), positions 0 and n+1
+  refused with nothing changed, and Review's label at 100 files are
+  checked too.
+- QA tests: in S02-10's two QA files. Details are in
+  `docs/qa/sprint-02-report.md`.
 
 ---
 
