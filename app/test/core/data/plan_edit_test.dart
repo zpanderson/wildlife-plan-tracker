@@ -387,6 +387,8 @@ void main() {
             propertyId: other.id,
             activity: Activity.habitatControl,
             startDate: DateTime.utc(2026, 5, 1),
+            // S03-21 AC4: unplanned work says what was done.
+            description: 'Unplanned work',
           ),
         );
         expect(await data.plans.hasWorkLogged(otherPlan.id), isTrue);

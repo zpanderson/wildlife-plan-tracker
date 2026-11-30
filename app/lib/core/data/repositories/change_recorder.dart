@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:drift/drift.dart';
 
 import '../database.dart';
+import '../write/change_sink.dart';
 import 'stamped_repository.dart';
 
 /// A field's value before and after a change, in the form [changeValue]
@@ -24,23 +25,31 @@ String? changeValue(Object? value) => switch (value) {
   _ => jsonEncode(value),
 };
 
-/// The fields of [after] whose value differs from [before]'s, in
-/// [after]'s order.
-Map<String, FieldChange> changedFields(
-  Map<String, Object?> before,
-  Map<String, Object?> after,
-) => {
-  for (final MapEntry(:key, :value) in after.entries)
-    if (before[key] != value) key: (before: before[key], after: value),
-};
-
-/// Writes the history of changes to rows (LOG-9, USR-6), shared by the
-/// repositories. The table is append-only: this class only inserts, and no
-/// code updates or deletes a `changes` row.
-class ChangeRecorder {
+/// Writes the history of changes to rows (LOG-9, USR-6): the default
+/// [ChangeSink] of the write path (S03-21). The table is append-only: this
+/// class only inserts, and no code updates or deletes a `changes` row.
+class ChangeRecorder implements ChangeSink {
   const ChangeRecorder(this.db);
 
   final AppDatabase db;
+
+  /// Records [change] when its table has history on (`log_entries`, Q28,
+  /// Q71): one `changes` row per changed field, as S02-5 AC5 to AC8
+  /// describe. Creating a row records nothing (`created_*` records it), and
+  /// derived columns never reach a sink (D7).
+  @override
+  Future<void> rowChanged(RowChange change) async {
+    if (!change.table.history || change.kind == RowChangeKind.insert) return;
+    await record(
+      table: change.table.name,
+      rowId: change.rowId,
+      fields: {
+        for (final field in change.fields)
+          field: (before: change.before[field], after: change.after[field]),
+      },
+      stamp: change.stamp,
+    );
+  }
 
   /// Adds one `changes` row per entry of [fields] for row [rowId] of
   /// [table], stamped with [stamp] as its `created_*` and `updated_*`. Call

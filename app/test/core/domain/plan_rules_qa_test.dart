@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wildlife_plan_tracker/core/domain/activity.dart';
+import 'package:wildlife_plan_tracker/core/domain/plan_edit_rules.dart';
 import 'package:wildlife_plan_tracker/core/domain/plan_rules.dart';
 import 'package:wildlife_plan_tracker/core/domain/practice_unit.dart';
 
@@ -289,10 +290,12 @@ void main() {
 
   // S02-19 AC12 changes these: no activities, or an activity with no
   // practice, no longer stop a save (NFR-15). The year checks still do.
-  group('checkDraftComplete (used by S01-6 AC11)', () {
+  // S03-21: checkDraftComplete is gone; both plan writers call
+  // checkPlanYears.
+  group('checkPlanYears (used by S01-6 AC11)', () {
     test('QA S01-4: a one-year plan passes', () {
       expect(
-        () => checkDraftComplete(startYear: 2026, endYear: 2026),
+        () => checkPlanYears(startYear: 2026, endYear: 2026),
         returnsNormally,
       );
     });
@@ -301,15 +304,15 @@ void main() {
       Matcher fails(String name, Object? Function(PlanValidationException) f) =>
           throwsA(isA<PlanValidationException>().having(f, name, isTrue));
       expect(
-        () => checkDraftComplete(startYear: null, endYear: null),
+        () => checkPlanYears(startYear: null, endYear: null),
         fails('missingStartYear', (e) => e.missingStartYear),
       );
       expect(
-        () => checkDraftComplete(startYear: 2026, endYear: 2025),
+        () => checkPlanYears(startYear: 2026, endYear: 2025),
         fails('endYearBeforeStartYear', (e) => e.endYearBeforeStartYear),
       );
       try {
-        checkDraftComplete(startYear: null, endYear: 2025);
+        checkPlanYears(startYear: null, endYear: 2025);
         fail('expected a PlanValidationException');
       } on PlanValidationException catch (e) {
         expect(e.missingStartYear, isTrue);

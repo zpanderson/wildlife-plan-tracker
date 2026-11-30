@@ -39,8 +39,10 @@ final class ReminderFields {
   final int timeOfDay;
   final bool enabled;
 
-  /// Throws an [ArgumentError] unless these fields make a valid reminder.
-  void check() {
+  /// Throws an [ArgumentError] unless these fields make a valid reminder
+  /// (S02-5 AC9; NFR-15, D11). [ReminderRepository] calls it before it
+  /// writes.
+  void validate() {
     if ((practiceKey == null || practiceKey!.trim().isEmpty) &&
         (title == null || title!.trim().isEmpty)) {
       throw ArgumentError('A reminder needs a practice key or a title');
@@ -82,33 +84,22 @@ class ReminderRepository extends StampedRepository {
     super.db, {
     required super.clock,
     required super.currentUserId,
+    super.changeSink,
   });
 
   /// Stores a new reminder and returns it. Throws an [ArgumentError] for
   /// invalid [fields] before anything is written.
   Future<Reminder> add(ReminderFields fields) async {
-    fields.check();
+    fields.validate();
     final s = await stamp();
-    return db
-        .into(db.reminders)
-        .insertReturning(
-          RemindersCompanion.insert(
-            id: newId(),
-            createdAt: s.at,
-            createdBy: s.by,
-            updatedAt: s.at,
-            updatedBy: s.by,
-            propertyId: fields.propertyId,
-            ownerId: fields.ownerId ?? s.by,
-            practiceKey: Value(fields.practiceKey),
-            title: Value(fields.title),
-            ruleKind: fields.ruleKind,
-            weekdays: Value([...fields.weekdays]..sort()),
-            dayOfMonth: Value(fields.dayOfMonth),
-            timeOfDay: fields.timeOfDay,
-            enabled: Value(fields.enabled),
-          ),
-        );
+    return writer.insert(
+      db.reminders,
+      _values(
+        fields,
+        ownerId: fields.ownerId ?? s.by,
+      ).copyWith(propertyId: Value(fields.propertyId)),
+      s,
+    );
   }
 
   /// Replaces the fields of reminder [id] and returns it. Its property
@@ -117,7 +108,7 @@ class ReminderRepository extends StampedRepository {
   /// Throws an [ArgumentError] for invalid [fields] or another property, and
   /// a [StateError] when there is no such reminder; nothing is written then.
   Future<Reminder> update(String id, ReminderFields fields) async {
-    fields.check();
+    fields.validate();
     final s = await stamp();
     return db.transaction(() async {
       final row = await _live(id).getSingleOrNull();
@@ -129,40 +120,37 @@ class ReminderRepository extends StampedRepository {
           "is not the reminder's property",
         );
       }
-      final rows =
-          await (db.update(
-            db.reminders,
-          )..where((r) => r.id.equals(id))).writeReturning(
-            RemindersCompanion(
-              updatedAt: Value(s.at),
-              updatedBy: Value(s.by),
-              ownerId: Value(fields.ownerId ?? row.ownerId),
-              practiceKey: Value(fields.practiceKey),
-              title: Value(fields.title),
-              ruleKind: Value(fields.ruleKind),
-              weekdays: Value([...fields.weekdays]..sort()),
-              dayOfMonth: Value(fields.dayOfMonth),
-              timeOfDay: Value(fields.timeOfDay),
-              enabled: Value(fields.enabled),
-            ),
-          );
-      return rows.single;
+      final updated = await writer.update(
+        db.reminders,
+        id,
+        _values(fields, ownerId: fields.ownerId ?? row.ownerId),
+        s,
+      );
+      return updated!;
     });
   }
 
   /// Marks reminder [id] deleted. The row stays, for sync.
   Future<void> softDelete(String id) async {
     final s = await stamp();
-    await (db.update(
-      db.reminders,
-    )..where((r) => r.id.equals(id) & r.deletedAt.isNull())).write(
-      RemindersCompanion(
-        updatedAt: Value(s.at),
-        updatedBy: Value(s.by),
-        deletedAt: Value(s.at),
-      ),
-    );
+    await writer.softDelete(db.reminders, id, s);
   }
+
+  /// The columns [fields] sets, with the owner [ownerId]. Weekdays are
+  /// stored in order.
+  static RemindersCompanion _values(
+    ReminderFields fields, {
+    required String ownerId,
+  }) => RemindersCompanion(
+    ownerId: Value(ownerId),
+    practiceKey: Value(fields.practiceKey),
+    title: Value(fields.title),
+    ruleKind: Value(fields.ruleKind),
+    weekdays: Value([...fields.weekdays]..sort()),
+    dayOfMonth: Value(fields.dayOfMonth),
+    timeOfDay: Value(fields.timeOfDay),
+    enabled: Value(fields.enabled),
+  );
 
   SimpleSelectStatement<$RemindersTable, Reminder> _live(String id) =>
       db.select(db.reminders)

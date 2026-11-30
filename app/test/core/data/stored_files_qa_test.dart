@@ -462,9 +462,17 @@ void main() {
         'lib/core/data/repositories/document_repository.dart': [
           RegExp(r'^required String localPath,$'),
           RegExp(r'^localPath: localPath,$'),
+          // S03-21 writes through RowWriter with a companion (added at the
+          // merge of S03-21 and S03-23); still a write.
+          RegExp(r'^localPath: Value\(localPath\),$'),
         ],
         'lib/core/data/plan_import_service.dart': [
           RegExp(r'^localPath: copy\.key\.relativePath,$'),
+        ],
+        // S03-21's table registry names every column (added at the merge of
+        // S03-21 and S03-23). Naming the column isn't a read.
+        'lib/core/data/write/table_registry.dart': [
+          RegExp(r"^'local_path': ColumnRole\.derived,$"),
         ],
       };
       final offenders = <String>[];

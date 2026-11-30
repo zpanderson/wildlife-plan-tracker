@@ -9,6 +9,7 @@ class CompletionRepository extends StampedRepository {
     super.db, {
     required super.clock,
     required super.currentUserId,
+    super.changeSink,
   });
 
   Expression<bool> _matches(
@@ -37,35 +38,29 @@ class CompletionRepository extends StampedRepository {
                 ..limit(1))
               .getSingleOrNull();
       if (existing != null) return existing;
-      return db
-          .into(db.practiceCompletions)
-          .insertReturning(
-            PracticeCompletionsCompanion.insert(
-              id: newId(),
-              createdAt: s.at,
-              createdBy: s.by,
-              updatedAt: s.at,
-              updatedBy: s.by,
-              propertyId: propertyId,
-              practiceKey: practiceKey,
-              year: year,
-            ),
-          );
+      return writer.insert(
+        db.practiceCompletions,
+        PracticeCompletionsCompanion(
+          propertyId: Value(propertyId),
+          practiceKey: Value(practiceKey),
+          year: Value(year),
+        ),
+        s,
+      );
     });
   }
 
   /// Removes the practice's done mark for [year] (soft delete).
   Future<void> undoDone(String propertyId, String practiceKey, int year) async {
     final s = await stamp();
-    await (db.update(
-      db.practiceCompletions,
-    )..where((c) => _matches(c, propertyId, practiceKey, year))).write(
-      PracticeCompletionsCompanion(
-        updatedAt: Value(s.at),
-        updatedBy: Value(s.by),
-        deletedAt: Value(s.at),
-      ),
-    );
+    await db.transaction(() async {
+      final marks = await (db.select(
+        db.practiceCompletions,
+      )..where((c) => _matches(c, propertyId, practiceKey, year))).get();
+      for (final mark in marks) {
+        await writer.softDelete(db.practiceCompletions, mark.id, s);
+      }
+    });
   }
 
   /// The property's active done marks for [year].

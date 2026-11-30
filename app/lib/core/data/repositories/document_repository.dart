@@ -11,6 +11,7 @@ class DocumentRepository extends StampedRepository {
     super.db, {
     required super.clock,
     required super.currentUserId,
+    super.changeSink,
   });
 
   /// Stores a document row and returns it. Pass [id] when the file is copied
@@ -25,23 +26,19 @@ class DocumentRepository extends StampedRepository {
     int? sizeBytes,
   }) async {
     final s = await stamp();
-    return db
-        .into(db.documents)
-        .insertReturning(
-          DocumentsCompanion.insert(
-            id: id ?? newId(),
-            createdAt: s.at,
-            createdBy: s.by,
-            updatedAt: s.at,
-            updatedBy: s.by,
-            propertyId: propertyId,
-            kind: kind,
-            fileName: fileName,
-            localPath: localPath,
-            mimeType: Value(mimeType),
-            sizeBytes: Value(sizeBytes),
-          ),
-        );
+    return writer.insert(
+      db.documents,
+      DocumentsCompanion(
+        id: id == null ? const Value.absent() : Value(id),
+        propertyId: Value(propertyId),
+        kind: Value(kind),
+        fileName: Value(fileName),
+        localPath: Value(localPath),
+        mimeType: Value(mimeType),
+        sizeBytes: Value(sizeBytes),
+      ),
+      s,
+    );
   }
 
   SimpleSelectStatement<$DocumentsTable, Document> _byId(String id) =>
@@ -72,14 +69,6 @@ class DocumentRepository extends StampedRepository {
   /// Marks the document [id] deleted. The row stays, for sync.
   Future<void> softDelete(String id) async {
     final s = await stamp();
-    await (db.update(
-      db.documents,
-    )..where((d) => d.id.equals(id) & d.deletedAt.isNull())).write(
-      DocumentsCompanion(
-        updatedAt: Value(s.at),
-        updatedBy: Value(s.by),
-        deletedAt: Value(s.at),
-      ),
-    );
+    await writer.softDelete(db.documents, id, s);
   }
 }

@@ -108,12 +108,15 @@ void main() {
       () async {
         final property = await data.property();
         await data.entries.add(
+          // S03-21 AC4: dated before the clock's today (2026-03-14), and
+          // unplanned work says what was done.
           EntryFields(
             propertyId: property.id,
             activity: Activity.supplementalWater,
-            startDate: DateTime.utc(2026, 5, 1),
+            startDate: DateTime.utc(2026, 3, 1),
             amount: 300,
             unit: PracticeUnit.gallons,
+            description: 'Filled the trough',
           ),
         );
         final row = await data.db
@@ -127,12 +130,16 @@ void main() {
     test(
       'S01-6 AC7: a 2026-12-31 start date reads back as that UTC date',
       () async {
+        // S03-21 AC4: the clock is after the entry's date, and unplanned
+        // work says what was done.
+        data.stamps.now = DateTime.utc(2027, 1, 15, 12);
         final property = await data.property();
         final saved = await data.entries.add(
           EntryFields(
             propertyId: property.id,
             activity: Activity.census,
             startDate: DateTime.utc(2026, 12, 31),
+            description: 'Spotlight count',
           ),
         );
         final read = (await data.entries.getForYear(property.id, 2026)).single;
@@ -333,14 +340,21 @@ void main() {
     test(
       'an entry range must end on or after its start, in one year',
       () async {
-        Future<void> add(DateTime start, DateTime end) => data.entries.add(
-          EntryFields(
-            propertyId: propertyId,
-            activity: Activity.habitatControl,
-            startDate: start,
-            endDate: end,
-          ),
-        );
+        // S03-21 AC4: LogEntryRepository refuses these ranges before the
+        // database; the write path below it still meets the CHECKs.
+        Future<void> add(DateTime start, DateTime end) async {
+          await data.writer.insert(
+            data.db.logEntries,
+            LogEntriesCompanion(
+              propertyId: Value(propertyId),
+              activity: const Value(Activity.habitatControl),
+              startDate: Value(start),
+              endDate: Value(end),
+            ),
+            data.stamps.stamp,
+          );
+        }
+
         await expectLater(
           add(DateTime.utc(2026, 3, 2), DateTime.utc(2026, 3, 1)),
           throwsCheckFailure(),

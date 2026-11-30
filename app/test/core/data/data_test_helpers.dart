@@ -2,12 +2,15 @@ import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wildlife_plan_tracker/core/data/database.dart';
+import 'package:wildlife_plan_tracker/core/data/repositories/change_recorder.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/completion_repository.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/document_repository.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/log_entry_repository.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/plan_document_repository.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/plan_repository.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/property_repository.dart';
+import 'package:wildlife_plan_tracker/core/data/write/row_writer.dart';
+import 'package:wildlife_plan_tracker/core/data/write/stamp.dart';
 import 'package:wildlife_plan_tracker/core/domain/activity.dart';
 import 'package:wildlife_plan_tracker/core/domain/practice_unit.dart';
 
@@ -40,6 +43,9 @@ class TestStamps {
   Future<String> currentUserId() async => user;
 
   void advance(Duration duration) => now = now.add(duration);
+
+  /// The stamp a repository would write with now.
+  Stamp get stamp => (at: stampTime(now), by: user);
 }
 
 /// An in-memory database and its repositories, sharing one [TestStamps].
@@ -123,6 +129,12 @@ class TestData {
         .getSingle();
     return row.read<int>('n');
   }
+
+  /// The write path below the repositories, with the default change sink
+  /// (S03-21). Tests use it to store rows the repositories now refuse
+  /// (S03-21 AC4), such as data saved before a rule existed, or to reach a
+  /// CHECK constraint, the database's backstop.
+  late final writer = RowWriter(db, sink: ChangeRecorder(db));
 
   Future<void> close() => db.close();
 }

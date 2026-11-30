@@ -287,7 +287,9 @@ void main() {
         final description = 'Spotlight counts along the ${'creek road ' * 17}'
             .substring(0, 200);
         final location = 'From the north gate ${'past the windmill ' * 12}';
-        await app.plans.addPractice(
+        // S03-21 AC4: a location over 200 characters is refused by the
+        // repository, so it is stored below its checks, as older data may be.
+        await app.seedPractice(
           draft.id,
           practice(
             Activity.census,

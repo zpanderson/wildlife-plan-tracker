@@ -257,10 +257,13 @@ void main() {
       );
       await expectLater(
         data.entries.add(
+          // S03-21 AC4: valid fields (dated before the clock's today, and
+          // saying what was done), so only the missing property fails.
           EntryFields(
             propertyId: 'missing',
             activity: Activity.census,
-            startDate: DateTime.utc(2026, 5, 1),
+            startDate: DateTime.utc(2026, 3, 1),
+            description: 'Spotlight count',
           ),
         ),
         throwsForeignKeyFailure,
@@ -417,12 +420,16 @@ void main() {
     test(
       'QA S01-6 AC7: a local midnight date keeps its calendar date',
       () async {
+        // S03-21 AC4: the clock is after the entry's date, and unplanned
+        // work says what was done.
+        data.stamps.now = DateTime.utc(2027, 1, 15, 12);
         final property = await data.property();
         final saved = await data.entries.add(
           EntryFields(
             propertyId: property.id,
             activity: Activity.census,
             startDate: DateTime(2026, 12, 31),
+            description: 'Spotlight count',
           ),
         );
         expect(saved.startDate, DateTime.utc(2026, 12, 31));
@@ -436,6 +443,9 @@ void main() {
 
     test('QA S01-6 AC7: entries on Jan 1 and Dec 31 belong to their own year '
         'in getForYear', () async {
+      // S03-21 AC4: the clock is after the entries' dates, and unplanned
+      // work says what was done.
+      data.stamps.now = DateTime.utc(2027, 1, 15, 12);
       final property = await data.property();
       Future<LogEntry> add(DateTime day) {
         data.stamps.advance(const Duration(seconds: 1));
@@ -444,6 +454,7 @@ void main() {
             propertyId: property.id,
             activity: Activity.census,
             startDate: day,
+            description: 'Spotlight count',
           ),
         );
       }
@@ -541,13 +552,17 @@ void main() {
           final p = await data.properties.create(
             const PropertyFields(name: 'Tx Ranch'),
           );
-          await data.entries.add(
-            EntryFields(
-              propertyId: p.id,
-              activity: Activity.habitatControl,
-              startDate: DateTime.utc(2026, 12, 30),
-              endDate: DateTime.utc(2027, 1, 2),
+          // S03-21 AC4: LogEntryRepository refuses this range before the
+          // database; the write path below it still meets the CHECK.
+          await data.writer.insert(
+            data.db.logEntries,
+            LogEntriesCompanion(
+              propertyId: Value(p.id),
+              activity: const Value(Activity.habitatControl),
+              startDate: Value(DateTime.utc(2026, 12, 30)),
+              endDate: Value(DateTime.utc(2027, 1, 2)),
             ),
+            data.stamps.stamp,
           );
         }),
         throwsCheckFailure,

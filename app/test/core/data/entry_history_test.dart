@@ -17,6 +17,9 @@ void main() {
 
   setUp(() async {
     data = TestData();
+    // S03-21 AC4: an entry can't be dated after the clock's today, so the
+    // clock starts after this file's dates (2026-06-15 to 2026-07-15).
+    data.stamps.now = DateTime.utc(2026, 8, 1, 10, 30, 15, 123);
     property = await data.property();
   });
   tearDown(() => data.close());
@@ -224,7 +227,12 @@ void main() {
   );
 
   test('S02-5 AC8: softDelete sets deletedAt and records it once; a deleted entry reads as null', () async {
-    final added = await data.entries.add(entry());
+    // S03-21 AC4: this test's timestamps are on 2026-03-14, so its entry is
+    // dated before then.
+    data.stamps.now = DateTime.utc(2026, 3, 14, 10, 30, 15, 123);
+    final added = await data.entries.add(
+      entry(start: DateTime.utc(2026, 3, 1)),
+    );
     final watched = <LogEntry?>[];
     final subscription = data.entries.watchEntry(added.id).listen(watched.add);
     addTearDown(subscription.cancel);

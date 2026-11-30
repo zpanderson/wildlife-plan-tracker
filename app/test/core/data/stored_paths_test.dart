@@ -154,6 +154,12 @@ void main() {
         final lines = file.readAsLinesSync();
         for (final (i, line) in lines.indexed) {
           final code = line.split('//').first;
+          // S03-21's table registry names every column, this one included
+          // (added at the merge of S03-21 and S03-23). Naming it isn't a read.
+          if (file.path.endsWith('table_registry.dart') &&
+              code.trim() == "'local_path': ColumnRole.derived,") {
+            continue;
+          }
           // A read is `.localPath` on a row, or the column in raw SQL.
           if (RegExp(r'\.localPath\b').hasMatch(code) ||
               code.contains('local_path')) {

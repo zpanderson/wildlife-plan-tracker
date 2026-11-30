@@ -4,6 +4,7 @@
 // network check and URL launcher.
 import 'dart:async';
 import 'dart:io';
+import 'dart:math' show max;
 
 import 'package:drift/drift.dart' show DatabaseConnection, Value;
 import 'package:drift/native.dart';
@@ -30,6 +31,7 @@ import 'package:wildlife_plan_tracker/core/data/network_check.dart';
 import 'package:wildlife_plan_tracker/core/data/plan_file_picker.dart';
 import 'package:wildlife_plan_tracker/core/data/plan_import_service.dart';
 import 'package:wildlife_plan_tracker/core/data/providers.dart';
+import 'package:wildlife_plan_tracker/core/data/repositories/change_recorder.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/completion_repository.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/document_repository.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/local_settings_repository.dart';
@@ -37,6 +39,8 @@ import 'package:wildlife_plan_tracker/core/data/repositories/log_entry_repositor
 import 'package:wildlife_plan_tracker/core/data/repositories/plan_document_repository.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/plan_repository.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/property_repository.dart';
+import 'package:wildlife_plan_tracker/core/data/write/row_writer.dart';
+import 'package:wildlife_plan_tracker/core/data/write/stamp.dart';
 import 'package:wildlife_plan_tracker/core/domain/activity.dart';
 import 'package:wildlife_plan_tracker/core/domain/practice_unit.dart';
 
@@ -356,7 +360,7 @@ class TestApp {
     double? totalAcres,
     double? wildlifeAcres,
     String? ecoregion,
-  }) => properties.create(
+  }) => seedProperty(
     PropertyFields(
       name: name,
       county: county,
@@ -365,6 +369,69 @@ class TestApp {
       ecoregion: ecoregion,
     ),
   );
+
+  /// The write path below the repositories (S03-21).
+  late final writer = RowWriter(db, sink: ChangeRecorder(db));
+
+  Future<Stamp> _stamp() async => (at: stampTime(now), by: await _user());
+
+  /// A property with [fields] as stored data, written below the
+  /// repository's checks (S03-21 AC4), e.g. a Sprint 1 property that breaks
+  /// a later rule, or a name longer than the form allows.
+  Future<Property> seedProperty(PropertyFields fields) async => writer.insert(
+    db.properties,
+    PropertiesCompanion(
+      name: Value(fields.name),
+      county: Value(fields.county),
+      countyFips: Value(fields.countyFips),
+      appraisalDistrict: Value(fields.appraisalDistrict),
+      appraisalDistrictWebsite: Value(fields.appraisalDistrictWebsite),
+      appraisalDistrictPhone: Value(fields.appraisalDistrictPhone),
+      appraisalDistrictAddress: Value(fields.appraisalDistrictAddress),
+      totalAcres: Value(fields.totalAcres),
+      wildlifeAcres: Value(fields.wildlifeAcres),
+      ecoregion: Value(fields.ecoregion),
+      ecoregionKey: Value(fields.ecoregionKey),
+      accountNumbers: Value(fields.accountNumbers),
+      owners: Value(fields.owners),
+      reportRequired: Value(fields.reportRequired),
+      reportDueMonth: Value(fields.reportDue?.month),
+      reportDueDay: Value(fields.reportDue?.day),
+    ),
+    await _stamp(),
+  );
+
+  /// A practice with [fields] at the end of draft [versionId], written below
+  /// the repository's checks (S03-21 AC4), e.g. a location longer than the
+  /// editor allows.
+  Future<PlannedPractice> seedPractice(
+    String versionId,
+    PracticeFields fields,
+  ) async {
+    final orders = [
+      for (final p in await plans.getPractices(versionId)) p.sortOrder,
+    ];
+    return writer.insert(
+      db.plannedPractices,
+      PlannedPracticesCompanion(
+        planVersionId: Value(versionId),
+        practiceKey: Value(newId()),
+        activity: Value(fields.activity),
+        catalogKey: Value(fields.catalogKey),
+        description: Value(fields.description),
+        targetAmount: Value(fields.targetAmount),
+        unit: Value(fields.unit),
+        location: Value(fields.location),
+        years: Value(fields.years),
+        windowStartMonth: Value(fields.window.startMonth),
+        windowEndMonth: Value(fields.window.endMonth),
+        frequencyKind: Value(fields.frequency.kind),
+        frequencyCount: Value(fields.frequency.count),
+        sortOrder: Value(orders.isEmpty ? 0 : orders.reduce(max) + 1),
+      ),
+      await _stamp(),
+    );
+  }
 
   /// The property's import draft as stored, or null.
   ///

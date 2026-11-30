@@ -1,12 +1,13 @@
 import 'package:drift/drift.dart';
 
 import '../../domain/activity.dart';
+import '../../domain/entry_validation.dart';
+import '../../domain/number_input.dart';
 import '../../domain/plan_rules.dart';
 import '../../domain/practice_unit.dart';
 import '../converters.dart';
 import '../database.dart';
 import '../mappers.dart';
-import 'change_recorder.dart';
 import 'stamped_repository.dart';
 
 /// The fields of a log entry (LOG-2 subset), for adding or updating one.
@@ -44,6 +45,51 @@ final class EntryFields {
   final int? costCents;
   final String? performedBy;
   final String? notes;
+
+  /// Runs the blocking rules of S02-7's table for an entry (NFR-15, D11):
+  /// the dates (not after [today], a local calendar date; an end not before
+  /// the start and in the same year), the amount, hours and cost, the text
+  /// lengths, and for unplanned work "What was done" and a unit with an
+  /// amount. Advice, such as a practice outside the plan's years, is never
+  /// checked here.
+  ///
+  /// Throws an [ArgumentError] naming the first failure, with the form's
+  /// message.
+  void validate({required DateTime today}) {
+    final result = validateEntry(
+      EntryInput(
+        startDate: startDate,
+        endDate: endDate,
+        isUnplanned: practiceKey == null,
+        unit: unit,
+        amount: numberText(amount),
+        hours: numberText(hours),
+        cost: costText(costCents),
+        performedBy: performedBy ?? '',
+        notes: notes ?? '',
+        whatWasDone: description ?? '',
+      ),
+      today: today,
+    );
+    if (result.errors.entries.firstOrNull case MapEntry(
+      key: final field,
+      value: final message,
+    )) {
+      throw ArgumentError.value(_valueOf(field), field.name, message);
+    }
+  }
+
+  Object? _valueOf(EntryField field) => switch (field) {
+    EntryField.startDate => startDate,
+    EntryField.endDate => endDate,
+    EntryField.amount => amount,
+    EntryField.unit => unit,
+    EntryField.hours => hours,
+    EntryField.cost => costCents,
+    EntryField.performedBy => performedBy,
+    EntryField.whatWasDone => description,
+    EntryField.notes => notes,
+  };
 }
 
 /// Which delete [LogEntryRepository.softDelete] made, for undoing it with
@@ -67,6 +113,7 @@ class LogEntryRepository extends StampedRepository {
     super.db, {
     required super.clock,
     required super.currentUserId,
+    super.changeSink,
   });
 
   /// The id of the property's saved version in effect on [date], or null
@@ -86,34 +133,23 @@ class LogEntryRepository extends StampedRepository {
   /// Stores a new entry and returns it. Its `plan_version_id` is the
   /// property's version in effect on the start date, or null (PLN-9).
   /// Creating writes no `changes` rows: `created_*` records it.
+  ///
+  /// Throws an [ArgumentError] when [fields] breaks a blocking rule
+  /// ([EntryFields.validate], today being the clock's local date); nothing
+  /// is written then.
   Future<LogEntry> add(EntryFields fields) async {
+    fields.validate(today: today());
     final s = await stamp();
     return db.transaction(() async {
       final versionId = await _versionIdOn(fields.propertyId, fields.startDate);
-      return db
-          .into(db.logEntries)
-          .insertReturning(
-            LogEntriesCompanion.insert(
-              id: newId(),
-              createdAt: s.at,
-              createdBy: s.by,
-              updatedAt: s.at,
-              updatedBy: s.by,
-              propertyId: fields.propertyId,
-              practiceKey: Value(fields.practiceKey),
-              activity: fields.activity,
-              planVersionId: Value(versionId),
-              startDate: fields.startDate,
-              endDate: fields.endDate,
-              amount: Value(fields.amount),
-              unit: Value(fields.unit),
-              description: Value(fields.description),
-              hours: Value(fields.hours),
-              costCents: Value(fields.costCents),
-              performedBy: Value(fields.performedBy),
-              notes: Value(fields.notes),
-            ),
-          );
+      return writer.insert(
+        db.logEntries,
+        _fieldValues(fields).copyWith(
+          propertyId: Value(fields.propertyId),
+          planVersionId: Value(versionId),
+        ),
+        s,
+      );
     });
   }
 
@@ -184,35 +220,22 @@ class LogEntryRepository extends StampedRepository {
   /// The entry [id], emitted again whenever it changes; null once deleted.
   Stream<LogEntry?> watchEntry(String id) => _live(id).watchSingleOrNull();
 
-  /// The values of [entry]'s editable columns, by column name, as the
-  /// `changes` table compares and stores them.
-  static Map<String, Object?> _values({
-    required String? practiceKey,
-    required Activity activity,
-    required String? planVersionId,
-    required DateTime startDate,
-    required DateTime endDate,
-    required double? amount,
-    required PracticeUnit? unit,
-    required String? description,
-    required double? hours,
-    required int? costCents,
-    required String? performedBy,
-    required String? notes,
-  }) => {
-    'practice_key': practiceKey,
-    'activity': activity,
-    'plan_version_id': planVersionId,
-    'start_date': DateOnlyConverter.format(startDate),
-    'end_date': DateOnlyConverter.format(endDate),
-    'amount': amount,
-    'unit': unit,
-    'description': description,
-    'hours': hours,
-    'cost_cents': costCents,
-    'performed_by': performedBy,
-    'notes': notes,
-  };
+  /// The editable columns of [fields], for an insert or an update. The
+  /// property and the plan version are set by the caller.
+  static LogEntriesCompanion _fieldValues(EntryFields fields) =>
+      LogEntriesCompanion(
+        practiceKey: Value(fields.practiceKey),
+        activity: Value(fields.activity),
+        startDate: Value(fields.startDate),
+        endDate: Value(fields.endDate),
+        amount: Value(fields.amount),
+        unit: Value(fields.unit),
+        description: Value(fields.description),
+        hours: Value(fields.hours),
+        costCents: Value(fields.costCents),
+        performedBy: Value(fields.performedBy),
+        notes: Value(fields.notes),
+      );
 
   /// Replaces the fields of entry [id] and returns it (LOG-9). Each field
   /// the user changed gets a `changes` row, written in the same
@@ -224,9 +247,12 @@ class LogEntryRepository extends StampedRepository {
   /// doesn't count as a change: when only it differs, it is corrected
   /// without stamping the row.
   ///
-  /// Throws an [ArgumentError] when [fields] names another property, and a
-  /// [StateError] when there is no such entry or it is deleted.
+  /// Throws an [ArgumentError] when [fields] breaks a blocking rule
+  /// ([EntryFields.validate]) or names another property, and a
+  /// [StateError] when there is no such entry or it is deleted. Nothing is
+  /// written then.
   Future<LogEntry> update(String id, EntryFields fields) async {
+    fields.validate(today: today());
     final s = await stamp();
     return db.transaction(() async {
       final row = await getEntry(id);
@@ -239,72 +265,13 @@ class LogEntryRepository extends StampedRepository {
         );
       }
       final versionId = await _versionIdOn(fields.propertyId, fields.startDate);
-      final changed = changedFields(
-        _values(
-          practiceKey: row.practiceKey,
-          activity: row.activity,
-          planVersionId: row.planVersionId,
-          startDate: row.startDate,
-          endDate: row.endDate,
-          amount: row.amount,
-          unit: row.unit,
-          description: row.description,
-          hours: row.hours,
-          costCents: row.costCents,
-          performedBy: row.performedBy,
-          notes: row.notes,
-        ),
-        _values(
-          practiceKey: fields.practiceKey,
-          activity: fields.activity,
-          planVersionId: versionId,
-          startDate: fields.startDate,
-          endDate: fields.endDate,
-          amount: fields.amount,
-          unit: fields.unit,
-          description: fields.description,
-          hours: fields.hours,
-          costCents: fields.costCents,
-          performedBy: fields.performedBy,
-          notes: fields.notes,
-        ),
+      final updated = await writer.update(
+        db.logEntries,
+        id,
+        _fieldValues(fields).copyWith(planVersionId: Value(versionId)),
+        s,
       );
-      // Derived (D7): written, but never recorded or stamped on its own.
-      changed.remove('plan_version_id');
-      if (changed.isEmpty) {
-        if (versionId == row.planVersionId) return row;
-        final corrected =
-            await (db.update(
-              db.logEntries,
-            )..where((e) => e.id.equals(id))).writeReturning(
-              LogEntriesCompanion(planVersionId: Value(versionId)),
-            );
-        return corrected.single;
-      }
-      final rows =
-          await (db.update(
-            db.logEntries,
-          )..where((e) => e.id.equals(id))).writeReturning(
-            LogEntriesCompanion(
-              updatedAt: Value(s.at),
-              updatedBy: Value(s.by),
-              practiceKey: Value(fields.practiceKey),
-              activity: Value(fields.activity),
-              planVersionId: Value(versionId),
-              startDate: Value(fields.startDate),
-              endDate: Value(fields.endDate),
-              amount: Value(fields.amount),
-              unit: Value(fields.unit),
-              description: Value(fields.description),
-              hours: Value(fields.hours),
-              costCents: Value(fields.costCents),
-              performedBy: Value(fields.performedBy),
-              notes: Value(fields.notes),
-            ),
-          );
-      await ChangeRecorder(db)
-          .record(table: logEntriesTable, rowId: id, fields: changed, stamp: s);
-      return rows.single;
+      return updated!;
     });
   }
 
@@ -318,20 +285,10 @@ class LogEntryRepository extends StampedRepository {
     return db.transaction(() async {
       final row = await getEntry(id);
       if (row == null) return null;
-      await (db.update(db.logEntries)..where((e) => e.id.equals(id))).write(
-        LogEntriesCompanion(
-          updatedAt: Value(s.at),
-          updatedBy: Value(s.by),
-          deletedAt: Value(s.at),
-        ),
-      );
-      await ChangeRecorder(db).record(
-        table: logEntriesTable,
-        rowId: id,
-        fields: {'deleted_at': (before: null, after: s.at)},
-        stamp: s,
-      );
-      return EntryDeletion(entryId: id, deletedAt: s.at);
+      final deleted = await writer.softDelete(db.logEntries, id, s);
+      return deleted == null
+          ? null
+          : EntryDeletion(entryId: id, deletedAt: s.at);
     });
   }
 
@@ -361,21 +318,14 @@ class LogEntryRepository extends StampedRepository {
       // another version (PLN-9): worked out again in the same update.
       // Derived (D7), so it is neither recorded nor stamped on its own.
       final versionId = await _versionIdOn(row.propertyId, row.startDate);
-      await (db.update(
+      await writer.update(
         db.logEntries,
-      )..where((e) => e.id.equals(deletion.entryId))).write(
+        deletion.entryId,
         LogEntriesCompanion(
-          updatedAt: Value(s.at),
-          updatedBy: Value(s.by),
           deletedAt: const Value(null),
           planVersionId: Value(versionId),
         ),
-      );
-      await ChangeRecorder(db).record(
-        table: logEntriesTable,
-        rowId: deletion.entryId,
-        fields: {'deleted_at': (before: deletion.deletedAt, after: null)},
-        stamp: s,
+        s,
       );
       return true;
     });
@@ -408,8 +358,11 @@ class LogEntryRepository extends StampedRepository {
         for (final entry in entries) {
           final versionId = versionInEffectOn(infos, entry.startDate)?.id;
           if (versionId == entry.planVersionId) continue;
-          await (db.update(db.logEntries)..where((e) => e.id.equals(entry.id)))
-              .write(LogEntriesCompanion(planVersionId: Value(versionId)));
+          await writer.setDerived(
+            db.logEntries,
+            entry.id,
+            LogEntriesCompanion(planVersionId: Value(versionId)),
+          );
           moved++;
         }
         return moved;
