@@ -5088,7 +5088,10 @@ when the plan changes.
     3's `todayProvider` (S03-24) replaces it later; nothing to do here.
   The review also says a property should tolerate finding two edit drafts
   once phones sync. Nothing to build now: `watchEditDraft` returns the newest
-  if there are ever two.
+  if there are ever two. **Corrected in the triage of 2026-11-30 (observation
+  83):** it returns the oldest, by `created_at` then id, which picks the same
+  draft on every phone. Keep that. What happens to the other draft is for the
+  sync design pass.
 
 **Handoff (developer, 2026-11-30)**
 
@@ -6280,6 +6283,187 @@ Home
 
 ---
 
+### S02-23 Fixes before v0.2.0
+
+Status: Todo
+Traces: D02-50 (S02-13 AC7, AC9; as D01-5), D02-60 (S02-14; PLN-9, D7),
+observation 87 (S02-13 AC8), observation 85 (PLN-12, S02-19 AC11),
+observations 6a-6 and 90 and S02-16's open point (S02-14 AC7, S02-19 AC17,
+S02-16 AC8; "Mid-year changes", PLN-11, NFR-15), observations 6a-5 and 91 and
+S02-18's open point (S02-17 AC6, S02-18 AC4 and AC9; SCH-3), observation 95
+(S02-20 AC5)
+
+Added by the analyst's triage of 2026-11-30 (see "Triage before v0.2.0" after
+section 3). It gathers the small fixes that ship in v0.2.0. Each criterion
+names the defect or observation it closes.
+
+This changes, for the cases named: S02-13 AC1 (the Plan screen also shows the
+missing-practices advice), S02-13 AC8 (the dialog doesn't close on a tap
+outside it), S02-14 AC7 and S02-19 AC17 (the advice for a retired practice's
+entry), and S02-18 AC4 and AC9 (the overdue row's text for a practice added
+after its window). Update the affected tests in this story.
+
+**Build order.** Two batches, one commit each:
+
+- Batch 1, AC1 to AC6 and AC11, can start now. It doesn't touch S02-15's or
+  S02-16's code.
+- Batch 2, AC7 to AC10, starts once QA round 9 (S02-15, S02-16) is merged,
+  because AC7 and AC8 use S02-16's `retiredIn`.
+
+Sizes: AC1–AC2 S (about 1 hour), AC3–AC4 XS (30 minutes), AC5 XS (15
+minutes), AC6 S (1 hour), AC7–AC8 S (1 to 1.5 hours), AC9–AC10 S (1 to 1.5
+hours), AC11 XS (10 minutes).
+
+**Acceptance criteria**
+
+"Plan updated" and "Plan saved as version 2" (D02-50)
+
+1. Given a plan with no work logged, when "Edit plan", a change and "Save
+   changes" show "Plan updated" on the Plan screen, and "Edit plan" is tapped
+   again within 4 seconds, then the wizard's "Next" can be tapped at once at
+   360 x 640 dp and at 320 x 568 dp: the snackbar isn't over the wizard's
+   bottom bar. QA's skipped `QA S02-13 D02-50: …` test in
+   `app/test/features/plan/plan_edit_qa_test.dart` is un-skipped and passes.
+   [widget]
+2. Given a plan with work logged, when "Save version" shows "Plan saved as
+   version 2", then AC1 holds for it too. Given the edit wizard opened on its
+   own at `/properties/<id>/plan/edit`, when "Save changes" is tapped, then
+   the Plan screen it lands on shows "Plan updated". S02-13 AC7's and AC9's
+   tests pass with their assertions unchanged. [widget]
+
+Undo after a new plan version (D02-60)
+
+3. Given a 2026 plan (v1) with Brush management entries dated Mar 1 and Aug
+   15, when the Aug 15 entry is deleted, the plan is saved as version 2 from
+   Jul 1, and the delete is undone (`LogEntryRepository.restore`), then the
+   restored entry's `plan_version_id` is v2, the version in effect on its
+   date (PLN-9, D7). Its `updatedAt` and `updatedBy` are the Undo's stamp, as
+   before, and `changes` gains only the `deleted_at` row, with no row for
+   `plan_version_id` (S02-12 AC17). The Entry screen shows "Version 2". QA's
+   skipped `QA S02-14 D02-60 Undo (D7): …` test in
+   `app/test/features/log/entry_screen_qa_test.dart` is un-skipped and
+   passes. [unit, widget]
+4. Given a restore where the version in effect on the entry's date is the one
+   it already has, or where no version is in effect (a date before any plan),
+   then the row is written exactly as before this story: the same version, or
+   null. S02-14's and QA's Undo tests pass unchanged. [unit]
+
+The new-version dialog (observation 87)
+
+5. Given the "Save as version 2" dialog with a date picked and a note typed,
+   when the area outside the dialog is tapped, then the dialog stays open with
+   the date and note as they were. "Cancel" still closes it and saves nothing.
+   Given work logged, when "Save changes" is tapped twice quickly, then one
+   dialog opens and stays open. [widget]
+
+The Plan screen's coverage (observation 85)
+
+6. Given a saved plan with 4 ticked activities, where Supplemental water has
+   no practice, then the Plan screen shows no coverage banner (it counts the
+   ticked activities, as Review does, S01-9 AC14) and, above the activity
+   cards, a caution Recommendation: "Supplemental water has no practice yet,
+   so it can't count toward 3-of-7. Edit the plan to add one, or untick it."
+   with "Based on: <title of three_of_seven_rule>". With two or more:
+   "Supplemental water and Census counts have no practices yet, so they can't
+   count toward 3-of-7. Edit the plan to add practices, or untick them."
+   (activities joined as in S02-19 AC11). With every ticked activity having a
+   practice, it is absent. The screen with the advice passes
+   `androidTapTargetGuideline` and `textContrastGuideline` in both themes.
+   [unit for the texts, widget for the screen]
+
+A retired practice's entry moved within its year (observations 6a-6 and 90, S02-16's open point)
+
+7. Given v1 (2026-01-01 to 2026-06-30) with Brush management, v2 from
+   2026-07-01 without it, today 2026-11-30, and a Brush management entry dated
+   2026-03-01 (shown "Retired", S02-16 AC8), when "Edit entry" moves its date
+   to 2026-08-01, then the advice under the date is a caution Recommendation:
+   "Brush management was dropped from your plan on Jul 1, 2026, so this entry
+   won't count toward 2026's targets or 3-of-7. It's kept with the practice
+   and marked "Retired". If the work is part of your plan, update the plan."
+   with "Based on: <title of comptroller_96_354>", in place of S02-19 AC17's
+   text. Save works, and the Entry screen shows "Retired" and "Version 2".
+   Moving the entry to 2026-04-01 instead shows no advice, since v1 has the
+   practice (S02-14 AC7). [widget]
+8. Given `editedEntryPlanYearAdvice` with a changed start date whose version in
+   effect doesn't have the practice for that year (S02-14 AC7), then:
+   - when the practice is retired in the new date's year
+     (`retiredIn(year, today)`, S02-16), it returns AC7's text, with the
+     retired practice's `droppedOn` in the shared date format;
+   - otherwise it returns S02-19 AC17's text, as before. Example: v2 from
+     2027-01-01 drops Brush management, which retires nothing (S02-16 AC2),
+     and an entry moved from 2026-12-15 to 2027-01-15 gets "Brush management
+     isn't in your plan for 2027, …";
+   - with the start date unchanged it returns null, as before.
+   Each result never blocks Save. [unit]
+
+A practice added after its window ended (observations 6a-5 and 91, S02-18's open point)
+
+9. Given v1 from 2026-01-01 without Warm-season food plots, and v2 from
+   2026-07-01 that adds it with an Apr–May window, Not started, then on
+   2026-07-02 Home's "Overdue practices" and the Agenda's "Overdue" both list
+   it with "Window ended May 31, before it was added to your plan" and the
+   chip "Overdue". Tapping it still opens the log form with today's date. A
+   practice that v1 already had with an Apr–May window, Not started, reads
+   "Window ended May 31", as before. [widget]
+10. Given an overdue practice (S02-17 AC6), then it is "added after its
+    window" when no saved version in effect on its `windowEndedOn` has a
+    practice with its key that applies in that year. Only the label changes:
+    it is still overdue, keeps its place in the order (S02-17 AC8), and S03-3's
+    "Overdue:" line, which lists names only, is unchanged. With v2 from
+    2026-07-01, the cases are:
+    - a practice carried over from v1 with a Mar–May window: not added after
+      its window;
+    - one v2 adds with an Apr–Jun window, overdue from Jul 1: added after it
+      (its window ended Jun 30, v1's last day);
+    - one v2 adds with a Jun–Aug window, overdue from Sep 1: not added after
+      it. [unit]
+
+The release signing guide (observation 95)
+
+11. Given `docs/release-signing.md`, then where it says what to do when typing
+    `keytool` fails, it also gives macOS's answer from Apple's
+    `/usr/bin/keytool` stub, "Unable to locate a Java Runtime", and points to
+    the full path, as for "not recognized" and "command not found". QA's `QA
+    D02-40: …` test still passes. [manual: read the guide]
+
+**Notes for the developer**
+
+- AC1, AC2: do what D01-5 did for Home. Give the Plan screen its own
+  `ScaffoldMessenger`, and have Review's `_saveEdit` post the message to a
+  notice provider the Plan screen shows once, after the frame, instead of the
+  root messenger (`homeNoticeProvider` in `features/home/home_notice.dart` is
+  the model; generalising it or adding a `planNoticeProvider` are both fine).
+  Review's own error snackbars stay where they are. Files: `review_step.dart`,
+  `plan_screen.dart`, the notice provider.
+- AC3, AC4: in `LogEntryRepository.restore`, inside its transaction, work out
+  the version with `_versionIdOn(row.propertyId, row.startDate)` and write it
+  in the same update as `deleted_at`. `plan_version_id` is derived (D7), so
+  it gets no `changes` row. `reassignEntryVersions` stays as it is (it skips
+  deleted entries, S02-12 AC8).
+- AC5: `barrierDismissible: false` in `showNewVersionDialog`
+  (`features/plan/new_version_dialog.dart`). The system Back button still
+  closes it, as "Cancel" does.
+- AC6: reuse the activities-without-practices check behind
+  `missingPracticesAdvice` (`core/domain/plan_input.dart`) with the Plan
+  screen's two texts, as named constants or a function beside it. The
+  wizard's texts don't change. Files: `plan_screen.dart`,
+  `plan_input.dart` or `plan_labels.dart`.
+- AC7, AC8: `editedEntryPlanYearAdvice` (`core/domain/entry_validation.dart`)
+  needs `today` and the year's retired practices (`PropertyPlans.retiredIn`).
+  "Log work" (`entryPlanYearAdvice`) doesn't change: it can't pick a retired
+  practice, since the picker offers only the year's practices. The date in
+  the text is S01's shared date format ("Jul 1, 2026"), the same day as
+  S02-16 AC7's "Dropped Jul 1, 2026".
+- AC9, AC10: S02-17's `overduePractices` can stay as it is. Work out the flag
+  where the property's saved versions are at hand (`overduePracticesOf` in
+  `core/domain/agenda.dart`, with `versionInEffectOn`), and choose the label
+  in `windowEndedLabel`. `OverdueRow` shows it. The text is a named constant.
+- AC11: a sentence in `docs/release-signing.md`; no code.
+- Nothing here changes the schema, adds a package or touches the network.
+- D02-50 and D02-60 close when QA re-checks this story.
+
+---
+
 ## 3. Out of scope for Sprint 2
 
 | Item | Requirement IDs | When |
@@ -6310,6 +6494,55 @@ Home
 The reminder extensions (one-tap logging from a chore reminder, background
 rescheduling, Google Calendar and iOS notification setup) moved with the
 reminder stories to Sprint 3's out-of-scope list.
+
+## Triage before v0.2.0 (2026-11-30)
+
+By the analyst, from `docs/qa/sprint-02-report.md` (rounds 1 to 8b) and the
+handoff notes in this file, while QA round 9 (S02-15, S02-16) runs. Each open
+defect, observation and handoff question gets one decision:
+
+- **(a)** fix in Sprint 2, before v0.2.0: small and user-visible, or dearer to
+  fix later, or against a decision in `docs/design/decisions.md`. All of them
+  are in **S02-23** (end of section 2), so Sprint 2 now has 23 stories.
+- **(b)** backlog: the Sprint 3 story that changes, or a later release.
+- **(c)** no change, with the reason.
+
+Where the report lists one point twice (an observation and a handoff
+question), it is one row. Totals: 7 (a), 8 (b), 15 (c). New owner questions:
+Q105 and Q106 (section 4).
+
+| Item | Decision | Reason | Where it goes |
+| --- | --- | --- | --- |
+| D02-50 (S02-13): "Plan updated" covers the edit wizard's Next for 4 seconds | (a) | User-visible and small, and the fix is known: D01-5 moved "Plan saved as version 1" into Home's own `ScaffoldMessenger` through `homeNoticeProvider`. The Plan screen needs the same. | S02-23 AC1, AC2 |
+| D02-60 (S02-14): `restore` keeps an entry's old `plan_version_id` after a new version moved the dates | (a) | Against D7 (a derived value is worked out again after anything that affects it) and PLN-9. Not reachable in Undo's 4 seconds today, but a wrong value written now stays in the data for LOG-10 and sync, and S02-12 AC4's "work logged" and S02-16 read it. A few lines in `restore`. | S02-23 AC3, AC4 |
+| 6a-1 (S02-19): `StepError` has no caller and a stale comment | (b) | Not user-visible. | S03-24 notes: delete it, in its own commit after the moves |
+| 6a-2 (S02-19, S02-12): `checkDraftComplete` and `checkPlanYears` do the same check | (b) | They agree today (QA's test). D11 wants one validation function that every writer calls, which is S03-21 AC4's work. | S03-21 notes |
+| 6a-3 (S02-19): thin AC19 unit tests | (c) | The criterion is met by S02-7 AC1's boundary test and the screen tests, as QA found. S03-21 AC4 tests each "Blocks" row again, below the forms. | — |
+| 6a-4: widget tests assume a zone within 12 hours of UTC | (c) | The fixtures, not the app. UTC and Central time (CI's two runs, the owner's zone) pass, and QA's new tests pass in Auckland too. | — |
+| 6a-5, 91 and S02-18's open point: a practice added by a mid-year version is overdue at once if its window ended before the version took effect | (a): word it | Decided: keep it listed with its own wording. It is one of the year's targets (the version in effect at year end sets them) and isn't done, and work logged now still counts, so hiding it would hide an unmet target. "Window ended May 31" alone reads as if the user missed it. v0.2.0 is the first release that can make mid-year versions, so the owner meets this case at once. One rule and one label. | S02-23 AC9, AC10 |
+| 6a-6, 90 and S02-16's open point: "Edit entry"'s advice for a retired practice's entry moved within its year | (a) | S02-16 settled Home's grouping, the Entries chip and the Entry screen ("Retired"). The form's advice still says the entry will be marked "Outside plan years" while the screens show "Retired": wrong text, small to fix. Decided: when the practice is retired in the new date's year, the advice says it was dropped on its date and is marked "Retired" (text in S02-23 AC7). It keeps S02-19 AC17's kind, level and source, since the work is dated after the plan dropped the practice. | S02-23 AC7, AC8 |
+| 60 (S02-2): the `tool/ecoregions` build script's remaining gaps | (b) | Tooling only; CI's bundled tests refuse the bad outputs. | Later: the next change to `tool/ecoregions`, or CAD-4 (Next), whichever comes first |
+| 61 (S02-3): TPWD's "normally during the winter" read as Dec–Feb for browse surveys | (c) until answered | An interpretation of TPWD's wording, so the owner's call. The plan's own window always overrides the default. | Q105 |
+| 62 (S02-3): `fetch_tpwd.dart` dates a run that partly failed | (b) | Harmless today: a name whose PDF is missing is still refused. | Later, with 60 |
+| 63 (S02-3): `check_links.dart` downloads whole PDFs | (c) | A yearly check of a few megabytes. Not worth a change. | — |
+| 64 (S02-12): an in-place save restamps a version that didn't change; `_applyTimeline` reads `effectiveFrom!` | (b) | The first goes away with S03-21's write path, which writes nothing when no column differs. The second needs a saved row with no `effective_from`, which only a restore or another phone could bring. | S03-21 AC5 (one sentence added) and notes |
+| 65 (S02-22): one long doc comment line | (c) | The lints allow it; no effect on readers of the app. | — |
+| 66 (S02-20): CI's Node 20 and setup-java v4 deprecation notices | (b) | Nothing fails today, and QA has just checked the tag jobs' pinned SHAs for v0.2.0's first signed release; changing them now puts that run at risk. Do it right after v0.2.0 ships, before GitHub drops Node 20. | Main session, early in Sprint 3 (a CI chore, no story): move to the actions' current majors, pinned by SHA in the tag jobs, and comment the checkout pin `v4.4.0` |
+| 67 (S02-20): Flutter's `profile` build type is unchanged | (c) | CI never builds it. | — |
+| 80 and S02-13's handoff point: the "Takes effect" picker offers dates that are refused | (c) | Confirmed as built. NFR-15 makes the date limits validations that block, and AC9 asks for their messages under the field; a picker limited to valid dates would hide them. | — |
+| 81 and S02-13's handoff point: "Choose the date the new version takes effect" can't show | (c) | Kept as a guard. `validateNewVersion` and `saveEdit` run it for every writer (D11); AC9 holds for every message that can arise. | — |
+| 82 and S02-13's handoff point: the "Unsaved plan changes" card shows the draft's step | (c) | Confirmed: "Step 3 of 5: Activities" says where "Continue editing" goes, as Home's import card does. S02-13 AC6 is read as including it. | — |
+| 83 and S02-13's handoff point: `watchEditDraft` returns the oldest draft, though the note said the newest | (b) | Keep the oldest: ordered by `created_at` then id, it is the same on every phone. What happens to a second draft, and whether drafts sync at all, is the sync design's. | S02-13's note, corrected; Sprint 3 section 3, the sync design row |
+| 84 (S02-13): opening "Edit plan" and closing it with no change leaves "Unsaved plan changes" | (b) | As AC6 says, and nothing is lost: "Discard changes" removes it. Hiding it needs a comparison of a draft with its base, which PLN-10 (version history with what changed, Next) builds anyway. | Next, with PLN-10; Q106 |
+| 85 (S02-13): the Plan screen shows no coverage banner while Home says "covers 3" | (a) | Both counts are as specified: the Plan screen counts ticked activities (S01-9 AC14, as Review does), Home the activities with practices that apply in the year (S01-10). But the Plan screen shows an empty activity card with no reason, so the two screens seem to disagree. Small: show S02-19 AC11's missing-practices advice on the Plan screen, as Review does; the counts stay. | S02-23 AC6 |
+| 86 (S02-13): AC13's "Work already logged for it is kept." ignores Done marks and the untick dialog | (c) | Nothing is lost in either case, and S02-16 shows a dropped practice's work under "Retired practices". | — |
+| 87 (S02-13): the new-version dialog closes on a tap outside it and loses a typed note | (a) | Up to 500 typed characters lost to a stray tap, or to a double tap on "Save changes". One argument. | S02-23 AC5 |
+| 88 (S02-13): a moment of "No document attached" while the Plan screen loads | (c) | Milliseconds, cosmetic. | — |
+| 89 (S02-13): test-font artefacts at 2.0x | (c) | Not in the app: with Roboto everything fits. Round 8a's device checklist checks it on a phone; NFR-10 (200% text) is Next. | — |
+| 92 (S02-18): large text in the test font | (c) | As 89; round 8b's checklist, item 3. | — |
+| 93 (S02-14): `startDateChanged`'s name in the edit form; Undo ignores `restore`'s `false` | (c) | Naming only, and a `false` can't reach a user within Undo's 4 seconds. Restoring from a list (LOG-10, Next) will need its own message. | — |
+| 94 (S02-18): the month parameter accepts years 0001 to 9999 | (c) | Nothing breaks, and S03-3 builds the route itself. | — |
+| 95 (D02-40): the guide's macOS wording when `keytool` is Apple's stub | (a) | The owner follows `docs/release-signing.md` before tagging v0.2.0. One sentence. | S02-23 AC11 |
 
 ## 4. Open questions
 
@@ -6445,3 +6678,12 @@ existing keys are never renamed.
 
 If TPWD's list, once checked, has an ecoregion this table lacks, it gets an
 empty range list and the handoff names it (S02-2 AC3, AC6).
+
+### New from the triage before v0.2.0 (2026-11-30)
+
+The sequence is shared with `sprint-03.md`, where Q95 to Q104 are.
+
+| # | Question | Assumption |
+| --- | --- | --- |
+| Q105 | S02-3 reads TPWD's timing for browse surveys, "Annually (normally during the winter)" (all seven guidelines, Appendix A), as Dec–Feb (`browse_surveys`, `docs/catalog/practices-review.md`). TPWD names no months, so Jan–Feb or Dec–Mar would fit too, and Dec–Feb wraps the year end (observation 61). Is Dec–Feb the default the owner wants? | **For the owner.** Recommendation and assumption: keep Dec–Feb, the usual meaning of winter; the app handles windows that wrap the year end throughout. It is only a default: the plan's own window always overrides it, and practices already in a plan keep theirs (S02-3 AC7). A different window would be a `practices.json` data revision (version 4, D13) with a row in the review, and no code change. |
+| Q106 | Opening "Edit plan" makes the edit draft at once, so opening it and closing it without a change leaves the card "Unsaved plan changes" on the Plan screen (S02-13 AC6, observation 84). Should a draft with no change be discarded when the wizard closes? | **For the owner.** Recommendation: yes, but with PLN-10 (version history with what changed, Next), which needs the same comparison of a version with its base: a draft equal to its base is then discarded on close, with no dialog. Until then, as built: the card shows, and "Discard changes" removes it with nothing lost. |

@@ -338,7 +338,10 @@ attach there.
    straight to `LogEntryRepository.add` is refused. Advice is never checked
    here (D11). [unit]
 5. Given a write with a column set to its current value, then `updated_at` does
-   not change. (This extends S02-5 AC7 to every table.) [unit]
+   not change. (This extends S02-5 AC7 to every table.) This includes an
+   in-place plan save (S02-12 AC5) that changes nothing: the version row keeps
+   its `updated_at` and `updated_by`. (Added by Sprint 2's triage of
+   2026-11-30, QA observation 64.) [unit]
 6. Given a write of derived columns only, `RowWriter.setDerived`, as S02-12's
    `reassignEntryVersions` and `planTimeline` do, then `updated_at` and
    `updated_by` are unchanged and the sink gets nothing (D7, O7). Given an
@@ -382,6 +385,18 @@ attach there.
 - The story touches every repository. It may be built and checked in two
   batches, as S02-19 was: AC1 to AC3 and AC5 to AC7 (the path and the
   registry), then AC4 (`validate()`). The id stays S03-21.
+- From Sprint 2's triage (2026-11-30):
+  - QA observation 6a-2: `checkDraftComplete` (`plan_rules.dart`, used by
+    `activateDraft`) and `checkPlanYears` (`plan_edit_rules.dart`, used by
+    `saveEdit`) now make the same check. With AC4, keep one of them and have
+    both writers call it (D11). QA's test that they agree becomes a test of
+    the one function.
+  - QA observation 64: `_applyTimeline` (S02-12) reads `effectiveFrom!` on
+    every saved version, so a saved row without `effective_from` would make
+    every plan save throw. The app never writes one, but a restore (S03-26)
+    or another phone could bring one. Record `effective_from` as required
+    for saved versions in the registry, and name the case in the handoff, so
+    the sync design pass gives it a repair rule. Don't invent one here.
 
 ### S03-22 Device identity, and Android backup limited to the database
 
@@ -529,6 +544,10 @@ resume (AC2) and outside routes name their property (AC4).
 - S03-5 AC8 relies on AC4 for its log form route.
 - Do it as one commit with only moves and import fixes, then the provider, so
   the review is easy.
+- In a separate commit after the moves, delete `StepError` from
+  `features/import/wizard_layout.dart`. It has had no caller since S02-19
+  AC10, and its comment still quotes "Tick at least one activity to
+  continue." (Sprint 2's triage, QA observation 6a-1.)
 
 ### S03-25 Done marks keep one row
 
@@ -3866,7 +3885,7 @@ Provisional, like the sprint: this covers the stories above.
 | Assigning a practice's reminders to a member | SCH-9 | Next |
 | iOS notification and location setup | NFR-12 | Later |
 | Google sign-in, Drive sync, members and sharing | USR-3 (sign-in), USR-4, SYN-2 to SYN-6 | Later sprint; the app stays local-only. S03-27's spike is a prototype outside the app |
-| The sync design: change-file format, comparing phones' clocks, snapshots, merge rules per registry entry, whether drafts sync, file transfer, sharing the database across isolates, members and roles | SYN-2 to SYN-6, SYN-9, SYN-12, USR-4 | The architect's sync design pass, after S03-27 and before Sprint 4 is planned (O6) |
+| The sync design: change-file format, comparing phones' clocks, snapshots, merge rules per registry entry, whether drafts sync, file transfer, sharing the database across isolates, members and roles. Also, from Sprint 2's triage: what happens when a property has two edit drafts (`watchEditDraft` uses the oldest, by `created_at` then id; QA observation 83), and the repair rule for a saved plan version with no `effective_from` (observation 64, S03-21's notes) | SYN-2 to SYN-6, SYN-9, SYN-12, USR-4 | The architect's sync design pass, after S03-27 and before Sprint 4 is planned (O6) |
 | Automatic or scheduled backups, backups straight to Drive, restoring one property, or merging a backup with what is on the phone | SYN-10 (extensions) | Only if the owner asks. S03-26 replaces everything on the phone |
 | Showing an appraisal district's details from the directory by FIPS instead of the property's stored copy | CAD-4, F12 | With CAD-4 (Next) |
 | Checking roles in the write path | LOG-9 (role part), USR-4 | Next, with members; S03-21's write path is where it attaches |
