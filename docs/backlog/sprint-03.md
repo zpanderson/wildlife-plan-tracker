@@ -1072,7 +1072,7 @@ another phone, that value is untrusted input.
 
 ### S03-24 Shared state and adapters move to `core/`, and one "today"
 
-Status: Ready for QA
+Status: Failed QA (D03-40, minor; D03-41, minor)
 Traces: F10, F11, D2 ("today" is the phone's local date, from one provider), D10 (a feature imports `core/` and itself); LOG-8, LOG-7, SCH-5 (notifications open the right property)
 
 Plumbing story: one mechanical change, so the map, photos, schedule, census,
@@ -1254,9 +1254,49 @@ resume (AC2) and outside routes name their property (AC4).
   2,053 tests pass in UTC with 2 skipped (the Central-time guards), and
   2,055 pass with `TZ=America/Chicago`. 27 tests are new.
 
+**QA (2026-11-30, round 3)**
+
+- **Failed QA** at `db41107`. AC1 and AC3 pass; AC2 fails on D03-40 and
+  AC4 on D03-41. Details are in `docs/qa/sprint-03-report.md`, "Round 3:
+  S03-24 and S03-25".
+- **D03-40 (minor):** a "Log work" form open at New Year is replaced, and
+  what was typed is lost. The form watches the shown year (or `today`'s
+  year with `date=today`), which now moves at midnight. For a practice
+  that isn't in the 2027 plan (say, a plan ending 2026), the form at
+  midnight on Dec 31, or on a resume after it, becomes "This practice
+  isn't in your plan for 2027." Before S03-24, the same steps save the
+  Dec 31 entry. The fix: the form takes its year once, when it opens.
+- **D03-41 (minor; fix before S03-5 AC8):** the log form opened with `go`,
+  as a notification opens it, saves the entry. Then `router.pop` throws
+  "There is nothing to pop", and the form stays open, so a second Save
+  stores the entry twice. The fix: go Home when the router can't pop.
+  QA's failing tests are skipped with the IDs.
+- **Checked as asked.**
+  - The layer test caught a feature importing another feature and `core/`
+    importing a feature, `app.dart` or `test/`, in a scratch copy (7 of 8
+    forms). A conditional import's second URI isn't read (observation 40).
+  - The domain test caught `package:drift`, outside imports, `toLocal()`
+    and `DateTime.now()` (observation 41 lists forms it misses that AC3
+    doesn't name).
+  - The midnight timer, resume, a resume five days later across New Year,
+    a past year staying picked, and Central time (two tests that run only
+    there) all work.
+  - The log form's refresh is right. Without it, exactly the 3 tests the
+    handoff names fail. With it, the form and the repository run the same
+    check on the same clock, and the repository's date is never earlier.
+  - Outside routes name their property, and an unknown or deleted id goes
+    Home.
+  - Main screens, recorded before (`3210c0b`) and after, show the same
+    texts, icons and tooltips.
+  - The handoff's changed tests are exactly the file-store path and 14
+    `entryRows` calls. Every other changed test file changed only its
+    imports.
+- `flutter analyze`: no issues. `flutter test`: 2,147 passed and 8 skipped
+  in UTC; 2,151 passed and 4 skipped (the defects' tests) with `TZ=America/Chicago`.
+
 ### S03-25 Done marks keep one row
 
-Status: Ready for QA
+Status: Done
 Traces: F13, D1 (a row fully named by other ids gets a UUID v5 made from them); Q5 and Q25 (marks count as work logged); prepares SYN-4
 
 Plumbing story. A done mark is "this practice, this property, this year", so
@@ -1338,6 +1378,31 @@ screen change.
   `_from1To2`'s `plan_documents` rows keep `newId()`. New link tables (D19)
   and migration steps that create named rows (D9) should call `derivedId`
   with their table name first.
+
+**QA (2026-11-30, round 3)**
+
+- **Done** at `db41107`. AC1 and AC2 pass, with no defect. Details are in
+  `docs/qa/sprint-03-report.md`, "Round 3: S03-24 and S03-25".
+- **The fixed values, checked independently.** Python's `uuid.uuid5`, over
+  the UTF-8 netstring name in namespace
+  `315ef2f6-080b-4f13-b4c1-d0149114919b`, gives all 5 of the developer's
+  vectors. A SHA-1 worked by hand gives one of them too. QA's 11 tests
+  (`app/test/core/data/completion_qa_test.dart`) add Python vectors for
+  odd practice keys (`:` and `,`, emoji, quotes, backslash, empty, 300
+  characters) and other years. Through the repository they cover: mark,
+  undo and mark again; two years and two practices; two properties; a
+  double tap; another phone's row restored; a legacy mark beside a deleted
+  derived row; two legacy marks undone; and Q92's `hasWorkLogged`.
+- **The table name in the id (the developer's question): keep it.** It
+  adds no naming part, so the row is still named by its property, practice
+  key and year (D1). It keeps ids unique across tables ("ids are never
+  reused"), and the table name is already a fixed wire name (D6). For the
+  analyst: reword AC1 to state the exact format, since it can't change once
+  marks exist. Record the same rule for D19's link tables, with a fixed
+  order of the two ids (sorted, for a link between two rows of the same
+  table).
+- `flutter analyze`: no issues. `flutter test`: 2,147 passed and 8 skipped
+  in UTC; 2,151 passed and 4 skipped (the defects' tests) with `TZ=America/Chicago`.
 
 ### S03-26 Export a backup and restore it
 
