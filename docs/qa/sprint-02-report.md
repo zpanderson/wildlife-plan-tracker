@@ -2194,6 +2194,202 @@ above, and for step 2 the app that opened each file.
 No new defect in round 4. Observations 33 to 39 are for the developer,
 analyst and owner.
 
+## Round 6a: S02-19 batch 2 and S02-17
+
+Run on 2026-11-30 in QA's own worktree after `git reset --hard 89c3a9d`
+(the latest `sprint-02` commit: QA round 5, S02-17 and S02-12 merged, and
+the architect's review), `flutter pub get` and
+`dart run build_runner build --delete-conflicting-outputs`. Only S02-19
+batch 2 (AC10–AC12, AC17–AC20) and S02-17 were checked. S02-2, S02-3 and
+S02-10 are round 6b's (another QA agent), and S02-12 waits for a design
+change. Read: the batch 2 diff `64f2898..89c3a9d` in `plan_rules.dart`,
+`plan_edit_rules.dart` (`checkPlanYears`), `plan_input.dart`,
+`entry_validation.dart`, `entry_rules.dart`, `entry_list.dart`,
+`dashboard.dart`, `plan_import_service.dart`, `plan_repository.dart`
+(`activateDraft`, `saveEdit`), `activities_step.dart`, `practices_step.dart`,
+`review_step.dart`, `entry_form_screen.dart`, `entries_screen.dart`,
+`plan_dashboard.dart` and `year_providers.dart`; and S02-17's
+`schedule.dart` and `three_of_seven.dart`, with every test the two
+handoffs name.
+
+### Results of analyze and test
+
+| Check | Before QA (at `89c3a9d`) | After QA (with QA tests) |
+| --- | --- | --- |
+| `flutter analyze` | No issues found! | No issues found! |
+| `flutter test` | 1394 passed, 0 skipped | 1419 passed, 0 skipped, 0 failed |
+| S02-17's tests and QA's new files with `TZ=America/Chicago` | — | 140 passed (`schedule_test`, `three_of_seven_test`, `three_of_seven_qa_test`, `dashboard_test`, `advice_sources_test`, `advice_sources_qa_test`, and QA's `schedule_qa_test` and `rules_advise_qa_test` files) |
+| QA's three new files with `TZ=Pacific/Auckland` and `TZ=UTC` | — | 25 passed in each |
+
+QA added 25 tests in three new files, all passing. No production code or
+data file was changed. One comment in an existing QA test was corrected
+(below).
+
+- `app/test/core/domain/schedule_qa_test.dart`: 8 unit tests (S02-17 AC1–AC7, AC9, AC11, every window against an independent oracle, and the time zone)
+- `app/test/core/domain/rules_advise_qa_test.dart`: 9 unit tests (S02-19 AC11, AC12, AC17–AC19)
+- `app/test/features/plan/rules_advise_qa_test.dart`: 8 widget tests (S02-19 AC10–AC12 from step 3 to Home, AC17 and AC19 on the entry form; S02-17 AC1 on Home at four instants near midnight UTC)
+- `app/test/features/import/practices_review_qa_test.dart`: comment only. The batch 2 edit pointed to a `plan_saving_test.dart` that doesn't exist; it now names `rules_advise_test.dart` and QA's `rules_advise_qa_test.dart`.
+
+### S02-19 batch 2: AC10–AC12 and AC17–AC20
+
+| AC | Evidence | Result |
+| --- | --- | --- |
+| 10 | Widget: the developer's `S02-19 AC10: with no activity ticked, the error-level banner shows and Next saves the step and opens step 4` (the error icon, "Recommendation" and S01-5 AC10's 0-of-7 text; no "Tick at least one activity to continue."; `importStep` 4, no activities). QA's changed `QA S01-8 AC18 AC19 (S02-19 AC10)` (4 to 3 to 0, then Next goes on) and `QA S01-9 D01-4` (resumes at step 3 with nothing ticked, then Next goes on). QA: `QA S02-19 AC10 AC11 AC12: with nothing ticked, Next on step 3 and step 4 goes on, step 4 shows no missing-practices advice, Review shows the error-level banner, and Save plan saves version 1 with Home's "No practices" line`. Read: `activities_step.dart` lost `_error` and the check; `StepError` is no longer used anywhere (observation 6a-1). | PASS |
+| 11 | Unit: the developer's `S02-19 AC11: the missing practices advice for one, two and three, based on the 3-of-7 rule` and `S02-19 AC11: ticked activities without practices still save step 5` (and with none). QA: `QA S02-19 AC11: none missing gives no advice; one is singular; all seven are joined with commas and "and", in enum order` (caution, Recommendation, `three_of_seven_rule`). Widget: the developer's `S02-19 AC11: ticked activities with no practice get a caution Recommendation above the sections and on Review, "Based on" the 3-of-7 rule, and Next works` (the two-activity text, label, `Icons.warning_amber`, "Based on: Tax Code §23.51(7)…", above the first section; the one-activity text after a practice is added; Review shows it; `importStep` 5). QA's changed round 4 tests: the three-name text on step 4 and on Review, and Habitat control's text after D01-4's path. Read: `completePracticesStep` no longer throws. | PASS |
+| 12 | Unit and repository: the developer's `S02-19 AC12` tests in `plan_rules_test.dart` and `plan_repository_test.dart` (no activities, an activity with no practice, and no start year throwing with nothing changed) and S02-12's `S02-12 AC10: a draft with no activities, or an activity with no practice, is saved; one with no start year or an end year before it is refused and nothing changes` (`saveEdit`, which is now built: as a new version with an empty activity, and in place with no activities). QA: `QA S02-19 AC12: checkDraftComplete and checkPlanYears agree: …` (each names only its own problem) and the changed `QA S01-9 AC16 (S02-19 AC12)` tests (service and Review: an end year before the start year still refuses with its message; 0 activities saves). Widget: the developer's `S02-19 AC12: a draft with no activities saves as version 1, and Home shows the error-level banner, every activity "Not in plan" and "No practices in your plan for 2026."` and `… with an activity that has no practice saves as version 1`; QA's wizard walk in AC10's row. | PASS |
+| 17 | Unit: the developer's `S02-19 AC17: the date is no longer refused for the plan` and `… entryPlanYearAdvice gives the caution Recommendation based on 96-354, or null in a plan year`. QA: `QA S02-19 AC17: a year the practice is in gives no advice; otherwise a caution Recommendation based on 96-354 that quotes a 200-character description whole` and `QA S02-19 AC17 AC19: validateEntry never refuses for the plan, but tomorrow and a range across Dec 31 still block with their messages`. Widget: the developer's `S02-19 AC17: in a 2024–2028 plan, Brush management dated 2029-03-01 gets the Recommendation for 2029 and saves with its practice and version` (AC17's own example) and `S02-19 AC17: a date in a year the practice isn't in the plan for shows a caution Recommendation based on 96-354, and Save keeps the entry with its practice` ("Based on: Guidelines for …"). QA: `QA S02-19 AC17: a practice limited to [2026] dated in 2025 shows the advice, a 2026 date clears it, a 2025 date brings it back, and Save keeps the practice and the version in effect (Q87)` and `QA S02-19 AC17: unplanned work, in a year with no plan in effect and in a plan year, gets no plan-year advice`. The null `plan_version_id` case (a date before any plan) can't be picked in the form, whose picker starts Jan 1 of the oldest start year (S01-11 AC4); the repository sets it to null (`log_entry_repository_test.dart`, `log_work_data_test.dart`). | PASS |
+| 18 | Unit: the developer's six tests in `outside_plan_years_test.dart`. QA: `QA S02-19 AC18: a deleted entry, or one from another year, is in no group; a key of the year's practices stays with it even when savedPractice knows it; savedPractice is never asked about unplanned work` (a key no saved version has is unplanned), `… with no plan in effect for the year, a saved practice's entry row is "Outside plan years", not "Unplanned"…` and `… outside-plan-years work never moves progress or 3-of-7: the year's dashboard is the same with or without it` (five entries for a practice limited to 2027: same statuses, labels and 3-of-7 states; census stays "Not in plan"). Widget: the developer's `S02-19 AC18: Home lists work … under "Outside the plan's years", after "Unplanned work", and Entries shows the chip` (text, row texts, order on screen, chips) and `… with no work outside the plan's years, the section is absent`; QA's changed `dashboard_qa_test.dart` row ("Outside plan years"). Read: `propertyPlansProvider` holds saved versions only (no drafts), so `latestPractice` matches AC18's "saved versions". | PASS |
+| 19 | Unit: the developer's `S02-19 AC19` tests in `validation_table_test.dart` embed the six "Advises" rows that exist (the acreage note, none ticked, a missing practice, a target over total acres, the catalog window, the plan year) and S02-7's table of blocking rules. The "every row blocks" test only checks that each blocking message is non-empty, and two Advises rows check a trivial `null` error (observation 6a-3); the real evidence is S02-7 AC1's boundary test of the same table and the screens' tests. QA checked each "Advises" row on its screen: AC10, AC11, AC12 and AC17 above, S02-7 AC9's warning, S02-8 AC6's note and batch 1's AC9 (all pass). QA checked the owner's blocking list against the code and tests: numbers and ranges, lengths and required fields (S02-7's table and its widget tests, all passing); an end before its start (`entryRangeError`, and the plan's end year on Review); wildlife acres over total acres or without a total (`QA S02-19 AC19: wildlife acres over total acres, or without a total, and zero or negative amounts still block with their messages`, plus S02-8's round 5 tests); future entry dates and ranges crossing Dec 31 (QA's unit test in AC17's row, and `QA S02-19 AC17 AC19 AC20: with the advice showing, a range across Dec 31 is still refused with its message and nothing is saved, and the date picker ends today`); the Q85 data-shape checks (start year required, unit required, times a year; S02-7's tests); and S02-12's effective date and change note (`QA S02-19 AC19: a new version's effective date and change note (S02-12) still block`). Nothing else blocks: `grep` finds no remaining refusal for no activities, a missing practice or the plan's years in `lib/` (`noActivities`, `activitiesWithoutPractices` on the exception, `missingPracticesMessage` and `practiceNotInPlanMessage` are gone), and `log_entries`' same-year CHECK is unchanged (no schema change). | PASS |
+| 20 | Manual, Needs device: airplane mode, a plan with 3 activities and one without practices, an entry outside the plan's years, the offline "Source"/"Based on" links, and tomorrow and a range across Dec 31 refused. The parts that can run on the host pass (AC10–AC12, AC17, AC19 above; the offline message through the real opener in round 5). On the owner's checklist below. | Needs device |
+
+Batch 1 (AC1–AC9) passed in round 5 and its tests still pass. AC7's Plan
+screen part is still checked with S02-13. AC13–AC16 were removed by the
+owner's refinement.
+
+**Earlier tests changed at the merge and for batch 2.** Each was read
+against its criterion:
+
+- `advice_sources_qa_test.dart` (QA round 5), three edits:
+  - AC9's Recommendation tests now use `_catalogWithoutTpwdSources` (the
+    bundled `practices.json` with `tpwdRef` and `references` removed), as
+    S02-3 now gives every practice a source. The new `QA S02-19 AC9 with
+    S02-3` test checks the bundled, sourced case on five real practices
+    (no label, "Source: <first reference's title>", gone once the start
+    month changes). The editor's guideline test runs both forms. Right,
+    and stronger than before: both forms of AC9 are now covered on real
+    data.
+  - AC7's on-track text expects "3 months" on Oct 1 and "1 month" on
+    Dec 31, which is S02-17 AC1's count. The clock is noon UTC, so the
+    date is the same in the Americas. Right; the colors, label and link
+    checks are unchanged.
+- `plan_edit_rules_test.dart` (`checkPlanYears`): the
+  `.having(noActivities, isFalse)` check went with the field. The test
+  still checks both refusals and three valid cases. Nothing weakened that
+  still exists; QA's new `checkDraftComplete and checkPlanYears agree`
+  test adds the missing "names only its own problem" checks.
+- The batch 2 changes to QA's tests (`import_wizard_qa_test`,
+  `practices_review_qa_test`, `plan_import_service_qa_test`,
+  `plan_repository_qa_test`, `plan_rules_qa_test`,
+  `entry_validation_qa_test`, `validation_qa_test`, `dashboard_qa_test`):
+  each turns a refusal the criteria removed into "goes on" or "saves",
+  and keeps every check that still applies (the end year before the
+  start year on the service, the repository and Review; the future date;
+  D01-4's resume at step 3). `validation_qa_test` now also checks the
+  advice appears and goes. Agreed. One stale file name in a comment was
+  fixed (above).
+
+**S02-19: Done.** Batch 1 (AC1–AC9, round 5) and batch 2 (AC10–AC12,
+AC17–AC19) pass; AC20 is Needs device (a phone in airplane mode).
+
+### S02-17: Schedule rules (domain)
+
+| AC | Evidence | Result |
+| --- | --- | --- |
+| 1 | Unit: the developer's `S02-17 AC1` tests (Oct 1 and Oct 31 "3 months", Nov 1 and Nov 30 "2 months", Dec 1 and Dec 31 "1 month"; the time of day; S01-5 AC6 unchanged on Sep 30, with 3 on track and for a past year; an empty plan in December; the advice keeps its kind, level and reference) and the changed `S01-5 AC7 (changed by S02-17 AC1)` and `QA S01-5 AC7` tests. Widget: the developer's Home tests on 2026-11-30 and 2026-12-01, and QA round 5's Oct 1 and Dec 31 tests. QA: `QA S02-17 AC1: at <instant> Home's on-track warning follows the local date` for 2026-10-01, 2026-11-01, 2026-12-01 and 2027-01-01 at 03:00 UTC (in Chicago: Sep 30 no warning, Oct 31 "3 months", Nov 30 "2 months", Dec 31 "1 month left in 2026"; in UTC: Oct 1, Nov 1, Dec 1, and Jan 1 with no warning), and the unit `QA S02-17 AC1 AC6: with today taken as the local date of an instant near midnight UTC, …`. | PASS |
+| 2 | Unit: the developer's `S02-17 AC2` test (every month, Feb 29, Dec 31 23:59:59). QA: `QA S02-17 AC2: every day of 2026, including the days daylight saving starts and ends, gives 13 - the month`. | PASS |
+| 3 | Unit: the developer's `S02-17 AC3` test (AC3's six practices in December: burning "Opens this month", brush, feeders and harvest records with no tag, in enum then plan order, with status and progress label; nest boxes and cool-season plots left out), the missing-progress and wrong-year tests. QA: `QA S02-17 AC3 AC4: for all 144 windows in each month, the agenda holds exactly the windows that contain the month, in activity enum order then plan order, with the oracle's tag` (an oracle written without `containsMonth`, activities mixed in plan order). | PASS |
+| 4 | Unit: the developer's `S02-17 AC4` tests (January 2027 with 2027 progress: harvest records "Closes", nest boxes "Opens", the others none, 2027's statuses; May–May "This month only" and in no other month; Jan–Dec and Feb–Jan never tagged; `agendaTag` over all 144 windows; Dec–Feb and Nov–Jan across the year end; Feb of a leap year). QA: the 144-window oracle above and `QA S02-17 AC3 AC4 AC11: across the year end, an Aug–Feb practice Done in December 2026 is Done in December's agenda but Not started in January 2027's, and scheduledThisMonth follows each year` (2026's progress for January 2027 is refused). | PASS |
+| 5 | Unit: the developer's `S02-17 AC5` tests ([2027] in no 2026 month; no version; ended plan years and practices limited to another year; no practices). QA: `QA S02-17 AC5: a 2024–2026 plan has an agenda in December 2026 and none in January 2027; a practice limited to [2026, 2028] skips 2027` (also for overdue). | PASS |
+| 6 | Unit: the developer's `S02-17 AC6` tests (May–Sep on Sep 30, also at 23:59:59, and Oct 1 with `windowEndedOn` 2026-09-30; In progress overdue, Done not; a target partly met; wrong-year progress refused; S02-16's dropped practice). QA: `QA S02-17 AC6 AC7 AC9: for all 144 windows on every day of 2026, 2027 and 2028, a practice is overdue exactly when its window ended before today, with the oracle's windowEndedOn, oldest first then plan order` (at 00:00 and 23:59:59 each day; `windowEndedOn` is UTC). | PASS |
+| 7 | Unit: the developer's `S02-17 AC7` tests (Dec–Feb, Nov–Jan and Aug–Feb on every day of 2026 and 2028; Jan–Dec and Feb–Jan). QA: `QA S02-17 AC7: on Jan 1 nothing is overdue; on Dec 31 every window without December is (66 of 144), and none that wraps the year end or covers it` and `… a Dec–Feb practice Not started in 2026 isn't overdue on 2027-03-01 under 2027's progress either`. | PASS |
+| 8 | Unit: the developer's `S02-17 AC8` tests (AC8's example, oldest first even against plan order; ties keep plan order, not activity order). QA: the oracle test's order check on every day. | PASS |
+| 9 | Unit: the developer's `S02-17 AC9` test (Feb 29 and Mar 1, 2028; Feb 28, 2027). QA: the oracle test over 2027 and 2028. | PASS |
+| 10 | Unit: the developer's `S02-17 AC10` tests ([2027] on every day of 2026, in 2027 and not in 2028; no version, ended years, no practices). QA: the [2026, 2028] case in AC5's row. | PASS |
+| 11 | Unit: the developer's `S02-17 AC11` tests (the agenda less Done items, same order and items; Feb 29; all Done, no version, no practices; never both scheduled and overdue on any day of 2026). QA: the year-end case in AC4's row. | PASS |
+
+Time zone. `overduePractices`, `scheduledThisMonth` and `monthsLeftInYear`
+read the given date's own year, month and day fields (`dateOnly`), and Home
+passes `localToday(clock)` (the UTC clock turned local), so the rules
+follow the device's calendar day. The S02-17 test files above all pass with
+`TZ=America/Chicago`. As an extra probe, with `TZ=Pacific/Auckland`
+(UTC+13 in summer) two of the developer's `dashboard_test.dart` tests fail
+(`S01-10 AC5: on 2026-09-30 it does not show` and `… on 2026-11-30 Home
+says "with 2 months left"`): their clock is noon UTC, which is already the
+next day there. That is the fixture, not the app (observation 6a-4).
+
+Review: `schedule.dart` is pure Dart (only `core/domain` imports, covered
+by `no_flutter_imports_test`), reads no database and needs no network. No
+secrets. No dead code. The sort breaks ties by plan index explicitly.
+
+**S02-17: Done.** All 11 criteria pass.
+
+### Observations (round 6a, not defects)
+
+- **6a-1, dead code (S02-19).** `StepError` in `wizard_layout.dart` has no
+  caller left, and its doc comment still quotes "Tick at least one activity
+  to continue.". Remove it, or keep it for a later refusal and fix the
+  comment.
+- **6a-2, two copies of one rule (S02-19, S02-12).** `checkDraftComplete`
+  (`plan_rules.dart`, used by `activateDraft`) and `checkPlanYears`
+  (`plan_edit_rules.dart`, used by `saveEdit`) now do the same thing. QA's
+  test checks they agree; one could call the other.
+- **6a-3, thin AC19 unit tests.** In `validation_table_test.dart`, `S02-19
+  AC19: every row of the rules table blocks` only checks that the expected
+  messages are non-empty, and the "None ticked" and "A ticked activity with
+  no practice" rows check a constant `null` error. The criterion is met by
+  S02-7 AC1's boundary test and the screen tests, so this is not a defect.
+- **6a-4, time zones east of UTC+12 (tests only).** Widget tests that set
+  the clock to noon UTC assume the device is within 12 hours of UTC. All
+  pass in UTC and America/Chicago (the owner's zone and CI's). QA's new
+  tests compute their expectations from `toLocal()` and pass in
+  Pacific/Auckland too.
+- **6a-5, for the analyst (S02-18).** `overduePractices` doesn't look at a
+  version's effective dates, as S02-17's notes say. So a practice that a
+  mid-year version adds (say, from Jul 1) with a Mar–May window is overdue
+  from the day the version takes effect, although its window ended before
+  the version existed. S02-18 might want "Window ended before this plan
+  version" or to leave such practices out.
+- **6a-6, for the analyst (S02-16).** The entry form's plan-year advice
+  and Home's grouping use the version that counts for the year (today's
+  version in the current year). A practice that v1 had and v2 dropped, with
+  an entry dated while v1 was in effect, shows the "isn't in your plan"
+  advice and sits under "Outside the plan's years", while the repository
+  links the entry to v1. The handoff says so; S02-16's retired practices
+  are where this is settled.
+
+### Defects (round 6a)
+
+None. QA round 6a found no new defect in S02-19 batch 2 or S02-17.
+
+### Owner's device checklist for S02-19 AC20
+
+On an Android phone with the APK from this sprint's build:
+
+1. Turn on airplane mode.
+2. Start the guided import for a property with no plan. On the property
+   step enter last year as both the start and the end year (so this year
+   is outside the plan's years). On step 3 tick Habitat control,
+   Supplemental water and Census counts. Next works.
+3. On step 4 add a practice under Habitat control (e.g. Brush management)
+   and one under Census counts only. Check the caution Recommendation
+   above the sections says "Supplemental water has no practice yet, so it
+   can't count toward 3-of-7. Add one, or go back and untick it." with
+   "Based on: Tax Code §23.51(7)…". Tap Next: Review opens and shows it
+   again.
+4. Tap "Save plan": "Plan saved as version 1".
+5. Tap the "Based on" link: S02-4's offline message shows, with "Copy
+   link".
+6. On Home choose last year with the year button, tap "Log work" and pick
+   Brush management. Change the date to a day this year. Check the
+   caution Recommendation under the date: "Brush management isn't in
+   your plan for <this year>, …" with "Based on: Guidelines for
+   Qualification of Agricultural Land in Wildlife Management Use
+   (96-354)". Tap that link: the offline message shows.
+7. Tap Save: it works, and in Entries (this year) the entry has the chip
+   "Outside plan years", not "Unplanned".
+8. In the date picker, tomorrow can't be chosen. With "Date range" on,
+   choose Dec 30 last year to Jan 2 this year and tap Save: "A date range
+   must stay within one year. Log each year's part separately." shows and
+   nothing is saved.
+9. Turn airplane mode off. Nothing above needed the network.
+
+### Sprint 2 status after round 6a (S02-19 and S02-17 only)
+
+| Story | Status | Criteria | Open items |
+| --- | --- | --- | --- |
+| S02-17 Schedule rules (domain) | Done | 11 PASS | observation 6a-5 for S02-18 |
+| S02-19 Rules advise with a source, never block | Done | 15 PASS (AC1–AC12, AC17–AC19), 1 Needs device (AC20); AC13–AC16 removed | AC20 and batch 1's links on the owner's checklist; AC7's Plan screen with S02-13; observations 6a-1 to 6a-3 and 6a-6 |
+
 ## Round 6b: S02-2, S02-3 and S02-10
 
 Round 6b ran on 2026-11-30 (03:35 to 05:00 UTC) in its own worktree, after
