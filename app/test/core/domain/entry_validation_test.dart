@@ -1,11 +1,11 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:wildlife_plan_tracker/core/domain/advice.dart';
 import 'package:wildlife_plan_tracker/core/domain/entry_validation.dart';
 import 'package:wildlife_plan_tracker/core/domain/practice_unit.dart';
 
 final today = DateTime.utc(2026, 3, 14);
 
-EntryValidation check(EntryInput input, {bool Function(int year)? appliesIn}) =>
-    validateEntry(input, today: today, practiceAppliesIn: appliesIn);
+EntryValidation check(EntryInput input) => validateEntry(input, today: today);
 
 EntryInput planned({
   DateTime? start,
@@ -171,39 +171,40 @@ void main() {
     });
   });
 
-  group('the practice must be in the plan for the year (AC9)', () {
-    test("S01-11 AC9: a date in a year the practice doesn't apply in is "
-        'refused', () {
-      final years = <int>[];
-      final result = check(
-        planned(start: DateTime.utc(2025, 6, 1)),
-        appliesIn: (year) {
-          years.add(year);
-          return year == 2026;
-        },
-      );
-      expect(
-        result[EntryField.startDate],
-        "This practice isn't in your plan for 2025. Log it as unplanned work.",
-      );
-      expect(years, [2025]);
-      expect(practiceNotInPlanMessage(2024), contains('for 2024.'));
-      expect(
-        check(planned(), appliesIn: (year) => year == 2026).isValid,
-        isTrue,
-      );
+  // S02-19 AC17 changes S01-11 AC9: a planned practice dated in a year the
+  // plan doesn't include it is saved, with advice (NFR-15, Q87).
+  group('a practice outside the plan\'s years (S02-19 AC17)', () {
+    test('S02-19 AC17: the date is no longer refused for the plan', () {
+      final result = check(planned(start: DateTime.utc(2025, 6, 1)));
+      expect(result[EntryField.startDate], isNull);
+      expect(result.isValid, isTrue);
+      expect(result.values!.startDate, DateTime.utc(2025, 6, 1));
     });
 
-    test('S01-11 AC9: unplanned work is never checked against the plan', () {
-      final result = check(
-        EntryInput(
-          startDate: DateTime.utc(2025, 6, 1),
-          isUnplanned: true,
-          whatWasDone: 'Cleared a fence line',
-        ),
-        appliesIn: (_) => fail('not called for unplanned work'),
+    test('S02-19 AC17: entryPlanYearAdvice gives the caution Recommendation based on 96-354, or null in a plan year', () {
+      final advice = entryPlanYearAdvice(
+        description: 'Brush management',
+        year: 2029,
+        practiceAppliesInYear: false,
+      )!;
+      expect(
+        advice.text,
+        "Brush management isn't in your plan for 2029, so this entry won't "
+        "count toward 2029's progress or 3-of-7. It's kept with the practice "
+        'and marked "Outside plan years". If the work is part of your plan, '
+        'update the plan.',
       );
-      expect(result.isValid, isTrue);
+      expect(advice.kind, AdviceKind.recommendation);
+      expect(advice.level, AdviceLevel.caution);
+      expect(advice.referenceId, ReferenceIds.comptroller96354);
+      expect(
+        entryPlanYearAdvice(
+          description: 'Brush management',
+          year: 2026,
+          practiceAppliesInYear: true,
+        ),
+        isNull,
+      );
     });
   });
 

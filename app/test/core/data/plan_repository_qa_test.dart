@@ -235,27 +235,9 @@ void main() {
         )).id,
         invalid('missingStartYear', (e) => e.missingStartYear),
       );
-      await expectNoChange(
-        'activity without practice',
-        () async => (await draftWith(
-          startYear: 2026,
-          activities: [Activity.census, Activity.erosionControl],
-          practiceActivities: [Activity.census],
-        )).id,
-        invalid(
-          'activitiesWithoutPractices',
-          (e) => e.activitiesWithoutPractices.single == Activity.erosionControl,
-        ),
-      );
-      await expectNoChange(
-        'no activities (accepted extra rule)',
-        () async => (await draftWith(
-          startYear: 2026,
-          activities: const [],
-          practiceActivities: [Activity.census],
-        )).id,
-        invalid('noActivities', (e) => e.noActivities),
-      );
+      // S02-19 AC12: an activity without practices, and no activities, no
+      // longer stop activation (NFR-15); plan_repository_test.dart has the
+      // S02-19 AC12 tests that they save.
       await expectNoChange(
         'end year before start year (accepted extra rule)',
         () async => (await draftWith(

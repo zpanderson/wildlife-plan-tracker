@@ -284,7 +284,8 @@ void main() {
   });
 
   group('completePracticesStep', () {
-    test('S01-9 AC11: refuses ticked activities without practices', () async {
+    // S02-19 AC11 replaces S01-9 AC11's refusal (NFR-15).
+    test('S02-19 AC11: ticked activities without practices still save step 5', () async {
       final draft = (await service.openDraft(property.id))!;
       await service.saveActivitiesStep(draft.id, {
         Activity.habitatControl,
@@ -293,17 +294,17 @@ void main() {
       });
       await data.plans.addPractice(draft.id, practice(Activity.habitatControl));
 
-      await expectLater(
-        service.completePracticesStep(draft.id),
-        throwsA(
-          isA<PlanValidationException>().having(
-            (e) => e.activitiesWithoutPractices,
-            'missing',
-            [Activity.supplementalWater, Activity.census],
-          ),
-        ),
-      );
-      expect((await data.plans.getVersion(draft.id))!.importStep, 4);
+      await service.completePracticesStep(draft.id);
+      expect((await data.plans.getVersion(draft.id))!.importStep, 5);
+    });
+
+    test('S02-19 AC11: a draft with no activities saves step 5 too', () async {
+      final draft = (await service.openDraft(property.id))!;
+      await service.saveActivitiesStep(draft.id, const {});
+      await service.completePracticesStep(draft.id);
+      final saved = (await data.plans.getVersion(draft.id))!;
+      expect(saved.importStep, 5);
+      expect(saved.activities, isEmpty);
     });
 
     test('saves step 5 when every activity has a practice', () async {

@@ -413,8 +413,10 @@ void main() {
       },
     );
 
+    // S02-19 AC12 changes S01-6 AC11: a chosen activity with no practice,
+    // or no activity at all, no longer stops activation (NFR-15).
     test(
-      'S01-6 AC11: a chosen activity with no practice throws and stays a draft',
+      'S02-19 AC12: a chosen activity with no practice is saved as version 1',
       () async {
         final draft = await data.plans.getOrCreateDraft(propertyId);
         await data.plans.updateDraft(
@@ -428,19 +430,52 @@ void main() {
           ),
         );
         await data.plans.addPractice(draft.id, burn());
+        final saved = await data.plans.activateDraft(draft.id);
+        expect(saved.status, PlanVersionStatus.active);
+        expect(saved.versionNumber, 1);
+        expect(saved.effectiveFrom, DateTime.utc(2026));
+        expect(saved.activities, [
+          Activity.habitatControl,
+          Activity.supplementalWater,
+        ]);
+      },
+    );
+
+    test(
+      'S02-19 AC12: a draft with no activities and no practices is saved as version 1',
+      () async {
+        final draft = await data.plans.getOrCreateDraft(propertyId);
+        await data.plans.updateDraft(
+          draft.id,
+          const PlanVersionsCompanion(startYear: Value(2026)),
+        );
+        final saved = await data.plans.activateDraft(draft.id);
+        expect(saved.status, PlanVersionStatus.active);
+        expect(saved.activities, isEmpty);
+        expect(await data.plans.getPractices(saved.id), isEmpty);
+      },
+    );
+
+    test(
+      'S02-19 AC12: a draft with no start year still throws, and nothing changes',
+      () async {
+        final draft = await data.plans.getOrCreateDraft(propertyId);
+        await data.plans.updateDraft(
+          draft.id,
+          const PlanVersionsCompanion(activities: Value([Activity.census])),
+        );
         await expectLater(
           data.plans.activateDraft(draft.id),
           throwsA(
             isA<PlanValidationException>().having(
-              (e) => e.activitiesWithoutPractices,
-              'activitiesWithoutPractices',
-              [Activity.supplementalWater],
+              (e) => e.missingStartYear,
+              'missingStartYear',
+              isTrue,
             ),
           ),
         );
         final read = (await data.plans.getVersion(draft.id))!;
         expect(read.status, PlanVersionStatus.draft);
-        expect(read.effectiveFrom, isNull);
         expect(await data.plans.getVersions(propertyId), isEmpty);
       },
     );
