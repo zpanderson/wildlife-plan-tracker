@@ -239,21 +239,6 @@ String? acresOverTotalWarning(
       : null;
 }
 
-/// [acresOverTotalWarning] as advice (S02-7 AC9, S02-19 AC8): a caution
-/// Recommendation with no link, since no rule is behind it (Q89).
-Advice? acresOverTotalAdvice(
-  String amountText, {
-  required bool inAcres,
-  required double? totalAcres,
-}) {
-  final warning = acresOverTotalWarning(
-    amountText,
-    inAcres: inAcres,
-    totalAcres: totalAcres,
-  );
-  return warning == null ? null : Advice.recommendation(warning);
-}
-
 /// The county as shown in lists: "Llano" and "Llano County" both show as
 /// "Llano County".
 String countyLabel(String county) {

@@ -13,7 +13,6 @@ import '../../core/domain/plan_rules.dart';
 import '../../core/domain/practice_unit.dart';
 import '../../core/domain/property_input.dart';
 import '../forms/form_validation.dart';
-import '../plan/advice_view.dart';
 import '../plan/year_providers.dart';
 import '../properties/current_property.dart';
 
@@ -304,12 +303,12 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
         .watch(propertyProvider(widget.propertyId))
         .value
         ?.totalAcres;
-    final amountAdvice = acresOverTotalAdvice(
+    final amountWarning = acresOverTotalWarning(
       _amount.text,
       inAcres: (practice?.unit ?? _unit) == PracticeUnit.acres,
       totalAcres: totalAcres,
     );
-    final warning = amountAdvice == null ? null : AdviceView(amountAdvice);
+    final warning = amountWarning == null ? null : FieldWarning(amountWarning);
     return Scaffold(
       appBar: AppBar(
         title: const Text('Log work'),

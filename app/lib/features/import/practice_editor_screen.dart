@@ -267,7 +267,7 @@ class _PracticeFormState extends ConsumerState<_PracticeForm> {
         .watch(propertyProvider(widget.propertyId))
         .value
         ?.totalAcres;
-    final targetAdvice = acresOverTotalAdvice(
+    final targetWarning = acresOverTotalWarning(
       _target.text,
       inAcres: unit == PracticeUnit.acres,
       totalAcres: totalAcres,
@@ -315,9 +315,9 @@ class _PracticeFormState extends ConsumerState<_PracticeForm> {
                   controller: _target,
                   decoration: _decoration('Target amount').copyWith(
                     suffixText: unit?.label,
-                    helper: targetAdvice == null
+                    helper: targetWarning == null
                         ? null
-                        : AdviceView(targetAdvice),
+                        : FieldWarning(targetWarning),
                   ),
                   // The warning follows the amount as it is typed (AC9).
                   onChanged: (_) => setState(() {}),
