@@ -74,6 +74,22 @@ are still refused. Built stories (S03-21 to S03-25) and S03-26 don't change.
 Each change is marked "(O18, 2026-11-30)". Section 5 gains NFR-15's rule, and
 Q110 records the two cases O18 doesn't name.
 
+Updated again on 2026-11-30 from the owner's answer to Q110. (a) A missing
+county never blocks: a new appraisal account also saves without one, and is
+highlighted with caution advice until a county is picked. This changes
+section 1's account rows and S03-29 AC23, AC26 and its notes; `setAccounts`
+still refuses only the account's own values, and how repeats are counted
+among accounts with no county is Q111 (an assumption to confirm). (b) Links
+to deleted records are kept and shown with "(deleted)", and writes into
+another property stay refused: S03-7 AC5, S03-15 AC8, S03-18 AC11 and S03-29
+AC4 and AC24 already say so and are now confirmed. A new story, S03-31, fixes
+the two places in built code that don't follow O18 yet (a plan file linked to
+a deleted document, and the wizard's Property step stopping with no message
+on a stored value it doesn't show). It is built right after S03-26. It
+changes S03-21 AC4's meaning for updates, described in S03-31's notes;
+S03-21's text isn't edited while it is in re-check. Each change is marked
+"(Q110, 2026-11-30)". The sprint now has 31 stories.
+
 Status values: `Todo` → `In progress` → `Ready for QA` → `Done` or `Failed QA`.
 Name tests after the story and criterion, e.g. `S03-4 AC2: ...`.
 
@@ -135,7 +151,14 @@ so. Update the affected tests in the same story. The changed criteria are:
   list of the accounts' numbers (S03-29 AC24), and `PropertyFields` loses
   `accountNumbers`, as it loses `owners`. (O18, 2026-11-30: an account whose
   county isn't one of the property's counties is highlighted with advice and
-  never blocks Save, S03-29 AC26 and AC27);
+  never blocks Save, S03-29 AC26 and AC27. Q110, 2026-11-30: nor does an
+  account with no county, new or stored);
+- (Added on 2026-11-30, Q110.) S02-10's and S02-11's file lists, S01-9 AC13's
+  and S02-13 AC1's "Plan document" row and S02-12's edit draft keep a link to a
+  deleted document, shown as "<name> (deleted)" (S03-31 AC1 to AC7). S01-8's
+  Property step shows stored values it doesn't show as fields as advice, and
+  never stops on them (S03-31 AC10 to AC13). S03-21 AC4's repository
+  `update` checks only the fields it changes (S03-31 AC8 and AC9);
 - (Added on 2026-11-30, Q106 and Q107.) S02-13 AC6: closing "Edit plan" with
   no change to the plan first offers to discard the draft (S03-30). S02-13
   AC8's "Save as version" dialog gets advice under "Takes effect" (S03-30).
@@ -369,10 +392,12 @@ property's counties, or a stored account with no county when the property has
 counties, is a mismatch between related records (the account and the
 property). It is advice that highlights the account wherever it shows, and
 never blocks a save, in the form or below it. What stays blocking is about the
-account's own values: the number (S02-7), a repeat within its county, a county
-code that isn't `48` and 3 digits, and a county on a new row where the form
-asks for one. The import and edit wizards' Property step and Review don't show
-accounts, so nothing there changes.
+account's own values: the number (S02-7), a repeat within its county, and a
+county code that isn't `48` and 3 digits. An account with no county, new or
+stored, is advice too, never a block (Q110, answered by the owner on
+2026-11-30; a new row's "Choose a county" blocked before). Accounts with no
+county count as one county for repeats (Q111). The import and edit wizards'
+Property step and Review don't show accounts, so nothing there changes.
 
 The advice texts below use Burnet County as the account's county. For a code
 the directory doesn't have, the name is "County 48999" and the last choice is
@@ -382,13 +407,12 @@ remove the account."
 
 | Screen | Field | Rule | Message |
 | --- | --- | --- | --- |
-| Property form | Each account number | Not the same as an earlier row **in the same county**, ignoring case and spaces. Changes S02-7's row, which compared every row: each appraisal district numbers its own accounts, so two counties may use the same number. With no county on either row (the property has no counties), they count as the same county. Blocks (Q90) | "This account number is already listed" (unchanged) |
+| Property form | Each account number | Not the same as an earlier row **in the same county**, ignoring case and spaces. Changes S02-7's row, which compared every row: each appraisal district numbers its own accounts, so two counties may use the same number. Rows with no county count as one county of their own, whether or not the property has counties: two of them with the same number are a repeat, and a row with no county never repeats a row in a county (Q111; Q110, 2026-11-30). Blocks (Q90) | "This account number is already listed" (unchanged) |
 | Property form | Account number: County | Shown on every row when the property has two or more counties, and on any row whose county isn't one of them (next rows). Its choices are the property's counties; a row whose county isn't one of them also lists that county last, as "Burnet County (not on this property)", selected, until the user picks another. A row with no county, new or stored, is preset to the County when there is one. Where it is hidden, a row with no county takes the property's one county on Save, or keeps no county when there is none; a row's county is never changed without the user | — |
-| Property form | Account number: County | Required on a **new** row (one added in this edit) when the property has two or more counties. Arises only when the property has no County but has two or more additional counties, since a row is otherwise preset. Blocks (a required field for the user's own input, NFR-15). A stored row with no county in that case isn't blocked: it gets the advice two rows down (O18, Q110) | "Choose a county" |
+| Property form | Account number: County | A row with no county, **new or stored**, when the property has no County and two or more additional counties (so the row isn't preset): the row is highlighted and shows the advice under its County field: advice (caution, Recommendation, no link), never a block, and no error. Save stores it with no county until the user picks one; picking a county or removing the row clears it (Q110, 2026-11-30: the owner's answer; a new row's "Choose a county" blocked before, as a required field, and a stored row already got this advice) | "This account has no county. Each account should name one of this property's counties, for its appraisal district's forms. Choose one." |
 | Property form | Account number: County | One of the property's counties. An account stored with a county that isn't one of them (removed from Additional counties, the County before the County changed, or, later, a change from another phone) keeps that county. The row is highlighted and shows the advice under its County field: advice (caution, Recommendation, no link), never a block. Save works and stores the account with its county unchanged, unless the user picks another. Choosing one of the property's counties, removing the account, or adding the county back clears it. Removing a county is never blocked (O18, 2026-11-30; was a block) | "Burnet County isn't one of this property's counties. Each account should name one of them, for its appraisal district's forms. Choose another county, remove the account, or add Burnet County back under Additional counties." |
-| Property form | Account number: County | A stored account with no county when the property has no County and two or more additional counties (so the row isn't preset): highlighted, with advice (caution, Recommendation, no link), never a block. Save keeps it with no county until the user picks one (O18, 2026-11-30, Q110) | "This account has no county. Each account should name one of this property's counties, for its appraisal district's forms. Choose one." |
 | Property details | Each account number | An account stored with a county that isn't one of the property's counties, or with no county when the property has any (the edit or import wizard's Property step changed the County, a form saved with the mismatch, or, later, a change from another phone): the same highlight and advice as the form (caution, Recommendation, no link), never a block (S03-29 AC27; changed from info on 2026-11-30, O18, to match the form) | "Burnet County isn't one of this property's counties. Each account should name one of them, for its appraisal district's forms. Edit the property to choose another county, remove the account, or add Burnet County back."; with no county: "This account has no county. Each account should name one of this property's counties, for its appraisal district's forms. Edit the property to choose one." |
-| (below the form) | Account numbers | `AppraisalAccountRepository.setAccounts` refuses only what is about the account's own values: S02-7's number rules, a repeat within its county, and a county code that isn't `48` and 3 digits (as S03-7 AC21's CHECK). It doesn't read the property's counties: an account whose county isn't one of them, or with no county when the property has some, is stored as given (S03-29 AC24, D11; changed on 2026-11-30 by O18, which removed the refusal of both) | — |
+| (below the form) | Account numbers | `AppraisalAccountRepository.setAccounts` refuses only what is about the account's own values: S02-7's number rules, a repeat within its county (accounts with no county counting as one county, Q111), and a county code that isn't `48` and 3 digits (as S03-7 AC21's CHECK). A missing county is never refused (Q110, 2026-11-30). It doesn't read the property's counties: an account whose county isn't one of them, or with no county when the property has some, is stored as given (S03-29 AC24, D11; changed on 2026-11-30 by O18, which removed the refusal of both) | — |
 
 ## 2. Stories
 
@@ -424,7 +448,9 @@ Changed on 2026-11-30. The ids keep their numbers; build in this order:
 
 1. The foundation batch, S03-21 to S03-26, in that order. It comes first
    because S03-7's schema and every later repository build on it (foundations
-   review, section 9).
+   review, section 9). Then S03-31, O18's follow-ups in built code (Q110;
+   added on 2026-11-30), so that every later repository follows its
+   compare-with-stored rule for `update` (S03-31 AC8, AC9).
 2. Reminders and the annual report: S03-1 to S03-5. Then S03-30, the plan
    editing follow-ups (Q106, Q107; added on 2026-11-30). It needs only Sprint
    2's edit wizard and the foundation batch, so it may also be built at any
