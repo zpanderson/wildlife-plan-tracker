@@ -754,3 +754,233 @@ every write onto `RowWriter`, and the tests' subjects are unchanged.
 | Story | Status | Open defects |
 | --- | --- | --- |
 | S03-21 | Failed QA | D03-10 (minor) |
+
+## Round 3: S03-24 and S03-25
+
+Round 3, on 2026-11-30, in its own git worktree, with Flutter 3.50.1
+(`/opt/flutter`), after `git reset --hard db41107` ("Merge S03-25 for
+Sprint 3"). That commit holds S03-24 (`4aad90c`, merged in `9082aa2`) and
+S03-25 (`98b9c7e`) on top of rounds 1 and 2. "Before S03-24" below means
+`3210c0b`, the parent of `4aad90c`.
+
+| Story | Criteria | PASS | FAIL | Needs device | Status |
+| --- | --- | --- | --- | --- | --- |
+| S03-24 Shared state and adapters move to `core/`, and one "today" | 4 | 2 | 2 (AC2: D03-40; AC4: D03-41) | 0 | Failed QA (D03-40 minor, D03-41 minor) |
+| S03-25 Done marks keep one row | 2 | 2 | 0 | 0 | Done |
+
+### Results of analyze and test (round 3)
+
+Run from `app/` after `flutter pub get` and
+`dart run build_runner build --delete-conflicting-outputs`:
+
+| Check | Before QA (at `db41107`) | After QA (with QA tests) |
+| --- | --- | --- |
+| `git status --porcelain` after codegen | empty | only QA's 2 new test files, this report and the sprint file |
+| `flutter analyze` | No issues found! | No issues found! |
+| `flutter test` (UTC) | 2125 passed, 3 skipped | 2147 passed, 8 skipped, 0 failed |
+| `TZ=America/Chicago flutter test` | not run separately | 2151 passed, 4 skipped, 0 failed (the 2 Central-time guards and QA's 2 Central-time tests run here; the 4 skipped are D03-10, D03-40 (2) and D03-41) |
+
+Before QA, the 3 skipped tests are the two Central-time guards and D03-10's
+test. QA adds 27 tests. In UTC, 22 run and 5 are skipped: QA's 2
+Central-time tests, and the failing tests for D03-40 (2) and D03-41 (1). In
+Central time, the 2 Central-time tests run too. Run the defects' tests with:
+
+```
+flutter test --run-skipped --plain-name D03-40 test/core/app/today_qa_test.dart
+flutter test --run-skipped --plain-name D03-41 test/core/app/today_qa_test.dart
+```
+
+- `app/test/core/app/today_qa_test.dart`: 16 tests (S03-24 AC2 and AC4).
+  In UTC, 11 run, 2 run only in Central time, and 3 are skipped for
+  D03-40 and D03-41.
+- `app/test/core/data/completion_qa_test.dart`: 11 tests (S03-25 AC1 and
+  AC2).
+
+No production code was changed. Throwaway probes ran outside the
+repository, in the scratchpad:
+- a copy of `app/` at `db41107`, with cross-layer imports added (AC1),
+  with impure domain files added (AC3), and with the log form's two
+  `refresh()` calls removed (to check the handoff's claim);
+- `git archive 3210c0b` (before S03-24), built with `build_runner`, for the
+  screen comparison and for D03-40 on the old code;
+- a Python script for the UUID v5 vectors (`uuid.uuid5`, and one worked by
+  hand with `hashlib.sha1`).
+
+### S03-24 Shared state and adapters move to `core/`, and one "today"
+
+| AC | Evidence | Result |
+| --- | --- | --- |
+| 1 | The developer's 5 tests in `test/core/layers_test.dart`, with helpers in `test/support/import_rules.dart`. **Scratch-copy probes:** QA added 8 files under `lib/`. Both real-tree tests failed and named 7 of them: a feature importing another feature (a relative import; a `package:` import in double quotes with `as … show …`; an import split over two lines); a feature importing `main.dart`; and `core/` importing a feature (relative, and an `export`), `app.dart` (`package:`) and `../../../test/…`. The eighth passed: a conditional import (`import 'plan_dashboard.dart' if (dart.library.io) '../plan/plan_screen.dart'`), because only its first URI is read (observation 40). **"Every test passes unchanged":** QA diffed every test file between `3210c0b` and `4aad90c`: 4 are new and 48 changed. 40 of the 48 changed only `import` and `export` lines. The other 8 are: `no_flutter_imports_test.dart`, where tests were added and S01-2 AC13's test was kept as it was; `file_store_test.dart`, where 1 test reads the path `lib/core/platform/file_store.dart`; and exactly 14 `entryRows(…)` calls that gain `localTime: (t) => t.toLocal()` (6 in `entry_list_test`, 2 in `entry_validation_qa_test`, 1 in `outside_plan_years_test`, 3 in `retired_practices_qa_test`, 1 in `retired_practices_test` and 1 in `rules_advise_qa_test`). Each matches the handoff's list. QA read `lib/features/` and `lib/core/`: 6 feature folders remain (`forms`, `links` and `notices` are gone), and the moved files are where the handoff says. `StepError` is gone from `wizard_layout.dart`, and the three tests that name its old text expect it not to show. | PASS |
+| 2 | The developer's 10 tests in `test/core/app/today_test.dart`. QA's tests: `QA S03-24 AC2: Home resumed five days later, across New Year, shows 2027, and a new entry defaults to the new today` (Dec 29 → Jan 3); `… a past year picked on Home stays picked at midnight on Dec 31, and the year menu then offers 2027`; `… the midnight timer keeps going after a resume`. Two run only in Central time, with fixed UTC instants: `… (Central): Home shows 2026 at 11:59 PM on Dec 31 (05:59 UTC on Jan 1) and 2027 after local midnight (06:00 UTC)`, and `… the time to local midnight on Dec 31 and on the days the clocks change` (10 s on Dec 31; 23 h on Mar 14, 2027; 25 h on Nov 7, 2027). QA read `SelectedYear`. It follows only when it shows the year that `today` had before the change. So a resume after many days, or after more than a year, still follows, and a past year the user picked stays picked. **The log form's refresh (the handoff's claim).** With both `refresh()` calls removed in a scratch copy, exactly 3 tests failed: the two `S01-11 AC7` tests in `log_work_test.dart` and `QA S02-7: "Log work" dates: …`. Each moves the clock while the form is open. The form and `LogEntryRepository` run the same `validateEntry`, with the local date of the same clock. After the refresh on Save, the repository reads the clock again a moment later, so its date is never earlier than the form's: whatever the form lets through, the repository accepts. QA's tests: `… with the clock set back a day while the form is open, Save shows "Date can't be in the future" and nothing is saved` (no exception); `… Save tapped just after midnight on Dec 31 (plan ending 2026, before the timer runs) saves the Dec 31, 2026 entry`; `… the date picker opened after midnight (before the timer runs) ends at the new today`. The refresh is right. **But D03-40 (minor).** At midnight on Dec 31, or when the app resumes after it, an open "Log work" form is replaced by "This practice isn't in your plan for 2027." when the practice isn't in the 2027 plan, and what was typed is lost. Before S03-24, the same steps save the entry. | FAIL (D03-40) |
+| 3 | The developer's 6 tests in `test/core/domain/no_flutter_imports_test.dart`. **Scratch-copy probes:** QA added files to `lib/core/domain/`. The real-tree test failed on every item the criterion names: `package:drift/drift.dart`, `package:drift/native.dart`, `../data/database.dart`, `package:wildlife_plan_tracker/core/app/today.dart`, `t.toLocal()` (also inside a closure) and `DateTime.now()` (also split over two lines as `DateTime\n .now()`). It doesn't catch these, which the criterion doesn't name (observation 41): `DateTime.now` as a tear-off, `DateTime.timestamp()`, `.timeZoneOffset`, a local `DateTime(y)` constructor, `DateTime.now()` after a `'https://…'` string on the same line (the comment stripper removes the rest of the line), and `dart:io`. QA grepped `lib/core/domain/`: it uses none of them. `entryRows` and `entryDetail` take `localTime` as a required parameter, and the app passes `(t) => t.toLocal()` in `year_providers.dart` and `entry_providers.dart`. | PASS |
+| 4 | The developer's 7 tests in `test/core/app/property_route_test.dart`. QA's tests: `QA S03-24 AC4: a route naming the current property opens its form and the property stays current`; `… unplanned work with propertyId=B is B's form, and its entry is saved for B`; `… B's form with date=today is for today's year even when A showed a past year` (Dec 10, 2026, with 2025 picked on A); `… an unknown property id with no practice key still goes Home`. QA read `_guardProperty` (it uses `getById`, which leaves out deleted rows) and `OpensForProperty`. **But D03-41 (minor).** Opened with `go`, as a notification opens it (the developer's tests also open it with `go`), the form saves the entry. Then `router.pop(true)` throws `GoError: There is nothing to pop`. The form stays open with Save enabled, so a second tap saves the entry again. | FAIL (D03-41) |
+
+**Nothing changed for the user (checked as asked).** QA wrote a throwaway
+widget test that pumps the app and records, in tree order, every `Text`,
+`RichText`, `Icon` code point, `Tooltip` and `EditableText` value. It ran
+on `3210c0b` (before S03-24) and on `db41107`. It covered these screens,
+with entries, a late entry and a done mark:
+- Home (2026 and 2025), Entries, Properties and the Plan screen;
+- Edit property and Add property;
+- the Agenda;
+- "Pick a practice", the unplanned activities, and the log form (also
+  with `date=today`);
+- an Entry, Edit entry and Edit plan.
+
+It also covered Home, Entries and Properties with no property. The two
+runs' outputs (988 and 78 lines) are identical. The only difference QA
+found is D03-40, at New Year.
+
+**The handoff's test changes.** Each is confirmed under AC1 above. S03-25's
+two changed tests are checked below.
+
+**Diff review (`4aad90c`).** Apart from the moves, the commit changes
+`today.dart`, `property_route.dart`, the router's `/log/new` route and
+guard, the providers in `year_providers.dart`, and the form's `propertyId`
+and refreshes. `entry_tile.dart`, `ecoregion.dart` and `data_format.dart`
+hold code moved whole. Nothing new reaches the network, and there are no
+secrets. The timer is cancelled in `dispose`. See observations 42 to 45.
+
+#### D03-40 A "Log work" form open at New Year is replaced, and what was typed is lost
+
+- **Story:** S03-24 (AC2). **Severity:** minor. It happens only at New Year
+  with the form open, and loses only unsaved typing. But it is a
+  regression: the story says nothing a user sees changes except "today".
+- **Steps:** set up a plan for 2026 only, with "Brush management" (or any
+  practice that isn't in the 2027 plan). On Dec 31 at 11:59 PM, open "Log
+  work" for it from Home. The date shows Dec 31, 2026. Type an amount and
+  notes. Midnight passes, or the phone sleeps past it and the app
+  resumes.
+- **Expected:** the form stays as it was, and Save stores the Dec 31, 2026
+  entry, as before S03-24. QA ran the same steps on `3210c0b`, and the
+  entry was saved.
+- **Actual:** the form is replaced by "This practice isn't in your plan
+  for 2027.", and the typing is gone. The same happens with a form opened
+  from the schedule (`date=today`). With a plan that has no end year, the
+  form survives, but its `widget.year` is now 2027.
+- **Cause:** `EntryFormScreen.build` watches `shownYearProvider`, or
+  `todayProvider.year` with `dateToday`. Both now move at midnight
+  (`SelectedYear` follows `today`). So the form is rebuilt for 2027, and
+  `yearPlanProvider((…, 2027))` has no such practice.
+- **Failing tests (skipped):** `QA S03-24 AC2 D03-40: a form left open over
+  midnight on Dec 31 (plan ending 2026) keeps what was typed and saves a
+  Dec 31, 2026 entry`, and `QA S03-24 AC2 D03-40: a form from the schedule
+  (date=today) left open over midnight on Dec 31 (plan ending 2026) saves
+  the Dec 31, 2026 entry`.
+- **Fix idea:** the form takes its year once, when it opens: the route's
+  builder reads the year (rather than watching it), or the form keeps it
+  in its state. Then un-skip the tests.
+
+#### D03-41 The log form opened from outside the app can't close after Save, and a second tap saves twice
+
+- **Story:** S03-24 (AC4). **Severity:** minor for now, because no
+  notification opens the route yet. It must be fixed before S03-5 AC8
+  uses the route.
+- **Steps:** with A current, open
+  `/log/new?propertyId=B&practiceKey=K&date=today` with `go`, as a
+  notification does, or as the first screen of a cold start. Tap Save.
+- **Expected:** one entry is saved for B, and the form closes (to B's Home,
+  for instance).
+- **Actual:** the entry is saved. Then `router.pop(true)` throws
+  `GoError: There is nothing to pop`, which isn't caught, since `_save`
+  catches only `Exception`. The form stays open with Save enabled, and a
+  second tap saves a second entry. The AppBar has no back button, since
+  nothing can be popped.
+- **Failing test (skipped):** `QA S03-24 AC4 D03-41: B's form opened with
+  go (as a notification opens it) saves one entry and then leaves the
+  form`.
+- **Fix idea:** after Save, when the router can't pop, go to Home, as
+  `discard_edit.dart` does for Discard. The analyst may move this to S03-5
+  instead, but then S03-24 AC4's "a route that can be opened from outside
+  the app" needs rewording.
+
+### S03-25 Done marks keep one row
+
+| AC | Evidence | Result |
+| --- | --- | --- |
+| 1 | The developer's 6 tests in `test/core/domain/ids_test.dart`, and 3 `S03-25 AC1` tests in `completion_repository_test.dart`. **Fixed values, checked independently.** QA's Python script runs `uuid.uuid5` over the UTF-8 netstring name, in namespace `315ef2f6-080b-4f13-b4c1-d0149114919b`. It gives all 5 of the developer's vectors: `f83242ae-…-6256d21b527b`, `f633a804-…-e5e4005b90ce`, `08938a40-…-e56636982213`, `8e3be430-…-b4475b4c635c` and `30aec393-34a1-57eb-bbd5-c7379d462a3d`. A SHA-1 worked by hand (RFC 4122 §4.3: the namespace bytes, then the name, then the version and variant bits) also gives `f83242ae-…`. QA read `v5` in `uuid` 4.6.0: it encodes the name as UTF-8, and it uses the namespace it is given (it picks a random one only when the namespace is null). QA's tests, with new vectors from Python: `QA S03-25 AC1: marks for odd practice keys, a 300-character key and other years match Python uuid.uuid5` (`brush:mgmt,2026`, `é😀 'quoted' \ "x"`, an empty key, 1999 and 2027); `… a NUL inside a part is not a separator`; `… the namespace is a valid UUID, and the id is lower case`. Through the repository: `… odd practice keys mark, undo and mark again on one row each, with the derived id`; `… marks for two years and two practices are four rows; undoing one year leaves the other`; `… the same practice on two properties gives two ids`; `… two marks at once (a double tap) leave one row and neither throws`; `… a second phone's mark (the same id, written below the repository) is the row this phone restores` (`created_by` stays the other phone's). | PASS |
+| 2 | The developer's 5 `S03-25 AC2` tests. QA's tests: `QA S03-25 AC2: a live legacy mark beside a deleted derived row is kept, and marking writes nothing` (no change reaches the sink); `… undoing two live legacy marks and marking again leaves them deleted and one derived row live`; `… Q92, a derived mark counts as work logged only for a year its version sets; undo and mark again follow` (2025, before the plan, never counts; 2026 counts, stops counting on undo, and counts again on the derived row). `98b9c7e` changes no table, no `drift_schemas` file and no schema version, so no migration is needed. | PASS |
+
+**The two changed tests.** The removed Sprint 1 test asserted a new row
+after an undo, which AC1 reverses. Its new-id case lives on in AC2's legacy
+test, and the S01-6 AC13 test is unchanged. In `dashboard_qa_test.dart`,
+"QA S01-10 AC8: marks in 2025 and 2026 are separate…" now expects 2 rows
+instead of 3, with 2026's id unchanged. That is what AC1 asks for, and the
+rest of the test is the same. Both changes are right.
+
+**The table name in the derived id (the developer's question).** QA's view:
+**keep `practice_completions` as the first part.** AC1 says what names a
+mark: its property, practice key and year. The tag doesn't change that. No
+other naming part is added, and the row is still "fully named by other
+ids" (D1). The tag only keeps the ids of different tables apart:
+- D1 also says "ids are never reused". Every v4 row id is unique across
+  the whole database, and code may rely on that: the `changes` log, D12's
+  "a file's identity is its row id", a backup, or a sync change file.
+  Without the tag, two tables named by the same ids would share an id.
+  Examples are a future per-practice-per-year row, or two of D19's link
+  tables between the same pair of rows.
+- The table name is already a wire name that never changes (D6), so the
+  tag adds nothing new to keep stable.
+- It is the usual way to use one v5 namespace for several kinds of name.
+  A namespace per table would also work, but means more constants to
+  keep.
+
+For the analyst: reword AC1 (and D1's or D19's consequences) to state the
+format, since it can't change once marks exist. For example: "UUID v5, in
+the app namespace, of the UTF-8 netstrings of the table's wire name and
+then the naming ids, in a fixed order (for a mark: the property id, the
+practice key and the year in decimal)". For D19, record the order of the
+two ids: the column order, and for a link between two rows of the same
+table, the sorted order, so A–B and B–A are one row. The handoff and
+`ids.dart` already say this for marks, and QA's tests pin the format with
+vectors from Python.
+
+**Diff review (`98b9c7e`).** `markDone` reads, restores or inserts in one
+transaction, so a double tap can't insert twice (QA's test). The restore
+goes through `RowWriter.update`, stamped and reported as an update of
+`deleted_at`. `undoDone` is unchanged. There is no new package, no network
+use and no secret.
+
+### Observations (round 3; not defects)
+
+40. **The layer check reads only the first URI of a conditional import**
+    (`import 'a.dart' if (dart.library.io) '../plan/b.dart'`). No file uses
+    one today. The regex in `import_rules.dart` could also read the URIs
+    after `if (…)`.
+41. **The domain check covers what AC3 names, not every way to read the
+    clock or the zone.** It misses `DateTime.now` as a tear-off,
+    `DateTime.timestamp()`, `.timeZoneOffset` and `.timeZoneName`, the
+    local `DateTime(…)` constructor (which reads the zone), and code after
+    a `//` inside a string on the same line. None of these is in
+    `lib/core/domain/` today. Patterns such as
+    `\bDateTime\s*\.\s*(now|timestamp)\b`, `\.timeZone(Offset|Name)\b` and
+    `\bDateTime\s*\(` would close the gap. D2 says domain code "never
+    reads the clock or the time zone".
+42. **The Entry screen reads `todayProvider` without watching it**
+    (`entryViewProvider` uses `ref.read`). Before S03-24, it read the clock
+    on each rebuild. An Entry screen left open at New Year keeps the old
+    year's plan view until something else rebuilds it. That is harmless
+    today. `ref.watch` would match the other providers (but see D03-40 for
+    forms).
+43. **The wizard's property step and new-version dialog read
+    `todayProvider` without a refresh.** In the app, they still agree with
+    the repositories. `TodayUpdater` refreshes at midnight and on resume,
+    and a user can only change the phone's date from Settings, which
+    pauses the app. Only an automatic time correction while the app is in
+    front could make them differ, and only for a moment.
+44. **`core/data/providers.dart` imports `url_launcher` and
+    `path_provider`** to wire up the real adapters. D10 puts plugins behind
+    interfaces in `core/platform/`. The interfaces are there, but the
+    wiring isn't, and it was like this before S03-24. The wiring could
+    move to `core/platform/` along with Sprint 3's location, camera and
+    notification services.
+45. **`test/` no longer mirrors `lib/` for the moved files** (CLAUDE.md's
+    layout). The developer chose this to keep merges simple. Moving the
+    test files is a follow-up chore.
+
+### Sprint 3 status after round 3
+
+| Story | Status | Open defects |
+| --- | --- | --- |
+| S03-24 | Failed QA | D03-40 (minor), D03-41 (minor) |
+| S03-25 | Done | none |
