@@ -32,8 +32,10 @@ abstract interface class FileStore {
 
   /// Deletes each file under [storedFileFolders] for which [removes] is
   /// true, and returns the paths deleted. Only regular files are looked at:
-  /// links are never followed or deleted. A file that can't be read or
-  /// deleted is skipped.
+  /// links are never followed or deleted, and a top folder that is a link,
+  /// or not a folder, is skipped whole (D03-1). A file is deleted only
+  /// where its resolved path is the listed one, inside the store's real
+  /// folder. A file that can't be read or deleted is skipped.
   Future<List<String>> sweep(bool Function(StoredFileEntry file) removes);
 }
 
@@ -86,31 +88,49 @@ class LocalFileStore implements FileStore {
   Future<List<String>> sweep(
     bool Function(StoredFileEntry file) removes,
   ) async {
-    final root = (await _root()).path;
-    final files = <File>[];
-    for (final folder in storedFileFolders) {
-      final directory = Directory(p.join(root, folder));
-      if (!await directory.exists()) continue;
+    final String root;
+    try {
+      // The app folder itself may sit behind a link (on Android,
+      // /data/user/0 is one); the store's folders are checked against
+      // where it really is.
+      root = await Directory((await _root()).path).resolveSymbolicLinks();
+    } on FileSystemException {
+      return const [];
+    }
+    final found = <({File file, String folder, String relative})>[];
+    for (final name in storedFileFolders) {
+      final folder = p.join(root, name);
       try {
-        await for (final entity in directory.list(
+        // D03-1: a top folder that is a link, or anything but a real
+        // folder, is never listed. `followLinks: false` covers only the
+        // entries inside the folder `list` is given, not that folder.
+        final type = await FileSystemEntity.type(folder, followLinks: false);
+        if (type != FileSystemEntityType.directory) continue;
+        await for (final entity in Directory(folder).list(
           recursive: true,
           followLinks: false,
         )) {
           // Links come as Link, never File, since they aren't followed.
-          if (entity is File) files.add(entity);
+          if (entity is! File) continue;
+          final relative = p.posix.joinAll(
+            p.split(p.relative(entity.path, from: root)),
+          );
+          found.add((file: entity, folder: folder, relative: relative));
         }
       } on FileSystemException {
         // A folder that can't be listed is left for the next start.
       }
     }
     final deleted = <String>[];
-    for (final file in files) {
+    for (final (:file, :folder, :relative) in found) {
       try {
-        final relative = p.posix.joinAll(
-          p.split(p.relative(file.path, from: root)),
-        );
         final modified = (await file.lastModified()).toUtc();
         if (!removes((relativePath: relative, modified: modified))) continue;
+        // D03-1, second guard: a file is deleted only if it really is where
+        // it was listed, inside the store's real folder; not if a folder
+        // on its way was swapped for a link after the listing.
+        final real = await file.resolveSymbolicLinks();
+        if (!p.isWithin(folder, real) || !p.equals(real, file.path)) continue;
         await file.delete();
         deleted.add(relative);
       } on FileSystemException {
