@@ -1,0 +1,51 @@
+# TPWD material read for the starter catalog review (S02-3) and the
+# ecoregion names check (Q84). fetch_tpwd.dart downloads this list when it
+# is given no URLs. Retrieved 2026-11-30.
+
+# Agricultural tax appraisal for wildlife management: lists the planning
+# guidelines for each ecoregion and form PWD-885.
+https://tpwd.texas.gov/landwater/land/private/agricultural_land/
+https://tpwd.texas.gov/publications/pwdforms/media/pwd_885_w7000_open_space_agric_valuation_wildlife_mgmt_plan.pdf
+https://tpwd.texas.gov/landwater/land/private/agricultural_land/resources/WLAppraisalRegions_MinAcreage.pdf
+
+# Comprehensive Wildlife Management Planning Guidelines: each ecoregion's
+# page and its complete PDF.
+https://tpwd.texas.gov/landwater/land/private/agricultural_land/epxt2010/
+https://tpwd.texas.gov/publications/pwdpubs/media/pwd_bk_w7000_0788.pdf
+https://tpwd.texas.gov/landwater/land/private/agricultural_land/gpm2010/
+https://tpwd.texas.gov/publications/pwdpubs/media/pwd_bk_w7000_0792.pdf
+https://tpwd.texas.gov/landwater/land/private/agricultural_land/hprp2010/
+https://tpwd.texas.gov/publications/pwdpubs/media/pwd_bk_w7000_0793.pdf
+https://tpwd.texas.gov/landwater/land/private/agricultural_land/pwood2010/
+https://tpwd.texas.gov/publications/pwdpubs/media/pwd_bk_w7000_0790.pdf
+https://tpwd.texas.gov/landwater/land/private/agricultural_land/pobl2010/
+https://tpwd.texas.gov/publications/pwdpubs/media/pwd_bk_w7000_0789.pdf
+https://tpwd.texas.gov/landwater/land/private/agricultural_land/stx2010/
+https://tpwd.texas.gov/publications/pwdpubs/media/pwd_bk_w7000_0791.pdf
+https://tpwd.texas.gov/landwater/land/private/agricultural_land/tp2010/
+https://tpwd.texas.gov/publications/pwdpubs/media/pwd_bk_w7000_0794.pdf
+
+# The Edwards Plateau and Cross Timbers & Prairies guidelines' Appendix A,
+# one PDF per activity: the catalog's links point at their pages.
+https://tpwd.texas.gov/landwater/land/private/agricultural_land/epxt2010/app_a_habitat_control.pdf
+https://tpwd.texas.gov/landwater/land/private/agricultural_land/epxt2010/app_a_erosion_control.pdf
+https://tpwd.texas.gov/landwater/land/private/agricultural_land/epxt2010/app_a_predator_control.pdf
+https://tpwd.texas.gov/landwater/land/private/agricultural_land/epxt2010/app_a_supplemental_water.pdf
+https://tpwd.texas.gov/landwater/land/private/agricultural_land/epxt2010/app_a_supplemental_food.pdf
+https://tpwd.texas.gov/landwater/land/private/agricultural_land/epxt2010/app_a_supplemental_shelter.pdf
+https://tpwd.texas.gov/landwater/land/private/agricultural_land/epxt2010/app_a_census.pdf
+
+# Practice-specific appendices of the Edwards Plateau and Cross Timbers &
+# Prairies guidelines, linked from the practices they cover.
+https://tpwd.texas.gov/landwater/land/private/agricultural_land/epxt2010/Appendix%20L%20Conducting%20White-tailed%20Deer%20Spotlight%20Surveys%20in%20Central%20Texas.pdf
+https://tpwd.texas.gov/landwater/land/private/agricultural_land/epxt2010/Appendix%20N%20Food%20Plots%20for%20White-tailed%20Deer%20in%20Central%20Texas.pdf
+https://tpwd.texas.gov/landwater/land/private/agricultural_land/epxt2010/Appendix%20O%20Wildlife%20Watering%20Facilities.pdf
+https://tpwd.texas.gov/landwater/land/private/agricultural_land/epxt2010/Appendix%20P%20Managing%20Red%20Imported%20Fire%20Ants%20in%20Wildlife%20Areas.pdf
+https://tpwd.texas.gov/landwater/land/private/agricultural_land/epxt2010/Appendix%20Q%20Trapping%20Brown-headed%20Cowbirds%20to%20Control%20Songbird%20Nest%20Parasitism.pdf
+https://tpwd.texas.gov/landwater/land/private/agricultural_land/epxt2010/Appendix%20S%20The%20Value%20of%20Dead%20and%20Down%20Wood.pdf
+
+# Pineywoods Appendix A: Habitat Control, for forest (timber) management.
+https://tpwd.texas.gov/landwater/land/private/agricultural_land/pwood2010/Appendix%20A%20Habitat%20Control.pdf
+
+# TPWD's page on feral hogs.
+https://tpwd.texas.gov/huntwild/wild/nuisance/feral_hogs/

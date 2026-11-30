@@ -1,24 +1,34 @@
 // Builds app/assets/catalog/ecoregions.json (S02-2) from the CSVs in this
-// folder, checked against the text of the Texas Comptroller's 96-354.
-// Uses only `dart:` libraries.
+// folder, checked against the text of the Texas Comptroller's 96-354 and of
+// TPWD's planning guidelines (Q84). Uses only `dart:` libraries.
 //
-// Usage, from the repository root (the folder should be outside the
-// repository: the PDF is untrusted data and is never committed):
+// Usage, from the repository root (the folders should be outside the
+// repository: the PDFs are untrusted data and are never committed):
 //
 //   curl -o <folder>/96-354.pdf \
 //     https://comptroller.texas.gov/taxes/property-tax/docs/96-354.pdf
 //   pdftotext -layout <folder>/96-354.pdf <folder>/96-354.txt
+//   dart run tool/catalog/fetch_tpwd.dart <tpwd-folder>
+//   dart run tool/catalog/extract_tpwd.dart <tpwd-folder>
 //   dart run tool/ecoregions/build_ecoregions.dart <folder> \
-//       --retrieved-on=YYYY-MM-DD [--updated=YYYY-MM-DD] [--out=<file>]
+//       --retrieved-on=YYYY-MM-DD --tpwd=<tpwd-folder> \
+//       [--updated=YYYY-MM-DD] [--out=<file>]
 //
 // - exhibit3_ranges.csv: Exhibit 3's standard ranges, read by hand, with
 //   their page. Each row must appear in the PDF's text as "<region> <min>
-//   <max>", or the build stops.
-// - ecoregions.csv: Q79's table: the keys, the names to show (marked
-//   `recheck` until TPWD's list confirms them, Q84) and the regions each
-//   ecoregion gets. Each name must appear in the PDF's text.
+//   <max>", starting a line or after a space, or the build stops.
+// - ecoregions.csv: Q79's table: the keys, the names to show and the
+//   regions each ecoregion gets. A name read in TPWD's guidelines
+//   (tpwd_guidelines.csv) must appear on the given page of that guideline's
+//   text and gets `recheck` false and the guideline page as its
+//   `guidelinesUrl`. A name read in 96-354 must appear in its text and gets
+//   `recheck` true.
 //
-// The script only reads text; it never runs anything from the PDF. Its
+// It also refuses a `part` other than S02-2 AC3's four (or one that doesn't
+// fit the number of ranges), a region given to two ecoregions or to none,
+// and a value it can't read, listing every problem before it stops.
+//
+// The script only reads text; it never runs anything from the PDFs. Its
 // output is checked with the app's own `parseEcoregionData` before it is
 // written. The file has no counties: no text source maps counties to
 // ecoregions yet (Q81).
@@ -26,7 +36,9 @@ import 'dart:convert';
 import 'dart:io';
 
 import '../../app/lib/core/catalog/county_directory.dart';
+import '../../app/lib/core/catalog/data_file_checks.dart';
 import '../../app/lib/core/catalog/ecoregion_data.dart';
+import '../catalog/fetch_tpwd.dart' show fileNameFor;
 
 const comptrollerId = 'comptroller_96_354';
 const comptrollerName =
@@ -36,6 +48,14 @@ const comptrollerUrl =
     'https://comptroller.texas.gov/taxes/property-tax/docs/96-354.pdf';
 const defaultOut = 'app/assets/catalog/ecoregions.json';
 const here = 'tool/ecoregions';
+
+/// S02-2 AC3's four values of `part`.
+const allowedParts = {
+  'in the eastern part',
+  'in the western part',
+  'on the upper coast',
+  'on the lower coast',
+};
 
 void main(List<String> args) {
   final options = <String, String>{};
@@ -52,41 +72,85 @@ void main(List<String> args) {
   if (positional.length != 1 || retrievedOn == null) {
     stderr.writeln(
       'Usage: dart run tool/ecoregions/build_ecoregions.dart <folder> '
-      '--retrieved-on=YYYY-MM-DD [--updated=YYYY-MM-DD] [--out=<file>]',
+      '--retrieved-on=YYYY-MM-DD --tpwd=<tpwd-folder> '
+      '[--updated=YYYY-MM-DD] [--out=<file>]',
     );
     exit(64);
   }
   final today = DateTime.now().toUtc().toIso8601String().substring(0, 10);
   final updated = options['updated'] ?? today;
   final out = options['out'] ?? defaultOut;
+  final problems = <String>[];
 
   final textFile = File('${positional.single}/96-354.txt');
   if (!textFile.existsSync()) {
     stderr.writeln('Missing ${textFile.path}: run pdftotext -layout first.');
     exit(66);
   }
-  // Whitespace collapsed, so table columns read as "<region> <min> <max>".
-  final pdfText = utf8
-      .decode(textFile.readAsBytesSync(), allowMalformed: true)
-      .split('\n')
-      .map((line) => line.replaceAll(RegExp(r'\s+'), ' ').trim())
-      .toList();
-  final problems = <String>[];
+  final pdfText = _lines(textFile);
+
+  // TPWD's guidelines, for the names read there.
+  final guidelines = {
+    for (final row in readCsv('$here/tpwd_guidelines.csv')) row['id']!: row,
+  };
+  final tpwdFolder = options['tpwd'];
+  String? tpwdRetrievedOn;
+  if (tpwdFolder != null) {
+    final dateFile = File('$tpwdFolder/retrieved-on.txt');
+    tpwdRetrievedOn = dateFile.existsSync()
+        ? dateFile.readAsStringSync().trim()
+        : null;
+    if (tpwdRetrievedOn == null || parseIsoDate(tpwdRetrievedOn) == null) {
+      problems.add('$tpwdFolder has no valid retrieved-on.txt.');
+    }
+  }
+  final guidelinePages = <String, List<String>>{};
+  List<String>? pagesOf(String id) => guidelinePages[id] ??= () {
+    final row = guidelines[id];
+    if (row == null || tpwdFolder == null) return null;
+    final file = File(
+      '$tpwdFolder/${fileNameFor(Uri.parse(row['pdf_url']!))}.txt',
+    );
+    if (!file.existsSync()) return null;
+    // One string per page, whitespace collapsed, so a name broken across
+    // cover lines still reads as one.
+    return utf8
+        .decode(file.readAsBytesSync(), allowMalformed: true)
+        .split(RegExp(r'=== page \d+ ===\n'))
+        .skip(1)
+        .map((page) => page.replaceAll(RegExp(r'\s+'), ' ').trim())
+        .toList();
+  }();
 
   // Exhibit 3's ranges, each checked against the PDF's text.
   final ranges = <String, ({double min, double max, String page})>{};
   for (final row in readCsv('$here/exhibit3_ranges.csv')) {
-    final region = row['region']!;
-    final min = double.parse(row['min']!);
-    final max = double.parse(row['max']!);
+    final region = row['region'] ?? '';
+    final min = double.tryParse(row['min'] ?? '');
+    final max = double.tryParse(row['max'] ?? '');
+    if (region.isEmpty || min == null || max == null) {
+      problems.add(
+        'exhibit3_ranges.csv: unreadable row "${row.values.join(',')}".',
+      );
+      continue;
+    }
+    // At the start of a line or after a space, so a name cut short at its
+    // start ("Texas Plains" for "South Texas Plains") doesn't match.
     final pattern = RegExp(
-      '${RegExp.escape(region)} ${RegExp.escape(row['min']!)} '
+      '(?:^| )${RegExp.escape(region)} ${RegExp.escape(row['min']!)} '
       '${RegExp.escape(row['max']!)}(?: |\$)',
     );
-    if (!pdfText.any(pattern.hasMatch)) {
+    final line = pdfText.where(pattern.hasMatch).firstOrNull;
+    final prefix = line?.substring(0, line.indexOf(pattern)).trimRight();
+    if (line == null ||
+        ranges.keys.any((other) => '$prefix $region'.endsWith(' $other')) ||
+        _endsWithKnownRegionWord(prefix!, region)) {
       problems.add(
         'Exhibit 3 has no row "$region ${row['min']} ${row['max']}".',
       );
+    }
+    if (ranges.containsKey(region)) {
+      problems.add('exhibit3_ranges.csv lists "$region" twice.');
     }
     ranges[region] = (
       min: min,
@@ -97,40 +161,72 @@ void main(List<String> args) {
 
   // Q79's table: one ecoregion per key, with its regions in table order.
   final ecoregions = <Map<String, Object?>>[];
-  final used = <String>{};
+  final used = <String, String>{};
+  final sourcesUsed = <String>{};
   for (final row in readCsv('$here/ecoregions.csv')) {
-    final key = row['key']!;
+    final key = row['key'] ?? '';
     if (key.isNotEmpty) {
-      final name = row['name']!;
-      if (row['name_source'] != comptrollerId) {
-        problems.add('$key: unknown name source "${row['name_source']}".');
+      final name = row['name'] ?? '';
+      final nameSource = row['name_source'] ?? '';
+      final page = int.tryParse(row['name_pdf_page'] ?? '');
+      String? guidelinesUrl;
+      if (page == null || page < 1) {
+        problems.add('$key: unreadable name_pdf_page.');
       }
-      if (!pdfText.any((line) => line.contains(name))) {
-        problems.add('$key: the name "$name" isn\'t in the PDF\'s text.');
+      if (nameSource == comptrollerId) {
+        if (!pdfText.any((line) => line.contains(name))) {
+          problems.add('$key: the name "$name" isn\'t in 96-354\'s text.');
+        }
+      } else if (guidelines.containsKey(nameSource)) {
+        final pages = pagesOf(nameSource);
+        if (pages == null) {
+          problems.add(
+            '$key: no text for $nameSource; pass --tpwd=<folder> after '
+            'fetch_tpwd.dart and extract_tpwd.dart.',
+          );
+        } else if (page != null &&
+            (page > pages.length || !pages[page - 1].contains(name))) {
+          problems.add(
+            '$key: the name "$name" isn\'t on page $page of $nameSource.',
+          );
+        }
+        guidelinesUrl = guidelines[nameSource]!['page_url'];
+        sourcesUsed.add(nameSource);
+      } else {
+        problems.add('$key: unknown name source "$nameSource".');
       }
       ecoregions.add({
         'key': key,
         'name': name,
-        'source': comptrollerId,
-        'recheck': true,
-        'guidelinesUrl': null,
+        'source': nameSource,
+        'recheck': nameSource == comptrollerId,
+        'guidelinesUrl': guidelinesUrl,
         'minimumAcresRanges': <Map<String, Object?>>[],
-        '_namePage': row['name_pdf_page'],
+        '_namePage': '$nameSource, PDF p. ${row['name_pdf_page']}',
       });
     }
     if (ecoregions.isEmpty) {
       problems.add('ecoregions.csv starts with a continuation row.');
       continue;
     }
-    final region = row['region']!;
+    final region = row['region'] ?? '';
     if (region.isEmpty) continue;
     final range = ranges[region];
+    final current = ecoregions.last['key']! as String;
     if (range == null) {
-      problems.add('${ecoregions.last['key']}: no Exhibit 3 region "$region".');
+      problems.add('$current: no Exhibit 3 region "$region".');
       continue;
     }
-    used.add(region);
-    final part = row['part']!;
+    if (used[region] case final other?) {
+      problems.add('"$region" is given to both $other and $current.');
+    }
+    used[region] = current;
+    final part = row['part'] ?? '';
+    if (part.isNotEmpty && !allowedParts.contains(part)) {
+      problems.add(
+        '$current: part "$part" isn\'t one of ${allowedParts.join(', ')}.',
+      );
+    }
     (ecoregions.last['minimumAcresRanges']! as List<Map<String, Object?>>).add({
       'region': region,
       'part': part.isEmpty ? null : part,
@@ -139,9 +235,21 @@ void main(List<String> args) {
       'source': comptrollerId,
     });
   }
-  final unmapped = ranges.keys.where((r) => !used.contains(r)).toList();
-  for (final region in unmapped) {
+  for (final region in ranges.keys.where((r) => !used.containsKey(r))) {
     problems.add('Exhibit 3 region "$region" isn\'t mapped to an ecoregion.');
+  }
+  for (final e in ecoregions) {
+    final list = e['minimumAcresRanges']! as List<Map<String, Object?>>;
+    final parts = [for (final r in list) r['part']];
+    final fits = list.length < 2
+        ? parts.every((p) => p == null)
+        : parts.every((p) => p != null) && parts.toSet().length == parts.length;
+    if (!fits) {
+      problems.add(
+        '${e['key']}: one range has no part, and two or more each have '
+        'their own.',
+      );
+    }
   }
 
   ecoregions.sort(
@@ -151,7 +259,7 @@ void main(List<String> args) {
   );
 
   // The handoff's lists (S02-2 AC6).
-  stdout.writeln('Ecoregions (${ecoregions.length}), names to re-check:');
+  stdout.writeln('Ecoregions (${ecoregions.length}):');
   for (final e in ecoregions) {
     final list = e['minimumAcresRanges']! as List<Map<String, Object?>>;
     final rangeText = list.isEmpty
@@ -164,8 +272,8 @@ void main(List<String> args) {
               )
               .join('; ');
     stdout.writeln(
-      '  ${e['key']}: "${e['name']}" (96-354, PDF p. ${e['_namePage']}) – '
-      '$rangeText',
+      '  ${e['key']}: "${e['name']}" (${e['_namePage']}'
+      '${e['recheck'] == true ? ', to re-check' : ''}) – $rangeText',
     );
   }
   for (final e in ecoregions) {
@@ -182,6 +290,14 @@ void main(List<String> args) {
         'url': comptrollerUrl,
         'retrievedOn': retrievedOn,
       },
+      for (final id in guidelines.keys)
+        if (sourcesUsed.contains(id))
+          {
+            'id': id,
+            'name': guidelines[id]!['name'],
+            'url': guidelines[id]!['pdf_url'],
+            'retrievedOn': tpwdRetrievedOn,
+          },
     ],
     'ecoregions': ecoregions,
   };
@@ -208,25 +324,68 @@ void main(List<String> args) {
   }
   File(out).writeAsStringSync(json);
   stdout.writeln(
-    '\nWrote $out: ${ecoregions.length} ecoregions, retrieved $retrievedOn, '
+    '\nWrote $out: ${ecoregions.length} ecoregions, retrieved $retrievedOn'
+    '${tpwdRetrievedOn == null ? '' : ' (TPWD $tpwdRetrievedOn)'}, '
     'updated $updated.',
   );
 }
 
-/// The rows of a simple CSV (no quoted commas), skipping `#` comments.
+/// The lines of a text file, whitespace collapsed, so table columns read as
+/// "<region> <min> <max>".
+List<String> _lines(File file) => utf8
+    .decode(file.readAsBytesSync(), allowMalformed: true)
+    .split('\n')
+    .map((line) => line.replaceAll(RegExp(r'\s+'), ' ').trim())
+    .toList();
+
+/// Whether the text before a match ends with a word that belongs to a
+/// longer name ending in [region], such as "South" before "Texas Plains".
+bool _endsWithKnownRegionWord(String prefix, String region) {
+  final word = prefix.split(' ').last;
+  return word.isNotEmpty && RegExp(r'^[A-Z][a-z]+$').hasMatch(word) &&
+      const {'South', 'North', 'East', 'West', 'Upper', 'Lower', 'High',
+        'Rolling', 'Coastal', 'Central'}.contains(word);
+}
+
+/// The rows of a simple CSV, skipping `#` comments. A field may be quoted
+/// ("a, b") to hold commas.
 List<Map<String, String>> readCsv(String path) {
   final lines = File(path)
       .readAsLinesSync()
       .where((line) => line.trim().isNotEmpty && !line.startsWith('#'))
       .toList();
-  final header = lines.first.split(',');
+  final header = _fields(lines.first);
   return [
     for (final line in lines.skip(1))
       {
-        for (final (i, cell) in line.split(',').indexed)
+        for (final (i, cell) in _fields(line).indexed)
           if (i < header.length) header[i]: cell.trim(),
       },
   ];
+}
+
+List<String> _fields(String line) {
+  final fields = <String>[];
+  final field = StringBuffer();
+  var quoted = false;
+  for (var i = 0; i < line.length; i++) {
+    final c = line[i];
+    if (c == '"') {
+      if (quoted && i + 1 < line.length && line[i + 1] == '"') {
+        field.write('"');
+        i++;
+      } else {
+        quoted = !quoted;
+      }
+    } else if (c == ',' && !quoted) {
+      fields.add(field.toString());
+      field.clear();
+    } else {
+      field.write(c);
+    }
+  }
+  fields.add(field.toString());
+  return fields;
 }
 
 /// "12.5", "100": a number without trailing zeros.

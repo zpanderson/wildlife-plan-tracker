@@ -126,7 +126,7 @@ void main() {
       )!;
       expect(advice.kind, AdviceKind.sourced);
       expect(advice.link, first);
-      expect(advice.text, catalogWindowAdviceText);
+      expect(advice.text, catalogWindowSourcedText);
       // A tpwdRef with no link, or a link with no tpwdRef, isn't a source.
       expect(
         catalogWindowAdvice(

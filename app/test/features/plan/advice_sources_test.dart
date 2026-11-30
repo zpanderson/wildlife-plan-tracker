@@ -134,6 +134,20 @@ Catalog catalogWithTpwdSource() {
   return parseCatalog(jsonEncode(raw));
 }
 
+/// The disk catalog without its TPWD sources, as version 1 was before
+/// S02-3.
+Catalog catalogWithoutTpwdSource() {
+  final raw = jsonDecode(
+    File('assets/catalog/practices.json').readAsStringSync(),
+  ) as Map<String, Object?>;
+  for (final practice in raw['practices']! as List<Object?>) {
+    (practice! as Map<String, Object?>)
+      ..remove('tpwdRef')
+      ..remove('references');
+  }
+  return parseCatalog(jsonEncode(raw));
+}
+
 Future<void> chooseMonth(
   WidgetTester tester,
   String label,
@@ -454,9 +468,12 @@ void main() {
 
   group('S02-19 AC9: a catalog default window gets a Recommendation', () {
     testWidgets(
-      'S02-19 AC9 (S01-9 AC3): under the window preview, an info Recommendation with no link, gone once the window changes; Save works',
+      'S02-19 AC9 (S01-9 AC3): without a TPWD source, under the window preview, an info Recommendation with no link, gone once the window changes; Save works',
       (tester) async {
-        final (app, draft) = await openCatalogEditor(tester);
+        final (app, draft) = await openCatalogEditor(
+          tester,
+          catalog: catalogWithoutTpwdSource,
+        );
         final advice = catalogAdvice();
         expect(
           inFinder(advice, find.text(catalogWindowAdviceText)),
@@ -543,7 +560,7 @@ void main() {
         );
         final advice = catalogAdvice();
         expect(
-          inFinder(advice, find.text(catalogWindowAdviceText)),
+          inFinder(advice, find.text(catalogWindowSourcedText)),
           findsOneWidget,
         );
         expect(inFinder(advice, find.text(recommendationLabel)), findsNothing);
@@ -556,6 +573,27 @@ void main() {
         expect(opener.opened, [
           Uri.parse('https://tpwd.texas.gov/burning.pdf#page=14'),
         ]);
+      },
+    );
+
+    testWidgets(
+      'S02-19 AC9 with S02-3\'s data: the bundled "Prescribed burning" cites its TPWD section, and the text doesn\'t claim TPWD set the window',
+      (tester) async {
+        final opener = FakeLinkOpener();
+        await openCatalogEditor(tester, linkOpener: opener);
+        final burning = diskCatalog().byKey('prescribed_burning')!;
+        final first = burning.references.first;
+        final advice = catalogAdvice();
+        expect(
+          inFinder(advice, find.text(catalogWindowSourcedText)),
+          findsOneWidget,
+        );
+        expect(catalogWindowSourcedText, contains("app's starter catalog"));
+        expect(catalogWindowSourcedText, contains("See TPWD's guidance"));
+        final link = inFinder(advice, find.text('Source: ${first.title}'));
+        expect(link, findsOneWidget);
+        await tapVisible(tester, link);
+        expect(opener.opened, [first.uri]);
       },
     );
   });

@@ -31,7 +31,8 @@ final expectedRows = <(String, Activity, String, PracticeUnit, (int, int), Frequ
   ('predator_control_pre_fawning', Activity.predatorControl, 'Predator control, pre-fawning', PracticeUnit.head, (2, 5), Frequency.ongoing),
   ('feral_hog_control', Activity.predatorControl, 'Feral hog control', PracticeUnit.head, (1, 12), Frequency.ongoing),
   ('fire_ant_control', Activity.predatorControl, 'Fire ant control', PracticeUnit.acres, (1, 12), Frequency.once),
-  ('cowbird_control', Activity.predatorControl, 'Cowbird control', PracticeUnit.head, (1, 12), Frequency.ongoing),
+  // S02-3: TPWD's cowbird trapping season, March 1 to May 31.
+  ('cowbird_control', Activity.predatorControl, 'Cowbird control', PracticeUnit.head, (3, 5), Frequency.ongoing),
   ('grackle_starling_sparrow_control', Activity.predatorControl, 'Grackle, starling and house sparrow control', PracticeUnit.head, (1, 12), Frequency.ongoing),
   ('troughs_and_drinkers', Activity.supplementalWater, 'Wildlife troughs and drinkers', PracticeUnit.each, (1, 12), Frequency.once),
   ('well_windmill_overflow', Activity.supplementalWater, 'Well or windmill overflow', PracticeUnit.each, (1, 12), Frequency.ongoing),
@@ -53,12 +54,15 @@ final expectedRows = <(String, Activity, String, PracticeUnit, (int, int), Frequ
   ('snags', Activity.supplementalShelter, 'Keeping snags', PracticeUnit.each, (1, 12), Frequency.ongoing),
   ('spotlight_counts', Activity.census, 'Spotlight counts', PracticeUnit.each, (8, 10), Frequency.times(3)),
   ('incidental_observations', Activity.census, 'Incidental observations', PracticeUnit.each, (1, 12), Frequency.ongoing),
-  ('stand_counts', Activity.census, 'Stand counts', PracticeUnit.each, (1, 12), Frequency.once),
+  // S02-3: PWD-885's "5 one hour counts per stand required".
+  ('stand_counts', Activity.census, 'Stand counts', PracticeUnit.each, (1, 12), Frequency.times(5)),
   ('aerial_counts', Activity.census, 'Aerial counts', PracticeUnit.each, (1, 12), Frequency.once),
   ('track_scent_stations', Activity.census, 'Track counts and scent stations', PracticeUnit.each, (1, 12), Frequency.once),
-  ('daylight_herd_composition', Activity.census, 'Daylight herd composition counts', PracticeUnit.each, (1, 12), Frequency.once),
+  // S02-3: transects "run at least 3 times" in every TPWD guideline.
+  ('daylight_herd_composition', Activity.census, 'Daylight herd composition counts', PracticeUnit.each, (1, 12), Frequency.times(3)),
   ('harvest_records', Activity.census, 'Harvest records', PracticeUnit.head, (11, 1), Frequency.ongoing),
-  ('browse_surveys', Activity.census, 'Browse surveys', PracticeUnit.each, (1, 12), Frequency.once),
+  // S02-3: "Annually (normally during the winter)" in every TPWD guideline.
+  ('browse_surveys', Activity.census, 'Browse surveys', PracticeUnit.each, (12, 2), Frequency.once),
   ('nongame_species_surveys', Activity.census, 'Nongame and protected species surveys', PracticeUnit.each, (1, 12), Frequency.once),
   ('camera_survey', Activity.census, 'Game-camera survey', PracticeUnit.each, (8, 9), Frequency.once),
 ];
@@ -115,10 +119,11 @@ void main() {
     catalog = loadBundledCatalog();
   });
 
+  // S02-3 AC4 and AC6: version 2, checked against TPWD on 2026-11-30.
   test('S01-3 AC1: the bundled file parses to 49 practices with metadata', () {
     expect(catalog.practices, hasLength(49));
-    expect(catalog.version, 1);
-    expect(catalog.updated, '2026-11-28');
+    expect(catalog.version, 2);
+    expect(catalog.updated, '2026-11-30');
     expect(catalog.source.trim(), isNotEmpty);
   });
 
@@ -158,7 +163,9 @@ void main() {
     expect(catalog.byKey('harvest_records')!.defaultWindow.label, 'Nov–Jan');
   });
 
-  test('S01-3 AC5: practices not in the calendar default to Jan-Dec', () {
+  // S02-3 AC2: a window outside the calendar changes only where TPWD states
+  // one statewide: cowbird trapping (Mar-May) and browse surveys (Dec-Feb).
+  test('S01-3 AC5: practices not in the calendar default to Jan-Dec, except TPWD\'s statewide windows', () {
     expect(
       catalog.byKey('grazing_management')!.defaultWindow,
       TimingWindow(1, 12),
@@ -171,7 +178,10 @@ void main() {
       (p) => !calendarWindows.containsKey(p.key),
     );
     expect(others, hasLength(38));
-    for (final practice in others) {
+    const tpwdWindows = {'cowbird_control', 'browse_surveys'};
+    expect(catalog.byKey('cowbird_control')!.defaultWindow, TimingWindow(3, 5));
+    expect(catalog.byKey('browse_surveys')!.defaultWindow, TimingWindow(12, 2));
+    for (final practice in others.where((p) => !tpwdWindows.contains(p.key))) {
       expect(practice.defaultWindow, TimingWindow(1, 12), reason: practice.key);
       expect(practice.defaultWindow.label, 'Year-round', reason: practice.key);
     }

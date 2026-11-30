@@ -1,6 +1,6 @@
-// QA tests for S02-4, "Learn more" links. The bundled catalog has no links
-// until S02-3, so these use fixture links on the bundled practices, through
-// TestApp's catalog override. Links open through the real BrowserLinkOpener
+// QA tests for S02-4, "Learn more" links. Written before S02-3 gave the
+// bundled catalog its links, so most use fixture links on the bundled
+// practices, through TestApp's catalog override. Links open through the real BrowserLinkOpener
 // on TestApp's fake network check and fake launcher.
 import 'dart:async';
 
@@ -175,12 +175,15 @@ Future<void> expectGuidelines(WidgetTester tester, String screen) async {
 }
 
 void main() {
+  // S02-3 gives every bundled practice its TPWD links, so this test (which
+  // checked that the bundled catalog had none yet) now checks that they
+  // show, with nothing opened until a link is tapped.
   testWidgets(
-    'QA S02-4 (today\'s data): the bundled catalog has no links, so there is no info button and no "Learn more" section',
+    'QA S02-4 (bundled data since S02-3): every practice has links, so each picker row has an info button and the editor shows "Learn more"',
     (tester) async {
       useScreen(tester);
       final bundled = diskCatalog();
-      expect(bundled.practices.where((p) => p.references.isNotEmpty), isEmpty);
+      expect(bundled.practices.where((p) => p.references.isEmpty), isEmpty);
       final (app, _) = await appWithDraft(
         catalog: diskCatalog,
         practices: [
@@ -188,14 +191,18 @@ void main() {
         ],
       );
       await openPicker(app, tester);
-      expect(find.byIcon(Icons.info_outline), findsNothing);
-      expect(find.byTooltip(RegExp('^Learn more')), findsNothing);
+      expect(
+        find.byTooltip('Learn more about Brush management'),
+        findsOneWidget,
+      );
       expect(find.text('Added'), findsOneWidget);
 
       await tapVisible(tester, find.text('Brush management'));
       expect(appBarText('Add practice'), findsOneWidget);
-      expect(find.text('Learn more'), findsNothing);
-      expect(find.byIcon(Icons.open_in_new), findsNothing);
+      expect(find.text('Learn more'), findsOneWidget);
+      for (final reference in bundled.byKey('brush_management')!.references) {
+        expect(find.text(reference.title), findsOneWidget);
+      }
       expect(app.network.checked, isEmpty);
     },
   );

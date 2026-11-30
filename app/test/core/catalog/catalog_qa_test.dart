@@ -64,11 +64,13 @@ void main() {
   late Catalog catalog;
   setUpAll(() => catalog = parseCatalog(bundledText()));
 
+  // S02-3 AC4 and AC8: version 2 adds each practice's tpwdRef and
+  // references; still no guidance.
   test('QA S01-3 AC1: the file has only the four top-level fields and six fields per practice (no guidance)', () {
     final doc = bundledJson();
     expect(doc.keys.toSet(), {'version', 'updated', 'source', 'practices'});
-    expect(doc['version'], 1);
-    expect(doc['updated'], '2026-11-28');
+    expect(doc['version'], 2);
+    expect(doc['updated'], '2026-11-30');
     for (final p in practicesOf(doc)) {
       expect(p.keys.toSet(), {
         'key',
@@ -77,6 +79,8 @@ void main() {
         'defaultUnit',
         'defaultWindow',
         'defaultFrequency',
+        'tpwdRef',
+        'references',
       }, reason: '${p['key']}');
     }
   });
@@ -107,10 +111,13 @@ void main() {
         for (final p in catalog.practices)
           if (p.defaultWindow.wraps) p.key,
       ];
+      // S02-3: browse surveys get TPWD's winter window (Dec-Feb), the one
+      // wrapping window outside the calendar.
       expect(wrapping, [
         'prescribed_burning',
         'brush_management',
         'harvest_records',
+        'browse_surveys',
       ]);
       expect(
         catalog.byKey('prescribed_burning')!.defaultWindow.periodsInYear(2028),

@@ -82,13 +82,20 @@ const catalogWindowAdviceText =
     "Default timing from the app's starter catalog. Use the window your plan "
     'gives, if it gives one.';
 
+/// [catalogWindowAdviceText] for a practice with a TPWD source (S02-3). The
+/// source is TPWD's guidance on the practice, which seldom gives the window
+/// itself, so the text doesn't claim TPWD set the timing.
+const catalogWindowSourcedText =
+    "Default timing from the app's starter catalog. See TPWD's guidance on "
+    'this practice, and use the window your plan gives, if it gives one.';
+
 /// The advice under the practice editor's window preview (S02-19 AC9), or
 /// null once [window] differs from the catalog practice's [defaultWindow].
 /// Pass a null [defaultWindow] for a custom practice.
 ///
-/// Until S02-3 gives the practice a TPWD source ([tpwdRef] and a first
-/// reference, [firstReference]), it is an info Recommendation with no link;
-/// with one, it is sourced advice citing that reference.
+/// Without a TPWD source ([tpwdRef] and a first reference,
+/// [firstReference]), it is an info Recommendation with no link; with one,
+/// it is sourced advice citing that reference ([catalogWindowSourcedText]).
 Advice? catalogWindowAdvice({
   required TimingWindow? defaultWindow,
   required TimingWindow window,
@@ -97,7 +104,7 @@ Advice? catalogWindowAdvice({
 }) {
   if (defaultWindow == null || window != defaultWindow) return null;
   if (tpwdRef != null && firstReference != null) {
-    return Advice.sourced(catalogWindowAdviceText, link: firstReference);
+    return Advice.sourced(catalogWindowSourcedText, link: firstReference);
   }
   return const Advice.recommendation(
     catalogWindowAdviceText,
