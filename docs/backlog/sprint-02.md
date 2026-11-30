@@ -2435,7 +2435,7 @@ on 2026-11-30 (PLN-14).
 
 ### S02-8 Wildlife acres: limit to total acres, and the ecoregion's minimum range
 
-Status: Ready for QA (AC5–AC8 passed in QA round 4; AC1–AC4 to check as built, blocking)
+Status: Done
 Changed back: on 2026-11-30 AC1 to AC4 briefly became cautions. The owner's refinement of NFR-15 the same day restored them as written first: data validations block. The handoff below shows they were built that way, so no code change is needed. QA checks all eight criteria as they stand.
 Traces: PLN-1 (total acres, acres under wildlife valuation), PLN-14 (wildlife acres can't exceed total acres, and total acres are required with wildlife acres: data validations that block, checked as the user types), NFR-15, CAD-3 ("Wildlife acres below the county's minimum for wildlife valuation get a warning, never a block"; the owner chose an informational note with the ecoregion's range instead on 2026-11-29, Q37, Q82), the Comptroller's *Guidelines for Qualification of Agricultural Land in Wildlife Management Use* (96-354: Exhibit 3's ranges, and when the minimum applies); the owner chose both rules on 2026-11-29
 
@@ -2635,6 +2635,26 @@ Two rules, on the property form and the property step (import and edit):
 - QA tests: `app/test/core/domain/minimum_acreage_note_qa_test.dart` and
   `app/test/features/properties/minimum_acreage_note_qa_test.dart`. Details
   are in `docs/qa/sprint-02-report.md`.
+
+**QA (2026-11-30, round 5: AC1–AC4 as built)**
+
+- AC1 to AC4 pass at commit `df3983a`, as blocking validations under the
+  refined NFR-15 (PLN-14). With AC5–AC8 from round 4, every criterion
+  passes, so **S02-8 is Done**.
+- Observation 36 is resolved: the blocking behaviour is right, and
+  `QA S01-7 AC3 (S02-8): wildlife acres alone, with no total, don't save`
+  is right as the developer changed it.
+- Checked as the user types on "Add property", "Edit property" and the
+  import's property step: each error in the error color with no label,
+  link or advice in its field; Save and Next store nothing while either
+  shows; equal acres save; a Sprint 1 property with wildlife acres and no
+  total opens quietly. While the wildlife-acres error shows, it replaces
+  the minimum note; the note and its source link come back once the error
+  clears.
+- The edit wizard (S02-13) reuses `PropertyStep`; AC3's edit-wizard part
+  is checked with S02-13.
+- QA tests: `app/test/core/domain/acreage_limit_qa_test.dart` and
+  `app/test/features/properties/acreage_limit_qa_test.dart`.
 
 ---
 
@@ -3210,7 +3230,7 @@ This story's parts:
 
 ### S02-19 Rules advise with a source, never block
 
-Status: In progress (batch 1 ready for QA: AC1–AC9)
+Status: In progress (batch 1 Done)
 Traces: NFR-15 (rules advise and cite their source or are labelled "Recommendation"; validations block), PLN-12 (the coverage warning is a recommendation linking the 3-of-7 rule's source, and never blocks saving), LOG-7 (the 3-of-7 indicator and the on-track warning), PLN-11 (work outside the plan is flagged), PLN-6 (practice years), SCH-2 (catalog default windows), CAD-3 (the minimum acreage note); the main session's decisions of 2026-11-29 and the owner's refinement of 2026-11-30 (Q85 to Q90)
 
 Added on 2026-11-30. This is not the earlier S02-19, which moved to Sprint 3
@@ -3538,6 +3558,31 @@ were before this story.
 - Verify (from `app/`): `flutter test test/core/catalog/references_test.dart
   test/core/catalog/references_provider_test.dart
   test/core/domain/advice_test.dart test/features/plan/`.
+
+**QA (2026-11-30, round 5: batch 1, AC1–AC9)**
+
+- AC1 to AC9 pass at commit `df3983a`. No defects. The status is "In
+  progress (batch 1 Done)": batch 2 (AC10–AC12, AC17–AC20) is next.
+- AC6, checked on the source (Needs network, done): 96-354 (July 2023, 26
+  pages) printed page 2, PDF page 4, quotes Tax Code Section 23.51(7):
+  "... in at least three of the following ways ...", with the seven
+  practices; printed page 4 repeats the rule. The link `…/96-354.pdf#page=4`
+  opens that page in a viewer that follows `#page`. QA also checked the
+  other two references' titles, URLs and publisher on their sources.
+- The Plan screen doesn't exist yet: AC7's Plan screen part is checked
+  with S02-13, which reuses `CoverageBanner`.
+- The developer's changes to `dashboard_test.dart`, QA's
+  `dashboard_qa_test.dart` and `acreage_test.dart` are right (the first two
+  scope the icon checks to the coverage banner; the third now really
+  finds buttons). No round 4 QA test needed the "one link in the note"
+  change.
+- For the analyst and owner: observations 40 to 43 in the report (title
+  length counted in code points; `#page=4` on a phone; a window changed
+  back to the default shows the advice again; the note as a live region).
+- QA tests: `app/test/core/catalog/references_qa_test.dart`,
+  `app/test/features/plan/advice_sources_qa_test.dart` and
+  `app/test/features/plan/advice_view_qa_test.dart`. Details are in
+  `docs/qa/sprint-02-report.md`.
 
 ---
 
