@@ -260,5 +260,32 @@ void main() {
       expect(doc, isNot(matches(RegExp(r'\b[0-9a-fA-F]{40,64}\b'))));
       expect(doc, contains('v0.2.0 can\'t be installed over v0.1.0'));
     });
+
+    test('QA D02-40: the guide gives Android Studio\'s keytool path on '
+        'Windows, macOS and Linux, before every keytool command', () {
+      final doc = _read('../docs/release-signing.md');
+      const paths = [
+        r'& "C:\Program Files\Android\Android Studio\jbr\bin\keytool.exe"',
+        '"/Applications/Android Studio.app/Contents/jbr/Contents/Home/bin/'
+            'keytool"',
+        '<Android Studio folder>/jbr/bin/keytool',
+      ];
+      for (final path in paths) {
+        expect(doc, contains('`$path`'), reason: path);
+      }
+      expect(doc, contains('use the full path instead of `keytool` in the '));
+      // Step 1's Windows form, with PowerShell's call operator.
+      expect(
+        doc,
+        contains(
+          r'`& "C:\Program Files\Android\Android Studio\jbr\bin\keytool.exe" '
+          '-genkeypair -v …`',
+        ),
+      );
+      // The paths come before both commands, so "below" covers them.
+      final pathsAt = doc.indexOf(paths.first);
+      expect(pathsAt, lessThan(doc.indexOf('keytool -genkeypair')));
+      expect(pathsAt, lessThan(doc.indexOf('keytool -list')));
+    });
   });
 }
