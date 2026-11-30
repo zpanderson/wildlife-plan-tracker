@@ -4723,6 +4723,17 @@ data), and reads the digest from the first line matching `Signer.*certificate
 SHA-256 digest:`. To re-check: the next tag's run passes this step and prints
 a release digest different from the debug one.
 
+**D02-90, second attempt (main session, 2026-11-30).** The `v0.2.0` tag's run
+(46478955593) failed the same way: `apksigner verify --print-certs --verbose`
+printed the "Verified using" lines (v2 true) but no line matching
+`Signer…certificate`, so the digest was still empty; nothing was published.
+Instead of guessing the format again, the build job now runs the same check
+on the debug APK on every push ("Check the debug APK's signature"): it prints
+apksigner's whole output (stdout and stderr) and must read a digest equal to
+the debug keystore's. The release step uses the same parser (any line with
+"SHA-256 digest:", any case, with or without colons). The owner re-tags only
+after a branch build shows the debug check passing.
+
 ### S02-21 Run the tests in Central time as well as UTC
 
 Status: Done

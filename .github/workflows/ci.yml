@@ -83,6 +83,34 @@ jobs:
             exit 1
           fi
 
+      # The release job's certificate check, run on the debug APK on every
+      # push, so a change in apksigner's output shows up here, not first on a
+      # release tag (D02-90).
+      - name: Check the debug APK's signature
+        working-directory: app
+        run: |
+          apk=build/app/outputs/flutter-apk/app-debug.apk
+          build_tools="$(printf '%s\n' "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -n 1)"
+          echo "apksigner from $build_tools"
+          # Certificates are public: they are in every copy of the APK.
+          certs="$("${build_tools}apksigner" verify --print-certs --verbose "$apk" 2>&1)" || {
+            printf '%s\n' "$certs"
+            echo "::error::apksigner could not verify the debug APK."
+            exit 1
+          }
+          printf '%s\n' "$certs"
+          apk_digest="$(grep -ioE 'sha-?256 digest: *[0-9a-f:]+' <<<"$certs" | head -n 1 \
+            | sed -E 's/^.*[Dd]igest: *//' | tr -d ':' | tr 'A-F' 'a-f')"
+          debug_digest="$(keytool -list -v -keystore android/keystores/debug.keystore \
+            -storepass android -alias androiddebugkey \
+            | sed -n 's/^[[:space:]]*SHA256: *//p' | tr -d ':' | tr 'A-F' 'a-f')"
+          echo "APK certificate SHA-256:    $apk_digest"
+          echo "Debug keystore SHA-256:     $debug_digest"
+          if [ -z "$apk_digest" ] || [ "$apk_digest" != "$debug_digest" ]; then
+            echo "::error::Could not read the debug APK's certificate digest, or it isn't the debug key's."
+            exit 1
+          fi
+
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
         with:
@@ -170,12 +198,17 @@ jobs:
         run: |
           apk=build/app/outputs/flutter-apk/app-release.apk
           build_tools="$(printf '%s\n' "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -n 1)"
-          certs="$("${build_tools}apksigner" verify --print-certs --verbose "$apk")"
-          # The schemes used and each signer's certificate (public data: it is
-          # in every copy of the APK). Newer apksigner versions may name a
-          # signer by its SDK range instead of "#1", so match any signer.
-          grep -E '^(Verified using|Signer.*certificate (DN|SHA-256 digest))' <<<"$certs" || true
-          release_digest="$(sed -n 's/^Signer.*certificate SHA-256 digest: *//p' <<<"$certs" | head -n 1)"
+          # apksigner's full output; certificates are public (they are in
+          # every copy of the APK). The digest is read the same way as in the
+          # build job's debug check, which runs on every push (D02-90).
+          certs="$("${build_tools}apksigner" verify --print-certs --verbose "$apk" 2>&1)" || {
+            printf '%s\n' "$certs"
+            echo "::error::apksigner could not verify the release APK."
+            exit 1
+          }
+          printf '%s\n' "$certs"
+          release_digest="$(grep -ioE 'sha-?256 digest: *[0-9a-f:]+' <<<"$certs" | head -n 1 \
+            | sed -E 's/^.*[Dd]igest: *//' | tr -d ':' | tr 'A-F' 'a-f')"
           debug_digest="$(keytool -list -v -keystore android/keystores/debug.keystore \
             -storepass android -alias androiddebugkey \
             | sed -n 's/^[[:space:]]*SHA256: *//p' | tr -d ':' | tr 'A-F' 'a-f')"
