@@ -52,11 +52,16 @@ void main() {
       expect('contents: write'.allMatches(workflow), hasLength(1));
     });
 
+    // Changed on 2026-11-30 for the owner's "Release" button: the release
+    // jobs also run for a workflow_dispatch, which the build job limits to
+    // `main` with a checked version (see the button's test below).
     test('QA S02-20 AC2 AC3: release-build and release run only for v* tag '
-        'pushes, after build; release also after release-build', () {
+        'pushes or the Release button, after build; release also after '
+        'release-build', () {
       const tagOnly =
-          "if: github.event_name == 'push' && "
-          "startsWith(github.ref, 'refs/tags/v')";
+          "if: github.event_name == 'workflow_dispatch' || "
+          "(github.event_name == 'push' && "
+          "startsWith(github.ref, 'refs/tags/v'))";
       expect(_job(workflow, 'release-build'), contains(tagOnly));
       expect(_job(workflow, 'release-build'), contains('needs: build'));
       expect(_job(workflow, 'release'), contains(tagOnly));
@@ -64,6 +69,55 @@ void main() {
         _job(workflow, 'release'),
         contains('needs: [build, release-build]'),
       );
+    });
+
+    test('Release button: workflow_dispatch takes the version and the move '
+        'box; the build job checks the version, branch, notes, app version '
+        'and tag before the long steps; the release job tags the built '
+        'commit; the typed version reaches scripts only through env', () {
+      final top = workflow.substring(0, workflow.indexOf('\njobs:'));
+      expect(top, contains('workflow_dispatch:'));
+      expect(top, contains('version:'));
+      expect(top, contains('move_unreleased_tag:'));
+      expect(
+        top,
+        contains(
+          "RELEASE_TAG: \${{ github.event_name == 'workflow_dispatch' && "
+          "inputs.version || github.ref_name }}",
+        ),
+      );
+      final buildSteps = _steps(_job(workflow, 'build'));
+      final check = buildSteps.indexWhere(
+        (s) => s.startsWith('Check the release version'),
+      );
+      final test = buildSteps.indexWhere((s) => s.startsWith('Test\n'));
+      expect(check, isNonNegative);
+      expect(check, lessThan(test));
+      final checkStep = buildSteps[check];
+      expect(checkStep, contains(r'^v[0-9]+\.[0-9]+\.[0-9]+$'));
+      expect(checkStep, contains('refs/heads/main'));
+      expect(checkStep, contains(r'../docs/releases/$RELEASE_TAG.md'));
+      expect(checkStep, contains('pubspec.yaml'));
+      expect(checkStep, contains('releases/tags/'));
+      final releaseSteps = _steps(_job(workflow, 'release'));
+      final tag = releaseSteps.indexWhere(
+        (s) => s.startsWith('Tag the release commit'),
+      );
+      final publish = releaseSteps.indexWhere(
+        (s) => s.startsWith('Create GitHub Release'),
+      );
+      expect(tag, isNonNegative);
+      expect(tag, lessThan(publish));
+      expect(releaseSteps[tag], contains(r'$GITHUB_SHA'));
+      expect(releaseSteps[publish], contains('target_commitish'));
+      // The typed version is never pasted into a script.
+      for (final job in ['build', 'release-build', 'release']) {
+        for (final step in _steps(_job(workflow, job))) {
+          final run = step.indexOf('run: ');
+          if (run < 0) continue;
+          expect(step.substring(run), isNot(contains('inputs.')), reason: job);
+        }
+      }
     });
 
     test('QA S02-20 AC2: every action in release-build and release is pinned '
