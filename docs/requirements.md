@@ -86,9 +86,9 @@ A property has one active plan at a time. Once work has been logged, changing th
 | PLN-9 | Every log entry records the plan version in effect on its date. Older entries stay attached to their version. | MVP |
 | PLN-10 | Version history shows each version's dates and note, plus what was added, removed or changed. | Next |
 | PLN-11 | Work outside the plan can be logged as "unplanned" under any of the 7 activities. It is shown separately and flagged, since it may not count until the plan is amended. | MVP |
-| PLN-12 | A plan that covers fewer than 4 of the 7 activities gets a warning on the plan and home screens, during import and while editing. With exactly 3, missing any one in a year drops the property below the minimum. With fewer than 3, the plan doesn't meet the minimum. Activities are counted, not practices, so two habitat practices count once. | MVP |
+| PLN-12 | A plan that covers fewer than 4 of the 7 activities gets a warning on the plan and home screens, during import and while editing. With exactly 3, missing any one in a year drops the property below the minimum. With fewer than 3, the plan doesn't meet the minimum. Activities are counted, not practices, so two habitat practices count once. The warning is labelled a recommendation, links the 3-of-7 rule's source, and never blocks saving (NFR-15). | MVP |
 | PLN-13 | "I prepared this plan myself" can be ticked instead of typing a preparer; the plan then shows the property's owners as the preparer. | MVP |
-| PLN-14 | Wildlife acres can't exceed total acres, and total acres are required whenever wildlife acres are entered. Both are checked as the user types. | MVP |
+| PLN-14 | Wildlife acres more than total acres, or wildlife acres entered without total acres, get a caution under the field, never a block (NFR-15). Both are checked as the user types. | MVP |
 
 **Mid-year changes:** a year's targets come from the version in effect at year end (or today, for the current year). Practices dropped earlier in that year appear as "retired" with the work logged against them.
 
@@ -332,6 +332,7 @@ The app must be usable in the field: offline, outdoors, one-handed. It must neve
 | NFR-4 | Nothing is lost if the app is killed or the phone restarts mid-sync. Local writes are transactional and uploads resume where they stopped. | MVP |
 | NFR-5 | Readable outdoors: high-contrast light and dark themes, touch targets of at least 48 dp, quick add reachable with one thumb. | MVP |
 | NFR-14 | Every input field validates as the user types and shows its error under the field: required fields, length limits, number and year ranges, and formats. The rules for each field are listed in one table in the backlog. | MVP |
+| NFR-15 | Rules advise, never block. Compliance guidance and plausibility checks (3-of-7, plan coverage, minimum acreage, timing windows, acreage and date checks) show as advice with their source, a title and link, or labelled "Recommendation" with a one-line reason when no published source says it. Only checks that keep data usable block saving: a number must be a number, length limits, a property's name, and an end that can't come before its own start. | MVP |
 | NFR-6 | Google sign-in uses OAuth. Sign-in tokens are kept in the Android Keystore, and all traffic uses HTTPS. No app lock, as requested. | MVP |
 | NFR-7 | No analytics. Data stays on the user's phones and in their Drive. The only exception is plan documents, sent to Anthropic for import. | MVP |
 | NFR-8 | GPS runs only while adding an entry or recording a route. Background sync uses Android WorkManager. | MVP |
