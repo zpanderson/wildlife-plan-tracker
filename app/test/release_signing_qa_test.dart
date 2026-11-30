@@ -83,7 +83,7 @@ void main() {
         top,
         contains(
           "RELEASE_TAG: \${{ github.event_name == 'workflow_dispatch' && "
-          "inputs.version || github.ref_name }}",
+          'inputs.version || github.ref_name }}',
         ),
       );
       final buildSteps = _steps(_job(workflow, 'build'));
