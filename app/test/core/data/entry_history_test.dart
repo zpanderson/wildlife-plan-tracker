@@ -111,7 +111,9 @@ void main() {
     },
   );
 
-  test('S02-5 AC6: moving the dates into the next version changes plan_version_id and records it', () async {
+  // Changed by S02-12 AC17 (F4, D7): plan_version_id is derived, so its
+  // change is no longer recorded; the dates are.
+  test('S02-5 AC6 (changed by S02-12 AC17): moving the dates into the next version changes plan_version_id and records only the dates', () async {
     final v1 = await data.activePlan(property.id, startYear: 2026);
     final v2draft = await data.plans.getOrCreateDraft(property.id);
     await data.plans.updateDraft(
@@ -141,6 +143,8 @@ void main() {
     );
 
     expect(updated.planVersionId, v2draft.id);
+    expect(updated.updatedAt, stampTimeOf(data.stamps.now));
+    expect(updated.updatedBy, data.stamps.user);
     final changes = {
       for (final c in await changesOf(added.id))
         c.field: (c.oldValue, c.newValue),
@@ -148,8 +152,29 @@ void main() {
     expect(changes, {
       'start_date': ('"2026-06-15"', '"2026-07-15"'),
       'end_date': ('"2026-06-15"', '"2026-07-15"'),
-      'plan_version_id': ('"${v1.id}"', '"${v2draft.id}"'),
     });
+  });
+
+  test('S02-12 AC17: an update equal to the stored fields corrects plan_version_id without stamping or recording it', () async {
+    final v1 = await data.activePlan(property.id, startYear: 2026);
+    final added = await data.entries.add(entry());
+    expect(added.planVersionId, v1.id);
+    // The entry's version is out of date, as after a merge (F4).
+    await data.db.customStatement(
+      'UPDATE log_entries SET plan_version_id = NULL WHERE id = ?',
+      [added.id],
+    );
+    data.stamps.advance(const Duration(hours: 1));
+
+    final result = await data.entries.update(added.id, entry());
+
+    expect(result.planVersionId, v1.id);
+    expect(result.updatedAt, added.updatedAt);
+    expect(result.updatedBy, added.updatedBy);
+    final read = (await data.entries.getEntry(added.id))!;
+    expect(read.planVersionId, v1.id);
+    expect(read.updatedAt, added.updatedAt);
+    expect(await data.rawCount('changes'), 0);
   });
 
   test(

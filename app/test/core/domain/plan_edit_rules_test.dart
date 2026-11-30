@@ -187,4 +187,112 @@ void main() {
       checkPlanYears(startYear: 2026, endYear: 2030);
     });
   });
+
+  group('planTimeline (S02-12 AC7, D7)', () {
+    TimelineVersion v(String id, DateTime from, {DateTime? created}) =>
+        TimelineVersion(
+          id: id,
+          effectiveFrom: from,
+          createdAt: created ?? DateTime.utc(2026, 1, 1, 9),
+        );
+
+    test('S02-12 AC7: ordered by effective date, numbered from 1, the last '
+        'active and each other ending the day before the next begins', () {
+      final timeline = planTimeline([
+        v('c', DateTime.utc(2027)),
+        v('a', DateTime.utc(2026)),
+        v('b', DateTime.utc(2026, 7, 1)),
+      ]);
+      expect(timeline, [
+        VersionPlace(
+          id: 'a',
+          versionNumber: 1,
+          status: PlanVersionStatus.superseded,
+          effectiveTo: DateTime.utc(2026, 6, 30),
+        ),
+        VersionPlace(
+          id: 'b',
+          versionNumber: 2,
+          status: PlanVersionStatus.superseded,
+          effectiveTo: DateTime.utc(2026, 12, 31),
+        ),
+        const VersionPlace(
+          id: 'c',
+          versionNumber: 3,
+          status: PlanVersionStatus.active,
+          effectiveTo: null,
+        ),
+      ]);
+    });
+
+    test('S02-12 AC7: one version is version 1, active, with no end; none '
+        'gives an empty timeline', () {
+      expect(planTimeline([v('a', DateTime.utc(2026))]), [
+        const VersionPlace(
+          id: 'a',
+          versionNumber: 1,
+          status: PlanVersionStatus.active,
+          effectiveTo: null,
+        ),
+      ]);
+      expect(planTimeline(const []), isEmpty);
+    });
+
+    test('S02-12 AC7: versions in any order give the same result', () {
+      final versions = [
+        v('a', DateTime.utc(2026)),
+        v('b', DateTime.utc(2026, 7, 1)),
+        v('c', DateTime.utc(2028, 2, 29)),
+        v('d', DateTime.utc(2028, 3, 1)),
+      ];
+      final expected = planTimeline(versions);
+      expect(expected.map((p) => p.id), ['a', 'b', 'c', 'd']);
+      expect(expected[1].effectiveTo, DateTime.utc(2028, 2, 28));
+      expect(expected[2].effectiveTo, DateTime.utc(2028, 2, 29));
+      for (final order in [
+        [3, 2, 1, 0],
+        [1, 3, 0, 2],
+        [2, 0, 3, 1],
+      ]) {
+        expect(planTimeline([for (final i in order) versions[i]]), expected);
+      }
+    });
+
+    test(
+      'S02-12 AC7: ties on the effective date go by created_at, then id',
+      () {
+        final day = DateTime.utc(2026, 7, 1);
+        final timeline = planTimeline([
+          v('z', day, created: DateTime.utc(2026, 6, 1, 8)),
+          v('y', day, created: DateTime.utc(2026, 6, 1, 9)),
+          v('x', day, created: DateTime.utc(2026, 6, 1, 9)),
+        ]);
+        expect(timeline.map((p) => p.id), ['z', 'x', 'y']);
+        expect(timeline.map((p) => p.status), [
+          PlanVersionStatus.superseded,
+          PlanVersionStatus.superseded,
+          PlanVersionStatus.active,
+        ]);
+      },
+    );
+
+    test(
+      'S02-12 AC7: what the versions say about themselves (two marked '
+      'active, odd numbers) doesn\'t matter; only dates and ids are read',
+      () {
+        // TimelineVersion holds no status or number, so two "active" rows, or
+        // a number from another phone, can't change the result.
+        final timeline = planTimeline([
+          v('b', DateTime.utc(2026, 7, 1, 23, 30)),
+          v('a', DateTime(2026, 1, 1, 0, 1)),
+        ]);
+        expect(timeline.map((p) => (p.id, p.versionNumber, p.status)), [
+          ('a', 1, PlanVersionStatus.superseded),
+          ('b', 2, PlanVersionStatus.active),
+        ]);
+        // Calendar days, read from the values' own fields.
+        expect(timeline.first.effectiveTo, DateTime.utc(2026, 6, 30));
+      },
+    );
+  });
 }
