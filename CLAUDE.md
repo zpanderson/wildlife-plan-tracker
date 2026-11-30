@@ -104,6 +104,9 @@ app/                         Flutter project (package: wildlife_plan_tracker)
     core/domain/             pure Dart: models and rules (no Flutter imports)
     core/data/               Drift database, tables, repositories
     core/catalog/            catalog loading
+    core/map/                map rules and the MapSurface seam (map.md, D21);
+                             flutter_map types stay in core/map/surface/
+    core/platform/           platform adapters behind interfaces (D10)
     features/<feature>/      screens and widgets: home, properties, plan,
                              import, log, schedule, settings
   test/                      mirrors lib/

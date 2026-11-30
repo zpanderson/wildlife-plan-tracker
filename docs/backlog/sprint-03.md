@@ -15,7 +15,20 @@ batch, S03-21 to S03-26, built **first**, before the schema story S03-7, and
 the Drive sharing spike, S03-27 (O6). It changes S03-7's schema (F1, F3, F7,
 F8), the photo and document stories that use it (S03-15, S03-18), and the
 reminder stories for chores shared per person (O5). With 27 stories the
-sprint is large; Q98 proposes a split for the owner.
+sprint is large; Q98 proposed a split, and the owner kept all 27.
+
+Updated again on 2026-11-30 from the architect's map design
+(`docs/design/map.md`: M1 to M11 in section 3, the backlog changes in section
+6), the architecture decisions it added (D15 to D21) and the owner's answers
+O8 to O14 (`docs/design/decisions.md`). Every map change is to a story not yet
+started. It changes S03-6 to S03-13 (geometry with parts and holes, measuring
+on the WGS84 ellipsoid, the tile store, the base layer as a data file, several
+features per entry, "No activity"), S03-7's schema (`entry_features` link rows
+in place of `log_entries.map_feature_id`, `map_features.activity` nullable, no
+list CHECK on `type`), S03-14 AC11, S03-16 AC11, S03-19 and S03-20. It adds
+S03-28, saving a property's imagery for use with no signal (MAP-11, O14),
+built after the map stories. The sprint now has 28 stories. New questions are
+Q99 to Q104.
 
 Status values: `Todo` → `In progress` → `Ready for QA` → `Done` or `Failed QA`.
 Name tests after the story and criterion, e.g. `S03-4 AC2: ...`.
@@ -40,8 +53,9 @@ so. Update the affected tests in the same story. The changed criteria are:
 - S01-7's Properties tab gets an AppBar overflow menu, and Home's overflow
   menu an item, "About" (S03-20);
 - S03-1 AC4: the Property details screen gets the sections "Photos on this
-  phone" (S03-15 AC11) and "Documents" (S03-18 AC9). S03-1 is copied verbatim
-  from Sprint 2, so those stories state the additions;
+  phone" (S03-15 AC11), "Documents" (S03-18 AC9) and "Saved imagery" (S03-8
+  AC13, with S03-28's "Save imagery for offline use"). S03-1 is copied
+  verbatim from Sprint 2, so those stories state the additions;
 - S03-10 AC1 and AC6: the feature sheet gets a "Photos" section, and the
   delete dialog a line for the feature's photos (S03-17);
 - S02-7's validation table gets the rows in section 1 below (NFR-14);
@@ -69,7 +83,8 @@ entries and the property keep receipts and other documents. Each entry
 records where it was logged, and shows "Logged on site" when that was inside
 the property boundary. An About screen says what the app can't promise.
 Everything works offline on one phone; only map imagery that isn't cached
-needs a connection (NFR-2).
+needs a connection (NFR-2), and a property's imagery can be saved ahead for
+use with no signal (MAP-11, S03-28).
 
 First, the foundations are made ready for sync while that is still cheap
 (foundations review, sections 4 and 9): one write path and a table registry
@@ -101,6 +116,18 @@ flutter_map with USGS National Map imagery on 2026-11-29 and approved
 interface and the rules are pure Dart, so the stories can be built and tested
 with fakes. Everything works offline except loading
 imagery that isn't cached (NFR-2).
+
+Since 2026-11-30 the map stories follow the architect's map design
+(`docs/design/map.md`) and D15 to D21: a shape is one GeoJSON geometry in one
+written form, read tolerantly (D15, D16); feature types are an open list
+(D17); lengths and areas are measured on the WGS84 ellipsoid (D18); entries
+and features are joined by link rows (D19); imagery is shown from the app's
+own tile store first, and the base layer is a data file (D20); and map-package
+types stay in `core/map/surface/` (D21). S03-28 (MAP-11, O14) saves a
+property's imagery into the same tile store and follows the map stories. The
+owner skipped the imagery check on a phone (O8): the developer reads the
+service's values while building S03-8 (AC15), and how sharp the imagery is
+gets judged in the first release with the map (Q49).
 
 The photo stories (S03-14 to S03-18) follow the map stories, in build order.
 (Since 2026-11-30 they come after S03-19 and S03-20; see "Build order" at the
@@ -144,7 +171,13 @@ tests and QA check them as written.
 | Annual report due date | "Apr 30 each year". Not set: "Unknown, check with your appraisal district". |
 | Report required | "Yes", "No", or "Unknown, check with your appraisal district" |
 | Feature kinds | "Point", "Line", "Area" |
-| Area (MAP-6) | Acres with one decimal and the number format: "264.6 acres", "1,262.4 acres", "0.3 acres". Under 0.05 acres: "<0.1 acres". |
+| Area (MAP-6) | Acres with one decimal and the number format: "264.3 acres", "1,262.4 acres", "0.3 acres". Under 0.05 acres: "<0.1 acres". (Changed on 2026-11-30 from "264.6 acres", M6.) |
+| Length (S03-6 AC16, M6) | Under 1,000 ft: whole feet with the number format, from metres × 3.28084: "850 ft". From 1,000 ft: miles with two decimals, from metres ÷ 1,609.344: "3.18 miles", "0.19 miles" |
+| An area that can't be measured (M11, O12) | Acreage: "Can't be measured", with S03-6 AC4's message below it as advice |
+| A shape this version can't read (D16) | "Shape can't be shown in this version" |
+| Feature activity (O10) | One of the 7 activity labels, or "No activity" |
+| Linked features (S03-10, O9) | One: "Feeder 4". Two: "Feeder 1 and Feeder 2". Three or more: the first two, then "and N more": "Feeder 1, Feeder 2 and 4 more". Sorted by name, ignoring case; a deleted one adds " (deleted)" |
+| Saved imagery (S03-8 AC13) | "Saved imagery: 38.2 MB", sizes as in S01-8 ("<0.1 MB"; from 1,000 MB, "1.2 GB") |
 | Position accuracy | Whole feet, from metres × 3.28084: "Accurate to about 26 ft" |
 | Coordinates | Latitude, then longitude, 5 decimal places: "30.75102, -98.67541" |
 | Filter summary | "Showing 8 of 12 features" |
@@ -162,7 +195,10 @@ tests and QA check them as written.
 | App version (S03-20) | "Version 0.1.0 (build 1)" from `0.1.0+1`; "Version 0.3.0" with no build number |
 
 Feature types (MAP-2, and the owner's additions of 2026-11-29). "Suggested
-activity" presets the form's Activity, which the user can change (Q52).
+activity" presets the form's Activity, which the user can change (Q52). "None"
+presets "No activity" (O10, Q100). `otherLine` was added on 2026-11-30 (M2),
+so each kind has an "other" type; reading maps a type name this version
+doesn't know to its kind's "other" type (D17, S03-6 AC8).
 
 | Type (enum) | Kind | Label | Default name | Suggested activity |
 | --- | --- | --- | --- | --- |
@@ -177,6 +213,7 @@ activity" presets the form's Activity, which the user can change (Q52).
 | `spotlightRoute` | Line | Spotlight route | Spotlight route | Census counts |
 | `fence` | Line | Fence | Fence | None |
 | `road` | Line | Road | Road | None |
+| `otherLine` | Line | Other line | Line | None |
 | `foodPlot` | Area | Food plot | Food plot | Supplemental food |
 | `brushTreatment` | Area | Brush treatment | Brush treatment | Habitat control |
 | `burnUnit` | Area | Burn unit | Burn unit | Habitat control |
@@ -196,6 +233,7 @@ icons are black, which has at least 4.5:1 contrast on every colour here.
 | Supplemental food | `#FFEA00` (yellow) |
 | Supplemental shelter | `#D500F9` (purple) |
 | Census counts | `#00E5FF` (cyan) |
+| No activity (O10; not an activity) | `#9E9E9E` (grey; black on it is about 7.8:1) (Q100) |
 | Property boundary (not an activity) | `#FFFFFF` (white), dashed, no fill |
 
 ### Validation rules added this sprint
@@ -210,13 +248,15 @@ under the field as the user types, as in S02-7.
 | Chore editor | Name ("Something else") | Required; at most 100 characters (S03-4) | "Enter a name"; "Use 100 characters or fewer" |
 | Feature form | Type | Required | "Choose a type" |
 | Feature form | Name | Required; at most 100 characters | "Enter a name"; "Use 100 characters or fewer" |
-| Feature form | Activity | Required (Q52) | "Choose an activity" |
+| Feature form | Activity | One of the 7, or "No activity" (O10, changed on 2026-11-30 from "Required", Q52). The form always has one selected, so it shows no error | — |
 | Feature form | Practice | Optional; one of the current version's practices under the chosen activity | "Choose a practice under <activity label>, or none." |
+| Feature form | Practice | None when the activity is "No activity" (a practice needs an activity, M2) | "A practice needs an activity. Choose one, or no practice." |
 | Feature form | Notes | At most 2,000 characters | "Use 2,000 characters or fewer" |
 | Drawing | Line | At least 2 points | "A line needs at least 2 points." |
 | Drawing | Area, boundary | At least 3 points | "An area needs at least 3 points." |
 | Drawing | Area, boundary | Not all in a line (at least 1 m²) | "An area's points can't all be in a line." |
-| Drawing | Area, boundary | Edges don't cross or touch | "The area's edges cross. Move a point so they don't." |
+| Drawing | Area, boundary | Edges don't cross or touch. Blocks in the drawing tools only; a stored shape that fails it is shown, with the message as advice (O12, M11) | "The area's edges cross. Move a point so they don't." |
+| Drawing | Line, area, boundary | At most 2,000 points (`maxShapePoints`, M4) | "A shape can have up to 2,000 points. This one has 2,431." |
 | Drawing | Rectangle | Two opposite corners | "Tap two opposite corners of the rectangle." |
 | Drawing | Circle | Edge point at least 1 m from the centre | "Tap a point on the circle's edge, away from its centre." |
 | Point at my location | Accuracy | Worse than 100 ft: a warning, never a block | S03-9 AC2 |
@@ -234,14 +274,21 @@ Changed on 2026-11-30. The ids keep their numbers; build in this order:
    because S03-7's schema and every later repository build on it (foundations
    review, section 9).
 2. Reminders and the annual report: S03-1 to S03-5.
-3. The map: S03-6, S03-7 (schema v3), then S03-8 to S03-13.
+3. The map: S03-6, S03-7 (schema v3), then S03-8 to S03-13, then S03-28
+   (saving a property's imagery, MAP-11, O14). S03-28 needs S03-8's tile store
+   and S03-12's boundary, so it comes last in the map block. Its AC1, the
+   check of USGS's guidance on bulk requests, can be done while S03-8 is
+   built, since S03-8 AC15 reads the same service; if the guidance
+   discourages bulk requests, the owner hears early and the rest of S03-28
+   isn't built (O14). (Updated on 2026-11-30 from the map design. Section 6
+   of `docs/design/map.md` reorders nothing else.)
 4. S03-19 and S03-20. They need only the map (S03-19) or nothing (S03-20), and
    S03-14 AC11 uses S03-19's logged position, so they come before the photos.
    S03-19 AC8 (photos without GPS showing the logged position) needs photos on
    entries, so it is built and checked with S03-16, and S03-19 can be Done
    without it.
-5. Photos, receipts and documents: S03-14 to S03-18, last, so that they can
-   move to Sprint 4 as one block if the owner agrees to Q98's split.
+5. Photos, receipts and documents: S03-14 to S03-18, last. (The owner kept
+   them in Sprint 3, Q98.)
 
 S03-27, the Drive sharing spike, runs alongside once the owner's setup (Q96) is
 done and S02-20's release key exists. It changes nothing in `app/`, so it
@@ -1292,10 +1339,20 @@ filter features.
 ### S03-6 Map features, geometry and filters (domain)
 
 Status: Todo
-Traces: MAP-2 (feature types), MAP-3 (lines and areas by tapping points), MAP-4 (name, notes, linked practice), MAP-6 (computed acreage), MAP-9 (filters by type and year; moved to MVP by the owner, Q53), LOG-14 (the "Logged on site" rule, AC14 and AC15); the owner's requests of 2026-11-29 (an activity on each feature, rectangle and circle tools, filtering by activity; Q50 to Q53)
+Traces: MAP-2 (feature types), MAP-3 (lines and areas by tapping points), MAP-4 (name, notes, linked practice), MAP-5 (an entry linked to several features, O9), MAP-6 (computed acreage), MAP-9 (filters by type and year; moved to MVP by the owner, Q53), LOG-14 (the "Logged on site" rule, AC14 and AC15), CEN-3 (a line's length, AC16); the owner's requests of 2026-11-29 (an activity on each feature, rectangle and circle tools, filtering by activity; Q50 to Q53); map design M2 to M6 and M11; D15 to D18; O9 to O12
 
 Pure Dart in `core/domain/map/`, with no Flutter or map-package imports, so the
 rules are unit-tested and don't depend on the provider (Q49).
+
+**Changed on 2026-11-30 by the map design** (`docs/design/map.md`, section 6),
+before it was built: one geometry type, a point, a line or an area of one or
+more parts with optional holes, which every rule takes (M3, M5); one written
+GeoJSON form and a reader that never throws (M4, D15, D16); a 2,000-point limit
+(M4); `areaProblem` as advice for stored areas (M11, O12); measuring on the
+WGS84 ellipsoid, with new expected values and `lengthMetres` (M6, D18); an
+open type list with `otherLine` (M2, D17); features with no activity (O10);
+and entries linked to several features (M1, O9). AC1, AC2, AC3, AC4, AC5,
+AC7, AC8, AC10, AC11, AC12, AC13, AC14 and AC15 changed; AC16 is new.
 
 **Acceptance criteria**
 
@@ -1305,26 +1362,46 @@ Coordinates and GeoJSON
    −180 to 180 are valid, ends included. A latitude of 90.000001, a longitude of
    −180.000001, NaN and infinity throw an `ArgumentError`.
    `formatCoordinates(GeoPoint(30.751024, -98.675413))` gives "30.75102,
-   -98.67541". [unit]
-2. Given `toGeoJson` and `geometryFromGeoJson`, then:
-   - a point is written `{"type":"Point","coordinates":[-98.675413,30.751024]}`,
-     longitude first as GeoJSON requires, with at most 6 decimal places, and
-     reads back as latitude 30.751024 and longitude −98.675413;
-   - a point written latitude first, `[30.751024, -98.675413]`, gives a
-     `FormatException`, since −98.675413 isn't a valid latitude;
-   - a line is a `LineString`. An area is a `Polygon` with one ring, closed (its
-     first position repeated at the end) and written counter-clockwise;
-   - reading accepts either winding and drops the closing position;
-   - an unknown type, a polygon with holes (more than one ring), missing
-     coordinates or a non-number gives a `FormatException`. [unit]
+   -98.67541". `GeoPoint` rounds both values to 6 decimal places when it is
+   made, so `GeoPoint(30.7510244, -98.6754136)` holds 30.751024 and
+   −98.675414, and two points are equal exactly when their rounded values
+   are. (Rounding added on 2026-11-30, M4.) [unit]
+2. Given the geometry type, then it is a point, a line, or an area of one or
+   more parts, each an outer ring with optional holes (M3). Given `toGeoJson`,
+   then the text is in D15's written form: keys `type` then `coordinates`; no
+   spaces; numbers written from whole millionths of a degree, with no exponent
+   and no trailing zeros; rings closed (the first position repeated at the
+   end); outer rings counter-clockwise and holes clockwise; no `bbox` and no
+   third coordinate. An area of one part is a `Polygon` and of several a
+   `MultiPolygon`. For example:
+   - a point is `{"type":"Point","coordinates":[-98.675413,30.751024]}`,
+     longitude first as GeoJSON requires;
+   - AC5's rectangle is
+     `{"type":"Polygon","coordinates":[[[-98,30],[-97.99,30],[-97.99,30.01],[-98,30.01],[-98,30]]]}`.
+   Given `geometryFromGeoJson`, then it reads `Point`, `LineString`, `Polygon`
+   (holes included) and `MultiPolygon`, either winding, with or without the
+   closing position, and ignores a third coordinate, `bbox` and members it
+   doesn't know. A point written latitude first, `[30.751024, -98.675413]`,
+   gives a `FormatException`, since −98.675413 isn't a valid latitude; so do an
+   unknown type, missing coordinates and a non-number. Writing what was read
+   from canonical text gives the same text, and non-canonical text (9
+   decimals, spaces, clockwise outer rings) comes back canonical. Given
+   `readGeometry(text)`, then it never throws: it returns the geometry, or no
+   geometry with a reason, for an unknown type (such as
+   `GeometryCollection`), invalid JSON or a non-number (D16). (Replaced on
+   2026-11-30, M3, M4.) [unit]
 
 Lines and areas
 
 3. Given `validateLine(points)`, then repeated consecutive points are dropped
    first, and fewer than 2 points left gives "A line needs at least 2 points." A
-   line may cross itself, since a spotlight route can. [unit]
-4. Given `validateArea(points)`, then repeated consecutive points are dropped,
-   and a last point equal to the first is dropped. Then:
+   line may cross itself, since a spotlight route can. More than 2,000 points
+   (`maxShapePoints`, a named constant) gives "A shape can have up to 2,000
+   points. This one has 2,431." (with the count). [unit]
+4. Given `validateArea(points)`, the check of one ring as the drawing tools
+   make it, then repeated consecutive points are dropped, and a last point
+   equal to the first is dropped. Then:
+   - more than 2,000 points gives AC3's message;
    - fewer than 3 points gives "An area needs at least 3 points.";
    - points in a line, or an area under 1 square metre, gives "An area's points
      can't all be in a line.";
@@ -1332,20 +1409,35 @@ Lines and areas
      point, give "The area's edges cross. Move a point so they don't." Examples:
      the bow-tie (30.00, −98.00), (30.01, −97.99), (30.01, −98.00), (30.00,
      −97.99), and a point lying on an edge that isn't its neighbour;
-   - a square, a triangle and an L-shaped (concave) area are valid. [unit]
-5. Given `areaAcres(points)`, then:
+   - a square, a triangle and an L-shaped (concave) area are valid.
+   Given `areaProblem(area)` for a stored area (any number of parts and
+   holes), then it returns the same messages for each ring without throwing,
+   or none, for use as advice (M11, O12): a stored area that crosses is shown
+   and never blocked when read. [unit]
+5. Given `areaAcres(area)`, then:
    - the rectangle (30.00, −98.00), (30.00, −97.99), (30.01, −97.99), (30.01,
-     −98.00) is 264.6 acres, within 0.1%;
-   - the triangle (30.00, −98.00), (30.00, −97.99), (30.01, −98.00) is half of
-     that, within 0.1%;
-   - clockwise and counter-clockwise orders give the same positive value.
-   One acre is 4,046.8564224 m², on a sphere of radius 6,371,009 m. [unit]
+     −98.00) is 264.284 acres;
+   - the triangle (30.00, −98.00), (30.00, −97.99), (30.01, −98.00) is 132.149;
+   - the same rectangle moved to 26°N (26.00 to 26.01, −98.00 to −97.99) is
+     274.074, and moved to 36°N (36.00 to 36.01, −101.00 to −100.99) 247.201;
+   - AC14's U-shaped area is 190.284;
+   - each within 0.02%;
+   - clockwise and counter-clockwise orders give the same positive value;
+   - an area of several parts is their sum, and a hole is taken off: AC5's
+     rectangle with a second part (30.00 to 30.01, −97.98 to −97.97) is
+     528.568, and AC5's rectangle with a hole (30.004 to 30.006, −97.996 to
+     −97.994) is 253.713, each within 0.02%;
+   - an area that `areaProblem` faults gives no acreage (null), shown as
+     "Can't be measured".
+   One acre is 4,046.8564224 m², on the WGS84 ellipsoid (a = 6,378,137 m,
+   f = 1/298.257223563). (Values replaced on 2026-11-30, M6, D18: the sphere
+   read 0.11% high at 30°N.) [unit]
 6. Given `rectangleFromCorners(a, b)`, then it returns 4 points: a, (a's
    latitude, b's longitude), b, (b's latitude, a's longitude). The sides run
    north–south and east–west. Two corners with the same latitude or the same
    longitude give "Tap two opposite corners of the rectangle." [unit]
-7. Given `circleToPolygon(centre, edgePoint)`, then the radius is the
-   great-circle distance from the centre to the edge point, and the result has
+7. Given `circleToPolygon(centre, edgePoint)`, then the radius is
+   `lengthMetres` (AC16) from the centre to the edge point, and the result has
    64 points, the first due north of the centre, each within 0.5 m of the radius
    from it. A radius of 100 m gives 7.75 acres, within 0.1% (a 64-sided polygon
    is 0.16% smaller than the circle). A radius under 1 m gives "Tap a point on
@@ -1353,10 +1445,14 @@ Lines and areas
 
 Features
 
-8. Given `MapFeatureType`, then it has the 16 types in the shared table, each
-   with its kind, label, default name and suggested activity. `validateFeature`
+8. Given `MapFeatureType`, then it has the 17 types in the shared table (the
+   16 of 2026-11-29 and `otherLine`: "Other line", default name "Line", no
+   suggested activity), each with its kind, label, default name and suggested
+   activity. `MapFeatureType.fromName(name, kind)` gives the type, or the
+   kind's "other" type (`otherPoint`, `otherLine`, `otherArea`) for a name it
+   doesn't know (D17). A feature's kind is its geometry's. `validateFeature`
    throws an `ArgumentError` when a type's kind doesn't match its geometry, e.g.
-   a feeder with a polygon. [unit]
+   a feeder with a polygon. (Changed on 2026-11-30, M2.) [unit]
 9. Given `defaultFeatureName(type, existingNames)`, then:
    - with no features, a feeder gets "Feeder 1";
    - with "Feeder 1" and "feeder 3", it gets "Feeder 4";
@@ -1364,25 +1460,33 @@ Features
    - each type counts only its own default name, so "Stand 2" doesn't change
      "Camera 1". [unit]
 10. Given `validateFeatureFields`, then it returns the section 1 messages for
-    Type, Name, Activity, Practice and Notes, at these boundaries: names of 100
-    and 101 characters (counted as in S02-7 AC2), notes of 2,000 and 2,001, no
-    activity, and a practice under another activity. [unit]
+    Type, Name, Practice and Notes, at these boundaries: names of 100 and 101
+    characters (counted as in S02-7 AC2), notes of 2,000 and 2,001, a practice
+    under another activity, and a practice with no activity ("A practice needs
+    an activity. Choose one, or no practice."). No activity with no practice
+    is valid (O10). (Changed on 2026-11-30: no activity is no longer an
+    error.) [unit]
 
 Filters and camera
 
 11. Given `visibleFeatures(features, filter, entryYearsByFeature)`, then:
     - a feature whose activity or type the filter hides isn't visible;
+    - a feature with no activity isn't visible when the filter hides "No
+      activity" (O10), and is visible otherwise;
     - with a year set, only features linked to at least one entry (not deleted)
-      whose start date is in that year are visible;
-    - with nothing hidden and no year, every feature is visible.
+      whose start date is in that year are visible. An entry linked to several
+      features gives its year to each of them (O9);
+    - a feature whose shape can't be read (AC2) isn't visible, since it can't
+      be drawn; lists such as S03-10's picker still show it (D16);
+    - with nothing hidden and no year, every other feature is visible.
     The property boundary isn't a feature and is never filtered. [unit]
-12. Given `MapFilter.toJson` and `fromJson`, then a filter round-trips. Unknown
-    activity or type names are ignored, and a year that isn't 4 digits gives
-    "any year". Invalid JSON gives the default filter (nothing hidden, any year)
-    and never throws. [unit]
+12. Given `MapFilter.toJson` and `fromJson`, then a filter round-trips,
+    including a hidden "No activity". Unknown activity or type names are
+    ignored, and a year that isn't 4 digits gives "any year". Invalid JSON gives
+    the default filter (nothing hidden, any year) and never throws. [unit]
 13. Given `cameraTarget(boundary, visibleFeatures)`, then it returns the
-    boundary's bounds when there is a boundary, otherwise the bounds of the
-    visible features, otherwise null. One point gives bounds of zero size, which
+    boundary's bounds (over all its parts) when there is a boundary, otherwise
+    the bounds of the visible features, otherwise null. One point gives bounds of zero size, which
     S03-8 shows at a fixed zoom. [unit]
 
 Points inside the boundary (LOG-14, added for S03-14 and S03-19)
@@ -1394,9 +1498,19 @@ Points inside the boundary (LOG-14, added for S03-14 and S03-19)
       −97.990), (30.010, −97.993), (30.003, −97.993), (30.003, −97.997),
       (30.010, −97.997), (30.010, −98.000), the point (30.006, −97.995) in its
       notch is outside and (30.006, −97.999) in its west arm is inside;
-    - its centroid, about (30.0044, −97.9950), is outside (S03-14 AC11). [unit]
-15. Given `loggedSiteStatus(position, accuracyMetres, boundary)`, then it
-    gives:
+    - its centroid, about (30.0044, −97.9950), is outside (S03-14 AC11);
+    - with a boundary of two parts, AC5's rectangle and the rectangle (30.00
+      to 30.01, −97.98 to −97.97), the points (30.005, −97.995) and (30.005,
+      −97.975) are inside, and (30.005, −97.985), between them, is outside
+      (M5, O11);
+    - with AC5's rectangle and a hole (30.004 to 30.006, −97.996 to −97.994),
+      (30.005, −97.995) in the hole is outside, (30.002, −97.995) is inside,
+      and a point on the hole's edge counts as inside.
+    `containsPoint` takes an area of any number of parts and holes: inside any
+    part and not inside one of its holes. (Parts and holes added on
+    2026-11-30.) [unit]
+15. Given `loggedSiteStatus(position, accuracyMetres, boundary)`, where the
+    boundary is an area that may have several parts, then it gives:
     - `notRecorded` with no position;
     - `noBoundary` with a position and no boundary;
     - `onSite` when the position is inside the boundary (AC14) and accurate to
@@ -1405,24 +1519,48 @@ Points inside the boundary (LOG-14, added for S03-14 and S03-19)
     - `outside` when it is outside, whatever its accuracy.
     With AC5's rectangle, (30.005, −97.995) gives `onSite` at 10 m and 30.48 m
     and `tooRough` at 30.49 m, and (30.02, −97.995) gives `outside` at 5 m
-    (Q75). [unit]
+    (Q75). With AC14's two-part boundary, (30.005, −97.975) in the second part
+    gives `onSite` at 10 m (O11). [unit]
+
+Added on 2026-11-30 (map design)
+
+16. Given `lengthMetres(line)`, then a line from (30.00, −98.00) to (30.01,
+    −98.00) is 1,108.53 m; one to (30.00, −97.99) is 964.86 m; and the route
+    (30.00, −98.00), (30.02, −98.00), (30.02, −97.97) is 5,111.06 m; each
+    within 0.02%. `lengthLabel` gives section 1's Length format: 5,111.06 m is
+    "3.18 miles", 259 m is "850 ft", and 304.8 m (1,000 ft) is "0.19 miles".
+    (M6, CEN-3.) [unit]
 
 **Notes for the developer**
 
-- Files: `core/domain/map/geo_point.dart`, `geojson.dart`, `geometry.dart`
-  (validation, area, rectangle, circle and `containsPoint`), `map_feature.dart`
-  (`MapFeatureType`, `MapFeatureInfo`, default names, field checks),
-  `map_filter.dart`, `logged_site.dart` (AC15) and `activity_colors.dart`
-  (S03-8).
-- `containsPoint` uses the local plane below (ray casting), with points within
-  10 cm of an edge counted as on it.
-- Area: the spherical polygon area formula used by common GIS libraries, or a
-  local plane projection around the first point. At property scale they agree
-  well within 0.1%. The crossing check can use the local plane (x = Δlongitude ×
-  cos(latitude₀), y = Δlatitude). Circle distances use the haversine formula on
-  the same sphere.
-- Two points are equal when they match after rounding to 6 decimal places, the
-  precision stored (about 10 cm).
+- Files: `core/domain/map/geo_point.dart`, `geojson.dart` (the written form and
+  the tolerant reader), `geometry.dart` (the sealed geometry type, validation,
+  area, length, rectangle, circle, centroid and `containsPoint`),
+  `map_feature.dart` (`MapFeatureType`, `MapFeatureInfo`, default names, field
+  checks), `map_filter.dart`, `logged_site.dart` (AC15) and
+  `activity_colors.dart` (S03-8).
+- The geometry type (M3): a sealed class with a point, a line, and an area of
+  one or more parts, each an outer ring with optional holes. Every rule takes
+  it; none takes a bare list of points, except `validateLine` and
+  `validateArea`, which check what the drawing tools make (one ring). The
+  drawing tools make single rings only; parts and holes arrive later from
+  imports (MAP-7) and other phones.
+- Measuring (M6, D18), replacing the sphere and haversine of 2026-11-29: one
+  local plane on the WGS84 ellipsoid for area, length, the crossing check,
+  `containsPoint` and the centroid. x = N·cos φ₀·Δλ and y = M·Δφ, where M and N
+  are the ellipsoid's meridian and prime-vertical radii of curvature at φ₀,
+  the middle of the shape's latitudes (or of a segment's, for its length),
+  with a = 6,378,137 m and f = 1/298.257223563. Area is the shoelace sum.
+  Results are worked out when shown and never stored (D7).
+- `containsPoint` uses that plane (ray casting), with points within 10 cm of
+  an edge counted as on it.
+- The written form (D15): build numbers from whole millionths (an `int`), so
+  −98 is written `-98` and 30.01 `30.01`, never `30.010000` or `3.001e1`.
+  `GeoPoint` rounds on creation, so what is measured is what is stored.
+- `maxShapePoints` (2,000) is a named constant with no database CHECK, so
+  raising it needs no migration (M4). At 2,000 points the crossing check takes
+  about 32 ms on the architect's host, perhaps 3 to 5 times that on a phone,
+  so it runs on Finish and Save, not per frame (S03-11).
 - Features don't cross the 180° meridian or reach the poles (Texas), so the
   checks needn't handle that.
 
@@ -1431,7 +1569,7 @@ Points inside the boundary (LOG-14, added for S03-14 and S03-19)
 ### S03-7 Schema v3: map features, entry locations, the property boundary and photos
 
 Status: Todo
-Traces: MAP-2, MAP-4, MAP-5 (an entry points to a feature), MAP-6 and PLN-1 (the boundary), MAP-9 (filters remembered per property), NFR-4; PHO-1 to PHO-4, PHO-6 and PHO-10 (the `photos` table, with the queued-for-upload state and each photo's origin), LOG-2 and PHO-5 (documents on an entry: `documents.log_entry_id` becomes a foreign key), LOG-14 (where each entry was logged); F1, F3, F7, F8, D9, D12 (foundations review); SYN-3 and SYN-6 (prepared: a device and an order on every change)
+Traces: MAP-2, MAP-4, MAP-5 (an entry points to one or more features, through `entry_features`, O9), MAP-6 and PLN-1 (the boundary, which may have several parts), MAP-9 (filters remembered per property), NFR-4; map design M1, M2, M4, M5 and M10, D15 to D17 and D19, O10 and O11; PHO-1 to PHO-4, PHO-6 and PHO-10 (the `photos` table, with the queued-for-upload state and each photo's origin), LOG-2 and PHO-5 (documents on an entry: `documents.log_entry_id` becomes a foreign key), LOG-14 (where each entry was logged); F1, F3, F7, F8, D9, D12 (foundations review); SYN-3 and SYN-6 (prepared: a device and an order on every change)
 
 Plumbing story. One migration moves the database from version 2 to 3. It also
 carries the tables the photo stories need (S03-14 to S03-18), so the schema
@@ -1453,13 +1591,31 @@ F8; D9, D12), before it was built. It is built after the foundation batch
   gets one screen, and the interruption tests run for 2→3 and 1→3 (F8, AC14
   to AC16).
 
+**Changed again on 2026-11-30 by the map design** (`docs/design/map.md`,
+sections 3.1 and 6; D15 to D17, D19; O9 to O11), before it was built:
+
+- a new shared table `entry_features` links entries and features, one row per
+  link, so an entry can name several features (M1, D19, O9).
+  `log_entries.map_feature_id` is **not** added (AC1, AC5, AC8);
+- `map_features.type` is plain text with no list CHECK (M2, D17), and
+  `activity` is nullable, since a gate, a road or a fence may have none (O10).
+  A `practice_key` needs an activity (AC3);
+- the repositories write D15's canonical text and read tolerantly: a row with
+  an unknown type or an unreadable shape is still returned, and never
+  rewritten (D16, AC4);
+- `setBoundary` takes an area of one or more parts (M5, O11, AC6);
+- history is on for shapes, the boundary and links (M10, AC17).
+
 **Acceptance criteria**
 
 1. Given a new in-memory database, then `schemaVersion` is 3 and:
    - a table `map_features` exists with the common columns plus `property_id`,
      `type`, `geometry`, `name`, `notes`, `activity` and `practice_key`;
-   - `log_entries` has `map_feature_id`, `logged_latitude`, `logged_longitude`
-     and `logged_accuracy_m`;
+   - a table `entry_features` exists with the common columns plus
+     `property_id`, `log_entry_id` and `map_feature_id` (added on 2026-11-30,
+     M1);
+   - `log_entries` has `logged_latitude`, `logged_longitude` and
+     `logged_accuracy_m`, and no `map_feature_id` (changed on 2026-11-30);
    - `properties` has `boundary`;
    - a table `photos` exists with the common columns plus the columns in the
      notes, and none of `upload_state`, `gallery_copy`, `original_path`,
@@ -1474,38 +1630,61 @@ F8; D9, D12), before it was built. It is built after the foundation batch
    reminder and settings, when version 3 code opens it, then every row and
    value is unchanged (the rebuilt `documents` and `log_entries` tables
    included), the new columns are null (old `changes` rows have no device,
-   `seq` or property), `photos` and `file_states` are empty, and drift's
+   `seq` or property), `photos`, `file_states`, `map_features` and
+   `entry_features` are empty, and drift's
    schema verifier finds the migrated schema equal to a new version 3 schema.
    Given S02-5 AC2's version 1 file, when version 3 code opens it, then it
    upgrades straight to version 3 with the same checks. [unit]
-3. Given a `map_features` row with a `type` outside the 16, an `activity`
-   outside the 7, an empty or spaces-only `name`, or a `geometry` that isn't
-   JSON, then writing it fails. [unit]
+3. Given a `map_features` row with an `activity` outside the 7, an empty or
+   spaces-only `name` or `type`, a `practice_key` with no activity, or a
+   `geometry` that isn't JSON, then writing it fails. A row with a `type` the
+   app doesn't know, or with no activity, is stored. (Replaced on 2026-11-30,
+   M2, D17, O10.) [unit]
 4. Given `MapFeatureRepository`, then:
    - `add`, `update` and `softDelete` stamp the common columns;
-   - `add` and `update` throw an `ArgumentError` before writing when the
-     geometry can't be read (S03-6 AC2), its kind doesn't match the type (S03-6
-     AC8), or a line or area fails S03-6 AC3 or AC4;
+   - `add` and `update` write the canonical text (S03-6 AC2), and throw an
+     `ArgumentError` before writing when the geometry can't be read (S03-6
+     AC2), its kind doesn't match the type (S03-6 AC8), or a line or area
+     fails S03-6 AC3 or AC4. `update` also throws when the kind would change;
    - `watchForProperty(propertyId)` returns the property's features that
      aren't deleted, oldest `createdAt` first;
    - `getFeature(id)` also returns a deleted feature, with its `deletedAt`, so
-     an entry can still name it (S03-10). [unit]
-5. Given an entry, when `LogEntryRepository.update` changes `mapFeatureId`, then
-   a `changes` row records `map_feature_id` (S02-5 AC5). Changing it to a
-   feature of another property, or to a deleted feature, throws an
-   `ArgumentError`. An entry that already points to a feature deleted since can
-   still have its other fields updated. [unit]
-6. Given `PropertyRepository.setBoundary(propertyId, points)`, then the boundary
-   is stored as a GeoJSON `Polygon` and reads back as the same points, and
-   `updatedAt` is stamped. An invalid area (S03-6 AC4) throws an
-   `ArgumentError`. `clearBoundary` sets it to null. [unit]
+     an entry can still name it (S03-10);
+   - given rows written by SQL with an unknown type, a `GeometryCollection`,
+     or text that isn't GeoJSON, then `watchForProperty` still returns every
+     row: the first as the "other" type of its kind, the others with no shape
+     and a reason (D16). Updating another field of such a row leaves its
+     `geometry` text as it was. (Added on 2026-11-30.) [unit]
+5. Given `EntryFeatureRepository.setFeatures(entryId, featureIds)`, then the
+   entry's live links are exactly those features: missing ones are added, or
+   restored by clearing `deleted_at` on the same row, and others are
+   soft-deleted. Each link's id is the UUID v5 of the entry id and the feature
+   id (D1, D19), so linking, unlinking and linking again uses one row. A
+   feature of another property, or a deleted feature that isn't already
+   linked, throws an `ArgumentError`; a link to a feature deleted since is
+   kept when it is in `featureIds`. Each link, unlink and relink leaves a
+   `changes` row for the link's `row_id` (history on, AC17), and the entry's
+   `updated_at` doesn't change. An empty list unlinks everything. `setFeatures`
+   runs inside the caller's transaction when there is one, so the entry form
+   saves the entry and its links together (S03-10 AC8). (Replaced on
+   2026-11-30: was `LogEntryRepository.update` changing `mapFeatureId`; M1,
+   O9.) [unit]
+6. Given `PropertyRepository.setBoundary(propertyId, area)`, then the boundary
+   is stored as a GeoJSON `Polygon` (one part) or `MultiPolygon` (several), in
+   the canonical text, and reads back as the same area, and `updatedAt` is
+   stamped. An area with a part that fails S03-6 AC4 throws an
+   `ArgumentError`. `clearBoundary` sets it to null. A stored boundary that
+   can't be read gives no boundary and a reason, without throwing (D16).
+   (Changed on 2026-11-30: an area with parts, M5, O11.) [unit]
 7. Given `MapFilterStore`, then a filter saved for a property reads back for
    that property only, and a missing or invalid value gives the default filter.
    [unit]
-8. Given `watchEntryYearsByFeature(propertyId)`, then it returns, for each
-   feature, the years of the entries linked to it that aren't deleted (by start
-   date). It updates when an entry is added, its date or feature changes, or it
-   is deleted. [unit]
+8. Given `watchEntryYearsByFeature(propertyId)`, then it reads through
+   `entry_features` and returns, for each feature, the years of the entries
+   linked to it (by start date), leaving out deleted links and deleted
+   entries. An entry linked to two features gives its year to both. It updates
+   when an entry is added, its date or its links change, or it is deleted.
+   (Changed on 2026-11-30, M1.) [unit]
 9. Given a `photos` row, then writing it fails when:
    - both or neither of `log_entry_id` and `map_feature_id` are set;
    - `position` is 0, `orientation` is 0 or 9, or `size_bytes` is 0;
@@ -1581,50 +1760,93 @@ Added on 2026-11-30 (foundations review)
     is run for 1→2 (the existing checks keep passing), 2→3 and 1→3, with data.
     Every stop before the commit leaves the old file exactly as it was, and the
     next start upgrades it. [unit]
-17. Given S03-21's registry, then it has `map_features` and `photos` as shared
-    tables with their own `property_id`, `file_states` as local, and
-    `logged_latitude`, `logged_longitude`, `logged_accuracy_m` and `origin` as
-    set once. AC1 of S03-21 fails without them. [unit]
+17. Given S03-21's registry, then it has `map_features`, `entry_features` and
+    `photos` as shared tables with their own `property_id`, `file_states` as
+    local, and `logged_latitude`, `logged_longitude`, `logged_accuracy_m` and
+    `origin` as set once. AC1 of S03-21 fails without them. Added on
+    2026-11-30 (M10):
+    - merge fields and groups: `map_features.geometry` is one field;
+      `activity` with `practice_key` is one group (D8); `type`, `name` and
+      `notes` each stand alone; `properties.boundary` is one field; the three
+      `logged_…` columns are one set-once group;
+    - set once: `map_features.property_id`, and `entry_features`'
+      `property_id`, `log_entry_id` and `map_feature_id`, so only
+      `deleted_at` changes on a link;
+    - history on for `map_features.geometry`, `properties.boundary` and
+      `entry_features`, so an update that changes a shape or the boundary
+      writes one `changes` row with the earlier text, and one that changes
+      only a feature's name writes none. One save of a drawing is one change.
+    [unit]
 
 **Notes for the developer**
 
 - Use S02-5's `make-migrations` workflow: dump, change the tables, set
   `schemaVersion` to 3, dump again, and implement `stepByStep(from2To3: ...)`.
   Commit the dumps and generated files.
-- `map_features` columns:
+- `map_features` columns (changed on 2026-11-30, M2, M10, D17):
   - `property_id` TEXT NOT NULL, FK to `properties`;
-  - `type` TEXT NOT NULL, CHECK IN the 16 enum names;
-  - `geometry` TEXT NOT NULL, GeoJSON. Add a `json_valid(geometry)` CHECK if
-    the SQLite builds on the host and on Android both have JSON support;
-    otherwise rely on the repository and say so in the handoff;
+  - `type` TEXT NOT NULL, CHECK `length(trim(type)) > 0` and **no list
+    CHECK**, as plain text in Drift (not `textEnum`), so a type added later
+    isn't refused by this version (D17). The mapper reads an unknown name as
+    its kind's "other" type (S03-6 AC8);
+  - `geometry` TEXT NOT NULL, GeoJSON in D15's written form, as plain text in
+    Drift with no type converter, so one unreadable row can't break the list
+    (D16, F8). Add a `json_valid(geometry)` CHECK if the SQLite builds on the
+    host and on Android both have JSON support; otherwise rely on the
+    repository and say so in the handoff. No size CHECK (`maxShapePoints` is
+    the form's and repository's rule);
   - `name` TEXT NOT NULL, CHECK `length(trim(name)) > 0`;
   - `notes` TEXT, nullable;
-  - `activity` TEXT NOT NULL, CHECK IN the 7 activities (Q52);
-  - `practice_key` TEXT, nullable (Q54);
+  - `activity` TEXT, nullable, CHECK IN the 7 activities or NULL (O10; the 7
+    are fixed, so this list keeps its CHECK, D17);
+  - `practice_key` TEXT, nullable (Q54), with CHECK
+    `(practice_key IS NULL OR activity IS NOT NULL)`, which makes the two one
+    merge group (D8);
   - an index on `property_id`.
-- `log_entries.map_feature_id`: TEXT, nullable, FK to `map_features`.
-  `properties.boundary`: TEXT, nullable, a GeoJSON `Polygon`.
+  - No `kind` column: the geometry says it, and it never changes (D15).
+- `entry_features` (new on 2026-11-30, a shared table; M1, D19): the common
+  columns, `property_id` TEXT NOT NULL (FK to `properties`, D14),
+  `log_entry_id` TEXT NOT NULL (FK to `log_entries`) and `map_feature_id` TEXT
+  NOT NULL (FK to `map_features`); indexes on `log_entry_id` and
+  `map_feature_id`; **no UNIQUE** (D8): the UUID v5 id (S03-25's helper, from
+  the entry id then the feature id) makes a second row for the same pair
+  impossible from this app. That both rows belong to the link's property is
+  the repository's rule, since a CHECK can't look at other tables.
+- **Don't add `log_entries.map_feature_id`** (changed on 2026-11-30). Under D6
+  a column, once synced, can never be removed, and an entry often names
+  several feeders or nest boxes (M1, O9).
+- `properties.boundary`: TEXT, nullable, a GeoJSON `Polygon` or, with several
+  parts, a `MultiPolygon` (M5). One merge field; deleting the boundary sets it
+  to null.
 - `log_entries.logged_latitude`, `logged_longitude` and `logged_accuracy_m`
   (REAL, nullable): the phone's position when the entry was first saved
   (S03-19, LOG-14). They are set all together or not at all, with the same
   range CHECKs as `photos`, and an accuracy of 0 or more. When the entry was
   logged is its `created_at` (Q74), so no column is added for it. Migrated
-  entries have none.
-- Feature edits aren't written to `changes`, which covers entries (LOG-9). The
-  common columns record who and when. (Since S03-21, every feature write still
-  passes the write path; the registry has history off for `map_features`,
-  `photos` and `documents`, so the default sink writes no `changes` rows for
-  them.)
-- Deleting a feature leaves its entries' `map_feature_id` as it is (Q57).
+  entries have none. The position is stored as the phone reports it (WGS84),
+  never rounded and never converted (map design, section 6; S03-19).
+- History (replaced on 2026-11-30, M10): in the registry (S03-21), history is
+  on for `map_features.geometry`, `properties.boundary` and `entry_features`,
+  and off for a feature's other columns, `photos` and `documents`. A shape
+  takes minutes to draw and one slip in "Edit shape" replaces it, so the
+  earlier text is kept (at most about 46 KB per save), which also makes
+  "put the earlier shape back" possible later (section 3). This makes S03-21's
+  history setting per column for these two tables; a table-wide setting stays
+  the default for the others. The repository is called once per Save, so one
+  save of a drawing is one change, never one per drag.
+- Deleting a feature leaves its `entry_features` links as they are, so an
+  entry still shows "Feeder 4 (deleted)" (Q57), and a restore later brings
+  everything back. Its photos get the same `deleted_at` (D3, S03-17 AC5).
 - `MapFilterStore` keeps filters in `local_settings` under
   `map.filters.<propertyId>`. They are device-local and never synced, so each
   person's phone keeps its own view.
 - `photos` columns (S03-14 to S03-17), after the common ones:
   - `property_id` TEXT NOT NULL, FK to `properties`;
   - `log_entry_id` (FK to `log_entries`) and `map_feature_id` (FK to
-    `map_features`), TEXT, nullable, with a CHECK that exactly one is set.
-    Census surveys and harvest records add their own columns when they come
-    (out of scope);
+    `map_features`), TEXT, nullable, with a CHECK that exactly one is set. A
+    photo belongs to one thing, so this stays a column, unlike an entry's
+    features (M1). Census surveys and harvest records add their own columns
+    when they come (out of scope);
   - `position` INTEGER NOT NULL, CHECK ≥ 1: the photo's place among its entry's
     or feature's photos. No UNIQUE, as in `plan_documents`; the repository
     keeps 1 to n;
@@ -1689,8 +1911,9 @@ Added on 2026-11-30 (foundations review)
   `gallery_copy`, which is in `file_states`.) `documents.local_path` stays, is
   still written, and is marked derived in the registry; nothing reads it
   (S03-23).
-- Photo and document edits aren't written to `changes`, like feature edits
-  (Q71). The common columns record who and when.
+- Photo and document edits aren't written to `changes`, like a feature's
+  name, notes, type and activity (Q71). The common columns record who and
+  when.
 - `changes` (F1): `device_id` TEXT, `seq` INTEGER and `property_id` TEXT, all
   nullable for old rows; new rows always set them. The counter's key is
   `changes.seq` in `local_settings`. `log_entries` is rebuilt for its new
@@ -1715,10 +1938,21 @@ Added on 2026-11-30 (foundations review)
 ### S03-8 Map tab: a satellite view of the current property
 
 Status: Todo
-Traces: MAP-1 (satellite map with labels showing the boundary and features), MAP-10 (recently viewed imagery stays cached), NFR-2 (only uncached imagery needs a connection), NFR-5; Q49 (provider), Q51 (colours), Q56 (where the map lives)
+Traces: MAP-1 (satellite map with labels showing the boundary and features), MAP-10 (recently viewed imagery stays cached), MAP-13 (colours, including grey for no activity), NFR-2 (only uncached imagery needs a connection), NFR-3 (the Map tab loads only when opened), NFR-5, NFR-7 (only tile requests leave the phone, O13); Q49 (provider), Q51 (colours), Q56 (where the map lives); map design M3, M7, M8 and M9, D13, D20 and D21, O8, O10 and O13
 
 As a landowner, I want a satellite view of my property with what I've marked
 on it, so that I can see where the work happens.
+
+**Changed on 2026-11-30 by the map design** (`docs/design/map.md`, sections
+3.3, 3.4 and 6), before it was built: the map seam moves to `core/map/` (D21,
+AC3); the scene orders areas largest first and names points by type (AC4);
+the base layer becomes a data file, `assets/map/base_layer.json` (M8, D13,
+AC7); imagery is shown from the app's own tile store first (M7, D20, AC12);
+Property details shows and clears saved imagery (AC13); zoom buttons replace
+pinch as the one-handed way to zoom, and rotation is off (AC11, AC14). The
+owner skipped the imagery check on a phone (O8), so the developer reads the
+service's values while building this story (AC15). AC3, AC4, AC5, AC7, AC11
+changed; AC12 to AC16 are new.
 
 **Acceptance criteria**
 
@@ -1731,36 +1965,58 @@ on it, so that I can see where the work happens.
    map. [widget, with a fake tile provider]
 3. Given the screen, then it draws only through `MapSurface`: the base layer,
    and the points, lines and polygons of a `MapScene`. It hears taps,
-   long-presses, taps on a feature and drags through it too. Screen tests use
-   `FakeMapSurface`, which records the scene and lets a test send gestures at
-   coordinates. No map-package type appears outside `features/map/surface/`.
-   [widget, plus a manual check of the imports]
+   long-presses, taps on a feature and drags through it too. The surface
+   reports a vertex's position while it is dragged, not only at the end, and
+   exposes the camera's centre, zoom and visible bounds (for S03-9's "Point at
+   the centre of the map" and S03-11's crosshair). Rotation is off: north is
+   always up. Screen tests use `FakeMapSurface`, which records the scene and
+   lets a test send gestures at coordinates. The seam lives in `core/map/`
+   (`map_surface.dart`, `map_scene.dart`), with the flutter_map
+   implementation under `core/map/surface/`, so the entry form and the report
+   can use it later (D10, D21). A unit test fails if `package:flutter_map` or
+   `package:latlong2` is imported anywhere in `lib/` outside
+   `core/map/surface/`. (Changed on 2026-11-30: was `features/map/surface/`
+   and a manual check.) [widget, unit]
 4. Given `buildMapScene(features, boundary, filter, selection)` (pure Dart),
    then:
    - an area is a polygon with a 3 dp outline in its activity's colour and a
      30% fill of it;
    - a line is 4 dp wide, in its activity's colour;
-   - a point is a marker with its type's icon in black on a disc of its
-     activity's colour;
+   - a point is a marker that names its type, never an icon, on a disc of its
+     activity's colour; the surface draws the type's icon in black;
+   - a feature with no activity uses the grey of section 1 (O10);
+   - areas are ordered largest first, so a small area inside a large one (a
+     food plot in a pasture) is on top and takes the tap;
    - the boundary is a white dashed outline with no fill, under everything else;
-   - features the filter hides (S03-6 AC11) aren't in the scene;
+   - features the filter hides (S03-6 AC11), and features with no shape
+     (S03-6 AC2), aren't in the scene;
    - the selected feature comes last, with a wider outline.
-   [unit]
+   Colours are ARGB numbers and widths are in dp, with no Flutter type, so the
+   report can draw the same scene (D21). (Changed on 2026-11-30.) [unit]
 5. Given `activityColor(activity)`, then it returns the shared table's colour
-   for each of the 7 activities, the 7 are distinct, and black has at least
-   4.5:1 contrast on each. Each of the 16 types has its own icon. [unit]
+   for each of the 7 activities, and the grey for no activity (O10). The 8
+   are distinct and none is the boundary's white, and black has at least
+   4.5:1 contrast on each. Each of the 17 types has its own icon. (Changed on
+   2026-11-30: grey and `otherLine`.) [unit]
 6. Given the tab opens, or the current property changes, then the camera fits
    S03-6 AC13's target with 48 dp of padding. One point is shown at zoom 17.
    With no target, the map shows Texas (centre 31.0, −99.9, zoom 6) and a card
    "Put your property on the map" saying "Draw your boundary or add a point, and
    the map will show it here." (S03-9 adds the card's button "Add a point", and
    S03-12 adds "Draw boundary".) [widget]
-7. Given the base layer, then its settings (under Q49's assumption: tile URL
-   template, attribution, maximum zoom and user agent) are in one place,
-   `core/map/base_layer.dart`, and every map in the app uses them. Another
-   imagery source needs a change there only. Widget tests of the real surface
-   override it with a fake tile provider, which serves a blank tile and makes no
-   network request. [unit, widget]
+7. Given `assets/map/base_layer.json`, then a strict parser (like the other
+   data files, D13) reads `format`, `version`, and a list of layers, each with
+   a permanent `id`, `name`, an `https` `tileUrl` template, `minZoom`,
+   `maxNativeZoom` (the deepest zoom with real tiles), `tileSize`,
+   `attribution`, `attributionUrl`, `source` and `retrieved`. The first layer
+   is the default, and every map in the app uses it. A `tileUrl` that isn't
+   `https`, or a missing field, fails the parse with a `FormatException`. The
+   map's deepest zoom is `maxNativeZoom` plus 3, enlarging the deepest tiles
+   so small shapes can still be drawn. Another imagery source needs a change
+   to the file only (O8). Widget tests of the real surface override the tile
+   provider (a provider in `core/map/`) with a fake that serves a blank tile
+   and makes no network request. (Replaced on 2026-11-30: was
+   `core/map/base_layer.dart`, M8.) [unit, widget]
 8. Given the phone is offline (a fake `NetworkCheck`, S02-4), or the surface
    reports that tiles failed to load, then a banner says "You're offline.
    Imagery you viewed recently still shows, and other areas stay blank until
@@ -1778,48 +2034,141 @@ on it, so that I can see where the work happens.
       attribution stays readable;
     - after the property is viewed online, airplane mode is turned on and the
       app is restarted, the imagery viewed shows again and the banner appears;
-    - pan, pinch zoom and rotate work one-handed. [manual, Needs device]
+    - pan and the zoom buttons work one-handed (changed on 2026-11-30: was
+      "pan, pinch zoom and rotate");
+    - QA records how sharp the imagery is at the property at the deepest zoom:
+      whether a bird house could be placed by eye and a one-acre plot
+      outlined. The owner skipped checking this before the map was built
+      (O8), so it is judged in the first release with the map; if it isn't
+      sharp enough, another source is the owner's decision, and only
+      `base_layer.json` changes.
+    [manual, Needs device]
+
+Added on 2026-11-30 (map design)
+
+12. Given the tile store (MAP-10, M7, D20), when a tile is fetched once
+    through a fake HTTP client and then asked for again with a client that
+    throws, then it is shown: also with the clock 400 days on, and whatever
+    the first response's headers were (`max-age=1`; `no-cache` with
+    `Expires: -1`; `max-age` with no `Date`; none). A stored tile is always
+    shown; its age only decides whether to fetch it again while online. A
+    tile never fetched, offline, is blank and reports the failure (AC8).
+    Files are `map_tiles/<layer id>/<z>/<x>/<y>` under the app support folder,
+    written to a temporary name and then renamed, so a crash never leaves half
+    a tile. With the store over its cap (`maxTileStoreBytes`, 500 MB, a named
+    constant; the test uses a small one), start-up removes the least recently
+    used tiles until it fits. Requests carry the application id as the user
+    agent and nothing about the property, its features or the phone's
+    position. [unit, with `http`'s `MockClient` and a temporary folder]
+13. Given Property details (S03-1 AC4), then a section "Saved imagery" shows
+    "Saved imagery: 38.2 MB" (section 1) and a button "Clear saved imagery".
+    It opens a dialog "Clear saved imagery?" saying "Map imagery will load
+    again when you're online. Your map features aren't affected." with
+    "Cancel" and "Clear". Clear empties the store, and the line then reads
+    "Saved imagery: <0.1 MB". The store is shared by every property, which the
+    section says below the line: "Imagery for all properties on this phone."
+    [widget, with a fake store]
+14. Given the map, then a "+" and a "−" button (tooltips "Zoom in" and "Zoom
+    out", 48 dp) zoom one level each, and each is disabled at its end of the
+    zoom range (AC7's `minZoom`; `maxNativeZoom` plus 3). Pinch zoom still
+    works. While drawing or editing, double-tap zoom is off (S03-11). [widget]
+15. Given the USGS service, when S03-8 is built, then the handoff records,
+    read from the service itself (its address with `?f=json`, its
+    `tileInfo.lods` and `copyrightText`, and one tile's response):
+    - the tile URL template, and the coordinate order in it (`z/y/x` or
+      `z/x/y`);
+    - the deepest zoom with real imagery over Texas, checked by requesting
+      tiles at two rural places (for example near 30.75, −98.68 and near
+      26.30, −98.16), which becomes `maxNativeZoom`;
+    - whether labels (roads and place names) are in the same service (MAP-1);
+    - the credit text as the service gives it, which becomes `attribution`;
+    - one tile's response headers (status, `Cache-Control`, `Expires`,
+      `Date`, `Content-Type`, size);
+    - any usage guidance the service publishes, with its link;
+    - the date checked, which becomes `retrieved`.
+    `base_layer.json` holds these values. If the service can't be reached
+    from where the story is built, AC15 is handed over blocked and the values
+    are got another way (Q101). This replaces the half-day imagery check on a
+    phone that the owner skipped (O8). [manual]
+16. Given a profile or release build (not debug) and a seeded property of 300
+    features, 20,000 points in all, and a 2,000-point boundary, then panning,
+    zooming and dragging a vertex handle stay smooth. QA records the slowest
+    frames from Flutter's performance overlay, on the owner's phone if
+    possible. [manual, Needs device]
 
 **Notes for the developer**
 
-- `features/map/surface/map_surface.dart`: the `MapSurface` interface, a widget
-  that takes a `MapScene`, a camera controller (fit bounds, move to a point and
-  zoom), and the callbacks `onTap(GeoPoint)`, `onLongPress(GeoPoint)`,
-  `onFeatureTap(id)`, `onMarkerDragEnd(id, GeoPoint)`,
-  `onVertexDragEnd(featureId, index, GeoPoint)`, and tile load failed and
-  recovered. One implementation per provider sits beside it.
+- `core/map/map_surface.dart` (moved on 2026-11-30 from
+  `features/map/surface/`, D21): the `MapSurface` interface, a widget that
+  takes a `MapScene`, a camera controller (fit bounds, move to a point, zoom
+  in and out, and read the centre, zoom and visible bounds), and the
+  callbacks `onTap(GeoPoint)`, `onLongPress(GeoPoint)`, `onFeatureTap(id)`,
+  `onMarkerDrag(id, GeoPoint)` and `onMarkerDragEnd`, `onVertexDrag(featureId,
+  index, GeoPoint)` and `onVertexDragEnd`, and tile load failed and recovered.
+  The flutter_map implementation is under `core/map/surface/`.
   `FakeMapSurface` lives in `test/`.
-- Under Q49's assumption, the implementation uses flutter_map with a tile layer
-  built from `base_layer.dart`, showing USGS National Map imagery with labels,
-  for example the "USGSImageryTopo" service on `basemap.nationalmap.gov`. Check
-  the current tile URL, zoom levels and usage guidance before using it. USGS
-  imagery is public domain; show the credit USGS asks for. Set the user agent
-  to the applicationId.
-- flutter_map isn't in CLAUDE.md and isn't published by the Flutter or Dart
-  teams, so don't add it until the owner approves it (Q49). Build the
-  interface, the scene, the fake, the screen and its tests first. If S03-8 is
-  otherwise done before an answer, hand it over with AC2, AC7's real-surface
-  test and AC11 marked blocked.
-- Check whether the installed flutter_map keeps tiles on disk between app
-  starts (MAP-10). If it doesn't, a caching tile provider is needed, which may
-  be one more package for the owner to approve (Q49).
-- If the owner chooses Google Maps instead, only the surface implementation and
-  `base_layer.dart` change: `google_maps_flutter` (already approved) with the
-  hybrid map type, and an API key kept out of the repository (Q49).
-- Route `/map`, a shell branch. Colours are ARGB ints in
-  `core/domain/map/activity_colors.dart`, so the scene builder stays pure Dart.
-  Icons map to types in `features/map/feature_icons.dart`. Pick Material icons
-  that exist in the installed version, e.g. `Icons.water_drop` for a water
-  source and `Icons.videocam` for a game camera.
-- Point markers can be drawn as widgets (flutter_map) or rendered to bitmaps
-  (Google Maps). Either way, the scene describes them as icon plus colour.
+- The architect's experiment 2 (map design, 3.4) showed everything needed:
+  `MapOptions.onTap` and `onLongPress` give coordinates; a `hitNotifier` on
+  the polygon and polyline layers names the feature tapped; a
+  `GestureDetector` inside a 48 dp `Marker` drags a vertex without moving the
+  map, converting through the camera's `screenOffsetToLatLng`. No drawing
+  plugin (M9).
+- The tile store and tile provider (M7, D20), in `core/map/`: about 150 lines
+  of the app's own, with `http`, which flutter_map already brings in. Confirm
+  on pub.dev that `http`'s publisher is `dart.dev` (or another Dart or
+  Flutter team publisher), add it with `flutter pub add http`, and record it
+  in CLAUDE.md's stack table and the handoff, as the package policy asks. If
+  its publisher isn't one of those, stop and ask the owner. Don't use
+  flutter_map's built-in cache: the architect found it shows a blank tile
+  offline once a tile is older than the server allows, stores nothing at all
+  with unusual headers, and keeps its files in a folder Android may clear
+  (map design, 3.3). No caching package is needed (Q49).
+- The tile store is local state: never in the database, Android's backup
+  (S03-22 keeps only the database file, O4), S03-26's export (which holds
+  only `FileStore`'s folders, and `map_tiles/` isn't one) or sync. Android's
+  "Clear cache" doesn't reach it, so AC13's button is the way to empty it.
+  The same store, read by layer, zoom, x and y, serves S03-28's saved imagery
+  and, later, the report's map (RPT-6).
+- `assets/map/base_layer.json` (M8): data, not code, so CAD-4's refresh can
+  carry a corrected URL later with no app release. Its parser follows the
+  other data files' (D13). Under Q49's answer the layer is USGS National Map
+  imagery with labels, for example the "USGSImageryTopo" service on
+  `basemap.nationalmap.gov`; AC15 decides. USGS imagery is public domain;
+  show the credit as the service gives it.
+- The tile provider comes from a Riverpod provider in `core/map/`, which
+  widget tests override with one serving a blank image. No test touches the
+  network.
+- Performance (map design, 3.7): map rows to features once per change, not
+  per frame; build the scene when features, filters or the selection change;
+  don't load the Map tab until it is opened (NFR-3). Seed AC16's property with
+  a test helper that writes a backup zip, which QA restores with S03-26, so
+  no seeding code ships in the app.
+- Route `/map`, a shell branch. Every map route names its property or a
+  feature that implies it, and opening it switches the current property first
+  (F10). Colours are ARGB ints in `core/domain/map/activity_colors.dart`, so
+  the scene builder stays pure Dart. Icons map to types in
+  `core/map/feature_icons.dart` (moved from `features/map/` so the surface can
+  draw them, D10). Pick Material icons that exist in the installed version,
+  e.g. `Icons.water_drop` for a water source and `Icons.videocam` for a game
+  camera.
+- flutter_map 8.3.2 still imports `package:flutter/material.dart`, which
+  CLAUDE.md notes is deprecated since Flutter 3.47. It builds on 3.50.1.
+  Record the installed version in the handoff (map design, 3.7).
+- (Removed on 2026-11-30: the Google Maps note, since the owner chose
+  flutter_map (Q49), and the note that flutter_map awaited approval, since
+  the owner approved it.)
 
 ---
 
 ### S03-9 Points: add at my location or by long-press, and the feature form
 
 Status: Todo
-Traces: MAP-3 (a pin at the phone's GPS position or by long-pressing the map), MAP-2 (point types), MAP-4 (name, notes, linked practice), MAP-10 (points can be added by GPS without signal), NFR-8 (GPS only while adding); the owner's request of 2026-11-29 (an activity on each feature, Q52)
+Traces: MAP-3 (a pin at the phone's GPS position or by long-pressing the map), MAP-2 (point types), MAP-4 (name, notes, linked practice), MAP-10 (points can be added by GPS without signal), NFR-8 (GPS only while adding), NFR-5 (a way to place a point without a long-press); the owner's request of 2026-11-29 (an activity on each feature, Q52); O10 ("No activity"); map design 3.4 and section 6, D10
+
+**Changed on 2026-11-30** by the map design and O10: the add sheet gets "Point
+at the centre of the map" (AC1, AC4), since a long-press is unreliable in
+gloves and a finger hides the spot; the form's Activity offers "No activity"
+(AC5); `LocationService` moves to `core/platform/` (D10).
 
 As a landowner standing at a feeder, I want to drop a point where I am, or
 where I press on the map, so that the map shows where each feeder, camera or
@@ -1828,7 +2177,8 @@ bird house is.
 **Acceptance criteria**
 
 1. Given the map's FAB "Add", then a sheet "Add to the map" lists "Point at my
-   location" and the tip "Or long-press the map to place a point there." S03-11
+   location", "Point at the centre of the map" and the tip "Or long-press the
+   map to place a point there." S03-11
    adds "Line" and "Area" to it, and S03-12 adds "Property boundary" ("Edit
    property boundary" when there is one). S03-8 AC6's card gets the button "Add
    a point", which opens the same sheet. [widget]
@@ -1850,24 +2200,30 @@ bird house is.
    first time a position is needed, never at start-up. [widget, with a fake
    location service]
 4. Given a long-press on the map, then the feature form opens for a point at
-   that spot, with its coordinates and no accuracy line. [widget, with the fake
-   surface]
+   that spot, with its coordinates and no accuracy line. Given "Point at the
+   centre of the map", then the sheet closes, a crosshair marks the map's
+   centre with the bar "Move the map to put the crosshair on the spot" and the
+   buttons "Cancel" and "Place point" (56 dp), and "Place point" opens the
+   form for a point at the camera's centre (S03-8 AC3), with no accuracy
+   line. (Added on 2026-11-30.) [widget, with the fake surface]
 5. Given the feature form, then it has:
    - "Type": the types of the feature's kind (for a point, the 8 point types);
    - "Name": once a type is chosen, its default name (S03-6 AC9). The name
      follows the type until the user edits it;
-   - "Activity": the 7 activities, preset to the type's suggested activity, if
-     any;
+   - "Activity": "No activity" and the 7 activities, preset to the type's
+     suggested activity, or to "No activity" when the type has none (O10,
+     Q100). "No activity" shows a grey swatch (section 1);
    - "Practice": "None", then the practices of the version in effect today
-     under the chosen activity that apply this year, in plan order. Changing
-     Activity clears a practice under another activity;
+     under the chosen activity that apply this year, in plan order. With "No
+     activity", only "None". Changing Activity clears a practice under another
+     activity;
    - "Notes";
    - for a point, its coordinates, e.g. "30.75102, -98.67541", and, for a GPS
      point, its accuracy.
    The section 1 rules apply, checked as the user types (S02-7). [widget]
 6. Given Save, then the feature is stored (S03-7), appears on the map with its
-   icon on its activity's colour, and the snackbar says "Feeder 4 added".
-   [widget]
+   icon on its activity's colour (grey with no activity), and the snackbar
+   says "Feeder 4 added". [widget]
 7. Given the form with sample data, then it and the "Add to the map" sheet pass
    `androidTapTargetGuideline` and `textContrastGuideline` in both themes.
    [widget]
@@ -1878,7 +2234,9 @@ bird house is.
 
 **Notes for the developer**
 
-- `core/location/location_service.dart`: the `LocationService` interface,
+- `core/platform/location_service.dart` (changed on 2026-11-30 from
+  `core/location/`: platform plugins sit behind interfaces in
+  `core/platform/`, D10): the `LocationService` interface,
   `Future<LocationResult> currentPosition({Duration timeout})`, with the
   results position (latitude, longitude, accuracy in metres), permission
   denied, permission denied for good, location off and timeout. The
@@ -1890,29 +2248,46 @@ bird house is.
 - Files: `features/map/add_sheet.dart` and `feature_form_screen.dart` (S03-11
   reuses it for lines and areas). The form writes through
   `MapFeatureRepository`.
+- The crosshair (AC4) is a widget over the map at its centre, outside the
+  surface; S03-11 reuses it for "Add point". The point is S03-8 AC3's camera
+  centre, rounded by `GeoPoint` (S03-6 AC1).
 
 ---
 
 ### S03-10 Feature details, and log entries on the map
 
 Status: Todo
-Traces: MAP-4 (each feature lists its log entries), MAP-5 (an entry can point to a map feature, e.g. "Filled feeder 3"), LOG-2 (an entry's location), PLN-8 (the practice is linked by its stable key), LOG-9 (changes recorded)
+Traces: MAP-4 (each feature lists its log entries), MAP-5 (an entry can point to map features, e.g. "Filled feeder 3"; several, O9), LOG-2 (an entry's location), PLN-8 (the practice is linked by its stable key), LOG-9 (changes recorded), CEN-3 (a line's length); map design M1, M3, M6 and M11, D16, D18 and D19, O9, O10 and O12
 
 As a landowner, I want to tap a feeder on the map and see when I last filled
 it, and to say where I worked when I log an entry, so that the map and my log
 tell the same story.
 
+**Changed on 2026-11-30** by the map design and the owner's answers: an entry
+can name several features (O9), saved as `entry_features` links through
+`EntryFeatureRepository.setFeatures` (S03-7 AC5, D19), so the picker chooses
+several (AC8) and the Entry screen lists them (AC9); the sheet shows a line's
+length, "No activity", an area that can't be measured, and a feature whose
+shape can't be shown (AC1). AC1, AC7, AC8 and AC9 changed.
+
 **Acceptance criteria**
 
 1. Given a feature is tapped on the map, then a sheet shows:
    - its name, and "<type label> · <activity label>" with the activity's
-     colour;
+     colour, or "<type label> · No activity" in grey (O10);
    - its practice's description, or "No practice";
    - its notes, when set;
-   - for an area, its acreage ("12.4 acres"); for a point, its coordinates;
+   - for an area, its acreage ("12.4 acres"), or, for a stored area that
+     fails S03-6 AC4 (`areaProblem`), "Can't be measured" with that message
+     below it as advice (O12, M11); for a line, its length ("3.18 miles",
+     S03-6 AC16); for a point, its coordinates;
    - the buttons "Log work here", "Edit", "Move" (points) and "Delete". S03-11
      adds "Edit shape" for lines and areas, and S03-17 adds a "Photos"
-     section. [widget]
+     section.
+   Given a feature whose shape can't be read (S03-6 AC2, D16), opened from an
+   entry (AC9), then the sheet opens over the map without moving the camera,
+   says "Shape can't be shown in this version" in place of the measurement,
+   and has no "Move" and no "Edit shape". (Changed on 2026-11-30.) [widget]
 2. Given the sheet, then a section "Log entries" lists the entries linked to the
    feature that aren't deleted, latest start date first, as Entries rows
    (S01-11). Tapping one opens the Entry screen (S02-14). With none, it says
@@ -1936,21 +2311,37 @@ tell the same story.
    - with a practice that is in the plan for today's year, the log form opens
      for that practice, dated today, with "Location on map" set to the feature;
    - otherwise "Pick a practice" (S01-11) opens, and the form it leads to has
-     "Location on map" set to the feature. [widget]
+     "Location on map" set to the feature.
+   The user can add more features to it (AC8). [widget]
 8. Given the entry form, logging or editing (S01-11, S02-14), then it has an
-   optional field "Location on map", reading "None" or the feature's name.
-   Tapping it opens "Choose a location on the map":
+   optional field "Location on map", reading "None" or the linked features in
+   section 1's "Linked features" format. Tapping it opens "Choose locations on
+   the map" (O9, changed on 2026-11-30 from one feature):
    - first the property's features under the entry's activity, headed by the
-     activity's label, then the rest under "Other features";
-   - each group sorted by name, ignoring case, each row with its type's icon
-     and activity's colour;
-   - deleted features aren't listed, and "None" clears the field.
-   Save stores `map_feature_id`. Editing it records a `changes` row (S03-7 AC5).
-   (This adds a field to S01-11's form and S02-14 AC3.) [widget]
-9. Given the Entry screen (S02-14 AC1) of an entry with a feature, then it shows
-   "Location on map: Feeder 4". Tapping it opens the Map tab centred on the
-   feature, with its sheet open. Given the feature was deleted, then it shows
-   "Location on map: Feeder 4 (deleted)", which doesn't open the map. [widget]
+     activity's label, then the rest under "Other features" (features with no
+     activity included);
+   - each group sorted by name, ignoring case, each row a checkbox with its
+     type's icon and activity's colour (grey with no activity), checked when
+     the feature is linked;
+   - deleted features aren't listed, except one the entry is already linked
+     to, which is listed last under "Deleted" as "Feeder 4 (deleted)",
+     checked; unchecking it removes the link on Save;
+   - "Clear all" unchecks everything, and "Done" returns the choice to the
+     form.
+   Save writes the entry and then `EntryFeatureRepository.setFeatures(entryId,
+   featureIds)` (S03-7 AC5) in the same transaction. Linking and unlinking
+   are recorded in `changes`, and an entry whose only change is its links
+   keeps its `updated_at`. (This adds a field to S01-11's form and S02-14
+   AC3.) [widget]
+9. Given the Entry screen (S02-14 AC1) of an entry with one feature, then it
+   shows "Location on map: Feeder 4". Tapping it opens the Map tab centred on
+   the feature, with its sheet open. Given the feature was deleted, then it
+   shows "Location on map: Feeder 4 (deleted)", which doesn't open the map.
+   Given several features, then it shows "Location on map: Feeder 1, Feeder 2
+   and 4 more" (section 1), and tapping it opens a sheet "Places on the map"
+   listing each by name (deleted ones with "(deleted)", not tappable); tapping
+   a live one opens the Map tab centred on it with its sheet open. (Several
+   added on 2026-11-30, O9.) [widget]
 10. Given the sheet and the location picker with sample data, then they pass
     `androidTapTargetGuideline` and `textContrastGuideline` in both themes.
     [widget]
@@ -1963,20 +2354,36 @@ tell the same story.
 
 - Files: `features/map/feature_sheet.dart`,
   `features/log/map_location_picker.dart`, and the entry form and Entry screen
-  changes. Routes: `/map?featureId=<id>` opens the tab centred on a feature
-  with its sheet; the log form takes an optional `mapFeatureId` parameter.
-- The entries list reads S03-7's links. Entries keep counting toward their
-  practice as before; the feature only says where.
+  changes. Routes: `/map?propertyId=<id>&featureId=<id>` opens the tab
+  centred on a feature with its sheet, switching the current property first
+  (F10); the log form takes an optional `mapFeatureId` parameter, which
+  preselects that one feature.
+- The sheet's entries list reads S03-7's `entry_features` links. Entries keep
+  counting toward their practice as before, once each, however many features
+  they name; the features only say where.
+- Two phones each linking a different feature to the same entry will leave
+  both links once sync exists (M1). Screens already show every link they
+  find.
+- The form holds the chosen feature ids in memory and writes them only on
+  Save, like its other fields.
 
 ---
 
 ### S03-11 Lines and areas: draw by tapping, rectangle and circle tools, and edit shapes
 
 Status: Todo
-Traces: MAP-3 (draw lines and areas by tapping points), MAP-2 (line and area types), MAP-6 (acreage); the owner's requests of 2026-11-29 (undo, finish and cancel; rectangle and circle tools; moving points; Q50)
+Traces: MAP-3 (draw lines and areas by tapping points), MAP-2 (line and area types), MAP-6 (acreage), MAP-10 and NFR-2 (a shape can be walked with GPS and no imagery), NFR-5 (one-handed, gloves), NFR-8 (one fix per press); the owner's requests of 2026-11-29 (undo, finish and cancel; rectangle and circle tools; moving points; Q50); map design M4, M9 and M11, O12
 
 As a landowner, I want to outline a food plot or trace a fence on the imagery,
 so that the map shows each treated area and its size.
+
+**Changed on 2026-11-30** by the map design (3.4, section 6) and O12: a
+crosshair with "Add point" and "Add my position" add points as well as taps
+(AC1); double-tap zoom is off while drawing or editing (AC1); crossing edges
+block in the drawing tools as a data validation (AC2, AC6, O12), checked for
+the two moved edges while a handle is dragged and in full on Save (AC6); the
+device check adds walking a shape with GPS and gloved use (AC9). AC1, AC2,
+AC6 and AC9 changed.
 
 **Acceptance criteria**
 
@@ -1984,13 +2391,24 @@ so that the map shows each treated area and its size.
    bottom says "Tap the map to add points" and has "Undo" (tooltip "Undo last
    point", disabled with no points), "Cancel" and "Finish". Each tap adds a
    point, shown as a handle and joined to the others by a preview: open for a
-   line, closed for an area. For an area, the bar shows its acreage as it grows.
-   [widget, with the fake surface]
+   line, closed for an area. For an area, the bar shows its acreage as it
+   grows, and for a line its length (S03-6 AC16). Added on 2026-11-30:
+   - a crosshair marks the map's centre (S03-9's), and "Add point" (56 dp)
+     adds a point there, so a point can be placed exactly with one thumb;
+   - "Add my position" adds a point from one GPS fix (`LocationService`,
+     30-second timeout), with S03-9 AC2's accuracy line, and its warning
+     beyond 100 ft, which never blocks; S03-9 AC3's messages show on failure;
+   - taps on the map still add points;
+   - double-tap zoom is off while drawing or editing, so a tap is a tap at
+     once and a quick second tap elsewhere adds a point instead of zooming.
+   [widget, with the fake surface and a fake location service]
 2. Given "Finish", then it is enabled from 2 points for a line and 3 for an
-   area, and runs S03-6 AC3 or AC4. An error shows in the bar, e.g. "The area's
-   edges cross. Move a point so they don't.", and drawing goes on. Otherwise the
-   feature form (S03-9 AC5) opens with the 3 line types or the 5 area types and,
-   for an area, its acreage. [widget]
+   area, and runs S03-6 AC3 or AC4, including the 2,000-point limit. An error
+   shows in the bar, e.g. "The area's edges cross. Move a point so they
+   don't.", and drawing goes on: crossing edges block here as a data
+   validation (O12). Otherwise the feature form (S03-9 AC5) opens with the 4
+   line types (with "Other line") or the 5 area types and, for an area, its
+   acreage. [widget]
 3. Given "Undo", then the last point is removed, and repeated Undo removes them
    all. Tapping the same spot twice adds one point (S03-6 AC3). [widget]
 4. Given "Cancel" with points, then a dialog "Discard this drawing?" has "Keep
@@ -2004,10 +2422,16 @@ so that the map shows each treated area and its size.
      S03-6 AC7's 64-point polygon, and Finish opens the form.
    Their errors show in the bar. Both are saved as ordinary areas. [widget]
 6. Given "Edit shape" on a line or area (S03-10 AC1), then a handle shows on
-   each point and can be dragged. The shape and the acreage update as it moves.
-   "Undo" undoes the last move. "Save" runs S03-6 AC3 or AC4 and saves.
-   "Cancel" puts the shape back. A rectangle or circle area edits like any
-   other area. [widget, with the fake surface]
+   each point and can be dragged. The shape and the acreage (or length)
+   update as it moves. While a handle moves, only the two edges that meet at
+   it are checked, and a crossing shows in the bar without ending the drag.
+   "Undo" undoes the last move. "Save" runs the full S03-6 AC3 or AC4 and
+   saves, once, as one change (S03-7 AC17). "Cancel" puts the shape back. A
+   rectangle or circle area edits like any other area. A stored area that
+   crosses (from another phone or an import, S03-10 AC1) can be fixed here,
+   and saves once it passes. An area of several parts or with holes has no
+   "Edit shape" this sprint (Q103). (Changed on 2026-11-30.) [widget, with
+   the fake surface]
 7. Given saved lines and areas, then they show in their activity's colour
    (S03-8 AC4), and tapping one opens its sheet (S03-10). [widget]
 8. Given the drawing bar and the form with sample data, then they pass
@@ -2016,14 +2440,29 @@ so that the map shows each treated area and its size.
 9. Given a phone, when a fence is drawn as a line and a food plot as an area by
    tapping, a rectangle and a circle are drawn, and a point of the food plot is
    moved, then each saves and shows. A field of known size measures within
-   about 2% of it. Drawing works one-handed. [manual, Needs device]
+   about 2% of it. Drawing works one-handed. Added on 2026-11-30: in airplane
+   mode over blank imagery, an area is drawn by walking its corners and
+   pressing "Add my position" at each, and saves with a plausible acreage; a
+   handle is moved with a gloved hand; "Add point" with the crosshair places a
+   point where intended. [manual, Needs device]
 
 **Notes for the developer**
 
 - Files: `features/map/drawing/` (the drawing state as a small pure class, so
-  Undo, Finish and the tools are unit-testable without the map, plus the bar
-  widget) and the vertex editing mode.
-- The map's gestures still pan and zoom while drawing. Only taps add points.
+  Undo, Finish, the tools and each way of adding a point are one call each and
+  unit-testable without the map, plus the bar widget) and the vertex editing
+  mode.
+- The map's gestures still pan and zoom while drawing. Only taps, "Add point"
+  and "Add my position" add points. Rotation is off (S03-8 AC3).
+- Handles are markers with a 20 dp dot in a 48 dp target on flutter_map's own
+  layers, dragged through the surface's `onVertexDrag` (S03-8 AC3). No
+  drawing plugin (M9): the candidates would move latlong2 back below 0.10 and
+  need the owner's approval.
+- The shape being edited is its own layer, redrawn as a handle moves; the
+  layers under it don't rebuild (map design, 3.7). The one-vertex check takes
+  well under a millisecond at 2,000 points; the full check (about 32 ms on
+  the architect's host) runs on Finish and Save only.
+- Each "Add my position" press is one fix, never a stream (NFR-8, Q55).
 - Adding or removing single points on a saved shape isn't in this story: only
   moving them (section 3).
 
@@ -2032,10 +2471,18 @@ so that the map shows each treated area and its size.
 ### S03-12 Property boundary and its acreage
 
 Status: Todo
-Traces: MAP-6 (draw the property boundary; the app shows its computed acreage), PLN-1 (optional boundary), PLN-14 and S02-8 (wildlife acres can't exceed total acres), MAP-1
+Traces: MAP-6 (draw the property boundary; the app shows its computed acreage), PLN-1 (optional boundary; "one or more" appraisal accounts, so several tracts are possible), PLN-14 and S02-8 (wildlife acres can't exceed total acres), MAP-1; map design M5, M6 and M11, D18, O11 and O12
 
 As a landowner, I want to outline my property and see its acreage, so that the
 map frames my land and I can check the acres I entered.
+
+**Changed on 2026-11-30** by the map design and the owner's answers: the
+boundary is an area with parts throughout, and its acreage is the sum of the
+parts less any holes (M5, D18). The owner's property is one tract (O11), so
+the tool draws one part, and there is no "Add another tract" button (section
+3); a boundary of several parts that arrives later is still stored, measured
+and used for "Logged on site". A boundary that can't be measured offers no
+acreage (AC6, O12). AC6 and AC8 changed.
 
 **Acceptance criteria**
 
@@ -2066,12 +2513,17 @@ map frames my land and I can check the acres I entered.
    "Measures 1,262.4 acres", "Total acres: 1,250" (or "Total acres: Not set"),
    and the buttons "Edit shape" (S03-11 AC6, followed by AC3's offer when the
    acreage changes), "Use as total acres" (when AC3 would offer it) and "Delete
-   boundary". [widget]
+   boundary". Given a stored boundary that fails S03-6 AC4 (`areaProblem`),
+   then it reads "Measures: Can't be measured" with the message as advice,
+   offers no "Use as total acres", and "Edit shape" can fix it (O12). Given a
+   boundary of several parts, then the acreage is their sum, and "Edit shape"
+   isn't offered this sprint (Q103). (Changed on 2026-11-30.) [widget]
 7. Given "Delete boundary", then a dialog "Delete the property boundary?" says
    "Total acres stays as it is." with "Cancel" and "Delete". Delete clears it,
    and the camera fits the features instead. [widget]
-8. Given a boundary, then filters never hide it, it has no activity, and it
-   isn't offered in "Choose a location on the map" (S03-10 AC8). [widget]
+8. Given a boundary, then filters never hide it, it has no activity (and isn't
+   shown with "No activity"'s grey), and it isn't offered in "Choose locations
+   on the map" (S03-10 AC8). [widget]
 9. Given a phone, when the boundary is drawn over the imagery, then its acreage
    is close to the appraisal district's acreage for the property, and drawing
    it in airplane mode over cached imagery works. [manual, Needs device]
@@ -2079,27 +2531,39 @@ map frames my land and I can check the acres I entered.
 **Notes for the developer**
 
 - Reuse S03-11's drawing and shape editing with a boundary mode that saves
-  through `PropertyRepository.setBoundary` (S03-7).
+  through `PropertyRepository.setBoundary(propertyId, area)` (S03-7 AC6),
+  passing an area of one part.
 - Rounding: `areaAcres` rounded to one decimal place, as shown. The offer
-  compares that rounded value with total acres.
+  compares that rounded value with total acres. The area is measured on the
+  WGS84 ellipsoid (S03-6 AC5, D18): the sphere of 2026-11-29 would have read
+  about 2.4 acres high on 1,262.4 acres in south Texas, and told a surveyed
+  boundary that its correct acreage looks wrong.
+- "Delete boundary" sets `properties.boundary` to null, whatever its parts.
+- Two tracts in one property are expected (PLN-1). If the owner later asks
+  for "Add another tract" (O11), it draws one more part and adds "Delete this
+  tract" on a tapped part, with no data change.
 
 ---
 
 ### S03-13 Filters and the map legend
 
 Status: Todo
-Traces: MAP-9 (filter by type and by year, e.g. brush treated in 2026; moved from Next to MVP by the owner, Q53), MAP-1; the owner's requests of 2026-11-29 (filter by activity, the main ask; colours by activity and a legend; Q51)
+Traces: MAP-9 (filter by type and by year, e.g. brush treated in 2026; moved from Next to MVP by the owner, Q53), MAP-1, MAP-13 (colours and the legend); the owner's requests of 2026-11-29 (filter by activity, the main ask; colours by activity and a legend; Q51); O9 and O10; map design M1, D19
 
 As a landowner, I want to show only one activity's features, or only what I
 worked on this year, so that the map answers one question at a time.
 
+**Changed on 2026-11-30**: a "No activity" chip and legend row, in grey (O10;
+AC1, AC6, AC7), and the year filter reads `entry_features`, so an entry linked
+to several features shows each of them (O9; AC3).
+
 **Acceptance criteria**
 
 1. Given the AppBar action "Filters", then a sheet "Filters" has:
-   - "Activities": one `FilterChip` per activity, with its colour, all
-     selected by default;
-   - "Feature types": chips under "Points", "Lines" and "Areas", each with its
-     icon, all selected;
+   - "Activities": one `FilterChip` per activity, with its colour, then "No
+     activity" in grey (O10), all selected by default;
+   - "Feature types": chips under "Points", "Lines" (with "Other line") and
+     "Areas", each with its icon, all selected;
    - "Year": "Any year" and the years from `selectableYears` (S01-4) for the
      active plan's start year, or only the current year with no plan, with the
      helper "Shows only features with work logged that year.";
@@ -2112,7 +2576,10 @@ worked on this year, so that the map answers one question at a time.
 3. Given year 2026, then only features linked to an entry dated in 2026 show,
    so a feeder whose only entry is from 2025 is hidden. When work is logged on
    it for 2026 through "Log work here", it appears without reopening the tab.
-   [widget]
+   Given one 2026 entry linked to Feeder 1 and Feeder 2 (O9), then both show;
+   after Feeder 2 is unlinked from it (S03-10 AC8), Feeder 2 is hidden. A
+   gate with no activity shows when it has a 2026 entry and "No activity" is
+   selected. [widget]
 4. Given filters set on Hilltop Ranch, then another property shows its own
    filters (the default at first), and switching back, or restarting the app,
    restores Hilltop Ranch's (S03-7 AC7). [widget]
@@ -2122,13 +2589,14 @@ worked on this year, so that the map answers one question at a time.
    filters hide it." with the action "Show", which shows its activity and type
    again. [widget]
 6. Given the AppBar action "Legend", then a card over the map lists each
-   activity that has a visible feature, with its colour, then each point type
-   on show, with its icon, then "Property boundary" with a dashed line when
-   there is one. The card has a "Close legend" button. With nothing on show, it
-   says "Nothing to show. Change your filters to see features." [widget]
-7. Given the map, the filter chips and the legend, then every activity colour
-   comes from `activityColor` (S03-8 AC5), and no other colour stands for an
-   activity. [unit, widget]
+   activity that has a visible feature, with its colour, then "No activity" in
+   grey when a visible feature has none (O10), then each point type on show,
+   with its icon, then "Property boundary" with a dashed line when there is
+   one. The card has a "Close legend" button. With nothing on show, it says
+   "Nothing to show. Change your filters to see features." [widget]
+7. Given the map, the filter chips and the legend, then every activity colour,
+   and the grey for no activity, comes from `activityColor` (S03-8 AC5), and
+   no other colour stands for an activity. [unit, widget]
 8. Given the sheet and the legend with sample data, then they pass
    `androidTapTargetGuideline` and `textContrastGuideline` in both themes.
    [widget]
@@ -2140,10 +2608,126 @@ worked on this year, so that the map answers one question at a time.
 
 - The filter lives in a provider per property, loaded from and saved to
   `MapFilterStore` (S03-7) on each change. `visibleFeatures` (S03-6 AC11) and
-  `watchEntryYearsByFeature` (S03-7 AC8) do the work.
+  `watchEntryYearsByFeature` (S03-7 AC8, which reads `entry_features`) do the
+  work.
 - Files: `features/map/filters_sheet.dart` and `legend_card.dart`.
 
 ---
+
+Saving a property's imagery for use with no signal (MAP-11), brought into
+Sprint 3 by the owner on 2026-11-30 (O14). It is built after S03-13, on S03-8's
+tile store and S03-12's boundary (build order, section 2).
+
+### S03-28 Save a property's imagery for use with no signal
+
+Status: Todo
+Traces: MAP-11 (satellite imagery for a property can be downloaded for use with no signal; Later in the requirements, brought into Sprint 3 by the owner, O14, Q99), MAP-10 (cached tiles), NFR-2 (only uncached imagery needs a connection), NFR-7 (only tile requests leave the phone, O13); map design 3.3 (M7), D13 and D20; Q102
+
+As a landowner, I want to save my property's imagery while I have Wi-Fi at
+home, so that the map shows it in the pasture where there's no signal.
+
+A small story on S03-8's tile store: work out the tiles over the boundary,
+fetch the ones the store doesn't have, and store them the same way as viewed
+ones. No package and no schema change. **It starts with a check of USGS's
+published guidance (AC1). If that guidance discourages bulk or offline
+requests, the story stops there and goes to the owner (O14).**
+
+**Acceptance criteria**
+
+1. Given USGS's published guidance for The National Map's basemap services
+   (terms of use, usage or service policies, and the service's own
+   description, read with S03-8 AC15), when it is checked before anything
+   else in this story is built, then the handoff records each source's link,
+   the date read, and the exact words on bulk, offline or pre-fetching tile
+   requests and on request rates. Then:
+   - if the guidance discourages or forbids fetching tiles in bulk or ahead
+     of use, the developer builds nothing else in this story, leaves it `In
+     progress` with the handoff "Stopped at AC1: USGS discourages bulk
+     requests" and the quotes, and the main session takes it to the owner,
+     who decides (O14);
+   - if it sets a rate or a limit, AC3's constants follow it, and the handoff
+     says how;
+   - if it says nothing on the matter, the handoff says where it looked, and
+     the story goes on with Q102's cautious defaults.
+   [manual]
+2. Given `imageryTiles(area, minZoom, maxZoom)` in `core/domain/map/` (pure
+   Dart, Web Mercator tile numbering), then it returns each tile (z, x, y)
+   that the bounds of any of the area's parts touch, once each, from
+   `minZoom` to `maxZoom`. AC5's rectangle of S03-6, (30.00 to 30.01, −98.00
+   to −97.99), at zoom 16 gives columns 14927 to 14929 and rows 27036 to
+   27038: 9 tiles. Given `imageryPlan(area, layer)`, then it runs from
+   `savedImageryMinZoom` (10) to the layer's `maxNativeZoom` (S03-8 AC7), and
+   when that is more than `maxSavedTiles` (5,000) tiles, drops the deepest
+   zoom levels until it fits, and says so (`deepestZoom` below
+   `maxNativeZoom`). It never plans more than `maxSavedTiles`. Each limit is a
+   named constant (Q102). [unit]
+3. Given `ImageryDownloader.save(plan)`, with `http`'s `MockClient` and a
+   temporary folder, then:
+   - it fetches only the planned tiles the store doesn't already hold, and
+     writes each through S03-8 AC12's store (same files, a temporary name
+     then renamed, same user agent, nothing about the property sent);
+   - at most `maxConcurrentTileRequests` (2) requests are open at once;
+   - it reports progress (done and total) as it goes;
+   - a failed tile is skipped and counted, and the rest go on;
+   - "Stop" ends it before the next request and keeps what is stored;
+   - running it again fetches only what is still missing.
+   [unit]
+4. Given Property details' "Saved imagery" section (S03-8 AC13), then it adds
+   a button "Save imagery for offline use":
+   - with no boundary, it is disabled, with the helper "Draw the property
+     boundary on the map to save its imagery.";
+   - offline (S02-4's `NetworkCheck`), tapping it shows the snackbar "You're
+     offline. Connect to save imagery.";
+   - otherwise a dialog "Save this property's imagery?" says "About 1,700 map
+     tiles. Saving uses your connection, so Wi-Fi is best." (the plan's tile
+     count), plus "This property is large, so the most detailed imagery won't
+     be saved." when the plan dropped levels, with "Cancel" and "Save";
+   - while it saves, the section shows "Saving imagery: 420 of 1,700" with a
+     "Stop" button, and the saved size updates;
+   - at the end, a snackbar says "Imagery saved for offline use", or "Imagery
+     saved, except 12 tiles that couldn't be loaded. Try again later." The
+     section then reads "Saved imagery: 38.2 MB" as before.
+   S03-8 AC8's offline banner then reads "You're offline. Imagery you've
+   viewed or saved still shows, and other areas stay blank until you
+   reconnect. Your map features and GPS still work." [widget, with a fake
+   downloader]
+5. Given saving is under way and the user leaves Property details, then it
+   carries on while the app is open (a provider that outlives the screen),
+   and the section shows its progress again when reopened. If the app is
+   closed, it stops; saving again fetches only what is missing (AC3). It never
+   runs in the background (workmanager is later). [widget]
+6. Given the section with sample data, then it passes
+   `androidTapTargetGuideline` and `textContrastGuideline` in both themes.
+   [widget]
+7. Given a phone on Wi-Fi with the property's boundary drawn, when "Save
+   imagery for offline use" runs to the end, then airplane mode is turned on,
+   the app restarted, and the map zoomed across the property: the imagery
+   shows at every zoom down to the deepest saved, over the whole boundary.
+   QA records the tile count, the size saved and the time it took. [manual,
+   Needs device]
+
+**Notes for the developer**
+
+- Files: `core/domain/map/tile_math.dart` (AC2; the report's map, RPT-6, will
+  reuse the same arithmetic, map design 3.6), `core/map/imagery_downloader.dart`
+  beside S03-8's tile store, and the section in `features/properties/`.
+- Tile numbering: x = ⌊(λ + 180) / 360 · 2^z⌋ and y = ⌊(1 − ln(tan φ + sec
+  φ) / π) / 2 · 2^z⌋, the standard Web Mercator scheme. S03-8 AC15 records
+  whether the service's URL puts `y` before `x`; the store keys tiles by z, x
+  and y either way.
+- Using the bounds of each part, not the exact outline, saves a margin of
+  imagery around the property, which helps near its edges, and keeps the rule
+  simple. Each zoom level has about 4 times the tiles of the one above: the
+  architect estimated about 70 tiles down to zoom 16 and about 1,700 down to
+  zoom 19 for 1,262 acres (tile sizes not verified).
+- Saved tiles are ordinary tiles in the store, under its 500 MB cap
+  (`maxTileStoreBytes`). Start-up removes the least recently used first, so
+  tiles just saved go last. They are not pinned (Q102).
+- Requests carry only what S03-8's store sends: a tile address and the
+  application id as user agent (O13). The About screen's text covers saving
+  as well as viewing (S03-20 AC2).
+- If AC1 stops the story, nothing of AC2 to AC7 is built, and S03-8's "Saved
+  imagery" section stays as S03-8 left it.
 
 Photos, receipts and documents (S03-14 to S03-18), which the owner moved into
 this sprint on 2026-11-29. The rules come first, then taking and storing
@@ -2153,7 +2737,7 @@ documents. Their tables are in S03-7.
 ### S03-14 Photo rules: types, EXIF values, display size, limits and labels (domain)
 
 Status: Todo
-Traces: PHO-2 (date, time and GPS kept; a photo without GPS takes the entry's location), PHO-3 (the 2,048-px copy), PHO-4 (caption), PHO-1 (which photos can be added), LOG-2 and MAP-4 (photos on an entry or a feature), PHO-10 (the origin label), LOG-14 (the logged position as the last fallback); Q61, Q62, Q65, Q66, Q67
+Traces: PHO-2 (date, time and GPS kept; a photo without GPS takes the entry's location), PHO-3 (the 2,048-px copy), PHO-4 (caption), PHO-1 (which photos can be added), LOG-2 and MAP-4 (photos on an entry or a feature), PHO-10 (the origin label), LOG-14 (the logged position as the last fallback), MAP-5 (an entry's features, O9); Q61, Q62, Q65, Q66, Q67; map design M3, M6, O9 (AC11, changed on 2026-11-30)
 
 Pure Dart in `core/domain/photos/`, with no Flutter, `dart:io` or package
 imports, so the photo stories build on rules that are unit-tested. The packages
@@ -2272,23 +2856,34 @@ Display copy
 Location and labels
 
 11. Given `photoLocation(photo, feature:, loggedPosition:)`, then the first
-    that applies gives the location. The feature is the entry's map feature or
-    the photo's own feature (its name and geometry, deleted or not). The
-    logged position is the entry's LOG-14 position with its S03-6 AC15 status.
+    that applies gives the location. The feature (its name and geometry,
+    deleted or not) is the photo's own feature, or the entry's map feature
+    when the entry is linked to exactly one (O9); an entry linked to several
+    passes none, since the photo could be at any of them. The logged position is
+    the entry's LOG-14 position with its S03-6 AC15 status. The feature's
+    shape is S03-6's geometry type (M3).
     - A photo with its own location gives it, with "From the photo" (EXIF) or
       "From the phone's GPS, accurate to about 26 ft" (a fix, with section 1's
       position accuracy).
     - Otherwise a feature gives its location: a point its position, a line the
-      point halfway along its length, and an area its centroid, or its first
-      point when the centroid falls outside it (S03-6 AC14's U-shaped area).
-      The source reads "From Feeder 4, since the photo has no location".
+      point halfway along its length (by `lengthMetres`), and an area its
+      centroid, or its first point when the centroid falls outside it (S03-6
+      AC14's U-shaped area). An area of several parts uses its largest part's
+      centroid. A feature whose shape can't be read gives none, and the next
+      rule applies. The source reads "From Feeder 4, since the photo has no
+      location".
     - Otherwise an entry logged on site (`onSite`) gives its logged position,
       with "From where the entry was logged on site, since the photo has no
       location". Any other status doesn't count (Q67).
     - With none of these, "No location".
     The rectangle (30.00, −98.00), (30.00, −97.99), (30.01, −97.99), (30.01,
     −98.00) gives (30.005, −97.995), and the line from (30.00, −98.00) to
-    (30.00, −97.99) gives (30.00, −97.995), each within 1 m. [unit]
+    (30.00, −97.99) gives (30.00, −97.995), each within 1 m. That rectangle
+    with a second, smaller part (30.00 to 30.002, −97.98 to −97.978) also
+    gives (30.005, −97.995). An entry photo whose entry is linked to Feeder 1
+    and Feeder 2 gets the logged position when the entry was logged on site,
+    and otherwise "No location". (Several parts and features added on
+    2026-11-30.) [unit]
 12. Given the labels, then:
     - `photoCountLabel` gives "1 photo" and "3 photos";
     - `takenLabel` gives "Taken Mar 14, 2026 at 3:42 PM" for a local time, and
@@ -2320,8 +2915,9 @@ Location and labels
   zone.
 - The type sniffing stays ours although `exif` reads several formats, so a
   file's type never depends on whether it has EXIF.
-- The centroid uses S03-6's local plane, and the inside test is S03-6 AC14's
-  `containsPoint`, so the map's rules aren't repeated.
+- The centroid uses S03-6's local plane on the WGS84 ellipsoid (M6), and the
+  inside test is S03-6 AC14's `containsPoint`, so the map's rules aren't
+  repeated.
 
 ---
 
@@ -2766,9 +3362,11 @@ The photo viewer
 11. Given an entry whose "Location on map" is Feeder 4 (S03-10), then a gallery
     photo without GPS shows Feeder 4's position. After the entry's location is
     changed to Food plot 2 and saved, it shows the food plot's centroid. After
-    it is set to None, it shows the entry's logged position if the entry was
+    Feeder 4 is added beside Food plot 2 (two features, O9), or the location
+    is set to None, it shows the entry's logged position if the entry was
     logged on site (S03-19), and otherwise "No location". A photo with its own
-    GPS keeps it throughout (Q67). [widget]
+    GPS keeps it throughout (Q67). (Two features added on 2026-11-30.)
+    [widget]
 
 The Entry screen
 
@@ -2816,8 +3414,10 @@ Checks
 - Thumbnails decode with `cacheWidth` for their size, so 20 of them don't decode
   20 full images. NFR-3's 300 ms covers the database write; photos are
   prepared before Save.
-- AC11 uses S03-14 AC11 with the entry's `map_feature_id`, through S03-7's
-  `getFeature`, which also returns deleted features.
+- AC11 uses S03-14 AC11 with the entry's linked feature when it has exactly
+  one (`entry_features`, S03-7 AC5; changed on 2026-11-30 from
+  `map_feature_id`), read through S03-7's `getFeature`, which also returns
+  deleted features.
 
 ---
 
@@ -3033,7 +3633,7 @@ boundary and S03-6 AC14 and AC15, and S03-20 stands alone.
 ### S03-19 Where each entry was logged, and "Logged on site"
 
 Status: Todo
-Traces: LOG-14 (the app part: the phone's GPS position and the time saved, and "Logged on site" for entries logged inside the boundary; the report part waits for the reports sprint), LOG-1 (quick add stays within 4 taps), NFR-8 (GPS only while adding an entry), NFR-3, NFR-2; Q67, Q74 to Q76
+Traces: LOG-14 (the app part: the phone's GPS position and the time saved, and "Logged on site" for entries logged inside the boundary; the report part waits for the reports sprint), LOG-1 (quick add stays within 4 taps), NFR-8 (GPS only while adding an entry), NFR-3, NFR-2; Q67, Q74 to Q76; map design M5 and M10, O9 and O11 (AC6, AC8 and the notes, changed on 2026-11-30)
 
 As a landowner, I want each entry to record where I was when I logged it, so
 that entries logged on the property show that I was there.
@@ -3091,12 +3691,19 @@ Showing it
    - no boundary: "Logged at 30.75102, -98.67541. Draw the property boundary
      on the map to show whether entries were logged on site.";
    - not recorded: "Where it was logged wasn't recorded".
-   [widget]
+   "On site" is inside any part of the boundary (S03-6 AC14, AC15; M5). With
+   a boundary of two parts, set through `PropertyRepository.setBoundary`, an
+   entry logged in the second part shows "Logged on site" and one logged
+   between the parts shows "Logged outside the property boundary". (Two-part
+   case added on 2026-11-30; the owner's property is one tract, O11, but
+   storage and this rule handle several.) [widget]
 7. Given the boundary is drawn, changed or deleted (S03-12), then the Entry
    screen's line updates without reopening, since the status is worked out from
    the current boundary and never stored (Q75). [widget]
-8. Given an entry logged on site with no "Location on map", then its photos
-   without GPS show the logged position (S03-14 AC11, S03-16 AC11). [widget]
+8. Given an entry logged on site with no "Location on map", or with several
+   features (O9), then its photos without GPS show the logged position. With
+   exactly one feature, they show the feature's location instead (S03-14
+   AC11, S03-16 AC11). (Several added on 2026-11-30.) [widget]
 9. Given the Entry screen with each status, then it passes
    `androidTapTargetGuideline` and `textContrastGuideline` in both themes.
    [widget]
@@ -3131,13 +3738,17 @@ On a phone
   `loggedPosition`. The rule is S03-6 AC15's `loggedSiteStatus`.
 - The Entries list and Home are unchanged. The report shows "Logged on site" in
   its "Work by activity" section later (RPT-1, LOG-14's report part).
+- The position is stored as the phone reports it (WGS84), never rounded to
+  `GeoPoint`'s 6 decimals and never converted (map design, section 6). The
+  three `logged_…` columns are one set-once group in the registry (S03-7
+  AC17, M10).
 
 ---
 
 ### S03-20 About screen: disclaimer, version and data sources
 
 Status: Todo
-Traces: RPT-11 (the About screen's part; the report's text waits for the reports sprint), RPT-5 (the app version, which reports will record), CAD-1 and S02-1 (the Comptroller's directory as a source), S02-2 and S02-3 (TPWD's sources), Risks ("Not tax or legal advice" notice), NFR-2; Q78
+Traces: RPT-11 (the About screen's part; the report's text waits for the reports sprint), RPT-5 (the app version, which reports will record), CAD-1 and S02-1 (the Comptroller's directory as a source), S02-2 and S02-3 (TPWD's sources), Risks ("Not tax or legal advice" notice), NFR-2, NFR-7 (what imagery requests tell USGS, O13); Q78; map design M8, D20, O13 (AC2 and AC3, changed on 2026-11-30)
 
 As a landowner, I want to know who made the app, what it can't promise, and
 where its data comes from, so that I rely on it the right way.
@@ -3158,6 +3769,12 @@ where its data comes from, so that I rely on it the right way.
      it against your plan, TPWD's guidelines and your district's
      requirements."
    - "The app doesn't give tax or legal advice."
+   - "Showing or saving map imagery tells the imagery provider, the USGS
+     National Map, roughly which area the map shows. Nothing else is sent."
+   - "Map imagery you view is kept on this phone, up to 500 MB, until you
+     clear it in Property details."
+   The last two were added on 2026-11-30 (O13). "500 MB" is formatted from
+   `maxTileStoreBytes` (S03-8 AC12), so the text follows the constant.
    [widget]
 3. Given a section "Data sources", then it lists each source that the bundled
    data records, with its name, "Retrieved Nov 30, 2026" (its date) and a link:
@@ -3165,7 +3782,11 @@ where its data comes from, so that I rely on it the right way.
      `source` (S02-1);
    - each source in `ecoregions.json`'s `sources` (S02-2);
    - the TPWD documents in `practices.json`'s `source`, as S02-3 records them;
-   - the map imagery's credit and link, from `base_layer.dart` (S03-8).
+   - the map imagery's credit and link, from `assets/map/base_layer.json`'s
+     default layer: `attribution`, `attributionUrl`, `source` and `retrieved`
+     (S03-8 AC7; changed on 2026-11-30 from `base_layer.dart`, M8). If the
+     file can't be loaded, its row says "The map imagery source couldn't be
+     loaded."
    Names, links and dates are read from the files, never typed again, so the
    screen follows the data. A link opens with S02-4's `openLink`, so its offline
    message applies. If a file can't be loaded, its row says "The county list
@@ -3192,7 +3813,12 @@ where its data comes from, so that I rely on it the right way.
 - No package: `package_info_plus` would need the owner's approval (Q78). Bump
   `appVersion` with `pubspec.yaml`; AC4's test catches a missed bump.
 - The screen reads the catalog and directory providers (S02-1, S02-2, S02-3)
-  that the app already loads.
+  that the app already loads, and S03-8's base layer provider.
+- The imagery paragraphs (AC2) name USGS because the owner chose it (Q49).
+  If the imagery source changes (O8), change them with `base_layer.json`.
+  Only a tile's address and the application id go to the server (S03-8 AC12,
+  S03-28); the Play Store's data safety form should say the same later
+  (NFR-7, Q99).
 
 ---
 
@@ -3204,16 +3830,22 @@ Provisional, like the sprint: this covers the stories above.
 | --- | --- | --- |
 | Importing a boundary or features from KML, KMZ or GeoJSON | MAP-7 | Next |
 | Exporting map features (MAP-8) | MAP-8 | Removed by the owner on 2026-11-29 |
-| Downloading imagery for use with no signal (only recently viewed imagery is cached) | MAP-11 | Later |
+| Saving imagery beyond the property's boundary, choosing the zoom levels, pinning saved tiles against the cap, or saving in the background with the app closed. (Saving a property's imagery itself came into Sprint 3 on 2026-11-30 as S03-28, O14) | MAP-11 (extensions) | Only if the owner asks (Q102) |
 | Importing a boundary from a shapefile | MAP-12 | Later |
-| Spotlight route length and visible acres; recording a route by walking it with GPS | CEN-3, NFR-8 (route recording) | With census (later) |
+| Visible acres for a spotlight route; recording a route by walking it with GPS (a line's length now shows, S03-10 AC1) | CEN-3, NFR-8 (route recording) | With census (later) |
 | A live position dot that follows the phone | NFR-8 | Not planned (Q55) |
-| Adding or removing single points on a saved shape (they can be moved); snapping; measuring distances | MAP-3 (extension) | Only if the owner asks |
-| Several practices on one feature, or one feature under several activities | MAP-4 ("linked practices") | Only if the owner asks (Q52, Q54) |
+| Adding or removing single points on a saved shape (they can be moved); snapping; measuring distances between two points | MAP-3 (extension) | Only if the owner asks |
+| A tool to draw a boundary of several tracts ("Add another tract", "Delete this tract"). A boundary of several parts is stored, measured and used for "Logged on site" (S03-6, S03-7, S03-19) | MAP-6, PLN-1 | When the owner asks (O11: one tract) |
+| Editing the shape of an area with several parts or with holes (none can be drawn this sprint) | MAP-3 | With MAP-7's import (Q103) |
+| Putting an earlier shape back from its history (the earlier text is kept in `changes`, S03-7 AC17) | MAP-3 (extension) | Later |
+| A practice's places on Home or its own screen ("On the map: 3 places"), worked out from features with its `practice_key` | MAP-4, PLN-8 | A later screen story; no schema needed (map design, 3.5) |
+| A "removed on" date so a retired feeder stays on past years' maps; a layer showing where entries were logged or photos taken | MAP-9 (extension), LOG-14 | Only if the owner asks (map design, section 7) |
+| A second imagery source, if USGS imagery isn't sharp enough | MAP-1 | The owner's decision after the first release with the map (O8); only `base_layer.json` changes |
+| Several practices on one feature, or one feature under several activities (a feature has one activity or none, O10) | MAP-4 ("linked practices") | Only if the owner asks (Q52, Q54) |
 | Restoring deleted map features | — | With LOG-10 (Next) |
 | The map page in the annual report | RPT-6 | Next |
 | A map file kept up to date in Drive | SYN-8 | Next |
-| A work location on an entry as a pin or a drawn area, defaulting to the phone's GPS. An entry can point to a map feature instead (S03-10), and S03-19 records where it was logged, which isn't the work location | LOG-1 (GPS default for the location), LOG-2 (pin or drawn area on the entry) | Later |
+| A work location on an entry as a pin or a drawn area, defaulting to the phone's GPS. An entry can point to one or more map features instead (S03-10, O9), and S03-19 records where it was logged, which isn't the work location | LOG-1 (GPS default for the location), LOG-2 (pin or drawn area on the entry) | Later |
 | The report as one submission package, TPWD's form PWD-888 filled in by the app, starting from last year's report, and the disclaimer in the report | RPT-2, RPT-9, RPT-10, RPT-11 (report text) | Reports sprint |
 | Uploading photos, receipts and documents to Drive, the "upload only on Wi-Fi" option, Drive's readable `Photos/` and `Documents/` folders, and what the phone keeps after upload | PHO-3 (Drive part), PHO-6 (upload), SYN-7 | With Drive sync (later sprint). Photos stay "queued for upload" until then (S03-15, Q69) |
 | Report copies of photos with a printed date and coordinates stamp | PHO-7 | Next |
@@ -3266,18 +3898,18 @@ These are copied from `sprint-02.md`. Record an answer in both files.
 
 | # | Question | Assumption |
 | --- | --- | --- |
-| Q49 | Which map provider? The owner said on 2026-11-29 that it doesn't need to be Google, and an easier one is welcome. The candidates are flutter_map with public-domain USGS National Map imagery (no API key or billing), and Google Maps (`google_maps_flutter`, already approved, but it needs an API key with billing turned on). | **Answered by the owner on 2026-11-29: flutter_map with USGS National Map imagery.** The owner approved `flutter_map` and `latlong2` (now listed in CLAUDE.md). Google Maps is not used. A caching tile provider beyond flutter_map's own caching is not approved yet: if MAP-10 needs one, list it in the handoff for the owner to approve before adding it. |
+| Q49 | Which map provider? The owner said on 2026-11-29 that it doesn't need to be Google, and an easier one is welcome. The candidates are flutter_map with public-domain USGS National Map imagery (no API key or billing), and Google Maps (`google_maps_flutter`, already approved, but it needs an API key with billing turned on). | **Answered by the owner on 2026-11-29: flutter_map with USGS National Map imagery.** The owner approved `flutter_map` and `latlong2` (now listed in CLAUDE.md). Google Maps is not used. A caching tile provider beyond flutter_map's own caching is not approved yet: if MAP-10 needs one, list it in the handoff for the owner to approve before adding it. **Updated on 2026-11-30 (map design M7, M8; D20):** no caching package is needed. The app's own tile store (S03-8 AC12), built with `http` (a Dart team package, recorded in CLAUDE.md once its publisher is confirmed), shows stored imagery first, whatever its age, because flutter_map's built-in cache showed blank tiles offline in the architect's tests. The base layer is a data file, `assets/map/base_layer.json`. The owner skipped the imagery check on a phone (O8): the developer reads the tile URL, deepest zoom, labels, credit text and headers from the service while building S03-8 (AC15), and **the risk stays open that the imagery isn't sharp enough** to place a bird house or outline a one-acre plot. It is judged in the first release with the map (S03-8 AC11); if it falls short, another source is the owner's decision, and only `base_layer.json` changes. |
 | Q50 | Are the rectangle and circle tools wanted? | Yes. Both are saved as ordinary areas (polygons): a rectangle with north–south and east–west sides, and a circle as 64 points (S03-6, S03-11). |
-| Q51 | Which colours do features use? | The activity colours in section 1, defined once (S03-8) and used for areas, lines, point discs, filter chips and the legend. A point's type shows by its icon. The boundary is white and dashed. The app has had no activity colours before; other screens can adopt them later if the owner wants. |
-| Q52 | Can a feature belong to more than one activity? | No: exactly one, and it is required, including for gates, roads and fences. The type suggests one where it is obvious (section 1). If the owner wants "No activity" for gates, roads and fences, it needs its own option, colour and filter chip. |
+| Q51 | Which colours do features use? | The activity colours in section 1, defined once (S03-8) and used for areas, lines, point discs, filter chips and the legend. A point's type shows by its icon. The boundary is white and dashed. The app has had no activity colours before; other screens can adopt them later if the owner wants. **Added on 2026-11-30 (O10):** a feature with no activity is grey (Q100). |
+| Q52 | Can a feature belong to more than one activity? | No: exactly one, and it is required, including for gates, roads and fences. The type suggests one where it is obvious (section 1). If the owner wants "No activity" for gates, roads and fences, it needs its own option, colour and filter chip. **Answered by the owner on 2026-11-30 (O10): "No activity" is allowed for any feature**, shown in grey with its own filter chip and legend row. A feature has one activity or none, never several. `map_features.activity` is nullable (S03-7), and a practice still needs an activity (S03-6 AC10). What the form presets is Q100. |
 | Q53 | Several owner decisions of 2026-11-29 aren't in `docs/requirements.md`: MAP-9 moved from Next to MVP; filtering by activity; an activity on every feature; "bird house" with "nest box"; an "Other area" type; the rectangle and circle tools; and a map provider other than Google (the requirements' map section names Google Maps). Should the requirements be updated? | Yes, at the next re-export. Until then this file records them as the owner's decisions and traces them to the nearest requirement. |
 | Q54 | MAP-4 says a feature has "linked practices". One or several? | At most one, linked by its `practiceKey` so it carries across plan versions (PLN-8). Several features can link the same practice. |
 | Q55 | NFR-8 says GPS runs only while adding an entry or recording a route. How does the map use it? | Only single fixes: adding a point, moving one, and "Go to my location", each with a 30-second timeout. There is no live position dot. A fix less accurate than 100 ft gets a warning, never a block. |
 | Q56 | Where does the map live in the app? | A fourth `NavigationBar` destination, "Map", between Entries and Properties, since it is used in the field. This changes S01-1 AC4. The alternative is an item in Home's overflow menu. |
-| Q57 | What happens to log entries when their map feature is deleted? | They are kept and keep their link, and the Entry screen shows the name with "(deleted)". Restoring deleted features waits for LOG-10 (Next). |
+| Q57 | What happens to log entries when their map feature is deleted? | They are kept and keep their link, and the Entry screen shows the name with "(deleted)". Restoring deleted features waits for LOG-10 (Next). **Updated on 2026-11-30 (M1, M10):** the link is an `entry_features` row, which deleting the feature leaves as it is, so a restore brings everything back. |
 | Q58 | Should the boundary's acreage fill in total acres? | Only when the user taps "Use", rounded to one decimal place, never silently. It is refused when wildlife acres would then be more than total acres (PLN-14). The offer comes again after the boundary is reshaped. |
 | Q59 | Which units does the map show? | Acres with one decimal place for areas, feet for position accuracy, and decimal degrees with 5 decimal places for coordinates. No metric option. |
-| Q60 | What does the year filter count as "work logged that year"? | An entry that isn't deleted, linked to the feature, whose start date is in that year. Features with no such entry are hidden, and the boundary is always shown. |
+| Q60 | What does the year filter count as "work logged that year"? | An entry that isn't deleted, linked to the feature, whose start date is in that year. Features with no such entry are hidden, and the boundary is always shown. **Updated on 2026-11-30 (O9):** an entry may be linked to several features, through `entry_features` links that aren't deleted, and counts for each of them (S03-7 AC8, S03-13 AC3). |
 
 ### New in Sprint 3 (photos and documents)
 
@@ -3289,11 +3921,11 @@ These are copied from `sprint-02.md`. Record an answer in both files.
 | Q64 | Do photos count toward a plan version's 300 MB attachment limit (IMP-1)? | No. That limit covers only the plan's own files (S02-10 AC5). Photos, receipts and documents have their own limits (Q61). |
 | Q65 | Which packages read EXIF, make the 2,048-px copy and compute the content hash? | **Answered by the owner on 2026-11-29: use established packages.** `flutter_image_compress` makes the display copy (it handles HEIC, Q62) and `exif` reads the date, GPS and orientation, instead of a custom EXIF reader and a platform channel. The owner added both to CLAUDE.md. They are approved on condition that the developer confirms on pub.dev, when adding each, that it is actively maintained and works with the project's Flutter version (S03-15 AC1). If either fails that check, it goes back to the owner. The pure rules stay in S03-14 (type sniffing, limits, labels, the fallback location, and mapping EXIF values into the app's model), behind thin adapters that tests fake (S03-15). The display copy's rules are unchanged: 2,048 px on the long edge, upright, never enlarged, JPEG quality 85. `crypto` (the data model's content hash, used to skip repeats) is added if the developer finds on pub.dev that its publisher is `dart.dev`. If it isn't, the hash is left out, repeats aren't detected, and the handoff says so. |
 | Q66 | What do photos without a date or GPS get? | A camera photo without EXIF GPS gets one GPS fix from the phone when it returns (S03-15 AC7), and without an EXIF date, the time it was taken. A gallery photo gets nothing from the app: without EXIF values it shows "Date taken unknown" and the entry's or feature's location (Q67). The file's modified time isn't used, since the picker may hand over a fresh copy. GPS that reads exactly 0, 0 counts as missing. Android may remove the location from photos shared through its photo picker, and the app doesn't ask for `ACCESS_MEDIA_LOCATION`. QA records whether a gallery photo's GPS survives on the test phone (S03-15 AC12); if it doesn't, the owner decides whether that permission is worth asking for. |
-| Q67 | PHO-2 says a gallery photo without GPS takes the entry's location. Which location is it? An entry has a "Location on map" feature (S03-10) and, with LOG-14, the position where it was logged (S03-19), but no work location pin yet (LOG-2's pin is later). | **Updated for LOG-14.** First the entry's "Location on map" feature, since it says where the work was: a point's position, a line's midpoint or an area's centroid (S03-14 AC11). Then the position where the entry was logged, but only when it was logged on site (S03-6 AC15), since a position logged at home or with a rough fix would put the photo in the wrong place. Otherwise "No location". A photo on a map feature takes the feature's. The fallback isn't stored on the photo but worked out when shown, so it follows the entry's feature and the boundary when they change, and the label says where it came from. When entries get a work location pin (LOG-2), it would come before the feature. |
+| Q67 | PHO-2 says a gallery photo without GPS takes the entry's location. Which location is it? An entry has a "Location on map" feature (S03-10) and, with LOG-14, the position where it was logged (S03-19), but no work location pin yet (LOG-2's pin is later). | **Updated for LOG-14.** First the entry's "Location on map" feature, since it says where the work was: a point's position, a line's midpoint or an area's centroid (S03-14 AC11). Then the position where the entry was logged, but only when it was logged on site (S03-6 AC15), since a position logged at home or with a rough fix would put the photo in the wrong place. Otherwise "No location". A photo on a map feature takes the feature's. The fallback isn't stored on the photo but worked out when shown, so it follows the entry's feature and the boundary when they change, and the label says where it came from. When entries get a work location pin (LOG-2), it would come before the feature. **Updated on 2026-11-30 (O9, M3):** the entry's feature is used only when the entry is linked to exactly one; with several, the photo could be at any of them, so the logged-on-site position, or "No location", applies. An area of several parts gives its largest part's centroid (S03-14 AC11). |
 | Q68 | What does "Include in report" default to? | On for entry photos, since they are evidence of the year's work. Off for map feature photos, which show a place rather than the year's work. Receipts and documents have no such setting. The re-exported requirements put them in the report's "Supporting documents" section (section 8, RPT-2), and the reports sprint decides which go there. |
 | Q69 | Where are originals kept until Drive sync exists, and what if the app is uninstalled? | **Answered by the owner on 2026-11-29: also save camera photos to the gallery.** Originals stay in the app's private storage, unchanged and queued for upload (PHO-6), beside their display copies (S03-15). A photo taken with the app's camera is also saved to the phone's gallery, in an album named "Wildlife Plan Tracker", so it survives an uninstall. Gallery-picked photos are already in the gallery and aren't copied again. The copy is saved through Android's MediaStore. That needs no permission on Android 10 and later, and the storage permission on Android 7 to 9, asked when first needed. If saving fails, the photo is still attached and a message says so. Deleting a photo in the app doesn't delete the gallery copy (S03-15 AC15 to AC18). Property details says photos taken in the app are also in the gallery (S03-15 AC11). How the copy is saved is Q72, and what goes there is Q73. Unchanged from the original assumptions: nothing deletes the original of a photo that isn't deleted. The developer checks Android's Auto Backup, which is on unless the manifest turns it off and has a per-app size limit, records the finding in S03-15's handoff, and doesn't change backup settings without the owner. What the phone keeps after upload is decided with sync. **Updated on 2026-11-30:** the owner decided Android's backup (O4): it is kept, limited to the database file (S03-22), so photos and documents are never in it. Everything, files included, can be carried across in an exported backup (S03-26, O3). What this phone holds of each photo is in the local `file_states` table (S03-7). |
 | Q70 | How are receipts and other documents kept? | As `documents` rows (the requirements' Document entity), not as photos: LOG-2's receipt photo and PHO-5's PDF receipt are the same thing, kept apart from the evidence photos and opened in another app. An entry can have several. The kinds stay the data model's receipt, letter and other, shown as "Receipt", "Letter or correspondence" and "Other"; a contract is "Other" unless the owner wants its own kind. A new item is a receipt on an entry and a letter on the property, and its kind can be changed. |
-| Q71 | Are changes to an entry's photos and documents part of its change history (LOG-9)? | No. Each photo and document records who added or last changed it, and when, in its common columns. The `changes` table keeps entry fields only (Q28), as for map features (S03-7), and an entry's `updatedAt` doesn't change when only its photos do (S03-16 AC4). |
+| Q71 | Are changes to an entry's photos and documents part of its change history (LOG-9)? | No. Each photo and document records who added or last changed it, and when, in its common columns. The `changes` table keeps entry fields only (Q28), as for map features (S03-7), and an entry's `updatedAt` doesn't change when only its photos do (S03-16 AC4). **Updated on 2026-11-30 (M10):** `changes` also keeps a feature's shape (`map_features.geometry`), the property boundary and an entry's feature links (`entry_features`), so an earlier shape can be put back later (S03-7 AC17). Photos, documents and a feature's other fields stay out. |
 | Q72 | Saving to the gallery (Q69) needs Android's MediaStore, and no package from the Flutter or Dart teams does it. Should it use a package, or a small channel in the app? | **Answered by the owner on 2026-11-29: use the `gal` package** (approved, listed in CLAUDE.md), provided it is still actively maintained and supports the project's Flutter version and minSdk 24 when added; record version, release date and SDK constraint in the handoff, and if it fails that check, ask the owner. `GallerySaver` wraps `gal` so tests can fake it; no custom MethodChannel. |
 | Q73 | What exactly goes to the gallery, and when? | **Answered by the owner on 2026-11-29: every photo taken with the app's camera goes to the album, receipts included.** The rest stands as assumed: the stored original byte for byte, named `WPT_<yyyyMMdd_HHmmss>.jpg` in `Pictures/Wildlife Plan Tracker`, saved as soon as the camera returns, no retry after a failure, and gallery copies are never deleted by the app. |
 
@@ -3317,4 +3949,19 @@ The questions in both sprint files share one sequence: Q91 to Q94 are in
 | Q95 | With O5, a chore belongs to the person and follows them to their other phones once sync exists. Its own on/off switch (S03-4 AC9, the `reminders` row's `enabled`) is part of that shared row, so turning one chore off on one phone turns it off on all of that person's phones. Is that what the owner wants, or should a phone be able to mute a single chore? | Recommendation and assumption: the switch is per person, as the row is. A phone that shouldn't show chores at all turns off "Chore reminders" in its own settings (Q33). A per-phone mute for single chores would be a list in `local_settings`, added only if the owner asks. |
 | Q96 | The Drive spike (S03-27) needs an OAuth client in the owner's own Google Cloud project. What does the owner set up, and when? | **For the owner**, once S02-20's release key exists. None of these values goes in the repository. (1) In the Google Cloud console, create a project for the app, or pick one; use the one the app will use for sign-in later, since Drive's `drive.file` access is granted to the project's app rather than to one build (the spike notes whether Google's documentation confirms this). (2) Enable the Google Drive API. (3) Set up the OAuth consent screen: external users, an app name such as "Wildlife Plan Tracker (spike)", the owner's support address, and the scope `https://www.googleapis.com/auth/drive.file`. Leave it in Testing and add both accounts as test users (sign-ins in Testing expire after 7 days, which is fine for a spike), or set it In production without verification, which shows a warning screen (requirements, Risks); the spike records which. (4) Read the release key's SHA-1 with keytool, as `docs/release-signing.md` shows. (5) Create an OAuth client id of type Android for the package `com.wildlifeplantracker.drivespike` with that SHA-1. If the developer finds that `google_sign_in` also needs a web client id, create a "Web application" client too and pass its id only at build time. (6) Have two Google accounts ready, the owner's and a second one (for example a spouse's or a spare), and one or two Android phones. Until this is done, the developer builds the prototype and its workflow, and AC5 to AC7 wait. |
 | Q97 | S03-26's backup needs details SYN-10 doesn't give ("export a full backup (zip) and restore it on another phone"): a size limit, what a restore replaces, what happens to the replaced data, and which per-phone settings come along. | Recommendation and assumption: (1) at most 4 GB, for the zip and for its unpacked contents, the classic zip format's limit; a larger export is refused with S03-26 AC3's message, and the limit is a named constant. (2) A restore replaces everything in the app on the phone, every property, with no merge and no picking of one property (section 3). (3) Of the replaced data, only its database is kept, as `wildlife_plan_tracker.before-restore.bak` (newest only); its files are not kept. (4) Everything in the backup's database comes along, including the reminder settings and map filters, except what describes a phone: the device id is renewed, `reminders.permissionAsked` is cleared, and `file_states` is rebuilt from the files present. (5) The zip isn't encrypted. It holds names, account numbers and photos, and where it is shared to is the user's choice; the screen doesn't add a warning. If the owner wants a password on backups, that is a separate story and needs a package check. |
-| Q98 | Sprint 3 now has 27 stories (S03-1 to S03-27), more than Sprint 2's 22. Should part of it move to Sprint 4? | **For the owner.** Proposal: move the photo, receipt and document stories, S03-14 to S03-18 (5 stories), to Sprint 4, leaving 22. They are built last already, so the move is a clean cut. S03-7 keeps their tables (`photos`, `file_states`, `documents.content_hash`) in schema v3, so Sprint 4 needs no migration for them, and S03-23's `FileStore` already knows the photo kinds. S03-19 stays, except its AC8, which moves with S03-16. The cost: photos as evidence on entries and features (PHO-1 to PHO-6, PHO-10, LOG-2's receipt, PHO-5) wait one more sprint, although the owner brought them into this sprint on 2026-11-29. The other cut, moving the map instead, would move 9 stories (S03-6, S03-8 to S03-13, S03-17, S03-19), and photos would lose S03-6's fallback location. Until the owner decides: nothing moves, and the stories are built in the order at the start of section 2. **Answered by the owner on 2026-11-30:** keep all 27 stories in Sprint 3; nothing moves. Build in the order at the start of section 2. |
+| Q98 | Sprint 3 now has 27 stories (S03-1 to S03-27), more than Sprint 2's 22. Should part of it move to Sprint 4? | **For the owner.** Proposal: move the photo, receipt and document stories, S03-14 to S03-18 (5 stories), to Sprint 4, leaving 22. They are built last already, so the move is a clean cut. S03-7 keeps their tables (`photos`, `file_states`, `documents.content_hash`) in schema v3, so Sprint 4 needs no migration for them, and S03-23's `FileStore` already knows the photo kinds. S03-19 stays, except its AC8, which moves with S03-16. The cost: photos as evidence on entries and features (PHO-1 to PHO-6, PHO-10, LOG-2's receipt, PHO-5) wait one more sprint, although the owner brought them into this sprint on 2026-11-29. The other cut, moving the map instead, would move 9 stories (S03-6, S03-8 to S03-13, S03-17, S03-19), and photos would lose S03-6's fallback location. Until the owner decides: nothing moves, and the stories are built in the order at the start of section 2. **Answered by the owner on 2026-11-30:** keep all 27 stories in Sprint 3; nothing moves. Build in the order at the start of section 2. **Later the same day (O14),** the owner added S03-28 (MAP-11), so the sprint has 28 stories. |
+
+### New from the map design (2026-11-30)
+
+From `docs/design/map.md` and the owner's answers O8 to O14
+(`docs/design/decisions.md`). O8 to O14 themselves are answered there; these
+are what they leave open. The sequence is shared with `sprint-02.md`.
+
+| # | Question | Assumption |
+| --- | --- | --- |
+| Q99 | The owner's map decisions of 2026-11-30 differ from `docs/requirements.md` in places: MAP-4 says a feature has "the activity it belongs to", but "No activity" is allowed (O10); MAP-5 says an entry points to "a map feature", but it may name several (O9); MAP-11 is "Later", but it is in Sprint 3 (O14, S03-28); NFR-7 names plan documents as the only data that leaves the phone, but imagery requests tell USGS roughly which area the map shows (O13); NFR-15's list of blocking validations doesn't include shapes, but crossing edges block in the drawing tools (O12); and MAP-2's lines gain "Other line" (M2). Should the requirements be updated? | **For the owner.** Yes, at the next re-export, as for Q53. Until then this file records them as the owner's decisions, traced to the nearest requirement and to O9 to O14. The Play Store's data safety form, when it comes, declares the imagery requests (NFR-7, O13). |
+| Q100 | With "No activity" allowed (O10), what does the feature form preset for a type with no suggested activity (gate, fence, road, photo point and the three "other" types), and which grey is used? | The form presets "No activity" for those types, and the type's suggested activity for the rest (section 1); the user can change it. Activity then never shows an error, and Practice offers only "None" with "No activity". The grey is `#9E9E9E`, distinct from the 7 colours and the boundary's white, with about 7.8:1 contrast for black icons. If the owner would rather the form make the user choose for "other" types, it is a form change with no data change. |
+| Q101 | S03-8 AC15 (O8) needs the USGS service read from where the story is built, but the architect's cloud environment couldn't reach `basemap.nationalmap.gov` (its proxy refused it), and S03-28 AC1 needs USGS's guidance pages. How does the developer get the values? And what if the imagery service has no labels (MAP-1)? | **For the owner, if it happens.** The developer tries first. If the service can't be reached, AC15 is handed over blocked, the rest of S03-8 is built and tested with fakes, and the owner either allows `basemap.nationalmap.gov` and USGS's documentation pages in the environment's network settings, or opens two addresses in a browser and pastes what they show: the service's description (its address with `?f=json`) and one tile's response headers (the browser's developer tools show them). On labels: use a USGS service whose imagery already carries labels, such as "USGSImageryTopo". If none does, the map ships without labels, the handoff says so, and the owner decides whether a labels layer (a second layer in `base_layer.json`, drawn over the imagery) is worth a story. **Update (main session, 2026-11-30):** the owner allowed `basemap.nationalmap.gov` in this cloud environment, so the developer can read the service description and tiles from here. USGS documentation pages on other hosts are still blocked; if S03-8 or S03-28 needs one, ask the owner to allow that exact host. |
+| Q102 | MAP-11 says only that a property's imagery "can be downloaded for use with no signal". S03-28 needs: which area and zoom levels, a limit, how fast to ask, whether saved tiles are protected from the 500 MB cap, and what to do if USGS's guidance is silent. | Recommendation and assumption: (1) the tiles over the bounds of each part of the boundary, so a property with no boundary can't save yet; (2) from zoom 10 (`savedImageryMinZoom`) to the layer's deepest real zoom (`maxNativeZoom`); (3) at most 5,000 tiles (`maxSavedTiles`), dropping the deepest levels until it fits, and saying so; (4) at most 2 requests at a time (`maxConcurrentTileRequests`), slower if USGS asks; (5) saved tiles are ordinary tiles under the same 500 MB cap, not pinned, since the least recently used go first and a property's saved imagery is likely far below the cap (the architect estimated tens of MB for 1,262 acres, sizes not verified); (6) only while the app is open, never in the background; no Wi-Fi check, but the dialog advises Wi-Fi; (7) if USGS's guidance is silent, go ahead with these defaults and say so in the handoff. If it discourages bulk requests, the story stops at AC1 and the owner decides (O14). Each limit is a named constant. |
+| Q103 | A stored area can have several parts or holes (M3, M5), but Sprint 3's tools draw only one ring (O11). What can be done to such an area, which can come only from another phone or a later import? | It is drawn, measured (S03-6 AC5) and used for "Logged on site", and can be deleted (the boundary) or have its other fields edited (a feature), but it has no "Edit shape" this sprint, so its parts are never lost by an edit that understands only one ring. Editing parts and holes comes with MAP-7's import, or with "Add another tract" if the owner asks for it (O11). |
+| Q104 | O9 lets one entry name several features. How many, and how do the screens show them? | No limit beyond the property's features. The entry form's picker is a checklist (S03-10 AC8); the form and the Entry screen show up to two names, then "and N more" (section 1); the Entry screen's row opens a list of them (S03-10 AC9). The Entries list and Home show no features, as before. "Log work here" preselects its feature, and more can be added. A photo without GPS takes a feature's location only when the entry has exactly one (S03-14 AC11, Q67). The entry counts once toward its practice whatever the number of features. |
