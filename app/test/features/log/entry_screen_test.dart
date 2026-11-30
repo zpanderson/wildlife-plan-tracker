@@ -737,8 +737,9 @@ void main() {
     }
 
     testWidgets(
-      "S02-14 AC7: moving a planned entry to a date whose version doesn't "
-      "have the practice shows S02-19 AC17's advice, and Save still works",
+      'S02-14 AC7, S02-23 AC7: moving a planned entry to a date whose '
+      "version doesn't have the practice, which is retired in that year, "
+      "shows S02-23 AC7's advice, and Save still works",
       (tester) async {
         useTallScreen(tester);
         final (app, _, _, entry) = await twoVersions(dropBrush: true);
@@ -753,14 +754,18 @@ void main() {
 
         expect(dateText(tester, 'Date'), 'Jul 15, 2026');
         expect(advice, findsOneWidget);
+        // Changed by S02-23 AC7: brush, dropped by v2 from Jul 1, is retired
+        // in 2026, so the advice says it was dropped and is marked
+        // "Retired" (S02-19 AC17's "Outside plan years" before S02-23). The
+        // next test keeps AC17's text for a change at the year boundary.
         expect(
           find.descendant(
             of: advice,
             matching: find.text(
-              "Brush management isn't in your plan for 2026, so this entry "
-              "won't count toward 2026's progress or 3-of-7. It's kept with "
-              'the practice and marked "Outside plan years". If the work is '
-              'part of your plan, update the plan.',
+              'Brush management was dropped from your plan on Jul 1, 2026, '
+              "so this entry won't count toward 2026's targets or 3-of-7. "
+              "It's kept with the practice and marked \"Retired\". If the "
+              'work is part of your plan, update the plan.',
             ),
           ),
           findsOneWidget,
@@ -822,6 +827,16 @@ void main() {
 
         expect(dateText(tester, 'Date'), 'Jan 15, 2027');
         expect(find.byKey(const ValueKey('plan-year-advice')), findsOneWidget);
+        // S02-23 AC8: nothing is retired, so S02-19 AC17's text stays.
+        expect(
+          find.descendant(
+            of: find.byKey(const ValueKey('plan-year-advice')),
+            matching: find.textContaining(
+              "Brush management isn't in your plan for 2027",
+            ),
+          ),
+          findsOneWidget,
+        );
         await saveForm(tester);
 
         expect(appBarText('Entry'), findsOneWidget);

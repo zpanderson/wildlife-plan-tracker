@@ -20,12 +20,19 @@ final agendaMonthProvider = Provider.autoDispose
     });
 
 /// A property's overdue practices today (S02-18 AC4), from the dashboard of
-/// today's year.
+/// today's year and the property's saved plans (S02-23 AC9).
 final overduePracticesProvider = Provider.autoDispose
     .family<AsyncValue<List<OverduePractice>>, String>((ref, propertyId) {
       final today = localToday(ref.watch(clockProvider));
       final dashboard = ref.watch(
         yearDashboardProvider((propertyId: propertyId, year: today.year)),
       );
-      return dashboard.whenData((data) => overduePracticesOf(data, today));
+      final plans = ref.watch(propertyPlansProvider(propertyId));
+      if (plans.hasError) {
+        return AsyncError(plans.error!, plans.stackTrace ?? StackTrace.empty);
+      }
+      if (!plans.hasValue) return const AsyncLoading();
+      return dashboard.whenData(
+        (data) => overduePracticesOf(data, today, plans: plans.requireValue),
+      );
     });

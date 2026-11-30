@@ -352,12 +352,14 @@ void main() {
       required DateTime saved,
       required DateTime start,
       PropertyPlans? using,
+      DateTime? on,
     }) => editedEntryPlanYearAdvice(
       plans: using ?? twoVersions,
       practiceKey: key,
       description: description,
       savedStartDate: saved,
       startDate: start,
+      today: on ?? today,
     );
 
     test('S02-14 AC7: startDateChanged compares calendar days', () {
@@ -375,8 +377,12 @@ void main() {
       );
     });
 
-    test('S02-14 AC7: a start date moved to a version without the practice '
-        'gives S02-19 AC17\'s caution Recommendation', () {
+    // S02-23 AC8 changes this case: brush, dropped by v2 from Jul 1, is
+    // retired in 2026, so the advice names "Retired", not S02-19 AC17's
+    // "Outside plan years".
+    test('S02-14 AC7, S02-23 AC8: a start date moved to a version without '
+        'the practice, which is retired in that year, gives AC7\'s caution '
+        'Recommendation with the day it was dropped', () {
       final advice = adviceFor(
         'brush',
         'Brush management',
@@ -389,10 +395,89 @@ void main() {
       expect(advice.referenceId, ReferenceIds.comptroller96354);
       expect(
         advice.text,
+        'Brush management was dropped from your plan on Jul 1, 2026, so this '
+        "entry won't count toward 2026's targets or 3-of-7. It's kept with "
+        'the practice and marked "Retired". If the work is part of your '
+        'plan, update the plan.',
+      );
+    });
+
+    test('S02-23 AC8: before the version that drops it takes effect, brush '
+        'isn\'t retired yet, so the advice is S02-19 AC17\'s', () {
+      // Today Jun 20: v2 (from Jul 1) isn't in effect, so nothing is
+      // retired in 2026 yet.
+      expect(
+        adviceFor(
+          'brush',
+          'Brush management',
+          saved: DateTime.utc(2026, 6, 15),
+          start: DateTime.utc(2026, 7, 15),
+          on: DateTime.utc(2026, 6, 20),
+        )?.text,
         "Brush management isn't in your plan for 2026, so this entry won't "
         "count toward 2026's progress or 3-of-7. It's kept with the practice "
         'and marked "Outside plan years". If the work is part of your plan, '
         'update the plan.',
+      );
+    });
+
+    test('S02-23 AC8: v2 from 2027-01-01 dropping brush retires nothing, so '
+        'an entry moved from 2026-12-15 to 2027-01-15 gets S02-19 AC17\'s '
+        'advice', () {
+      final yearBoundary = PropertyPlans(
+        versions: [
+          version('v1', 1, DateTime.utc(2026), to: DateTime.utc(2026, 12, 31)),
+          version('v2', 2, DateTime.utc(2027)),
+        ],
+        practicesByVersion: {
+          'v1': [brush],
+          'v2': [practice('census', 'Spotlight counts')],
+        },
+      );
+      final advice = adviceFor(
+        'brush',
+        'Brush management',
+        saved: DateTime.utc(2026, 12, 15),
+        start: DateTime.utc(2027, 1, 15),
+        using: yearBoundary,
+        on: DateTime.utc(2027, 2, 1),
+      );
+      expect(advice?.kind, AdviceKind.recommendation);
+      expect(advice?.level, AdviceLevel.caution);
+      expect(advice?.referenceId, ReferenceIds.comptroller96354);
+      expect(
+        advice?.text,
+        "Brush management isn't in your plan for 2027, so this entry won't "
+        "count toward 2027's progress or 3-of-7. It's kept with the practice "
+        'and marked "Outside plan years". If the work is part of your plan, '
+        'update the plan.',
+      );
+      // With the date unchanged, still nothing.
+      expect(
+        adviceFor(
+          'brush',
+          'Brush management',
+          saved: DateTime.utc(2027, 1, 15),
+          start: DateTime.utc(2027, 1, 15),
+          using: yearBoundary,
+          on: DateTime.utc(2027, 2, 1),
+        ),
+        isNull,
+      );
+    });
+
+    test('S02-23 AC8: retiredEntryAdvice gives the date in the shared '
+        'format', () {
+      expect(
+        retiredEntryAdvice(
+          description: 'Prescribed burning',
+          year: 2027,
+          droppedOn: DateTime.utc(2027, 10, 5),
+        ).text,
+        startsWith(
+          'Prescribed burning was dropped from your plan on Oct 5, 2027, so '
+          "this entry won't count toward 2027's targets",
+        ),
       );
     });
 

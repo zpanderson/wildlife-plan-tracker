@@ -50,7 +50,8 @@ final class RetiredPractice {
 /// was in effect on some day from Jan 1 of [year] to the earlier of Dec 31
 /// of [year] and [today], and the key is not among V's practices that apply
 /// in [year]. A version counts only from its effective date, so a change at
-/// the year boundary, or one taking effect after [today], retires nothing.
+/// the year boundary, or one taking effect after [today], retires nothing,
+/// and a version that ends before it begins counts not at all.
 /// The description and activity come from the latest such W, and
 /// [RetiredPractice.droppedOn] is the day after its `effective_to`.
 List<RetiredPractice> retiredPractices({
@@ -59,11 +60,12 @@ List<RetiredPractice> retiredPractices({
   required Iterable<PlanVersionInfo> versions,
   required Map<String, List<PlannedPracticeInfo>> practicesByVersion,
 }) {
+  // Saved versions that were in effect on some day: one that ends before
+  // it begins (a tie a merge could leave) is never in effect, so it
+  // retires nothing and its practices are never retired (S02-23 AC12).
   final saved = [
     for (final version in versions)
-      if (version.status != PlanVersionStatus.draft &&
-          version.effectiveFrom != null)
-        version,
+      if (version.isEverInEffect) version,
   ];
   final current = versionForYear(saved, year, today);
   if (current == null) return const [];

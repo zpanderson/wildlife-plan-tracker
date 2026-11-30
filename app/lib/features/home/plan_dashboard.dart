@@ -31,10 +31,13 @@ class PlanDashboard extends ConsumerWidget {
     final dashboard = ref.watch(
       yearDashboardProvider((propertyId: propertyId, year: year)),
     );
-    if (dashboard.hasError) {
+    // The saved versions, which the dashboard is built from, for the
+    // overdue rows' "added after its window" (S02-23 AC9).
+    final plans = ref.watch(propertyPlansProvider(propertyId));
+    if (dashboard.hasError || plans.hasError) {
       return const _Message("This year's progress couldn't be loaded.");
     }
-    if (!dashboard.hasValue) {
+    if (!dashboard.hasValue || !plans.hasValue) {
       return const Center(child: CircularProgressIndicator());
     }
     final data = dashboard.requireValue;
@@ -79,8 +82,8 @@ class PlanDashboard extends ConsumerWidget {
             month: today.month,
             items: scheduledThisMonthOf(data, today),
           ),
-          if (overduePracticesOf(data, today) case final overdue
-              when overdue.isNotEmpty)
+          if (overduePracticesOf(data, today, plans: plans.requireValue)
+              case final overdue when overdue.isNotEmpty)
             OverdueSection(
               key: const ValueKey('overdue-practices'),
               items: overdue,

@@ -3,6 +3,7 @@ library;
 
 import 'advice.dart';
 import 'dashboard.dart';
+import 'formatting.dart';
 import 'number_input.dart';
 import 'plan_rules.dart';
 import 'practice_unit.dart';
@@ -72,25 +73,54 @@ PlannedPracticeInfo? practiceInEffectOn(
   return null;
 }
 
+/// The advice when an edited entry of a practice retired in [year] is
+/// dated where the plan no longer has it (S02-23 AC7): a caution
+/// Recommendation based on 96-354, with the day the practice was dropped
+/// ([droppedOn]) in the shared date format.
+Advice retiredEntryAdvice({
+  required String description,
+  required int year,
+  required DateTime droppedOn,
+}) => Advice.recommendation(
+  '$description was dropped from your plan on ${formatDate(droppedOn)}, so '
+  "this entry won't count toward $year's targets or 3-of-7. It's kept with "
+  'the practice and marked "Retired". If the work is part of your plan, '
+  'update the plan.',
+  referenceId: ReferenceIds.comptroller96354,
+);
+
 /// The advice under the date when a planned entry is edited (S02-14 AC7):
-/// S02-19 AC17's caution Recommendation when the start date moved to a day
-/// whose version in effect doesn't include the practice [practiceKey] for
-/// that year. Null when the start date is unchanged, so an old entry for a
-/// dropped practice can be fixed without it, or when the practice is in
-/// the plan then. It never blocks Save.
+/// a caution Recommendation when the start date moved to a day whose
+/// version in effect doesn't include the practice [practiceKey] for that
+/// year. When the practice is retired in the new date's year on [today]
+/// (a local calendar date; [PropertyPlans.retiredIn], S02-16), it is
+/// [retiredEntryAdvice] (S02-23 AC7, AC8); otherwise S02-19 AC17's
+/// [entryPlanYearAdvice]. Null when the start date is unchanged, so an old
+/// entry for a dropped practice can be fixed without it, or when the
+/// practice is in the plan then. It never blocks Save.
 Advice? editedEntryPlanYearAdvice({
   required PropertyPlans plans,
   required String practiceKey,
   required String description,
   required DateTime savedStartDate,
   required DateTime startDate,
+  required DateTime today,
 }) {
   if (!startDateChanged(savedStartDate, startDate)) return null;
+  if (practiceInEffectOn(plans, practiceKey, startDate) != null) return null;
+  final year = startDate.year;
+  for (final retired in plans.retiredIn(year, today)) {
+    if (retired.practiceKey != practiceKey) continue;
+    return retiredEntryAdvice(
+      description: description,
+      year: year,
+      droppedOn: retired.droppedOn,
+    );
+  }
   return entryPlanYearAdvice(
     description: description,
-    year: startDate.year,
-    practiceAppliesInYear:
-        practiceInEffectOn(plans, practiceKey, startDate) != null,
+    year: year,
+    practiceAppliesInYear: false,
   );
 }
 

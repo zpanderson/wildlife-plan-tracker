@@ -392,6 +392,70 @@ void main() {
     );
   });
 
+  group(
+    'S02-23 AC12 (observation 101): a version that ends before it begins',
+    () {
+      // QA's case: v1 Jan 1 to Jun 30 with K1; v2 from Jul 1 ending Jun 30
+      // (a tie on the effective date, as a merge could leave it) with K1 and
+      // K5; v3 from Jul 1 with K1. Built by hand: the app can't make a tie.
+      final k5 = practice('K5', 'Water guzzler', Activity.supplementalWater);
+      final tiedV1 = version('v1', 1, from: d(2026, 1, 1), to: d(2026, 6, 30));
+      final tiedV2 = version('v2', 2, from: d(2026, 7, 1), to: d(2026, 6, 30));
+      final tiedV3 = version('v3', 3, from: d(2026, 7, 1));
+      final tiedPractices = {
+        'v1': [burning],
+        'v2': [burning, k5],
+        'v3': [burning],
+      };
+
+      test('S02-23 AC12: v2 was never in effect, so 2026 has no retired '
+          'practice, in any order of the versions', () {
+        final orders = [
+          [tiedV1, tiedV2, tiedV3],
+          [tiedV3, tiedV2, tiedV1],
+          [tiedV2, tiedV1, tiedV3],
+          [tiedV2, tiedV3, tiedV1],
+          [tiedV1, tiedV3, tiedV2],
+          [tiedV3, tiedV1, tiedV2],
+        ];
+        for (final versions in orders) {
+          expect(
+            retiredPractices(
+              year: 2026,
+              today: d(2026, 11, 30),
+              versions: versions,
+              practicesByVersion: tiedPractices,
+            ),
+            isEmpty,
+            reason: '${[for (final v in versions) v.id]}',
+          );
+        }
+      });
+
+      test('S02-23 AC12: isEverInEffect is false only for a draft, a version '
+          'with no effective date, or one ending before it begins', () {
+        expect(tiedV1.isEverInEffect, isTrue);
+        expect(tiedV2.isEverInEffect, isFalse);
+        expect(tiedV3.isEverInEffect, isTrue);
+        // One day long: in effect on that day.
+        final oneDay = version('v4', 4, from: d(2026, 7, 1), to: d(2026, 7, 1));
+        expect(oneDay.isEverInEffect, isTrue);
+        expect(oneDay.isInEffectOn(d(2026, 7, 1)), isTrue);
+        for (final day in [d(2026, 6, 30), d(2026, 7, 1), d(2026, 12, 31)]) {
+          expect(tiedV2.isInEffectOn(day), isFalse, reason: '$day');
+        }
+        expect(
+          const PlanVersionInfo(
+            id: 'draft',
+            versionNumber: 5,
+            status: PlanVersionStatus.draft,
+          ).isEverInEffect,
+          isFalse,
+        );
+      });
+    },
+  );
+
   group('Classifying entries (AC5)', () {
     final retired = retiredPractices(
       year: 2026,

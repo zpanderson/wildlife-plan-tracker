@@ -162,7 +162,7 @@ void main() {
   );
 
   testWidgets(
-    'QA S02-16 AC8, S02-14 AC7: a retired practice\'s entry moved within v1\'s months shows no advice and stays "Retired" on Version 1; moved past the drop it shows S02-19 AC17\'s advice ("Outside plan years") and is still "Retired", on Version 2 (QA observation 100)',
+    'QA S02-16 AC8, S02-14 AC7: a retired practice\'s entry moved within v1\'s months shows no advice and stays "Retired" on Version 1; moved past the drop it shows S02-23 AC7\'s advice ("Retired") and is still "Retired", on Version 2 (QA observation 100)',
     (tester) async {
       useTallScreen(tester);
       final (app, _, _, entry) = await droppedBurning(
@@ -185,9 +185,10 @@ void main() {
       expect(textsIn(tester, entryChips()), ['Retired']);
       expect(find.text('Version 1'), findsOneWidget);
 
-      // Apr 10 to Aug 10: v2 doesn't have burning. The advice says the
-      // entry will be marked "Outside plan years", but it stays "Retired",
-      // since retired is checked first (S02-16 notes, S02-19 AC18).
+      // Apr 10 to Aug 10: v2 doesn't have burning. S02-23 AC7: the advice
+      // says it was dropped on Jul 1 and is marked "Retired" (it said
+      // "Outside plan years", S02-19 AC17, before S02-23), and the entry
+      // stays "Retired" (S02-16 notes, S02-19 AC18).
       await tester.tap(find.byTooltip('Edit entry'));
       await tester.pumpAndSettle();
       await pickDay(tester, 'Date', 10, months: 4);
@@ -195,9 +196,21 @@ void main() {
       expect(
         find.descendant(
           of: advice,
-          matching: find.textContaining('marked "Outside plan years"'),
+          matching: find.text(
+            'Prescribed burning was dropped from your plan on Jul 1, 2026, '
+            "so this entry won't count toward 2026's targets or 3-of-7. "
+            'It\'s kept with the practice and marked "Retired". If the work '
+            'is part of your plan, update the plan.',
+          ),
         ),
         findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: advice,
+          matching: find.textContaining('Outside plan years'),
+        ),
+        findsNothing,
       );
       await tester.tap(find.widgetWithText(TextButton, 'Save'));
       await tester.pumpAndSettle();

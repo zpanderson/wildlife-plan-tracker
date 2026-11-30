@@ -101,21 +101,49 @@ List<AgendaItem> scheduledThisMonthOf(YearDashboard dashboard, DateTime today) {
 }
 
 /// [overduePractices] on [today] (a local calendar date), from the
-/// dashboard of today's year.
+/// dashboard of today's year, each marked when it was added after its
+/// window ([isAddedAfterWindow], S02-23 AC10) from the property's saved
+/// [plans]. The order is [overduePractices]'s.
 ///
 /// Throws an [ArgumentError] when [dashboard] is for another year.
 List<OverduePractice> overduePracticesOf(
   YearDashboard dashboard,
-  DateTime today,
-) {
+  DateTime today, {
+  required PropertyPlans plans,
+}) {
   _checkYear(dashboard, today);
   final plan = dashboard.plan;
-  return overduePractices(
-    today: today,
-    version: plan?.version,
-    practices: plan?.practices ?? const [],
-    progress: progressByKey(dashboard.practices),
-  );
+  return [
+    for (final overdue in overduePractices(
+      today: today,
+      version: plan?.version,
+      practices: plan?.practices ?? const [],
+      progress: progressByKey(dashboard.practices),
+    ))
+      isAddedAfterWindow(overdue, plans)
+          ? overdue.addedAfterItsWindow()
+          : overdue,
+  ];
+}
+
+/// Whether [overdue] was added to the plan after its window ended (S02-23
+/// AC10): no saved version of [plans] in effect on its
+/// [OverduePractice.windowEndedOn] has a practice with its key that
+/// applies in that year. A version that ends before it begins is never in
+/// effect (`PlanVersionInfo.isInEffectOn`, S02-23 AC12).
+bool isAddedAfterWindow(OverduePractice overdue, PropertyPlans plans) {
+  final endedOn = overdue.windowEndedOn;
+  final key = overdue.practice.practiceKey;
+  for (final version in plans.versions) {
+    if (!version.isInEffectOn(endedOn)) continue;
+    for (final practice in plans.practicesOf(version.id)) {
+      if (practice.practiceKey == key &&
+          practice.appliesInYear(endedOn.year, plan: version)) {
+        return false;
+      }
+    }
+  }
+  return true;
 }
 
 void _checkYear(YearDashboard dashboard, DateTime today) {
@@ -143,9 +171,17 @@ String agendaSubtitle(AgendaItem item) => [
   if (item.tag case final tag?) tag.label,
 ].join(' · ');
 
-/// An overdue row's line (S02-18 AC4, AC9): "Window ended Sep 30".
-String windowEndedLabel(OverduePractice overdue) =>
-    'Window ended ${formatMonthDay(overdue.windowEndedOn)}';
+/// What an overdue row adds when the practice was added to the plan after
+/// its window ended (S02-23 AC9).
+const addedAfterWindowText = 'before it was added to your plan';
+
+/// An overdue row's line (S02-18 AC4, AC9): "Window ended Sep 30", or
+/// "Window ended May 31, before it was added to your plan" for a practice
+/// added after its window (S02-23 AC9).
+String windowEndedLabel(OverduePractice overdue) {
+  final ended = 'Window ended ${formatMonthDay(overdue.windowEndedOn)}';
+  return overdue.addedAfterWindow ? '$ended, $addedAfterWindowText' : ended;
+}
 
 /// Home's section title (S02-18 AC8): "Scheduled in December".
 String scheduledInTitle(int month) => 'Scheduled in ${formatMonthName(month)}';

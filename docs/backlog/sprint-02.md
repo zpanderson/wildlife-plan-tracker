@@ -6330,7 +6330,7 @@ Home
 
 ### S02-23 Fixes before v0.2.0
 
-Status: In progress (batch 1 ready for QA; AC7–AC10 to do)
+Status: Ready for QA
 Traces: D02-50 (S02-13 AC7, AC9; as D01-5), D02-60 (S02-14; PLN-9, D7),
 observation 87 (S02-13 AC8), observation 85 (PLN-12, S02-19 AC11),
 observations 6a-6 and 90 and S02-16's open point (S02-14 AC7, S02-19 AC17,
@@ -6352,12 +6352,13 @@ after its window). Update the affected tests in this story.
 
 - Batch 1, AC1 to AC6 and AC11, can start now. It doesn't touch S02-15's or
   S02-16's code.
-- Batch 2, AC7 to AC10, starts once QA round 9 (S02-15, S02-16) is merged,
-  because AC7 and AC8 use S02-16's `retiredIn`.
+- Batch 2, AC7 to AC10 and AC12, starts once QA round 9 (S02-15, S02-16)
+  is merged, because AC7 and AC8 use S02-16's `retiredIn`, and AC12
+  changes S02-16's `retiredPractices`.
 
 Sizes: AC1–AC2 S (about 1 hour), AC3–AC4 XS (30 minutes), AC5 XS (15
 minutes), AC6 S (1 hour), AC7–AC8 S (1 to 1.5 hours), AC9–AC10 S (1 to 1.5
-hours), AC11 XS (10 minutes).
+hours), AC11 XS (10 minutes), AC12 XS (20 minutes).
 
 **Acceptance criteria**
 
@@ -6598,6 +6599,91 @@ Built AC1 to AC6 and AC11. AC7 to AC10 wait for S02-16 (batch 2).
   `TZ=America/Chicago`.
 - No schema change, no new package, no network.
 
+
+**Handoff, batch 2 (developer, 2026-11-30)**
+
+Built AC7 to AC10 and AC12 on `2916c21`. All of S02-23 is now ready for
+QA.
+
+- AC7, AC8 (observations 6a-6, 90 and 100):
+  - `app/lib/core/domain/entry_validation.dart`: new `retiredEntryAdvice`,
+    which gives AC7's text with `formatDate(droppedOn)`, as a caution
+    Recommendation based on `comptroller_96_354`.
+    `editedEntryPlanYearAdvice` now needs `today`. When the start date
+    changed and the version in effect then doesn't have the practice for
+    that year, it looks the key up in `plans.retiredIn(year, today)`. A
+    retired key gets AC7's text with that entry's `droppedOn`; otherwise
+    it gets S02-19 AC17's text, as before. The description is the one the
+    form passes, as for AC17. With the start date unchanged it is still
+    null. It never blocks Save.
+  - `app/lib/features/log/entry_form_screen.dart` passes `_today()`.
+  - "Log work" (`entryPlanYearAdvice`) is unchanged.
+- AC9, AC10 (observations 6a-5 and 91):
+  - `app/lib/core/domain/schedule.dart`: `OverduePractice` gains
+    `addedAfterWindow` (default false) and `addedAfterItsWindow()`.
+    `overduePractices` is unchanged.
+  - `app/lib/core/domain/agenda.dart`: `overduePracticesOf` takes a
+    required `plans: PropertyPlans` and marks each item with the new
+    `isAddedAfterWindow`. That is true when no saved version in effect on
+    `windowEndedOn` (`isInEffectOn`) has a practice with the key that
+    applies in that year. The order, statuses and dates are
+    `overduePractices`'s. `windowEndedLabel` appends ", " and the new
+    constant `addedAfterWindowText` ("before it was added to your plan").
+  - Callers: Home's `plan_dashboard.dart` now also watches
+    `propertyPlansProvider`, the provider the dashboard is built from, and
+    loads and errors with it. `overduePracticesProvider`
+    (`schedule_providers.dart`) does the same. `OverdueRow` is unchanged,
+    since it already shows `windowEndedLabel`.
+  - S03-3's "Overdue:" line isn't built yet. It lists names only, so the
+    label doesn't reach it.
+- AC12 (observation 101):
+  - `app/lib/core/domain/plan_rules.dart`: new
+    `PlanVersionInfo.isEverInEffect`, which is false for a draft, a
+    version with no effective date, or one whose `effective_to` is before
+    its `effective_from`. `isInEffectOn` uses it (its results don't
+    change).
+  - `app/lib/core/domain/retired_practices.dart`: `retiredPractices`
+    keeps only versions with `isEverInEffect`, so a never-in-effect
+    version retires nothing and its practices are never retired.
+  - AC10's check reads `isInEffectOn`, so it uses the same rule.
+- Tests (each new one failed before its fix; checked by reverting `lib/`):
+  - `app/test/core/domain/retired_practices_test.dart`: AC12, QA's case
+    in all six orders of the versions, and `isEverInEffect`.
+  - `app/test/core/domain/entry_detail_test.dart`: AC8. The helper passes
+    `today`.
+  - `app/test/core/domain/agenda_test.dart`: AC9's labels, AC10's three
+    cases on Sep 2 with the order, statuses and dates the same as
+    `overduePractices`, the Apr–Jun case on Jul 1, a version whose
+    practice doesn't apply that year, and AC12's tie. The two S02-18
+    calls pass `plans:`, and their expected values are unchanged.
+  - New `app/test/features/log/retired_entry_advice_test.dart`: AC7 to
+    Aug 1, checking the text, "Recommendation", the caution icon, "Based
+    on: <96-354 title>", then Save, "Retired" and "Version 2". It also
+    covers the move to Apr 1, with no advice and Version 1.
+  - New `app/test/features/schedule/added_after_window_test.dart`: AC9 on
+    Home and on the Agenda, including the tap that opens "Log work" with
+    Jul 2, 2026.
+- Existing tests changed, as the story says, each with a comment citing
+  S02-23:
+  - QA's `QA S02-16 AC8, S02-14 AC7: …`
+    (`app/test/features/home/retired_practices_qa_test.dart`) now expects
+    AC7's exact text and no "Outside plan years" in the advice. Its name
+    says "S02-23 AC7's advice ("Retired")".
+  - QA's `QA S02-18 AC4 AC9 (observation 6a-5): …`
+    (`app/test/features/schedule/agenda_qa_test.dart`) now expects "Window
+    ended May 31, before it was added to your plan".
+  - S02-14's `moving a planned entry to a date whose version doesn't have
+    the practice …` (`app/test/features/log/entry_screen_test.dart`) now
+    expects AC7's text.
+  - The S02-14 AC7 unit test in `entry_detail_test.dart` now expects AC7's
+    text. Brush is retired in 2026 there, with today Nov 28.
+  - The year-boundary widget test in `entry_screen_test.dart` now also
+    checks that AC17's "isn't in your plan for 2027" text stays (AC8's
+    example).
+- `flutter analyze`: no issues. `flutter test`: 1,800 passed and 2
+  skipped in UTC (the Central-time checks), and 1,802 passed with
+  `TZ=America/Chicago`.
+- No schema change, no new package, no network.
 ---
 
 ## 3. Out of scope for Sprint 2

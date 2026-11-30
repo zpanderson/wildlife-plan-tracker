@@ -7,6 +7,7 @@ import 'package:wildlife_plan_tracker/core/domain/formatting.dart';
 import 'package:wildlife_plan_tracker/core/domain/plan_rules.dart';
 import 'package:wildlife_plan_tracker/core/domain/practice_progress.dart';
 import 'package:wildlife_plan_tracker/core/domain/practice_unit.dart';
+import 'package:wildlife_plan_tracker/core/domain/schedule.dart';
 import 'package:wildlife_plan_tracker/core/domain/timing_window.dart';
 
 PlannedPracticeInfo _practice(
@@ -185,7 +186,11 @@ void main() {
     test('S02-18 AC4 AC9: overduePracticesOf gives today\'s overdue '
         'practices with "Window ended <MMM d>"', () {
       final today = DateTime.utc(2026, 12, 10);
-      final overdue = overduePracticesOf(_dashboard(2026), today);
+      final overdue = overduePracticesOf(
+        _dashboard(2026),
+        today,
+        plans: _plans(),
+      );
       expect(
         [for (final item in overdue) item.practice.description],
         ['Nest box setup', 'Water source checks', 'Cool-season food plots'],
@@ -205,12 +210,202 @@ void main() {
       final today = DateTime.utc(2026, 12, 10);
       final dashboard2027 = _dashboard(2027, plans: _plans(endYear: 2027));
       expect(
-        () => overduePracticesOf(dashboard2027, today),
+        () => overduePracticesOf(
+          dashboard2027,
+          today,
+          plans: _plans(endYear: 2027),
+        ),
         throwsArgumentError,
       );
       expect(
         () => scheduledThisMonthOf(dashboard2027, today),
         throwsArgumentError,
+      );
+    });
+  });
+
+  group('S02-23 AC9 AC10: a practice added after its window ended', () {
+    // v1 from 2026-01-01 (to 2026-06-30) and v2 from 2026-07-01. v1 has
+    // the carried practice (Mar–May) and the Apr–May food plots of AC9's
+    // second case; v2 keeps both and adds the rest.
+    final carried = _practice('Carried', Activity.habitatControl, 3, 5);
+    final v1Plots = _practice('Old plots', Activity.supplementalFood, 4, 5);
+    final warmPlots = _practice(
+      'Warm-season food plots',
+      Activity.supplementalFood,
+      4,
+      5,
+    );
+    final aprJun = _practice('Added Apr-Jun', Activity.supplementalWater, 4, 6);
+    final junAug = _practice('Added Jun-Aug', Activity.census, 6, 8);
+    final v1 = PlanVersionInfo(
+      id: 'v1',
+      versionNumber: 1,
+      status: PlanVersionStatus.superseded,
+      effectiveFrom: DateTime.utc(2026),
+      effectiveTo: DateTime.utc(2026, 6, 30),
+      startYear: 2026,
+    );
+    final v2 = PlanVersionInfo(
+      id: 'v2',
+      versionNumber: 2,
+      status: PlanVersionStatus.active,
+      effectiveFrom: DateTime.utc(2026, 7, 1),
+      startYear: 2026,
+    );
+    final plans = PropertyPlans(
+      versions: [v2, v1],
+      practicesByVersion: {
+        'v1': [carried, v1Plots],
+        'v2': [carried, v1Plots, warmPlots, aprJun, junAug],
+      },
+    );
+
+    List<OverduePractice> overdueOn(DateTime today, PropertyPlans using) =>
+        overduePracticesOf(
+          _dashboard(2026, plans: using, today: today),
+          today,
+          plans: using,
+        );
+
+    Map<String, String> labelsOn(DateTime today) => {
+      for (final item in overdueOn(today, plans))
+        item.practice.description: windowEndedLabel(item),
+    };
+
+    test('S02-23 AC9: on 2026-07-02, food plots v2 added with an Apr–May '
+        'window read "Window ended May 31, before it was added to your '
+        'plan"; v1\'s Apr–May practice reads "Window ended May 31"', () {
+      final labels = labelsOn(DateTime.utc(2026, 7, 2));
+      expect(
+        labels['Warm-season food plots'],
+        'Window ended May 31, before it was added to your plan',
+      );
+      expect(labels['Old plots'], 'Window ended May 31');
+      expect(labels['Carried'], 'Window ended May 31');
+    });
+
+    test('S02-23 AC10: carried over Mar–May is not added after its window; '
+        'added Apr–Jun (ended Jun 30, v1\'s last day) is; added Jun–Aug '
+        '(overdue from Sep 1) is not', () {
+      final today = DateTime.utc(2026, 9, 2);
+      final overdue = overdueOn(today, plans);
+      expect(
+        {
+          for (final item in overdue)
+            item.practice.description: item.addedAfterWindow,
+        },
+        {
+          'Carried': false,
+          'Old plots': false,
+          'Warm-season food plots': true,
+          'Added Apr-Jun': true,
+          'Added Jun-Aug': false,
+        },
+      );
+      expect(
+        [for (final item in overdue) windowEndedLabel(item)],
+        [
+          'Window ended May 31',
+          'Window ended May 31',
+          'Window ended May 31, before it was added to your plan',
+          'Window ended Jun 30, before it was added to your plan',
+          'Window ended Aug 31',
+        ],
+      );
+      // Still overdue, in S02-17 AC8's order, with the same statuses.
+      final plain = overduePractices(
+        today: today,
+        version: v2,
+        practices: plans.practicesOf('v2'),
+        progress: const <String, PracticeProgress>{},
+      );
+      expect(
+        [for (final item in overdue) item.practice.practiceKey],
+        [for (final item in plain) item.practice.practiceKey],
+      );
+      expect(
+        [for (final item in overdue) item.status],
+        [for (final item in plain) item.status],
+      );
+      expect(
+        [for (final item in overdue) item.windowEndedOn],
+        [for (final item in plain) item.windowEndedOn],
+      );
+    });
+
+    test('S02-23 AC10: on Jul 1 the Apr–Jun practice is overdue and added '
+        'after its window', () {
+      final overdue = overdueOn(DateTime.utc(2026, 7, 1), plans);
+      final added = overdue.singleWhere(
+        (item) => item.practice.description == 'Added Apr-Jun',
+      );
+      expect(added.windowEndedOn, DateTime.utc(2026, 6, 30));
+      expect(added.addedAfterWindow, isTrue);
+    });
+
+    test('S02-23 AC10: a version in effect on the window\'s end whose '
+        'practice doesn\'t apply that year doesn\'t count', () {
+      final limited = _practice(
+        'Warm-season food plots',
+        Activity.supplementalFood,
+        4,
+        5,
+        years: [2027],
+      );
+      final using = PropertyPlans(
+        versions: [v1, v2],
+        practicesByVersion: {
+          'v1': [limited],
+          'v2': [warmPlots],
+        },
+      );
+      final overdue = overdueOn(DateTime.utc(2026, 7, 2), using);
+      expect(overdue.single.addedAfterWindow, isTrue);
+    });
+
+    test('S02-23 AC10 AC12: a version that ends before it begins is never in '
+        'effect, so its practice doesn\'t count', () {
+      // v2 ties v3 on Jun 1 and ends May 31, so only v1 was in effect on
+      // May 31, and v1 has no food plots.
+      final tieV1 = PlanVersionInfo(
+        id: 'v1',
+        versionNumber: 1,
+        status: PlanVersionStatus.superseded,
+        effectiveFrom: DateTime.utc(2026),
+        effectiveTo: DateTime.utc(2026, 5, 31),
+        startYear: 2026,
+      );
+      final tieV2 = PlanVersionInfo(
+        id: 'v2',
+        versionNumber: 2,
+        status: PlanVersionStatus.superseded,
+        effectiveFrom: DateTime.utc(2026, 6, 1),
+        effectiveTo: DateTime.utc(2026, 5, 31),
+        startYear: 2026,
+      );
+      final tieV3 = PlanVersionInfo(
+        id: 'v3',
+        versionNumber: 3,
+        status: PlanVersionStatus.active,
+        effectiveFrom: DateTime.utc(2026, 6, 1),
+        startYear: 2026,
+      );
+      final using = PropertyPlans(
+        versions: [tieV1, tieV2, tieV3],
+        practicesByVersion: {
+          'v1': [carried],
+          'v2': [carried, warmPlots],
+          'v3': [carried, warmPlots],
+        },
+      );
+      final overdue = overdueOn(DateTime.utc(2026, 7, 2), using);
+      expect(
+        {
+          for (final item in overdue)
+            item.practice.description: item.addedAfterWindow,
+        },
+        {'Carried': false, 'Warm-season food plots': true},
       );
     });
   });

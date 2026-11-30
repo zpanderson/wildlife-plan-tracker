@@ -74,13 +74,24 @@ final class PlanVersionInfo {
     return start == null ? null : formatPlanYears(start, endYear);
   }
 
-  /// Whether the version is in effect on the calendar date [date]. Drafts
-  /// never are.
-  bool isInEffectOn(DateTime date) {
+  /// Whether the version is in effect on at least one day: it is saved,
+  /// has an effective date, and doesn't end before it begins. A version
+  /// can end the day before it begins when two share an effective date, as
+  /// a sync merge could leave them (`planTimeline`, S02-12 AC7); it was
+  /// never in effect (S02-23 AC12).
+  bool get isEverInEffect {
     final from = effectiveFrom;
     if (status == PlanVersionStatus.draft || from == null) return false;
+    final to = effectiveTo;
+    return to == null || !dateOnly(to).isBefore(dateOnly(from));
+  }
+
+  /// Whether the version is in effect on the calendar date [date]. Drafts,
+  /// and versions that are never in effect ([isEverInEffect]), never are.
+  bool isInEffectOn(DateTime date) {
+    if (!isEverInEffect) return false;
     final day = dateOnly(date);
-    if (day.isBefore(dateOnly(from))) return false;
+    if (day.isBefore(dateOnly(effectiveFrom!))) return false;
     final to = effectiveTo;
     return to == null || !day.isAfter(dateOnly(to));
   }

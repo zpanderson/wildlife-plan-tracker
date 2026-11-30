@@ -562,9 +562,11 @@ void main() {
         app.now = DateTime.utc(2026, 7, 2, 15);
         await app.pump(tester);
 
+        // S02-23 AC9 words this case: the label says the practice was
+        // added after its window ("Window ended May 31" before S02-23).
         expect(textsIn(tester, overdueRow(plots)), [
           'Spring food plots',
-          'Window ended May 31',
+          'Window ended May 31, before it was added to your plan',
           'Overdue',
         ]);
         await pushTo(tester, AppRoutes.schedule);

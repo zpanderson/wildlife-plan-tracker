@@ -319,7 +319,8 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
   /// The advice under the date when the practice isn't in the plan for the
   /// date's year (S02-19 AC17); null for unplanned work. When editing, only
   /// once the start date changed, and for the version in effect on it
-  /// (S02-14 AC7).
+  /// (S02-14 AC7), naming "Retired" for a practice retired that year
+  /// (S02-23 AC7).
   Advice? _planYearAdvice() {
     final practice = widget.planned;
     if (practice == null) return null;
@@ -331,6 +332,7 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
         description: practice.description,
         savedStartDate: saved.startDate,
         startDate: _start,
+        today: _today(),
       );
     }
     final year = _start.year;

@@ -101,6 +101,7 @@ final class OverduePractice {
     required this.practice,
     required this.progress,
     required this.windowEndedOn,
+    this.addedAfterWindow = false,
   });
 
   /// The practice, as the year's version has it.
@@ -113,6 +114,20 @@ final class OverduePractice {
   /// ([windowEndInYear]), a date-only UTC value.
   final DateTime windowEndedOn;
 
+  /// Whether the plan added the practice only after its window had ended
+  /// (S02-23 AC10): no saved version in effect on [windowEndedOn] had it
+  /// for that year. It is still overdue; only its label differs. False
+  /// unless set by [addedAfterItsWindow].
+  final bool addedAfterWindow;
+
+  /// This overdue practice, marked as added after its window.
+  OverduePractice addedAfterItsWindow() => OverduePractice._(
+    practice: practice,
+    progress: progress,
+    windowEndedOn: windowEndedOn,
+    addedAfterWindow: true,
+  );
+
   /// Not started or In progress; never Done.
   PracticeStatus get status => progress.status;
 
@@ -122,7 +137,7 @@ final class OverduePractice {
   @override
   String toString() =>
       'OverduePractice(${practice.practiceKey}, ended $windowEndedOn, '
-      '${status.name})';
+      '${status.name}${addedAfterWindow ? ', added after' : ''})';
 }
 
 /// The agenda for [month] (1–12) of [year] (SCH-3): every one of
