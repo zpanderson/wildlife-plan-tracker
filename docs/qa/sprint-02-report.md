@@ -58,6 +58,29 @@ the owner's decision; the developer is changing that code), S02-7's minimum
 acreage row (S02-8, not built), and the parts of S02-7 and S02-9 that need
 the edit wizard (S02-13), "Edit entry" (S02-14) or "Plan years" (S02-15).
 
+Round 4 ran on 2026-11-30 in a new worktree, after `git reset --hard
+ad888db` ("Merge QA round 3 for Sprint 2; record Q85 and the S02-19 split"),
+with the same Flutter. `ad888db` merges round 3's QA (`3f4f226`) into
+`3a94190` ("S02-10 and S02-11: documents and page photos in one list; D02-6,
+D02-8"), which follows `28f9b9f` and `1647394` (backlog and requirements
+only), `33374c1` ("S02-2, S02-6 changes and S02-8") and the WIP checkpoint
+`f3f07ab`. In the merge, QA's D02-6 test was un-skipped.
+
+| Story (round 4) | Criteria | PASS | FAIL | Needs device | Status |
+| --- | --- | --- | --- | --- | --- |
+| S02-2 Ecoregions and their minimum acreage ranges | 9 | 9 | 0 | 0 | Done |
+| S02-6 re-check (AC6–AC8 and AC12 rewritten, D02-8 fixed) | 4 | 3 | 0 | 1 (AC12) | Done; D02-8 closed |
+| S02-7 re-check (D02-6 fixed, D02-7 answered) | 2 (AC5, AC11) | 2 | 0 | 0 | Done; D02-6 and D02-7 closed |
+| S02-8 Wildlife acres, the minimum range note (AC5–AC8 only) | 4 of 8 | 4 | 0 | 0 | In progress: AC1–AC4 wait for the NFR-15 rework |
+| S02-10 Plan documents: more types, several files in one list | 10 | 9 | 0 | 1 (AC10) | Done |
+| S02-11 Photos or scans of a plan's pages, in one list | 13 | 12 | 0 | 1 (AC13) | Done |
+
+Not verified in round 4, as agreed: S02-8 AC1–AC4 (rewritten under NFR-15
+and reworked with S02-19), and the S02-7 table's rows that S02-19 and S02-8
+turn into advice, which aren't built yet. tpwd.texas.gov answers again
+(HTTP 200 at 01:26 UTC on 2026-11-30), so the ecoregion names can now be
+re-checked against TPWD (observation 34).
+
 ## Results of analyze and test
 
 ### Round 1 (S02-1, S02-4, CI)
@@ -195,6 +218,51 @@ in the commit):
 - `curl https://pub.dev/api/packages/characters/publisher` gave
   `{"publisherId":"dart.dev"}`; the package's latest version is 1.4.1, the
   one pinned.
+
+### Round 4 (S02-2, S02-6 and S02-7 re-checks, S02-8 AC5–AC8, S02-10, S02-11)
+
+Run from `app/` after `git reset --hard ad888db`, `flutter pub get`,
+`dart run build_runner build --delete-conflicting-outputs` and
+`dart run drift_dev make-migrations`:
+
+| Check | Before QA (at `ad888db`) | After QA (with QA tests) |
+| --- | --- | --- |
+| `git status --porcelain` after codegen and `make-migrations` | empty: the generated code, schema dumps, steps and migration tests are unchanged | only QA's 7 new test files, this report and the sprint file |
+| `flutter analyze` | No issues found! | No issues found! |
+| `flutter test` | 1146 passed, 0 skipped | 1199 passed, 0 skipped, 0 failed |
+
+Nothing is skipped: round 3's D02-6 test now runs and passes.
+
+QA added 53 tests in seven new files, all passing. No production code, data
+file or existing test was changed.
+
+- `app/test/core/catalog/ecoregion_data_qa_test.dart`: 10 unit tests (S02-2 AC1–AC8, against QA's reading of Exhibit 3 and A&M Table 1)
+- `app/test/features/properties/ecoregion_list_recheck_qa_test.dart`: 8 tests, 7 widget and 1 unit (S02-6 AC6–AC9, D02-8, with the real file)
+- `app/test/features/forms/validation_recheck_qa_test.dart`: 2 widget tests (S02-7 AC5 and AC6, D02-6)
+- `app/test/core/domain/minimum_acreage_note_qa_test.dart`: 5 unit tests (S02-8 AC5, with the real file)
+- `app/test/features/properties/minimum_acreage_note_qa_test.dart`: 7 widget tests (S02-8 AC6–AC8, with the real file)
+- `app/test/core/data/plan_files_qa_test.dart`: 12 unit tests (S02-10 AC4–AC6 and AC8, S02-11 AC3, AC6 and AC10, untrusted names)
+- `app/test/features/import/plan_files_qa_test.dart`: 9 tests, 8 widget and 1 unit (S02-10 AC5–AC9, S02-11 AC3, AC4, AC6, AC8 and AC9, names on screen, the busy state)
+
+Widget tests read the database with plain queries (`TestApp`'s note). The
+real `ecoregions.json` is read from disk and given to `TestApp` as a
+fixture, so no large asset is loaded through `rootBundle` in the fake-async
+zone; the developer's AC9 test covers the `rootBundle` path inside
+`tester.runAsync`.
+
+Throwaway probes, all in QA's scratch folder outside the repository or
+deleted (none is in the commit):
+
+- The 96-354 PDF, the A&M PDF and three TPWD pages, each downloaded into
+  its own new folder; page 9 of 96-354 rendered with `pdftoppm` and read as
+  an image; text read with `pdftotext` and QA's own Python script (`-I`).
+- `build_ecoregions.dart` run 26 times on mirror copies of the tool and its
+  inputs (the table under S02-2).
+- A temporary test printing `planFileName` for 26 unusual names
+  (observation 37), deleted.
+- A temporary widget test of step 1's empty state at 320 to 411 dp and text
+  at 1.0x to 2.0x, first in the test font and then with Roboto loaded from
+  the Flutter SDK's material fonts (observation 38), deleted.
 
 ## S02-1 County directory from the Comptroller's appraisal district directory
 
@@ -609,6 +677,292 @@ AC1). Those halves are checked with S02-12 and S02-13.
 | 5 | The developer's three unit tests in `preparer_label_test.dart`. QA: `QA S02-9 AC5: preparerLabel at the edges` (7 owners give "and 4 more"; blank names don't count toward "more"; an emoji name; "" and a tab and newline around the preparer; owners ignored when not ticked). Read: `preparerLabel` and `cappedList` are in `core/domain/formatting.dart`. | PASS |
 | 6 | `S02-9 AC6: Review shows the owners under "Prepared by", and the new names after the owners change` (through `PropertyRepository.update`). QA: `QA S02-9 AC6: Review reads the owners each time, also after Edit property is used for real while the import is open, and when the owners are removed` (Close the import, add three owners in the real Edit property screen, Save, Continue: "Jane Doe, John Doe, Pat Roe and 1 more (landowners)"; owners removed: "The landowner"; unticked: the preparer text; neither: "Not set"). Read: only the flag is stored; `ReviewStep` builds the label from the watched property each time. Review only; the Plan screen is S02-13. | PASS |
 
+## Round 4: S02-2 Ecoregions and their minimum acreage ranges
+
+At `ad888db` (the data, script and code are `33374c1`'s). QA downloaded the
+sources itself, each into its own new folder outside the repository, and
+read them as untrusted data (text extraction and QA's own Python script run
+with `-I` from a separate folder; nothing from them was run):
+
+- 96-354 from `https://comptroller.texas.gov/taxes/property-tax/docs/96-354.pdf`
+  at 01:26 UTC on 2026-11-30: HTTP 200, 3,366,195 bytes, 26 pages, SHA-256
+  `eea2f54f…0c645`. Its metadata says July 2023 (keywords) and was modified
+  2025-10-30. Exhibit 3 is PDF page 9, printed page 7.
+- The Texas A&M publication from the handoff's `nri.tamu.edu` address: HTTP
+  200, 13 pages. Table 1 is on page 5.
+- tpwd.texas.gov, at 01:26 UTC on 2026-11-30: the home page, the
+  agricultural land page and the PWD 885-W7000 PDF each answered **HTTP 200**
+  (no maintenance page). See observation 34.
+
+| AC | Evidence | Result |
+| --- | --- | --- |
+| 1 | `S02-2 AC1: version 1, the build date, and the Comptroller's 96-354 as the source of every range`. QA: `QA S02-2 AC1 AC2 AC3: the file has exactly the notes' shape, one source, and the build script's formatting`: the raw JSON has only `version`, `updated`, `sources` and `ecoregions` in that order; one source, `comptroller_96_354`, with the notes' name, the 96-354 URL and `retrievedOn` 2026-11-29 (the same as `updated`, the build date in the handoff); every ecoregion and range has exactly the notes' keys; round 1's `counties`, `minimumAcres`, `minimumAcresRange`, `verified` and `note` are gone; the text is byte for byte what `JsonEncoder.withIndent('  ')` writes, with a final newline, as the script writes it. | PASS |
+| 2 | Unit: `S02-2 AC2: the 10 ecoregions of Q79's table, sorted by name, each marked to re-check against TPWD` and `QA S02-2 AC2 AC8: Q79's permanent keys, unique names, file order by name, and the lookups on the real file`. Manual (wording): QA read PDF page 9 rendered as an image and as text. Every name is in Exhibit 3 as written: Blackland Prairie, Cross Timbers and Prairies, High Plains, Pineywoods, Post Oak Savannah, Rolling Plains, South Texas Plains and Trans Pecos are row names; Edwards Plateau and Gulf Prairies and Marshes appear only with "(Eastern)"/"(Western)" and "(Upper Coast)"/"(Lower Coast)" (the map's legend says "(Upper)" and "(Lower)"), as the handoff says. Each name's source is the 96-354 URL with `recheck` true, which Q84 allows while TPWD was unreachable. QA also confirmed the handoff's Exhibit 4 list (PDF page 14): "East Texas Pineywoods", "Gulf Coast Prairies and Marshes", "Blackland Prairies", "Trans-Pecos". TPWD now answers, so the re-check the notes ask for can be done (observation 34). | PASS |
+| 3 | `S02-2 AC3: each ecoregion's ranges are Exhibit 3's standard ranges, as in Q79's table`. QA, against QA's own reading of Exhibit 3 (both columns of the table, typed from the rendered page): `QA S02-2 AC3 AC7: the ranges are Exhibit 3's standard columns as QA read them (never the WMPA/ES columns), each region used once` (12 ranges, each of the 12 regions exactly once, none equal to its WMPA/ES pair, every `source` the Comptroller's, highest `max` 100) and `QA S02-2 AC3: a split ecoregion's parts are AC3's four, matching their halves; a single range has no part and its region is the ecoregion's name` (Eastern, Western, Upper Coast and Lower Coast each give their AC3 `part`, in Q79's order). Every `min` and `max` is over 0, at most 1,000, with at most 2 decimals, `min` below `max`. | PASS |
+| 4 | The developer's three `S02-2 AC4` tests (fixture) and `S02-2 AC4 AC6: the bundled file has no counties, and every ecoregion has a range`. QA: `QA S02-2 AC2 AC8: …` (`ecoregionsForCounty` is [] for all 254 codes of the bundled directory). | PASS |
+| 5 | The developer's nine `S02-2 AC5` tests (every listed problem, with the key, code or index in the message). QA, starting from the bundled file: `QA S02-2 AC5: padded or empty names, regions and parts, and values of the wrong type, name the ecoregion` (17 edits to `trans_pecos`, each refused naming "trans_pecos" and "index 9": a padded or empty name, `recheck` as a string or null, an http or empty or numeric `guidelinesUrl`, `minimumAcresRanges` null or an object, an empty or padded `region`, an empty `part`, `min` as a string, `max` as a bool, a missing `min` or `source`), `… recheck false is refused unless the name's source is on https://tpwd.texas.gov/ (look-alike hosts too)` (`tpwd.texas.gov.evil.example`, a path containing the host, `www.` and upper case are refused; a real `https://tpwd.texas.gov/` source is accepted), `… range edges: 0.01 and 1,000 are accepted, 1,000 to 1,000 and 0.001 are not; Infinity from JSON is refused` (also 16.7–16.7, 100–33.3, −0.0 and `1e400`) and `… a duplicate source id, a source with padding, version 1.0 or "1", and dates that aren't real are refused` (also Nov 31, Feb 29 2026, a padded date, `retrievedOn` after `updated`, an ecoregion that isn't an object, `null` and a truncated file). | PASS |
+| 6 | Handoff, round 3: the names with `recheck` true, each with 96-354, Exhibit 3, PDF page 9 (printed page 7); Q79's table as built, region by region; no ecoregion without a range and no unmapped region. All of it matches the file and QA's reading of the PDF. Unit: `S02-2 AC4 AC6: …` and `QA S02-2 AC6: the build inputs in tool/ecoregions agree with the bundled file, and every value records PDF page 9 (printed page 7)` (the two CSVs give exactly the file's keys, names, regions, parts and values). Nothing is guessed and no county is read from a map: the file has no `counties`, and the script reads no map. | PASS |
+| 7 | Manual, with network access, 2026-11-30 01:26 UTC. QA rendered PDF page 9 of 96-354 as an image and read Exhibit 3, "Wildlife Use Requirement Ranges for Appraisal Districts (when applicable*)", column by column (table below). Every range and region name in the file matches its Standard Acreage Min and Max. The Texas A&M publication's Table 1 (p. 5), read as text, gives the same twelve standard ranges in its own wording ("Lower Gulf Prairies and Marshes", "Western Edwards Plateau", …). Each ecoregion name matches its recorded source (AC2). | PASS |
+| 8 | The developer's four `S02-2 AC8` tests (fixture). QA, on the bundled file: `QA S02-2 AC2 AC8: …` (`minimumAcresRangesFor` returns each key's ranges in file order and null for "EDWARDS_PLATEAU" and "llano_uplift"; `matchName` finds every name in upper case with padding, and not "Trans-Pecos", "Blackland Prairies" or "Edwards Plateau (Eastern)") and `QA S02-2 AC3 AC7: …` (`highestMinimumAcresMax` 100). | PASS |
+| 9 | `S02-2 AC9: ecoregionDataProvider loads the bundled file through rootBundle` (inside `tester.runAsync`, because the provider waits for the 107 KB county directory; the asset equals the file on disk; 10 ecoregions) and `S02-2 AC9: a malformed asset gives AsyncError at once, without retries`. Read: `ecoregion_data_provider.dart` has `retry: (_, _) => null`. QA's widget tests read the real file from disk through `TestApp`'s `ecoregionData` override (round 4 S02-6 and S02-8 tests). | PASS |
+
+**Exhibit 3 as QA read it** (96-354, PDF page 9, printed page 7; acres):
+
+| Appraisal region | Standard min | Standard max | WMPA/ES min | WMPA/ES max | File |
+| --- | --- | --- | --- | --- | --- |
+| Blackland Prairie | 12.5 | 16.7 | 10 | 11.1 | `blackland_prairies` 12.5–16.7 |
+| Cross Timbers and Prairies | 14.3 | 20 | 11.1 | 12.5 | `cross_timbers_and_prairies` 14.3–20 |
+| Edwards Plateau (Eastern) | 14.3 | 20 | 11.1 | 12.5 | `edwards_plateau` "in the eastern part" 14.3–20 |
+| Edwards Plateau (Western) | 25 | 50 | 16.7 | 20 | `edwards_plateau` "in the western part" 25–50 |
+| Gulf Prairies and Marshes (Lower Coast) | 25 | 50 | 16.7 | 20 | `gulf_prairies_and_marshes` "on the lower coast" 25–50 |
+| Gulf Prairies and Marshes (Upper Coast) | 12.5 | 16.7 | 10 | 11.1 | `gulf_prairies_and_marshes` "on the upper coast" 12.5–16.7 |
+| High Plains | 25 | 50 | 16.7 | 25 | `high_plains` 25–50 |
+| Pineywoods | 12.5 | 16.7 | 10 | 11.1 | `pineywoods` 12.5–16.7 |
+| Post Oak Savannah | 12.5 | 16.7 | 10 | 11.1 | `post_oak_savannah` 12.5–16.7 |
+| Rolling Plains | 25 | 50 | 16.7 | 20 | `rolling_plains` 25–50 |
+| South Texas Plains | 25 | 50 | 16.7 | 20 | `south_texas_plains` 25–50 |
+| Trans Pecos | 33.3 | 100 | 20 | 25 | `trans_pecos` 33.3–100 |
+
+The A&M publication's Table 1 matches every standard range. The quotes in
+S02-2's handoff on when a minimum applies (pp. 5–6 and the FAQ) are in the
+PDF as quoted, and S02-8's explanation follows them.
+
+### The build script (`tool/ecoregions`)
+
+- Read `build_ecoregions.dart`, `ecoregions.csv` and `exhibit3_ranges.csv`.
+  The script imports only `dart:` libraries and the app's two pure-Dart
+  parsers by relative path. It reads the PDF's text and the CSVs, runs
+  nothing from them, and validates its output with `parseEcoregionData`
+  before writing.
+- **Rerun:** from the worktree root, `dart run tool/ecoregions/build_ecoregions.dart
+  <QA's folder> --retrieved-on=2026-11-29 --updated=2026-11-29 --out=<scratch>/ecoregions.json`
+  on QA's own `pdftotext -layout` output of the 2026-11-30 download: exit 0,
+  the handoff's lists printed, and the output is **byte-identical** to
+  `app/assets/catalog/ecoregions.json` (SHA-256 `2921cc4a…343f` for both).
+  A second run gives the same bytes.
+- **Wrong inputs**, each on a fresh copy of the tool and its inputs in QA's
+  scratch folder (never the repository), with an existing output file that
+  must stay unchanged when the build refuses:
+
+| Input | Result |
+| --- | --- |
+| A range 16.7 changed to 16.8 | exit 1, "Exhibit 3 has no row …", not written |
+| The WMPA/ES values instead of the standard ones (High Plains 16.7, 25) | exit 1, not written |
+| `min` and `max` swapped (Trans Pecos 100, 33.3) | exit 1, not written |
+| A `min` cut to a suffix of the real one (14.3 → 4.3) | exit 1, not written |
+| A `max` that isn't a number | exit 255 (an uncaught `FormatException` with a stack trace), not written |
+| An Exhibit 3 row the PDF doesn't have | exit 1, not in the text and unmapped, not written |
+| An Exhibit 3 region left unmapped | exit 1, not written |
+| An ecoregion mapped to a region Exhibit 3 lacks | exit 1, not written |
+| A name that isn't in the PDF's text ("Hill Country") | exit 1, not written |
+| An unknown name source | exit 1, not written |
+| A duplicate key, or a key with a capital and a hyphen | exit 1, the parser's message, not written |
+| Two ranges without a part each, or one range with a part | exit 1, the parser's message, not written |
+| An empty text file, or no `96-354.txt` in the folder | exit 1 (every row and name listed), or exit 66 |
+| No `--retrieved-on`; `--retrieved-on=2026-13-45`; retrieved after updated; `--updated=2026-02-30` | exit 64 with the usage line; exit 1 for the dates (the parser's message) |
+| A `part` that isn't one of AC3's four ("in the west") | **exit 0, written** |
+| A region mapped to two ecoregions (Rolling Plains also under High Plains, with free-text parts) | **exit 0, written** |
+| A region name cut short at its start ("Texas Plains" for "South Texas Plains", in both CSVs) | **exit 0, written**: the text check matches "South Texas Plains 25 50" because the pattern isn't anchored before the region |
+
+  So the build refuses 20 of these 23 wrong inputs. The other three would
+  write a file the bundled tests refuse (`S02-2 AC3: …` compares every
+  region and part with Q79's table, and QA's AC3 tests compare them with
+  Exhibit 3 and AC3's four parts), so CI would catch them. Observation 33
+  suggests closing them in the script.
+
+## Round 4: S02-6 re-check (AC6–AC8 and AC12 rewritten, D02-8 fixed)
+
+At `ad888db` (the code is `33374c1`'s and `3a94190`'s). Read
+`property_location.dart`, `ecoregion_field.dart` and `county_field.dart`:
+`pickCounty(county)` no longer takes the county's ecoregions and keeps the
+ecoregion; `ecoregionHelper` returns only AC9's `Saved as "…"`; the chips,
+the several-ecoregions note, "Suggested for" and "Not one of" are gone; the
+county field no longer reads the ecoregion data; `matchEcoregionText` takes
+the data's name for a key the data has (D02-8). QA's new tests use the real
+`ecoregions.json`, read from disk and parsed as a fixture.
+
+| AC | Evidence | Result |
+| --- | --- | --- |
+| 6 | The developer's `S02-6 AC6` test (fixture, now in the file's order, the same list after a county is picked). QA, with the bundled file: `QA S02-6 AC6: on the form, with the bundled ecoregions.json, Ecoregion lists "Not set" then the 10 names in file order, recheck names included; choosing one stores its name and key` (the dropdown's items and the open menu; "Trans Pecos" saved with `trans_pecos`) and `QA S02-6 AC6: on the property step, the same 11 entries; "Gulf Prairies and Marshes" is stored by Next, and "Not set" clears it again` (after Back). Round 2's `QA S02-6 AC6: choosing "Not set" clears the name and the key` passes. | PASS |
+| 7 | The developer's rewritten `S02-6 AC7` tests and new unit tests. QA, with the bundled file plus a county list the app must ignore (Llano in Edwards Plateau, Travis in Edwards Plateau and Blackland Prairie, Loving in none): `QA S02-6 AC6 AC7 AC8: on the form, …` and `… on the property step, with a county list added to the bundled data, picking Llano, then Travis, then Loving, then clearing the county keeps the list, the chosen ecoregion, and shows no suggestion, chip or comparison` (with nothing chosen, Llano's single ecoregion isn't suggested; Trans Pecos and then Blackland Prairie stay through every pick and the clear; no "Suggested for", "spans more than one ecoregion", "Not one of", "Saved as", chip; the list stays the 11 entries; Save and Next store Llano County, 48299 and Blackland Prairie). QA's round 2 AC7 tests, changed by the developer, pass (review below). | PASS |
+| 8 | The developer's rewritten `S02-6 AC8` test. QA: the two AC6 AC7 AC8 tests above (no comparing helper for any county and ecoregion) and round 2's changed `QA S02-6 AC8: Llano County with Blackland Prairies chosen shows no helper comparing them, and saves it`. | PASS |
+| 12 | Needs a phone in airplane mode. `countyDirectoryProvider` and `ecoregionDataProvider` read only bundled assets (read), the county field no longer reads the ecoregion data, and no widget test reaches the network. Steps are in "Owner's device checklist for S02-6 AC12" (updated for the full list). | Needs device |
+
+**D02-8 re-check: closed.** `QA S02-6 D02-8: with the bundled file, a saved
+key whose name was TPWD's spelling shows and saves the file's name; a key
+with no name gets it too` ("Trans-Pecos" with `trans_pecos` shows and saves
+"Trans Pecos", with no helper; a key with no name saves "Pineywoods") and
+`QA S02-6 D02-8: once the names are re-checked (a file that renames
+trans_pecos "Trans-Pecos"), the step shows and Next saves the new name, and
+Review shows it` (the case Q79 expects: the key stays, the name changes).
+The developer's three D02-8 tests and round 3's
+`ecoregion_defects_recheck_qa_test.dart` pass. A key the data lacks still
+behaves as D02-5 (round 3's tests pass).
+
+Also: `QA S02-6 AC9: with the bundled file, Sprint 1 text "  BLACKLAND
+PRAIRIE " is selected; other wordings ("Trans-Pecos", "Blackland
+Prairies") show "Saved as" and Save keeps them` (observation 35).
+
+**QA's earlier tests changed by the developer.** QA read `git diff 3f4f226
+ad888db -- app/test/features/properties/location_pickers_qa_test.dart`.
+Each change is commented in the file and follows the rewritten criteria:
+
+- The two AC7 tests now check that picking Llano, Travis and Loving keeps
+  the ecoregion (chosen in the dropdown instead of by a chip) with no
+  helper, note or chip. They still pick the same counties in sequence.
+- The AC8 test checks that "Not one of" and "Suggested for" never show,
+  and still saves Blackland Prairies for Llano County.
+- The AC9 "picking a county" test now expects the unmatched Sprint 1 text
+  and its helper to stay, and Save to keep "Hill Country" with no key,
+  which is AC9 under the new AC7.
+- The AC3 step test and the AC11 step test check that there are no chips;
+  AC11 still runs both guidelines in both themes.
+- The four tests that used the real provider with no `ecoregions.json` now
+  override the provider with a load error, since the file exists. Their
+  checks are unchanged, so AC10's failed state and D02-4's contrast are
+  still tested.
+- No assertion was weakened beyond what the new criteria remove.
+
+Two other QA files were changed for S02-10 and S02-8 (reviewed under those
+stories).
+
+## Round 4: S02-7 re-check (D02-6, D02-7)
+
+At `ad888db`. Only the two failed criteria were re-checked; the others
+stay as round 3 found them, and their tests pass in the full run.
+
+| AC | Evidence | Result |
+| --- | --- | --- |
+| 5 | **D02-6 closed.** Read: `revalidateDependent` in `form_validation.dart` checks the end year again only when it has text, the user has changed it, or it already shows an error; the start year's `onChanged` and `_setOngoing` use it. Round 3's `QA S02-7 AC5 D02-6: with "Ongoing plan" off and the end year still empty, typing the start year leaves the untouched end year quiet` is un-skipped (`git diff 3f4f226 ad888db` removes only its `skip`) and passes, as do the developer's two D02-6 tests. New: `QA S02-7 D02-6 re-check: "Ongoing plan" off, on and off again, the end year tapped but not typed, and the start year typed: the empty end year stays quiet until Next` (five start years typed one after another, the switch toggled twice more; Next shows "Enter the plan's end year" and stays on step 2; with "Ongoing plan" on again Next stores an ongoing plan) and `QA S02-7 AC6 (D02-6 re-check): a saved end year is reached already, so it follows the start year as the user types it, both ways` (2026 end year: start 2027 shows "End year can't be before the start year", 2026 clears it; an empty or out-of-range start year compares nothing). | PASS |
+| 11 | **D02-7 closed.** The table now has rows for the practice editor's "Window starts", "Window ends" and "Frequency" and unplanned "Log work"'s "Activity", each "Neither: can't hold an invalid value (D02-7)". QA compared them with the code: the window starts from the catalog's default or Jan–Dec (`TimingWindow.yearRound`) for a custom practice, the frequency from the catalog's or "Once", and the activity from the one chosen (`widget.activity`), each changeable, as the rows say (`practice_editor_screen.dart`, `entry_form_screen.dart`; S01-9 AC3/AC4 and S01-11 AC11 tests). A new inventory of `app/lib/features/` (`grep` for `TextFormField`, `TextField`, `DropdownButton`, `DropdownButtonFormField`, `SwitchListTile`, `CheckboxListTile`, `Checkbox`, `Switch`, `showDatePicker`) finds the same inputs as round 3, plus nothing new from S02-8, S02-10 or S02-11 (the file pickers and the file menu hold no typed value). Every input field is now in the table. The "Date range" switch is still only implied by the End date rows, as round 3 noted; not counted. | PASS |
+
+The table's "Blocks / Advises" column marks rows that S02-19 and S02-8
+change into advice. Those changes aren't built: the app still blocks with
+round 3's messages (e.g. "Enter a year between 1990 and 2027", "Wildlife
+acres can't be more than total acres", "Enter the total acres"), which is
+right for what is built. S02-19 and S02-8's rework are verified against the
+column. **S02-7 is Done.**
+
+## Round 4: S02-8 Wildlife acres: the minimum range note (AC5–AC8)
+
+At `ad888db` (the code is `33374c1`'s). Only AC5–AC8 were checked. AC1–AC4
+were rewritten on 2026-11-30 as cautions under NFR-15 and are reworked with
+S02-19, so they were not checked (observation 36 notes what the code does
+today). Read: `minimumAcreageNotice` and its constants in
+`property_input.dart`, `acreage_notice.dart`, and the wiring in
+`property_form_screen.dart` and `property_step.dart` (the notice is Wildlife
+acres' `InputDecoration.helper`, rebuilt on each keystroke and when the
+ecoregion changes; nothing in it can be tapped).
+
+| AC | Evidence | Result |
+| --- | --- | --- |
+| 5 | The developer's unit tests in `test/core/domain/acreage_test.dart` (AC5's fixture, the shared labels' texts embedded, never a county or one number). QA, with the bundled data, in `test/core/domain/minimum_acreage_note_qa_test.dart`: `QA S02-8 AC5: with the bundled ecoregions.json, every ecoregion's note (below the top) and helper (at or above it) are the shared labels' texts` (all ten, the range sentences written out by QA, at 0.01, 1, the bottom of the range and 0.01 under the top for the note, and the top, 0.01 over, 1,000 and 10,000,000 for the helper; the two split sentences word for word), `… with no ecoregion, or a key the data doesn't have, below 100 acres the explanation and "Set the ecoregion…"; at 100 or more nothing`, `… an ecoregion with no range gives the explanation and "Check with your appraisal district…" below the file's highest max, and nothing at it; a file with no ranges gives nothing` (with Trans Pecos's range removed the top becomes 50), `… empty or invalid wildlife acres give nothing; …` ("", spaces, ",", "0", "0.00", "-0", "-5", "abc", "12.345", "10,000,000.01", "1e3", "+5", full-width "５", "Infinity", "NaN", "1.2.3"; " 10 ", ".5", "16." and "1,000" are read) and `… no text names a county, says what the minimum "is", or gives a number outside a "between … and … acres" range` (and nothing asks a question; only the kinds helper and note exist; the constants equal the shared labels). | PASS |
+| 6 | The developer's two `S02-8 AC6` tests (form and step, fixture: the note with `Icons.info_outline` in `onSurfaceVariant`, no `Icons.warning_amber`, no error, no button, checkbox, switch or icon button; "20" gives the helper; 10 stored). QA: `QA S02-8 AC6: on the property step, with the bundled data and Blackland Prairie chosen, the note follows each keystroke without leaving the field; Next stores 10` (16 keystrokes up and down across 16.7, with the field focused throughout: the note and its icon below 16.7, the helper alone at and above it, nothing when empty; never the caution icon). | PASS |
+| 7 | The developer's `S02-8 AC7` test (form, fixture). QA: `QA S02-8 AC7: on the property step, changing the ecoregion reworks the note without retyping, "Not set" gives the explanation alone, and the county (even with a county list in the data) changes nothing` (30 acres through Blackland Prairie's helper, Edwards Plateau's, Trans Pecos's and Gulf Prairies and Marshes's notes, "Not set" and back, the typed text unchanged; picking Llano, Travis and Loving and clearing the county leave the note as it was; 150 acres with "Not set" gives nothing, and Trans Pecos then its helper) and `QA S02-8 AC7: unmatched Sprint 1 text and a key the data doesn't have count as no ecoregion; choosing one from the list then gives its range` ("Hill Country" and `llano_uplift` give "Set the ecoregion to see its range."; Pineywoods then gives its note). | PASS |
+| 8 | The developer's AC8 tests (Edwards Plateau, fixture: contrast in both themes; full text at 360 × 640). With the real data the longest note is Gulf Prairies and Marshes's, so QA ran it: `QA S02-8 AC8: the longest real note (Gulf Prairies and Marshes) on a 360 × 640 screen …` and `… on a 320 × 640 screen shows in full, wrapped, with no ellipsis or overflow, and passes the contrast guideline` in light and dark (four tests: no `maxLines`, no ellipsis, `didExceedMaxLines` false, inside the screen's width, no exception, `onSurfaceVariant`, `textContrastGuideline`). | PASS |
+
+**QA's earlier test changed by the developer.** `properties_qa_test.dart`:
+
+- `QA S01-7 AC3: wildlife acres alone, with no total, save` became `QA
+  S01-7 AC3 (S02-8): wildlife acres alone, with no total, don't save`,
+  expecting "Enter the total acres" and nothing saved. That was S02-8's
+  rule when it was built, but AC2–AC4 now say Save works with a caution
+  (PLN-14, NFR-15), so the NFR-15 rework must turn this test back into
+  "save, with the caution" (observation 36).
+- The AC9 edit test gained a `pumpAndSettle` before scrolling to "Remove
+  owner". That is test timing only; its assertions are unchanged.
+
+**S02-8 stays In progress:** AC5–AC8 pass; AC1–AC4 are checked after the
+NFR-15 rework.
+
+## Round 4: S02-10 Plan documents: more types, and several files in one list
+
+At `ad888db` (the code is `3a94190`'s). Read `plan_document.dart`,
+`plan_file_picker.dart`, `plan_import_service.dart`, `document_store.dart`,
+`attach_step.dart`, `plan_files.dart`, `import_wizard_screen.dart`,
+`wizard_layout.dart`, `review_step.dart` and `mappers.dart`. The picker
+calls are file_picker 13.4.1's `FilePicker.pickFiles` (several files, an
+empty list when cancelled) and `FilePicker.pickFile` (one), both with
+`FileType.custom` and the extensions (QA read the package's source). Where
+S02-11 replaces part of a criterion here (AC2's text, AC4's image rule and
+the message's ending), S02-11's wording is checked.
+
+| AC | Evidence | Result |
+| --- | --- | --- |
+| 1 | `S02-10 AC1: each extension, in any case, gives its kind, MIME type and type name` (all 13 extensions, upper case too), `S02-10 AC1: other types, no extension and a bare extension give null` ("Plan.pages", "Plan.xlsx", "Plan.zip", "Plan.gif", "Plan", "Plan.", ".pdf", and WebP, BMP, WPS and "plan.pdf.zip") and `S02-10 AC1: a stored file's type comes from its name, or else its MIME type`. QA read `planFileTypes`: the table word for word (HEIF is "HEIC", as AC1 says). | PASS |
+| 2 | `S02-10 AC2: with nothing attached, step 1 offers "Choose documents" and "Continue without a document", and the picker asks for the six document extensions and several files` (the text is S02-11 AC1's, which replaces AC2's). | PASS |
+| 3 | `S02-10 AC3: four documents in one pick each get a row "Document · <size>" with "File options", in the picker's order; a row opens its own file; "Add documents" adds after the last` (copies at `documents/<propertyId>/<documentId>.<lowercase extension>`, `planSource` rows with AC1's MIME types, no "Open" button) and the service test `S02-10 AC3: four documents in one pick are copied …`. | PASS |
+| 4 | `S02-10 AC4: a pick with a file AC1 doesn't know names the first one and stores nothing from that pick` and the service test. QA: `QA S02-10 AC4: a name that is empty or has no known type once cleaned is refused by its cleaned name, and the whole pick is refused` ("Unnamed file", "..", "Plan.pdf.", a division slash and a full-width dot before "pdf"; the valid file in the same pick isn't stored or copied). | PASS |
+| 5 | Unit: the developer's seven `checkAttachmentLimits` tests (50,000,000 accepted, 50,000,001 named; exactly 100 and 300,000,000 accepted; the order of the checks; an unknown size) and seven service tests (before copying; with no size, a wrong size and a real store that stops a copy past 50 MB and leaves no partial file; Replace leaves the old file out). Widget: `S02-10 AC5: a file over 50 MB, more than 100 files and more than 300 MB each show their message and attach nothing`. QA: `QA S02-10 AC5: a picker that under-reports passes the first check, but copies measuring past 300 MB are refused and every copy of the pick deleted; exactly 300,000,000 measured is accepted` (the stored size is the measured one), `… a negative or missing size from the picker passes the first check; the measured copy decides` (a copy measuring 50,000,001 bytes gets the 50 MB message naming it), `… with exactly 300,000,000 bytes attached, a Replace one byte larger is refused and keeps the old file in its place; the same size is accepted` and `… a Replace over 50 MB is refused with the file's name, even at 100 files`. | PASS |
+| 6 | `S02-10 AC6: "File options" has "Replace" and "Remove"; Replace picks one document into that row's place` and `… Remove asks first, then removes the file and its copy; the others keep their order; removing the last file shows the empty state`, plus the service tests. QA: `QA S02-10 AC6 S02-11 AC4 S02-10 AC8: Cancel in "Remove …?", "Remove all 2 files?" and "Discard this plan import?" changes nothing; one file has no "Remove all"` (the dialog's exact title and text; after one Remove, no "Remove all" and no handle) and `QA S02-10 AC6: Replace keeps the first and the last row's place, and a photo can replace a document and a document a photo, each stored as its own kind`. | PASS |
+| 7 | `S02-10 AC7: with no app for a file, the message names its type, and only the tapped file is opened` (RTF). QA: `QA S02-10 AC7 S02-11 AC8: with no app, the message names each type, each file opens alone with its MIME type, a Sprint 1 file without an extension uses its MIME type, and an unknown one says "this file"` (all 13 extensions: PDF, Word twice, OpenDocument text, RTF, text, JPEG twice, PNG, HEIC twice, TIFF twice; one call per tap, with that file's path and MIME type; a Sprint 1 row "Plan" with `application/pdf` says "PDF files" and shows as a document; "Notes" with `application/octet-stream` says "No app on this phone can open this file. Install one from the Play Store and try again."). | PASS |
+| 8 | `S02-10 AC8: the discard dialog counts $count attached files, and Discard deletes every file's link, row and copy` (0, 1 and 4), the unit test of `discardImportMessage`, and the service test. QA: the Cancel test above (2 files), `QA S02-11 AC6: … Discard then counts 100 files` and `QA S02-10 AC8 and S02-11 AC10: discarding a draft with 100 documents and photos deletes every link, row and copy`. | PASS |
+| 9 | `S02-10 AC9: with several files, "View plan document" lists them in a "Plan files" sheet and opens the one tapped; Review shows "4 documents"` and `… with one file, "View plan document" opens it directly, and Review shows its name`. QA: `QA S02-10 AC9 S02-11 AC8: on steps 2 to 5, "View plan document" lists the files in order; a tap outside closes the sheet and opens nothing; step 1 has no such action; one file opens directly` and `QA S01-9 AC13 S02-10 AC9: Review shows a cleaned 255-character document name in full at 320 dp`. | PASS |
+| 10 | Needs a phone with real DOC, DOCX, ODT, RTF and TXT files and the apps that open them. The fake opener tests cover the app's side. Steps are in "Owner's device checklist for S02-10 AC10 and S02-11 AC13". | Needs device |
+
+**Untrusted names** (the handoff's design; no criterion of its own). QA
+probed `planFileName` and ran the service and the screens:
+
+- Folders are dropped (`/` and `\`, including `../../../data/data/…` and
+  `C:\Users\…`), and the copy's path is always
+  `documents/<propertyId>/<documentId>.<extension>`, never the name:
+  `QA S02-10: folders, control and bidi characters are dropped from the
+  stored name, and the copy's path is only the document id and the
+  extension`.
+- C0 and C1 controls (NUL, BEL, newline, tab, NEL, CSI) and the bidi
+  embeddings, overrides, isolates and marks U+200E, U+200F, U+202A–U+202E
+  and U+2066–U+2069 are removed, so "Plan\u202Efdp.txt" is shown and stored
+  as "Planfdp.txt", a text file. Padding (including no-break and
+  ideographic spaces and a byte order mark) is trimmed.
+- Kept: U+061C (Arabic letter mark, also a bidi mark), U+2028 and U+2029
+  (line and paragraph separators), U+200B and U+FFFE. None can reorder
+  letters, so none can make one extension look like another, and the type
+  always comes from the cleaned name (observation 37).
+- Over 255 characters (counted as the user sees them, so 300 deer emoji
+  count 300), a name is shortened in the middle to 255, keeping an
+  extension of up to 5 letters: `QA S02-10: names over 255 characters are
+  kept as 255, with their extension; 255 exactly and emoji names are
+  counted as the user sees them`. On screen, `QA S02-10: untrusted names show
+  cleaned and wrap without overflow at 320 dp, on step 1 and in the "Plan
+  files" sheet` (a picked path with an RLO, a 283-character name with
+  spaces and a 304-character name with none) and the Review test above.
+
+**QA's earlier tests changed by the developer** (`git diff 3f4f226 ad888db`):
+`import_wizard_qa_test.dart`, `plan_import_service_qa_test.dart`,
+`plan_document_repository_qa_test.dart` and `end_to_end_qa_test.dart`. The
+labels follow AC2 and AC3 ("Choose documents", "Document · 2.4 MB", tapping
+the row instead of "Open"), and the "attach again to replace" steps now call
+`replaceFile` or the menu's "Replace", since attaching appends (AC3). Each
+test's assertions are unchanged and still check what its Sprint 1 or S02-5
+criterion needs.
+
+## Round 4: S02-11 Photos or scans of a plan's pages, in one list
+
+At `ad888db` (the code is `3a94190`'s, shared with S02-10).
+
+| AC | Evidence | Result |
+| --- | --- | --- |
+| 1 | `S02-11 AC1: with nothing attached, step 1 has "Choose page photos" and the new text; the photo picker offers the image extensions and several files` and the unit test of `planFileExtensions`. | PASS |
+| 2 | `S02-11 AC2: photos added after a PDF are copied and linked at positions 2 to 4 and show as four rows in that order` ("Document · 2.4 MB", "Page photo · 2.1 MB", the three buttons, a photo's row opens that photo) and the service test. | PASS |
+| 3 | The developer's three AC3 widget tests (the menu's moves, moves across kinds saved 1 to n; a drag upwards by the handle; one file has no moves or handle, and a photo's Replace opens the photo picker for one file) and the service test. QA: `QA S02-11 AC3: "Move down" on the first row, "Move up" on the last, and dragging the first row below the last each save positions 1 to n at once` and `QA S02-11 AC3: first to last and back, a move to its own place, and positions 0 and n+1 (refused with a RangeError, nothing changed)`. | PASS |
+| 4 | `S02-11 AC4: "Remove all" asks "Remove all 4 files?", then removes documents and photos alike and shows the empty state` and `… removing one of the four keeps the other three in order at positions 1 to 3`. QA: the Cancel test under S02-10 (also "Remove all 2 files?"). | PASS |
+| 5 | `S02-11 AC5: "Add documents" after the four puts Amendment.docx fifth` and the service test. | PASS |
+| 6 | The developer's unit tests (`… a pick that makes a PDF and 99 photos (100 files) is accepted, and one more photo gives the count message`, which tests the corrected example, the byte example as written, a photo over 50 MB) and widget test (the 50 MB message for a photo). QA, on the corrected example (a PDF and 98 photos attached): `QA S02-11 AC6: with a PDF and 98 photos attached, a pick of 1 photo is accepted (100 files, positions 1 to 100)`, `… a pick of 2 gives the 100-files message and attaches and copies neither` (two documents are refused the same way) and, on screen, `QA S02-11 AC6: with a PDF and 98 photos attached, "Add page photos" picking 2 shows the 100-files message and attaches neither; picking 1 is accepted, and Discard then counts 100 files`. | PASS |
+| 7 | `S02-11 AC7: a photo picked through "Add documents" and a document through "Add page photos" are each attached as their kind; an unknown file rejects the pick` and the service test; the message's ending is in `S02-10 AC4 and S02-11 AC7: …` (unit) and QA's AC4 test. | PASS |
+| 8 | `S02-11 AC8: the "Plan files" sheet lists the document and photos in order; a photo opens with its MIME type, or names HEIC when no app can` and `… with exactly one file, a photo, "View plan document" opens it directly`. QA: the steps 2 to 5 test and the every-type test under S02-10. | PASS |
+| 9 | `S02-11 AC9: Review's "Plan document" counts documents and page photos` (the four labels) and the unit test. QA: `QA S02-11 AC9: the "Plan document" label at 100 files and with one kind only` ("1 document and 99 page photos", "100 page photos", "100 documents", documents counted first when photos come first). | PASS |
+| 10 | `S02-11 AC10: discarding with the four files says "The 4 attached files …" and deletes every link, row and copy`. QA: the 100-file discard test. | PASS |
+| 11 | The developer's seven `S02-11 AC11` service tests: a trigger fails the link, the store fails a copy, and Replace, move, Remove and Remove all each fail partway; every time nothing changes and the pick's copies are deleted; in an edit draft, a removed or replaced file another version links is only unlinked. Read: each service call is one `db.transaction`, copies are deleted after the commit, and the limits are checked again inside the transaction with the measured sizes. QA's measured-size and Replace tests above also show a refused pick or Replace changes nothing. | PASS |
+| 12 | `S02-11 AC12: step 1 with a PDF and 3 page photos meets the tap-target and text-contrast guidelines` (light and dark; the handles and the menu buttons are 48 dp). | PASS |
+| 13 | Needs a phone: the camera app, the system picker and a force-stop. Steps are in "Owner's device checklist for S02-10 AC10 and S02-11 AC13". | Needs device |
+
+Also checked: while a pick is still being copied, nothing else can start.
+`QA S02-10 S02-11: while a pick is being copied, the add buttons, Remove
+all, Next and each row's menu and handle are disabled, so no second action
+starts` (a pick whose bytes arrive only when the test sends them; a tap on
+"Add documents" meanwhile opens no picker; afterwards everything is
+enabled and the photo shows "Page photo · 2.1 MB").
+
 ## CI change `fed8c53` (`.github/workflows/ci.yml`)
 
 Reviewed by reading the file and `git show fed8c53 -- .github/workflows/ci.yml`.
@@ -641,6 +995,12 @@ Notes (not defects):
   to it for the fetch. Pinning both by SHA would be consistent.
 
 ## S02-2 and S02-3: code review only
+
+Round 4 note: S02-2 is verified in "Round 4: S02-2" above. The first two
+points below were about round 1's county minimums (`minimumAcresFor`,
+`verified`), which the owner's decisions removed (Q82, Q83); they no longer
+apply. The `ecoregion_data_provider.dart` point was followed: AC9's test on
+the bundled file uses `tester.runAsync`.
 
 Not verified (both `In progress`). From reading the code, for the
 developer:
@@ -845,7 +1205,11 @@ developer:
 
 ### D02-6 On the property step, an empty end year shows its error before the user reaches it
 
-- **Open.** Opened in round 3. Story: S02-7 (AC5: "A field the user
+- **Closed in round 4** (fixed in `3a94190`, verified at `ad888db`). The
+  end year is checked again only once the user has reached it
+  (`revalidateDependent`). QA's round 3 test runs (not skipped) and passes,
+  with two new re-check tests. See "Round 4: S02-7 re-check".
+- Opened in round 3. Story: S02-7 (AC5: "A field the user
   hasn't changed shows no error until Save or Next"). Severity: **minor**.
   The message is right and nothing is saved wrongly; it shows too early.
 - Steps: run `flutter test --run-skipped --plain-name D02-6
@@ -866,7 +1230,11 @@ developer:
 
 ### D02-7 The validation table leaves out four Sprint 1 fields
 
-- **Open, for the analyst.** Opened in round 3. Story: S02-7 (AC11: "every
+- **Closed in round 4.** The table has rows for "Window starts", "Window
+  ends", "Frequency" and unplanned "Activity", each "Neither: can't hold an
+  invalid value (D02-7)", with defaults that match the code. See "Round 4:
+  S02-7 re-check".
+- Opened in round 3, for the analyst. Story: S02-7 (AC11: "every
   Sprint 1 input field is in it. QA … records any missing field as a
   defect"). Severity: **minor**. No code change is needed.
 - Steps: compare the table in S02-7 with the practice editor and "Log work"
@@ -888,7 +1256,11 @@ developer:
 
 ### D02-8 A saved ecoregion whose name the data has changed keeps the old name
 
-- **Open, non-blocking.** Opened in round 3, from a D02-5 probe. Story:
+- **Closed in round 4** (fixed in `3a94190`, verified at `ad888db`).
+  `matchEcoregionText` takes the data's name for a key the data has; Save,
+  Next and Review show it, with the real file and with a file that renames
+  `trans_pecos`. See "Round 4: S02-6 re-check".
+- Opened in round 3, from a D02-5 probe, non-blocking. Story:
   S02-6 (the shared labels: an ecoregion shows "the name as written in
   `ecoregions.json`"). Severity: **minor**. It can't happen until the real
   data file exists and a later version renames an ecoregion, which Q79
@@ -1070,6 +1442,69 @@ Round 3: observation 21's `documentProvider` is **resolved** (removed in
 32. **S02-6, `ecoregionHelper`'s `data == null` branch** is only reached
     from unit tests; the field always passes the data.
 
+Round 4: observation 22's advice was followed (S02-2's AC9 test on the real
+file runs inside `tester.runAsync`), and observation 31 still holds. New
+observations:
+
+33. **S02-2, three wrong inputs the build script accepts** (see the table
+    under "Round 4: S02-2"). A `part` other than AC3's four, a region
+    mapped to two ecoregions, and a region name cut short at its start each
+    write a file. The bundled tests would fail on any of them, so CI
+    catches it, but the script could refuse them itself: match
+    `(^| )<region> <min> <max>( |$)`, refuse a region used twice, check
+    `part` against AC3's four, and report an unreadable CSV value as a
+    problem rather than with a stack trace (a `max` of "abc" exits 255).
+34. **S02-2, TPWD is back (for the developer and analyst).** At 01:26 UTC
+    on 2026-11-30, `https://tpwd.texas.gov/`, the agricultural land page
+    and the PWD 885-W7000 PDF each answered HTTP 200. The agricultural land
+    page lists TPWD's planning guidelines in seven sets for the ten
+    ecoregions: "Edwards Plateau and Cross Timbers & Prairies", "Gulf
+    Prairies and Marshes", "High Plains and Rolling Plains", "Pineywoods",
+    "Post Oak Savannah and Blackland Prairie", "South Texas Plains" and
+    "Trans-Pecos" (links `epxt2010/`, `gpm2010/`, `hprp2010/`,
+    `pwood2010/`, `pobl2010/`, `stx2010/`, `tp2010/` under that page). On
+    that page only "Trans-Pecos" is spelled differently from the file's
+    "Trans Pecos"; QA didn't open the guideline pages. The notes' re-check
+    (TPWD names, `recheck` false, `guidelinesUrl`, Q79's keys kept) can now
+    be scheduled. D02-8's fix means a renamed `trans_pecos` shows and saves
+    the new name (QA's test).
+35. **S02-6 AC9, other wordings of a name.** Sprint 1 text in TPWD's or
+    Exhibit 4's wording ("Trans-Pecos", "Blackland Prairies", "East Texas
+    Pineywoods") matches no name in today's file, so the field shows
+    `Saved as "…"` and the user picks from the list. That follows Q48's
+    exact match. Once the names are re-checked, TPWD's wording will match.
+36. **S02-8 AC1–AC4 today (for the NFR-15 rework).** The built code blocks
+    where the rewritten criteria advise: with wildlife acres and no total,
+    Total acres shows the error "Enter the total acres" and Save and Next
+    don't go ahead; wildlife acres over total acres gives the error
+    "Wildlife acres can't be more than total acres". QA's
+    `properties_qa_test.dart` test `QA S01-7 AC3 (S02-8): wildlife acres
+    alone, with no total, don't save`, as the developer changed it, expects
+    that. The rework should turn it into "save, with the caution" (AC2,
+    AC4, PLN-14).
+37. **S02-10, characters `planFileName` keeps.** It removes C0 and C1
+    controls and the bidi embeddings, overrides, isolates and marks
+    U+200E, U+200F, U+202A–U+202E and U+2066–U+2069, as the handoff says.
+    It keeps U+061C (Arabic letter mark, the one other character Unicode
+    lists as a bidi control), U+2028 and U+2029 (they start a new line in
+    the row's title), U+200B (zero-width space) and the noncharacter
+    U+FFFE. None can reorder letters, so none can make "Plan.txt" look like
+    a PDF, and the type always comes from the cleaned name. Adding U+061C,
+    U+2028, U+2029 and U+FFFE/U+FFFF to the removed set would match the
+    handoff's description fully. (U+200D must stay: emoji use it.)
+38. **S01-8 and S02-10, step 1's empty state at large text.** The action
+    bar is a `Row` with "Continue without a document" (S01-8). With Roboto
+    loaded in a throwaway widget test, the text is 187 px wide at 1.0x and
+    fits on 320, 360 and 411 dp screens at 1.0x and 1.3x. At 1.5x it
+    overflows by 11 px on 320 dp; at 2.0x by 99 px (320 dp), 59 px
+    (360 dp) and 8 px (411 dp). In the test font, where every glyph is
+    1 em wide, it overflows below about 420 dp even at 1.0x, so QA's 320 dp
+    test attaches its files at 540 dp first. NFR-10 (200% text) is a Next
+    release item; the device checklist has a step. Wrapping the button or
+    letting the bar wrap would fix it.
+39. **S02-10, `attachDocument`** has no caller in `lib/` any more (the
+    wizard calls `attachFiles`); tests use it. Harmless.
+
 ## Edge cases probed
 
 | Area | Covered by |
@@ -1127,6 +1562,24 @@ Round 3:
 | Sprint 1 data that breaks Sprint 2 rules | a 101-character name, wildlife over total, "R12345#" and repeated owners opened in Edit property (`QA S02-7 AC5: a Sprint 1 property …`) |
 | Unknown, renamed and nameless ecoregion keys | the `QA S02-6 D02-5` tests and D02-8 |
 | Narrow screens and 2x text | the Frequency test at 320 dp and 2x; AC10's 320 dp contrast test; observation 28 |
+
+Round 4:
+
+| Area | Covered by |
+| --- | --- |
+| Range boundaries (strictly below the top) | 0.01 under, at and 0.01 over each of the ten tops, the bottom of each range, 0.01, 1,000 and 10,000,000 acres (`QA S02-8 AC5: …`); 16.69 / 16.7 / 16.71 typed one key at a time (`QA S02-8 AC6: …`); 99.99 and 100 with no ecoregion |
+| Zero, negative and invalid amounts | "0", "0.00", "-0", "-5", "12.345", "10,000,000.01", "1e3", "+5", full-width digits, "Infinity", "NaN" give no note; 0, −5, 1,000.01, 12.345, −0.0, 0.001 and `1e400` refused as range values (`QA S02-2 AC5: …`) |
+| Split ecoregions and their parts | Edwards Plateau and Gulf Prairies and Marshes: parts, order and sentences (`QA S02-2 AC3: …`, `QA S02-8 AC5: …`); the longest note at 320 and 360 dp in both themes |
+| Data changes after release | a key renamed by a later file (`QA S02-6 D02-8: once the names are re-checked …`); a key with no name; a key the data lacks with the note; ranges removed from one ecoregion or from all; a file with a county list the app must ignore |
+| Sources treated as untrusted | the build on wrong CSVs, an empty text file and a missing one, bad dates; look-alike TPWD hosts for `recheck` false |
+| Exactly 100 files, documents and photos together | a PDF and 98 photos plus 1 (accepted) or 2 (refused), on screen and in the service; a Replace over 50 MB at 100 files; discarding 100 |
+| Exactly 300 MB and sizes the picker gets wrong | 300,000,000 bytes measured exactly; one byte more by a Replace; a picker that under-reports, gives −1 or gives nothing |
+| Untrusted names | folders (POSIX, Windows, `..`), C0 and C1 controls, bidi overrides, isolates and marks, padding, a trailing dot, look-alike dots and slashes, 255 and 300+ characters, 300 emoji (`QA S02-10: …` and observation 37) |
+| Very long names on screen | 255-character names with and without spaces at 320 dp on step 1, in the "Plan files" sheet and on Review |
+| Places in the list | first to last and back, a move to its own place, positions 0, −1 and n+1, Move down on the first and Move up on the last, a drag downwards; Replace of the first and last rows and across kinds |
+| Cancelled actions and busy state | Cancel in Remove, Remove all and Discard; a tap outside the sheet; a second tap while a pick is copied |
+| Every file type, and files from before S02-10 | the "no app" message and MIME type for all 13 extensions; a stored row with no extension (by MIME type) and an unknown one ("this file") |
+| Year boundaries | the start year range ending at 2027 on 2026-11-28; an end year before, equal to and after the start year as it is typed (`QA S02-7 AC6 (D02-6 re-check): …`) |
 
 ## Review of the diff
 
@@ -1203,6 +1656,39 @@ S02-9 and the defect fixes) plus `pubspec.yaml` and `pubspec.lock`.
 - Generated code: after build_runner and `make-migrations` the tree is
   clean.
 
+Round 4: `git diff 3f4f226 ad888db -- app tool .github`, 44 files: the
+ecoregion data and its tool, S02-6's ecoregion changes, S02-8's note,
+S02-10 and S02-11, the D02-6 and D02-8 fixes, and their tests.
+
+- Packages: `pubspec.yaml` and `pubspec.lock` are unchanged. No new
+  package; file_picker 13.4.1 was already there (Sprint 1).
+- Android and `.github/`: unchanged.
+- Network use in `app/lib/`: still only `HttpNetworkCheck` (`dart:io`
+  `HttpClient`) and `launchUrl`, reached only from "Learn more". The
+  ecoregion data is a bundled asset; the note, the file list, the picker,
+  the copies and opening a file are all local (`dart:io` in
+  `document_store.dart` only reads and writes app storage). The offline
+  core needs no network.
+- Secrets: the same `git grep` as rounds 1–3 (Google API keys, OAuth client
+  ids, `client_secret`, PEM private keys, GitHub, AWS, OpenAI and Anthropic
+  style tokens) finds nothing; no new keystore, `.env` or key file.
+- No `TODO`, `FIXME` or `print` in the added lines of `app/lib/` or
+  `tool/`; the build script writes to `stdout` and `stderr` by design.
+- Picked files are untrusted: names are cleaned and never part of a path,
+  every copy is read through a 50 MB cap, and the limits are checked before
+  copying and again inside the transaction with the measured sizes (read,
+  and QA's tests). Types come from the extension, as AC1 says.
+- Dead code: `attachDocument` has no caller in `lib/` (observation 39);
+  `ecoregionsForCounty` is kept on purpose for county suggestions (S02-6's
+  notes).
+- The domain file `property_input.dart` now imports
+  `core/catalog/ecoregion_data.dart`, which is pure Dart, so `core/domain/`
+  still has no Flutter import (`grep` finds only `characters` and `intl`
+  among its package imports). `pure_dart_parsers_test.dart` still keeps the
+  parsers the build scripts import `dart:`-only, and passes.
+- Generated code: after build_runner and `make-migrations` the tree is
+  clean.
+
 ## Owner's device checklist for S02-4 AC8
 
 This can only be done once S02-3 adds TPWD links to `practices.json`.
@@ -1251,16 +1737,21 @@ above.
    Llano, TX 78643-2039" and the line "From the Texas Comptroller's
    directory, retrieved Nov 29, 2026. …". Then tap Save or Next, and
    reopen to see the values kept.
-4. Ecoregion:
-   - **Today, without S02-2's data:** expect "The ecoregion list couldn't
-     be loaded." under Ecoregion. Note whether it is easy to read
-     outdoors (D02-4).
-   - **Once `ecoregions.json` ships:** expect Ecoregion to fill in with the
-     county's ecoregion and "Suggested for Llano County". For a county with
-     several ecoregions, expect the note and one chip each.
-   - Round 3 note: this step is out of date. AC12 was rewritten on
-     2026-11-29 (the full ecoregion list, no county suggestions), and the
-     round that re-checks AC6–AC8 and AC12 will replace it.
+4. Ecoregion (rewritten in round 4 for AC12 as it now reads):
+   - Before picking the county, choose "Trans Pecos" under Ecoregion.
+   - Pick "Llano County", then "Travis County", then tap "Clear county".
+     Expect Ecoregion to keep "Trans Pecos" each time, with no "Suggested
+     for …" text, no note and no chips under it.
+   - Tap Ecoregion. Expect "Not set" and then ten names in this order:
+     Blackland Prairie, Cross Timbers and Prairies, Edwards Plateau, Gulf
+     Prairies and Marshes, High Plains, Pineywoods, Post Oak Savannah,
+     Rolling Plains, South Texas Plains, Trans Pecos. "The ecoregion list
+     couldn't be loaded." should not appear.
+   - Choose "Gulf Prairies and Marshes" and type 10 in Wildlife acres.
+     Expect, under Wildlife acres, an (i) icon and the note starting "The
+     Comptroller splits the Gulf Prairies and Marshes in two: …", in full
+     (S02-8 AC6–AC8).
+   - Save (or Next) and reopen: the county and ecoregion are kept.
 5. Turn airplane mode off. Nothing on the form should change.
 
 ## Owner's device checklist for round 3 (S02-5 upgrade, S02-7 at large text)
@@ -1280,7 +1771,46 @@ above.
    ends" labels are cut off (observation 28).
 4. In the import's property step, turn "Ongoing plan" off, then type a start
    year. Today "Enter the plan's end year" shows at once under the empty end
-   year (D02-6).
+   year (D02-6). Round 4: D02-6 is fixed; expect no message under the empty
+   end year until Next.
+
+## Owner's device checklist for S02-10 AC10 and S02-11 AC13
+
+Use a debug APK built from the commit under test. Record the same values as
+above, and for step 2 the app that opened each file.
+
+1. Put on the phone (or in Google Drive) a real DOC, DOCX, ODT, RTF and TXT
+   file, a PDF, and a file over 50 MB of one of those types.
+2. **S02-10 AC10.** Open the guided import on a property with no plan, and
+   on step 1 tap "Choose documents". Expect the system picker to show the
+   six document types (on older Android versions, ODT may be hidden;
+   handoff). Pick the DOC, DOCX, ODT, RTF and TXT in one go. Expect five
+   rows, each "Document · <size>". Tap each row and record, for each type,
+   whether it opened and in which app, or whether "No app on this phone
+   can open … files. Install one from the Play Store and try again." showed
+   (RTF may show it if the reading app only registers `text/rtf`; handoff).
+3. Tap "Add documents" and pick the file over 50 MB. Expect "<name> is
+   larger than 50 MB, so it can't be attached." and no new row. Note how
+   long the picker took to return.
+4. **S02-11 AC13.** Tap "Remove all", then "Remove". Tap "Choose
+   documents" and pick the PDF. Photograph three pages of any paper with
+   the camera app, then tap "Add page photos" and pick the three photos
+   (note whether the picker shows them, and whether they arrive as HEIC or
+   JPEG). Expect four rows: the PDF ("Document · …") and three "Page
+   photo · …" rows.
+5. Open the third row's "File options" and tap "Move up" twice, so a photo
+   is above the PDF. Also drag a row by its handle (the ≡ icon) to another
+   place. Expect the rows to stay where they were put.
+6. Tap each of the four rows. Expect each to open on its own in another
+   app (a photo viewer for the photos).
+7. Force-stop the app (Android settings, Apps, the app, Force stop), open
+   it again and continue the import. Expect the four files still in the
+   new order. Tap "Next", then the "View plan document" button: expect the
+   "Plan files" sheet with the same order.
+8. Observation 38: in Android's display settings, set the largest font
+   size, start a new import and look at step 1 with nothing attached.
+   Note whether "Continue without a document" is cut off or shows a
+   striped warning band.
 
 ## Sprint 2 status after round 1
 
@@ -1337,3 +1867,33 @@ above.
 | D02-6 On the property step, an empty end year shows its error before the user reaches it | S02-7 | minor | Open |
 | D02-7 The validation table leaves out four Sprint 1 fields | S02-7 | minor | Open (analyst) |
 | D02-8 A saved ecoregion whose name the data has changed keeps the old name | S02-6 | minor | Open (non-blocking) |
+
+## Sprint 2 status after round 4
+
+| Story | Status | Criteria | Open items |
+| --- | --- | --- | --- |
+| S02-1 County directory | Done | 9 PASS | none |
+| S02-2 Ecoregions and their minimum acreage ranges | Done | 9 PASS | names to re-check now that TPWD answers (observation 34); build hardening (observation 33) |
+| S02-3 Starter catalog check and reference links | In progress | not verified | TPWD answers again (observation 34) |
+| S02-4 "Learn more" links | Done | 7 PASS, 1 Needs device | AC8 on the owner's checklist |
+| S02-5 Schema v2 | Done | 12 PASS | none |
+| S02-6 County, district and ecoregion pickers | Done | 11 PASS, 1 Needs device (AC12) | AC12 on the owner's checklist (updated); D02-8 closed |
+| S02-7 Validation as you type | Done | 11 PASS | none (D02-6 and D02-7 closed); the S02-19 and S02-8 rows are checked with those stories |
+| S02-8 Wildlife acres and the minimum range note | In progress | AC5–AC8: 4 PASS; AC1–AC4 not checked | AC1–AC4 reworked under NFR-15 with S02-19 (observation 36) |
+| S02-9 "I prepared this plan myself" | Done | 6 PASS | the Plan screen and edit wizard parts with S02-12 and S02-13 |
+| S02-10 Plan documents: more types, several files in one list | Done | 9 PASS, 1 Needs device (AC10) | AC10 on the owner's checklist |
+| S02-11 Page photos in the same list | Done | 12 PASS, 1 Needs device (AC13) | AC13 on the owner's checklist |
+
+| Defect | Story | Severity | Status |
+| --- | --- | --- | --- |
+| D02-1 Terrell's mailing address lines are joined by a space | S02-1 | minor | Closed (round 2) |
+| D02-2 An upgrade to version 2 that stops partway can never finish | S02-5 | major | Closed (round 3) |
+| D02-3 The foreign key check after the upgrade stops only the first start | S02-5 | minor | Closed (round 3) |
+| D02-4 "The ecoregion list couldn't be loaded." fails the contrast guideline | S02-6 | minor | Closed (round 3) |
+| D02-5 A saved ecoregion key the data doesn't have breaks the dropdown | S02-6 | minor | Closed (round 3) |
+| D02-6 On the property step, an empty end year shows its error before the user reaches it | S02-7 | minor | Closed (round 4) |
+| D02-7 The validation table leaves out four Sprint 1 fields | S02-7 | minor | Closed (round 4) |
+| D02-8 A saved ecoregion whose name the data has changed keeps the old name | S02-6 | minor | Closed (round 4) |
+
+No new defect in round 4. Observations 33 to 39 are for the developer,
+analyst and owner.
