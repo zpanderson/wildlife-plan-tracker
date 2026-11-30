@@ -637,4 +637,69 @@ void main() {
       expect(saved.ecoregionKey, 'edwards_plateau');
     },
   );
+
+  testWidgets(
+    'S02-6 D02-8: a saved key whose name the data has changed shows and saves the data\'s name',
+    (tester) async {
+      final (app, property) = await openEditForm(
+        tester,
+        const PropertyFields(
+          name: 'Home Ranch',
+          ecoregion: 'Edwards Plateau (old name)',
+          ecoregionKey: 'edwards_plateau',
+        ),
+      );
+      expect(ecoregionValue(tester), 'edwards_plateau');
+      expect(find.textContaining('Saved as'), findsNothing);
+      await save(tester);
+      final saved = (await app.properties.getById(property.id))!;
+      expect(saved.ecoregionKey, 'edwards_plateau');
+      expect(saved.ecoregion, 'Edwards Plateau');
+    },
+  );
+
+  testWidgets(
+    'S02-6 D02-8: on the property step, Next saves the data\'s current name, and Review shows it',
+    (tester) async {
+      useTallScreen(tester);
+      final app = TestApp();
+      final property = await app.properties.create(
+        const PropertyFields(
+          name: 'Home Ranch',
+          ecoregion: 'Edwards Plateau (old name)',
+          ecoregionKey: 'edwards_plateau',
+        ),
+      );
+      await app.setLastProperty(property.id);
+      final draft = await app.plans.getOrCreateDraft(property.id);
+      await app.plans.updateDraft(
+        draft.id,
+        const PlanVersionsCompanion(
+          importStep: Value(2),
+          startYear: Value(2026),
+        ),
+      );
+      await app.pump(tester);
+      await tapVisible(tester, find.text('Continue'));
+      expect(find.text('Step 2 of 5: Property'), findsOneWidget);
+      expect(ecoregionValue(tester), 'edwards_plateau');
+
+      await tapVisible(tester, find.widgetWithText(FilledButton, 'Next'));
+      expect(find.text('Step 3 of 5: Activities'), findsOneWidget);
+      final saved = (await app.properties.getById(property.id))!;
+      expect(saved.ecoregion, 'Edwards Plateau');
+      expect(saved.ecoregionKey, 'edwards_plateau');
+
+      await app.plans.updateDraft(
+        draft.id,
+        const PlanVersionsCompanion(importStep: Value(5)),
+      );
+      await tester.pumpWidget(const SizedBox());
+      await app.pump(tester);
+      await tapVisible(tester, find.text('Continue'));
+      expect(find.text('Step 5 of 5: Review'), findsOneWidget);
+      expect(find.text('Edwards Plateau'), findsOneWidget);
+      expect(find.text('Edwards Plateau (old name)'), findsNothing);
+    },
+  );
 }

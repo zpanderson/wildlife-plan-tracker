@@ -227,6 +227,57 @@ void main() {
       },
     );
 
+    testWidgets(
+      'S02-7 D02-6: typing a start year shows no error under an empty end year the user hasn\'t reached; Next still shows it',
+      (tester) async {
+        useScreen(tester);
+        final (app, property) = await openPropertyStep(tester);
+        await tapVisible(
+          tester,
+          find.widgetWithText(SwitchListTile, 'Ongoing plan'),
+        );
+        expect(errorOf(tester, 'Plan end year'), isNull);
+
+        await typeInto(tester, 'Plan start year', '2026');
+        expect(errorOf(tester, 'Plan start year'), isNull);
+        expect(errorOf(tester, 'Plan end year'), isNull);
+
+        await tapVisible(tester, find.widgetWithText(FilledButton, 'Next'));
+        expect(errorOf(tester, 'Plan end year'), "Enter the plan's end year");
+        expect(find.text('Step 2 of 5: Property'), findsOneWidget);
+        expect((await app.draftOf(property.id))!.importStep, 2);
+
+        // Once shown, the error stays while the start year changes, and
+        // follows it once the end year is typed.
+        await typeInto(tester, 'Plan start year', '2025');
+        expect(errorOf(tester, 'Plan end year'), "Enter the plan's end year");
+        await typeInto(tester, 'Plan end year', '2024');
+        expect(
+          errorOf(tester, 'Plan end year'),
+          "End year can't be before the start year",
+        );
+        await typeInto(tester, 'Plan start year', '2024');
+        expect(errorOf(tester, 'Plan end year'), isNull);
+      },
+    );
+
+    testWidgets(
+      'S02-7 D02-6: an end year typed and cleared is checked again when the start year changes',
+      (tester) async {
+        useScreen(tester);
+        await openPropertyStep(tester);
+        await tapVisible(
+          tester,
+          find.widgetWithText(SwitchListTile, 'Ongoing plan'),
+        );
+        await typeInto(tester, 'Plan end year', '2030');
+        await typeInto(tester, 'Plan end year', '');
+        expect(errorOf(tester, 'Plan end year'), "Enter the plan's end year");
+        await typeInto(tester, 'Plan start year', '2026');
+        expect(errorOf(tester, 'Plan end year'), "Enter the plan's end year");
+      },
+    );
+
     testWidgets('S02-7 AC6: End date when Date changes', (tester) async {
       useScreen(tester);
       final app = await openLogForm(tester);

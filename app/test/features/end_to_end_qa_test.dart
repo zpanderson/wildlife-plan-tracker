@@ -141,12 +141,14 @@ void main() {
       // 3
       await tapVisible(tester, find.text('Import your plan'));
       expect(find.text('Step 1 of 5: Attach plan'), findsOneWidget);
-      await tapVisible(tester, find.text('Choose PDF or DOCX'));
+      // S02-10 AC2 and AC3: "Choose documents", and a row per file that
+      // opens it when tapped.
+      await tapVisible(tester, find.text('Choose documents'));
       expect(find.text('Wildlife plan.pdf'), findsOneWidget);
-      expect(find.text('2.4 MB'), findsOneWidget);
+      expect(find.text('Document · 2.4 MB'), findsOneWidget);
 
       // 4
-      await tapVisible(tester, find.text('Open'));
+      await tapVisible(tester, find.text('Wildlife plan.pdf'));
       expect(app.opener.calls.single.mimeType, 'application/pdf');
       await next(tester);
 

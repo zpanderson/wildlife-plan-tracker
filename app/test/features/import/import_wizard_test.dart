@@ -185,10 +185,11 @@ void main() {
       await tester.tap(find.text('Discard import'));
       await tester.pumpAndSettle();
       expect(find.text('Discard this plan import?'), findsOneWidget);
+      // S02-10 AC8 replaces S01-8 AC6's text; nothing is attached here.
       expect(
         find.text(
-          'The attached document and everything entered in the wizard will '
-          'be deleted.',
+          'The plan entered in the wizard will be deleted. Property details, '
+          'such as county and acres, stay on the property.',
         ),
         findsOneWidget,
       );
@@ -260,7 +261,8 @@ void main() {
         await tapText(tester, 'Import your plan');
 
         app.picker.next = pickedFile('Plan 2024.PDF', size: 2400000);
-        await tapText(tester, 'Choose PDF or DOCX');
+        // S02-10 AC2 renames the button.
+        await tapText(tester, 'Choose documents');
 
         final document = (await app.db.select(app.db.documents).get()).single;
         expect(document.kind, DocumentKind.planSource);
@@ -273,10 +275,13 @@ void main() {
         );
         expect(app.store.files.keys, [document.localPath]);
         expect(await app.planDocumentIdOf(property.id), document.id);
+        // S02-10 AC3: the file shows as a row with a menu, instead of the
+        // "Open" and "Replace" buttons.
         expect(find.text('Plan 2024.PDF'), findsOneWidget);
-        expect(find.text('2.4 MB'), findsOneWidget);
-        expect(find.text('Open'), findsOneWidget);
-        expect(find.text('Replace'), findsOneWidget);
+        expect(find.text('Document · 2.4 MB'), findsOneWidget);
+        expect(find.byTooltip('File options'), findsOneWidget);
+        expect(find.text('Open'), findsNothing);
+        expect(find.text('Replace'), findsNothing);
       },
     );
 
@@ -288,28 +293,34 @@ void main() {
       await tapText(tester, 'Import your plan');
 
       app.picker.next = null;
-      await tapText(tester, 'Choose PDF or DOCX');
+      await tapText(tester, 'Choose documents');
 
       expect(app.picker.calls, 1);
       expect(await app.db.select(app.db.documents).get(), isEmpty);
       expect(app.store.files, isEmpty);
       expect(await app.planDocumentIdOf(property.id), isNull);
-      expect(find.text('Choose PDF or DOCX'), findsOneWidget);
+      expect(find.text('Choose documents'), findsOneWidget);
       expect(find.byType(SnackBar), findsNothing);
     });
 
+    // S02-10 AC4 (as S02-11 AC7 ends it) replaces S01-8 AC9's types and
+    // message: DOC and JPG are attached now.
     testWidgets(
-      'S01-8 AC9: .doc, .jpg and no extension are refused; .PDF and .Docx are accepted',
+      'S01-8 AC9: unknown types and no extension are refused; .PDF and .Docx are accepted',
       (tester) async {
         final (app, property) = await appWithProperty();
         await app.pump(tester);
         await tapText(tester, 'Import your plan');
 
-        for (final name in ['Plan.doc', 'Photo.jpg', 'Plan']) {
+        for (final name in ['Plan.pages', 'Photo.gif', 'Plan']) {
           app.picker.next = pickedFile(name);
-          await tapText(tester, 'Choose PDF or DOCX');
+          await tapText(tester, 'Choose documents');
           expect(
-            find.text('Only PDF or DOCX files can be attached.'),
+            find.text(
+              "$name can't be attached. Choose PDF, Word (DOC or DOCX), "
+              'OpenDocument (ODT), RTF or text (TXT) files, or photos of the '
+              'pages (JPG, PNG, HEIC or TIFF).',
+            ),
             findsOneWidget,
             reason: name,
           );
@@ -321,10 +332,10 @@ void main() {
         }
 
         app.picker.next = pickedFile('Plan.Docx');
-        await tapText(tester, 'Choose PDF or DOCX');
+        await tapText(tester, 'Choose documents');
         expect(find.text('Plan.Docx'), findsOneWidget);
         app.picker.next = pickedFile('Plan 2024.PDF');
-        await tapText(tester, 'Replace');
+        await fileOption(tester, 'Plan.Docx', 'Replace');
         expect(find.text('Plan 2024.PDF'), findsOneWidget);
         expect(await app.planDocumentIdOf(property.id), isNotNull);
       },
@@ -337,11 +348,12 @@ void main() {
         await app.pump(tester);
         await tapText(tester, 'Import your plan');
         app.picker.next = pickedFile('Plan 2024.PDF');
-        await tapText(tester, 'Choose PDF or DOCX');
+        await tapText(tester, 'Choose documents');
         final old = (await app.db.select(app.db.documents).get()).single;
 
+        // S02-10 AC6 moves "Replace" into the file's menu.
         app.picker.next = pickedFile('Plan 2025.docx', size: 50000);
-        await tapText(tester, 'Replace');
+        await fileOption(tester, 'Plan 2024.PDF', 'Replace');
 
         final rows = await app.db.select(app.db.documents).get();
         expect(rows, hasLength(2));
@@ -354,7 +366,7 @@ void main() {
         expect(app.store.files.keys, [current.localPath]);
         expect(await app.planDocumentIdOf(property.id), current.id);
         expect(find.text('Plan 2025.docx'), findsOneWidget);
-        expect(find.text('<0.1 MB'), findsOneWidget);
+        expect(find.text('Document · <0.1 MB'), findsOneWidget);
       },
     );
 
@@ -383,12 +395,13 @@ void main() {
         await app.pump(tester);
         await tapText(tester, 'Import your plan');
         app.picker.next = pickedFile('Plan 2024.PDF');
-        await tapText(tester, 'Choose PDF or DOCX');
+        await tapText(tester, 'Choose documents');
         final document = (await app.db.select(app.db.documents).get()).single;
-        // Step 1 has "Open" rather than the AppBar action.
+        // Step 1 opens a file from its row rather than the AppBar action.
         expect(find.byTooltip('View plan document'), findsNothing);
 
-        await tapText(tester, 'Open');
+        // S02-10 AC3: tapping the row replaces S01-8 AC12's "Open".
+        await tapText(tester, 'Plan 2024.PDF');
         expect(app.opener.calls.single.path, '/app-docs/${document.localPath}');
         expect(app.opener.calls.single.mimeType, 'application/pdf');
         expect(find.byType(SnackBar), findsNothing);
@@ -401,8 +414,12 @@ void main() {
         expect(app.opener.calls, hasLength(2));
         expect(app.opener.calls.last.path, '/app-docs/${document.localPath}');
         expect(app.opener.calls.last.mimeType, 'application/pdf');
+        // S02-10 AC7 replaces S01-8 AC12's message.
         expect(
-          find.text('No app on this phone can open this file.'),
+          find.text(
+            'No app on this phone can open PDF files. Install one from the '
+            'Play Store and try again.',
+          ),
           findsOneWidget,
         );
         expect((await app.draftOf(property.id))!.importStep, 2);

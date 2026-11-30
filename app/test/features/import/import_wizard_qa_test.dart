@@ -317,9 +317,10 @@ void main() {
         final first = (await app.draftOf(property.id))!;
 
         app.picker.next = pickedFile('Plan 2024.PDF');
-        await tapText(tester, 'Choose PDF or DOCX');
+        await tapText(tester, 'Choose documents');
         app.picker.next = pickedFile('Plan 2025.docx');
-        await tapText(tester, 'Replace');
+        // S02-10 AC6: "Replace" is in the file's menu.
+        await fileOption(tester, 'Plan 2024.PDF', 'Replace');
         await next(tester);
         await tester.enterText(field('Plan start year'), '2026');
         await next(tester);
@@ -342,7 +343,7 @@ void main() {
 
         await tapText(tester, 'Import your plan');
         expect(find.text('Step 1 of 5: Attach plan'), findsOneWidget);
-        expect(find.text('Choose PDF or DOCX'), findsOneWidget);
+        expect(find.text('Choose documents'), findsOneWidget);
         expect(find.text('Plan 2025.docx'), findsNothing);
         final fresh = (await app.draftOf(property.id))!;
         expect(fresh.id, isNot(first.id));
@@ -386,12 +387,12 @@ void main() {
         await tapText(tester, 'Import your plan');
 
         app.picker.next = pickedFile('Plan 2024.PDF');
-        await tapText(tester, 'Choose PDF or DOCX');
+        await tapText(tester, 'Choose documents');
 
         expect(find.text("The file couldn't be attached."), findsOneWidget);
         expect(await app.db.select(app.db.documents).get(), isEmpty);
         expect(await app.planDocumentIdOf(property.id), isNull);
-        expect(find.text('Choose PDF or DOCX'), findsOneWidget);
+        expect(find.text('Choose documents'), findsOneWidget);
       },
     );
 
@@ -402,10 +403,11 @@ void main() {
         await app.pump(tester);
         await tapText(tester, 'Import your plan');
         app.picker.next = pickedFile('Plan 2024.PDF');
-        await tapText(tester, 'Choose PDF or DOCX');
+        await tapText(tester, 'Choose documents');
 
+        // S02-10 AC3: tapping the file's row opens it.
         app.opener.result = DocumentOpenResult.fileNotFound;
-        await tapText(tester, 'Open');
+        await tapText(tester, 'Plan 2024.PDF');
         expect(
           find.text('This file is no longer on this phone.'),
           findsOneWidget,
@@ -415,7 +417,7 @@ void main() {
         await tester.pumpAndSettle();
 
         app.opener.result = DocumentOpenResult.failed;
-        await tapText(tester, 'Open');
+        await tapText(tester, 'Plan 2024.PDF');
         expect(find.text("This file couldn't be opened."), findsOneWidget);
         expect(app.opener.calls, hasLength(2));
       },

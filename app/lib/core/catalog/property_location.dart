@@ -87,12 +87,17 @@ final class PropertyLocation {
 
   /// Sprint 1 ecoregion text that matches an ecoregion's name, ignoring case
   /// and surrounding spaces, becomes that ecoregion (S02-6 AC9). So does
-  /// text whose key [data] doesn't have (D02-5). Anything else is
-  /// unchanged.
+  /// text whose key [data] doesn't have (D02-5). A key [data] has takes the
+  /// data's current name, e.g. after a later data file renamed it, since keys
+  /// stay fixed (Q79, D02-8). Anything else is unchanged.
   PropertyLocation matchEcoregionText(EcoregionData data) {
-    final text = ecoregion;
     final key = ecoregionKey;
-    if (text == null || (key != null && data.byKey(key) != null)) return this;
+    final keyed = key == null ? null : data.byKey(key);
+    if (keyed != null) {
+      return keyed.name == ecoregion ? this : chooseEcoregion(keyed);
+    }
+    final text = ecoregion;
+    if (text == null) return this;
     final match = data.matchName(text);
     return match == null ? this : chooseEcoregion(match);
   }

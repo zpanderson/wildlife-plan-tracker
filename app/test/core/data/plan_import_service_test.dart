@@ -92,9 +92,10 @@ void main() {
       expect(await data.planDocumentIdOf(draft.id), document.id);
     });
 
-    test('S01-8 AC9: another file type stores nothing', () async {
+    // S02-10 AC4 replaces S01-8 AC9: DOC and JPG are now attached.
+    test('S02-10 AC4: a file type S02-10 AC1 doesn\'t know stores nothing', () async {
       final draft = (await service.openDraft(property.id))!;
-      for (final name in ['plan.doc', 'photo.jpg', 'plan']) {
+      for (final name in ['Plan.pages', 'Photo.gif', 'plan']) {
         await expectLater(
           service.attachDocument(draft.id, pickedFile(name)),
           throwsA(isA<UnsupportedPlanDocument>()),
@@ -105,6 +106,7 @@ void main() {
       expect(await data.rawCount('documents'), 0);
     });
 
+    // S02-10 AC6 moves S01-8 AC10's "Replace" into each file's menu.
     test(
       'S01-8 AC10: replacing soft-deletes the old row and deletes its copy',
       () async {
@@ -113,8 +115,9 @@ void main() {
           draft.id,
           pickedFile('Plan 2024.PDF'),
         );
-        final replacement = await service.attachDocument(
+        final replacement = await service.replaceFile(
           draft.id,
+          old.id,
           pickedFile('Plan 2025.Docx', size: 50000),
         );
 

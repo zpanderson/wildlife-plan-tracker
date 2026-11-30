@@ -1,34 +1,42 @@
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
-
-import '../../core/data/database.dart';
-import '../../core/data/document_opener.dart';
-import '../../core/data/providers.dart';
 
 /// A wizard step: scrolling [content] above a bar of [actions] that stays
 /// in view.
 class WizardStepBody extends StatelessWidget {
   const WizardStepBody({
     super.key,
-    required this.content,
+    required List<Widget> this.content,
     required this.actions,
-  });
+  }) : slivers = null;
 
-  final List<Widget> content;
+  /// A step whose scrolling part is [slivers], e.g. a list that can be
+  /// reordered by dragging and scrolls while a row is dragged. The slivers
+  /// bring their own padding.
+  const WizardStepBody.slivers({
+    super.key,
+    required List<Widget> this.slivers,
+    required this.actions,
+  }) : content = null;
+
+  final List<Widget>? content;
+  final List<Widget>? slivers;
   final List<Widget> actions;
 
   @override
   Widget build(BuildContext context) {
+    final slivers = this.slivers;
     return Column(
       children: [
         Expanded(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: content,
-            ),
-          ),
+          child: slivers != null
+              ? CustomScrollView(slivers: slivers)
+              : SingleChildScrollView(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: content!,
+                  ),
+                ),
         ),
         const Divider(height: 1),
         SafeArea(
@@ -72,31 +80,5 @@ class StepError extends StatelessWidget {
         child: Text(message, style: TextStyle(color: color)),
       ),
     );
-  }
-}
-
-/// Opens [document] in another app and explains in a snackbar when it
-/// can't be opened (S01-8 AC12).
-Future<void> openPlanDocument(
-  BuildContext context,
-  WidgetRef ref,
-  Document document,
-) async {
-  final messenger = ScaffoldMessenger.of(context);
-  final path = await ref
-      .read(documentStoreProvider)
-      .absolutePath(document.localPath);
-  final result = await ref
-      .read(documentOpenerProvider)
-      .open(path, mimeType: document.mimeType);
-  final message = switch (result) {
-    DocumentOpenResult.opened => null,
-    DocumentOpenResult.noAppToOpen =>
-      'No app on this phone can open this file.',
-    DocumentOpenResult.fileNotFound => 'This file is no longer on this phone.',
-    DocumentOpenResult.failed => "This file couldn't be opened.",
-  };
-  if (message != null) {
-    messenger.showSnackBar(SnackBar(content: Text(message)));
   }
 }

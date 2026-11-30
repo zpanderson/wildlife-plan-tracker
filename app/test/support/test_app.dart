@@ -63,15 +63,30 @@ AppDatabase newTestDatabase() {
 Catalog diskCatalog() =>
     parseCatalog(File('assets/catalog/practices.json').readAsStringSync());
 
-/// A [PlanFilePicker] that returns [next] (null means cancelled).
+/// A [PlanFilePicker] that returns [nextFiles], or else [next] alone (null
+/// means cancelled), and records what each pick asked for.
 class FakePlanFilePicker implements PlanFilePicker {
   PickedFile? next;
+
+  /// The files the next picks return, in the picker's order. Overrides
+  /// [next] when set.
+  List<PickedFile>? nextFiles;
   var calls = 0;
 
+  /// The extensions and multiple-selection flag of each pick, in order.
+  final requests = <({List<String> extensions, bool allowMultiple})>[];
+
   @override
-  Future<PickedFile?> pickPlanDocument() async {
+  Future<List<PickedFile>?> pickFiles({
+    required List<String> extensions,
+    required bool allowMultiple,
+  }) async {
     calls++;
-    return next;
+    requests.add((extensions: extensions, allowMultiple: allowMultiple));
+    final files = nextFiles;
+    if (files != null) return files;
+    final file = next;
+    return file == null ? null : [file];
   }
 }
 
@@ -82,7 +97,9 @@ PickedFile pickedFile(String name, {int size = 2400000}) => PickedFile(
   openRead: () => Stream.value(List.filled(4, 0)),
 );
 
-/// A [DocumentStore] that remembers which copies exist, without files.
+/// A [DocumentStore] that remembers which copies exist, without files. A
+/// copy's size is the one the picker gave; when it gave none, the file is
+/// read to count its bytes.
 class FakeDocumentStore implements DocumentStore {
   /// Copies that exist, by local path, with their size.
   final files = <String, int>{};
@@ -98,7 +115,9 @@ class FakeDocumentStore implements DocumentStore {
     required String extension,
   }) async {
     final localPath = 'documents/$propertyId/$documentId.$extension';
-    final size = file.sizeBytes ?? 0;
+    final size =
+        file.sizeBytes ??
+        await file.openRead().fold<int>(0, (n, chunk) => n + chunk.length);
     files[localPath] = size;
     return StoredFile(localPath: localPath, sizeBytes: size);
   }
@@ -393,3 +412,22 @@ Future<void> tapVisible(WidgetTester tester, Finder finder) async {
 
 /// The text field labelled [label].
 Finder field(String label) => find.widgetWithText(TextFormField, label);
+
+/// Opens the "File options" menu on the row of the attached file
+/// [fileName] (S02-10 AC6, S02-11 AC3) and taps [option].
+Future<void> fileOption(
+  WidgetTester tester,
+  String fileName,
+  String option,
+) async {
+  final row = find.ancestor(
+    of: find.text(fileName),
+    matching: find.byType(ListTile),
+  );
+  await tapVisible(
+    tester,
+    find.descendant(of: row, matching: find.byTooltip('File options')),
+  );
+  await tester.tap(find.text(option));
+  await tester.pumpAndSettle();
+}

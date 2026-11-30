@@ -1938,6 +1938,30 @@ Both
 - AC12 (airplane mode, on a device) needs QA again: the district fills in,
   and Ecoregion keeps its value and lists all 10 ecoregions.
 
+**Defect fix (developer, 2026-11-30)**
+
+- **D02-8: Fixed, awaiting QA re-check.** From QA round 3 (`3f4f226`).
+- The fix: when the saved key is in the data, `matchEcoregionText` now
+  takes the data's current name for it. Keys stay fixed when names are
+  re-checked (Q79).
+  - The form and the property step already call it once the data loads, so
+    Save and Next store the name the dropdown shows. Review then shows that
+    name too.
+  - A key with no saved name gets the name the same way.
+  - A row whose name already matches comes back unchanged.
+  - A key the data doesn't have behaves as before (D02-5).
+  - Code: `app/lib/core/catalog/property_location.dart`.
+- New tests, which failed before the fix:
+  - `S02-6 D02-8: a saved key the data has takes the data's current name;
+    …` in `property_location_test.dart` (unit);
+  - `S02-6 D02-8: a saved key whose name the data has changed shows and
+    saves the data's name` (Edit property) in `location_pickers_test.dart`
+    (widget);
+  - `S02-6 D02-8: on the property step, Next saves the data's current name,
+    and Review shows it`, in the same file (widget).
+- QA's round 3 file `ecoregion_defects_recheck_qa_test.dart` also passes
+  against this change.
+
 ---
 
 ### S02-7 Validation for every input field, checked as the user types
@@ -2227,6 +2251,42 @@ S02-8, and under NFR-15 it now advises instead of blocking.
     - the 320 dp, 2× text Frequency check.
 - AC11 is QA's manual comparison of the table with the screens.
 
+**Defect fix (developer, 2026-11-30)**
+
+- **D02-6: Fixed, awaiting QA re-check.** From QA round 3 (`3f4f226`).
+- The fix: a new `revalidateDependent(field)` in
+  `app/lib/features/forms/form_validation.dart` checks a dependent field
+  again only once the user has reached it, meaning any of:
+  - it holds text;
+  - the user has changed it (`hasInteractedByUser`);
+  - it already shows an error, e.g. after Next.
+- On the property step (`app/lib/features/import/property_step.dart`), the
+  start year's `onChanged` and the "Ongoing plan" switch use it for the end
+  year:
+  - an empty end year the user hasn't reached stays quiet until Next or
+    until it is typed into;
+  - Next still reveals every error;
+  - a typed end year still follows the start year (AC6).
+- The other dependencies are unchanged, since each has an S02-7 or S02-8
+  rule of its own:
+  - Total and Wildlife acres re-check each other as the user types (S02-8
+    AC2);
+  - the entry form's dates always hold a value;
+  - an unplanned entry's Unit is checked when an amount is typed (S02-7
+    AC6).
+- New tests, which failed before the fix, in
+  `app/test/features/forms/validation_test.dart`:
+  - `S02-7 D02-6: typing a start year shows no error under an empty end
+    year the user hasn't reached; Next still shows it`. It also checks that
+    the error then stays, and follows the start year once an end year is
+    typed.
+  - `S02-7 D02-6: an end year typed and cleared is checked again when the
+    start year changes`. This one passed before the fix too; it guards the
+    "user has changed it" case.
+- QA's skipped `QA S02-7 AC5 D02-6: …` (round 3,
+  `validation_qa_test.dart`) passes against the fix with `--run-skipped`.
+  It can be un-skipped when QA's branch is merged.
+
 ---
 
 ### S02-8 Wildlife acres: checked against total acres, and the ecoregion's minimum range
@@ -2502,7 +2562,7 @@ don't type my own name as the preparer.
 
 ### S02-10 Plan documents: more types, and several files in one list
 
-Status: Todo
+Status: Ready for QA
 Traces: IMP-1 (documents: PDF, DOC, DOCX, ODT, RTF and TXT, in one list; 50 MB per file, and 100 files or 300 MB per plan version; each opens in another app), PLN-3, PLN-4, NFR-2; the owner's decisions of 2026-11-29 (Q40 to Q42)
 
 As a landowner whose plan isn't a single PDF, I want to attach its files as they
@@ -2628,11 +2688,145 @@ same list and lets the list be reordered (Q41).
   (S02-12). The saved version's document is deleted only when no version links
   it any more (S02-5).
 
+**Handoff (developer, 2026-11-30)**
+
+Built together with S02-11, which shares the list, the service and the
+tests. Where S02-11 replaces part of a criterion here (AC2's text, AC4's
+image rule and the message's ending), the code and tests follow S02-11.
+
+- Domain (`app/lib/core/domain/plan_document.dart`, pure Dart):
+  - `PlanFileKind` (`document`, `image`), `PlanFileType` and `planFileTypes`
+    (AC1's table). `planDocumentExtensions` and `planDocumentMimeTypes` are
+    gone. `planDocumentType(fileName)` reads the extension, ignoring case;
+    `planDocumentExtension` gives it in lowercase. `planFileExtensions(kind)`
+    is what each picker offers. `storedFileType` and `storedFileKind` read a
+    saved row's type from its name, or else its MIME type.
+  - Limits as named constants: `maxPlanFileBytes` (50,000,000),
+    `maxPlanFiles` (100) and `maxPlanFilesTotalBytes` (300,000,000).
+    `checkAttachmentLimits(attachedSizes:, pickedSizes:)` returns the first
+    message passed, per file, then count, then total. A size the picker
+    didn't give (null or negative) passes the per-file check and counts as 0
+    until the copy is measured.
+  - Texts: `fileTooLargeMessage`, `tooManyFilesMessage`,
+    `tooManyBytesMessage`, `unsupportedFileMessage`, `noAppToOpenMessage`,
+    `planFileSubtitle` ("Document · 2.4 MB"), `planDocumentLabel` (the
+    shared "Plan document" label) and `discardImportMessage` (AC8).
+- Picked files are untrusted:
+  - `planFileName` keeps only the name after the last `/` or `\`, removes
+    control and bidirectional formatting characters (U+202E can make
+    "Plan.exe" look like "Plan.pdf"), trims it, and shortens a name over
+    255 characters in the middle, keeping its extension. An empty name
+    becomes "Unnamed file". The cleaned name is the one stored, shown and
+    checked.
+  - The name is never part of a path: copies are
+    `documents/<propertyId>/<documentId>.<extension>`, with the extension
+    from AC1's list.
+  - Every copy is read through a limit that stops it once it passes 50 MB,
+    whatever size the picker gave, so a wrong or missing size can't fill
+    the phone. The partial copy is deleted (`LocalDocumentStore` already
+    did that for a failed read).
+  - The limits are checked before copying, with the picker's sizes, and
+    again inside the transaction with the copies' measured sizes.
+  - Types come from the extension, as AC1 says. No story this sprint asks
+    for a check of the first bytes, so none is made (S03-14's
+    `sniffPhotoType` is Sprint 3's).
+- Picker (`app/lib/core/data/plan_file_picker.dart`):
+  - `PlanFilePicker.pickFiles(extensions:, allowMultiple:)` returns a list,
+    or null when cancelled. It replaces `pickPlanDocument`.
+  - On file_picker 13.4.1, `FilePicker.pickFiles` always allows several
+    files and returns an empty list when cancelled. `FilePicker.pickFile`
+    picks one, and Replace uses it. Both use `FileType.custom` with the
+    extensions.
+- Service (`app/lib/core/data/plan_import_service.dart`):
+  - `attachFiles(draftId, files)` appends a pick, in the picker's order.
+    `attachDocument` is now that for one file and appends: it no longer
+    replaces the draft's files.
+  - `replaceFile`, `removeFile`, `removeAllFiles` and `moveFile`.
+  - Refusals are `PlanFileRefused` (sealed): `UnsupportedPlanDocument` and
+    `AttachmentLimitExceeded`, each with the message to show.
+  - Each call is one transaction. Copies of released files are deleted
+    after the commit. A failed pick deletes its own copies.
+  - `removeFile` does nothing for a file that isn't the draft's, so it can't
+    release a file no version links (for example a later receipt).
+  - Every call refuses a version that isn't a draft (`StateError`).
+- UI:
+  - `app/lib/features/import/attach_step.dart`: the empty state, and the
+    list in a `SliverReorderableList` (S02-11's drag handles), through the
+    new `WizardStepBody.slivers`.
+  - Each row has "File options": "Move up" and "Move down" when they apply,
+    then "Replace" and "Remove". Remove asks first. Replace offers the
+    picker of the row's kind, for one file.
+  - Copy failures show "The file couldn't be attached." ("The files …" for
+    several), as in Sprint 1.
+  - `app/lib/features/plan/plan_files.dart` (new, for the Plan screen in
+    S02-13 too): `PlanFileTile` (the shared row), `openPlanDocument` (moved
+    from `wizard_layout.dart`, with AC7's message) and `viewPlanDocuments`.
+    That opens one file directly, or shows the "Plan files" sheet for
+    several.
+  - The sheet's rows have the title and subtitle of step 1's rows, but no
+    menu or handle, since files are changed on step 1. Tapping a row closes
+    the sheet and then opens that file, so a message about it isn't hidden
+    behind the sheet.
+  - `import_wizard_screen.dart` passes the draft's files to step 1 and
+    Review, and counts them in the discard dialog. It waits for the files
+    to load, so step 1 doesn't flash its empty state.
+  - `review_step.dart`: "Plan document" uses `planDocumentLabel`.
+  - `core/data/mappers.dart`: `DocumentFileType` gives a row's type, kind
+    and summary.
+- Sprint 1 tests changed for the criteria this story replaces. Behaviour
+  assertions are unchanged; button labels, texts and the Replace path are
+  the new ones:
+  - `import_wizard_test.dart`:
+    - AC6's cancel test has AC8's text for no files;
+    - AC7, AC8, AC9 and AC12 use "Choose documents";
+    - AC7 checks the row and "File options", not "Open" and "Replace";
+    - AC9 refuses `Plan.pages`, `Photo.gif` and `Plan` with the new
+      message (DOC and JPG are now attached);
+    - AC10 replaces through the menu;
+    - AC12 opens from the row, with AC7's message.
+  - `plan_document_test.dart`: S01-8's PDF/DOCX type tests are replaced by
+    AC1's.
+  - `plan_import_service_test.dart`: the type test uses unknown types, and
+    the AC10 replace test calls `replaceFile`.
+  - QA's `import_wizard_qa_test.dart`, `plan_import_service_qa_test.dart`,
+    `plan_document_repository_qa_test.dart` and `end_to_end_qa_test.dart`:
+    the same label changes. Their "attach again to replace" steps call
+    `replaceFile` (or the menu) now, with their assertions unchanged.
+  - `test/support/test_app.dart`:
+    - `FakePlanFilePicker` has `nextFiles` (with `next` kept for one file)
+      and records each pick's `requests`;
+    - `FakeDocumentStore` counts the bytes when the picker gives no size;
+    - new `fileOption(tester, fileName, option)`.
+- No new packages. No schema change, so no build_runner or migration change
+  (build_runner leaves the tree unchanged).
+- Tests (S02-10 and S02-11 together): 79 in three files, 78 of them new
+  (the size format test is Sprint 1's):
+  - `app/test/core/domain/plan_document_test.dart` (22 unit: AC1, the
+    limits, the labels and messages, file names);
+  - `app/test/core/data/plan_files_service_test.dart` (29 unit: attach,
+    replace, move and remove; the limits with given, missing and wrong
+    sizes, including a real store; S02-11 AC11's transactions);
+  - `app/test/features/import/plan_files_test.dart` (28 widget). For this
+    story: AC2, AC3, AC4, AC5 (the three messages), AC6 (twice), AC7, AC8
+    (0, 1 and 4 files) and AC9 (twice).
+- Assumption (AC4, AC5): only the snackbar shows. The picker isn't reopened.
+- Manual, Needs device: AC10. Two things to watch:
+  - Android's picker filters by the MIME types it maps the extensions to.
+    On older Android versions that can't map `heic`, `heif` or `odt`, those
+    files may be hidden in the picker.
+  - We open RTF as `application/rtf` (AC1), while some apps register only
+    `text/rtf`. If an RTF file shows AC7's message on the phone, that may be
+    why.
+- Verify (from `app/`): `flutter test test/core/domain/plan_document_test.dart
+  test/core/data/plan_files_service_test.dart
+  test/features/import/plan_files_test.dart
+  test/features/import/import_wizard_test.dart`.
+
 ---
 
 ### S02-11 Photos or scans of a plan's pages, in one list with its documents
 
-Status: Todo
+Status: Ready for QA
 Traces: IMP-1 (photos or scans of the pages: JPG, PNG, HEIC and TIFF, mixed with documents in one list in page order that can be reordered), PLN-3, PLN-4, NFR-2; the owner's decisions of 2026-11-29 (Q40 to Q42)
 
 As a landowner with a paper plan, or a plan with a handwritten amendment, I want
@@ -2741,6 +2935,61 @@ opens on its own in another app.
   (`google_mlkit_text_recognition`, approved for later sprints) to read page
   photos and scanned PDFs, and text extraction for the S02-10 document types.
   Nothing reads text this sprint.
+
+**Handoff (developer, 2026-11-30)**
+
+The domain, picker, service and file list are S02-10's; see its handoff.
+This story's parts:
+
+- Step 1:
+  - The empty state has AC1's text, "Choose documents" and "Choose page
+    photos". The list shows "Add documents", "Add page photos", and "Remove
+    all" from two files up.
+  - The photo picker asks for `jpg`, `jpeg`, `png`, `heic`, `heif`, `tif`
+    and `tiff`, with several files allowed. A photo's Replace asks for the
+    same, for one file.
+  - Either picker attaches every file AC1 knows as its own kind (AC7).
+- Order (AC3):
+  - The menu has "Move up" (not on the first row) and "Move down" (not on
+    the last), before "Replace" and "Remove". With one file there are no
+    moves and no handle.
+  - From two files up, each row has a 48 dp drag handle
+    (`ReorderableDragStartListener`). The list is a `SliverReorderableList`
+    in the step's own scroll view, so dragging scrolls the step.
+  - Each move is saved at once through `moveFile`. A dragged row stays where
+    it was dropped until the saved order arrives. If the save fails, the
+    saved order shows again with "The file couldn't be moved.".
+- "Remove all" (AC4) asks "Remove all <n> files?", then calls
+  `removeAllFiles`, and the empty state shows.
+- Each row's icon is `Icons.description_outlined` for a document and
+  `Icons.image_outlined` for a page photo, with "Document · …" or "Page
+  photo · …" under the name.
+- Files are kept as picked: copied byte for byte, with no resizing or
+  conversion. A JPEG handed over for a HEIC photo is stored under the name
+  and extension it arrived with.
+- AC6's first example, read the only way that fits S02-10 AC5 and its own
+  "(100 files)": the pick of 1 makes a PDF and 99 photos. Taken literally, a
+  PDF and 99 photos *before* the pick are already 100 files, so S02-10 AC5
+  would refuse the 101st.
+  - The tests check that reading: a PDF and 98 photos take 1 photo (100
+    files) and refuse 2. They also check that a PDF and 99 photos refuse 1
+    more.
+  - The analyst may want to reword the example as "with a PDF and 98 photos
+    attached".
+  - AC6's byte example is consistent as written and is tested as written.
+- Tests (in S02-10's three files):
+  - widget, 16 for this story: AC1, AC2, AC3 (menu and moves, drag by the
+    handle, one file and a photo's Replace), AC4 (Remove all, and one of
+    four), AC5, AC6, AC7, AC8 (the sheet with a HEIC message, and one
+    photo), AC9, AC10, and AC12 in light and dark;
+  - unit: AC2, AC5, AC6 and AC7 at the service level, and AC11 (a link
+    that fails, a copy that fails, a replace, move, remove and Remove all
+    that fail partway, and an edit draft's file another version links).
+  - The AC12 test runs `androidTapTargetGuideline` and
+    `textContrastGuideline` on step 1 with the PDF and 3 photos.
+- Manual, Needs device: AC13. Also worth checking on the phone: dragging a
+  row, and whether the system picker shows HEIC photos from the camera.
+- Verify: as in S02-10's handoff.
 
 ---
 

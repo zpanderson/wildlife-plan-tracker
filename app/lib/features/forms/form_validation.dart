@@ -28,6 +28,20 @@ Future<bool> validateAndReveal(FormState form) async {
   return false;
 }
 
+/// Checks [field] again after a field it depends on changed (S02-7 AC6),
+/// once the user has reached it: when it holds text, the user has changed
+/// it, or it already shows an error (e.g. after Save or Next). An empty
+/// field the user hasn't reached stays quiet until Save or Next (S02-7
+/// AC5, D02-6).
+void revalidateDependent(FormFieldState<String>? field) {
+  if (field == null) return;
+  final reached =
+      (field.value ?? '').trim().isNotEmpty ||
+      field.hasInteractedByUser ||
+      field.hasError;
+  if (reached) field.validate();
+}
+
 /// Focuses the first editable, writable text field under [context].
 void _focusTextIn(BuildContext context) {
   var done = false;

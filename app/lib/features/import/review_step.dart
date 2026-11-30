@@ -9,6 +9,7 @@ import '../../core/data/providers.dart';
 import '../../core/data/watch_providers.dart';
 import '../../core/domain/activity.dart';
 import '../../core/domain/formatting.dart';
+import '../../core/domain/plan_document.dart';
 import '../../core/domain/plan_input.dart';
 import '../../core/domain/plan_rules.dart';
 import '../../core/domain/practice_input.dart';
@@ -27,14 +28,16 @@ class ReviewStep extends ConsumerStatefulWidget {
     super.key,
     required this.draft,
     required this.property,
-    required this.document,
+    required this.documents,
     required this.onBack,
     required this.onEdit,
   });
 
   final PlanVersion draft;
   final Property property;
-  final Document? document;
+
+  /// The draft's files, in their order.
+  final List<Document> documents;
   final VoidCallback onBack;
 
   /// Opens the given step (2 Property, 3 Activities, 4 Practices).
@@ -125,7 +128,9 @@ class _ReviewStepState extends ConsumerState<ReviewStep> {
             ),
             _Row(
               'Plan document',
-              widget.document?.fileName ?? 'No document attached',
+              planDocumentLabel([
+                for (final document in widget.documents) document.summary,
+              ]),
             ),
           ],
         ),

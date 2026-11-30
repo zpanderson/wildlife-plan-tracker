@@ -116,6 +116,37 @@ void main() {
     );
   });
 
+  test('S02-6 D02-8: a saved key the data has takes the data\'s current name; a matching name is unchanged', () {
+    const renamed = PropertyLocation(
+      county: 'Llano County',
+      ecoregion: 'Edwards Plateau (old name)',
+      ecoregionKey: 'edwards_plateau',
+    );
+    final matched = renamed.matchEcoregionText(data);
+    expect(matched.ecoregionKey, 'edwards_plateau');
+    expect(matched.ecoregion, 'Edwards Plateau');
+    expect(matched.county, 'Llano County');
+    expect(matched.isUnmatchedIn(data), isFalse);
+
+    // A key with no saved name gets the name too.
+    const nameless = PropertyLocation(ecoregionKey: 'edwards_plateau');
+    expect(nameless.matchEcoregionText(data).ecoregion, 'Edwards Plateau');
+
+    // Already the data's name: the same location comes back.
+    const current = PropertyLocation(
+      ecoregion: 'Edwards Plateau',
+      ecoregionKey: 'edwards_plateau',
+    );
+    expect(identical(current.matchEcoregionText(data), current), isTrue);
+
+    // A key the data doesn't have is still matched by name or kept (D02-5).
+    const unknown = PropertyLocation(
+      ecoregion: 'Llano Uplift',
+      ecoregionKey: 'llano_uplift',
+    );
+    expect(unknown.matchEcoregionText(data), unknown);
+  });
+
   test('S02-6 AC2: the district source line', () {
     expect(
       districtSourceLine('Nov 30, 2026'),

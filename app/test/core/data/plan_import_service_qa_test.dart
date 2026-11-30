@@ -102,8 +102,10 @@ void main() {
         draft.id,
         picked('Plan 2024.PDF', [1, 2, 3]),
       );
-      final second = await service.attachDocument(
+      // S02-10 AC6: "Replace" replaces one file of the list.
+      final second = await service.replaceFile(
         draft.id,
+        first.id,
         picked('Plan 2025.docx', [4, 5]),
       );
 
@@ -127,9 +129,13 @@ void main() {
       );
 
       final draft = (await service.openDraft(property.id))!;
-      await service.attachDocument(draft.id, picked('Plan 2024.PDF', [1]));
-      final current = await service.attachDocument(
+      final replaced = await service.attachDocument(
         draft.id,
+        picked('Plan 2024.PDF', [1]),
+      );
+      final current = await service.replaceFile(
+        draft.id,
+        replaced.id,
         picked('Plan 2025.pdf', [2]),
       );
       await service.saveActivitiesStep(draft.id, {Activity.census});

@@ -13,15 +13,76 @@ import 'repositories/plan_repository.dart';
 import 'repositories/property_repository.dart';
 import 'repositories/stamped_repository.dart';
 
-/// Thrown when a picked file is not a PDF or DOCX.
-final class UnsupportedPlanDocument implements Exception {
+/// Thrown when a pick can't be attached. Nothing from that pick is stored.
+sealed class PlanFileRefused implements Exception {
+  const PlanFileRefused();
+
+  /// What the user is told, e.g. in a snackbar.
+  String get message;
+}
+
+/// A picked file whose type S02-10 AC1 doesn't know (S02-10 AC4, S02-11
+/// AC7).
+final class UnsupportedPlanDocument extends PlanFileRefused {
   const UnsupportedPlanDocument(this.fileName);
 
   final String fileName;
 
   @override
+  String get message => unsupportedFileMessage(fileName);
+
+  @override
   String toString() => 'UnsupportedPlanDocument($fileName)';
 }
+
+/// A pick that would pass one of the limits (S02-10 AC5, S02-11 AC6).
+final class AttachmentLimitExceeded extends PlanFileRefused {
+  const AttachmentLimitExceeded(this.message);
+
+  @override
+  final String message;
+
+  @override
+  String toString() => 'AttachmentLimitExceeded($message)';
+}
+
+/// A picked file that passed the type check, and the name it is kept under.
+final class _Pick {
+  _Pick(this.file) : name = planFileName(file.name), documentId = newId();
+
+  final PickedFile file;
+  final String name;
+  final String documentId;
+  late final type = planDocumentType(name);
+  late final extension = planDocumentExtension(name)!;
+
+  /// The file's bytes, stopping with [_TooLarge] past the per-file limit,
+  /// so a file whose size the picker didn't give (or gave wrong) never
+  /// fills the phone.
+  PickedFile get limited => PickedFile(
+    name: file.name,
+    sizeBytes: file.sizeBytes,
+    openRead: () => _limit(file.openRead()),
+  );
+
+  Stream<List<int>> _limit(Stream<List<int>> source) async* {
+    var total = 0;
+    await for (final chunk in source) {
+      total += chunk.length;
+      if (total > maxPlanFileBytes) throw _TooLarge(name);
+      yield chunk;
+    }
+  }
+}
+
+final class _TooLarge implements Exception {
+  const _TooLarge(this.name);
+
+  final String name;
+}
+
+/// A picked file copied into app storage, not yet saved as a row.
+typedef _Copy = ({_Pick pick, StoredFile stored});
 
 /// What the wizard's property step saves (S01-8 step 2).
 final class PropertyStepValues {
@@ -102,55 +163,138 @@ class PlanImportService {
     return plans.getOrCreateDraft(propertyId);
   }
 
-  /// Copies [file] into app storage and makes it the draft's plan document,
-  /// at position 1 of its files (S01-8 AC7; S02-5). Earlier files are
-  /// unlinked, and each one no other version links is soft-deleted and its
-  /// copy deleted (AC10).
+  /// Attaches the files of one pick to the draft, after its last file, in
+  /// the picker's order (S02-10 AC3, S02-11 AC2 and AC5). Each is copied to
+  /// `<documentId>.<extension in lowercase>` and gets its own `planSource`
+  /// row with the MIME type of its kind (S02-10 AC1), whichever picker it
+  /// came from (S02-11 AC7).
   ///
-  /// Throws [UnsupportedPlanDocument] when [file] is not a PDF or DOCX;
-  /// nothing is stored then (AC9).
-  Future<Document> attachDocument(String draftId, PickedFile file) async {
-    final extension = planDocumentExtension(file.name);
-    if (extension == null) throw UnsupportedPlanDocument(file.name);
+  /// Nothing from the pick is stored when:
+  /// - a file's type isn't known: throws [UnsupportedPlanDocument] naming
+  ///   the first such file;
+  /// - a limit would be passed (S02-10 AC5), counting every file already
+  ///   attached: throws [AttachmentLimitExceeded]. The limits are checked
+  ///   before anything is copied, and again with the copies' real sizes;
+  /// - a copy or the save fails: the error is rethrown.
+  /// The pick's copies are deleted in each case. The rows and links are
+  /// written in one transaction (S02-11 AC11).
+  Future<List<Document>> attachFiles(
+    String draftId,
+    List<PickedFile> files,
+  ) async {
+    if (files.isEmpty) return const [];
     final draft = await _draft(draftId);
-    final documentId = newId();
-    final stored = await store.save(
-      file: file,
-      propertyId: draft.propertyId,
-      documentId: documentId,
-      extension: extension,
-    );
-    final Document attached;
-    final released = <String>[];
+    final picks = _checkTypes(files);
+    _checkLimits(await _sizes(draftId), [
+      for (final pick in picks) (name: pick.name, bytes: pick.file.sizeBytes),
+    ]);
+    final copies = await _copy(draft.propertyId, picks);
     try {
-      attached = await db.transaction(() async {
+      return await db.transaction(() async {
         final current = await _draft(draftId);
-        final document = await documents.add(
-          id: documentId,
-          propertyId: current.propertyId,
-          kind: DocumentKind.planSource,
-          fileName: file.name,
-          localPath: stored.localPath,
-          mimeType: planDocumentMimeType(extension),
-          sizeBytes: stored.sizeBytes,
-        );
-        final previous = await planDocuments.unlinkAll(draftId);
-        await planDocuments.link(draftId, [document.id]);
-        for (final id in previous) {
-          final path = await planDocuments.releaseIfUnlinked(id);
-          if (path != null) released.add(path);
-        }
-        return document;
+        _checkLimits(await _sizes(draftId), _copiedSizes(copies));
+        final added = [
+          for (final copy in copies) await _addRow(current.propertyId, copy),
+        ];
+        await planDocuments.link(draftId, [for (final d in added) d.id]);
+        return added;
       });
     } catch (_) {
-      await _deleteCopy(stored.localPath);
+      await _deleteCopies(copies);
       rethrow;
     }
-    for (final path in released) {
-      await _deleteCopy(path);
-    }
-    return attached;
   }
+
+  /// [attachFiles] for one file.
+  Future<Document> attachDocument(String draftId, PickedFile file) async =>
+      (await attachFiles(draftId, [file])).single;
+
+  /// Replaces the draft's file [documentId] with [file], which takes its
+  /// place in the list (S02-10 AC6). The old file is unlinked and, when no
+  /// other version links it, soft-deleted and its copy deleted after the
+  /// commit. The checks and failures are those of [attachFiles], with the
+  /// old file left out of the limits.
+  ///
+  /// Throws an [ArgumentError] when [documentId] isn't one of the draft's
+  /// files; nothing changes then.
+  Future<Document> replaceFile(
+    String draftId,
+    String documentId,
+    PickedFile file,
+  ) async {
+    final draft = await _draft(draftId);
+    if (!(await planDocuments.linksFor(draftId))
+        .any((l) => l.documentId == documentId)) {
+      throw ArgumentError.value(documentId, 'documentId', 'not attached');
+    }
+    final pick = _checkTypes([file]).single;
+    _checkLimits(await _sizes(draftId, except: documentId), [
+      (name: pick.name, bytes: file.sizeBytes),
+    ]);
+    final copies = await _copy(draft.propertyId, [pick]);
+    final Document replacement;
+    final String? released;
+    try {
+      (replacement, released) = await db.transaction(() async {
+        final current = await _draft(draftId);
+        final links = await planDocuments.linksFor(draftId);
+        final index = links.indexWhere((l) => l.documentId == documentId);
+        if (index < 0) {
+          throw ArgumentError.value(documentId, 'documentId', 'not attached');
+        }
+        _checkLimits(
+          await _sizes(draftId, except: documentId),
+          _copiedSizes(copies),
+        );
+        final document = await _addRow(current.propertyId, copies.single);
+        await planDocuments.unlink(draftId, documentId);
+        await planDocuments.link(draftId, [document.id]);
+        await planDocuments.move(draftId, document.id, index + 1);
+        return (document, await planDocuments.releaseIfUnlinked(documentId));
+      });
+    } catch (_) {
+      await _deleteCopies(copies);
+      rethrow;
+    }
+    if (released != null) await _deleteCopy(released);
+    return replacement;
+  }
+
+  /// Removes the draft's file [documentId] from its list (S02-10 AC6). The
+  /// others keep their order, at positions 1 to n. The file is soft-deleted
+  /// and its copy deleted after the commit only when no other version links
+  /// it (S02-12). Does nothing when it isn't one of the draft's files.
+  Future<void> removeFile(String draftId, String documentId) async {
+    final released = await db.transaction(() async {
+      await _draft(draftId);
+      final links = await planDocuments.linksFor(draftId);
+      if (!links.any((l) => l.documentId == documentId)) return null;
+      await planDocuments.unlink(draftId, documentId);
+      return planDocuments.releaseIfUnlinked(documentId);
+    });
+    if (released != null) await _deleteCopy(released);
+  }
+
+  /// Removes every file from the draft's list (S02-11 AC4), each as
+  /// [removeFile] removes one, in one transaction.
+  Future<void> removeAllFiles(String draftId) async {
+    final released = await db.transaction(() async {
+      await _draft(draftId);
+      return _releaseAll(draftId);
+    });
+    await _deletePaths(released);
+  }
+
+  /// Moves the draft's file [documentId] to [position] (1 to n) in its list,
+  /// whatever each file's kind (S02-11 AC3). Positions stay 1 to n.
+  ///
+  /// Throws an [ArgumentError] when it isn't one of the draft's files, or a
+  /// [RangeError] for a position outside 1 to n.
+  Future<void> moveFile(String draftId, String documentId, int position) =>
+      db.transaction(() async {
+        await _draft(draftId);
+        await planDocuments.move(draftId, documentId, position);
+      });
 
   /// Finishes step 1 (with or without a document): the saved step becomes 2.
   Future<void> completeAttachStep(String draftId) => plans.updateDraft(
@@ -273,14 +417,92 @@ class PlanImportService {
   Future<void> discardDraft(String draftId) async {
     final released = await db.transaction(() async {
       await plans.discardDraft(draftId);
-      final paths = <String>[];
-      for (final id in await planDocuments.unlinkAll(draftId)) {
-        final path = await planDocuments.releaseIfUnlinked(id);
-        if (path != null) paths.add(path);
-      }
-      return paths;
+      return _releaseAll(draftId);
     });
-    for (final path in released) {
+    await _deletePaths(released);
+  }
+
+  /// Unlinks every file of [versionId] and soft-deletes each one no other
+  /// version links. Returns the local paths of their copies, to delete
+  /// after the commit.
+  Future<List<String>> _releaseAll(String versionId) async {
+    final paths = <String>[];
+    for (final id in await planDocuments.unlinkAll(versionId)) {
+      final path = await planDocuments.releaseIfUnlinked(id);
+      if (path != null) paths.add(path);
+    }
+    return paths;
+  }
+
+  /// The checked [files], or [UnsupportedPlanDocument] for the first one
+  /// whose type isn't known.
+  List<_Pick> _checkTypes(List<PickedFile> files) {
+    final picks = [for (final file in files) _Pick(file)];
+    for (final pick in picks) {
+      if (pick.type == null) throw UnsupportedPlanDocument(pick.name);
+    }
+    return picks;
+  }
+
+  /// The sizes of the files linked to [versionId], leaving out [except].
+  Future<List<int>> _sizes(String versionId, {String? except}) async => [
+    for (final document in await planDocuments.documentsFor(versionId))
+      if (document.id != except) document.sizeBytes ?? 0,
+  ];
+
+  static void _checkLimits(List<int> attached, List<PickedSize> picked) {
+    final message = checkAttachmentLimits(
+      attachedSizes: attached,
+      pickedSizes: picked,
+    );
+    if (message != null) throw AttachmentLimitExceeded(message);
+  }
+
+  static List<PickedSize> _copiedSizes(List<_Copy> copies) => [
+    for (final copy in copies)
+      (name: copy.pick.name, bytes: copy.stored.sizeBytes),
+  ];
+
+  /// Copies [picks] into app storage, in order. If one fails, the copies
+  /// made so far are deleted and the error is rethrown; a file past the
+  /// per-file limit gives [AttachmentLimitExceeded].
+  Future<List<_Copy>> _copy(String propertyId, List<_Pick> picks) async {
+    final copies = <_Copy>[];
+    try {
+      for (final pick in picks) {
+        final stored = await store.save(
+          file: pick.limited,
+          propertyId: propertyId,
+          documentId: pick.documentId,
+          extension: pick.extension,
+        );
+        copies.add((pick: pick, stored: stored));
+      }
+    } on _TooLarge catch (e) {
+      await _deleteCopies(copies);
+      throw AttachmentLimitExceeded(fileTooLargeMessage(e.name));
+    } catch (_) {
+      await _deleteCopies(copies);
+      rethrow;
+    }
+    return copies;
+  }
+
+  Future<Document> _addRow(String propertyId, _Copy copy) => documents.add(
+    id: copy.pick.documentId,
+    propertyId: propertyId,
+    kind: DocumentKind.planSource,
+    fileName: copy.pick.name,
+    localPath: copy.stored.localPath,
+    mimeType: copy.pick.type!.mimeType,
+    sizeBytes: copy.stored.sizeBytes,
+  );
+
+  Future<void> _deleteCopies(List<_Copy> copies) =>
+      _deletePaths([for (final copy in copies) copy.stored.localPath]);
+
+  Future<void> _deletePaths(List<String> localPaths) async {
+    for (final path in localPaths) {
       await _deleteCopy(path);
     }
   }

@@ -267,14 +267,17 @@ void main() {
         draft.id,
         pickedFile('Plan 2024.PDF'),
       );
+      // S02-10 AC6: each "Replace" replaces one file of the list.
       data.stamps.advance(const Duration(minutes: 1));
-      final second = await service.attachDocument(
+      final second = await service.replaceFile(
         draft.id,
+        first.id,
         pickedFile('Plan 2025.docx'),
       );
       data.stamps.advance(const Duration(minutes: 1));
-      final third = await service.attachDocument(
+      final third = await service.replaceFile(
         draft.id,
+        second.id,
         pickedFile('Plan 2026.pdf'),
       );
 
@@ -308,8 +311,9 @@ void main() {
       );
       await data.planDocuments.link(saved.id, [shared.id]);
 
-      final replacement = await service.attachDocument(
+      final replacement = await service.replaceFile(
         draft.id,
+        shared.id,
         pickedFile('Plan v2.pdf'),
       );
 

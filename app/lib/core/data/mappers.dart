@@ -1,6 +1,7 @@
 import '../catalog/property_location.dart';
 import '../domain/entry_rules.dart';
 import '../domain/frequency.dart';
+import '../domain/plan_document.dart';
 import '../domain/plan_rules.dart';
 import '../domain/practice_progress.dart';
 import '../domain/timing_window.dart';
@@ -76,4 +77,14 @@ extension PropertyLocationOf on Property {
     ecoregion: ecoregion,
     ecoregionKey: ecoregionKey,
   );
+}
+
+/// A stored file's type and kind (S02-10 AC1), read from its name or its
+/// MIME type.
+extension DocumentFileType on Document {
+  PlanFileType? get fileType => storedFileType(fileName, mimeType);
+
+  PlanFileKind get fileKind => storedFileKind(fileName, mimeType);
+
+  PlanFileSummary get summary => (fileName: fileName, kind: fileKind);
 }

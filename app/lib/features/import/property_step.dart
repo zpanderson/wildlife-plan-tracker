@@ -197,7 +197,9 @@ class _PropertyStepState extends ConsumerState<PropertyStep> {
             'Plan start year',
             validator: (text) => planStartYearError(text, today: _today),
             keyboard: TextInputType.number,
-            onChanged: (_) => _endYearKey.currentState?.validate(),
+            // The end year follows the start year once the user has
+            // reached it (S02-7 AC6, D02-6).
+            onChanged: (_) => revalidateDependent(_endYearKey.currentState),
           ),
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
@@ -275,9 +277,9 @@ class _PropertyStepState extends ConsumerState<PropertyStep> {
   /// into, like any other field.
   void _setOngoing(bool value) {
     setState(() => _ongoing = value);
-    if (!value && _endYear.text.trim().isNotEmpty) {
+    if (!value) {
       WidgetsBinding.instance.addPostFrameCallback(
-        (_) => _endYearKey.currentState?.validate(),
+        (_) => revalidateDependent(_endYearKey.currentState),
       );
     }
   }

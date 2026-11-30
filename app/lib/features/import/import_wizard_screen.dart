@@ -6,13 +6,14 @@ import '../../app_routes.dart';
 import '../../core/data/database.dart';
 import '../../core/data/providers.dart';
 import '../../core/data/watch_providers.dart';
+import '../../core/domain/plan_document.dart';
+import '../plan/plan_files.dart';
 import 'activities_step.dart';
 import 'attach_step.dart';
 import 'import_steps.dart';
 import 'practices_step.dart';
 import 'property_step.dart';
 import 'review_step.dart';
-import 'wizard_layout.dart';
 
 enum _WizardMenu { discard }
 
@@ -74,15 +75,12 @@ class _ImportWizardState extends ConsumerState<ImportWizardScreen> {
   /// Closes to Home. Every step saved with Next is kept (S01-8 AC5).
   void _close() => context.go(AppRoutes.home);
 
-  Future<void> _discard(PlanVersion draft) async {
+  Future<void> _discard(PlanVersion draft, int fileCount) async {
     final discard = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('Discard this plan import?'),
-        content: const Text(
-          'The attached document and everything entered in the wizard will '
-          'be deleted.',
-        ),
+        content: Text(discardImportMessage(fileCount)),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(false),
@@ -106,10 +104,13 @@ class _ImportWizardState extends ConsumerState<ImportWizardScreen> {
     final step = _step;
     final draft = ref.watch(draftProvider(widget.propertyId)).value;
     final property = ref.watch(propertyProvider(widget.propertyId)).value;
-    // Sprint 1's one plan document: the first of the draft's files.
-    final document = draft == null
+    // The draft's files, documents and page photos in one list (S02-10,
+    // S02-11).
+    final files = draft == null
         ? null
-        : ref.watch(planDocumentsProvider(draft.id)).value?.firstOrNull;
+        : ref.watch(planDocumentsProvider(draft.id));
+    final documents = files?.value ?? const <Document>[];
+    final filesLoading = files == null || (!files.hasValue && !files.hasError);
     if (_unavailable) {
       return _frame(
         body: Center(
@@ -134,19 +135,19 @@ class _ImportWizardState extends ConsumerState<ImportWizardScreen> {
         ),
       );
     }
-    if (step == null || draft == null || property == null) {
+    if (step == null || draft == null || property == null || filesLoading) {
       return _frame(body: const Center(child: CircularProgressIndicator()));
     }
     return _frame(
       actions: [
-        if (step >= 2 && document != null)
+        if (step >= 2 && documents.isNotEmpty)
           IconButton(
             icon: const Icon(Icons.description_outlined),
             tooltip: 'View plan document',
-            onPressed: () => openPlanDocument(context, ref, document),
+            onPressed: () => viewPlanDocuments(context, ref, documents),
           ),
         PopupMenuButton<_WizardMenu>(
-          onSelected: (_) => _discard(draft),
+          onSelected: (_) => _discard(draft, documents.length),
           itemBuilder: (_) => const [
             PopupMenuItem(
               value: _WizardMenu.discard,
@@ -161,7 +162,7 @@ class _ImportWizardState extends ConsumerState<ImportWizardScreen> {
           Expanded(
             child: KeyedSubtree(
               key: ValueKey('import-step-$step'),
-              child: _stepContent(step, draft, property, document),
+              child: _stepContent(step, draft, property, documents),
             ),
           ),
         ],
@@ -195,11 +196,11 @@ class _ImportWizardState extends ConsumerState<ImportWizardScreen> {
     int step,
     PlanVersion draft,
     Property property,
-    Document? document,
+    List<Document> documents,
   ) {
     void next() => _goTo(step + 1);
     return switch (step) {
-      1 => AttachStep(draft: draft, document: document, onNext: next),
+      1 => AttachStep(draft: draft, documents: documents, onNext: next),
       2 => PropertyStep(
         draft: draft,
         property: property,
@@ -216,7 +217,7 @@ class _ImportWizardState extends ConsumerState<ImportWizardScreen> {
       _ => ReviewStep(
         draft: draft,
         property: property,
-        document: document,
+        documents: documents,
         onBack: _back,
         onEdit: _goTo,
       ),
