@@ -2,10 +2,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../app_routes.dart';
+import '../../core/app/app_routes.dart';
+import '../../core/app/import_steps.dart';
 import '../../core/data/watch_providers.dart';
 import '../../core/domain/plan_rules.dart';
-import '../import/import_steps.dart';
 
 /// Home's plan card before a plan is saved: "No plan yet" with "Import
 /// your plan", or "Plan import in progress" with "Continue" (S01-8 AC1,

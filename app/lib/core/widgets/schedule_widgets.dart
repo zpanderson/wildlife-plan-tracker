@@ -1,10 +1,10 @@
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../app_routes.dart';
-import '../../core/domain/agenda.dart';
-import '../../core/domain/schedule.dart';
-import '../plan/status_pill.dart';
+import '../app/app_routes.dart';
+import '../domain/agenda.dart';
+import '../domain/schedule.dart';
+import 'status_pill.dart';
 
 /// The Agenda screen's title (S02-18 AC1).
 const agendaTitle = 'Agenda';

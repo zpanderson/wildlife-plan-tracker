@@ -3,7 +3,7 @@ import 'dart:io';
 import 'package:flutter/services.dart' show PlatformException;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:url_launcher/url_launcher.dart' show LaunchMode;
-import 'package:wildlife_plan_tracker/core/data/link_opener.dart';
+import 'package:wildlife_plan_tracker/core/platform/link_opener.dart';
 
 import '../../support/test_app.dart';
 

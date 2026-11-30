@@ -1,6 +1,6 @@
 import '../domain/document_kind.dart';
 import '../domain/stored_files.dart';
-import 'file_store.dart';
+import '../platform/file_store.dart';
 import 'mappers.dart';
 import 'repositories/document_repository.dart';
 import 'repositories/plan_document_repository.dart';

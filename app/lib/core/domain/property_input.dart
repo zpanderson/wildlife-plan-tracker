@@ -2,8 +2,8 @@
 /// (S01-8).
 library;
 
-import '../catalog/ecoregion_data.dart';
 import 'advice.dart';
+import 'ecoregion.dart';
 import 'formatting.dart';
 import 'number_input.dart';
 import 'text_input.dart';

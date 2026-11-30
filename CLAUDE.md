@@ -101,14 +101,23 @@ app/                         Flutter project (package: wildlife_plan_tracker)
   assets/catalog/            practices.json, species.json (starter catalog, data not code)
   lib/
     main.dart, app.dart      entry point, router, theme
-    core/domain/             pure Dart: models and rules (no Flutter imports)
+    core/app/                app-wide state: route names, current property,
+                             todayProvider, selected year, plan and dashboard
+                             providers, screen notices
+    core/widgets/            widgets used by more than one feature
+    core/domain/             pure Dart: models and rules (no Flutter or Drift
+                             imports, nothing from outside core/domain/, no
+                             clock or time zone reads)
     core/data/               Drift database, tables, repositories
     core/catalog/            catalog loading
     core/map/                map rules and the MapSurface seam (map.md, D21);
                              flutter_map types stay in core/map/surface/
-    core/platform/           platform adapters behind interfaces (D10)
+    core/platform/           platform adapters behind interfaces (D10): files,
+                             links, documents, network, device id
     features/<feature>/      screens and widgets: home, properties, plan,
-                             import, log, schedule, settings
+                             import, log, schedule, settings. A feature
+                             imports core/ and itself, never another feature
+                             (D10; test/core/layers_test.dart)
   test/                      mirrors lib/
 docs/                        requirements, backlog, QA reports
 .github/workflows/           CI: analyze, test, build APK

@@ -1,17 +1,12 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../core/data/mappers.dart';
-import '../../core/data/providers.dart';
-import '../../core/data/repositories/stamped_repository.dart';
-import '../../core/data/watch_providers.dart';
-import '../../core/domain/dashboard.dart';
-import '../../core/domain/entry_list.dart';
-import '../../core/domain/plan_rules.dart';
-import '../properties/current_property.dart';
-
-/// Today's local calendar date, as a date-only UTC value, from [clock]
-/// (which returns UTC).
-DateTime localToday(Clock clock) => dateOnly(clock().toLocal());
+import '../data/mappers.dart';
+import '../data/watch_providers.dart';
+import '../domain/dashboard.dart';
+import '../domain/entry_list.dart';
+import '../domain/plan_rules.dart';
+import 'current_property.dart';
+import 'today.dart';
 
 /// The first error in [values], else a loading value while any of them has
 /// no value yet; null when all have values.
@@ -61,9 +56,17 @@ final hasActivePlanProvider = Provider.autoDispose.family<bool, String>(
 /// The year the user picked with the year button (LOG-8). Shared by Home
 /// and Entries; kept in memory only, so it is the current year again after
 /// a restart (S01-10 AC1).
+///
+/// While it is the current year, it follows [todayProvider] into the new
+/// year at New Year; a past year the user picked stays picked (S03-24 AC2).
 class SelectedYear extends Notifier<int> {
   @override
-  int build() => localToday(ref.watch(clockProvider)).year;
+  int build() {
+    ref.listen(todayProvider, (previous, next) {
+      if (previous != null && state == previous.year) state = next.year;
+    });
+    return ref.read(todayProvider).year;
+  }
 
   void select(int year) => state = year;
 }
@@ -76,7 +79,7 @@ final selectedYearProvider = NotifierProvider<SelectedYear, int>(
 /// first (`selectableYears`, from the earliest plan start year); null while
 /// its plans load.
 final selectableYearsProvider = Provider.autoDispose<List<int>?>((ref) {
-  final today = localToday(ref.watch(clockProvider));
+  final today = ref.watch(todayProvider);
   final propertyId = ref.watch(currentPropertyIdProvider);
   if (propertyId == null) return selectableYears(null, today);
   final plans = ref.watch(propertyPlansProvider(propertyId));
@@ -101,9 +104,9 @@ final yearDashboardProvider = Provider.autoDispose
       final plans = ref.watch(propertyPlansProvider(key.propertyId));
       final entries = ref.watch(entriesForYearProvider(key));
       final completions = ref.watch(completionsForYearProvider(key));
+      final today = ref.watch(todayProvider);
       final pending = _pending([plans, entries, completions]);
       if (pending != null) return pending;
-      final today = localToday(ref.read(clockProvider));
       return AsyncData(
         buildYearDashboard(
           year: key.year,
@@ -126,9 +129,9 @@ typedef YearPlanView = ({PropertyPlans plans, YearPlan? plan});
 final yearPlanProvider = Provider.autoDispose
     .family<AsyncValue<YearPlanView>, PropertyYear>((ref, key) {
       final plans = ref.watch(propertyPlansProvider(key.propertyId));
+      final today = ref.watch(todayProvider);
       final pending = _pending([plans]);
       if (pending != null) return pending;
-      final today = localToday(ref.read(clockProvider));
       final all = plans.requireValue;
       return AsyncData((plans: all, plan: all.forYear(key.year, today)));
     });
@@ -139,16 +142,17 @@ final entryRowsProvider = Provider.autoDispose
     .family<AsyncValue<List<EntryRow>>, PropertyYear>((ref, key) {
       final yearPlan = ref.watch(yearPlanProvider(key));
       final entries = ref.watch(entriesForYearProvider(key));
+      final today = ref.watch(todayProvider);
       final pending = _pending([yearPlan, entries]);
       if (pending != null) return pending;
       final (:plans, :plan) = yearPlan.requireValue;
-      final today = localToday(ref.read(clockProvider));
       return AsyncData(
         entryRows(
           year: key.year,
           plan: plan,
           plans: plans,
           entries: [for (final e in entries.requireValue) e.toInfo()],
+          localTime: (utc) => utc.toLocal(),
           retired: plans.retiredIn(key.year, today),
         ),
       );

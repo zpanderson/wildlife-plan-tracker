@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/app/today.dart';
 import '../../core/catalog/ecoregion_data_provider.dart';
 import '../../core/data/database.dart';
 import '../../core/data/mappers.dart';
@@ -11,11 +12,11 @@ import '../../core/domain/number_input.dart';
 import '../../core/domain/plan_input.dart';
 import '../../core/domain/property_input.dart';
 import '../../core/domain/text_input.dart';
-import '../properties/acreage_notice.dart';
-import '../properties/county_field.dart';
-import '../properties/district_section.dart';
-import '../forms/form_validation.dart';
-import '../properties/ecoregion_field.dart';
+import '../../core/widgets/acreage_notice.dart';
+import '../../core/widgets/county_field.dart';
+import '../../core/widgets/district_section.dart';
+import '../../core/widgets/ecoregion_field.dart';
+import '../../core/widgets/form_validation.dart';
 import 'wizard_layout.dart';
 
 /// Step 2: the property's location and acreage and the plan's years,
@@ -92,7 +93,7 @@ class _PropertyStepState extends ConsumerState<PropertyStep> {
     super.dispose();
   }
 
-  DateTime get _today => ref.read(clockProvider)().toLocal();
+  DateTime get _today => ref.read(todayProvider);
 
   /// The start year when it is valid, for checking the end year.
   int? get _validStartYear =>

@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../core/domain/activity.dart';
-import '../../core/domain/coverage.dart';
+import '../domain/activity.dart';
+import '../domain/coverage.dart';
 import 'advice_view.dart';
 
 /// The plan coverage warning (PLN-12) for [activities]: a Recommendation

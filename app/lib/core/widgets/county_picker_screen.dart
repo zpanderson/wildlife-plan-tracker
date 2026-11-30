@@ -1,8 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../core/catalog/county_directory.dart';
-import '../../core/catalog/county_directory_provider.dart';
+import '../catalog/county_directory.dart';
+import '../catalog/county_directory_provider.dart';
 
 /// "Choose county" (S02-6 AC1): every county in `search` order, filtered as
 /// the user types. Pops with the chosen [County].

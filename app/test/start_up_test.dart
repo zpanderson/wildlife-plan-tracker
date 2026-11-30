@@ -6,10 +6,10 @@ import 'dart:io';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:wildlife_plan_tracker/core/data/device_id_store.dart';
 import 'package:wildlife_plan_tracker/core/data/providers.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/local_settings_repository.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/stamped_repository.dart';
+import 'package:wildlife_plan_tracker/core/platform/device_id_store.dart';
 import 'package:wildlife_plan_tracker/start_up.dart';
 
 import 'support/test_app.dart';

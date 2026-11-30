@@ -390,6 +390,7 @@ void main() {
     test('QA S02-16 AC5 AC8: the Entries rows for K1 in 2026 are all "Retired"; in 2025 and 2027 they are not', () {
       final rows2026 = entryRows(
         year: 2026,
+        localTime: (t) => t.toLocal(),
         plan: plans.forYear(2026, today),
         plans: plans,
         entries: entries,
@@ -407,6 +408,7 @@ void main() {
       // plan's years, never retired.
       final [lastYear] = entryRows(
         year: 2025,
+        localTime: (t) => t.toLocal(),
         plan: plans.forYear(2025, today),
         plans: plans,
         entries: entries,
@@ -417,6 +419,7 @@ void main() {
       // 2027 is v2's: K1 isn't in it, and nothing was dropped during 2027.
       final [nextYear] = entryRows(
         year: 2027,
+        localTime: (t) => t.toLocal(),
         plan: plans.forYear(2027, d(2027, 2, 1)),
         plans: plans,
         entries: entries,

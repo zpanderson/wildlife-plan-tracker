@@ -9,7 +9,7 @@ import 'package:wildlife_plan_tracker/core/data/database.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/property_repository.dart';
 import 'package:wildlife_plan_tracker/core/domain/activity.dart';
 import 'package:wildlife_plan_tracker/core/domain/practice_unit.dart';
-import 'package:wildlife_plan_tracker/features/forms/form_validation.dart';
+import 'package:wildlife_plan_tracker/core/widgets/form_validation.dart';
 
 import '../../support/home_helpers.dart';
 import '../../support/test_app.dart';

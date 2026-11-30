@@ -4,11 +4,11 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 import 'package:wildlife_plan_tracker/core/data/database.dart';
-import 'package:wildlife_plan_tracker/core/data/file_store.dart';
 import 'package:wildlife_plan_tracker/core/data/file_sweep.dart';
 import 'package:wildlife_plan_tracker/core/data/mappers.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/stamped_repository.dart';
 import 'package:wildlife_plan_tracker/core/domain/document_kind.dart';
+import 'package:wildlife_plan_tracker/core/platform/file_store.dart';
 
 import 'data_test_helpers.dart';
 

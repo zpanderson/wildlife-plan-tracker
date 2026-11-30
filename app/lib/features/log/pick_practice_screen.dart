@@ -2,13 +2,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../app_routes.dart';
+import '../../core/app/app_routes.dart';
+import '../../core/app/current_property.dart';
+import '../../core/app/year_providers.dart';
 import '../../core/data/watch_providers.dart';
 import '../../core/domain/dashboard.dart';
 import '../../core/domain/entry_list.dart';
 import '../../core/domain/plan_rules.dart';
-import '../plan/year_providers.dart';
-import '../properties/current_property.dart';
 
 /// Opens [location] (the next step of "Log work") and, when it saved an
 /// entry, closes this screen too, reporting the save to the screen below.

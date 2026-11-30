@@ -2,16 +2,16 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../app_routes.dart';
+import '../../core/app/app_routes.dart';
+import '../../core/app/current_property.dart';
+import '../../core/app/screen_notice.dart';
+import '../../core/app/year_providers.dart';
 import '../../core/data/database.dart';
 import '../../core/domain/plan_labels.dart';
-import '../log/log_work_fab.dart';
-import '../notices/screen_notice.dart';
-import '../plan/year_button.dart';
-import '../plan/year_providers.dart';
-import '../properties/add_property_prompt.dart';
-import '../properties/current_property.dart';
-import '../properties/property_switcher_sheet.dart';
+import '../../core/widgets/add_property_prompt.dart';
+import '../../core/widgets/log_work_fab.dart';
+import '../../core/widgets/property_switcher_sheet.dart';
+import '../../core/widgets/year_button.dart';
 import 'plan_dashboard.dart';
 import 'plan_status_card.dart';
 

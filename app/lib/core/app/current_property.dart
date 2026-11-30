@@ -1,9 +1,9 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../core/data/database.dart';
-import '../../core/data/providers.dart';
-import '../../core/data/repositories/local_settings_repository.dart';
-import '../../core/data/watch_providers.dart';
+import '../data/database.dart';
+import '../data/providers.dart';
+import '../data/repositories/local_settings_repository.dart';
+import '../data/watch_providers.dart';
 
 /// The property Home shows (USR-2): the one `lastPropertyId` points to, or
 /// the first by name when it points nowhere (S01-7 AC10). Null when there

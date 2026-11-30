@@ -2,9 +2,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../app_routes.dart';
-import '../../core/data/watch_providers.dart';
-import 'current_property.dart';
+import '../app/app_routes.dart';
+import '../app/current_property.dart';
+import '../data/watch_providers.dart';
 
 /// Opens the "Switch property" sheet (S01-7 AC8).
 Future<void> showPropertySwitcher(BuildContext context) =>

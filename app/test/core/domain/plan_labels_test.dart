@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:wildlife_plan_tracker/core/app/import_steps.dart';
 import 'package:wildlife_plan_tracker/core/domain/plan_labels.dart';
-import 'package:wildlife_plan_tracker/features/import/import_steps.dart';
 
 void main() {
   group('versionEffectLabel', () {

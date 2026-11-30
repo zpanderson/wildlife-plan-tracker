@@ -2,7 +2,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../app_routes.dart';
+import '../../core/app/app_routes.dart';
+import '../../core/app/current_property.dart';
 import '../../core/catalog/ecoregion_data_provider.dart';
 import '../../core/catalog/property_location.dart';
 import '../../core/data/database.dart';
@@ -14,12 +15,11 @@ import '../../core/domain/formatting.dart';
 import '../../core/domain/number_input.dart';
 import '../../core/domain/property_input.dart';
 import '../../core/domain/text_input.dart';
-import 'acreage_notice.dart';
-import 'county_field.dart';
-import '../forms/form_validation.dart';
-import 'current_property.dart';
-import 'district_section.dart';
-import 'ecoregion_field.dart';
+import '../../core/widgets/acreage_notice.dart';
+import '../../core/widgets/county_field.dart';
+import '../../core/widgets/district_section.dart';
+import '../../core/widgets/ecoregion_field.dart';
+import '../../core/widgets/form_validation.dart';
 
 /// "Add property" (no [propertyId]) or "Edit property" (S01-7 AC2–AC5,
 /// AC9). A full-screen route outside the shell.

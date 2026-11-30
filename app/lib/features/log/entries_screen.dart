@@ -1,16 +1,13 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/app/current_property.dart';
+import '../../core/app/year_providers.dart';
 import '../../core/data/database.dart';
-import '../../core/domain/entry_list.dart';
-import '../../core/domain/retired_practices.dart';
-import '../plan/status_pill.dart';
-import '../plan/year_button.dart';
-import '../plan/year_providers.dart';
-import '../properties/add_property_prompt.dart';
-import '../properties/current_property.dart';
-import 'entry_screen.dart';
-import 'log_work_fab.dart';
+import '../../core/widgets/add_property_prompt.dart';
+import '../../core/widgets/entry_tile.dart';
+import '../../core/widgets/log_work_fab.dart';
+import '../../core/widgets/year_button.dart';
 
 /// Entries tab: the current property's entries for the shown year (S01-11
 /// AC12–AC14), newest first, with the year button and "Log work" once the
@@ -80,98 +77,6 @@ class _PropertyEntries extends ConsumerWidget {
         ),
         floatingActionButton: hasPlan ? const LogWorkFab() : null,
         body: body,
-      ),
-    );
-  }
-}
-
-/// One entry: date or range, practice (or "What was done"), activity, the
-/// amount with its unit, and the "Unplanned", "Outside plan years" and
-/// "Late" chips. Tapping it opens the Entry screen (S02-14 AC1), from the
-/// Entries tab and from Home's "Recent entries" (S02-18 AC11), with "Undo"
-/// after a delete.
-class EntryTile extends ConsumerWidget {
-  const EntryTile({super.key, required this.row});
-
-  final EntryRow row;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final theme = Theme.of(context);
-    final secondary = theme.textTheme.bodyMedium?.copyWith(
-      color: theme.colorScheme.onSurfaceVariant,
-    );
-    final amount = row.amountLabel;
-    return InkWell(
-      key: ValueKey('entry-${row.entry.id}'),
-      onTap: () => openEntry(context, ref, row.entry.id),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(row.dateLabel, style: secondary),
-                  Text(row.title, style: theme.textTheme.bodyLarge),
-                  Text(row.activity.label, style: secondary),
-                  if (row.isUnplanned ||
-                      row.isOutsidePlanYears ||
-                      row.isRetired ||
-                      row.isLate)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 6),
-                      child: Wrap(
-                        spacing: 8,
-                        runSpacing: 4,
-                        children: [
-                          if (row.isUnplanned)
-                            const StatusPill(
-                              label: 'Unplanned',
-                              tone: PillTone.caution,
-                            ),
-                          // S02-19 AC18: a practice of the plan, in a year
-                          // the plan doesn't include it.
-                          if (row.isOutsidePlanYears)
-                            const StatusPill(
-                              label: 'Outside plan years',
-                              tone: PillTone.caution,
-                            ),
-                          // S02-16 AC8: work for a practice a mid-year
-                          // version dropped.
-                          if (row.isRetired)
-                            const StatusPill(
-                              label: retiredLabel,
-                              tone: PillTone.neutral,
-                            ),
-                          if (row.isLate)
-                            const StatusPill(
-                              label: 'Late',
-                              tone: PillTone.caution,
-                            ),
-                        ],
-                      ),
-                    ),
-                ],
-              ),
-            ),
-            if (amount != null) ...[
-              const SizedBox(width: 12),
-              // A long amount ("123,456.78 gallons") wraps instead of pushing
-              // the row past the screen edge.
-              ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 120),
-                child: Text(
-                  amount,
-                  style: theme.textTheme.bodyLarge,
-                  textAlign: TextAlign.end,
-                ),
-              ),
-            ],
-          ],
-        ),
       ),
     );
   }

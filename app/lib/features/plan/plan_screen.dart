@@ -2,10 +2,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../app_routes.dart';
+import '../../core/app/app_routes.dart';
+import '../../core/app/import_steps.dart';
+import '../../core/app/screen_notice.dart';
+import '../../core/app/today.dart';
 import '../../core/data/database.dart';
 import '../../core/data/mappers.dart';
-import '../../core/data/providers.dart';
 import '../../core/data/watch_providers.dart';
 import '../../core/domain/activity.dart';
 import '../../core/domain/formatting.dart';
@@ -13,14 +15,11 @@ import '../../core/domain/plan_document.dart';
 import '../../core/domain/plan_input.dart';
 import '../../core/domain/plan_labels.dart';
 import '../../core/domain/plan_rules.dart';
-import '../import/import_steps.dart';
-import '../notices/screen_notice.dart';
-import 'advice_view.dart';
-import 'coverage_banner.dart';
-import 'discard_edit.dart';
-import 'plan_files.dart';
-import 'plan_summary.dart';
-import 'year_providers.dart';
+import '../../core/widgets/advice_view.dart';
+import '../../core/widgets/coverage_banner.dart';
+import '../../core/widgets/discard_edit.dart';
+import '../../core/widgets/plan_files.dart';
+import '../../core/widgets/plan_summary.dart';
 
 /// "Plan" (S02-13 AC1, AC2): the property's latest saved version as the app
 /// holds it, with "Edit plan", and a card while unsaved changes exist
@@ -103,7 +102,7 @@ class _PlanView extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
-    final today = localToday(ref.watch(clockProvider));
+    final today = ref.watch(todayProvider);
     final loaded = ref.watch(practicesProvider(version.id));
     final practices = loaded.value ?? [];
     final documents = ref.watch(planDocumentsProvider(version.id)).value ?? [];

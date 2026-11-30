@@ -1,8 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../core/catalog/county_directory_provider.dart';
-import '../../core/catalog/property_location.dart';
+import '../catalog/county_directory_provider.dart';
+import '../catalog/property_location.dart';
 import 'county_picker_screen.dart';
 
 /// "County" on the property form and the wizard's property step (S02-6

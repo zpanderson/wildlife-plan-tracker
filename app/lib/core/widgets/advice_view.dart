@@ -1,10 +1,10 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../core/catalog/references_provider.dart';
-import '../../core/domain/advice.dart';
-import '../links/open_link.dart';
+import '../catalog/references_provider.dart';
+import '../domain/advice.dart';
 import 'notice_banner.dart';
+import 'open_link.dart';
 
 /// Where [AdviceView] shows.
 enum AdvicePlacement {

@@ -23,12 +23,6 @@ import 'package:wildlife_plan_tracker/core/catalog/ecoregion_data_provider.dart'
 import 'package:wildlife_plan_tracker/core/catalog/references.dart';
 import 'package:wildlife_plan_tracker/core/catalog/references_provider.dart';
 import 'package:wildlife_plan_tracker/core/data/database.dart';
-import 'package:wildlife_plan_tracker/core/data/document_opener.dart';
-import 'package:wildlife_plan_tracker/core/data/device_id_store.dart';
-import 'package:wildlife_plan_tracker/core/data/file_store.dart';
-import 'package:wildlife_plan_tracker/core/data/link_opener.dart';
-import 'package:wildlife_plan_tracker/core/data/network_check.dart';
-import 'package:wildlife_plan_tracker/core/data/plan_file_picker.dart';
 import 'package:wildlife_plan_tracker/core/data/plan_import_service.dart';
 import 'package:wildlife_plan_tracker/core/data/providers.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/change_recorder.dart';
@@ -43,6 +37,12 @@ import 'package:wildlife_plan_tracker/core/data/write/row_writer.dart';
 import 'package:wildlife_plan_tracker/core/data/write/stamp.dart';
 import 'package:wildlife_plan_tracker/core/domain/activity.dart';
 import 'package:wildlife_plan_tracker/core/domain/practice_unit.dart';
+import 'package:wildlife_plan_tracker/core/platform/device_id_store.dart';
+import 'package:wildlife_plan_tracker/core/platform/document_opener.dart';
+import 'package:wildlife_plan_tracker/core/platform/file_store.dart';
+import 'package:wildlife_plan_tracker/core/platform/link_opener.dart';
+import 'package:wildlife_plan_tracker/core/platform/network_check.dart';
+import 'package:wildlife_plan_tracker/core/platform/plan_file_picker.dart';
 
 import 'fixture_ecoregions.dart';
 

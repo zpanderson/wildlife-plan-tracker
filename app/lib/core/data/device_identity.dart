@@ -1,5 +1,5 @@
 import '../domain/stored_files.dart' show isUuid;
-import 'device_id_store.dart';
+import '../platform/device_id_store.dart';
 import 'repositories/local_settings_repository.dart';
 import 'repositories/stamped_repository.dart';
 

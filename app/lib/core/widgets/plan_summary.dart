@@ -1,9 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../core/data/database.dart';
-import '../../core/data/mappers.dart';
-import '../../core/domain/formatting.dart';
-import '../../core/domain/practice_input.dart';
+import '../data/database.dart';
+import '../data/mappers.dart';
+import '../domain/formatting.dart';
+import '../domain/practice_input.dart';
 
 /// A labelled value of a plan summary: the label in the helper style, the
 /// value under it. Shared by the wizard's Review (S01-9 AC13) and the Plan

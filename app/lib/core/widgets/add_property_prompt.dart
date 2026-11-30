@@ -1,7 +1,7 @@
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../app_routes.dart';
+import '../app/app_routes.dart';
 
 /// [message] and an "Add property" button, for screens with no property
 /// yet (S01-7 AC1).

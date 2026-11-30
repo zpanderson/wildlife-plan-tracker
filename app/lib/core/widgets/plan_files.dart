@@ -1,12 +1,12 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../core/data/database.dart';
-import '../../core/data/document_opener.dart';
-import '../../core/data/document_files.dart';
-import '../../core/data/mappers.dart';
-import '../../core/data/providers.dart';
-import '../../core/domain/plan_document.dart';
+import '../data/database.dart';
+import '../data/mappers.dart';
+import '../data/providers.dart';
+import '../domain/plan_document.dart';
+import '../platform/document_files.dart';
+import '../platform/document_opener.dart';
 
 /// One attached file as a row (shared labels): its name, and "Document ·
 /// 2.4 MB" or "Page photo · 2.1 MB". Tapping it calls [onTap].

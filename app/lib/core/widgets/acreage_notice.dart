@@ -1,9 +1,9 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../core/catalog/ecoregion_data_provider.dart';
-import '../../core/domain/property_input.dart';
-import '../plan/advice_view.dart';
+import '../catalog/ecoregion_data_provider.dart';
+import '../domain/property_input.dart';
+import 'advice_view.dart';
 
 /// The key of the minimum acreage text, the helper's or the note's.
 const acreageNoticeKey = ValueKey('acreage-notice');

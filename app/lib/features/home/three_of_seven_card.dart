@@ -3,7 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/domain/activity.dart';
 import '../../core/domain/advice.dart';
 import '../../core/domain/three_of_seven.dart';
-import '../plan/advice_view.dart';
+import '../../core/widgets/advice_view.dart';
 
 /// "Activities met in 2026": the met count, the status line with the 3-of-7
 /// rule's source under it (S02-19 AC5), and a state for each of the 7

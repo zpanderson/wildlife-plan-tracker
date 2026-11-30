@@ -2,7 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/domain/dashboard.dart';
 import '../../core/domain/practice_progress.dart';
-import '../plan/status_pill.dart';
+import '../../core/widgets/status_pill.dart';
 
 /// One planned practice on Home (S01-10 AC6–AC8): description, window,
 /// status chip, and either a progress bar with "40 of 60 acres" or, without

@@ -6,7 +6,7 @@ import '../../core/data/providers.dart';
 import '../../core/data/watch_providers.dart';
 import '../../core/domain/activity.dart';
 import '../../core/domain/plan_input.dart';
-import '../plan/coverage_banner.dart';
+import '../../core/widgets/coverage_banner.dart';
 import 'wizard_layout.dart';
 
 /// Step 3: tick the plan's activities, with the coverage warning updating

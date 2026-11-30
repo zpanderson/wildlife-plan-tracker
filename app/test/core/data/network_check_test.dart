@@ -1,7 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:wildlife_plan_tracker/core/data/network_check.dart';
+import 'package:wildlife_plan_tracker/core/platform/network_check.dart';
 
 void main() {
   test('S02-4 AC6: the check gives up after 5 seconds by default', () {

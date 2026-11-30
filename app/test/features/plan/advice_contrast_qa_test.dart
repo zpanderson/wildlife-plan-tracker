@@ -9,7 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wildlife_plan_tracker/app.dart';
 import 'package:wildlife_plan_tracker/core/domain/activity.dart';
-import 'package:wildlife_plan_tracker/features/plan/notice_banner.dart';
+import 'package:wildlife_plan_tracker/core/widgets/notice_banner.dart';
 
 import '../../support/plan_edit_helpers.dart';
 

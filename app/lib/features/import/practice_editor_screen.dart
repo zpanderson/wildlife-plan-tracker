@@ -2,6 +2,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/app/import_steps.dart';
+import '../../core/app/today.dart';
 import '../../core/catalog/catalog.dart';
 import '../../core/catalog/catalog_provider.dart';
 import '../../core/data/database.dart';
@@ -21,11 +23,9 @@ import '../../core/domain/practice_unit.dart';
 import '../../core/domain/property_input.dart';
 import '../../core/domain/text_input.dart';
 import '../../core/domain/timing_window.dart';
-import '../forms/form_validation.dart';
-import '../links/learn_more.dart';
-import '../plan/advice_view.dart';
-import '../plan/year_providers.dart';
-import 'import_steps.dart';
+import '../../core/widgets/advice_view.dart';
+import '../../core/widgets/form_validation.dart';
+import '../../core/widgets/learn_more.dart';
 import 'wizard_draft.dart';
 
 /// The practice editor (S01-9 AC3–AC9): a new practice under [activity]
@@ -223,7 +223,7 @@ class _PracticeFormState extends ConsumerState<_PracticeForm> {
     _yearChoices = practiceYearChoices(
       startYear: widget.plan.startYear,
       endYear: widget.plan.endYear,
-      currentYear: localToday(ref.read(clockProvider)).year,
+      currentYear: ref.read(todayProvider).year,
       saved: savedYears,
     );
   }

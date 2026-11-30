@@ -4,7 +4,7 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:wildlife_plan_tracker/core/data/device_id_store.dart';
+import 'package:wildlife_plan_tracker/core/platform/device_id_store.dart';
 import 'package:wildlife_plan_tracker/core/data/providers.dart'
     show databaseName;
 
