@@ -203,10 +203,15 @@ class LogEntryRepository extends StampedRepository {
     'notes': notes,
   };
 
-  /// Replaces the fields of entry [id] and returns it (LOG-9). Its
-  /// `plan_version_id` is worked out again from the new start date (PLN-9).
-  /// Each changed field gets a `changes` row, written in the same
-  /// transaction. When nothing differs, nothing is written.
+  /// Replaces the fields of entry [id] and returns it (LOG-9). Each field
+  /// the user changed gets a `changes` row, written in the same
+  /// transaction, and the row is stamped. When nothing differs, nothing is
+  /// written.
+  ///
+  /// Its `plan_version_id` is worked out again from the start date (PLN-9).
+  /// It is derived (D7, S02-12 AC17), so it gets no `changes` row and
+  /// doesn't count as a change: when only it differs, it is corrected
+  /// without stamping the row.
   ///
   /// Throws an [ArgumentError] when [fields] names another property, and a
   /// [StateError] when there is no such entry or it is deleted.
@@ -253,7 +258,18 @@ class LogEntryRepository extends StampedRepository {
           notes: fields.notes,
         ),
       );
-      if (changed.isEmpty) return row;
+      // Derived (D7): written, but never recorded or stamped on its own.
+      changed.remove('plan_version_id');
+      if (changed.isEmpty) {
+        if (versionId == row.planVersionId) return row;
+        final corrected =
+            await (db.update(
+              db.logEntries,
+            )..where((e) => e.id.equals(id))).writeReturning(
+              LogEntriesCompanion(planVersionId: Value(versionId)),
+            );
+        return corrected.single;
+      }
       final rows =
           await (db.update(
             db.logEntries,
@@ -306,51 +322,36 @@ class LogEntryRepository extends StampedRepository {
   }
 
   /// Points each of the property's entries at the version in effect on its
-  /// start date again (PLN-9), after the versions' effective dates changed
-  /// (S02-12). Each entry that moves is stamped and gets a `changes` row
-  /// for `plan_version_id`, in one transaction. Deleted entries are left
-  /// alone. Returns how many entries moved.
-  Future<int> reassignVersions(String propertyId) async {
-    final s = await stamp();
-    return db.transaction(() async {
-      final versions =
-          await (db.select(db.planVersions)..where(
-                (v) =>
-                    v.propertyId.equals(propertyId) &
-                    v.status.equalsValue(PlanVersionStatus.draft).not() &
-                    v.deletedAt.isNull(),
-              ))
-              .get();
-      final infos = [for (final v in versions) v.toInfo()];
-      final entries =
-          await (db.select(db.logEntries)..where(
-                (e) => e.propertyId.equals(propertyId) & e.deletedAt.isNull(),
-              ))
-              .get();
-      var moved = 0;
-      for (final entry in entries) {
-        final versionId = versionInEffectOn(infos, entry.startDate)?.id;
-        if (versionId == entry.planVersionId) continue;
-        await (db.update(
-          db.logEntries,
-        )..where((e) => e.id.equals(entry.id))).write(
-          LogEntriesCompanion(
-            updatedAt: Value(s.at),
-            updatedBy: Value(s.by),
-            planVersionId: Value(versionId),
-          ),
-        );
-        await ChangeRecorder(db).record(
-          table: logEntriesTable,
-          rowId: entry.id,
-          fields: {
-            'plan_version_id': (before: entry.planVersionId, after: versionId),
-          },
-          stamp: s,
-        );
-        moved++;
-      }
-      return moved;
-    });
-  }
+  /// start date (PLN-9), after the versions' effective dates changed
+  /// (S02-12 AC8), in one transaction. `plan_version_id` is derived (D7):
+  /// nobody edited the entries, so they aren't stamped and no `changes` rows
+  /// are written (O7). Only entries whose version differs are written, so a
+  /// second run changes nothing. Deleted entries are left alone. Returns how
+  /// many entries moved.
+  Future<int> reassignEntryVersions(String propertyId) =>
+      db.transaction(() async {
+        final versions =
+            await (db.select(db.planVersions)..where(
+                  (v) =>
+                      v.propertyId.equals(propertyId) &
+                      v.status.equalsValue(PlanVersionStatus.draft).not() &
+                      v.deletedAt.isNull(),
+                ))
+                .get();
+        final infos = [for (final v in versions) v.toInfo()];
+        final entries =
+            await (db.select(db.logEntries)..where(
+                  (e) => e.propertyId.equals(propertyId) & e.deletedAt.isNull(),
+                ))
+                .get();
+        var moved = 0;
+        for (final entry in entries) {
+          final versionId = versionInEffectOn(infos, entry.startDate)?.id;
+          if (versionId == entry.planVersionId) continue;
+          await (db.update(db.logEntries)..where((e) => e.id.equals(entry.id)))
+              .write(LogEntriesCompanion(planVersionId: Value(versionId)));
+          moved++;
+        }
+        return moved;
+      });
 }

@@ -8,6 +8,7 @@ import '../../domain/practice_unit.dart';
 import '../../domain/text_input.dart';
 import '../../domain/timing_window.dart';
 import '../database.dart';
+import '../mappers.dart';
 import 'log_entry_repository.dart';
 import 'plan_document_repository.dart';
 import 'stamped_repository.dart';
@@ -72,20 +73,17 @@ final class PlanEditResult {
 /// Plan versions and their practices: the import draft, saving it as a
 /// plan, editing a saved plan, and reading versions for the year rules.
 class PlanRepository extends StampedRepository {
-  PlanRepository(
-    super.db, {
-    required super.clock,
-    required super.currentUserId,
-  }) : _files = PlanDocumentRepository(
-         db,
-         clock: clock,
-         currentUserId: currentUserId,
-       ),
-       _entries = LogEntryRepository(
-         db,
-         clock: clock,
-         currentUserId: currentUserId,
-       );
+  PlanRepository(super.db, {required super.clock, required super.currentUserId})
+    : _files = PlanDocumentRepository(
+        db,
+        clock: clock,
+        currentUserId: currentUserId,
+      ),
+      _entries = LogEntryRepository(
+        db,
+        clock: clock,
+        currentUserId: currentUserId,
+      );
 
   /// The versions' file links, which edits copy and replace (S02-12).
   final PlanDocumentRepository _files;
@@ -312,7 +310,9 @@ class PlanRepository extends StampedRepository {
   /// Whether work is logged under version [versionId] (PLN-7, Q25): an
   /// entry that isn't deleted, planned or unplanned, whose
   /// `plan_version_id` is the version, or an active Done mark for one of
-  /// its practices' keys. Only then is an edit saved as a new version.
+  /// its practices' keys for a year Y whose targets the version sets
+  /// (`versionForYear(Y, today)`, Q92), today being the clock's local date.
+  /// Only then is an edit saved as a new version.
   ///
   /// Throws a [StateError] when there is no such version.
   Future<bool> hasWorkLogged(String versionId) async {
@@ -330,16 +330,24 @@ class PlanRepository extends StampedRepository {
     }
     final keys = [for (final p in await getPractices(versionId)) p.practiceKey];
     if (keys.isEmpty) return false;
-    final marks = db.practiceCompletions;
-    final markCount = marks.id.count();
-    final markQuery = db.selectOnly(marks)
-      ..addColumns([markCount])
-      ..where(
-        marks.propertyId.equals(version.propertyId) &
-            marks.practiceKey.isIn(keys) &
-            marks.deletedAt.isNull(),
-      );
-    return await markQuery.map((row) => row.read(markCount)!).getSingle() > 0;
+    final marks =
+        await (db.select(db.practiceCompletions)..where(
+              (m) =>
+                  m.propertyId.equals(version.propertyId) &
+                  m.practiceKey.isIn(keys) &
+                  m.deletedAt.isNull(),
+            ))
+            .get();
+    if (marks.isEmpty) return false;
+    final today = dateOnly((await stamp()).at.toLocal());
+    final versions = [
+      for (final v in await getVersions(version.propertyId)) v.toInfo(),
+    ];
+    // Q92: a mark for year Y counts only under the version that sets Y's
+    // targets.
+    return marks.any(
+      (m) => versionForYear(versions, m.year, today)?.id == versionId,
+    );
   }
 
   /// The edit draft [draftId] and the active version it is based on.
@@ -423,9 +431,49 @@ class PlanRepository extends StampedRepository {
       } else {
         result = await _saveInPlace(draft, base, s);
       }
-      await _entries.reassignVersions(base.propertyId);
-      return result;
+      await _applyTimeline(base.propertyId);
+      await _entries.reassignEntryVersions(base.propertyId);
+      return PlanEditResult(
+        version: (await getVersion(result.version.id))!,
+        inPlace: result.inPlace,
+        releasedPaths: result.releasedPaths,
+      );
     });
+  }
+
+  /// Gives each of the property's saved versions the number, status and
+  /// `effective_to` that [planTimeline] works out (S02-12 AC7, D7). These
+  /// are derived, so the rows aren't stamped, and only values that differ
+  /// are written: running it again changes nothing. Call it inside the
+  /// transaction that saved a version.
+  Future<void> _applyTimeline(String propertyId) async {
+    final saved = await getVersions(propertyId);
+    final byId = {for (final v in saved) v.id: v};
+    final timeline = planTimeline([
+      for (final v in saved)
+        TimelineVersion(
+          id: v.id,
+          effectiveFrom: v.effectiveFrom!,
+          createdAt: v.createdAt,
+        ),
+    ]);
+    for (final place in timeline) {
+      final row = byId[place.id]!;
+      if (row.versionNumber == place.versionNumber &&
+          row.status == place.status &&
+          row.effectiveTo == place.effectiveTo) {
+        continue;
+      }
+      await (db.update(
+        db.planVersions,
+      )..where((v) => v.id.equals(place.id))).write(
+        PlanVersionsCompanion(
+          versionNumber: Value(place.versionNumber),
+          status: Value(place.status),
+          effectiveTo: Value(place.effectiveTo),
+        ),
+      );
+    }
   }
 
   Future<PlanEditResult> _saveInPlace(
@@ -527,22 +575,9 @@ class PlanRepository extends StampedRepository {
     required Stamp stamp,
   }) async {
     final s = stamp;
-    await (db.update(
-      db.planVersions,
-    )..where((v) => v.id.equals(base.id))).write(
-      PlanVersionsCompanion(
-        updatedAt: Value(s.at),
-        updatedBy: Value(s.by),
-        status: const Value(PlanVersionStatus.superseded),
-        effectiveTo: Value(
-          DateTime.utc(
-            effectiveFrom.year,
-            effectiveFrom.month,
-            effectiveFrom.day - 1,
-          ),
-        ),
-      ),
-    );
+    // The base version's status and effective_to come from [planTimeline]
+    // ([_applyTimeline]), so it isn't written or stamped here (D7). The
+    // draft leaves draft status; the timeline gives its number and status.
     final saved =
         await (db.update(
           db.planVersions,
@@ -552,7 +587,6 @@ class PlanRepository extends StampedRepository {
             updatedBy: Value(s.by),
             status: const Value(PlanVersionStatus.active),
             effectiveFrom: Value(effectiveFrom),
-            effectiveTo: const Value(null),
             changeNote: Value(changeNote),
             importStep: const Value(null),
           ),
@@ -930,13 +964,14 @@ class PlanRepository extends StampedRepository {
             PlanVersionsCompanion(
               status: const Value(PlanVersionStatus.active),
               effectiveFrom: Value(DateTime.utc(draft.startYear!)),
-              effectiveTo: const Value(null),
               importStep: const Value(null),
               updatedAt: Value(s.at),
               updatedBy: Value(s.by),
             ),
           );
-      return rows.single;
+      // Version number, status and effective_to (S02-12 AC7, D7).
+      await _applyTimeline(draft.propertyId);
+      return (await getVersion(rows.single.id))!;
     });
   }
 }

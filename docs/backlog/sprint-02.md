@@ -4013,7 +4013,7 @@ Plan editing (a must for this sprint, owner 2026-11-29).
 
 ### S02-12 Saving plan edits in place or as a new version (data and rules)
 
-Status: In progress (AC7 and AC8 changed by the foundations review, 2026-11-30)
+Status: Ready for QA (reworked after the foundations review, 2026-11-30)
 Traces: PLN-7, PLN-8, PLN-9, PLN-3 (each version keeps its own attachments), "Mid-year changes" rule (effective dates), NFR-4; F4, D7, O7 (derived values aren't a user's edit)
 
 Plumbing story for S02-13. The rules are pure Dart; the repository work happens
@@ -4337,6 +4337,99 @@ Entry edits and the derived version (added on 2026-11-30)
   (1,316 tests).
 - Verify (from `app/`): `flutter test test/core/data/plan_edit_test.dart
   test/core/domain/plan_edit_rules_test.dart test/core/data`.
+
+**Rework (foundations review) (developer, 2026-11-30)**
+
+Built on `c5b29c8`, for F4, D7, O7 and Q92. Each change has a test that
+failed first.
+
+- AC7, `planTimeline` (`app/lib/core/domain/plan_edit_rules.dart`, pure
+  Dart):
+  - `planTimeline(Iterable<TimelineVersion>)` returns a `VersionPlace` per
+    version (`versionNumber`, `status`, `effectiveTo`).
+  - `TimelineVersion` holds only the id, `effectiveFrom` and `createdAt`, so
+    a row's own status or number can't affect the result. Two versions
+    marked `active`, or a number from another phone, give the same
+    timeline.
+  - Order: the calendar day of `effective_from`, then `created_at`, then
+    id. Two versions starting on the same day leave the first ending the
+    day before it began, so it is never in effect.
+- `PlanRepository._applyTimeline(propertyId)` writes the timeline's values
+  to the saved versions:
+  - only values that differ are written, with no `updatedAt` or
+    `updatedBy`;
+  - `saveEdit` (in place and new version) and `activateDraft` call it in
+    their transaction;
+  - `_saveAsNewVersion` no longer writes the base version. The timeline
+    supersedes it and sets its `effective_to`, so v1's `updatedAt` and
+    `updatedBy` stay as they were;
+  - the draft's own save is still stamped: it leaves draft status and gets
+    its effective date, note and import step;
+  - `activateDraft` no longer sets `effectiveTo` by hand. Its other writes
+    are unchanged, and its refusal of a second active plan stays.
+- AC8: `LogEntryRepository.reassignVersions` is renamed
+  `reassignEntryVersions(propertyId)`. It writes only `plan_version_id`,
+  only where it differs: no stamp and no `changes` rows (O7), so a second
+  run changes nothing. `saveEdit` calls it after the timeline.
+- AC17: `LogEntryRepository.update` no longer records `plan_version_id`.
+  When the user's fields all equal the stored ones but the version is out
+  of date, it corrects the version without stamping or recording
+  anything.
+- AC4 (Q92): `hasWorkLogged` counts a Done mark for year Y only when
+  `versionForYear(Y, today)` is the version. Today is the clock's local
+  date. Entries count as before.
+- Tests changed because their criteria changed (assertions weakened only
+  where the AC requires it):
+  - `plan_edit_test.dart`:
+    - AC8's test no longer expects the moved entries to be stamped or to
+      get a `plan_version_id` change row. It now checks that their stamps
+      are unchanged, that no changes are recorded, and that a second run
+      changes nothing;
+    - the `reassignVersions` test is renamed for `reassignEntryVersions`
+      and also checks no stamp and no `changes` rows.
+  - `entry_history_test.dart`: S02-5 AC6's test no longer expects a
+    `plan_version_id` change row (AC17). It now checks that `updatedAt` and
+    `updatedBy` are stamped for the date change.
+  - QA's `entry_history_qa_test.dart`, both `QA S02-5 AC6` tests: the
+    expected `plan_version_id` change rows become "none". They still check
+    `plan_version_id` itself, now on the stored row as well.
+  - Each changed test's name or comment cites S02-12 AC8 or AC17.
+- New tests (10):
+  - `plan_edit_rules_test.dart`, 5 for `planTimeline`:
+    - order, numbers, statuses and `effective_to`;
+    - one version, and none;
+    - any input order, across Feb 29;
+    - ties by `created_at`, then id;
+    - only dates and ids being read.
+  - `plan_edit_test.dart`, 4:
+    - superseding v1 leaves its stamps, and the new version is stamped;
+    - `saveEdit` renumbers a draft numbered 7 as version 2;
+    - `activateDraft` gives version 1, active, no end, to a draft
+      numbered 4 with an `effective_to`;
+    - Q92: 2025 and 2026 marks under v1 and v2, with today before and
+      after v2 takes effect.
+  - `entry_history_test.dart`, 1 (AC17): an equal update corrects a stale
+    `plan_version_id` without a stamp or a `changes` row.
+- Mutation checks, all 8 caught:
+  - timeline values not written;
+  - `activateDraft` skipping the timeline;
+  - the timeline stamping rows;
+  - Q92 reverted;
+  - `reassignEntryVersions` stamping;
+  - `update` recording `plan_version_id`;
+  - the timeline ignoring `created_at`;
+  - the timeline keeping the input order.
+- Files: `plan_edit_rules.dart`, `plan_repository.dart` and
+  `log_entry_repository.dart` in `app/lib/core/`, the four test files
+  above, and this section. S02-12's section was first copied from
+  `ea3d5fa` (AC4 changed for Q92). No schema change and no new packages.
+  build_runner was run.
+- Results: `flutter analyze` reports no issues, and `flutter test` passes
+  1,452 tests with 1 skipped (1,442 before, plus 10 new).
+- Verify (from `app/`): `flutter test test/core/data/plan_edit_test.dart
+  test/core/domain/plan_edit_rules_test.dart
+  test/core/data/entry_history_test.dart
+  test/core/data/entry_history_qa_test.dart`.
 
 ---
 

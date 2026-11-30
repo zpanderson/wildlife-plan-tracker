@@ -168,6 +168,8 @@ void main() {
     for (final table in _tables) table: await rawRows(table, '1'),
   };
 
+  ChangeRecorder recorder() => ChangeRecorder(data.db);
+
   Future<LogEntry> logOn(
     DateTime date, {
     String? key,
@@ -395,6 +397,39 @@ void main() {
         );
       },
     );
+
+    test('S02-12 AC4 (Q92): a Done mark for year Y counts only under the '
+        'version that sets Y\'s targets', () async {
+      // v1 from 2025; v2 from 2026-07-01 carries Spotlight counts over.
+      final v1 = await saveV1(startYear: 2025);
+      final spotlightKey = (await practicesOf(v1.id)).last.practiceKey;
+      final march = await logOn(DateTime.utc(2025, 3, 1));
+      final draft = await data.plans.startEdit(property.id);
+      final v2 = (await service.saveEdit(
+        draft.id,
+        effectiveFrom: DateTime.utc(2026, 7, 1),
+        changeNote: 'New targets',
+      )).version;
+      await data.entries.softDelete(march.id);
+      expect(await data.plans.hasWorkLogged(v1.id), isFalse);
+      expect(await data.plans.hasWorkLogged(v2.id), isFalse);
+
+      // A 2025 mark: v1 sets 2025's targets, so it counts for v1 only.
+      await data.completions.markDone(property.id, spotlightKey, 2025);
+      expect(await data.plans.hasWorkLogged(v1.id), isTrue);
+      expect(await data.plans.hasWorkLogged(v2.id), isFalse);
+      await data.completions.undoDone(property.id, spotlightKey, 2025);
+
+      // A 2026 mark on 2026-11-29: v2 sets 2026's targets (today's version).
+      await data.completions.markDone(property.id, spotlightKey, 2026);
+      expect(await data.plans.hasWorkLogged(v2.id), isTrue);
+      expect(await data.plans.hasWorkLogged(v1.id), isFalse);
+
+      // Earlier in 2026, before v2 takes effect, v1 sets 2026's targets.
+      data.stamps.now = DateTime.utc(2026, 5, 1, 15);
+      expect(await data.plans.hasWorkLogged(v1.id), isTrue);
+      expect(await data.plans.hasWorkLogged(v2.id), isFalse);
+    });
   });
 
   group('saving in place', () {
@@ -673,6 +708,77 @@ void main() {
       expect(await data.plans.getEditDraft(property.id), isNull);
     });
 
+    test('S02-12 AC7: superseding v1 leaves its updatedAt and updatedBy as '
+        'they were (planTimeline, D7)', () async {
+      final v1 = await saveV1();
+      await logOn(DateTime.utc(2026, 3, 1));
+      final before = (await data.plans.getVersion(v1.id))!;
+      final draft = await data.plans.startEdit(property.id);
+      data.stamps.advance(const Duration(hours: 3));
+      data.stamps.user = 'user-2';
+      final result = await service.saveEdit(
+        draft.id,
+        effectiveFrom: DateTime.utc(2026, 7, 1),
+        changeNote: 'New targets',
+      );
+      final after = (await data.plans.getVersion(v1.id))!;
+      expect(after.status, PlanVersionStatus.superseded);
+      expect(after.effectiveTo, DateTime.utc(2026, 6, 30));
+      expect(after.updatedAt, before.updatedAt);
+      expect(after.updatedBy, before.updatedBy);
+      expect(await recorder().changesFor('plan_versions', v1.id), isEmpty);
+      // The new version is the user's save, so it is stamped.
+      expect(result.version.updatedAt, stampTime(data.stamps.now));
+      expect(result.version.updatedBy, 'user-2');
+    });
+
+    test('S02-12 AC7: saveEdit takes the version numbers and statuses from '
+        'planTimeline, not from the draft or by hand', () async {
+      final v1 = await saveV1();
+      await logOn(DateTime.utc(2026, 3, 1));
+      final draft = await data.plans.startEdit(property.id);
+      // A draft number that isn't "highest plus one", as another phone's
+      // could be.
+      await data.db.customStatement(
+        'UPDATE plan_versions SET version_number = 7 WHERE id = ?',
+        [draft.id],
+      );
+      final result = await service.saveEdit(
+        draft.id,
+        effectiveFrom: DateTime.utc(2026, 7, 1),
+        changeNote: 'New targets',
+      );
+      expect(result.version.versionNumber, 2);
+      final versions = await data.plans.getVersions(property.id);
+      expect(versions.map((v) => (v.id, v.versionNumber, v.status)), [
+        (v1.id, 1, PlanVersionStatus.superseded),
+        (draft.id, 2, PlanVersionStatus.active),
+      ]);
+    });
+
+    test('S02-12 AC7: activateDraft takes version 1, active and no end from '
+        'planTimeline', () async {
+      final draft = (await service.openDraft(property.id))!;
+      await data.plans.updateDraft(
+        draft.id,
+        const PlanVersionsCompanion(
+          startYear: Value(2026),
+          activities: Value([Activity.habitatControl]),
+        ),
+      );
+      await data.plans.addPractice(draft.id, brush());
+      await data.db.customStatement(
+        'UPDATE plan_versions SET version_number = 4, '
+        "effective_to = '2026-03-01' WHERE id = ?",
+        [draft.id],
+      );
+      final saved = await data.plans.activateDraft(draft.id);
+      expect(saved.versionNumber, 1);
+      expect(saved.status, PlanVersionStatus.active);
+      expect(saved.effectiveFrom, DateTime.utc(2026));
+      expect(saved.effectiveTo, isNull);
+    });
+
     test('S02-12 AC7: the change note is saved trimmed', () async {
       await saveV1();
       await logOn(DateTime.utc(2026, 3, 1));
@@ -685,56 +791,66 @@ void main() {
       expect(result.version.changeNote, 'New targets');
     });
 
-    test('S02-12 AC8: entries from the effective date move to v2, stamped '
-        'and recorded; earlier and deleted entries stay', () async {
-      final v1 = await saveV1();
-      final june30 = await logOn(DateTime.utc(2026, 6, 30));
-      final july1 = await logOn(DateTime.utc(2026, 7, 1));
-      final august15 = await logOn(DateTime.utc(2026, 8, 15));
-      final deleted = await logOn(DateTime.utc(2026, 9, 1));
-      await data.entries.softDelete(deleted.id);
-      for (final e in [june30, july1, august15, deleted]) {
-        expect(e.planVersionId, v1.id);
-      }
-      final deletedRow = await rawRow('log_entries', deleted.id);
-      final june30Row = await rawRow('log_entries', june30.id);
-      final recorder = ChangeRecorder(data.db);
-      final deletedChanges = await recorder.changesFor(
-        logEntriesTable,
-        deleted.id,
-      );
+    // Changed by S02-12 AC8 (foundations review, F4, D7, O7): the moved
+    // entries used to be stamped and get a `changes` row.
+    test(
+      'S02-12 AC8: entries from the effective date move to v2 without '
+      'being stamped or recorded; earlier and deleted entries stay',
+      () async {
+        final v1 = await saveV1();
+        final june30 = await logOn(DateTime.utc(2026, 6, 30));
+        final july1 = await logOn(DateTime.utc(2026, 7, 1));
+        final august15 = await logOn(DateTime.utc(2026, 8, 15));
+        final deleted = await logOn(DateTime.utc(2026, 9, 1));
+        await data.entries.softDelete(deleted.id);
+        for (final e in [june30, july1, august15, deleted]) {
+          expect(e.planVersionId, v1.id);
+        }
+        final deletedRow = await rawRow('log_entries', deleted.id);
+        final june30Row = await rawRow('log_entries', june30.id);
+        final recorder = ChangeRecorder(data.db);
+        final deletedChanges = await recorder.changesFor(
+          logEntriesTable,
+          deleted.id,
+        );
 
-      final draft = await data.plans.startEdit(property.id);
-      data.stamps.advance(const Duration(hours: 2));
-      data.stamps.user = 'user-2';
-      final v2 = (await service.saveEdit(
-        draft.id,
-        effectiveFrom: DateTime.utc(2026, 7, 1),
-        changeNote: 'Dropped burning, added food plots',
-      )).version;
+        final draft = await data.plans.startEdit(property.id);
+        data.stamps.advance(const Duration(hours: 2));
+        data.stamps.user = 'user-2';
+        final v2 = (await service.saveEdit(
+          draft.id,
+          effectiveFrom: DateTime.utc(2026, 7, 1),
+          changeNote: 'Dropped burning, added food plots',
+        )).version;
 
-      expect(await rawRow('log_entries', june30.id), june30Row);
-      expect(await recorder.changesFor(logEntriesTable, june30.id), isEmpty);
-      for (final moved in [july1, august15]) {
-        final row = (await data.entries.getEntry(moved.id))!;
-        expect(row.planVersionId, v2.id);
-        expect(row.updatedAt, stampTime(data.stamps.now));
-        expect(row.updatedBy, 'user-2');
-        expect(row.createdAt, moved.createdAt);
-        final changes = await recorder.changesFor(logEntriesTable, moved.id);
-        expect(changes, hasLength(1));
-        expect(changes.single.field, 'plan_version_id');
-        expect(changes.single.oldValue, '"${v1.id}"');
-        expect(changes.single.newValue, '"${v2.id}"');
-        expect(changes.single.createdBy, 'user-2');
-        expect(changes.single.createdAt, stampTime(data.stamps.now));
-      }
-      expect(await rawRow('log_entries', deleted.id), deletedRow);
-      expect(
-        await recorder.changesFor(logEntriesTable, deleted.id),
-        hasLength(deletedChanges.length),
-      );
-    });
+        expect(await rawRow('log_entries', june30.id), june30Row);
+        expect(await recorder.changesFor(logEntriesTable, june30.id), isEmpty);
+        for (final moved in [july1, august15]) {
+          final row = (await data.entries.getEntry(moved.id))!;
+          expect(row.planVersionId, v2.id);
+          // Nobody edited them (O7): the stamps are the ones they were added
+          // with, and no change is recorded.
+          expect(row.updatedAt, moved.updatedAt);
+          expect(row.updatedBy, moved.updatedBy);
+          expect(row.updatedAt, row.createdAt);
+          expect(row.createdAt, moved.createdAt);
+          expect(await recorder.changesFor(logEntriesTable, moved.id), isEmpty);
+        }
+        expect(await rawRow('log_entries', deleted.id), deletedRow);
+        expect(
+          await recorder.changesFor(logEntriesTable, deleted.id),
+          hasLength(deletedChanges.length),
+        );
+
+        // Running it again changes nothing.
+        final entriesBefore = await rawRows('log_entries', '1');
+        final changesBefore = await data.rawCount('changes');
+        data.stamps.advance(const Duration(hours: 1));
+        expect(await data.entries.reassignEntryVersions(property.id), 0);
+        expect(await rawRows('log_entries', '1'), entriesBefore);
+        expect(await data.rawCount('changes'), changesBefore);
+      },
+    );
 
     test(
       'S02-12 AC7 AC8: if moving the entries fails, nothing is saved',
@@ -1185,7 +1301,7 @@ void main() {
     );
   });
 
-  group('replaceLinks and reassignVersions', () {
+  group('replaceLinks and reassignEntryVersions', () {
     test('S02-12 AC5: replaceLinks keeps the links of kept files, adds and '
         'removes the others, and refuses a file listed twice', () async {
       final v1 = await saveV1(files: const ['A.pdf', 'B.jpg', 'C.png']);
@@ -1221,17 +1337,24 @@ void main() {
       expect(await snapshot(), before);
     });
 
-    test('S02-12 AC8: reassignVersions moves only entries whose version '
+    test('S02-12 AC8: reassignEntryVersions moves only entries whose version '
         'changed, and a second run moves none', () async {
       await saveV1();
       await logOn(DateTime.utc(2025, 12, 31));
       await logOn(DateTime.utc(2026, 1, 1));
-      expect(await data.entries.reassignVersions(property.id), 0);
+      expect(await data.entries.reassignEntryVersions(property.id), 0);
       await data.db.customStatement(
         "UPDATE plan_versions SET effective_from = '2025-01-01'",
       );
-      expect(await data.entries.reassignVersions(property.id), 1);
-      expect(await data.entries.reassignVersions(property.id), 0);
+      final changes = await data.rawCount('changes');
+      data.stamps.advance(const Duration(hours: 1));
+      expect(await data.entries.reassignEntryVersions(property.id), 1);
+      expect(await data.entries.reassignEntryVersions(property.id), 0);
+      // Not stamped and not recorded (AC8, O7).
+      for (final e in await data.entries.getForYear(property.id, 2025)) {
+        expect(e.updatedAt, e.createdAt);
+      }
+      expect(await data.rawCount('changes'), changes);
     });
   });
 }

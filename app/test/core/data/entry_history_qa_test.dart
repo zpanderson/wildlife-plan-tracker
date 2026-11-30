@@ -235,7 +235,9 @@ void main() {
       v2 = (await data.plans.getVersion(draft.id))!;
     });
 
-    test('QA S02-5 AC6: the last day of v1 and the first of v2, both ways, and a move within v1 records no version change', () async {
+    // Changed by S02-12 AC17 (F4, D7): plan_version_id still follows the
+    // date, but its change is no longer recorded.
+    test('QA S02-5 AC6 (changed by S02-12 AC17): the last day of v1 and the first of v2, both ways, and a move within v1; no version change is recorded', () async {
       final entry = await data.entries.add(
         fields(start: DateTime.utc(2026, 6, 30)),
       );
@@ -266,13 +268,11 @@ void main() {
                 ..where((c) => c.changedRowId.equals(entry.id))
                 ..orderBy([(c) => OrderingTerm.asc(c.createdAt)]))
               .get();
-      expect(
-        [
-          for (final r in rows)
-            if (r.field == 'plan_version_id') (r.oldValue, r.newValue),
-        ],
-        [('"${v1.id}"', '"${v2.id}"'), ('"${v2.id}"', '"${v1.id}"')],
-      );
+      expect([
+        for (final r in rows)
+          if (r.field == 'plan_version_id') (r.oldValue, r.newValue),
+      ], isEmpty);
+      expect((await data.entries.getEntry(entry.id))!.planVersionId, v1.id);
       expect(
         [
           for (final r in rows)
@@ -286,7 +286,7 @@ void main() {
       );
     });
 
-    test('QA S02-5 AC6: moving across the year end into the earlier plan, and before any plan (no version, SQL NULL)', () async {
+    test('QA S02-5 AC6 (changed by S02-12 AC17): moving across the year end into the earlier plan, and before any plan (no version, SQL NULL), with no version change recorded', () async {
       final entry = await data.entries.add(
         fields(start: DateTime.utc(2026, 1, 1)),
       );
@@ -304,15 +304,15 @@ void main() {
         fields(start: DateTime.utc(2024, 12, 31)),
       );
       expect(before.planVersionId, isNull);
-      final versionChange =
+      final versionChanges =
           await (data.db.select(data.db.changes)..where(
                 (c) =>
                     c.changedRowId.equals(entry.id) &
                     c.field.equals('plan_version_id'),
               ))
-              .getSingle();
-      expect(versionChange.oldValue, '"${v1.id}"');
-      expect(versionChange.newValue, isNull);
+              .get();
+      expect(versionChanges, isEmpty);
+      expect((await data.entries.getEntry(entry.id))!.planVersionId, isNull);
     });
 
     test('QA S02-5 AC6: a range that would cross the year end is refused and nothing is written', () async {
