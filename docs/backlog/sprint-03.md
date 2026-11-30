@@ -287,7 +287,7 @@ tests and QA check them as written.
 | Photo origin (PHO-10) | "Taken in app" (`Icons.photo_camera`), "Imported from gallery" (`Icons.photo_library`) |
 | Logged on site (LOG-14, S03-19) | Chip: "Logged on site". Lines: "Logged at 30.75102, -98.67541, accurate to about 26 ft" (on site); "Logged at …, accurate to about 650 ft. That's too rough to show it was on site." (too rough); "Logged outside the property boundary, at …" (outside); "Logged at …. Draw the property boundary on the map to show whether entries were logged on site." (no boundary); "Where it was logged wasn't recorded" (not recorded) |
 | App version (S03-20) | "Version 0.1.0 (build 1)" from `0.1.0+1`; "Version 0.3.0" with no build number |
-| Account number with its county (S03-29 AC27, O17) | "R12345 · Llano County". A county the directory doesn't have: "R12345 · County 48999". An account with no county (the property has none): "R12345" |
+| Account number with its county (S03-29 AC27, O17) | "R12345 · Llano County". A county the directory doesn't have: "R12345 · County 48999". An account with no county: "R12345" (with AC27's advice when the property has counties; Q110, 2026-11-30) |
 
 Feature types (MAP-2, and the owner's additions of 2026-11-29). "Suggested
 activity" presets the form's Activity, which the user can change (Q52). "None"
@@ -1564,6 +1564,236 @@ package policy says).
 
 ---
 
+O18's follow-ups in built code (Q110, answered by the owner on 2026-11-30),
+built right after S03-26.
+
+### S03-31 O18 follow-ups in built code
+
+Status: Todo
+Traces: O18 (a mismatch between related records is advice that highlights it; blocks stay for a value's own shape and range), Q110 (answered by the owner on 2026-11-30: links to deleted records are kept and shown as "(deleted)", writes into another property stay refused, and the two built spots are fixed in a small Sprint 3 story); NFR-14, NFR-15; D3, D11, D12, F5 (column groups); IMP-1, PLN-3 (a plan version's files); S01-8 AC14 to AC16 (the wizard's Property step), S01-9 AC13, S02-10, S02-11, S02-12, S02-13 AC1, S03-21 AC4 (changed for updates, see the notes), S03-23 AC3; QA round 2a, observation 23
+
+As a landowner, I want a plan file that was deleted elsewhere, or a property
+value the app's rules no longer accept, to show me what happened, so that the
+app never stops me without a reason and never loses a file a plan still uses.
+
+Two places in code built before Q110 was answered don't follow O18 yet:
+
+- `PlanDocumentRepository.link` refuses a deleted document
+  (`app/lib/core/data/repositories/plan_document_repository.dart`, lines 76
+  to 83). Since "Edit plan" copies the saved version's links with `link`
+  (S02-12), a saved version that links a deleted document can't be edited at
+  all, and the file lists leave such a file out without a word.
+- The wizard's Property step saves the whole `PropertyFields`, and
+  `PropertyRepository.update` checks every field (S03-21 AC4). A stored value
+  that breaks a rule, in a field the step doesn't show (a 101-character
+  name, an account number with `#`), makes Next stop with no message (QA
+  observation 23).
+
+On one phone, both arise only from outside the app's forms: a restore
+(S03-26), an earlier version's data or, later, another phone. Nothing here
+changes the schema or adds a package.
+
+**Acceptance criteria**
+
+A plan file whose document was deleted (Q110 (b))
+
+1. Given `PlanDocumentRepository.link(versionId, documentIds)` and a document
+   of the version's property whose row is soft-deleted, then it is linked
+   like a live one, at the end of the list in the order given, and the
+   document row isn't written (its `deleted_at`, `updated_at` and
+   `updated_by` stay as they were). Each of these is still refused with an
+   `ArgumentError`, with nothing written: an id with no `documents` row,
+   another property's document (deleted or not), a document already linked
+   to the version, or one listed twice. `replaceLinks` behaves the same, since
+   it calls `link`. [unit]
+2. Given a version with live links to A.pdf (live) and B.pdf (its document
+   deleted), in that order, then `documentsFor` and `watchDocumentsFor` return
+   both, in link order, B.pdf with its `deletedAt` set. A deleted link is
+   still left out, whatever its document. `linksFor` is unchanged. [unit]
+3. Given AC2's version is the property's saved plan, then:
+   - "Edit plan" starts (S02-12): the draft links A.pdf and B.pdf in that
+     order (today `startEdit` throws an `ArgumentError`);
+   - saving the edit in place leaves the version linking both; "Save as
+     version" gives the new version both, in order;
+   - discarding the edit leaves the version's links and both documents as
+     they were, deletes no copy, and the "Discard your plan changes?" dialog
+     counts no file as attached during the edit (S02-13 AC12).
+   [unit]
+4. Given B.pdf's copy is on the phone, then S03-23's start-up sweep keeps it
+   while a version or draft that isn't deleted links it, though its document
+   row is deleted. After the last such link is removed (AC7), the next sweep
+   deletes it (S03-23 AC3). Showing, tapping or moving B.pdf never deletes
+   its copy. [unit]
+5. Given step 1 of the import or edit wizard, or the "Plan files" sheet
+   (steps 2 to 5, and the Plan screen's "View files"), then B.pdf's row is in
+   its place in the list, titled "B.pdf (deleted)", with its usual icon and
+   subtitle ("Document · 2.4 MB"). Tapping it shows the snackbar "This file
+   was deleted, so it's no longer available." and doesn't call the opener,
+   even though its copy is on the phone. A.pdf opens as before. [widget, with
+   a fake opener]
+6. Given B.pdf is the version's only file, then:
+   - Review's "Plan document" (S01-9 AC13) and the Plan screen's "Plan
+     document" row (S02-13 AC1) read "B.pdf (deleted)";
+   - "View plan document" in the wizard's AppBar, and the Plan screen's
+     "Open", show AC5's snackbar.
+   With A.pdf and B.pdf, the label counts both ("2 documents"), and "View
+   files" lists both, as in AC5. [widget, with a fake opener]
+7. Given B.pdf's "File options" on step 1, then "Move up", "Move down",
+   "Replace" and "Remove" work as for any file (S02-10 AC6, S02-11 AC3), and:
+   - "Remove" (or "Remove all") unlinks it; its document row stays as it was,
+     not stamped again, and its copy isn't deleted at once, since `release`
+     returns null for a document that is already deleted. AC4's sweep deletes
+     the copy once nothing that isn't deleted links it;
+   - "Replace" puts the new file in its place and removes B.pdf as above;
+   - S02-10 AC5's limits count B.pdf as one of the version's files, with its
+     size, since it stays in the list and on the phone.
+   [unit, widget]
+
+Values the wizard's Property step doesn't show (QA observation 23)
+
+8. Given `PropertyRepository.update(id, fields)`, then it reads the stored row
+   in its transaction, compares each field of `fields` with it, and runs only
+   the blocking rules that read a field whose value differs. A rule whose
+   fields are all unchanged isn't run, so a stored value that breaks it never
+   refuses the write; a changed field with a value that breaks a rule is
+   refused with S03-21 AC4's `ArgumentError`, and nothing is written. In
+   detail:
+   - the name's rules run when the name differs;
+   - the acreage rules (total acres required with wildlife acres, the number
+     rules, wildlife acres not over total acres) run when total or wildlife
+     acres differ, as one group (F5);
+   - for account numbers and owners, each item that isn't in the stored list
+     is checked, including the repeat rule against every other item, before
+     or after it; items that are in the stored list aren't checked again,
+     and two of them aren't compared with each other;
+   - `create` runs every rule, as before.
+   For example, with a stored 101-character name and the stored account
+   number "R#1": an update that changes only total acres from 100 to 120
+   saves, keeping the name and "R#1"; one that changes the name to another
+   101-character name is refused with "Use 100 characters or fewer"; one that
+   adds "R2" saves; one that adds "R#2" is refused with "Use only letters,
+   numbers, spaces, hyphens, periods and slashes". [unit]
+9. Given `LogEntryRepository.update`, `PlanRepository.updatePractice` and
+   `ReminderRepository.update`, then they follow AC8's rule: only the rules
+   that read a changed field run, with the entry's start and end date as one
+   group. For example:
+   - an entry stored with a start date after today (the phone's date was
+     changed back) saves a change to its notes; changing its start date to
+     another date after today is refused with "Date can't be in the future";
+   - a practice stored with a 201-character description saves a change to
+     its target amount; changing its description to another 201-character
+     one is refused.
+   `add`, `addPractice` and `ReminderRepository.add` run every rule, as
+   before. [unit]
+10. Given `PropertyFields.problems()`, then it returns each field whose value
+    breaks a blocking rule, once, with the first failure's message, in the
+    property form's order ("Name", "Total acres", "Wildlife acres",
+    "Appraisal account numbers", "Owners", the form's labels), and an empty
+    list for a valid property. `validate()` throws for the first of them, as
+    before. Given `storedValueAdvice(label, message)` in
+    `core/domain/property_input.dart`, then it gives a caution
+    Recommendation with no link: "<label>: <message> This step keeps it as
+    it is. Fix it in Edit property." For example: "Name: Use 100 characters
+    or fewer. This step keeps it as it is. Fix it in Edit property." [unit]
+11. Given the import or edit wizard's Property step for a property stored
+    with a 101-character name and the account number "R#1", then under the
+    property's name the step shows AC10's advice for "Name" and for
+    "Appraisal account numbers", in that order, with S02-19's `AdviceView`,
+    and no error. Next saves the step (county, acres, ecoregion and the plan
+    fields) and goes on to step 3, and the property keeps its stored name and
+    account numbers. A property whose stored values pass every rule shows no
+    such advice. [widget]
+12. Given the Property step, then it validates and blocks only the fields it
+    shows, as today: with stored wildlife acres over total acres (both shown),
+    Next shows "Wildlife acres can't be more than total acres" under Wildlife
+    acres and does nothing; once total acres is raised, Next saves. AC10's
+    advice is never shown for a field the step shows. [widget]
+13. Given `savePropertyStep` fails anyway (a fake service throws), then the
+    step stays as it was, Next can be tapped again, and a snackbar says "This
+    step couldn't be saved. Try again." Next never stops with no message.
+    [widget]
+14. Given step 1 with A.pdf and B.pdf (AC5), and the Property step with
+    AC11's two pieces of advice, then both pass `androidTapTargetGuideline`
+    and `textContrastGuideline` in both themes. [widget]
+
+**Notes for the developer**
+
+- Files: `core/data/repositories/plan_document_repository.dart` (`link`,
+  `_documents`), `core/widgets/plan_files.dart` (`PlanFileTile`,
+  `openPlanDocument`), `core/domain/plan_document.dart` (the label and the
+  snackbar's text), `features/import/attach_step.dart`, `review_step.dart`
+  and `property_step.dart`, `features/plan/plan_screen.dart`;
+  `core/data/repositories/property_repository.dart` (`update`, `problems()`),
+  `log_entry_repository.dart`, `plan_repository.dart` and
+  `reminder_repository.dart` (their `update`), `core/domain/property_input.dart`
+  (`storedValueAdvice`).
+- **What "deleted" means for a plan file.** Only the `documents` row is
+  deleted; the link and the copy stay. On one phone, before sync, this
+  arises only from a restore or a mistake in the app, since `release` deletes
+  a document only when no link that isn't deleted remains. The copy is kept
+  (AC4) and S03-26's backup already holds every file under `FileStore`'s
+  folders, so a later restore of the document (LOG-10's restore, or sync)
+  has its file. Bringing the document back is not this story.
+- **Unchanged:** a write into a version that is deleted, or that isn't a
+  draft through `PlanImportService`, is still refused (a `StateError`).
+  Files are added only through a live draft's step 1, and a discarded draft
+  never comes back, unlike a deleted entry (S03-15 AC8). A link to another
+  property's document stays refused (Q110 (b)).
+- `openPlanDocument` checks `document.deletedAt` before asking the file
+  store, so a deleted document's copy is never opened. The label and title
+  follow section 1's "(deleted)" form for linked features: the name, then
+  " (deleted)". `planDocumentLabel` takes a deleted flag in
+  `PlanFileSummary`.
+- `PlanImportService._sizes` reads `documentsFor`, so AC7's limit count
+  follows AC2 with no other change. `attachedDuringEdit` (the discard
+  dialog) reads `documentsFor` for both the draft and the base, so a deleted
+  file copied from the base isn't counted as attached during the edit.
+- **AC8 and AC9, the compare-with-stored rule.** D11 says a validation is
+  called by the form and by the repository, and that changes from other
+  phones skip it and rely on D8's CHECKs. Comparing with the stored row keeps
+  that: every value a write in the app brings in is still checked, and a
+  value already stored was either checked when written or came from outside,
+  where D8 applies. It never lets a new bad value in.
+  - Compare as S03-21's `RowWriter` does when it decides whether to write
+    and stamp: the companion's values after cleaning and type converters
+    against the stored row. Reuse that comparison (for example a
+    `changedColumns` on `RowWriter`) rather than writing a second one, so
+    "changed" means the same thing for validating and for stamping.
+  - A rule that reads several fields runs when any of them differs. Give
+    each `…Fields.validate()` an optional `stored:` (the same class, from the
+    stored row) and run each rule only when its fields differ; with no
+    `stored:`, every rule runs.
+  - `RowWriter` itself still validates nothing (D11); set-once columns and
+    the CHECKs are unchanged.
+- **This changes S03-21 AC4 for updates.** AC4 reads: "the repository's
+  `add` and `update` call it before writing". From S03-31, `add` and
+  `create` still run every rule, and `update` runs only the rules whose
+  fields differ from the stored row (AC8, AC9). S03-21's existing update
+  tests pass a changed value that breaks a rule, so they still pass. S03-21
+  is in re-check, so its text isn't edited; once it is Done the analyst
+  amends AC4 to point here. S03-21's handoff edge ("a stored property that
+  already breaks a rule can't be saved from the wizard's property step") is
+  what AC8 and AC11 close.
+- The Property step shows County (with the district), Total acres, Wildlife
+  acres, Ecoregion and the plan's fields. Of `PropertyFields`, it doesn't
+  show the name (only as the heading), the account numbers or the owners, so
+  AC10's advice covers those. S03-29 later adds fields the step doesn't show
+  either, and moves account numbers and owners out of `PropertyFields`
+  (S03-29 AC3); `problems()` then covers the new fields with their form
+  labels, and owners and accounts follow AC8's rule in `setOwners` and
+  `setAccounts` (S03-29 AC4, AC24).
+- The advice says "Edit property" because that is where every one of these
+  fields is edited today (Home's overflow menu, S01-7). S03-1's Property
+  details screen, built later, also leads there, and its texts use the same
+  words ("Add them in Edit property.").
+- The plan fields' own gap (no `PlanFields` validation below the wizard,
+  QA observation 22) is not this story.
+- Tests: name them `S03-31 ACn: …`. Existing tests whose subject is "a
+  stored bad value is refused on update" (if any) change to "a changed bad
+  value is refused"; name them in the handoff.
+
+---
+
 The Drive sharing spike (O6), run alongside the other stories.
 
 
@@ -2623,7 +2853,8 @@ nothing else in the schema changes.
    written. A deleted feature is linked like a live one, whether or not it was
    linked already, and screens show it with " (deleted)" (section 1, S03-10
    AC8 and AC9). (O18, 2026-11-30: a deleted feature that wasn't already
-   linked was refused; a link to something removed is shown, not refused.)
+   linked was refused; a link to something removed is shown, not refused.
+   Confirmed by the owner's answer to Q110 on 2026-11-30.)
    Each link, unlink and relink leaves a
    `changes` row for the link's `row_id` (history on, AC17), and the entry's
    `updated_at` doesn't change. An empty list unlinks everything. `setFeatures`
@@ -4266,7 +4497,7 @@ Storing
      is deleted, and come back with it when it is restored (LOG-10). (O18,
      2026-11-30: a deleted target was refused. On one phone it arises only
      through a mistake in the app, and the user's photos shouldn't be lost to
-     it.);
+     it. Confirmed by the owner's answer to Q110 on 2026-11-30.);
    - `watchForEntry(entryId)` and `watchForFeature(featureId)` return the
      photos that aren't deleted, by position;
    - `setCaption` (S03-14 AC12's rule) and `setIncludeInReport` stamp
@@ -4792,7 +5023,8 @@ Data and tidying
     - `setKind` and `softDelete` stamp the common columns;
     - adding to an entry throws an `ArgumentError` when the entry belongs to
       another property. A deleted entry doesn't stop it, as for photos
-      (S03-15 AC8; O18, 2026-11-30: a deleted entry was refused);
+      (S03-15 AC8; O18, 2026-11-30: a deleted entry was refused; confirmed
+      by the owner's answer to Q110 on 2026-11-30);
     - `releaseIfUnlinked` (S02-5) never touches a receipt or a property
       document. [unit]
 12. Given S03-23's start-up sweep, with S03-15's photo rules, then it also
@@ -5036,7 +5268,7 @@ AC16 to AC22, after S03-12), and S03-30 after S03-5.
 ### S03-29 Property and owner details for TPWD's forms
 
 Status: Todo
-Traces: PLN-1 (the property's details and its owners), RPT-9 (the fields TPWD's PWD-888 asks for; filling the form waits for the reports sprint), O16 (owner's decision of 2026-11-30) and the owner's addition of the same day (a physical address and a map point); NFR-14 and NFR-15 (validations block, advice never does); D5, D7, D10, D11, D14, D15, D16, D18; MAP-6 (the boundary gives the map point); S02-6, S02-7, S03-1 AC4, S03-7 AC18 to AC20; O17 (each appraisal account number names its county; AC23 to AC27), S03-7 AC21 to AC23, CAD-1 (the counties' names from the directory); O18 (a mismatch between an account and the property's counties is advice, never a block; AC4, AC23 to AC27), S02-19 (advice)
+Traces: PLN-1 (the property's details and its owners), RPT-9 (the fields TPWD's PWD-888 asks for; filling the form waits for the reports sprint), O16 (owner's decision of 2026-11-30) and the owner's addition of the same day (a physical address and a map point); NFR-14 and NFR-15 (validations block, advice never does); D5, D7, D10, D11, D14, D15, D16, D18; MAP-6 (the boundary gives the map point); S02-6, S02-7, S03-1 AC4, S03-7 AC18 to AC20; O17 (each appraisal account number names its county; AC23 to AC27), S03-7 AC21 to AC23, CAD-1 (the counties' names from the directory); O18 (a mismatch between an account and the property's counties is advice, never a block; AC4, AC23 to AC27), S02-19 (advice); Q110 (answered by the owner on 2026-11-30: a missing county never blocks; links to deleted owners and accounts are kept), Q111 (repeats among accounts with no county), S03-31 AC8 (updates check only what changes)
 
 As a landowner, I want to keep the property and owner details that TPWD's
 wildlife management plan and annual report forms ask for, so that I don't
@@ -5067,6 +5299,15 @@ Property details. `setAccounts` refuses only what is about the account's own
 values, and no longer reads the property's counties. A save that names a
 deleted owner or account brings it back rather than failing. AC4, AC23 to
 AC27 and the notes changed.
+
+Changed again on 2026-11-30 by the owner's answer to Q110, before it was
+built: a missing county never blocks either. A new account the user adds
+with no county saves, highlighted with the same no-county advice as a stored
+one, until a county is picked; `accountCountyError` and its "Choose a county"
+are gone. Accounts with no county count as one county for repeats (Q111).
+Owners and accounts that a save doesn't change aren't checked again below
+the form (S03-31 AC8's rule). AC3, AC4, AC23, AC24, AC26 and the notes
+changed, each marked "(Q110, 2026-11-30)".
 
 The story is built and checked in two batches with one id, as S03-21 was:
 AC1 to AC15 (the details and owners) and AC23 to AC27 (account numbers per
@@ -5114,7 +5355,13 @@ Rules (pure Dart)
      throwing an `ArgumentError` that names the first failure (D11);
    - `owners` is no longer one of its fields: owners are written by AC4 only.
      Nor is `accountNumbers` (added on 2026-11-30, O17): accounts are
-     written by AC24 only, and `validate()` no longer checks account numbers.
+     written by AC24 only, and `validate()` no longer checks account numbers;
+   - (Q110, 2026-11-30.) `PropertyRepository.update` checks the new fields
+     only when they differ from the stored row (S03-31 AC8), so a stored
+     value that breaks AC1's rules never stops the wizard's Property step.
+     `PropertyFields.problems()` (S03-31 AC10) covers the new fields, with
+     the form's labels in the form's order, so the step shows such a value
+     as advice; it no longer lists account numbers or owners.
    [unit]
 4. Given `PropertyOwnerRepository`, then:
    - `watchForProperty(propertyId)` and `getForProperty(propertyId)` return
@@ -5132,7 +5379,15 @@ Rules (pure Dart)
      before anything is written. An `id` that names a deleted owner of this
      property brings it back: its `deleted_at` is cleared and its fields are
      written, through `RowWriter`, so a form opened before the delete still
-     saves (O18, 2026-11-30: it was refused);
+     saves (O18, 2026-11-30: it was refused; confirmed by the owner's answer
+     to Q110 on 2026-11-30);
+   - (Q110, 2026-11-30.) An owner whose fields all equal its stored row isn't
+     checked again, as S03-31 AC8 does for the property's fields; a new or
+     changed owner is checked, with the repeat rule against the other
+     owners, before or after it (two stored, unchanged owners aren't
+     compared). A stored owner that breaks a rule never stops a save of
+     another owner below the form (the form itself shows the error under
+     that owner's field);
    - it runs inside the caller's transaction when there is one;
    - afterwards, `properties.owners` holds the live owners' names in order,
      written by one function through `RowWriter.setDerived` (AC6). When only
@@ -5301,12 +5556,12 @@ Account numbers per county (first batch, with AC1 to AC15; added on
       County's (S03-29's tolerant reading). `("48299", ["48053", "48411"])`
       gives `["48299", "48053", "48411"]`; `(null, ["48053"])` gives
       `["48053"]`; `(null, [])` gives `[]`;
-    - `accountCountyError(countyFips, counties:, isNew:)` is the form's
-      required rule only: "Choose a county" for a new row (`isNew`) with no
-      county when `counties` isn't empty, and null otherwise, including for a
-      county not in `counties`. The repository doesn't call it (AC24).
-      (Changed on 2026-11-30 by O18: it gave the blocking "isn't one of this
-      property's counties" message, and was the repository's rule.);
+    - (Removed on 2026-11-30 by the owner's answer to Q110:
+      `accountCountyError`, which gave a new row with no county the blocking
+      "Choose a county". No rule blocks an account for its county, missing
+      or not one of the property's; `accountCountyAdvice` below covers both.
+      Before that, O18 had already removed its blocking "isn't one of this
+      property's counties".);
     - `accountCountyAdvice(countyFips, counties:, countyName:, inForm:)`
       (added on 2026-11-30, O18) gives null when the county is one of
       `counties`, or when both are empty (no county, no counties). Otherwise
@@ -5323,7 +5578,8 @@ Account numbers per county (first batch, with AC1 to AC15; added on
         naming "County 48999", with the last sentence "Choose another
         county, or remove the account." or "Edit the property to choose
         another county, or remove the account.";
-      - no county while `counties` isn't empty: "This account has no county.
+      - no county while `counties` isn't empty, for a new row as for a stored
+        one (Q110, 2026-11-30): "This account has no county.
         Each account should name one of this property's counties, for its
         appraisal district's forms. Choose one." or, with `inForm` false,
         "… Edit the property to choose one."
@@ -5331,7 +5587,10 @@ Account numbers per county (first batch, with AC1 to AC15; added on
     - the repeat rule is S02-7's `accountNumberError`, unchanged, given only
       the earlier rows in the same county: "R12345" in 48299 and "r 12345" in
       48053 are both valid; a second "r 12345" in 48299 gives "This account
-      number is already listed"; two rows with no county are compared.
+      number is already listed". Rows with no county count as one county of
+      their own, whether or not `counties` is empty (Q111; Q110,
+      2026-11-30): two rows "R1" with no county give the message on the
+      second, and "R1" with no county beside "R1" in 48299 are both valid.
     `countyName` is passed in, since `core/domain/` doesn't read the
     directory. [unit]
 24. Given `AppraisalAccountRepository`, then:
@@ -5340,23 +5599,30 @@ Account numbers per county (first batch, with AC1 to AC15; added on
     - `setAccounts(propertyId, accounts)`, given a list of `AccountFields`
       (an `id`, null for a new account; the number; the county's FIPS code
       or null), makes the property's live accounts exactly that list, in
-      that order. Before writing anything, it checks every account: S02-7's
-      number rules (blank, 30 characters, the allowed characters), the
-      repeat rule within its county against the accounts before it, and a
-      county code that isn't `48` and 3 digits (S03-7 AC21's CHECK, refused
-      here first so the caller gets an `ArgumentError`), throwing an
-      `ArgumentError` that names the first failure. It doesn't read the
-      property's counties: an account in 48053 on a property whose counties
-      are 48299 alone, and an account with no county on a property with
-      counties, are both stored as given (O18, 2026-11-30: both were
-      refused). It updates an account only when its number or county
+      that order. Before writing anything, it checks every new account, and
+      every account whose number or county differs from its stored row:
+      S02-7's number rules (blank, 30 characters, the allowed characters),
+      the repeat rule within its county against the other accounts, before
+      or after it (accounts with no county counting as one county, Q111;
+      two stored, unchanged accounts aren't compared), and a county
+      code that isn't `48` and 3 digits (S03-7 AC21's CHECK, refused here
+      first so the caller gets an `ArgumentError`), throwing an
+      `ArgumentError` that names the first failure. An account equal to its
+      stored row isn't checked again (S03-31 AC8's rule; Q110, 2026-11-30),
+      so a stored account that breaks a rule never stops a save of another.
+      It doesn't read the property's counties: an account in 48053 on a
+      property whose counties are 48299 alone, and an account with no county
+      on a property with counties, new or stored, are both stored as given
+      (O18, 2026-11-30: both were refused; Q110, 2026-11-30: a missing county
+      is never refused). It updates an account only when its number or county
       differs, so an unchanged account isn't stamped (S03-21 AC5); inserts
       new ones with UUID v4 ids; soft-deletes the live accounts left out,
       with one `deleted_at` (D3); and sets positions 1 to n;
     - an `id` that names another property's account throws an
       `ArgumentError` before anything is written. An `id` that names a
       deleted account of this property brings it back, as for owners (AC4;
-      O18, 2026-11-30: it was refused);
+      O18, 2026-11-30: it was refused; confirmed by the owner's answer to
+      Q110 on 2026-11-30);
     - it runs inside the caller's transaction when there is one;
     - afterwards, `properties.account_numbers` holds the live accounts'
       numbers in order, written by one function through
@@ -5430,8 +5696,13 @@ Account numbers per county (first batch, with AC1 to AC15; added on
       with none chosen, the highlight and the no-county advice ("This account
       has no county. … Choose one."), and Save works, keeping R3 with no
       county. When "Add account number" adds R4 there and no county is
-      chosen, R4 shows "Choose a county" and Save does nothing until one is
-      chosen (a required field on the user's new row, Q110);
+      chosen, R4 gets the same highlight and advice, with no error, and Save
+      works, storing R4 with no county; Property details then shows AC27's
+      no-county advice for R3 and R4. Choosing a county for R4 clears its
+      highlight. A second row numbered "r3" with no county shows "This
+      account number is already listed" (Q111). (Changed on 2026-11-30 by
+      the owner's answer to Q110: R4 showed "Choose a county" and Save did
+      nothing until one was chosen.);
     - after Save, Edit property shows each row's number and county as saved.
     [widget]
 27. Given Property details (S03-1 AC4, AC13), then:
@@ -5501,12 +5772,13 @@ Account numbers per county (first batch, with AC1 to AC15; added on
     S02-19's `AdviceView`, never as the field's error, and highlight the row
     with the caution level's colours (S01-10's `NoticeBanner`), e.g. a
     caution-coloured border round the row; AC15's contrast check covers it.
-    A stored row with no county and no preset (no County, two or more
-    additional counties) gets the no-county advice the same way; a new row
-    in that case gets `accountCountyError`'s "Choose a county" as its error.
-    A row counts as new until it has been saved (its id is null).
+    A row with no county and no preset (no County, two or more additional
+    counties), new or stored, gets the no-county advice the same way. No
+    account row ever shows an error for its county (Q110, 2026-11-30: a new
+    row got `accountCountyError`'s blocking "Choose a county", now removed).
   - Rows are re-checked when the County or Additional counties change, and
-    when another row's number or county changes (repeats are per county).
+    when another row's number or county changes (repeats are per county,
+    and rows with no county are one county for this, Q111).
   - Numbers are saved trimmed with inner spaces collapsed
     (`cleanAccountNumber`, S02-7), as now. The form passes each row's id
     back, so an edited account keeps its row.
@@ -5925,7 +6197,8 @@ shared with `sprint-02.md`.
 
 | # | Question | Assumption |
 | --- | --- | --- |
-| Q110 | O18 names the removed-county case. Applying its general rule (a mismatch between related records is advice; blocks are for a value's own shape and range) left two cases where the analyst had to choose. (1) An account with no county on a property with no County and two or more additional counties: a required field (which NFR-15 keeps blocking) or a mismatch with the property's counties (which O18 makes advice)? (2) A write that names a row which has since been deleted (an owner or account id in the property form, a feature linked to an entry, photos or a document added to a deleted entry or feature): refuse it, or keep it? | **For the owner.** Assumption until answered: (1) both, split by whose data it is. A **new** row the user adds in this edit must have a county: "Choose a county" blocks, as a required field. A **stored** account with no county is advice ("This account has no county. …"), highlighted, and saves as it is, since the property's counties may have changed under it (S03-29 AC23, AC26, AC27). (2) Kept, never refused: a deleted owner or account named by the form is brought back with the form's values; a deleted feature is linked and shown with " (deleted)"; photos and documents are stored on a deleted entry or feature and come back with it (S03-7 AC5, S03-15 AC8, S03-18 AC11, S03-29 AC4 and AC24). A write that names another property's row is still refused, since it isn't a mismatch the user can see or fix. On one phone, before sync, (2) arises only through a mistake in the app. If the owner prefers, (1) can become advice for new rows too (they would save with no county), and (2) can go back to refusals; each is a small change to those criteria. **Answered by the owner on 2026-11-30:** (a) never block: a new account can also be saved without a county, and is highlighted with a warning until one is picked. (b) Keep links to deleted records and show them as "(deleted)"; writes into another property stay refused. Fix the two built spots (the plan-document link to a deleted document, and the wizard's Property step stopping silently on a field it doesn't show) in a small Sprint 3 story. |
+| Q110 | O18 names the removed-county case. Applying its general rule (a mismatch between related records is advice; blocks are for a value's own shape and range) left two cases where the analyst had to choose. (1) An account with no county on a property with no County and two or more additional counties: a required field (which NFR-15 keeps blocking) or a mismatch with the property's counties (which O18 makes advice)? (2) A write that names a row which has since been deleted (an owner or account id in the property form, a feature linked to an entry, photos or a document added to a deleted entry or feature): refuse it, or keep it? | **For the owner.** Assumption until answered: (1) both, split by whose data it is. A **new** row the user adds in this edit must have a county: "Choose a county" blocks, as a required field. A **stored** account with no county is advice ("This account has no county. …"), highlighted, and saves as it is, since the property's counties may have changed under it (S03-29 AC23, AC26, AC27). (2) Kept, never refused: a deleted owner or account named by the form is brought back with the form's values; a deleted feature is linked and shown with " (deleted)"; photos and documents are stored on a deleted entry or feature and come back with it (S03-7 AC5, S03-15 AC8, S03-18 AC11, S03-29 AC4 and AC24). A write that names another property's row is still refused, since it isn't a mismatch the user can see or fix. On one phone, before sync, (2) arises only through a mistake in the app. If the owner prefers, (1) can become advice for new rows too (they would save with no county), and (2) can go back to refusals; each is a small change to those criteria. **Answered by the owner on 2026-11-30:** (a) never block: a new account can also be saved without a county, and is highlighted with a warning until one is picked. (b) Keep links to deleted records and show them as "(deleted)"; writes into another property stay refused. Fix the two built spots (the plan-document link to a deleted document, and the wizard's Property step stopping silently on a field it doesn't show) in a small Sprint 3 story. **Applied the same day:** (a) section 1's account rows and S03-29 AC23, AC24, AC26 and the notes: a row with no county, new or stored, gets the caution advice and never blocks, and `accountCountyError` is removed; how repeats count among accounts with no county is Q111. (b) S03-7 AC5, S03-15 AC8, S03-18 AC11 and S03-29 AC4 and AC24 keep their wording, marked as confirmed. The two built spots are S03-31, built right after S03-26; it also makes a repository `update` check only the fields it changes, so a stored value that breaks a rule never traps a save of another field (S03-31 AC8, AC9). |
+| Q111 | With Q110's answer, an account can have no county even on a property with counties (a new row left without one, or a stored one). S02-7's repeat rule now applies within one county (O17). How are accounts with no county compared? | **For the owner** (assumption set by the main session on 2026-11-30). Rows with no county count as one county of their own, whether or not the property has counties: two accounts with no county and the same number (ignoring case and spaces) are a repeat, which blocks in the form and in `setAccounts`, as within one county; an account with no county never repeats one in a county, so "R1" with no county and "R1" in Llano County both save. `setAccounts` still refuses only the account's own values: S02-7's number rules, a repeat within its county (or among the accounts with no county), and a FIPS code that isn't `48` and 3 digits. The cost: when the user later gives a no-county "R1" the county Llano, it then repeats Llano's "R1", and the form says so at that point. If the owner prefers, an account with no county could instead be compared with every account, since it may belong to any of the counties; that is a change to S03-29 AC23's rule and its tests, and section 1's repeat row. |
 
 ## 5. For the next requirements re-export
 
@@ -5973,3 +6246,9 @@ list. The wording is a suggestion.
    no longer in the plan under its activity, is advice that highlights the
    mismatch where the record shows. It never blocks a save, since the
    mismatch may come from the app's own mistakes." Release MVP, unchanged.
+   (Added on 2026-11-30 from the owner's answer to Q110.) Also: "A link to a
+   record that has since been deleted is kept and shown with '(deleted)'. A
+   value already stored never blocks a save of another field: a save checks
+   only the values it changes." And in PLN-1's account numbers (item 2): "an
+   account's county may be left empty; it is then highlighted until one is
+   picked."
