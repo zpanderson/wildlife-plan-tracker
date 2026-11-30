@@ -47,6 +47,16 @@ editing follow-ups, built after the reminders. It also amends S03-21 AC3 (QA
 observation 21). The sprint now has 30 stories. New questions are Q108 and
 Q109.
 
+Updated again on 2026-11-30 from the owner's decision O17 (the answers to
+Q108 and Q109). Each appraisal account number now names its county, in schema
+v3: S03-7 gains AC21 to AC23 (a new shared table, `appraisal_accounts`), and
+S03-29 gains AC23 to AC27 (the rules, the repository, the form and Property
+details), built in its first batch. Report settings and reminders stay with
+the majority county. The overview map of all properties is a new MVP
+requirement, MAP-14, planned for Sprint 4 (`sprint-04.md`); nothing in Sprint
+3 changes for it. The notes for the next requirements re-export are at the
+end of this file (section 5). No new questions.
+
 Status values: `Todo` → `In progress` → `Ready for QA` → `Done` or `Failed QA`.
 Name tests after the story and criterion, e.g. `S03-4 AC2: ...`.
 
@@ -101,6 +111,12 @@ so. Update the affected tests in the same story. The changed criteria are:
 - (Added on 2026-11-30, O16.) S03-1 AC4: the Property details screen gets
   S03-29's fields, an "Owners" section and "Place on map" (S03-29 AC13 and
   AC19);
+- (Added on 2026-11-30, O17.) S01-7's "Appraisal account numbers" rows each
+  name a county, picked from the property's counties when it has more than
+  one (S03-29 AC26). S02-7's repeat rule for account numbers applies within
+  one county (section 1). `properties.account_numbers` becomes the derived
+  list of the accounts' numbers (S03-29 AC24), and `PropertyFields` loses
+  `accountNumbers`, as it loses `owners`;
 - (Added on 2026-11-30, Q106 and Q107.) S02-13 AC6: closing "Edit plan" with
   no change to the plan first offers to discard the draft (S03-30). S02-13
   AC8's "Save as version" dialog gets advice under "Takes effect" (S03-30).
@@ -229,6 +245,7 @@ tests and QA check them as written.
 | Photo origin (PHO-10) | "Taken in app" (`Icons.photo_camera`), "Imported from gallery" (`Icons.photo_library`) |
 | Logged on site (LOG-14, S03-19) | Chip: "Logged on site". Lines: "Logged at 30.75102, -98.67541, accurate to about 26 ft" (on site); "Logged at …, accurate to about 650 ft. That's too rough to show it was on site." (too rough); "Logged outside the property boundary, at …" (outside); "Logged at …. Draw the property boundary on the map to show whether entries were logged on site." (no boundary); "Where it was logged wasn't recorded" (not recorded) |
 | App version (S03-20) | "Version 0.1.0 (build 1)" from `0.1.0+1`; "Version 0.3.0" with no build number |
+| Account number with its county (S03-29 AC27, O17) | "R12345 · Llano County". A county the directory doesn't have: "R12345 · County 48999". An account with no county (the property has none): "R12345" |
 
 Feature types (MAP-2, and the owner's additions of 2026-11-29). "Suggested
 activity" presets the form's Activity, which the user can change (Q52). "None"
@@ -322,6 +339,21 @@ characters as the user sees them, after trimming, as in S02-7.
 | Owner card | Phone | Optional; at most 30 characters. No format rule: extensions and numbers outside the US are allowed | "Use 30 characters or fewer" |
 | New version dialog (S02-13) | Takes effect | In a year before the new version's plan years start: advice (caution, Recommendation), never a block (S03-30 AC5, Q107) | S03-30 AC5's text |
 
+Added on 2026-11-30 (O17, S03-29 AC23 to AC27): each account number names its
+county. "The property's counties" are the County (when picked from the
+directory, so it has a FIPS code) followed by the additional counties, in
+order. S02-7's rows for account numbers (blank rows dropped, 30 characters,
+the allowed characters) are unchanged; Q90 keeps them blocking.
+
+| Screen | Field | Rule | Message |
+| --- | --- | --- | --- |
+| Property form | Each account number | Not the same as an earlier row **in the same county**, ignoring case and spaces. Changes S02-7's row, which compared every row: each appraisal district numbers its own accounts, so two counties may use the same number. With no county on either row (the property has no counties), they count as the same county. Blocks (Q90) | "This account number is already listed" (unchanged) |
+| Property form | Account number: County | Shown on every row when the property has two or more counties, and on any row whose county isn't one of them (next rows). Picked from the property's counties, so it can't hold another unless a county is removed or the County changes. A row with no county, new or stored, is preset to the County when there is one. Where it is hidden, a row with no county takes the property's one county on Save, or keeps no county when there is none; a row's county is never changed without the user | — |
+| Property form | Account number: County | Required when the property has two or more counties. Arises only on a row with no county when the property has no County but has two or more additional counties, since a row is otherwise preset. Blocks (a required field, NFR-15) | "Choose a county" |
+| Property form | Account number: County | One of the property's counties. An account whose county was removed from Additional counties, or was the County before the County changed, keeps it in the form and blocks Save until the user chooses another county, removes the account, or adds the county back. Blocks: a data validation, like the feature form's Practice under its activity (NFR-15). Removing the county itself is never blocked | "Burnet County isn't one of this property's counties. Choose another, or add it under Additional counties." (the county's name, or "County 48999") |
+| Property details | Each account number | An account stored with a county that isn't one of the property's counties (the edit or import wizard's Property step changed the County, or, later, a change from another phone): advice (info, Recommendation, no link), never a block (S03-29 AC27) | "Burnet County isn't one of this property's counties. Edit the property to choose another." |
+| (below the form) | Account numbers | `AppraisalAccountRepository.setAccounts` runs S02-7's rules, the repeat rule within a county, and refuses a county that isn't one of the property's counties as saved, or no county when the property has any (S03-29 AC24, D11) | — |
+
 ## 2. Stories
 
 ### Build order
@@ -362,7 +394,8 @@ Changed on 2026-11-30. The ids keep their numbers; build in this order:
    2's edit wizard and the foundation batch, so it may also be built at any
    point after S03-26.
 3. The map: S03-6, S03-7 (schema v3), then S03-29's first batch (AC1 to AC15,
-   property and owner details; added on 2026-11-30, O16), then S03-8 to
+   property and owner details, added on 2026-11-30, O16; and AC23 to AC27,
+   account numbers per county, added the same day, O17), then S03-8 to
    S03-13, then S03-29's second batch (AC16 to AC22, the map point, which
    needs S03-8's map, S03-9's `LocationService` and S03-12's boundary), then
    S03-28 (saving a property's imagery, MAP-11, O14). S03-28 needs S03-8's tile store
@@ -2368,7 +2401,7 @@ Added on 2026-11-30 (map design)
 ### S03-7 Schema v3: map features, entry locations, the property boundary and photos
 
 Status: Todo
-Traces: MAP-2, MAP-4, MAP-5 (an entry points to one or more features, through `entry_features`, O9), MAP-6 and PLN-1 (the boundary, which may have several parts), MAP-9 (filters remembered per property), NFR-4; map design M1, M2, M4, M5 and M10, D15 to D17 and D19, O10 and O11; PHO-1 to PHO-4, PHO-6 and PHO-10 (the `photos` table, with the queued-for-upload state and each photo's origin), LOG-2 and PHO-5 (documents on an entry: `documents.log_entry_id` becomes a foreign key), LOG-14 (where each entry was logged); F1, F3, F7, F8, D9, D12 (foundations review); O15 (D9's safety extras deferred to v1.0); SYN-3 and SYN-6 (prepared: a device and an order on every change); PLN-1, RPT-9 and O16 (property and owner details for TPWD's forms, with the owner's addition of 2026-11-30: a physical address and a map point; AC18 to AC20), D5, D6, D7, D14, D15
+Traces: MAP-2, MAP-4, MAP-5 (an entry points to one or more features, through `entry_features`, O9), MAP-6 and PLN-1 (the boundary, which may have several parts), MAP-9 (filters remembered per property), NFR-4; map design M1, M2, M4, M5 and M10, D15 to D17 and D19, O10 and O11; PHO-1 to PHO-4, PHO-6 and PHO-10 (the `photos` table, with the queued-for-upload state and each photo's origin), LOG-2 and PHO-5 (documents on an entry: `documents.log_entry_id` becomes a foreign key), LOG-14 (where each entry was logged); F1, F3, F7, F8, D9, D12 (foundations review); O15 (D9's safety extras deferred to v1.0); SYN-3 and SYN-6 (prepared: a device and an order on every change); PLN-1, RPT-9 and O16 (property and owner details for TPWD's forms, with the owner's addition of 2026-11-30: a physical address and a map point; AC18 to AC20), D5, D6, D7, D14, D15; O17 (each appraisal account number names its county; AC21 to AC23), D1, D8, D9
 
 Plumbing story. One migration moves the database from version 2 to 3. It also
 carries the tables the photo stories need (S03-14 to S03-18), so the schema
@@ -2437,6 +2470,20 @@ physical address and a map point on each property), before it was built:
 - the registry gets the new table and columns (AC20).
 S03-29 builds the repository, the rules and the screens.
 
+**Changed again on 2026-11-30 by the owner's decision O17** (Q108: each
+appraisal account number names its county, from schema v3), before it was
+built:
+
+- account numbers become rows of a new shared table, `appraisal_accounts`,
+  each with its number and its county's FIPS code (AC21);
+- the step makes one row per number in `properties.account_numbers`, in the
+  property's county (AC22). `properties.account_numbers` stays, and S03-29
+  makes it derived: the accounts' numbers in order (D6, D7). Why rows, and
+  not a new column, is in the notes ("Account numbers per county");
+- the registry gets the new table (AC23).
+Report settings and reminders stay with the majority county (O17), so
+nothing else in the schema changes.
+
 **Acceptance criteria**
 
 1. Given a new in-memory database, then `schemaVersion` is 3 and:
@@ -2494,7 +2541,9 @@ S03-29 builds the repository, the rules and the screens.
    entry's live links are exactly those features: missing ones are added, or
    restored by clearing `deleted_at` on the same row, and others are
    soft-deleted. Each link's id is the UUID v5 of the entry id and the feature
-   id (D1, D19), so linking, unlinking and linking again uses one row. A
+   id (D1, D19), so linking, unlinking and linking again uses one row. (With
+   S03-25's helper, table name first: `derivedId(['entry_features', entryId,
+   featureId])`; clarified on 2026-11-30.) A
    feature of another property, or a deleted feature that isn't already
    linked, throws an `ArgumentError`; a link to a feature deleted since is
    kept when it is in `featureIds`. Each link, unlink and relink leaves a
@@ -2625,7 +2674,9 @@ Added on 2026-11-30 (O16)
     `owners` is `["", "Ann Lee"]`, when version 3 code opens it, then:
     - the first property has two `property_owners` rows, at positions 1 and 2,
       named "Jane Doe" and "John Doe", with no address or phone. Each id is
-      the UUID v5 of the property id and the position (S03-25's helper), so
+      the UUID v5 of the property id and the position (S03-25's helper, table
+      name first: `derivedId(['property_owners', propertyId, '1'])`, the
+      position in decimal; clarified on 2026-11-30), so
       it is the same on every phone. Their `created_at` and `created_by` are
       the property's, and their `updated_at` and `updated_by` are the
       property's too;
@@ -2654,6 +2705,53 @@ Added on 2026-11-30 (O16)
     S03-21 AC1 fails without them. `properties.owners` stays shared here;
     S03-29 AC6 makes it derived, together with the code that writes it.
     [unit]
+
+Added on 2026-11-30 (O17)
+
+21. Given a new in-memory database, then:
+    - a table `appraisal_accounts` exists with the common columns plus
+      `property_id`, `position`, `account_number` and `county_fips`, and an
+      index on `property_id`;
+    - writing fails when `account_number` is empty or spaces only,
+      `position` is 0, `property_id` names no property, or `county_fips` is
+      set and isn't `48` and 3 digits ("4829", "12345" and "48ABC" fail);
+    - writing succeeds with `county_fips` null, with "48999" (a code the
+      county directory doesn't have), with `account_number` "R#1" or 31
+      characters long, and for two rows of one property with the same number
+      and county: the format, length, repeat and "one of the property's
+      counties" rules are the form's and the repository's, not CHECKs (D8).
+    [unit]
+22. Given AC2's version 2 database with these properties, when version 3
+    code opens it, then:
+    - one with `county_fips` "48299" and `account_numbers`
+      `["R12345", "0012-0004-0010-00"]` has two `appraisal_accounts` rows, at
+      positions 1 and 2, with those numbers as stored and `county_fips`
+      "48299". Each id is `derivedId(['appraisal_accounts', propertyId,
+      '<position>'])` (S03-25's helper, table name first, the position in
+      decimal), so it is the same on every phone. Their `created_at`,
+      `created_by`, `updated_at` and `updated_by` are the property's, as for
+      AC19's owners;
+    - one with no `county_fips` (Sprint 1's free-text county, or none) and
+      `["R1"]` has one row with `county_fips` null;
+    - one with `[]` has none; one with `["", "  ", "R9"]` has one, "R9", at
+      position 1 (blank numbers are skipped);
+    - an `account_numbers` value written by SQL that isn't a JSON list of
+      strings gives no rows for that property, and the upgrade still
+      succeeds;
+    - every property's `account_numbers` is unchanged.
+    (Added to AC2's upgrade test, beside AC19's owners; the generated schema
+    checks cover the new table.) [unit]
+23. Given S03-21's registry, then:
+    - `appraisal_accounts` is a shared table with its own `property_id` (set
+      once, D14), history off, and these merge fields: `account_number` and
+      `county_fips` are one group, since an account is a number in one
+      county's district and two phones mustn't pair one's number with the
+      other's county; `position` stands alone;
+    - AC7's committed list of wire names (S03-21) has the new table and its
+      columns.
+    S03-21 AC1 fails without them. `properties.account_numbers` stays shared
+    here; S03-29 AC24 makes it derived, together with the code that writes
+    it. [unit]
 
 **Notes for the developer**
 
@@ -2883,6 +2981,68 @@ Added on 2026-11-30 (O16, AC18 to AC20):
 - No form fills these columns yet; S03-29 does. The step writes nothing to the
   new property columns. A v0.2.0 backup restored by S03-26 goes through the
   same step, so it gets owner rows too.
+
+Added on 2026-11-30 (O17, AC21 to AC23):
+
+- **Account numbers per county: rows of their own (`appraisal_accounts`).**
+  Today `properties.account_numbers` is a JSON list of strings (S01-6),
+  shared, one merge field, written by `PropertyFields` and checked by S02-7's
+  `accountNumberError`. Each number must now name its county. Four designs
+  were weighed:
+  1. *Turn `account_numbers` into a list of records* (`{"number": …,
+     "county": …}`). Refused by D6: a shared column is never given a new
+     meaning, and a phone on an older version would read records as numbers.
+  2. *A second column beside it*, a list of counties by position or a map
+     from number to county. No column changes meaning, but two values must
+     stay in step: an edit to one number on one phone and a county on
+     another can pair the wrong ones, and a map keyed by the number's text
+     makes the "same number" rule (case and spaces) part of the wire format.
+  3. *A new JSON column of records* (`accounts`), with `account_numbers`
+     derived from it. The smallest schema, and D5, D6 and D14 accept it
+     (one registry column, only new names, on the property row). Not chosen,
+     for three reasons: the whole list is one merge field, so two phones
+     editing different accounts lose one edit (SYN-4 keeps the later); a
+     record inside JSON gets no CHECK (D8); and a field added to the records
+     later (an account's acres, say) would be dropped by an older version
+     that rewrites the list, which v1.0's compatibility (O15) can't allow.
+     Rows gain a field as a new column, which an older version never
+     touches.
+  4. *Rows* (chosen). One table with its own `property_id` (D14), one
+     registry entry (D5) and only new names (D6). Each account merges on its
+     own, with its number and county as one group (AC23). It is the design
+     Q108 recommended and the owner accepted, and the same as owners
+     (`property_owners`, above), so S03-29 reuses that pattern: a
+     repository with `setAccounts`, the save of the property and its
+     accounts in one transaction (`PropertyService`), and a derived names
+     column. The extra cost over option 3 is one table and one repository.
+  `properties.account_numbers` is kept, not dropped or renamed (D6). S03-29
+  makes it derived (D7): the live accounts' numbers in order, rewritten by
+  one function after every account write. The backup, and any reader of the
+  old list, stay as they are.
+- `appraisal_accounts` columns, after the common ones: `property_id` TEXT
+  NOT NULL (FK to `properties`); `position` INTEGER NOT NULL, CHECK ≥ 1, with
+  no UNIQUE (D8; the repository keeps 1 to n across the property, in the
+  user's order, and a reader orders by `position`, then `created_at`, then
+  id); `account_number` TEXT NOT NULL, CHECK `length(trim(account_number)) >
+  0`; `county_fips` TEXT, nullable, CHECK `county_fips IS NULL OR county_fips
+  GLOB '48[0-9][0-9][0-9]'` (the same CHECK as `properties.county_fips`; a
+  Texas county's FIPS code is always that shape, D8). An index on
+  `property_id`. New rows made by the app get UUID v4 ids (D1: an account
+  isn't fully named by other ids, since its number can be edited); only the
+  step's rows are derived, from the property id and the position.
+- Why `county_fips` is nullable: a property whose County is Sprint 1's free
+  text, or not set, has no FIPS code, and its accounts can't name a county
+  until one is picked. "Is the county one of the property's counties" can't
+  be a CHECK (it reads `properties`), so it is S03-29's rule (D8, D11).
+- The step (D9): inside the same transaction as AC19's owners, for each
+  property, read `account_numbers` with the versioned schema, skip blank
+  numbers, and insert the rest at positions 1 to n with the property's
+  `county_fips` and stamps. The numbers are copied as stored, unchecked: the
+  form already trimmed them, and a value that breaks today's rules still
+  upgrades. No file or network work. A v0.2.0 backup restored by S03-26 goes
+  through the same step, so it gets account rows too.
+- The step doesn't read or write `additional_counties`, which is new in this
+  version and empty in every upgraded row (AC19).
 
 ---
 
@@ -4780,7 +4940,7 @@ AC16 to AC22, after S03-12), and S03-30 after S03-5.
 ### S03-29 Property and owner details for TPWD's forms
 
 Status: Todo
-Traces: PLN-1 (the property's details and its owners), RPT-9 (the fields TPWD's PWD-888 asks for; filling the form waits for the reports sprint), O16 (owner's decision of 2026-11-30) and the owner's addition of the same day (a physical address and a map point); NFR-14 and NFR-15 (validations block, advice never does); D5, D7, D10, D11, D14, D15, D16, D18; MAP-6 (the boundary gives the map point); S02-6, S02-7, S03-1 AC4, S03-7 AC18 to AC20
+Traces: PLN-1 (the property's details and its owners), RPT-9 (the fields TPWD's PWD-888 asks for; filling the form waits for the reports sprint), O16 (owner's decision of 2026-11-30) and the owner's addition of the same day (a physical address and a map point); NFR-14 and NFR-15 (validations block, advice never does); D5, D7, D10, D11, D14, D15, D16, D18; MAP-6 (the boundary gives the map point); S02-6, S02-7, S03-1 AC4, S03-7 AC18 to AC20; O17 (each appraisal account number names its county; AC23 to AC27), S03-7 AC21 to AC23, CAD-1 (the counties' names from the directory)
 
 As a landowner, I want to keep the property and owner details that TPWD's
 wildlife management plan and annual report forms ask for, so that I don't
@@ -4795,8 +4955,16 @@ waits (section 3). S03-7 AC18 to AC20 build the columns and the
 `property_owners` table, and say why owners are rows and why the map point is
 one column.
 
+Added on 2026-11-30 (O17): each appraisal account number names its county,
+the County or one of the additional counties, so a district's form can list
+its own accounts. S03-7 AC21 to AC23 build the `appraisal_accounts` table and
+say why accounts are rows. AC23 to AC27 below add the rules, the repository,
+the form's county per account and Property details. Report settings and
+reminders stay with the County, the majority county (O17).
+
 The story is built and checked in two batches with one id, as S03-21 was:
-AC1 to AC15 (the details and owners) right after S03-7, and AC16 to AC22 (the
+AC1 to AC15 (the details and owners) and AC23 to AC27 (account numbers per
+county) right after S03-7, and AC16 to AC22 (the
 map point) after S03-12, since they need S03-8's map, S03-9's
 `LocationService` and S03-12's boundary. QA may verify the first batch when it
 is built; the story is Done when both pass.
@@ -4839,6 +5007,8 @@ Rules (pure Dart)
      that isn't `48` and 3 digits, appears twice, or equals `countyFips`,
      throwing an `ArgumentError` that names the first failure (D11);
    - `owners` is no longer one of its fields: owners are written by AC4 only.
+     Nor is `accountNumbers` (added on 2026-11-30, O17): accounts are
+     written by AC24 only, and `validate()` no longer checks account numbers.
    [unit]
 4. Given `PropertyOwnerRepository`, then:
    - `watchForProperty(propertyId)` and `getForProperty(propertyId)` return
@@ -4865,7 +5035,8 @@ Rules (pure Dart)
    across repositories), then creating or updating a property and setting its
    owners is one transaction: when an owner fails its check, nothing is
    written, the property included. Creating returns the new property, with
-   its owners readable at once. [unit]
+   its owners readable at once. (Its account numbers join the same
+   transaction: AC25, added on 2026-11-30.) [unit]
 6. Given S03-21's registry, then `properties.owners` is derived, worked out
    by AC4's function and written only through `setDerived`; S03-21 AC2's scan
    finds no other write to it. A test writes an owner row through `RowWriter`
@@ -4935,7 +5106,9 @@ The property form and Property details
 14. Given "Partial" with an empty note, then AC7's advice shows under "High
     fence note" in the form, and under "High fence" on Property details, and
     Save still works. [widget]
-15. Given the form with three owners and every field filled, and Property
+15. Given the form with three owners, two additional counties, three account
+    numbers in two counties (added on 2026-11-30, O17) and every field
+    filled, and Property
     details with the same data, then both pass `androidTapTargetGuideline` and
     `textContrastGuideline` in both themes, and scroll on a 320 × 568 screen.
     [widget]
@@ -5008,6 +5181,116 @@ The map point (second batch, after S03-12)
     boundary; and deleting the boundary brings back the placed point.
     [manual, Needs device]
 
+Account numbers per county (first batch, with AC1 to AC15; added on
+2026-11-30, O17)
+
+23. Given the rules in `core/domain/property_input.dart`, then:
+    - `accountCounties(countyFips:, additionalCounties:)` gives the
+      property's counties: the County's FIPS code when set, then the
+      additional counties in order, leaving out a repeat or one equal to the
+      County's (S03-29's tolerant reading). `("48299", ["48053", "48411"])`
+      gives `["48299", "48053", "48411"]`; `(null, ["48053"])` gives
+      `["48053"]`; `(null, [])` gives `[]`;
+    - `accountCountyError(countyFips, counties:, countyName:)` gives null
+      when the county is one of `counties`, or when both are empty (no
+      county, no counties); "Choose a county" when the county is null and
+      `counties` isn't empty; and, for a county not in `counties`, section
+      1's message with `countyName`'s name: "Burnet County isn't one of this
+      property's counties. Choose another, or add it under Additional
+      counties.", or "County 48999 isn't …" for a code the directory doesn't
+      have. This holds whatever the number of counties: it is the
+      repository's rule, and the form calls it on the rows where the
+      dropdown shows (AC26);
+    - the repeat rule is S02-7's `accountNumberError`, unchanged, given only
+      the earlier rows in the same county: "R12345" in 48299 and "r 12345" in
+      48053 are both valid; a second "r 12345" in 48299 gives "This account
+      number is already listed"; two rows with no county are compared.
+    `countyName` is passed in, since `core/domain/` doesn't read the
+    directory. [unit]
+24. Given `AppraisalAccountRepository`, then:
+    - `watchForProperty(propertyId)` and `getForProperty(propertyId)` return
+      the live accounts ordered by `position`, then `created_at`, then id;
+    - `setAccounts(propertyId, accounts)`, given a list of `AccountFields`
+      (an `id`, null for a new account; the number; the county's FIPS code
+      or null), makes the property's live accounts exactly that list, in
+      that order. Before writing anything, it reads the property's counties
+      as stored (AC23's `accountCounties`) and checks every account: S02-7's
+      number rules (blank, 30 characters, the allowed characters), the
+      repeat rule within its county against the accounts before it, and
+      `accountCountyError`, throwing an `ArgumentError` that names the first
+      failure. It updates an account only when its number or county
+      differs, so an unchanged account isn't stamped (S03-21 AC5); inserts
+      new ones with UUID v4 ids; soft-deletes the live accounts left out,
+      with one `deleted_at` (D3); and sets positions 1 to n;
+    - an `id` that names another property's account, or a deleted account,
+      throws an `ArgumentError` before anything is written;
+    - it runs inside the caller's transaction when there is one;
+    - afterwards, `properties.account_numbers` holds the live accounts'
+      numbers in order, written by one function through
+      `RowWriter.setDerived` (D7). When only accounts changed, the
+      property's `updated_at` and `updated_by` are unchanged and no
+      `changes` row is written. `setAccounts(id, [])` removes every account
+      and sets `account_numbers` to `[]`;
+    - S03-21's registry marks `properties.account_numbers` derived, and
+      S03-21 AC2's scan finds no other write to it. A test writes an account
+      row through `RowWriter` alone, runs the function, and
+      `account_numbers` follows; running it again changes nothing. S03-21
+      AC7's list keeps the name `account_numbers`.
+    [unit]
+25. Given `PropertyService.save` (AC5), then the property, its owners and
+    its accounts are written in one transaction, the accounts after the
+    property, so they are checked against the counties being saved:
+    - a new property with County 48299, additional county 48053 and an
+      account in 48053 saves in one call;
+    - saving with 48053 removed from the additional counties while an
+      account still names it throws an `ArgumentError` with AC23's message,
+      and nothing is written, the property's counties included.
+    Given the import or edit wizard's Property step
+    (`PlanImportService.savePropertyStep`), when it saves a County that is
+    among the property's additional counties, then that county leaves the
+    additional counties, by the same pure function the form uses for AC11
+    (`withoutCounty(additionalCounties, countyFips)`), so AC3's refusal
+    doesn't stop the step. The step leaves the accounts as they are, even
+    when one now names a county that isn't one of the property's (AC27).
+    [unit]
+26. Given the property form, then "Appraisal account numbers" has a row per
+    account, each with "Account number" and "Remove account number", then
+    "Add account number", as in S01-7, and:
+    - with County Llano and Additional counties Burnet, each row has a
+      "County" dropdown under the number listing "Llano County" and "Burnet
+      County", in that order; a new row is preset to Llano County;
+    - with only County Llano, no row has a dropdown, and Save stores every
+      account in Llano. With no County and no additional counties, no row
+      has a dropdown, and accounts are saved with no county;
+    - "R12345" in Llano and "r 12345" in Burnet both save; changing the
+      second to Llano shows "This account number is already listed" under
+      it;
+    - given accounts R1 in Llano and R2 in Burnet, when Burnet County is
+      removed from Additional counties, then R1's dropdown goes, R2's stays
+      with "Llano County" as its only choice and none chosen, and R2 shows
+      "Burnet County isn't one of this property's counties. Choose another,
+      or add it under Additional counties." Save does nothing. Choosing
+      Llano County, removing R2, or adding Burnet County back clears it, and
+      Save then works;
+    - given a property with only County Llano and an account in Llano, when
+      County is changed to Burnet County, then the account's dropdown shows
+      with the Llano message, and Save does nothing until Burnet County is
+      chosen. (A row's county never changes without the user, section 1.)
+    - after Save, Edit property shows each row's number and county as saved.
+    [widget]
+27. Given Property details (S03-1 AC4, AC13), then:
+    - "Appraisal account numbers" lists each account in order, in section
+      1's format ("R12345 · Llano County"; "R12345" with no county), or
+      "None";
+    - an account whose county isn't one of the property's counties shows,
+      under it, the info advice (Recommendation, no link): "Burnet County
+      isn't one of this property's counties. Edit the property to choose
+      another." It never blocks anything. For example, after the edit
+      wizard's Property step changes County from Llano to Burnet (AC25), a
+      property with account R1 in Llano shows "R1 · Llano County" with "Llano
+      County isn't one of this property's counties. …".
+    [widget]
+
 **Notes for the developer**
 
 - Files: `core/domain/property_details_input.dart` (AC1, AC2, AC7),
@@ -5017,34 +5300,70 @@ The map point (second batch, after S03-12)
   AC4), `property_repository.dart` (AC3, AC18), `core/data/property_service.dart`
   (AC5), `core/data/write/table_registry.dart` (AC6);
   `features/properties/property_form_screen.dart` (owner cards replace the
-  owners' `_TextRows`; account numbers keep it),
+  owners' `_TextRows`; account rows with a county replace the account
+  numbers' `_TextRows`, O17),
   `property_details_screen.dart` and `place_on_map_screen.dart`; the routes.
+  For O17 also: `core/domain/property_input.dart` (AC23),
+  `core/data/repositories/appraisal_account_repository.dart` (`AccountFields`,
+  AC24), `core/data/property_service.dart` (AC25) and
+  `core/data/plan_import_service.dart` (`savePropertyStep`, AC25).
 - **Additional counties and the appraisal district.** Additional counties are
   a list of counties, stored as FIPS codes and named from the county
   directory (S02-1) when shown, e.g. "Burnet County". A code the directory
   doesn't have shows as "County 48999"; if the directory can't be loaded, S02-6
   AC10's message shows. The property's appraisal district, its annual report
   fields and its reminders stay those of the County above, the majority
-  county, and no screen shows an additional county's district this sprint.
-  Whether account numbers and annual reports should be kept per county is
-  Q108.
+  county, and no screen shows an additional county's district this sprint
+  (O17, the answer to Q108). Account numbers name their county (AC23 to
+  AC27).
+- **Account numbers per county (O17).** An account is a number in one
+  county's appraisal district. Its county is one of the property's counties
+  (AC23's `accountCounties`): the County when it has a FIPS code, then the
+  additional counties. Sprint 1's free-text County has no code, so it
+  doesn't count; its accounts have no county until a County is picked, and
+  then the form presets it.
+  - The form keeps each row's county in its own state, apart from the
+    dropdown. Give the dropdown a null value when the row's county isn't
+    among its items (Flutter's `DropdownButtonFormField` asserts that its
+    value is one of them), and show AC23's message, which names the old
+    county, as the field's error.
+  - Rows are re-checked when the County or Additional counties change, and
+    when another row's number or county changes (repeats are per county).
+  - Numbers are saved trimmed with inner spaces collapsed
+    (`cleanAccountNumber`, S02-7), as now. The form passes each row's id
+    back, so an edited account keeps its row.
+  - The rule "one of the property's counties" blocks only a save of the
+    accounts (the form, `setAccounts`). A property write that changes its
+    counties (the wizard's Property step, or later a change from another
+    phone, D11) never checks or changes the accounts; what it leaves is
+    shown with AC27's advice and fixed the next time the form is saved.
+    Removing a county is never blocked.
+  - `withoutCounty` is the one rule for "the County leaves Additional
+    counties" (AC11, AC25); put it in `core/domain/property_details_input.dart`.
+  - Existing tests that pass `accountNumbers:` to `PropertyFields` change
+    their setup to `setAccounts` or a seeding helper that writes account
+    rows, and keep their assertions (S03-21 AC3). S02-7's validator tests
+    keep passing unchanged, since `accountNumberError` doesn't change. Name
+    the changed tests in the handoff.
 - Reading is tolerant (D16): an `additional_counties` value that isn't a JSON
   list of strings reads as none; a code equal to the County's (possible after
   a merge) is left out when shown. Neither is rewritten until the user saves
   the form.
 - Owners: the form passes the owners' ids back, so an edited owner keeps its
-  row. The repeat rule ("This owner is already listed") blocks as built until
-  Q90 is answered, as in S02-7.
+  row. The repeat rule ("This owner is already listed") blocks, as S02-7
+  built it (Q90, answered on 2026-11-30).
 - A mailing address outside the US goes in "Street or PO box" and "City",
   with State and ZIP blank (clear the prefilled "TX"). Nothing blocks it.
 - The physical address is separate from "Location" (the form's text) and from
-  the owners' mailing addresses; it fills no form field. It is for the user,
-  and for a later overview map (Q109). The app never looks it up online
-  (section 3).
+  the owners' mailing addresses; it fills no form field. It is for the user.
+  The app never looks it up online (section 3), so the overview map (MAP-14,
+  Sprint 4, O17) places a property by its map point, not its address.
 - The map point: "Place on map" reuses S03-8's map surface and scene; the
   cross is a widget over the map, not a feature. S03-14 AC11's photo fallback
   keeps its own rule for an area's point. Nothing else uses the map point this
-  sprint (Q109).
+  sprint. The overview map of all properties (MAP-14, O17) uses
+  `propertyMapPoint` in Sprint 4 (`sprint-04.md`), so keep it a pure function
+  that takes one property's stored texts.
 - D3: properties can't be deleted yet. When they can, their owner rows take
   the property's `deleted_at`.
 - Existing tests that pass `owners:` to `PropertyFields` (fixtures, and
@@ -5064,7 +5383,7 @@ isn't designed here, RPT-9):
 | Same: tract name | The property's name |
 | Same: majority county | County (S02-6) |
 | Same: additional counties | Additional counties |
-| Same: account number | Appraisal account numbers (one list until Q108 is answered) |
+| Same: account number | The appraisal accounts (`appraisal_accounts`), each with its number and county (O17). A form filed with one county's appraisal district can list only that county's accounts. Until per-county report settings come, the report is the County's (O17); whether its form lists only the County's accounts, or every account with its county, is for the reports sprint |
 | PWD-885 Part II: legal description | Legal description |
 | PWD-885 Part II: location of property | Location |
 | PWD-885 Part II: high fence (Yes, No or Partial, with a description) | High fence and its note |
@@ -5242,9 +5561,9 @@ Provisional, like the sprint: this covers the stories above.
 | Automatic or scheduled backups, backups straight to Drive, restoring one property, or merging a backup with what is on the phone | SYN-10 (extensions) | Only if the owner asks. S03-26 replaces everything on the phone |
 | Showing an appraisal district's details from the directory by FIPS instead of the property's stored copy | CAD-4, F12 | With CAD-4 (Next) |
 | Checking roles in the write path | LOG-9 (role part), USR-4 | Next, with members; S03-21's write path is where it attaches |
-| An overview map of all the user's properties, each at its map point (S03-29 stores and shows the point; nothing else shows it) | PLN-1, O16 (the owner's addition of 2026-11-30); a new requirement is proposed in Q109 | When the owner answers Q109 (recommended: Next) |
+| An overview map of all the user's properties, each at its map point (S03-29 stores and shows the point; nothing else shows it this sprint) | MAP-14 (new, MVP; O17, the answer to Q109; in `docs/requirements.md` at the next re-export, section 5) | Sprint 4, its first planned item (`sprint-04.md`) |
 | Finding a property's map point from its physical address (address lookup, or geocoding). It needs an online service, against offline first, and rural addresses often geocode badly | — | A possible later extra, only if the owner asks (Q109) |
-| Account numbers kept per county, and an annual report setting, due date and reminders for each additional county's appraisal district | PLN-1, CAD-2, SCH-7, O16 | When the owner answers Q108 |
+| An annual report setting, due date and reminders for each additional county's appraisal district, and showing that district's details. (Account numbers per county came into Sprint 3 on 2026-11-30: S03-7 AC21 to AC23, S03-29 AC23 to AC27, O17) | CAD-1, CAD-2, SCH-7, O17 | Kept with the majority county for now (O17); when the owner asks |
 | PWD-885 Part II's habitat types and their acres (not among O16's additions) | RPT-9 | Left for the user on the form, unless the owner asks |
 | Filling TPWD's forms from the property and owner details (S03-29's notes say which field fills which) | RPT-9 | Reports sprint |
 | Calling an owner's phone, or opening a map app at the property, from Property details | — | Only if the owner asks |
@@ -5409,5 +5728,45 @@ physical address and a map point). The sequence is shared with
 
 | # | Question | Assumption |
 | --- | --- | --- |
-| Q108 | O16 adds "additional counties" for a tract that crosses county lines. Each Texas county has its own appraisal district, and, as far as the analyst knows, the land in each county is appraised by that county's district under its own account number, with its own wildlife valuation application and, where the district requires one, its own annual report. TPWD's PWD-885 and PWD-888 ask for one majority county, the additional counties and "account number". Today a property has one district (the County's), one "Report required" and due date (S03-1), and one list of account numbers. (1) Should each account number name its county, so each district's form and report can list only its own accounts? (2) Should each additional county's district get its own "Report required", due date and reminders (CAD-2, SCH-7)? | **For the owner.** Recommendation: (1) yes. Each account number names one of the property's counties, the County above unless chosen otherwise. That would be rows of their own, as owners are (S03-7's notes), with `account_numbers` kept as a derived list (D6, D7). If answered before S03-7 is built, it joins schema v3; later, it is a schema change in a later sprint, which O15 keeps cheap before v1.0. (2) Not yet: one report setting and one set of reminders per property, for the County's district, until the owner has a tract that needs more; then each additional county's district would show its name and website from the directory (CAD-1) with its own report fields. Assumption until answered (S03-29): additional counties are a list of counties only (FIPS codes). The property's appraisal district, its annual report fields and its reminders are the County's (the majority county's). Account numbers stay one list, not tied to a county. No screen shows an additional county's district. **Answered by the owner on 2026-11-30:** yes, each account number names its county, in schema v3 (S03-7 and S03-29 to be updated). Report settings and reminders stay with the majority county for now. |
-| Q109 | The owner added a map point to each property for a future overview map of all properties (S03-7, S03-29). No requirement covers that map. Should one be added? | **For the owner.** Recommendation: a new requirement, **MAP-14** (MAP-13 is taken: colours and legend), "An overview map shows all of the user's properties, each at its map point: a point inside its boundary, or one the user placed", released as **Next**. Finding the point from the physical address (geocoding) stays out: it needs an online service, against offline first, and rural addresses often geocode badly; it is a possible later extra, only if asked (section 3). Assumption until answered: the `map_point` column exists, Property details shows the point and lets the user place it (S03-29 AC19 to AC21), and nothing else shows it. PLN-1 and the data model gain the new property and owner fields at the next requirements re-export (O16). **Answered by the owner on 2026-11-30:** yes, in the MVP: a new requirement MAP-14, "Overview map of all properties, from each property's map point", built in the sprint after Sprint 3. |
+| Q108 | O16 adds "additional counties" for a tract that crosses county lines. Each Texas county has its own appraisal district, and, as far as the analyst knows, the land in each county is appraised by that county's district under its own account number, with its own wildlife valuation application and, where the district requires one, its own annual report. TPWD's PWD-885 and PWD-888 ask for one majority county, the additional counties and "account number". Today a property has one district (the County's), one "Report required" and due date (S03-1), and one list of account numbers. (1) Should each account number name its county, so each district's form and report can list only its own accounts? (2) Should each additional county's district get its own "Report required", due date and reminders (CAD-2, SCH-7)? | **For the owner.** Recommendation: (1) yes. Each account number names one of the property's counties, the County above unless chosen otherwise. That would be rows of their own, as owners are (S03-7's notes), with `account_numbers` kept as a derived list (D6, D7). If answered before S03-7 is built, it joins schema v3; later, it is a schema change in a later sprint, which O15 keeps cheap before v1.0. (2) Not yet: one report setting and one set of reminders per property, for the County's district, until the owner has a tract that needs more; then each additional county's district would show its name and website from the directory (CAD-1) with its own report fields. Assumption until answered (S03-29): additional counties are a list of counties only (FIPS codes). The property's appraisal district, its annual report fields and its reminders are the County's (the majority county's). Account numbers stay one list, not tied to a county. No screen shows an additional county's district. **Answered by the owner on 2026-11-30:** yes, each account number names its county, in schema v3 (S03-7 and S03-29 to be updated). Report settings and reminders stay with the majority county for now. **Applied the same day (O17):** S03-7 AC21 to AC23 (`appraisal_accounts`, rows of their own) and S03-29 AC23 to AC27; the rules are in section 1's validation table. |
+| Q109 | The owner added a map point to each property for a future overview map of all properties (S03-7, S03-29). No requirement covers that map. Should one be added? | **For the owner.** Recommendation: a new requirement, **MAP-14** (MAP-13 is taken: colours and legend), "An overview map shows all of the user's properties, each at its map point: a point inside its boundary, or one the user placed", released as **Next**. Finding the point from the physical address (geocoding) stays out: it needs an online service, against offline first, and rural addresses often geocode badly; it is a possible later extra, only if asked (section 3). Assumption until answered: the `map_point` column exists, Property details shows the point and lets the user place it (S03-29 AC19 to AC21), and nothing else shows it. PLN-1 and the data model gain the new property and owner fields at the next requirements re-export (O16). **Answered by the owner on 2026-11-30:** yes, in the MVP: a new requirement MAP-14, "Overview map of all properties, from each property's map point", built in the sprint after Sprint 3. **Applied the same day (O17):** MAP-14 is the first planned item in `sprint-04.md`, and section 3 points there. |
+
+## 5. For the next requirements re-export
+
+Added on 2026-11-30. What `docs/requirements.md` needs from O16 and O17
+(`docs/design/decisions.md`); the main session updates the doc from this
+list. The wording is a suggestion.
+
+1. **PLN-1, the property's new fields (O16).** Today: "A property stores its
+   name, county, appraisal district, total acres, acres under wildlife
+   valuation, ecoregion, appraisal account numbers (one or more), owners and
+   an optional boundary." Add: additional counties (a tract crossing county
+   lines; the county above is the majority county); an optional physical
+   address (street, city, state, ZIP), never looked up online; the location
+   (free text: distance and direction from the nearest town, road numbers; a
+   911 or gate address can go there); the legal description; high fence
+   (Yes, No or Partial, with a note); an optional map point (from the
+   boundary when there is one, otherwise placed on the map or taken from the
+   phone's position). Owners each have a name, a mailing address (street or
+   PO box, city, state, ZIP) and a phone. Release MVP, unchanged.
+2. **Account numbers per county (O17).** In PLN-1, "appraisal account numbers
+   (one or more)" becomes "appraisal account numbers (one or more), each
+   naming its county: the majority county or one of the additional
+   counties". CAD-2 (or a note under it) says the annual report requirement,
+   its due date and its reminders (SCH-7) belong to the majority county's
+   appraisal district for now (O17).
+3. **MAP-14, new, MVP (O17).** In "Satellite map and pins", after MAP-13:
+   "An overview map shows all of the user's properties, each at its map
+   point (a point inside its boundary, or one the user placed)." Release
+   MVP. The address is never geocoded (offline first; PLN-1 above).
+4. **The data model's Property and Owner.**
+   - Property: name, county (majority), additional counties, appraisal
+     district, total acres, wildlife acres, ecoregion, physical address,
+     location, legal description, high fence and its note, boundary, map
+     point, report required, report due date. "Account numbers" moves to its
+     own entity (below).
+   - New, Owner: name, mailing address (street, city, state, ZIP), phone,
+     order. Belongs to Property.
+   - New, AppraisalAccount: account number, county. Belongs to Property.
+   - Optionally, a note that the property row keeps the owners' names and
+     the account numbers as lists worked out from those rows (S03-7, D7).
