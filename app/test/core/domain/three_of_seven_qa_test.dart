@@ -271,8 +271,8 @@ void main() {
       },
     );
 
-    test('QA S01-5 AC7: the warning text for 0, 1 and 2 on track, and for '
-        'another current year', () {
+    test('QA S01-5 AC7 (changed by S02-17 AC1): the warning text for 0, 1 '
+        'and 2 on track, and for another current year', () {
       String? text(List<ActivityStatus> statuses, DateTime today) =>
           evaluate(statuses, year: today.year, today: today).onTrackWarning;
       expect(
@@ -280,16 +280,17 @@ void main() {
         'On track: 1 of 7 activities, with 3 months left in 2026. '
         'At least 3 are needed.',
       );
+      // S02-17 AC1 replaced the fixed "3 months left" (accepted for Sprint
+      // 1 by the main session): the text counts the months left, the
+      // current one included.
       expect(
         text(twoOnTrack, DateTime(2027, 11, 15)),
-        'On track: 2 of 7 activities, with 3 months left in 2027. '
+        'On track: 2 of 7 activities, with 2 months left in 2027. '
         'At least 3 are needed.',
       );
-      // Accepted by the main session: the text stays "3 months left" in
-      // November and December (follow-up for a later sprint).
       expect(
         text(twoOnTrack, DateTime(2026, 12, 31)),
-        'On track: 2 of 7 activities, with 3 months left in 2026. '
+        'On track: 2 of 7 activities, with 1 month left in 2026. '
         'At least 3 are needed.',
       );
     });

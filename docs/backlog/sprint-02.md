@@ -3878,7 +3878,7 @@ Plan editing (a must for this sprint, owner 2026-11-29).
 
 ### S02-12 Saving plan edits in place or as a new version (data and rules)
 
-Status: Todo
+Status: Ready for QA
 Traces: PLN-7, PLN-8, PLN-9, PLN-3 (each version keeps its own attachments), "Mid-year changes" rule (effective dates), NFR-4
 
 Plumbing story for S02-13. The rules are pure Dart; the repository work happens
@@ -4016,6 +4016,117 @@ Effects
   effective dates, so the earlier version stays in effect until the day before.
 - Documents are deleted only through `releaseIfUnlinked` (S02-5), after the
   commit.
+
+**Handoff (developer, 2026-11-30)**
+
+- Domain (pure Dart): `app/lib/core/domain/plan_edit_rules.dart`.
+  - `validateNewVersion(effectiveFrom:, previousEffectiveFrom:,
+    changeNote:, today:)` returns `NewVersionErrors`. It has one message
+    per field (`effectiveFrom`, `changeNote`), `isValid` and `messages`, so
+    S02-13's dialog can put each message under its field.
+    - Dates are compared by calendar day.
+    - The note is trimmed and counted in user-perceived characters with
+      S02-7's `maxLengthError`. `maxChangeNoteLength` is 500.
+  - `PlanEditException` holds the `NewVersionErrors` and their `messages`.
+  - `defaultEffectiveDate(today, previousEffectiveFrom)` and
+    `latestEffectiveDate(today)` (Dec 31 of next year).
+  - `checkPlanYears(startYear:, endYear:)` throws S01-4's
+    `PlanValidationException` only for a missing start year or an end year
+    before it.
+- `PlanRepository` (`app/lib/core/data/repositories/plan_repository.dart`):
+  - `startEdit`: AC1, AC2 and AC15.
+  - `watchEditDraft` and `getEditDraft`.
+  - `hasWorkLogged`.
+  - `saveEdit(draftId, {effectiveFrom, changeNote})` returns
+    `PlanEditResult` (`version`, `inPlace`, `releasedPaths`).
+  - `discardEdit(draftId)` returns the released copies' paths.
+  - All of them run in one transaction.
+  - The constructor's signature is unchanged. It now builds its own
+    `PlanDocumentRepository` and `LogEntryRepository` on the same database,
+    clock and user.
+- Changes to existing code, kept small for the merge with S02-19:
+  - `_draftOf` (used by `getOrCreateDraft`, `watchDraft` and `getDraft`)
+    has one more condition, `based_on_version_id IS NULL` (AC3).
+  - The new methods sit right after `getDraft`, away from `activateDraft`,
+    which is unchanged.
+  - `PlanDocumentRepository.replaceLinks(versionId, documentIds)` (new)
+    makes a version's list exactly the given files. It keeps the link rows
+    of files it keeps and returns the ids it removed.
+  - `LogEntryRepository.reassignVersions(propertyId)` (new) points each
+    live entry at the version in effect on its start date. Each moved
+    entry is stamped and gets a `changes` row for `plan_version_id`.
+  - `PlanImportService.saveEdit` and `discardEdit` (new) call the
+    repository, then delete the released copies after the commit, as
+    `discardDraft` already did. S02-13 should call these.
+- Decisions and assumptions:
+  - AC10 and S02-19: `saveEdit` uses `checkPlanYears`, not
+    `checkDraftComplete`. So it saves a plan with no activities, or with
+    an activity that has no practice, already, whether or not S02-19
+    batch 2 has changed `checkDraftComplete`. A missing start year and an
+    end year before the start year still block (data validations). Once
+    S02-19's `checkDraftComplete` reports only those two, either function
+    serves.
+  - Date limit: today for "no later than Dec 31 of next year" is the
+    clock's time in local time, the same as Home's `localToday`.
+  - In-place saves:
+    - Practices are matched by `practiceKey`. A kept practice's row is
+      written only if a field or its sort order changed.
+    - The version's row is always restamped.
+  - Entries move after every save, in place too, not only for a new
+    version. So when an in-place save moves version 1's start year from
+    2026 to 2025, a 2025 entry that had no version joins v1 (PLN-9). It is
+    tested with AC6.
+  - Q25's Done marks count for any year, as written. So a 2025 mark for a
+    key that v2 carries over makes `hasWorkLogged(v2)` true. Limiting
+    marks to the years a version is in effect would be a refinement for
+    the analyst.
+  - A saved v2 keeps `based_on_version_id` (v1), as a record of where it
+    came from. Only drafts with it set are edit drafts, so this changes
+    nothing else.
+  - `saveEdit` refuses (`StateError`) when the base version is no longer
+    the active one, or when the draft isn't an edit draft. `discardEdit`
+    refuses an import draft and a saved version.
+  - AC3, read literally: with an active plan and an edit draft,
+    `getOrCreateDraft` makes a separate import draft rather than returning
+    the edit draft. The app never calls it then, because `openDraft`
+    checks `canImport` first.
+  - AC5's files: the expected order "(the DOCX, then the photo)" fits a v1
+    with only the PDF, so AC5's test starts from that. Another test starts
+    from AC1's two files and reorders them.
+- Tests: 38 new.
+  - `app/test/core/domain/plan_edit_rules_test.dart` has 10 unit tests:
+    AC9's messages and edges, user-perceived characters, both fields
+    wrong at once, `defaultEffectiveDate` (including Feb 29) and
+    `checkPlanYears`.
+  - `app/test/core/data/plan_edit_test.dart` has 28 unit tests on an
+    in-memory database with a fake store. They cover AC1 to AC16, plus
+    `replaceLinks` and `reassignVersions`. Two tests, one in place (AC5)
+    and one for a new version (AC7, AC8), make a late write fail with a
+    trigger. Every table is then unchanged, and no copy is deleted.
+- Mutation checks: 15 changes to the code were tried. 14 made the tests
+  fail:
+  - edit drafts showing as import drafts;
+  - Done marks ignored;
+  - dropped practices kept;
+  - entries not moved;
+  - always saving in place;
+  - `effectiveTo` on the same day as the new date;
+  - no validation;
+  - `checkDraftComplete` instead of `checkPlanYears`;
+  - discard or in-place saves releasing no files;
+  - version 1 keeping its `effectiveFrom`;
+  - this year's Dec 31 as the limit;
+  - the note's length counted untrimmed;
+  - copies getting new keys.
+
+  The 15th, ordering active versions oldest first, is equivalent, since
+  only one version is ever active.
+- No new packages, no schema change, and build_runner leaves the
+  generated code unchanged.
+- Results: `flutter analyze` reports no issues, and `flutter test` passes
+  (1,316 tests).
+- Verify (from `app/`): `flutter test test/core/data/plan_edit_test.dart
+  test/core/domain/plan_edit_rules_test.dart test/core/data`.
 
 ---
 
@@ -4348,7 +4459,7 @@ Screens
 
 ### S02-17 Schedule rules: months left, agenda month and overdue practices (domain)
 
-Status: Todo
+Status: Ready for QA
 Traces: LOG-7 (follow-up to S01-5), SCH-1, SCH-3, Home ("this month's scheduled work", "overdue practices")
 
 Pure Dart in `core/domain/`. S02-18 uses these, and so does Sprint 3's monthly
@@ -4427,6 +4538,100 @@ This month
   can't be overdue before the year ends.
 - Inputs are the S01-4 models (`PlanVersionInfo`, `PlannedPracticeInfo`,
   `PracticeProgress` by key), so nothing here reads the database.
+
+**Handoff (developer, 2026-11-30)**
+
+- Files (pure Dart, no Flutter imports; `no_flutter_imports_test` covers
+  the new file):
+  - `app/lib/core/domain/three_of_seven.dart`: `monthsLeftInYear(today)`
+    (13 − the month) and `monthsLeftLabel(n)` ("3 months", "2 months", "1
+    month"). `onTrackWarning` now says "with <months left> left in <year>".
+    When the warning shows (S01-5 AC6) is unchanged.
+  - `app/lib/core/domain/schedule.dart` (new):
+    - `AgendaTag` ("Opens this month", "Closes this month", "This month
+      only") and `agendaTag(window, month)`. A window covering all 12
+      months, or a month outside the window, gets no tag.
+    - `windowEndInYear(window, year)`: the end of the last range of
+      `periodsInYear`, so Dec 31 for any wrapping or year-round window.
+    - `AgendaItem` (`practice`, `progress`, `status`, `progressLabel`,
+      `tag`, `year`, `month`) and `agendaForMonth(year:, month:, version:,
+      practices:, progress:)`.
+    - `OverduePractice` (`practice`, `progress`, `status`, `progressLabel`,
+      `windowEndedOn`) and `overduePractices(today:, version:, practices:,
+      progress:)`.
+    - `scheduledThisMonth(today:, version:, practices:, progress:)`, and
+      `progressByKey(progress)` to build the `progress` map from a list.
+- On-track warning (AC1): Home reads `ThreeOfSeven.onTrackAdvice`, which
+  wraps `onTrackWarning`. So the counted text reaches Home with no widget
+  change, still as S02-19 batch 1's caution Recommendation "Based on" the
+  3-of-7 rule. `AdviceView`, `plan_dashboard.dart` and the advice and
+  reference code are untouched.
+- Decisions and assumptions:
+  - Plan order is the order of `practices` as given
+    (`PropertyPlans.practicesOf` already returns plan order). The agenda
+    sorts by activity enum, then that order. Overdue sorts by
+    `windowEndedOn`, then that order (not by activity).
+  - A practice missing from `progress` has nothing logged: Not started,
+    with "0 of 60 acres" for a 60-acre target.
+  - Progress for another year (for example 2026 progress passed for
+    January 2027) throws an `ArgumentError`. This guards S02-18 AC1, where
+    December and January use different years' progress.
+  - Items carry the version's own `PlannedPracticeInfo`, not the one the
+    progress was computed from.
+  - Overdue uses today's year and ignores the time of day. `windowEndedOn`
+    is a date-only UTC value. A practice is overdue from the day after its
+    window ends.
+  - The agenda keeps Done items, with their status. `scheduledThisMonth`
+    drops them. A practice is never both scheduled this month and overdue
+    (tested on every day of 2026).
+  - These functions don't check the version's effective dates. The caller
+    picks the version with `versionForYear`, as S02-18 AC1 says.
+  - Retired practices: the inputs are the year's version's practices, so
+    a practice the version dropped is neither scheduled nor overdue, even
+    with work logged. Tested with S02-16 AC1's v1/v2 example. S02-16's
+    `retiredPractices` isn't built yet.
+  - Not built: the "Window ended Sep 30" text. S02-18 builds it from
+    `windowEndedOn` with the shared "Month and day" format.
+- Earlier tests changed (their criteria changed):
+  - `three_of_seven_test.dart`: S01-5 AC7's test is renamed "(changed by
+    S02-17 AC1)". Its Oct 1 text is still "3 months left".
+  - `three_of_seven_qa_test.dart` (QA's `QA S01-5 AC7`): 2027-11-15 now
+    expects "2 months left" and 2026-12-31 "1 month left". The comment about
+    the fixed text being accepted is replaced.
+  - `end_to_end_qa_test.dart` (QA, clock Nov 28): "2 months left".
+  - `advice_sources_test.dart` (S02-19 AC7's Home test, clock Nov 28): only
+    the expected string, now "2 months left". S02-19 AC7 already says the
+    warning uses S02-17's text. This is a one-line overlap with the S02-19
+    work in progress.
+  - `dashboard_test.dart` (S01-10 AC5): two new widget tests on Home, "2
+    months left" on 2026-11-30 and "1 month left" on 2026-12-01. The Oct 1
+    and Sep 30 tests are unchanged. QA's Oct 1 tests in both
+    `dashboard_qa_test.dart` files still pass unchanged.
+- Tests: 38 new.
+  - 29 unit tests in `app/test/core/domain/schedule_test.dart` (AC3–AC11).
+    They cover Dec–Feb, Nov–Jan and Aug–Feb on every day of 2026 and 2028,
+    Jan–Dec and Feb–Jan, Feb 29, Done and In progress, a retired practice,
+    no version, ended plan years and a plan with no practices.
+    `agendaTag` is checked against all 144 windows in every month.
+  - 7 unit tests in `three_of_seven_test.dart` (AC1, AC2). They include an
+    empty plan in December and the advice keeping its kind, level and
+    reference.
+  - 2 widget tests in `dashboard_test.dart` (AC1 on Home).
+- Mutation checks, each failing the tests:
+  - dropping the whole-year check in `agendaTag`;
+  - making a practice overdue on its window's last day;
+  - letting a Done practice be overdue;
+  - reversing the plan-order tie-break;
+  - restoring the fixed "3 months";
+  - ignoring `appliesInYear` in the agenda;
+  - dropping the enum order.
+- No new packages, no schema change and no generated code.
+- Results: `flutter analyze` reports no issues, and `flutter test` passes
+  (1,278 tests).
+- Verify (from `app/`): `flutter test test/core/domain/schedule_test.dart
+  test/core/domain/three_of_seven_test.dart
+  test/core/domain/three_of_seven_qa_test.dart
+  test/features/home/dashboard_test.dart`.
 
 ---
 

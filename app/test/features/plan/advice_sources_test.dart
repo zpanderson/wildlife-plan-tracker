@@ -342,7 +342,8 @@ void main() {
           inFinder(
             onTrack(),
             find.text(
-              'On track: 0 of 7 activities, with 3 months left in 2026. At '
+              // November 28: 2 months left (S02-17 AC1).
+              'On track: 0 of 7 activities, with 2 months left in 2026. At '
               'least 3 are needed.',
             ),
           ),

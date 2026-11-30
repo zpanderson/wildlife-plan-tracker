@@ -403,8 +403,11 @@ void main() {
             _in(
               _onTrack(),
               find.text(
-                'On track: 0 of 7 activities, with 3 months left in 2026. At '
-                'least 3 are needed.',
+                // S02-17 AC1 counts the months left, the current one
+                // included (updated at the merge with S02-17).
+                'On track: 0 of 7 activities, with '
+                '${date.month == 10 ? '3 months' : '1 month'} left in 2026. '
+                'At least 3 are needed.',
               ),
             ),
             findsOneWidget,

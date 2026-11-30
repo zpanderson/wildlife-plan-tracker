@@ -2,10 +2,14 @@ import 'package:drift/drift.dart';
 
 import '../../domain/activity.dart';
 import '../../domain/frequency.dart';
+import '../../domain/plan_edit_rules.dart';
 import '../../domain/plan_rules.dart';
 import '../../domain/practice_unit.dart';
+import '../../domain/text_input.dart';
 import '../../domain/timing_window.dart';
 import '../database.dart';
+import 'log_entry_repository.dart';
+import 'plan_document_repository.dart';
 import 'stamped_repository.dart';
 
 /// The fields a user edits on a planned practice (PLN-2, SCH-1).
@@ -40,14 +44,55 @@ final class PracticeFields {
   final Frequency frequency;
 }
 
+/// What [PlanRepository.saveEdit] did (S02-12).
+final class PlanEditResult {
+  const PlanEditResult({
+    required this.version,
+    required this.inPlace,
+    this.releasedPaths = const [],
+  });
+
+  /// The saved version: the edited one when [inPlace], else the new one.
+  final PlanVersion version;
+
+  /// Whether the edit was saved in place (no work was logged under the
+  /// version) rather than as a new version.
+  final bool inPlace;
+
+  /// The local paths of the copies of files that no version or draft links
+  /// any more, which were soft-deleted. The caller deletes the copies after
+  /// the commit (`PlanImportService.saveEdit` does).
+  final List<String> releasedPaths;
+
+  @override
+  String toString() =>
+      'PlanEditResult(v${version.versionNumber}, inPlace: $inPlace)';
+}
+
 /// Plan versions and their practices: the import draft, saving it as a
-/// plan, and reading versions for the year rules.
+/// plan, editing a saved plan, and reading versions for the year rules.
 class PlanRepository extends StampedRepository {
   PlanRepository(
     super.db, {
     required super.clock,
     required super.currentUserId,
-  });
+  }) : _files = PlanDocumentRepository(
+         db,
+         clock: clock,
+         currentUserId: currentUserId,
+       ),
+       _entries = LogEntryRepository(
+         db,
+         clock: clock,
+         currentUserId: currentUserId,
+       );
+
+  /// The versions' file links, which edits copy and replace (S02-12).
+  final PlanDocumentRepository _files;
+
+  /// The entries, which move to the version in effect on their date when
+  /// an edit changes the effective dates (PLN-9).
+  final LogEntryRepository _entries;
 
   SimpleSelectStatement<$PlanVersionsTable, PlanVersion> _draftOf(
     String propertyId,
@@ -56,6 +101,7 @@ class PlanRepository extends StampedRepository {
       (v) =>
           v.propertyId.equals(propertyId) &
           v.status.equalsValue(PlanVersionStatus.draft) &
+          v.basedOnVersionId.isNull() &
           v.deletedAt.isNull(),
     )
     ..orderBy([
@@ -105,6 +151,438 @@ class PlanRepository extends StampedRepository {
   /// The property's import draft, or null when there is none.
   Future<PlanVersion?> getDraft(String propertyId) =>
       _draftOf(propertyId).getSingleOrNull();
+
+  // Editing a saved plan (S02-12, PLN-7, PLN-9).
+
+  SimpleSelectStatement<$PlanVersionsTable, PlanVersion> _editDraftOf(
+    String propertyId,
+  ) => db.select(db.planVersions)
+    ..where(
+      (v) =>
+          v.propertyId.equals(propertyId) &
+          v.status.equalsValue(PlanVersionStatus.draft) &
+          v.basedOnVersionId.isNotNull() &
+          v.deletedAt.isNull(),
+    )
+    ..orderBy([
+      (v) => OrderingTerm.asc(v.createdAt),
+      (v) => OrderingTerm.asc(v.id),
+    ])
+    ..limit(1);
+
+  /// The property's "Edit plan" draft, or null when there is none.
+  Stream<PlanVersion?> watchEditDraft(String propertyId) =>
+      _editDraftOf(propertyId).watchSingleOrNull();
+
+  /// The property's "Edit plan" draft, or null when there is none.
+  Future<PlanVersion?> getEditDraft(String propertyId) =>
+      _editDraftOf(propertyId).getSingleOrNull();
+
+  /// The property's active version (the latest saved one), or null.
+  Future<PlanVersion?> _activeVersionOf(String propertyId) =>
+      (db.select(db.planVersions)
+            ..where(
+              (v) =>
+                  v.propertyId.equals(propertyId) &
+                  v.status.equalsValue(PlanVersionStatus.active) &
+                  v.deletedAt.isNull(),
+            )
+            ..orderBy([(v) => OrderingTerm.desc(v.versionNumber)])
+            ..limit(1))
+          .getSingleOrNull();
+
+  /// Starts editing the property's plan (S02-12 AC1): a draft based on the
+  /// active version, with the next version number and import step 1. It
+  /// copies the version's plan fields and activities, links the same files
+  /// in the same order (the documents and their copies aren't copied), and
+  /// copies each practice with a new row id, the same `practiceKey` (PLN-8)
+  /// and the same sort order. The active version doesn't change. Later
+  /// calls return the same draft.
+  ///
+  /// Throws a [StateError] when the property has no active version.
+  Future<PlanVersion> startEdit(String propertyId) async {
+    final s = await stamp();
+    return db.transaction(() async {
+      final existing = await getEditDraft(propertyId);
+      if (existing != null) return existing;
+      final base = await _activeVersionOf(propertyId);
+      if (base == null) {
+        throw StateError('Property $propertyId has no active plan to edit');
+      }
+      final draft = await db
+          .into(db.planVersions)
+          .insertReturning(
+            PlanVersionsCompanion.insert(
+              id: newId(),
+              createdAt: s.at,
+              createdBy: s.by,
+              updatedAt: s.at,
+              updatedBy: s.by,
+              propertyId: propertyId,
+              versionNumber: await _nextVersionNumber(propertyId),
+              status: PlanVersionStatus.draft,
+              startYear: Value(base.startYear),
+              endYear: Value(base.endYear),
+              targetSpecies: Value(base.targetSpecies),
+              preparer: Value(base.preparer),
+              preparedByOwner: Value(base.preparedByOwner),
+              activities: Value(base.activities),
+              basedOnVersionId: Value(base.id),
+              importStep: const Value(1),
+            ),
+          );
+      for (final practice in await getPractices(base.id)) {
+        await db
+            .into(db.plannedPractices)
+            .insert(
+              _practiceRow(
+                practice,
+                id: newId(),
+                versionId: draft.id,
+                stamp: s,
+              ),
+            );
+      }
+      final links = await _files.linksFor(base.id);
+      if (links.isNotEmpty) {
+        await _files.link(draft.id, [for (final l in links) l.documentId]);
+      }
+      return draft;
+    });
+  }
+
+  /// One more than the property's highest version number (deleted versions
+  /// left out), or 1.
+  Future<int> _nextVersionNumber(String propertyId) async {
+    final highest = db.planVersions.versionNumber.max();
+    final query = db.selectOnly(db.planVersions)
+      ..addColumns([highest])
+      ..where(
+        db.planVersions.propertyId.equals(propertyId) &
+            db.planVersions.deletedAt.isNull(),
+      );
+    final last = await query.map((row) => row.read(highest)).getSingle();
+    return (last ?? 0) + 1;
+  }
+
+  /// A new row in version [versionId] with [practice]'s fields, key and
+  /// sort order.
+  static PlannedPracticesCompanion _practiceRow(
+    PlannedPractice practice, {
+    required String id,
+    required String versionId,
+    required Stamp stamp,
+  }) => PlannedPracticesCompanion.insert(
+    id: id,
+    createdAt: stamp.at,
+    createdBy: stamp.by,
+    updatedAt: stamp.at,
+    updatedBy: stamp.by,
+    planVersionId: versionId,
+    practiceKey: practice.practiceKey,
+    activity: practice.activity,
+    catalogKey: Value(practice.catalogKey),
+    description: practice.description,
+    targetAmount: Value(practice.targetAmount),
+    unit: practice.unit,
+    location: Value(practice.location),
+    years: Value(practice.years),
+    windowStartMonth: practice.windowStartMonth,
+    windowEndMonth: practice.windowEndMonth,
+    frequencyKind: practice.frequencyKind,
+    frequencyCount: Value(practice.frequencyCount),
+    sortOrder: practice.sortOrder,
+  );
+
+  /// Whether [a] and [b] have the same editable fields and sort order.
+  static bool _samePractice(PlannedPractice a, PlannedPractice b) =>
+      a.activity == b.activity &&
+      a.catalogKey == b.catalogKey &&
+      a.description == b.description &&
+      a.targetAmount == b.targetAmount &&
+      a.unit == b.unit &&
+      a.location == b.location &&
+      a.years.join(',') == b.years.join(',') &&
+      a.windowStartMonth == b.windowStartMonth &&
+      a.windowEndMonth == b.windowEndMonth &&
+      a.frequencyKind == b.frequencyKind &&
+      a.frequencyCount == b.frequencyCount &&
+      a.sortOrder == b.sortOrder;
+
+  /// Whether work is logged under version [versionId] (PLN-7, Q25): an
+  /// entry that isn't deleted, planned or unplanned, whose
+  /// `plan_version_id` is the version, or an active Done mark for one of
+  /// its practices' keys. Only then is an edit saved as a new version.
+  ///
+  /// Throws a [StateError] when there is no such version.
+  Future<bool> hasWorkLogged(String versionId) async {
+    final version = await getVersion(versionId);
+    if (version == null) throw StateError('No plan version $versionId');
+    final entries = db.logEntries;
+    final entryCount = entries.id.count();
+    final entryQuery = db.selectOnly(entries)
+      ..addColumns([entryCount])
+      ..where(
+        entries.planVersionId.equals(versionId) & entries.deletedAt.isNull(),
+      );
+    if (await entryQuery.map((row) => row.read(entryCount)!).getSingle() > 0) {
+      return true;
+    }
+    final keys = [for (final p in await getPractices(versionId)) p.practiceKey];
+    if (keys.isEmpty) return false;
+    final marks = db.practiceCompletions;
+    final markCount = marks.id.count();
+    final markQuery = db.selectOnly(marks)
+      ..addColumns([markCount])
+      ..where(
+        marks.propertyId.equals(version.propertyId) &
+            marks.practiceKey.isIn(keys) &
+            marks.deletedAt.isNull(),
+      );
+    return await markQuery.map((row) => row.read(markCount)!).getSingle() > 0;
+  }
+
+  /// The edit draft [draftId] and the active version it is based on.
+  ///
+  /// Throws a [StateError] when [draftId] isn't an "Edit plan" draft, or
+  /// its version is no longer the active one.
+  Future<(PlanVersion, PlanVersion)> _editDraftAndBase(String draftId) async {
+    final draft = await getVersion(draftId);
+    final baseId = draft?.basedOnVersionId;
+    if (draft == null ||
+        draft.status != PlanVersionStatus.draft ||
+        baseId == null) {
+      throw StateError('No plan edit draft $draftId');
+    }
+    final base = await getVersion(baseId);
+    if (base == null || base.status != PlanVersionStatus.active) {
+      throw StateError('Version $baseId is no longer the active plan');
+    }
+    return (draft, base);
+  }
+
+  /// Saves the edit draft [draftId] (S02-12, PLN-7), in one transaction.
+  ///
+  /// With no work logged under the version it is based on
+  /// ([hasWorkLogged]), the edit is saved **in place** (AC5, AC6):
+  /// - the version takes the draft's plan fields and activities, and keeps
+  ///   its number and status. Version 1 is in effect from Jan 1 of its
+  ///   start year; a later version keeps its effective date;
+  /// - practices are matched by `practiceKey`: a kept one keeps its row,
+  ///   the draft's new ones are added, and the ones it dropped are
+  ///   soft-deleted. Sort orders follow the draft;
+  /// - the version links the draft's files, in the draft's order;
+  /// - the draft, its practices and its links are soft-deleted, and so is
+  ///   each file no version or draft links any more. Its copy's path is in
+  ///   [PlanEditResult.releasedPaths], to delete after the commit;
+  /// - [effectiveFrom] and [changeNote] are ignored.
+  ///
+  /// With work logged, it is saved as a **new version** (AC7): the old
+  /// version is superseded the day before [effectiveFrom], and the draft
+  /// becomes the active version from [effectiveFrom], with the trimmed
+  /// [changeNote]. Each version keeps its own files (PLN-3).
+  ///
+  /// Either way, entries move to the version in effect on their start
+  /// date (PLN-9, AC8).
+  ///
+  /// Throws, changing nothing:
+  /// - a [PlanValidationException] when the draft has no start year or
+  ///   its end year is before it ([checkPlanYears]). A draft with no
+  ///   activities, or an activity with no practice, is saved (S02-19
+  ///   AC12, NFR-15);
+  /// - a [PlanEditException] when a new version's [effectiveFrom] or
+  ///   [changeNote] isn't valid ([validateNewVersion], today being the
+  ///   clock's local date);
+  /// - a [StateError] when [draftId] isn't an edit draft or its version is
+  ///   no longer the active one.
+  Future<PlanEditResult> saveEdit(
+    String draftId, {
+    DateTime? effectiveFrom,
+    String? changeNote,
+  }) async {
+    final s = await stamp();
+    return db.transaction(() async {
+      final (draft, base) = await _editDraftAndBase(draftId);
+      checkPlanYears(startYear: draft.startYear, endYear: draft.endYear);
+      final PlanEditResult result;
+      if (await hasWorkLogged(base.id)) {
+        final errors = validateNewVersion(
+          effectiveFrom: effectiveFrom,
+          previousEffectiveFrom: base.effectiveFrom!,
+          changeNote: changeNote,
+          today: dateOnly(s.at.toLocal()),
+        );
+        if (!errors.isValid) throw PlanEditException(errors);
+        result = await _saveAsNewVersion(
+          draft,
+          base,
+          effectiveFrom: dateOnly(effectiveFrom!),
+          changeNote: trimToNull(changeNote!)!,
+          stamp: s,
+        );
+      } else {
+        result = await _saveInPlace(draft, base, s);
+      }
+      await _entries.reassignVersions(base.propertyId);
+      return result;
+    });
+  }
+
+  Future<PlanEditResult> _saveInPlace(
+    PlanVersion draft,
+    PlanVersion base,
+    Stamp s,
+  ) async {
+    final saved =
+        await (db.update(
+          db.planVersions,
+        )..where((v) => v.id.equals(base.id))).writeReturning(
+          PlanVersionsCompanion(
+            updatedAt: Value(s.at),
+            updatedBy: Value(s.by),
+            startYear: Value(draft.startYear),
+            endYear: Value(draft.endYear),
+            targetSpecies: Value(draft.targetSpecies),
+            preparer: Value(draft.preparer),
+            preparedByOwner: Value(draft.preparedByOwner),
+            activities: Value(draft.activities),
+            effectiveFrom: base.versionNumber == 1
+                ? Value(DateTime.utc(draft.startYear!))
+                : const Value.absent(),
+          ),
+        );
+
+    final basePractices = {
+      for (final p in await getPractices(base.id)) p.practiceKey: p,
+    };
+    final draftPractices = await getPractices(draft.id);
+    final draftKeys = {for (final p in draftPractices) p.practiceKey};
+    for (final practice in draftPractices) {
+      final kept = basePractices[practice.practiceKey];
+      if (kept == null) {
+        await db
+            .into(db.plannedPractices)
+            .insert(
+              _practiceRow(practice, id: newId(), versionId: base.id, stamp: s),
+            );
+      } else if (!_samePractice(kept, practice)) {
+        await (db.update(
+          db.plannedPractices,
+        )..where((p) => p.id.equals(kept.id))).write(
+          PlannedPracticesCompanion(
+            updatedAt: Value(s.at),
+            updatedBy: Value(s.by),
+            activity: Value(practice.activity),
+            catalogKey: Value(practice.catalogKey),
+            description: Value(practice.description),
+            targetAmount: Value(practice.targetAmount),
+            unit: Value(practice.unit),
+            location: Value(practice.location),
+            years: Value(practice.years),
+            windowStartMonth: Value(practice.windowStartMonth),
+            windowEndMonth: Value(practice.windowEndMonth),
+            frequencyKind: Value(practice.frequencyKind),
+            frequencyCount: Value(practice.frequencyCount),
+            sortOrder: Value(practice.sortOrder),
+          ),
+        );
+      }
+    }
+    for (final dropped in basePractices.values) {
+      if (draftKeys.contains(dropped.practiceKey)) continue;
+      await (db.update(
+        db.plannedPractices,
+      )..where((p) => p.id.equals(dropped.id))).write(
+        PlannedPracticesCompanion(
+          updatedAt: Value(s.at),
+          updatedBy: Value(s.by),
+          deletedAt: Value(s.at),
+        ),
+      );
+    }
+
+    final draftFiles = [
+      for (final l in await _files.linksFor(draft.id)) l.documentId,
+    ];
+    final removed = await _files.replaceLinks(base.id, draftFiles);
+    await discardDraft(draft.id);
+    await _files.unlinkAll(draft.id);
+    final released = <String>[];
+    for (final documentId in removed) {
+      final path = await _files.releaseIfUnlinked(documentId);
+      if (path != null) released.add(path);
+    }
+    return PlanEditResult(
+      version: saved.single,
+      inPlace: true,
+      releasedPaths: released,
+    );
+  }
+
+  Future<PlanEditResult> _saveAsNewVersion(
+    PlanVersion draft,
+    PlanVersion base, {
+    required DateTime effectiveFrom,
+    required String changeNote,
+    required Stamp stamp,
+  }) async {
+    final s = stamp;
+    await (db.update(
+      db.planVersions,
+    )..where((v) => v.id.equals(base.id))).write(
+      PlanVersionsCompanion(
+        updatedAt: Value(s.at),
+        updatedBy: Value(s.by),
+        status: const Value(PlanVersionStatus.superseded),
+        effectiveTo: Value(
+          DateTime.utc(
+            effectiveFrom.year,
+            effectiveFrom.month,
+            effectiveFrom.day - 1,
+          ),
+        ),
+      ),
+    );
+    final saved =
+        await (db.update(
+          db.planVersions,
+        )..where((v) => v.id.equals(draft.id))).writeReturning(
+          PlanVersionsCompanion(
+            updatedAt: Value(s.at),
+            updatedBy: Value(s.by),
+            status: const Value(PlanVersionStatus.active),
+            effectiveFrom: Value(effectiveFrom),
+            effectiveTo: const Value(null),
+            changeNote: Value(changeNote),
+            importStep: const Value(null),
+          ),
+        );
+    return PlanEditResult(version: saved.single, inPlace: false);
+  }
+
+  /// Discards the edit draft [draftId] (S02-12 AC14), in one transaction:
+  /// the draft, its practices and its file links are soft-deleted, and so
+  /// is each file attached during the edit that no other version links.
+  /// The version it is based on, and its files, don't change. Returns the
+  /// local paths of the released files' copies, to delete after the commit
+  /// (`PlanImportService.discardEdit` does).
+  ///
+  /// Throws a [StateError] when [draftId] isn't an "Edit plan" draft.
+  Future<List<String>> discardEdit(String draftId) => db.transaction(() async {
+    final draft = await getVersion(draftId);
+    if (draft == null ||
+        draft.status != PlanVersionStatus.draft ||
+        draft.basedOnVersionId == null) {
+      throw StateError('No plan edit draft $draftId');
+    }
+    await discardDraft(draftId);
+    final released = <String>[];
+    for (final documentId in await _files.unlinkAll(draftId)) {
+      final path = await _files.releaseIfUnlinked(documentId);
+      if (path != null) released.add(path);
+    }
+    return released;
+  });
 
   /// The version [id], or null when there is none or it is deleted.
   Future<PlanVersion?> getVersion(String id) => _version(id).getSingleOrNull();

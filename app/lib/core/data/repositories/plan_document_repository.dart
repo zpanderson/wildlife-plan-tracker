@@ -185,6 +185,53 @@ class PlanDocumentRepository extends StampedRepository {
     });
   }
 
+  /// Makes version [versionId]'s list exactly [documentIds], in that order
+  /// (S02-12): links to documents it keeps are renumbered, documents it
+  /// didn't link are linked, and the others are removed (their links
+  /// soft-deleted). Returns the ids of the documents removed, for
+  /// [releaseIfUnlinked].
+  ///
+  /// Throws an [ArgumentError] as [link] does, or when a document is listed
+  /// twice; nothing is written then.
+  Future<List<String>> replaceLinks(
+    String versionId,
+    List<String> documentIds,
+  ) async {
+    if (documentIds.toSet().length != documentIds.length) {
+      throw ArgumentError.value(documentIds, 'documentIds', 'lists one twice');
+    }
+    final s = await stamp();
+    return db.transaction(() async {
+      final existing = await linksFor(versionId);
+      final kept = documentIds.toSet();
+      final linked = {for (final l in existing) l.documentId};
+      final removed = <String>[];
+      for (final l in existing) {
+        if (kept.contains(l.documentId)) continue;
+        await (db.update(
+          db.planDocuments,
+        )..where((row) => row.id.equals(l.id))).write(
+          PlanDocumentsCompanion(
+            updatedAt: Value(s.at),
+            updatedBy: Value(s.by),
+            deletedAt: Value(s.at),
+          ),
+        );
+        removed.add(l.documentId);
+      }
+      final added = [
+        for (final id in documentIds)
+          if (!linked.contains(id)) id,
+      ];
+      if (added.isNotEmpty) await link(versionId, added);
+      final byDocument = {
+        for (final l in await linksFor(versionId)) l.documentId: l,
+      };
+      await _renumber([for (final id in documentIds) byDocument[id]!], s);
+      return removed;
+    });
+  }
+
   /// Gives [links] the positions 1 to n in list order, writing only the
   /// ones that change.
   Future<void> _renumber(List<PlanDocument> links, Stamp s) async {

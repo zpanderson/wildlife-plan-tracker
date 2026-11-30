@@ -304,4 +304,53 @@ class LogEntryRepository extends StampedRepository {
       );
     });
   }
+
+  /// Points each of the property's entries at the version in effect on its
+  /// start date again (PLN-9), after the versions' effective dates changed
+  /// (S02-12). Each entry that moves is stamped and gets a `changes` row
+  /// for `plan_version_id`, in one transaction. Deleted entries are left
+  /// alone. Returns how many entries moved.
+  Future<int> reassignVersions(String propertyId) async {
+    final s = await stamp();
+    return db.transaction(() async {
+      final versions =
+          await (db.select(db.planVersions)..where(
+                (v) =>
+                    v.propertyId.equals(propertyId) &
+                    v.status.equalsValue(PlanVersionStatus.draft).not() &
+                    v.deletedAt.isNull(),
+              ))
+              .get();
+      final infos = [for (final v in versions) v.toInfo()];
+      final entries =
+          await (db.select(db.logEntries)..where(
+                (e) => e.propertyId.equals(propertyId) & e.deletedAt.isNull(),
+              ))
+              .get();
+      var moved = 0;
+      for (final entry in entries) {
+        final versionId = versionInEffectOn(infos, entry.startDate)?.id;
+        if (versionId == entry.planVersionId) continue;
+        await (db.update(
+          db.logEntries,
+        )..where((e) => e.id.equals(entry.id))).write(
+          LogEntriesCompanion(
+            updatedAt: Value(s.at),
+            updatedBy: Value(s.by),
+            planVersionId: Value(versionId),
+          ),
+        );
+        await ChangeRecorder(db).record(
+          table: logEntriesTable,
+          rowId: entry.id,
+          fields: {
+            'plan_version_id': (before: entry.planVersionId, after: versionId),
+          },
+          stamp: s,
+        );
+        moved++;
+      }
+      return moved;
+    });
+  }
 }
