@@ -13,8 +13,8 @@ import 'package:wildlife_plan_tracker/core/data/repositories/property_repository
 import 'package:wildlife_plan_tracker/core/domain/activity.dart';
 import 'package:wildlife_plan_tracker/core/domain/practice_unit.dart';
 import 'package:wildlife_plan_tracker/core/domain/timing_window.dart';
-import 'package:wildlife_plan_tracker/features/plan/coverage_banner.dart';
-import 'package:wildlife_plan_tracker/features/properties/property_switcher_sheet.dart';
+import 'package:wildlife_plan_tracker/core/widgets/coverage_banner.dart';
+import 'package:wildlife_plan_tracker/core/widgets/property_switcher_sheet.dart';
 
 import '../../support/home_helpers.dart';
 import '../../support/test_app.dart';

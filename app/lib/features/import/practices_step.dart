@@ -2,7 +2,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../app_routes.dart';
+import '../../core/app/app_routes.dart';
+import '../../core/app/import_steps.dart';
 import '../../core/data/database.dart';
 import '../../core/data/mappers.dart';
 import '../../core/data/providers.dart';
@@ -12,8 +13,7 @@ import '../../core/domain/formatting.dart';
 import '../../core/domain/plan_input.dart';
 import '../../core/domain/plan_rules.dart';
 import '../../core/domain/practice_input.dart';
-import '../plan/advice_view.dart';
-import 'import_steps.dart';
+import '../../core/widgets/advice_view.dart';
 import 'wizard_layout.dart';
 
 /// Step 4: one section per ticked activity, with its practices and buttons

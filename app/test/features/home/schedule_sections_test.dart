@@ -1,11 +1,11 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:wildlife_plan_tracker/app_routes.dart';
+import 'package:wildlife_plan_tracker/core/app/app_routes.dart';
 import 'package:wildlife_plan_tracker/core/data/database.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/plan_repository.dart';
 import 'package:wildlife_plan_tracker/core/domain/activity.dart';
 import 'package:wildlife_plan_tracker/core/domain/practice_unit.dart';
-import 'package:wildlife_plan_tracker/features/plan/coverage_banner.dart';
+import 'package:wildlife_plan_tracker/core/widgets/coverage_banner.dart';
 
 import '../../support/home_helpers.dart';
 import '../../support/schedule_helpers.dart';

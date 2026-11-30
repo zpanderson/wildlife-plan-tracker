@@ -2,15 +2,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../app_routes.dart';
+import '../../core/app/app_routes.dart';
+import '../../core/app/import_steps.dart';
 import '../../core/catalog/catalog.dart';
 import '../../core/catalog/catalog_provider.dart';
 import '../../core/data/database.dart';
 import '../../core/data/watch_providers.dart';
 import '../../core/domain/activity.dart';
 import '../../core/domain/practice_input.dart';
-import '../links/learn_more.dart';
-import 'import_steps.dart';
+import '../../core/widgets/learn_more.dart';
 import 'wizard_draft.dart';
 
 /// The catalog practices of one activity, in catalog order (S01-9 AC2,

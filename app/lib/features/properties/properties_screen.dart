@@ -2,12 +2,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../app_routes.dart';
+import '../../core/app/app_routes.dart';
+import '../../core/app/current_property.dart';
 import '../../core/data/database.dart';
 import '../../core/data/watch_providers.dart';
 import '../../core/domain/property_input.dart';
-import 'add_property_prompt.dart';
-import 'current_property.dart';
+import '../../core/widgets/add_property_prompt.dart';
 
 /// Properties tab: every property by name; tapping one makes it current and
 /// opens Home (S01-7 AC1, AC6, AC7).

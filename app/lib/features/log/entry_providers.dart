@@ -1,11 +1,12 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/app/today.dart';
+import '../../core/app/year_providers.dart';
 import '../../core/data/database.dart';
 import '../../core/data/mappers.dart';
 import '../../core/data/providers.dart';
 import '../../core/data/watch_providers.dart';
 import '../../core/domain/entry_detail.dart';
-import '../plan/year_providers.dart';
 
 /// The log entry with this id; null when there is none or it is deleted
 /// (S02-14 AC12). Emits again whenever it changes.
@@ -60,7 +61,7 @@ final entryViewProvider = Provider.autoDispose
         detail: entryDetail(
           entryRecordOf(row),
           plans: plans.requireValue,
-          today: localToday(ref.read(clockProvider)),
+          today: ref.read(todayProvider),
           currentUserId: user.requireValue,
           localTime: (time) => time.toLocal(),
         ),

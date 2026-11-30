@@ -3,8 +3,8 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
-import 'package:wildlife_plan_tracker/core/data/file_store.dart';
-import 'package:wildlife_plan_tracker/core/data/plan_file_picker.dart';
+import 'package:wildlife_plan_tracker/core/platform/file_store.dart';
+import 'package:wildlife_plan_tracker/core/platform/plan_file_picker.dart';
 
 const propertyId = '0b7c6a52-3f1e-4d2a-9c8b-5e4f3a2b1c0d';
 const documentId = '6f1d2c3b-4a59-4e6f-8a7b-9c0d1e2f3a4b';
@@ -213,7 +213,8 @@ void main() {
     });
 
     test('S03-23 AC1: no method of FileStore takes a path', () {
-      final source = File('lib/core/data/file_store.dart').readAsStringSync();
+      final source = File('lib/core/platform/file_store.dart')
+          .readAsStringSync();
       final start = source.indexOf('abstract interface class FileStore {');
       final end = source.indexOf('\n}', start);
       expect(start, isNonNegative);

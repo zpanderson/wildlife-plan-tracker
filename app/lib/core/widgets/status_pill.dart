@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../core/domain/practice_progress.dart';
+import '../domain/practice_progress.dart';
 
 /// The colors of a [StatusPill].
 enum PillTone {

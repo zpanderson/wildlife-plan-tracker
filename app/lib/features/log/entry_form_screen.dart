@@ -2,10 +2,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../core/data/providers.dart';
-import '../../core/data/watch_providers.dart';
+import '../../core/app/current_property.dart';
+import '../../core/app/today.dart';
+import '../../core/app/year_providers.dart';
 import '../../core/data/database.dart';
+import '../../core/data/providers.dart';
 import '../../core/data/repositories/log_entry_repository.dart';
+import '../../core/data/watch_providers.dart';
 import '../../core/domain/activity.dart';
 import '../../core/domain/advice.dart';
 import '../../core/domain/dashboard.dart';
@@ -14,13 +17,11 @@ import '../../core/domain/formatting.dart';
 import '../../core/domain/plan_rules.dart';
 import '../../core/domain/practice_unit.dart';
 import '../../core/domain/property_input.dart';
-import '../forms/form_validation.dart';
-import '../plan/advice_view.dart';
-import '../plan/year_providers.dart';
-import '../properties/current_property.dart';
+import '../../core/widgets/advice_view.dart';
+import '../../core/widgets/entry_texts.dart';
+import '../../core/widgets/form_validation.dart';
 import 'entry_providers.dart';
 import 'entry_screen.dart' show EntryGone;
-import 'entry_texts.dart';
 
 /// The "Log work" form (S01-11 AC3–AC11): for the planned practice
 /// [practiceKey] of the shown year's plan, or for unplanned work under
@@ -29,23 +30,29 @@ import 'entry_texts.dart';
 /// With [dateToday] (from the Agenda and Home's schedule sections, S02-18
 /// AC3), the form is for today's year, so its date is today even when Home
 /// shows a past year.
+///
+/// The form is for [propertyId] when given (a route opened from outside
+/// the app, which also makes it current, S03-24 AC4), else for the current
+/// property.
 class EntryFormScreen extends ConsumerWidget {
   const EntryFormScreen({
     super.key,
+    this.propertyId,
     this.practiceKey,
     this.activity,
     this.dateToday = false,
   });
 
+  final String? propertyId;
   final String? practiceKey;
   final Activity? activity;
   final bool dateToday;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final propertyId = ref.watch(currentPropertyIdProvider);
+    final propertyId = this.propertyId ?? ref.watch(currentPropertyIdProvider);
     final year = dateToday
-        ? localToday(ref.watch(clockProvider)).year
+        ? ref.watch(todayProvider).year
         : ref.watch(shownYearProvider);
     if (propertyId == null) return const _Message('Add a property first.');
     final yearPlan = ref.watch(
@@ -241,7 +248,7 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
 
   bool get _isUnplanned => widget.planned == null;
 
-  DateTime _today() => localToday(ref.read(clockProvider));
+  DateTime _today() => ref.read(todayProvider);
 
   @override
   void initState() {
@@ -364,6 +371,7 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
   /// date when [end]. It offers Jan 1 of the oldest selectable year through
   /// today (S01-11 AC4), or from the edited entry's year when it is older.
   Future<void> _pickDate({required bool end}) async {
+    ref.read(todayProvider.notifier).refresh();
     final today = _today();
     var oldest = selectableYears(widget.plans.oldestStartYear, today).last;
     final savedYear = widget.saved?.startDate.year;
@@ -407,6 +415,9 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
 
   Future<void> _save() async {
     if (_saving) return;
+    // The date is checked against today as it is now, as the repository
+    // checks it (S03-24 AC2).
+    ref.read(todayProvider.notifier).refresh();
     // Every error shows, and the first is brought into view (S02-7 AC7).
     if (!await validateAndReveal(_formKey.currentState!)) return;
     if (!mounted) return;

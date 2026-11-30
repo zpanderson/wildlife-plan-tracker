@@ -61,13 +61,16 @@ final class EntryRow {
 /// `practiceKey` or its key is in neither (S02-19 AC18). Its title is the
 /// year's practice description, else the retired practice's, else the
 /// newest description of that practice in [plans], else its "What was
-/// done" text, else the activity label. It is late when its `createdAt`, in local time, falls after its
-/// year.
+/// done" text, else the activity label. It is late when its `createdAt`,
+/// in local time, falls after its year. [localTime] turns a stored UTC
+/// instant into local time (`(t) => t.toLocal()` in the app), so the domain
+/// never reads the time zone (D2, S03-24 AC3).
 List<EntryRow> entryRows({
   required int year,
   required YearPlan? plan,
   required PropertyPlans? plans,
   required Iterable<EntryInfo> entries,
+  required DateTime Function(DateTime utc) localTime,
   Iterable<RetiredPractice> retired = const [],
 }) {
   final retiredByKey = {
@@ -76,7 +79,13 @@ List<EntryRow> entryRows({
   return [
     for (final entry in entries)
       if (!entry.isDeleted && entry.year == year)
-        _row(entry, plan: plan, plans: plans, retired: retiredByKey),
+        _row(
+          entry,
+          plan: plan,
+          plans: plans,
+          retired: retiredByKey,
+          localTime: localTime,
+        ),
   ];
 }
 
@@ -85,6 +94,7 @@ EntryRow _row(
   required YearPlan? plan,
   required PropertyPlans? plans,
   required Map<String, PlannedPracticeInfo> retired,
+  required DateTime Function(DateTime utc) localTime,
 }) {
   final key = entry.practiceKey;
   final planned = key == null ? null : plan?.practice(key);
@@ -101,7 +111,7 @@ EntryRow _row(
     isUnplanned: planned == null && dropped == null && saved == null,
     isOutsidePlanYears: planned == null && dropped == null && saved != null,
     isRetired: dropped != null,
-    isLate: createdAt != null && isLate(entry.startDate, createdAt.toLocal()),
+    isLate: createdAt != null && isLate(entry.startDate, localTime(createdAt)),
   );
 }
 

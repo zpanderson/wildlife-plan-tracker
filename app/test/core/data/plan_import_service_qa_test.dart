@@ -7,15 +7,15 @@ import 'dart:io';
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wildlife_plan_tracker/core/data/database.dart';
-import 'package:wildlife_plan_tracker/core/data/file_store.dart';
 import 'package:wildlife_plan_tracker/core/data/mappers.dart';
-import 'package:wildlife_plan_tracker/core/data/plan_file_picker.dart';
 import 'package:wildlife_plan_tracker/core/data/plan_import_service.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/plan_repository.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/property_repository.dart';
 import 'package:wildlife_plan_tracker/core/domain/activity.dart';
 import 'package:wildlife_plan_tracker/core/domain/plan_rules.dart';
 import 'package:wildlife_plan_tracker/core/domain/practice_unit.dart';
+import 'package:wildlife_plan_tracker/core/platform/file_store.dart';
+import 'package:wildlife_plan_tracker/core/platform/plan_file_picker.dart';
 
 import '../../support/test_app.dart' show AttachDocument;
 import 'data_test_helpers.dart';

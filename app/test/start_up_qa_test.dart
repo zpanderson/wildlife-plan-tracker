@@ -6,7 +6,7 @@ import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:wildlife_plan_tracker/core/data/device_id_store.dart';
+import 'package:wildlife_plan_tracker/core/platform/device_id_store.dart';
 import 'package:wildlife_plan_tracker/core/data/file_sweep.dart';
 import 'package:wildlife_plan_tracker/core/data/providers.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/local_settings_repository.dart';

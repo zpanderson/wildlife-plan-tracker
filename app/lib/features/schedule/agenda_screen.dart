@@ -2,15 +2,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../app_routes.dart';
-import '../../core/data/providers.dart';
+import '../../core/app/app_routes.dart';
+import '../../core/app/current_property.dart';
+import '../../core/app/today.dart';
 import '../../core/data/watch_providers.dart';
 import '../../core/domain/agenda.dart';
 import '../../core/domain/schedule.dart';
-import '../plan/year_providers.dart';
-import '../properties/current_property.dart';
+import '../../core/widgets/schedule_widgets.dart';
 import 'schedule_providers.dart';
-import 'schedule_widgets.dart';
 
 /// The Agenda (S02-18, SCH-3): what is in season in [month] and the month
 /// after, for [propertyId], with what is overdue first when [month] is the
@@ -90,7 +89,7 @@ class _AgendaScreenState extends ConsumerState<AgendaScreen> {
     }
     if (_leaving) return loading;
 
-    final today = localToday(ref.watch(clockProvider));
+    final today = ref.watch(todayProvider);
     final thisMonth = monthOf(today);
     final first = widget.month ?? thisMonth;
     final second = monthAfter(first);

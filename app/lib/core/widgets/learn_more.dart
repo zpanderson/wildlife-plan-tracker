@@ -1,8 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../core/catalog/catalog.dart';
-import '../../core/catalog/catalog_provider.dart';
+import '../catalog/catalog.dart';
+import '../catalog/catalog_provider.dart';
 import 'open_link.dart';
 
 /// "Learn more about" and the practice's name: the tooltip of the catalog picker's button and

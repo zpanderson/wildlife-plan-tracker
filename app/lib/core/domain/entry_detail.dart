@@ -119,6 +119,7 @@ EntryDetail entryDetail(
     plan: plans.forYear(entry.year, today),
     plans: plans,
     entries: [entry],
+    localTime: localTime,
     // A practice dropped during the year shows "Retired" (S02-16 AC8).
     retired: plans.retiredIn(entry.year, today),
   ).single;

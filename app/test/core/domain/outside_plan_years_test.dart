@@ -206,6 +206,7 @@ void main() {
     test('S02-19 AC18: an entry row is "Outside plan years" instead of "Unplanned"', () {
       final rows = entryRows(
         year: 2026,
+        localTime: (t) => t.toLocal(),
         plan: y2026,
         plans: plans,
         entries: [

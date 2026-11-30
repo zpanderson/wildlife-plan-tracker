@@ -2,8 +2,8 @@ import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../core/data/link_opener.dart';
-import '../../core/data/providers.dart';
+import '../data/providers.dart';
+import '../platform/link_opener.dart';
 
 /// Texts of the snackbars [openLink] shows (S02-4 AC4, AC5).
 abstract final class LinkMessages {

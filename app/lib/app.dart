@@ -2,13 +2,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'app_routes.dart';
+import 'core/app/app_routes.dart';
+import 'core/app/import_steps.dart';
+import 'core/app/property_route.dart';
+import 'core/app/today.dart';
 import 'core/data/providers.dart';
 import 'core/domain/activity.dart';
 import 'core/domain/agenda.dart';
 import 'features/home/home_screen.dart';
 import 'features/import/catalog_picker_screen.dart';
-import 'features/import/import_steps.dart';
 import 'features/import/import_wizard_screen.dart';
 import 'features/import/practice_editor_screen.dart';
 import 'features/log/entries_screen.dart';
@@ -21,7 +23,7 @@ import 'features/properties/properties_screen.dart';
 import 'features/properties/property_form_screen.dart';
 import 'features/schedule/agenda_screen.dart';
 
-export 'app_routes.dart';
+export 'core/app/app_routes.dart';
 
 /// App name, used as the window title (Q15: placeholder until the owner picks one).
 const appTitle = 'Wildlife Plan Tracker';
@@ -54,8 +56,9 @@ typedef PropertyGuard = Future<bool> Function(String propertyId);
 ///
 /// [canImport] guards the import routes: a property that already has a
 /// plan goes to Home instead, before the wizard opens. [propertyExists]
-/// guards the Agenda's `propertyId`: an unknown or deleted property goes to
-/// Home before the Agenda opens.
+/// guards the `propertyId` of the routes opened from outside the app (the
+/// Agenda and the log form): an unknown or deleted property goes to Home
+/// before the screen opens.
 GoRouter buildRouter({
   ImportGuard? canImport,
   PropertyGuard? propertyExists,
@@ -142,24 +145,30 @@ GoRouter buildRouter({
       path: AppRoutes.logUnplanned,
       builder: (_, _) => const UnplannedActivityScreen(),
     ),
+    // With `propertyId` (a notification's route), the form is that
+    // property's and opening it makes the property current; an unknown or
+    // deleted property goes to Home (S03-24 AC4).
     GoRoute(
       path: '/log/new',
-      builder: (_, state) => EntryFormScreen(
-        practiceKey: state.uri.queryParameters['practiceKey'],
-        activity: _activityParam(state),
-        dateToday: state.uri.queryParameters['date'] == AppRoutes.logDateToday,
-      ),
+      redirect: (_, state) => _guardProperty(state, propertyExists),
+      builder: (_, state) {
+        final propertyId = state.uri.queryParameters[propertyIdParam];
+        final form = EntryFormScreen(
+          propertyId: propertyId,
+          practiceKey: state.uri.queryParameters['practiceKey'],
+          activity: _activityParam(state),
+          dateToday:
+              state.uri.queryParameters['date'] == AppRoutes.logDateToday,
+        );
+        if (propertyId == null) return form;
+        return OpensForProperty(propertyId: propertyId, child: form);
+      },
     ),
     // The Agenda (S02-18), opened from Home's "See all in agenda" or, with
     // a property and month, by Sprint 3's monthly notification.
     GoRoute(
       path: AppRoutes.schedule,
-      redirect: (_, state) async {
-        final guard = propertyExists;
-        final propertyId = state.uri.queryParameters['propertyId'];
-        if (guard == null || propertyId == null) return null;
-        return await guard(propertyId) ? null : AppRoutes.home;
-      },
+      redirect: (_, state) => _guardProperty(state, propertyExists),
       builder: (_, state) => AgendaScreen(
         propertyId: state.uri.queryParameters['propertyId'],
         month: parseAgendaMonth(state.uri.queryParameters['month']),
@@ -212,6 +221,18 @@ List<RouteBase> _wizardRoutes(WizardMode mode) => [
   ),
 ];
 
+/// Home when the route's `propertyId` names a property [guard] doesn't
+/// know (unknown or deleted), else null: the route opens. A route without
+/// `propertyId` always opens.
+Future<String?> _guardProperty(
+  GoRouterState state,
+  PropertyGuard? guard,
+) async {
+  final propertyId = state.uri.queryParameters[propertyIdParam];
+  if (guard == null || propertyId == null) return null;
+  return await guard(propertyId) ? null : AppRoutes.home;
+}
+
 /// The `activity` query parameter, or null when it is missing or unknown.
 Activity? _activityParam(GoRouterState state) =>
     Activity.values.asNameMap()[state.uri.queryParameters['activity']];
@@ -233,12 +254,15 @@ class WildlifePlanTrackerApp extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    return MaterialApp.router(
-      title: appTitle,
-      theme: lightTheme,
-      darkTheme: darkTheme,
-      themeMode: ThemeMode.system,
-      routerConfig: ref.watch(routerProvider),
+    // "Today" moves on at midnight and on resume (S03-24 AC2).
+    return TodayUpdater(
+      child: MaterialApp.router(
+        title: appTitle,
+        theme: lightTheme,
+        darkTheme: darkTheme,
+        themeMode: ThemeMode.system,
+        routerConfig: ref.watch(routerProvider),
+      ),
     );
   }
 }

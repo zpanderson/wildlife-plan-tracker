@@ -10,7 +10,7 @@ import 'package:wildlife_plan_tracker/core/data/repositories/plan_repository.dar
 import 'package:wildlife_plan_tracker/core/domain/activity.dart';
 import 'package:wildlife_plan_tracker/core/domain/advice.dart';
 import 'package:wildlife_plan_tracker/core/domain/practice_unit.dart';
-import 'package:wildlife_plan_tracker/features/plan/advice_view.dart';
+import 'package:wildlife_plan_tracker/core/widgets/advice_view.dart';
 
 import '../../support/plan_edit_helpers.dart';
 import '../../support/test_app.dart';

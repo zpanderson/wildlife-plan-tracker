@@ -1,8 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../core/catalog/ecoregion_data_provider.dart';
-import '../../core/catalog/property_location.dart';
+import '../catalog/ecoregion_data_provider.dart';
+import '../catalog/property_location.dart';
 
 /// "Ecoregion" (S02-6 AC6–AC10): "Not set" and every ecoregion in the data
 /// file, in the file's order. The list never depends on the county (Q81).

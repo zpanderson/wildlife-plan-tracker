@@ -9,12 +9,12 @@ import 'package:material_ui/material_ui.dart';
 import 'package:wildlife_plan_tracker/app.dart';
 import 'package:wildlife_plan_tracker/core/catalog/references.dart';
 import 'package:wildlife_plan_tracker/core/catalog/references_provider.dart';
-import 'package:wildlife_plan_tracker/core/data/link_opener.dart';
 import 'package:wildlife_plan_tracker/core/data/providers.dart';
 import 'package:wildlife_plan_tracker/core/domain/advice.dart';
-import 'package:wildlife_plan_tracker/features/links/open_link.dart';
-import 'package:wildlife_plan_tracker/features/plan/advice_view.dart';
-import 'package:wildlife_plan_tracker/features/plan/notice_banner.dart';
+import 'package:wildlife_plan_tracker/core/platform/link_opener.dart';
+import 'package:wildlife_plan_tracker/core/widgets/advice_view.dart';
+import 'package:wildlife_plan_tracker/core/widgets/notice_banner.dart';
+import 'package:wildlife_plan_tracker/core/widgets/open_link.dart';
 
 import '../../support/test_app.dart';
 

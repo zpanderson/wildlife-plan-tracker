@@ -1,9 +1,9 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../core/catalog/county_directory_provider.dart';
-import '../../core/catalog/property_location.dart';
-import '../../core/domain/formatting.dart';
+import '../catalog/county_directory_provider.dart';
+import '../catalog/property_location.dart';
+import '../domain/formatting.dart';
 
 /// The read-only "Appraisal district" section under "County" (S02-6 AC2,
 /// AC5). It changes only when another county is picked (Q38). The name is

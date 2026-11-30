@@ -2,7 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/domain/entry_rules.dart';
 import '../../core/domain/retired_practices.dart';
-import '../plan/status_pill.dart';
+import '../../core/widgets/status_pill.dart';
 
 /// Home's "Retired practices" (S02-16 AC7): one row per practice dropped
 /// from the plan during [year], with its activity, the day it was dropped,

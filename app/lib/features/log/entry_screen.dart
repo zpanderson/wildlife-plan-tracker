@@ -2,49 +2,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../app_routes.dart';
+import '../../core/app/app_routes.dart';
 import '../../core/data/database.dart';
 import '../../core/data/providers.dart';
-import '../../core/data/repositories/log_entry_repository.dart';
 import '../../core/domain/entry_detail.dart';
 import '../../core/domain/retired_practices.dart';
-import '../plan/status_pill.dart';
+import '../../core/widgets/entry_texts.dart';
+import '../../core/widgets/status_pill.dart';
 import 'entry_providers.dart';
-import 'entry_texts.dart';
-
-/// Opens the Entry screen of [entryId] (S02-14 AC1) from Entries, or from
-/// Home's "Recent entries" (S02-18). When the entry is deleted there, it
-/// shows "Entry deleted" with "Undo" in this screen's [ScaffoldMessenger]
-/// (AC10).
-Future<void> openEntry(
-  BuildContext context,
-  WidgetRef ref,
-  String entryId,
-) async {
-  final messenger = ScaffoldMessenger.of(context);
-  final entries = ref.read(logEntryRepositoryProvider);
-  final result = await context.push<Object?>(AppRoutes.entry(entryId));
-  if (result is! EntryDeletion) return;
-  messenger.showSnackBar(
-    SnackBar(
-      content: const Text(EntryTexts.deleted),
-      // Gone after the usual time, like "Entry saved".
-      persist: false,
-      action: SnackBarAction(
-        label: EntryTexts.undo,
-        onPressed: () async {
-          try {
-            await entries.restore(result);
-          } on Exception {
-            messenger.showSnackBar(
-              const SnackBar(content: Text(EntryTexts.notRestored)),
-            );
-          }
-        },
-      ),
-    ),
-  );
-}
 
 /// The Entry screen at `/log/<id>` (S02-14 AC1, AC2, AC10, AC12): the
 /// entry's date, practice, activity, chips and fields, who logged and last

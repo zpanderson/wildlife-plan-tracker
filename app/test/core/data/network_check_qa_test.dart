@@ -5,9 +5,9 @@ import 'dart:io';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:url_launcher/url_launcher.dart' show LaunchMode;
-import 'package:wildlife_plan_tracker/core/data/link_opener.dart';
-import 'package:wildlife_plan_tracker/core/data/network_check.dart';
 import 'package:wildlife_plan_tracker/core/data/providers.dart';
+import 'package:wildlife_plan_tracker/core/platform/link_opener.dart';
+import 'package:wildlife_plan_tracker/core/platform/network_check.dart';
 
 /// A local socket that accepts connections and never answers.
 Future<ServerSocket> silentServer() async {

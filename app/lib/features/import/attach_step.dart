@@ -3,11 +3,11 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/data/database.dart';
 import '../../core/data/mappers.dart';
-import '../../core/data/plan_file_picker.dart';
 import '../../core/data/plan_import_service.dart';
 import '../../core/data/providers.dart';
 import '../../core/domain/plan_document.dart';
-import '../plan/plan_files.dart';
+import '../../core/platform/plan_file_picker.dart';
+import '../../core/widgets/plan_files.dart';
 import 'wizard_layout.dart';
 
 enum _FileAction { moveUp, moveDown, replace, remove }

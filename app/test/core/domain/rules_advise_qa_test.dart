@@ -243,6 +243,7 @@ void main() {
       expect(plans.forYear(2026, today), isNull);
       final rows = entryRows(
         year: 2026,
+        localTime: (t) => t.toLocal(),
         plan: plans.forYear(2026, today),
         plans: plans,
         entries: [

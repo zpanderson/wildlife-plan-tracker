@@ -8,7 +8,7 @@ import 'package:wildlife_plan_tracker/core/catalog/county_directory.dart';
 import 'package:wildlife_plan_tracker/core/catalog/ecoregion_data.dart';
 import 'package:wildlife_plan_tracker/core/data/database.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/property_repository.dart';
-import 'package:wildlife_plan_tracker/features/properties/county_picker_screen.dart';
+import 'package:wildlife_plan_tracker/core/widgets/county_picker_screen.dart';
 
 import '../../support/fixture_ecoregions.dart';
 import '../../support/location_helpers.dart';

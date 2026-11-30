@@ -2,10 +2,10 @@
 // case: a practice whose window ended after the version took effect (not
 // worded), windows that wrap the year end (never overdue during the year),
 // and the label at 320 dp with Roboto and 2x text.
+import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:wildlife_plan_tracker/app_routes.dart';
-import 'package:flutter/rendering.dart' show RenderParagraph;
+import 'package:wildlife_plan_tracker/core/app/app_routes.dart';
 import 'package:wildlife_plan_tracker/core/data/database.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/plan_repository.dart';
 import 'package:wildlife_plan_tracker/core/domain/activity.dart';

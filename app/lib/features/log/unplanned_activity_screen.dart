@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../app_routes.dart';
+import '../../core/app/app_routes.dart';
 import '../../core/domain/activity.dart';
 import 'pick_practice_screen.dart';
 

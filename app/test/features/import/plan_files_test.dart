@@ -7,10 +7,10 @@ import 'package:drift/drift.dart' show Value;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wildlife_plan_tracker/core/data/database.dart';
-import 'package:wildlife_plan_tracker/core/data/document_opener.dart';
 import 'package:wildlife_plan_tracker/core/domain/activity.dart';
 import 'package:wildlife_plan_tracker/core/domain/document_kind.dart';
-import 'package:wildlife_plan_tracker/features/plan/plan_files.dart';
+import 'package:wildlife_plan_tracker/core/platform/document_opener.dart';
+import 'package:wildlife_plan_tracker/core/widgets/plan_files.dart';
 
 import '../../support/test_app.dart';
 

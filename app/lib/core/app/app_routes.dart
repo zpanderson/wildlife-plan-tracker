@@ -1,6 +1,6 @@
-import 'core/domain/activity.dart';
-import 'core/domain/agenda.dart';
-import 'features/import/import_steps.dart';
+import '../domain/activity.dart';
+import '../domain/agenda.dart';
+import 'import_steps.dart';
 
 /// Router locations. Screens outside the shell (forms, the import wizard)
 /// are opened with `context.push` so the tab underneath keeps its stack.
@@ -71,14 +71,23 @@ abstract final class AppRoutes {
   /// The "Log work" form for the planned practice [practiceKey]. With
   /// [dateToday], the form is for today's year and its date is today,
   /// whatever year Home shows (S02-18 AC3, Q13).
-  static String logPractice(String practiceKey, {bool dateToday = false}) =>
-      Uri(
-        path: '/log/new',
-        queryParameters: {
-          'practiceKey': practiceKey,
-          if (dateToday) 'date': logDateToday,
-        },
-      ).toString();
+  ///
+  /// With [propertyId] (a route opened from outside the app, such as a
+  /// chore notification's), the form is that property's, and opening it
+  /// makes the property current (S03-24 AC4). Without it, the form is the
+  /// current property's.
+  static String logPractice(
+    String practiceKey, {
+    bool dateToday = false,
+    String? propertyId,
+  }) => Uri(
+    path: '/log/new',
+    queryParameters: {
+      'propertyId': ?propertyId,
+      'practiceKey': practiceKey,
+      if (dateToday) 'date': logDateToday,
+    },
+  ).toString();
 
   /// The `date` query parameter of [logPractice] with `dateToday`.
   static const logDateToday = 'today';

@@ -2,10 +2,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../app_routes.dart';
-import '../../core/data/database.dart';
-import '../../core/data/providers.dart';
-import '../../core/domain/plan_labels.dart';
+import '../app/app_routes.dart';
+import '../data/database.dart';
+import '../data/providers.dart';
+import '../domain/plan_labels.dart';
 
 /// Leaves the "Edit plan" wizard for the Plan screen under it, or opens the
 /// Plan screen when the wizard was opened on its own (S02-13).

@@ -1072,7 +1072,7 @@ another phone, that value is untrusted input.
 
 ### S03-24 Shared state and adapters move to `core/`, and one "today"
 
-Status: Todo
+Status: Ready for QA
 Traces: F10, F11, D2 ("today" is the phone's local date, from one provider), D10 (a feature imports `core/` and itself); LOG-8, LOG-7, SCH-5 (notifications open the right property)
 
 Plumbing story: one mechanical change, so the map, photos, schedule, census,
@@ -1119,6 +1119,140 @@ resume (AC2) and outside routes name their property (AC4).
   `features/import/wizard_layout.dart`. It has had no caller since S02-19
   AC10, and its comment still quotes "Tick at least one activity to
   continue." (Sprint 2's triage, QA observation 6a-1.)
+
+**Handoff (developer, 2026-11-30)**
+
+- **Moves (old → new, all under `app/lib/`, with `git mv`).** For other
+  branches' imports, replace each old path with the new one, in
+  `package:wildlife_plan_tracker/…` imports and relative ones alike.
+  - `core/app/` (app-wide state):
+    - `app_routes.dart` → `core/app/app_routes.dart` (`app.dart` still
+      exports it, so `import 'package:wildlife_plan_tracker/app.dart'` keeps
+      giving `AppRoutes`)
+    - `features/properties/current_property.dart` → `core/app/current_property.dart`
+    - `features/plan/year_providers.dart` → `core/app/year_providers.dart`
+    - `features/notices/screen_notice.dart` → `core/app/screen_notice.dart`
+    - `features/import/import_steps.dart` → `core/app/import_steps.dart`
+      (`WizardMode`, which `app_routes.dart` needs)
+  - `core/widgets/` (widgets used by more than one feature):
+    - `features/forms/form_validation.dart` → `core/widgets/form_validation.dart`
+    - `features/links/learn_more.dart` → `core/widgets/learn_more.dart`
+    - `features/links/open_link.dart` → `core/widgets/open_link.dart`
+    - `features/plan/advice_view.dart` → `core/widgets/advice_view.dart`
+    - `features/plan/coverage_banner.dart` → `core/widgets/coverage_banner.dart`
+    - `features/plan/notice_banner.dart` → `core/widgets/notice_banner.dart`
+    - `features/plan/status_pill.dart` → `core/widgets/status_pill.dart`
+    - `features/plan/year_button.dart` → `core/widgets/year_button.dart`
+    - `features/plan/discard_edit.dart` → `core/widgets/discard_edit.dart`
+    - `features/plan/plan_files.dart` → `core/widgets/plan_files.dart`
+    - `features/plan/plan_summary.dart` → `core/widgets/plan_summary.dart`
+    - `features/properties/acreage_notice.dart` → `core/widgets/acreage_notice.dart`
+    - `features/properties/add_property_prompt.dart` → `core/widgets/add_property_prompt.dart`
+    - `features/properties/county_field.dart` → `core/widgets/county_field.dart`
+    - `features/properties/county_picker_screen.dart` → `core/widgets/county_picker_screen.dart`
+    - `features/properties/district_section.dart` → `core/widgets/district_section.dart`
+    - `features/properties/ecoregion_field.dart` → `core/widgets/ecoregion_field.dart`
+    - `features/properties/property_switcher_sheet.dart` → `core/widgets/property_switcher_sheet.dart`
+    - `features/log/log_work_fab.dart` → `core/widgets/log_work_fab.dart`
+    - `features/log/entry_texts.dart` → `core/widgets/entry_texts.dart`
+    - `features/schedule/schedule_widgets.dart` → `core/widgets/schedule_widgets.dart`
+  - Within the features: `features/plan/new_version_dialog.dart` →
+    `features/import/new_version_dialog.dart` (only the wizard's review step
+    uses it).
+  - `core/platform/` (adapters):
+    - `core/data/link_opener.dart` → `core/platform/link_opener.dart`
+    - `core/data/plan_file_picker.dart` → `core/platform/plan_file_picker.dart`
+    - `core/data/document_opener.dart` → `core/platform/document_opener.dart`
+    - `core/data/network_check.dart` → `core/platform/network_check.dart`
+    - `core/data/device_id_store.dart` → `core/platform/device_id_store.dart`
+    - `core/data/file_store.dart` → `core/platform/file_store.dart`
+    - `core/data/document_files.dart` → `core/platform/document_files.dart`
+  - Code moved between files (not a whole file):
+    - `EntryTile` (from `features/log/entries_screen.dart`) and `openEntry`
+      (from `features/log/entry_screen.dart`) → new
+      `core/widgets/entry_tile.dart`: Home's "Recent entries" uses both.
+    - `localToday` (from `year_providers.dart`) → new `core/app/today.dart`.
+    - The ecoregion model (`EcoregionSource`, `MinimumAcresRange`,
+      `Ecoregion`, `CountyEcoregions`, `EcoregionData`) →
+      `core/domain/ecoregion.dart`, and `supportedDataFormat` →
+      `core/domain/data_format.dart`, because `property_input.dart` (domain)
+      imported `core/catalog/ecoregion_data.dart` (AC3). The parser stays in
+      `ecoregion_data.dart`, which re-exports the model, and
+      `data_file_checks.dart` re-exports the constant, so every import of
+      them (tests, `tool/`) still works; both stay pure Dart with relative
+      imports (`pure_dart_parsers_test` passes).
+  - The `features/forms/`, `features/links/` and `features/notices/`
+    folders are gone (their files were shared).
+- **AC1.** `test/core/layers_test.dart` with helpers in
+  `test/support/import_rules.dart`: no file under `lib/features/<a>/`
+  imports anything but `core/`, its own folder, `dart:` and packages (so
+  another feature, or `app.dart`, fails it), and nothing under `lib/core/`
+  imports outside `core/`. Further tests feed the check a cross-feature
+  import (relative, `package:`, `export`, a nested folder) and show it fails.
+  Nothing was left unmoved.
+- **AC2.** `core/app/today.dart`: `todayProvider` (a `Notifier` of the
+  local date as a date-only UTC value, read from `clockProvider`) with
+  `refresh()`, which tells listeners only when the date changed; and
+  `TodayUpdater`, around `MaterialApp.router` in `app.dart`, which refreshes
+  it at each local midnight (a timer to `untilLocalMidnight`, rescheduled
+  after each run) and when the app resumes (`AppLifecycleListener`). The
+  timer lives in the widget, so it is cancelled when the tree goes and tests
+  that pump a screen alone have no timer. `selectableYearsProvider`,
+  `yearDashboardProvider`, `yearPlanProvider` and `entryRowsProvider` watch
+  it; `SelectedYear` listens to it and follows into the new year only while
+  it shows the year that just ended. Every other "today" in `lib/` (Home's
+  dashboard, the Plan screen, the Agenda and its providers, the log form,
+  the Entry screen, the wizard's review, property and practice steps) reads
+  `todayProvider`; `clockProvider` is now only read for stamps and by
+  `todayProvider`. The log form refreshes `todayProvider` when Save is
+  tapped and when its date picker opens, so its future-date check agrees
+  with the repository's, which reads the clock at the write (S01-11 AC7's
+  and QA S02-7's existing tests move the clock while the form is open, and
+  failed without this). Tests: `test/core/app/today_test.dart` (fake clocks:
+  the local date, refresh, New Year for the selected year, a past year
+  staying picked, the dashboard's 3-of-7 year state and the year list
+  following, the plan and entry row providers rebuilding, the midnight
+  timer, resume, and Home's year button moving from 2026 to 2027 at
+  midnight).
+- **AC3.** `test/core/domain/no_flutter_imports_test.dart` keeps S01-2
+  AC13's test and adds `S03-24 AC3` tests: the domain imports no Flutter,
+  no `package:drift`, nothing outside `core/domain/`, and its code (comments
+  stripped) has no `toLocal()` or `DateTime.now()`; more tests show the
+  check fails on each. `entryRows` takes `localTime` (required, like
+  `entryDetail`'s), and the app passes `(t) => t.toLocal()`.
+- **AC4.** `AppRoutes.logPractice(key, propertyId: …)` adds `propertyId`.
+  `/log/new` with `propertyId`: the router's guard (`propertyExists`, now
+  shared with the Agenda as `_guardProperty`) sends an unknown or deleted
+  id to Home; otherwise the form is built for that property
+  (`EntryFormScreen.propertyId`) inside `OpensForProperty`
+  (`core/app/property_route.dart`), which makes it current and goes Home if
+  it is deleted while open. Without `propertyId`, nothing changes. S03-5's
+  `/home?propertyId=B` can use the same wrapper. Tests:
+  `test/core/app/property_route_test.dart`. The Agenda keeps its own
+  make-current code (S02-18 AC6), unchanged.
+- **`StepError`** is deleted from `features/import/wizard_layout.dart`
+  (observation 6a-1). I can't commit, so the "moves first, then the
+  provider, then `StepError`" commits are for the main session to split if
+  it wants; the moves and import fixes touch only import lines, apart from
+  the `EntryTile`/`openEntry` and ecoregion extractions above.
+- **Existing tests changed beyond imports.**
+  - `test/core/data/file_store_test.dart` (`S03-23 AC1: no method of
+    FileStore takes a path`): the path it reads is now
+    `lib/core/platform/file_store.dart`. QA's S03-23 tests may name the old
+    path the same way.
+  - 14 `entryRows(…)` calls in `entry_list_test.dart`,
+    `entry_validation_qa_test.dart`, `outside_plan_years_test.dart`,
+    `retired_practices_test.dart`, `retired_practices_qa_test.dart` and
+    `rules_advise_qa_test.dart` gain `localTime: (t) => t.toLocal()`, the
+    conversion the function made itself before, so each expects what it did.
+  - Test files were not moved to mirror the new folders, to keep the merge
+    with QA's work simple; they can follow later.
+- **CLAUDE.md:** the layout block lists `core/app/`, `core/widgets/`,
+  `core/platform/` and `core/map/`, and the domain and feature rules.
+- **How to verify.** From `app/`: `flutter analyze`; `flutter test`; and
+  `TZ=America/Chicago flutter test`. On 2026-11-30: no analyzer issues;
+  2,053 tests pass in UTC with 2 skipped (the Central-time guards), and
+  2,055 pass with `TZ=America/Chicago`. 27 tests are new.
 
 ### S03-25 Done marks keep one row
 

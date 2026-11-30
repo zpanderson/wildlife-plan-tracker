@@ -1,7 +1,7 @@
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../app_routes.dart';
+import '../app/app_routes.dart';
 
 /// The extended "Log work" button on Home and Entries (S01-11 AC1). It
 /// opens "Pick a practice"; when an entry is saved, it shows "Entry saved"

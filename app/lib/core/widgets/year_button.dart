@@ -1,7 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'year_providers.dart';
+import '../app/year_providers.dart';
 
 /// The AppBar's year button (LOG-8, S01-10 AC1): shows the year Home and
 /// Entries show, and its menu lists the selectable years newest first.
