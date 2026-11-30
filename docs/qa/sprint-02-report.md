@@ -81,6 +81,24 @@ turn into advice, which aren't built yet. tpwd.texas.gov answers again
 (HTTP 200 at 01:26 UTC on 2026-11-30), so the ecoregion names can now be
 re-checked against TPWD (observation 34).
 
+Round 5 ran on 2026-11-30 in a new worktree, after `git reset --hard
+df3983a` ("Merge QA round 4 for Sprint 2"), with the same Flutter.
+`df3983a` merges round 4's QA (`427d1e7`) into `5723ace` ("S02-19 batch 1:
+references and advice with sources (AC1-AC9)"), which follows `f573c13`
+("NFR-15 refined: rules advise, validations block"), `7b1fd26` (the sprint
+file under the refined NFR-15) and the WIP checkpoints `e8d626d` and
+`a656fb7`.
+
+| Story (round 5) | Criteria | PASS | FAIL | Needs device | Status |
+| --- | --- | --- | --- | --- | --- |
+| S02-19 Rules advise with a source, never block (batch 1) | 9 (AC1–AC9) | 9 | 0 | 0 | In progress (batch 1 Done); AC10–AC12 and AC17–AC20 are batch 2, AC13–AC16 removed |
+| S02-8 Wildlife acres: AC1–AC4 as built (blocking) | 4 (AC1–AC4) | 4 | 0 | 0 | Done (AC5–AC8 passed in round 4) |
+
+Not verified in round 5, as agreed: S02-19 AC10–AC12 and AC17–AC20 (batch
+2). The parts of S02-19 AC7 and S02-8 AC3 that need S02-13 (the Plan screen
+and the edit wizard, which reuse `CoverageBanner` and `PropertyStep`) are
+checked with S02-13. No new defect.
+
 ## Results of analyze and test
 
 ### Round 1 (S02-1, S02-4, CI)
@@ -263,6 +281,42 @@ deleted (none is in the commit):
 - A temporary widget test of step 1's empty state at 320 to 411 dp and text
   at 1.0x to 2.0x, first in the test font and then with Roboto loaded from
   the Flutter SDK's material fonts (observation 38), deleted.
+
+### Round 5 (S02-19 batch 1, S02-8 AC1–AC4)
+
+Run from `app/` after `git reset --hard df3983a`, `flutter pub get`,
+`dart run build_runner build --delete-conflicting-outputs` and
+`dart run drift_dev make-migrations`:
+
+| Check | Before QA (at `df3983a`) | After QA (with QA tests) |
+| --- | --- | --- |
+| `git status --porcelain` after codegen and `make-migrations` | empty: the generated code, schema dumps, steps and migration tests are unchanged | only QA's 5 new test files, this report and the sprint file |
+| `flutter analyze` | No issues found! | No issues found! |
+| `flutter test` | 1240 passed, 0 skipped | 1288 passed, 0 skipped, 0 failed |
+
+QA added 48 tests in five new files, all passing. No production code, data
+file or existing test was changed.
+
+- `app/test/core/catalog/references_qa_test.dart`: 9 unit tests (S02-19 AC1, AC6, against QA's reading of the sources)
+- `app/test/core/domain/acreage_limit_qa_test.dart`: 5 unit tests (S02-8 AC1)
+- `app/test/features/properties/acreage_limit_qa_test.dart`: 6 widget tests (S02-8 AC2–AC4, and AC8's note beside the error)
+- `app/test/features/plan/advice_sources_qa_test.dart`: 26 widget tests (S02-19 AC2–AC5, AC7–AC9 on Home, step 3, Review, the property form and step, the practice editor and "Log work", with the real link opener; the guidelines in both themes)
+- `app/test/features/plan/advice_view_qa_test.dart`: 2 widget tests (S02-19 AC3 and AC4: the order of label, text and link; three links on a 320 dp Home)
+
+Widget tests read the real `references.json` and, where named, the real
+`ecoregions.json` and `practices.json` from disk as fixtures; links open
+through `TestApp`'s real `BrowserLinkOpener` on its fake network check and
+launcher, so no test reaches the network.
+
+Throwaway probes, all in QA's scratch folder outside the repository (none
+is in the commit):
+
+- 96-354 and the county directory page, each downloaded into its own new
+  folder with `curl`; the PDF read with `pdfinfo`, `pdftotext` and
+  `pdftoppm` (page 4 rendered and read as an image), the page with `grep`.
+- A `HEAD` request for `…/96-354.pdf#page=4` (HTTP 200).
+- `python3 -I` reading `practices.json` and `references.json` from the
+  worktree for the windows, names and title lengths.
 
 ## S02-1 County directory from the Comptroller's appraisal district directory
 
@@ -963,6 +1017,127 @@ starts` (a pick whose bytes arrive only when the test sends them; a tap on
 "Add documents" meanwhile opens no picker; afterwards everything is
 enabled and the photo shows "Page photo · 2.1 MB").
 
+## Round 5: S02-19 Rules advise with a source, never block (batch 1: AC1–AC9)
+
+At `df3983a` (the code is `5723ace`'s). Only batch 1 was checked, as
+agreed: AC10–AC12 and AC17–AC20 are batch 2, and AC13–AC16 were removed by
+the owner's refinement. Read: `references.json`, `references.dart`,
+`references_provider.dart`, `advice.dart`, `advice_view.dart`,
+`notice_banner.dart`, `coverage_banner.dart`, `coverage.dart`,
+`three_of_seven.dart`, `three_of_seven_card.dart`, `plan_dashboard.dart`,
+`acreage_notice.dart`, `property_input.dart`, `practice_input.dart` and the
+practice editor's `_CatalogWindowAdvice`, plus `TestApp`'s new
+`references:` parameter.
+
+QA read the sources this round (comptroller.texas.gov answered, HTTP 200).
+96-354 was saved in its own new folder in QA's scratch space, outside the
+repository, and read with `pdfinfo`, `pdftotext` and `pdftoppm` only
+(SHA-256 `eea2f54f…c645`, 3,366,195 bytes, 26 pages, "July 2023" on the
+cover, PDF Author "Texas Comptroller of Public Accounts"):
+
+- The cover reads "Guidelines for Qualification of Agricultural Land in
+  Wildlife Management Use", and the back cover "PUBLICATION #96-354".
+- PDF page 4, rendered as an image and read, has the printed page number 2
+  in its footer ("2 TEXAS COMPTROLLER OF PUBLIC ACCOUNTS"; PDF page 3 is
+  printed 1, page 2 is "i"). Its left column reads: "Tax Code Section
+  23.51(7) defines wildlife management as: Actively using land that at the
+  time the wildlife management use began was appraised as qualified
+  open-space land under this subchapter or as qualified timberland under
+  Subchapter E in at least three of the following ways to propagate a
+  sustaining breeding, migrating or wintering population of indigenous wild
+  animals for human use, including food, medicine or recreation:", then
+  the seven practices (habitat control; erosion control; predator control;
+  providing supplemental supplies of water; providing supplemental supplies
+  of food; providing shelters; and making of census counts to determine
+  population). This is the handoff's quote, word for word.
+- PDF page 6 (printed 4) also says: "Under the law, a property owner must
+  perform at least three of seven listed wildlife management practices on
+  the land. A property owner may qualify by doing more than three but may
+  not engage in fewer than three of the practices." (the handoff's second
+  quote).
+- `https://comptroller.texas.gov/taxes/property-tax/county-directory/`:
+  its `<title>` and `<h1>` are both "Local Property Appraisal and Tax
+  Information", and the page names the Texas Comptroller of Public
+  Accounts.
+- `…/96-354.pdf#page=4` answers HTTP 200 (the fragment isn't sent). In a
+  PDF viewer that follows Adobe's open parameters, `#page=4` is the fourth
+  physical page, which is printed page 2. Whether a phone's browser or PDF
+  app honours it is a device question (observation 41).
+
+| AC | Evidence | Result |
+| --- | --- | --- |
+| 1 | Unit: the developer's nine tests in `test/core/catalog/references_test.dart` (bundled file, every field, 150/151 characters, a bad field names the id, a missing or malformed id names the index, unique ids, version, `updated` and list). QA, in `test/core/catalog/references_qa_test.dart`: `QA S02-19 AC1 AC6: the bundled file holds exactly the three references QA checked on their sources, in this order, each retrieved on 2026-11-30` (each id, title, url, publisher and date written out from QA's reading above), `QA S02-19 AC1: every id the app cites resolves, and the list and lookups can't be changed by a caller`, and six edge tests: `retrievedOn` on the `updated` day, on Feb 29 2028 and on Dec 31 with the file updated Jan 1, against Feb 29 2027, Nov 31, month 00, a time, a short date, a padded date and a later date; urls with `%20`, a port and a `#page` accepted, against `HTTPS://`, leading or trailing spaces, a tab, a newline, a no-break space, `https:` without `//`, `https://` alone, `ftp:`, `javascript:` and empty; ids `a`, `x__y` and `tax_code_23_51_7` accepted, against a trailing newline, `é`, a leading `_`, a space, a capital and empty (each naming the index); titles and publishers of spaces only or with a newline or tab around them refused, and a 150-character title with `§` and `é` accepted; null and non-object entries naming their index, version `"1"`, 0, 2, 1.5 and null refused, an empty list parsing to no references; a repeated id refused even when the copies differ. `comptroller_county_directory` is S02-1's source; S02-2's (96-354) is `comptroller_96_354`. Lengths are counted in code points (observation 40). | PASS |
+| 2 | Widget: the developer's `S02-19 AC2: referencesProvider loads the bundled file through rootBundle` and `… a malformed asset gives AsyncError at once, without retries` (one asset request after 30 s), and the harness tests with the file loading, failed, and an unknown id (text, no link, no exception). Read: `retry: (_, _) => null`, and riverpod 3's `AsyncValue.value` is null on an error, so `AdviceView` and `ReferenceLink` never rethrow. QA on Home: `QA S02-19 AC2 AC5 AC7: with the references still loading, Home shows the card's counts and status, and both Recommendations with their label and text, with no link and no error` and `… with the references failed, …` (no `TextButton`, no "Source:" or "Based on:" anywhere, no exception). | PASS |
+| 3 | Widget: the developer's harness tests (sourced with "Source: <title>", a Recommendation's label before its text with "Based on: <title>" only with a reference, a note with the info icon and text only, the error level's icon and tone, a link opening through `openLink` with the offline message and "Copy link", a link given with the advice). QA: `QA S02-19 AC3: in both placements a Recommendation reads label, text, then "Based on"; sourced advice reads text, then "Source"; a note in a banner is the info tone with no label or link` (top-to-bottom order, the link aligned with the text, the bold label in the text's color), and, through the real `BrowserLinkOpener` on `TestApp`'s fake network check and launcher, `QA S02-19 AC5 AC3: the card's link opens 96-354 at #page=4 in an external app through the real opener; offline it launches nothing, shows S02-4's message, and "Copy link" copies the URL with its #page part`. | PASS |
+| 4 | Widget: the developer's `S02-19 AC4` harness tests (no close button, `IconButton` or `CloseButton`, four links each at least 48 dp; banner colors per level, the helper style for info and the caution box for caution under a field; long advice wrapping in full at 320 dp; every kind and level against both guidelines in both themes) and the "Next" and "Save plan" checks in `advice_sources_test.dart`. QA on the app's screens, light and dark: `QA S02-19 AC4: Home with the caution coverage banner, the on-track warning and the card's link, then with the error banner, passes the tap-target and contrast guidelines` (every link at least 48 dp; no `Dismissible` above any advice), `QA S02-19 AC4: step 3 with the error banner and Review with the caution one pass both guidelines`, `QA S02-19 AC4 AC8: on a 320 dp form` and `… 360 dp form, the longest real note's source link wraps in full under it, is at least 48 dp tall, and passes both guidelines; Save stays enabled`, `QA S02-19 AC4 AC9: the practice editor with the catalog window Recommendation passes both guidelines; Save stays enabled`, and `QA S02-19 AC4: on a 320 dp Home, the card's, the coverage banner's and the on-track warning's links wrap in full inside the screen, each at least 48 dp tall` (each 117-character title on several lines). Next stays enabled with 0 to 4 activities on step 3 (AC7 row). | PASS |
+| 5 | Widget: the developer's `S02-19 AC5 (S01-10 AC2)` test (the link under the status line and above the activity rows, "2 of 7", "Not met yet, 1 more needed", opening the rule). QA: the real-opener test in AC3's row (the link launches `…/96-354.pdf#page=4` with `LaunchMode.externalApplication`; offline it launches nothing; "Copy link" copies the URL with `#page=4`; the counts are unchanged afterwards) and `QA S02-19 AC5: the link shows under each status line: "Minimum met" this year and "Minimum not met" in a past year`. S01-10 AC2's own tests pass unchanged. | PASS |
+| 6 | Unit: the developer's `S02-19 AC6` test and QA's `QA S02-19 AC6: the rule's link is 96-354 itself opened at PDF page 4 (printed page 2), and every link is https on comptroller.texas.gov` (fragment `page=4`, the same URL as `comptroller_96_354` without it, no user info or port, the title ending "96-354, p. 2)"). Manual, Needs network (done): QA's reading of 96-354 above. Printed page 2 is PDF page 4, it quotes Tax Code §23.51(7) "in at least three of the following ways", and the link opens that page in a viewer that honours `#page`. The title "Tax Code §23.51(7): at least three of the seven wildlife management practices (Comptroller's guidelines 96-354, p. 2)" names the rule as 96-354 states it. Q88's assumption holds. | PASS |
+| 7 | Unit: the developer's `S02-19 AC7` tests (0 to 4 activities; the on-track advice on Oct 1 and not on Sep 30). Widget: the developer's step 3 (3, then 2), Review (2) and Home (3, and the on-track warning) tests. QA: `QA S02-19 AC7: on step 3, ticking 0 to 4 activities: 0, 1 and 2 give the error-level Recommendation, exactly 3 the caution one, 4 none; Next is never disabled` (each count's text from S01-5 AC9 and AC10, icon, box color, label and link; back to 3 after 4), `… on Home, 3 practices under 2 activities (activities are counted) give the error-level Recommendation, and its link opens the rule`, `… on Review, exactly 3 activities give the caution Recommendation, and "Save plan" saves version 1`, `… on 2026-09-30 the on-track warning is absent`, `… on 2026-10-01` and `… on 2026-12-31 the on-track warning is a caution Recommendation "Based on" the rule, in the caution colors and never the error ones` (`Icons.warning_amber`, no `Icons.schedule` or `Icons.error_outline`, `tertiaryContainer` and `onTertiaryContainer`), and `… in November, three activities on track, or a past year, give no on-track warning`. The on-track text is still Sprint 1's "3 months left" (S02-17 isn't built). The Plan screen doesn't exist yet: S02-13 reuses `CoverageBanner`, and this part is checked with S02-13. | PASS |
+| 8 | Unit: the developer's `S02-19 AC8` test (the note is sourced advice citing `comptroller_96_354`; the helper isn't advice). Widget: the developer's form and step tests (fixture data). QA: `QA S02-19 AC8: with the bundled ecoregions, the range note and the no-ecoregion note each have the 96-354 link, which opens the whole PDF; the helper and no note have none` (texts unchanged and under the `acreage-notice` key; info icon, no label; 10, 20, "Not set" with 10, 100 and 99.99 acres; the link launches `…/96-354.pdf` with no fragment; Next stores 99.99), `QA S02-19 AC8: an ecoregion with no range gives the note ending "Check with your appraisal district…", also with the 96-354 link`, `QA S02-19 AC8 (S02-7 AC9): the target and amount warnings over total acres stay S02-7's FieldWarning, with no label or link, and save`, and `QA S02-8 AC2 (S02-19 AC8): with the minimum note showing, the limit's error replaces it while it shows, and the note and its source link come back once the total is raised`. The wildlife-acres checks are blocking errors (S02-8's rows below). | PASS |
+| 9 | Unit: the developer's three `S02-19 AC9` tests (`catalogWindowAdvice`: the default window, a changed one, a custom practice, and the sourced form needing both a `tpwdRef` and a reference). Widget: the developer's three tests (Prescribed burning, Dec–Mar: the info Recommendation with no link under the preview, gone at Dec–Feb and back at Dec–Mar; Save stores 12–3; an existing catalog practice shows it and a custom one doesn't; with a `tpwdRef` and references it is "Source: <first reference's title>" and opens it). QA: `QA S02-19 AC9: for real catalog practices with year-round, wrapping (Aug–Feb, Dec–Mar) and in-year windows, the info Recommendation shows with no link until the start month changes` (Grazing management Jan–Dec, Brush management Aug–Feb, Prescribed burning Dec–Mar, Harvest records Nov–Jan, Game-camera survey Aug–Sep) and `QA S02-19 AC9: a saved practice whose catalog key the catalog no longer has, and any practice while the catalog has failed, show no advice and no error; saving works`. No practice in today's `practices.json` has a `tpwdRef` or references (S02-3 is in progress), so the app shows the Recommendation everywhere. A window changed back to the default shows it again (observation 42). | PASS |
+
+**Earlier tests the developer changed for batch 1.** Each was read against
+its criterion:
+
+- `dashboard_test.dart`, both `S01-10 AC4` tests: the icon checks now look
+  inside `CoverageBanner` instead of the whole screen. Needed: in November
+  the on-track warning, now a caution, also shows `Icons.warning_amber`, so
+  a whole-screen count would be 2. The 3- and 2-activity tests still find
+  exactly one icon in the banner; the 4-activity test still finds no
+  "This plan covers" text, no icon in the banner, and no
+  `Icons.error_outline` anywhere. Not weakened.
+- QA's `dashboard_qa_test.dart`, `QA S01-10 AC4: the coverage banner counts
+  the practices of the shown year`: the same scoping, for the same reason.
+  Its other checks (the banner text, "Not in plan" in 2026, no banner and
+  "Not started" in 2025) are unchanged. Agreed.
+- `acreage_test.dart` (`S02-8 AC6`): the old check passed
+  `ButtonStyleButton` to `find.byType`, which matches the exact type only,
+  so it could never see a `TextButton` or `FilledButton`. The new check
+  finds any `ButtonStyleButton` by predicate and expects exactly one, the
+  "Source: Guidelines for Qualification…" link. Stronger than before.
+- QA's round 4 tests: none needed the "one link in the note" change. Neither
+  `test/core/domain/minimum_acreage_note_qa_test.dart` nor
+  `test/features/properties/minimum_acreage_note_qa_test.dart` checks for
+  buttons in the note (round 4 relied on the developer's AC6 check for
+  that). Both files are unchanged since round 4 and pass, including the AC8
+  contrast tests at 320 and 360 dp, now with the link under the note. The
+  developer changed no other QA file (`git diff 427d1e7 df3983a --
+  app/test` lists only `dashboard_qa_test.dart` among QA's files).
+
+**S02-19 stays In progress (batch 1 Done).** AC1–AC9 pass; batch 2 (AC10–AC12,
+AC17–AC20) is next.
+
+## Round 5: S02-8 Wildlife acres: AC1–AC4 as built (blocking)
+
+At `df3983a`. Under NFR-15 as the owner refined it on 2026-11-30, the two
+limit checks are data validations that block (PLN-14), and that is how
+they were built (`33374c1`), so no code changed. Observation 36 is
+resolved: the blocking behaviour is right, and `QA S01-7 AC3 (S02-8):
+wildlife acres alone, with no total, don't save` is right as the developer
+changed it. Read: `acreageErrors`, `wildlifeAcresError` and
+`totalAcresRequiredMessage` in `property_input.dart`, and the wiring in
+`property_form_screen.dart` and `property_step.dart` (each acreage field
+validates through `acreageErrors` and re-validates the other on every
+keystroke; the form's fields check themselves as the user types, S02-7
+AC5).
+
+| AC | Evidence | Result |
+| --- | --- | --- |
+| 1 | Unit: the developer's `S02-8 AC1: acreageErrors gives each field's error` (the table). QA, in `test/core/domain/acreage_limit_qa_test.dart`: `QA S02-8 AC1: the table as written in the backlog`, `… the limit is strict to the hundredth: equal in any format is fine, one hundredth more is not` ("1,250" against "1250", "1,250.00" and "1,250.01"; 800 against 799.99 and 800.01; 0.01 against 0.02; spaces around both; 10,000,000 against itself), `… "entered" means any text: a wildlife value that is itself wrong still needs a total, and both errors show` ("0", "-5", "abc", "1.005" and "10,000,000.01" with no total give "Enter the total acres" and their own error; blanks and lone commas are no value), `… a wrong total gets its own error and wildlife acres aren't compared with it` and `… wildlife acres' own errors come before the limit`. | PASS |
+| 2 | Widget: the developer's `S02-8 AC2` test (edit form). QA, in `test/features/properties/acreage_limit_qa_test.dart`: `QA S02-8 AC2: on "Add property", 900 over 800 shows the error in the error color as the user types; the total moving above and below it clears and brings it back; an empty total is required; Save stores nothing until both are right` (1,000 clears it, 899.99 brings it back, 900 clears it, an empty total shows "Enter the total acres"; each error in `colorScheme.error` with no icon, label, link or advice in that field; Save twice stores nothing; 800 and 800 save), `QA S02-8 AC2: typing wildlife acres before the total shows "Enter the total acres" at once; clearing wildlife acres clears it`, and the AC8 interplay test (the error replaces the minimum note while it shows; Save stores nothing; raising the total brings the note and its link back). | PASS |
+| 3 | Widget: the developer's `S02-8 AC3` test. QA: `QA S02-8 AC3: on the property step, both errors show as the user types, Next stays on the step and stores nothing while either shows, and equal acres advance` (wildlife alone, 40 under 50, and 1,250.01 over 1,250 each keep step 2 with the row's `updatedAt` unchanged; 1,250 and 1,250 go to step 3 and are stored) and `QA S02-8 AC3 AC4: on the property step, the same Sprint 1 property opens with no error; Next shows "Enter the total acres" and stays`. The edit wizard (S02-13) reuses `PropertyStep`; its part is checked with S02-13. | PASS |
+| 4 | Widget: the developer's two `S02-8 AC4` tests (no error on opening; Save shows "Enter the total acres" and saves nothing; changing wildlife acres shows it at once). QA: `QA S02-8 AC4: a Sprint 1 property with 50 wildlife acres and no total: focusing the fields shows nothing; changing the total checks both at once; Save then stores the fixed values` (tapping Total acres, Wildlife acres and Name shows nothing; total 40 gives the wildlife error, an empty total its own; Save keeps `updatedAt`; total 50 saves 50 and 50). | PASS |
+
+Also checked: the error and the minimum note never show together under
+Wildlife acres. Flutter's `InputDecorator` shows the error instead of the
+helper, so the note and its link come back only when the error clears
+(QA's AC2 interplay test). Typing wildlife acres before the total shows
+"Enter the total acres" under Total acres at once, before the user has
+typed there; AC4's "until either field is changed" allows this, and PLN-14
+asks for it as the user types (observation 44).
+
+**S02-8 is Done:** AC1–AC4 pass in this round and AC5–AC8 passed in round 4.
+
 ## CI change `fed8c53` (`.github/workflows/ci.yml`)
 
 Reviewed by reading the file and `git show fed8c53 -- .github/workflows/ci.yml`.
@@ -1505,6 +1680,46 @@ observations:
 39. **S02-10, `attachDocument`** has no caller in `lib/` any more (the
     wizard calls `attachFiles`); tests use it. Harmless.
 
+Round 5: observation 36 is **resolved**. The owner's refinement of NFR-15
+keeps S02-8's limit blocking, which is what was built, and the test that
+encodes it is right. Observation 29 still holds: QA's first draft of a
+round 5 test passed `copyWith(totalAcres: 1250)`, and the `int` failed at
+run time with "type 'int' is not a subtype of type 'double?'"; the test
+now passes `1250.0`. New observations:
+
+40. **S02-19 AC1, how title length is counted.** `parseReferences` counts
+    a title's code points (`runes`), while CLAUDE.md counts text in
+    user-perceived characters (`characters`). A title with combining
+    accents or emoji sequences could be refused before it reaches 150
+    characters as a reader sees them. Today's titles are plain text and
+    "§" (the longest is 117), and the parsers stay `dart:`-only for the
+    build scripts, so nothing is affected. For the analyst: AC1 could say
+    "code points", or the parser could count graphemes if it may import
+    `characters`.
+41. **S02-19 AC6 on a phone.** `#page=4` is a PDF open parameter. Desktop
+    viewers follow it, but the link opens in an external app on Android,
+    and whether the PDF opens at page 4 depends on that app (a browser may
+    download the file or open it at page 1). The title's "p. 2" still
+    points the reader to the page. Added to the device checklist below;
+    the offline part is AC20's (batch 2).
+42. **S02-19 AC9, a window changed back to the default.** The
+    Recommendation shows again once the window equals the catalog's
+    default, and the developer's test expects that. QA reads AC9's "whose
+    window is still the catalog's default" the same way. If the analyst
+    meant "never changed", the advice would need to remember the change.
+43. **S02-19, live regions.** `AdviceView` under a field is a
+    `Semantics(liveRegion: true)`, like S02-7's `FieldWarning`. The
+    minimum acreage note wasn't a live region before, so TalkBack may now
+    read the note (about 400 characters, with its link) each time it
+    appears while the user types. Screen-reader work is NFR-10 (Next);
+    worth a check then.
+44. **S02-8, wildlife acres typed first.** On a new property, typing
+    wildlife acres shows "Enter the total acres" under Total acres at
+    once, before the user has typed there. That is what AC2–AC4 and PLN-14
+    ask ("checked as the user types"; AC4's "until either field is
+    changed"). It differs from D02-6's rule for the end year only because
+    Total acres comes before Wildlife acres on the form. Not a defect.
+
 ## Edge cases probed
 
 | Area | Covered by |
@@ -1580,6 +1795,23 @@ Round 4:
 | Cancelled actions and busy state | Cancel in Remove, Remove all and Discard; a tap outside the sheet; a second tap while a pick is copied |
 | Every file type, and files from before S02-10 | the "no app" message and MIME type for all 13 extensions; a stored row with no extension (by MIME type) and an unknown one ("this file") |
 | Year boundaries | the start year range ending at 2027 on 2026-11-28; an end year before, equal to and after the start year as it is typed (`QA S02-7 AC6 (D02-6 re-check): …`) |
+
+Round 5:
+
+| Area | Covered by |
+| --- | --- |
+| Exactly 3 against 4 activities, and 0 to 2 | 0, 1, 2, 3 and 4 ticked one at a time on step 3, then back to 3 (`QA S02-19 AC7: on step 3, …`); 3 on Review; 2 and 3 on Home |
+| Activities counted, not practices | two habitat practices and one census practice on Home give 2 activities and the error level (`QA S02-19 AC7: on Home, 3 practices under 2 activities …`) |
+| Year boundaries for the on-track warning | Sep 30, Oct 1 and Dec 31 of 2026; a past year (2025) with the plan from 2025 |
+| Windows that wrap the year | Aug–Feb, Dec–Mar and Nov–Jan catalog defaults, beside Jan–Dec and Aug–Sep, each losing the advice when its start month changes (`QA S02-19 AC9: …`) |
+| Dates in the data file | `retrievedOn` equal to `updated`, Feb 29 2028, Dec 31 with the file updated Jan 1, Feb 29 2027, Nov 31, month 00, a time, a padded or short date |
+| Untrusted data (the references file) | urls with whitespace of five kinds, a missing `//`, no host, other schemes and uppercase `HTTPS`; ids with a trailing newline, non-ASCII letters, a leading `_`; titles and publishers of spaces only or with a newline; repeated ids |
+| Missing or broken data | the references still loading or failed on Home; a reference id the file doesn't have; a practice whose catalog key the catalog lacks; the catalog failed |
+| Zero, negative and invalid acres | "0", "-0", "-5", "-800", "-900", "abc", "1.005", "900.005", "10,000,000.01", blanks and lone commas on either side (`QA S02-8 AC1: …`) |
+| Limits to the hundredth | 800 against 799.99, 800 and 800.01; 1,250 against 1,250.00 and 1,250.01; 0.01 against 0.02; 10,000,000 against itself and 9,999,999.99 |
+| Sprint 1 data that breaks the limit | 50 wildlife acres with no total, on the form and the step; the total then typed below the wildlife acres |
+| Very long text | the 117-character rule title wrapping on several lines in three links on a 320 dp Home; the longest real note (Gulf Prairies and Marshes) with its link on 320 and 360 dp forms |
+| Offline links | the card's link offline: nothing launched, S02-4's message, "Copy link" with `#page=4`; back online it launches in an external app |
 
 ## Review of the diff
 
@@ -1688,6 +1920,70 @@ S02-10 and S02-11, the D02-6 and D02-8 fixes, and their tests.
   parsers the build scripts import `dart:`-only, and passes.
 - Generated code: after build_runner and `make-migrations` the tree is
   clean.
+
+Round 5: `git diff ad888db 5723ace -- app tool .github`, 24 files: the
+references file, its parser and provider, `Advice` and `AdviceView`, the
+changes to `NoticeBanner`, `CoverageBanner`, the 3-of-7 card, Home's
+on-track warning, the acreage note and the practice editor, and their
+tests. `f573c13` changes only `CLAUDE.md` and `docs/requirements.md`.
+`7b1fd26` also puts back `validation_test.dart` and QA's
+`validation_qa_test.dart`, which the WIP checkpoint `e8d626d` had pointed
+at `AdviceView`, so both are unchanged since `ad888db` and still look for
+S02-7's `FieldWarning` (S02-19 AC8 as refined); `FieldWarning`, which
+`e8d626d` had removed, is back in `form_validation.dart` as before.
+
+- Packages: `pubspec.yaml` and `pubspec.lock` are unchanged; no new
+  package. `assets/catalog/` was already declared, so `references.json` is
+  bundled.
+- Android, `tool/` and `.github/`: unchanged.
+- Network use in `app/lib/`: none new. `references.json` is a bundled
+  asset read through `rootBundle`; every "Source" and "Based on" link
+  opens only on a tap, through S02-4's `openLink` (`HttpNetworkCheck` and
+  `launchUrl`). The offline core needs no network: with the references
+  loading or failed, advice shows without its link (the developer's
+  harness tests and QA's Home tests).
+- `core/domain/advice.dart` has no imports; `references.dart` imports
+  only `dart:convert` and `data_file_checks.dart`. `core/domain/` still
+  has no Flutter import.
+- Secrets: the same `git grep` as rounds 1–4 (Google API keys, OAuth
+  client ids, `client_secret`, PEM private keys, GitHub, AWS, OpenAI and
+  Anthropic style tokens) finds nothing. The only key file tracked is
+  Sprint 1's documented `app/android/keystores/debug.keystore`.
+- No `TODO`, `FIXME`, `print` or `http://` in the added lines of
+  `app/lib/` or `app/assets/`.
+- Dead code: `AcreageNoticeView` is removed with no reference left.
+  `ReferenceLink`'s `color` parameter and `References.updated`,
+  `Reference.publisher` and `Reference.retrievedOn` aren't used by a
+  screen yet; S03-20's About screen is meant to list them. `noticeColors`
+  for the info tone is used only by `AdviceView`'s banner placement,
+  which no screen uses with info advice yet.
+- `CoverageWarning.message` and `ThreeOfSeven.onTrackWarning` keep their
+  texts; the advice wraps them, so S01-5's and S01-10's texts are
+  unchanged.
+- Generated code: after build_runner and `make-migrations` the tree is
+  clean.
+
+## Owner's device checklist for S02-19 batch 1 (links to sources)
+
+Not a criterion of batch 1 (AC20, in batch 2, covers the offline part on a
+phone), but worth doing with the same APK. Record the same values as for
+S02-4 AC8.
+
+1. Open Home for a property with a saved plan. Under the 3-of-7 card's
+   status line, expect "Source: Tax Code §23.51(7): at least three of the
+   seven wildlife management practices (Comptroller's guidelines 96-354,
+   p. 2)", wrapped in full.
+2. With a connection, tap it. Expect 96-354 to open in the browser or a
+   PDF app. Record which app opened it and whether it opened at the page
+   printed "2" (PDF page 4, the Tax Code §23.51(7) quote) or at the cover
+   (observation 41).
+3. In "Edit property", choose an ecoregion and type a wildlife acreage
+   below its range. Tap "Source: Guidelines for Qualification of
+   Agricultural Land in Wildlife Management Use (96-354)" under the note.
+   Expect the whole PDF to open, and the form to keep what was typed when
+   you come back.
+4. With TalkBack on, type in Wildlife acres and note whether the note is
+   read aloud each time it appears (observation 43).
 
 ## Owner's device checklist for S02-4 AC8
 
@@ -1897,3 +2193,23 @@ above, and for step 2 the app that opened each file.
 
 No new defect in round 4. Observations 33 to 39 are for the developer,
 analyst and owner.
+
+## Sprint 2 status after round 5
+
+| Story | Status | Criteria | Open items |
+| --- | --- | --- | --- |
+| S02-1 County directory | Done | 9 PASS | none |
+| S02-2 Ecoregions and their minimum acreage ranges | Done | 9 PASS | names to re-check now that TPWD answers (observation 34); build hardening (observation 33) |
+| S02-3 Starter catalog check and reference links | In progress | not verified | TPWD answers again (observation 34) |
+| S02-4 "Learn more" links | Done | 7 PASS, 1 Needs device | AC8 on the owner's checklist |
+| S02-5 Schema v2 | Done | 12 PASS | none |
+| S02-6 County, district and ecoregion pickers | Done | 11 PASS, 1 Needs device (AC12) | AC12 on the owner's checklist |
+| S02-7 Validation as you type | Done | 11 PASS | none; S02-19's "Advises" rows are checked with batch 2 (AC19) |
+| S02-8 Wildlife acres and the minimum range note | Done | 8 PASS (AC1–AC4 in round 5, AC5–AC8 in round 4) | the edit wizard's property step with S02-13 |
+| S02-9 "I prepared this plan myself" | Done | 6 PASS | the Plan screen and edit wizard parts with S02-12 and S02-13 |
+| S02-10 Plan documents: more types, several files in one list | Done | 9 PASS, 1 Needs device (AC10) | AC10 on the owner's checklist |
+| S02-11 Page photos in the same list | Done | 12 PASS, 1 Needs device (AC13) | AC13 on the owner's checklist |
+| S02-19 Rules advise with a source, never block | In progress (batch 1 Done) | batch 1: 9 PASS (AC1–AC9) | batch 2 (AC10–AC12, AC17–AC20); AC7's Plan screen with S02-13; observations 40–43 |
+
+No defect is open: D02-1 to D02-8 are closed, and round 5 found no new
+defect. Observations 40 to 44 are for the developer, analyst and owner.
