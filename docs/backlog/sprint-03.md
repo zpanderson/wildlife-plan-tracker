@@ -1256,7 +1256,7 @@ resume (AC2) and outside routes name their property (AC4).
 
 ### S03-25 Done marks keep one row
 
-Status: Todo
+Status: Ready for QA
 Traces: F13, D1 (a row fully named by other ids gets a UUID v5 made from them); Q5 and Q25 (marks count as work logged); prepares SYN-4
 
 Plumbing story. A done mark is "this practice, this property, this year", so
@@ -1282,6 +1282,62 @@ two phones marking the same practice should make the same row.
   path, rather than inserting a new one.
 - `plan_documents` keeps random ids: only an Owner edits a plan (F13). New link
   tables follow D1.
+
+**Handoff (developer, 2026-11-30)**
+
+No schema change, no migration, no new package (`uuid` was already in), no
+screen change.
+
+- **Derived ids (D1 wire format; never change any of this).**
+  - Namespace: `derivedIdNamespace = 315ef2f6-080b-4f13-b4c1-d0149114919b`
+    (a random v4, generated once for this story).
+  - Name format: the parts as netstrings, joined. Each part is encoded as
+    UTF-8 and written `<byte length in decimal>:<bytes>,`, so `['ab', 'c']`
+    is `2:ab,1:c,`. It is unambiguous whatever the parts hold.
+  - `derivedId(parts)` is the RFC 4122 UUID v5 (SHA-1) of that name in the
+    namespace. An empty list throws an `ArgumentError`.
+  - By rule the first part is the table's wire name, so rows of two tables
+    named by the same ids never share an id. A done mark is
+    `practiceCompletionId(propertyId, practiceKey, year)` =
+    `derivedId(['practice_completions', propertyId, practiceKey, '<year>'])`,
+    the year in decimal (`2026`). AC1's "UUID v5 of the property id, practice
+    key and year" is read as these parts behind the table tag; QA, flag it
+    if the tag should go (it can't change once marks are written).
+  - The tests pin vectors worked out with Python's `uuid.uuid5`, an
+    independent implementation; e.g. `practiceCompletionId('p', 'k', 2026)`
+    is `30aec393-34a1-57eb-bbd5-c7379d462a3d`.
+- **`markDone`** (still in one transaction, through `RowWriter`): a live mark
+  for the property, practice and year (any id, so a pre-S03-25 random-id mark
+  too) is returned as it is. Otherwise the derived row is restored with
+  `writer.update(..., deletedAt: null)` (stamped, reported to the sink as an
+  `update`), or inserted with the derived id when it doesn't exist.
+  `undoDone` is unchanged: it soft-deletes every live mark for the practice
+  and year, legacy or derived.
+- **Reads unchanged.** `watchCompletions`, S02-12's `hasWorkLogged` and Q92's
+  "count under the version that sets the year's targets" all filter by
+  property, practice key, year and `deleted_at`, never by id; a test checks
+  `hasWorkLogged` with a legacy mark, its undo and a new mark.
+- **Files.** New `app/lib/core/domain/ids.dart` and
+  `app/test/core/domain/ids_test.dart`; changed
+  `app/lib/core/data/repositories/completion_repository.dart`,
+  `app/test/core/data/completion_repository_test.dart` and
+  `app/test/features/home/dashboard_qa_test.dart` (one assertion).
+- **Changed tests.** Two tests asserted the behaviour AC1 reverses:
+  - Sprint 1's "marking done again after undo makes a new mark"
+    (`completion_repository_test.dart`) is replaced by AC1's "leaves one
+    row" test; its new-id case lives on for legacy marks (AC2, "marking
+    again after undoing a legacy mark uses the new id").
+  - `app/test/features/home/dashboard_qa_test.dart`, "QA S01-10 AC8: marks
+    in 2025 and 2026 are separate...": after Undo and Mark done again in
+    2026 it expected a third row. It now expects two rows, with 2026's the
+    same id as before; the rest of the test is unchanged.
+- **Verify.** `flutter test test/core/domain/ids_test.dart
+  test/core/data/completion_repository_test.dart` (tests named
+  `S03-25 ACn: ...`).
+- **Not done here.** `plan_documents` keeps random ids (F13), and
+  `_from1To2`'s `plan_documents` rows keep `newId()`. New link tables (D19)
+  and migration steps that create named rows (D9) should call `derivedId`
+  with their table name first.
 
 ### S03-26 Export a backup and restore it
 

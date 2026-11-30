@@ -391,11 +391,14 @@ void main() {
         expect(marks.singleWhere((m) => m.year == 2025).deletedAt, isNull);
         expect(marks.singleWhere((m) => m.year == 2026).deletedAt, isNotNull);
 
-        // Mark 2026 again: a new row; a restart shows both years Done.
+        // Mark 2026 again: the same row comes back (S03-25 AC1; before
+        // S03-25 this made a third row); a restart shows both years Done.
+        final undone2026 = marks.singleWhere((m) => m.year == 2026).id;
         await chooseYear(tester, 2026);
         await tapVisible(tester, inRow(spotlight, find.text('Mark done')));
         marks = await allMarks(app);
-        expect(marks, hasLength(3));
+        expect(marks, hasLength(2));
+        expect(marks.singleWhere((m) => m.year == 2026).id, undone2026);
         expect(marks.where((m) => m.deletedAt == null).map((m) => m.year), {
           2025,
           2026,

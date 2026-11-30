@@ -1,0 +1,50 @@
+import 'dart:convert';
+
+import 'package:uuid/uuid.dart';
+
+/// Ids derived from other ids (D1, foundations review F13).
+///
+/// A row that is fully named by other ids (a done mark is "this property,
+/// this practice, this year"; a link row is "these two rows", D19) gets a
+/// UUID v5 made from them, so two phones that make the same row make the
+/// same id. Migration steps that create such rows use the same helpers (D9).
+///
+/// Everything here is part of D1's wire format: the namespace, the name
+/// format and the parts each table uses must never change, or a phone would
+/// stop recognising rows made by another one (or by its own earlier
+/// version).
+
+/// The app's namespace for UUID v5 ids. Written once (S03-25) and never
+/// changed.
+const derivedIdNamespace = '315ef2f6-080b-4f13-b4c1-d0149114919b';
+
+const _uuid = Uuid();
+
+/// The UUID v5, in [derivedIdNamespace], of the name made from [parts].
+///
+/// By rule, the first part is the wire name of the table the id is for
+/// (e.g. `practice_completions`), so rows of different tables named by the
+/// same ids get different ids.
+///
+/// The name is the parts' netstrings, joined: each part is encoded as UTF-8
+/// and written as `<byte length in decimal>:<bytes>,`. So `['ab', 'c']`
+/// names `2:ab,1:c,`. Every list of parts gives a different name, whatever
+/// characters the parts hold.
+///
+/// Throws an [ArgumentError] when [parts] is empty.
+String derivedId(List<String> parts) {
+  if (parts.isEmpty) {
+    throw ArgumentError.value(parts, 'parts', 'must not be empty');
+  }
+  return _uuid.v5(derivedIdNamespace, derivedIdName(parts));
+}
+
+/// The name [derivedId] hashes for [parts]; see there.
+String derivedIdName(List<String> parts) =>
+    [for (final part in parts) '${utf8.encode(part).length}:$part,'].join();
+
+/// The id of the done mark for [practiceKey] on [propertyId] in [year]
+/// (S03-25): [derivedId] of `practice_completions`, the property id, the
+/// practice key and the year in decimal (e.g. `2026`).
+String practiceCompletionId(String propertyId, String practiceKey, int year) =>
+    derivedId(['practice_completions', propertyId, practiceKey, '$year']);
