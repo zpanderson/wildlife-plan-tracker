@@ -4718,7 +4718,7 @@ from the APK or the debug keystore": the release digest was empty because its
 `sed` pattern only matched `Signer #1 certificate SHA-256 digest:`, while the
 debug digest was read. Nothing was published. Severity: major for the release
 (it blocks every tag), no effect on the app. Fix: the step runs `apksigner
-verify --verbose --print-certs`, prints the schemes and signer lines (public
+verify --print-certs --verbose`, prints the schemes and signer lines (public
 data), and reads the digest from the first line matching `Signer.*certificate
 SHA-256 digest:`. To re-check: the next tag's run passes this step and prints
 a release digest different from the debug one.

@@ -170,7 +170,7 @@ jobs:
         run: |
           apk=build/app/outputs/flutter-apk/app-release.apk
           build_tools="$(printf '%s\n' "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -n 1)"
-          certs="$("${build_tools}apksigner" verify --verbose --print-certs "$apk")"
+          certs="$("${build_tools}apksigner" verify --print-certs --verbose "$apk")"
           # The schemes used and each signer's certificate (public data: it is
           # in every copy of the APK). Newer apksigner versions may name a
           # signer by its SDK range instead of "#1", so match any signer.
