@@ -13,6 +13,7 @@ import '../../core/domain/advice.dart';
 import '../../core/domain/formatting.dart';
 import '../../core/domain/frequency.dart';
 import '../../core/domain/number_input.dart';
+import '../../core/domain/plan_labels.dart';
 import '../../core/domain/practice_input.dart';
 import '../../core/domain/practice_unit.dart';
 import '../../core/domain/property_input.dart';
@@ -21,6 +22,8 @@ import '../../core/domain/timing_window.dart';
 import '../forms/form_validation.dart';
 import '../links/learn_more.dart';
 import '../plan/advice_view.dart';
+import 'import_steps.dart';
+import 'wizard_draft.dart';
 
 /// The practice editor (S01-9 AC3–AC9): a new practice under [activity]
 /// (prefilled from the catalog entry [catalogKey] when given), or the draft
@@ -32,6 +35,7 @@ class PracticeEditorScreen extends ConsumerWidget {
     this.practiceId,
     this.activity,
     this.catalogKey,
+    this.mode = WizardMode.importPlan,
   });
 
   final String propertyId;
@@ -39,10 +43,13 @@ class PracticeEditorScreen extends ConsumerWidget {
   final Activity? activity;
   final String? catalogKey;
 
+  /// The wizard whose draft the practice belongs to (S02-13).
+  final WizardMode mode;
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final title = practiceId == null ? 'Add practice' : 'Edit practice';
-    final draft = ref.watch(draftProvider(propertyId));
+    final draft = ref.watch(wizardDraftProvider(mode, propertyId));
     if (!draft.hasValue) {
       return _Message(title: title, loading: !draft.hasError);
     }
@@ -50,7 +57,10 @@ class PracticeEditorScreen extends ConsumerWidget {
     if (version == null) {
       return _Message(
         title: title,
-        text: 'This plan import is no longer open.',
+        text: switch (mode) {
+          WizardMode.importPlan => 'This plan import is no longer open.',
+          WizardMode.editPlan => editNoLongerOpenMessage,
+        },
       );
     }
 
@@ -235,11 +245,19 @@ class _PracticeFormState extends ConsumerState<_PracticeForm> {
     }
   }
 
+  /// "Delete this practice?" (S01-9 AC9), which also says the practice's
+  /// logged work is kept when it has entries (S02-13 AC13).
   Future<void> _delete(PlannedPractice practice) async {
+    final keys = await ref
+        .read(logEntryRepositoryProvider)
+        .getRecentPracticeKeys(widget.propertyId);
+    if (!mounted) return;
+    final hasWork = keys.contains(practice.practiceKey);
     final delete = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('Delete this practice?'),
+        content: hasWork ? const Text(workLoggedKeptMessage) : null,
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(false),

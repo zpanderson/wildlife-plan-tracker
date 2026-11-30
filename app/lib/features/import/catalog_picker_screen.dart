@@ -10,6 +10,8 @@ import '../../core/data/watch_providers.dart';
 import '../../core/domain/activity.dart';
 import '../../core/domain/practice_input.dart';
 import '../links/learn_more.dart';
+import 'import_steps.dart';
+import 'wizard_draft.dart';
 
 /// The catalog practices of one activity, in catalog order (S01-9 AC2,
 /// AC10). Picking one opens the practice editor prefilled from it; a
@@ -19,15 +21,19 @@ class CatalogPickerScreen extends ConsumerWidget {
     super.key,
     required this.propertyId,
     required this.activity,
+    this.mode = WizardMode.importPlan,
   });
 
   final String propertyId;
   final Activity activity;
 
+  /// The wizard whose draft the practice is added to (S02-13).
+  final WizardMode mode;
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final catalog = ref.watch(catalogProvider);
-    final draft = ref.watch(draftProvider(propertyId)).value;
+    final draft = ref.watch(wizardDraftProvider(mode, propertyId)).value;
     final practices = draft == null
         ? null
         : ref.watch(practicesProvider(draft.id)).value;
@@ -69,6 +75,7 @@ class CatalogPickerScreen extends ConsumerWidget {
                     propertyId,
                     activity,
                     catalogKey: entry.key,
+                    mode: mode,
                   ),
                 ),
               ),

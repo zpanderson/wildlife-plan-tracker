@@ -10,13 +10,19 @@ import '../../core/data/watch_providers.dart';
 import '../../core/domain/activity.dart';
 import '../../core/domain/formatting.dart';
 import '../../core/domain/plan_document.dart';
+import '../../core/domain/plan_edit_rules.dart';
 import '../../core/domain/plan_input.dart';
+import '../../core/domain/plan_labels.dart';
 import '../../core/domain/plan_rules.dart';
-import '../../core/domain/practice_input.dart';
 import '../../core/domain/property_input.dart';
 import '../home/home_notice.dart';
 import '../plan/advice_view.dart';
 import '../plan/coverage_banner.dart';
+import '../plan/discard_edit.dart';
+import '../plan/new_version_dialog.dart';
+import '../plan/plan_summary.dart';
+import '../plan/year_providers.dart';
+import 'import_steps.dart';
 import 'wizard_layout.dart';
 
 /// Shown for an optional field that is empty.
@@ -30,6 +36,7 @@ class ReviewStep extends ConsumerStatefulWidget {
     required this.draft,
     required this.property,
     required this.documents,
+    this.mode = WizardMode.importPlan,
     required this.onBack,
     required this.onEdit,
   });
@@ -39,6 +46,9 @@ class ReviewStep extends ConsumerStatefulWidget {
 
   /// The draft's files, in their order.
   final List<Document> documents;
+
+  /// The import's "Save plan", or the edit's "Save changes" (S02-13).
+  final WizardMode mode;
   final VoidCallback onBack;
 
   /// Opens the given step (2 Property, 3 Activities, 4 Practices).
@@ -55,21 +65,79 @@ class _ReviewStepState extends ConsumerState<ReviewStep> {
     if (_saving) return;
     setState(() => _saving = true);
     final messenger = ScaffoldMessenger.of(context);
-    final router = GoRouter.of(context);
-    final homeNotice = ref.read(homeNoticeProvider.notifier);
     try {
-      final version = await ref
-          .read(planImportServiceProvider)
-          .savePlan(widget.draft.id);
-      router.go(AppRoutes.home);
-      // Home shows it in its own Scaffold, so it lifts "Log work" instead
-      // of covering it (D01-5).
-      homeNotice.post('Plan saved as version ${version.versionNumber}');
+      switch (widget.mode) {
+        case WizardMode.importPlan:
+          await _saveImport();
+        case WizardMode.editPlan:
+          await _saveEdit();
+      }
     } on PlanValidationException catch (e) {
       messenger.showSnackBar(SnackBar(content: Text(_problem(e))));
+    } on PlanEditException catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text(e.messages.join(' '))));
     } finally {
       if (mounted) setState(() => _saving = false);
     }
+  }
+
+  Future<void> _saveImport() async {
+    final router = GoRouter.of(context);
+    final homeNotice = ref.read(homeNoticeProvider.notifier);
+    final version = await ref
+        .read(planImportServiceProvider)
+        .savePlan(widget.draft.id);
+    router.go(AppRoutes.home);
+    // Home shows it in its own Scaffold, so it lifts "Log work" instead
+    // of covering it (D01-5).
+    homeNotice.post(planSavedAsVersionMessage(version.versionNumber));
+  }
+
+  /// "Save changes" (S02-13 AC7 to AC9): in place when no work is logged
+  /// under the version being edited; otherwise as a new version, once the
+  /// "Save as version `n`" dialog gives its date and note. Then back to the
+  /// Plan screen with a snackbar.
+  Future<void> _saveEdit() async {
+    final messenger = ScaffoldMessenger.of(context);
+    final router = GoRouter.of(context);
+    final plans = ref.read(planRepositoryProvider);
+    final draft = widget.draft;
+    final base = await plans.getVersion(draft.basedOnVersionId!);
+    if (base == null) throw StateError('No version ${draft.basedOnVersionId}');
+    DateTime? effectiveFrom;
+    String? changeNote;
+    if (await plans.hasWorkLogged(base.id)) {
+      final saved = await plans.getVersions(draft.propertyId);
+      if (!mounted) return;
+      final values = await showNewVersionDialog(
+        context,
+        versionNumber: nextSavedVersionNumber([
+          for (final v in saved) v.versionNumber,
+        ]),
+        baseVersionNumber: base.versionNumber,
+        previousEffectiveFrom: base.effectiveFrom!,
+        today: localToday(ref.read(clockProvider)),
+      );
+      if (values == null) return;
+      (:effectiveFrom, :changeNote) = values;
+    }
+    final result = await ref
+        .read(planImportServiceProvider)
+        .saveEdit(
+          draft.id,
+          effectiveFrom: effectiveFrom,
+          changeNote: changeNote,
+        );
+    leaveToPlanScreen(router, draft.propertyId);
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(
+          result.inPlace
+              ? planUpdatedMessage
+              : planSavedAsVersionMessage(result.version.versionNumber),
+        ),
+      ),
+    );
   }
 
   static String _problem(PlanValidationException e) {
@@ -111,24 +179,24 @@ class _ReviewStepState extends ConsumerState<ReviewStep> {
           title: 'Property',
           onEdit: () => widget.onEdit(2),
           children: [
-            _Row('Name', property.name),
-            _Row('County', property.county ?? _notSet),
-            _Row('Total acres', _acres(property.totalAcres)),
-            _Row('Wildlife acres', _acres(property.wildlifeAcres)),
-            _Row('Ecoregion', property.ecoregion ?? _notSet),
-            _Row(
+            SummaryRow('Name', property.name),
+            SummaryRow('County', property.county ?? _notSet),
+            SummaryRow('Total acres', _acres(property.totalAcres)),
+            SummaryRow('Wildlife acres', _acres(property.wildlifeAcres)),
+            SummaryRow('Ecoregion', property.ecoregion ?? _notSet),
+            SummaryRow(
               'Plan years',
               startYear == null
                   ? _notSet
                   : formatPlanYears(startYear, draft.endYear),
             ),
-            _Row(
+            SummaryRow(
               'Target species',
               draft.targetSpecies.isEmpty
                   ? _notSet
                   : draft.targetSpecies.join(', '),
             ),
-            _Row(
+            SummaryRow(
               'Prepared by',
               preparerLabel(
                     preparedByOwner: draft.preparedByOwner,
@@ -137,7 +205,7 @@ class _ReviewStepState extends ConsumerState<ReviewStep> {
                   ) ??
                   _notSet,
             ),
-            _Row(
+            SummaryRow(
               'Plan document',
               planDocumentLabel([
                 for (final document in widget.documents) document.summary,
@@ -172,14 +240,17 @@ class _ReviewStepState extends ConsumerState<ReviewStep> {
               ),
               for (final practice in practices)
                 if (practice.activity == activity)
-                  _PracticeSummary(practice: practice),
+                  PracticeSummary(practice: practice),
             ],
           ],
         ),
       ],
       actions: stepActions(
         onBack: widget.onBack,
-        primary: 'Save plan',
+        primary: switch (widget.mode) {
+          WizardMode.importPlan => 'Save plan',
+          WizardMode.editPlan => saveChangesLabel,
+        },
         onPrimary: _saving ? null : _save,
       ),
     );
@@ -227,70 +298,6 @@ class _Section extends StatelessWidget {
             ...children,
           ],
         ),
-      ),
-    );
-  }
-}
-
-class _Row extends StatelessWidget {
-  const _Row(this.label, this.value);
-
-  final String label;
-  final String value;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Padding(
-      padding: const EdgeInsets.only(top: 8, right: 8),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            label,
-            style: theme.textTheme.labelMedium?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
-            ),
-          ),
-          Text(value),
-        ],
-      ),
-    );
-  }
-}
-
-class _PracticeSummary extends StatelessWidget {
-  const _PracticeSummary({required this.practice});
-
-  final PlannedPractice practice;
-
-  @override
-  Widget build(BuildContext context) {
-    final details = [
-      targetLabel(practice.targetAmount, practice.unit),
-      practice.window.label,
-      practice.frequency.label,
-    ];
-    final location = practice.location;
-    return Padding(
-      padding: const EdgeInsets.only(top: 4, bottom: 8, right: 8),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            practice.description,
-            style: Theme.of(context).textTheme.bodyLarge,
-          ),
-          Wrap(
-            children: [
-              for (final (index, detail) in details.indexed) ...[
-                if (index > 0) const Text(' · '),
-                Text(detail),
-              ],
-            ],
-          ),
-          if (location != null) Text(location),
-        ],
       ),
     );
   }

@@ -1,4 +1,5 @@
 import 'core/domain/activity.dart';
+import 'features/import/import_steps.dart';
 
 /// Router locations. Screens outside the shell (forms, the import wizard)
 /// are opened with `context.push` so the tab underneath keeps its stack.
@@ -19,9 +20,25 @@ abstract final class AppRoutes {
   static String importPlan(String propertyId) =>
       '/properties/$propertyId/import';
 
-  /// The catalog practices of [activity], to add to the import draft.
-  static String importCatalog(String propertyId, Activity activity) => Uri(
-    path: '${importPlan(propertyId)}/catalog',
+  /// The Plan screen (S02-13).
+  static String plan(String propertyId) => '/properties/$propertyId/plan';
+
+  /// The "Edit plan" wizard (S02-13).
+  static String editPlan(String propertyId) => '${plan(propertyId)}/edit';
+
+  /// The wizard of [mode]: the guided import or "Edit plan".
+  static String wizard(String propertyId, WizardMode mode) => switch (mode) {
+    WizardMode.importPlan => importPlan(propertyId),
+    WizardMode.editPlan => editPlan(propertyId),
+  };
+
+  /// The catalog practices of [activity], to add to the wizard's draft.
+  static String importCatalog(
+    String propertyId,
+    Activity activity, {
+    WizardMode mode = WizardMode.importPlan,
+  }) => Uri(
+    path: '${wizard(propertyId, mode)}/catalog',
     queryParameters: {'activity': activity.name},
   ).toString();
 
@@ -31,14 +48,18 @@ abstract final class AppRoutes {
     String propertyId,
     Activity activity, {
     String? catalogKey,
+    WizardMode mode = WizardMode.importPlan,
   }) => Uri(
-    path: '${importPlan(propertyId)}/practices/new',
+    path: '${wizard(propertyId, mode)}/practices/new',
     queryParameters: {'activity': activity.name, 'catalogKey': ?catalogKey},
   ).toString();
 
   /// The practice editor for the draft practice [practiceId].
-  static String editPractice(String propertyId, String practiceId) =>
-      '${importPlan(propertyId)}/practices/$practiceId';
+  static String editPractice(
+    String propertyId,
+    String practiceId, {
+    WizardMode mode = WizardMode.importPlan,
+  }) => '${wizard(propertyId, mode)}/practices/$practiceId';
 
   /// "Pick a practice", the first step of "Log work" (S01-11).
   static const logPick = '/log/pick';

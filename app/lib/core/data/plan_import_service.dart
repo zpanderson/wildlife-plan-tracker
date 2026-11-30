@@ -410,6 +410,17 @@ class PlanImportService {
     await _deletePaths(released);
   }
 
+  /// The property's "Edit plan" draft (S02-13), started from its active
+  /// version on first use ([PlanRepository.startEdit]). Null when the
+  /// property has no saved plan to edit; no draft is created then.
+  Future<PlanVersion?> openEditDraft(String propertyId) async {
+    final versions = await plans.getVersions(propertyId);
+    if (!versions.any((v) => v.status == PlanVersionStatus.active)) {
+      return null;
+    }
+    return plans.startEdit(propertyId);
+  }
+
   /// Saves the "Edit plan" draft [draftId] in place or as a new version
   /// (S02-12), as [PlanRepository.saveEdit] does, then deletes the copies of
   /// the files it released. Throws as that does, changing nothing.

@@ -12,6 +12,7 @@ import '../../core/domain/plan_input.dart';
 import '../../core/domain/plan_rules.dart';
 import '../../core/domain/practice_input.dart';
 import '../plan/advice_view.dart';
+import 'import_steps.dart';
 import 'wizard_layout.dart';
 
 /// Step 4: one section per ticked activity, with its practices and buttons
@@ -22,12 +23,17 @@ class PracticesStep extends ConsumerStatefulWidget {
     super.key,
     required this.draft,
     required this.propertyId,
+    this.mode = WizardMode.importPlan,
     required this.onBack,
     required this.onNext,
   });
 
   final PlanVersion draft;
   final String propertyId;
+
+  /// The wizard the step is in; its editor and catalog open in the same
+  /// one (S02-13).
+  final WizardMode mode;
   final VoidCallback onBack;
   final VoidCallback onNext;
 
@@ -83,6 +89,7 @@ class _PracticesStepState extends ConsumerState<PracticesStep> {
             _ActivitySection(
               key: ValueKey('practices-${activity.name}'),
               propertyId: widget.propertyId,
+              mode: widget.mode,
               activity: activity,
               practices: [
                 for (final practice in practices ?? const <PlannedPractice>[])
@@ -103,11 +110,13 @@ class _ActivitySection extends StatelessWidget {
   const _ActivitySection({
     super.key,
     required this.propertyId,
+    required this.mode,
     required this.activity,
     required this.practices,
   });
 
   final String propertyId;
+  final WizardMode mode;
   final Activity activity;
   final List<PlannedPractice> practices;
 
@@ -143,8 +152,9 @@ class _ActivitySection extends StatelessWidget {
               ),
               isThreeLine: practice.location != null,
               trailing: const Icon(Icons.chevron_right),
-              onTap: () =>
-                  context.push(AppRoutes.editPractice(propertyId, practice.id)),
+              onTap: () => context.push(
+                AppRoutes.editPractice(propertyId, practice.id, mode: mode),
+              ),
             ),
           const SizedBox(height: 8),
           Wrap(
@@ -152,14 +162,16 @@ class _ActivitySection extends StatelessWidget {
             runSpacing: 8,
             children: [
               OutlinedButton.icon(
-                onPressed: () =>
-                    context.push(AppRoutes.importCatalog(propertyId, activity)),
+                onPressed: () => context.push(
+                  AppRoutes.importCatalog(propertyId, activity, mode: mode),
+                ),
                 icon: const Icon(Icons.list_alt),
                 label: const Text('Add from catalog'),
               ),
               OutlinedButton.icon(
-                onPressed: () =>
-                    context.push(AppRoutes.newPractice(propertyId, activity)),
+                onPressed: () => context.push(
+                  AppRoutes.newPractice(propertyId, activity, mode: mode),
+                ),
                 icon: const Icon(Icons.edit_note),
                 label: const Text('Add custom practice'),
               ),

@@ -4871,7 +4871,7 @@ S02-3 AC3's rule for that one practice, and S02-19 AC1's `version` 1.
 
 ### S02-13 Plan screen and editing a saved plan
 
-Status: Todo
+Status: Ready for QA
 Traces: PLN-7, PLN-12 (warning on the plan screen and while editing), PLN-3 (each version's attachments open in another app), PLN-1 and PLN-2 (every field can be edited), PLN-8
 
 As a landowner, I want to see my plan as the app holds it and correct or amend
@@ -5003,6 +5003,168 @@ when the plan changes.
   The review also says a property should tolerate finding two edit drafts
   once phones sync. Nothing to build now: `watchEditDraft` returns the newest
   if there are ever two.
+
+**Handoff (developer, 2026-11-30)**
+
+Built on `3833d1a`, on S02-12's data layer as it is in QA. No schema change and
+no new packages. build_runner leaves the generated code unchanged.
+
+- What changed:
+  - Routes (`app/lib/app.dart`, `app/lib/app_routes.dart`):
+    - `/properties/:id/plan` (Plan screen), with the child `edit` (the
+      wizard). The edit route has its own `catalog`, `practices/new` and
+      `practices/:practiceId` children, built by `_wizardRoutes(mode)`,
+      which the import route uses too.
+    - The edit wizard is the Plan screen's child, so closing it, opened on
+      its own, still lands on the Plan screen.
+    - `AppRoutes.plan`, `editPlan` and `wizard(propertyId, mode)` are new.
+      `importCatalog`, `newPractice` and `editPractice` take an optional
+      `mode` (default: import).
+  - The wizard is reused in an edit mode, `WizardMode` in
+    `features/import/import_steps.dart`, not copied. `ImportWizardScreen(mode:
+    editPlan)`, edit mode only:
+    - opens through `PlanImportService.openEditDraft`, which is new: it is
+      `startEdit`, or null with no saved plan;
+    - watches `editDraftProvider`;
+    - has the AppBar "Edit plan", the step 1 title "Plan document" and
+      "Discard changes" in the overflow menu;
+    - closes to the Plan screen.
+    `PracticesStep`, `CatalogPickerScreen` and `PracticeEditorScreen` take the
+    mode and read the draft through `wizardDraftProvider(mode, propertyId)`
+    (`features/import/wizard_draft.dart`). Steps 1 to 3 need no change: they
+    already write only to the draft and the property. So Replace, Remove,
+    Remove all, Add and the moves change only the draft's links (S02-12 AC16),
+    and the Property step writes the property on Next.
+  - Review in edit mode (`review_step.dart`): "Save changes".
+    - If `hasWorkLogged(base)` is false, `PlanImportService.saveEdit` saves in
+      place. The wizard returns to the Plan screen with "Plan updated".
+    - Otherwise the "Save as version <n>" dialog opens
+      (`features/plan/new_version_dialog.dart`). <n> is the highest saved
+      number plus one (`nextSavedVersionNumber`). Save then passes the date and
+      note, and the snackbar shows "Plan saved as version <n>" with the number
+      `saveEdit` returns.
+    - The import's save is unchanged. `_Row` and `_PracticeSummary` moved to
+      `features/plan/plan_summary.dart` (`SummaryRow`, `PracticeSummary`), so
+      the Plan screen shows practices as Review does.
+  - The dialog (AC8, AC9):
+    - "Takes effect" is a read-only field that opens the date picker. It
+      defaults to `defaultEffectiveDate`.
+    - "What changed" has 3 to 6 lines.
+    - Both fields are checked by S02-12's `validateNewVersion`, and each
+      message shows under its own field as the user picks or types. "Save
+      version" returns nothing while any message shows, and `saveEdit` checks
+      again. A `PlanEditException` from it, e.g. after midnight, shows its
+      messages in a snackbar.
+  - Plan screen (`features/plan/plan_screen.dart`) shows the active version:
+    - "Version <n>", then "In effect from …" or "Takes effect …"
+      (`versionEffectLabel`, today being `localToday(clock)` as on Home), and
+      "What changed: …";
+    - `CoverageBanner` for fewer than 4 chosen activities;
+    - the rows "Plan years", "Target species", "Prepared by"
+      (`preparerLabel` with the property's owners) and "Plan document" (the
+      shared label), with "Open" for one file or "View files" for several,
+      both through `viewPlanDocuments`;
+    - then one card per chosen activity with its practices.
+    The AppBar has "Edit plan". With an edit draft, the "Unsaved plan changes"
+    card shows the draft's step ("Step 3 of 5: Activities"), "Continue
+    editing" and "Discard changes".
+  - Discarding (`features/plan/discard_edit.dart`): `confirmAndDiscardEdit`
+    serves both the wizard's menu and the card. It counts the draft's files
+    that the base version doesn't link (`attachedDuringEdit`), asks with
+    `discardEditMessage`, then calls `PlanImportService.discardEdit`.
+  - Home's overflow menu has "View plan" while the property has an active
+    plan (`home_screen.dart`).
+  - The practice editor's "Delete this practice?" adds "Work already logged
+    for it is kept." when the practice's key has live entries
+    (`getRecentPracticeKeys`).
+  - The texts are named constants and functions in the new pure-Dart
+    `core/domain/plan_labels.dart`.
+- Assumptions and judgment calls:
+  - **The AC4 row "limit one to certain years (S02-15)" is not tested.** The
+    editor has no years control until S02-15, which the sprint builds after
+    this story. The edit wizard keeps a practice's `years` unchanged.
+    S02-15's AC4 already covers the Plan screen's "Only in …" line, so this
+    row is checked when S02-15 is built.
+  - The date picker offers the previous version's first day through Dec 31
+    of the year after the latest allowed date (today's year + 2). That way
+    AC9's "must take effect after Jan 1, 2026." and "no later than Dec 31,
+    2027." can be picked and shown under the field. A picker limited to
+    valid dates would hide them.
+  - "Choose the date the new version takes effect" can't show in the app,
+    because the field always has a date (the default) and the picker can't
+    clear it. The check still runs.
+  - The Plan screen's coverage banner reads the version's chosen activities,
+    as Review does. Home's reads the activities whose practices apply in the
+    year (S01-10), unchanged.
+  - The "Unsaved plan changes" card's text is the draft's step heading
+    ("Step 2 of 5: Property"), as Home's "Plan import in progress" card shows
+    its step. AC6 gives no text for it.
+  - The edit wizard's empty step 1 keeps the import's text and "Continue
+    without a document".
+  - "Plan updated" and "Plan saved as version 2" show through the root
+    `ScaffoldMessenger`, on the Plan screen's Scaffold. That screen has no
+    "Log work" button, so Home's notice (D01-5) isn't needed.
+- For QA and the analyst (S02-12's data layer, not changed here):
+  - S02-13's foundations note says "`watchEditDraft` returns the newest if
+    there are ever two". `_editDraftOf` orders by `created_at` **ascending**
+    with limit 1, so it returns the oldest. Nothing in Sprint 2 can make two,
+    and S02-13 works either way. This is for the analyst to settle before
+    sync.
+  - No other S02-12 issue found. `startEdit`, `watchEditDraft`,
+    `hasWorkLogged`, `saveEdit` (in place and new version) and `discardEdit`
+    behave as their criteria say through the UI tests below.
+- Observation (not a criterion): if "Edit plan" is tapped again within 4
+  seconds of "Plan updated", the snackbar covers the wizard's bottom bar
+  until it times out. The AC4 test that saves twice waits for it.
+- Tests (55 new). Each is named `S02-13 ACn: …`.
+  - `app/test/core/domain/plan_labels_test.dart` (13 unit):
+    - the effect label, including a version starting today and the time of
+      day;
+    - the version numbers, the dialog and snackbar texts, AC12's three
+      discard texts and `attachedDuringEdit`;
+    - the edit step titles.
+  - `app/test/features/plan/plan_screen_test.dart` (11 widget):
+    - AC1: "View plan" and the route, every row, "Open", "View files" and the
+      sheet, no document, 4 activities, "Prepared by" with owners (S02-9 AC6)
+      and no "View plan" without a plan;
+    - AC2: both header cases;
+    - AC6: closing, reopening, "Continue editing" on the saved step, no
+      import card on Home, and "Discard changes" on the card.
+  - `app/test/features/plan/edit_plan_test.dart` (29 widget):
+    - AC3: every step with its saved values;
+    - AC4: 5 document cases, the property (checked in Edit property and in
+      the database), 2 plan-year cases, species and preparer (text, then
+      ticked), tick and add, untick through the dialog, and catalog, custom,
+      changed and deleted practices. The changed practice keeps its row id and
+      key;
+    - S02-8 AC3's edit-wizard part;
+    - AC5: the banner follows the boxes, Next with none ticked, Review with
+      "Save changes" enabled, then the Plan screen and Home;
+    - AC7 to AC11, including AC8's default date when v1 starts next year;
+    - AC12: 3, 1 and 0 files attached, the saved order, files opening, and
+      which copies are deleted;
+    - AC13.
+  - `app/test/features/plan/plan_edit_accessibility_test.dart` (2 widget,
+    AC14): the Plan screen, steps 1 to 5, the dialog with and without an
+    error, and the unsaved-changes card, in light and dark.
+  - Shared setup: `app/test/support/plan_edit_helpers.dart`.
+- Files:
+  - New in `app/lib/`: `core/domain/plan_labels.dart`,
+    `features/import/wizard_draft.dart`, and in `features/plan/`:
+    `plan_screen.dart`, `new_version_dialog.dart`, `discard_edit.dart` and
+    `plan_summary.dart`.
+  - Changed in `app/lib/`: `app.dart`, `app_routes.dart`,
+    `core/data/plan_import_service.dart`, `core/data/watch_providers.dart`,
+    `features/home/home_screen.dart`, and in `features/import/`:
+    `import_steps.dart`, `import_wizard_screen.dart`, `practices_step.dart`,
+    `catalog_picker_screen.dart`, `practice_editor_screen.dart` and
+    `review_step.dart`.
+  - The test files above, and this section.
+- Results: `flutter analyze` reports no issues. `flutter test` passes:
+  - in UTC, 1,527 tests with 2 skipped (1,472 before, plus 55);
+  - with `TZ=America/Chicago`, 1,529 tests (the Central-time guards run).
+- Verify (from `app/`): `flutter test test/features/plan
+  test/core/domain/plan_labels_test.dart`.
 
 ---
 
