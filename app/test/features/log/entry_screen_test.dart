@@ -775,7 +775,58 @@ void main() {
         final row = await stored(app, entry.id);
         expect(row.startDate, DateTime.utc(2026, 7, 15));
         expect(row.practiceKey, entry.practiceKey);
+        // Changed by S02-16 AC8: brush, dropped by v2 from Jul 1, is retired
+        // in 2026, and retired is checked before "Outside plan years"
+        // (S02-19 AC18's note). The next test keeps AC7's "Outside plan
+        // years" for a change at the year boundary, which retires nothing.
+        expect(find.text('Retired'), findsOneWidget);
+        expect(find.text('Outside plan years'), findsNothing);
+        expect(fieldTexts(tester, 'version'), ['Plan version', 'Version 2']);
+      },
+    );
+
+    testWidgets(
+      "S02-14 AC7: moving a planned entry into a year whose version doesn't "
+      'have the practice shows the advice, and the entry becomes "Outside '
+      'plan years"',
+      (tester) async {
+        useTallScreen(tester);
+        // v2 from 2027-01-01 drops brush: a change at the year boundary,
+        // so brush is never retired (S02-16 AC2).
+        final (app, property, [brush, _]) = await ranch(
+          now: DateTime.utc(2027, 3, 1, 15),
+        );
+        final entry = await addEntry(
+          app,
+          property,
+          practice: brush,
+          date: DateTime.utc(2026, 12, 15),
+          amount: 10,
+        );
+        final draft = await app.plans.startEdit(property.id);
+        final copies = await app.plans.getPractices(draft.id);
+        await app.plans.deletePractice(
+          copies.firstWhere((p) => p.practiceKey == brush.practiceKey).id,
+        );
+        await app.plans.saveEdit(
+          draft.id,
+          effectiveFrom: DateTime.utc(2027),
+          changeNote: 'Dropped brush',
+        );
+        await pumpApp(tester, app);
+        await pushEntry(tester, entry.id);
+        expect(find.text('Outside plan years'), findsNothing);
+        await tapEdit(tester);
+
+        await pickDay(tester, 'Date', 15, months: 1);
+
+        expect(dateText(tester, 'Date'), 'Jan 15, 2027');
+        expect(find.byKey(const ValueKey('plan-year-advice')), findsOneWidget);
+        await saveForm(tester);
+
+        expect(appBarText('Entry'), findsOneWidget);
         expect(find.text('Outside plan years'), findsOneWidget);
+        expect(find.text('Retired'), findsNothing);
         expect(fieldTexts(tester, 'version'), ['Plan version', 'Version 2']);
       },
     );
@@ -790,7 +841,10 @@ void main() {
         );
         await pumpApp(tester, app);
         await pushEntry(tester, entry.id);
-        expect(find.text('Outside plan years'), findsOneWidget);
+        // Changed by S02-16 AC8: brush, dropped by v2 from Jul 1, is retired
+        // in 2026, so its entry shows "Retired", not "Outside plan years".
+        expect(find.text('Retired'), findsOneWidget);
+        expect(find.text('Outside plan years'), findsNothing);
         await tapEdit(tester);
 
         await tester.enterText(field('Notes'), 'Fixed the notes');

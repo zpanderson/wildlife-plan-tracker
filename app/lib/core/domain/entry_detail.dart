@@ -93,6 +93,7 @@ final class EntryDetail {
   String? get amountText => row.amountLabel;
   bool get isUnplanned => row.isUnplanned;
   bool get isOutsidePlanYears => row.isOutsidePlanYears;
+  bool get isRetired => row.isRetired;
   bool get isLate => row.isLate;
 }
 
@@ -118,6 +119,8 @@ EntryDetail entryDetail(
     plan: plans.forYear(entry.year, today),
     plans: plans,
     entries: [entry],
+    // A practice dropped during the year shows "Retired" (S02-16 AC8).
+    retired: plans.retiredIn(entry.year, today),
   ).single;
   final versionId = record.planVersionId;
   PlanVersionInfo? version;

@@ -2,7 +2,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wildlife_plan_tracker/app_routes.dart';
 import 'package:wildlife_plan_tracker/core/data/database.dart';
+import 'package:wildlife_plan_tracker/core/data/repositories/plan_repository.dart';
 import 'package:wildlife_plan_tracker/core/domain/activity.dart';
+import 'package:wildlife_plan_tracker/core/domain/practice_unit.dart';
 import 'package:wildlife_plan_tracker/features/plan/coverage_banner.dart';
 
 import '../../support/home_helpers.dart';
@@ -31,8 +33,10 @@ void _useVeryTallScreen(WidgetTester tester) {
 /// Home on 2026-12-10 with a section of every kind (AC12): 3 activities
 /// (the caution coverage banner), the on-track warning, work scheduled in
 /// December, an overdue practice, unplanned work, work outside the plan's
-/// years and recent entries.
-Future<(TestApp, Property, List<PlannedPractice>)> _everySection() async {
+/// years and recent entries. [extra] practices follow the four.
+Future<(TestApp, Property, List<PlannedPractice>)> _everySection({
+  List<PracticeFields> extra = const [],
+}) async {
   final (app, property, practices) = await scheduleApp(
     practices: [
       windowed('Prescribed burning', Activity.habitatControl, 12, 3),
@@ -47,6 +51,7 @@ Future<(TestApp, Property, List<PlannedPractice>)> _everySection() async {
         2,
         years: const [2027],
       ),
+      ...extra,
     ],
   );
   await app.logWork(
@@ -371,7 +376,7 @@ void main() {
         find.text('Scheduled in December'),
         find.text('Overdue practices'),
         find.text('Planned practices'),
-        // S02-16's "Retired practices" goes here once it is built.
+        // "Retired practices" (S02-16) goes here: see the next test.
         find.text('Unplanned work'),
         find.text("Outside the plan's years"),
         find.text('Recent entries'),
@@ -386,6 +391,71 @@ void main() {
           reason: '${order[i - 1]} before ${order[i]}',
         );
       }
+    },
+  );
+
+  testWidgets(
+    'S02-18 AC12: Home shows every section in order, with Retired practices '
+    '(S02-16) between Planned practices and Unplanned work',
+    (tester) async {
+      _useVeryTallScreen(tester);
+      final (app, property, practices) = await _everySection(
+        extra: [
+          windowed(
+            'Brush management',
+            Activity.habitatControl,
+            8,
+            2,
+            unit: PracticeUnit.acres,
+            target: 60,
+          ),
+        ],
+      );
+      // Work under v1, then v2 from Jul 1 drops Brush management.
+      await app.logWork(
+        propertyId: property.id,
+        practice: practices.last,
+        date: DateTime.utc(2026, 3, 10),
+        amount: 20,
+      );
+      final draft = await app.plans.startEdit(property.id);
+      final copy = (await app.plans.getPractices(draft.id))
+          .singleWhere((p) => p.description == 'Brush management');
+      await app.plans.deletePractice(copy.id);
+      final saved = await app.plans.saveEdit(
+        draft.id,
+        effectiveFrom: DateTime.utc(2026, 7, 1),
+        changeNote: 'Dropped brush management',
+      );
+      expect(saved.inPlace, isFalse);
+      await app.pump(tester);
+
+      final order = <Finder>[
+        find.byType(CoverageBanner),
+        threeOfSevenCard(),
+        find.byKey(const ValueKey('on-track-warning')),
+        find.text('Scheduled in December'),
+        find.text('Overdue practices'),
+        find.text('Planned practices'),
+        find.text('Retired practices'),
+        find.text('Unplanned work'),
+        find.text("Outside the plan's years"),
+        find.text('Recent entries'),
+      ];
+      for (final finder in order) {
+        expect(finder, findsOneWidget, reason: '$finder');
+      }
+      for (var i = 1; i < order.length; i++) {
+        expect(
+          topOf(tester, order[i - 1]),
+          lessThan(topOf(tester, order[i])),
+          reason: '${order[i - 1]} before ${order[i]}',
+        );
+      }
+      expect(
+        find.byKey(ValueKey('retired-${practices.last.practiceKey}')),
+        findsOneWidget,
+      );
     },
   );
 

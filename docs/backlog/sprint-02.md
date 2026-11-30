@@ -5708,12 +5708,8 @@ packages; build_runner leaves the generated code unchanged.
     tone) instead of "Unplanned" or "Outside plan years".
   - `year_providers.dart`: `yearDashboardProvider` and `entryRowsProvider`
     pass `retiredIn(year, localToday(clock))`.
-- **AC8's Entry screen part is not done.** The Entry screen is S02-14's,
-  built in parallel and not in this tree. Its rows can show the chip with
-  `EntryRow.isRetired` and `retiredLabel`, as the Entries list does (S02-14
-  AC1 says "Retired" comes in S02-16). That is one `StatusPill` to add, and
-  a widget test, once both stories are merged. The Entries list part and
-  "doesn't change" are tested.
+- AC8's Entry screen part was done after the merge with S02-14: see
+  "Follow-up after the merge" below. AC8 is complete.
 - Observation 6a-6, as the criteria allow:
   - Settled: Home's grouping and the Entries chip. Work logged for a
     dropped practice while the earlier version was in effect now shows
@@ -5776,6 +5772,49 @@ packages; build_runner leaves the generated code unchanged.
 - Verify (from `app/`): `flutter test
   test/core/domain/retired_practices_test.dart
   test/features/home/retired_practices_test.dart`.
+
+**Follow-up after the merge (developer, 2026-11-30)**
+
+Built on `f755350`, where S02-13, S02-14, S02-15, S02-16 and S02-18 are
+merged. AC8 is now complete.
+
+- AC8, the Entry screen:
+  - `entryDetail` (`core/domain/entry_detail.dart`) passes the year's
+    retired practices (`PropertyPlans.retiredIn(entry.year, today)`) to
+    `entryRows`, and `EntryDetail.isRetired` is new.
+  - `features/log/entry_screen.dart` shows `StatusPill(retiredLabel)`
+    among the chips, as the Entries list does.
+- S02-14's tests changed by AC8, in `entry_screen_test.dart`:
+  - Both `S02-14 AC7` tests drop brush with a v2 from Jul 1, 2026, so
+    brush is retired in 2026. Their entry now shows "Retired", not
+    "Outside plan years". Retired is checked first (S02-19 AC18's note,
+    S02-16's notes). Each changed line has a comment citing S02-16 AC8.
+  - So that S02-14 AC7's "The entry becomes "Outside plan years"" is
+    still tested, a new `S02-14 AC7` test makes the change at the year
+    boundary instead: v2 from 2027-01-01 drops brush, which retires
+    nothing (S02-16 AC2). An entry is moved from Dec 15, 2026 to Jan 15,
+    2027; the advice shows, Save works and the entry is "Outside plan
+    years".
+  - The analyst point above still stands: within its year, the moved
+    retired entry's advice says "marked "Outside plan years"", while the
+    Entry screen shows "Retired".
+- S02-18 AC12: a new test, `S02-18 AC12: Home shows every section in order,
+  with Retired practices (S02-16) between Planned practices and Unplanned
+  work`, in `schedule_sections_test.dart`. It checks all ten sections in
+  order, on S02-18's data, plus a v2 from Jul 1 that drops "Brush
+  management".
+  - `_everySection` gained an optional `extra` list of practices.
+  - The comment in the existing AC12 test now points to the new test.
+- New tests (3): the AC8 Entry screen test in
+  `app/test/features/home/retired_practices_test.dart`, the S02-18 AC12
+  test and the year-boundary S02-14 AC7 test.
+- Results: `flutter analyze` reports no issues. `flutter test` passes
+  1,693 tests with 2 skipped in UTC (1,690 at `f755350`, plus 3), and 1,695
+  with `TZ=America/Chicago`.
+- Verify (from `app/`): `flutter test
+  test/features/home/retired_practices_test.dart
+  test/features/home/schedule_sections_test.dart
+  test/features/log/entry_screen_test.dart`.
 
 ---
 

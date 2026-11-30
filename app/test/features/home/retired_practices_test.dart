@@ -253,6 +253,66 @@ void main() {
         expect(inFinder(gullyTile, find.text('Retired')), findsNothing);
       },
     );
+
+    testWidgets(
+      'S02-16 AC8: the Entry screen of a K1 entry shows the chip "Retired", not "Unplanned" or "Outside plan years"; an unplanned entry\'s doesn\'t',
+      (tester) async {
+        useTallScreen(tester);
+        final (app, _, byName) = await appWithV2(
+          v1Practices: [
+            practiceFields(
+              'Prescribed burning',
+              Activity.habitatControl,
+              target: 200,
+            ),
+            practiceFields(
+              'Brush management',
+              Activity.habitatControl,
+              target: 60,
+            ),
+          ],
+          drop: {'Prescribed burning'},
+          beforeV2: (app, property, byName) async {
+            await app.logWork(
+              propertyId: property.id,
+              practice: byName['Prescribed burning'],
+              date: DateTime.utc(2026, 3, 10),
+              amount: 40,
+            );
+            await app.logWork(
+              propertyId: property.id,
+              activity: Activity.erosionControl,
+              date: DateTime.utc(2026, 4, 1),
+              description: 'Fixed a gully',
+            );
+          },
+        );
+        await app.pump(tester);
+        final entries = await app.db.select(app.db.logEntries).get();
+        final k1 = entries.singleWhere(
+          (e) => e.practiceKey == byName['Prescribed burning']!.practiceKey,
+        );
+        final gully = entries.singleWhere((e) => e.practiceKey == null);
+        final chips = find.byKey(const ValueKey('entry-chips'));
+
+        await tester.tap(navTab('Entries'));
+        await tester.pumpAndSettle();
+        await tapVisible(tester, find.byKey(ValueKey('entry-${k1.id}')));
+        expect(appBarText('Entry'), findsOneWidget);
+        expect(find.text('Prescribed burning'), findsOneWidget);
+        expect(textsIn(tester, chips), ['Retired']);
+        expect(find.text('Unplanned'), findsNothing);
+        expect(find.text('Outside plan years'), findsNothing);
+        // It stays on the version it was logged under.
+        expect(find.text('Version 1'), findsOneWidget);
+
+        await tester.pageBack();
+        await tester.pumpAndSettle();
+        await tapVisible(tester, find.byKey(ValueKey('entry-${gully.id}')));
+        expect(appBarText('Entry'), findsOneWidget);
+        expect(textsIn(tester, chips), ['Unplanned']);
+      },
+    );
   });
 
   for (final brightness in Brightness.values) {

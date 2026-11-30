@@ -7,6 +7,7 @@ import '../../core/data/database.dart';
 import '../../core/data/providers.dart';
 import '../../core/data/repositories/log_entry_repository.dart';
 import '../../core/domain/entry_detail.dart';
+import '../../core/domain/retired_practices.dart';
 import '../plan/status_pill.dart';
 import 'entry_providers.dart';
 import 'entry_texts.dart';
@@ -242,7 +243,10 @@ class _EntryDetails extends StatelessWidget {
           key: const ValueKey('entry-activity'),
           style: secondary,
         ),
-        if (detail.isUnplanned || detail.isOutsidePlanYears || detail.isLate)
+        if (detail.isUnplanned ||
+            detail.isOutsidePlanYears ||
+            detail.isRetired ||
+            detail.isLate)
           Padding(
             key: const ValueKey('entry-chips'),
             padding: const EdgeInsets.only(top: 8),
@@ -260,6 +264,9 @@ class _EntryDetails extends StatelessWidget {
                     label: EntryTexts.outsidePlanYearsChip,
                     tone: PillTone.caution,
                   ),
+                // S02-16 AC8: a practice dropped during the year.
+                if (detail.isRetired)
+                  const StatusPill(label: retiredLabel, tone: PillTone.neutral),
                 if (detail.isLate)
                   const StatusPill(
                     label: EntryTexts.lateChip,
