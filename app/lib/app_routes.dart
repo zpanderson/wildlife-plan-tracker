@@ -73,6 +73,12 @@ abstract final class AppRoutes {
     queryParameters: {'practiceKey': practiceKey},
   ).toString();
 
+  /// The Entry screen of the log entry [entryId] (S02-14).
+  static String entry(String entryId) => '/log/$entryId';
+
+  /// The "Edit entry" form of the log entry [entryId] (S02-14).
+  static String editEntry(String entryId) => '/log/$entryId/edit';
+
   /// The "Log work" form for unplanned work under [activity].
   static String logUnplannedWork(Activity activity) => Uri(
     path: '/log/new',

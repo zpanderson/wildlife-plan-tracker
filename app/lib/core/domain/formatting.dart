@@ -84,3 +84,45 @@ String? preparerLabel({
 /// The helper under the label when no owners are listed (S02-9 AC2).
 const noOwnersHelper =
     "Add the owners' names in Edit property to show them here.";
+
+/// How this install's user is named on an entry (USR-6).
+const youLabel = 'You';
+
+/// How any other user is named on an entry, until members have names
+/// (USR-6).
+const anotherUserLabel = 'Another user';
+
+/// "You" when [userId] is [currentUserId], this install's user, else
+/// "Another user" (S02-14 AC2, USR-6).
+String userLabel(String userId, String currentUserId) =>
+    userId == currentUserId ? youLabel : anotherUserLabel;
+
+// A plain space before AM and PM: intl's `jm` skeleton uses a narrow
+// no-break space with newer CLDR data.
+final _dateTimeFormat = DateFormat("MMM d, y 'at' h:mm a", 'en_US');
+
+/// An instant as shown to the user: "Mar 14, 2026 at 3:42 PM". It reads
+/// [time]'s own fields, so pass a local time (`toLocal()`): domain code
+/// never reads the time zone (D2).
+String formatDateTime(DateTime time) => _dateTimeFormat.format(time);
+
+final _wholeNumberFormat = NumberFormat('#,##0', 'en_US');
+
+/// A cost in whole cents with 2 decimals and thousands commas, and no
+/// dollar sign: 125050 is "1,250.50", as the entry form shows it for
+/// editing (S02-14 AC3).
+String formatCents(int cents) {
+  final sign = cents < 0 ? '-' : '';
+  final abs = cents.abs();
+  final dollars = _wholeNumberFormat.format(abs ~/ 100);
+  final rest = (abs % 100).toString().padLeft(2, '0');
+  return '$sign$dollars.$rest';
+}
+
+/// A cost as shown on an entry: 125000 cents is "$1,250.00".
+String formatCost(int cents) =>
+    cents < 0 ? '-\$${formatCents(-cents)}' : '\$${formatCents(cents)}';
+
+/// Hours worked as shown on an entry: "3.5 hours", or "1 hour".
+String formatHours(double hours) =>
+    hours == 1 ? '1 hour' : '${formatNumber(hours)} hours';

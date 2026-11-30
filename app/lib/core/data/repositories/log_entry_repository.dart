@@ -46,6 +46,17 @@ final class EntryFields {
   final String? notes;
 }
 
+/// Which delete [LogEntryRepository.softDelete] made, for undoing it with
+/// [LogEntryRepository.restore] (D3).
+final class EntryDeletion {
+  const EntryDeletion({required this.entryId, required this.deletedAt});
+
+  final String entryId;
+
+  /// The delete's timestamp, set as the entry's `deleted_at`.
+  final DateTime deletedAt;
+}
+
 /// The `changes` table name of log entries.
 const logEntriesTable = 'log_entries';
 
@@ -299,12 +310,14 @@ class LogEntryRepository extends StampedRepository {
 
   /// Marks entry [id] deleted, and records it in `changes` (field
   /// `deleted_at`). The row stays, for sync. An entry that is already
-  /// deleted, or doesn't exist, is left alone.
-  Future<void> softDelete(String id) async {
+  /// deleted, or doesn't exist, is left alone, and null is returned.
+  ///
+  /// Returns which delete it made, so [restore] can undo that one (D3).
+  Future<EntryDeletion?> softDelete(String id) async {
     final s = await stamp();
-    await db.transaction(() async {
+    return db.transaction(() async {
       final row = await getEntry(id);
-      if (row == null) return;
+      if (row == null) return null;
       await (db.update(db.logEntries)..where((e) => e.id.equals(id))).write(
         LogEntriesCompanion(
           updatedAt: Value(s.at),
@@ -318,6 +331,48 @@ class LogEntryRepository extends StampedRepository {
         fields: {'deleted_at': (before: null, after: s.at)},
         stamp: s,
       );
+      return EntryDeletion(entryId: id, deletedAt: s.at);
+    });
+  }
+
+  /// Undoes [deletion] (S02-14, "Undo" after "Entry deleted"): clears
+  /// `deleted_at` on the entry that still has the delete's timestamp (D3).
+  ///
+  /// A restore is the user's own action, so it is stamped like an edit:
+  /// `updatedAt` is now and `updatedBy` the current user. It never moves
+  /// `updatedAt` back, so a merge that compares it (D2, D5) lets the
+  /// restore win over the delete on another phone. It is recorded in
+  /// `changes` (field `deleted_at`, back to SQL NULL), beside the delete.
+  ///
+  /// Returns false, writing nothing, when the entry isn't deleted by that
+  /// delete any more (already restored, or deleted again since).
+  Future<bool> restore(EntryDeletion deletion) async {
+    final s = await stamp();
+    return db.transaction(() async {
+      final row =
+          await (db.select(db.logEntries)..where(
+                (e) =>
+                    e.id.equals(deletion.entryId) &
+                    e.deletedAt.equals(deletion.deletedAt),
+              ))
+              .getSingleOrNull();
+      if (row == null) return false;
+      await (db.update(
+        db.logEntries,
+      )..where((e) => e.id.equals(deletion.entryId))).write(
+        LogEntriesCompanion(
+          updatedAt: Value(s.at),
+          updatedBy: Value(s.by),
+          deletedAt: const Value(null),
+        ),
+      );
+      await ChangeRecorder(db).record(
+        table: logEntriesTable,
+        rowId: deletion.entryId,
+        fields: {'deleted_at': (before: deletion.deletedAt, after: null)},
+        stamp: s,
+      );
+      return true;
     });
   }
 

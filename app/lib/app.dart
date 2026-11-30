@@ -12,6 +12,7 @@ import 'features/import/import_wizard_screen.dart';
 import 'features/import/practice_editor_screen.dart';
 import 'features/log/entries_screen.dart';
 import 'features/log/entry_form_screen.dart';
+import 'features/log/entry_screen.dart';
 import 'features/log/pick_practice_screen.dart';
 import 'features/log/unplanned_activity_screen.dart';
 import 'features/plan/plan_screen.dart';
@@ -139,6 +140,17 @@ GoRouter buildRouter({
         practiceKey: state.uri.queryParameters['practiceKey'],
         activity: _activityParam(state),
       ),
+    ),
+    // An entry and its edit form (S02-14), after the fixed `/log/…` paths.
+    GoRoute(
+      path: '/log/:entryId',
+      builder: (_, state) =>
+          EntryScreen(entryId: state.pathParameters['entryId']!),
+    ),
+    GoRoute(
+      path: '/log/:entryId/edit',
+      builder: (_, state) =>
+          EditEntryScreen(entryId: state.pathParameters['entryId']!),
     ),
   ],
   errorBuilder: (_, _) => const NotFoundScreen(),

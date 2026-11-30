@@ -5258,7 +5258,7 @@ Then the rest of the sprint.
 
 ### S02-14 Edit and delete log entries, showing who and when
 
-Status: Todo
+Status: Ready for QA
 Traces: LOG-9, USR-6 (display), PLN-9, LOG-8 (late flag after a date change)
 
 As a landowner, I want to fix or remove an entry I got wrong, and see who logged
@@ -5355,6 +5355,117 @@ or changed it and when, so that my progress and report are right.
 - LOG-9 limits editing to Owners and Editors. There is one local user until
   members arrive (Next), so no role check is made yet.
 - Showing the `changes` history is out of scope. It is recorded, not shown.
+
+**Handoff (developer, 2026-11-30)**
+
+Built on `0febd7c`. No schema change, no new packages; build_runner leaves
+the generated code unchanged.
+
+- Domain (pure Dart, `app/lib/core/domain/`):
+  - `formatting.dart`: `userLabel(id, currentUserId)` ("You" or "Another
+    user"), `formatDateTime` ("Mar 14, 2026 at 3:42 PM", a pattern with a
+    plain space before AM/PM; the caller passes a local time, D2),
+    `formatCost` ("$1,250.00"), `formatCents` ("1,250.50", for the form,
+    from whole cents with no floating point) and `formatHours` ("3.5
+    hours", "1 hour").
+  - `entry_detail.dart` (new): `EntryRecord` and `entryDetail(...)` give the
+    Entry screen's texts. The date, title, activity, amount and chips come
+    from `entryRows`, so they match the Entries row. "Plan version" is
+    "Version <n>" for the entry's `plan_version_id`, else "None". The
+    "Last changed" line shows only when `updatedAt` isn't `createdAt`; a
+    version move by `reassignEntryVersions` isn't stamped, so it never
+    shows one (AC2, O7). Local time comes in as a function, so the domain
+    never reads the zone.
+  - `entry_validation.dart` (AC7): `startDateChanged(saved, edited)` (by
+    calendar day), `practiceInEffectOn(plans, key, date)` (the version in
+    effect on the date, `versionInEffectOn`, and the practice applying in
+    that year) and `editedEntryPlanYearAdvice(...)`, which returns S02-19
+    AC17's Recommendation only when the start date changed. `validateEntry`
+    is unchanged, so the advice never blocks.
+- Data (`log_entry_repository.dart`):
+  - `softDelete` now returns an `EntryDeletion` (the entry id and the
+    delete's timestamp), or null when nothing was deleted. Callers that
+    ignore it are unaffected.
+  - `restore(EntryDeletion)` (new), for "Undo": it clears `deleted_at` only
+    on the entry that still has that delete's timestamp (D3), and stamps
+    `updatedAt` and `updatedBy` with now and the current user, like an
+    edit. It appends a `changes` row (`deleted_at`, the timestamp to SQL
+    NULL) beside the delete's; `changes` stays append-only. A second Undo,
+    or one after a later delete, writes nothing and returns false.
+- Screens (`app/lib/features/log/`):
+  - `entry_screen.dart` (new): `EntryScreen` at `/log/<id>` (AC1, AC2,
+    AC10, AC12), with "Edit entry" and "Delete entry" actions, its own
+    `ScaffoldMessenger` for "Entry updated", the delete dialog, and
+    `EntryGone` ("This entry was deleted." and "Back"). `openEntry(context,
+    ref, id)` pushes the screen and, when the entry was deleted there,
+    shows "Entry deleted" with "Undo" on the screen it was opened from.
+    **S02-18:** Home's "Recent entries" rows should call `openEntry`.
+  - `entry_form_screen.dart`: the S01-11 form gains an edit mode.
+    `EditEntryScreen` at `/log/<id>/edit` fills it from the saved entry
+    (AC3). A planned entry keeps its practice, activity, unit and text (the
+    header shows the practice's newest description); unplanned work can
+    change its activity, "What was done" and unit (Q27). Save calls
+    `LogEntryRepository.update` and closes with `true` only when
+    `updatedAt` moved, so a save with no change shows no snackbar (AC5).
+    The date picker reaches back to the entry's own year if that is older
+    than the plans' first year. All of S02-7's checks are the same code as
+    "Log work" (AC6).
+  - `entry_providers.dart` (new): `entryProvider(id)`, `currentUserProvider`
+    and `entryViewProvider(id)`.
+  - `entry_texts.dart` (new): the story's texts as named constants.
+  - `entries_screen.dart`: rows are tappable (`InkWell`, same key) and open
+    the Entry screen through `openEntry` (changes S01-11 AC12's "not
+    tappable").
+- Shared files, kept small: `app/lib/app.dart` (two routes, `/log/:entryId`
+  and `/log/:entryId/edit`, after the fixed `/log/…` routes) and
+  `app/lib/app_routes.dart` (`AppRoutes.entry` and `AppRoutes.editEntry`).
+  Home, the providers files and the test support files are untouched.
+- Decisions and assumptions:
+  - **Undo is an addition beyond the criteria**, asked for by the main
+    session: "Entry deleted" has an "Undo" action (`persist: false`, so it
+    goes after the usual time like "Entry saved"). Restoring later (LOG-10)
+    stays Next. Undo brings back exactly the entry that delete hid, and
+    **the restore is stamped like an edit** (main session, 2026-11-30): a
+    restore is the user's own action, and sync will compare `updatedAt` to
+    merge (D2, D5). Moving `updatedAt` back to before the delete would let
+    the delete win on another phone, so the entry would stay deleted there.
+    `updatedAt` never moves back, and after Undo the Entry screen shows
+    "Last changed by You on …", which is accurate. (The first build put
+    the old stamps back; changed before QA.)
+  - AC4, "without any navigation": Riverpod 3 pauses widgets that aren't
+    visible, so Home (under the Entry screen) takes the new value when it
+    shows again, in the first frame and without reloading. The test goes
+    back, taps Home and checks after one `pump()`.
+  - AC7 checks the version **in effect on the new start date**, as the AC
+    says. "Log work" (S02-19 AC17) still checks the version that sets the
+    year's targets (`forYear`); they differ only in a year with a mid-year
+    version.
+  - D11: the form validates; `LogEntryRepository.update` doesn't re-run the
+    form's validations, as `add` doesn't either. Left for the write path
+    (D5, S03-21).
+  - LOG-9's role check: none yet (one local user), as the notes say.
+- Tests (43 new), each named `S02-14 ACn: …`:
+  - `app/test/core/domain/entry_detail_test.dart` (18 unit: AC1, AC2 and
+    the formatting helpers, AC7's validator including "in effect on the
+    date, not the year's version", unchanged dates, and the advice never
+    making the entry invalid).
+  - `app/test/core/data/entry_restore_test.dart` (4 unit: what
+    `softDelete` returns; Undo bringing back every value and recording the
+    restore; Undo stamped with now and the current user, after the delete's
+    timestamp (written first, failed against the first build); and an Undo
+    that no longer applies).
+  - `app/test/features/log/entry_screen_test.dart` (21 widget: AC1 ×3, AC2
+    ×2, AC3 ×2, AC4, AC5, AC6 ×2 (every "Blocks" row of the entry form as
+    the user types, and the acreage "Advises" row), AC7 ×2, AC8, AC9, AC10
+    ×2 (with Undo), AC11, AC12 and AC13 in both themes). The widget tests
+    make the app's user the setup repositories' user, as in the app.
+- AC14 is the device check (airplane mode, force-stop).
+- Results: `flutter analyze` reports no issues. `flutter test` passes 1,515
+  tests with 2 skipped in UTC, and 1,517 with none skipped with
+  `TZ=America/Chicago`.
+- Verify (from `app/`): `flutter test test/features/log
+  test/core/domain/entry_detail_test.dart
+  test/core/data/entry_restore_test.dart`.
 
 ---
 

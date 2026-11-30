@@ -1,0 +1,68 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../core/data/database.dart';
+import '../../core/data/mappers.dart';
+import '../../core/data/providers.dart';
+import '../../core/data/watch_providers.dart';
+import '../../core/domain/entry_detail.dart';
+import '../plan/year_providers.dart';
+
+/// The log entry with this id; null when there is none or it is deleted
+/// (S02-14 AC12). Emits again whenever it changes.
+final entryProvider = StreamProvider.autoDispose.family<LogEntry?, String>(
+  (ref, id) => ref.watch(logEntryRepositoryProvider).watchEntry(id),
+  retry: noRetry,
+);
+
+/// This install's user id, for "You" and "Another user" (USR-6).
+final currentUserProvider = FutureProvider<String>(
+  (ref) => ref.watch(currentUserIdProvider)(),
+  retry: noRetry,
+);
+
+/// The parts of [entry] the Entry screen shows.
+EntryRecord entryRecordOf(LogEntry entry) => EntryRecord(
+  entry: entry.toInfo(),
+  createdBy: entry.createdBy,
+  updatedAt: entry.updatedAt,
+  updatedBy: entry.updatedBy,
+  planVersionId: entry.planVersionId,
+  hours: entry.hours,
+  costCents: entry.costCents,
+  performedBy: entry.performedBy,
+  notes: entry.notes,
+);
+
+/// An entry as the Entry screen shows it, with its row (S02-14 AC1, AC2).
+typedef EntryView = ({LogEntry entry, EntryDetail detail});
+
+/// The Entry screen's view of the entry with this id; null when there is
+/// none or it is deleted.
+final entryViewProvider = Provider.autoDispose
+    .family<AsyncValue<EntryView?>, String>((ref, id) {
+      final entry = ref.watch(entryProvider(id));
+      if (entry case AsyncError(:final error, :final stackTrace)) {
+        return AsyncError(error, stackTrace);
+      }
+      if (!entry.hasValue) return const AsyncLoading();
+      final row = entry.requireValue;
+      if (row == null) return const AsyncData(null);
+      final plans = ref.watch(propertyPlansProvider(row.propertyId));
+      final user = ref.watch(currentUserProvider);
+      for (final value in [plans, user]) {
+        if (value case AsyncError(:final error, :final stackTrace)) {
+          return AsyncError(error, stackTrace);
+        }
+      }
+      if (!plans.hasValue || !user.hasValue) return const AsyncLoading();
+      return AsyncData((
+        entry: row,
+        detail: entryDetail(
+          entryRecordOf(row),
+          plans: plans.requireValue,
+          today: localToday(ref.read(clockProvider)),
+          currentUserId: user.requireValue,
+          localTime: (time) => time.toLocal(),
+        ),
+      ));
+    });

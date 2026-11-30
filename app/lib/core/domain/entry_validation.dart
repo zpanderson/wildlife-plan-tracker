@@ -2,6 +2,7 @@
 library;
 
 import 'advice.dart';
+import 'dashboard.dart';
 import 'number_input.dart';
 import 'plan_rules.dart';
 import 'practice_unit.dart';
@@ -45,6 +46,51 @@ Advice? entryPlanYearAdvice({
     'marked "Outside plan years". If the work is part of your plan, update '
     'the plan.',
     referenceId: ReferenceIds.comptroller96354,
+  );
+}
+
+/// Whether an edited entry's start date is another calendar day than the
+/// saved one (S02-14 AC7).
+bool startDateChanged(DateTime saved, DateTime edited) =>
+    dateOnly(saved) != dateOnly(edited);
+
+/// The practice [practiceKey] as the version in effect on [date] has it
+/// (PLN-9), when that version is in effect and the practice applies in
+/// [date]'s year; null when there is no such version, the version has no
+/// practice with the key, or the practice doesn't apply that year.
+PlannedPracticeInfo? practiceInEffectOn(
+  PropertyPlans plans,
+  String practiceKey,
+  DateTime date,
+) {
+  final version = versionInEffectOn(plans.versions, date);
+  if (version == null) return null;
+  for (final practice in plans.practicesOf(version.id)) {
+    if (practice.practiceKey != practiceKey) continue;
+    return practice.appliesInYear(date.year, plan: version) ? practice : null;
+  }
+  return null;
+}
+
+/// The advice under the date when a planned entry is edited (S02-14 AC7):
+/// S02-19 AC17's caution Recommendation when the start date moved to a day
+/// whose version in effect doesn't include the practice [practiceKey] for
+/// that year. Null when the start date is unchanged, so an old entry for a
+/// dropped practice can be fixed without it, or when the practice is in
+/// the plan then. It never blocks Save.
+Advice? editedEntryPlanYearAdvice({
+  required PropertyPlans plans,
+  required String practiceKey,
+  required String description,
+  required DateTime savedStartDate,
+  required DateTime startDate,
+}) {
+  if (!startDateChanged(savedStartDate, startDate)) return null;
+  return entryPlanYearAdvice(
+    description: description,
+    year: startDate.year,
+    practiceAppliesInYear:
+        practiceInEffectOn(plans, practiceKey, startDate) != null,
   );
 }
 
