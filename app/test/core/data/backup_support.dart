@@ -70,13 +70,20 @@ class BackupApp {
     SwapStepHook? beforeSwapStep,
     Future<void> Function()? afterRestore,
     BackupArchive archive = const ZipBackupArchive(),
+    Future<void> Function()? beforeReopen,
+    AppDatabase Function(String path)? openDatabase,
   }) => BackupService(
     appFolder: () async => root,
     cacheFolder: () async => cache,
     database: () => db,
+    openDatabase:
+        openDatabase ?? (path) => AppDatabase(NativeDatabase(File(path))),
     reopenDatabase: () async {
       reopened++;
       db = open();
+      // A test's failing open, after the database object is made, as a
+      // failed migration leaves it.
+      await beforeReopen?.call();
       await db.customSelect('SELECT 1').get();
     },
     afterRestore:

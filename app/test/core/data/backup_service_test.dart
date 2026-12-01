@@ -746,7 +746,7 @@ class _FailingArchive implements BackupArchive {
       throw UnimplementedError();
 
   @override
-  Future<void> extract(File zip, Map<String, String> targets) =>
+  Future<void> extract(File zip, Map<String, ExtractTarget> targets) =>
       throw UnimplementedError();
 }
 
@@ -775,7 +775,7 @@ class _RecordingArchive implements BackupArchive {
   }
 
   @override
-  Future<void> extract(File zip, Map<String, String> targets) {
+  Future<void> extract(File zip, Map<String, ExtractTarget> targets) {
     calls.add('extract');
     return _real.extract(zip, targets);
   }
@@ -784,9 +784,9 @@ class _RecordingArchive implements BackupArchive {
 /// The real archive, whose unpacking runs out of space part way.
 class _NoSpaceArchive extends _RecordingArchive {
   @override
-  Future<void> extract(File zip, Map<String, String> targets) async {
+  Future<void> extract(File zip, Map<String, ExtractTarget> targets) async {
     final first = targets.values.first;
-    File(first).writeAsStringSync('partial');
+    File(first.path).writeAsStringSync('partial');
     throw const BackupException(BackupProblem.noSpace, 'ENOSPC');
   }
 }

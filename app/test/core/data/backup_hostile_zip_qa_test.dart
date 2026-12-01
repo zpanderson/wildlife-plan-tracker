@@ -5,8 +5,8 @@
 // change: the rows, the stored files, every other file under the test's
 // folder, and no staging folder or before-restore copy is left.
 //
-// The failing test for D03-51 (a data descriptor that claims more than the
-// central directory) is skipped with the ID.
+// The test for D03-51 (a data descriptor that claims more than the central
+// directory) was skipped with the ID until the fix; it runs now.
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -240,12 +240,12 @@ class _MeasuringArchive implements BackupArchive {
   }
 
   @override
-  Future<void> extract(File zip, Map<String, String> targets) async {
+  Future<void> extract(File zip, Map<String, ExtractTarget> targets) async {
     calls.add('extract');
     try {
       await _real.extract(zip, targets);
     } finally {
-      for (final MapEntry(:key, value: path) in targets.entries) {
+      for (final MapEntry(:key, value: (:path, size: _)) in targets.entries) {
         final type = FileSystemEntity.typeSync(path, followLinks: false);
         types[key] = type;
         if (type == FileSystemEntityType.file) {
@@ -718,50 +718,44 @@ void main() {
       );
     });
 
-    test(
-      'QA S03-26 AC5 D03-51: an entry whose central directory says 0 '
-      'bytes is never unpacked past 0 bytes, whatever its data descriptor '
-      'claims',
-      () async {
-        // Three entries the central directory and the manifest list as 0
-        // bytes, each with a data descriptor that claims (and holds) 8 MB of
-        // zeros: about 24 KB of zip.
-        final property = docPath().split('/')[1];
-        final names = [
-          for (var i = 0; i < 3; i++) 'photos/$property/${newUuid()}.jpg',
-        ];
-        final zip = hostile(
-          'descriptor.zip',
-          [
-            ...goodEntries(),
-            for (final name in names)
-              _Raw(
-                name,
-                List.filled(8 << 20, 0),
-                centralSize: 0,
-                descriptorSize: 8 << 20,
-              ),
-          ],
-          listed: [...good, for (final name in names) (name, <int>[])],
-        );
-        expect(zip.lengthSync(), lessThan(256 << 10));
-        final archive = _MeasuringArchive();
-        // Refused in the end, with nothing changed.
-        await expectRefused(
-          zip,
-          BackupProblem.damaged,
-          sizeLimit: 1 << 20,
-          archive: archive,
-        );
-        // But it was unpacked first: 24 MB against a 1 MB limit, and against
-        // a free-space check made for the declared total.
-        final declared = good.fold(0, (n, e) => n + e.$2.length);
-        expect(archive.unpackedBytes, lessThanOrEqualTo(declared));
-      },
-      skip:
-          'D03-51: a data descriptor lifts the unpacking limit past the '
-          'central directory\'s size',
-    );
+    test('QA S03-26 AC5 D03-51: an entry whose central directory says 0 '
+        'bytes is never unpacked past 0 bytes, whatever its data descriptor '
+        'claims', () async {
+      // Three entries the central directory and the manifest list as 0
+      // bytes, each with a data descriptor that claims (and holds) 8 MB of
+      // zeros: about 24 KB of zip.
+      final property = docPath().split('/')[1];
+      final names = [
+        for (var i = 0; i < 3; i++) 'photos/$property/${newUuid()}.jpg',
+      ];
+      final zip = hostile(
+        'descriptor.zip',
+        [
+          ...goodEntries(),
+          for (final name in names)
+            _Raw(
+              name,
+              List.filled(8 << 20, 0),
+              centralSize: 0,
+              descriptorSize: 8 << 20,
+            ),
+        ],
+        listed: [...good, for (final name in names) (name, <int>[])],
+      );
+      expect(zip.lengthSync(), lessThan(256 << 10));
+      final archive = _MeasuringArchive();
+      // Refused in the end, with nothing changed.
+      await expectRefused(
+        zip,
+        BackupProblem.damaged,
+        sizeLimit: 1 << 20,
+        archive: archive,
+      );
+      // But it was unpacked first: 24 MB against a 1 MB limit, and against
+      // a free-space check made for the declared total.
+      final declared = good.fold(0, (n, e) => n + e.$2.length);
+      expect(archive.unpackedBytes, lessThanOrEqualTo(declared));
+    });
 
     test('QA S03-26 AC5: D03-51\'s zip is refused, with nothing changed on '
         'the phone afterwards', () async {
@@ -790,8 +784,17 @@ void main() {
         sizeLimit: 1 << 20,
         archive: archive,
       );
-      // What D03-51 is about: 24 MB was written to the staging folder.
-      expect(archive.unpackedBytes, greaterThan(24 << 20));
+      // Before the fix, 24 MB was written to the staging folder (D03-51).
+      // Now nothing of the three entries is: each is refused before it is
+      // unpacked, since its data descriptor disagrees with its central
+      // directory.
+      for (final name in names) {
+        expect(archive.types[name], FileSystemEntityType.notFound);
+      }
+      expect(
+        archive.unpackedBytes,
+        lessThanOrEqualTo(good.fold<int>(0, (n, e) => n + e.$2.length)),
+      );
     });
   });
 

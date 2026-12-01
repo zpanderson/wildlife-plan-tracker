@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:isolate';
 
 import 'package:crypto/crypto.dart';
+import 'package:drift/native.dart';
 import 'package:path/path.dart' as p;
 
 import '../domain/backup.dart';
@@ -51,6 +52,7 @@ class BackupService {
     required this.appFolder,
     required this.cacheFolder,
     required this.database,
+    required this.openDatabase,
     required this.reopenDatabase,
     required this.afterRestore,
     required this.archive,
@@ -70,6 +72,12 @@ class BackupService {
 
   /// The open database, read each time: a restore replaces it.
   final AppDatabase Function() database;
+
+  /// Opens the database file at a path through the app's own open path
+  /// (`openAppDatabase`), whose migration upgrades an older file when it is
+  /// first used. A restore opens the backup's database this way in its
+  /// staging folder before anything is replaced (D03-52).
+  final AppDatabase Function(String path) openDatabase;
 
   /// Opens the database again, on whatever file is now in place, through
   /// the normal start-up path (which upgrades an older one).
@@ -249,13 +257,20 @@ class BackupService {
       // folder.
       final targets = {
         for (final file in manifest.files)
-          file.path: p.joinAll([staging.path, ...file.path.split('/')]),
+          file.path: (
+            path: p.joinAll([staging.path, ...file.path.split('/')]),
+            size: file.size,
+          ),
       };
       for (final target in targets.values) {
-        await Directory(p.dirname(target)).create(recursive: true);
+        await Directory(p.dirname(target.path)).create(recursive: true);
       }
+      // Each file gets its manifest's size and no more (D03-51), so the
+      // size limit and the free-space check above hold.
       await archive.extract(zip, targets);
-      final paths = [for (final file in manifest.files) targets[file.path]!];
+      final paths = [
+        for (final file in manifest.files) targets[file.path]!.path,
+      ];
       for (final (i, file) in manifest.files.indexed) {
         if (await File(paths[i]).length() != file.size) {
           throw BackupException(BackupProblem.damaged, 'size ${file.path}');
@@ -267,7 +282,9 @@ class BackupService {
           throw BackupException(BackupProblem.damaged, 'SHA-256 ${file.path}');
         }
       }
-      await _checkDatabase(db, targets[databaseEntryName]!, manifest);
+      final staged = targets[databaseEntryName]!.path;
+      await _checkDatabase(db, staged, manifest);
+      await _checkOpens(staged);
       // Every folder the swap replaces is there, empty or not, so nothing
       // of the phone's data stays beside the backup's.
       for (final folder in storedFileFolders) {
@@ -309,6 +326,69 @@ class BackupService {
     }
   }
 
+  /// Opens the staged database at [path] through the app's own open path,
+  /// so the same migration that runs at start-up upgrades it here, before
+  /// anything on the phone changes (D03-52). Then its schema must be the
+  /// app's: the current version, and every table, column, index and
+  /// foreign key of a fresh database, with no views or triggers of its
+  /// own, and no row may break a foreign key. Anything else is damaged.
+  Future<void> _checkOpens(String path) async {
+    final staged = openDatabase(path);
+    try {
+      final shape = await staged.schemaShape();
+      final version = await staged.storedSchemaVersion();
+      if (version != staged.schemaVersion) {
+        throw BackupException(
+          BackupProblem.damaged,
+          'opened at schema $version, not ${staged.schemaVersion}',
+        );
+      }
+      final fresh = AppDatabase(NativeDatabase.memory());
+      final List<String> expected;
+      try {
+        expected = await fresh.schemaShape();
+      } finally {
+        await fresh.close();
+      }
+      final missing = expected.where((line) => !shape.contains(line));
+      final extra = shape.where((line) => !expected.contains(line));
+      if (missing.isNotEmpty || extra.isNotEmpty) {
+        throw BackupException(
+          BackupProblem.damaged,
+          'schema: missing ${missing.take(3).toList()}, '
+          'extra ${extra.take(3).toList()}',
+        );
+      }
+      final broken = await staged.foreignKeyProblems();
+      if (broken > 0) {
+        throw BackupException(
+          BackupProblem.damaged,
+          '$broken rows break a foreign key',
+        );
+      }
+    } on BackupException {
+      rethrow;
+    } on Object catch (error) {
+      throw BackupException(
+        _isFull(error) ? BackupProblem.noSpace : BackupProblem.damaged,
+        'open: $error',
+      );
+    } finally {
+      try {
+        await staged.close();
+      } on Object catch (error) {
+        throw BackupException(BackupProblem.damaged, 'close: $error');
+      }
+    }
+    // Closed cleanly, it leaves no journal: the file alone is the database
+    // the swap moves in.
+    for (final suffix in const ['-journal', '-wal']) {
+      if (await File('$path$suffix').exists()) {
+        throw BackupException(BackupProblem.damaged, 'left $suffix');
+      }
+    }
+  }
+
   /// Drops a prepared restore the user cancelled: only its staging folder
   /// goes (S03-26 AC6).
   Future<void> discard(PreparedRestore prepared) => lock.run(() async {
@@ -319,21 +399,40 @@ class BackupService {
   /// Replaces everything in the app with [prepared] (S03-26 AC6, AC7):
   /// 1. copies the database with `VACUUM INTO` to [beforeRestoreName];
   /// 2. closes it, and swaps the backup's database and files in
-  ///    ([RestoreSwap]), all or nothing;
-  /// 3. opens the database again through the normal start-up path;
+  ///    ([RestoreSwap]): from the marker on, all or nothing;
+  /// 3. opens the database again through the normal start-up path, and
+  ///    only then removes the marker;
   /// 4. runs [afterRestore] (a new device id);
   /// 5. deletes the staging folder, with the replaced files.
   ///
-  /// Throws a [BackupException]: [BackupProblem.restoreFailed] when nothing
-  /// was replaced, [BackupProblem.restoreIncomplete] when the swap began
-  /// and couldn't finish now (the next start finishes it).
+  /// When the swap or the open fails after the marker, it is finished once
+  /// more, or else undone, as the next start would ([RestoreSwap.recover]).
+  ///
+  /// Throws only a [BackupException]: [BackupProblem.restoreFailed] when
+  /// the phone's data is as it was (nothing was replaced, or it was all put
+  /// back) and the database is open again; [BackupProblem.restoreIncomplete]
+  /// when the swap could neither finish nor be undone. Then the database
+  /// stays closed, so nothing reads or writes a mix of the two, and the
+  /// next start finishes or undoes it before the app opens its data.
   Future<void> restore(PreparedRestore prepared) => lock.run(() async {
     final staging = prepared.staging;
     final name = p.basename(staging.path);
-    final root = await appFolder();
-    final swap = await _swap();
-    final db = database();
+    final Directory root;
+    final RestoreSwap swap;
     try {
+      root = await appFolder();
+      swap = await _swap();
+    } on Object catch (error) {
+      throw _failure(error, BackupProblem.restoreFailed);
+    }
+    Future<void> givenUp(Object error) async {
+      _active.remove(name);
+      await _quietly(() => deleteEntity(staging.path));
+      await _quietly(reopenDatabase);
+    }
+
+    try {
+      final db = database();
       if (!await staging.exists()) {
         throw const BackupException(BackupProblem.restoreFailed, 'staging');
       }
@@ -343,34 +442,68 @@ class BackupService {
       await File('$copy.part').rename(copy);
       await db.close();
     } on Object catch (error) {
-      _active.remove(name);
-      await _quietly(() => deleteEntity(staging.path));
-      await _quietly(reopenDatabase);
+      await givenUp(error);
       throw _failure(error, BackupProblem.restoreFailed);
     }
+
+    // Opens the restored database; a failed open is closed again, so the
+    // swap can be undone.
+    Future<void> opens() async {
+      try {
+        await reopenDatabase();
+      } on Object {
+        await _quietly(() => database().close());
+        rethrow;
+      }
+    }
+
     try {
-      await swap.commit(staging);
+      await swap.commit(staging, opens: opens);
     } on Object catch (error) {
-      if (!await swap.isPending) {
-        _active.remove(name);
-        await _quietly(() => deleteEntity(staging.path));
-        await _quietly(reopenDatabase);
+      final bool pending;
+      try {
+        pending = await swap.isPending;
+      } on Object catch (checkError) {
+        throw BackupException(
+          BackupProblem.restoreIncomplete,
+          '$error; marker: $checkError',
+        );
+      }
+      if (!pending) {
+        // Before the marker: nothing was replaced.
+        await givenUp(error);
         throw _failure(error, BackupProblem.restoreFailed);
       }
-      // Committed: try once more to finish now, else the next start does.
-      try {
-        await RestoreSwap(root).finishPending();
-      } on Object catch (error) {
-        await _quietly(reopenDatabase);
-        throw BackupException(BackupProblem.restoreIncomplete, '$error');
+      if (!swap.openedRestored) {
+        // After it: finish once more, else undo, as the next start would.
+        final recovery = await swap.recover(opens: opens);
+        switch (recovery.result) {
+          case RecoveryResult.finished:
+            break;
+          case RecoveryResult.rolledBack:
+            await givenUp(error);
+            throw BackupException(
+              BackupProblem.restoreFailed,
+              'undone after: ${recovery.error}',
+            );
+          case RecoveryResult.nothingPending || RecoveryResult.stuck:
+            // The database stays closed: what is on disk may be a mix.
+            throw BackupException(
+              BackupProblem.restoreIncomplete,
+              '${recovery.error ?? error}',
+            );
+        }
       }
     }
     _active.remove(name);
-    await reopenDatabase();
-    // The device id file is gone with the swap, so a failure here still
+    // The device id file was set aside by the swap, so a failure here still
     // ends with a new id at the next start.
     await _quietly(afterRestore);
-    await _quietly(() => deleteEntity(staging.path));
+    // Kept while the marker is (its removal failed): the next start needs
+    // it to finish.
+    await _quietly(() async {
+      if (!await swap.isPending) await deleteEntity(staging.path);
+    });
   });
 
   /// Start-up housekeeping, after the first frame: deletes earlier exports
@@ -382,6 +515,12 @@ class BackupService {
     });
     await _quietly(() async => (await _swap()).cleanUp(keep: {..._active}));
   });
+
+  /// Whether [error] is SQLite's "database or disk is full".
+  static bool _isFull(Object error) =>
+      isNoSpace(error) ||
+      '$error'.contains('SQLITE_FULL') ||
+      '$error'.contains('database or disk is full');
 
   BackupException _failure(
     Object error, [

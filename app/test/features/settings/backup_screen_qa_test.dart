@@ -67,8 +67,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(
       find.text(
+        // The wording QA suggested in round 4: "finish restoring".
         "The restore couldn't finish. Close the app and open it again to "
-        'complete it.',
+        'finish restoring.',
       ),
       findsOneWidget,
     );

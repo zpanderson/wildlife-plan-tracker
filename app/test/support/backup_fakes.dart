@@ -18,6 +18,9 @@ class FakeBackupService implements BackupService {
   BackupProblem? exportFails;
   BackupProblem? prepareFails;
   BackupProblem? restoreFails;
+
+  /// Thrown by restore when set: an error that isn't a BackupException.
+  Object? restoreThrows;
   DateTime createdAt = DateTime.utc(2026, 3, 14, 20, 42);
   DateTime? exportedFor;
 
@@ -47,6 +50,7 @@ class FakeBackupService implements BackupService {
   Future<void> restore(PreparedRestore prepared) async {
     calls.add('restore');
     await restoreGate?.future;
+    if (restoreThrows case final error?) throw error;
     if (restoreFails case final problem?) throw BackupException(problem);
   }
 

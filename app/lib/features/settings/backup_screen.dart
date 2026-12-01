@@ -56,12 +56,17 @@ String backupProblemMessage(BackupProblem problem) => switch (problem) {
     "There isn't enough free space on this phone to restore this backup.",
   BackupProblem.restoreFailed =>
     "The backup couldn't be restored. Nothing on this phone was changed.",
-  BackupProblem.restoreIncomplete =>
-    "The restore couldn't finish. Close the app and open it again to "
-        'complete it.',
+  BackupProblem.restoreIncomplete => restoreIncompleteMessage,
 };
 
-enum _Busy { none, exporting, checking, restoring }
+/// Shown when a restore could neither finish nor be undone (S03-26 AC7,
+/// observation 54). It stays on the screen: the app's data is closed until
+/// the next start finishes the restore or undoes it.
+const restoreIncompleteMessage =
+    "The restore couldn't finish. Close the app and open it again to "
+    'finish restoring.';
+
+enum _Busy { none, exporting, checking, restoring, stuck }
 
 /// "Backup and restore" (S03-26 AC2): export everything to a zip for the
 /// share sheet, or replace everything with a backup. Outside the shell; it
@@ -132,12 +137,17 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
     try {
       await service.restore(prepared);
     } on BackupException catch (error) {
+      if (error.problem == BackupProblem.restoreIncomplete) {
+        _setBusy(_Busy.stuck);
+        return;
+      }
       _setBusy(_Busy.none);
       _show(backupProblemMessage(error.problem));
       return;
     } on Object {
-      _setBusy(_Busy.none);
-      _show(backupProblemMessage(BackupProblem.restoreFailed));
+      // The service throws only BackupExceptions; anything else may have
+      // come after the swap began, so it is never "nothing changed".
+      _setBusy(_Busy.stuck);
       return;
     }
     if (!mounted) return;
@@ -176,39 +186,56 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
     final theme = Theme.of(context);
     return PopScope(
       // Leaving mid-restore would lose its result; the work carries on.
+      // After a restore that couldn't finish, the app's data is closed
+      // until the next start, so there is nowhere to go back to.
       canPop: !busy,
       child: Scaffold(
-        appBar: AppBar(title: const Text(backupScreenTitle)),
-        body: ListView(
-          padding: const EdgeInsets.all(16),
-          children: [
-            Text(exportDescription, style: theme.textTheme.bodyLarge),
-            const SizedBox(height: 12),
-            FilledButton.icon(
-              onPressed: busy ? null : _export,
-              icon: const Icon(Icons.ios_share),
-              label: Text(
-                _busy == _Busy.exporting ? exportBusyLabel : exportButtonLabel,
-              ),
-            ),
-            const SizedBox(height: 32),
-            Text(restoreDescription, style: theme.textTheme.bodyLarge),
-            const SizedBox(height: 12),
-            OutlinedButton.icon(
-              onPressed: busy ? null : _restore,
-              icon: const Icon(Icons.settings_backup_restore),
-              label: Text(switch (_busy) {
-                _Busy.checking => restoreCheckingLabel,
-                _Busy.restoring => restoreBusyLabel,
-                _ => restoreButtonLabel,
-              }),
-            ),
-            if (busy) ...[
-              const SizedBox(height: 24),
-              const Center(child: CircularProgressIndicator()),
-            ],
-          ],
+        appBar: AppBar(
+          title: const Text(backupScreenTitle),
+          automaticallyImplyLeading: _busy != _Busy.stuck,
         ),
+        body: _busy == _Busy.stuck
+            ? ListView(
+                padding: const EdgeInsets.all(16),
+                children: [
+                  Text(
+                    restoreIncompleteMessage,
+                    style: theme.textTheme.titleMedium,
+                  ),
+                ],
+              )
+            : ListView(
+                padding: const EdgeInsets.all(16),
+                children: [
+                  Text(exportDescription, style: theme.textTheme.bodyLarge),
+                  const SizedBox(height: 12),
+                  FilledButton.icon(
+                    onPressed: busy ? null : _export,
+                    icon: const Icon(Icons.ios_share),
+                    label: Text(
+                      _busy == _Busy.exporting
+                          ? exportBusyLabel
+                          : exportButtonLabel,
+                    ),
+                  ),
+                  const SizedBox(height: 32),
+                  Text(restoreDescription, style: theme.textTheme.bodyLarge),
+                  const SizedBox(height: 12),
+                  OutlinedButton.icon(
+                    onPressed: busy ? null : _restore,
+                    icon: const Icon(Icons.settings_backup_restore),
+                    label: Text(switch (_busy) {
+                      _Busy.checking => restoreCheckingLabel,
+                      _Busy.restoring => restoreBusyLabel,
+                      _ => restoreButtonLabel,
+                    }),
+                  ),
+                  if (busy) ...[
+                    const SizedBox(height: 24),
+                    const Center(child: CircularProgressIndicator()),
+                  ],
+                ],
+              ),
       ),
     );
   }
