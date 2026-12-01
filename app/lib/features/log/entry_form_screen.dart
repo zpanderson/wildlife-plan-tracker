@@ -9,12 +9,14 @@ import '../../core/app/year_providers.dart';
 import '../../core/data/database.dart';
 import '../../core/data/providers.dart';
 import '../../core/data/repositories/log_entry_repository.dart';
+import '../../core/data/repositories/map_feature_repository.dart';
 import '../../core/data/watch_providers.dart';
 import '../../core/domain/activity.dart';
 import '../../core/domain/advice.dart';
 import '../../core/domain/dashboard.dart';
 import '../../core/domain/entry_validation.dart';
 import '../../core/domain/formatting.dart';
+import '../../core/domain/map/feature_details.dart';
 import '../../core/domain/plan_rules.dart';
 import '../../core/domain/practice_unit.dart';
 import '../../core/domain/property_input.dart';
@@ -23,6 +25,7 @@ import '../../core/widgets/entry_texts.dart';
 import '../../core/widgets/form_validation.dart';
 import 'entry_providers.dart';
 import 'entry_screen.dart' show EntryGone;
+import 'map_location_picker.dart';
 
 /// The "Log work" form (S01-11 AC3–AC11): for the planned practice
 /// [practiceKey] of the shown year's plan, or for unplanned work under
@@ -41,6 +44,9 @@ import 'entry_screen.dart' show EntryGone;
 /// the shown year move on) keeps what was typed and saves for the year it
 /// opened in (D03-40), and a form under another property's route (which
 /// makes that property current) still saves for its own property (D03-60).
+///
+/// With [mapFeatureId] ("Log work here", S03-10 AC7), "Location on map"
+/// starts with that feature.
 class EntryFormScreen extends ConsumerStatefulWidget {
   const EntryFormScreen({
     super.key,
@@ -48,12 +54,14 @@ class EntryFormScreen extends ConsumerStatefulWidget {
     this.practiceKey,
     this.activity,
     this.dateToday = false,
+    this.mapFeatureId,
   });
 
   final String? propertyId;
   final String? practiceKey;
   final Activity? activity;
   final bool dateToday;
+  final String? mapFeatureId;
 
   @override
   ConsumerState<EntryFormScreen> createState() => _EntryFormScreenState();
@@ -119,6 +127,7 @@ class _EntryFormScreenState extends ConsumerState<EntryFormScreen> {
         plans: plans,
         planned: _plannedOf(practice),
         activity: practice.activity,
+        featureIds: {?widget.mapFeatureId},
       );
     }
     final forActivity = widget.activity;
@@ -130,6 +139,7 @@ class _EntryFormScreenState extends ConsumerState<EntryFormScreen> {
       year: year,
       plans: plans,
       activity: forActivity,
+      featureIds: {?widget.mapFeatureId},
     );
   }
 }
@@ -191,10 +201,12 @@ class EditEntryScreen extends ConsumerWidget {
       );
     }
     final plans = ref.watch(propertyPlansProvider(saved.propertyId));
-    if (plans.hasError) {
+    // The features it names, deleted ones included (S03-10 AC8).
+    final linked = ref.watch(entryLinkedFeaturesProvider(entryId));
+    if (plans.hasError || linked.hasError) {
       return const _Message(EntryTexts.loadFailed, title: EntryTexts.editTitle);
     }
-    if (!plans.hasValue) {
+    if (!plans.hasValue || !linked.hasValue) {
       return const _Message(null, title: EntryTexts.editTitle);
     }
     final key = saved.practiceKey;
@@ -217,6 +229,7 @@ class EditEntryScreen extends ConsumerWidget {
             ),
       activity: saved.activity,
       saved: saved,
+      featureIds: {for (final feature in linked.requireValue) feature.id},
     );
   }
 }
@@ -245,6 +258,7 @@ class _EntryForm extends ConsumerStatefulWidget {
     required this.activity,
     this.planned,
     this.saved,
+    this.featureIds = const {},
   });
 
   final String propertyId;
@@ -262,6 +276,10 @@ class _EntryForm extends ConsumerStatefulWidget {
 
   /// The entry being edited (S02-14); null when logging new work.
   final LogEntry? saved;
+
+  /// The map features "Location on map" starts with: the edited entry's,
+  /// or the one "Log work here" names (S03-10 AC7, AC8).
+  final Set<String> featureIds;
 
   @override
   ConsumerState<_EntryForm> createState() => _EntryFormState();
@@ -283,6 +301,10 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
   PracticeUnit? _unit;
   var _range = false;
   var _saving = false;
+
+  /// "Location on map": the chosen features, kept in memory and written
+  /// only on Save, like the other fields (S03-10 AC8).
+  late Set<String> _featureIds;
 
   /// Set once the entry is saved: the form is closing, and Save stays
   /// disabled (D03-41).
@@ -329,6 +351,7 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
     _startText = TextEditingController(text: formatDate(_start));
     _endText = TextEditingController(text: formatDate(_end));
     _activity = widget.activity;
+    _featureIds = {...widget.featureIds};
   }
 
   static String _numberText(double? value) =>
@@ -503,7 +526,8 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
     final messenger = ScaffoldMessenger.of(context);
     final practice = widget.planned;
     final saved = widget.saved;
-    final entries = ref.read(logEntryRepositoryProvider);
+    final entries = ref.read(entryServiceProvider);
+    final featureIds = _savedFeatureIds();
     final bool result;
     try {
       if (saved == null) {
@@ -523,6 +547,7 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
             performedBy: values.performedBy,
             notes: values.notes,
           ),
+          featureIds: featureIds,
         );
         result = true;
       } else {
@@ -548,9 +573,11 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
             performedBy: values.performedBy,
             notes: values.notes,
           ),
+          featureIds: featureIds,
         );
         // Unchanged, nothing was written: no "Entry updated" (S02-14 AC5).
-        result = !updated.updatedAt.isAtSameMomentAs(saved.updatedAt);
+        // A change of links alone counts (S03-10 AC8).
+        result = updated.changed;
       }
     } on Exception {
       messenger.showSnackBar(
@@ -561,6 +588,42 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
     // Saved: Save stays disabled while the form closes.
     _closing = true;
     await _close(router, result);
+  }
+
+  /// The property's features, deleted ones included, by id; null while
+  /// they load.
+  Map<String, StoredMapFeature>? _propertyFeatures() {
+    final features = ref
+        .watch(propertyMapFeaturesProvider(widget.propertyId))
+        .value;
+    if (features == null) return null;
+    return {for (final feature in features) feature.id: feature};
+  }
+
+  /// The chosen features to save: those of the form's property, so a
+  /// feature id from elsewhere is never written (S03-10, Q110).
+  Set<String> _savedFeatureIds() {
+    final known = ref
+        .read(propertyMapFeaturesProvider(widget.propertyId))
+        .value;
+    if (known == null) return {..._featureIds};
+    final ids = {for (final feature in known) feature.id};
+    return {
+      for (final id in _featureIds)
+        if (ids.contains(id)) id,
+    };
+  }
+
+  /// Opens "Choose locations on the map" (S03-10 AC8).
+  Future<void> _chooseLocations() async {
+    final chosen = await chooseMapLocations(
+      context,
+      propertyId: widget.propertyId,
+      activity: widget.planned?.activity ?? _activity,
+      chosen: _featureIds,
+    );
+    if (chosen == null || !mounted) return;
+    setState(() => _featureIds = chosen);
   }
 
   @override
@@ -769,9 +832,32 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
                   textCapitalization: TextCapitalization.sentences,
                 ),
               ),
+              _gap(_locationOnMap()),
             ],
           ),
         ),
+      ),
+    );
+  }
+
+  /// "Location on map": "None", or the chosen features in section 1's
+  /// "Linked features" format. Tapping it opens the picker (S03-10 AC8).
+  Widget _locationOnMap() {
+    final features = _propertyFeatures() ?? const {};
+    final text = linkedFeaturesText([
+      for (final id in _featureIds)
+        if (features[id] case final feature?) linkedFeatureOf(feature),
+    ]);
+    return InkWell(
+      key: const ValueKey('location-on-map'),
+      onTap: _chooseLocations,
+      borderRadius: BorderRadius.circular(4),
+      child: InputDecorator(
+        decoration: _decoration(LocationOnMapTexts.field).copyWith(
+          suffixIcon: const Icon(Icons.chevron_right),
+          floatingLabelBehavior: FloatingLabelBehavior.always,
+        ),
+        child: Text(text ?? LocationOnMapTexts.none),
       ),
     );
   }

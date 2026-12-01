@@ -5,9 +5,12 @@ import '../../core/domain/activity.dart';
 import 'pick_practice_screen.dart';
 
 /// The 7 activities to log unplanned work under (S01-11 AC11, PLN-11).
-/// Picking one opens the "Log work" form for unplanned work.
+/// Picking one opens the "Log work" form for unplanned work, with
+/// "Location on map" set to [mapFeatureId] when given (S03-10 AC7).
 class UnplannedActivityScreen extends StatelessWidget {
-  const UnplannedActivityScreen({super.key});
+  const UnplannedActivityScreen({super.key, this.mapFeatureId});
+
+  final String? mapFeatureId;
 
   @override
   Widget build(BuildContext context) {
@@ -23,8 +26,13 @@ class UnplannedActivityScreen extends StatelessWidget {
             ListTile(
               title: Text(activity.label),
               trailing: const Icon(Icons.chevron_right),
-              onTap: () =>
-                  openLogStep(context, AppRoutes.logUnplannedWork(activity)),
+              onTap: () => openLogStep(
+                context,
+                AppRoutes.logUnplannedWork(
+                  activity,
+                  mapFeatureId: mapFeatureId,
+                ),
+              ),
             ),
         ],
       ),

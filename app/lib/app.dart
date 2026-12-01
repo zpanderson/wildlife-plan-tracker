@@ -122,13 +122,17 @@ GoRouter buildRouter({
             GoRoute(
               path: AppRoutes.map,
               redirect: (_, state) => _guardProperty(state, propertyExists),
+              // With `featureId`, the tab centres on that feature with its
+              // sheet open (S03-10 AC9).
               builder: (_, state) {
                 final propertyId = state.uri.queryParameters[propertyIdParam];
-                if (propertyId == null) return const MapScreen();
-                return OpensForProperty(
-                  propertyId: propertyId,
-                  child: const MapScreen(),
+                final screen = MapScreen(
+                  focusPropertyId: propertyId,
+                  focusFeatureId:
+                      state.uri.queryParameters[AppRoutes.featureIdParam],
                 );
+                if (propertyId == null) return screen;
+                return OpensForProperty(propertyId: propertyId, child: screen);
               },
             ),
           ],
@@ -165,6 +169,12 @@ GoRouter buildRouter({
           ),
         );
       },
+    ),
+    // The feature form for a stored feature (S03-10 AC4).
+    GoRoute(
+      path: '/map-features/:featureId/edit',
+      builder: (_, state) =>
+          FeatureFormScreen.edit(featureId: state.pathParameters['featureId']!),
     ),
     GoRoute(path: AppRoutes.backup, builder: (_, _) => const BackupScreen()),
     GoRoute(path: AppRoutes.about, builder: (_, _) => const AboutScreen()),
@@ -239,13 +249,19 @@ GoRouter buildRouter({
       ],
     ),
     // "Log work" (S01-11), opened with `context.push` from Home or Entries.
+    // With `mapFeatureId` ("Log work here", S03-10 AC7), the form they
+    // lead to starts with that feature under "Location on map".
     GoRoute(
       path: AppRoutes.logPick,
-      builder: (_, _) => const PickPracticeScreen(),
+      builder: (_, state) => PickPracticeScreen(
+        mapFeatureId: state.uri.queryParameters[AppRoutes.mapFeatureIdParam],
+      ),
     ),
     GoRoute(
       path: AppRoutes.logUnplanned,
-      builder: (_, _) => const UnplannedActivityScreen(),
+      builder: (_, state) => UnplannedActivityScreen(
+        mapFeatureId: state.uri.queryParameters[AppRoutes.mapFeatureIdParam],
+      ),
     ),
     // With `propertyId` (a notification's route), the form is that
     // property's and opening it makes the property current; an unknown or
@@ -261,6 +277,7 @@ GoRouter buildRouter({
           activity: _activityParam(state),
           dateToday:
               state.uri.queryParameters['date'] == AppRoutes.logDateToday,
+          mapFeatureId: state.uri.queryParameters[AppRoutes.mapFeatureIdParam],
         );
         if (propertyId == null) return form;
         return OpensForProperty(propertyId: propertyId, child: form);

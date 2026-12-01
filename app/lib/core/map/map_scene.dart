@@ -186,6 +186,22 @@ final class MapScene {
     myLocation: location,
   );
 
+  /// This scene with [point] in place of its feature's point, drawn last
+  /// (on top): S03-10's "Move", where the point is draggable and follows
+  /// the finger.
+  MapScene withMovingPoint(ScenePoint point) => MapScene(
+    boundary: boundary,
+    areas: areas,
+    lines: lines,
+    points: [
+      for (final p in points)
+        if (p.featureId != point.featureId) p,
+      point,
+    ],
+    handles: handles,
+    myLocation: myLocation,
+  );
+
   /// Every feature id in the scene, in drawing order.
   Iterable<String> get featureIds sync* {
     for (final area in areas) {

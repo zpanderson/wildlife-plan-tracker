@@ -177,6 +177,27 @@ class MapFeatureRepository extends StampedRepository {
     });
   }
 
+  /// Moves feature [id] to the shape [geometry] (S03-10 AC5's "Move"),
+  /// keeping every other field as stored: a type this version doesn't know
+  /// stays as it is (D16). Throws as [update] does.
+  Future<StoredMapFeature> setGeometry(String id, String geometry) async {
+    final row = await _byId(id);
+    if (row == null || row.deletedAt != null) {
+      throw StateError('No map feature $id');
+    }
+    return update(
+      id,
+      MapFeatureFields(
+        type: row.toInfo().type,
+        name: row.name,
+        geometry: geometry,
+        notes: row.notes,
+        activity: row.activity,
+        practiceKey: row.practiceKey,
+      ),
+    );
+  }
+
   /// Marks feature [id] deleted. Its links to entries stay, so an entry
   /// still names it (Q57), and a restore brings everything back.
   Future<void> softDelete(String id) async {
@@ -186,11 +207,17 @@ class MapFeatureRepository extends StampedRepository {
 
   /// Property [propertyId]'s features that aren't deleted, oldest
   /// `created_at` first, then by id. Every row is returned, whatever its
-  /// type or shape (D16).
-  Stream<List<StoredMapFeature>> watchForProperty(String propertyId) =>
+  /// type or shape (D16). With [includeDeleted], deleted ones too, so an
+  /// entry's form can name a deleted feature it is linked to (S03-10 AC8).
+  Stream<List<StoredMapFeature>> watchForProperty(
+    String propertyId, {
+    bool includeDeleted = false,
+  }) =>
       (db.select(db.mapFeatures)
             ..where(
-              (f) => f.propertyId.equals(propertyId) & f.deletedAt.isNull(),
+              (f) => includeDeleted
+                  ? f.propertyId.equals(propertyId)
+                  : f.propertyId.equals(propertyId) & f.deletedAt.isNull(),
             )
             ..orderBy([
               (f) => OrderingTerm.asc(f.createdAt),

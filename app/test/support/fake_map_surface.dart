@@ -87,6 +87,11 @@ class FakeMapSurface {
   void tap(GeoPoint point) => surface.onTap!(point);
   void longPress(GeoPoint point) => surface.onLongPress!(point);
   void tapFeature(String id) => surface.onFeatureTap!(id);
+
+  /// Drags a draggable point to [point], then lets go (S03-10 AC5).
+  void dragMarker(String id, GeoPoint point) =>
+      surface.onMarkerDrag!(id, point);
+  void endMarkerDrag(String id) => surface.onMarkerDragEnd!(id);
   void tilesFailed() => surface.onTilesFailed!();
   void tilesRecovered() => surface.onTilesRecovered!();
 }
