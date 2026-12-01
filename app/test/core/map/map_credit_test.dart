@@ -60,9 +60,20 @@ void main() {
             );
             expect(measured, closeTo(drawn.height, 0.01));
             expect(drawn.width, lessThanOrEqualTo(width));
+            // Its text follows the phone's scale up to 1.3x, then stays.
+            final credit = tester.widget<Text>(
+              find.descendant(
+                of: find.byType(MapCredit),
+                matching: find.byType(Text),
+              ),
+            );
+            expect(
+              credit.textScaler!.scale(12),
+              closeTo(12 * (scale < 1.3 ? scale : 1.3), 0.001),
+            );
             if (scale > 1 && width <= 360) {
               // On a phone, larger text wraps the credit; it never clips.
-              expect(drawn.height, greaterThan(12 * scale * 1.5));
+              expect(drawn.height, greaterThan(12 * 1.3 * 1.5));
             }
           },
         );

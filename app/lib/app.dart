@@ -11,6 +11,7 @@ import 'core/data/providers.dart';
 import 'core/data/repositories/local_settings_repository.dart';
 import 'core/domain/activity.dart';
 import 'core/domain/agenda.dart';
+import 'core/domain/map/geojson.dart';
 import 'features/home/home_screen.dart';
 import 'features/import/catalog_picker_screen.dart';
 import 'features/import/import_wizard_screen.dart';
@@ -20,6 +21,7 @@ import 'features/log/entry_form_screen.dart';
 import 'features/log/entry_screen.dart';
 import 'features/log/pick_practice_screen.dart';
 import 'features/log/unplanned_activity_screen.dart';
+import 'features/map/feature_form_screen.dart';
 import 'features/map/map_screen.dart';
 import 'features/plan/plan_screen.dart';
 import 'features/properties/properties_screen.dart';
@@ -141,6 +143,28 @@ GoRouter buildRouter({
       ],
     ),
     // Full-screen routes outside the shell, opened with `context.push`.
+    // The feature form for a new feature (S03-9): its property is made
+    // current first (F10); a shape that can't be read shows a message.
+    GoRoute(
+      path: AppRoutes.newMapFeaturePath,
+      redirect: (_, state) => _guardProperty(state, propertyExists),
+      builder: (_, state) {
+        final query = state.uri.queryParameters;
+        final propertyId = query[propertyIdParam];
+        final geometry = readGeometry(query['geometry'] ?? '').geometry;
+        if (propertyId == null || geometry == null) {
+          return const NotFoundScreen();
+        }
+        return OpensForProperty(
+          propertyId: propertyId,
+          child: FeatureFormScreen.add(
+            propertyId: propertyId,
+            geometry: geometry,
+            accuracyMetres: double.tryParse(query['accuracy'] ?? ''),
+          ),
+        );
+      },
+    ),
     GoRoute(path: AppRoutes.backup, builder: (_, _) => const BackupScreen()),
     GoRoute(
       path: AppRoutes.reminders,

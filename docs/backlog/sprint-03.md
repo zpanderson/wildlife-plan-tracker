@@ -2964,7 +2964,7 @@ Reminders and the annual report, moved from Sprint 2 (S03-1 to S03-5).
 
 ### S03-1 Annual report fields and Property details screen
 
-Status: Ready for QA
+Status: Done
 Moved from: S02-19 (Q46)
 Traces: CAD-2, SCH-7 (the due date field, and its suggestion when the directory has one), PLN-1 and CAD-1 (showing the district)
 
@@ -3067,6 +3067,24 @@ new package.
   `flutter test`: 3,003 passed and 7 skipped in UTC; 3,008 passed and 2
   skipped with `TZ=America/Chicago` (the skips are the existing time-zone
   and observation tests). 118 tests are new across both stories.
+
+**QA (2026-12-01, round 9b)**
+
+Done. All 6 criteria pass, with no defect (`docs/qa/sprint-03-report.md`,
+round 9b). QA added 13 tests in
+`test/features/properties/s03_1_qa_round9b_test.dart`: February's edge
+(Feb 29 kept and shown as "Feb 29 each year"; Feb 30 never offered; a day
+of 30 or 31 cleared by a change to February, with "Choose a day"); "No"
+hiding the due date but keeping both month and day; the county list's
+suggestion with the fixture ("Use" replaces a chosen date; none for a
+Sprint 1 County typed as text); "Visit <website>" through `openLink`, also
+with the real opener offline; Edit returning to Property details or Home,
+and going Home when opened on its own. A report reminder planned by
+`ReminderSync` and tapped opens that property's Property details over
+Home, and Back returns; a route to a property that no longer exists shows
+"This property no longer exists.". QA agrees with the 3 assumptions
+(observation 166 notes one case of assumption 2). Device checklist items
+20 to 22 need a phone; none blocks Done.
 
 ---
 
@@ -5912,8 +5930,8 @@ the owner before QA judges AC11: USGS no longer serves imagery with labels**
 
 **Handoff (developer, 2026-12-01, D03-111 and D03-112)**
 
-Built on `ec4b67d`. Details under each defect in
-`docs/qa/sprint-03-report.md`, "Round 9a".
+Built on `ec4b67d`, then merged with `98a5912` (S03-9). Details under each
+defect in `docs/qa/sprint-03-report.md`, "Round 9a".
 
 - **D03-111 (AC2, AC8).** The Map tab's overlays are laid out around the
   credit instead of at fixed offsets.
@@ -5936,10 +5954,48 @@ Built on `ec4b67d`. Details under each defect in
   `SettingKeys.clearedByRestore`; `ReminderSync.scheduledAtKey` points to
   it (same text). QA's `backup_restore_qa_test.dart` pin of the list is
   updated, with a comment citing D03-100. S03-5's section isn't edited.
+- **Merged with S03-9 (`98a5912`).** S03-9's "Add" button, crosshair bar,
+  "Finding your position…" card and "Add a point" now fit the same
+  layout:
+  - **Where overlays go** (`_MapOverlays` in `map_screen.dart`, for
+    S03-10 onwards). Over the map, above the credit: status messages
+    top left (`statusCards`: "Finding your position…", then the offline
+    banner, in one column that scrolls); the first-step card bottom left
+    (`bottomCard`); the map's buttons bottom right (`_MapButtons`); the
+    screen's main action in its own row along the bottom, at the end
+    (`action`: "Add"). A bar that replaces the actions while a tool runs
+    goes *under* the map, in `_MapBody`'s column, not over it.
+  - **"Add"** moved from the Scaffold's floating action button slot into
+    that bottom row. It is still a `FloatingActionButton.extended`, over
+    the map, at the bottom right, just above the credit. A snackbar now
+    covers it while shown, as it does the credit.
+  - **The crosshair bar** sits under the map, not over it, while placing
+    a point. The map ends above the bar, so its credit, buttons and
+    banner stay above the bar, and the crosshair stays at the map's
+    centre. The body keeps one widget shape throughout (a column of the
+    map and, while placing, the bar), so the surface and its camera are
+    never rebuilt (tested).
+  - **The empty card** steps aside while a point is being placed or a
+    position found (its "Add a point" is disabled then anyway). When it
+    scrolls, it is anchored at its bottom, so "Add a point" stays in view
+    and the title scrolls into view.
+  - **The map's buttons** wrap into a second column to their left when
+    the map is too short for one (at 2.0x on 320 × 568, while the bar
+    shows), instead of scrolling out of view. The gap above "Go to my
+    location" is now 8 dp like the others (it was 16).
+  - **The credit's text** follows the phone's text size up to 1.3x
+    (15.6 sp), then stays. At 2.0x on a 320 dp phone it would otherwise
+    take about a third of the map and sit over the crosshair while the
+    bar shows. This is my call; QA or the owner may prefer otherwise.
+  - **Found in S03-9 and fixed:** "Add to the map" overflowed at 1.3x on
+    320 × 568 and at 2.0x on 360 × 740 (its content is taller than a modal
+    sheet may be). Its content now scrolls (`add_sheet.dart`, two lines),
+    with 6 tests.
 - **Files.**
   - Changed: `app/lib/features/map/map_screen.dart`,
     `app/lib/core/map/surface/flutter_map_surface.dart` (shared with
     S03-9: `_Attribution` replaced by `MapCredit`, nothing else),
+    `app/lib/features/map/add_sheet.dart` (S03-9's: the content scrolls),
     `app/lib/core/map/saved_imagery_section.dart`,
     `app/lib/features/properties/property_details_screen.dart` (shared
     with S03-1: one import and one child),
@@ -5947,8 +6003,12 @@ Built on `ec4b67d`. Details under each defect in
     `app/lib/core/data/reminder_sync.dart` (the key's definition only).
   - New: `app/lib/core/map/map_credit.dart`.
   - Tests, new: `app/test/features/map/map_overlays_layout_test.dart`
-    (25; 19 failed before the fix), `app/test/core/map/map_credit_test.dart`
-    (18), `app/test/features/properties/property_details_saved_imagery_test.dart`
+    (57: 48 layout cases over two phones, three scales, both themes and
+    four modes (the card, a feature, finding a position, the crosshair
+    bar), the banner and card scrolling, the surface kept, and the sheet
+    at six sizes; 50 fail on S03-9's layout as merged),
+    `app/test/core/map/map_credit_test.dart` (18, with the 1.3x cap),
+    `app/test/features/properties/property_details_saved_imagery_test.dart`
     (1; failed before), `app/test/core/app/restore_scheduled_at_test.dart`
     (1; failed before).
   - QA's tests unskipped: 6 in `map_screen_round9a_qa_test.dart`, 1 in
@@ -5957,19 +6017,21 @@ Built on `ec4b67d`. Details under each defect in
 - **Verify.** From `app/`: `flutter test --plain-name "D03-111"`,
   `--plain-name "D03-112"` and `--plain-name "D03-100 follow-up"`. On a
   phone: checklist items 33 and 34.
-- **Results.** `flutter analyze`: no issues. `flutter test`: 3,321 passed, 11 skipped
-  in UTC; 3,330 passed, 2 skipped in `TZ=America/Chicago`; none failed
-  (the skips are the earlier ones; none is for D03-110 to D03-112).
+- **Results** (after the merge with `98a5912`). `flutter analyze`: no
+  issues. `flutter test`: 3,449 passed, 11 skipped in UTC; 3,458 passed,
+  2 skipped in `TZ=America/Chicago`; none failed (the skips are the
+  earlier ones; none is for D03-110 to D03-112).
 - **Notes.** On a small phone at 2.0x, with the banner and the card both
   up, the banner shows its first lines and scrolls for the rest; I judged
   that better than covering the credit or the card. Observation 147 (the
-  contrast guideline sampling the whole map) is unchanged.
+  contrast guideline sampling the whole map) is unchanged. S03-9's own
+  tests pass unchanged.
 
 ---
 
 ### S03-9 Points: add at my location or by long-press, and the feature form
 
-Status: Todo
+Status: Ready for QA
 Traces: MAP-3 (a pin at the phone's GPS position or by long-pressing the map), MAP-2 (point types), MAP-4 (name, notes, linked practice), MAP-10 (points can be added by GPS without signal), NFR-8 (GPS only while adding), NFR-5 (a way to place a point without a long-press); the owner's request of 2026-11-29 (an activity on each feature, Q52); O10 ("No activity"); map design 3.4 and section 6, D10
 
 **Changed on 2026-11-30** by the map design and O10: the add sheet gets "Point
@@ -6061,6 +6123,130 @@ bird house is.
 - The crosshair (AC4) is a widget over the map at its centre, outside the
   surface; S03-11 reuses it for "Add point". The point is S03-8 AC3's camera
   centre, rounded by `GeoPoint` (S03-6 AC1).
+
+**Handoff (developer, 2026-12-01)**
+
+Built on `54373e5`. AC1 to AC7 have tests; AC8 is on the device checklist
+below. No criterion changed.
+
+- **Package:** `geolocator` 14.0.1 (publisher baseflow.com, approved in
+  CLAUDE.md's "Later sprints" row), with `geolocator_android` 5.2.1 (the
+  latest), `geolocator_apple` 2.4.4, `geolocator_platform_interface` 4.4.1,
+  `geolocator_web` 4.1.4 and `geolocator_windows` 0.2.5 in the lock file.
+  `flutter pub add` chose 14.0.1: 14.0.3 to 14.1.2 add `geolocator_linux`,
+  which needs `dbus` below 0.8 and would move `dbus` back from 0.8.1, which
+  `file_picker_linux` and `flutter_local_notifications_linux` use. The
+  Android code is the same either way.
+- **Android:** `AndroidManifest.xml` declares `ACCESS_FINE_LOCATION` and
+  `ACCESS_COARSE_LOCATION` (the user may allow precise or approximate), and
+  no `ACCESS_BACKGROUND_LOCATION` or `FOREGROUND_SERVICE_LOCATION` (NFR-8).
+  geolocator_android 5.2.1 builds against `compileSdk` (the app's is 37) and
+  brings `play-services-location` 21.2.0. Its own manifest declares a
+  `GeolocatorLocationService` of type `location`, which the plugin binds to
+  but only starts for position streams with a foreground notification; the
+  app never opens a stream, so I left it as the plugin ships it rather than
+  remove it with `tools:node="remove"` without a phone to check. No Android
+  SDK here: CI's APK build is the first check of the manifest merge.
+- **What changed:**
+  - `core/platform/location_service.dart` (S03-8's file):
+    `GeolocatorLocationService`, the default of `locationServiceProvider`.
+    Each call: location off → `LocationOff`; check the permission and, only
+    if it is `denied`, ask once (so the prompt comes the first time a
+    position is needed, never at start-up); `denied` or `unableToDetermine`
+    → `LocationPermissionDenied`, `deniedForever` →
+    `LocationPermissionDeniedForever`; then one `getCurrentPosition` with
+    `timeLimit` = the timeout (geolocator cancels the request when it runs
+    out). Timeout, disabled-service and permission exceptions map to their
+    results; anything else is a timeout, so it never throws. It takes
+    geolocator's `GeolocatorPlatform`, so its unit tests use a fake. "Go to
+    my location" (S03-8 AC9) now works through it.
+  - `core/domain/map/feature_form.dart` (pure): `accuracyLabel` ("Accurate
+    to about 26 ft", whole feet with the number format),
+    `roughPositionWarning` (worse than `roughPositionMetres`, 30.48 m, the
+    same constant as "Logged on site"), `featurePracticeChoices(plans,
+    activity, today)` (the version in effect today, the practices that
+    apply in today's year, under the activity, in plan order) and
+    `unknownFeaturePracticeTitle`.
+  - `features/map/add_sheet.dart`: `showAddToMapSheet` and `AddToMapChoice`
+    (S03-11 and S03-12 add values); rows 56 dp high.
+  - `features/map/crosshair.dart`: `MapCrosshair` (white on a black outline,
+    no touches) and `CrosshairBar` (prompt, "Cancel", an action label; 56 dp
+    buttons), for S03-11's "Add point" too.
+  - `features/map/feature_form_screen.dart`: `FeatureFormScreen.add`
+    (property, geometry, optional accuracy) and `FeatureFormScreen.edit`
+    (feature id; S03-10 adds its route and "Edit" button). Fields as AC5
+    says; checks from `validateFeatureFields` as the user types; advice from
+    `featurePracticeAdvice`. Writes through `MapFeatureRepository` (its
+    `RowWriter`), then closes with the name; Save stays disabled while the
+    form closes, so a quick second tap can't add it twice.
+  - `features/map/map_screen.dart` (S03-8's file): the FAB "Add", the
+    card's "Add a point" (the card moved up to sit above the FAB),
+    long-press, "Finding your position…", the crosshair mode (the map's
+    buttons sit above the bar while it shows) and the "Feeder 4 added"
+    snackbar. One position request at a time: "Add" and "Go to my location"
+    wait while either runs.
+- **Shared files changed:** `lib/app.dart` (the route),
+  `lib/core/app/app_routes.dart` (`AppRoutes.newMapFeature`,
+  `/map-features/new?propertyId=…&geometry=<GeoJSON>&accuracy=<m>`; guarded
+  and made current first like `/log/new`, F10; a shape that can't be read
+  shows "Page not found"), `lib/core/platform/location_service.dart`,
+  `lib/features/map/map_screen.dart`, `android/app/src/main/AndroidManifest.xml`,
+  `pubspec.yaml`, `pubspec.lock`. No test of another story changed;
+  `test/support/` is unchanged (my fakes subclass `FakeLocationService`).
+- **Choices worth checking (no criterion changed):**
+  1. *Name and activity follow the type* until the user changes each one
+     (AC5 says it for the name; I did the same for the activity, so a
+     changed type doesn't overwrite a chosen activity). Before a type is
+     chosen, the name is blank and Activity is "No activity".
+  2. *The stored practice* (O18) is listed last while its activity is
+     chosen; changing the activity clears it, and changing back lists it
+     again, unselected. The field's outline is the theme's `tertiary`, the
+     caution colour of S02-7's warnings, with the advice under it.
+  3. *A fix with no accuracy* (geolocator's `hasAccuracy` false), or out
+     of range, counts as no fix and shows the timeout message, since the
+     100 ft warning and "Logged on site" need an accuracy. Android's fused
+     provider always gives one; QA observation 102 (S03-19) is the same
+     question for entries.
+  4. *Titles:* "New point" ("New line", "New area" for S03-11) and "Edit
+     feature"; the location section is headed "Location". The criteria
+     don't name them.
+  5. *Trimming:* the name and notes are saved trimmed, and blank notes as
+     none, as S02-7's lengths count them.
+- **Device checklist (AC8, and what only a phone shows):**
+  1. CI's APK builds (the manifest merge with geolocator).
+  2. Opening the app and the Map tab asks for nothing. The first "Point at
+     my location" (or "Go to my location") shows Android's prompt, with
+     precise and approximate.
+  3. Refuse it: the AC3 message. Refuse again ("Don't ask again"): the same
+     message, and no prompt next time; allow it in Android Settings and it
+     works.
+  4. Location off in quick settings: AC3's message.
+  5. Outdoors, a real fix: "Finding your position…", then the form with
+     coordinates and an accuracy of, typically, 10 to 50 ft; the point
+     sits where you stand on the imagery. With "Approximate" only, the
+     warning shows with a large distance and Save still works.
+  6. Indoors with no fix: the timeout message after about 30 s, and the
+     location icon in the status bar goes away (no stream left running).
+  7. AC8: airplane mode outdoors, "Point at my location": a fix, the point
+     saved and shown over cached or blank imagery; force-stop, reopen: it
+     is still there.
+  8. One-handed and in gloves: long-press, the crosshair (visible on light
+     and dark imagery), "Cancel" and "Place point".
+- **Tests** (53 new, named `S03-9 ACn: …`):
+  `test/core/domain/map/feature_form_test.dart` (7),
+  `test/core/platform/location_service_test.dart` (11, with a fake
+  `GeolocatorPlatform`), `test/android_location_setup_test.dart` (3: the
+  package, the permissions, no position stream in `lib/`) and
+  `test/features/map/add_point_test.dart` (32, with `FakeMapSurface` and a
+  fake location service; AC7 in both themes, including the stored-practice
+  advice, the crosshair bar, the card and "Finding your position…").
+  `flutter analyze`: no issues. `flutter test`: 3,268 passed and 11
+  skipped in UTC; 3,277 passed and 2 skipped with `TZ=America/Chicago`
+  (the skips are earlier stories' Central-time and observation tests).
+- **Verify** from `app/`: `flutter pub get`, `flutter analyze`,
+  `flutter test test/features/map test/core/platform test/core/domain/map
+  test/android_location_setup_test.dart`, then `flutter test` and
+  `TZ=America/Chicago flutter test`.
 
 ---
 
@@ -7650,7 +7836,7 @@ AC16 to AC22, after S03-12), and S03-30 after S03-5.
 
 ### S03-29 Property and owner details for TPWD's forms
 
-Status: In progress (batch 1 ready for QA; batch 2, the map point, waits for S03-8 and S03-12)
+Status: In progress (batch 1 Done; batch 2 waits for S03-8 and S03-12)
 Traces: PLN-1 (the property's details and its owners), RPT-9 (the fields TPWD's PWD-888 asks for; filling the form waits for the reports sprint), O16 (owner's decision of 2026-11-30) and the owner's addition of the same day (a physical address and a map point); NFR-14 and NFR-15 (validations block, advice never does); D5, D7, D10, D11, D14, D15, D16, D18; MAP-6 (the boundary gives the map point); S02-6, S02-7, S03-1 AC4, S03-7 AC18 to AC20; O17 (each appraisal account number names its county; AC23 to AC27), S03-7 AC21 to AC23, CAD-1 (the counties' names from the directory); O18 (a mismatch between an account and the property's counties is advice, never a block; AC4, AC23 to AC27), S02-19 (advice); Q110 (answered by the owner on 2026-11-30: a missing county never blocks; links to deleted owners and accounts are kept), Q111 (repeats among accounts with no county), S03-31 AC8 (updates check only what changes)
 
 As a landowner, I want to keep the property and owner details that TPWD's
@@ -8384,6 +8570,53 @@ map, S03-9's `LocationService` and S03-12's boundary. No schema change
 - **Results:** `flutter analyze`: no issues. `flutter test`: 3,003 passed
   and 7 skipped in UTC; 3,008 passed and 2 skipped with
   `TZ=America/Chicago` (2,885 passed before).
+
+**QA (2026-12-01, round 9b, batch 1)**
+
+Batch 1 is Done: AC1 to AC15 and AC23 to AC27 all pass, with no defect
+(`docs/qa/sprint-03-report.md`, round 9b). The story stays In progress
+until batch 2 (AC16 to AC22) is built and checked. QA added 30 tests in 4
+files:
+
+- `test/core/data/property_details_qa_round9b_test.dart` (11): only a
+  value's own shape blocks (an account whose county left the property, and
+  new and stored accounts with no county, save as given; a county code
+  that isn't `48` and 3 digits, a 31-character number, a bad State, ZIP or
+  phone, a blank name are refused before anything is written); Q111 below
+  the form; "Partial" with no note; stored owners and accounts that break
+  rules are neither checked nor stamped when unchanged, and nothing is
+  reported for them; a move alone stamps but checks nothing; deleted owners
+  and accounts come back; another property's ids are refused with nothing
+  written, the property included; each owner and account change is
+  reported naming the property, and the derived columns never are; the
+  wizard's step with a merged list (observation 162).
+- `test/core/data/write/derived_owners_scan_qa_round9b_test.dart` (2): a
+  scan of the analyzer's resolved code finds `owners` and
+  `account_numbers` written only by `deriveOwners` and
+  `deriveAccountNumbers`, with a 14-function probe (observation 165).
+- `test/features/properties/property_screens_qa_round9b_test.dart` (13):
+  both guidelines on every screenful at 320 dp with 2x text, light and
+  dark, with an account highlighted and the high fence advice; 48 dp
+  targets; Edit property saved with no change writes nothing; one owner's
+  change stamps only that owner; a State-only card (observation 161); long
+  names; Partial from the form; an account stored in a county that isn't
+  the property's; a refusal below the form that the form doesn't catch
+  (observation 164).
+- `test/drift/app_database/upgraded_owners_ui_qa_round9b_test.dart` (4): a
+  v0.2.0 database upgraded by S03-7, its owners and accounts shown on
+  Property details and edited in Edit property (a save with no change
+  writes nothing; a Sprint 1 County's account goes to Llano once County
+  Llano is picked).
+
+QA agrees with the 6 assumptions and decisions. **For the analyst
+(assumption 6, observation 160):** S03-31 AC11's updated tests still prove
+what AC11 needs (a stored bad value of a field the step doesn't show shows
+as advice in the form's order, with no error, and Next keeps it), but
+AC10's list of labels and AC11's example ("Appraisal account numbers",
+"R#1") should be reworded, e.g. with a 501-character Location. Observations
+161 (a State alone drops an owner card, for the analyst) and 162 to 165
+(for the developer: the wizard's step and the form with a list another
+writer stored; dead code; the scan) are low.
 
 ---
 
