@@ -4146,3 +4146,380 @@ start at 30, after round 9b's 20 to 22.
 | --- | --- | --- |
 | S03-6 | Done | D03-110 (minor, non-blocking) |
 | S03-8 | Failed QA | D03-111 (minor), D03-112 (minor). AC11 and AC16 need a phone (checklist items 30 to 36). |
+
+## Round 9b: S03-1 and S03-29 batch 1
+
+Round 9b, on 2026-12-01, in its own git worktree, with Flutter 3.50.1
+(`/opt/flutter`), after `git reset --hard 4d6580c` ("Merge S03-1 and
+S03-29 batch 1 for Sprint 3"). S03-6 and S03-8 (round 9a, another QA
+agent) and D03-100 (being fixed) are not covered. This round's defects
+would start at D03-120 and its observations at 160.
+
+| Story | Criteria | PASS | FAIL | Needs device | Status |
+| --- | --- | --- | --- | --- | --- |
+| S03-1 Annual report fields and Property details screen | 6 | 6 | 0 | 0 | Done |
+| S03-29 Property and owner details for TPWD's forms, batch 1 (AC1 to AC15, AC23 to AC27) | 20 | 20 | 0 | 0 | In progress (batch 1 Done; batch 2 waits for S03-8 and S03-12) |
+
+Both pass with no defect. Every criterion has a passing test the
+developer wrote, and QA added 43 tests for the probes the brief named
+(below). Observations 160 to 166 are small points for the analyst and
+the developer. Observation 160 records, for the analyst, S03-29's change
+to S03-31 AC11 (assumption 6).
+
+### Results of analyze and test (round 9b)
+
+Run from `app/` after `flutter pub get` and
+`dart run build_runner build --delete-conflicting-outputs`:
+
+| Check | Before QA (at `4d6580c`) | After QA (with QA's tests) |
+| --- | --- | --- |
+| `git status --porcelain` after codegen | empty (generated code up to date) | only QA's test files, this report and the sprint file |
+| `flutter analyze` | No issues found! | No issues found! |
+| `flutter test` (UTC) | 3,209 passed, 11 skipped, 0 failed | 3,252 passed, 11 skipped, 0 failed |
+| `TZ=America/Chicago flutter test` | not run | 3,261 passed, 2 skipped, 0 failed |
+
+QA added 43 tests in 5 files (3,209 + 43 = 3,252). None is skipped, and
+none runs only in one time zone. The 11 tests skipped in UTC are the
+existing ones that run only in Central time; the 2 skipped in Central
+time are existing tests too. The developer's handoff counted 3,003 in
+UTC before S03-8's and round 8's tests were merged into `4d6580c`.
+
+| File | Tests | For |
+| --- | --- | --- |
+| `app/test/features/properties/s03_1_qa_round9b_test.dart` | 13 | S03-1 AC1 to AC6 probes; a report reminder's tap (S03-5 AC8) |
+| `app/test/core/data/property_details_qa_round9b_test.dart` | 11 | S03-29 AC4, AC5, AC7, AC24, AC25 below the form: what blocks, unchanged items, ids, what the write path reports, the wizard's step (D16) |
+| `app/test/core/data/write/derived_owners_scan_qa_round9b_test.dart` | 2 | S03-29 AC6 and AC24: a scan of the resolved code for any write of `owners` or `account_numbers`, with a probe |
+| `app/test/features/properties/property_screens_qa_round9b_test.dart` | 13 | S03-29 AC10, AC12, AC13, AC14, AC15 and AC26 probes: 2x text at 320 dp in both themes, 48 dp targets, a save with no change, edge cases; observation 164 |
+| `app/test/drift/app_database/upgraded_owners_ui_qa_round9b_test.dart` | 4 | S03-29 with S03-7: a v0.2.0 property's owners and accounts, upgraded, on Property details and Edit property |
+
+### S03-1 Annual report fields and Property details screen
+
+QA read the criteria, the notes, the handoff with its 3 assumptions,
+Q21 and section 1's rows for the due date and "Report required". QA
+then read `annual_report.dart`, `annual_report_fields.dart`,
+`property_details_screen.dart`, the route in `app.dart`, Home's menu
+item, the form's `_save` (pop, or go Home) and the developer's tests.
+
+| AC | Evidence | Result |
+| --- | --- | --- |
+| 1 | `S03-1 AC1: the form has "Annual report" with "Report required" (Unknown, Yes, No; Unknown by default) and "Due date" …, hidden when No`; `S03-1 AC1, AC2: the report fields are saved and shown again in Edit property`. QA's `QA S03-1 AC1: Yes with Apr 30, then No and Save: both month and day are kept, Property details hides "Due date", and Edit shows No, then Apr 30 again on Yes`; `QA S03-1 AC1 (assumption 2): a half-filled due date hidden by No doesn't stop Save and isn't saved` | PASS |
+| 2 | `S03-1 AC2: a month without a day gives "Choose a day", a day without a month "Choose a month"; Mar 31 changed to April clears the day; Feb 29 is accepted` (Save waits while an error shows; February lists no 30); the domain tests in `test/core/domain/annual_report_test.dart`. QA's `QA S03-1 AC2: February lists 1 to 29; Feb 29 is a due date, Feb 30 is not; …` (unit: `daysOfMonth`, `MonthDay.isValid(2, 30)`, `MonthDay(2, 30)` throws, `dayForMonth` at 29, 30 and 31); `QA S03-1 AC2: day 30, then February, clears the day and shows "Choose a day" (Feb 30 is refused); day 31 with January, then February, does the same; Save waits …` (and Feb 29 survives a change to March and back); `QA S03-1 AC2, AC4: a stored Feb 29 shows in Edit property and on Property details as "Feb 29 each year"` | PASS |
+| 3 | `S03-1 AC3: with a suggestion in the county list, "Suggested by the county list: Apr 30" and "Use" fill it in; without one the line is absent` (fixture `directoryWithSuggestion`: Llano suggests Apr 30, Burnet nothing); `S03-1 AC3: the bundled county list suggests nothing (Q21)`. QA's `QA S03-1 AC3: "Use" replaces a date already chosen; the line hides with No; …` (Jun 15 becomes Apr 30, which is saved); `QA S03-1 AC3: a Sprint 1 County typed as text has no FIPS code, so no suggestion shows, even with the fixture` | PASS |
+| 4 | `S03-1 AC4: "Property details" in Home's menu opens /properties/<id>, titled with the name, with the property fields, the appraisal district and the annual report` (the path, each district value, S02-6 AC2's line, "Yes", "Apr 30 each year"); `S03-1 AC4: an empty district reads "Not set" with no provenance line, unknown report values read as such, and No hides the due date`; `S03-1 AC4: Sprint 1's district text shows, with no provenance line` | PASS |
+| 5 | `S03-1 AC5: with "Report required" or "Due date" unknown and a website, the link opens through openLink; known values or no website show none` (fake opener); `S03-1 AC5: offline, the link shows openLink's message`. QA's `QA S03-1 AC5: Unknown with a due date set shows the link; Yes with no due date shows it; No with no due date shows none (assumption 1); …` (each tap opens once); `QA S03-1 AC5: with the real opener and the phone offline, nothing is launched and the offline message shows (S02-4)` (`BrowserLinkOpener` over the fake network check: no launcher call) | PASS |
+| 6 | `S03-1 AC6: "Edit" opens the property form; after Save the details show the new values` (name and acres, back on Property details). QA's `QA S03-1 AC6: Edit from Home's menu returns to Home after Save; Back from Property details returns to Home`; `QA S03-1 AC6: Edit, then Back without saving, returns to Property details unchanged; Edit opened on its own (go) goes Home after Save` | PASS |
+
+**Probes.**
+
+- **February's edge.** The day dropdown lists 1 to 29 for February, so
+  Feb 30 can't be chosen. A day of 30 or 31 picked first (with no month,
+  or with January) is cleared by choosing February, with "Choose a day",
+  and Save waits. Feb 29 is kept through a change to March and back,
+  saved, and shown as "Feb 29 each year". `MonthDay(2, 30)` throws below
+  the form.
+- **"No" keeps the stored date.** Both the month and the day stay
+  stored. Property details hides "Due date" and shows no "Visit" link.
+  Edit shows Apr 30 again when Yes is chosen. A half-filled date hidden
+  by No is not saved and doesn't stop Save (assumption 2; observation
+  166).
+- **The suggestion.** Only with a FIPS code: a Sprint 1 County typed as
+  text gets none, even when the fixture has one. "Use" replaces a date
+  already chosen. The line hides with "No" and shows again with
+  "Unknown".
+- **"Visit <website>".** Through `openLink` with the fake opener, and
+  with the real `BrowserLinkOpener` offline (nothing launched, S02-4's
+  message). The directory's 253 websites all start with `http://` or
+  `https://`, and the website can't be typed, so `Uri.tryParse` always
+  gives a web link.
+- **Edit returns to where it was opened.** From Property details (the
+  developer's test), from Home's menu (QA), Back without saving (QA:
+  Property details shows the old values), and opened on its own with
+  `go` (QA: Save goes Home).
+- **A report reminder tapped from a notification.** QA's `QA S03-1 /
+  S03-5 AC8: the route of the report reminder the sync schedules opens
+  that property's Property details over Home, even when another property
+  is current; Back returns`: `ReminderSync` plans "Annual report due in
+  30 days" for Hilltop Ranch (due Jan 15, on 2026-11-29); its payload's
+  route is `/properties/<id>`; tapped while Creek Place is current, it
+  opens Hilltop Ranch's Property details ("Jan 15 each year"), and Back
+  returns to Creek Place's Home. QA's `… a report reminder for a property
+  that no longer exists shows a message, not an error`: "This property
+  no longer exists." under "Property details". Round 8's test
+  `QA S03-5 (for S03-1): /properties/<id> is pushed and shows Property
+  details with a way back`, updated by the developer at the merge, passes
+  too.
+
+**The handoff's assumptions, QA's view.**
+
+1. *"Due date is Unknown" for AC5 means it shows as Unknown; with No, no
+   link.* Agree: with No, Property details shows neither the due date nor
+   "Unknown", so a link for it would have nothing to explain.
+2. *No hides the due date but keeps it; a half-filled hidden date is not
+   saved.* Agree (S03-2 AC15 skips a report that isn't required).
+   Observation 166 notes one case.
+3. *Property details is one scroll view built whole.* Agree: it scrolls
+   at 320 dp with 2x text (QA's AC15 tests below), and the page is short
+   enough that building it whole costs nothing.
+
+### S03-29 Property and owner details for TPWD's forms (batch 1)
+
+QA read the story with its O16, O17, O18, Q108, Q110 and Q111
+paragraphs, section 1's two validation tables for S03-29, the notes, the
+handoff with its 6 assumptions and decisions, and O16 to O18 in
+`docs/design/decisions.md`. QA then read the diff of `4d6580c`:
+`property_details_input.dart`, `property_input.dart`'s additions,
+`high_fence.dart`, `PropertyFields` and `PropertyRepository.update`,
+`PropertyOwnerRepository`, `AppraisalAccountRepository`,
+`PropertyService`, `PlanImportService.savePropertyStep`, the registry
+change, the form and its new widgets (`owner_cards.dart`,
+`account_rows.dart`, `additional_counties_field.dart`), Property
+details, and the developer's tests, including the existing tests the
+handoff says changed.
+
+**What blocks (O18, Q110, Q111).** Only a value's own shape blocks:
+
+- in the form: the lengths, the State as a 2-letter code, the ZIP, the
+  owner's name when the card has other values, the owner repeat rule
+  (Q90), and an account number repeated in its county, with rows with no
+  county one county (Q111);
+- below the form: the same, plus a county code that isn't `48` and 3
+  digits, an additional county list with a repeat or the County's code,
+  and ids (another property's, unknown, or listed twice).
+
+Nothing reads whether an account's county is one of the property's.
+QA's tests:
+
+- an account whose county left the property, a stored account with no
+  county and a new account with no county all save through
+  `PropertyService`, as given, and get the advice texts for Property
+  details (`QA S03-29 AC24, AC25 (O18): …`);
+- in the form, an account stored in Burnet on a property with only
+  County Llano (another phone) shows its dropdown with "Burnet County
+  (not on this property)" and the advice, and Save keeps it in Burnet
+  while a new account goes to Llano (`QA S03-29 AC26 (O18): …`);
+- "Partial" with no note saves from the form and through the service,
+  and shows AC7's info advice under "High fence note" and, on Property
+  details, under "High fence"; tapping Partial again clears the choice
+  and the advice (`QA S03-29 AC14: …`, `QA S03-29 AC7, AC14: …`);
+- each own-shape rule refuses below the form before anything is written
+  (`QA S03-29 AC1, AC24: only a value's own shape blocks: …`: a county
+  code "12345", a 31-character number, State "ZZ", ZIP "7864", a
+  31-character phone, a blank name).
+
+**The write path.**
+
+- Owners and accounts are written only through `RowWriter`
+  (`insert`, `update`, `softDelete`). S03-21's two write-path scans pass
+  with the new files.
+- `PropertyService.save` runs the property, the owners and the accounts
+  in one `db.transaction`. A refusal at any step writes nothing, the
+  property included (the developer's AC5 and AC25 tests). QA's
+  `… a new "r 9" beside a stored "R9" with no county is refused, and
+  nothing is written; …` compares every row of the four tables
+  (`properties`, `property_owners`, `appraisal_accounts`, `changes`)
+  before and after, with a changed name and a new owner in the same
+  save.
+- `owners` and `account_numbers` are `derived` in the registry, and
+  written only by `deriveOwners` and `deriveAccountNumbers` through
+  `setDerived` (D7). The developer's scan reads `lib/` as text. QA's
+  `derived_owners_scan_qa_round9b_test.dart` reads the analyzer's
+  resolved code and finds every named argument `owners` or
+  `accountNumbers` of `PropertiesCompanion` (any constructor or
+  `copyWith`) or of `Property.copyWith`, a raw map key, `toCompanion`, a
+  `Property` handed to a write, and SQL that writes either column, also
+  when split over adjacent strings. On `lib/` it finds exactly the two
+  derive functions; on its 14-function probe it finds each of the 9
+  writes and none of the 5 that aren't (observation 165).
+- **Unchanged items are neither checked nor stamped** (S03-31 AC8). QA's
+  `QA S03-29 AC4, AC24: stored owners and accounts that break rules (…)
+  are neither checked nor stamped when a save leaves them as they are;
+  nothing is reported for them`: a 101-character owner, a repeated
+  owner, "R#1" and a repeat in Llano, stored below the checks, pass
+  through a save that changes total acres. Their rows are unchanged, and
+  the change sink hears only `properties: total_acres`. Changing one of
+  them is checked. A move alone (a new position) stamps the row but
+  checks nothing (`QA S03-29 AC24: changing only …`). On the screens,
+  opening Edit property on a filled property (three owners, four
+  accounts) and saving with no change writes nothing to any of the three
+  tables, and changing one owner's City stamps that owner alone
+  (`QA S03-29 AC12 (S03-31 AC8): …`, `QA S03-29 AC10: …`).
+- **Deleted items come back.** QA's `… a deleted owner and a deleted
+  account named by id come back through the service, keeping their ids,
+  with the derived lists following`.
+- **Another property's id is refused.** QA's `… another property's owner
+  or account id, given to the service with a changed property, is
+  refused and nothing is written, the property included`, also for
+  another property's deleted owner.
+- **What sync will read.** QA's `QA S03-29 AC4, AC24: new, changed and
+  removed owners and accounts are reported as changes of their own rows,
+  each naming the property (for sync); the property itself, and the
+  derived owners and account_numbers, are never reported`.
+
+**Assumption 6 and S03-31 AC11.** The wizard's Property step now shows
+stored-value advice for the S03-29 fields it doesn't show (the physical
+address, Location, Legal description, High fence note, Additional
+counties) and none for owners and accounts. QA read both changed files
+(`property_step_stored_values_test.dart` and its QA file) and they pass.
+They still prove what S03-31 AC11 needs: a stored value that breaks a
+rule, of a field the step doesn't show, shows as advice under the name
+in the form's order, with no error; Next saves the step and goes on,
+keeping the value; a property whose stored values pass shows none. They
+also show that Next keeps the stored "R#1" and the repeated owners.
+Observation 160 is for the analyst.
+
+**The upgrade.** QA's `upgraded_owners_ui_qa_round9b_test.dart` builds a
+version 2 database from the committed v2 schema and fills it as v0.2.0
+left it: Hilltop Ranch, County Llano with its FIPS code, owners
+`["Jane Doe","John Doe"]`, accounts `["R12345","R 678"]`; and Old Place,
+a Sprint 1 County "Llano" with no FIPS code, `["Pat Roe"]` and
+`["A1"]`. It upgrades it with the app's `AppDatabase` (checked by
+drift's verifier) and copies the rows, as they are, into the widget
+test's database. Then:
+
+- Property details shows "R12345 · Llano County", "R 678 · Llano
+  County", both owners with "No mailing address" and "No phone", and no
+  advice;
+- Edit property shows the owners and accounts, with no dropdown (one
+  county), and a Save with no change writes nothing;
+- a mailing address typed for Jane Doe ("tx", "786431234") saves as
+  "TX" and "78643-1234"; "r 12345" in Llano is refused as a repeat of
+  R12345; "R999" saves in Llano; John Doe's row keeps v0.2.0's stamp,
+  and so does the property;
+- Old Place's "A1" shows with no advice (no counties); picking County
+  Llano in Edit property stores A1 in Llano (section 1's preset), and
+  Property details shows "A1 · Llano County".
+
+**Large text, both themes, 48 dp.** The developer's AC15 tests check
+both guidelines in both themes on a tall screen, and scrolling at 320 ×
+568 at normal text size. QA's `QA S03-29 AC15: at 320 dp with 2x text
+(light, dark), Property details …` and `… the property form …` check
+both guidelines on every screenful from top to bottom (more than 3 and
+more than 5 screenfuls), with the Travis account highlighted and the
+high fence advice showing; no overflow or other exception. `QA S03-29
+AC15: the 48 dp targets …` measures "Remove owner", "Move up", "Remove
+account number", the County dropdown, "Add owner", "Add county" and a
+chip's remove button at 2x text: each is at least 48 dp high.
+
+| AC | Evidence | Result |
+| --- | --- | --- |
+| 1 | `property_details_input_test.dart`, group `S03-29 AC1: the validators` (5 tests: each length at its limit and one over, with emoji and trimming; State "TX", "tx", "ok", "DC", "PR", "AE" valid, "Tex", "T", "ZZ", "T1" not; the eight ZIPs; the owner name rule; S02-7's `ownerError` unchanged). QA's own-shape test below the form | PASS |
+| 2 | Group `S03-29 AC2: cleanAddress and the multi-line fields` (3 tests); `S03-29 AC12: an address with only the prefilled "TX" is stored as no address …`; QA's upgrade test ("tx", "786431234") | PASS |
+| 3 | `property_service_test.dart` group `S03-29 AC3: PropertyFields` (round trip; the wizard's step keeps them; `validate` on the new fields and the additional counties; update checks only what differs; D16; `problems()`); `fields_validate_test.dart` and `update_changed_fields_test.dart` as changed; the S03-31 AC11 tests above | PASS |
+| 4 | `property_owner_repository_test.dart` (10 tests for AC4). QA's tests of unchanged items, deleted owners, another property's id and what is reported | PASS |
+| 5 | `S03-29 AC5: creating returns the new property with its owners readable at once`; `… when an owner fails its check, nothing is written, the property included`; `… updating writes the property, its owners and its accounts together`. QA's four-table comparison | PASS |
+| 6 | `S03-29 AC6: the registry marks it derived`; `… an owner row written through RowWriter alone, then deriveOwners, and owners follows; running it again changes nothing`; `… setDerived is the only write to owners in lib/`; `table_registry_test.dart` keeps the name. QA's resolved-code scan | PASS |
+| 7 | Group `S03-29 AC7: highFenceAdvice` (2 tests). QA's `QA S03-29 AC7, AC14: …` (info, Recommendation, no link; a blank note stored as none) | PASS |
+| 8 | Group `S03-29 AC8: the form's new fields` (3 tests: the chips and "Add county" without the County and the chosen counties, with the helper; "Where the property is" after Ecoregion with "TX" prefilled and the two helpers; High fence with none chosen and tap-to-clear; the owner cards with "Move up" on every card but the first) | PASS |
+| 9 | Group `S03-29 AC9: errors and saving` (3 tests). QA's `QA S03-29 AC10: an owner card with only a phone needs a name; …` | PASS |
+| 10 | Group `S03-29 AC10: owner cards` (3 tests). QA's City test (only that owner stamped) and the State-only card (observation 161) | PASS |
+| 11 | `S03-29 AC11: Burnet County in Additional counties leaves them when County becomes Burnet County; clearing County leaves them as they are` | PASS |
+| 12 | `S03-29 AC12: every field shows what was saved; "tx" shows as "TX" and "786431234" as "78643-1234"`; `S03-29 AC12: an address with only the prefilled "TX" …`. QA's save with no change | PASS |
+| 13 | Group `S03-29 AC13: …` on Property details (3 tests: every field filled, nothing filled, "County 48999"). QA's `QA S03-29 AC13: a 10,000-character legal description shows in full …` at 320 dp | PASS |
+| 14 | `S03-29 AC14: "Partial" with an empty note shows AC7's advice under "High fence note", and Save still works` (form) and `… under "High fence"` (Property details). QA's AC14 test | PASS |
+| 15 | `property_screens_a11y_test.dart` (5 tests). QA's 2x text tests at 320 dp in both themes on every screenful, and the 48 dp measurements | PASS |
+| 23 | `account_counties_test.dart` (11 tests: `accountCounties`' three examples; the advice's texts for the form and Property details; "County 48999"; no county (Q110); the repeat rule per county and Q111; the labels; the preset; when the dropdown shows) | PASS |
+| 24 | `appraisal_account_repository_test.dart` (15 tests). QA's tests below the form | PASS |
+| 25 | `property_service_test.dart` group `S03-29 AC25` (3 tests) and the two wizard tests (D16; the County leaving Additional counties, the accounts untouched). QA's wizard tests (observation 162) | PASS |
+| 26 | `account_rows_test.dart` (8 tests: every bullet of AC26, including O18's three cases and Q110's R3, R4 and "r3"). QA's stored-Burnet case | PASS |
+| 27 | `property_details_test.dart` group `S03-29 AC27` (3 tests, with AC27's three examples). QA's upgrade test (no advice with no counties; "A1 · Llano County" after the preset) | PASS |
+
+**The handoff's assumptions and decisions, QA's view.**
+
+1. *The owner card's "Name" has the property's label.* Agree, as AC8
+   says. It sits inside the owner's card.
+2. *The prefilled "TX" alone doesn't count as a value.* Agree. The code
+   goes further: any State alone counts as blank (observation 161).
+3. *Below the form, a blank owner name or account number is refused.*
+   Agree: the tables' CHECKs need a value, and the form drops blank
+   cards and rows.
+4. *"Remove owner" and "Move up" are text buttons.* Agree: they meet the
+   48 dp guideline at 2x text.
+5. *Additional counties when the directory fails.* Agree.
+6. *S03-31 AC11 changes with AC3.* Agree; observation 160.
+
+### Diff review (`4d6580c`)
+
+- No secrets, keys or client ids. No new package. Nothing in the new
+  code needs the network: "Visit <website>" goes through `openLink`,
+  which checks first and offers to copy the link when offline.
+- `core/domain/` stays pure (no Flutter, Drift or clock imports in
+  `annual_report.dart`, `property_details_input.dart`, `high_fence.dart`
+  or `property_input.dart`), and `layers_test.dart` passes.
+- The form's `_save` still has no `catch`, as before S03-29
+  (observation 164).
+- Dead code: observation 163.
+
+### Owner's device checklist, added for S03-1 and S03-29
+
+These need a phone; none blocks Done. (Round 9a may add items at the
+same time; renumber when merging.)
+
+20. **"Visit <website>"** on Property details, for a property whose
+    report fields are Unknown: online, the district's site opens in the
+    browser; in airplane mode, the offline message and "Copy link" show.
+21. **A report reminder.** Set a due date so that a reminder is due in a
+    few minutes (Reminders on), wait for "Annual report due in … days",
+    and tap it: that property's Property details opens; Back returns.
+22. **Large text.** At the phone's largest font size, the property form
+    and Property details scroll to the end, and the owner cards' buttons
+    are easy to tap.
+
+### Observations (round 9b; not defects)
+
+160. **S03-31 AC11's wording** (for the analyst; QA agrees with the
+     change). S03-29 AC3 takes owners and account numbers out of
+     `PropertyFields`, so the wizard's Property step, which neither
+     shows nor saves them, no longer shows advice for a stored bad
+     owner or account number. It shows it for the S03-29 fields it
+     doesn't show. S03-31 AC10's list of labels and AC11's example
+     ("Appraisal account numbers", "R#1") should change, for example to
+     a 501-character Location, as the updated tests do. A stored bad
+     owner or account number now shows only in Edit property, as an
+     error under its field on Save.
+161. **A State alone drops the owner card** (for the analyst, low). An
+     owner card with only State changed to "CO" shows no "Enter the
+     owner's name" and is dropped on Save (QA's test). AC2 drops a state
+     with no street, city or ZIP, so this follows; but the user typed
+     something and it vanishes. The analyst could say that any State
+     but the prefilled "TX" counts as a value.
+162. **The wizard's step and a merged list** (for the developer, low).
+     This version can't store an `additional_counties` list with a
+     repeat or a code that isn't `48` and 3 digits, but a merge or
+     another phone could (D16). With such a list, changing the County in
+     the wizard's Property step to one of its counties makes
+     `withoutCounty` change the list, so `validate` checks it and the
+     step fails with "This step couldn't be saved." (QA's test). With
+     the County unchanged, or changed to a county not in the list, it
+     saves and keeps the stored text. Applying `withoutCounty` to
+     `shownAdditionalCounties(...)`, and leaving out codes that aren't
+     Texas codes, would let it save.
+163. **Dead code** (trivial). `OwnerFields.mailingAddress` is used
+     nowhere; `additionalCountiesError` only by a test (`lib/` calls its
+     two halves).
+164. **A refusal below the form** (for the developer, low; not new).
+     `_PropertyFormState._save` has `try`/`finally` and no `catch`, as
+     before S03-29. The form checks what the service checks, so only a
+     value from another writer can get past it. For example, a stored
+     additional county "12345" (D16 reads it; the form shows a chip
+     "County 12345" and no error): adding Burnet County and saving makes
+     `validate` refuse the list, the error goes unhandled, and the form
+     stays open with no message. A message such as the wizard step's
+     "couldn't be saved", or an error under Additional counties, would
+     help. Not reachable in this version (QA's test `QA S03-29
+     (observation 164): …`).
+165. **The derived-column scan** (for the developer). The text scan
+     (`derivedColumnWrites`) misses a `Value` held in a variable, a raw
+     map key, `toCompanion` and the data class handed to a write. QA's
+     resolved-code scan catches them and found nothing in `lib/`. The
+     developer may keep either.
+166. **A half-filled date hidden by "No"** (S03-1 assumption 2; QA
+     agrees). With Mar 31 stored, choosing April clears the day; then
+     choosing "No" and saving stores no due date, so Mar 31 is gone. The
+     user changed the month first, so this is what they asked for.
+
+### Sprint 3 status after round 9b
+
+| Story | Status | Open defects |
+| --- | --- | --- |
+| S03-1 | Done | None. Checklist items 20 to 22 need a phone. |
+| S03-29 | In progress (batch 1 Done; batch 2 waits for S03-8 and S03-12) | None in batch 1 |
