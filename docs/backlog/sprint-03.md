@@ -3314,7 +3314,7 @@ filter features.
 
 ### S03-6 Map features, geometry and filters (domain)
 
-Status: Todo
+Status: Ready for QA
 Traces: MAP-2 (feature types), MAP-3 (lines and areas by tapping points), MAP-4 (name, notes, linked practice), MAP-5 (an entry linked to several features, O9), MAP-6 (computed acreage), MAP-9 (filters by type and year; moved to MVP by the owner, Q53), LOG-14 (the "Logged on site" rule, AC14 and AC15), CEN-3 (a line's length, AC16); the owner's requests of 2026-11-29 (an activity on each feature, rectangle and circle tools, filtering by activity; Q50 to Q53); map design M2 to M6 and M11; D15 to D18; O9 to O12
 
 Pure Dart in `core/domain/map/`, with no Flutter or map-package imports, so the
@@ -3547,6 +3547,92 @@ Added on 2026-11-30 (map design)
   so it runs on Finish and Save, not per frame (S03-11).
 - Features don't cross the 180° meridian or reach the poles (Texas), so the
   checks needn't handle that.
+
+**Handoff (developer, 2026-12-01)**
+
+- **What changed.** New pure-Dart folder `app/lib/core/domain/map/`, no
+  Flutter, Drift or clock reads (S01-2 AC13 and S03-24 AC3's checks pass on
+  it):
+  - `geo_point.dart`: `GeoPoint` holds whole millionths (`latitudeE6`,
+    `longitudeE6`), so rounding happens once, when it is made, and equality
+    is exact (AC1); `formatDegrees` (the written number) and
+    `formatCoordinates`.
+  - `geometry.dart`: the sealed `Geometry` (`PointGeometry`,
+    `LineGeometry`, `AreaGeometry` of `AreaPart`s, each an open outer ring
+    and holes), `GeometryKind`; `maxShapePoints`, `validateLine`,
+    `validateArea`, `areaProblem`, `cleanLinePoints`/`cleanRingPoints`;
+    `areaAcres`, `lengthMetres`, `acresLabel`, `lengthLabel`;
+    `rectangleFromCorners` and `circleToPolygon` (both return a
+    `ShapeToolResult`: points or the message); `centroid`, `GeoBounds`,
+    `boundsOf`, `containsPoint`. All measuring is M6's one local plane on
+    WGS84.
+  - `geojson.dart`: `toGeoJson` (D15's written form), `geometryFromGeoJson`
+    (throws only `FormatException`) and `readGeometry` (never throws; a
+    `GeometryReading` with the geometry or a reason).
+  - `map_feature.dart`: `MapFeatureType` (17 types), `MapFeatureInfo` (what
+    S03-7's mapper fills: `geometry` null with `unreadableReason` for a shape
+    this version can't read), `validateFeature`, `defaultFeatureName`,
+    `validateFeatureFields` (returns `MapFeatureFieldErrors`) and
+    `featurePracticeAdvice`.
+  - `map_filter.dart`: `MapFilter` (with `toJson`/`fromJson`, `isDefault`),
+    `visibleFeatures`, `cameraTarget`. `logged_site.dart`:
+    `LoggedSiteStatus`, `onSiteAccuracyMetres` and `loggedSiteStatus`.
+  - `activity_colors.dart` is left to S03-8, which defines the colours.
+- **Reference values.** Checked against pyproj 3.8.0
+  (`Geod(ellps='WGS84')`, which wraps Karney's GeographicLib), installed in
+  a scratch venv. The geodesic values are recorded in `geometry_test.dart`
+  (`Reference`), and each AC5 and AC16 test checks both the criterion's
+  value and the reference within 0.02%. The plane gives, against the
+  reference: rectangle at 30°N 264.28444 (264.28444), triangle 132.14222
+  (132.14884, −0.005%), 26°N 274.07394 (274.07394), 36°N 247.20050
+  (247.20050), U shape 190.28480 (190.28442), two parts 528.56888
+  (528.56888), with the hole 253.71306 (253.71306); lengths 1,108.5253 m
+  (1,108.5253), 964.8628 m (964.8628) and 5,111.0600 m (5,111.0600). The
+  100 m circle's 64 points give 7.750756 acres here and 7.750756 in pyproj,
+  and pyproj puts every point 99.94 to 100.06 m from the centre.
+- **Choices worth checking.**
+  - *Bow-tie order (AC4).* The bow-tie's signed area is zero (its halves
+    cancel), so the "in a line" check runs first on the convex hull of the
+    points (under 1 m² is "in a line"), then the crossing check, then the
+    ring's own area. The bow-tie gives the crossing message as AC4 says, and
+    points in a line still give "in a line".
+  - *Touching.* A vertex within 1 cm of a non-neighbouring edge counts as
+    touching (distinct 6-decimal points are at least about 9.6 cm apart);
+    neighbouring edges that fold back over each other count too.
+    `containsPoint` uses 10 cm, as the notes say.
+  - *`areaProblem` and the point limit.* It counts every ring of the stored
+    shape toward `maxShapePoints` (M4 says 2,000 points per shape), then
+    checks each ring as `validateArea` does. So a stored shape over 2,000
+    points is "Can't be measured" until edited; if the analyst wants the
+    limit left out of the advice (so such a shape is still measured), it is
+    one line.
+  - *Tolerant reading.* The reader rejects (as unreadable, with a reason) a
+    `LineString` of fewer than 2 positions and a ring of fewer than 3 once
+    closed, as RFC 7946 does; anything else structurally valid is read and
+    left to `areaProblem`. A ring is kept open in the model (its closing
+    position dropped once), and the writer closes it. Reversing a ring's
+    winding keeps its first point, so canonical text reads back unchanged.
+  - *`fromName`.* A known name of another kind (a "feeder" with a polygon)
+    also gives the kind's "other" type, so a feature's type always matches
+    its geometry and reading never throws. With no readable shape, S03-7
+    can use `MapFeatureType.values.asNameMap()` for the type.
+  - *`featurePracticeAdvice`.* `activityLabel` is optional and defaults to
+    the activity's label; with no activity it returns null, since the field
+    check's "A practice needs an activity" covers that case.
+  - *`centroid`* is the area-weighted centroid of the whole area, holes
+    taken off; S03-14 picks the largest part itself (as an
+    `AreaGeometry` of that part).
+  - *Speed.* `validateArea` on a 2,000-point ring takes about 11 ms on this
+    host.
+- **Tests.** `app/test/core/domain/map/`: `geo_point_test.dart`,
+  `geojson_test.dart`, `geometry_test.dart`, `map_feature_test.dart`,
+  `map_filter_test.dart`, `logged_site_test.dart`; 134 tests, all named
+  `S03-6 ACn: …`.
+- **How to verify.** From `app/`: `flutter analyze` (no issues);
+  `flutter test test/core/domain/map` (134 pass); `flutter test`: 2,541
+  passed, 8 skipped in UTC; `TZ=America/Chicago flutter test`: 2,546
+  passed, 3 skipped.
+- No package added; no other story's files touched.
 
 ---
 
