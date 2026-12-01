@@ -2958,7 +2958,7 @@ Reminders and the annual report, moved from Sprint 2 (S03-1 to S03-5).
 
 ### S03-1 Annual report fields and Property details screen
 
-Status: Ready for QA
+Status: Done
 Moved from: S02-19 (Q46)
 Traces: CAD-2, SCH-7 (the due date field, and its suggestion when the directory has one), PLN-1 and CAD-1 (showing the district)
 
@@ -3061,6 +3061,24 @@ new package.
   `flutter test`: 3,003 passed and 7 skipped in UTC; 3,008 passed and 2
   skipped with `TZ=America/Chicago` (the skips are the existing time-zone
   and observation tests). 118 tests are new across both stories.
+
+**QA (2026-12-01, round 9b)**
+
+Done. All 6 criteria pass, with no defect (`docs/qa/sprint-03-report.md`,
+round 9b). QA added 13 tests in
+`test/features/properties/s03_1_qa_round9b_test.dart`: February's edge
+(Feb 29 kept and shown as "Feb 29 each year"; Feb 30 never offered; a day
+of 30 or 31 cleared by a change to February, with "Choose a day"); "No"
+hiding the due date but keeping both month and day; the county list's
+suggestion with the fixture ("Use" replaces a chosen date; none for a
+Sprint 1 County typed as text); "Visit <website>" through `openLink`, also
+with the real opener offline; Edit returning to Property details or Home,
+and going Home when opened on its own. A report reminder planned by
+`ReminderSync` and tapped opens that property's Property details over
+Home, and Back returns; a route to a property that no longer exists shows
+"This property no longer exists.". QA agrees with the 3 assumptions
+(observation 166 notes one case of assumption 2). Device checklist items
+20 to 22 need a phone; none blocks Done.
 
 ---
 
@@ -7455,7 +7473,7 @@ AC16 to AC22, after S03-12), and S03-30 after S03-5.
 
 ### S03-29 Property and owner details for TPWD's forms
 
-Status: In progress (batch 1 ready for QA; batch 2, the map point, waits for S03-8 and S03-12)
+Status: In progress (batch 1 Done; batch 2 waits for S03-8 and S03-12)
 Traces: PLN-1 (the property's details and its owners), RPT-9 (the fields TPWD's PWD-888 asks for; filling the form waits for the reports sprint), O16 (owner's decision of 2026-11-30) and the owner's addition of the same day (a physical address and a map point); NFR-14 and NFR-15 (validations block, advice never does); D5, D7, D10, D11, D14, D15, D16, D18; MAP-6 (the boundary gives the map point); S02-6, S02-7, S03-1 AC4, S03-7 AC18 to AC20; O17 (each appraisal account number names its county; AC23 to AC27), S03-7 AC21 to AC23, CAD-1 (the counties' names from the directory); O18 (a mismatch between an account and the property's counties is advice, never a block; AC4, AC23 to AC27), S02-19 (advice); Q110 (answered by the owner on 2026-11-30: a missing county never blocks; links to deleted owners and accounts are kept), Q111 (repeats among accounts with no county), S03-31 AC8 (updates check only what changes)
 
 As a landowner, I want to keep the property and owner details that TPWD's
@@ -8189,6 +8207,53 @@ map, S03-9's `LocationService` and S03-12's boundary. No schema change
 - **Results:** `flutter analyze`: no issues. `flutter test`: 3,003 passed
   and 7 skipped in UTC; 3,008 passed and 2 skipped with
   `TZ=America/Chicago` (2,885 passed before).
+
+**QA (2026-12-01, round 9b, batch 1)**
+
+Batch 1 is Done: AC1 to AC15 and AC23 to AC27 all pass, with no defect
+(`docs/qa/sprint-03-report.md`, round 9b). The story stays In progress
+until batch 2 (AC16 to AC22) is built and checked. QA added 30 tests in 4
+files:
+
+- `test/core/data/property_details_qa_round9b_test.dart` (11): only a
+  value's own shape blocks (an account whose county left the property, and
+  new and stored accounts with no county, save as given; a county code
+  that isn't `48` and 3 digits, a 31-character number, a bad State, ZIP or
+  phone, a blank name are refused before anything is written); Q111 below
+  the form; "Partial" with no note; stored owners and accounts that break
+  rules are neither checked nor stamped when unchanged, and nothing is
+  reported for them; a move alone stamps but checks nothing; deleted owners
+  and accounts come back; another property's ids are refused with nothing
+  written, the property included; each owner and account change is
+  reported naming the property, and the derived columns never are; the
+  wizard's step with a merged list (observation 162).
+- `test/core/data/write/derived_owners_scan_qa_round9b_test.dart` (2): a
+  scan of the analyzer's resolved code finds `owners` and
+  `account_numbers` written only by `deriveOwners` and
+  `deriveAccountNumbers`, with a 14-function probe (observation 165).
+- `test/features/properties/property_screens_qa_round9b_test.dart` (13):
+  both guidelines on every screenful at 320 dp with 2x text, light and
+  dark, with an account highlighted and the high fence advice; 48 dp
+  targets; Edit property saved with no change writes nothing; one owner's
+  change stamps only that owner; a State-only card (observation 161); long
+  names; Partial from the form; an account stored in a county that isn't
+  the property's; a refusal below the form that the form doesn't catch
+  (observation 164).
+- `test/drift/app_database/upgraded_owners_ui_qa_round9b_test.dart` (4): a
+  v0.2.0 database upgraded by S03-7, its owners and accounts shown on
+  Property details and edited in Edit property (a save with no change
+  writes nothing; a Sprint 1 County's account goes to Llano once County
+  Llano is picked).
+
+QA agrees with the 6 assumptions and decisions. **For the analyst
+(assumption 6, observation 160):** S03-31 AC11's updated tests still prove
+what AC11 needs (a stored bad value of a field the step doesn't show shows
+as advice in the form's order, with no error, and Next keeps it), but
+AC10's list of labels and AC11's example ("Appraisal account numbers",
+"R#1") should be reworded, e.g. with a 501-character Location. Observations
+161 (a State alone drops an owner card, for the analyst) and 162 to 165
+(for the developer: the wizard's step and the form with a list another
+writer stored; dead code; the scan) are low.
 
 ---
 
