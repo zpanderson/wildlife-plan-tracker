@@ -90,7 +90,7 @@ Agents do not commit. The main session does:
 | Open links and phone numbers | url_launcher |
 | Reminders | flutter_local_notifications + timezone |
 | Map (Sprint 3) | flutter_map + latlong2, showing USGS National Map imagery (public domain; no API key). Tile source set in one place. |
-| Photos (Sprint 3) | image_picker; flutter_image_compress (display copies), exif (date and GPS) and gal (copies of camera photos in the gallery), approved by the owner on 2026-11-29 provided each is still actively maintained when added (if not, ask the owner). image_picker, flutter_image_compress and gal were added in S03-15; exif was not, because it has had no release since 2023-10 (Q112, with the owner) |
+| Photos (Sprint 3) | image_picker; flutter_image_compress (display copies), native_exif (date and GPS, O21; it replaced exif) and gal (copies of camera photos in the gallery), approved by the owner on 2026-11-29 provided each is still actively maintained when added (if not, ask the owner). image_picker, flutter_image_compress and gal were added in S03-15. exif was not, because it has had no release since 2023-10; the owner chose native_exif instead (O21, 2026-12-01) |
 | Backup and restore (Sprint 3) | archive (writing and reading the zip) and share_plus (the share sheet), approved by the owner on 2026-11-30 provided each is still actively maintained when added (if not, ask the owner) |
 | Later sprints | geolocator, image_picker, pdf, printing, google_sign_in, googleapis, workmanager, pdfrx, google_mlkit_text_recognition |
 
