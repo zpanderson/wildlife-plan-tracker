@@ -1,5 +1,6 @@
 import 'package:drift/drift.dart';
 
+import '../../domain/settings_store.dart';
 import '../database.dart';
 import 'stamped_repository.dart';
 
@@ -23,7 +24,7 @@ abstract final class SettingKeys {
 }
 
 /// Device-local settings, never synced.
-class LocalSettingsRepository {
+class LocalSettingsRepository implements SettingsStore {
   LocalSettingsRepository(this._db, {required this._clock});
 
   final AppDatabase _db;
@@ -78,6 +79,7 @@ class LocalSettingsRepository {
         ..where((s) => s.key.equals(key) & s.deletedAt.isNull());
 
   /// The value stored under [key], or null when unset or removed.
+  @override
   Future<String?> getValue(String key) async =>
       (await _active(key).getSingleOrNull())?.value;
 
@@ -86,35 +88,43 @@ class LocalSettingsRepository {
       _active(key).watchSingleOrNull().map((row) => row?.value);
 
   /// Stores [value] under [key], replacing any earlier or removed value.
-  Future<void> setValue(String key, String value) async {
+  Future<void> setValue(String key, String value) => setValues({key: value});
+
+  /// Stores each of [values] under its key, replacing any earlier or
+  /// removed value, in one transaction (S03-4: the reminder settings).
+  @override
+  Future<void> setValues(Map<String, String> values) async {
+    if (values.isEmpty) return;
     final by = await currentUserId();
     final now = stampTime(_clock());
     await _db.transaction(() async {
-      final updated =
-          await (_db.update(
-            _db.localSettings,
-          )..where((s) => s.key.equals(key))).write(
-            LocalSettingsCompanion(
-              value: Value(value),
-              updatedAt: Value(now),
-              updatedBy: Value(by),
-              deletedAt: const Value(null),
-            ),
-          );
-      if (updated == 0) {
-        await _db
-            .into(_db.localSettings)
-            .insert(
-              LocalSettingsCompanion.insert(
-                id: newId(),
-                createdAt: now,
-                createdBy: by,
-                updatedAt: now,
-                updatedBy: by,
-                key: key,
-                value: value,
+      for (final MapEntry(:key, :value) in values.entries) {
+        final updated =
+            await (_db.update(
+              _db.localSettings,
+            )..where((s) => s.key.equals(key))).write(
+              LocalSettingsCompanion(
+                value: Value(value),
+                updatedAt: Value(now),
+                updatedBy: Value(by),
+                deletedAt: const Value(null),
               ),
             );
+        if (updated == 0) {
+          await _db
+              .into(_db.localSettings)
+              .insert(
+                LocalSettingsCompanion.insert(
+                  id: newId(),
+                  createdAt: now,
+                  createdBy: by,
+                  updatedAt: now,
+                  updatedBy: by,
+                  key: key,
+                  value: value,
+                ),
+              );
+        }
       }
     });
   }

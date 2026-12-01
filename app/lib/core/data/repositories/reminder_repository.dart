@@ -1,6 +1,8 @@
 import 'package:drift/drift.dart';
 
 import '../../domain/reminder_rule.dart';
+import '../../domain/reminders/chore_form.dart';
+import '../../domain/text_input.dart';
 import '../database.dart';
 import 'stamped_repository.dart';
 
@@ -54,6 +56,12 @@ final class ReminderFields {
         (practiceKey == null || practiceKey!.trim().isEmpty) &&
         (title == null || title!.trim().isEmpty)) {
       throw ArgumentError('A reminder needs a practice key or a title');
+    }
+    // The editor's Name rule (S03-4 AC8), run here too (D11).
+    final name = title;
+    if (runs(ruleColumns.subject) && name != null) {
+      final tooLong = maxLengthError(name, maxChoreNameLength);
+      if (tooLong != null) throw ArgumentError.value(name, 'title', tooLong);
     }
     if (runs(ruleColumns.time) &&
         (timeOfDay < 0 || timeOfDay > lastMinuteOfDay)) {

@@ -14,6 +14,20 @@ abstract final class AppRoutes {
   /// property.
   static const backup = '/settings/backup';
 
+  /// "Reminders" (S03-4), outside the shell; the settings are this phone's,
+  /// for every property.
+  static const reminders = '/settings/reminders';
+
+  /// "Repeating chores" of [propertyId] (S03-4 AC6).
+  static String chores(String propertyId) => '/properties/$propertyId/chores';
+
+  /// The chore editor for a new chore of [propertyId] (S03-4 AC7).
+  static String newChore(String propertyId) => '${chores(propertyId)}/new';
+
+  /// The chore editor for the chore [choreId] of [propertyId] (S03-4 AC9).
+  static String editChore(String propertyId, String choreId) =>
+      '${chores(propertyId)}/$choreId';
+
   /// The "Add property" form (S01-7).
   static const newProperty = '/properties/new';
 

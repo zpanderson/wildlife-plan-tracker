@@ -22,7 +22,10 @@ import 'features/plan/plan_screen.dart';
 import 'features/properties/properties_screen.dart';
 import 'features/properties/property_form_screen.dart';
 import 'features/schedule/agenda_screen.dart';
+import 'features/schedule/chore_editor.dart';
+import 'features/schedule/chores_screen.dart';
 import 'features/settings/backup_screen.dart';
+import 'features/settings/reminders_screen.dart';
 
 export 'core/app/app_routes.dart';
 
@@ -101,6 +104,10 @@ GoRouter buildRouter({
     // Full-screen routes outside the shell, opened with `context.push`.
     GoRoute(path: AppRoutes.backup, builder: (_, _) => const BackupScreen()),
     GoRoute(
+      path: AppRoutes.reminders,
+      builder: (_, _) => const RemindersScreen(),
+    ),
+    GoRoute(
       path: AppRoutes.newProperty,
       builder: (_, _) => const PropertyFormScreen(),
     ),
@@ -108,6 +115,27 @@ GoRouter buildRouter({
       path: '/properties/:propertyId/edit',
       builder: (_, state) =>
           PropertyFormScreen(propertyId: state.pathParameters['propertyId']),
+    ),
+    // "Repeating chores" and the chore editor (S03-4 AC6 to AC9).
+    GoRoute(
+      path: '/properties/:propertyId/chores',
+      builder: (_, state) =>
+          ChoresScreen(propertyId: state.pathParameters['propertyId']!),
+      routes: [
+        GoRoute(
+          path: 'new',
+          builder: (_, state) => ChoreEditorScreen(
+            propertyId: state.pathParameters['propertyId']!,
+          ),
+        ),
+        GoRoute(
+          path: ':choreId',
+          builder: (_, state) => ChoreEditorScreen(
+            propertyId: state.pathParameters['propertyId']!,
+            choreId: state.pathParameters['choreId'],
+          ),
+        ),
+      ],
     ),
     GoRoute(
       path: '/properties/:propertyId/import',
