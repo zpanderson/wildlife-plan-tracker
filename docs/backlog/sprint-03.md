@@ -6384,7 +6384,7 @@ below. No criterion changed.
 
 ### S03-10 Feature details, and log entries on the map
 
-Status: Ready for QA
+Status: Failed QA (D03-151; D03-140, extended to "Move"'s bar)
 Traces: MAP-4 (each feature lists its log entries), MAP-5 (an entry can point to map features, e.g. "Filled feeder 3"; several, O9), LOG-2 (an entry's location), PLN-8 (the practice is linked by its stable key), LOG-9 (changes recorded), CEN-3 (a line's length); map design M1, M3, M6 and M11, D16, D18 and D19, O9, O10 and O12
 
 As a landowner, I want to tap a feeder on the map and see when I last filled
@@ -6623,6 +6623,36 @@ checklist below. No criterion changed, no package added, no schema change.
   test/features/map test/features/log test/core/data/entry_service_test.dart
   test/core/domain/map`; then `flutter test` and
   `TZ=America/Chicago flutter test`.
+
+**QA (2026-12-01, round 11a)**
+
+- **Failed QA: D03-151 (minor); D03-140 (major, S03-9's) extended to
+  "Move"'s bar.** AC1 to AC4 and AC6 to AC10 pass; AC5 fails; AC11 needs
+  a phone (checklist items 50 to 54).
+- **D03-151:** with a rough fix, "Move Feeder 4 here?" shows S03-9 AC2's
+  warning, "…Long-press the map to place the point exactly, or save it
+  here anyway.", but a long-press does nothing while moving and the
+  button is "Move". It needs a Move-specific text (for example "Drag the
+  point to place it exactly, or move it here anyway.").
+- **D03-140, extended:** offline, the banner covers the point being moved
+  in the same 6 of 9 phone and text-size cases as the crosshair (the
+  point is at the map's centre when opened from an entry or fitted). The
+  D03-140 fix should keep the centre clear while either bar shows; QA's
+  9 skipped tests in `feature_sheet_round11a_qa_test.dart` check it.
+- **Passed probes:** "Its 1 log entry is kept." (deleted entries not
+  counted); a long-press while moving does nothing; 100 ft exactly gives
+  no warning; an unknown `windmill` with an over-long stored name dragged
+  and moved keeps every other column, with one `changes` row (D16,
+  S03-31 AC8); another property's, a deleted or a made-up `featureId`
+  opens nothing and resets the route; coming back to the tab doesn't
+  reopen; `EntryService.add` rolls back on a refused link; D19's link
+  rows are reused on relink and a links-only edit never stamps the
+  entry; "Places on the map" at 2.0x on 320 dp in both themes; Move's
+  bar passes round 10b's overlay checks (with the coordinator's
+  `1ce9a2b`, applied in QA's worktree). **Observation 143 closed.**
+- QA's tests: `test/features/map/feature_sheet_round11a_qa_test.dart` (23:
+  13 pass, 10 skipped for D03-151 and D03-140). Details:
+  `docs/qa/sprint-03-report.md`, round 11a.
 
 ---
 
@@ -6993,7 +7023,7 @@ documents. Their tables are in S03-7.
 
 ### S03-14 Photo rules: types, EXIF values, display size, limits and labels (domain)
 
-Status: Ready for QA
+Status: Done
 Traces: PHO-2 (date, time and GPS kept; a photo without GPS takes the entry's location), PHO-3 (the 2,048-px copy), PHO-4 (caption), PHO-1 (which photos can be added), LOG-2 and MAP-4 (photos on an entry or a feature), PHO-10 (the origin label), LOG-14 (the logged position as the last fallback), MAP-5 (an entry's features, O9); Q61, Q62, Q65, Q66, Q67; map design M3, M6, O9 (AC11, changed on 2026-11-30)
 
 Pure Dart in `core/domain/photos/`, with no Flutter, `dart:io` or package
@@ -7217,11 +7247,30 @@ Location and labels
      it), so `(30/1, 4506144/100000, 0/1)` reads as written.
 - **Tests:** 102, in 6 files under `test/core/domain/photos/`.
 
+**QA (2026-12-01, round 11a)**
+
+- **Done.** Every criterion passes (the developer's 102 tests and QA's 54
+  probes in `test/core/domain/photos/photo_rules_round11a_qa_test.dart`):
+  a JPEG named `.png`, HEIC, HEIF and AVIF brands as phones and libavif
+  write them, truncated headers; rational GPS with odd denominators,
+  missing and wrong references, the 90° and 180° edges, signs, (0, 0);
+  offsets across the year end and malformed ones; the 2,048-px edges;
+  the limits and their messages; the location order with several
+  parts, holes and crossing edges.
+- **Q115 (for the analyst):** QA agrees with all three: AVIF gives null;
+  both sentences in one message; the largest part's own first point.
+  Assumption 5 agrees; assumption 4 is applied to the hours only, so
+  "+14:30" reads as an instant (trivial, observation 191).
+- Observations 192 to 194 (trivial or low): high-bit bytes in the
+  sniffer, a repeat of a photo dropped by the limit called "already on
+  this entry", and a symmetric bow-tie's near-zero size. Details:
+  `docs/qa/sprint-03-report.md`, round 11a.
+
 ---
 
 ### S03-15 Taking, picking and storing photos
 
-Status: In progress (AC1 to AC13 and AC15 to AC18 ready for QA; AC14, the real EXIF reader, waits for the owner's answer to Q112)
+Status: In progress (QA round 11a checked all but AC14: AC5 fails on D03-150; AC14, the real EXIF reader, is being added with `native_exif`, O21)
 Traces: PHO-1 (taken in the app or picked from the gallery), PHO-2 (date, time and GPS kept, or recorded when taken in the app), PHO-3 (the original unmodified on the phone, plus the 2,048-px copy), PHO-6 (queued for upload), PHO-10 (each photo's origin stored), NFR-2, NFR-4, NFR-8 (GPS only while adding); the owner's decisions of 2026-11-29 (the packages, Q65; camera photos also saved to the gallery, Q69); Q61 to Q66, Q72, Q73; F3, F7, D12 (foundations review)
 
 As a landowner in the field, I want to take a photo, or pick one I took
@@ -7730,6 +7779,44 @@ Saving camera photos to the gallery (Q69)
   `test/features/properties/photo_storage_section_test.dart`;
   `test/android_photos_setup_test.dart`; fakes in
   `test/support/photo_fakes.dart`.
+
+**QA (2026-12-01, round 11a)**
+
+- **Status stays In progress.** QA checked everything but AC14 (the real
+  EXIF reader, `native_exif`, O21, being added). AC1 to AC4, AC6 to AC11,
+  AC13 and AC15 to AC17 pass; **AC5 fails on D03-150 (major)**; AC12 and
+  AC18 need a phone (checklist items 55 to 60).
+- **D03-150:** `EngineImageSizeReader` gives the upright size (the
+  engine applies the EXIF orientation), not the stored size its contract
+  promises. A 40 × 30 JPEG with Orientation 6 reads as 30 × 40. Today,
+  with orientation always 1, the copy happens to be right; once AC14
+  gives Orientation 6, a 4032 × 3024 portrait photo would get a
+  2048 × 2730 copy and a landscape size in its row. Fix it with AC14
+  (swap back when `orientationSwapsSides`). QA's 2 skipped tests check
+  it.
+- **Passed checks:** D10 (each package only in its adapter in
+  `core/platform/`, fakes in `test/support/`); D2 (photo rows only
+  through `RowWriter`, `file_states` local in the same transaction); D12
+  (only `photos/<propertyId>/<id>.<ext>` and `display/<id>.jpg`, the
+  original byte for byte next to its copy, picker files deleted); NFR-8
+  (no position for gallery photos, camera photos with EXIF GPS or
+  skipped ones); the gallery names (`_2`, `_3` in one second, the next
+  second fresh, one `PhotoIntake` for the app); the sweep's 30 days
+  across DST and `file_states` put right for every mix of files; nothing
+  at start-up through the real adapters; the manifest
+  (`WRITE_EXTERNAL_STORAGE` up to API 29 and
+  `requestLegacyExternalStorage`, Q113; the plugins merge in no
+  permission); "Photos on this phone" and the "Add photos" sheet at
+  320 dp with 1.0x to 2.0x text, both themes, 48 dp rows.
+- **Q113 and Q114 (for the analyst):** QA agrees with both; gal's source
+  confirms Android 10 needs the prompt for an album, so AC16 and AC18
+  should read "Android 11 or later" and "7 to 10". Observations 196
+  (the sweep and an unknown photo type, for the architect) and 197
+  (storage access on 7 to 10 includes reading).
+- QA's tests: `test/core/data/photo_intake_round11a_qa_test.dart` (20, 2
+  skipped for D03-150), `test/features/properties/photos_round11a_qa_test.dart`
+  (20). **Observation 173 closed** (2-minute timeouts on QA's two slow
+  restore tests). Details: `docs/qa/sprint-03-report.md`, round 11a.
 
 ---
 
