@@ -308,12 +308,12 @@ void main() {
         _refused(BackupProblem.damaged),
       );
       await expectUnchanged('sqlite_ trigger');
-    }, skip: 'D03-71: a trigger named sqlite_… passes the schema check');
+    });
 
     test(
-      'QA S03-26 AC5 D03-52 (D03-71, as it is now): a trigger named '
-      '"sqlite_qa" passes every check, is restored, and then runs on the '
-      'app\'s own writes: editing an entry deletes every done mark',
+      'QA S03-26 AC5 D03-52 (D03-71, fixed): a trigger named "sqlite_qa" '
+      'is refused as damaged, never restored, so editing an entry keeps '
+      'every done mark',
       () async {
         final zip = await crafted('sqlite-trigger-now', [
           'PRAGMA writable_schema = ON',
@@ -323,19 +323,25 @@ void main() {
               "BEGIN DELETE FROM practice_completions; END')",
           'PRAGMA writable_schema = OFF',
         ]);
-        final service = phone.service();
-        await service.restore(await service.prepareRestore(zip));
+        await expectLater(
+          phone.service().prepareRestore(zip),
+          _refused(
+            BackupProblem.damaged,
+            'extra [trigger sqlite_qa on log_entries]',
+          ),
+        );
+        await expectUnchanged('sqlite_ trigger');
         final completions = await phone.db
             .customSelect('SELECT count(*) AS c FROM practice_completions')
             .getSingle();
         expect(completions.data['c'], greaterThan(0));
-        // The trigger came along and is live in the app's database.
+        // No trigger reached the app's database.
         final triggers = await phone.db
             .customSelect(
               "SELECT name FROM sqlite_master WHERE type = 'trigger'",
             )
             .get();
-        expect(triggers.map((r) => r.data['name']), ['sqlite_qa']);
+        expect(triggers, isEmpty);
         // Any update of an entry, as the app's RowWriter makes one.
         await phone.db.customStatement(
           "UPDATE log_entries SET notes = 'edited' WHERE rowid = "
@@ -344,7 +350,7 @@ void main() {
         final after = await phone.db
             .customSelect('SELECT count(*) AS c FROM practice_completions')
             .getSingle();
-        expect(after.data['c'], 0);
+        expect(after.data['c'], completions.data['c']);
       },
     );
 

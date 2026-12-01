@@ -1,5 +1,13 @@
 // S03-21 AC2: a scan of lib/ fails on any insert, update or write to a
-// shared table that doesn't go through RowWriter.
+// shared table that doesn't go through RowWriter. customSelect's SQL must
+// read (SELECT or WITH … SELECT); lib/ may hold no .drift file, no DAO
+// outside database.dart and no declared queries (D03-70).
+//
+// This scan and the analyzer scan (write_path_analyzer_test.dart) guard
+// against honest mistakes, not deliberate evasion: calls through `dynamic`
+// read as a property and then called, `Function.apply`, and
+// `package:sqlite3`'s own `execute` (in a NativeDatabase `setup` callback,
+// say) get past them, and are out of scope (QA's observation 73).
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -103,11 +111,13 @@ List<String> bypassingWrites(String path, String source) {
       offenders.add('$path: ${m[0]}');
     }
     // SQL keywords and names are case-insensitive, and a name may be quoted
-    // with "", [] or `` (D03-10), and have its schema in front
-    // (`main.log_entries`, D03-50).
+    // with "", [] or `` (D03-10), or '' (D03-70), and have its schema in
+    // front (`main.log_entries`, D03-50). UPDATE takes a conflict clause
+    // too (`UPDATE OR REPLACE`, D03-70).
     for (final m in RegExp(
-      r'\b(?:insert\s+(?:or\s+\w+\s+)?into|update|delete\s+from|'
-      r'replace\s+into)\s+(?:["\[`]?\w+["\]`]?\s*\.\s*)?["\[`]?(\w+)["\]`]?',
+      r'\b(?:insert\s+(?:or\s+\w+\s+)?into|update(?:\s+or\s+\w+)?|'
+      r'delete\s+from|replace\s+into)\s+'
+      r'''(?:["'\[`]?\w+["'\]`]?\s*\.\s*)?["'\[`]?(\w+)["'\]`]?''',
       caseSensitive: false,
     ).allMatches(source)) {
       final table = m[1]!.toLowerCase();
@@ -116,14 +126,246 @@ List<String> bypassingWrites(String path, String source) {
     // A table named by interpolation (`${db.logEntries.actualTableName}`,
     // D03-50) could be any table: only RowWriter may.
     for (final m in RegExp(
-      r'\b(?:insert\s+(?:or\s+\w+\s+)?into|update|delete\s+from|'
-      r'replace\s+into)\s+["\[`]?(?:\w+["\]`]?\s*\.\s*["\[`]?)?\$',
+      r'\b(?:insert\s+(?:or\s+\w+\s+)?into|update(?:\s+or\s+\w+)?|'
+      r'delete\s+from|replace\s+into)\s+'
+      r'''["'\[`]?(?:\w+["'\]`]?\s*\.\s*["'\[`]?)?\$''',
       caseSensitive: false,
     ).allMatches(source)) {
       check(r'$', m[0]!);
     }
+    // customSelect's SQL is judged by what it is allowed to be, a read,
+    // rather than by a list of the ways it could write (D03-70).
+    for (final sql in customSelectLiterals(source)) {
+      offenders.addAll(customSelectWrites(path, sql));
+    }
   }
   return offenders;
+}
+
+/// The SQL of each `customSelect` or `customSelectQuery` call in [source]
+/// whose first argument is one string literal, or adjacent ones (D03-70).
+/// SQL built any other way is the analyzer scan's to judge.
+List<String> customSelectLiterals(String source) => [
+  for (final m in RegExp(
+    r'\bcustomSelect(?:Query)?\s*(?:<[^>()]*>)?\s*\(',
+  ).allMatches(source))
+    ?_dartStrings(source, m.end),
+];
+
+/// The text of the adjacent Dart string literals that start at or after
+/// [start] in [source] (spaces and comments aside), or null if none does.
+/// Escapes are read roughly (`\n` is a new line, `\x` is `x`); that is
+/// enough to judge SQL.
+String? _dartStrings(String source, int start) {
+  final text = StringBuffer();
+  var found = false;
+  var i = start;
+  while (true) {
+    i = _skipDartSpace(source, i);
+    var j = i;
+    final raw = j < source.length && source[j] == 'r';
+    if (raw) j++;
+    if (j >= source.length || (source[j] != "'" && source[j] != '"')) break;
+    final quote = source[j];
+    final close = source.startsWith(quote * 3, j) ? quote * 3 : quote;
+    j += close.length;
+    while (j < source.length && !source.startsWith(close, j)) {
+      if (!raw && source[j] == r'\' && j + 1 < source.length) {
+        text.write(switch (source[j + 1]) {
+          'n' => '\n',
+          't' => '\t',
+          final c => c,
+        });
+        j += 2;
+      } else {
+        text.write(source[j++]);
+      }
+    }
+    if (j >= source.length) return null;
+    i = j + close.length;
+    found = true;
+  }
+  return found ? text.toString() : null;
+}
+
+int _skipDartSpace(String source, int i) {
+  while (i < source.length) {
+    if (source[i].trim().isEmpty) {
+      i++;
+    } else if (source.startsWith('//', i)) {
+      final end = source.indexOf('\n', i);
+      i = end < 0 ? source.length : end + 1;
+    } else if (source.startsWith('/*', i)) {
+      final end = source.indexOf('*/', i + 2);
+      i = end < 0 ? source.length : end + 2;
+    } else {
+      break;
+    }
+  }
+  return i;
+}
+
+/// SQL split into words (lower case), names (quoted with "", [], `` or
+/// ''; a string value counts as a name, which SQLite also allows in some
+/// places) and single characters, with comments left out.
+List<({String text, bool quoted})> _sqlTokens(String sql) {
+  final tokens = <({String text, bool quoted})>[];
+  var i = 0;
+  while (i < sql.length) {
+    final c = sql[i];
+    if (c.trim().isEmpty) {
+      i++;
+    } else if (sql.startsWith('--', i)) {
+      final end = sql.indexOf('\n', i);
+      i = end < 0 ? sql.length : end + 1;
+    } else if (sql.startsWith('/*', i)) {
+      final end = sql.indexOf('*/', i + 2);
+      i = end < 0 ? sql.length : end + 2;
+    } else if (const {'"', "'", '`', '['}.contains(c)) {
+      final close = c == '[' ? ']' : c;
+      final name = StringBuffer();
+      var j = i + 1;
+      while (j < sql.length) {
+        if (sql[j] == close) {
+          // A doubled quote stands for itself.
+          if (close != ']' && sql.startsWith(close * 2, j)) {
+            name.write(close);
+            j += 2;
+            continue;
+          }
+          break;
+        }
+        name.write(sql[j++]);
+      }
+      tokens.add((text: name.toString(), quoted: true));
+      i = j + 1;
+    } else if (RegExp(r'[\w$]').hasMatch(c)) {
+      final word = RegExp(r'[\w${}.]*').matchAsPrefix(sql, i)![0]!;
+      // A schema prefix (`main.log_entries`) splits at the dot below.
+      final parts = word.split('.');
+      for (var k = 0; k < parts.length; k++) {
+        if (k > 0) tokens.add((text: '.', quoted: false));
+        if (parts[k].isNotEmpty) {
+          tokens.add((text: parts[k].toLowerCase(), quoted: false));
+        }
+      }
+      i += word.length;
+    } else {
+      tokens.add((text: c, quoted: false));
+      i++;
+    }
+  }
+  return tokens;
+}
+
+/// Whether [sql] only reads: one `SELECT`, or `WITH … SELECT`, with no
+/// INSERT, UPDATE, DELETE, REPLACE (other than the `replace(…)` function)
+/// or RETURNING anywhere outside a name or a string, and nothing after a
+/// `;` (D03-70).
+bool sqlOnlyReads(String sql) {
+  final tokens = _sqlTokens(sql);
+  final words = [
+    for (final t in tokens)
+      if (!t.quoted) t.text,
+  ];
+  if (words.isEmpty || !const {'select', 'with'}.contains(words.first)) {
+    return false;
+  }
+  for (var k = 0; k < words.length; k++) {
+    final word = words[k];
+    if (const {'insert', 'update', 'delete', 'returning'}.contains(word)) {
+      return false;
+    }
+    if (word == 'replace' && (k + 1 == words.length || words[k + 1] != '(')) {
+      return false;
+    }
+    if (word == ';' && k + 1 < words.length) return false;
+  }
+  return true;
+}
+
+/// The SQL [sql] of a `customSelect` in [path], judged as the write path
+/// allows (D03-70): a read is fine anywhere; a single INSERT, REPLACE,
+/// UPDATE or DELETE is fine where its table may be written (a local table
+/// anywhere, any table in RowWriter); anything else that isn't a read
+/// could write any table, which only RowWriter may. The migration steps in
+/// database.dart are exempt, as for every raw SQL write.
+List<String> customSelectWrites(String path, String sql) {
+  if (path == databaseFile || sqlOnlyReads(sql)) return const [];
+  final tokens = _sqlTokens(sql);
+  var k = 0;
+  bool take(Set<String> words) {
+    if (k < tokens.length &&
+        !tokens[k].quoted &&
+        words.contains(tokens[k].text)) {
+      k++;
+      return true;
+    }
+    return false;
+  }
+
+  String? table;
+  if (take(const {'insert', 'replace', 'update', 'delete'})) {
+    if (take(const {'or'})) k++;
+    take(const {'into', 'from'});
+    if (k < tokens.length) {
+      table = tokens[k].text;
+      // A schema in front: the name is after the dot.
+      if (k + 2 < tokens.length && tokens[k + 1].text == '.') {
+        table = tokens[k + 2].text;
+        k += 2;
+      }
+      k++;
+    }
+    // A second statement after this one: its table is unknown.
+    final rest = tokens.skip(k).map((t) => t.text).toList();
+    final semicolon = rest.indexOf(';');
+    if (semicolon >= 0 && semicolon + 1 < rest.length) table = null;
+  }
+  final spec = table == null ? null : tableNamed(table.toLowerCase());
+  final allowed = switch (spec) {
+    null => path == rowWriterFile,
+    TableSpec(isShared: false) => true,
+    TableSpec(appendOnly: true) => path == changeRecorderFile,
+    _ => path == rowWriterFile,
+  };
+  return allowed ? const [] : ['$path: customSelect that writes: $sql'];
+}
+
+/// drift's other ways to declare queries, whose generated code (in a
+/// `.g.dart` part, which the scans don't read) could write any table
+/// (D03-70): a DAO (`@DriftAccessor`, `DatabaseAccessor`) outside
+/// database.dart, and `queries:` or `include:` (a `.drift` file) in a
+/// `@DriftDatabase` or `@DriftAccessor` anywhere. Each is a finding in
+/// [source], the text of [path].
+List<String> declaredQueries(String path, String source) {
+  final found = <String>[];
+  if (path != databaseFile) {
+    for (final m in RegExp(
+      r'@DriftAccessor\b|\bDatabaseAccessor\b|@DriftDatabase\b',
+    ).allMatches(source)) {
+      found.add('$path: ${m[0]} outside $databaseFile');
+    }
+  }
+  for (final m in RegExp(
+    r'@Drift(?:Database|Accessor)\s*\(',
+  ).allMatches(source)) {
+    // The annotation's arguments, to its closing parenthesis.
+    var depth = 1;
+    var i = m.end;
+    while (i < source.length && depth > 0) {
+      if (source[i] == '(') depth++;
+      if (source[i] == ')') depth--;
+      i++;
+    }
+    final arguments = source.substring(m.end, i);
+    for (final key in RegExp(
+      r'\b(queries|include)\s*:',
+    ).allMatches(arguments)) {
+      found.add('$path: ${key[1]}: in ${m[0]}');
+    }
+  }
+  return found;
 }
 
 void main() {
@@ -141,6 +383,107 @@ void main() {
     }
     expect(scanned, greaterThan(50));
     expect(offenders, isEmpty);
+  });
+
+  test('S03-21 AC2 D03-70: lib/ has no .drift file, no DAO outside '
+      'database.dart, and no declared queries, whose generated code the '
+      'scans don\'t read', () {
+    final found = <String>[];
+    var scanned = 0;
+    for (final file in Directory('lib').listSync(recursive: true)) {
+      if (file is! File) continue;
+      if (file.path.endsWith('.drift')) found.add('${file.path}: .drift file');
+      if (!file.path.endsWith('.dart') ||
+          file.path.endsWith('.g.dart') ||
+          file.path.endsWith('.steps.dart')) {
+        continue;
+      }
+      scanned++;
+      found.addAll(declaredQueries(file.path, file.readAsStringSync()));
+    }
+    expect(scanned, greaterThan(50));
+    expect(found, isEmpty);
+  });
+
+  test('S03-21 AC2 D03-70: the check finds a DAO or @DriftAccessor outside '
+      'database.dart, and queries: or include: in drift\'s annotations '
+      'anywhere; database.dart\'s own @DriftDatabase(tables: …) passes', () {
+    const repo = 'lib/core/data/repositories/some_repository.dart';
+    for (final source in [
+      "@DriftAccessor(include: {'wipe.drift'})\n"
+          'class WipeDao extends DatabaseAccessor<AppDatabase> '
+          'with _\$WipeDaoMixin {\n  WipeDao(super.db);\n}',
+      '@DriftAccessor(tables: [LogEntries])\nclass EntriesDao {}',
+      'class EntriesDao extends DatabaseAccessor<AppDatabase> {\n'
+          '  EntriesDao(super.attachedDatabase);\n}',
+      '@DriftDatabase(tables: [LogEntries])\nclass OtherDatabase {}',
+    ]) {
+      expect(declaredQueries(repo, source), isNotEmpty, reason: source);
+    }
+    for (final source in [
+      "@DriftDatabase(\n  tables: [LogEntries],\n  queries: {'wipe': "
+          "'DELETE FROM log_entries'},\n)\nclass AppDatabase {}",
+      "@DriftDatabase(tables: [Properties], include: {'extra.drift'})\n"
+          'class AppDatabase {}',
+    ]) {
+      expect(declaredQueries(databaseFile, source), isNotEmpty, reason: source);
+    }
+    expect(
+      declaredQueries(
+        databaseFile,
+        '@DriftDatabase(\n  tables: [\n    Properties,\n    LogEntries,\n'
+        '  ],\n)\nclass AppDatabase extends _\$AppDatabase {}',
+      ),
+      isEmpty,
+    );
+  });
+
+  test("S03-21 AC2 D03-70: customSelect's SQL passes only when it reads "
+      '(SELECT or WITH … SELECT), whatever its spelling; a write of a local '
+      'table stays allowed', () {
+    const repo = 'lib/core/data/repositories/some_repository.dart';
+    for (final source in [
+      "await db.customSelect('REPLACE INTO log_entries (id) VALUES (?) "
+          "RETURNING id').get();",
+      "await db.customSelect('WITH x AS (SELECT 1) DELETE FROM log_entries "
+          "RETURNING id').get();",
+      "await db.customSelect('SELECT 1; DELETE FROM log_entries').get();",
+      "await db.customSelect('update local_settings set value = 1; "
+          "delete from log_entries').get();",
+      "await db.customSelect('UPDATE OR ROLLBACK [main].[log_entries] SET "
+          "notes = NULL RETURNING id').get();",
+      "await db.customSelect(\n  'DELETE '\n  /* split */ 'FROM -- x\\n"
+          "log_entries RETURNING id',\n).get();",
+      "await db.customSelectQuery('INSERT /* c */ INTO \"reminders\" (id) "
+          "VALUES (?) RETURNING id').get();",
+      "await db.customSelect(r'UPDATE OR FAIL changes SET field = 1 "
+          "RETURNING id').get();",
+      "await db.customSelect('VALUES (1)').get();",
+    ]) {
+      expect(bypassingWrites(repo, source), isNotEmpty, reason: source);
+    }
+    for (final source in [
+      "await db.customSelect('SELECT updated_at, deleted_at FROM "
+          "log_entries').get();",
+      "await db.customSelect(\"SELECT replace(notes, 'a', 'b') FROM "
+          "log_entries WHERE notes = 'delete from log' \").get();",
+      "await db.customSelect('WITH x AS (SELECT id FROM log_entries) "
+          "SELECT * FROM x -- no delete here').get();",
+      "await db.customSelect('select \"update\" from properties').get();",
+      "await db.customSelect('UPDATE OR REPLACE local_settings SET value = "
+          "? RETURNING id').get();",
+    ]) {
+      expect(bypassingWrites(repo, source), isEmpty, reason: source);
+    }
+    // RowWriter may write any table; the migration steps may write SQL.
+    expect(
+      customSelectWrites(
+        rowWriterFile,
+        'UPDATE OR REPLACE log_entries SET notes = NULL RETURNING id',
+      ),
+      isEmpty,
+    );
+    expect(customSelectWrites(databaseFile, 'PRAGMA user_version'), isEmpty);
   });
 
   test('S03-21 AC2: the scan catches the ways a repository could bypass it', () {

@@ -267,6 +267,127 @@ void main() {
         await expectOldData(phone);
       },
     );
+
+    test(
+      'S03-26 AC5 D03-71: a trigger or view whose name starts with '
+      '"sqlite_" (written with writable_schema, which SQLite loads), or '
+      'that takes the exact name of one of SQLite\'s own objects of another '
+      'type, is refused as damaged, and nothing on the phone changes',
+      () async {
+        // Each row goes into sqlite_master directly, as SQLite itself
+        // refuses to create an object with the reserved prefix.
+        String row(String type, String name, String table, String sql) =>
+            'INSERT INTO sqlite_master (type, name, tbl_name, rootpage, sql) '
+            "VALUES ('$type', '$name', '$table', 0, '$sql')";
+        final cases = <String, String>{
+          'a sqlite_ trigger': row(
+            'trigger',
+            'sqlite_dev',
+            'log_entries',
+            'CREATE TRIGGER sqlite_dev AFTER UPDATE ON log_entries '
+                'BEGIN DELETE FROM practice_completions; END',
+          ),
+          'a trigger named sqlite_stat1': row(
+            'trigger',
+            'sqlite_stat1',
+            'properties',
+            'CREATE TRIGGER sqlite_stat1 AFTER INSERT ON properties '
+                'BEGIN DELETE FROM log_entries; END',
+          ),
+          'a trigger named sqlite_autoindex_…': row(
+            'trigger',
+            'sqlite_autoindex_qa_1',
+            'properties',
+            'CREATE TRIGGER sqlite_autoindex_qa_1 AFTER INSERT ON properties '
+                'BEGIN DELETE FROM log_entries; END',
+          ),
+          'a sqlite_ view': row(
+            'view',
+            'sqlite_dev_view',
+            'sqlite_dev_view',
+            'CREATE VIEW sqlite_dev_view AS SELECT id FROM log_entries',
+          ),
+          'a view named sqlite_sequence': row(
+            'view',
+            'sqlite_sequence',
+            'sqlite_sequence',
+            'CREATE VIEW sqlite_sequence AS SELECT id FROM log_entries',
+          ),
+        };
+        for (final MapEntry(key: name, value: sql) in cases.entries) {
+          final zip = await alteredBackup(
+            name.replaceAll(RegExp('[^a-z0-9]+'), '-'),
+            ['PRAGMA writable_schema = ON', sql, 'PRAGMA writable_schema = OFF'],
+          );
+          await expectLater(
+            phone.service().prepareRestore(zip),
+            _refused(BackupProblem.damaged),
+            reason: name,
+          );
+          expect(phone.leftovers(), isEmpty, reason: name);
+        }
+        await expectOldData(phone);
+      },
+    );
+
+    test('S03-26 AC5 D03-71: the shape lists every object a fresh database '
+        'has except SQLite\'s own autoindexes, and lists a sqlite_ trigger '
+        'like any other', () async {
+      final fresh = AppDatabase(NativeDatabase.memory());
+      addTearDown(fresh.close);
+      // An object's line is "<type> <name> on <table>"; each index's
+      // columns are on an "index on <table> …" line of their own.
+      final objects = (await fresh.schemaShape()).where(
+        (line) =>
+            RegExp('^(table|index|view|trigger) ').hasMatch(line) &&
+            !line.startsWith('index on '),
+      );
+      final names = await fresh
+          .customSelect(
+            'SELECT type, name FROM sqlite_master WHERE name NOT LIKE '
+            "'sqlite\\_autoindex\\_%' ESCAPE '\\'",
+          )
+          .get();
+      expect(
+        objects.map((line) => line.split(' ').take(2).join(' ')).toSet(),
+        {for (final r in names) '${r.data['type']} ${r.data['name']}'},
+      );
+
+      final path = p.join(tmp.path, 'shape', 'db.sqlite');
+      Directory(p.dirname(path)).createSync(recursive: true);
+      await source.db.vacuumInto(path);
+      await _alter(path, [
+        'PRAGMA writable_schema = ON',
+        'INSERT INTO sqlite_master (type, name, tbl_name, rootpage, sql) '
+            "VALUES ('trigger', 'sqlite_dev', 'log_entries', 0, "
+            "'CREATE TRIGGER sqlite_dev AFTER UPDATE ON log_entries "
+            "BEGIN DELETE FROM practice_completions; END')",
+        'PRAGMA writable_schema = OFF',
+      ]);
+      final crafted = AppDatabase(NativeDatabase(File(path)));
+      addTearDown(crafted.close);
+      expect(
+        await crafted.schemaShape(),
+        contains('trigger sqlite_dev on log_entries'),
+      );
+    });
+
+    test('S03-26 AC5 D03-71: SQLite\'s own statistics tables (ANALYZE, '
+        'PRAGMA optimize) still pass the schema check', () async {
+      final zip = await alteredBackup('analyzed', ['ANALYZE']);
+      final copy = AppDatabase(
+        NativeDatabase(File(p.join(tmp.path, 'analyzed', databaseEntryName))),
+      );
+      final stats = await copy
+          .customSelect(
+            "SELECT name FROM sqlite_master WHERE name LIKE 'sqlite_stat%'",
+          )
+          .get();
+      await copy.close();
+      expect(stats, isNotEmpty);
+      final service = phone.service();
+      await service.discard(await service.prepareRestore(zip));
+    });
   });
 
   group('S03-26 AC6 AC7 D03-52: a failure after the commit point', () {

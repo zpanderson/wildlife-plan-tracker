@@ -2126,6 +2126,26 @@ couldn't finish" with Try again; never a mix. On the last of these,
   - fail on any `.drift` file in `lib/`, and on a `@DriftAccessor`, or a
     `queries:` or `include:`, outside `database.dart`. Or scan the
     `.g.dart` parts of files other than `database.dart`.
+- **Fixed (developer, 2026-12-01):** in the tests only.
+  - `customSelect` SQL (in both scans) must read: `SELECT` or `WITH …
+    SELECT`, with no `INSERT`, `UPDATE`, `DELETE`, `REPLACE` (other than
+    the `replace()` function) or `RETURNING` outside quoted names and
+    strings, comments left out, and nothing after a `;`. Otherwise it
+    must be a single write of a table the file may write (a local table
+    anywhere, so the existing `local_settings` cases still pass).
+    `PRAGMA` isn't allowed outside `database.dart`, which stays exempt;
+    nothing else in `lib/` uses it.
+  - The analyzer scan flags `InsertStatement`, `UpdateStatement` and
+    `DeleteStatement` constructors (and tear-offs), with the table from
+    the second argument.
+  - A new test fails on any `.drift` file in `lib/`, a `@DriftAccessor`,
+    `DatabaseAccessor` or `@DriftDatabase` outside `database.dart`, and
+    `queries:` or `include:` in drift's annotations anywhere.
+  - Observation 73's forms are named out of scope in both scan files'
+    header comments.
+  - QA's test is un-skipped and passes. The developer's new tests are in
+    `write_path_scan_test.dart` and `write_path_analyzer_test.dart`
+    (`S03-21 AC2 D03-70`); see S03-21's follow-up handoff.
 
 #### D03-71 A trigger named `sqlite_…` passes the restore's schema check and runs on the app's writes
 
@@ -2160,6 +2180,24 @@ couldn't finish" with Try again; never a mix. On the last of these,
   as tables, and `sqlite_autoindex_…` as indexes. Or refuse any trigger
   or view at all, since the app has none. Then un-skip the test and turn
   the "as it is now" test into a refusal.
+- **Fixed (developer, 2026-12-01):** `schemaShape`
+  (`app/lib/core/data/database.dart`) lists every `sqlite_master` row
+  except SQLite's own, by type and exact name: the tables
+  `sqlite_sequence` and `sqlite_stat1` to `sqlite_stat4`, and indexes
+  named `sqlite_autoindex_…` with no SQL (the only `sqlite_` objects a
+  fresh database holds; still compared by origin). Any trigger or view a
+  fresh database doesn't have is an extra, whatever its name.
+  - QA's test is un-skipped and passes. The "as it is now" test is now
+    "(D03-71, fixed)": the backup is refused, and an edit keeps every
+    done mark.
+  - The developer's `S03-26 AC5 D03-71` tests in
+    `backup_restore_recovery_test.dart`: `sqlite_` triggers and views,
+    and ones named after SQLite's objects of another type, are refused;
+    `ANALYZE`'s statistics tables still pass.
+  - Observation 71 is not done: an upgraded database's table SQL differs
+    from a fresh one's in more than whitespace (all 10 tables, in
+    identifier quoting and spacing; see S03-26's follow-up handoff), so
+    comparing it would refuse good backups.
 
 ### Observations (round 6a; not defects)
 
