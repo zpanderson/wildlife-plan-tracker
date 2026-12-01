@@ -93,9 +93,55 @@ class _ImportWizardState extends ConsumerState<ImportWizardScreen> {
   /// with Next is kept (S01-8 AC5, S02-13 AC6).
   void _close() {
     if (_editing) {
-      leaveToPlanScreen(GoRouter.of(context), widget.propertyId);
+      _closeEdit();
     } else {
       context.go(AppRoutes.home);
+    }
+  }
+
+  /// True while [_closeEdit] checks the draft or asks, so a second tap
+  /// doesn't ask twice.
+  var _closingEdit = false;
+
+  /// Closes the "Edit plan" wizard to the Plan screen. When the draft has
+  /// no change to the plan, first asks "Discard this edit?" (S03-30 AC2 to
+  /// AC4): "Discard" discards it, "Keep draft" keeps it, and system back
+  /// leaves the wizard open.
+  Future<void> _closeEdit() async {
+    if (_closingEdit) return;
+    final router = GoRouter.of(context);
+    final draft = ref
+        .read(wizardDraftProvider(widget.mode, widget.propertyId))
+        .value;
+    if (draft != null) {
+      _closingEdit = true;
+      try {
+        if (!await _askAndDiscardUnchanged(draft.id)) return;
+      } finally {
+        _closingEdit = false;
+      }
+      if (!mounted) return;
+    }
+    leaveToPlanScreen(router, widget.propertyId);
+  }
+
+  /// When the draft [draftId] has no change to the plan, asks "Discard
+  /// this edit?" and discards it on "Discard". Returns whether the wizard
+  /// should close: false only when system back closed the dialog.
+  Future<bool> _askAndDiscardUnchanged(String draftId) async {
+    final service = ref.read(planImportServiceProvider);
+    final unchanged = await service.isEditUnchanged(draftId);
+    if (!unchanged) return true;
+    if (!mounted) return false;
+    final choice = await askDiscardUnchangedEdit(context);
+    switch (choice) {
+      case UnchangedEditChoice.stay:
+        return false;
+      case UnchangedEditChoice.keep:
+        return true;
+      case UnchangedEditChoice.discard:
+        await service.discardEdit(draftId);
+        return true;
     }
   }
 

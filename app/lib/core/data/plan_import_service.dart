@@ -3,6 +3,7 @@ import 'package:drift/drift.dart';
 import '../domain/activity.dart';
 import '../domain/document_kind.dart';
 import '../domain/plan_document.dart';
+import '../domain/plan_edit_rules.dart';
 import '../domain/plan_rules.dart';
 import '../domain/property_details_input.dart' show withoutCounty;
 import '../platform/file_store.dart';
@@ -446,6 +447,38 @@ class PlanImportService {
     await _deleteDocumentCopies(result.releasedFiles);
     return result;
   }
+
+  /// Whether the "Edit plan" draft [draftId] says the same about the plan
+  /// as the version it is based on (`editDraftUnchanged`, S03-30 AC1). False
+  /// when the draft, or the version it is based on, is gone.
+  Future<bool> isEditUnchanged(String draftId) async {
+    final draft = await plans.getVersion(draftId);
+    final baseId = draft?.basedOnVersionId;
+    if (draft == null || baseId == null) return false;
+    final base = await plans.getVersion(baseId);
+    if (base == null) return false;
+    return editDraftUnchanged(
+      base: await _editContent(base),
+      draft: await _editContent(draft),
+    );
+  }
+
+  Future<PlanEditContent> _editContent(PlanVersion version) async =>
+      PlanEditContent(
+        startYear: version.startYear,
+        endYear: version.endYear,
+        targetSpecies: version.targetSpecies,
+        preparer: version.preparer,
+        preparedByOwner: version.preparedByOwner,
+        activities: version.activities,
+        practices: [
+          for (final p in await plans.getPractices(version.id)) p.toInfo(),
+        ],
+        documentIds: [
+          for (final l in await planDocuments.linksFor(version.id))
+            l.documentId,
+        ],
+      );
 
   /// Discards the "Edit plan" draft [draftId] (S02-12 AC14), as
   /// [PlanRepository.discardEdit] does, then deletes the copies of the

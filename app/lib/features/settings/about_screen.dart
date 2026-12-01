@@ -1,0 +1,213 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../core/app_version.dart';
+import '../../core/catalog/catalog_provider.dart';
+import '../../core/catalog/county_directory_provider.dart';
+import '../../core/catalog/ecoregion_data_provider.dart';
+import '../../core/domain/about_texts.dart';
+import '../../core/map/map_providers.dart';
+import '../../core/map/tile_store.dart' show maxTileStoreBytes;
+import '../../core/widgets/open_link.dart';
+
+/// "About" (S03-20): the app's name and version, what it can't promise
+/// ("Important") and where its bundled data comes from ("Data sources").
+/// Outside the shell; it needs no property.
+///
+/// Each source's name, date and links are read from its data file, so the
+/// screen follows the data. A file that can't be loaded says so in its row.
+class AboutScreen extends ConsumerWidget {
+  const AboutScreen({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final textTheme = Theme.of(context).textTheme;
+    return Scaffold(
+      appBar: AppBar(title: const Text(aboutLabel)),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
+        children: [
+          Text(appDisplayName, style: textTheme.headlineSmall),
+          const SizedBox(height: 4),
+          Text(formatAppVersion(appVersion), style: textTheme.bodyLarge),
+          const SizedBox(height: 24),
+          const _Heading(importantHeading),
+          for (final paragraph in importantParagraphs(
+            maxImageryBytes: maxTileStoreBytes,
+          ))
+            Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: Text(paragraph, style: textTheme.bodyMedium),
+            ),
+          const SizedBox(height: 12),
+          const _Heading(dataSourcesHeading),
+          ..._countySources(ref),
+          ..._ecoregionSources(ref),
+          ..._catalogSources(ref),
+          ..._imagerySources(ref),
+        ],
+      ),
+    );
+  }
+
+  /// The Comptroller's appraisal district directory (`counties.json`).
+  List<Widget> _countySources(WidgetRef ref) => switch (ref.watch(
+    countyDirectoryProvider,
+  )) {
+    AsyncValue(hasValue: true, :final value?) => [
+      _SourceRow(
+        name: value.source.name,
+        retrievedOn: value.source.retrievedOn,
+        links: [?Uri.tryParse(value.source.url)],
+      ),
+    ],
+    AsyncValue(hasError: true) => const [_FailedRow(countyListFailedMessage)],
+    _ => const [_LoadingRow()],
+  };
+
+  /// Each source in `ecoregions.json`'s `sources`.
+  List<Widget> _ecoregionSources(WidgetRef ref) =>
+      switch (ref.watch(ecoregionDataProvider)) {
+        AsyncValue(hasValue: true, :final value?) => [
+          for (final source in value.sources)
+            _SourceRow(
+              name: source.name,
+              retrievedOn: source.retrievedOn,
+              links: [?Uri.tryParse(source.url)],
+            ),
+        ],
+        AsyncValue(hasError: true) => const [
+          _FailedRow(ecoregionListFailedMessage),
+        ],
+        _ => const [_LoadingRow()],
+      };
+
+  /// The TPWD documents `practices.json`'s `source` names (S02-3): its
+  /// text as recorded, its date and its links.
+  List<Widget> _catalogSources(WidgetRef ref) =>
+      switch (ref.watch(catalogProvider)) {
+        AsyncValue(hasValue: true, :final value?) => [
+          _SourceRow(
+            name: value.source,
+            retrievedOn: sourceRetrievedOn(value.source, value.updated),
+            links: sourceLinks(value.source),
+          ),
+        ],
+        AsyncValue(hasError: true) => const [
+          _FailedRow(practiceCatalogFailedMessage),
+        ],
+        _ => const [_LoadingRow()],
+      };
+
+  /// The map imagery's credit, from `base_layer.json`'s default layer.
+  List<Widget> _imagerySources(WidgetRef ref) => switch (ref.watch(
+    baseLayersProvider,
+  )) {
+    AsyncValue(hasValue: true, :final value?) => [
+      _SourceRow(
+        name: value.defaultLayer.attribution,
+        retrievedOn: value.defaultLayer.retrieved,
+        links: [
+          ?Uri.tryParse(value.defaultLayer.attributionUrl),
+          if (value.defaultLayer.source != value.defaultLayer.attributionUrl)
+            ?Uri.tryParse(value.defaultLayer.source),
+        ],
+      ),
+    ],
+    AsyncValue(hasError: true) => const [_FailedRow(mapImageryFailedMessage)],
+    _ => const [_LoadingRow()],
+  };
+}
+
+class _Heading extends StatelessWidget {
+  const _Heading(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Semantics(
+        header: true,
+        child: Text(text, style: Theme.of(context).textTheme.titleMedium),
+      ),
+    );
+  }
+}
+
+/// One source: its name, "Retrieved Nov 30, 2026" and its links, each opening
+/// with [openLink] (its offline message applies).
+class _SourceRow extends ConsumerWidget {
+  const _SourceRow({
+    required this.name,
+    required this.retrievedOn,
+    required this.links,
+  });
+
+  final String name;
+  final DateTime? retrievedOn;
+  final List<Uri> links;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final theme = Theme.of(context);
+    final date = retrievedOn;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(name, style: theme.textTheme.bodyMedium),
+          if (date != null)
+            Text(
+              retrievedLabel(date),
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+          for (final url in links)
+            TextButton(
+              onPressed: () => openLink(context, ref, url),
+              style: TextButton.styleFrom(
+                minimumSize: const Size(48, 48),
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                alignment: AlignmentDirectional.centerStart,
+                tapTargetSize: MaterialTapTargetSize.padded,
+              ),
+              child: Text(
+                '$url',
+                style: const TextStyle(decoration: TextDecoration.underline),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _FailedRow extends StatelessWidget {
+  const _FailedRow(this.message);
+
+  final String message;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      child: Text(message),
+    );
+  }
+}
+
+class _LoadingRow extends StatelessWidget {
+  const _LoadingRow();
+
+  @override
+  Widget build(BuildContext context) {
+    return const Padding(
+      padding: EdgeInsets.symmetric(vertical: 8),
+      child: LinearProgressIndicator(),
+    );
+  }
+}

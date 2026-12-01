@@ -7524,7 +7524,7 @@ On a phone
 
 ### S03-20 About screen: disclaimer, version and data sources
 
-Status: Todo
+Status: Ready for QA
 Traces: RPT-11 (the About screen's part; the report's text waits for the reports sprint), RPT-5 (the app version, which reports will record), CAD-1 and S02-1 (the Comptroller's directory as a source), S02-2 and S02-3 (TPWD's sources), Risks ("Not tax or legal advice" notice), NFR-2, NFR-7 (what imagery requests tell USGS, O13); Q78; map design M8, D20, O13 (AC2 and AC3, changed on 2026-11-30)
 
 As a landowner, I want to know who made the app, what it can't promise, and
@@ -7596,6 +7596,64 @@ where its data comes from, so that I rely on it the right way.
   Only a tile's address and the application id go to the server (S03-8 AC12,
   S03-28); the Play Store's data safety form should say the same later
   (NFR-7, Q99).
+
+**Handoff (developer, 2026-12-01)**
+
+Built on `07550ae`. AC1 to AC5 have tests; AC6 is on the device checklist.
+One point for the analyst on AC3's catalog row (below).
+
+- **AC1** `AppRoutes.about` (`/about`) in `core/app/app_routes.dart`, a
+  `GoRoute` outside the shell in `app.dart`, and "About" in the Properties
+  tab's overflow menu (`features/properties/properties_screen.dart`) and in
+  both of Home's menus (`features/home/home_screen.dart`: with a property,
+  after "Backup and restore"; and the no-property menu, so it works on a new
+  phone).
+- **AC2** `features/settings/about_screen.dart`: name, `formatAppVersion(appVersion)`,
+  "Important" with `importantParagraphs(maxImageryBytes: maxTileStoreBytes)`
+  from `core/domain/about_texts.dart`. "500 MB" comes from
+  `formatStorageLimit(maxTileStoreBytes)` (whole MB, MB = 1,000,000 bytes;
+  `formatFileSize` would read "500.0 MB").
+- **AC3** "Data sources" reads `countyDirectoryProvider`
+  (`source.name`, `url`, `retrievedOn`), `ecoregionDataProvider`
+  (each of `sources`), `catalogProvider` and `baseLayersProvider`'s
+  `defaultLayer` (`attribution` as the name, `retrieved`, and links to
+  `attributionUrl` and `source`). Each row: name, "Retrieved Nov 30, 2026",
+  then one link button per address (labelled with the address, 48 dp,
+  through `openLink`). A failed file shows its AC3 message in its row.
+  **For the analyst:** `practices.json`'s `source` is one prose string
+  (S02-3 AC4), not a list of documents with names, so the catalog row shows
+  that text as it is recorded, its date from the text's "retrieved
+  2026-11-30" (else `updated`) via `sourceRetrievedOn`, and a link for each
+  address in it via `sourceLinks` (the TPWD guidelines page, the Edwards
+  Plateau Appendix A page and form PWD-885). Splitting the prose into named
+  documents would mean guessing names, and adding a `sources` list to the
+  file would break the QA test that pins its top-level keys
+  (`catalog_qa_test.dart`, "only the four top-level fields"). If the owner
+  wants separate named rows, a later catalog revision can add a `sources`
+  list like `ecoregions.json`'s.
+- **AC4** `lib/core/app_version.dart`: `appVersion = '0.2.0+2'` (pubspec's
+  current version) and `formatAppVersion`. **For the main session:** bump
+  `appVersion` with `pubspec.yaml` at release (v0.3.0);
+  `test/core/app_version_test.dart` fails until both match. No package
+  added.
+- **AC5** guidelines in both themes on fixture data, and a 320 × 568 run
+  that scrolls to and taps the last link.
+- **Tests:** `test/features/settings/about_screen_test.dart` (14: AC1 from
+  the Properties tab, Home and Home with no property, with the route
+  `/about` and no NavigationBar; AC2's exact paragraphs; AC3 on fixture data
+  in order, a fake opener, the offline snackbar, each failure message, and
+  the bundled files; AC5 ×4), `test/core/app_version_test.dart` (3),
+  `test/core/domain/about_texts_test.dart` (6). The app-level tests read
+  `base_layer.json` from disk (`diskBaseLayers`), as the map tests do.
+- **Shared files touched:** `lib/app.dart` (route), `core/app/app_routes.dart`,
+  `features/home/home_screen.dart` and `features/properties/properties_screen.dart`
+  (one menu item each).
+- **AC6 (manual, Needs device):** open About from both menus, check the
+  installed APK's version, and each link in the browser and in airplane
+  mode.
+- **Checks** (with S03-30 in the same tree): `flutter analyze` no issues;
+  `flutter test` 3,401 passed (19 skipped) with `TZ=UTC` and 3,410 passed
+  (10 skipped) with `TZ=America/Chicago`.
 
 ---
 
@@ -8391,7 +8449,7 @@ writer stored; dead code; the scan) are low.
 
 ### S03-30 Plan editing follow-ups: discarding an unchanged edit, and advice on the new version's date
 
-Status: Todo
+Status: Ready for QA
 Traces: PLN-7 (leaving "Edit plan" with no changes offers to discard the draft, asking first; the new-version dialog warns, and never blocks, when the effective date falls in a year before the new version's plan years start), NFR-15; Q106 and Q107 (answered by the owner on 2026-11-30, `sprint-02.md`); Sprint 2 QA observations 84 and 102; S02-12 AC9, S02-13 AC6, AC8, AC9 and AC12, S02-19 (advice)
 
 As a landowner, I want "Edit plan" to offer to tidy up when I changed nothing,
@@ -8502,6 +8560,63 @@ Advice on the new version's date (Q107)
 - S03-21's QA notes record that one discard leaves several `deleted_at`
   values (D3). That is for S03-21's follow-up and the sync design pass; this
   story calls `discardEdit` as it is.
+
+**Handoff (developer, 2026-12-01)**
+
+Built on `07550ae`. Every criterion (AC1 to AC8) has tests; none is manual.
+
+- **AC1** `core/domain/plan_edit_rules.dart`: `PlanEditContent` (the plan
+  fields, activities, practices as `PlannedPracticeInfo` and file ids in
+  order) and `editDraftUnchanged(base:, draft:)`. Activities and a
+  practice's years compare as sets; practices are matched by `practiceKey`
+  and compared field by field, including `sortOrder` (what `saveEdit`
+  writes); files compare as the ordered list of document ids, so a replaced
+  file (a new document) is a change. `PlanImportService.isEditUnchanged(draftId)`
+  reads the draft, its base, their practices and links and calls it (false
+  when either is gone).
+- **AC2 to AC4** `features/import/import_wizard_screen.dart`: closing in
+  edit mode (the close button, or system back on step 1) checks
+  `isEditUnchanged`; when true it asks `askDiscardUnchangedEdit`
+  (`core/widgets/discard_edit.dart`, `barrierDismissible: false`, system back
+  returns "stay" and the wizard stays open). "Discard" calls
+  `PlanImportService.discardEdit`, then leaves; "Keep draft" leaves as
+  before. "Discard changes" (menu and card) and "Save changes" are untouched.
+  Texts in `core/domain/plan_labels.dart`.
+- **AC5** `effectiveDateAdvice(...)` and `suggestedEffectiveDate(startYear)`
+  in `plan_edit_rules.dart`; the text is `noPlanBeforeStartYearMessage` in
+  `plan_labels.dart`. Neither `validateNewVersion` nor `saveEdit` calls it.
+- **AC6 to AC8** `features/import/new_version_dialog.dart` takes the draft's
+  `startYear` (passed from `review_step.dart`). Under "Takes effect" it shows
+  `AdviceView` (key `effective-date-advice`) and a `TextButton` "Use Jan 1,
+  2027" while the date has no error; the previous version number is the new
+  one minus 1 (the notes). "Use" sets the date and revalidates.
+- **Tests:** `test/core/domain/plan_edit_unchanged_test.dart` (42: AC1 one per
+  change, undo by hand, AC5's four texts and nulls, `validateNewVersion`
+  accepting the date), `test/core/data/plan_edit_unchanged_test.dart` (10:
+  `isEditUnchanged` after `startEdit`, real changes and undoes through the
+  repository and service, and AC5's `saveEdit` of v2 from Jul 1, 2026 with
+  years from 2027), `test/features/plan/plan_edit_followups_test.dart` (16
+  widget tests: AC2 to AC4, AC6, AC7 including Home's "No plan in effect for
+  2026.", AC8 guidelines in both themes at the default date and at Jul 1,
+  2026, and 2.0x text at 320 × 568 with Roboto loaded; the Roboto tests are
+  declared after the guideline tests, because the loaded font lasts for the
+  rest of the file and its anti-aliased glyphs fail the contrast check).
+- **Existing tests changed** (behaviour the owner changed, Q106): three
+  tests closed an unchanged edit and expected the card at once. They now
+  tap "Keep draft" first, which AC3 says closes as before:
+  `test/features/plan/plan_screen_test.dart` (S02-13 AC6),
+  `test/features/plan/plan_edit_qa_test.dart` (QA S02-13 AC6, twice) and
+  `test/features/plan/plan_edit_accessibility_test.dart` (S02-13 AC14).
+  Nothing else in them changed.
+- **Shared files touched:** `core/data/plan_import_service.dart`
+  (`isEditUnchanged`), `core/widgets/discard_edit.dart`.
+- **Assumed:** the notes name `features/plan/discard_edit.dart` and
+  `features/plan/new_version_dialog.dart`; they live in
+  `core/widgets/discard_edit.dart` and `features/import/new_version_dialog.dart`
+  since S03-24, and were changed there.
+- **Checks** (with S03-20 in the same tree): `flutter analyze` no issues;
+  `flutter test` 3,401 passed (19 skipped) with `TZ=UTC` and 3,410 passed
+  (10 skipped) with `TZ=America/Chicago`.
 
 ---
 

@@ -28,6 +28,7 @@ import 'features/properties/property_form_screen.dart';
 import 'features/schedule/agenda_screen.dart';
 import 'features/schedule/chore_editor.dart';
 import 'features/schedule/chores_screen.dart';
+import 'features/settings/about_screen.dart';
 import 'features/settings/backup_screen.dart';
 import 'features/settings/reminders_screen.dart';
 
@@ -142,6 +143,7 @@ GoRouter buildRouter({
     ),
     // Full-screen routes outside the shell, opened with `context.push`.
     GoRoute(path: AppRoutes.backup, builder: (_, _) => const BackupScreen()),
+    GoRoute(path: AppRoutes.about, builder: (_, _) => const AboutScreen()),
     GoRoute(
       path: AppRoutes.reminders,
       builder: (_, _) => const RemindersScreen(),

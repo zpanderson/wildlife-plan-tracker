@@ -3,7 +3,10 @@
 /// checks every saved plan needs.
 library;
 
+import 'activity.dart';
+import 'advice.dart';
 import 'formatting.dart';
+import 'plan_labels.dart';
 import 'plan_rules.dart';
 import 'text_input.dart';
 
@@ -241,3 +244,134 @@ List<VersionPlace> planTimeline(Iterable<TimelineVersion> versions) {
 
 DateTime _dayBefore(DateTime date) =>
     DateTime.utc(date.year, date.month, date.day - 1);
+
+/// What an "Edit plan" draft, or the version it is based on, says about
+/// the plan (S03-30 AC1): its fields, its practices and its files in order.
+/// Row ids, stamps, version number, status, effective dates, change note,
+/// wizard step and `based_on_version_id` aren't part of it.
+final class PlanEditContent {
+  PlanEditContent({
+    required this.startYear,
+    required this.endYear,
+    required List<String> targetSpecies,
+    required this.preparer,
+    required this.preparedByOwner,
+    required Iterable<Activity> activities,
+    required List<PlannedPracticeInfo> practices,
+    required List<String> documentIds,
+  }) : targetSpecies = List.unmodifiable(targetSpecies),
+       activities = Set.unmodifiable(activities),
+       practices = List.unmodifiable(practices),
+       documentIds = List.unmodifiable(documentIds);
+
+  final int? startYear;
+
+  /// Null for an ongoing plan.
+  final int? endYear;
+  final List<String> targetSpecies;
+  final String? preparer;
+
+  /// "I prepared this plan myself".
+  final bool preparedByOwner;
+
+  /// The ticked activities, compared as a set.
+  final Set<Activity> activities;
+
+  /// The practices in plan order.
+  final List<PlannedPracticeInfo> practices;
+
+  /// The ids of the linked files, in the list's order.
+  final List<String> documentIds;
+}
+
+/// Whether the "Edit plan" [draft] says the same about the plan as the
+/// version it is [base]d on (S03-30 AC1, Q106), so closing the wizard can
+/// offer to discard it.
+///
+/// Compares the plan years and "Ongoing", the target species (names and
+/// order), the preparer and "I prepared this plan myself", the activities
+/// (as a set), the files (ids in order) and the practices, matched by
+/// `practiceKey`: each one's activity, catalog entry, description, target,
+/// unit, location, years (as a set), window, frequency and sort order. A
+/// practice deleted and added again has a new key, so it is a change. A
+/// change undone by hand is no change.
+bool editDraftUnchanged({
+  required PlanEditContent base,
+  required PlanEditContent draft,
+}) {
+  if (base.startYear != draft.startYear ||
+      base.endYear != draft.endYear ||
+      base.preparer != draft.preparer ||
+      base.preparedByOwner != draft.preparedByOwner ||
+      !_sameList(base.targetSpecies, draft.targetSpecies) ||
+      !_sameList(base.documentIds, draft.documentIds) ||
+      !_sameSet(base.activities, draft.activities) ||
+      base.practices.length != draft.practices.length) {
+    return false;
+  }
+  final baseByKey = {for (final p in base.practices) p.practiceKey: p};
+  if (baseByKey.length != base.practices.length) return false;
+  for (final practice in draft.practices) {
+    final kept = baseByKey.remove(practice.practiceKey);
+    if (kept == null || !_samePractice(kept, practice)) return false;
+  }
+  return baseByKey.isEmpty;
+}
+
+bool _sameList<T>(List<T> a, List<T> b) {
+  if (a.length != b.length) return false;
+  for (var i = 0; i < a.length; i++) {
+    if (a[i] != b[i]) return false;
+  }
+  return true;
+}
+
+bool _sameSet<T>(Iterable<T> a, Iterable<T> b) {
+  final setA = a.toSet();
+  final setB = b.toSet();
+  return setA.length == setB.length && setA.containsAll(setB);
+}
+
+bool _samePractice(PlannedPracticeInfo a, PlannedPracticeInfo b) =>
+    a.activity == b.activity &&
+    a.catalogKey == b.catalogKey &&
+    a.description == b.description &&
+    a.targetAmount == b.targetAmount &&
+    a.unit == b.unit &&
+    a.location == b.location &&
+    _sameSet(a.years, b.years) &&
+    a.window == b.window &&
+    a.frequency == b.frequency &&
+    a.sortOrder == b.sortOrder;
+
+/// The date a new version's advice suggests (S03-30 AC6): Jan 1 of its
+/// first plan year, a date-only UTC value.
+DateTime suggestedEffectiveDate(int startYear) => DateTime.utc(startYear);
+
+/// A caution Recommendation, with no link, when a new version takes effect
+/// in a year before its plan years start (S03-30 AC5, Q107), so the years
+/// from [effectiveFrom] up to [startYear] would have no plan: "Version 2's
+/// plan years start in 2027, so 2026 will have no plan from Jul 1. To keep
+/// version 1 for the rest of 2026, choose Jan 1, 2027."
+///
+/// Null when [effectiveFrom] is in [startYear] or later, or either is
+/// null. Advice only: it never blocks a save (NFR-15), and neither
+/// [validateNewVersion] nor `saveEdit` calls it.
+Advice? effectiveDateAdvice({
+  required DateTime? effectiveFrom,
+  required int? startYear,
+  required int newVersionNumber,
+  required int previousVersionNumber,
+}) {
+  if (effectiveFrom == null || startYear == null) return null;
+  final from = dateOnly(effectiveFrom);
+  if (from.year >= startYear) return null;
+  return Advice.recommendation(
+    noPlanBeforeStartYearMessage(
+      effectiveFrom: from,
+      startYear: startYear,
+      newVersionNumber: newVersionNumber,
+      previousVersionNumber: previousVersionNumber,
+    ),
+  );
+}

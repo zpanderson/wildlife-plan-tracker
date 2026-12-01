@@ -137,3 +137,47 @@ const cancelLabel = 'Cancel';
 
 /// The button that discards an edit (S02-13 AC12).
 const discardLabel = 'Discard';
+
+/// The title of the dialog that offers to discard an unchanged edit
+/// (S03-30 AC2).
+const discardUnchangedEditTitle = 'Discard this edit?';
+
+/// The text of that dialog (S03-30 AC2).
+const discardUnchangedEditMessage =
+    "You haven't changed the plan. Property details you changed, such as "
+    'county and acres, are kept either way.';
+
+/// The button of that dialog that keeps the draft for later (S03-30 AC2).
+const keepDraftLabel = 'Keep draft';
+
+/// The advice's text when a new version takes effect in a year before its
+/// plan years start (S03-30 AC5). With one year affected: "Version 2's plan
+/// years start in 2027, so 2026 will have no plan from Jul 1. To keep
+/// version 1 for the rest of 2026, choose Jan 1, 2027." With more, the
+/// years read "2026 and 2027" or "2025 to 2027", the date "Jul 1, 2026",
+/// and the end "To keep version 1 until then, choose Jan 1, 2028."
+String noPlanBeforeStartYearMessage({
+  required DateTime effectiveFrom,
+  required int startYear,
+  required int newVersionNumber,
+  required int previousVersionNumber,
+}) {
+  final first = effectiveFrom.year;
+  final last = startYear - 1;
+  final suggested = formatDate(DateTime.utc(startYear));
+  final opening =
+      "Version $newVersionNumber's plan years start in $startYear, so";
+  if (first == last) {
+    return '$opening $first will have no plan from '
+        '${formatMonthDay(effectiveFrom)}. To keep version '
+        '$previousVersionNumber for the rest of $first, choose $suggested.';
+  }
+  final years = last - first == 1 ? '$first and $last' : '$first to $last';
+  return '$opening $years will have no plan from '
+      '${formatDate(effectiveFrom)}. To keep version $previousVersionNumber '
+      'until then, choose $suggested.';
+}
+
+/// The button under that advice that picks Jan 1 of the start year: "Use
+/// Jan 1, 2027" (S03-30 AC6).
+String useSuggestedDateLabel(DateTime date) => 'Use ${formatDate(date)}';

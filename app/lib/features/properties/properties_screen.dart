@@ -7,6 +7,7 @@ import '../../core/app/backup.dart' show backupAndRestoreLabel;
 import '../../core/app/current_property.dart';
 import '../../core/data/database.dart';
 import '../../core/data/watch_providers.dart';
+import '../../core/domain/about_texts.dart' show aboutLabel;
 import '../../core/domain/property_input.dart';
 import '../../core/widgets/add_property_prompt.dart';
 
@@ -31,6 +32,8 @@ class PropertiesScreen extends ConsumerWidget {
                 value: AppRoutes.backup,
                 child: Text(backupAndRestoreLabel),
               ),
+              // S03-20 AC1.
+              PopupMenuItem(value: AppRoutes.about, child: Text(aboutLabel)),
             ],
           ),
         ],

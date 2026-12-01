@@ -57,3 +57,43 @@ Future<bool> confirmAndDiscardEdit(
   await ref.read(planImportServiceProvider).discardEdit(draft.id);
   return true;
 }
+
+/// What the user chose in "Discard this edit?" (S03-30 AC2).
+enum UnchangedEditChoice {
+  /// "Keep draft": close, keeping the draft and its card.
+  keep,
+
+  /// "Discard": discard the draft, then close.
+  discard,
+
+  /// System back: the dialog closes and the wizard stays open.
+  stay,
+}
+
+/// Asks "Discard this edit?" when an "Edit plan" draft has no change to
+/// the plan (S03-30 AC2, Q106). A tap outside does nothing; system back
+/// closes the dialog only ([UnchangedEditChoice.stay]).
+Future<UnchangedEditChoice> askDiscardUnchangedEdit(
+  BuildContext context,
+) async {
+  final choice = await showDialog<UnchangedEditChoice>(
+    context: context,
+    barrierDismissible: false,
+    builder: (context) => AlertDialog(
+      title: const Text(discardUnchangedEditTitle),
+      content: const Text(discardUnchangedEditMessage),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(UnchangedEditChoice.keep),
+          child: const Text(keepDraftLabel),
+        ),
+        TextButton(
+          onPressed: () =>
+              Navigator.of(context).pop(UnchangedEditChoice.discard),
+          child: const Text(discardLabel),
+        ),
+      ],
+    ),
+  );
+  return choice ?? UnchangedEditChoice.stay;
+}
