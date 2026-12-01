@@ -17,6 +17,7 @@ import 'package:wildlife_plan_tracker/features/map/add_sheet.dart';
 import 'package:wildlife_plan_tracker/features/map/crosshair.dart';
 import 'package:wildlife_plan_tracker/features/map/feature_form_screen.dart';
 import 'package:wildlife_plan_tracker/features/map/map_screen.dart';
+import 'package:wildlife_plan_tracker/features/map/move_point.dart';
 
 import 'add_point_test.dart' show addFab, openSheet;
 import 'map_overlays_layout_test.dart'
@@ -141,6 +142,19 @@ void main() {
                     FilledButton,
                     CrosshairTexts.placePoint,
                   ),
+                } else if (mode == Mode.moving) ...{
+                  // Updated at the merge with S03-10 (2026-12-01): its
+                  // "Move" mode joined the layout test's modes. Its bar
+                  // (a CrosshairBar) replaces "Add", as the crosshair
+                  // bar does (S03-10 handoff).
+                  'Cancel': find.widgetWithText(
+                    OutlinedButton,
+                    MoveTexts.cancel,
+                  ),
+                  'Use my location': find.widgetWithText(
+                    FilledButton,
+                    MoveTexts.useMyLocation,
+                  ),
                 } else
                   'Add': addFab,
               };
@@ -152,8 +166,10 @@ void main() {
                 rects[name] = rect;
                 expect(rect.width, greaterThanOrEqualTo(48), reason: name);
                 expect(rect.height, greaterThanOrEqualTo(48), reason: name);
-                if (mode == Mode.placing &&
-                    (name == 'Cancel' || name == 'Place point')) {
+                if (mode.hasBar &&
+                    (name == 'Cancel' ||
+                        name == 'Place point' ||
+                        name == 'Use my location')) {
                   expect(rect.height, greaterThanOrEqualTo(56), reason: name);
                 }
                 // Whole: not clipped by a scroll view, inside the screen and
