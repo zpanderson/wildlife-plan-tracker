@@ -27,10 +27,26 @@ import 'store_lock.dart';
 /// File name of the app's SQLite database.
 const databaseName = 'wildlife_plan_tracker';
 
+/// Opens the app's database the way the app always does: drift_flutter's
+/// connection, and [AppDatabase]'s migration, which upgrades an older file
+/// when it is first used. With [path], the same open on another file: a
+/// restore opens and upgrades the backup's database this way before it
+/// replaces anything (S03-26, D03-52), and the start checks a finished
+/// restore opens.
+AppDatabase openAppDatabase({String? path}) => AppDatabase(
+  path == null
+      // The app's own file, in the app's folder (S03-22 AC3's rules name it).
+      ? driftDatabase(name: databaseName)
+      : driftDatabase(
+          name: databaseName,
+          native: DriftNativeOptions(databasePath: () async => path),
+        ),
+);
+
 /// The app's database. Tests override it with
 /// `AppDatabase(NativeDatabase.memory())`.
 final databaseProvider = Provider<AppDatabase>((ref) {
-  final db = AppDatabase(driftDatabase(name: databaseName));
+  final db = openAppDatabase();
   ref.onDispose(db.close);
   return db;
 });

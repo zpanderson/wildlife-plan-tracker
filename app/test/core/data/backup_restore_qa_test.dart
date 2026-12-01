@@ -4,7 +4,7 @@
 // - The round trip with this phone's real identity: rows, files and
 //   SHA-256s, a new device id, the person kept, per-phone settings (Q97).
 // - An older (schema v1) backup, and a backup whose database the app can't
-//   open (D03-52, skipped with the ID).
+//   open (D03-52; skipped with the ID until the fix, it runs now).
 // - The start-up sweep, the start's clean-up and an export racing a
 //   restore.
 import 'dart:async';
@@ -288,12 +288,15 @@ void main() {
       await app.close();
     });
 
-    test('QA S03-26 AC7 (observation 54): when finishing fails at the next '
-        'start too, the app opens on a mix of the old database and the '
-        'backup\'s documents', () async {
+    // Observation 54, fixed (developer, 2026-12-01). These two tests
+    // recorded the mix as it was: the app opened on the old database beside
+    // the backup's documents. They now check that it never does.
+    test('QA S03-26 AC7 (observation 54, fixed): when finishing fails at the '
+        'next start too, and what the swap replaced can\'t all be found to '
+        'undo it, the start is stuck: the marker stays and the app doesn\'t '
+        'open its data; once the cause is gone, the next start finishes '
+        'it', () async {
       final app = await usedPhone('mix');
-      final oldRows = await app.rows();
-      final oldFiles = app.files();
       final restoredFiles = source.files();
       final frozen = Completer<void>();
       final service = app.service(
@@ -309,55 +312,36 @@ void main() {
       unawaited(service.restore(prepared));
       await frozen.future;
       // Something at the next start makes the swap fail again: here the
-      // folder the replaced data moves to can't be made.
+      // folder the replaced data moves to can't be made, and the phone's
+      // documents, already set aside, aren't where the swap put them.
       final replaced = p.join(prepared.staging.path, replacedFolderName);
       Directory(replaced).renameSync('$replaced-moved');
       File(replaced).writeAsStringSync('in the way');
-      await finishPendingRestore(() async => app.root);
+      final recovery = await finishPendingRestore(() async => app.root);
+      expect(recovery.result, RecoveryResult.stuck);
       expect(
         File(p.join(app.root.path, restoreMarkerName)).existsSync(),
         isTrue,
       );
-      // main() goes on to open the app.
-      final next = BackupApp(app.dir);
-      expect(await next.rows(), oldRows);
-      final files = next.files();
-      expect(
-        {
-          for (final e in files.entries)
-            if (e.key.startsWith('documents/')) e.key: e.value,
-        },
-        {
-          for (final e in restoredFiles.entries)
-            if (e.key.startsWith('documents/')) e.key: e.value,
-        },
-      );
-      expect(
-        {
-          for (final e in files.entries)
-            if (e.key.startsWith('photos/')) e.key: e.value,
-        },
-        {
-          for (final e in oldFiles.entries)
-            if (e.key.startsWith('photos/')) e.key: e.value,
-        },
-      );
-      await next.close();
+      // main() shows the recovery screen; the app doesn't open its data.
       // Once the cause is gone, the start after that finishes it.
       File(replaced).deleteSync();
       Directory('$replaced-moved').renameSync(replaced);
-      await finishPendingRestore(() async => app.root);
+      expect(
+        (await finishPendingRestore(() async => app.root)).result,
+        RecoveryResult.finished,
+      );
       final third = BackupApp(app.dir);
       expect(await third.rows(), await source.rows());
       expect(third.files(), restoredFiles);
       await third.close();
     });
 
-    test('QA S03-26 AC7 (observation 54): when the swap and its retry both '
-        'fail, the screen says to restart, but the app reopens now on the '
-        'old database beside the backup\'s documents', () async {
+    test('QA S03-26 AC7 (observation 54, fixed): when the swap and its retry '
+        'both fail and it can\'t be undone, the screen says to restart, and '
+        'the database stays closed, so this session never reads a mix; the '
+        'next start, with the cause gone, finishes it', () async {
       final app = await usedPhone('incomplete');
-      final oldRows = await app.rows();
       final restoredFiles = source.files();
       late String replaced;
       var once = false;
@@ -377,18 +361,21 @@ void main() {
         service.restore(prepared),
         _refused(BackupProblem.restoreIncomplete),
       );
-      expect(app.reopened, 1);
-      // This session: the old rows, the backup's documents.
-      expect(await app.rows(), oldRows);
+      // Not reopened: the old rows beside the backup's documents are never
+      // read.
+      expect(app.reopened, 0);
+      await expectLater(
+        app.db.customSelect('SELECT 1').get(),
+        throwsA(anything),
+      );
       expect(
-        app.files().keys.where((k) => k.startsWith('documents/')).toSet(),
-        restoredFiles.keys.where((k) => k.startsWith('documents/')).toSet(),
+        File(p.join(app.root.path, restoreMarkerName)).existsSync(),
+        isTrue,
       );
       expect(
         File(p.join(app.root.path, beforeRestoreName)).existsSync(),
         isTrue,
       );
-      await app.close();
       // The next start, with the cause gone, finishes it.
       File(replaced).deleteSync();
       Directory('$replaced-moved').renameSync(replaced);
@@ -671,74 +658,68 @@ void main() {
       await phone.close();
     });
 
-    test(
-      'QA S03-26 AC6 D03-52: a backup whose database passes '
-      'integrity_check but can\'t be opened or upgraded is refused, or '
-      'the phone keeps its data',
-      () async {
-        final phone = await usedPhone('unopenable');
-        final oldRows = await phone.rows();
-        // 1. A v1 database with an entry whose property doesn't exist: the
-        //    upgrade's foreign key check fails (D9), on every start.
-        final broken = _backupOf(
-          p.join(tmp.path, 'v1-broken.zip'),
-          await v1Backup(p.join(tmp.path, 'v1b'), brokenReference: true),
-          schemaVersion: 1,
-        );
-        final service = phone.service();
-        try {
-          await service.restore(await service.prepareRestore(broken));
-        } on Object {
-          // Refused, or failed: either is fine if nothing changed.
-        }
-        final after = AppDatabase(NativeDatabase(phone.databaseFile));
-        expect(await rowsOf(after), oldRows);
-        await after.close();
-      },
-      skip:
-          'D03-52: the backup is restored, the app then can\'t open it, '
-          'and the screen says nothing changed',
-    );
-
-    test('QA S03-26 AC6 (D03-52, as it is now): a v1 backup the upgrade '
-        'refuses replaces everything, then restore throws a plain error, '
-        'which the screen shows as "Nothing on this phone was changed."; '
-        'the old data is only in before-restore.bak', () async {
-      final phone = await usedPhone('unopenable-now');
+    test('QA S03-26 AC6 D03-52: a backup whose database passes '
+        'integrity_check but can\'t be opened or upgraded is refused, or '
+        'the phone keeps its data', () async {
+      final phone = await usedPhone('unopenable');
       final oldRows = await phone.rows();
+      // 1. A v1 database with an entry whose property doesn't exist: the
+      //    upgrade's foreign key check fails (D9), on every start.
       final broken = _backupOf(
         p.join(tmp.path, 'v1-broken.zip'),
         await v1Backup(p.join(tmp.path, 'v1b'), brokenReference: true),
         schemaVersion: 1,
       );
       final service = phone.service();
-      final prepared = await service.prepareRestore(broken);
-      Object? error;
       try {
-        await service.restore(prepared);
-      } on Object catch (e) {
-        error = e;
+        await service.restore(await service.prepareRestore(broken));
+      } on Object {
+        // Refused, or failed: either is fine if nothing changed.
       }
-      expect(error, isNotNull);
-      expect(error, isNot(isA<BackupException>()));
-      // The phone's database is now the backup's, and it won't open: every
-      // start runs the same failing upgrade.
-      for (var start = 0; start < 2; start++) {
-        final db = AppDatabase(NativeDatabase(phone.databaseFile));
-        await expectLater(db.customSelect('SELECT 1').get(), throwsA(anything));
-        await db.close();
-      }
-      expect(await rowsAt(p.join(phone.root.path, beforeRestoreName)), oldRows);
-      expect(
-        phone.files(),
-        isNot(contains(oldRows['documents']!.first['local_path'])),
-      );
+      final after = AppDatabase(NativeDatabase(phone.databaseFile));
+      expect(await rowsOf(after), oldRows);
+      await after.close();
     });
 
-    test('QA S03-26 AC6 (D03-52, as it is now): a database at schema 2 with '
-        'no tables passes every check, and after Replace the app has no '
-        'tables to read', () async {
+    // D03-52, fixed (developer, 2026-12-01). These two tests recorded the
+    // defect as it was (everything replaced, then the app couldn't open its
+    // data). They now check the refusal, before anything changes.
+    test('QA S03-26 AC6 (D03-52, fixed): a v1 backup the upgrade refuses is '
+        'refused as damaged before anything changes: the phone keeps its '
+        'rows and files, no before-restore.bak is made, and nothing is left '
+        'behind', () async {
+      final phone = await usedPhone('unopenable-now');
+      final oldRows = await phone.rows();
+      final oldFiles = phone.files();
+      final broken = _backupOf(
+        p.join(tmp.path, 'v1-broken.zip'),
+        await v1Backup(p.join(tmp.path, 'v1b'), brokenReference: true),
+        schemaVersion: 1,
+      );
+      final service = phone.service();
+      await expectLater(
+        service.prepareRestore(broken),
+        _refused(BackupProblem.damaged),
+      );
+      expect(await phone.rows(), oldRows);
+      expect(phone.files(), oldFiles);
+      expect(phone.leftovers(), isEmpty);
+      expect(
+        File(p.join(phone.root.path, beforeRestoreName)).existsSync(),
+        isFalse,
+      );
+      // Every start still opens the phone's own database.
+      for (var start = 0; start < 2; start++) {
+        expect(await rowsAt(phone.databaseFile.path), oldRows);
+      }
+      await phone.close();
+    });
+
+    test('QA S03-26 AC6 (D03-52, fixed): a database at schema 2 with no '
+        'tables is refused as damaged, and the phone keeps its tables and '
+        'rows', () async {
       final phone = await usedPhone('empty-schema');
+      final oldRows = await phone.rows();
       final file = File(p.join(tmp.path, 'empty', databaseEntryName));
       file.parent.createSync(recursive: true);
       final empty = AppDatabase(NativeDatabase(file));
@@ -754,11 +735,13 @@ void main() {
       final service = phone.service(
         afterRestore: () async => _identity(phone).renew(),
       );
-      await service.restore(await service.prepareRestore(zip));
       await expectLater(
-        TestData(phone.db).properties.getAll(),
-        throwsA(anything),
+        service.prepareRestore(zip),
+        _refused(BackupProblem.damaged),
       );
+      expect(await phone.rows(), oldRows);
+      expect((await TestData(phone.db).properties.getAll()), isNotEmpty);
+      expect(phone.leftovers(), isEmpty);
       await phone.close();
     });
   });

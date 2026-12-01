@@ -97,5 +97,5 @@ void main() {
     ]) {
       expect(bypassingWrites(_repo, source), isNotEmpty, reason: source);
     }
-  }, skip: 'D03-50: the scan misses these forms of write');
+  });
 }

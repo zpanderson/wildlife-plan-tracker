@@ -88,6 +88,86 @@ class AppDatabase extends _$AppDatabase {
     }
   }
 
+  /// A description of this database's schema, one sorted line per thing,
+  /// for comparing a restored database with a fresh one (S03-26, D03-52):
+  /// - every table, index, view and trigger SQLite keeps in
+  ///   `sqlite_master` (its own internal ones aside);
+  /// - every column of every table, with its type, NOT NULL, default,
+  ///   primary key position and whether it is hidden or generated;
+  /// - every foreign key, and every index's columns, uniqueness and origin
+  ///   (an index SQLite makes for a UNIQUE or PRIMARY KEY constraint goes
+  ///   by its origin, not its name).
+  ///
+  /// Names come from the file, so they are passed to the pragma functions
+  /// as parameters, never put in the SQL. Reads only.
+  Future<List<String>> schemaShape() async {
+    final lines = <String>[];
+    final objects = await customSelect(
+      'SELECT type, name, tbl_name FROM sqlite_master '
+      "WHERE substr(name, 1, 7) != 'sqlite_'",
+    ).get();
+    final tables = <String>[];
+    for (final row in objects) {
+      final type = row.read<String>('type');
+      final name = row.read<String>('name');
+      lines.add('$type $name on ${row.read<String>('tbl_name')}');
+      if (type == 'table') tables.add(name);
+    }
+    for (final table in tables) {
+      for (final column in await customSelect(
+        'SELECT * FROM pragma_table_xinfo(?)',
+        variables: [Variable<String>(table)],
+      ).get()) {
+        final c = column.data;
+        lines.add(
+          'column $table.${c['name']} type=${c['type']} '
+          'notnull=${c['notnull']} default=${c['dflt_value']} pk=${c['pk']} '
+          'hidden=${c['hidden']}',
+        );
+      }
+      for (final key in await customSelect(
+        'SELECT * FROM pragma_foreign_key_list(?)',
+        variables: [Variable<String>(table)],
+      ).get()) {
+        final k = key.data;
+        lines.add(
+          'foreign key $table.${k['from']} -> ${k['table']}.${k['to']} '
+          'id=${k['id']} seq=${k['seq']} on update ${k['on_update']} '
+          'on delete ${k['on_delete']} match ${k['match']}',
+        );
+      }
+      for (final index in await customSelect(
+        'SELECT * FROM pragma_index_list(?)',
+        variables: [Variable<String>(table)],
+      ).get()) {
+        final i = index.data;
+        final name = i['name']! as String;
+        final columns = await customSelect(
+          'SELECT name FROM pragma_index_info(?) ORDER BY seqno',
+          variables: [Variable<String>(name)],
+        ).get();
+        lines.add(
+          'index on $table '
+          '${i['origin'] == 'c' ? name : 'origin=${i['origin']}'} '
+          'unique=${i['unique']} partial=${i['partial']} '
+          '(${columns.map((c) => c.data['name']).join(', ')})',
+        );
+      }
+    }
+    return lines..sort();
+  }
+
+  /// How many rows break a foreign key (`PRAGMA foreign_key_check`), as the
+  /// upgrade checks before it commits (D02-3). Reads only.
+  Future<int> foreignKeyProblems() async =>
+      (await customSelect('PRAGMA foreign_key_check').get()).length;
+
+  /// The `user_version` the file holds. Reads only.
+  Future<int> storedSchemaVersion() async {
+    final row = await customSelect('PRAGMA user_version').getSingle();
+    return row.data.values.first as int;
+  }
+
   /// Upgrades in one transaction, so a failed or interrupted upgrade leaves
   /// the old file exactly as it was, and the next start tries again (NFR-4,
   /// D02-2).

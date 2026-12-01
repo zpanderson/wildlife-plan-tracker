@@ -490,7 +490,7 @@ F13), added on 2026-11-30.
 
 ### S03-21 One write path for shared tables, and the table registry
 
-Status: Failed QA (D03-50, minor; D03-10 fixed)
+Status: Ready for QA (re-check: D03-50)
 Traces: F1, F5, F9; D5 (one write path and a registry), D6 (names are a wire format), D7 (derived values), D8, D11 (validations below the forms), D14 (every row names its property); LOG-9, USR-6, NFR-14, NFR-15; prepares SYN-3 and SYN-4
 
 Plumbing story, with no change a user can see. Today seven repositories write
@@ -810,6 +810,43 @@ change.
 - QA added 2 tests to `app/test/core/data/write/write_path_scan_qa_test.dart`
   (1 runs, 1 is skipped for D03-50). For the analyze and test results, see
   S03-26's QA note.
+
+**Handoff (developer, 2026-12-01, follow-up: D03-50)**
+
+- **Choice: both.** QA's D03-50 test calls the text scan on snippets,
+  which can't be resolved, so `bypassingWrites` is extended: drift's
+  table-extension writes on any receiver that isn't a known table
+  (`insertOne`, `insertReturning`, `insertReturningOrNull`,
+  `insertOnConflictUpdate`, `deleteAll`, `deleteWhere`, `deleteOne`,
+  `replaceOne`), SQL with a schema prefix (quoted or not), and a write
+  keyword followed by `$`. QA's test runs un-skipped.
+- **Analyzer-based scan (observation 50):**
+  `test/core/data/write/write_path_analyzer_test.dart`. It resolves
+  `lib/` with `package:analyzer` and finds every reference to a drift
+  write API by the element it resolves to, calls and tear-offs alike:
+  `into`/`update`/`delete` (table from the argument's static type), the
+  `TableStatements` extension (table from the receiver's type), table
+  managers, `batch`, `custom*` writes, the executor's `run*`, `Batch` and
+  `Migrator` members, and `customSelect` unless its SQL is one literal
+  that writes nothing; a call on `dynamic` is judged by its name. The
+  rules are the text scan's: shared tables only in `row_writer.dart`,
+  `changes` only in the change sink, raw writes only in `database.dart`.
+  A probe file, given as an analyzer overlay (nothing is written to
+  `lib/`), holds 19 ways to write `log_entries` (QA's five, observation
+  50's four, a cascade, `insertAll`, `replaceOne`, `dynamic`, SQL in a
+  variable, a batch, the executor, a provider) and 3 that don't; each
+  write is caught and nothing else. The real `lib/` is clean. A
+  reflective call (`Function.apply`) would still get past it.
+- **Package.** `analyzer` ^14.7.0 as a dev dependency (`flutter pub
+  add dev:analyzer`; publisher `tools.dart.dev`, so allowed). It was
+  already in the lock (drift_dev's); only its kind changed. CLAUDE.md's
+  table should list it (main session).
+- **Cost.** The resolved scan takes about 30 s, in parallel with other
+  test files.
+- **Files.** `test/core/data/write/write_path_scan_test.dart` (regexes,
+  one new test), `write_path_scan_qa_test.dart` (skip removed), the new
+  `write_path_analyzer_test.dart` (2 tests), `pubspec.yaml`,
+  `pubspec.lock`.
 
 ### S03-22 Device identity, and Android backup limited to the database
 
@@ -1579,7 +1616,7 @@ screen change.
 
 ### S03-26 Export a backup and restore it
 
-Status: Failed QA (D03-51, major; D03-52, major)
+Status: Ready for QA (re-check: D03-51, D03-52, observation 54)
 Traces: SYN-10 (the export and restore part, brought forward by the owner, O3), F6, F7 (the zip is untrusted input), D4 (a restore gets a new device id), D9; NFR-2, NFR-4
 
 As a landowner, I want to save everything in the app to one file and bring it
@@ -1979,6 +2016,94 @@ package policy says).
   - `flutter analyze`: no issues.
   - `flutter test`: 2,252 passed and 10 skipped in UTC; 2,256 passed and
     6 skipped (the defects' tests) with `TZ=America/Chicago`.
+
+**Handoff (developer, 2026-12-01, follow-up: D03-51, D03-52, observation 54)**
+
+- **D03-51 (sizes).** `BackupArchive.extract` takes each target's
+  declared size (`ExtractTarget`, the manifest's). An entry whose central
+  directory, local header (zip64 included) and data descriptor (signed or
+  not) don't all give the same sizes is refused as damaged before any of
+  it is written, and each entry goes through `DeclaredSizeOutput`, a
+  counting sink that refuses it before any byte past the declared size is
+  written, whatever the zip or `package:archive` claims, and checks it
+  ends at exactly that size. The manifest's `read` does the same. So the
+  4 GB limit and the free-space check, made on the declared sizes, hold
+  against any zip.
+- **D03-52 (a backup the app can't open).** Before the commit point,
+  `prepareRestore` opens the staged database through the app's own open
+  path (`openAppDatabase(path:)` in `providers.dart`: drift_flutter's
+  connection and `AppDatabase`'s migration, as at start-up), so an older
+  backup is upgraded in the staging folder, and the upgraded file is what
+  the swap moves in. It must then be at the current schema version, have
+  exactly a fresh database's schema (`AppDatabase.schemaShape`: tables,
+  columns with type, NOT NULL, default and key, indexes, foreign keys, no
+  views or triggers of its own) and no row breaking a foreign key.
+  Otherwise, or if the open or upgrade fails, it is "damaged or unsafe"
+  and nothing changes. "Database or disk is full" during the upgrade is
+  the free-space message.
+- **After the commit point (D03-52, observation 54).** `restore` throws
+  only `BackupException`s:
+  - the restored database is opened before the marker is removed; if
+    the swap or that open fails, it is finished once more, else undone;
+  - undone: the phone's data is exactly as before, the database is open
+    again, and "Nothing on this phone was changed." is true;
+  - neither: `restoreIncomplete`, and the database stays closed. The
+    Backup screen keeps "The restore couldn't finish. Close the app and
+    open it again to finish restoring." (QA's wording) in place of its
+    buttons, with Back blocked. Anything else thrown is treated the same,
+    never as "nothing changed".
+- **Observation 54: the design.** One rule: the app opens its data only
+  when no restore marker is left. `main` runs `startApp`, which calls
+  `finishPendingRestore` before the database opens:
+  1. no marker: the app starts;
+  2. finish the swap and open the restored database (`openAppDatabase`,
+     used once and closed), then remove the marker: the app starts;
+  3. if that fails, undo it. The marker now records which of
+     `documents/`, `photos/`, `device_id` and the database were there
+     when the swap began, and each step moves what it replaces to
+     `replaced/` (the device id file too, now set aside rather than
+     deleted, so undoing brings it back). Undoing first checks that every
+     old item can be found (the database may come from
+     `before-restore.bak` instead), then moves each back and the
+     backup's items back into staging, then removes the marker. The
+     start shows "The backup wasn't restored" ("…the data on this phone
+     was put back as it was before the restore…") with Continue;
+  4. if undoing fails too, the marker stays and the app never opens its
+     data. The start shows "The restore couldn't finish" with the error,
+     "Try again" (runs this again) and "Share database file" (shares
+     `before-restore.bak`, the phone's data from before the restore, or
+     the database without one).
+
+  Every step can be run again from wherever a kill left it, and a
+  partly undone swap can still be finished. The swap's step names and
+  order are unchanged (AC7's tests list the same 9 steps).
+- **Files.** `lib/core/platform/backup_archive.dart`,
+  `lib/core/data/backup_service.dart`, `restore_swap.dart`,
+  `database.dart` (`schemaShape`, `foreignKeyProblems`,
+  `storedSchemaVersion`; reads only), `providers.dart`
+  (`openAppDatabase`), `lib/core/app/backup.dart`, `lib/main.dart`,
+  `lib/start_up.dart` (comment), `lib/features/settings/backup_screen.dart`
+  and the new `restore_recovery_screen.dart`.
+- **Tests.** New: `test/core/platform/backup_archive_sizes_test.dart` (7;
+  6 fail on the old code), `test/core/data/backup_restore_recovery_test.dart`
+  (13) and `test/features/settings/restore_recovery_screen_test.dart` (5).
+  QA's D03-51 and D03-52 tests run un-skipped. QA's tests that recorded
+  the defects as they were now check the fixes: D03-51's 24 MB, the two
+  "D03-52, as it is now" tests, and the two observation 54 tests (renamed
+  "fixed"); the restore-incomplete text is QA's new wording. Support:
+  `backup_support.dart` (`openDatabase`, `beforeReopen`),
+  `backup_fakes.dart` (`restoreThrows`), and the archive fakes take
+  `ExtractTarget`s.
+- **How to verify.** From `app/`: `flutter analyze` (no issues);
+  `flutter test`: 2,292 passed and 4 skipped (the Central-time tests) in
+  UTC, and 2,296 passed, none skipped, with `TZ=America/Chicago`. Nothing
+  is skipped for a defect any more. On a phone (owner's checklist step
+  5), killing the app mid-restore still ends on all old or all restored
+  data.
+- **Assumptions.** A failed restore that was undone shows "Nothing on
+  this phone was changed.": the rows, files and device id are as they
+  were; only `before-restore.bak` is newer. The recovery screen's texts
+  are new and not in the story; QA may want to check their wording.
 
 ---
 

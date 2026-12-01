@@ -85,6 +85,16 @@ List<String> bypassingWrites(String path, String source) {
   ).allMatches(source)) {
     if (tableNamed(m[1]!) != null) check(m[1]!, m[0]!);
   }
+  // The same writes on a table held in a variable or passed in
+  // (`t.deleteAll()`, D03-50). These names are drift's alone; insertAll is
+  // also a List method, so it is left to the analyzer scan.
+  for (final m in RegExp(
+    r'([\w$]+|\))\s*\.\s*(?:insertOne|insertReturning|insertReturningOrNull|'
+    r'insertOnConflictUpdate|deleteAll|deleteWhere|deleteOne|replaceOne)'
+    r'\s*\(',
+  ).allMatches(source)) {
+    if (tableNamed(m[1]!) == null) check(m[1]!, m[0]!);
+  }
   // Batches and raw SQL write statements, outside the migration steps.
   if (path != databaseFile) {
     for (final m in RegExp(
@@ -93,14 +103,24 @@ List<String> bypassingWrites(String path, String source) {
       offenders.add('$path: ${m[0]}');
     }
     // SQL keywords and names are case-insensitive, and a name may be quoted
-    // with "", [] or `` (D03-10).
+    // with "", [] or `` (D03-10), and have its schema in front
+    // (`main.log_entries`, D03-50).
     for (final m in RegExp(
       r'\b(?:insert\s+(?:or\s+\w+\s+)?into|update|delete\s+from|'
-      r'replace\s+into)\s+["\[`]?(\w+)["\]`]?',
+      r'replace\s+into)\s+(?:["\[`]?\w+["\]`]?\s*\.\s*)?["\[`]?(\w+)["\]`]?',
       caseSensitive: false,
     ).allMatches(source)) {
       final table = m[1]!.toLowerCase();
       if (tableNamed(table) != null) check(table, m[0]!);
+    }
+    // A table named by interpolation (`${db.logEntries.actualTableName}`,
+    // D03-50) could be any table: only RowWriter may.
+    for (final m in RegExp(
+      r'\b(?:insert\s+(?:or\s+\w+\s+)?into|update|delete\s+from|'
+      r'replace\s+into)\s+["\[`]?(?:\w+["\]`]?\s*\.\s*["\[`]?)?\$',
+      caseSensitive: false,
+    ).allMatches(source)) {
+      check(r'$', m[0]!);
     }
   }
   return offenders;
@@ -183,6 +203,40 @@ void main() {
         rowWriterFile,
         'await db.into(table).insertReturning(r);',
       ),
+      isEmpty,
+    );
+  });
+
+  test("S03-21 AC2 D03-50: the scan catches drift's table writes on a "
+      'table held in a variable or a parameter, and SQL that names its '
+      'table by interpolation or with a schema in front', () {
+    const repo = 'lib/core/data/repositories/some_repository.dart';
+    for (final source in [
+      'final t = db.properties;\nawait t.insertOne(row);',
+      'Future<void> wipe(TableInfo table) => table.deleteWhere((_) => x);',
+      'await ref.read(tableProvider).insertOnConflictUpdate(row);',
+      'await table\n    .replaceOne(row);',
+      "await db.customSelect('UPDATE [main].[reminders] SET x = 1').get();",
+      "await db.customSelect('delete from main.plan_documents').get();",
+      "await db.customSelect('INSERT OR REPLACE INTO `main`.`changes` "
+          "(id) VALUES (?)').get();",
+      r"await db.customSelect('UPDATE $name SET notes = NULL').get();",
+      r"await db.customSelect('DELETE FROM main.${table.actualTableName}')"
+          '.get();',
+    ]) {
+      expect(bypassingWrites(repo, source), isNotEmpty, reason: source);
+    }
+    // Local tables, by name or with a schema, stay allowed.
+    for (final source in [
+      'await db.localSettings.insertOne(row);',
+      "await db.customSelect('update main.local_settings set value = ?')"
+          '.get();',
+    ]) {
+      expect(bypassingWrites(repo, source), isEmpty, reason: source);
+    }
+    // RowWriter writes any table it is given.
+    expect(
+      bypassingWrites(rowWriterFile, 'await table.insertReturning(row);'),
       isEmpty,
     );
   });

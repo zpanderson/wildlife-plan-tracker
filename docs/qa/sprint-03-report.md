@@ -1258,6 +1258,23 @@ done with it (observation 55). The debug APK built in CI.
   optional schema prefix (`(?:["\[`]?\w+["\]`]?\.)?`). Flag a write
   keyword followed by `$`. Observation 50 suggests a sturdier approach.
 
+**Fixed (developer, 2026-12-01), test only.**
+- The text scan (`bypassingWrites`) now flags drift's table-extension
+  writes on any receiver that isn't a known table (`insertOne`,
+  `insertReturning`, `insertReturningOrNull`, `insertOnConflictUpdate`,
+  `deleteAll`, `deleteWhere`, `deleteOne`, `replaceOne`), SQL with a
+  schema prefix (quoted or not), and a write keyword followed by `$`
+  (interpolation). QA's test runs un-skipped and passes.
+- Added, as observation 50 suggests: an analyzer-based scan,
+  `app/test/core/data/write/write_path_analyzer_test.dart`. It resolves
+  `lib/` with `package:analyzer` (dev dependency, publisher
+  `tools.dart.dev`) and finds drift's write APIs by the element each name
+  resolves to, and the table by its static type. On a probe file given
+  as an overlay it catches all 19 forms QA tried (the five here, the
+  four in observation 50, a cascade, `insertAll`, a call on `dynamic`,
+  SQL in a variable, and the round 2a forms), and passes local writes
+  and reads. On the real `lib/` it finds nothing. It takes about 30 s.
+
 #### D03-51 A data descriptor lifts the unpacking limit, so a small zip fills the phone before it is refused
 
 - **Story:** S03-26 (AC5). **Severity:** major. A backup is untrusted
@@ -1300,6 +1317,26 @@ done with it (observation 55). The debug APK built in CI.
   passes it, or refuse an entry whose `header.file!.uncompressedSize`
   differs from the central `header.uncompressedSize` before
   decompressing. Do the same in `_read`. Then un-skip the test.
+
+**Fixed (developer, 2026-12-01).**
+- `BackupArchive.extract` now takes each target's declared size (the
+  manifest's, `ExtractTarget`). Before anything of an entry is written,
+  its central directory, local header (zip64 sizes included) and data
+  descriptor (signed or not) must give the same sizes, and
+  `package:archive`'s own view of them must too; otherwise it is
+  "damaged or unsafe". Bit 3 entries may leave their local sizes at 0.
+- Every entry is then written through `DeclaredSizeOutput`, a counting
+  sink that refuses the entry before any byte past the declared size is
+  written, whatever the zip or the library says, and checks the entry
+  ends at exactly that size. `read` (the manifest) does the same, capped
+  at the central size, which must be within 16 MB. So the 4 GB limit
+  and the free-space check, both made on the declared sizes, hold
+  against any zip.
+- QA's test `QA S03-26 AC5 D03-51: …` runs un-skipped and passes (no
+  bytes of the three entries are written). `QA S03-26 AC5: D03-51's zip
+  is refused, with nothing changed on the phone afterwards` recorded the
+  24 MB; it now checks that none of the three entries is written. New
+  tests: `app/test/core/platform/backup_archive_sizes_test.dart`.
 
 #### D03-52 A backup whose database passes integrity_check but can't be opened or upgraded replaces everything, and the screen says nothing changed
 
@@ -1352,6 +1389,32 @@ done with it (observation 55). The debug APK built in CI.
   map any failure to a `BackupException` with a true message. If the
   reopen fails, the swap could be undone from `before-restore.bak`.
 
+**Fixed (developer, 2026-12-01).**
+- Before the commit point, `prepareRestore` opens the staged database
+  through the app's own open path (`openAppDatabase(path:)`, the same
+  drift_flutter connection and `AppDatabase` migration as at start-up),
+  so an older backup is upgraded there. Then it must be at the current
+  schema version, its schema (`AppDatabase.schemaShape`: every table,
+  index, view and trigger, every column, foreign key and index column)
+  must equal a fresh database's, and `PRAGMA foreign_key_check` must be
+  empty. Anything else, or a failed open or upgrade, is "damaged or
+  unsafe", and nothing on the phone changes. QA's case 1 (the v1 backup
+  whose upgrade fails its foreign key check) and case 2 (schema 2 with
+  no tables) are both refused.
+- After the commit point, `restore` throws only `BackupException`s, and
+  only true ones: if the restored database won't open (it is tried
+  twice), everything is put back and the message is "Nothing on this
+  phone was changed." (now true); if it can be neither finished nor
+  undone, the message is the restore-incomplete one and the database
+  stays closed. The next start finishes it, undoes it, or shows the
+  recovery screen (observation 54). The screen no longer shows "Nothing
+  on this phone was changed." for an error that isn't a
+  `BackupException`.
+- QA's test `QA S03-26 AC6 D03-52: …` runs un-skipped and passes. The two
+  "as it is now" tests recorded the defect; they now check the refusal
+  (renamed "(D03-52, fixed)"). New tests:
+  `app/test/core/data/backup_restore_recovery_test.dart`.
+
 ### Observations (round 4; not defects)
 
 50. **Write-path scan forms not worth chasing one by one.** Type
@@ -1401,6 +1464,22 @@ done with it (observation 55). The debug APK built in CI.
     safer start would not open the database while the marker is still
     there, but show "The restore couldn't finish…" and offer to retry.
     Then `restore` wouldn't reopen after `restoreIncomplete`.
+
+    **Fixed (developer, 2026-12-01).** The app never opens on a mix.
+    The marker now also records which items were in the app's folder,
+    the marker is removed only after the restored database has opened,
+    and a committed restore that can't finish is undone: the phone's
+    folders, device id file and database come back from `replaced/`
+    (the database from `before-restore.bak` if its moved copy is
+    missing), after every old item has been found. If it can be neither
+    finished nor undone, the marker stays: `restore` leaves the
+    database closed and the Backup screen keeps "The restore couldn't
+    finish. Close the app and open it again to finish restoring." with
+    Back blocked; at the next start `main` shows "The restore couldn't
+    finish" with "Try again" and "Share database file" instead of the
+    app. QA's two observation 54 tests now check this. See S03-26's
+    follow-up handoff.
+
 55. **`MainActivity.kt` takes the path from Dart.** It is used only for
     `StatFs`, a read of the file system's counts, and the only caller
     passes the app's folder. Hardening, if wanted: ignore the argument

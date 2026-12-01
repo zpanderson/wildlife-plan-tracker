@@ -14,8 +14,8 @@ import 'core/data/providers.dart';
 /// 3. earlier backup exports and a restore's leftover staging folder are
 ///    deleted (S03-26).
 ///
-/// A restore stopped part way was already finished before the app started
-/// (`finishPendingRestore` in `main.dart`, S03-26 AC7).
+/// A restore stopped part way was already finished or undone before the
+/// app started (`startApp` in `main.dart`, S03-26 AC7, observation 54).
 ///
 /// A failure in any step is caught: it is tried again on the next start.
 /// `main.dart` wraps the app in it; widget tests pump the app without it.

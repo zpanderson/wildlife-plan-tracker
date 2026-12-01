@@ -47,6 +47,8 @@ final backupServiceProvider = Provider<BackupService>(
     appFolder: getApplicationDocumentsDirectory,
     cacheFolder: getTemporaryDirectory,
     database: () => ref.read(databaseProvider),
+    // The app's own open path, on the staged copy (D03-52).
+    openDatabase: (path) => openAppDatabase(path: path),
     reopenDatabase: () async {
       ref.invalidate(databaseProvider);
       // Opened now, through the normal path, which upgrades an older
