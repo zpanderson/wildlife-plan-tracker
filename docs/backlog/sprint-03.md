@@ -4160,7 +4160,7 @@ filter features.
 
 ### S03-6 Map features, geometry and filters (domain)
 
-Status: Ready for QA
+Status: Done
 Traces: MAP-2 (feature types), MAP-3 (lines and areas by tapping points), MAP-4 (name, notes, linked practice), MAP-5 (an entry linked to several features, O9), MAP-6 (computed acreage), MAP-9 (filters by type and year; moved to MVP by the owner, Q53), LOG-14 (the "Logged on site" rule, AC14 and AC15), CEN-3 (a line's length, AC16); the owner's requests of 2026-11-29 (an activity on each feature, rectangle and circle tools, filtering by activity; Q50 to Q53); map design M2 to M6 and M11; D15 to D18; O9 to O12
 
 Pure Dart in `core/domain/map/`, with no Flutter or map-package imports, so the
@@ -4479,6 +4479,42 @@ Added on 2026-11-30 (map design)
   passed, 8 skipped in UTC; `TZ=America/Chicago flutter test`: 2,546
   passed, 3 skipped.
 - No package added; no other story's files touched.
+
+**QA (2026-12-01, round 9a)**
+
+- **Done** at `4d6580c`: all 16 criteria pass. D03-110 (minor,
+  non-blocking) is open. Details are in `docs/qa/sprint-03-report.md`,
+  "Round 9a".
+- With QA's tests: `flutter analyze` no issues; `flutter test` 3,261
+  passed, 19 skipped in UTC and 3,270 passed, 10 skipped in
+  `TZ=America/Chicago`, none failed (8 skips are this round's defects).
+- **Wire format (D15, D16).** QA's 300 random areas with parts and holes,
+  written from either winding, are canonical (no spaces or exponents, at
+  most 6 decimals, closed rings, outer rings counter-clockwise, holes
+  clockwise) and text-stable through a read; 100 non-canonical inputs are
+  canonical after one write. `readGeometry` gave a reason and never threw
+  for 31 hostile inputs, including arrays nested 5,000 (and, in a scratch
+  run, 1,000,000) deep. 2,000 points pass and 2,001 don't.
+- **Measurements.** QA's own pyproj 3.8.0 and GeographicLib 2.1 run
+  agrees with every AC5 and AC16 value (264.284438 acres for AC5's
+  rectangle), and with an irregular area (−0.0015%), a drawn circle and a
+  diagonal line.
+- **D03-110 (minor, non-blocking): `circleToPolygon` throws past 180° or
+  a pole.** A circle at (30, 179.9995) with a 96 m radius throws
+  `ArgumentError` (longitude 180.00006) instead of returning a result or
+  a message. Every other rule returns normally near 180° and the poles.
+  It can't happen in Texas and the notes exempt such shapes, but S03-11
+  will call it from a tap anywhere on the map. Fix idea: return an error
+  result when a point falls out of range.
+- **The developer's choices** (observations 140 to 145): the bow-tie
+  order and the 1 cm touch tolerance, agreed; `fromName` giving the
+  kind's "other" type, agreed, but S03-10 shouldn't write that type back
+  over the stored one (D16). The point limit in `areaProblem`: QA would
+  leave it out, so a shape a later version allows (M4 says the limit can
+  rise with no migration) is still measured on an older phone. And
+  holes and parts aren't checked against each other: a hole outside its
+  ring gives a negative acreage shown as "<0.1 acres", which only an
+  import can make (before MAP-7).
 
 ---
 
@@ -5366,7 +5402,7 @@ there), no screen change.
 
 ### S03-8 Map tab: a satellite view of the current property
 
-Status: Ready for QA
+Status: Failed QA (D03-111, D03-112)
 Traces: MAP-1 (satellite map with labels showing the boundary and features), MAP-10 (recently viewed imagery stays cached), MAP-13 (colours, including grey for no activity), NFR-2 (only uncached imagery needs a connection), NFR-3 (the Map tab loads only when opened), NFR-5, NFR-7 (only tile requests leave the phone, O13); Q49 (provider), Q51 (colours), Q56 (where the map lives); map design M3, M7, M8 and M9, D13, D20 and D21, O8, O10 and O13
 
 As a landowner, I want a satellite view of my property with what I've marked
@@ -5769,6 +5805,51 @@ the owner before QA judges AC11: USGS no longer serves imagery with labels**
 - **Verify** from `app/`: `flutter pub get`, `flutter analyze`,
   `flutter test test/core/map test/features/map test/core/domain/map`,
   then `flutter test` and `TZ=America/Chicago flutter test`.
+
+**QA (2026-12-01, round 9a)**
+
+- **Failed QA** at `4d6580c`, on two minor defects, D03-111 and D03-112.
+  AC1, AC3 to AC10, AC12, AC14 and AC15 pass; AC11 and AC16 need a phone
+  (the owner's checklist, items 30 to 36). AC11's "with labels" is waived
+  (O19). Details are in `docs/qa/sprint-03-report.md`, "Round 9a".
+- With QA's tests: `flutter analyze` no issues; `flutter test` 3,261
+  passed, 19 skipped in UTC and 3,270 passed, 10 skipped in
+  `TZ=America/Chicago`, none failed (8 skips are this round's defects).
+- **D03-111 (minor): with larger text, overlays cover the credit and the
+  banner** (AC2, AC8). On a 360 × 740 dp phone with Roboto: from 1.3x
+  text the "Put your property on the map" card covers the imagery credit
+  (10 dp at 1.3x, 68 of 102 dp at 2.0x); at 2.0x "Go to my location"
+  overlaps the credit by 8 dp and the offline banner runs 16 dp under
+  "Zoom in". The card and buttons sit at fixed offsets (`bottom: 32`,
+  `bottom: 96`) while the credit and banner grow with the text. Fix idea:
+  lay them out around the credit (a bottom column of card and credit,
+  the buttons above it) and keep the banner clear of the buttons.
+- **D03-112 (minor): Property details doesn't show "Saved imagery"**
+  (AC13). S03-1 has now built Property details, and section 1 says the
+  stories that add to it state their additions, so placing
+  `SavedImagerySection` there is S03-8's. It is used nowhere in `lib/`.
+- **Checked as asked.**
+  - AC15: QA read the service again. `USGSImageryTopo` is gone;
+    `USGSImageryOnly`'s URL is z/y/x (the swapped order is a 404),
+    real tiles stop at z16 at both Texas places (z17 and z18 are 404),
+    level 0 is served, the credit matches `copyrightText` exactly, and
+    one tile's headers match the handoff. The tile has no labels.
+  - The tile store: a portal's HTML page fails and is never stored (and
+    doesn't replace a stored tile); 30 days refreshes, 29 days 23 hours
+    doesn't; a 404 is blank with no failure; a hung request times out;
+    the cap trims nothing at the cap and only the oldest one byte over;
+    clearing twice is fine.
+  - The seam: only `core/map/surface/` imports flutter_map or latlong2,
+    and `map_imports_test.dart` enforces it. No test reaches the network.
+  - The drags: slow 2 px steps, a diagonal fling from the edge of a 48 dp
+    target, and a point drag all move the handle or point and never the
+    map; a point that isn't draggable lets the map pan.
+  - AC16's seeded zip restores with S03-26's service and reads back in
+    full (300 features, 20,000 points, a 2,000-point boundary).
+- **For the analyst:** observations 146 to 152 (a stored non-image tile,
+  the credit's contrast measure, the banner after a late network check,
+  the HEAD's user agent, sharpness, the seed comment, and QA's view of
+  the seven decisions).
 
 ---
 
