@@ -474,9 +474,15 @@ void main() {
         {...settings}..remove(SettingKeys.deviceId),
         {...sourceSettings}..remove(SettingKeys.deviceId),
       );
-      // Q97: nothing else describes a phone yet (S03-5 adds
-      // reminders.permissionAsked).
-      expect(SettingKeys.clearedByRestore, isEmpty);
+      // Q97: the only other setting that describes a phone is S03-5's
+      // reminders.permissionAsked, which the source doesn't have.
+      expect(SettingKeys.clearedByRestore, [
+        SettingKeys.remindersPermissionAsked,
+      ]);
+      expect(
+        sourceSettings.containsKey(SettingKeys.remindersPermissionAsked),
+        isFalse,
+      );
 
       final files = phone.files();
       expect(files, source.files());

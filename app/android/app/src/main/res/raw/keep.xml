@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Keeps the reminders' small icon in release builds (S03-5): the plugin
+     names it by a string, which resource shrinking can't see, so it would
+     otherwise be removed and the notifications fail to show. -->
+<resources xmlns:tools="http://schemas.android.com/tools"
+    tools:keep="@drawable/ic_stat_notification" />

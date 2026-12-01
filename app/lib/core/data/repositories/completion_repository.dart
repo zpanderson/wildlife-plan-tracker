@@ -82,17 +82,24 @@ class CompletionRepository extends StampedRepository {
   Stream<List<PracticeCompletion>> watchCompletions(
     String propertyId,
     int year,
-  ) =>
-      (db.select(db.practiceCompletions)
-            ..where(
-              (c) =>
-                  c.propertyId.equals(propertyId) &
-                  c.year.equals(year) &
-                  c.deletedAt.isNull(),
-            )
-            ..orderBy([
-              (c) => OrderingTerm.asc(c.createdAt),
-              (c) => OrderingTerm.asc(c.id),
-            ]))
-          .watch();
+  ) => _completions(propertyId, year).watch();
+
+  /// [watchCompletions]' rows, read once (S03-5's reminder sync).
+  Future<List<PracticeCompletion>> getCompletions(
+    String propertyId,
+    int year,
+  ) => _completions(propertyId, year).get();
+
+  SimpleSelectStatement<$PracticeCompletionsTable, PracticeCompletion>
+  _completions(String propertyId, int year) => db.select(db.practiceCompletions)
+    ..where(
+      (c) =>
+          c.propertyId.equals(propertyId) &
+          c.year.equals(year) &
+          c.deletedAt.isNull(),
+    )
+    ..orderBy([
+      (c) => OrderingTerm.asc(c.createdAt),
+      (c) => OrderingTerm.asc(c.id),
+    ]);
 }

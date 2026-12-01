@@ -3704,7 +3704,7 @@ id (D4).
 
 ### S03-5 Scheduling reminders on the phone
 
-Status: Todo
+Status: Ready for QA
 Moved from: S02-23 (Q46)
 Traces: SCH-8, SCH-4, SCH-5 (tapping opens that month's agenda), SCH-6, SCH-7, NFR-2, NFR-4 (reminders come back after a restart); O5, F10 (routes name their property)
 
@@ -3812,6 +3812,198 @@ Plumbing story that connects S03-2 to S03-4 to Android notifications through
 - Reminders cover the next 90 days and are rebuilt whenever the app is used.
   Rescheduling in the background without opening the app (workmanager) is out
   of scope.
+
+**Handoff (developer, 2026-12-01)**
+
+No schema change. Two approved packages, added with `flutter pub add`:
+`flutter_local_notifications` 23.0.4 and `timezone` 0.11.2 (both pinned in
+`pubspec.lock`; `timezone` brings `http` in as a transitive dependency,
+which no app code uses). The plugin sits behind `NotificationScheduler`
+in `core/platform/` (D10); tests use `FakeNotificationScheduler`.
+
+- **Ids, payloads, diff and cap (AC2 to AC4).** Pure, in
+  `core/domain/reminders/`:
+  - `notificationId(key)` (`notification_ids.dart`): 32-bit FNV-1a of the
+    UTF-8 bytes, masked to 31 bits. Pinned: `P1|windowOpens|2026-12-01`
+    is 479714355.
+  - `notification_requests.dart`: `NotificationRequest.of(planned)` (id,
+    channel, wall-clock `fireAt`, payload), `notificationPayload` (JSON
+    `{"route": …, "fireAt": "2026-12-01T08:00"}`), `routeOfPayload` (read
+    tolerantly: only an app path), `notificationRequests(planned)` (the
+    earliest 400 by `fireAt`, then key; a key whose id an earlier key has
+    is left out) and `diffNotifications(pending:, planned:)`.
+  - Two channels: "Reminders" (`reminders`: window, report and chore
+    reminders) and "Monthly plan" (`monthly_plan`).
+- **ReminderSync (AC5).** `core/data/reminder_sync.dart`. For every live
+  property it reads the saved versions and practices, each horizon year's
+  entries and done marks, the report fields and the current person's live
+  chores (`owner_id` = this install's actor id, O5, D4), builds the
+  `PropertyScheduleInput`s and calls `planReminders` with the phone's
+  `local_settings`. It reads `pendingNotificationRequests()` and cancels or
+  schedules only the ids the diff names; never `cancelAll`. It remembers
+  what its last complete run left on the phone: a run that plans the same
+  list makes no scheduler call at all (AC5's third run). A request the
+  phone refuses is tried again on the next run.
+  - Progress: `scheduleProgress` (`schedule_progress.dart`) measures each
+    practice of the year's plan as Home's dashboard does; a key only in
+    another saved version is measured against its newest version.
+  - "Now" is `clockProvider`'s UTC time read in local time, as
+    `todayProvider` reads it (D2); the rules get it as a wall-clock value.
+- **When it runs (AC6).** `ReminderSyncTrigger` (`core/app/notifications.dart`):
+  at start-up (after the first frame, from `AppStartUp`), on every resume,
+  and once after a burst of writes to the seven tables (drift's
+  `tableUpdates`), when they have been quiet for 1 second. One run at a
+  time; a request during a run makes one more run. After a restore the new
+  database's trigger starts and runs.
+- **Wall clock to instant (AC7), and observation 89.** The scheduler
+  passes `zonedSchedule` a `TZDateTime` in UTC (`tz.UTC`, whose name is
+  `Etc/UTC`) for `wallClockToUtc(fireAt)`: the local `DateTime(y, m, d, h,
+  min).toUtc()`, with daylight saving settled by a pure rule
+  (`instantOfWallClock`, tested in any host zone with Central's offsets):
+  - **a time in the hour the clocks skip moves forward by the gap**: 2:30
+    AM on 2027-03-14 fires at 3:30 AM CDT;
+  - **a time in the hour that comes twice fires once, at its first
+    occurrence**: 1:30 AM on 2027-11-07 fires at 1:30 AM CDT.
+  On every other time it equals `DateTime(…).toUtc()` (tested for every
+  hour of 2027 in Central time). `AndroidScheduleMode.inexactAllowWhileIdle`;
+  each occurrence is its own notification.
+- **Taps (AC8).** `NotificationTaps` (in `app.dart`, around the router)
+  opens the payload's route for a tap while the app runs, and for the
+  notification that started the app once its first frame is built (given
+  once). `/home?propertyId=B`: Home's route has a redirect that makes B
+  current if it exists and leaves the route as `/home`, so the same
+  notification makes B current again after the user switched away; an
+  unknown or deleted B shows Home for the current property. Any other
+  route is **pushed** over the open screen.
+- **Observations 60 and 61** (decided here; AC8 doesn't name them):
+  because a notification's route is pushed, the Agenda and the log form it
+  opens have a back button, and the phone's Back returns to the screen
+  under it (Home after a cold start) instead of closing the app. When a
+  form a notification opened saves and closes to Home, Home shows "Entry
+  saved" (Home's notice). Over another screen, the form returns there
+  without a snackbar. A form opened with `go` from elsewhere behaves as
+  before (no caller does that now).
+- **Observation 80**: left as is. After a notification's form for B is
+  saved, B stays current, since the user acted on B's reminder.
+- **Observation 81, fixed.** The log form takes its property in
+  `initState`: the route's, else the current one at open. QA's two
+  skipped tests in `log_form_property_qa_test.dart` are un-skipped (only
+  the `skip:` lines and the comment above them changed); both fail without
+  the fix and pass with it.
+- **Permission (AC9).** Home asks once, the first time it shows an active
+  plan, then sets `reminders.permissionAsked` = "true" whatever the answer
+  (`NotificationPermission.askOnce`). The key is in
+  `SettingKeys.clearedByRestore` (Q97), so a restored phone asks again. The
+  Reminders screen shows the AC9 text with "Try again" (asks again, then
+  checks) while Android reports notifications off, checks again on
+  resume, and shows nothing when on or unknown.
+- **Android (AC1).**
+  - Manifest: `POST_NOTIFICATIONS`, `RECEIVE_BOOT_COMPLETED`, and the
+    plugin's `ScheduledNotificationReceiver` and
+    `ScheduledNotificationBootReceiver` (boot, package replaced, quickboot),
+    as its README says. No exact-alarm permission (Q30).
+  - `build.gradle.kts`: core library desugaring on, with
+    `desugar_jdk_libs:2.1.4` (the plugin's version), and `compileSdk =
+    maxOf(flutter.compileSdkVersion, 37)`: plugin 23 needs compileSdk 37
+    and Flutter's default is 36. AGP is already 9.3.1 (the plugin needs
+    9.1.1+). CI must be able to fetch platform 37 (AGP downloads it when
+    the SDK licences are accepted); **the APK build is unverified here**.
+  - A white bell small icon, `res/drawable/ic_stat_notification.xml`
+    (Material icon, Apache 2.0), kept in release builds by
+    `res/raw/keep.xml` (the plugin names it by string).
+- **AC11.** No reminder file imports `dart:io`, `http`, Google packages,
+  `url_launcher` or the network check (a test reads them).
+
+**Files**
+- New: `app/lib/core/domain/reminders/notification_ids.dart`,
+  `notification_requests.dart`, `schedule_progress.dart`,
+  `wall_clock_instant.dart`; `app/lib/core/platform/notification_scheduler.dart`;
+  `app/lib/core/data/reminder_sync.dart`; `app/lib/core/app/notifications.dart`;
+  `app/android/app/src/main/res/drawable/ic_stat_notification.xml`,
+  `app/android/app/src/main/res/raw/keep.xml`.
+- Changed: `app/lib/core/data/repositories/completion_repository.dart`
+  (`getCompletions`), `reminder_repository.dart` (`getForProperty`),
+  `local_settings_repository.dart` (the key, `clearedByRestore`);
+  `app/lib/features/log/entry_form_screen.dart` (observation 81);
+  `app/lib/features/settings/reminders_screen.dart` (AC9 message).
+- **Shared files changed:** `app/lib/app.dart` (Home's redirect,
+  `NotificationTaps`), `app/lib/start_up.dart` (the trigger),
+  `app/lib/features/home/home_screen.dart` (the permission),
+  `app/pubspec.yaml`, `app/pubspec.lock`, `app/android/app/build.gradle.kts`,
+  `app/android/app/src/main/AndroidManifest.xml`,
+  `app/test/support/test_app.dart` (the fake in `TestApp.overrides`),
+  `app/test/core/data/backup_restore_qa_test.dart` (one assertion: it
+  pinned `clearedByRestore` as empty "until S03-5"; it now pins
+  `[reminders.permissionAsked]`), and
+  `app/test/features/log/log_form_property_qa_test.dart` (un-skipped).
+- Tests (new): `app/test/core/domain/reminders/notification_requests_test.dart`
+  (AC2 to AC4), `wall_clock_instant_test.dart` (AC7, observation 89),
+  `schedule_progress_test.dart`; `app/test/core/platform/notification_scheduler_test.dart`
+  (AC7 in Central time, and the adapter against a mocked plugin channel:
+  UTC instant, inexact mode, channels, icon, payload, no cancel-all);
+  `app/test/core/data/reminder_sync_test.dart` (AC5, O5's owner filter, a
+  deleted property, a refused request); `app/test/core/app/reminder_sync_trigger_test.dart`
+  (AC6); `app/test/core/app/notification_taps_test.dart` (AC8,
+  observations 60, 61); `app/test/core/app/notification_permission_test.dart`
+  (AC9, with the guidelines in both themes); `app/test/android_notifications_setup_test.dart`
+  (AC1 and AC11 file checks); `app/test/support/notification_fakes.dart`.
+
+**Verify.** From `app/`: `flutter test --plain-name "S03-5"` in UTC (59
+passed, the 4 Central-only AC7 tests skipped), and
+`TZ=America/Chicago flutter test --plain-name "S03-5 AC7"`.
+
+**Results.** `flutter analyze`: no issues. `flutter test` in UTC: 2,917
+passed, 9 skipped, 7 failed; with `TZ=America/Chicago`: 2,925 passed, 1
+skipped (a UTC-only S03-5 check), 7 failed. The 7 are the round 6a backup
+QA tests written for schema 2 (`backup_sizes_round6a_qa_test.dart`, 2, and
+`backup_database_round6a_qa_test.dart`, 5), which QA is updating; nothing
+else fails.
+
+**For the analyst (the criteria don't cover these)**
+1. **AC5's "nothing else changes"** holds only with the monthly
+   notification off. With S03-2's default settings, the harvest entry also
+   changes December's monthly body ("On track: 0 of 7" becomes "1 of 7"),
+   so by AC3 that notification is cancelled and scheduled again. The test
+   checks exactly that, and a second test with the monthly notification
+   off checks AC5 as written (one cancel, nothing else).
+2. **Observation 87** (a Dec–Feb practice Done in 2026 gets no "Now in
+   season" on Dec 1, 2026): unchanged. It is S03-2 AC6 and Q16 as written;
+   changing it is a rule change for S03-2.
+3. **Report reminders' route `/properties/<id>`** is S03-1's Property
+   details screen, which isn't built (S03-1 is Todo). Until it is, tapping
+   a report reminder shows "Page not found" (pushed, so Back returns).
+4. **Observations 60 and 61** as decided above: the analyst may want AC8
+   to say the route is pushed and that a save from Home shows "Entry
+   saved".
+5. **Observation 80**: B stays current after B's notification form is
+   saved.
+6. Reminders are rebuilt only while the app is used (notes); a phone left
+   unopened for 90 days runs out of scheduled reminders.
+
+**Device checklist (AC10; Needs device, airplane mode)**
+- Android 13+: the permission prompt appears once, the first time Home
+  shows a plan; refusing it, then Reminders shows the "Notifications are
+  off" message, and "Try again" either prompts or (after two refusals)
+  does nothing until it is allowed in Settings; returning from Settings
+  hides the message.
+- A window opening today with the reminder time 2 minutes ahead gives a
+  notification with S03-2's text, the bell icon and the "Reminders"
+  channel (it may come a few minutes late: inexact).
+- The monthly notification set for today, 2 minutes ahead, arrives on the
+  "Monthly plan" channel with its several lines expanded; tapping it (app
+  closed, and app in the background) opens that month's Agenda with a
+  back button; an entry can be logged from it; Back returns to Home.
+- A chore reminder arrives; tapping a practice chore's opens the log form
+  for that practice dated today; Save returns to Home with "Entry saved";
+  Back without saving returns to Home. A custom chore's opens Home for
+  its property.
+- After a restart, pending reminders still arrive (boot receiver).
+- With "Only the monthly plan notification" on, only the monthly one
+  arrives.
+- With the phone's date at 2027-03-13, a Monday 08:00 chore arrives at
+  08:00 local on 2027-03-15.
+- A release build (signed) shows the icon (keep.xml) and the
+  notifications.
 
 ---
 

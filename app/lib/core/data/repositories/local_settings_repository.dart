@@ -25,11 +25,15 @@ abstract final class SettingKeys {
   /// (`map.filters.<propertyId>`, S03-7 AC7). See `MapFilterStore`.
   static const mapFiltersPrefix = 'map.filters.';
 
+  /// Whether this phone has asked for the notification permission, "true"
+  /// once it has (S03-5 AC9). It describes the phone, so a restore clears
+  /// it.
+  static const remindersPermissionAsked = 'reminders.permissionAsked';
+
   /// The settings that describe a phone rather than its data, removed after
   /// a restore brings in another phone's database (S03-26 AC6, Q97). The
-  /// device id is renewed instead. S03-5 adds `reminders.permissionAsked`
-  /// here.
-  static const clearedByRestore = <String>[];
+  /// device id is renewed instead.
+  static const clearedByRestore = <String>[remindersPermissionAsked];
 }
 
 /// Device-local settings, never synced.

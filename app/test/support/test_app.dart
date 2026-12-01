@@ -18,6 +18,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart' show LaunchMode;
 import 'package:wildlife_plan_tracker/app.dart';
 import 'package:wildlife_plan_tracker/core/app/backup.dart';
+import 'package:wildlife_plan_tracker/core/app/notifications.dart';
 import 'package:wildlife_plan_tracker/core/catalog/catalog.dart';
 import 'package:wildlife_plan_tracker/core/catalog/catalog_provider.dart';
 import 'package:wildlife_plan_tracker/core/catalog/county_directory.dart';
@@ -50,8 +51,10 @@ import 'package:wildlife_plan_tracker/core/platform/plan_file_picker.dart';
 
 import 'backup_fakes.dart';
 import 'fixture_ecoregions.dart';
+import 'notification_fakes.dart';
 
 export 'backup_fakes.dart';
+export 'notification_fakes.dart';
 
 /// An in-memory database for a widget test, closed when the test ends.
 ///
@@ -300,6 +303,9 @@ class TestApp {
   final shareSheet = FakeShareSheet();
   final backupPicker = FakeBackupFilePicker();
 
+  /// The phone's notifications (S03-5).
+  final notifications = FakeNotificationScheduler();
+
   DateTime clock() => now;
 
   static final _directory = diskCountyDirectory();
@@ -352,6 +358,7 @@ class TestApp {
     backupServiceProvider.overrideWithValue(backup),
     shareSheetProvider.overrideWithValue(shareSheet),
     backupFilePickerProvider.overrideWithValue(backupPicker),
+    notificationSchedulerProvider.overrideWithValue(notifications),
     catalogProvider.overrideWith((ref) => (catalog ?? diskCatalog)()),
     countyDirectoryProvider.overrideWith(
       (ref) => (countyDirectory ?? _diskDirectory)(),

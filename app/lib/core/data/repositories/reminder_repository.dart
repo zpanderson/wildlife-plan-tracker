@@ -187,16 +187,24 @@ class ReminderRepository extends StampedRepository {
   /// [ownerId]'s reminders for the property that aren't deleted, oldest
   /// `createdAt` first.
   Stream<List<Reminder>> watchForProperty(String propertyId, String ownerId) =>
-      (db.select(db.reminders)
-            ..where(
-              (r) =>
-                  r.propertyId.equals(propertyId) &
-                  r.ownerId.equals(ownerId) &
-                  r.deletedAt.isNull(),
-            )
-            ..orderBy([
-              (r) => OrderingTerm.asc(r.createdAt),
-              (r) => OrderingTerm.asc(r.id),
-            ]))
-          .watch();
+      _forProperty(propertyId, ownerId).watch();
+
+  /// [watchForProperty]'s rows, read once (S03-5's reminder sync).
+  Future<List<Reminder>> getForProperty(String propertyId, String ownerId) =>
+      _forProperty(propertyId, ownerId).get();
+
+  SimpleSelectStatement<$RemindersTable, Reminder> _forProperty(
+    String propertyId,
+    String ownerId,
+  ) => db.select(db.reminders)
+    ..where(
+      (r) =>
+          r.propertyId.equals(propertyId) &
+          r.ownerId.equals(ownerId) &
+          r.deletedAt.isNull(),
+    )
+    ..orderBy([
+      (r) => OrderingTerm.asc(r.createdAt),
+      (r) => OrderingTerm.asc(r.id),
+    ]);
 }

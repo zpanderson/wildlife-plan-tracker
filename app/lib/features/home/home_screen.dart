@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -5,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/app/app_routes.dart';
 import '../../core/app/backup.dart' show backupAndRestoreLabel;
 import '../../core/app/current_property.dart';
+import '../../core/app/notifications.dart';
 import '../../core/app/reminder_settings.dart' show remindersLabel;
 import '../../core/app/screen_notice.dart';
 import '../../core/app/year_providers.dart';
@@ -88,10 +91,25 @@ class _PropertyHomeState extends ConsumerState<_PropertyHome>
   NotifierProvider<ScreenNotice, String?> get noticeProvider =>
       homeNoticeProvider;
 
+  /// Whether this Home asked for the notification permission (S03-5 AC9).
+  var _permissionAsked = false;
+
+  /// The first time Home shows an active plan, asks for the permission to
+  /// show notifications, once per phone (S03-5 AC9).
+  void _askNotificationPermission() {
+    if (_permissionAsked) return;
+    _permissionAsked = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      unawaited(ref.read(notificationPermissionProvider).askOnce());
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final property = widget.property;
     final hasPlan = ref.watch(hasActivePlanProvider(property.id));
+    if (hasPlan) _askNotificationPermission();
     return ScaffoldMessenger(
       key: messengerKey,
       child: Scaffold(
