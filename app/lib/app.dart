@@ -18,6 +18,7 @@ import 'features/log/entry_form_screen.dart';
 import 'features/log/entry_screen.dart';
 import 'features/log/pick_practice_screen.dart';
 import 'features/log/unplanned_activity_screen.dart';
+import 'features/map/map_screen.dart';
 import 'features/plan/plan_screen.dart';
 import 'features/properties/properties_screen.dart';
 import 'features/properties/property_form_screen.dart';
@@ -88,6 +89,25 @@ GoRouter buildRouter({
             GoRoute(
               path: AppRoutes.entries,
               builder: (_, _) => const EntriesScreen(),
+            ),
+          ],
+        ),
+        // The Map tab (S03-8). Its branch is built only when first opened
+        // (NFR-3). With `propertyId`, opening it makes that property
+        // current first (F10).
+        StatefulShellBranch(
+          routes: [
+            GoRoute(
+              path: AppRoutes.map,
+              redirect: (_, state) => _guardProperty(state, propertyExists),
+              builder: (_, state) {
+                final propertyId = state.uri.queryParameters[propertyIdParam];
+                if (propertyId == null) return const MapScreen();
+                return OpensForProperty(
+                  propertyId: propertyId,
+                  child: const MapScreen(),
+                );
+              },
             ),
           ],
         ),
@@ -297,7 +317,8 @@ class WildlifePlanTrackerApp extends ConsumerWidget {
   }
 }
 
-/// Bottom navigation around the three tabs. Each tab keeps its own stack.
+/// Bottom navigation around the four tabs (S03-8 AC1). Each tab keeps its
+/// own stack.
 class AppShell extends StatelessWidget {
   const AppShell({super.key, required this.navigationShell});
 
@@ -324,6 +345,11 @@ class AppShell extends StatelessWidget {
             icon: Icon(Icons.event_note_outlined),
             selectedIcon: Icon(Icons.event_note),
             label: 'Entries',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.map_outlined),
+            selectedIcon: Icon(Icons.map),
+            label: 'Map',
           ),
           NavigationDestination(
             icon: Icon(Icons.landscape_outlined),

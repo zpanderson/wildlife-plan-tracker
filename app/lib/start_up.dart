@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'core/app/backup.dart';
 import 'core/data/providers.dart';
+import 'core/map/map_providers.dart';
 
 /// Runs the start-up work that no screen waits for, once, right after the
 /// first frame, so it never delays start-up (NFR-3):
@@ -13,7 +14,9 @@ import 'core/data/providers.dart';
 /// 2. the stored files are swept (S03-23 AC3);
 /// 3. earlier backup exports and a restore's leftover staging folder are
 ///    deleted (S03-26);
-/// 4. documents saved before schema 3 get their content hash (S03-7 AC13).
+/// 4. documents saved before schema 3 get their content hash (S03-7 AC13);
+/// 5. the map's tile store is trimmed to its cap, least recently used
+///    tiles first (S03-8 AC12); this last step isn't waited for.
 ///
 /// A restore stopped part way was already finished or undone before the
 /// app started (`startApp` in `main.dart`, S03-26 AC7, observation 54).
@@ -77,5 +80,19 @@ Future<void> runStartUpTasks(
     await container.read(contentHashBackfillProvider).run();
   } on Object {
     // Filled on the next start.
+  }
+  // Not awaited: walking a full store can take a while, and nothing waits
+  // for it.
+  try {
+    unawaited(
+      container
+          .read(tileStoreProvider)
+          .trimToCap()
+          .catchError((Object _) {
+            // Trimmed on the next start.
+          }),
+    );
+  } on Object {
+    // Trimmed on the next start.
   }
 }

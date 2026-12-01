@@ -1,0 +1,224 @@
+// The map seam (S03-8 AC3; M9, D10, D21). Screens draw a pure `MapScene`
+// through `MapSurface` and hear gestures as `GeoPoint`s; map-package types
+// stay in `core/map/surface/`. Screen tests swap the surface for a fake
+// through `mapSurfaceBuilderProvider`.
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../domain/map/geo_point.dart';
+import '../domain/map/geometry.dart';
+import 'base_layer.dart';
+import 'map_scene.dart';
+import 'surface/flutter_map_surface.dart';
+
+/// Where the map shows with nothing to fit: Texas (S03-8 AC6).
+final texasCentre = GeoPoint(31.0, -99.9);
+
+/// The zoom that shows Texas.
+const texasZoom = 6.0;
+
+/// The zoom for one point, and for "Go to my location" (S03-8 AC6, AC9).
+const pointZoom = 17.0;
+
+/// The padding round fitted bounds, in dp (S03-8 AC6).
+const fitPadding = 48.0;
+
+/// A camera move a screen asks for.
+sealed class CameraMove {
+  const CameraMove();
+}
+
+/// Fit [bounds] with [padding] dp all round.
+final class FitToBounds extends CameraMove {
+  const FitToBounds(this.bounds, {this.padding = fitPadding});
+
+  final GeoBounds bounds;
+  final double padding;
+
+  @override
+  bool operator ==(Object other) =>
+      other is FitToBounds && other.bounds == bounds && other.padding == padding;
+
+  @override
+  int get hashCode => Object.hash(bounds, padding);
+
+  @override
+  String toString() => 'FitToBounds($bounds, $padding)';
+}
+
+/// Centre the map on [centre] at [zoom].
+final class CentreOn extends CameraMove {
+  const CentreOn(this.centre, this.zoom);
+
+  final GeoPoint centre;
+  final double zoom;
+
+  @override
+  bool operator ==(Object other) =>
+      other is CentreOn && other.centre == centre && other.zoom == zoom;
+
+  @override
+  int get hashCode => Object.hash(centre, zoom);
+
+  @override
+  String toString() => 'CentreOn($centre, $zoom)';
+}
+
+/// The camera of a surface on screen: what it shows, and how to move it.
+/// Rotation is off, so north is always up.
+abstract interface class MapCameraView {
+  GeoPoint get centre;
+  double get zoom;
+
+  /// The area on screen.
+  GeoBounds get visibleBounds;
+
+  double get minZoom;
+  double get maxZoom;
+
+  void apply(CameraMove move);
+}
+
+/// A screen's handle on its surface's camera: fit bounds, move to a point,
+/// zoom in and out, and read the centre, zoom and visible bounds (for
+/// S03-9's "Point at the centre of the map" and S03-11's crosshair).
+///
+/// A move asked for before the surface is on screen is applied when it
+/// attaches. Listeners hear every camera change.
+class MapSurfaceController extends ChangeNotifier {
+  MapCameraView? _view;
+  CameraMove? _pending;
+
+  /// The surface's camera, or null before it is on screen.
+  MapCameraView? get view => _view;
+
+  /// A move waiting for the surface.
+  CameraMove? get pending => _pending;
+
+  /// Called by the surface when its camera is ready.
+  void attach(MapCameraView view) {
+    _view = view;
+    final pending = _pending;
+    _pending = null;
+    if (pending != null) view.apply(pending);
+    notifyListeners();
+  }
+
+  /// Called by the surface when it leaves the screen.
+  void detach(MapCameraView view) {
+    if (identical(_view, view)) _view = null;
+  }
+
+  /// Called by the surface after the camera moved.
+  void cameraChanged() => notifyListeners();
+
+  /// Moves the camera now, or when the surface attaches.
+  void move(CameraMove move) {
+    final view = _view;
+    if (view == null) {
+      _pending = move;
+    } else {
+      view.apply(move);
+    }
+  }
+
+  GeoPoint? get centre => _view?.centre;
+  double? get zoom => _view?.zoom;
+  GeoBounds? get visibleBounds => _view?.visibleBounds;
+
+  static const _epsilon = 1e-6;
+
+  /// Whether "+" can zoom in (S03-8 AC14).
+  bool get canZoomIn {
+    final view = _view;
+    return view != null && view.zoom < view.maxZoom - _epsilon;
+  }
+
+  /// Whether "−" can zoom out (S03-8 AC14).
+  bool get canZoomOut {
+    final view = _view;
+    return view != null && view.zoom > view.minZoom + _epsilon;
+  }
+
+  /// One level in, at most to the deepest zoom.
+  void zoomIn() => _zoomBy(1);
+
+  /// One level out, at least to the least zoom.
+  void zoomOut() => _zoomBy(-1);
+
+  void _zoomBy(double delta) {
+    final view = _view;
+    if (view == null) return;
+    final zoom = (view.zoom + delta).clamp(view.minZoom, view.maxZoom);
+    view.apply(CentreOn(view.centre, zoom.toDouble()));
+  }
+}
+
+/// A map: the base layer and a [scene], through the surface that
+/// [mapSurfaceBuilderProvider] builds (the flutter_map one in the app, a
+/// fake in screen tests).
+///
+/// It reports taps, long-presses, taps on a feature, a point or a vertex
+/// handle's position while it is dragged and when the drag ends, and when
+/// tiles fail to load and load again (S03-8 AC3, AC8).
+class MapSurface extends ConsumerWidget {
+  const MapSurface({
+    super.key,
+    required this.layer,
+    required this.scene,
+    required this.controller,
+    this.doubleTapZoom = true,
+    this.onTap,
+    this.onLongPress,
+    this.onFeatureTap,
+    this.onMarkerDrag,
+    this.onMarkerDragEnd,
+    this.onVertexDrag,
+    this.onVertexDragEnd,
+    this.onTilesFailed,
+    this.onTilesRecovered,
+  });
+
+  final BaseLayer layer;
+  final MapScene scene;
+  final MapSurfaceController controller;
+
+  /// Off while drawing or editing (S03-8 AC14, S03-11): with it on, a tap
+  /// waits to see whether a second tap follows.
+  final bool doubleTapZoom;
+
+  final ValueChanged<GeoPoint>? onTap;
+  final ValueChanged<GeoPoint>? onLongPress;
+
+  /// A feature's area, line or point was tapped.
+  final ValueChanged<String>? onFeatureTap;
+
+  /// A draggable point moved to a position, while it is dragged.
+  final void Function(String featureId, GeoPoint point)? onMarkerDrag;
+  final ValueChanged<String>? onMarkerDragEnd;
+
+  /// A vertex handle moved to a position, while it is dragged.
+  final void Function(String featureId, int index, GeoPoint point)?
+  onVertexDrag;
+  final void Function(String featureId, int index)? onVertexDragEnd;
+
+  /// Tiles failed to load (offline, or the server failed).
+  final VoidCallback? onTilesFailed;
+
+  /// Tiles loaded from the server again.
+  final VoidCallback? onTilesRecovered;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) =>
+      ref.watch(mapSurfaceBuilderProvider)(this);
+}
+
+/// Builds the widget that draws a [MapSurface].
+typedef MapSurfaceBuilder = Widget Function(MapSurface surface);
+
+/// The app's surface: flutter_map with the tile store's tiles (M9).
+/// Screen tests override it with `FakeMapSurface`.
+final mapSurfaceBuilderProvider = Provider<MapSurfaceBuilder>(
+  (ref) =>
+      (surface) => FlutterMapSurface(surface: surface),
+);

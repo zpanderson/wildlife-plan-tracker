@@ -4920,7 +4920,7 @@ there), no screen change.
 
 ### S03-8 Map tab: a satellite view of the current property
 
-Status: Todo
+Status: Ready for QA
 Traces: MAP-1 (satellite map with labels showing the boundary and features), MAP-10 (recently viewed imagery stays cached), MAP-13 (colours, including grey for no activity), NFR-2 (only uncached imagery needs a connection), NFR-3 (the Map tab loads only when opened), NFR-5, NFR-7 (only tile requests leave the phone, O13); Q49 (provider), Q51 (colours), Q56 (where the map lives); map design M3, M7, M8 and M9, D13, D20 and D21, O8, O10 and O13
 
 As a landowner, I want a satellite view of my property with what I've marked
@@ -5140,6 +5140,189 @@ Added on 2026-11-30 (map design)
 - (Removed on 2026-11-30: the Google Maps note, since the owner chose
   flutter_map (Q49), and the note that flutter_map awaited approval, since
   the owner approved it.)
+
+**Handoff (developer, 2026-12-01)**
+
+Built on `b7456ac`. All of AC1 to AC10 and AC12 to AC15 have tests or the
+record below; AC11 and AC16 are on the device checklist. **One finding for
+the owner before QA judges AC11: USGS no longer serves imagery with labels**
+(AC15, point 3 below).
+
+- **AC15, read from the USGS service on 2026-12-01** (scratch copies only,
+  none in the repository):
+  1. *The service.* The design's example, `USGSImageryTopo`, is gone:
+     `https://basemap.nationalmap.gov/arcgis/rest/services/USGSImageryTopo/MapServer?f=json`
+     answers `{"error":{"code":404,"message":"Service USGSImageryTopo/MapServer not found "}}`.
+     The folder `https://basemap.nationalmap.gov/arcgis/rest/services?f=json`
+     (ArcGIS 11.3) lists only `USGSHydroCached`, `USGSImageryOnly`,
+     `USGSShadedReliefOnly` and `USGSTopo` (and a `Utilities` folder of
+     geometry tools). The layer is therefore **`USGSImageryOnly`**.
+  2. *Tile URL:*
+     `https://basemap.nationalmap.gov/arcgis/rest/services/USGSImageryOnly/MapServer/tile/{z}/{y}/{x}`,
+     **z/y/x** (ArcGIS order): `tile/16/26880/14803` gives a JPEG and the
+     swapped `tile/16/14803/26880` a 404. `tileInfo`: 256 × 256 px, 96 dpi,
+     format `MIXED`, quality 85, Web Mercator (wkid 102100/3857); `lods`
+     list levels 0 to 23, but the service's `maxScale` is 9,027.977411
+     (level 16; its description says "visible to the 1:9,028 zoom scale")
+     and its `minScale` 295,828,763.8 (level 1). Level 0 tiles are served
+     too, so `minZoom` is 0.
+  3. *Deepest zoom with real imagery: 16* (`maxNativeZoom`; the map goes to
+     19). Near 30.75, −98.68: z15 and z16 give JPEGs (31,021 and 30,002
+     bytes); z17, z18, z19 and z20 give 404. Near 26.30, −98.16: z15 and z16
+     give JPEGs (28,996 and 24,653 bytes); z17 and z18 give 404. At z16 a
+     pixel is about 2.05 m at 30°N, from NAIP imagery the service describes
+     as 1 m ("2017-2021 for CONUS"). A bird house likely can't be placed by
+     eye; a one-acre plot (about 64 m a side, about 31 px) can be outlined
+     roughly. QA judges this on the phone (AC11).
+  4. *Labels (MAP-1): none.* The z15 and z16 tiles viewed are plain
+     orthoimagery with no road or place names, as the name says. No service
+     on this host combines imagery and labels any more; `USGSTopo` has
+     labels but is an opaque topographic map, not an overlay. **So AC11's
+     "imagery shows with labels" will fail.** Options for the owner (Q49):
+     accept imagery without labels; or a labels overlay from another
+     service, which needs a `base_layer.json` format change (an overlay
+     list) and that service's check; or another imagery source (O8). I
+     didn't add a second service without that decision.
+  5. *Credit text* (`copyrightText`, also the item info's
+     `accessInformation`): "USDA, USGS The National Map: Orthoimagery. Data
+     refreshed June, 2024.v1.2", used verbatim as `attribution`.
+  6. *One tile's response* (`tile/16/26880/14803`): HTTP/2 200,
+     `content-type: image/jpeg`, `content-length: 30002`, `date: Tue, 01 Dec
+     2026 04:35:00 GMT`, `cache-control: max-age=86400`, `etag:
+     "197d3793710"`, **no `Expires` and no `Last-Modified`**, served through
+     CloudFront (`x-cache: Hit from cloudfront`, `age: 12`). A 404 tile is
+     572 bytes of `text/html` with no `cache-control`.
+  7. *Usage guidance:* none that the service publishes. The item info
+     (`MapServer/info/iteminfo?f=json`) has `licenseInfo` "--ACCESS USE AND
+     CONSTRAINTS:" with nothing after it. The service sets
+     `exportTilesAllowed: true` and `maxExportTilesCount: 100000` (for
+     S03-28 AC1). Its description links to `https://nationalmap.gov/ortho.html`
+     for more; this environment's proxy refuses the host **`nationalmap.gov`**
+     (CONNECT 403), so that page wasn't read, and I didn't try another way.
+     USGS's public-domain statement wasn't read here either.
+  8. *Date checked:* 2026-12-01 (`retrieved`).
+- **What changed:**
+  - `app/assets/map/base_layer.json` (the values above) and
+    `core/map/base_layer.dart`: the strict parser (D13; `https` URLs with
+    `{z}`, `{x}`, `{y}`, every field required, unknown fields refused),
+    `BaseLayer.maxZoom` = `maxNativeZoom` + `overZoomLevels` (3).
+  - `core/domain/map/activity_colors.dart`: `activityColor`,
+    `noActivityColor`, `boundaryColor`, `withOpacity`, `contrastRatio`.
+    `core/domain/map/saved_imagery.dart`: the labels and `formatStorageSize`
+    ("1.2 GB" from 1,000 MB).
+  - `core/map/map_scene.dart` (pure Dart): `MapScene`, `SceneArea`,
+    `SceneLine`, `ScenePoint`, `SceneHandle` and `buildMapScene(features,
+    boundary, filter, selection, {entryYearsByFeature})`.
+  - `core/map/map_surface.dart`: `MapSurface` (the widget screens use),
+    `MapSurfaceController` (fit, centre, zoom in and out; reads centre,
+    zoom, visible bounds; a move asked for before the surface is on screen
+    waits for it), `CameraMove` (`FitToBounds`, `CentreOn`),
+    `MapCameraView`, `mapSurfaceBuilderProvider`. `core/map/feature_icons.dart`.
+  - `core/map/surface/flutter_map_surface.dart`: the only files importing
+    `flutter_map` and `latlong2`. Tile layer from the `TileSource`, boundary
+    (dashed), areas and lines with hit notifiers, points as 48 dp targets,
+    vertex handles (20 dp dot, 48 dp target), the "my location" dot, the
+    attribution, rotation off, double-tap zoom switchable.
+  - `core/map/tile_source.dart`, `core/map/tile_store.dart` (`TileStore`,
+    `maxTileStoreBytes`, `tileRefreshAge`, `tileUserAgent`), and
+    `core/map/map_providers.dart` (`baseLayersProvider`, `tileStoreProvider`,
+    `tileSourceProvider`, `savedImageryProvider`).
+  - `core/map/saved_imagery_section.dart` (AC13).
+  - `core/platform/location_service.dart`: S03-9's `LocationService` and
+    `LocationResult`s, as its notes describe, and `locationServiceProvider`.
+  - `features/map/map_screen.dart` and `map_data.dart` (providers that map
+    rows once per change and build the scene when features, boundary,
+    filter, entry years or selection change).
+- **Shared files changed:** `lib/app.dart` (the Map branch, third of four,
+  and its destination), `lib/core/app/app_routes.dart` (`AppRoutes.map`,
+  `mapOf`), `lib/start_up.dart` (step 5: `trimToCap`, not waited for, so
+  start-up's other steps and their timing tests are unchanged),
+  `pubspec.yaml` (packages, `assets/map/`) and `pubspec.lock`; tests
+  `test/app_test.dart`
+  (S01-1 AC4's labels and AC5's Properties index, as AC1 changes them) and
+  `test/app_qa_test.dart` (the 48 dp check now includes "Map").
+- **Packages:** `flutter_map` 8.3.2 (publisher fleaflet.dev) and `latlong2`
+  0.10.1 (femtopedia.de), approved; `http` 1.6.0, **publisher `dart.dev`**
+  (checked on pub.dev's API on 2026-12-01), for the tile store; the main
+  session adds it to CLAUDE.md's table. Flutter 3.50.1. New in the lock file as transitive
+  dependencies of flutter_map and latlong2: `dart_earcut`,
+  `dart_polylabel2`, `mgrs_dart`, `proj4dart`, `simple_sparse_list`,
+  `unicode` and `wkt_parser`. flutter_map 8.3.2 still imports
+  `package:flutter/material.dart`; it builds.
+- **Decisions to check (no criterion changed):**
+  1. *Property details doesn't exist yet* (S03-1 is Todo). AC13 is the
+     `SavedImagerySection` widget, tested on its own with a fake store;
+     S03-1 places it on Property details.
+  2. *"Go to my location" before S03-9.* No `geolocator` yet (not asked
+     for): the default `UnavailableLocationService` finds no position, so
+     the button shows S03-9 AC3's timeout message on a phone until S03-9
+     replaces the provider's default.
+  3. *Tile store.* A stored tile is shown at once; when older than
+     `tileRefreshAge` (30 days, not from headers) it is fetched again in the
+     background while online, and a failed refresh changes nothing. A 404 is
+     a blank tile but not a failure (outside coverage, as above z16); a 200
+     that isn't an image (a captive portal) is a failure and never stored.
+     "Last used" is the file's access time, set by the store (at most hourly
+     on reads, and on writes); "fetched" is its modified time. The cap is
+     trimmed at start-up (step 5); leftover `.tmp` files go then too. Files
+     are under the app support folder, which S03-22's backup rules and
+     S03-26's export already leave out.
+  4. *The banner.* The network check (S02-4) is asked once per opening, with
+     the tile server's origin only (`https://basemap.nationalmap.gov/`). The
+     banner goes when the surface reports a tile fetched; the surface
+     reports failing and recovering once per change, not per tile, and
+     reloads blank tiles on recovery.
+  5. *Drags.* flutter_map's own horizontal and vertical drag recognizers
+     accept at the touch slop, half a pan's slop, so a plain
+     `GestureDetector` on a handle lost to the map. Handles and draggable
+     points use a pan recognizer that accepts at the touch slop; being
+     deeper, it sees each move first and wins (tested).
+  6. *Camera.* It fits when the tab first shows a property and when the
+     current property changes, never when features change. A one-point
+     target is shown at zoom 17. `/map?propertyId=<id>` makes that property
+     current first (F10, with the router's guard).
+  7. *Attribution* is text over the map's bottom-left corner, white on a
+     dark band; not a link yet.
+- **AC16's seeded property:** `test/features/map/map_performance_seed_test.dart`
+  writes it as a backup zip for S03-26's restore:
+  `SEED_MAP_BACKUP=/path/map-performance.zip flutter test test/features/map/map_performance_seed_test.dart`
+  (300 features: 100 points, 100 lines of 66 points, 100 areas of 133
+  points, 20,000 points in all, and a 2,000-point boundary; 139 KB). Without
+  the variable that test is skipped and a small version runs.
+- **Device checklist (AC11, AC16; and the parts only a phone shows):**
+  1. Imagery at the property at zoom 16 to 19: how sharp (a bird house
+     placed by eye? a one-acre plot outlined?); labels (expected absent,
+     point 4 above); the attribution readable over light and dark imagery.
+  2. View the property online, turn on airplane mode, force-stop and
+     reopen: the imagery viewed shows, the banner appears, features show
+     over blank areas. Then back online: the banner goes once a new area
+     loads.
+  3. One-handed: pan, "+" and "−", "Go to my location" (after S03-9).
+  4. Tiles stay after Android's "Clear cache"; "Clear saved imagery" (once
+     S03-1 shows it) empties them.
+  5. AC16: restore the seeded zip on a profile or release build; with the
+     performance overlay, pan, zoom and drag a handle (after S03-11), and
+     record the slowest frames.
+  6. First install of this build over v0.2.0: the Map tab opens, and
+     opening it doesn't slow start-up (NFR-3).
+- **Tests** (named `S03-8 ACn: …`): `test/core/domain/map/activity_colors_test.dart`,
+  `test/core/map/` (`base_layer_test.dart`, `map_scene_test.dart`,
+  `map_imports_test.dart`, `feature_icons_test.dart`, `tile_store_test.dart`
+  with `MockClient` and a temporary folder, `tile_store_start_up_test.dart`,
+  `flutter_map_surface_test.dart` with a fake tile source,
+  `saved_imagery_section_test.dart`),
+  `test/features/map/map_screen_test.dart` (with `FakeMapSurface`, in
+  `test/support/fake_map_surface.dart`) and `map_performance_seed_test.dart`.
+  These files: 106 pass and 1 is skipped (the full-size zip). Whole suite:
+  `flutter analyze` no issues; `flutter test` in UTC 2,962 passed, 8
+  skipped, 7 failed; with `TZ=America/Chicago` 2,967 passed, 3 skipped, 7
+  failed. The 7 failures are QA round 6a's backup tests written for schema
+  2 (`backup_database_round6a_qa_test.dart` 5,
+  `backup_sizes_round6a_qa_test.dart` 2), which fail at `b7456ac` too and
+  which a QA agent is updating.
+- **Verify** from `app/`: `flutter pub get`, `flutter analyze`,
+  `flutter test test/core/map test/features/map test/core/domain/map`,
+  then `flutter test` and `TZ=America/Chicago flutter test`.
 
 ---
 

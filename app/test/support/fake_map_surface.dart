@@ -1,0 +1,206 @@
+// A fake map surface for screen tests (S03-8 AC3): it records the scene
+// and the camera moves, and lets a test send gestures at coordinates. No
+// tiles, no flutter_map.
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:flutter_riverpod/misc.dart' show Override;
+import 'package:material_ui/material_ui.dart';
+import 'package:wildlife_plan_tracker/core/domain/map/geo_point.dart';
+import 'package:wildlife_plan_tracker/core/domain/map/geometry.dart';
+import 'package:wildlife_plan_tracker/core/map/base_layer.dart';
+import 'package:wildlife_plan_tracker/core/map/map_providers.dart';
+import 'package:wildlife_plan_tracker/core/map/map_scene.dart';
+import 'package:wildlife_plan_tracker/core/map/map_surface.dart';
+import 'package:wildlife_plan_tracker/core/map/tile_source.dart';
+import 'package:wildlife_plan_tracker/core/platform/location_service.dart';
+
+/// A camera that applies moves to its own fields.
+class FakeCameraView implements MapCameraView {
+  FakeCameraView({required this.minZoom, required this.maxZoom});
+
+  @override
+  GeoPoint centre = GeoPoint(31.0, -99.9);
+
+  @override
+  double zoom = 6;
+
+  @override
+  final double minZoom;
+
+  @override
+  final double maxZoom;
+
+  /// Every move applied, in order.
+  final moves = <CameraMove>[];
+
+  /// Called after each move, as a real surface reports camera changes.
+  VoidCallback? onChanged;
+
+  @override
+  GeoBounds get visibleBounds => GeoBounds(
+    southWest: GeoPoint(centre.latitude - 0.01, centre.longitude - 0.01),
+    northEast: GeoPoint(centre.latitude + 0.01, centre.longitude + 0.01),
+  );
+
+  @override
+  void apply(CameraMove move) {
+    moves.add(move);
+    switch (move) {
+      case CentreOn(:final centre, :final zoom):
+        this.centre = centre;
+        this.zoom = zoom;
+      case FitToBounds(:final bounds):
+        centre = GeoPoint(
+          (bounds.southWest.latitude + bounds.northEast.latitude) / 2,
+          (bounds.southWest.longitude + bounds.northEast.longitude) / 2,
+        );
+        zoom = 15;
+    }
+    onChanged?.call();
+  }
+}
+
+/// Records what screens draw through [MapSurface], and stands in for it.
+class FakeMapSurface {
+  /// The last surface built.
+  MapSurface? last;
+
+  /// The camera of the surface on screen.
+  FakeCameraView? camera;
+
+  /// Every surface built, in order.
+  final built = <MapSurface>[];
+
+  MapScene get scene => last!.scene;
+  MapSurface get surface => last!;
+
+  Override get override =>
+      mapSurfaceBuilderProvider.overrideWithValue(_build);
+
+  Widget _build(MapSurface surface) {
+    last = surface;
+    built.add(surface);
+    return _FakeSurfaceWidget(fake: this, surface: surface);
+  }
+
+  void tap(GeoPoint point) => surface.onTap!(point);
+  void longPress(GeoPoint point) => surface.onLongPress!(point);
+  void tapFeature(String id) => surface.onFeatureTap!(id);
+  void tilesFailed() => surface.onTilesFailed!();
+  void tilesRecovered() => surface.onTilesRecovered!();
+}
+
+class _FakeSurfaceWidget extends StatefulWidget {
+  const _FakeSurfaceWidget({required this.fake, required this.surface});
+
+  final FakeMapSurface fake;
+  final MapSurface surface;
+
+  @override
+  State<_FakeSurfaceWidget> createState() => _FakeSurfaceWidgetState();
+}
+
+class _FakeSurfaceWidgetState extends State<_FakeSurfaceWidget> {
+  late final FakeCameraView _camera;
+
+  @override
+  void initState() {
+    super.initState();
+    final layer = widget.surface.layer;
+    _camera = FakeCameraView(
+      minZoom: layer.minZoom.toDouble(),
+      maxZoom: layer.maxZoom.toDouble(),
+    );
+    widget.fake.camera = _camera;
+    // As a real surface: ready after its first frame.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _camera.onChanged = widget.surface.controller.cameraChanged;
+      widget.surface.controller.attach(_camera);
+    });
+  }
+
+  @override
+  void dispose() {
+    widget.surface.controller.detach(_camera);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => const ColoredBox(
+    key: ValueKey('fake-map-surface'),
+    color: Color(0xFF3A3A3A),
+  );
+}
+
+/// A tile source that serves a blank tile, makes no network request, and
+/// records what it was asked for. With [fetch] set, each tile reports it
+/// (for example [TileFetch.failed]).
+class FakeTileSource implements TileSource {
+  final requests = <({String layer, int z, int x, int y})>[];
+  TileFetch fetch = TileFetch.notTried;
+
+  @override
+  Future<TileResult> tile(BaseLayer layer, int z, int x, int y) async {
+    requests.add((layer: layer.id, z: z, x: x, y: y));
+    return TileResult(
+      fetch == TileFetch.failed ? null : Uint8List.fromList(transparentTile),
+      fetch,
+    );
+  }
+}
+
+/// A [SavedImagery] in memory.
+class FakeSavedImagery implements SavedImagery {
+  FakeSavedImagery(this.bytes);
+
+  int bytes;
+  var clears = 0;
+
+  @override
+  Future<void> clear() async {
+    clears++;
+    bytes = 0;
+  }
+
+  @override
+  Future<int> sizeBytes() async => bytes;
+}
+
+/// A [LocationService] that answers [result] and counts its calls.
+class FakeLocationService implements LocationService {
+  FakeLocationService([this.result = const LocationTimedOut()]);
+
+  LocationResult result;
+  var calls = 0;
+
+  @override
+  Future<LocationResult> currentPosition({
+    Duration timeout = locationTimeout,
+  }) async {
+    calls++;
+    return result;
+  }
+}
+
+/// The bundled `base_layer.json`, read from disk so tests need no asset
+/// I/O.
+BaseLayers diskBaseLayers() =>
+    parseBaseLayers(File('assets/map/base_layer.json').readAsStringSync());
+
+/// Overrides that keep the map off the network: the fake tile source and
+/// the base layer file read from disk.
+List<Override> mapOverrides({
+  required FakeTileSource tiles,
+  FakeMapSurface? surface,
+  FakeLocationService? location,
+  SavedImagery? savedImagery,
+  BaseLayers? layers,
+}) => [
+  tileSourceProvider.overrideWithValue(tiles),
+  if (surface != null) surface.override,
+  if (location != null) locationServiceProvider.overrideWithValue(location),
+  if (savedImagery != null) savedImageryProvider.overrideWithValue(savedImagery),
+  baseLayersProvider.overrideWith((ref) => layers ?? diskBaseLayers()),
+];

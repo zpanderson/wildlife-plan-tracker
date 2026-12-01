@@ -5,10 +5,16 @@ import 'import_steps.dart';
 /// Router locations. Screens outside the shell (forms, the import wizard)
 /// are opened with `context.push` so the tab underneath keeps its stack.
 abstract final class AppRoutes {
-  /// The three shell tabs.
+  /// The four shell tabs (S03-8 AC1).
   static const home = '/home';
   static const entries = '/entries';
+  static const map = '/map';
   static const properties = '/properties';
+
+  /// The Map tab for [propertyId], which becomes the current property
+  /// (S03-8, F10).
+  static String mapOf(String propertyId) =>
+      Uri(path: map, queryParameters: {'propertyId': propertyId}).toString();
 
   /// "Backup and restore" (S03-26), outside the shell; it works with no
   /// property.
