@@ -13,6 +13,7 @@ import '../../core/data/providers.dart';
 import '../../core/domain/map/geo_point.dart';
 import '../../core/domain/map/geojson.dart';
 import '../../core/domain/map/geometry.dart';
+import '../../core/domain/map/map_feature.dart';
 import '../../core/map/base_layer.dart';
 import '../../core/map/map_credit.dart';
 import '../../core/map/map_providers.dart';
@@ -22,7 +23,9 @@ import '../../core/widgets/add_property_prompt.dart';
 import 'add_sheet.dart';
 import 'crosshair.dart';
 import 'feature_form_screen.dart';
+import 'feature_sheet.dart';
 import 'map_data.dart';
+import 'move_point.dart';
 
 /// The banner shown offline, or when tiles fail to load (S03-8 AC8).
 const offlineBannerText =
@@ -57,15 +60,33 @@ const locationTimeoutMessage =
 
 /// The Map tab (S03-8): the current property on the satellite base layer,
 /// with its boundary and features.
+///
+/// With [focusFeatureId] (`/map?propertyId=…&featureId=…`, S03-10 AC9), it
+/// centres on that feature of property [focusPropertyId] and opens its
+/// sheet; a shape this version can't read opens the sheet without moving
+/// the camera.
 class MapScreen extends ConsumerWidget {
-  const MapScreen({super.key});
+  const MapScreen({super.key, this.focusPropertyId, this.focusFeatureId});
+
+  final String? focusPropertyId;
+  final String? focusFeatureId;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final current = ref.watch(currentPropertyProvider);
     if (current.hasValue) {
       final property = current.value;
-      if (property != null) return _PropertyMap(property: property);
+      if (property != null) {
+        final focus = focusFeatureId;
+        return _PropertyMap(
+          property: property,
+          // Once the route's property is current (F10).
+          focusFeatureId:
+              focusPropertyId == null || focusPropertyId == property.id
+              ? focus
+              : null,
+        );
+      }
       return Scaffold(
         appBar: AppBar(title: const Text('Map')),
         body: const AddPropertyPrompt(message: 'Add a property to get started'),
@@ -83,9 +104,12 @@ class MapScreen extends ConsumerWidget {
 }
 
 class _PropertyMap extends ConsumerStatefulWidget {
-  const _PropertyMap({required this.property});
+  const _PropertyMap({required this.property, this.focusFeatureId});
 
   final Property property;
+
+  /// The feature to centre on with its sheet open (S03-10 AC9).
+  final String? focusFeatureId;
 
   @override
   ConsumerState<_PropertyMap> createState() => _PropertyMapState();
@@ -117,14 +141,160 @@ class _PropertyMapState extends ConsumerState<_PropertyMap> {
   /// The feature form is open, so a second gesture doesn't open another.
   var _formOpen = false;
 
+  /// The feature whose sheet is open, drawn selected (S03-10 AC1).
+  String? _selected;
+
+  /// "Move": the point being moved, and where it is now (S03-10 AC5).
+  MapFeatureInfo? _moving;
+  GeoPoint? _movedTo;
+
+  /// The route's feature, waiting for the features to load (S03-10 AC9).
+  String? _focus;
+
   /// One position request at a time, from either button.
   bool get _busy => _locating || _findingPosition;
 
   @override
   void initState() {
     super.initState();
+    _focus = widget.focusFeatureId;
     unawaited(_checkNetwork());
   }
+
+  @override
+  void didUpdateWidget(_PropertyMap oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final focus = widget.focusFeatureId;
+    if (focus != null && focus != oldWidget.focusFeatureId) _focus = focus;
+  }
+
+  /// Centres on the route's feature and opens its sheet, once the
+  /// features are loaded (S03-10 AC9). A feature that isn't one of this
+  /// property's, or is deleted, opens nothing.
+  void _focusOnce(List<MapFeatureInfo> features) {
+    final id = _focus;
+    if (id == null) return;
+    _focus = null;
+    // The route is done with: the same feature can be asked for again.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      GoRouter.maybeOf(context)?.go(AppRoutes.mapOf(widget.property.id));
+      MapFeatureInfo? feature;
+      for (final f in features) {
+        if (f.id == id) feature = f;
+      }
+      if (feature == null) return;
+      // A sheet already open (another feature's) closes first.
+      Navigator.of(context).popUntil((route) => route.settings is Page);
+      final shape = feature.geometry;
+      if (shape != null) {
+        _fittedPropertyId = widget.property.id;
+        _controller.move(switch (shape) {
+          PointGeometry(:final point) => CentreOn(point, pointZoom),
+          _ => FitToBounds(boundsOf(shape)),
+        });
+      }
+      _openFeature(feature.id);
+    });
+  }
+
+  /// A feature tapped on the map: its sheet (S03-10 AC1).
+  Future<void> _openFeature(String featureId) async {
+    if (_moving != null || _placingAtCentre || _formOpen) return;
+    setState(() => _selected = featureId);
+    final result = await showFeatureSheet(
+      context,
+      propertyId: widget.property.id,
+      featureId: featureId,
+    );
+    if (!mounted) return;
+    setState(() => _selected = null);
+    if (result != FeatureSheetResult.move) return;
+    final features = ref.read(mapFeaturesProvider(widget.property.id)).value;
+    for (final feature in features ?? const <MapFeatureInfo>[]) {
+      if (feature.id == featureId && feature.geometry is PointGeometry) {
+        setState(() {
+          _moving = feature;
+          _movedTo = null;
+        });
+      }
+    }
+  }
+
+  /// The point's marker while it is dragged (S03-10 AC5).
+  void _onMarkerDrag(String featureId, GeoPoint point) {
+    if (_moving?.id != featureId) return;
+    setState(() => _movedTo = point);
+  }
+
+  /// On release: "Move Feeder 4 here?" (S03-10 AC5).
+  void _onMarkerDragEnd(String featureId) {
+    final to = _movedTo;
+    if (_moving?.id != featureId || to == null) return;
+    _confirmMove(to);
+  }
+
+  /// "Use my location": one fix, then the dialog with its accuracy (S03-10
+  /// AC5, S03-9 AC2).
+  Future<void> _moveToMyLocation() async {
+    if (_busy || _moving == null) return;
+    setState(() => _findingPosition = true);
+    final LocationResult result;
+    try {
+      result = await ref
+          .read(locationServiceProvider)
+          .currentPosition(timeout: locationTimeout);
+    } finally {
+      if (mounted) setState(() => _findingPosition = false);
+    }
+    if (!mounted || _moving == null) return;
+    if (result case LocationFound(
+      :final latitude,
+      :final longitude,
+      :final accuracyMetres,
+    )) {
+      final point = GeoPoint(latitude, longitude);
+      setState(() => _movedTo = point);
+      _controller.move(CentreOn(point, _controller.zoom ?? pointZoom));
+      await _confirmMove(point, accuracyMetres: accuracyMetres);
+    } else {
+      _showLocationError(result);
+    }
+  }
+
+  /// "Move Feeder 4 here?" with "Cancel" and "Move" (S03-10 AC5). "Move"
+  /// saves the point there; "Cancel" puts it back and keeps moving.
+  Future<void> _confirmMove(GeoPoint to, {double? accuracyMetres}) async {
+    final feature = _moving;
+    if (feature == null) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => MovePointDialog(
+        name: feature.name,
+        to: to,
+        accuracyMetres: accuracyMetres,
+      ),
+    );
+    if (!mounted || _moving?.id != feature.id) return;
+    if (confirmed != true) {
+      setState(() => _movedTo = null);
+      return;
+    }
+    try {
+      await ref
+          .read(mapFeatureRepositoryProvider)
+          .setGeometry(feature.id, toGeoJson(PointGeometry(to)));
+    } on Exception {
+      _showMessage(MoveTexts.saveFailed);
+      return;
+    }
+    if (mounted) _cancelMove();
+  }
+
+  void _cancelMove() => setState(() {
+    _moving = null;
+    _movedTo = null;
+  });
 
   @override
   void dispose() {
@@ -258,7 +428,7 @@ class _PropertyMapState extends ConsumerState<_PropertyMap> {
 
   /// A long-press places a point there (S03-9 AC4).
   void _onLongPress(GeoPoint point) {
-    if (_busy) return;
+    if (_busy || _moving != null) return;
     _openForm(point);
   }
 
@@ -303,7 +473,7 @@ class _PropertyMapState extends ConsumerState<_PropertyMap> {
     final property = widget.property;
     final layers = ref.watch(baseLayersProvider);
     final view = ref.watch(
-      mapViewProvider((propertyId: property.id, selection: null)),
+      mapViewProvider((propertyId: property.id, selection: _selected)),
     );
     final Widget body;
     if (layers.hasError) {
@@ -315,9 +485,20 @@ class _PropertyMapState extends ConsumerState<_PropertyMap> {
     } else {
       final mapView = view.requireValue;
       _fitOnce(property.id, mapView.target);
+      if (_focus != null) {
+        _focusOnce(ref.read(mapFeaturesProvider(property.id)).value ?? []);
+      }
+      final moving = _moving;
       body = _MapBody(
         layer: layers.requireValue.defaultLayer,
-        view: mapView,
+        view: moving == null
+            ? mapView
+            : MapView(
+                scene: mapView.scene.withMovingPoint(
+                  movingScenePoint(moving, _movedTo),
+                ),
+                target: mapView.target,
+              ),
         controller: _controller,
         myLocation: _myLocation,
         offline: _offline || _tilesFailing,
@@ -331,8 +512,19 @@ class _PropertyMapState extends ConsumerState<_PropertyMap> {
         onLongPress: _onLongPress,
         onAddPoint: _openAddSheet,
         onPlaceAtCentre: _placeAtCentre,
-        showAdd: !_placingAtCentre,
+        showAdd: !_placingAtCentre && _moving == null,
         onCancelPlacing: _cancelPlacing,
+        onFeatureTap: _openFeature,
+        onMarkerDrag: _onMarkerDrag,
+        onMarkerDragEnd: _onMarkerDragEnd,
+        movingBar: moving == null
+            ? null
+            : CrosshairBar(
+                prompt: MoveTexts.prompt(moving.name),
+                actionLabel: MoveTexts.useMyLocation,
+                onCancel: _cancelMove,
+                onAction: _moveToMyLocation,
+              ),
       );
     }
     // Its own messenger, so messages show above the map's buttons.
@@ -364,6 +556,10 @@ class _MapBody extends StatelessWidget {
     required this.onAddPoint,
     required this.onPlaceAtCentre,
     required this.onCancelPlacing,
+    this.onFeatureTap,
+    this.onMarkerDrag,
+    this.onMarkerDragEnd,
+    this.movingBar,
   });
 
   final BaseLayer layer;
@@ -388,11 +584,28 @@ class _MapBody extends StatelessWidget {
   final VoidCallback onPlaceAtCentre;
   final VoidCallback onCancelPlacing;
 
+  /// A feature was tapped (S03-10 AC1); the moved point is dragged (AC5).
+  final ValueChanged<String>? onFeatureTap;
+  final void Function(String featureId, GeoPoint point)? onMarkerDrag;
+  final ValueChanged<String>? onMarkerDragEnd;
+
+  /// "Move"'s bar (S03-10 AC5), shown where the crosshair's bar shows.
+  final Widget? movingBar;
+
   @override
   Widget build(BuildContext context) {
+    // While placing a point the crosshair bar shows; while moving one, the
+    // move bar (S03-10 AC5).
+    final bar = placingAtCentre
+        ? CrosshairBar(
+            actionLabel: CrosshairTexts.placePoint,
+            onCancel: onCancelPlacing,
+            onAction: onPlaceAtCentre,
+          )
+        : movingBar;
     // The tree keeps one shape in every mode, so the surface (and its
     // camera) is never rebuilt from scratch: a column of the map and, while
-    // placing a point, the crosshair bar under it.
+    // placing or moving a point, its bar under it.
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -405,6 +618,9 @@ class _MapBody extends StatelessWidget {
                   scene: view.scene.withMyLocation(myLocation),
                   controller: controller,
                   onLongPress: onLongPress,
+                  onFeatureTap: onFeatureTap,
+                  onMarkerDrag: onMarkerDrag,
+                  onMarkerDragEnd: onMarkerDragEnd,
                   onTilesFailed: onTilesFailed,
                   onTilesRecovered: onTilesRecovered,
                 ),
@@ -424,12 +640,10 @@ class _MapBody extends StatelessWidget {
                     if (findingPosition) const _FindingPosition(),
                     if (offline) const _OfflineBanner(),
                   ],
-                  // The card steps aside while a point is being placed or a
-                  // position found: the user is already adding one.
+                  // The card steps aside while a point is being placed,
+                  // moved or a position found: the user is already at it.
                   bottomCard:
-                      !placingAtCentre &&
-                          !findingPosition &&
-                          view.target == null
+                      bar == null && !findingPosition && view.target == null
                       ? _EmptyMapCard(onAddPoint: busy ? null : onAddPoint)
                       : null,
                   buttons: _MapButtons(
@@ -451,15 +665,11 @@ class _MapBody extends StatelessWidget {
             ],
           ),
         ),
-        // While placing a point (S03-9 AC4) the bar sits under the map, not
-        // over it: the map, with its credit along its bottom, ends above the
-        // bar, and the crosshair stays at the map's centre (D03-111).
-        if (placingAtCentre)
-          CrosshairBar(
-            actionLabel: CrosshairTexts.placePoint,
-            onCancel: onCancelPlacing,
-            onAction: onPlaceAtCentre,
-          ),
+        // While placing (S03-9 AC4) or moving (S03-10 AC5) a point the bar
+        // sits under the map, not over it: the map, with its credit along
+        // its bottom, ends above the bar, and the crosshair stays at the
+        // map's centre (D03-111).
+        ?bar,
       ],
     );
   }

@@ -12,6 +12,7 @@ import '../platform/plan_file_picker.dart';
 import 'content_hash_backfill.dart';
 import 'database.dart';
 import 'device_identity.dart';
+import 'entry_service.dart';
 import 'file_sweep.dart';
 import 'map_filter_store.dart';
 import 'plan_import_service.dart';
@@ -233,6 +234,15 @@ final entryFeatureRepositoryProvider = Provider<EntryFeatureRepository>(
     ref.watch(databaseProvider),
     clock: ref.watch(clockProvider),
     currentUserId: ref.watch(currentUserIdProvider),
+  ),
+);
+
+/// Saves an entry with the map features it names (S03-10 AC8).
+final entryServiceProvider = Provider<EntryService>(
+  (ref) => EntryService(
+    db: ref.watch(databaseProvider),
+    entries: ref.watch(logEntryRepositoryProvider),
+    entryFeatures: ref.watch(entryFeatureRepositoryProvider),
   ),
 );
 

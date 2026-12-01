@@ -6252,7 +6252,7 @@ below. No criterion changed.
 
 ### S03-10 Feature details, and log entries on the map
 
-Status: Todo
+Status: Ready for QA
 Traces: MAP-4 (each feature lists its log entries), MAP-5 (an entry can point to map features, e.g. "Filled feeder 3"; several, O9), LOG-2 (an entry's location), PLN-8 (the practice is linked by its stable key), LOG-9 (changes recorded), CEN-3 (a line's length); map design M1, M3, M6 and M11, D16, D18 and D19, O9, O10 and O12
 
 As a landowner, I want to tap a feeder on the map and see when I last filled
@@ -6367,6 +6367,130 @@ shape can't be shown (AC1). AC1, AC7, AC8 and AC9 changed.
   find.
 - The form holds the chosen feature ids in memory and writes them only on
   Save, like its other fields.
+
+**Handoff (developer, 2026-12-01)**
+
+Built on `98a5912` and merged with `1eafa8c` (staged, not committed).
+AC1 to AC10 have tests; AC11 is on the device
+checklist below. No criterion changed, no package added, no schema change.
+
+- **What changed:**
+  - `core/domain/map/feature_details.dart` (pure): section 1's "Linked
+    features" (`linkedFeaturesText`, `LinkedFeature`, sorted by name
+    ignoring case, " (deleted)"); the sheet's lines (`featureKindLine`,
+    `featureMeasure` with `areaProblem`'s message as a caution
+    Recommendation, `featurePracticeLine`); `logWorkPracticeKey` (AC7);
+    `pickerGroups` (AC8); the dialogs' texts (`deleteFeatureTitle`,
+    `deleteFeatureMessage`, `moveFeatureTitle`).
+  - Repositories: `MapFeatureRepository.watchForProperty(…,
+    includeDeleted:)` and `setGeometry` (Move: every other column as
+    stored, so an unknown type stays, D16);
+    `EntryFeatureRepository.watchFeaturesForEntry` (live links, deleted
+    features included) and `watchEntriesForFeature` (live links and
+    entries, latest start date first).
+  - `core/data/entry_service.dart`, `EntryService` (D10: a service owns a
+    write across repositories) and `entryServiceProvider`: `add` and
+    `update` write the entry and then `setFeatures` in one transaction;
+    `update` reports `changed` when the entry was stamped or its links
+    changed, so a links-only edit says "Entry updated" and keeps
+    `updated_at` (the links' rows carry the history, S03-7 AC5).
+  - `core/map/feature_badge.dart`: the type's icon in black on the
+    activity's disc (grey with none), for the sheet and the picker.
+    `core/map/map_scene.dart`: `MapScene.withMovingPoint`.
+  - `features/map/feature_sheet.dart` (AC1 to AC4, AC6, AC7): the sheet,
+    a `DraggableScrollableSheet` over the map; "Log entries" as
+    `EntryTile` rows, each named and marked for its own year.
+    `features/map/move_point.dart` (AC5): the bar's texts, the dragged
+    point and "Move Feeder 4 here?".
+  - `features/map/map_screen.dart` (S03-8's file): taps on a feature open
+    the sheet and draw it selected; Move mode; and the route's feature.
+    Merged with `1eafa8c` (D03-111's overlay layout): `_MapBody` gains
+    `onFeatureTap`, `onMarkerDrag`, `onMarkerDragEnd` and `movingBar`;
+    the move bar goes under the map in `_MapBody`'s column, where the
+    crosshair bar goes (one or the other), "Add" (`action`) and the empty
+    map card (`bottomCard`) step aside while it shows, and "Finding your
+    position…" for "Use my location" is the existing status card. The
+    sheet is a modal bottom sheet, not an overlay.
+    `map_overlays_layout_test.dart` gains a fifth mode, "Move"'s bar (both
+    phones, three text sizes, both themes), and a test that the bar coming
+    and going keeps the map's surface.
+  - `features/log/map_location_picker.dart` (AC8): "Choose locations on
+    the map" and the shared texts; the entry form's "Location on map" and
+    the Entry screen's line (AC9) with "Places on the map".
+- **Shared files changed:** `lib/app.dart` (the Map route passes
+  `featureId`; new `/map-features/:featureId/edit`; `/log/pick`,
+  `/log/unplanned` and `/log/new` take `mapFeatureId`),
+  `lib/core/app/app_routes.dart` (`mapFeature`, `editMapFeature`,
+  `logPickAt`, `logUnplannedAt`, `mapFeatureId` on `logPractice` and
+  `logUnplannedWork`), `lib/core/data/providers.dart`, both repositories
+  above, `lib/core/map/map_scene.dart`, the entry form
+  (`features/log/entry_form_screen.dart`: the field, last after Notes,
+  and Save through `EntryService`; `EditEntryScreen` waits for the links),
+  the Entry screen (`entry_screen.dart`: the line after "Plan version"),
+  `entry_providers.dart`, `pick_practice_screen.dart`,
+  `unplanned_activity_screen.dart`, `features/map/map_screen.dart`,
+  `test/support/fake_map_surface.dart` (`dragMarker`, `endMarkerDrag`),
+  and `test/features/map/map_overlays_layout_test.dart` (extended with
+  the Move mode; no existing check weakened).
+- **Choices worth checking (no criterion changed):**
+  1. *"Use my location" in the sheet (AC5).* "Move" closes the sheet and
+     shows a bar in its place, as the crosshair does: "Drag Feeder 4 to
+     its new place, or use your location.", "Cancel" and "Use my
+     location". Both a drag and a fix lead to "Move Feeder 4 here?",
+     which shows the coordinates and, for a fix, S03-9 AC2's accuracy
+     line and its 100 ft warning. "Cancel" in the dialog puts the point
+     back and keeps moving; the bar's "Cancel" ends it.
+  2. *"The current plan" (AC3)* is the version in effect today with the
+     practices that apply this year, the same list the feature form
+     offers (S03-9 AC5), so the sheet and the form's advice agree. A
+     practice limited to other years also reads "Not in the current
+     plan"; one no version has is "A practice no longer in any plan".
+  3. *The sheet stays open* under "Edit" and "Log work here", and shows
+     the saved changes and the new entry when they close; "Log work
+     here" then says "Entry saved". "Delete" closes it. One entry is
+     "Its 1 log entry is kept."
+  4. *The route* `/map?propertyId=…&featureId=…`: once handled, the tab's
+     location becomes `/map?propertyId=…`, so asking for the same feature
+     again (from the entry, after closing the sheet) opens it again, and
+     coming back to the tab doesn't. A deleted feature, or another
+     property's, opens nothing. A feature with no readable shape opens
+     its sheet without moving the camera; a point is centred at zoom 17
+     and a line or area fitted.
+  5. *The picker:* a deleted linked feature stays listed (unchecked)
+     until "Done"; leaving without "Done" keeps the form's earlier
+     choice. On Save, ids that aren't the form's property's features are
+     dropped (a `mapFeatureId` from another property's route never
+     reaches `setFeatures`, which refuses it anyway, Q110).
+  6. *Unknown values (D16, QA observation 143):* the form's Save goes
+     through `MapFeatureRepository.update`, which keeps a stored type
+     while the chosen type is the one it reads as, and the stored shape
+     when none is given. Tested through the sheet's "Edit" with a
+     `feeder` on a polygon and a `windmill` with a `GeometryCollection`.
+- **Device checklist (AC11, and what only a phone shows):**
+  1. AC11: airplane mode; add a feeder; "Log work here", "Filled
+     feeder", Save; force-stop and reopen: the entry is in the feeder's
+     sheet and the Entry screen says "Location on map: Feeder 1".
+  2. Tap a feeder, a line and an area on real imagery: the right sheet
+     opens and the feature is drawn selected; a small plot inside a
+     pasture takes the tap.
+  3. "Move": drag the marker with a finger (and a glove); the dialog on
+     release. "Use my location" outdoors.
+  4. From an entry, "Location on map": the Map tab opens centred on the
+     feature with its sheet; Back from there.
+- **Tests** (85 new, named `S03-10 ACn: …`; 13 of them in
+  `map_overlays_layout_test.dart`):
+  `test/core/domain/map/feature_details_test.dart` (21),
+  `test/core/data/entry_service_test.dart` (11),
+  `test/features/map/feature_sheet_test.dart` (29, AC10 in both themes),
+  `test/features/log/map_location_test.dart` (11, AC10 in both themes),
+  with `test/support/feature_helpers.dart`. On the merge with `1eafa8c`:
+  `flutter analyze` no issues; `flutter test` 3,625 passed and 11 skipped
+  in UTC, and 3,634 passed and 2 skipped with `TZ=America/Chicago`
+  (earlier stories' skips), none failed.
+- **Verify** from `app/`: `flutter analyze`; `flutter test
+  test/features/map test/features/log test/core/data/entry_service_test.dart
+  test/core/domain/map`; then `flutter test` and
+  `TZ=America/Chicago flutter test`.
 
 ---
 
