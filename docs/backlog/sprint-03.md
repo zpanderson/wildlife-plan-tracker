@@ -1283,7 +1283,7 @@ another phone, that value is untrusted input.
 
 ### S03-24 Shared state and adapters move to `core/`, and one "today"
 
-Status: Ready for QA (re-check: D03-60)
+Status: Done
 Traces: F10, F11, D2 ("today" is the phone's local date, from one provider), D10 (a feature imports `core/` and itself); LOG-8, LOG-7, SCH-5 (notifications open the right property)
 
 Plumbing story: one mechanical change, so the map, photos, schedule, census,
@@ -1605,6 +1605,33 @@ resume (AC2) and outside routes name their property (AC4).
 - **How to verify.** From `app/`: `flutter analyze` (no issues);
   `flutter test`: 2,287 passed, 8 skipped in UTC;
   `TZ=America/Chicago flutter test`: 2,292 passed, 3 skipped.
+
+**QA (2026-12-01, round 6b)**
+
+- **Done** at `93b47b5`. **D03-60 is Fixed.** All 4 criteria pass, and no
+  defect is open. Details are in `docs/qa/sprint-03-report.md`, "Round 6b:
+  S03-24 re-check (D03-60)".
+- **Checked as asked.** Each case keeps A's form for A:
+  - A's unplanned and planned forms under B's pushed route (round 5's 2
+    tests, un-skipped with their bodies unchanged);
+  - A's planned form under B's route, which is saved first, with A's
+    form then saved and closed to Home (one entry each for A and B,
+    under A's version);
+  - A's form opened with `go` under B's pushed route;
+  - B's route opened with `go` over A's form (which replaces it);
+  - "Edit entry" for A's entry under B's route.
+- **The form still loading when B becomes current.** Once A's plan
+  loads, the form is B's (observation 81; 2 skipped QA tests show it).
+  This is the gap D03-60's fix idea accepted, and the handoff says so.
+  Nothing has been typed in that moment, and the window is one database
+  read. S03-5 can close it by taking the property in `initState`.
+- **For the analyst (S03-5), observation 80:** after A's form saves
+  under B's route, it pops to Home, which shows B (B's route made it
+  current).
+- `flutter analyze`: no issues. `flutter test`: 2,534 passed and 7 skipped in UTC;
+  2,539 passed and 2 skipped with `TZ=America/Chicago`. QA added
+  `app/test/features/log/log_form_property_qa_test.dart` (4 tests, 2 of
+  them skipped).
 
 ### S03-25 Done marks keep one row
 
@@ -2278,7 +2305,7 @@ built right after S03-26.
 
 ### S03-31 O18 follow-ups in built code
 
-Status: Ready for QA
+Status: Done
 Traces: O18 (a mismatch between related records is advice that highlights it; blocks stay for a value's own shape and range), Q110 (answered by the owner on 2026-11-30: links to deleted records are kept and shown as "(deleted)", writes into another property stay refused, and the two built spots are fixed in a small Sprint 3 story); NFR-14, NFR-15; D3, D11, D12, F5 (column groups); IMP-1, PLN-3 (a plan version's files); S01-8 AC14 to AC16 (the wizard's Property step), S01-9 AC13, S02-10, S02-11, S02-12, S02-13 AC1, S03-21 AC4 (changed for updates, see the notes), S03-23 AC3; QA round 2a, observation 23
 
 As a landowner, I want a plan file that was deleted elsewhere, or a property
@@ -2604,6 +2631,48 @@ reminders. No schema change, no new package.
   none of this story's). 54 tests are new: 18 and 20 in the two data
   files, 8 and 8 in the two widget files.
 
+**QA (2026-12-01, round 6b)**
+
+- **Done** at `93b47b5`. All 14 criteria pass, with no defect. Details are
+  in `docs/qa/sprint-03-report.md`, "Round 6b".
+- **Deleted plan files.** QA ran the developer's tests and added three
+  more:
+  - the discard dialog's text counts only a file attached during the
+    edit, and Discard deletes only that copy;
+  - removing B.pdf (deleted) and then discarding counts no file and keeps
+    every copy;
+  - B.pdf linked by version 1 and version 2 keeps its copy through the
+    sweep after version 2 drops it, and loses it once nothing links it.
+
+  `openPlanDocument` is the only path to the opener, and it shows the
+  snackbar before asking the file store.
+- **Compare with the stored row.** QA added 11 tests on properties,
+  entries, practices and reminders:
+  - a stored bad value never blocks a change to another field;
+  - a changed bad value still blocks and writes nothing;
+  - the acreage, date and reminder-rule groups run as one;
+  - list items are checked only when new;
+  - `add` and `addPractice` check everything;
+  - an update that brings back every stored value writes nothing and
+    doesn't stamp.
+- **S03-21's write path.** `_differing` is the old per-column test, in
+  the same order. A QA test shows that `changedColumns` names exactly the
+  columns `update` reports and stamps for. Stamping is unchanged, and
+  S03-21's tests pass unchanged.
+- **The Property step.** QA added two tests:
+  - three pieces of advice (name, account numbers, owners) appear in the
+    form's order, and Next keeps all three values;
+  - a 100-emoji name is valid.
+- **The four changed tests.** Each change is required by AC1 (one) or
+  AC2 (three); nothing else in them changed.
+- **For the analyst:** observations 82 to 84 ("Remove B.pdf?" has no
+  "(deleted)"; S03-21 AC4's text; the wizard with its property deleted).
+- `flutter analyze`: no issues. `flutter test`: 2,534 passed and 7 skipped in UTC;
+  2,539 passed and 2 skipped with `TZ=America/Chicago`. QA added 16 tests in
+  `app/test/core/data/write/update_changed_fields_qa_test.dart`,
+  `app/test/features/import/property_step_stored_values_qa_test.dart` and
+  `app/test/features/import/deleted_plan_files_qa_test.dart`.
+
 ---
 
 The Drive sharing spike (O6), run alongside the other stories.
@@ -2761,7 +2830,7 @@ and when to file.
 
 ### S03-2 Window and report reminder rules (domain)
 
-Status: Ready for QA
+Status: Done
 Moved from: S02-20 (Q46)
 Traces: SCH-4, SCH-7, SCH-1 (windows that wrap the year), PLN-6, PLN-9 (the version in effect on the reminder's date)
 
@@ -2988,11 +3057,47 @@ same result (tested), and every date is built from calendar fields.
   on 2027-03-14) is a valid wall-clock value here. Converting it to an
   instant is S03-5's job.
 
+**QA (2026-12-01, round 6b)**
+
+- **Done** at `93b47b5`. All 16 criteria pass, with no defect. Details are
+  in `docs/qa/sprint-03-report.md`, "Round 6b".
+- **Rechecked with QA's own workings.**
+  - The seasons and key dates of all 144 windows from 2026 to 2029,
+    walked one day at a time, which covers every row of AC2's table. QA
+    also worked the table by hand.
+  - `nextReportDue` for every day of 2026 to 2028, against a day walk, for
+    Jan 1, Feb 28, Feb 29, Apr 30 and Dec 31.
+  - AC3's horizon (Nov 29 + 90 = Feb 27).
+- **Edge cases, all passing:**
+  - a year-round practice across New Year ("Year-round, until Dec 31" on
+    Jan 1), and single-month Jan and Dec windows;
+  - Feb 29 due dates in 2027 and 2028;
+  - Jan 1 and Dec 31 due dates, the due date itself, and 07:59 against
+    08:00 on the 30-day date;
+  - the horizon's last day kept and the next dropped;
+  - a practice limited to [2026] in a Dec–Feb window;
+  - a version ending Dec 31 with no successor, a plan ending 2026, a
+    draft, an empty plan, and a version that starts after the horizon;
+  - daylight saving, with `now` as a local time in Central time.
+- **The developer's assumptions:** QA agrees with all three (report,
+  observation 85). Two notes for the analyst:
+  - A Feb–Jan window is "Year-round" in notifications but "Feb–Jan" on
+    screen (observation 86).
+  - By AC6 and Q16, a Dec–Feb practice Done in 2026 gets no "Now in
+    season" on Dec 1, 2026, although its next season starts then
+    (observation 87).
+- **For S03-5:** a reminder time in an hour that daylight saving skips or
+  repeats (observation 89).
+- `flutter analyze`: no issues. `flutter test`: 2,534 passed and 7 skipped in UTC;
+  2,539 passed and 2 skipped with `TZ=America/Chicago`. QA added
+  `app/test/core/domain/reminders/reminders_qa_test.dart` (24 tests,
+  shared with S03-3).
+
 ---
 
 ### S03-3 Monthly plan notification and chore reminder rules (domain)
 
-Status: Ready for QA
+Status: Done
 Moved from: S02-21 (Q46)
 Traces: SCH-5, SCH-6, LOG-7 (3-of-7 status in the notification), SCH-7 (report deadline line)
 
@@ -3187,6 +3292,35 @@ no package, no screen.
     `brush`, `water`, `feeders`, `harvest` and `spotlight`).
 - **Verify.** From `app/`: `flutter test test/core/domain/reminders
   --plain-name "S03-3"` (48 tests), in UTC and with `TZ=America/Chicago`.
+
+**QA (2026-12-01, round 6b)**
+
+- **Done** at `93b47b5`. All 14 criteria pass, with no defect. Details are
+  in `docs/qa/sprint-03-report.md`, "Round 6b".
+- **Rechecked with QA's own workings.**
+  - AC2's 26: 12 weeks of Mondays and Thursdays to Feb 21, then Feb 22
+    and Feb 25.
+  - The chore dates of weekly and monthly rules (day 1, 29, 30 and 31),
+    walked day by day for a year from four starts. This covers day 31 in
+    short months and Feb 29.
+  - AC8's December body, worked out by hand with AC10's on-track line,
+    on Dec 1 and on Dec 15.
+- **Edge cases, all passing:**
+  - a chore for a Done practice, and one for a practice that is in no
+    version or has no version in effect;
+  - a Nov–Jan practice's chore across New Year, and v2 retiring it on
+    Jan 1;
+  - daylight saving with `now` as a local time on both change days;
+  - the report line's months, with Feb 29;
+  - the monthly notification on day 28;
+  - `planReminders`' order and unique keys.
+- **The developer's assumptions:** QA agrees with all four (report,
+  observation 88). Assumption 2 (the "Chores:" line ignores the `chores`
+  setting) could be stated in AC8's notes.
+- `flutter analyze`: no issues. `flutter test`: 2,534 passed and 7 skipped in UTC;
+  2,539 passed and 2 skipped with `TZ=America/Chicago`. QA added
+  `app/test/core/domain/reminders/reminders_qa_test.dart` (24 tests,
+  shared with S03-2).
 
 ---
 

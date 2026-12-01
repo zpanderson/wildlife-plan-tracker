@@ -1760,6 +1760,9 @@ pop, and it goes Home too.
   is B's) and the "Edit entry" guard (passes before and after).
   Observations 60 and 61 are unchanged: the forms still close the same
   way.
+- **Verified (QA, 2026-12-01, round 6b):** fixed at `93b47b5`. See
+  "Round 6b", "S03-24 re-check (D03-60)". The moment while the form's
+  plan loads is left open on purpose (observation 81).
 
 ### Observations (round 5; not defects)
 
@@ -2205,3 +2208,429 @@ couldn't finish" with Try again; never a mix. On the last of these,
 | --- | --- | --- |
 | S03-21 | Failed QA | D03-70 (minor). D03-10 and D03-50 are Fixed. |
 | S03-26 | Failed QA | D03-71 (minor). D03-51, D03-52 and observation 54 are Fixed. |
+
+## Round 6b: S03-24 re-check, S03-31, S03-2 and S03-3
+
+Round 6b, on 2026-12-01, in its own git worktree, with Flutter 3.50.1
+(`/opt/flutter`), after `git reset --hard 93b47b5` ("Merge the backup and
+restore fixes for Sprint 3"). That commit holds the D03-60 fix
+(`94d2204`), S03-2 and S03-3 (`f0325a5`), S03-31 (`6ea9c49`) and the
+S03-26 fixes (`e66d567`). S03-26 and S03-21 were re-checked at the same
+time by another QA agent and are not covered here. This round's defects
+would start at D03-80 and its observations start at 80.
+
+| Story | Criteria | PASS | FAIL | Needs device | Status |
+| --- | --- | --- | --- | --- | --- |
+| S03-24 Shared state and adapters move to `core/`, and one "today" | 4 | 4 | 0 | 0 | Done (D03-60 Fixed) |
+| S03-31 O18 follow-ups in built code | 14 | 14 | 0 | 0 | Done |
+| S03-2 Window and report reminder rules (domain) | 16 | 16 | 0 | 0 | Done |
+| S03-3 Monthly plan notification and chore reminder rules (domain) | 14 | 14 | 0 | 0 | Done |
+
+QA found no defect this round. Observations 80 to 89 are for the analyst.
+Observation 90 is for the developer: an S03-26 test that depends on
+timing.
+
+### Results of analyze and test (round 6b)
+
+Run from `app/` after `flutter pub get` and
+`dart run build_runner build --delete-conflicting-outputs`:
+
+| Check | Before QA (at `93b47b5`) | After QA (with QA's tests) |
+| --- | --- | --- |
+| `git status --porcelain` after codegen | empty | only QA's 5 new test files, this report and the sprint file |
+| `flutter analyze` | No issues found! | No issues found! |
+| `flutter test` (UTC) | 2492 passed, 5 skipped | 2534 passed, 7 skipped, 0 failed |
+| `TZ=America/Chicago flutter test` | not run separately | 2539 passed, 2 skipped (the 2 observation-81 tests), 0 failed. The first full run had 1 failure, observation 90, which passed when rerun |
+
+Before QA, the 5 tests skipped in UTC are the Central-time tests, which
+run only with `TZ=America/Chicago`. QA adds 44 tests in 5 new files. 42
+run, and 2 are skipped: they show observation 81, a gap the D03-60 fix
+accepted, and fail today.
+
+| File | Tests | For |
+| --- | --- | --- |
+| `app/test/features/log/log_form_property_qa_test.dart` | 4 (2 skipped) | S03-24 AC4, D03-60 |
+| `app/test/core/data/write/update_changed_fields_qa_test.dart` | 11 | S03-31 AC8, AC9, S03-21's write path |
+| `app/test/features/import/property_step_stored_values_qa_test.dart` | 2 | S03-31 AC11 |
+| `app/test/features/import/deleted_plan_files_qa_test.dart` | 3 | S03-31 AC3, AC4, AC7 |
+| `app/test/core/domain/reminders/reminders_qa_test.dart` | 24 | S03-2, S03-3 |
+
+Run the 2 skipped tests with:
+
+```
+flutter test --run-skipped --plain-name "still loading" test/features/log/log_form_property_qa_test.dart
+```
+
+The first full run stopped before any test ran. The `sqlite3` package's
+build hook couldn't download its library: the proxy answered "618
+jwt:expired". A rerun a minute later built it, and every run after that
+was clean. No production code was changed.
+
+### S03-24 re-check (D03-60)
+
+QA read the fix (`94d2204`, `entry_form_screen.dart` only). The form
+keeps its property and year from the first build that shows it (planned
+or unplanned), in `_keep`. After that, `build` uses `_propertyId` first
+and stops watching `currentPropertyIdProvider`, so B becoming current
+doesn't rebuild A's form. Three things use the kept id:
+- the plan it reads;
+- the property the entry is saved under;
+- `_close`'s make-current, when it can't pop.
+
+"Edit entry" builds from the saved entry's property, so it was never
+affected.
+
+| Case | Evidence | Result |
+| --- | --- | --- |
+| A's unplanned form under B's pushed route (S03-5 AC8), saved after B | round 5's `QA S03-24 AC4 D03-60: A's unplanned-work form, under B's pushed log route (S03-5 AC8), still saves its entry for A`. It is un-skipped with its body unchanged: QA diffed the file, and only the two `skip:` lines changed. | PASS |
+| A's planned form under B's pushed route, B left with Back | round 5's `QA S03-24 AC4 D03-60: A's planned-practice form, under B's pushed log route, keeps what was typed` | PASS: no "isn't in your plan", the typing stays, and the entry is A's |
+| A's planned form under B's route, which is saved first; then A's form is saved and closes to Home | `QA S03-24 AC4 D03-60: A's planned form, under B's pushed route that is saved first, saves its own entry for A (planned, with A's version) and closes back to Home` | PASS: one entry for A (A's practice key, notes and version) and one for B. The form pops to Home, which now shows B (observation 80). |
+| A's form opened with `go`, with B pushed over it | the developer's `S03-24 AC4 D03-60: A's unplanned-work form opened with go, under B's pushed log route …, saves for A and closes to A's Home` | PASS: A's Home opens, and `lastPropertyId` is A again |
+| B's route opened with `go` over A's pushed form | `QA S03-24 AC4 D03-60: B's route opened with go over A's pushed form replaces it; …` | PASS: A's form is gone, nothing is saved for A, and B's entry is B's |
+| "Edit entry" for A's entry under B's pushed route | the developer's `S03-24 AC4 D03-60: "Edit entry" for A's entry, under B's pushed log route, keeps its typing and updates A's entry` | PASS |
+| A's form still loading its plan when B's route makes B current | `QA S03-24 AC4 D03-60: A's planned-practice / unplanned-work form still loading its plan when B's route makes B current …`. A gate holds back A's plan versions. | Known gap, observation 81 (skipped tests): once A's plan loads, the form is B's |
+
+The loading case is the gap that D03-60's fix idea accepted ("While the
+plan loads, it still follows the current property, as now"), and the
+handoff says so. Nothing has been typed in that moment. On a phone, the
+window is one database read, and only a notification tapped within it
+can open B's route. QA records it as observation 81, not a defect.
+
+#### S03-24's criteria on the merged tree (`93b47b5`)
+
+| AC | Evidence | Result |
+| --- | --- | --- |
+| 1 | `test/core/layers_test.dart` passes with S03-31's files and the reminder files. The D03-60 fix changes no existing test except round 5's 2 skipped D03-60 tests, which are un-skipped with their bodies unchanged. | PASS |
+| 2 | `today_test.dart`, `today_qa_test.dart`, `log_form_today_test.dart` and `log_form_today_qa_test.dart` all pass in UTC and in Central time. The fix keeps `_year` exactly as before. | PASS |
+| 3 | `no_flutter_imports_test.dart` passes with the new `core/domain/reminders/` files. QA grepped them and found no `DateTime.now`, `toLocal`, time-zone read, `dart:io` or package import; `now` is always a parameter. | PASS |
+| 4 | `property_route_test.dart`, round 3's and round 5's AC4 tests, the developer's D03-60 tests and this round's tests above. D03-60 is fixed. | PASS |
+
+### S03-31 O18 follow-ups in built code
+
+#### Deleted plan files (AC1 to AC7, AC14)
+
+QA read the diff:
+- **`link`** now reads the document row whatever its `deleted_at`. It
+  still refuses a missing row, another property's document, one already
+  linked and one listed twice.
+- **`_documents`** drops only the `documents.deleted_at` filter; a deleted
+  link is still left out.
+- **`release` and `linkedDocumentIds`** (the sweep's set) are unchanged.
+  They look at the links and versions, never at the document's
+  `deleted_at`, so a copy stays while a live version or draft links it.
+- **`openPlanDocument`** is the only path to the opener (QA grepped
+  `documentOpenerProvider` and `documentFile(`). For a deleted document
+  it shows the snackbar and returns before asking the file store.
+
+| AC | Evidence | Result |
+| --- | --- | --- |
+| 1 | `deleted_plan_files_test.dart`, `S03-31 AC1: …` (3 tests): the deleted document is linked at the end in the order given, and its row is unchanged; the four refusals write nothing; `replaceLinks` does the same | PASS |
+| 2 | `S03-31 AC2: …` (3 tests): both in link order with B's `deletedAt` set, `linksFor` unchanged, a deleted link left out, and `watchDocumentsFor` emits on the delete | PASS |
+| 3 | `S03-31 AC3: …` (4 tests): "Edit plan" starts with both; saving in place keeps both, with the row and copy untouched; "Save as version" gives the new version both; discarding leaves everything as it was and counts 0. QA's `QA S03-31 AC3: with B.pdf (deleted) and a file attached during the edit, the discard dialog counts 1 file; Discard deletes only the new copy …` checks the dialog's text on screen. | PASS |
+| 4 | `S03-31 AC4: …` (2 tests). QA's `QA S03-31 AC4: B.pdf (deleted) linked by version 1 and by version 2 … keeps its copy through the sweep after version 2 drops it; once nothing links it, the sweep deletes it` | PASS |
+| 5 | `deleted_plan_files_widget_test.dart`, `S03-31 AC5: …`: on step 1, B's row is in its place, titled "B.pdf (deleted)", with its icon and "Document · …" subtitle. Tapping it shows the snackbar and makes 0 opener calls, though the copy is on the phone. A.pdf opens. | PASS |
+| 6 | `S03-31 AC5, AC6: …` and `S03-31 AC6: …`: "2 documents", "View files", the edit wizard's step 1, the "Plan files" sheet from "View plan document", and Review. With B alone, Review and the Plan screen read "B.pdf (deleted)", and "Open" and "View plan document" show the snackbar. | PASS |
+| 7 | `S03-31 AC7: …` (6 unit and 2 widget tests): Move up and Move down; Remove and Remove all (the row isn't stamped again and the copy is kept); Replace; and the size and count limits, which count B.pdf. QA's `QA S03-31 AC7: removing B.pdf (deleted) on step 1, then discarding, counts no file and leaves the saved version and every copy as they were` | PASS |
+| 14 | `S03-31 AC14: step 1 with A.pdf and B.pdf (deleted) meets the tap-target and contrast guidelines (light / dark)` | PASS |
+
+#### Compare-with-stored validation (AC8 to AC10)
+
+QA read the four `update` methods. Each one does these steps in one
+transaction, and writes nothing when a rule refuses:
+1. reads the row;
+2. calls `changedColumns`;
+3. validates with `changed`;
+4. writes.
+
+`add`, `create`, `addPractice` and `ReminderRepository.add` still call
+`validate()` with no `changed`, so every rule runs. Each rule-to-column
+map matches the rules its `validate` runs. The entry's unit rule reads
+`amount`, `unit` and `practice_key`, and "What was done" reads
+`description` and `practice_key`, since both rules apply only to
+unplanned work. The property's lists are matched one for one against the
+stored list, so a stored item that is listed twice is matched only once.
+
+| Probe | Test | Result |
+| --- | --- | --- |
+| A stored bad value never blocks a change to another field | The developer's AC8 and AC9 tests keep a 101-character name and "R#1" (total acres change), a future start date (notes change), a 201-character description (target changes), and a blank title with a repeated weekday (time changes). QA's tests keep wildlife acres over total (name changes), 3-decimal total acres (name changes), unplanned work with no "What was done" (hours change), an amount with no unit (notes change), notes over 2,000 characters (hours change), a long location with a target of 0 (description changes), and a monthly reminder stored with weekdays (title changes). | PASS |
+| A changed bad value still blocks, writing nothing | the developer's tests. QA's refuse another 3-decimal total, another long notes text, another long location, a target of -1, a planned entry made unplanned with no "What was done", and day 16 with the stored weekdays kept. | PASS |
+| The rule groups are checked as one | Acreage: the developer's test (total changed but still under wildlife acres is refused under Wildlife acres) and QA's `QA S03-31 AC8: stored wildlife acres over total and a 101-character name: changing only wildlife acres runs the acreage group …`. Entry dates: the developer's `S03-31 AC9: the start and end date are one group`. The reminder rule: QA's test (changing the kind to weekly runs the group and saves). | PASS |
+| Account and owner lists: new items only, each against the rest | the developer's tests (a repeat before or after, a stored item listed twice). QA's: reordering and removing stored items checks nothing; "r#1" for a stored "R#1" is new and refused; "r 2" repeats a stored "R2" | PASS |
+| `create`, `add` and `addPractice` check everything | the developer's tests for `create`, `add` (entries and reminders) and `addPractice`. QA's: `add` with long notes, and `addPractice` with a target of 0 | PASS |
+| An update that brings back every stored value, bad ones too | `QA S03-31 AC8: an update that brings back every stored value, bad ones too, writes nothing and doesn't stamp` | PASS |
+
+| AC | Evidence | Result |
+| --- | --- | --- |
+| 8 | `update_changed_fields_test.dart`, `S03-31 AC8: …` (10 tests), and QA's 4 property tests | PASS |
+| 9 | `S03-31 AC9: …` (6 tests), and QA's 6 entry, practice and reminder tests | PASS |
+| 10 | `S03-31 AC10: …` (3 tests): `problems()` lists each field once, with its first failure, in the form's order, and is empty when valid; `validate()` throws for the first; `storedValueAdvice` is a caution Recommendation with no link and AC10's exact text | PASS |
+
+#### S03-21's write path
+
+`RowWriter.update` used to loop over the requested columns and `continue`
+on `_same(stored, value)`. It now loops over `_differing(stored,
+requested)`, which runs the same test in the same order and calls the
+same `_valueOf`, so an SQL expression still throws. The rest of `update`
+is untouched:
+- the stamp;
+- the sink's `before` and `after`;
+- the set-once refusal;
+- the handling of derived and local columns.
+
+`changedColumns` reads the row the same way (`_stored`, which
+round-trips the type converters) and returns null for a missing row.
+
+QA's `QA S03-31: for each update, changedColumns names exactly the
+columns the writer then reports (before and after) and stamps for; when
+it is empty, nothing is written or stamped` runs 5 updates on a property
+with stored bad values:
+- the same acreage, given as `100.0`;
+- a new acreage;
+- the lists;
+- a mixed change;
+- a null over a null.
+
+Every S03-21 test passes unchanged: `row_writer_test.dart`,
+`row_writer_qa_test.dart`, `table_registry_test.dart` and the
+write-path scans. Stamping is unchanged.
+
+#### The Property step (AC11 to AC13)
+
+| AC | Evidence | Result |
+| --- | --- | --- |
+| 11 | `property_step_stored_values_test.dart`, `S03-31 AC11: …` (4 tests: the import and edit wizards, owners, and no advice when every value is valid). QA's `QA S03-31 AC11: a stored long name, bad account number and repeated owner show three pieces of advice, in the form's order …` uses 101 deer emoji as the name, and "Jane Doe" with "jane  doe"; Next saves and keeps all three. QA's `QA S03-31 AC11: a name of exactly 100 user-perceived characters (emoji) is valid and shows no advice` | PASS |
+| 12 | `S03-31 AC12: stored wildlife acres over total acres (both shown) block Next with the field's error and no advice; …` | PASS |
+| 13 | `S03-31 AC13: when saving the step fails, …` (a fake service). QA read `_next`: the messenger is taken before the `await`, `catch (_)` shows the snackbar, and `finally` enables Next again. QA also tried a real failure, deleting the property while the step is open. The wizard then shows only a loading indicator, so Next can't be reached that way (observation 84). | PASS |
+
+#### The four existing tests the developer changed
+
+QA diffed each against `6ea9c49^`. In each, the only assertions that
+changed are ones that AC1 or AC2 reverses.
+
+| Test (file) | Change | Required by |
+| --- | --- | --- |
+| `QA S02-5 AC11, S03-31 AC1: link refuses a deleted version, and links a deleted document` (`plan_document_repository_qa_test.dart`) | The deleted document is now linked (it was `throwsArgumentError`), so the final row count is 1 (that link) instead of 0. The deleted version's `StateError` is kept. | AC1 |
+| `QA S02-5 AC11, S03-31 AC2: watchDocumentsFor emits when a file's document is deleted, keeping it, and emits for unlink` (same file) | After the document is deleted, it expects a new emission with both files and B's `deletedAt` set, then unlinks both | AC2 |
+| `S02-5 AC11, S03-31 AC2: unlink closes the gap; deleted links are left out and a deleted document stays listed` (`plan_document_repository_test.dart`) | `['a.pdf']` becomes `['a.pdf', 'c.png']`, with c's `deletedAt` set | AC2 |
+| `QA S02-5 AC2: soft-deleted rows in every table …` (`migration_recheck_qa_test.dart`) | `documentsFor('version-sold')` is no longer empty: it holds one document, marked deleted | AC2 |
+
+#### Diff review (`6ea9c49`)
+
+The diff adds nothing that uses the network, no secrets, no new package
+and no schema change. There is no dead code: `PropertyColumns`, the three
+`ruleColumns` maps and `propertyStepHiddenFields` all have callers, and a
+test checks that every column name is a real column. The `catch (_)` in
+the Property step catches everything, a programming `Error` too, which is
+what AC13 asks for ("Next never stops with no message").
+
+### S03-2 Window and report reminder rules (domain)
+
+QA rechecked each hand-worked example with its own workings:
+- **Seasons and key dates.** `QA S03-2 AC1, AC2: all 144 windows from
+  2026 to 2029 match QA's day-by-day season and key dates …` walks each
+  season one day at a time with a UTC `Duration`, independently of the
+  rules' calendar arithmetic. It covers all 144 windows in 4 years, and
+  so every row of AC2's table. QA also worked AC2's table by hand, and it
+  agrees. For example:
+  - Dec–Mar 2026: 31 + 31 + 28 + 31 = 121 days; 121 ÷ 2 = 60, and
+    Dec 1 + 60 = Jan 30.
+  - Jan–Dec 2028: 366 days; Jan 1 + 183 = Jul 2.
+- **Report due dates.** `QA S03-2 AC13: nextReportDue matches QA's day
+  walk for every day of 2026 to 2028 …`, for Jan 1, Feb 28, Feb 29,
+  Apr 30 and Dec 31.
+- **AC3's horizon.** Nov 29 + 90 days is Feb 27, as AC3 says.
+
+| AC | Evidence | Result |
+| --- | --- | --- |
+| 1 | `seasons_test.dart`, `S03-2 AC1: …` (7), and QA's 144-window walk | PASS |
+| 2 | `S03-2 AC2: …` (5, the table row by row); QA's walk and `QA S03-2 AC2: single-month windows at the year ends: Jan–Jan … and Dec–Dec …` | PASS |
+| 3 | `window_reminders_test.dart`, `S03-2 AC3: …` (2): the exact dates, kinds, titles and bodies, and the closing reminder past the horizon | PASS |
+| 4 | `S03-2 AC4: …` (5): the 2026 midpoint and the 2027 closing, each with its own year's status (Q16) | PASS |
+| 5 | `S03-2 AC5: …` (2): "In progress, 40 of 60 acres · Window ends Feb 28" | PASS |
+| 6 | `S03-2 AC6: …` (4); QA's `QA S03-2 AC6: Done in 2026 silences the Dec 1, 2026 opening of a Dec–Feb window, but its Jan 15, 2027 midpoint follows 2027's status (Q16)` (observation 87) | PASS |
+| 7 | `S03-2 AC7: …` (5): two practices; five, with "and 2 more"; activity order, then plan order; the plural midpoint and closing texts | PASS |
+| 8 | `S03-2 AC8: …`; QA's `QA S03-2 AC8: a Dec–Feb practice limited to [2026] gets its Dec 1, 2026 opening but no 2027 midpoint or closing` | PASS |
+| 9 | `S03-2 AC9: …` (3); QA's `QA S03-2 AC9, AC12: a version that ends Dec 31, 2026 with no successor …` | PASS |
+| 10 | `S03-2 AC10: …` (6: 07:59 against 08:00, and the last day kept and the next dropped); QA's `QA S03-2 AC10: the horizon's last day is kept and the day after dropped (Prescribed burning's Jan 30 midpoint is now + 62 days)` | PASS |
+| 11 | `S03-2 AC11: …` (4) | PASS |
+| 12 | `S03-2 AC12: …` (5); QA's `QA S03-2 AC12: an empty plan, a version that starts after the horizon, and a draft …` | PASS |
+| 13 | `report_reminders_test.dart`, `S03-2 AC13: …` (6), and QA's day walk | PASS |
+| 14 | `S03-2 AC14: …` (10); QA's `QA S03-2 AC14: due Jan 1 and Dec 31 from 2026-11-29, and Feb 29 from 2027-12-01 (due 2028-02-29)`, which also checks the due date itself, and 07:59 against 08:00 on the 30-day date | PASS |
+| 15 | `S03-2 AC15: …` (5); QA's `QA S03-2 AC15: "Report required" Yes schedules them, No doesn't` | PASS |
+| 16 | `S03-2 AC16: …` (6: fields, keys, routes, order, same output). `plan_reminders_test.dart` checks that the routes equal `AppRoutes.agenda` and `AppRoutes.logPractice`. QA's `QA S03-3 AC14: …` checks that the merged list is strictly ordered and its keys are unique. | PASS |
+
+QA also probed these edge cases, and all pass:
+- a year-round practice crossing New Year: the Dec 17 closing with
+  2026's status, then "Now in season" on Jan 1 with "Year-round, until
+  Dec 31";
+- Feb 29: Dec–Feb 2027's season, a Feb 29 due date in 2028, and its
+  fallback to Feb 28 in 2027;
+- Jan 1 and Dec 31 due dates;
+- a version ending Dec 31 with no successor, and a plan whose end year
+  is 2026;
+- a draft, and a version that starts after the horizon;
+- daylight saving: `QA S03-2: daylight saving in Central time: "now"
+  given as a local DateTime and as UTC fields gives the same 08:00
+  wall-clock reminders over both changes`, run in UTC and with
+  `TZ=America/Chicago`.
+
+The developer's tests cover retired practices (S02-16) and a practice
+added after its window ended (S02-23 AC9).
+
+### S03-3 Monthly plan notification and chore reminder rules (domain)
+
+QA's own workings:
+- **AC2's count.** From Nov 30, 2026 (a Monday) to Feb 27, 2027 is 90
+  days: 12 weeks give 24 reminders, to Sunday Feb 21, and then come
+  Monday Feb 22 and Thursday Feb 25. That makes 26, the last on Feb 25.
+  `QA S03-3 AC2: "Fill feeders" …` checks the count and the first and
+  last keys.
+- **Chore dates.** `QA S03-3 AC2, AC3: for weekly and monthly rules (day
+  1, 29, 30, 31) over a year from several starts, the chore dates match
+  QA's day walk`. It starts from Nov 29, 2026, Jan 15, 2027, 23:59 on
+  Dec 31, 2027 and Feb 28, 2028, each for 366 days, so it covers day 31
+  in 30-day months, Feb 28 and Feb 29.
+- **AC8's and AC10's body.** QA worked out the December body by hand:
+  - In season: burning, brush and feeders (harvest is Done).
+  - Overdue: water, whose window ended Sep 30, Not started.
+  - Met: census only.
+  - On track: habitat and census.
+
+  `QA S03-3 AC8: the December body with Feeders Not started …` matches
+  it exactly, on Dec 1 and on Dec 15.
+
+| AC | Evidence | Result |
+| --- | --- | --- |
+| 1 | `chore_reminders_test.dart`, `S03-3 AC1: …` (6); QA's `QA S03-3 AC1: six weekdays list every name; Sunday sorts last` (also 12:00 AM, 12:00 PM and 11:59 PM) | PASS |
+| 2 | `S03-3 AC2: …`, and QA's count | PASS |
+| 3 | `S03-3 AC3: …` (6), and QA's day walk | PASS |
+| 4 | `S03-3 AC4: …` (6: none in April, Mondays from May 3 to Sep 30, the titles and routes, v2 dropping the practice, other years). QA's tests: a chore for a Done practice keeps firing (assumption 3); a chore for a practice in no version, or with no version in effect, gives none and nothing throws (assumption 4); a Nov–Jan practice's chore fires on Dec 31 and Jan 1 and stops after Jan 31; and v2 from Jan 1 without the practice stops it on Jan 1 | PASS |
+| 5 | `S03-3 AC5: …` (3); QA's `QA S03-3 AC5: Central time, now as a local DateTime on the DST days (2:30 AM on Mar 14 and 1:30 AM on Nov 7, 2027): every Monday chore stays at 08:00` | PASS |
+| 6 | `S03-3 AC6: …` (5) | PASS |
+| 7 | `monthly_plan_test.dart`, `S03-3 AC7: …` (5); QA's `QA S03-3 AC7, AC11: monthly day 28 from Jan 30, 2027 …` | PASS |
+| 8 | `S03-3 AC8: …` (9: the exact body and each line rule), and QA's hand-worked body | PASS |
+| 9 | `S03-3 AC9: …` (2: January's body from 2027's statuses, with no Overdue line; February with no report line) | PASS |
+| 10 | `S03-3 AC10: …`; QA's AC8 test includes the line | PASS |
+| 11 | `S03-3 AC11: …`; QA's AC7, AC11 test | PASS |
+| 12 | `S03-3 AC12: …` (4) | PASS |
+| 13 | `S03-3 AC13: …` (4); QA's `QA S03-3 AC9, AC13: report line windows: …`: due Jan 15 shows on Dec 1 and Jan 1, not on Nov 1 or Feb 1; due Feb 29 shows as "Feb 28, 2027"; with no plan, the body is only that line | PASS |
+| 14 | `plan_reminders_test.dart`, `S03-3 AC14: …` (5); QA's `QA S03-3 AC14: planReminders gives the same output for the same inputs, sorted by fireAt then key, and only monthlyPlan with onlyMonthly` | PASS |
+
+#### Diff review (`f0325a5`)
+
+The commit is pure Dart under `core/domain/reminders/`, with no package,
+no schema change and no screen.
+- `practiceProgressIn` is `_progressFor` made public; its body is
+  unchanged, and its callers in `schedule.dart` change only the name.
+- `formatTimeOfDay` is new, and `choreRuleLabel` uses it.
+- Every date is built from calendar fields (`DateTime.utc(y, m, d +
+  n)`). No `Duration` is added to an instant, and `now` is read only by
+  its fields (`wallClock`).
+- No existing test was changed, and nothing reads the clock or the
+  network.
+
+### Observations (round 6b; not defects)
+
+80. **After a form is saved under another property's route, Home shows
+    that property** (for the analyst, S03-5). With A's form pushed, and
+    B's route pushed on top and saved, B is current. A's form then saves
+    for A (D03-60 is fixed) and pops to Home, which now shows B. If the
+    caller shows "Entry saved", it shows on B's Home. The data is right.
+    S03-5 could decide whether the practice-chore route should make the
+    property that was current before it current again, or leave B
+    current.
+81. **While A's form is still loading its plan, it follows the current
+    property** (for the analyst, S03-5; D03-60's fix idea accepted this).
+    If B's route makes B current in that moment, A's form becomes B's
+    once the plan loads. A planned form then shows "This practice isn't
+    in your plan for 2026.", and an unplanned form saves for B. Nothing
+    has been typed yet, and the window is one database read, so a
+    notification would have to be tapped within it. QA's 2 skipped
+    tests show it. If S03-5 wants to close it, the form could take its
+    property once, in `initState`
+    (`widget.propertyId ?? ref.read(currentPropertyIdProvider)`), when
+    the current property is known.
+82. **"Remove B.pdf?" names a deleted file without "(deleted)"** (S03-31,
+    trivial). Step 1's list and its File options row say "B.pdf
+    (deleted)", but the Remove dialog's title uses `fileName`. AC5 to AC7
+    don't name the dialog's title.
+83. **S03-21 AC4's text** (for the analyst, once S03-21 is Done). S03-31
+    changes `update` to check only the changed fields, as its notes say,
+    but AC4 still says that `update` runs every rule.
+84. **The wizard shows only a loading indicator once its property is
+    deleted** (this was already so before S03-31). If the property's row
+    is deleted while the Property step is open, as sync or a restore
+    could do later, the screen becomes "Import plan" with a spinner. On
+    one phone today, this can't happen. Worth a look when sync arrives.
+85. **S03-2's assumptions, QA's view.**
+    1. *The closing body shows the progress label whenever the practice
+       has a target* ("Not started, 0 of 200 acres · Window ends Mar
+       31"). Agree: it is the label Home shows for the same practice,
+       and it says how much is left. The analyst could add such an
+       example to AC4 or AC5.
+    2. *Any 12-month window is named "Year-round"*, Feb–Jan included.
+       Agree for the notification: Q18 runs such a window from Jan 1 to
+       Dec 31, so "Feb–Jan, until Dec 31" would read oddly. But the Plan
+       screen and the Agenda show `TimingWindow.label`, "Feb–Jan", so
+       the two names differ (observation 86).
+    3. *Report reminders walk each due date until its 30-day date passes
+       the horizon.* Agree: this matters only for a horizon longer than
+       a year, and it gives the right pairs then.
+86. **"Feb–Jan" on screen, "Year-round" in notifications** (for the
+    analyst). `TimingWindow.label` says "Year-round" only for Jan–Dec.
+    The analyst could decide whether the practice form should store any
+    12-month window as Jan–Dec, or the label should say "Year-round" for
+    all of them.
+87. **A wrapping window's opening reads the status of the year it opens
+    in** (for the analyst; this is what AC6 and Q16 say). Take a Dec–Feb
+    practice Done in 2026, in the season that ended in Feb 2026. It gets
+    no "Now in season" on Dec 1, 2026, although its next season starts
+    that day, and then it gets "Not started yet" on Jan 15, 2027. This
+    follows the rules as written. If the owner wants the opening to
+    speak for the new season, the "opens" reminder of a wrapping window
+    could read the status of the year the season ends in.
+88. **S03-3's assumptions, QA's view.**
+    1. *`onlyMonthly` gives monthly notifications even when `monthly` is
+       off.* Agree: S03-4 AC2 says that turning it on turns the monthly
+       notification on.
+    2. *The "Chores:" line lists the enabled custom chores whatever the
+       `chores` setting.* Agree: the monthly line is a summary, like the
+       report line, which ignores `reportDue`. The analyst could say so
+       in AC8's notes.
+    3. *A practice chore keeps firing while its practice is Done.*
+       Agree: a Weekly or Monthly practice (feeders, water checks) goes
+       on after its target is met, and the chore is the user's own
+       reminder. S03-4 could show beside the chore that the practice is
+       Done.
+    4. *A practice chore is skipped on days its practice isn't in
+       effect, and never flagged here.* Agree (O18): S03-4 AC10 shows the
+       advice.
+89. **A reminder time in an hour that daylight saving skips or repeats**
+    (for S03-5, as S03-2's handoff says). A 2:30 AM reminder on
+    2027-03-14 is a valid wall-clock value here, but that time doesn't
+    exist in Central time. S03-5 should say what happens to it (QA
+    suggests 3:30 AM, the same time after the change). It should also say
+    what happens to a 1:30 AM reminder on Nov 7, 2027, a time that comes
+    twice (QA suggests it fires once).
+90. **A timing-dependent S03-26 test failed once under load** (for the
+    developer; S03-26 is round 6a's story, so it isn't verified here).
+    In the first full Central-time run, `S03-26 AC7: Share database file
+    shares the copy of the phone's data from before the restore, or the
+    database without one; with neither, it says it couldn't`
+    (`app/test/features/settings/restore_recovery_screen_test.dart`, line
+    153) failed with "Bad state: No element" on `share.shared.last`. Another
+    QA agent's full test run was using the same machine at the time. The
+    test gives the disk check a fixed 100 ms of real time
+    (`runAsync` with `Future.delayed`), so under load the share hadn't
+    happened yet. The file passed alone twice in Central time, and in the
+    UTC run. The test could wait until `share.shared` grows, with a
+    deadline, instead of a fixed delay.
+
+### Sprint 3 status after round 6b
+
+| Story | Status | Open defects |
+| --- | --- | --- |
+| S03-24 | Done | None. D03-40, D03-41 and D03-60 are Fixed. |
+| S03-31 | Done | None |
+| S03-2 | Done | None |
+| S03-3 | Done | None |
