@@ -3506,7 +3506,7 @@ no package, no screen.
 
 ### S03-4 Reminder settings and repeating chores screens
 
-Status: Ready for QA
+Status: Done
 Moved from: S02-22 (Q46)
 Traces: SCH-4 (user chooses which reminders), SCH-5 (adjustable day and time; keep only this one), SCH-6, SCH-7 (report reminder switch), SCH-8 (set per phone); O5 (chores shared per person, settings per phone)
 
@@ -3700,11 +3700,49 @@ id (D4).
 - **Left for S03-5.** Scheduling, and rescheduling after a change. S03-5
   can watch `reminderSettingsProvider` and the `reminders` rows.
 
+**QA (2026-12-01, round 8)**
+
+- **Done** at `30055e7`. All 11 criteria pass, with no defect. Details
+  are in `docs/qa/sprint-03-report.md`, "Round 8".
+- **Per phone and per person.** The ten settings are only in
+  `local_settings`. Chores are shared rows owned by this install's actor
+  id. `choresProvider` lists only the current person's live chores, and
+  another person's chore opened by its route shows "This chore no longer
+  exists."
+- **Probes, with QA's tests.**
+  - For each of the ten keys, every bad value QA tried gives that key's
+    default and leaves the other nine as stored.
+  - Quick taps keep the last value of each switch.
+  - "Only the monthly plan notification" survives a restart, with the
+    other switches disabled and their values kept. With it on, the sync
+    plans only monthly notifications.
+  - A chore whose practice left the plan, or that came from another
+    phone with an unknown practice and no title, is kept and flagged and
+    never blocks: its switch, Save and Delete work.
+  - A stored 101-character name doesn't stop the row's switch. The
+    editor asks for a shorter name on Save.
+  - At 2x text on a 320 dp screen, light and dark, both screens and the
+    editor lay out without overflow and pass both guidelines.
+- **The 7 assumptions** (observation 127): QA agrees with 1 to 4, 6 and
+  7. On 5, QA disagrees in one case (observation 120): when a version
+  without the practice takes effect later (say 2027-01-01, saved in
+  November 2026), the row says "Not in the current plan" at once, yet
+  the chore keeps firing through December 2026, where the version in
+  effect has the practice. AC10's "It gets no reminders" holds only from
+  2027. QA suggests the flag read the version in effect today, or AC10
+  say "once the version without it takes effect". On 3, a preset
+  replaces days the user already chose (observation 126). On 2, greying
+  out the day and time rows while the monthly notification is off is the
+  owner's choice.
+- **QA's tests:** `app/test/features/settings/reminders_chores_qa_round8_test.dart`
+  (18), and S03-4's settings and chores through the sync in
+  `app/test/core/data/reminder_sync_qa_round8_test.dart`.
+
 ---
 
 ### S03-5 Scheduling reminders on the phone
 
-Status: Ready for QA
+Status: Failed QA (D03-100)
 Moved from: S02-23 (Q46)
 Traces: SCH-8, SCH-4, SCH-5 (tapping opens that month's agenda), SCH-6, SCH-7, NFR-2, NFR-4 (reminders come back after a restart); O5, F10 (routes name their property)
 
@@ -4004,6 +4042,59 @@ else fails.
   08:00 local on 2027-03-15.
 - A release build (signed) shows the icon (keep.xml) and the
   notifications.
+
+**QA (2026-12-01, round 8)**
+
+- **Failed QA** at `30055e7`, on one minor defect, D03-100. AC1 to AC9
+  and AC11 pass, and AC10 needs a phone (the owner's checklist). CI's
+  run for `30055e7` succeeded: it built the debug APK with compileSdk 37
+  and the plugin, and its tests passed in UTC and Central time.
+  Details are in `docs/qa/sprint-03-report.md`, "Round 8".
+- **D03-100 (minor): a change of the phone's time zone never
+  reschedules.** The notes say the next start or resume reschedules, and
+  so does `LocalNotificationScheduler`'s comment. But what `ReminderSync`
+  compares (the wall-clock time, title, body and payload) is the same in
+  every zone, and a run that plans the same list returns early. So each
+  pending reminder keeps the old zone's UTC instant: an 8:00 AM reminder
+  comes at 7:00 AM after a move from Central to Mountain time.
+  `ReminderSync.forget()` is never called. Fix idea: remember the instant
+  each id was scheduled for (in memory, and in `local_settings` for a
+  cold start), and treat a different instant as a change.
+- **Checked as asked.**
+  - `ReminderSync` cancels and schedules only the ids the diff names,
+    never calls `cancelAll`, and makes no call when nothing changed,
+    also after a restart (one `pending()` read).
+  - The 400 cap keeps the earliest. Ids and payloads are stable.
+  - In `TZ=America/Chicago`, 2:30 AM on 2027-03-14 fires at 3:30 AM CDT,
+    and 1:30 AM on 2027-11-07 fires once, at the first 1:30.
+  - Taps closed, in the background and in the foreground open the right
+    route with a back button: over Home, another tab, a pushed screen,
+    and two in a row. A chore opens the log form dated today, and Save
+    shows "Entry saved" on Home.
+  - The permission is asked once. A restore through the app's own wiring
+    clears `reminders.permissionAsked` and keeps the backup's reminder
+    settings.
+  - Observation 81 is fixed: the form takes its property in `initState`.
+  - Android: `POST_NOTIFICATIONS` and `RECEIVE_BOOT_COMPLETED`, no
+    exact-alarm permission, the two receivers as the plugin's README
+    gives them, desugaring with `desugar_jdk_libs` 2.1.4, and
+    `compileSdk = maxOf(flutter.compileSdkVersion, 37)`.
+- **For the analyst.**
+  - AC5's wording (observation 125): with the default settings, the
+    entry also changes December's monthly body, so that notification is
+    rescheduled. The behaviour is right; AC5 should say so, or turn the
+    monthly notification off in its fixture.
+  - AC8 could say that a notification's route is pushed and that a save
+    landing on Home shows "Entry saved" (observations 60 and 61).
+  - A custom chore's notification replaces the stack and closes an open
+    form without a prompt (observation 121, low).
+- **Report reminders** open `/properties/<id>`, which S03-1 is building:
+  until then, "Page not found" with a way back. Not a defect of S03-5.
+- **QA's tests:** `reminder_sync_qa_round8_test.dart`,
+  `wall_clock_dst_qa_round8_test.dart`,
+  `notification_taps_qa_round8_test.dart` and
+  `restore_reminders_qa_round8_test.dart`. The developer's device
+  checklist is in the report's owner's checklist (items 10 to 19).
 
 ---
 

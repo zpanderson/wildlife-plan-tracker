@@ -3229,3 +3229,411 @@ the same machine: 5 of 5 passed.
 | S03-7 | Done | None |
 | S03-21 | Done | None. D03-10, D03-50 and D03-70 are Fixed. |
 | S03-26 | Done | None. D03-51, D03-52, D03-71 and observation 54 are Fixed. AC3's share sheet and AC8 need a phone (checklist). |
+
+## Round 8: S03-4 and S03-5
+
+Round 8, on 2026-12-01, in its own git worktree, with Flutter 3.50.1
+(`/opt/flutter`), after `git reset --hard 30055e7` ("Merge S03-5 for
+Sprint 3"). That commit holds S03-4 (`ca77a6c`) and S03-5 (`89e4a6c`).
+S03-1, S03-8 and S03-29, being built at the same time, are not covered.
+This round's defects start at D03-100 and its observations at 120.
+
+| Story | Criteria | PASS | FAIL | Needs device | Status |
+| --- | --- | --- | --- | --- | --- |
+| S03-4 Reminder settings and repeating chores screens | 11 | 11 | 0 | 0 | Done |
+| S03-5 Scheduling reminders on the phone | 11 | 10 | 0 | 1 (AC10) | Failed QA (D03-100, minor) |
+
+S03-4 passes with no defect. Every S03-5 criterion passes except AC10,
+which needs a phone, and CI built the debug APK with compileSdk 37 and
+the plugin (below). S03-5 fails on one minor defect, D03-100. The
+story's notes say a change of the phone's time zone is caught by the
+next start or resume, and the code's comments say so too, but nothing
+reschedules. The fix is small (see the defect).
+Observations 120 to 129 are below. Observations 120, 125 and 127 answer
+the questions about S03-4's assumptions and AC5's wording.
+
+### Results of analyze and test (round 8)
+
+Run from `app/` after `flutter pub get` and
+`dart run build_runner build --delete-conflicting-outputs`:
+
+| Check | Before QA (at `30055e7`) | After QA (with QA's tests) |
+| --- | --- | --- |
+| `git status --porcelain` after codegen | empty (generated code up to date) | only QA's test files, this report and the sprint file |
+| `flutter analyze` | No issues found! | No issues found! |
+| `flutter test` (UTC) | 2,946 passed, 9 skipped, 0 failed | 2,985 passed, 10 skipped, 0 failed |
+| `TZ=America/Chicago flutter test` | not run | 2,994 passed, 1 skipped, 0 failed |
+
+QA added 39 tests, 40 with the one that runs only in Central time. In
+UTC, all 10 skipped tests run only with `TZ=America/Chicago`: the 9
+skipped before this round, and QA's one. In Central time, the one
+skipped test is S03-5's check that runs only in UTC. No test is skipped
+for a defect of this round. Observation 81's two tests, skipped before
+S03-5, now run and pass in both zones.
+
+| File | Tests | For |
+| --- | --- | --- |
+| `app/test/features/settings/reminders_chores_qa_round8_test.dart` | 18 (new) | S03-4 AC2, AC4, AC5, AC6 (O5), AC8 with S03-31, AC10, AC11 |
+| `app/test/core/data/reminder_sync_qa_round8_test.dart` | 8 (new) | S03-5 AC2 to AC5; S03-4 AC2, AC5 and AC10 through the sync |
+| `app/test/core/platform/wall_clock_dst_qa_round8_test.dart` | 4 (new; 1 runs only in Central time) | S03-5 AC7, AC10's 2027-03-15 chore, observation 89 |
+| `app/test/core/app/notification_taps_qa_round8_test.dart` | 9 (new) | S03-5 AC8, observations 60 and 61 |
+| `app/test/core/app/restore_reminders_qa_round8_test.dart` | 1 (new) | S03-5 AC9 with S03-26 (Q97) |
+
+### CI (first build with compileSdk 37 and the plugin)
+
+The `sprint-03` push run for `30055e7`, "Merge S03-5 for Sprint 3"
+(run 46585111989, 05:44 to 06:11 UTC), **succeeded**. Every step
+passed: generated code up to date, analyze, test, test in Central time,
+"Build debug APK", the application id and label check, the signature
+check, and the upload. The APK's badging reads `compileSdkVersion='37'`
+and `platformBuildVersionCode='37'`, so the runner had platform 37 and
+`maxOf(flutter.compileSdkVersion, 37)` took effect. The build also
+installed NDK 28.2 and CMake 3.22.1 on the runner (about 4 minutes), with
+their licences accepted. Nothing failed, so there is no CI defect.
+
+### S03-4 Reminder settings and repeating chores screens
+
+QA read the criteria, the notes, the handoff with its 7 assumptions, O5,
+O18, Q33 and Q95. QA then read `ca77a6c`: `ReminderSettings` and its
+keys, `SettingsStore`, `LocalSettingsRepository.setValues`,
+`reminderSettingsProvider`, `choresProvider`, `chore_form.dart`,
+`ReminderFields.validate`, the two screens and the editor.
+
+**Settings per phone, chores per person.**
+
+- The ten settings live only in `local_settings`
+  (`ReminderSettingKeys.all`), which is never synced.
+  `reminderSettingsProvider` reads and writes nothing else.
+- A chore is a shared `reminders` row written through
+  `ReminderRepository` (S03-21's write path). `add` sets `owner_id` to
+  this install's actor id, and `update` keeps the row's owner when
+  `ownerId` is null.
+- `choresProvider` asks `watchForProperty(propertyId, owner)` for the
+  current person's live rows only.
+- QA also opened another person's chore by its route
+  (`/properties/<id>/chores/<choreId>`). The editor says "This chore no
+  longer exists." and offers no Delete, so this phone can't change a
+  chore that isn't the user's.
+
+| AC | Evidence | Result |
+| --- | --- | --- |
+| 1 | `S03-4 AC1: "Reminders" in Home's menu opens /settings/reminders with the defaults and the footer` (every default, the route, the footer word for word, nothing written until a change); `S03-4 AC1: with no property, …`; `S03-4 AC1: "Repeating chores" opens the chores of the current property` | PASS |
+| 2 | `S03-4 AC2: "Only the monthly plan notification" turns the monthly one on and disables the others, keeping their values`. QA's `QA S03-4 AC2: on, across a restart: …`: pumped again on the same database, the monthly switch is on and disabled, the five others are disabled with their own stored values, and a tap on a disabled switch writes nothing; turned off, they are enabled with those values. QA's sync test: with it on and `monthly` stored off, only `monthlyPlan` notifications are planned, all on the "Monthly plan" channel | PASS |
+| 3 | `S03-4 AC3: "Day of the month" offers 1st to 28th` (28 items; 11th to 13th in the unit test); `S03-4 AC3: a time row opens a time picker and shows the result, e.g. "6:30 PM"` | PASS |
+| 4 | `S03-4 AC4: each change is saved at once to local_settings, and pumping the app again shows the saved values`. QA's `QA S03-4 AC4: three quick taps on one switch, and quick taps on four others, store the last value of each`: taps with no settle between them; each switch keeps its last value in the database, and a fourth tap stores "true" again | PASS |
+| 5 | The developer's 12 unit tests (`S03-4 AC5: …` in `reminder_settings_test.dart` and `reminder_settings_store_test.dart`). QA's 11 `QA S03-4 AC5: <key>` tests: for each key, with the other nine stored at a valid value that isn't their default, every bad value gives that key's default and leaves the nine as stored. QA tried, for switches, "", " ", "maybe", "TRUE", "True", "1", "yes" and "null"; for the day, "0", "29", "31", "-1", "1.5", "first", "" and a 20-digit number; for times, "25:00", "24:00", "23:60", "8", "8.00", "8:0", "-1:00", "08:00:00", "08:00 AM", "" and Arabic-Indic digits. A removed key gives its default too, and values with spaces around them are read | PASS |
+| 6 | `S03-4 AC6: "Repeating chores" opens at /properties/<id>/chores and says there are none, with the FAB "Add chore"`; `S03-4 AC6 and O5: the screen lists only the current person's chores for this property`; QA's `QA S03-4 AC6/O5: another person's chore can't be opened by its route` | PASS |
+| 7 | `S03-4 AC7: the editor has For (plan order, then "Something else" with Name), Repeats, the day chips, Day of the month with its helper, and Time 8:00 AM`; `S03-4 AC7: a Weekly practice preselects Weekly and Monday; a Monthly practice preselects Monthly and day 1` | PASS |
+| 8 | `S03-4 AC8: Save shows "Choose at least one day" and "Enter a name"; a long name shows "Use 100 characters or fewer" as the user types` (100 passes, 101 fails, blanks fail, nothing saved); `S03-4 AC8: the day error shows as the user deselects the last day, before Save`. The repository refuses a 101-character name before writing (D11), and only when the title changes (`S03-4 AC8 and S03-31: an update checks the name only when it changes`) | PASS |
+| 9 | `S03-4 AC9: a saved chore's row shows its title, rule label and switch; …`: the row's texts, the switch both ways in the database, the editor reopened with its values, an edit to monthly on day 31, "Delete this chore?" with Cancel and Delete, and the soft delete. `S03-4 AC9: a practice chore's row is titled with the practice's description` | PASS |
+| 10 | The developer's three AC10 widget tests: the row's text; the editor's last, selected item with caution Recommendation advice and no link; Save keeps it; picking another replaces it. QA's `QA S03-4 AC10: a chore for a practice in no saved version, with no title (another phone), …`: shown as "A practice no longer in any plan" with the flag; its switch and Save work and keep the key. QA's `QA S03-4 AC8/S03-31: a custom chore with a 101-character name from another writer: …`: its switch saves. "It gets no reminders": QA's sync test shows none on days its practice isn't in effect. When the version without it takes effect later, the row is flagged while the chore still fires (observation 120, for the analyst) | PASS |
+| 11 | `S03-4 AC11: the Reminders screen meets …` and `S03-4 AC11: the chores screen and the editor meet …`, in both themes. QA's `QA S03-4 AC11: Reminders, the chores list with long names and the editor …`, at 2x text on a 320 dp screen, light and dark, on: the Reminders screen with the "Notifications are off" banner, with "Only the monthly plan notification" on, and scrolled to the footer; the list with a 100-character name (every day, 11:59 PM) and a practice that left the plan (monthly, day 31); the editor for each; a new chore after a failed Save. No overflow or other exception, and both guidelines pass on each | PASS |
+
+**Probes.**
+
+- **Bad stored values** (AC5): above. `int.tryParse` also reads "+5"
+  and "0x1A" (26) as a day (observation 128, trivial).
+- **Quick taps** (AC4): the provider applies each change to the latest
+  value and chains the saves, so the last tap wins in memory and in the
+  database.
+- **A chore whose practice left the plan** (O18): kept, and flagged on
+  the row and in the editor. It never blocks: the switch, Save and
+  Delete all work. The sync skips a row from another phone with neither
+  a title nor a known practice key (`_choreOf`); the list still shows
+  it.
+- **A 100-character title** (S03-31): the row's switch saves a chore
+  whose stored name is 101 characters, since only `enabled` changes and
+  the name rule doesn't run. In the editor, the Name field shows the
+  error and Save waits until it is shortened, even when only the days
+  change (observation 122).
+- **Large text at 320 dp**, light and dark: above (AC11).
+
+### S03-5 Scheduling reminders on the phone
+
+QA read the criteria, the notes, the handoff, D2, D10, Q30 and Q97, and
+QA's earlier observations 60, 61, 80, 81, 87 and 89. QA then read
+`89e4a6c`:
+
+- the domain files: `notification_ids.dart`,
+  `notification_requests.dart`, `wall_clock_instant.dart` and
+  `schedule_progress.dart`;
+- `notification_scheduler.dart`, `reminder_sync.dart` and
+  `notifications.dart`;
+- the app's wiring: the Home redirect and `NotificationTaps` in
+  `app.dart`, `start_up.dart`, the permission on Home and the log form's
+  `initState`;
+- the Android files: the manifest, `build.gradle.kts`, the icon and
+  `keep.xml`;
+- the plugin's own README and manifest (23.0.4, in the pub cache).
+
+| AC | Evidence | Result |
+| --- | --- | --- |
+| 1 | `pubspec.yaml` has `flutter_local_notifications: ^23.0.4` and `timezone: ^0.11.2`, both in `pubspec.lock`. The manifest declares `POST_NOTIFICATIONS` and `RECEIVE_BOOT_COMPLETED`, and neither `SCHEDULE_EXACT_ALARM` nor `USE_EXACT_ALARM`. Its two receivers are exactly as the plugin's README gives them (`exported="false"`; boot, package replaced and both quickboot actions). The plugin's own manifest adds only `VIBRATE` and `POST_NOTIFICATIONS`. `build.gradle.kts` sets `isCoreLibraryDesugaringEnabled = true` with `desugar_jdk_libs:2.1.4` (the README's version) and `compileSdk = maxOf(flutter.compileSdkVersion, 37)` (the README asks for 37). The `S03-5 AC1: …` tests read the same files. CI built the debug APK at `30055e7` with compileSdk 37 (CI section) | PASS |
+| 2 | `S03-5 AC2: …`: FNV-1a vectors, the pinned id 479714355, the range, no collision in the fixture. QA's `QA S03-5 AC2: ids and payloads are stable: …`: two ReminderSyncs over one database give equal requests; a chore's key is `<choreId>|<date>`, with its exact payload JSON | PASS |
+| 3 | `S03-5 AC3: …`: cancel, schedule, a changed title, body or payload, an identical one left alone, the payload's JSON. QA's `QA S03-5 AC3: a new reminder time reschedules the window reminders only; …` and `QA S03-5 AC3: renaming one chore touches only that chore's ids, and the monthly plans whose "Chores:" line names it`; each rescheduled id keeps its key | PASS |
+| 4 | `S03-5 AC4: …` (450 cut to 400 by `fireAt`, then key). QA's `QA S03-5 AC4: six daily chores over 90 days give 400 scheduled, the earliest; …`: ReminderSync on a database; every planned notification left out fires no earlier than the latest one held, and removing a chore fills up to 400 again from the next ones | PASS |
+| 5 | `S03-5 AC5: the Dec 17 midpoint is scheduled; after a harvest entry its id is cancelled; a third run makes no scheduler calls` and `S03-5 AC5: with the monthly notification off, the entry cancels only the midpoint, and nothing else changes`. QA's `QA S03-5 AC5: after a restart (a new ReminderSync over the same phone), an unchanged plan reads pending once and changes nothing`. AC5's wording: observation 125 | PASS |
+| 6 | `S03-5 AC6: …` on fake time: start-up, resume, a burst of writes runs once within 2 seconds, one run at a time, a failed run, dispose, each of the seven tables heard, and the app at start-up | PASS |
+| 7 | `S03-5 AC7: …` in `wall_clock_instant_test.dart` and `notification_scheduler_test.dart`: AC7's four dates, and `zonedSchedule` gets a `TZDateTime` in `Etc/UTC`. QA's `wall_clock_dst_qa_round8_test.dart` (below), in UTC and with `TZ=America/Chicago` | PASS |
+| 8 | `S03-5 AC8: …`: B's Agenda for December over Home with a back button; a cold start; the chore's log form dated today and "Entry saved" on Home; Back without saving; `/home?propertyId=B` each time; an unknown property; a payload with no route. QA's 9 `QA S03-5 AC8: …` tests (below) | PASS |
+| 9 | `S03-5 AC9: …`: asked once and the key set; a refusal not asked again; not asked without an active plan; the message and "Try again"; checked again on resume; nothing when on or unknown; the guidelines in both themes. QA's `QA S03-5 AC9 (Q97): a restore clears reminders.permissionAsked, …`, through the app's own `backupServiceProvider` | PASS |
+| 10 | Needs a phone in airplane mode. The parts a test can reach pass: with the phone's date at 2027-03-13, a Monday 8:00 chore is planned for 08:00 local on 2027-03-15, 13:00Z in Central time; with "Only the monthly plan notification", only monthly notifications are planned (QA's tests). The rest is on the owner's checklist below | Needs device |
+| 11 | `S03-5 AC11: the reminder code uses no network API and no Google service` reads the reminder files' imports. QA also searched `core/domain/reminders/`, `reminder_sync.dart`, `notification_scheduler.dart`, `notifications.dart`, `chore_*.dart` and `reminders_screen.dart` for `http`, `dart:io`, `googleapis` and `url_launcher`, and found none. `timezone` brings in `http` as a transitive dependency; no app file imports it, and the app uses only `tz.UTC` and `TZDateTime` | PASS |
+
+#### What QA checked beyond the tests
+
+- **Only what differs, never everything.**
+  - `ReminderSync.run` reads `pending()` once. It cancels only the ids
+    `diffNotifications` names and schedules only the requests it names.
+  - Nothing in `lib/` calls `cancelAll`, and the adapter test checks
+    that the plugin's channel never sees it.
+  - A run that plans the same list as the last complete run makes no
+    call at all, not even `pending()`.
+  - A refused request leaves the run incomplete, so the next run diffs
+    again.
+- **The 400 cap keeps the earliest** (AC4, above). A key whose id an
+  earlier key already has is left out; it doesn't replace that one.
+- **Stable ids and payloads** (AC2, above).
+- **Daylight saving** (`TZ=America/Chicago`, observation 89):
+  - 2:30 AM on 2027-03-14, which the clocks skip, fires at 3:30 AM CDT
+    (08:30Z);
+  - 1:30 AM on 2027-11-07, which comes twice, fires once, at the first
+    1:30 (CDT, 06:30Z);
+  - the edges are right: 1:59 and 2:00 AM on 2027-03-14 (3:00 AM is the
+    same instant as 2:00), and 0:59 and 2:00 AM on 2027-11-07;
+  - every quarter hour of both days, through the scheduler's own
+    `wallClockToUtc` on a Central host, matches the pure rule with
+    Central's offsets;
+  - a Sunday 2:30 AM chore around 2027-03-14 and a Sunday 1:30 AM chore
+    around 2027-11-07 are each planned once a day, keyed by date.
+- **Taps.** The plugin reports a tap in the foreground, and one that
+  brings the app back from the background, through its response
+  callback: the fake's `tap`. A tap that starts a closed app is the
+  launch payload. QA's tests:
+  - over the Entries tab: the Agenda opens with a back button, and Back
+    returns to Entries;
+  - over a pushed screen (Reminders): the chore's log form opens over
+    it, and Back returns to Reminders. Saved there, it saves for the
+    chore's property and returns to Reminders, with no "Entry saved" on
+    Home, as the handoff says;
+  - two notifications in a row stack, and Back unwinds them to Home. The
+    same Agenda notification tapped twice opens without an error;
+  - **closed**: a chore's launch payload opens the log form dated today,
+    with a back button. Save shows "Entry saved" on Home, for the
+    chore's property. A launch payload for a deleted property leaves the
+    app on Home, with nothing saved;
+  - a custom chore's `/home?propertyId=B`, tapped while a form is open,
+    closes the form (observation 121).
+- **Report reminders** open `/properties/<id>`, S03-1's Property details
+  screen, which S03-1 is building now. Today the route is pushed and
+  shows "Page not found", and Back returns to Home (QA's test). This is
+  for S03-1 to finish, not a defect of S03-5.
+- **The permission flow.** Home asks once, the first time it shows an
+  active plan, and sets `reminders.permissionAsked` whatever the answer.
+  A restore through the app's own wiring removes the key and keeps the
+  backup's reminder settings (Q97, point 4). The new database gets a new
+  `ReminderSync` and a new trigger, which AppStartUp's listener hears
+  (QA's test).
+- **Observation 81 is fixed.** `_EntryFormScreenState.initState` sets
+  `_propertyId = widget.propertyId ?? ref.read(currentPropertyIdProvider)`.
+  In `log_form_property_qa_test.dart`, the diff changes only the two
+  `skip:` lines and the comment above them. Both tests pass in UTC and
+  in Central time.
+- **Observations 60 and 61** are done as the handoff says. A
+  notification's route is pushed, so it has a back button and Back
+  returns to the screen under it. A save that lands on Home shows
+  "Entry saved".
+- **Observation 80**: B stays current after B's form is saved. QA
+  agrees: the user acted on B's reminder.
+- **Observation 87** is unchanged, as S03-2 AC6 and Q16 say. It stays
+  with the analyst.
+
+#### D03-100: a change of the phone's time zone never reschedules
+
+- **Story:** S03-5. **Severity:** minor.
+- **Where:** `app/lib/core/data/reminder_sync.dart` (`run`, `_applied`
+  and `forget`) and `app/lib/core/domain/reminders/notification_requests.dart`
+  (`diffNotifications`).
+- **Expected:** the story's notes say "If the phone's time zone changes,
+  the next start or resume reschedules." `LocalNotificationScheduler`'s
+  comment says the same: "a change of zone is caught by the next run,
+  which reschedules."
+- **Actual:**
+  - Each notification is scheduled at a fixed UTC instant, worked out
+    from the phone's offsets when it was scheduled.
+  - What `ReminderSync` compares holds no instant and no zone. The
+    request (the wall-clock `fireAt`, title, body and payload) is the
+    same in every zone, and the diff compares only title, body and
+    payload.
+  - A run that plans the same list as the last one returns before it
+    reads the phone at all.
+  - So after a zone change nothing is rescheduled, on resume or on a new
+    start. Every pending reminder keeps the old zone's instant until its
+    text changes.
+  - `ReminderSync.forget()`, documented for "after a restore, for
+    example", is never called (dead code).
+- **Steps (device):**
+  1. In Central time, set "Reminder time" to 8:00 AM, with a window
+     reminder due tomorrow.
+  2. Change the phone's zone to Mountain time (Android's Date and time
+     settings: turn off the automatic zone and pick Denver).
+  3. Open the app, then close it.
+  4. The reminder arrives at 7:00 AM local, not 8:00.
+
+  El Paso and Hudspeth counties are in Mountain time, so a landowner may
+  cross the line with the phone. A unit test can't reproduce it: Dart
+  reads the host's zone once, at start, and `ReminderSync` takes no zone.
+- **Fix idea:** make the instant part of what is compared. For example,
+  remember the instant each id was scheduled for (in memory, and in
+  `local_settings` for a cold start), and treat a different instant as a
+  change. Scheduling an id again replaces it, so `cancelAll` stays
+  unneeded. Then remove `forget()` or use it.
+
+### Owner's device checklist, added for S03-5
+
+S03-5 AC10, from the developer's checklist, in airplane mode. A reminder
+may come a few minutes late (inexact alarms, Q30).
+
+10. **The permission (Android 13 or later).**
+    - The prompt appears once, the first time Home shows a plan.
+    - Refuse it. Reminders shows "Notifications are off for Wildlife
+      Plan Tracker. …" with "Try again". "Try again" prompts again or,
+      after two refusals, does nothing until notifications are allowed in
+      Android's settings.
+    - Back from Android's settings with them allowed, the message is
+      gone.
+    - After a restore, the prompt comes once more.
+11. **A window reminder.** A window that opens today, with "Reminder
+    time" two minutes ahead: the notification has S03-2's text, the bell
+    icon and the "Reminders" channel.
+12. **The monthly notification.** Set for today, two minutes ahead:
+    - it arrives on the "Monthly plan" channel, with all its lines when
+      expanded;
+    - tapped with the app closed, and again with the app in the
+      background, it opens that month's Agenda with a back button;
+    - an entry can be logged from it, and Back returns to Home.
+13. **Chores.**
+    - A practice chore's reminder opens the log form for that practice,
+      dated today. Save returns to Home with "Entry saved"; Back without
+      saving returns to Home.
+    - A custom chore's opens Home for its property.
+14. **After a restart**, pending reminders still arrive (the boot
+    receiver).
+15. **"Only the monthly plan notification"** on: only the monthly one
+    arrives.
+16. **Daylight saving.** With the phone's date at 2027-03-13, a Monday
+    8:00 AM chore arrives at 8:00 local on 2027-03-15.
+17. **A release build** (signed) shows the icon (`keep.xml`) and the
+    notifications.
+18. **Force stop** (observation 124). Schedule a reminder two minutes
+    ahead. Force-stop the app in Android's settings, open it again and
+    close it. Note whether the reminder still arrives.
+19. **A change of time zone** (D03-100, once fixed). With D03-100's
+    steps, the reminder arrives at 8:00 in the new zone.
+
+### Observations (round 8; not defects)
+
+120. **"Not in the current plan" while the practice is still in effect**
+     (for the analyst, S03-4 assumption 5; QA disagrees in this case).
+     - The row's flag reads the active version, whatever the year.
+     - Take Brush management, dropped from a new version that takes
+       effect on 2027-01-01, saved in November 2026. Its chore's row
+       says "Not in the current plan" at once. Yet the chore still fires
+       every Saturday in December 2026, where v1 has the practice (QA's
+       test `QA S03-4 AC10 / S03-3 AC4 (observation 120): …`).
+     - AC10 says "It gets no reminders", which holds only from 2027. AC7
+       says "the active version's practices", and AC10 "the current
+       version".
+     - QA suggests the flag read the version in effect today
+       (`PropertyPlans.forYear`), so that the row says what the
+       reminders do. The editor's "For" could still list the active
+       version's practices, with the chore's practice last, as now.
+     - If the owner prefers the flag as built, AC10 could say "It gets
+       no reminders once the version without it takes effect."
+121. **A custom chore's notification closes an open form** (for the
+     analyst, low). `/home?propertyId=B` is opened with `go`, so it
+     replaces the stack: a log form with typed notes under it closes
+     without a prompt (QA's test). The log form has no "discard?"
+     prompt on Back either, so this matches today's behaviour. If a
+     later story adds such a prompt, this route could be pushed or ask
+     first.
+122. **A stored chore name over 100 characters, in the editor** (S03-31;
+     QA agrees as built). The row's switch saves such a chore. In the
+     editor, the Name field shows "Use 100 characters or fewer" and Save
+     waits, even when only the days changed. The field is on screen with
+     its message, as in S02-7's forms, so the user knows what to fix.
+123. **Any shared write runs the reminder sync** (for the developer,
+     low).
+     - `ChangeRecorder` raises `changes.seq` in `local_settings` with
+       every shared write, and `local_settings` is one of AC6's seven
+       tables.
+     - So a map feature, a photo or a switch of property
+       (`lastPropertyId`) also runs `plan()`, which reads every
+       property's plans, entries, done marks and chores.
+     - With nothing changed, it makes no scheduler call, so this costs
+       only reads. Hearing only the `reminders.` keys of `local_settings`
+       would avoid it.
+124. **Force stop** (for the device checklist, item 18). Android cancels
+     an app's alarms when the app is force-stopped. The plugin keeps its
+     own list, so `pendingNotificationRequests()` still reports them,
+     and the next start's diff finds nothing to do. They come back at
+     the next reboot (the boot receiver), or when their text changes. If
+     the phone shows this, D03-100's fix could also schedule every
+     request once per process (scheduling an id again replaces it).
+125. **AC5's wording** (for the analyst; QA agrees with the behaviour).
+     With S03-2's default settings, the harvest entry also changes
+     December's monthly body ("On track: 0 of 7" becomes "1 of 7"). By
+     AC3, that notification is cancelled and scheduled again. That is
+     right: otherwise the monthly notification would show a stale count.
+     So AC5's wording should change, not the behaviour. For example:
+     "… that notification's id is cancelled, December's monthly plan
+     notification is cancelled and scheduled again with the new count,
+     and nothing else changes". Or AC5's fixture could turn the monthly
+     notification off. The developer tests both.
+126. **A preset replaces days already chosen** (for the analyst, S03-4
+     assumption 3). Choose Wed and Fri, then pick a Weekly practice: the
+     days become Mon. AC7 says "preselects", so this is as written. The
+     analyst could say that a preset applies only while no day is
+     chosen.
+127. **S03-4's assumptions, QA's view.**
+     1. *"Only the monthly plan notification" also stores monthly on,
+        shows it on and disabled, and leaves it on when turned off.*
+        Agree: AC2 says it turns monthly on, and the two switches can't
+        contradict each other (QA's restart test).
+     2. *The day and time rows stay enabled.* Agree as built: AC2 names
+        only switches, and setting a time before turning a reminder on
+        is handy. The analyst could grey them out while the monthly
+        notification is off, if the owner finds that clearer.
+     3. *A new chore starts as "Something else", Weekly with no day, at
+        8:00 AM, and presets work as described.* Agree, with observation
+        126.
+     4. *A practice chore stores no title. Its title is the practice's
+        description from the active version, else the latest that has
+        it, else its own title or "A practice no longer in any plan".*
+        Agree: the description follows plan edits. QA checked the last
+        case with a row from another phone.
+     5. *"Not in the current plan" reads the active version, whatever the
+        year.* Disagree when the version without the practice takes
+        effect later: observation 120.
+     6. *"Delete chore" at the bottom of the editor; a warning icon in the
+        muted colour on the row; `AdviceView` in the editor.* Agree: it
+        is advice, not an error colour (O18), and the guidelines pass.
+     7. *The files are where the notes put them, linked only through
+        routes.* Agree: `layers_test.dart` passes.
+128. **Lenient day parsing** (trivial). `int.tryParse` reads "+5" as 5
+     and "0x1A" as 26 for `reminders.monthlyDay`. Only another writer
+     could store those, and the day must still be 1 to 28.
+129. **The developer's "for the analyst" items** (S03-5).
+     - Point 1 is observation 125. Point 2 (observation 87) stays with
+       the analyst. Point 3 is S03-1's (above).
+     - Points 4 and 5: QA agrees. AC8 could say that the route is pushed,
+       and that a save landing on Home shows "Entry saved".
+     - Point 6 (a phone not opened for 90 days runs out of reminders) is
+       Q30 as answered. The owner may want to know before release.
+
+### Sprint 3 status after round 8
+
+| Story | Status | Open defects |
+| --- | --- | --- |
+| S03-4 | Done | None |
+| S03-5 | Failed QA | D03-100 (minor). AC10 needs a phone (checklist items 10 to 17). |
