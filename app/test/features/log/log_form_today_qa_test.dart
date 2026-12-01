@@ -764,7 +764,7 @@ void main() {
       final unplanned = (await storedEntries(app))
           .singleWhere((e) => e.practiceKey == null);
       expect(unplanned.propertyId, home.id);
-    }, skip: true); // D03-60
+    });
 
     testWidgets('QA S03-24 AC4 D03-60: A\'s planned-practice form, under B\'s '
         'pushed log route, keeps what was typed', (tester) async {
@@ -791,7 +791,7 @@ void main() {
       final entry = (await storedEntries(app)).single;
       expect(entry.propertyId, home.id);
       expect(entry.practiceKey, added.first.practiceKey);
-    }, skip: true); // D03-60
+    });
   });
 }
 

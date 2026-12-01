@@ -1,6 +1,7 @@
-// S03-24 follow-up (D03-40, D03-41, QA observation 42): the "Log work" form
-// keeps its year when "today" moves on, closes after Save however it was
-// opened, and saves once; the Entry screen's view follows "today".
+// S03-24 follow-up (D03-40, D03-41, D03-60, QA observation 42): the "Log
+// work" form keeps its year when "today" moves on and its property when
+// another becomes current, closes after Save however it was opened, and
+// saves once; the Entry screen's view follows "today".
 //
 // Local wall-clock times are turned into instants with `localAt`, so these
 // tests read the same in UTC and with TZ=America/Chicago.
@@ -210,6 +211,102 @@ void main() {
       expect(await app.settings.getValue(SettingKeys.lastPropertyId), creek.id);
       expect(appBarText('Creek Place'), findsOneWidget);
       expect(appBarText(home.name), findsNothing);
+    });
+  });
+
+  group('S03-24 AC4 D03-60: the log form keeps its property', () {
+    testWidgets('S03-24 AC4 D03-60: A\'s unplanned-work form opened with go, '
+        'under B\'s pushed log route (which makes B current), saves for A '
+        'and closes to A\'s Home', (tester) async {
+      useTallScreen(tester);
+      final (app, home, _) = await scheduleApp();
+      final creek = await app.addProperty('Creek Place');
+      final (_, [nestBox]) = await app.addPlan(
+        creek.id,
+        practices: [
+          practiceFields('Nest box setup', Activity.supplementalShelter),
+        ],
+      );
+      await app.pump(tester);
+      // A's form, opened on its own (no property in the route: the current
+      // one, A).
+      await goTo(tester, AppRoutes.logUnplannedWork(Activity.erosionControl));
+      await tester.enterText(field('What was done'), 'Water bars on A');
+
+      // B's route is pushed on top and saved: B is now current.
+      await pushTo(
+        tester,
+        AppRoutes.logPractice(
+          nestBox.practiceKey,
+          propertyId: creek.id,
+          dateToday: true,
+        ),
+      );
+      await saveForm(tester);
+      expect(await app.settings.getValue(SettingKeys.lastPropertyId), creek.id);
+      expect(find.text('Water bars on A'), findsOneWidget);
+
+      // A's form is saved: for A, and it can't pop, so A's Home opens.
+      await saveForm(tester);
+      expect(tester.takeException(), isNull);
+      final entries = await storedEntries(app);
+      final unplanned = entries.singleWhere((e) => e.practiceKey == null);
+      expect(unplanned.propertyId, home.id);
+      expect(unplanned.description, 'Water bars on A');
+      expect(
+        entries.singleWhere((e) => e.practiceKey != null).propertyId,
+        creek.id,
+      );
+      expect(appBarText('Log work'), findsNothing);
+      expect(locationOf(tester), AppRoutes.home);
+      expect(await app.settings.getValue(SettingKeys.lastPropertyId), home.id);
+      expect(appBarText(home.name), findsOneWidget);
+    });
+
+    // A guard: "Edit entry" takes its property from the saved entry.
+    testWidgets('S03-24 AC4 D03-60: "Edit entry" for A\'s entry, under B\'s '
+        'pushed log route, keeps its typing and updates A\'s entry', (
+      tester,
+    ) async {
+      useTallScreen(tester);
+      final (app, home, added) = await scheduleApp();
+      final creek = await app.addProperty('Creek Place');
+      final (_, [nestBox]) = await app.addPlan(
+        creek.id,
+        practices: [
+          practiceFields('Nest box setup', Activity.supplementalShelter),
+        ],
+      );
+      final logged = await app.logWork(
+        propertyId: home.id,
+        practice: added.first,
+        date: DateTime.utc(2026, 12, 1),
+        amount: 2,
+      );
+      await app.pump(tester);
+      await pushTo(tester, AppRoutes.editEntry(logged.id));
+      await tester.enterText(field('Notes'), 'Edited on A');
+
+      await pushTo(
+        tester,
+        AppRoutes.logPractice(
+          nestBox.practiceKey,
+          propertyId: creek.id,
+          dateToday: true,
+        ),
+      );
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      expect(appBarText('Edit entry'), findsOneWidget);
+      expect(find.text('Edited on A'), findsOneWidget);
+
+      await saveForm(tester);
+      expect(tester.takeException(), isNull);
+      final entry = (await storedEntries(app)).single;
+      expect(entry.id, logged.id);
+      expect(entry.propertyId, home.id);
+      expect(entry.notes, 'Edited on A');
+      expect(appBarText('Edit entry'), findsNothing);
     });
   });
 
