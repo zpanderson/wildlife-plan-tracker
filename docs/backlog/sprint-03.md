@@ -2920,6 +2920,12 @@ never go in the repository.
    8. A's app finds B's new file without listing everything again, through the
       Drive changes feed or by `modifiedTime`, and the time it took is noted;
    9. A removes B's access, and B's next read fails (USR-7); the error is noted.
+   10. (Added 2026-12-01, O20.) After check 9, A shares the folder with B
+       again and offers B ownership of the folder through the Drive API;
+       B accepts (in the app if the API allows it under `drive.file`,
+       otherwise in Drive's own app, noted). Then B's app adds `b3.json`,
+       and A's app still lists and reads every file. Note what each app saw
+       and any error.
    [manual, Needs device and two Google accounts]
 6. Given a check that fails under `drive.file`, then the spike notes what would
    make it pass (for example Google's file picker opening the folder in B's
@@ -8588,3 +8594,8 @@ list. The wording is a suggestion.
    only the values it changes." And in PLN-1's account numbers (item 2): "an
    account's county may be left empty; it is then highlighted until one is
    picked."
+
+- **O20 (2026-12-01):** USR-4 and the roles table allow several Owners per
+  property (co-owners), always at least one; the data model's Member notes
+  that the app's Owner role is separate from the Drive folder's technical
+  owner, whose ownership a co-owner can accept.
