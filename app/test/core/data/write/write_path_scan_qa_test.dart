@@ -54,4 +54,48 @@ void main() {
       expect(bypassingWrites(_repo, source), isNotEmpty, reason: source);
     }
   });
+
+  // QA, Sprint 3 round 4: D03-10 re-checked with fresh forms. In a scratch
+  // copy of app/, each form below was written into a repository under
+  // lib/, compiled, and run against a database: each one wrote log_entries
+  // with no stamp and no change row. The scan of lib/ caught the first
+  // group and missed the second (D03-50).
+  test('QA S03-21 AC2 D03-10 re-check: customStatement, a batch, '
+      'db.delete(...) and a call spread over lines are caught', () {
+    for (final source in [
+      "await db.customStatement('update log_entries set notes = null');",
+      'await db.batch((b) => b.deleteWhere(db.logEntries, (t) => '
+          'const Constant(true)));',
+      'await db.delete(db.logEntries).go();',
+      'await db\n    .delete(\n      db.logEntries,\n    )\n    .go();',
+      "await db.customWriteReturning('update log_entries set notes = null "
+          "returning id');",
+    ]) {
+      expect(bypassingWrites(_repo, source), isNotEmpty, reason: source);
+    }
+  });
+
+  test('QA S03-21 AC2 D03-50: the scan catches a table reached through a '
+      'variable or a parameter, and SQL that names the table through '
+      'interpolation or a schema prefix', () {
+    for (final source in [
+      // drift's table extensions on a table held in a variable or passed
+      // in, as a generic helper would write them.
+      'final t = db.logEntries;\nreturn t.deleteAll();',
+      'Future<int> clear(TableInfo<Table, Object?> table) => '
+          'table.deleteAll();',
+      // The table's name interpolated, as a helper over several tables
+      // would build it.
+      "await db.customSelect('DELETE FROM "
+          r'${db.logEntries.actualTableName}'
+          " RETURNING id').get();",
+      // SQL with the schema name in front.
+      "await db.customSelect('UPDATE main.log_entries SET notes = NULL "
+          "RETURNING id').get();",
+      "await db.customSelect('DELETE FROM \"main\".\"log_entries\" "
+          "RETURNING id').get();",
+    ]) {
+      expect(bypassingWrites(_repo, source), isNotEmpty, reason: source);
+    }
+  }, skip: 'D03-50: the scan misses these forms of write');
 }

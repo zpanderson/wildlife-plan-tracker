@@ -705,6 +705,10 @@ every write onto `RowWriter`, and the tests' subjects are unchanged.
   backquotes, mixed case, receiverless `into` and `delete`, a database
   from `ref.read(…)` across lines) and four that stay allowed. The scan of
   `lib/` still finds nothing.
+- **Re-checked (QA, round 4, 2026-12-01): fixed.** Every form above is
+  caught, and so are `customStatement`, a batch, `db.delete(…)` and a call
+  spread over lines. Other forms that still pass the scan are D03-50
+  (minor) and observation 50. See "Round 4: S03-26 and D03-10".
 
 ### Observations (round 2a; not defects)
 
@@ -1001,3 +1005,428 @@ use and no secret.
 | --- | --- | --- |
 | S03-24 | Failed QA | D03-40 (minor), D03-41 (minor) |
 | S03-25 | Done | none |
+
+## Round 4: S03-26 and D03-10
+
+Round 4, on 2026-12-01, in its own git worktree, with Flutter 3.50.1
+(`/opt/flutter`), after `git reset --hard 666600d` ("Merge S03-26 and the
+D03-10 fix for Sprint 3"). That commit holds S03-26 and the D03-10 fix
+(`0ec930b`) on top of round 3. D03-40 and D03-41 were being fixed by
+another developer at the same time, and this round doesn't verify them.
+
+| Story | Criteria | PASS | FAIL | Needs device | Status |
+| --- | --- | --- | --- | --- | --- |
+| S03-21 One write path for shared tables, and the table registry (re-check) | 7 | 6 | 1 (AC2: D03-50) | 0 | Failed QA (D03-10 fixed; D03-50 minor) |
+| S03-26 Export a backup and restore it | 8 | 5 (AC3's share sheet: Needs device) | 2 (AC5: D03-51; AC6: D03-52) | 1 (AC8) | Failed QA (D03-51 major, D03-52 major) |
+
+### Results of analyze and test (round 4)
+
+Run from `app/` after `flutter pub get` and
+`dart run build_runner build --delete-conflicting-outputs`:
+
+| Check | Before QA (at `666600d`) | After QA (with QA tests) |
+| --- | --- | --- |
+| `git status --porcelain` after codegen | empty | only QA's 4 new test files, 1 changed test file, this report and the sprint file |
+| `flutter analyze` | No issues found! | No issues found! |
+| `flutter test` (UTC) | 2208 passed, 7 skipped | 2252 passed, 10 skipped, 0 failed |
+| `TZ=America/Chicago flutter test` | not run separately | 2256 passed, 6 skipped, 0 failed (the 4 Central-time tests run here; the 6 skipped are D03-40 (2), D03-41, D03-50, D03-51 and D03-52) |
+
+Before QA, the 7 skipped tests are the 2 Central-time guards, QA's 2
+Central-time tests from round 3, and the failing tests for D03-40 (2) and
+D03-41 (1). QA adds 47 tests: 44 run, and 3 are skipped for this round's
+defects. Run them with:
+
+```
+flutter test --run-skipped --plain-name D03-50 test/core/data/write/write_path_scan_qa_test.dart
+flutter test --run-skipped --plain-name D03-51 test/core/data/backup_hostile_zip_qa_test.dart
+flutter test --run-skipped --plain-name D03-52 test/core/data/backup_restore_qa_test.dart
+```
+
+- `app/test/core/data/backup_hostile_zip_qa_test.dart`: 26 tests, 25 run
+  and 1 skipped for D03-51 (S03-26 AC5). Hostile zips are written byte by
+  byte (central directory, local headers, data descriptors, Unix modes,
+  host system, extra fields), so each one differs from the good backup in
+  one thing.
+- `app/test/core/data/backup_restore_qa_test.dart`: 16 tests, 15 run and
+  1 skipped for D03-52 (S03-26 AC3, AC4, AC6, AC7 and the store lock).
+- `app/test/core/app/backup_providers_qa_test.dart`: 1 test (S03-26 AC6
+  through the app's own providers: drift_flutter's database,
+  `backupServiceProvider`'s reopen and after-restore step, the device id
+  file), with only path_provider's channel faked.
+- `app/test/features/settings/backup_screen_qa_test.dart`: 2 tests (Back
+  while a restore runs; the restore-incomplete message).
+- `app/test/core/data/write/write_path_scan_qa_test.dart`: 2 more tests,
+  1 run and 1 skipped for D03-50 (S03-21 AC2).
+
+No production code, Android file or fixture was changed. Throwaway probes
+ran in a copy of `app/` in the scratchpad, outside the repository: a
+repository in `lib/` with 14 ways to write `log_entries` (D03-10 and
+D03-50), compiled, scanned, and run against a database.
+
+### CI
+
+Run 46541661179 (`sprint-03`, `666600d`) finished with **success** at
+00:18:26 UTC on 2026-12-01: analyze, test, test in Central time, "Build
+debug APK" (`✓ Built build/app/outputs/flutter-apk/app-debug.apk`, so the
+Kotlin in `MainActivity.kt` compiled), and the checks of the debug APK's id,
+label and signature. As before (observation 6), the release build and its
+lint run only for a release.
+
+### D03-10 re-check (S03-21 AC2)
+
+**D03-10 is fixed.** QA's round 2a test passes un-skipped, and every form
+D03-10 named is caught: SQL in lower case, quoted with `""`, `[]` or
+backquotes, drift's receiverless `into`/`update`/`delete`, and a database
+reached through `ref.read(databaseProvider)`, across lines.
+
+**Fresh forms, in a scratch copy.** QA added a repository to `lib/` with
+14 ways to write `log_entries`. Each compiled (`dart analyze`: no issues),
+and each, run against a database, wrote the table with no stamp and no
+change row. The real-tree scan (`S03-21 AC2: nothing in lib/ writes a
+shared table except through RowWriter`) then failed, naming:
+- `db.customStatement('update log_entries set notes = null')`;
+- `db.batch((b) => b.deleteWhere(db.logEntries, …))`;
+- `db.delete(db.logEntries).go()`, on one line and spread over four;
+- `db.customWriteReturning('update log_entries … returning id')` (by its
+  SQL).
+
+It passed with these, each of which wrote the table:
+- a table held in a variable or passed as a parameter, written with
+  drift's table extensions: `final t = db.logEntries; t.deleteAll()`, and
+  `clear(TableInfo table) => table.deleteAll()`;
+- SQL that names the table through interpolation
+  (`'DELETE FROM ${db.logEntries.actualTableName} RETURNING id'`) or with
+  the schema in front (`UPDATE main.log_entries …`, `DELETE FROM
+  "main"."log_entries" …`);
+- `db.update<$LogEntriesTable, LogEntry>(db.logEntries)` (type arguments);
+- a tear-off (`final remove = db.delete; remove(db.logEntries)`);
+- a comment inside the call (`db.delete(// … \n db.logEntries)`);
+- SQL split over two adjacent string literals (`'UPDATE ' 'log_entries …'`).
+
+The first two groups are forms a generic helper would naturally use, as
+D03-10's were, so they are **D03-50 (minor)**. The last four are unusual
+enough to leave as observation 50.
+
+| AC | Evidence | Result |
+| --- | --- | --- |
+| 2 | The developer's two scan tests and QA's round 2a tests, all passing; QA's `QA S03-21 AC2 D03-10 re-check: customStatement, a batch, db.delete(...) and a call spread over lines are caught`; the scratch-copy probe above. QA grepped `lib/` again, with S03-26's code, for `custom…`, `executor.` and `batch(`: outside `database.dart` there are only two reads, `SELECT 1` in `backupServiceProvider`'s reopen and a `customSelect` in `row_writer.dart`. `database.dart`'s new `sizeInBytes`, `vacuumInto` and `inspectFile` write no table. **But the scan misses a table reached through a variable or parameter, and SQL that names the table through interpolation or a schema prefix: D03-50 (minor).** | FAIL (D03-50) |
+
+AC1 and AC3 to AC7 passed in round 2a. QA re-ran their tests on `666600d`
+(all of `test/core/data/write/`): they pass.
+
+### S03-26 Export a backup and restore it
+
+| AC | Evidence | Result |
+| --- | --- | --- |
+| 1 | **Versions.** `pubspec.lock`: `archive` 4.7.1, `share_plus` 13.3.1 and `crypto` 3.0.8 as direct dependencies; `posix` 6.5.4 and `share_plus_platform_interface` 7.2.0 as transitive ones. `pubspec.yaml` has `^4.7.1`, `^13.3.1` and `^3.0.8`. **Maintained (pub.dev API, 2026-12-01).** Each is its latest version, released within the last year: `archive` 2026-11-13 (publisher `taosengine.com`, 150/160 points, Android listed, SDK `>=3.0.0 <4.0.0`); `share_plus` 2026-10-01 (`fluttercommunity.dev`, Flutter Favorite, 140/160, SDK `>=3.10.0`, Flutter `>=3.38.1`, Android `minSdk = 21` in its `build.gradle`, below the app's 24); `crypto` 2026-10-26 (`dart.dev`); `posix` 2026-10-28 (`onepub.dev`); `share_plus_platform_interface` 2026-07-23. None is discontinued. **Interfaces.** `BackupArchive` (`ZipBackupArchive`) and `ShareSheet` (`SystemShareSheet`) in `core/platform/`, faked in `test/support/backup_fakes.dart` and `TestApp`. The developer's `backup_packages_test.dart` passes. See observation 51 (`posix`, and `crypto` in CLAUDE.md's table). | PASS |
+| 2 | The developer's two `S03-26 AC2` widget tests: the Properties tab's menu and Home's menu (with and without a property) open "Backup and restore" at `/settings/backup`, outside the shell, with both buttons and their texts word for word. QA read the route (a top-level `GoRoute` beside the other full-screen routes) and both menus. | PASS |
+| 3 | The developer's `S03-26 AC3` service and widget tests: the zip's name for the local date, in the cache folder; the `VACUUM INTO` copy; files the store wouldn't build are left out; over the limit, nothing is written; a failed export deletes its partial zip; earlier exports go at the next export and at start; the busy label and disabled buttons; both messages; the share sheet gets the zip as `application/zip`. QA: `QA S03-26 AC3: the export holds only the database and the stored files: never before-restore.bak, the device id, a marker or a staging folder`. The share sheet itself is on the owner's checklist. | PASS (share sheet: Needs device) |
+| 4 | The developer's `S03-26 AC4` tests. QA: `QA S03-26 AC4: every file in the manifest has the SHA-256 and size of the file on the source phone, the database first, and createdAt is UTC` (SHA-256s worked out independently with `crypto`, and the zip holds nothing else); `QA S03-26 AC4 AC6: export, a fresh install, restore: every table's rows and every file come back identical, with the same SHA-256s; …` (all 10 tables value for value, `local_settings` apart from the renewed device id). | PASS |
+| 5 | The developer's `S03-26 AC5` tests in `backup_test.dart`, `backup_service_test.dart`, `restore_swap_test.dart` and `backup_screen_test.dart`. QA's 25 hostile-zip tests, each checking that the rows, the stored files, every other file under the test folder, the staging folders and `before-restore.bak` are unchanged. **Refused as "damaged or unsafe":** 32 unsafe names (`..` in 5 forms, absolute paths, `//server`, backslashes, drive letters `C:\`, `C:/`, `C:x`, empty and `.` parts, NUL, a trailing `/`, `Documents/`, `.PDF`, `MANIFEST.JSON`, the database's `-journal` and `-wal`, `device_id`, the restore marker, `before-restore.bak`, a staging path, a display copy that isn't `.jpg`, extra folders, `%2e%2e`); a Unicode Path extra field that renames an entry to `../escape.pdf`, or to another entry's name; symbolic links to the database, `/etc/passwd` and `..` (refused at the listing, before anything is read); a character device, block device, FIFO, socket, and a folder by mode, by DOS attribute and by a trailing `/`; a second manifest, a second database, a second copy of a file; an entry that inflates past its declared 10 bytes (cut off at 10 bytes, then refused); a manifest over 16 MB, honest or lying about its size; an extra file, a missing file, the manifest listing itself, a wrong SHA-256 (database), an upper-case SHA-256, a wrong size, a path listed twice; a manifest that isn't UTF-8, JSON or an object, a local `createdAt`, none, no `files`; `format` 0, -1, 1.5, `"1"`, `null` or missing; a schema version of 0, or a file and manifest that disagree; a database cut in half, empty or scrambled; an entry marked encrypted. **Refused as a newer version:** `format` 2 and 2⁴⁰; schema 3 in the manifest, the file, or both. **Too large:** a bomb that declares its 8 MB of zeros (in a zip under 64 KB) over a 1 MB limit, and 3 entries under the limit but over it in total, both before anything is unpacked. **Not a backup:** an empty file, an empty zip, a PDF, a gzip of a backup, a backup cut in half or 30 bytes short, folders only, a directory that points past the end, a zip of photos. **Free space:** exactly enough passes; one byte less is refused. The check attaches the staged database and detaches it, and the phone's database file is byte for byte the same. **Not refused, as designed:** a name whose local header says `../../../escape.jpg` (the central directory's name is the one checked and used, and nothing is written outside); names that differ only in case (observation 52); a link from a zip made on macOS, written as a plain file (observation 53). **But D03-51 (major):** an entry whose central directory says 0 bytes, with a data descriptor that claims 8 MB, is unpacked in full: 3 such entries, about 8 KB of zip each, wrote 24 MB into the staging folder against a 1 MB limit before the size check refused it. The size limit and the free-space check don't hold. | FAIL (D03-51) |
+| 6 | The developer's `S03-26 AC6` tests. QA: the round trip above; `QA S03-26 AC6: restoring onto a used phone: the phone's person is replaced by the backup's …`; `QA S03-26 AC6: through the app's providers, a restore reopens the database, every screen's providers read the backup's rows, the person is the backup's, the device id is new in the file and the database, and the reminders come along (Q97)` (drift_flutter's own database in a file, the real `backupServiceProvider`, the real device id file); `QA S03-26 AC6: a schema v1 backup restores and is upgraded to v2 through the normal open: its rows, its plan file (now a plan_documents link) and its person are there`; `QA S03-26 AC6: Back (the system button and the AppBar's) does nothing while a restore runs, …`. **The person.** QA reads "currentUserId is kept" as: the person's actor id comes back with the backup and isn't renewed (D4: actor ids never change; the device id does). On a fresh install and on a used phone, after the restore `currentUserId` is the backup's, so the restored rows' `created_by` is still "you", and `LocalSettingsRepository`'s cache doesn't keep the phone's old id (the repository is rebuilt with the database). **Per-phone settings (Q97).** The device id is new, in the file and in `local_settings`, and differs from both phones'. Everything else in `local_settings` (`currentUserId`, `lastPropertyId`) and the reminders come from the backup. `SettingKeys.clearedByRestore` is empty, as the handoff says: `reminders.permissionAsked` doesn't exist until S03-5. **An older backup.** S03-7 isn't built, so the app is at schema 2 and the older backup is schema 1 (v0.1.0's): it restores and upgrades. A schema 2 backup taken before S03-7 is the round trip above; S03-7's migration should add a 2→3 restore test. **But D03-52 (major):** a backup whose database passes `integrity_check` but can't be opened or upgraded is restored anyway. QA's v1 backup with one entry whose property doesn't exist passes every check; after Replace, the upgrade's foreign key check fails, `restore` throws a plain `StateError`, the screen says "The backup couldn't be restored. Nothing on this phone was changed.", and the phone's database is now the backup's, which fails the same upgrade at every start. The phone's own data is only in `before-restore.bak`. A schema 2 database with no tables also passes every check, and after Replace the app has no tables to read. | FAIL (D03-52) |
+| 7 | The developer's `S03-26 AC7` tests, including the one that stops before each of the 9 steps; QA confirmed its list of steps. QA: `QA S03-26 AC7: frozen before each of the 9 steps (as a kill leaves it), before-restore.bak holds the old data; the next start finds …`. Here `restore` itself runs (the `.bak` copy, the close, the commit) and the hook never returns, as a killed process leaves it. At each stop, `before-restore.bak` holds the phone's old rows; the marker is there from the second step on; and when stopped after `documents/` moved in but before `photos/` moved aside, the disk holds the backup's documents beside the phone's photos. The next start (`finishPendingRestore`, a fresh database, the start's clean-up) finds the old data, with its device id, when stopped before the marker. Otherwise it finds all of the restored data and no device id file, so the next `ensure()` makes a new id. No staging folder is left, and the `.bak` copy still holds the old rows. Also: `… stale -journal and -wal files beside the old database are removed before the restored one moves in …`; `… a VACUUM INTO copy left half-written, and a staging folder with no marker, are cleaned up at the next start, and the old data and the previous before-restore.bak stay`. When finishing also fails at the next start, or the swap and its retry both fail, the app opens on a mix (observation 54). That needs a second failure, which AC7 doesn't cover. | PASS |
+| 8 | A phone, a second phone, the share sheet and Files or Drive. On the owner's checklist below. QA's `../` zip for step 3 is any of the names above; `QA S03-26 AC5: "..", absolute paths, …` shows it refused in a test. | Needs device |
+
+**The store lock (QA's observation 9, the main session's note).**
+`StoreLock` runs its actions one at a time, and `FileSweep.run`, the
+export, `prepareRestore` (listing, unpacking and checks), `discard`,
+`restore` (the copy and the whole swap) and the start's `cleanUp` all hold
+it. `finishPendingRestore` runs in `main()` before the app starts, so
+nothing else is running. QA: `QA S03-26: a sweep and a restore started at
+the same moment, in either order, 10 times: the restored files all stay,
+even with a sweep that takes every unnamed file` (the sweep's clock is 30
+days ahead, so a sweep that saw the backup's files with the old rows would
+delete them); `… the start's clean-up racing a check leaves the checked
+backup's staging folder for the dialog` (5 runs); `… an export started
+during a restore waits for it, and exports the restored data`. A sweep
+queued behind a restore holds the old, closed database, so it fails and
+deletes nothing; the start catches that and sweeps next time.
+
+**The two messages the story doesn't give.**
+- "The backup couldn't be restored. Nothing on this phone was changed."
+  It matches the story's style: short, plain, it says what happened and
+  what it means for the user, in the same shape as AC3's "The backup
+  couldn't be made." It is true for every failure before the commit
+  point. It is also shown for any error that isn't a `BackupException`,
+  and D03-52 shows one that comes after the swap, when it is false. The
+  fix for D03-52 should make that case say something true.
+- "The restore couldn't finish. Close the app and open it again to
+  complete it." Clear, with one action. Two small points: "Close the app"
+  is vague on Android (from Recents, swipe it away), and "complete it"
+  could be "finish restoring". It is true only if the cause is gone at the
+  next start, and until then the app shows a mix (observation 54). QA
+  accepts it as it is.
+
+**Native code (`MainActivity.kt`).** The channel
+`com.wildlifeplantracker.app/disk_space` has one method, `freeBytes`. It
+passes the `path` argument to `StatFs`, which only reads the file system's
+counts (`statvfs`). It doesn't open, create or delete anything. A missing
+path is an error reply, and a `StatFs` failure (`IllegalArgumentException`)
+is too. Any other exception, such as a wrong argument type, is turned into
+an error reply by Flutter's `MethodChannel` handler, and
+`ChannelDiskSpace` treats every error as "unknown". The only caller passes
+the app's own folder. The path isn't checked, but nothing unsafe can be
+done with it (observation 55). The debug APK built in CI.
+
+**Diff review (`0ec930b`).**
+- No secrets, keys or client ids. Nothing in the export or restore needs
+  the network. Only the share sheet's targets may, and that is the user's
+  choice.
+- `database.dart` keeps the raw SQL (`PRAGMA`, `VACUUM INTO`, `ATTACH`,
+  `DETACH`), as the scan requires. `inspectFile` runs `integrity_check`
+  and `user_version` only. It doesn't validate the schema (D03-52).
+- `restore` isn't guarded after `swap.commit`: `reopenDatabase` and its
+  migration can throw a plain error (D03-52).
+- `_extract` trusts `ZipFile.uncompressedSize`, which `package:archive`
+  takes from the data descriptor when the central directory says 0
+  (D03-51). `_read` (the manifest) has the same path, but its own
+  `maxBytes` check after decompressing holds it to 16 MB.
+- `afterRestore`'s failures are quiet. That is safe, because the swap
+  removed the device id file, and the developer's test shows the next
+  start renews it.
+- `BackupService._active` lives in the provider's one instance, and
+  `backupServiceProvider` watches only providers that never change, so
+  the start's clean-up and the screen share it.
+- No dead code found. `FileKey.tryParse` is used by the export and by
+  `isBackupEntryName`.
+
+#### D03-50 The write-path scan misses a table reached through a variable, and SQL that names the table through interpolation or a schema prefix
+
+- **Story:** S03-21 (AC2). **Severity:** minor. Nothing in `lib/` bypasses
+  `RowWriter` today (QA's grep, and the scan of `lib/`), so no data is at
+  risk now. But a generic helper over several tables, the kind S03-7's
+  migration work or a sync pass might add, would naturally use these
+  forms, and the scan would let them through, as it did D03-10's.
+- **Steps:** in a scratch copy of `app/`, add to a repository under
+  `lib/`:
+  - `final t = db.logEntries; return t.deleteAll();`
+  - `Future<int> clear(TableInfo<Table, Object?> table) => table.deleteAll();`
+  - `db.customSelect('DELETE FROM ${db.logEntries.actualTableName} RETURNING id').get()`
+  - `db.customSelect('UPDATE main.log_entries SET notes = NULL RETURNING id').get()`
+  - `db.customSelect('DELETE FROM "main"."log_entries" RETURNING id').get()`
+
+  Each compiles, and each writes `log_entries` with no stamp and no
+  change row. Run `S03-21 AC2: nothing in lib/ writes a shared table except
+  through RowWriter`.
+- **Expected:** the scan fails on each.
+- **Actual:** it passes. The table-extension pattern needs `.logEntries.`
+  right before the method, so a variable (`t`, `table`) isn't matched. The
+  SQL pattern reads one word after the keyword, so `${…}` and `main.` are
+  not table names to it.
+- **Failing test (skipped):** `QA S03-21 AC2 D03-50: the scan catches a
+  table reached through a variable or a parameter, and SQL that names the
+  table through interpolation or a schema prefix` in
+  `app/test/core/data/write/write_path_scan_qa_test.dart`.
+- **Fix idea (test only):** outside `row_writer.dart`, flag drift's
+  table-extension write methods on any receiver (`insertOne`,
+  `insertReturning`, `insertOnConflictUpdate`, `insertReturningOrNull`,
+  `deleteAll`, `deleteWhere`, `deleteOne`, `replaceOne`; `insertAll` is
+  also a `List` method, so leave it out). In the SQL pattern, allow an
+  optional schema prefix (`(?:["\[`]?\w+["\]`]?\.)?`). Flag a write
+  keyword followed by `$`. Observation 50 suggests a sturdier approach.
+
+#### D03-51 A data descriptor lifts the unpacking limit, so a small zip fills the phone before it is refused
+
+- **Story:** S03-26 (AC5). **Severity:** major. A backup is untrusted
+  input (F7), and a zip bomb is the usual attack on it. The refusal still
+  comes, and the staging folder is deleted afterwards, so the phone's data
+  isn't changed. But two of AC5's checks don't hold: the 4 GB limit on the
+  unpacked contents, and the free-space check, both of which use the
+  central directory's sizes. A crafted zip of a few megabytes can fill
+  the phone's storage. While it is full, other apps' writes fail, and
+  the user sees "There isn't enough free space on this phone to restore
+  this backup." (errno 28) instead of "damaged or unsafe". The handoff
+  says "No entry is written beyond the size its header claims", which
+  this zip breaks.
+- **Steps:** take a good backup. Add 3 entries named
+  `photos/<property id>/<new uuid>.jpg`. Each has 8 MB of zeros (deflated
+  to about 8 KB), bit 3 of the flags set, a central directory and local
+  header that say 0 bytes, and a data descriptor that says 8 MB. List
+  them in the manifest with size 0 and the SHA-256 of nothing. Restore it
+  with the limit set to 1 MB.
+- **Expected:** no entry is unpacked past the size its central directory
+  (and the manifest) gives, here 0 bytes, so at most the declared total is
+  written.
+- **Actual:** `package:archive` reads the data descriptor because the
+  central directory's size is 0 (`zip_file.dart` lines 264–266). It
+  unpacks up to the descriptor's 8 MB, and the CRC and size checks agree
+  with the descriptor, so `_extract` writes all 24 MB. Only then does
+  `prepareRestore`'s size check refuse it as damaged. With the 32-bit
+  descriptor each entry can claim up to 4 GB, a zip64 descriptor more,
+  and the zip can have thousands of them.
+- **Failing test (skipped):** `QA S03-26 AC5 D03-51: an entry whose
+  central directory says 0 bytes is never unpacked past 0 bytes, whatever
+  its data descriptor claims` in
+  `app/test/core/data/backup_hostile_zip_qa_test.dart`. It fails with
+  `Expected: a value less than or equal to <119786>, Actual: <25285610>`.
+  `QA S03-26 AC5: D03-51's zip is refused, with nothing changed on the
+  phone afterwards` passes, and records the 24 MB.
+- **Fix idea:** give `extract` the expected size of each target (the
+  manifest's, which the listing already matched to the central
+  directory). Write through a counting sink that throws once a target
+  passes it, or refuse an entry whose `header.file!.uncompressedSize`
+  differs from the central `header.uncompressedSize` before
+  decompressing. Do the same in `_read`. Then un-skip the test.
+
+#### D03-52 A backup whose database passes integrity_check but can't be opened or upgraded replaces everything, and the screen says nothing changed
+
+- **Story:** S03-26 (AC6, and AC5's "nothing on the phone changes").
+  **Severity:** major. The trigger is rare: a backup that is well formed
+  but whose database the app can't open, such as one a future migration
+  can't upgrade, or a crafted one. The result is the worst case for this
+  story. Everything is replaced. The app can't open its database at any
+  start, since each start runs the same failing upgrade. The phone's own
+  data is only in `before-restore.bak`, which the app has no way to bring
+  back, and a reinstall deletes it. And the screen tells the user
+  "Nothing on this phone was changed."
+- **Steps:**
+  1. Make a schema 1 database (v0.1.0's) with a property and two
+     entries, plus one entry whose `property_id` names no property.
+     SQLite allows this with foreign keys off, as `DatabaseAtV1` leaves
+     them. Zip it as a backup with `schemaVersion` 1 and correct sizes and
+     SHA-256s.
+  2. On a phone with data, restore it and tap Replace.
+
+  A second case: a schema 2 database with every table dropped
+  (`user_version` still 2).
+- **Expected:** the backup is refused before anything changes (for
+  example, as "damaged or unsafe"). Or, if the open fails after the swap,
+  the phone's data is put back and the message is true.
+- **Actual:**
+  - Case 1: `prepareRestore` accepts it (`integrity_check` is "ok",
+    `user_version` 1 matches the manifest). `restore` swaps it in. Then
+    `reopenDatabase` runs the 1→2 upgrade, whose foreign key check throws
+    a `StateError` (`database.dart:109`). `restore` lets it escape,
+    because `reopenDatabase` after the commit isn't guarded. The screen's
+    `on Object` shows `restoreFailed`. Every later open fails the same
+    way.
+  - Case 2: every check passes, `SELECT 1` opens it, `afterRestore`
+    fails quietly, "Backup restored" shows, and every screen's query
+    fails with "no such table".
+- **Failing test (skipped):** `QA S03-26 AC6 D03-52: a backup whose
+  database passes integrity_check but can't be opened or upgraded is
+  refused, or the phone keeps its data` in
+  `app/test/core/data/backup_restore_qa_test.dart`. Two passing tests
+  record the behaviour as it is now: `QA S03-26 AC6 (D03-52, as it is
+  now): …`.
+- **Fix idea:** before the commit point, open the staged database through
+  the app's own open path in the staging folder (`AppDatabase` on it,
+  which upgrades it there, as D9's "a copy first" would). Check that its
+  tables and columns are the app's (drift's schema validation, or the
+  `sqlite_master` of a fresh database). A database that fails either is
+  "damaged". This also refuses a backup that brings its own triggers or
+  views, which would otherwise run on the app's writes. After the commit,
+  map any failure to a `BackupException` with a true message. If the
+  reopen fails, the swap could be undone from `before-restore.bak`.
+
+### Observations (round 4; not defects)
+
+50. **Write-path scan forms not worth chasing one by one.** Type
+    arguments (`db.update<…>(…)`), a tear-off (`final remove =
+    db.delete`), a comment inside the call, SQL split over adjacent
+    string literals, and a cascade (`db..into(db.logEntries).insert(row)`)
+    all pass the scan. The first four wrote the table in QA's scratch
+    copy; the cascade was checked against the scan only. A sturdier check would
+    stop using regexes for the drift calls: for example, run the
+    analyzer (`package:analyzer`, a `dart.dev` package) over `lib/` and
+    fail on any call to drift's write APIs whose target is a shared
+    table, or on any `customStatement`, `customUpdate`, `customInsert`,
+    `customWriteReturning` or `batch` outside the allowed files.
+51. **Packages.** `posix` 6.5.4 (publisher `onepub.dev`) comes in with
+    `archive` (its own dependency, used by `archive_io`'s file
+    permissions). It isn't on CLAUDE.md's list, but the owner's approval
+    of `archive` brings it. The owner may want to know it is there. It
+    was released on 2026-10-28. `crypto` still needs adding to CLAUDE.md's
+    stack table, as the handoff says. Agents don't edit CLAUDE.md, so
+    that is for the main session.
+52. **Names that differ only in case.** `isUuid` accepts upper case, so
+    `documents/<ID>/…` and `documents/<id>/…` are two names. On Android's
+    app storage, which is case-sensitive, both are unpacked as two
+    files. Each file is created exclusively and checked against its own
+    SHA-256, so neither can overwrite the other. The upper-case one is
+    named by no row, and the sweep removes it a day later. On a
+    case-insensitive file system, the second exclusive create would
+    fail, and the restore would be refused as damaged. The app makes
+    only lower-case ids (`uuid`'s v4 and v5). If `FileKey.tryParse` took
+    lower-case ids only, a backup couldn't hold both.
+53. **A link from a zip made on macOS** (host system 19, which Info-ZIP
+    on a Mac writes, with a Unix mode) is typed a plain file, since
+    `_typeOf` reads the mode only for host 3. It is harmless: the
+    unpacking never creates links, so the link's target text is written
+    as a regular file, and its SHA-256 must match the manifest. `_typeOf`
+    could read the mode for host 19 too.
+54. **After a second failure, the app runs on a mix.** AC7 covers one
+    failure. If finishing also fails at the next start,
+    `finishPendingRestore` swallows the error, and `main()` opens the app
+    on the old database beside the backup's `documents/`. QA's test shows
+    this, and the start after that finishes the restore once the cause is
+    gone. Likewise, when the swap and its retry both fail, `restore`
+    reopens the database at once: the user sees the old rows beside the
+    backup's documents until they restart (or an empty database, if the
+    old one was already moved aside). Anything typed in that session is
+    lost when the restore finishes, and the sweep runs on the mix. A
+    safer start would not open the database while the marker is still
+    there, but show "The restore couldn't finish…" and offer to retry.
+    Then `restore` wouldn't reopen after `restoreIncomplete`.
+55. **`MainActivity.kt` takes the path from Dart.** It is used only for
+    `StatFs`, a read of the file system's counts, and the only caller
+    passes the app's folder. Hardening, if wanted: ignore the argument
+    and use `filesDir`, or check that the path is under it.
+
+### Owner's device checklist for S03-26
+
+Install CI's debug APK (artifact `app-debug-apk` of the latest
+`sprint-03` run). Its id is `com.wildlifeplantracker.app.debug`.
+
+1. **Share sheet (AC3).** On phone A, with a property, a plan with its
+   file, entries and a receipt, open Properties, then the menu, then
+   "Backup and restore", then "Export a backup". The button shows
+   "Preparing the backup…", then the share sheet opens with
+   `wildlife-plan-tracker-backup-<today>.zip`. In airplane mode, save it
+   to Files (Downloads). Turn airplane mode off and share it to a
+   computer or to Drive too.
+2. **Pick from Files and from Drive (AC5).** On phone B, or on A after an
+   uninstall and reinstall, open "Restore from a backup". The picker
+   offers the zip in Files (Downloads) and in Drive. Picking a `.pdf`
+   isn't possible, or it is refused with "This file isn't a Wildlife Plan
+   Tracker backup."
+3. **Two-phone restore in airplane mode (AC8).** On B, in airplane mode,
+   pick the zip from Files and tap Replace. The dialog reads "The backup
+   from <date> at <time> replaces all properties, …" with A's export
+   time. The app goes to Properties with "Backup restored". The entries,
+   plans and their files are there, and a plan file and a receipt open.
+   With `adb shell run-as com.wildlifeplantracker.app.debug cat
+   app_flutter/device_id` on both phones, the device ids differ.
+4. **QA's hostile zip (AC8).** Copy a backup, and rename one entry to
+   `../escape.pdf` (for example, with `zip`/`zipnote` on a computer). On
+   B, restoring it shows "This backup is damaged or unsafe, so it can't be
+   restored.", and the app's data is unchanged.
+5. **App killed mid-restore (AC7).** With a large backup (step 7), tap
+   Replace. While it shows "Restoring the backup…", swipe the app away
+   from Recents, or run `adb shell am force-stop
+   com.wildlifeplantracker.app.debug`. Open the app again. It shows
+   either all of the old data or all of the backup's, never A's entries
+   with B's files. Repeat at a few moments. Then check `run-as … ls
+   app_flutter`: no `restore-staging-*` folder or `restore-pending.json`
+   is left, and `wildlife_plan_tracker.before-restore.bak` is there
+   whenever the data was replaced.
+6. **A nearly full phone (AC5).** Fill the phone until less space is free
+   than the backup's unpacked size, for example with a large video. Then
+   restore. "There isn't enough free space on this phone to restore this
+   backup." shows (through `StatFs`), and nothing changes. Also export
+   on the full phone: "The backup couldn't be made. Check that the phone
+   has free space, then try again." shows, and no partial zip is left in
+   the cache.
+7. **A large backup (memory).** With 200 or more photos or large PDFs
+   (1 GB or more in all), export and restore. Neither runs out of memory
+   or freezes the screen (the work runs in background isolates), and the
+   restored files open.
+8. **Back is blocked.** While "Preparing the backup…" or "Restoring the
+   backup…" shows, the system Back gesture does nothing.
+
+### Sprint 3 status after round 4
+
+| Story | Status | Open defects |
+| --- | --- | --- |
+| S03-21 | Failed QA | D03-50 (minor); D03-10 fixed |
+| S03-26 | Failed QA | D03-51 (major), D03-52 (major) |
