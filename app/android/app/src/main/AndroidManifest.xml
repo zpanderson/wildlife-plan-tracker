@@ -17,6 +17,14 @@
          (Q30): a reminder may come a few minutes late. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- Points at the phone's position and "Go to my location" (S03-9,
+         geolocator): one fix at a time while the app is open, asked for
+         the first time a position is needed. With both declared, the user
+         may allow precise or approximate. No background location
+         (NFR-8): ACCESS_BACKGROUND_LOCATION and FOREGROUND_SERVICE_LOCATION
+         are not declared. -->
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <!-- Android's backup keeps only the database (O4, S03-22): the rules
          are in res/xml. fullBackupContent applies on Android 11 and
          earlier, dataExtractionRules on 12 and later. -->

@@ -16,6 +16,26 @@ abstract final class AppRoutes {
   static String mapOf(String propertyId) =>
       Uri(path: map, queryParameters: {'propertyId': propertyId}).toString();
 
+  /// The feature form for a new feature of [propertyId] (S03-9 AC5),
+  /// outside the shell. [geometry] is the shape as GeoJSON text (D15);
+  /// [accuracyMetres] is a GPS point's accuracy. Opening it makes the
+  /// property current first (F10).
+  static String newMapFeature(
+    String propertyId, {
+    required String geometry,
+    double? accuracyMetres,
+  }) => Uri(
+    path: newMapFeaturePath,
+    queryParameters: {
+      'propertyId': propertyId,
+      'geometry': geometry,
+      'accuracy': ?accuracyMetres?.toString(),
+    },
+  ).toString();
+
+  /// The path of [newMapFeature].
+  static const newMapFeaturePath = '/map-features/new';
+
   /// "Backup and restore" (S03-26), outside the shell; it works with no
   /// property.
   static const backup = '/settings/backup';
