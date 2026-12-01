@@ -4259,6 +4259,19 @@ else fails.
 - **On a phone:** whether a resume (not only a new start) reads the new
   zone is device checklist item 19.
 
+**QA (2026-12-01, round 10b)**
+
+- **Observation 171 closed**; status stays Done. At `800cc86`,
+  `SettingKeys.clearedByRestore` holds `reminders.permissionAsked` and
+  `reminders.scheduledAt`. QA's
+  `test/core/app/restore_scheduled_at_round10b_qa_test.dart`, through the
+  app's providers on real files: after phone B restores phone A's backup
+  (A's stored instants with a stale id; B's own reminders scheduled),
+  the key is empty and `reminderSyncProvider` is a new instance; its
+  first run cancels B's reminders, schedules A's once each and stores
+  exactly the ids B holds at B's instants; the next run makes no call.
+  Details: `docs/qa/sprint-03-report.md`, round 10b.
+
 ---
 
 The satellite map (S03-6 to S03-13), requested by the owner on 2026-11-29. The
@@ -4630,6 +4643,18 @@ circle.") when any of its points would fall outside the latitude or
 longitude ranges, instead of throwing (`geometry.dart`: `_Plane.tryUnproject`).
 QA's test runs unskipped; the new `geometry_test.dart` test "D03-110: …"
 failed before the fix. Circles inside the ranges are unchanged.
+
+**QA (2026-12-01, round 10b)**
+
+- **D03-110 closed**; status stays Done. QA's
+  `test/core/domain/map/circle_range_round10b_qa_test.dart` (6): circles
+  crossing +180° and −180°, centred on 180°, with the edge tapped across
+  180°, crossing or centred on either pole, and at 89.9999°N all give the
+  out-of-range message; circles just inside 180° and the poles give 64
+  points in range that the other rules read without throwing; under 1 m
+  keeps its own message; 20,000 random circles over the globe never
+  throw; the rectangle tool at the range ends never throws. Details:
+  `docs/qa/sprint-03-report.md`, round 10b.
 
 ---
 
@@ -5517,7 +5542,7 @@ there), no screen change.
 
 ### S03-8 Map tab: a satellite view of the current property
 
-Status: Ready for QA (re-check: D03-111, D03-112)
+Status: Done
 Traces: MAP-1 (satellite map with labels showing the boundary and features), MAP-10 (recently viewed imagery stays cached), MAP-13 (colours, including grey for no activity), NFR-2 (only uncached imagery needs a connection), NFR-3 (the Map tab loads only when opened), NFR-5, NFR-7 (only tile requests leave the phone, O13); Q49 (provider), Q51 (colours), Q56 (where the map lives); map design M3, M7, M8 and M9, D13, D20 and D21, O8, O10 and O13
 
 As a landowner, I want a satellite view of my property with what I've marked
@@ -6065,11 +6090,40 @@ defect in `docs/qa/sprint-03-report.md`, "Round 9a".
   contrast guideline sampling the whole map) is unchanged. S03-9's own
   tests pass unchanged.
 
+**QA (2026-12-01, round 10b)**
+
+- **Done** at `800cc86`. D03-111 and D03-112 are fixed; AC1 to AC10 and
+  AC12 to AC15 pass, and AC11 and AC16 need a phone (checklist items 30
+  to 36). Details: `docs/qa/sprint-03-report.md`, round 10b.
+- **D03-111, QA's tests** (`test/features/map/map_overlays_round10b_qa_test.dart`,
+  53, the real surface, Roboto, offline): on 320 × 568 and 360 × 740 dp,
+  at 1.0x, 1.3x and 2.0x, light and dark, in each mode (the card, a
+  feature, finding a position, the crosshair bar), every control is at
+  least 48 dp (the bar's 56 dp), whole, above the navigation bar, clear
+  of the credit and each other, and reachable by a tap at its centre;
+  the tap-target guideline passes; the credit is whole, never cut off,
+  at 12 sp up to 1.3x. The camera's centre and zoom are kept while the
+  bar comes and goes, and "Place point" takes the centre shown.
+- **D03-112:** Property details ends with "Saved imagery"; QA's round 9a
+  test passes unskipped.
+- **The two decisions:** the credit's 1.3x cap (15.6 sp) is legible and
+  meets the attribution need (verbatim, whole and uncovered in every
+  mode; About gives it at full size): QA agrees (observation 180). "Add
+  to the map" scrolling: QA agrees; both rows stay 56 dp and reachable
+  at 2.0x.
+- **Found with S03-9's crosshair:** offline, the banner covers the
+  crosshair (D03-140, major), recorded under S03-9 AC4; its fix is in
+  this story's `_MapOverlays`. A snackbar covers "Add", and at 2.0x the
+  map's buttons, while it shows (observation 182).
+- With QA's tests: `flutter analyze` no issues; `flutter test`
+  3,644 passed, 20 skipped in UTC and 3,653 passed, 11 skipped in
+  `TZ=America/Chicago`, none failed (9 skips are D03-140's).
+
 ---
 
 ### S03-9 Points: add at my location or by long-press, and the feature form
 
-Status: Ready for QA
+Status: Failed QA (D03-140)
 Traces: MAP-3 (a pin at the phone's GPS position or by long-pressing the map), MAP-2 (point types), MAP-4 (name, notes, linked practice), MAP-10 (points can be added by GPS without signal), NFR-8 (GPS only while adding), NFR-5 (a way to place a point without a long-press); the owner's request of 2026-11-29 (an activity on each feature, Q52); O10 ("No activity"); map design 3.4 and section 6, D10
 
 **Changed on 2026-11-30** by the map design and O10: the add sheet gets "Point
@@ -6285,6 +6339,46 @@ below. No criterion changed.
   `flutter test test/features/map test/core/platform test/core/domain/map
   test/android_location_setup_test.dart`, then `flutter test` and
   `TZ=America/Chicago flutter test`.
+
+**QA (2026-12-01, round 10b)**
+
+- **Failed QA** at `800cc86` on one major defect, D03-140. AC1, AC2, AC3,
+  AC5, AC6 and AC7 pass; AC4 fails; AC8 needs a phone (checklist items
+  42 to 49). Details: `docs/qa/sprint-03-report.md`, round 10b.
+- **D03-140 (major): offline, the banner covers the crosshair** (AC4).
+  With "Point at the centre of the map" and the offline banner showing,
+  the map is shorter (the bar is under it) and the banner, drawn over
+  the crosshair, reaches past the map's centre: covered on a 320 × 568
+  dp phone at 1.0x, 1.3x and (in part) 2.0x, on a 360 × 740 phone from
+  1.3x, and on a 412 × 915 phone at 2.0x. A drag at the crosshair there
+  scrolls the banner instead of moving the map. Offline is the field's
+  usual state (AC8 is airplane mode). Fix idea: keep the crosshair's
+  area clear while placing (cap the status column above it, a one-line
+  offline chip while the bar shows, or the status in the bar), and add
+  the crosshair to `map_overlays_layout_test.dart`'s overlap checks.
+  QA's 9 skipped tests in `add_point_round10b_qa_test.dart` should then
+  pass.
+- **QA's probes, passing** (`test/features/map/add_point_round10b_qa_test.dart`,
+  12 more): every location result end to end through
+  `GeolocatorLocationService` (refused and asked again, refused for good
+  with no prompt, location off before any prompt, a fix); a slow fix
+  ("Finding your position…" for 29 s, then the timeout message at 30 s,
+  one request); a fix with no accuracy or out of range; a fix far from
+  the view (saved and in the scene, off screen: observation 181); names
+  of 100 and 101 family emoji, trimmed; notes of 2,001 characters
+  blocking and blank notes saved as none; a 3,281 ft fix whose warning
+  never blocks; the row's UUID v4, stamps and canonical GeoJSON
+  (`[-98,30.123457]`); no position asked except by the two buttons, one
+  fix each (NFR-8); the form at 2.0x on 320 dp in both themes; "Add to
+  the map" at 2.0x.
+- **For the analyst:** observations 181 to 188 (a point saved off
+  screen, a snackbar over "Add" and the buttons, system Back and a
+  long-press while the crosshair shows, a fix arriving on another tab,
+  no "Discard?" on the form, the route's `accuracy`, and QA's view of
+  the five choices: agreed).
+- With QA's tests: `flutter analyze` no issues; `flutter test`
+  3,644 passed, 20 skipped in UTC and 3,653 passed, 11 skipped in
+  `TZ=America/Chicago`, none failed (9 skips are D03-140's).
 
 ---
 
