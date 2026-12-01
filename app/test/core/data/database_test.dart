@@ -23,6 +23,13 @@ const tables = [
   'plan_documents',
   'changes',
   'reminders',
+  // Schema 3 (S03-7 AC1, AC18, AC21).
+  'map_features',
+  'entry_features',
+  'photos',
+  'file_states',
+  'property_owners',
+  'appraisal_accounts',
 ];
 
 const commonColumns = [
@@ -49,9 +56,11 @@ void main() {
   tearDown(() => data.close());
 
   group('schema', () {
-    // S02-5 AC1 replaces S01-6 AC1's version 1 and adds three tables.
+    // S02-5 AC1 replaces S01-6 AC1's version 1 and adds three tables;
+    // S03-7 AC1 makes it version 3 with six more.
     test(
-      'S01-6 AC1, S02-5 AC1: the ten tables exist and schemaVersion is 2',
+      'S01-6 AC1, S02-5 AC1, S03-7 AC1: the sixteen tables exist and '
+      'schemaVersion is 3',
       () async {
         final rows = await data.db
             .customSelect(
@@ -60,11 +69,11 @@ void main() {
             )
             .get();
         expect(rows.map((r) => r.read<String>('name')).toSet(), tables.toSet());
-        expect(data.db.schemaVersion, 2);
+        expect(data.db.schemaVersion, 3);
         final version = await data.db
             .customSelect('PRAGMA user_version')
             .getSingle();
-        expect(version.read<int>('user_version'), 2);
+        expect(version.read<int>('user_version'), 3);
       },
     );
 

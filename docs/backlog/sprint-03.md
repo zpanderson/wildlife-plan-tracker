@@ -3999,7 +3999,7 @@ Added on 2026-11-30 (map design)
 
 ### S03-7 Schema v3: map features, entry locations, the property boundary and photos
 
-Status: Todo
+Status: Ready for QA
 Traces: MAP-2, MAP-4, MAP-5 (an entry points to one or more features, through `entry_features`, O9), MAP-6 and PLN-1 (the boundary, which may have several parts), MAP-9 (filters remembered per property), NFR-4; map design M1, M2, M4, M5 and M10, D15 to D17 and D19, O10 and O11; PHO-1 to PHO-4, PHO-6 and PHO-10 (the `photos` table, with the queued-for-upload state and each photo's origin), LOG-2 and PHO-5 (documents on an entry: `documents.log_entry_id` becomes a foreign key), LOG-14 (where each entry was logged); F1, F3, F7, F8, D9, D12 (foundations review); O15 (D9's safety extras deferred to v1.0); SYN-3 and SYN-6 (prepared: a device and an order on every change); PLN-1, RPT-9 and O16 (property and owner details for TPWD's forms, with the owner's addition of 2026-11-30: a physical address and a map point; AC18 to AC20), D5, D6, D7, D14, D15; O17 (each appraisal account number names its county; AC21 to AC23), D1, D8, D9
 
 Plumbing story. One migration moves the database from version 2 to 3. It also
@@ -4650,6 +4650,178 @@ Added on 2026-11-30 (O17, AC21 to AC23):
   through the same step, so it gets account rows too.
 - The step doesn't read or write `additional_counties`, which is new in this
   version and empty in every upgraded row (AC19).
+
+**Handoff (developer, 2026-12-01)**
+
+Built on `edd4ce7` in one batch: AC1 to AC13 and AC17 to AC23. AC14 to AC16
+are removed (O15) and not built. No new package (`crypto` was already
+there), no screen change.
+
+- **New tables and columns, with their registry role** (`table_registry.dart`,
+  S03-21). Common columns as usual: `id`, `created_*` set once; on shared
+  tables `updated_*` and `deleted_at` shared; on local ones all local.
+  - `map_features` (shared, own `property_id`): `property_id` set once;
+    `type`, `geometry`, `name`, `notes`, `activity`, `practice_key` shared.
+    Group {`activity`, `practice_key`}. History on for `geometry` only.
+  - `entry_features` (shared, own `property_id`): `property_id`,
+    `log_entry_id`, `map_feature_id` set once, so only `deleted_at` changes.
+    History on, inserts included. A `RowRule` records the "same property,
+    derived id" rule.
+  - `photos` (shared, own `property_id`): `property_id`, `origin` and
+    `content_hash` set once; `log_entry_id`, `map_feature_id`, `position`,
+    `file_name`, `mime_type`, `size_bytes`, `width`, `height`,
+    `orientation`, `taken_at`, `taken_at_source`, `latitude`, `longitude`,
+    `location_source`, `location_accuracy_m`, `caption`, `include_in_report`,
+    `drive_file_id` shared. Groups (its multi-column CHECKs, D8):
+    {`log_entry_id`, `map_feature_id`}, {`taken_at`, `taken_at_source`},
+    {`latitude`, `longitude`, `location_source`, `location_accuracy_m`}.
+    History off.
+  - `file_states` (local, no property): `file_id` (UNIQUE), `kind`,
+    `has_original`, `has_display`, `display_size_bytes`, `upload_state`,
+    `gallery_copy`, all local. `RowWriter` refuses it, so no sink sees it.
+  - `property_owners` (shared, own `property_id`): `property_id` set once;
+    `position`, `name`, `mailing_street`, `mailing_city`, `mailing_state`,
+    `mailing_zip`, `phone` shared. Group {the four `mailing_*`}. History off.
+  - `appraisal_accounts` (shared, own `property_id`): `property_id` set once;
+    `position`, `account_number`, `county_fips` shared. Group
+    {`account_number`, `county_fips`}. History off.
+  - `properties` (shared): `boundary` (history on), `location_description`,
+    `legal_description`, `additional_counties`, `high_fence`,
+    `high_fence_note`, `address_street`, `address_city`, `address_state`,
+    `address_zip`, `map_point`, all shared. Groups {the four `address_*`},
+    {`high_fence`, `high_fence_note`}. `owners` and `account_numbers` stay
+    shared (S03-29 makes them derived).
+  - `log_entries`: `logged_latitude`, `logged_longitude`, `logged_accuracy_m`,
+    set once, one group.
+  - `documents`: `content_hash` set once; `log_entry_id` is now a foreign key
+    to `log_entries`.
+  - `changes` (append-only): `device_id`, `seq`, `property_id`, set once like
+    the rest of the row; index `changes_device_seq` (`device_id`, `seq`).
+  - Wire names (S03-21 AC7, `wire_names_test.dart`): the five new shared
+    tables and every new column; enums `HighFence` (`yes`, `no`, `partial`,
+    new in `core/domain/high_fence.dart`) and `MapFeatureType` (the stored
+    `map_features.type` names); and a new list of the plain-text CHECK values
+    (`photos.origin`, `mime_type`, `taken_at_source`, `location_source`),
+    checked against the CHECK SQL.
+- **The upgrade, 2→3** (`database.dart` `_from2To3`, with drift's
+  `make-migrations`: `drift_schemas/app_database/drift_schema_v3.json`,
+  `database.steps.dart`, `test/drift/app_database/generated/schema_v3.dart`
+  and `schema.dart`). It runs inside S02-5's one transaction with the
+  foreign key check:
+  1. create `map_features`, `entry_features`, `photos`, `file_states`,
+     `property_owners`, `appraisal_accounts` and their indexes;
+  2. rebuild `properties` (`TableMigration`, new columns;
+     `additional_counties` takes its default `[]`), `log_entries` (logged
+     position, date-format CHECKs) and `documents` (`content_hash`, the
+     foreign key); every value is copied unchanged;
+  3. `addColumn` `changes.device_id`, `seq`, `property_id`, and the index;
+  4. for each property, one `property_owners` row per non-blank name in
+     `owners` and one `appraisal_accounts` row per non-blank number in
+     `account_numbers` (in the property's `county_fips`), positions 1 to n,
+     ids `derivedId([table, propertyId, '<position>'])`, the property's
+     stamps and `deleted_at`. A list that isn't a JSON list of strings gives
+     no rows. SQL only, no file or network work (D9).
+- **Repositories and the rest:**
+  - `MapFeatureRepository` (`add`, `update`, `softDelete`, `watchForProperty`,
+    `getFeature`; `MapFeatureFields`, `StoredMapFeature`) and the tolerant
+    mapper `MapFeatureMapping.toInfo` in `mappers.dart`.
+  - `EntryFeatureRepository` (`setFeatures`, `featureIdsFor`,
+    `watchEntryYearsByFeature`, `linkId`).
+  - `PropertyRepository.setBoundary`, `clearBoundary`, `getBoundary`,
+    `watchBoundary`, with `readBoundary` in `core/domain/map/boundary.dart`.
+  - `MapFilterStore` (`core/data/map_filter_store.dart`): `local_settings`
+    key `map.filters.<propertyId>`.
+  - `ChangeRecorder` writes `device_id` (the `deviceId` setting), `seq` (the
+    `changes.seq` counter in `local_settings`, read and raised in the
+    change's transaction) and `property_id` (from `RowChange.propertyId`);
+    `changesFor` orders by `created_at`, `seq` (nulls first), id.
+  - `TableSpec` gains `historyColumns` and `historyOnInsert`
+    (`keepsHistoryOf`, `hasHistory`); `RowWriter` gains `fillSetOnce`.
+  - AC13: `FileStore.sha256Of(key)` (lowercase hex, in an isolate);
+    `PlanImportService` stores each copy's hash on the new document row;
+    `ContentHashBackfill` fills live documents' missing hashes through
+    `DocumentRepository.fillContentHash`, as step 4 of `runStartUpTasks`
+    after the first frame, under the store lock.
+  - Providers: `mapFeatureRepositoryProvider`, `entryFeatureRepositoryProvider`,
+    `mapFilterStoreProvider`, `contentHashBackfillProvider`.
+- **Decisions and questions for QA and the owner** (none changes a criterion):
+  1. **`json_valid` CHECKs** on `map_features.geometry` and
+     `properties.map_point` as the notes say, and also on
+     `properties.boundary` (`boundary IS NULL OR json_valid(boundary)`),
+     which the notes don't mention; it holds whoever writes (D8) and matches
+     the other two shape columns. JSON support: the host's SQLite is 3.54.1
+     with JSON; the app uses `package:sqlite3` 3.9.2, whose build hooks
+     bundle the same SQLite on Android (JSON is built in since 3.38). Not yet
+     run on a phone: QA's first APK install should open a v0.2.0 database.
+  2. **The logged position** must be all three columns or none (the notes'
+     "set all together or not at all"), so coordinates without an accuracy
+     also fail. AC10 lists only the other cases.
+  3. **Extra CHECKs that hold whoever writes:** a photo's `width` and
+     `height` > 0 and `location_accuracy_m` ≥ 0. The NULL-tolerant CHECKs are
+     written so NULL can't let a row through (`location_source IS 'device'`;
+     `file_states` says `display_size_bytes IS NOT NULL`).
+  4. **`content_hash` is set once** on `documents` and `photos` (D12: with
+     the id, the file's identity). A document saved before v3 gets its hash
+     once through `RowWriter.fillSetOnce`, which neither stamps nor reports
+     to the sink (nobody edited it). The sync design pass should decide
+     whether a backfilled hash travels to other phones.
+  5. **A link's creation in `changes`:** an `entry_features` insert writes one
+     row, field `deleted_at`, old and new value NULL (the link's only shared
+     column). Unlink and relink are `deleted_at` changes as usual.
+  6. **No device id yet:** a change recorded before the first start's device
+     id step finished makes a new UUID v4 and keeps it in `deviceId`;
+     `DeviceIdentity` renews it at the next start (the file doesn't match).
+     Any new id names this phone alone.
+  7. **Unknown type with an unreadable shape** reads as `otherPoint` (no kind
+     is known); it is listed and not drawn. `MapFeatureRepository.update`
+     keeps a stored unknown type while the chosen type is the one it reads
+     as, keeps the stored shape when `geometry` is null, and runs only the
+     checks of changed columns (S03-31 AC8's rule), so a stored shape that
+     breaks a drawing rule never stops a rename.
+  8. **Deferred:** a feature's photos taking its `deleted_at` (S03-17 AC5);
+     the photo and file-state repositories (S03-15 to S03-18); the owners'
+     and accounts' repositories and the derived `owners` and
+     `account_numbers` (S03-29).
+  9. A version 2 database whose entry dates break the new format CHECK (only
+     another writer could store one) fails the upgrade, which rolls back and
+     leaves version 2; tested.
+- **Existing tests changed** (only where they assumed version 2 is the
+  latest, or listed today's schema exactly):
+  - `test/drift/app_database/migration_test.dart` (2 asserts: version 3
+    after opening), `migration_qa_test.dart` (3 asserts), and
+    `migration_recheck_qa_test.dart` (4 version asserts, and the
+    stop-at-every-statement test now expects drift's ignorable statements
+    of a 1→3 upgrade: two `user_version` writes and five
+    `legacy_alter_table` switches, 7 instead of 3). Not extended (AC16).
+  - S03-26's backup tests, where the schema version itself is written:
+    `backup_service_test.dart` (newer version 4 instead of 3),
+    `backup_restore_recovery_test.dart` (manifest default 3; upgraded
+    versions 3), `backup_restore_qa_test.dart` (manifest 3; v1 upgraded to
+    3; the empty-schema case at 3), `backup_hostile_zip_qa_test.dart`
+    (manifest defaults 3; newer version 4).
+  - Lists of today's schema: `database_test.dart` (16 tables, version 3),
+    `database_qa_test.dart` (the new columns; `documents.log_entry_id`'s
+    foreign key), `schema_v2_test.dart` (version 3, `changes`' new columns),
+    `file_store_test.dart` (`sha256Of`), `row_writer_test.dart` (S03-21 AC5
+    now fills and writes back all 13 shared tables), `table_registry_test.dart`
+    (local tables, own-property tables, set-once columns, history, groups)
+    and `wire_names_test.dart` (the new names).
+  - Compile fix only: `stored_files_qa_test.dart`'s `_FailingDeletes` and
+    `test/support/test_app.dart`'s `FakeFileStore` implement `sha256Of`.
+- **Tests** (97 new, named `S03-7 ACn: …`): `test/core/data/schema_v3_test.dart`
+  (AC1, AC3, AC9, AC10, AC12, AC18, AC21), `map_feature_repository_test.dart`
+  (AC4, AC17), `entry_feature_repository_test.dart` (AC5, AC8, AC17),
+  `property_boundary_test.dart` (AC6, AC17), `map_filter_store_test.dart`
+  (AC7), `change_order_test.dart` (AC11), `content_hash_test.dart` (AC13),
+  `backup_schema_v3_test.dart` (a v3 backup round trip with the new tables,
+  and a v2 backup restored and upgraded with its owners and accounts),
+  `write/registry_v3_test.dart` (AC11, AC12, AC13's `fillSetOnce`, AC17,
+  AC20, AC23), `test/drift/app_database/migration_v2_to_v3_test.dart` (AC2,
+  AC19, AC22, and the rollback), and the AC20 check in `wire_names_test.dart`.
+  The generated schema tests (`migration_test.dart`) check 1→2, 1→3 and 2→3.
+- **Verify** from `app/`: `dart run build_runner build
+  --delete-conflicting-outputs`, `flutter analyze`, `flutter test`, and
+  `TZ=America/Chicago flutter test`.
 
 ---
 

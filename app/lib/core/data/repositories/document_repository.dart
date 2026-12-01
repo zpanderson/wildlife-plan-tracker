@@ -24,6 +24,7 @@ class DocumentRepository extends StampedRepository {
     required String localPath,
     String? mimeType,
     int? sizeBytes,
+    String? contentHash,
   }) async {
     final s = await stamp();
     return writer.insert(
@@ -36,10 +37,31 @@ class DocumentRepository extends StampedRepository {
         localPath: Value(localPath),
         mimeType: Value(mimeType),
         sizeBytes: Value(sizeBytes),
+        contentHash: Value(contentHash),
       ),
       s,
     );
   }
+
+  /// Gives document [id], saved before it had one, its file's content hash
+  /// (S03-7 AC13, D12). The hash is set once: the row isn't stamped, and a
+  /// row that already has one keeps it (`RowWriter.fillSetOnce`).
+  Future<void> fillContentHash(String id, String contentHash) =>
+      writer.fillSetOnce(
+        db.documents,
+        id,
+        DocumentsCompanion(contentHash: Value(contentHash)),
+      );
+
+  /// The live documents with no content hash yet, oldest first (AC13).
+  Future<List<Document>> withoutContentHash() =>
+      (db.select(db.documents)
+            ..where((d) => d.contentHash.isNull() & d.deletedAt.isNull())
+            ..orderBy([
+              (d) => OrderingTerm.asc(d.createdAt),
+              (d) => OrderingTerm.asc(d.id),
+            ]))
+          .get();
 
   SimpleSelectStatement<$DocumentsTable, Document> _byId(String id) =>
       db.select(db.documents)

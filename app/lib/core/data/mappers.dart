@@ -2,6 +2,8 @@ import '../catalog/property_location.dart';
 import '../domain/document_kind.dart';
 import '../domain/entry_rules.dart';
 import '../domain/frequency.dart';
+import '../domain/map/geojson.dart';
+import '../domain/map/map_feature.dart';
 import '../domain/plan_document.dart';
 import '../domain/plan_rules.dart';
 import '../domain/practice_progress.dart';
@@ -111,6 +113,30 @@ extension DocumentFileType on Document {
       propertyId: propertyId,
       rowId: id,
       extension: extension,
+    );
+  }
+}
+
+/// A map feature row as the map's rules see it, read tolerantly (S03-7 AC4,
+/// D16): a shape this version can't read gives no geometry and a reason,
+/// and a type it doesn't know reads as its kind's "other" type. Never
+/// throws. With no readable shape, a type this version doesn't know reads
+/// as `otherPoint`; such a feature is listed and not drawn.
+extension MapFeatureMapping on MapFeature {
+  MapFeatureInfo toInfo() {
+    final reading = readGeometry(geometry);
+    final shape = reading.geometry;
+    return MapFeatureInfo(
+      id: id,
+      type: shape == null
+          ? MapFeatureType.values.asNameMap()[type] ?? MapFeatureType.otherPoint
+          : MapFeatureType.fromName(type, shape.kind),
+      name: name,
+      geometry: shape,
+      activity: activity,
+      practiceKey: practiceKey,
+      notes: notes,
+      unreadableReason: reading.reason,
     );
   }
 }

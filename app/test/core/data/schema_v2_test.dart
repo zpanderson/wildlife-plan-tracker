@@ -40,7 +40,8 @@ void main() {
   };
 
   test('S02-5 AC1: schemaVersion is 2, the three new tables have the common columns', () async {
-    expect(data.db.schemaVersion, 2);
+    // S03-7: the latest version is 3, and changes has three more columns.
+    expect(data.db.schemaVersion, 3);
     expect(await columnsOf('changes'), {
       ...commonColumns,
       'table_name',
@@ -48,6 +49,9 @@ void main() {
       'field',
       'old_value',
       'new_value',
+      'device_id',
+      'seq',
+      'property_id',
     });
     expect(await columnsOf('reminders'), {
       ...commonColumns,

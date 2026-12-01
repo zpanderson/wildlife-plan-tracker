@@ -1,5 +1,8 @@
 import 'package:drift/drift.dart';
 
+import '../../domain/map/boundary.dart';
+import '../../domain/map/geojson.dart';
+import '../../domain/map/geometry.dart';
 import '../../domain/month_day.dart';
 import '../../domain/number_input.dart';
 import '../../domain/property_input.dart';
@@ -328,6 +331,52 @@ class PropertyRepository extends StampedRepository {
       return (await writer.update(db.properties, id, values, s))!;
     });
   }
+
+  /// Stores [area] as property [propertyId]'s boundary (S03-7 AC6, M5): a
+  /// GeoJSON `Polygon` for one part or a `MultiPolygon` for several, in
+  /// D15's written form, and returns the property. The property is stamped,
+  /// and the earlier boundary is kept in `changes` (M10). Writing the same
+  /// boundary again changes nothing. The map point is never touched.
+  ///
+  /// Throws an [ArgumentError] when a part fails S03-6 AC4 ([areaProblem]),
+  /// and a [StateError] when there is no such property (or it is deleted).
+  /// Nothing is written then.
+  Future<Property> setBoundary(String propertyId, AreaGeometry area) async {
+    final problem = areaProblem(area);
+    if (problem != null) throw ArgumentError.value(area, 'area', problem);
+    return _writeBoundary(propertyId, toGeoJson(area));
+  }
+
+  /// Removes property [propertyId]'s boundary (sets it to null) and returns
+  /// the property. Throws a [StateError] when there is no such property.
+  Future<Property> clearBoundary(String propertyId) =>
+      _writeBoundary(propertyId, null);
+
+  Future<Property> _writeBoundary(String propertyId, String? text) async {
+    final s = await stamp();
+    return db.transaction(() async {
+      if (await getById(propertyId) == null) {
+        throw StateError('No property $propertyId');
+      }
+      return (await writer.update(
+        db.properties,
+        propertyId,
+        PropertiesCompanion(boundary: Value(text)),
+        s,
+      ))!;
+    });
+  }
+
+  /// Property [propertyId]'s boundary, read tolerantly: none when it has
+  /// none (or there is no such property), and no area with a reason when
+  /// the stored text can't be read (D16). Never throws on the stored text.
+  Future<BoundaryReading> getBoundary(String propertyId) async =>
+      readBoundary((await getById(propertyId))?.boundary);
+
+  /// [getBoundary], emitted again whenever the property changes.
+  Stream<BoundaryReading> watchBoundary(String propertyId) => watchById(
+    propertyId,
+  ).map((property) => readBoundary(property?.boundary));
 
   static PropertiesCompanion _values(PropertyFields fields) =>
       PropertiesCompanion(

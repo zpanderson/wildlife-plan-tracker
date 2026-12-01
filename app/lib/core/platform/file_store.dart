@@ -1,5 +1,7 @@
 import 'dart:io';
+import 'dart:isolate';
 
+import 'package:crypto/crypto.dart';
 import 'package:path/path.dart' as p;
 
 import '../domain/stored_files.dart';
@@ -29,6 +31,11 @@ abstract interface class FileStore {
 
   /// Deletes the file at [key]'s path, if it is there.
   Future<void> delete(FileKey key);
+
+  /// The SHA-256 of the file at [key]'s path, in lowercase hex: with its
+  /// row id, the file's identity (D12, S03-7 AC13). Null when the file
+  /// isn't there. Reading may throw a [FileSystemException].
+  Future<String?> sha256Of(FileKey key);
 
   /// Deletes each file under [storedFileFolders] for which [removes] is
   /// true, and returns the paths deleted. Only regular files are looked at:
@@ -82,6 +89,15 @@ class LocalFileStore implements FileStore {
   Future<void> delete(FileKey key) async {
     final file = await _file(key);
     if (await file.exists()) await file.delete();
+  }
+
+  @override
+  Future<String?> sha256Of(FileKey key) async {
+    final file = await _file(key);
+    if (!await file.exists()) return null;
+    final path = file.path;
+    // Off the main isolate, a chunk at a time: a plan file can be 25 MB.
+    return Isolate.run(() => fileSha256(path));
   }
 
   @override
@@ -139,4 +155,33 @@ class LocalFileStore implements FileStore {
     }
     return deleted;
   }
+}
+
+/// The SHA-256 of the file at [path], in lowercase hex, read a chunk at a
+/// time. Throws a [FileSystemException] when it can't be read.
+String fileSha256(String path) {
+  final output = _DigestSink();
+  final input = sha256.startChunkedConversion(output);
+  final file = File(path).openSync();
+  try {
+    while (true) {
+      final chunk = file.readSync(1 << 20);
+      if (chunk.isEmpty) break;
+      input.add(chunk);
+    }
+  } finally {
+    file.closeSync();
+  }
+  input.close();
+  return output.value.toString();
+}
+
+class _DigestSink implements Sink<Digest> {
+  late Digest value;
+
+  @override
+  void add(Digest data) => value = data;
+
+  @override
+  void close() {}
 }

@@ -914,4 +914,8 @@ class _FailingDeletes implements FileStore {
   @override
   Future<List<String>> sweep(bool Function(StoredFileEntry file) removes) =>
       _inner.sweep(removes);
+
+  // S03-7 added `sha256Of` to FileStore (AC13).
+  @override
+  Future<String?> sha256Of(FileKey key) => _inner.sha256Of(key);
 }

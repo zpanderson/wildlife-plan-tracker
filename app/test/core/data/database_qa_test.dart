@@ -71,6 +71,18 @@ void main() {
         'report_required',
         'report_due_month',
         'report_due_day',
+        // Schema 3 (S03-7 AC1, AC18).
+        'boundary',
+        'location_description',
+        'legal_description',
+        'additional_counties',
+        'high_fence',
+        'high_fence_note',
+        'address_street',
+        'address_city',
+        'address_state',
+        'address_zip',
+        'map_point',
       ],
       'documents': [
         'property_id',
@@ -81,6 +93,7 @@ void main() {
         'mime_type',
         'size_bytes',
         'drive_file_id',
+        'content_hash', // Schema 3 (S03-7 AC1).
       ],
       'plan_versions': [
         'property_id',
@@ -128,11 +141,25 @@ void main() {
         'cost_cents',
         'performed_by',
         'notes',
+        // Schema 3 (S03-7 AC1).
+        'logged_latitude',
+        'logged_longitude',
+        'logged_accuracy_m',
       ],
       'practice_completions': ['property_id', 'practice_key', 'year'],
       'local_settings': ['key', 'value'],
       'plan_documents': ['plan_version_id', 'document_id', 'position'],
-      'changes': ['table_name', 'row_id', 'field', 'old_value', 'new_value'],
+      'changes': [
+        'table_name',
+        'row_id',
+        'field',
+        'old_value',
+        'new_value',
+        // Schema 3 (S03-7 AC11).
+        'device_id',
+        'seq',
+        'property_id',
+      ],
       'reminders': [
         'property_id',
         'owner_id',
@@ -210,7 +237,11 @@ void main() {
 
       expect(await keysOf('properties'), isEmpty);
       expect(await keysOf('local_settings'), isEmpty);
-      expect(await keysOf('documents'), {'property_id->properties.id'});
+      expect(await keysOf('documents'), {
+        'property_id->properties.id',
+        // Schema 3 (S03-7 AC1).
+        'log_entry_id->log_entries.id',
+      });
       expect(await keysOf('plan_versions'), {
         'property_id->properties.id',
         'based_on_version_id->plan_versions.id',

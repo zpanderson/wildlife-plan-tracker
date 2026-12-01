@@ -15,6 +15,15 @@ abstract final class SettingKeys {
   /// (S03-22, D4). It isn't the actor id: see `DeviceIdentity`.
   static const deviceId = 'deviceId';
 
+  /// The last number this phone gave a `changes` row (`changes.seq`, F1,
+  /// S03-7 AC11): read and raised by `ChangeRecorder` in the transaction
+  /// that records the change.
+  static const changesSeq = 'changes.seq';
+
+  /// The prefix of the map's filters, kept per property
+  /// (`map.filters.<propertyId>`, S03-7 AC7). See `MapFilterStore`.
+  static const mapFiltersPrefix = 'map.filters.';
+
   /// The settings that describe a phone rather than its data, removed after
   /// a restore brings in another phone's database (S03-26 AC6, Q97). The
   /// device id is renewed instead. S03-5 adds `reminders.permissionAsked`

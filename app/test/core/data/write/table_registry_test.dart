@@ -120,14 +120,14 @@ void main() {
     );
   });
 
-  test('S03-21 AC1: every table is shared except local_settings; changes is '
-      'append-only', () {
+  test('S03-21 AC1: every table is shared except local_settings (and, since '
+      'S03-7, file_states); changes is append-only', () {
     expect(
       [
         for (final t in tableRegistry.tables)
           if (!t.isShared) t.name,
       ],
-      ['local_settings'],
+      ['local_settings', 'file_states'],
     );
     expect(
       [
@@ -156,6 +156,12 @@ void main() {
       'log_entries',
       'practice_completions',
       'reminders',
+      // S03-7: new shared tables carry their own property_id (D14).
+      'map_features',
+      'entry_features',
+      'photos',
+      'property_owners',
+      'appraisal_accounts',
     ]) {
       expect(
         tableRegistry[name].property,
@@ -218,18 +224,32 @@ void main() {
         expect(setOnce, {
           ...creationColumns,
           if (spec.columns.containsKey('property_id')) 'property_id',
+          // S03-7 AC17 (M10, PHO-10) and D12: its own set-once columns.
+          ...?_setOnceSinceS037[spec.name],
         }, reason: spec.name);
       }
     }
   });
 
-  test('S03-21 AC1: history is on for log entries only (Q28, Q71)', () {
+  test('S03-21 AC1: history is on for log entries only (Q28, Q71); S03-7 '
+      'adds entry_features, and history per column for a feature\'s shape '
+      'and the boundary (M10)', () {
     expect(
       [
         for (final t in tableRegistry.tables)
           if (t.history) t.name,
       ],
-      ['log_entries'],
+      ['log_entries', 'entry_features'],
+    );
+    expect(
+      {
+        for (final t in tableRegistry.tables)
+          if (t.historyColumns.isNotEmpty) t.name: t.historyColumns,
+      },
+      {
+        'properties': {'boundary'},
+        'map_features': {'geometry'},
+      },
     );
   });
 
@@ -242,6 +262,8 @@ void main() {
       {
         'log_entries': [
           {'start_date', 'end_date'},
+          // S03-7 AC17.
+          {'logged_latitude', 'logged_longitude', 'logged_accuracy_m'},
         ],
         'properties': [
           {'report_due_month', 'report_due_day'},
@@ -255,6 +277,9 @@ void main() {
           },
           {'ecoregion', 'ecoregion_key'},
           {'total_acres', 'wildlife_acres'},
+          // S03-7 AC20.
+          {'address_street', 'address_city', 'address_state', 'address_zip'},
+          {'high_fence', 'high_fence_note'},
         ],
         'plan_versions': [
           {'preparer', 'prepared_by_owner'},
@@ -267,6 +292,22 @@ void main() {
         ],
         'reminders': [
           {'rule_kind', 'weekdays', 'day_of_month'},
+        ],
+        // S03-7 AC17, AC20, AC23, and the photo CHECKs over several columns
+        // (D8).
+        'map_features': [
+          {'activity', 'practice_key'},
+        ],
+        'photos': [
+          {'log_entry_id', 'map_feature_id'},
+          {'taken_at', 'taken_at_source'},
+          {'latitude', 'longitude', 'location_source', 'location_accuracy_m'},
+        ],
+        'property_owners': [
+          {'mailing_street', 'mailing_city', 'mailing_state', 'mailing_zip'},
+        ],
+        'appraisal_accounts': [
+          {'account_number', 'county_fips'},
         ],
       },
     );
@@ -300,3 +341,13 @@ void main() {
     expect(tableRegistry.lookup('entries'), isNull);
   });
 }
+
+/// The set-once columns S03-7 adds beyond `id`, `created_*` and
+/// `property_id`: the logged position and a photo's origin (AC17), a link's
+/// two ids (AC17, D19), and a file's content hash (D12).
+const _setOnceSinceS037 = <String, Set<String>>{
+  'log_entries': {'logged_latitude', 'logged_longitude', 'logged_accuracy_m'},
+  'documents': {'content_hash'},
+  'photos': {'origin', 'content_hash'},
+  'entry_features': {'log_entry_id', 'map_feature_id'},
+};

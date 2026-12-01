@@ -693,7 +693,8 @@ Future<void> _expectHealthyV2(
 }) async {
   final db = AppDatabase(NativeDatabase(file));
   try {
-    expect(await _userVersion(db), 2, reason: reason);
+    // S03-7: the app upgrades to the latest version, 3, through version 2.
+    expect(await _userVersion(db), 3, reason: reason);
     expect(await _pragmaInt(db, 'foreign_keys'), 1, reason: reason);
     expect(await _pragmaInt(db, 'legacy_alter_table'), 0, reason: reason);
     expect(
@@ -811,7 +812,7 @@ void main() {
             expect(
               at,
               anyOf(
-                contains('pragma user_version = 2'),
+                contains('pragma user_version = '), // S03-7: 2, then 3.
                 contains('pragma legacy_alter_table = 1'),
               ),
               reason: 'statement $i: $at',
@@ -846,11 +847,13 @@ void main() {
         // legacy_alter_table in each of the two rebuilds).
         expect(succeeded, [
           for (final (i, s) in recorder.statements.indexed)
-            if (s.contains('pragma user_version = 2') ||
+            if (s.contains('pragma user_version = ') ||
                 s.contains('pragma legacy_alter_table = 1'))
               i,
         ]);
-        expect(succeeded, hasLength(3));
+        // S03-7: the upgrade now runs on to version 3, so two user_version
+        // writes and five rebuilds (two to version 2, three to version 3).
+        expect(succeeded, hasLength(7));
       },
       timeout: const Timeout(Duration(minutes: 5)),
     );
@@ -1012,7 +1015,7 @@ void main() {
           final error = await _start(
             file,
             whenOpen: (db) async {
-              expect(await _userVersion(db), 2);
+              expect(await _userVersion(db), 3); // S03-7: the latest version is 3.
               expect(await _pragmaInt(db, 'foreign_keys'), 1);
               expect(
                 await db.customSelect('PRAGMA foreign_key_check').get(),
@@ -1142,7 +1145,7 @@ void main() {
       }
     }
     expect(after['plan_documents'], hasLength(7));
-    expect(await _userVersion(db), 2);
+    expect(await _userVersion(db), 3); // S03-7: the latest version is 3.
     expect(await _pragmaInt(db, 'foreign_keys'), 1);
     expect(await db.customSelect('PRAGMA foreign_key_check').get(), isEmpty);
   }, timeout: const Timeout(Duration(minutes: 3)));
@@ -1231,7 +1234,7 @@ void main() {
           ),
           whenOpen: (db) async {
             await expectOnAndEnforced(db, 'foreign keys on at setup');
-            expect(await _userVersion(db), 2);
+            expect(await _userVersion(db), 3); // S03-7: the latest version is 3.
             expect(
               (await db
                       .customSelect('SELECT COUNT(*) AS n FROM properties')
