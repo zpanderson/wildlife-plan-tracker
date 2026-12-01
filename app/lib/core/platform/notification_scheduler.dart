@@ -13,8 +13,16 @@ abstract interface class NotificationScheduler {
   /// The notifications scheduled and not yet shown.
   Future<List<PendingNotification>> pending();
 
-  /// Schedules [request] at its wall-clock time on this phone, replacing
-  /// any with the same id. One occurrence, never a repeating one.
+  /// The UTC instant at which [schedule] would schedule the wall-clock
+  /// time [wallClock] now, in the phone's current time zone (S03-5 AC7,
+  /// observation 89). Reads only the zone, not the phone's notifications:
+  /// `ReminderSync` compares it with the instant each id was scheduled for,
+  /// to notice a change of zone (D03-100).
+  DateTime instantOf(DateTime wallClock);
+
+  /// Schedules [request] at its wall-clock time on this phone
+  /// ([instantOf]), replacing any with the same id. One occurrence, never
+  /// a repeating one.
   Future<void> schedule(NotificationRequest request);
 
   /// Cancels the notification with [id], if it is scheduled.
@@ -76,10 +84,11 @@ tz.TZDateTime scheduledDateOf(DateTime wallClock) =>
 /// Each notification is scheduled once, at the UTC instant its wall-clock
 /// time has on this phone today ([instantOfWallClock] with the phone's
 /// offsets), as a `TZDateTime` in UTC. So the phone's IANA zone is never
-/// looked up, and a change of zone is caught by the next run, which
-/// reschedules (S03-5 notes). Inexact alarms that may fire while the phone
-/// idles: no exact-alarm permission is needed, and a reminder may come a
-/// few minutes late (Q30).
+/// looked up. A change of zone is caught by the next run, at a start or a
+/// resume: `ReminderSync` remembers each id's instant and schedules again
+/// those whose [instantOf] moved (S03-5 notes, D03-100). Inexact alarms
+/// that may fire while the phone idles: no exact-alarm permission is
+/// needed, and a reminder may come a few minutes late (Q30).
 class LocalNotificationScheduler implements NotificationScheduler {
   LocalNotificationScheduler({FlutterLocalNotificationsPlugin? plugin})
     : _plugin = plugin ?? FlutterLocalNotificationsPlugin();
@@ -130,6 +139,9 @@ class LocalNotificationScheduler implements NotificationScheduler {
   }
 
   @override
+  DateTime instantOf(DateTime wallClock) => wallClockToUtc(wallClock);
+
+  @override
   Future<void> schedule(NotificationRequest request) async {
     await _init();
     final channel = _channels[request.channel]!;
@@ -137,7 +149,7 @@ class LocalNotificationScheduler implements NotificationScheduler {
       id: request.id,
       title: request.title,
       body: request.body,
-      scheduledDate: scheduledDateOf(request.fireAt),
+      scheduledDate: tz.TZDateTime.from(instantOf(request.fireAt), tz.UTC),
       notificationDetails: NotificationDetails(
         android: AndroidNotificationDetails(
           channel.id,

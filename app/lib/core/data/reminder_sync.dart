@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import '../domain/dashboard.dart';
 import '../domain/month_day.dart';
 import '../domain/plan_rules.dart';
@@ -60,46 +62,121 @@ class ReminderSync {
   /// How many days ahead reminders are scheduled (S03-5 notes: 90).
   final int horizonDays;
 
+  /// The key in `local_settings` under which [run] keeps the instant each
+  /// id was scheduled for, so that a new start knows them too (D03-100).
+  /// JSON, each id's UTC instant: `{"479714355": "2026-12-01T14:00:00.000Z"}`.
+  /// A value it can't read counts as nothing remembered, which schedules
+  /// each reminder once more.
+  static const scheduledAtKey = 'reminders.scheduledAt';
+
   /// The requests the last run left on the phone; null until a run has
-  /// applied every change. A run that plans the same list again makes no
-  /// call to the scheduler (AC5).
+  /// applied every change. A run that plans the same list again, at the
+  /// same instants, makes no call to the scheduler (AC5).
   List<NotificationRequest>? _applied;
 
+  /// The UTC instant each id the phone holds was scheduled for; null until
+  /// read from [scheduledAtKey] (D03-100). A request is the same
+  /// wall-clock time in every zone, so this is what shows that a change of
+  /// the phone's time zone moved it.
+  Map<int, DateTime>? _instants;
+
   /// Plans the reminders and applies the difference to the phone.
+  ///
+  /// Besides the changes [diffNotifications] names, a request the phone
+  /// holds unchanged is scheduled again when the instant its wall-clock
+  /// time has now ([NotificationScheduler.instantOf]: the phone's zone,
+  /// with daylight saving's rule) isn't the one it was scheduled for, or
+  /// isn't known. So after a change of time zone, noticed at the next start
+  /// or resume, exactly the reminders whose instant moved are scheduled
+  /// again (D03-100). Scheduling an id again replaces it: nothing is
+  /// cancelled for that, and never all at once.
   ///
   /// Each notification is cancelled or scheduled on its own: one the
   /// phone refuses (its time passed while this ran) doesn't stop the rest,
   /// and the next run tries again.
   Future<void> run() async {
     final planned = notificationRequests(await plan());
+    final at = {
+      for (final request in planned)
+        request.id: _scheduler.instantOf(request.fireAt),
+    };
     final applied = _applied;
-    if (applied != null && _sameRequests(applied, planned)) return;
+    final remembered = _instants;
+    if (applied != null &&
+        remembered != null &&
+        _sameRequests(applied, planned) &&
+        _sameInstants(remembered, at)) {
+      return;
+    }
     _applied = null;
+    final known = remembered ?? await _readInstants();
     final diff = diffNotifications(
       pending: await _scheduler.pending(),
       planned: planned,
     );
+    final changed = {for (final request in diff.schedule) request.id};
+    final moved = [
+      for (final request in planned)
+        if (!changed.contains(request.id) &&
+            known[request.id] != at[request.id])
+          request,
+    ];
+    final held = {...known};
     var complete = true;
     for (final id in diff.cancel) {
       try {
         await _scheduler.cancel(id);
+        held.remove(id);
       } on Object {
         complete = false;
       }
     }
-    for (final request in diff.schedule) {
+    for (final request in [...diff.schedule, ...moved]) {
       try {
         await _scheduler.schedule(request);
+        held[request.id] = at[request.id]!;
       } on Object {
+        // Not known now: the next run schedules it again.
+        held.remove(request.id);
         complete = false;
       }
     }
+    // An id no longer planned has been cancelled or has fired.
+    held.removeWhere((id, _) => !at.containsKey(id));
+    _instants = held;
+    if (!_sameInstants(held, known)) await _writeInstants(held);
     if (complete) _applied = planned;
   }
 
-  /// Forgets what the last run applied, so the next run reads the phone's
-  /// pending notifications again (after a restore, for example).
-  void forget() => _applied = null;
+  /// The instants stored under [scheduledAtKey]; empty when unset or
+  /// unreadable.
+  Future<Map<int, DateTime>> _readInstants() async {
+    final text = await _settings.getValue(scheduledAtKey);
+    if (text == null) return {};
+    final Object? json;
+    try {
+      json = jsonDecode(text);
+    } on FormatException {
+      return {};
+    }
+    if (json is! Map<String, Object?>) return {};
+    return {
+      for (final MapEntry(:key, :value) in json.entries)
+        if (int.tryParse(key) case final id?)
+          if (value is String)
+            if (DateTime.tryParse(value) case final instant?)
+              id: instant.toUtc(),
+    };
+  }
+
+  Future<void> _writeInstants(Map<int, DateTime> instants) =>
+      _settings.setValue(
+        scheduledAtKey,
+        jsonEncode({
+          for (final MapEntry(:key, :value) in instants.entries)
+            '$key': value.toUtc().toIso8601String(),
+        }),
+      );
 
   /// The notifications to schedule now, from the database: S03-3's
   /// `planReminders` for every property.
@@ -188,6 +265,14 @@ class ReminderSync {
       title: row.title,
       enabled: row.enabled,
     );
+  }
+
+  static bool _sameInstants(Map<int, DateTime> a, Map<int, DateTime> b) {
+    if (a.length != b.length) return false;
+    for (final MapEntry(:key, :value) in a.entries) {
+      if (b[key] != value) return false;
+    }
+    return true;
   }
 
   static bool _sameRequests(

@@ -2,6 +2,7 @@
 import 'dart:async';
 
 import 'package:wildlife_plan_tracker/core/domain/reminders/notification_requests.dart';
+import 'package:wildlife_plan_tracker/core/domain/reminders/wall_clock_instant.dart';
 import 'package:wildlife_plan_tracker/core/platform/notification_scheduler.dart';
 
 /// A [NotificationScheduler] in memory: [held] is what the phone holds
@@ -19,6 +20,15 @@ class FakeNotificationScheduler implements NotificationScheduler {
 
   /// Every id cancelled, in order.
   final cancelled = <int>[];
+
+  /// The UTC instant each id in [held] was scheduled for ([instantOf] at
+  /// the time), as the phone's alarms hold it.
+  final instants = <int, DateTime>{};
+
+  /// The phone's time zone, as its offset from UTC at an instant; null for
+  /// the host's zone, as [LocalNotificationScheduler] reads it. A test sets
+  /// it from a `timezone` location to move the phone to another zone.
+  UtcOffsetAt? offsetAt;
 
   /// What [launchPayload] gives, once.
   String? launch;
@@ -59,11 +69,17 @@ class FakeNotificationScheduler implements NotificationScheduler {
     ];
   }
 
+  /// Not recorded in [calls]: it reads only the zone.
+  @override
+  DateTime instantOf(DateTime wallClock) =>
+      instantOfWallClock(wallClock, offsetAt ?? localOffsetAt);
+
   @override
   Future<void> schedule(NotificationRequest request) async {
     calls.add('schedule ${request.id}');
     scheduled.add(request);
     held[request.id] = request;
+    instants[request.id] = instantOf(request.fireAt);
   }
 
   @override
@@ -71,6 +87,7 @@ class FakeNotificationScheduler implements NotificationScheduler {
     calls.add('cancel $id');
     cancelled.add(id);
     held.remove(id);
+    instants.remove(id);
   }
 
   @override

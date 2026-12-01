@@ -3488,6 +3488,37 @@ QA's earlier observations 60, 61, 80, 81, 87 and 89. QA then read
   `local_settings` for a cold start), and treat a different instant as a
   change. Scheduling an id again replaces it, so `cancelAll` stays
   unneeded. Then remove `forget()` or use it.
+- **Fixed (developer, 2026-12-01):** as the fix idea says.
+  - `NotificationScheduler.instantOf(wallClock)` gives the UTC instant
+    `schedule` uses (`wallClockToUtc`, so `instantOfWallClock`'s
+    daylight-saving rule), and `LocalNotificationScheduler.schedule`
+    passes exactly that instant to `zonedSchedule`.
+  - `ReminderSync` remembers the instant each id was scheduled for, in
+    memory and in `local_settings` under `reminders.scheduledAt` (JSON,
+    id to UTC instant), so a cold start knows them. The early return now
+    needs the same requests *and* the same instants. A run schedules,
+    besides the diff's changes, each held and unchanged request whose
+    instant moved or isn't known: only those, with no cancel (scheduling
+    an id again replaces it), never `cancelAll`. In the same zone with
+    nothing changed it makes no scheduler call, as before.
+  - The dead `forget()` is removed: a restore builds a new `ReminderSync`
+    with the new database (`reminderSyncProvider`).
+  - A stored value that is missing or unreadable (the previous release,
+    for example) counts as nothing remembered: each pending reminder is
+    scheduled again once, never cancelled.
+  - Tests (`app/test/core/data/reminder_sync_zone_test.dart`, the phone's
+    zone as a `timezone` location read by the fake scheduler): Chicago to
+    Denver reschedules every Monday 8:00 AM chore at 8:00 AM MST, on a
+    resume and on a new start; Denver to Phoenix reschedules only the
+    Mondays after 2027-03-14; Chicago to Indiana/Knox (same offsets)
+    makes no call; after Chicago to Denver, 2:30 AM on 2027-03-14 fires
+    at 3:30 AM MDT and 1:30 AM on 2027-11-07 once, at 1:30 AM MDT; a
+    missing or unreadable stored value reschedules once. Five of the six
+    fail before the fix (the same-offsets one passes either way).
+  - On the phone: a new start always reads the new zone. Whether a
+    resume does depends on Dart reading the zone afresh in a running
+    process (QA notes it reads it once); if not, the next start catches
+    it. Device checklist item 19 checks both.
 
 ### Owner's device checklist, added for S03-5
 
