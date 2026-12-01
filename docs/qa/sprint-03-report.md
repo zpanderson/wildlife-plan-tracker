@@ -3668,3 +3668,481 @@ may come a few minutes late (inexact alarms, Q30).
 | --- | --- | --- |
 | S03-4 | Done | None |
 | S03-5 | Failed QA | D03-100 (minor). AC10 needs a phone (checklist items 10 to 17). |
+
+## Round 9a: S03-6 and S03-8
+
+Round 9a, on 2026-12-01, in its own git worktree, with Flutter 3.50.1
+(`/opt/flutter`), after `git reset --hard 4d6580c` ("Merge S03-1 and
+S03-29 batch 1 for Sprint 3"). That commit holds S03-6 (`688bda5`) and
+S03-8 (`c920f53`, merged in `b1f3a69`). S03-1 and S03-29 (round 9b, by
+another QA agent) and D03-100's fix are not covered. This round's
+defects start at D03-110 and its observations at 140.
+
+| Story | Criteria | PASS | FAIL | Needs device | Status |
+| --- | --- | --- | --- | --- | --- |
+| S03-6 Map features, geometry and filters (domain) | 16 | 16 | 0 | 0 | Done (D03-110 open, minor, non-blocking) |
+| S03-8 Map tab: a satellite view of the current property | 16 | 12 | 2 (AC2: D03-111; AC13: D03-112) | 2 (AC11, AC16) | Failed QA (D03-111 minor, D03-112 minor) |
+
+S03-6 passes every criterion. The wire format is exact and text-stable
+over 400 random shapes with holes and parts, the reader never threw on
+31 hostile inputs (deep nesting included), and QA's own pyproj and
+GeographicLib run agrees with every AC5 and AC16 value. One minor
+defect sits outside the criteria: `circleToPolygon` throws an
+`ArgumentError` when the circle reaches past 180° or a pole (D03-110).
+It can't happen in Texas, and the story's notes say such shapes needn't
+be handled, so it doesn't block. S03-8 fails on two minor defects. With
+larger text, the "Put your property on the map" card covers the imagery
+credit, and at 2.0x the map buttons cover parts of the credit and the
+offline banner (D03-111). Property details, now built by S03-1, doesn't
+show the "Saved imagery" section (D03-112). The tile store, the seam,
+the drags and the USGS values are right. Observations 140 to 152 are
+below; 140 to 143 and 152 are QA's view of the developers' choices.
+
+### Results of analyze and test (round 9a)
+
+Run from `app/` after `flutter pub get` and
+`dart run build_runner build --delete-conflicting-outputs`:
+
+| Check | Before QA (at `4d6580c`) | After QA (with QA's tests) |
+| --- | --- | --- |
+| `git status --porcelain` after codegen | empty (generated code up to date) | only QA's test files, this report and the sprint file |
+| `flutter analyze` | No issues found! | No issues found! |
+| `flutter test` (UTC) | 3,209 passed, 11 skipped, 0 failed | 3,261 passed, 19 skipped, 0 failed |
+| `TZ=America/Chicago flutter test` | not run | 3,270 passed, 10 skipped, 0 failed |
+
+QA added 60 tests, 8 of them skipped for this round's defects (1 for
+D03-110, 6 for D03-111, 1 for D03-112). Each fails when run with
+`--run-skipped`, and should pass once its defect is fixed. The other
+skips are the ones before this round: 11 in UTC (mostly tests that run
+only in Central time) and 2 in Central time. No earlier test changed.
+
+| File | Tests | For |
+| --- | --- | --- |
+| `app/test/core/domain/map/map_domain_round9a_qa_test.dart` | 29 (new; 1 skipped, D03-110) | S03-6 AC2 to AC8, AC11 to AC13, AC16; the probes below |
+| `app/test/core/map/map_surface_round9a_qa_test.dart` | 11 (new) | S03-8 AC3 (drags, taps), AC12 (tile store), AC13 (clear) |
+| `app/test/features/map/map_screen_round9a_qa_test.dart` | 18 (new; 6 skipped, D03-111) | S03-8 AC2, AC6, AC8, AC10, AC14 at 1.0x, 1.3x and 2.0x text, light and dark |
+| `app/test/features/map/map_performance_seed_round9a_qa_test.dart` | 1 (new) | S03-8 AC16's seeded zip restores |
+| `app/test/features/properties/saved_imagery_on_details_round9a_qa_test.dart` | 1 (new; skipped, D03-112) | S03-8 AC13 on Property details |
+
+### S03-6 Map features, geometry and filters (domain)
+
+QA read the criteria, the notes, the handoff with its reference values
+and choices, all of `docs/design/map.md`, D15 to D21, O9 to O12 and O18,
+then `geo_point.dart`, `geojson.dart`, `geometry.dart`,
+`map_feature.dart`, `map_filter.dart`, `logged_site.dart` and
+`boundary.dart`, and the developer's 134 tests.
+
+**Measurements, rechecked.** QA installed pyproj 3.8.0 and
+geographiclib 2.1 in a scratch venv and measured each shape on its own
+(geodesic edges, `Geod(ellps='WGS84').polygon_area_perimeter` and
+`Geodesic.WGS84.Polygon`, which agree to 6 decimals). The app's values
+come from a scratch Dart script run against the package:
+
+| Shape | pyproj / GeographicLib | App | Difference |
+| --- | --- | --- | --- |
+| AC5's rectangle at 30°N | 264.284438 acres | 264.284438 | 0.0000% |
+| AC5's triangle | 132.148844 | 132.142219 | −0.005% |
+| The rectangle at 26°N | 274.073937 | 274.073937 | 0.0000% |
+| The rectangle at 36°N | 247.200504 | 247.200504 | 0.0000% |
+| AC14's U shape | 190.284416 | 190.284795 | +0.0002% |
+| Two parts (AC5) | 528.568875 | 528.56888 | 0.0000% |
+| With the hole (AC5) | 253.713060 | 253.71306 | 0.0000% |
+| An irregular 5-sided area near 30.75°N | 1,487.326700 | 1,487.304237 | −0.0015% |
+| A 1° square at 31°N | 2,602,907.28 | 2,602,928.20 | +0.0008% |
+| A 4 m² square | 0.0010571898 | 0.0010571898 | 0.0000% |
+| Most of Texas (26–36°N, 106–94°W) | 313,814,723.6 | 313,977,229.7 | +0.05% |
+| 0.01° north at 30°N | 1,108.5253 m | 1,108.5253 | 0.0000% |
+| 0.01° east at 30°N | 964.8628 m | 964.8628 | 0.0000% |
+| The AC16 route | 5,111.0600 m | 5,111.0600 | 0.0000% |
+| A 2.4 km diagonal line | 2,391.3594 m | 2,391.3594 | 0.0000% |
+| A 1,595 km line across Texas | 1,591,988.5 m | 1,594,564.8 | +0.16% |
+| A circle drawn at 30.5°N (64 points) | 7.725298 acres; points 99.804 to 99.886 m from the centre; radius 99.8389 m | 7.725298; radius 99.8389 | 0.0000% |
+
+Every value AC5, AC7 and AC16 name is within 0.02% of both the
+criterion and QA's reference. The plane drifts only far beyond a
+property's size (0.05% over most of Texas, 0.16% over a 1,595 km line),
+as the map design says.
+
+**Probes** (QA's tests unless a check is named):
+
+- *Wire format.* 300 random areas of 1 to 3 parts, 3 to 43 points, with
+  and without holes, written from both windings: every text has no
+  spaces, no exponent, at most 6 decimals with no trailing zero, closed
+  rings, outer rings counter-clockwise and holes clockwise (signed area
+  of the written numbers), and `Polygon` or `MultiPolygon` as the parts
+  say. Reading and writing gives the same text, and the same acreage.
+  100 non-canonical inputs (9 decimals, spaces, keys reversed, `bbox`,
+  open or clockwise rings) are canonical after one write and stable after
+  that. Points at ±90 and ±180 write as `[-180,-90]` and `[180,90]`; −0
+  and −0.0000004 write `0`; halves round away from zero either side.
+- *Tolerant reading (D16).* `readGeometry` gave a reason and never threw
+  for 31 inputs: empty text, `null`, `[]`, a string, missing or `null`
+  type, lower-case `point`, `null`, empty or one-number coordinates,
+  string numbers, `1e400` and `-1e400`, 180.0000001, a 23-digit number,
+  a one-position line, empty polygons and multipolygons, a ring of 3
+  positions once closed, a non-list hole, `GeometryCollection`, a
+  `Feature`, a cut-off object, and arrays nested 5,000 deep. A scratch
+  run with 1,000,000 levels gave a reason too (no stack overflow). A
+  ring with a repeated point, or closed twice, keeps its text through a
+  round trip: nothing is rewritten on read.
+- *The 2,000-point limit.* A line and a ring of exactly 2,000 points are
+  valid, also with a repeated or closing point; 2,001 gives "A shape can
+  have up to 2,000 points. This one has 2,001." `validateArea` at 2,000
+  points took well under 200 ms (the architect measured 32 ms).
+- *Shapes.* A bow-tie with unequal halves crosses. A ring through the
+  same vertex twice (a figure eight) and a spike out and back along an
+  edge are refused. A vertex 1 m from a non-neighbouring edge is valid.
+  A ring of one repeated point, and A–B–A, have too few points; A–B–A–B
+  is "in a line". Just over 1 m² is valid and just under is "in a line".
+  Most of Texas is valid and measures within 0.06%.
+- *Holes.* `areaProblem` checks each ring on its own (AC4 says so). A
+  hole sharing a vertex with its outer ring isn't advice, which is
+  valid GeoJSON. A hole outside its outer ring isn't advice either, and
+  gives a negative acreage shown as "<0.1 acres" (observation 144).
+- *Far from Texas.* Areas round the North Pole and across 180°, their
+  centroids, `containsPoint`, `loggedSiteStatus` and a line across 180°
+  return without throwing; a polar ring is "in a line" (no size in the
+  plane), so it shows "Can't be measured". **But `circleToPolygon`
+  throws an `ArgumentError` when its points pass 180° or 90°: D03-110.**
+- *Types on the wrong geometry.* `fromName` is exact (`Feeder` and
+  ` feeder` aren't `feeder`) and always gives a type of the asked kind,
+  for all 17 names and 3 kinds. A boundary stored as a point or a line
+  is unreadable with a reason. A feature with no readable shape keeps
+  its type's kind, is never visible, and never moves the camera.
+- *Filter JSON.* Ten odd texts (empty, `null`, `[]`, a year as text,
+  `2026.0`, 999, 10000, a list given as a string, mixed list items,
+  `"true"`) never throw and keep only what is valid.
+
+| # | Criterion | Evidence | Result |
+| --- | --- | --- | --- |
+| 1 | `GeoPoint` ranges, rounding, equality, `formatCoordinates` | `geo_point_test.dart` (7 tests, all AC1 examples, NaN and infinity, `fromMicrodegrees`); QA's range-ends and rounding test | PASS |
+| 2 | The geometry type; D15's written form; tolerant reading; text-stable round trip; `readGeometry` never throws | `geojson_test.dart` (both examples exactly, holes, `MultiPolygon`, either winding, closing position, third coordinate, `bbox`, latitude first, 20 bad inputs); QA's 300 random shapes, 100 non-canonical inputs, 31 hostile inputs | PASS |
+| 3 | `validateLine`: repeats dropped, 2 points, crossing allowed, 2,000-point limit with the count | `geometry_test.dart` AC3 (4 tests); QA's 2,000 and 2,001 | PASS |
+| 4 | `validateArea` and `areaProblem`: order, messages, bow-tie, point on an edge, square, triangle, L; stored areas as advice | `geometry_test.dart` AC4 (14 tests); QA's unequal bow-tie, figure eight, spike, 1 m from an edge, repeats, 1 m², huge shape, hole touching its ring | PASS |
+| 5 | `areaAcres` on WGS84: the seven values within 0.02%, either winding, parts summed, hole taken off, a faulted area null | `geometry_test.dart` AC5 (each against the criterion and pyproj); QA's independent pyproj and GeographicLib run (table above) | PASS |
+| 6 | `rectangleFromCorners`: 4 points in order, sides N–S and E–W, the message | `geometry_test.dart` AC6 (3 tests) | PASS |
+| 7 | `circleToPolygon`: radius by `lengthMetres`, 64 points from due north within 0.5 m, 100 m gives 7.75 acres, under 1 m the message | `geometry_test.dart` AC7 (4 tests); QA's pyproj check of a drawn circle (every point 99.80 to 99.89 m from a 99.84 m radius). Outside Texas: D03-110 | PASS |
+| 8 | 17 types with kind, label, default name, suggested activity; `fromName`; `validateFeature` | `map_feature_test.dart` AC8 (6 tests, the table row by row); QA's `fromName` over every name and kind | PASS |
+| 9 | `defaultFeatureName` | `map_feature_test.dart` AC9 (5 tests, every example) | PASS |
+| 10 | `validateFeatureFields` boundaries; no activity valid; `featurePracticeAdvice` text and nulls | `map_feature_test.dart` AC10 (14 tests: 100 and 101 characters as S02-7 counts, 2,000 and 2,001, the advice text exactly) | PASS |
+| 11 | `visibleFeatures`: activity, "No activity", type, year through links (O9), unreadable shapes | `map_filter_test.dart` AC11 (9 tests); QA's unreadable feature | PASS |
+| 12 | `MapFilter` JSON round trip, unknown names, 4-digit year, invalid JSON | `map_filter_test.dart` AC12 (6 tests); QA's ten odd texts | PASS |
+| 13 | `cameraTarget`: boundary over all parts, else visible features, else null; one point zero size | `map_filter_test.dart` AC13 (4 tests), `geometry_test.dart` bounds; QA's unreadable feature | PASS |
+| 14 | `containsPoint`: AC5's rectangle, edges and corners, the U shape and its centroid, two parts, a hole and its edge | `geometry_test.dart` AC14 (11 tests, every point named) | PASS |
+| 15 | `loggedSiteStatus`: the five statuses, 30.48 m and 30.49 m, two parts | `logged_site_test.dart` (8 tests, every example) | PASS |
+| 16 | `lengthMetres` values within 0.02%; `lengthLabel` | `geometry_test.dart` AC16 (5 tests); QA's diagonal line against pyproj | PASS |
+
+### D03-110: the circle tool throws past 180° or a pole
+
+- **Story:** S03-6 (AC7's function; outside the criterion). **Severity:**
+  minor, non-blocking. It can't happen at a Texas property, and the
+  notes say features needn't handle 180° or the poles. But the map lets
+  the user pan anywhere, and S03-11 will call this from a tap.
+- **Steps:** `circleToPolygon(GeoPoint(30, 179.9995), GeoPoint(30,
+  179.9985))` (a 96 m circle whose east side passes 180°), or
+  `circleToPolygon(GeoPoint(89.9995, 0), GeoPoint(89.9985, 0))`. QA's
+  test `QA S03-6 AC6 AC7 (D03-110): the rectangle and circle tools near
+  the antimeridian or a pole give a result or a message, never throw`
+  (skipped).
+- **Expected:** a `ShapeToolResult`: the points, or a message. The
+  function returns its result type for every other case, and the other
+  rules return normally for the same places.
+- **Actual:** `ArgumentError: Invalid argument (longitude): Must be a
+  number from -180 to 180: 180.00005557023303`, from `_Plane.unproject`
+  through `GeoPoint`.
+- **Fix idea:** in `circleToPolygon`, return an error result (for
+  example `circleEdgeMessage`, or a new "The circle can't cross 180°")
+  when any point falls outside the ranges, instead of building a
+  `GeoPoint` that throws.
+
+### S03-8 Map tab: a satellite view of the current property
+
+QA read the criteria, the notes, the handoff (the USGS findings, the
+seven decisions, the device checklist), M7 to M9, D20, D21, O8, O13 and
+O19, then every file the handoff lists: `base_layer.dart` and
+`base_layer.json`, `activity_colors.dart`, `saved_imagery.dart`,
+`map_scene.dart`, `map_surface.dart`, `feature_icons.dart`,
+`flutter_map_surface.dart`, `tile_source.dart`, `tile_store.dart`,
+`map_providers.dart`, `saved_imagery_section.dart`,
+`location_service.dart`, `map_screen.dart`, `map_data.dart`, and the
+changes to `app.dart`, `app_routes.dart` and `start_up.dart`.
+
+**USGS (AC15), read again by QA.** From this environment, through the
+proxy, on 2026-12-01 (copies in QA's scratch folder, read as untrusted
+data, none in the repository):
+
+- `…/services?f=json` (ArcGIS 11.3) lists `USGSHydroCached`,
+  `USGSImageryOnly`, `USGSShadedReliefOnly` and `USGSTopo`;
+  `USGSImageryTopo/MapServer?f=json` answers `{"error":{"code":404,
+  "message":"Service USGSImageryTopo/MapServer not found ",…}}`.
+- `USGSImageryOnly/MapServer?f=json`: `copyrightText` "USDA, USGS The
+  National Map: Orthoimagery. Data refreshed June, 2024.v1.2" (the
+  file's `attribution`, character for character); `tileInfo` 256 × 256,
+  96 dpi, `MIXED`, quality 85, wkid 102100 (3857); `lods` 0 to 23;
+  `maxScale` 9,027.977411 (level 16); `minScale` 295,828,763.8 (level
+  1); `exportTilesAllowed` true, `maxExportTilesCount` 100,000.
+- `tile/16/26880/14803`: HTTP/2 200, `image/jpeg`, 30,002 bytes,
+  `cache-control: max-age=86400`, an `etag`, no `Expires` and no
+  `Last-Modified`, from CloudFront (the same `date` as the handoff's,
+  with `age` 39,267: one cached copy). It is a 256 × 256 JFIF JPEG;
+  viewed, it is plain orthoimagery of houses, roads and trees with no
+  labels. The swapped `tile/16/14803/26880` is a 404 (572 bytes of
+  `text/html`), so the order is **z/y/x**, as the file's `tileUrl` has it.
+- Near 30.75, −98.68: z15 (31,021 bytes) and z16 (`image/jpeg`) are
+  served; z17 and z18 are 404. Near 26.30, −98.16: z15 (28,996) and z16
+  (24,653) served; z17 404. Level 0 (`0/0/0`) is served. So
+  `maxNativeZoom` 16 and `minZoom` 0 are right, and the map's deepest
+  zoom is 19.
+- QA didn't fetch `nationalmap.gov` (the handoff says the proxy refuses
+  it) or look for USGS's usage guidance elsewhere.
+
+**The drag recognizer.** QA's tests on the real surface, beyond the
+developer's: a handle dragged straight down in 2 px steps (the slowest
+way to cross the slop), and a diagonal fling that starts 20 dp from a
+handle's centre (outside its 20 dp dot, inside its 48 dp target), each
+move the handle and leave the camera's centre exactly where it was,
+with no fling of the map afterwards. A draggable point dragged 100 dp
+leaves the map still; a point that isn't draggable lets the map pan and
+reports no drag. With an area on the map, a tap beside it still gives
+the tap's coordinates.
+
+**The tile store, probed.** A captive portal (a 200 `text/html` page)
+is a failure and stores nothing, and a stale stored tile refreshed
+through it keeps its bytes. At 29 days 23 hours a tile isn't fetched
+again; at 30 days it is. A stale tile whose refresh gets a 404 keeps its
+bytes. A request that never answers times out as a failure. Exactly at
+the cap nothing is trimmed; one byte over removes the oldest tile only.
+Clearing an empty store, twice, is fine. The developer's tests cover the
+rest of AC12 (the four header cases, offline and 400 days on, the file
+path, the temporary name and a failed rename, the leftover `.tmp`, LRU
+by access time, the user agent and the single request).
+
+**The seam (D21).** `map_imports_test.dart` scans every file in `lib/`
+and fails on a `flutter_map` or `latlong2` import or export outside
+`core/map/surface/`; it also checks that the surface does import them,
+and that the scene, the colours, the tile source and the layer parser
+import nothing from Flutter. QA grepped `lib/`: only
+`core/map/surface/flutter_map_surface.dart` imports either package. No
+widget test reaches the network: the surface tests override
+`tileSourceProvider` with `FakeTileSource`, the screen tests use
+`FakeMapSurface` (or the real surface with the fake source), the store's
+tests use `MockClient`, and start-up's test overrides the store.
+
+**Large text, themes and targets.** QA's tests pump the Map tab with the
+real surface on a 360 × 740 dp phone with Roboto (so text has real
+widths), at 1.0x, 1.3x and 2.0x text, light and dark. With a feature on
+the map: no overflow, the three buttons are 48 × 48 dp, the credit sits
+above the navigation bar, and the tap-target guideline passes at every
+scale. **But the card covers the credit from 1.3x, and at 2.0x "Go to my
+location" overlaps the credit and "Zoom in" the offline banner: D03-111.**
+The developer's AC10 tests (the fake surface, 1.0x, both themes) pass
+both guidelines.
+
+**AC16's seed.** QA's test seeds the full-size property, exports it
+(well under 1 MB), restores the zip on a second "phone" with S03-26's
+service, and reads it back: 300 features, all readable, 20,000 points, a
+2,000-point boundary with no `areaProblem`, and a scene of 100 points,
+100 lines and 100 areas built in well under 500 ms. The handoff's own
+command (`SEED_MAP_BACKUP=… flutter test
+test/features/map/map_performance_seed_test.dart`) wrote a 139,035-byte
+zip. So the zip the owner restores works; the frame times need the
+phone.
+
+| # | Criterion | Evidence | Result |
+| --- | --- | --- | --- |
+| 1 | Four destinations, each with its own stack | `map_screen_test.dart` AC1 (3 tests, including NFR-3's lazy branch); `app_test.dart` and `app_qa_test.dart` updated for four tabs | PASS |
+| 2 | No property: S01-7's prompt. A property: its name in the AppBar, the base layer, the attribution visible on the map | `map_screen_test.dart` AC2 (3 tests); `flutter_map_surface_test.dart` AC2 (the credit inside the map's rect). **But with no target, from 1.3x text, the card covers the credit, and at 2.0x a button covers part of it** | FAIL (D03-111) |
+| 3 | Draws only through `MapSurface`; taps, long-presses, feature taps, drags reported while moving; camera centre, zoom, bounds; rotation off; `FakeMapSurface`; the seam in `core/map/` with a unit test | `flutter_map_surface_test.dart` AC3 (8 tests); `map_imports_test.dart` (4 tests); QA's 5 drag and tap tests and grep | PASS |
+| 4 | `buildMapScene`: widths, colours, 30% fill, points by type, grey, largest first, boundary white dashed under all, hidden and unreadable left out, selection last and wider; no Flutter types | `map_scene_test.dart` (12 tests); `map_imports_test.dart`'s purity check | PASS |
+| 5 | `activityColor` from the table, the grey, distinct and not white, black at 4.5:1; 17 icons | `activity_colors_test.dart` (6 tests); `feature_icons_test.dart`; QA compared the colours with section 1's table | PASS |
+| 6 | The camera fits AC13's target with 48 dp; one point at zoom 17; Texas and the card with no target; fits again when the property changes | `map_screen_test.dart` AC6 (6 tests); `flutter_map_surface_test.dart` fit and zoom 17 | PASS |
+| 7 | `base_layer.json` and its strict parser; the first layer the default; `https` and missing fields fail; deepest zoom `maxNativeZoom` + 3; tests override the tile provider | `base_layer_test.dart` (9 tests); `flutter_map_surface_test.dart` AC7 (3 tests: tiles from the fake source, z16 tiles enlarged at 18, zoom 19 the end) | PASS |
+| 8 | The offline banner: from the network check or failed tiles, its text, gone once tiles load | `map_screen_test.dart` AC8 (2 tests); `flutter_map_surface_test.dart` AC8 (reported once per change). At 2.0x "Zoom in" covers part of it (D03-111, recorded under AC2). Observation 148 | PASS |
+| 9 | "Go to my location": one position, zoom 17, a dot that doesn't follow, S03-9 AC3's errors | `map_screen_test.dart` AC9 (one position and the dot, each S03-9 AC3 error, and the default service; with `FakeLocationService`) | PASS |
+| 10 | The AppBar, card, banner and buttons pass the tap-target and contrast guidelines in both themes | `map_screen_test.dart` AC10 (4 tests); QA's tap-target check at three scales with the real surface. Observation 147 on the credit's contrast | PASS |
+| 11 | On a phone: imagery (labels waived by O19), offline after a restart, one-handed pan and zoom, sharpness at the deepest zoom | The owner's checklist, items 30 to 33 below | Needs device |
+| 12 | The tile store: shown first, any headers, 400 days on, blank and failed offline, the file path, temporary name and rename, the LRU cap at start-up, the user agent | `tile_store_test.dart` (23 AC12 tests), `tile_store_start_up_test.dart` (2); QA's 6 store probes above | PASS |
+| 13 | Property details' "Saved imagery" section, its dialog, clearing, "<0.1 MB" and the scope line | `saved_imagery_section_test.dart` (6 tests, both themes) pass for the widget on its own. **But Property details, which S03-1 has now built, doesn't show it** (QA's skipped test) | FAIL (D03-112) |
+| 14 | "+" and "−": tooltips, 48 dp, one level, disabled at each end; pinch on; double-tap off while drawing | `map_screen_test.dart` AC14; `flutter_map_surface_test.dart` AC7 and AC14 (3 tests) | PASS |
+| 15 | The USGS values recorded in the handoff and the file | The handoff's record; QA's own reads above agree on every value | PASS |
+| 16 | Smooth pan, zoom and handle drags with 300 features, 20,000 points and a 2,000-point boundary on a profile or release build | QA's restore of the seeded zip (above); the frame times are on the owner's checklist, item 35 | Needs device |
+
+### D03-111: with larger text, the card and buttons cover the credit and the banner
+
+- **Story:** S03-8 (AC2; also AC8). **Severity:** minor. The credit
+  (USGS's "USDA, USGS The National Map: Orthoimagery. …") is the
+  layer's attribution, which AC2 requires to be visible, and the banner
+  is AC8's message.
+- **Steps:** QA's tests in `map_screen_round9a_qa_test.dart`: a 360 ×
+  740 dp phone, Roboto, the real surface, the network check offline.
+  - With no target (a new property), at 1.3x text: the card's edge
+    (`Rect(12, 448, 284, 624)`) overlaps the credit (`Rect(6, 614, 354,
+    658)`) by 10 dp; the card is drawn over it. At 2.0x the card covers
+    68 of the credit's 102 dp.
+  - With a feature, at 2.0x: "Go to my location" (`Rect(304, 516, 352,
+    564)`) overlaps the credit's top (556) by 8 dp, and the offline
+    banner (`Rect(12, 68, 348, 412)`) runs 16 dp under "Zoom in"
+    (`Rect(304, 396, 352, 444)`), which hides the end of its lines.
+  - At 1.0x nothing overlaps.
+- **Expected:** at any text size the credit stays readable and the
+  banner's text isn't covered (CLAUDE.md's large-text checks; the
+  owner's phone may well use 1.3x).
+- **Actual:** the card and buttons sit at fixed offsets from the bottom
+  (`bottom: 32` and `bottom: 96`) and the banner spans the full width,
+  while the credit and banner grow with the text.
+- **Fix idea:** lay the overlays out around the credit rather than at
+  fixed offsets: for example a bottom `Column` of the card and the
+  credit (or the card's bottom offset taken from the credit's measured
+  height), the buttons above that, and the banner kept clear of the
+  button column (`right: 64`) or the buttons placed below it. Six of
+  QA's tests (skipped) pass once fixed.
+
+### D03-112: Property details doesn't show "Saved imagery"
+
+- **Story:** S03-8 (AC13). **Severity:** minor. Clearing imagery is the
+  only way to empty the store, since Android's "Clear cache" doesn't
+  reach it (M7).
+- **Steps:** open Property details from Home's menu at `4d6580c`. QA's
+  test `QA S03-8 AC13 (D03-112): Property details shows "Saved imagery:
+  38.2 MB", …` (skipped), with `FakeSavedImagery`. `SavedImagerySection`
+  is used nowhere in `lib/`.
+- **Expected:** AC13: "Given Property details (S03-1 AC4), then a section
+  'Saved imagery' shows …". Section 1 of the backlog says S03-1 is copied
+  verbatim from Sprint 2, so the stories that add to Property details
+  (S03-8 AC13 among them) state the additions. The handoff's decision 1
+  expected S03-1 to place it, but S03-1's criteria don't mention it.
+- **Actual:** S03-1's batch 1 built Property details without it. The
+  section works on its own (its 6 tests pass).
+- **Fix:** add `SavedImagerySection` to `PropertyDetailsScreen` (where
+  section 1 lists it, after "Documents" once S03-18 adds that), with a
+  widget test through Property details. Round 9b (S03-1) was told of it
+  only through this report.
+
+### Owner's device checklist, added for S03-8
+
+From the developer's checklist (AC11, AC16), with QA's notes. Numbers
+start at 30, after round 9b's 20 to 22.
+
+30. **Imagery at the property, zoom 16 to 19.** USGS serves real tiles
+    to zoom 16 (about 2 m a pixel at 30°N), and the map enlarges them to
+    19. Note whether a bird house could be placed by eye and a one-acre
+    plot (about 64 m a side) outlined. Labels are expected to be absent
+    (O19). The credit is readable over light and dark imagery.
+31. **Offline after a restart.** View the property online, turn on
+    airplane mode, force-stop and reopen: the imagery viewed shows, the
+    banner appears, and features show over blank areas. Back online, the
+    banner goes once a new area loads.
+32. **One-handed.** Pan, "+" and "−", and (after S03-9) "Go to my
+    location", with one thumb.
+33. **The store.** Tiles stay after Android's "Clear cache" for the app;
+    "Clear saved imagery" (once D03-112 is fixed) empties them, and the
+    map loads them again online.
+34. **Larger text.** With Android's font size at its largest, open the
+    Map tab of a new property and of one with features: the card, the
+    buttons and the banner don't cover the credit or each other (D03-111,
+    once fixed).
+35. **AC16's frames.** Write the seeded zip with
+    `SEED_MAP_BACKUP=/path/map-performance.zip flutter test
+    test/features/map/map_performance_seed_test.dart`, restore it with
+    S03-26 on a profile or release build, turn on the performance
+    overlay, then pan, zoom and (after S03-11) drag a handle. Record the
+    slowest frames.
+36. **NFR-3.** First install of this build over v0.2.0: the Map tab
+    opens, and start-up isn't slower than before.
+
+### Observations (round 9a; not defects)
+
+140. **Bow-tie order** (S03-6, the developer's choice; QA agrees). The
+     convex hull's area goes first, so points in a line still say "in a
+     line" rather than "edges cross"; then the crossing check; then the
+     ring's own area. QA's unequal bow-tie and figure eight give the
+     crossing message, and A–B–A–B gives "in a line".
+141. **Touching tolerance** (S03-6; QA agrees). 1 cm is under the
+     6-decimal grid (about 9.6 cm), so only real touches count: a vertex
+     exactly on an edge, a repeated vertex, a spike. A vertex dragged to
+     within a few centimetres of an edge, but not on it, is valid, which
+     is right, since the ring doesn't touch. `containsPoint`'s 10 cm
+     suits GPS positions.
+142. **The point limit in `areaProblem`** (S03-6, for the analyst; QA
+     would leave it out). M4 says the limit can be raised with no
+     migration. If a later version allows 5,000 points, an older phone
+     reading that shape would show "Can't be measured" for a valid
+     area, and S03-14 and S03-19 would treat it as unmeasured too. QA
+     suggests `areaProblem` keep only the geometric checks (fewer than
+     3, in a line, crossing), and that the limit stay a block in
+     `validateArea`, `validateLine` and the drawing tools (and MAP-7's
+     import, which simplifies). It is the developer's "one line". AC4
+     and AC5 as written allow either reading.
+143. **`fromName` on the wrong kind** (S03-6; QA agrees, with a note
+     for S03-10). A stored `feeder` on a polygon reads as `otherArea`,
+     so the type always matches the shape and reading never throws.
+     But D16 says such a row is "never rewritten". When S03-10's form
+     saves another field of that feature, it shouldn't write
+     `otherArea` over the stored `feeder`; S03-7's repository keeps the
+     geometry text in that case, and S03-10 should keep the type text
+     the same way unless the user changes the type.
+144. **Holes and parts aren't checked against each other** (S03-6, for
+     the analyst, before MAP-7). `areaProblem` checks each ring alone,
+     as AC4 says. A hole outside its outer ring, a hole crossing it, or
+     two overlapping parts pass, and the acreage is then wrong (QA's
+     test: a hole outside gives a negative number, which `acresLabel`
+     shows as "<0.1 acres"). Sprint 3's tools draw one ring, so only an
+     import or another app can make these. Before MAP-7, `areaProblem`
+     could add "a hole must be inside its part" and "parts can't
+     overlap" (or at least never return a negative acreage).
+145. **Reference values** (S03-6). QA's own pyproj and GeographicLib run
+     (table above) matches the developer's `Reference` class to 6
+     significant digits in every case.
+146. **A stored tile that isn't an image** (S03-8, low). The store trusts
+     `content-type: image/*`. A server or portal that labels a page as
+     an image gets it stored; the surface then shows that tile blank
+     (it can't be decoded) for 30 days, until the refresh. Checking the
+     first bytes (JPEG `FF D8 FF`, PNG `89 50 4E 47`) before storing, or
+     deleting a stored tile that fails to decode, would close it.
+147. **The credit's contrast** (S03-8). With the real surface, the
+     credit's text is merged into the map's semantics node, so
+     `textContrastGuideline` samples the whole map and reports 1.72:1
+     (QA saw it with a food plot on screen). That is the guideline, not
+     the credit: white on the credit's `#CC000000` band is 12.6:1 over
+     white imagery and 21:1 over black. The developer's AC10 tests use
+     the fake surface, so they don't hit this.
+148. **The banner can stay up while imagery loads** (S03-8, low; code
+     reading). The surface reports "recovered" only on a change, so the
+     first successful tile clears the banner once. If the network
+     check answers "offline" after that (its HEAD times out after 5 s on
+     a weak signal while a tile got through), the banner shows and
+     stays until a tile fails and then loads. QA suggests the screen
+     ignore a late "offline" once tiles have loaded, or that the surface
+     report each success while the banner shows. Not demonstrated in a
+     test: `TestApp`'s network fake answers at once.
+149. **The network check's user agent** (S03-8, trivial). The banner's
+     HEAD request to `https://basemap.nationalmap.gov/` uses Dart's
+     default user agent, not the application id. AC12 is about tile
+     requests, and the HEAD carries nothing about the property (O13).
+150. **Sharpness, for the owner's expectation** (S03-8). The z16 tile QA
+     viewed shows single houses and roads clearly; small objects such
+     as a feeder are a pixel or two. Zoom 17 to 19 only enlarge it.
+151. **The seed's comment** (S03-8, trivial). "Cells 120 m apart inside
+     the boundary": the 18 × 18 grid reaches 1,527 m at its corners,
+     past the 1,500 m boundary, so a few features sit just outside it.
+     It doesn't matter for the frame times.
+152. **The developer's S03-8 decisions** (QA's view).
+     1. Property details: see D03-112.
+     2. "Go to my location" before S03-9 times out on a phone: agree,
+        S03-9 replaces the provider.
+     3. The store (30 days, a 404 blank and not a failure, a portal page
+        a failure and never stored, LRU by access time, trim at start-up
+        not awaited): agree; QA's probes pass. See observation 146.
+     4. The banner: see observation 148.
+     5. Drags: agree; QA's slow, diagonal and edge-of-target drags all
+        keep the map still.
+     6. The camera: agree.
+     7. The credit as text, not a link: agree for now; S03-20's About
+        screen gives the source.
+
+### Sprint 3 status after round 9a
+
+| Story | Status | Open defects |
+| --- | --- | --- |
+| S03-6 | Done | D03-110 (minor, non-blocking) |
+| S03-8 | Failed QA | D03-111 (minor), D03-112 (minor). AC11 and AC16 need a phone (checklist items 30 to 36). |
