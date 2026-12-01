@@ -162,6 +162,16 @@ String? storedDocumentExtension(String fileName, String? mimeType) =>
 /// saved is never taken (S03-23 AC3).
 const unnamedFileGrace = Duration(days: 1);
 
+/// How long a deleted photo's files are kept, so restoring its entry or
+/// feature (LOG-10) can bring them back (Q63, S03-15 AC10). Files of a row
+/// deleted longer ago than this are deleted; its row stays.
+const deletedFileRetention = Duration(days: 30);
+
+/// Whether the files of a row deleted at [deletedAt] are past
+/// [deletedFileRetention] at [now]. Exactly 30 days is kept.
+bool isPastRetention(DateTime deletedAt, DateTime now) =>
+    now.difference(deletedAt) > deletedFileRetention;
+
 /// What the start-up sweep deletes (S03-23 AC3).
 final class FileSweepRule {
   const FileSweepRule({

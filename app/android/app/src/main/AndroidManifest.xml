@@ -25,6 +25,18 @@
          are not declared. -->
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <!-- Camera photos are also saved to the gallery album "Wildlife Plan
+         Tracker" (S03-15 AC15, Q69) through gal. gal 3.0.1 writes album
+         files by path up to Android 10 (API 29), which needs storage
+         access, asked when the first camera photo is saved; from Android 11
+         it uses MediaStore and asks nothing. Its Android setup asks for
+         maxSdkVersion 29 and requestLegacyExternalStorage (below). No
+         CAMERA permission: image_picker uses the camera app through an
+         intent and needs none unless the manifest declares it. No
+         ACCESS_MEDIA_LOCATION (Q66). -->
+    <uses-permission
+        android:name="android.permission.WRITE_EXTERNAL_STORAGE"
+        android:maxSdkVersion="29" />
     <!-- Android's backup keeps only the database (O4, S03-22): the rules
          are in res/xml. fullBackupContent applies on Android 11 and
          earlier, dataExtractionRules on 12 and later. -->
@@ -35,6 +47,7 @@
         android:allowBackup="true"
         android:fullBackupContent="@xml/backup_rules"
         android:dataExtractionRules="@xml/data_extraction_rules"
+        android:requestLegacyExternalStorage="true"
         tools:targetApi="31">
         <activity
             android:name=".MainActivity"

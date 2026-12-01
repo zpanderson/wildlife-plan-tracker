@@ -18,12 +18,14 @@ import '../../core/widgets/advice_view.dart';
 import '../../core/widgets/open_link.dart';
 import '../../core/catalog/property_location.dart' show districtSourceLine;
 import 'county_names.dart';
+import 'photo_storage_section.dart';
 import 'property_texts.dart';
 
 /// "Property details" at `/properties/<id>` (S03-1 AC4 to AC6; S03-29
 /// AC13, AC14, AC27): the property's fields, its appraisal accounts, its
 /// appraisal district, its annual report and its owners, with "Edit"; then
-/// the phone's saved map imagery (S03-8 AC13).
+/// the photos on this phone (S03-15 AC11) and the phone's saved map
+/// imagery (S03-8 AC13).
 class PropertyDetailsScreen extends ConsumerWidget {
   const PropertyDetailsScreen({super.key, required this.propertyId});
 
@@ -179,6 +181,8 @@ class _Details extends ConsumerWidget {
               const _Value(noOwnersLabel)
             else
               for (final owner in owners) _OwnerItem(owner: owner),
+            // S03-15 AC11.
+            PhotoStorageSection(propertyId: property.id),
             // S03-8 AC13 (D03-112). Section 1 orders the additions "Photos
             // on this phone" (S03-15), "Documents" (S03-18), then this.
             const SavedImagerySection(inset: 0),
