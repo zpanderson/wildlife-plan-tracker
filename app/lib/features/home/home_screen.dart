@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/app/app_routes.dart';
 import '../../core/app/backup.dart' show backupAndRestoreLabel;
 import '../../core/app/current_property.dart';
+import '../../core/app/reminder_settings.dart' show remindersLabel;
 import '../../core/app/screen_notice.dart';
 import '../../core/app/year_providers.dart';
 import '../../core/data/database.dart';
@@ -33,8 +34,16 @@ class HomeScreen extends ConsumerWidget {
           // A new phone starts here: a restore needs no property (S03-26).
           actions: [
             PopupMenuButton<_HomeMenu>(
-              onSelected: (_) => context.push(AppRoutes.backup),
+              onSelected: (item) => context.push(switch (item) {
+                _HomeMenu.reminders => AppRoutes.reminders,
+                _ => AppRoutes.backup,
+              }),
               itemBuilder: (_) => const [
+                // The settings are the phone's, for every property (S03-4).
+                PopupMenuItem(
+                  value: _HomeMenu.reminders,
+                  child: Text(remindersLabel),
+                ),
                 PopupMenuItem(
                   value: _HomeMenu.backup,
                   child: Text(backupAndRestoreLabel),
@@ -57,7 +66,7 @@ class HomeScreen extends ConsumerWidget {
   }
 }
 
-enum _HomeMenu { viewPlan, editProperty, backup }
+enum _HomeMenu { viewPlan, editProperty, reminders, backup }
 
 /// Home for [property]: the dashboard once it has a saved plan (S01-10),
 /// else the plan card (S01-8). With a plan, the AppBar has the year button
@@ -96,6 +105,7 @@ class _PropertyHomeState extends ConsumerState<_PropertyHome>
                 _HomeMenu.editProperty => context.push(
                   AppRoutes.editProperty(property.id),
                 ),
+                _HomeMenu.reminders => context.push(AppRoutes.reminders),
                 _HomeMenu.backup => context.push(AppRoutes.backup),
               },
               itemBuilder: (_) => [
@@ -108,6 +118,11 @@ class _PropertyHomeState extends ConsumerState<_PropertyHome>
                 const PopupMenuItem(
                   value: _HomeMenu.editProperty,
                   child: Text('Edit property'),
+                ),
+                // S03-4 AC1.
+                const PopupMenuItem(
+                  value: _HomeMenu.reminders,
+                  child: Text(remindersLabel),
                 ),
                 // S03-26 AC2.
                 const PopupMenuItem(

@@ -3453,7 +3453,7 @@ no package, no screen.
 
 ### S03-4 Reminder settings and repeating chores screens
 
-Status: Todo
+Status: Ready for QA
 Moved from: S02-22 (Q46)
 Traces: SCH-4 (user chooses which reminders), SCH-5 (adjustable day and time; keep only this one), SCH-6, SCH-7 (report reminder switch), SCH-8 (set per phone); O5 (chores shared per person, settings per phone)
 
@@ -3553,6 +3553,99 @@ nagging.
   `features/schedule/chores_screen.dart` and `chore_editor.dart`, and
   `core/domain/reminders/reminder_settings.dart` (the model and defaults; the
   load and save live in `core/data/`).
+
+**Handoff (developer, 2026-12-01)**
+
+No schema change and no package. The settings are local (`local_settings`,
+O5, Q33); chores are shared `reminders` rows written through
+`ReminderRepository` (S03-21's write path), owned by this install's actor
+id (D4).
+
+- **Settings (AC1 to AC5).**
+  - `ReminderSettings` gains `ReminderSettingKeys` (the notes' ten keys),
+    `fromStored`, `toStored`, `copyWith`, `withOnlyMonthly`, and
+    `ReminderSettings.load(store)` and `save(store)`. Switches are stored
+    as "true" or "false", the day as a number, times as `HH:mm`. Any
+    missing or invalid value gives its own default; the others are kept.
+  - `load` and `save` take a `SettingsStore` (new, `core/domain/
+    settings_store.dart`: `getValue` and `setValues`), which
+    `LocalSettingsRepository` implements. So AC5's
+    `ReminderSettings.load(settingsRepository)` works as written while
+    the domain stays free of Drift. The reads and writes happen in
+    `core/data/`, as the notes ask. Dart has no static extension methods,
+    so this is the only way to get that call shape.
+  - `LocalSettingsRepository.setValues` writes several keys in one
+    transaction; `setValue` now calls it (same behaviour).
+  - `reminderSettingsProvider` (`core/app/reminder_settings.dart`) applies
+    each change to the latest value and saves all ten keys at once, in
+    the order of the changes. Quick taps in a row each keep the ones
+    before (a test caught this).
+  - Reminders screen (`/settings/reminders`) is in Home's menu, with and
+    without a property. With no property, "Repeating chores" is disabled,
+    with "Add a property to set up chores." under it.
+- **Chores (AC6 to AC10).**
+  - `/properties/<id>/chores`, `/new` and `/<choreId>`. `choresProvider`
+    lists the current person's live chores for the property.
+  - Domain rules are in `core/domain/reminders/chore_form.dart`:
+    `choreNameError`, `choreWeekdaysError`, `presetForFrequency`,
+    `currentPlanPractices` (the active version, plan order),
+    `choreSubject` (title and the not-in-plan flag; the description comes
+    from `PropertyPlans.latestPractice`), `notInCurrentPlanAdvice` and
+    `choreRuleOf`. `choreRuleOf` reads a row tolerantly and gives null
+    for an invalid row.
+  - D11: `ReminderFields.validate` now also refuses a title over 100
+    characters. Under S03-31 it runs only when the title changes, so a
+    long name from another phone doesn't stop the switch.
+- **Assumptions (QA and analyst, please confirm).**
+  1. When "Only the monthly plan notification" is turned on, it also
+     stores `reminders.monthly` = true. While it is on, the "Monthly plan
+     notification" switch is shown on and disabled, so the two can't
+     contradict each other. When it is turned off, monthly stays on.
+  2. The day and time rows stay enabled whatever the switches say. AC2
+     disables only the switches.
+  3. A new chore starts as "Something else", Weekly with no day chosen, at
+     8:00 AM. A preset replaces the days with Monday, or sets day 1, and
+     a practice of any other frequency leaves the editor as it is.
+  4. A practice chore stores no title. Its title is the practice's
+     description: from the active version, else from the latest version
+     that has it. A chore whose practice is in no saved version shows its
+     stored title, or "A practice no longer in any plan".
+  5. "Not in the current plan" means the key isn't among the active
+     version's practices, whatever the year. With no active version, every
+     practice chore shows it. In the editor, the retired practice is the
+     last item, after "Something else", and stays there if the user picks
+     another.
+  6. "Delete chore" is a button at the bottom of the editor, only for
+     saved chores. The row shows "Not in the current plan" with a warning
+     icon in the muted text colour; the editor uses `AdviceView`
+     (Recommendation, caution, no link).
+  7. Files are where the notes put them: chores in `features/schedule/`,
+     Reminders in `features/settings/`. They link only through routes
+     (layer test passes).
+- **Files.**
+  - New: `app/lib/core/domain/settings_store.dart`,
+    `app/lib/core/domain/reminders/chore_form.dart`,
+    `app/lib/core/app/reminder_settings.dart`,
+    `app/lib/core/widgets/time_of_day_tile.dart`,
+    `app/lib/features/settings/reminders_screen.dart`,
+    `app/lib/features/schedule/chores_screen.dart` and
+    `app/lib/features/schedule/chore_editor.dart`.
+  - Changed: `app/lib/core/domain/reminders/reminder_settings.dart`,
+    `app/lib/core/data/repositories/reminder_repository.dart` and
+    `local_settings_repository.dart`. Shared files changed:
+    `app/lib/core/app/app_routes.dart` (four routes), `app/lib/app.dart`
+    (routes) and `app/lib/features/home/home_screen.dart` (menu item).
+  - Tests: `app/test/core/domain/reminders/reminder_settings_test.dart`
+    and `chore_form_test.dart`,
+    `app/test/core/data/reminder_settings_store_test.dart`,
+    `app/test/features/settings/reminders_screen_test.dart`,
+    `app/test/features/schedule/chores_screen_test.dart`, and the helpers
+    in `app/test/support/reminder_helpers.dart`.
+- **Verify.** From `app/`, run `flutter test --plain-name "S03-4"`, in UTC
+  and with `TZ=America/Chicago`. The widget tests use the time picker's
+  text input mode to pick a time.
+- **Left for S03-5.** Scheduling, and rescheduling after a change. S03-5
+  can watch `reminderSettingsProvider` and the `reminders` rows.
 
 ---
 
