@@ -114,6 +114,53 @@ into S03-32 instead.
    them too and show the "couldn't be saved" message. Not reachable on one
    phone today; it matters once changes from another phone can arrive.
 
+Added on 2026-12-01 by the analyst's second triage (observations 82, 84,
+142, 144 and 146). Same rule: none is met on one phone in normal use today.
+Owner's question Q116 (`sprint-03.md`, section 4) may add a small story
+here: one last notification when the 90 days of scheduled reminders run
+out.
+
+8. **"Remove B.pdf?" for a deleted plan file** (observation 82; S03-31,
+   PLN-3, trivial). Step 1's list and its File options say "B.pdf
+   (deleted)", but the Remove dialog's title uses the bare file name. Use
+   the same "(deleted)" name in the title. A plan file whose document is
+   deleted comes only from a restore or, later, another phone.
+9. **The import wizard once its property is deleted** (observation 84;
+   IMP-1, SYN-4; with sync). If the property's row is deleted while the
+   Property step is open, the screen becomes "Import plan" with a spinner
+   that never ends. On one phone today nothing deletes a property under an
+   open wizard (QA). When sync is planned: close the wizard with a
+   message such as "This property was deleted on another phone.", keeping
+   no draft that names it.
+10. **The point limit in `areaProblem`** (observation 142; S03-6, MAP-3,
+    MAP-7). Decided by the analyst: QA's reading. `areaProblem` keeps only
+    the shape checks (fewer than 3 points, in a line, edges cross), so a
+    valid area from a later version that allows more points is still
+    measured on an older phone (M4: the limit can rise with no migration).
+    The limit stays a block where shapes are made: `validateArea`,
+    `validateLine`, the drawing tools and MAP-7's import (which simplifies).
+    Do it before any version raises the limit or reads shapes from another
+    phone. S03-6 AC4 and AC5 allow either reading, so it is a code change
+    with a dated note on those criteria.
+11. **Holes and parts checked against each other** (observation 144;
+    S03-6, MAP-7; before MAP-7's import). `areaProblem` checks each ring
+    alone, so a hole outside its part, a hole crossing it, or two
+    overlapping parts pass, and the acreage is wrong; a hole outside gives a
+    negative area, shown as "<0.1 acres". Sprint 3's tools draw one ring, so
+    only an import or another app makes these. Add "a hole must be inside
+    its part" and "parts can't overlap" as shape problems ("Can't be
+    measured", D16), and never show a negative acreage.
+12. **A stored tile that isn't an image** (observation 146; S03-8, MAP-1,
+    low). The tile store trusts `content-type: image/*`, so a portal page
+    labelled as an image is stored and that tile shows blank for 30 days.
+    Check the first bytes before storing (JPEG `FF D8 FF`, PNG
+    `89 50 4E 47`), or delete a stored tile that fails to decode so it is
+    fetched again.
+
 Not carried over: observation 196 (the start-up sweep and a photo type this
 version doesn't know) went to the developer; observations 188, 190, 197 to
-200 needed only wording or nothing (QA agreed, or closed them).
+200 needed only wording or nothing (QA agreed, or closed them). From the
+second triage: observations 126 and 148 went into S03-32 (AC9, AC10);
+80, 86, 102 and 129 (points 4 and 5) needed only wording in `sprint-03.md`;
+87, 127, 147 and 149 to 152 needed nothing; 129 point 6 is the owner's
+question Q116 (`sprint-03.md`, section 4).

@@ -108,6 +108,25 @@ to Sprint 4 (`sprint-04.md`, "Carried over from Sprint 3"; section 3 lists
 them); observation 196 went to the developer. Nothing here needs the owner.
 The sprint now has 32 stories.
 
+Updated again on 2026-12-01 from the analyst's second triage
+(`docs/qa/sprint-03-report.md`: observations 80, 82, 84, 86, 87, 102, 126,
+127, 129 points 4 to 6, 142, 144 and 146 to 152). S03-32 gains two
+criteria a user meets in normal use: a chore practice's preset no longer
+replaces days already chosen (AC9, observation 126), and the Map tab's
+"You're offline" banner no longer stays up while imagery loads on a weak
+signal (AC10, observation 148); its device check moves to AC11. Text
+corrected in place, marked "Changed on 2026-12-01": S03-2 AC1 (a 12-month
+window is "Year-round" in reminders, observation 86), S03-4 AC7 (points to
+S03-32 AC9), S03-5 AC8 (the route is pushed, "Entry saved" on Home, and the
+notification's property stays current, observations 80 and 129) and S03-19
+AC2 (a fix without an accuracy counts as no position, observation 102).
+Observations 82, 84, 142, 144 and 146 go to Sprint 4 ("Carried over from
+Sprint 3"; section 3). The rest needed nothing: each was settled by a
+criterion, a decision or a later round (observation 87 by Q16 and S03-2
+AC6, 150 by O8 and S03-8 AC11). One question is for the owner: Q116,
+whether reminders may stop when the app isn't opened for 90 days (Q30,
+observation 129 point 6). The sprint still has 32 stories.
+
 Status values: `Todo` → `In progress` → `Ready for QA` → `Done` or `Failed QA`.
 Name tests after the story and criterion, e.g. `S03-4 AC2: ...`.
 
@@ -495,8 +514,8 @@ Changed on 2026-11-30. The ids keep their numbers; build in this order:
 6. S03-32, Sprint 3's follow-ups (added on 2026-12-01 from QA's
    observations), last of all. Its map criteria build on D03-140's fix to
    S03-9 (S03-8's overlays) and come after S03-11, which reuses the
-   crosshair; its chore criteria change S03-4, and its About criteria
-   S03-20 and the practice catalog.
+   crosshair; its chore criteria change S03-4, its About criteria S03-20
+   and the practice catalog, and its banner criterion S03-8's banner.
 
 S03-27, the Drive sharing spike, runs alongside once the owner's setup (Q96) is
 done and S02-20's release key exists. It changes nothing in `app/`, so it
@@ -3148,7 +3167,13 @@ Seasons and key dates
    - Dec–Feb from 2026 runs 2026-12-01 to 2027-02-28;
    - Dec–Feb from 2027 runs 2027-12-01 to 2028-02-29;
    - Jan–Dec and Feb–Jan from 2027 both run 2027-01-01 to 2027-12-31. A window
-     covering all 12 months is treated as the calendar year (Q18). [unit]
+     covering all 12 months is treated as the calendar year (Q18), and the
+     reminder texts name it "Year-round" whichever month it starts in
+     ("Hilltop Ranch · Year-round, until Dec 31"). Screens keep S01-2 AC8's
+     label, so a Feb–Jan window reads "Feb–Jan" on the Plan screen and the
+     Agenda. (Changed on 2026-12-01 (observations 85 and 86): the text didn't
+     name a 12-month window in reminders; this is the developer's assumption
+     2, as built, with QA's agreement.) [unit]
 2. Given `keyDates(season)`, then "opens" is the first day, "midpoint" is the
    first day + ⌊days ÷ 2⌋ (days counted inclusively), and "closing" is the last
    day − 14 days:
@@ -3674,7 +3699,11 @@ nagging.
      it comes on the last day.";
    - "Time" (default 8:00 AM).
    Picking a Weekly practice preselects Weekly and Monday. Picking a Monthly
-   practice preselects Monthly and day 1. [widget]
+   practice preselects Monthly and day 1. A preset applies only while no day
+   is chosen; once the user has chosen one, picking a practice changes only
+   "For". (Changed on 2026-12-01 (observation 126): as built, a preset
+   replaces days already chosen, so Wed and Fri become Mon. S03-32 AC9 makes
+   the change.) [widget]
 8. Given the editor, when Save is tapped, then:
    - Weekly with no day gives "Choose at least one day";
    - "Something else" with an empty name gives "Enter a name";
@@ -3924,8 +3953,16 @@ Plumbing story that connects S03-2 to S03-4 to Android notifications through
    `/schedule?propertyId=B&month=2026-12`, then the app opens the Agenda for
    property B and December 2026 (S02-18 AC6). A practice chore's route opens the
    log form for that practice with today's date. A custom chore's route
-   `/home?propertyId=B` makes B the current property and shows Home. [widget,
-   with a fake scheduler]
+   `/home?propertyId=B` makes B the current property and shows Home. Every
+   other route is pushed over the open screen, so the Agenda or log form it
+   opens has a back button, and Back returns to the screen under it (Home
+   after a cold start). When a form a notification opened saves and closes to
+   Home, Home shows "Entry saved". B stays the current property after its
+   form is saved, also when another property's form was open under it, which
+   then saves for its own property and closes to B's Home. (Changed on
+   2026-12-01 (observations 60, 61, 80 and 129): the text didn't say the
+   route is pushed or which property is current after Save; this is how it
+   was built and verified.) [widget, with a fake scheduler]
 9. Given Home first shows an active plan and `reminders.permissionAsked` isn't
    set, then the notification permission is requested once and the key is set.
    Given notifications are off for the app, then the Reminders screen shows
@@ -8279,6 +8316,15 @@ Recording the position
      the position if it has come, or without it;
    - after permission refused, location off, a timeout or an error, the entry
      is saved without a position, and nothing extra is shown.
+   A fix with no accuracy (geolocator's `hasAccuracy` false, or an accuracy
+   that isn't a finite number of 0 or more), or with a latitude or longitude
+   out of range, counts as no position: the entry is saved without one, and
+   its Entry screen line reads "Where it was logged wasn't recorded". The
+   three logged columns are stored all together or not at all (S03-7 AC10),
+   and an accuracy is never made up. (Changed on 2026-12-01 (observation
+   102): the text didn't say what an entry stores for a fix without an
+   accuracy; this follows S03-9's choice 3 for the map, since "Logged on
+   site" needs one.)
    The time it was logged is the entry's `created_at` (Q74). [widget, with fake
    async and a fake location service]
 3. Given location permission has never been asked for, then the first new
@@ -9545,7 +9591,7 @@ Built on `07550ae`. Every criterion (AC1 to AC8) has tests; none is manual.
 ### S03-32 Sprint 3 follow-ups
 
 Status: Todo
-Traces: QA observations 120 (round 8), 172 (round 10a) and 181 to 184 (round 10b), triaged by the analyst on 2026-12-01; SCH-6, S03-3 AC4, S03-4 AC7 and AC10, O18 (AC1, AC2); RPT-11, S03-20 AC3, S02-3 AC4, S02-22 AC4, D13 (AC3, AC4); MAP-3, NFR-5, S03-8 AC3 and AC6, S03-9 AC2 to AC4 and AC6, S03-11 AC4, D21 (AC5 to AC9)
+Traces: QA observations 120 (round 8), 172 (round 10a) and 181 to 184 (round 10b), triaged by the analyst on 2026-12-01; observations 126 (round 8) and 148 (round 9a), added by the analyst's second triage the same day; SCH-6, S03-3 AC4, S03-4 AC7 and AC10, O18 (AC1, AC2, AC9); RPT-11, S03-20 AC3, S02-3 AC4, S02-22 AC4, D13 (AC3, AC4); MAP-3, NFR-5, S03-8 AC3 and AC6, S03-9 AC2 to AC4 and AC6, S03-11 AC4, D21 (AC5 to AC8, AC11); MAP-1, MAP-11, NFR-2, S02-4, S03-8 AC8, D21 (AC10, AC11)
 
 As a landowner, I want the app to say what it does, and the map to behave
 the way I expect when I place a point, so that I can trust what I see in
@@ -9554,7 +9600,9 @@ the field.
 What QA found in Sprint 3's built stories that a user meets in normal use,
 where the criteria didn't settle it or said something else. Each part is
 small; none needs the owner. No schema change and no package. Build it last
-(section 2's build order).
+(section 2's build order). (AC9 and AC10 added on 2026-12-01 by the
+analyst's second triage, observations 126 and 148; the device check moved
+from AC9 to AC11.)
 
 **Acceptance criteria**
 
@@ -9633,17 +9681,46 @@ Placing a point on the map (observations 181 to 184)
    crosshair mode ends and the feature form opens for the pressed spot, as
    S03-9 AC4's long-press does. After Save or Back from the form, the Map
    tab shows no crosshair. [widget, with the fake surface]
-9. Given a phone, then:
-   - with the crosshair showing, Android's Back removes it and the app stays
-     open;
-   - a long-press while the crosshair shows opens the form there, and after
-     Save the crosshair is gone;
-   - indoors with no fix, at the phone's largest font size, "Add" can be
-     tapped again while the timeout message shows;
-   - zoomed in on one corner of the property, "Point at my location" from
-     another part of it shows the new point on screen.
-   This replaces device checklist item 49 ("note what Android's Back does").
-   [manual, Needs device]
+
+A chore's days and its practice's preset (observation 126)
+
+9. Given the chore editor (S03-4 AC7), then a practice's preset (Weekly with
+   Monday, or Monthly with day 1) applies only while the chore has no day
+   chosen under the "Repeats" it shows: no weekday chip selected for Weekly,
+   no day of the month for Monthly. Once a day is chosen, picking another
+   entry in "For" changes only "For". For example:
+   - a new chore with Wed and Fri chosen, then a Weekly practice picked:
+     Weekly, Wed and Fri stay;
+   - a saved chore "Every Saturday at 7:00 AM" for Feeders, opened and
+     switched to a Monthly practice: still Weekly, Saturday, 7:00 AM;
+   - a new chore with no day chosen, then a Weekly practice picked: Weekly and
+     Monday, as before; a Monthly practice: Monthly and day 1, as before.
+   The time is never changed by a preset. [widget]
+
+The offline banner after a late network check (observation 148)
+
+10. Given the Map tab online, with tiles loaded from the network since it
+    opened, when the network check (S02-4) answers "offline" late (its request
+    timed out on a weak signal while tiles got through), then the banner (S03-8
+    AC8) doesn't stay up while tiles load: it goes no later than the next tile
+    that loads from the network, with no failure needed in between. When no
+    tile loads after it (really offline), the banner stays, as S03-8 AC8 says,
+    and goes once tiles load again. [widget, with the fake surface and a fake
+    network check that answers after a tile has loaded]
+11. Given a phone, then:
+    - with the crosshair showing, Android's Back removes it and the app stays
+      open;
+    - a long-press while the crosshair shows opens the form there, and after
+      Save the crosshair is gone;
+    - indoors with no fix, at the phone's largest font size, "Add" can be
+      tapped again while the timeout message shows;
+    - zoomed in on one corner of the property, "Point at my location" from
+      another part of it shows the new point on screen;
+    - where the signal is weak, panning to areas not viewed before: as their
+      imagery loads, no "You're offline" banner stays up (record what was
+      seen, and the signal bars).
+    This replaces device checklist item 49 ("note what Android's Back does").
+    [manual, Needs device]
 
 **Notes for the developer**
 
@@ -9701,14 +9778,27 @@ Placing a point on the map (observations 181 to 184)
   while the crosshair shows, cancelling in `onPopInvokedWithResult`.
 - **AC8** (observation 184): the long-press handler ends the crosshair mode
   before it opens the form.
+- **AC9** (observation 126): `presetForFrequency` in
+  `core/domain/reminders/chore_form.dart` and `chore_editor.dart`. This
+  changes S03-4's assumption 3 and AC7's "preselects" (dated note there).
+  Whether a day "is chosen" reads the editor's current state, so a day the
+  user chose and then cleared again lets the preset apply.
+- **AC10** (observation 148): QA's two ideas both meet it. Either the screen
+  ignores an "offline" answer that arrives after a tile has loaded from the
+  network since the tab opened, or the surface reports a tile fetched each
+  time one loads while the banner shows (not only on a change), which also
+  covers a check that answers before any tile. Keep the seam: no flutter_map
+  type outside `core/map/surface/` (D21), and `FakeMapSurface` gains what
+  the test needs. Don't change the network check (S02-4), which other
+  screens use, or S03-8 AC8's text.
 - **Tests:** name them `S03-32 ACn: …`. QA's tests that pin the old
   behaviour change with it (for example `QA S03-4 AC10 / S03-3 AC4
   (observation 120): …`, and round 10b's off-screen point and crosshair
   probes in `add_point_round10b_qa_test.dart`); name each in the handoff.
 - **Not in this story** (Sprint 4, "Carried over from Sprint 3"): a fix that
   arrives after leaving the Map tab (observation 185), "Discard?" prompts on
-  forms (186, 121), the route's `accuracy` (187), and the other low items
-  listed there.
+  forms (186, 121), the route's `accuracy` (187), a stored tile that isn't
+  an image (146), and the other low items listed there.
 
 ---
 
@@ -9768,7 +9858,7 @@ Provisional, like the sprint: this covers the stories above.
 | Calling an owner's phone, or opening a map app at the property, from Property details | — | Only if the owner asks |
 | Saving a new plan version when nothing changed ("Save changes" with work logged and no change still makes one) | PLN-7 | Not changed by S03-30; only if the owner asks |
 | "Ready for v1.0": a copy of the database before each upgrade, a start-up gate for a database that won't open, interruption tests on every upgrade path from the first v1.0 schema, and a policy test that every earlier v1.x database, backup and data file opens and upgrades without loss (section 3.1). Removed from S03-7 (AC14 to AC16) on 2026-11-30 | O15, D9, F8; NFR-4 | A story in the sprint of the release before v1.0 |
-| Sprint 3's low QA observations, carried over on 2026-12-01: an error while closing "Edit plan" (170), a position found after leaving the Map tab (185), "Discard?" prompts on forms (186, 121), the new-feature route's `accuracy` (187), an owner card with only its State changed (161), S03-14's small rule gaps (191 to 194), and refusals behind `on Exception` (195) | PLN-7, MAP-3, PLN-1, PHO-1, PHO-2, MAP-5 | Sprint 4 (`sprint-04.md`, "Carried over from Sprint 3") |
+| Sprint 3's low QA observations, carried over on 2026-12-01: an error while closing "Edit plan" (170), a position found after leaving the Map tab (185), "Discard?" prompts on forms (186, 121), the new-feature route's `accuracy` (187), an owner card with only its State changed (161), S03-14's small rule gaps (191 to 194), and refusals behind `on Exception` (195). Added by the second triage the same day: "Remove B.pdf?" without "(deleted)" (82), the wizard once its property is deleted (84), the point limit in `areaProblem` (142), holes and parts checked against each other (144), and a stored tile that isn't an image (146) | PLN-7, MAP-3, PLN-1, PHO-1, PHO-2, MAP-5; PLN-3, IMP-1, SYN-4, MAP-7, MAP-1 | Sprint 4 (`sprint-04.md`, "Carried over from Sprint 3") |
 
 ### 3.1 Ready for v1.0 (deferred by O15)
 
@@ -9949,6 +10039,12 @@ shared with `sprint-02.md`.
 | Q113 | S03-15 AC16 and AC18 say saving the gallery copy asks for no permission on Android 10 or later. gal 3.0.1 (Q72's package) writes album files by path up to Android 10 (API 29), so on Android 10 it needs storage access too, and its setup asks for `maxSdkVersion="29"` and `requestLegacyExternalStorage`. | **For the analyst.** Built as gal requires: Android 7 to **10** get the storage prompt when the first camera photo is saved; 11 and later ask nothing. AC16's and AC18's "Android 10 or later" would read "Android 11 or later", and "7 to 9" would read "7 to 10". The alternative, saving without the album on Android 10 (no prompt, but not in "Wildlife Plan Tracker"), breaks AC15's album; a custom channel needs the owner. **Answered by the analyst on 2026-12-01 (QA agreed, observation 198: gal's `hasPermission` confirms Android 10 needs the prompt for an album):** as built. S03-15 AC16 and AC18 now read "Android 11 or later" and "7 to 10", and Q69's "no permission on Android 10 and later, and the storage permission on Android 7 to 9" reads the same way. On Android 7 to 10, Android grants reading shared storage with the write permission (observation 197); the app reads nothing there, and QA's device checklist item 60 records what Android Settings shows. |
 | Q114 | S03-15 AC15 adds `_2`, `_3` "when the name is taken". The app can't see which names are already in the gallery without a read permission (the manifest removes them, S01-8), and gal picks its own unique name when one is taken. | **For the analyst.** The app adds `_2`, `_3` for names it has already used since it started (two camera photos in the same second). A name already in the gallery from earlier is made unique by gal on Android 7 to 10 (`WPT_20260314_1542071.jpg`, no separator) and by MediaStore on 11 and later (`WPT_20260314_154207 (1).jpg`). Since names follow the second a photo was taken, a clash needs two photos in the same second or a clock change. QA records what the phone does (S03-15 AC12, AC18). **Answered by the analyst on 2026-12-01 (QA agreed, observation 198: gal's source confirms its own suffix on 7 to 10):** as built. S03-15 AC15 now says so. |
 | Q115 | Three cases S03-14's criteria don't settle. (1) AC1: a `ftyp` box with `mif1` and also `avif` (an AVIF image, which is a HEIF container). (2) AC9: photos over the limit together with photos skipped for another reason. (3) AC11: "its first point" for an area of several parts whose largest part's centroid falls outside it. | **For the analyst.** Built as: (1) AVIF (`avif` or `avis` brand, no HEIC brand) gives null, since the app's types are JPEG, PNG and HEIC; HEIF is a `mif1` or `msf1` brand with no HEIC brand. (2) One message: the other reasons' sentence from AC9's table, then the limit's sentence ("IMG_0001.gif wasn't added. Choose JPEG, PNG or HEIC photos. An entry can have up to 20 photos, so 1 wasn't added."). (3) The first point of the largest part, the part whose centroid was tried. **Answered by the analyst on 2026-12-01 (QA agreed with each, observation 190):** as built, all three: Android's cameras write JPEG or HEIC, and an AVIF from elsewhere gets AC9's clear "Choose JPEG, PNG or HEIC photos."; both sentences fit one snackbar; the largest part's own first point is on the part whose centroid was tried. S03-14 AC1, AC9 and AC11 now say so. |
+
+### New from the analyst's second triage (2026-12-01)
+
+| # | Question | Assumption |
+| --- | --- | --- |
+| Q116 | Q30's assumption (not yet confirmed by the owner) schedules reminders 90 days ahead and rebuilds them only when the app is opened (S03-5's notes; rescheduling in the background waits for workmanager, with sync). The developer and QA asked that the owner know this before v0.3.0 (QA observation 129, point 6). What the owner would notice on the phone: if the app isn't opened at all for about three months, window, report, chore and monthly reminders stop coming, with no warning, until the app is opened again; opening it, or tapping any of its notifications, schedules the next 90 days at once. With the monthly plan notification on (the default), tapping it once a month is enough to keep them coming. | **For the owner.** Assumption until answered: as built, for v0.3.0. The options: (1) as built; (2) as built, plus one last notification on the 90th day, "Open Wildlife Plan Tracker to keep your reminders coming", a small Sprint 4 story with no network and no new package; (3) rescheduling in the background without opening the app, which needs workmanager and is planned with sync. The analyst recommends (1) for v0.3.0 and (2) in Sprint 4, until (3) arrives with sync. A longer horizon only moves the date further out, and the 400-notification cap (S03-5 AC4) limits how far ahead a phone with many chores on several days a week can go, so the analyst doesn't recommend it. |
 
 ## 5. For the next requirements re-export
 
