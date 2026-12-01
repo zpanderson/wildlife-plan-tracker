@@ -52,11 +52,17 @@ final class PracticeFields {
   /// and [Frequency]. Advice (the catalog's default window, a target over
   /// the total acres, years outside the plan's) is never checked here.
   ///
+  /// With [changed] (an update, S03-31 AC9: the columns whose value
+  /// differs from the stored row, `RowWriter.changedColumns`), only the
+  /// rules that read a changed column run; with none, every rule runs.
+  ///
   /// Throws an [ArgumentError] naming the first failure, with the form's
   /// message.
-  void validate() {
+  void validate({Set<String>? changed}) {
     void check(String field, Object? value, String? message) {
-      if (message != null) throw ArgumentError.value(value, field, message);
+      if (message == null) return;
+      if (changed != null && !changed.contains(ruleColumns[field])) return;
+      throw ArgumentError.value(value, field, message);
     }
 
     check('description', description, practiceDescriptionError(description));
@@ -67,6 +73,14 @@ final class PracticeFields {
     );
     check('location', location, locationError(location ?? ''));
   }
+
+  /// The `planned_practices` column each checked field's rules read
+  /// (S03-31 AC9).
+  static const ruleColumns = {
+    'description': 'description',
+    'targetAmount': 'target_amount',
+    'location': 'location',
+  };
 }
 
 /// What [PlanRepository.saveEdit] did (S02-12).
@@ -749,22 +763,30 @@ class PlanRepository extends StampedRepository {
   /// Replaces the fields of draft practice [practiceId] and returns it. Its
   /// `practiceKey`, version and place in the plan stay the same.
   ///
-  /// Throws an [ArgumentError] when [fields] breaks a blocking rule
-  /// ([PracticeFields.validate]), and a [StateError] when there is no such
-  /// practice or its version is not a draft (D01-2). Nothing is written
-  /// then.
+  /// Only the blocking rules that read a field whose value differs from the
+  /// stored row run (S03-31 AC9, [PracticeFields.validate]).
+  ///
+  /// Throws an [ArgumentError] when a changed field breaks a blocking rule,
+  /// and a [StateError] when there is no such practice or its version is
+  /// not a draft (D01-2). Nothing is written then.
   Future<PlannedPractice> updatePractice(
     String practiceId,
     PracticeFields fields,
   ) async {
-    fields.validate();
     final s = await stamp();
     return db.transaction(() async {
       await _requireDraftPractice(practiceId);
+      final values = _values(fields);
+      final changed = await writer.changedColumns(
+        db.plannedPractices,
+        practiceId,
+        values,
+      );
+      fields.validate(changed: changed!);
       final updated = await writer.update(
         db.plannedPractices,
         practiceId,
-        _values(fields),
+        values,
         s,
       );
       return updated!;

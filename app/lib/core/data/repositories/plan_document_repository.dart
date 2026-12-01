@@ -22,11 +22,7 @@ class PlanDocumentRepository extends StampedRepository {
     final d = db.documents;
     final query =
         db.select(d).join([innerJoin(l, l.documentId.equalsExp(d.id))])
-          ..where(
-            l.planVersionId.equals(versionId) &
-                l.deletedAt.isNull() &
-                d.deletedAt.isNull(),
-          )
+          ..where(l.planVersionId.equals(versionId) & l.deletedAt.isNull())
           ..orderBy([
             OrderingTerm.asc(l.position),
             OrderingTerm.asc(l.createdAt),
@@ -36,7 +32,9 @@ class PlanDocumentRepository extends StampedRepository {
   }
 
   /// The files linked to version [versionId], by position. Deleted links
-  /// and deleted documents are left out.
+  /// are left out. A live link to a document whose row is deleted is kept,
+  /// with the document's `deletedAt` set, so the lists show it as "B.pdf
+  /// (deleted)" (S03-31 AC2, Q110).
   Future<List<Document>> documentsFor(String versionId) =>
       _documents(versionId).get();
 
@@ -60,9 +58,13 @@ class PlanDocumentRepository extends StampedRepository {
   /// Links [documentIds] to version [versionId], in that order, after its
   /// last file. Returns the version's links.
   ///
-  /// Throws an [ArgumentError] when a document is missing or deleted,
-  /// belongs to another property, is already linked to the version, or is
-  /// listed twice; nothing is written then.
+  /// A document whose row is deleted is linked like a live one, and its row
+  /// isn't written (S03-31 AC1, Q110): "Edit plan" copies a saved version's
+  /// links, whatever became of their documents.
+  ///
+  /// Throws an [ArgumentError] when a document has no row, belongs to
+  /// another property (deleted or not), is already linked to the version,
+  /// or is listed twice; nothing is written then.
   Future<List<PlanDocument>> link(
     String versionId,
     List<String> documentIds,
@@ -73,11 +75,9 @@ class PlanDocumentRepository extends StampedRepository {
       final existing = await linksFor(versionId);
       final linked = {for (final l in existing) l.documentId};
       for (final documentId in documentIds) {
-        final document =
-            await (db.select(
-                  db.documents,
-                )..where((d) => d.id.equals(documentId) & d.deletedAt.isNull()))
-                .getSingleOrNull();
+        final document = await (db.select(
+          db.documents,
+        )..where((d) => d.id.equals(documentId))).getSingleOrNull();
         if (document == null) {
           throw ArgumentError.value(documentId, 'documentIds', 'no document');
         }

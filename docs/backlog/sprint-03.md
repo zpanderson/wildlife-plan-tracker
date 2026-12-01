@@ -2053,7 +2053,7 @@ built right after S03-26.
 
 ### S03-31 O18 follow-ups in built code
 
-Status: Todo
+Status: Ready for QA
 Traces: O18 (a mismatch between related records is advice that highlights it; blocks stay for a value's own shape and range), Q110 (answered by the owner on 2026-11-30: links to deleted records are kept and shown as "(deleted)", writes into another property stay refused, and the two built spots are fixed in a small Sprint 3 story); NFR-14, NFR-15; D3, D11, D12, F5 (column groups); IMP-1, PLN-3 (a plan version's files); S01-8 AC14 to AC16 (the wizard's Property step), S01-9 AC13, S02-10, S02-11, S02-12, S02-13 AC1, S03-21 AC4 (changed for updates, see the notes), S03-23 AC3; QA round 2a, observation 23
 
 As a landowner, I want a plan file that was deleted elsewhere, or a property
@@ -2275,6 +2275,109 @@ Values the wizard's Property step doesn't show (QA observation 23)
 - Tests: name them `S03-31 ACn: …`. Existing tests whose subject is "a
   stored bad value is refused on update" (if any) change to "a changed bad
   value is refused"; name them in the handoff.
+
+**Handoff (developer, 2026-12-01)**
+
+Built in one batch (AC1 to AC14), AC9 included for entries, practices and
+reminders. No schema change, no new package.
+
+- **Deleted plan files (AC1 to AC7).**
+  - `PlanDocumentRepository.link` reads the document whether or not it is
+    deleted, so a deleted document of the version's property links like a
+    live one and its row isn't written. A missing row, another property's
+    document (deleted or not), one already linked and one listed twice are
+    still refused. `replaceLinks` follows, as it calls `link`.
+  - `_documents` (`documentsFor`, `watchDocumentsFor`) no longer filters on
+    `documents.deleted_at`; a deleted link is still left out. `linksFor`
+    and `release` are unchanged, so `startEdit`, `saveEdit`, `discardEdit`,
+    the discard dialog's count, `_sizes` (the limits) and the sweep follow
+    with no other change.
+  - `core/domain/plan_document.dart`: `planFileTitle(fileName, deleted:)`
+    ("B.pdf (deleted)") and `deletedPlanFileMessage`. `Document.title`
+    (`mappers.dart`) uses it, and `Document.summary` passes the title as
+    `PlanFileSummary.fileName`, so `planDocumentLabel` reads "B.pdf
+    (deleted)" for a lone deleted document. I didn't add a deleted flag to
+    the `PlanFileSummary` record, as the notes suggested: a new required
+    record field would have changed S02-10/S02-11's QA tests, which build
+    the record themselves; the result is the same.
+  - `core/widgets/plan_files.dart`: `PlanFileTile` shows `document.title`;
+    `openPlanDocument` shows the snackbar for a deleted document before
+    asking the file store, so its copy is never opened. Step 1, the "Plan
+    files" sheet, Review, the Plan screen and the wizard's AppBar all go
+    through these two, so their screens didn't change.
+- **Compare with the stored row (AC8, AC9).**
+  - `RowWriter.changedColumns(table, id, values)`: the columns whose value
+    differs from the stored row, by the same comparison `update` uses (both
+    call one private `_differing`). Null for a missing row; writes nothing.
+  - `PropertyFields.validate({stored, changed})`, `EntryFields.validate(
+    {today, changed})`, `PracticeFields.validate({changed})` and
+    `ReminderFields.validate({changed})`: with no `changed`, every rule
+    runs (`create`, `add`, `addPractice`). With it, a rule runs only when
+    one of its columns changed. Groups: total and wildlife acres; start and
+    end date; "What was done" and the unplanned unit also read
+    `practice_key`; a reminder's practice key and title, its time, and its
+    kind with weekdays and day of month. Account numbers and owners check
+    only the items not in the stored list (matched one for one, so a stored
+    item listed twice counts as new), each against every other item.
+  - The column names are `PropertyColumns`, `EntryFields.ruleColumns`,
+    `PracticeFields.ruleColumns` and `ReminderFields.ruleColumns`; a test
+    checks each is a real column.
+  - `PropertyRepository.update`, `LogEntryRepository.update`,
+    `PlanRepository.updatePractice` and `ReminderRepository.update` read the
+    row, then `changedColumns`, then validate, then write, in one
+    transaction. Order change: a missing row (or a non-draft practice, or
+    another property's entry or reminder) now throws before validation,
+    where an invalid value used to throw first. Nothing is written either
+    way.
+- **Property step (AC10 to AC13).** `PropertyFields.problems()` returns
+  `PropertyProblem`s (field, form label, message, value) in the form's
+  order; `validate()` throws for the first. `storedValueAdvice(label,
+  message)` is in `core/domain/property_input.dart`. The step shows the
+  advice for `name`, `accountNumbers` and `owners` (`propertyStepHiddenFields`)
+  as banners under the name, keyed `stored-value-<field>`, and catches a
+  failed save with the snackbar "This step couldn't be saved. Try again."
+- **Files changed:** `app/lib/core/data/write/row_writer.dart`,
+  `app/lib/core/data/repositories/plan_document_repository.dart`,
+  `property_repository.dart`, `log_entry_repository.dart`,
+  `plan_repository.dart`, `reminder_repository.dart`,
+  `app/lib/core/data/mappers.dart`, `app/lib/core/domain/plan_document.dart`,
+  `app/lib/core/domain/property_input.dart`,
+  `app/lib/core/widgets/plan_files.dart`,
+  `app/lib/features/import/property_step.dart`. Shared with the other work
+  in progress: `reminder_repository.dart` (reminder rules) only in
+  `ReminderFields.validate` and `update`; none of S03-26's files.
+- **New tests:** `test/core/data/deleted_plan_files_test.dart` (AC1 to AC4,
+  AC7), `test/core/data/write/update_changed_fields_test.dart` (AC8 to
+  AC10), `test/features/import/deleted_plan_files_widget_test.dart` (AC5
+  to AC7, AC14 for step 1) and
+  `test/features/import/property_step_stored_values_test.dart` (AC11 to
+  AC14).
+- **Existing tests changed** (each required by AC1 or AC2, which reverse
+  what they asserted; renamed to name S03-31):
+  - `plan_document_repository_test.dart`: "S02-5 AC11: unlink closes the
+    gap; deleted links and documents are left out" now expects the deleted
+    document listed, with `deletedAt` set (AC2).
+  - `plan_document_repository_qa_test.dart`: "QA S02-5 AC11: link refuses a
+    deleted version and a deleted document" now links the deleted document
+    and still refuses the deleted version (AC1); "QA S02-5 AC11:
+    watchDocumentsFor leaves out a file once its document is deleted…" now
+    expects it kept (AC2).
+  - `test/drift/app_database/migration_recheck_qa_test.dart`: "QA S02-5
+    AC2: soft-deleted rows in every table…" expected `documentsFor` of a
+    live version whose document is deleted to be empty; it now expects the
+    document, marked deleted (AC2).
+  - No S03-21, S02-10 or S02-11 test changed. S03-21's update tests pass a
+    changed bad value, so they pass as they were.
+- **How to verify:** from `app/`, `flutter analyze`; `flutter test` in UTC
+  and with `TZ=America/Chicago`. By hand: restore a backup whose plan file's
+  document row is deleted (or delete it with SQL), open the Plan screen,
+  "View files", "Edit plan" and step 1; and give a property a 101-character
+  name with SQL, then open "Edit plan" and go past step 2.
+- **Results:** `flutter analyze`: no issues. `flutter test`: 2,341 passed
+  and 8 skipped in UTC; 2,346 passed and 3 skipped with
+  `TZ=America/Chicago` (the skips are existing time-zone and defect tests,
+  none of this story's). 54 tests are new: 18 and 20 in the two data
+  files, 8 and 8 in the two widget files.
 
 ---
 

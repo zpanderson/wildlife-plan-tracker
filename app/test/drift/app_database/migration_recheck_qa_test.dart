@@ -1074,11 +1074,14 @@ void main() {
       currentUserId: user,
     );
     // The deleted property is hidden; its live version's link points at a
-    // deleted file, which the list leaves out.
+    // deleted file, which the list keeps, marked deleted (changed by
+    // S03-31 AC2, Q110: it shows as "<name> (deleted)").
     expect([
       for (final p in await properties.getAll()) p.id,
     ], unorderedEquals(['property-1', 'property-3']));
-    expect(await files.documentsFor('version-sold'), isEmpty);
+    final sold = await files.documentsFor('version-sold');
+    expect(sold, hasLength(1));
+    expect(sold.single.deletedAt, isNotNull);
     // The deleted draft's link is deleted with it.
     expect(await files.documentsFor('version-draft'), isEmpty);
     expect(

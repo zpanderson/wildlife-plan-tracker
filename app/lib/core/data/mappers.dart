@@ -88,7 +88,11 @@ extension DocumentFileType on Document {
 
   PlanFileKind get fileKind => storedFileKind(fileName, mimeType);
 
-  PlanFileSummary get summary => (fileName: fileName, kind: fileKind);
+  /// Its name as the file lists show it: "B.pdf (deleted)" once its row is
+  /// deleted (S03-31 AC5).
+  String get title => planFileTitle(fileName, deleted: deletedAt != null);
+
+  PlanFileSummary get summary => (fileName: title, kind: fileKind);
 
   /// Where this document's copy is, built from its checked ids (S03-23,
   /// D12): a plan file for a `planSource` row, else a document, with the

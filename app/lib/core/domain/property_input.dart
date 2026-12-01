@@ -111,6 +111,19 @@ const totalAcresRequiredMessage = 'Enter the total acres';
   );
 }
 
+/// The advice on the wizard's Property step for a stored value, in a field
+/// the step doesn't show, that breaks a blocking rule (S03-31 AC10, O18): a
+/// caution Recommendation with no link: [label], a colon, [message] as a
+/// sentence, then "This step keeps it as it is. Fix it in Edit property.",
+/// e.g. "Name: Use 100 characters or fewer. This step keeps it as it is.
+/// Fix it in Edit property." The step saves without it.
+Advice storedValueAdvice(String label, String message) {
+  final sentence = message.endsWith('.') ? message : '$message.';
+  return Advice.recommendation(
+    '$label: $sentence This step keeps it as it is. Fix it in Edit property.',
+  );
+}
+
 /// The explanation in the minimum acreage note, always exactly this (shared
 /// labels, Q37): when a minimum applies, from the Comptroller's 96-354.
 const minimumAcreageExplanation =
