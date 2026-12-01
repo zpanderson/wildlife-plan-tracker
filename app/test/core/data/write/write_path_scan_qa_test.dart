@@ -98,4 +98,27 @@ void main() {
       expect(bypassingWrites(_repo, source), isNotEmpty, reason: source);
     }
   });
+
+  // Round 6a (D03-70). The analyzer-based scan judges customSelect's SQL
+  // literal with this same function, so each form below gets past both
+  // scans. QA's scratch copy ran each one from lib/ against a database: it
+  // wrote log_entries with no stamp and no change row.
+  test('QA S03-21 AC2 D03-70: SQL with a conflict clause after UPDATE, a '
+      'comment between the keywords and the table, or the table name in '
+      'single quotes is caught', () {
+    for (final source in [
+      'await db.customSelect("UPDATE OR REPLACE log_entries SET notes = '
+          "'x' RETURNING id\").get();",
+      "await db.customSelect('UPDATE OR IGNORE log_entries SET notes = NULL "
+          "RETURNING id').get();",
+      "await db.customSelect('DELETE /* every entry */ FROM log_entries "
+          "RETURNING id').get();",
+      "await db.customSelect('''\nUPDATE -- the entries\n  log_entries "
+          "SET notes = NULL RETURNING id''').get();",
+      "await db.customSelect(\"DELETE FROM 'log_entries' RETURNING id\")"
+          '.get();',
+    ]) {
+      expect(bypassingWrites(_repo, source), isNotEmpty, reason: source);
+    }
+  }, skip: 'D03-70: SQL forms that get past both write-path scans');
 }

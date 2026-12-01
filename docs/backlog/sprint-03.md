@@ -490,7 +490,7 @@ F13), added on 2026-11-30.
 
 ### S03-21 One write path for shared tables, and the table registry
 
-Status: Ready for QA (re-check: D03-50)
+Status: Failed QA (D03-70)
 Traces: F1, F5, F9; D5 (one write path and a registry), D6 (names are a wire format), D7 (derived values), D8, D11 (validations below the forms), D14 (every row names its property); LOG-9, USR-6, NFR-14, NFR-15; prepares SYN-3 and SYN-4
 
 Plumbing story, with no change a user can see. Today seven repositories write
@@ -847,6 +847,42 @@ change.
   one new test), `write_path_scan_qa_test.dart` (skip removed), the new
   `write_path_analyzer_test.dart` (2 tests), `pubspec.yaml`,
   `pubspec.lock`.
+
+**QA (2026-12-01, round 6a)**
+
+- **Failed QA** at `93b47b5`. **D03-50 is fixed**: QA's round 4 test runs
+  un-skipped and passes, and the analyzer-based scan catches the
+  developer's 19 probe forms and finds nothing in the real `lib/`.
+  `analyzer` 14.7.0 is `direct dev` in `pubspec.lock` (publisher
+  `tools.dart.dev`, the latest version, so allowed; CLAUDE.md's table
+  should list it). AC1 and AC3 to AC7 still pass, with S03-31's
+  `changedColumns` change to `RowWriter`. Details are in
+  `docs/qa/sprint-03-report.md`, "Round 6a: S03-26 and S03-21 re-check".
+- **D03-70 (minor, test only):** in a scratch copy, QA wrote
+  `log_entries` 10 more ways from `lib/`. Each compiled and wrote the
+  table with no stamp and no change row, and **both scans passed** with
+  all 10 there. Three groups are forms a developer could write while
+  meaning well:
+  - drift's statement classes built directly
+    (`DeleteStatement(db, db.logEntries).go()`, `InsertStatement`,
+    `UpdateStatement`);
+  - `customSelect` SQL with `UPDATE OR REPLACE`/`OR IGNORE`, a comment
+    between the keyword and the table, or the table name in single
+    quotes (the analyzer scan judges the literal with the text scan's
+    regex);
+  - a query in a `.drift` file included by a `@DriftAccessor`: neither
+    scan reads `.drift` or `.g.dart` files.
+
+  The other two (a property read on `dynamic`, then called; a
+  `NativeDatabase` `setup` calling `package:sqlite3`) are deliberate
+  evasions, observation 73. QA's failing test for the SQL forms is skipped
+  with the ID. The fix is in the tests only: allow reads in `customSelect`
+  rather than list writes; flag the statement classes; fail on `.drift`
+  files or DAOs outside `database.dart`.
+- Nothing in `lib/` bypasses `RowWriter` today.
+- QA added 1 test to `app/test/core/data/write/write_path_scan_qa_test.dart`
+  (skipped for D03-70). For the analyze and test results, see S03-26's QA
+  note.
 
 ### S03-22 Device identity, and Android backup limited to the database
 
@@ -1682,7 +1718,7 @@ screen change.
 
 ### S03-26 Export a backup and restore it
 
-Status: Ready for QA (re-check: D03-51, D03-52, observation 54)
+Status: Failed QA (D03-71)
 Traces: SYN-10 (the export and restore part, brought forward by the owner, O3), F6, F7 (the zip is untrusted input), D4 (a restore gets a new device id), D9; NFR-2, NFR-4
 
 As a landowner, I want to save everything in the app to one file and bring it
@@ -2170,6 +2206,70 @@ package policy says).
   this phone was changed.": the rows, files and device id are as they
   were; only `before-restore.bak` is newer. The recovery screen's texts
   are new and not in the story; QA may want to check their wording.
+
+**QA (2026-12-01, round 6a)**
+
+- **Failed QA** at `93b47b5`, on one minor defect. **D03-51, D03-52 and
+  observation 54 are fixed.** AC1 to AC4, AC6 and AC7 pass (AC3's share
+  sheet needs a phone); AC5 fails on D03-71; AC8 needs a phone. Details
+  are in `docs/qa/sprint-03-report.md`, "Round 6a: S03-26 and S03-21
+  re-check".
+- **D03-51.** Hostile zips were written byte by byte, each size field set
+  on its own, and the staging folder was measured every millisecond while
+  the archive unpacked. These were each refused as damaged by the check
+  meant, with 0 bytes of the entry written and nothing on the phone
+  changed:
+  - zip64 entries (sizes of 0 against a zip64 descriptor or zip64 local
+    sizes of 32 MB);
+  - a local zip64 field too short for both sizes, so `package:archive`
+    and the check read the descriptor differently (the library's own
+    sizes catch it);
+  - 32-bit descriptors with and without their signature;
+  - stored entries whose headers say 0 or 10 bytes for 8 MB;
+  - a deflated entry declared 0 bytes holding 32 MB;
+  - manifests whose own size is 10 bytes short, 10 over, 0 with a
+    descriptor, or 1 KB for 32 MB.
+
+  Honest zip64, descriptor and stored entries restore.
+- **D03-52.** Refused before anything changed:
+  - `user_version` lies: schema 2 saying 1, schema 1 saying 2, 0, -1,
+    and 2³¹-1 (a newer version);
+  - a table, column, index, view or trigger added on a raw connection;
+  - through the app's own providers (drift_flutter on the staged copy),
+    a v1 backup whose upgrade fails and a schema 2 backup with a trigger.
+
+  After the commit point, `restore` gives "Nothing on this phone was
+  changed." only when that is true.
+- **D03-71 (minor):** a trigger named `sqlite_…`, written into the
+  backup's database with `PRAGMA writable_schema`, passes every check,
+  because `schemaShape` leaves out every name starting with `sqlite_`. It
+  is restored, then runs on the app's writes: in QA's test, editing an
+  entry deletes every done mark. Only a crafted backup can hold one. The
+  fix is to leave out only SQLite's own objects by type and name, or to
+  refuse any trigger or view. QA's failing test is skipped with the ID.
+  Observation 71: a `CHECK` constraint added to a table passes too, but
+  fails loudly.
+- **Observation 54.** QA froze the process at every step of the swap, of
+  the undo inside `restore`, halfway through each undo step, and inside
+  the start's own finish or undo (between opening the restored database
+  and removing the marker included). After each kill, the next start ran
+  once with an open that works and once with one that fails, on a copy of
+  the frozen state. Every one ended finished, undone (rows, files and the
+  device id file back) or stuck, never on a mix.
+  `main.dart`'s `startApp`, run with drift_flutter, shows the stuck screen
+  without building the app or touching the disk, and shows the undone
+  screen with the old data back. The recovery screen's texts fit the
+  story's style. Observation 72 notes the raw error shown on the stuck
+  screen, "whoever helps you" naming no one, and the dead
+  `RestoreSwap.finishPending`.
+- **Observation 70:** if only removing the marker fails, the app runs
+  with the marker still there. A later start whose open fails then undoes
+  the restore, and work saved since is lost. This needs two failures.
+- QA added 30 tests in 5 new files and 1 in an existing file (29 run, 2
+  skipped for D03-70 and D03-71).
+  - `flutter analyze`: no issues.
+  - `flutter test`: 2,521 passed and 7 skipped in UTC; 2,526 passed
+    and 2 skipped (the defects' tests) with `TZ=America/Chicago`.
 
 ---
 
