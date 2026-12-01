@@ -4523,3 +4523,273 @@ same time; renumber when merging.)
 | --- | --- | --- |
 | S03-1 | Done | None. Checklist items 20 to 22 need a phone. |
 | S03-29 | In progress (batch 1 Done; batch 2 waits for S03-8 and S03-12) | None in batch 1 |
+
+## Round 10a: S03-5 re-check, S03-30 and S03-20
+
+Round 10a, on 2026-12-01, in its own git worktree, with Flutter 3.50.1
+(`/opt/flutter`), after `git reset --hard 5ab1e44` ("Merge S03-30 and
+S03-20 for Sprint 3"). That commit holds D03-100's fix (`815a6d9`,
+merged in `54373e5`), S03-30 and S03-20 (`7eec5bd`). S03-8, S03-9 and
+S03-10 (being fixed, merged or built by other developers) are not
+covered. This round's defects would start at D03-130 and its
+observations at 170.
+
+| Story | Criteria | PASS | FAIL | Needs device | Status |
+| --- | --- | --- | --- | --- | --- |
+| S03-5 Scheduling reminders on the phone (re-check: D03-100) | 11 | 10 | 0 | 1 (AC10) | Done |
+| S03-30 Plan editing follow-ups | 8 | 8 | 0 | 0 | Done |
+| S03-20 About screen: disclaimer, version and data sources | 6 | 5 | 0 | 1 (AC6) | Done |
+
+No defect. D03-100 is fixed: a change of the phone's time zone
+reschedules, once each, exactly the reminders whose instant moved, while
+the app runs and after a new start, across both of 2027's
+daylight-saving edges, and back again, with nothing cancelled, dropped
+or duplicated. S03-30 and S03-20 pass every criterion; QA's probes
+(below) found nothing to fix. S03-26 AC7's 30 restore tests passed in
+all 18 runs of this round: 10 alone, 6 with three copies running at
+once, and both full-suite runs (below), so no flake was reproduced. Observations 170 to 173 are below.
+
+### Results of analyze and test (round 10a)
+
+Run from `app/` after `flutter pub get` and
+`dart run build_runner build --delete-conflicting-outputs`:
+
+| Check | Result |
+| --- | --- |
+| `git status --porcelain` after codegen | empty (generated code up to date) |
+| `flutter analyze` (with QA's tests) | No issues found! |
+| `flutter test` (UTC), with QA's tests | 3,486 passed, 19 skipped, 0 failed |
+| `TZ=America/Chicago flutter test`, with QA's tests | 3,495 passed, 10 skipped, 0 failed |
+| `flutter test --plain-name "S03-5"` (UTC) | 99 passed, 5 skipped (the Central-only AC7 tests), 0 failed |
+| `TZ=America/Chicago flutter test --plain-name "S03-5 AC7"` | 13 passed, 1 skipped (a UTC-only check), 0 failed |
+
+QA added 32 tests in 4 files. None is skipped and none depends on the
+host's zone, so the counts at `5ab1e44` before QA are 32 fewer passed,
+with the same skips: at `5ab1e44`, 3,454 passed and 19 skipped in UTC,
+and 3,463 passed and 10 skipped in Central time. The two full runs ran
+at the same time (about 31 minutes each), each under the other's load.
+
+| File | Tests | For |
+| --- | --- | --- |
+| `app/test/core/data/reminder_sync_zone_qa_round10a_test.dart` | 8 | S03-5 D03-100: resume and a new start through the app's wiring, both DST edges, back to the first zone, no duplicates or drops, a refusal |
+| `app/test/core/data/plan_edit_unchanged_qa_round10a_test.dart` | 8 | S03-30 AC1 through the repository and service: every field changed and back, order, years as a set, a replaced file, a deleted base |
+| `app/test/features/plan/plan_edit_followups_qa_round10a_test.dart` | 10 | S03-30 AC2 to AC7: the prompt on each step, taps outside, "Keep draft", a double tap, walking the steps, a deleted base; the advice for 2028, version 3 and none |
+| `app/test/features/settings/about_screen_qa_round10a_test.dart` | 6 | S03-20 AC1 to AC5 on the bundled files: every link through `openLink`, 2.0x text at 320 dp in both themes, Home's no-property menu, "500 MB" |
+
+### S03-26 AC7: the interrupted-restore tests, again
+
+The merge of D03-100's fix noted one failure of "S03-26 AC7's
+interrupted-restore test" under load, passing twice alone. The note
+doesn't name the test, so QA ran every test whose name has
+`S03-26 AC7`: 30 tests in 7 files (`backup_restore_qa_test.dart`,
+`restore_kill_round6a_qa_test.dart`, `backup_restore_recovery_test.dart`,
+`restore_swap_test.dart`, `restore_recovery_screen_test.dart`,
+`backup_screen_qa_test.dart` and `main_start_app_round6a_qa_test.dart`).
+
+- **Alone:** 10 runs of all 30, one after another: 10 passed, 0 failed
+  (39 to 61 seconds of test time each).
+- **In the full suite:** both full runs above (UTC and Central time,
+  at the same time) passed all 30, with no failure anywhere in the
+  suite.
+- **Under load:** 3 copies of the 30 running at once, twice each: 6
+  passed, 0 failed (63 to 66 seconds of test time each, against 39 to
+  61 alone).
+- **Not reproduced**, so no defect. What could make one of them depend
+  on timing, from reading them: the `restore_kill_round6a` tests run
+  many restores on disk each and have 5-minute timeouts, but the
+  `backup_restore_qa_test.dart` group "a restore stopped inside each
+  step" keeps the default 30-second timeout, and its first test restores
+  9 times on disk. Under two other agents' runs, a slow disk could push
+  it past 30 seconds, which reads as a failure with no assertion
+  message (observation 173).
+
+### S03-5 re-check: D03-100
+
+QA read round 8's D03-100 entry, the developer's D03-100 handoff, and
+the diff of `815a6d9` (`reminder_sync.dart`,
+`notification_scheduler.dart`, `notification_fakes.dart` and the new
+`reminder_sync_zone_test.dart`).
+
+- **The fix.** `NotificationScheduler.instantOf(wallClock)` is the same
+  instant `LocalNotificationScheduler.schedule` passes to `zonedSchedule`
+  (both `wallClockToUtc`). `ReminderSync` remembers each id's instant in
+  memory and in `local_settings` (`reminders.scheduledAt`). It returns
+  early only when the requests *and* their instants are unchanged.
+  Otherwise it schedules, besides the diff's changes, each held request
+  whose instant moved or isn't known, leaving out those the diff already
+  schedules, so none goes twice. It never cancels for a move and never
+  calls `cancelAll`. `forget()` is gone (nothing called it).
+- **QA's tests** (`reminder_sync_zone_qa_round10a_test.dart`, 8; the
+  phone's zone is a `timezone` location the fake reads). After every run,
+  the phone holds each planned request once, at the instant its
+  wall-clock time has in the phone's zone, and `reminders.scheduledAt`
+  equals what the phone holds.
+  - **While the app runs:** the whole app under `AppStartUp`, in
+    Chicago. The zone moves to Denver and the app goes through
+    inactive, hidden, paused and back to resumed. Every held reminder is
+    scheduled once, an hour later, at the same local time, and nothing
+    is cancelled. The `reminders.scheduledAt` write that follows makes
+    one more debounced run, which makes no scheduler call.
+  - **While the app was closed:** a run through `reminderSyncProvider` in
+    a `ProviderContainer`, then disposed; the zone moves; a new container
+    on the same database and phone reschedules every reminder an hour
+    later. A third start in the same zone reads the phone once
+    (`pending`) and does nothing else.
+  - **March's edge:** Phoenix (no DST) to Chicago on 2027-03-10, daily
+    8:00 AM over 14 days. The days before 2027-03-14 move one hour
+    (15:00Z to 14:00Z); the 14th and later move two (to 13:00Z); each id
+    once. Back to Phoenix, every instant is the first one again; then no
+    call.
+  - **November's edge:** Phoenix to Denver on 2027-11-03: only Nov 3 to
+    6 move (Denver is UTC-6 until Nov 7, then UTC-7 like Phoenix). Back
+    to Phoenix moves the same four back.
+  - **Time passing over an edge in one zone** (Chicago, Mar 12 to Mar 15
+    and Nov 5 to Nov 8, with fired reminders gone from the phone):
+    nothing held is scheduled again, only the 3 new days at the horizon.
+  - **Back to the original zone:** Chicago to Denver and back before any
+    run: no call at all. With a run in Denver in between, every reminder
+    is scheduled once more, at exactly the first instants, and the stored
+    JSON equals the first one.
+  - **No duplicates or drops with other changes in the same run:** a
+    zone change with a chore's time moved from 8:00 to 9:00 cancels and
+    schedules each id once (AC3: the payload's `fireAt` changed), cancel
+    first, never scheduling one a second time as "moved". A zone change
+    with the chore deleted cancels its ids, schedules none, and empties
+    the stored instants.
+  - **A refusal during a zone change:** the refused id keeps the old
+    instant on the phone and leaves the stored map, the run is
+    incomplete, and the next run schedules that one id alone. The run
+    after that makes no call.
+- **Restore** (`reminders.scheduledAt` cleared and rebuilt): the map-fix
+  developer's change is **not on `5ab1e44`**. `SettingKeys.clearedByRestore`
+  is still `[reminders.permissionAsked]`, so a backup still carries and
+  restores the key. Skipped as asked (observation 171).
+- **On a phone:** whether a resume, and not only a new start, reads the
+  new zone depends on the Dart VM. It stays checklist item 19.
+
+| AC | Evidence (round 10a) | Result |
+| --- | --- | --- |
+| 1 | Unchanged since round 8 (the fix touches no manifest, Gradle or pubspec file); `S03-5 AC1: …` passes | PASS |
+| 2 | `S03-5 AC2: …` and round 8's QA tests pass | PASS |
+| 3 | `S03-5 AC3: …` pass; QA's zone-plus-time test: each changed id cancelled and scheduled once | PASS |
+| 4 | `S03-5 AC4: …` and round 8's QA cap test pass | PASS |
+| 5 | `S03-5 AC5: …` pass: the third run still makes no scheduler call | PASS |
+| 6 | `S03-5 AC6: …` pass; QA's resume test through `AppStartUp`; the stored key's write makes one more run with no call | PASS |
+| 7 | `S03-5 AC7: …` with `TZ=America/Chicago`; `reminder_sync_zone_test.dart`'s DST test after a move; QA's March and November edges | PASS |
+| 8 | `S03-5 AC8: …` and round 8's 9 QA tap tests pass | PASS |
+| 9 | `S03-5 AC9: …` and round 8's restore test pass | PASS |
+| 10 | Needs a phone (items 10 to 19; item 19 is the change of zone) | Needs device |
+| 11 | `S03-5 AC11: …` passes; the fix adds only `dart:convert` and repositories `reminder_sync.dart` already used | PASS |
+
+### S03-30 Plan editing follow-ups
+
+QA read the criteria, the notes, the Q106 and Q107 rows of
+`sprint-02.md`, Sprint 2's observations 84 and 102, the handoff, and the
+diff of `7eec5bd` for S03-30 (`plan_edit_rules.dart`, `plan_labels.dart`,
+`plan_import_service.dart`, `discard_edit.dart`,
+`import_wizard_screen.dart`, `new_version_dialog.dart`,
+`review_step.dart`) and its tests. `_samePractice` compares every column
+of `planned_practices` that describes the plan (all but the row's ids,
+stamps and `customConstraints`), and `documentIds` follows the links'
+`position` order.
+
+| AC | Evidence | Result |
+| --- | --- | --- |
+| 1 | `S03-30 AC1: …` in `test/core/domain/plan_edit_unchanged_test.dart` (one test per change, undone by hand, sets, keys) and `test/core/data/plan_edit_unchanged_test.dart`. QA's 8 `QA S03-30 AC1: …` tests: every plan and practice field changed and back, one at a time and all at once; activities and years as sets; order swapped and back; a practice added and deleted again; a file replaced by the same file, or removed and attached again; a deleted base, a first-import draft and an unknown id give false | PASS |
+| 2 | `S03-30 AC2: …` (the text, the buttons, a tap outside, system back; system back on step 1 after walking the steps). QA's: system back on steps 2 to 5 goes back a step with no dialog; the close button asks on each step and system back leaves the wizard on that step; taps at six points outside do nothing; two quick taps ask once; walking every step with Next on two other plans still asks | PASS |
+| 3 | `S03-30 AC3: …` ("Discard": the saved plan, no card, files kept; "Keep draft": the card). QA's: after "Keep draft", the draft row, its practices and its links are identical (stamps included), "Continue editing" reopens step 3, and closing asks again | PASS |
+| 4 | `S03-30 AC4: …` (a change: no dialog, the card; property details only: the dialog, and the property keeps 1,300 acres; both "Discard changes" keep S02-13 AC12's dialog; "Save changes" unchanged). QA's: a deleted base closes with no dialog and no error | PASS |
+| 5 | `S03-30 AC5: …`: the four texts, the version numbers, the nulls, `validateNewVersion` accepting Jul 1, 2026; `saveEdit` saves v2 from Jul 1, 2026 with years from 2027. QA read `validateNewVersion` and `saveEdit`: neither calls `effectiveDateAdvice` | PASS |
+| 6 | `S03-30 AC6: …` (under the field, a caution Recommendation, follows the date, hidden with an error). QA's: from 2028, the two-year text on today's date ("2026 and 2027 … from Nov 28, 2026 … until then, choose Jan 1, 2028."); version 3's text names versions 3 and 2; none when the years start in the date's year | PASS |
+| 7 | `S03-30 AC7: …` ("Use" sets Jan 1, 2027 and the advice goes; Save with Jul 1, 2026, the snackbar, and Home's "No plan in effect for 2026."). QA's: "Use Jan 1, 2028" revalidates at once (today the latest date is Dec 31, 2027, so "Choose a date no later than Dec 31, 2027." shows, the advice goes, and "Save version" saves nothing); version 3 saved on an earlier date with the advice showing (NFR-15) | PASS |
+| 8 | `S03-30 AC8: …` (both dialogs, both themes, the guidelines; 2.0x text at 320 x 568 with Roboto, scrolled to "Use", 48 dp buttons) | PASS |
+
+- **The existing tests changed for Q106** (`plan_screen_test.dart`
+  S02-13 AC6, `plan_edit_qa_test.dart` QA S02-13 AC6 twice, and
+  `plan_edit_accessibility_test.dart` S02-13 AC14): each only adds a tap
+  on "Keep draft" after closing an unchanged edit. QA read each in full.
+  They still prove their stories: the card with its step and "Continue
+  editing"; the wizard opened on its own and Back on step 1; the Plan
+  screen's guidelines with the card. The added tap fails if no dialog
+  shows, so they now pin AC2 too. A changed edit closing with no dialog
+  is AC4's own test.
+- **Diff review.** No network, no secrets, no dead code. One point for
+  the developer: observation 170.
+
+### S03-20 About screen
+
+QA read the criteria, the notes, the handoff, O13, Q78, M8 and D20, and
+the diff of `7eec5bd` for S03-20 (`about_screen.dart`, `about_texts.dart`,
+`app_version.dart`, the route and the three menus) and its tests.
+
+| AC | Evidence | Result |
+| --- | --- | --- |
+| 1 | `S03-20 AC1: …` (Properties tab, Home, Home with no property; `/about`, no NavigationBar, Back). QA's: Home's no-property menu lists exactly Reminders, Backup and restore and About; About opens and Back returns to Home | PASS |
+| 2 | `S03-20 AC2: …` (the name, the version, exactly the six paragraphs) and `about_texts_test.dart`. "500 MB" comes from `formatStorageLimit(maxTileStoreBytes)` (`500 * 1000 * 1000`, S03-8 AC12). QA's: the paragraph follows the limit it is given (250 MB, 1,500 MB, 2.5 MB), and the screen passes the constant | PASS |
+| 3 | `S03-20 AC3: …` on fixtures (the order, `openLink`, offline, each failure message in its row) and on the bundled files. QA's on the bundled files: all 14 addresses, once each, in order, each opened through `openLink` with the exact address; each row's own date (Nov 29, Nov 30 nine times, Dec 1); a link no app can open shows `openLink`'s message. The loaders already refuse a missing or non-https address, so no empty link can show | PASS |
+| 4 | `S03-20 AC4: …` (3 tests). QA set `pubspec.yaml`'s version to `0.3.0+3`, ran `test/core/app_version_test.dart`, saw the equality test fail ("Expected: '0.3.0+3', Actual: '0.2.0+2'"), and put the file back | PASS |
+| 5 | `S03-20 AC5: …` (the guidelines in both themes; 320 x 568 scrolled to the last link). QA's: 2.0x text at 320 x 568 in light and dark on the bundled data: no overflow, and each of the 14 links, scrolled to, is at least 48 x 48 dp, inside the screen, passes both guidelines there, and opens | PASS |
+| 6 | Needs a phone: checklist items 40 and 41 | Needs device |
+
+- **For the analyst (the developer's point).** `practices.json`'s
+  `source` is one prose string, so the catalog's row shows all 839
+  characters of it as its name, including notes meant for the team
+  (observation 172). QA didn't change the catalog.
+- **Diff review.** No network beyond `openLink`; no package added; no
+  secrets. `AboutScreen` reads only providers the app already loads.
+
+### Owner's device checklist, added for S03-20
+
+These need a phone; none blocks Done. (Round 10b may add items at the
+same time; renumber when merging.)
+
+40. **About from every menu.** Open About from the Properties tab, from
+    Home with a property, and from Home on a new phone with no property:
+    it shows "Version" with the installed APK's version and build.
+41. **About's links.** Online, each link opens in the browser; in
+    airplane mode, each shows the offline message with "Copy link". At
+    the phone's largest font size the screen scrolls to the last link.
+
+### Observations (round 10a; not defects)
+
+170. **An error while closing "Edit plan"** (S03-30, for the developer;
+     low). `_closeEdit` runs unawaited, with `try`/`finally` and no
+     `catch`. If `isEditUnchanged` or `discardEdit` throws (a database
+     error), the error goes unhandled and the wizard stays open with no
+     message. A snackbar, or closing as before with the card, would be
+     kinder. Not reachable without a broken database.
+171. **`reminders.scheduledAt` and a restore** (S03-5, for the main
+     session). The map-fix developer's change adding the key to
+     `SettingKeys.clearedByRestore` isn't on `5ab1e44`. Until it merges,
+     a backup carries the source phone's instants. That is harmless in
+     nearly every case: an instant that differs only causes one more
+     schedule, and a missing id is scheduled by the diff. The one gap is
+     the developer's: a phone whose zone changed with no run noticing,
+     restored from a backup made in the new zone. When the change
+     merges, `QA S03-5 AC9 (Q97)`'s pinned list in
+     `backup_restore_qa_test.dart` must include the key; QA will check it
+     then.
+172. **The catalog's row on About** (S03-20, for the analyst; the
+     developer's point, and QA agrees). The row shows `practices.json`'s
+     whole `source` (839 characters) as its name, including "The review
+     is docs/catalog/practices-review.md. Check again against TPWD
+     yearly." and the owner's decision on food plots' window. The links
+     and the date are right. A later catalog revision could add a
+     `sources` list like `ecoregions.json`'s (named TPWD documents with
+     their URLs and dates); `catalog_qa_test.dart`'s "only the four
+     top-level fields" test would change with it.
+173. **S03-26 AC7's timing** (for the developer). Not reproduced in 18
+     runs (alone, three at once, and in the full suite). If it fails
+     again, check
+     the log for a `TimeoutException`: "frozen before each of the 9
+     steps" keeps the default 30-second timeout and does 9 restores on
+     disk. A `timeout: const Timeout(Duration(minutes: 2))` on it, as the
+     kill tests have, would remove that cause.
+
+### Sprint 3 status after round 10a
+
+| Story | Status | Open defects |
+| --- | --- | --- |
+| S03-5 | Done | None. AC10 needs a phone (checklist items 10 to 19). |
+| S03-30 | Done | None |
+| S03-20 | Done | None. AC6 needs a phone (checklist items 40 and 41). |

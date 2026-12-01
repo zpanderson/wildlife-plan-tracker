@@ -3822,7 +3822,7 @@ id (D4).
 
 ### S03-5 Scheduling reminders on the phone
 
-Status: Ready for QA (re-check: D03-100)
+Status: Done
 Moved from: S02-23 (Q46)
 Traces: SCH-8, SCH-4, SCH-5 (tapping opens that month's agenda), SCH-6, SCH-7, NFR-2, NFR-4 (reminders come back after a restart); O5, F10 (routes name their property)
 
@@ -4220,6 +4220,44 @@ else fails.
     does depends on Dart reading the zone afresh in a running process.
     If not, the next start catches it.
   - Observation 124 (force stop) is unchanged.
+
+**QA (2026-12-01, round 10a)**
+
+- **Done.** D03-100 is fixed at `5ab1e44`. AC1 to AC9 and AC11 still
+  pass (every `S03-5` test in UTC, and `S03-5 AC7` with
+  `TZ=America/Chicago`), and AC10 needs a phone (checklist items 10 to
+  19). Details: `docs/qa/sprint-03-report.md`, round 10a.
+- **QA's tests** (`test/core/data/reminder_sync_zone_qa_round10a_test.dart`,
+  8), with the phone's zone as a `timezone` location:
+  - a zone change while the app runs, caught on resume through
+    `AppStartUp`: every reminder moves an hour, each scheduled once,
+    nothing cancelled; the `reminders.scheduledAt` write that follows
+    triggers one more run, which makes no scheduler call;
+  - a zone change while the app was closed, caught by a new start
+    through the providers; a second start in the same zone reads the
+    phone once and does nothing else;
+  - Phoenix to Chicago across 2027-03-14 (days before it move an hour,
+    after it two) and back; Phoenix to Denver across 2027-11-07 (only
+    the days before it move) and back;
+  - the same zone (Chicago) while time passes over both edges: nothing
+    held is scheduled again, only the new days at the horizon;
+  - a move and back before any run makes no call; a move, a run and back
+    restores the first instants and the stored value exactly;
+  - a zone change with a chore's time change in the same run (each id
+    cancelled and scheduled once, never twice), and with the chore
+    deleted (its ids cancelled, none scheduled, the stored instants
+    emptied);
+  - a reminder refused during a zone-change run is tried again alone on
+    the next run.
+  After every run the phone holds each planned request once, at the
+  instant its wall-clock time has in the phone's zone, and
+  `reminders.scheduledAt` matches.
+- **Not on `5ab1e44`:** the map-fix developer's change that adds
+  `reminders.scheduledAt` to `SettingKeys.clearedByRestore`
+  (`clearedByRestore` is still `[reminders.permissionAsked]`). Skipped as
+  asked; to verify when it merges (observation 171).
+- **On a phone:** whether a resume (not only a new start) reads the new
+  zone is device checklist item 19.
 
 ---
 
@@ -7648,7 +7686,7 @@ On a phone
 
 ### S03-20 About screen: disclaimer, version and data sources
 
-Status: Ready for QA
+Status: Done
 Traces: RPT-11 (the About screen's part; the report's text waits for the reports sprint), RPT-5 (the app version, which reports will record), CAD-1 and S02-1 (the Comptroller's directory as a source), S02-2 and S02-3 (TPWD's sources), Risks ("Not tax or legal advice" notice), NFR-2, NFR-7 (what imagery requests tell USGS, O13); Q78; map design M8, D20, O13 (AC2 and AC3, changed on 2026-11-30)
 
 As a landowner, I want to know who made the app, what it can't promise, and
@@ -7778,6 +7816,37 @@ One point for the analyst on AC3's catalog row (below).
 - **Checks** (with S03-30 in the same tree): `flutter analyze` no issues;
   `flutter test` 3,401 passed (19 skipped) with `TZ=UTC` and 3,410 passed
   (10 skipped) with `TZ=America/Chicago`.
+
+**QA (2026-12-01, round 10a)**
+
+- **Done.** AC1 to AC5 pass, with no defect; AC6 needs a phone (device
+  checklist items 40 and 41). Details: `docs/qa/sprint-03-report.md`,
+  round 10a.
+- **QA's tests** (`test/features/settings/about_screen_qa_round10a_test.dart`,
+  6):
+  - On the bundled files (not fixtures): the screen shows every address
+    the four files give (14: the Comptroller's directory, the 8 ecoregion
+    sources, the catalog's 3 TPWD links, the imagery's credit and service),
+    once each, in order, and each opens through `openLink` with its exact
+    address; each row has its own file's date (Nov 29, Nov 30 nine times,
+    Dec 1). A link no app can open shows `openLink`'s message.
+  - 2.0x text on a 320 x 568 screen in light and dark, with the bundled
+    data: no overflow; each of the 14 links scrolled to is at least 48 x
+    48 dp and inside the screen, passes the tap-target and contrast
+    guidelines there, and opens.
+  - Home's no-property menu lists exactly Reminders, Backup and restore
+    and About; About opens with "500 MB" and Back returns to Home.
+  - "500 MB" follows the limit the paragraph is given (250 MB, 1,500 MB,
+    2.5 MB), and the screen passes `maxTileStoreBytes` (500,000,000).
+- **AC4 checked by hand:** with `pubspec.yaml`'s version set to
+  `0.3.0+3` (and put back), `S03-20 AC4: appVersion equals the version in
+  pubspec.yaml …` fails ("Expected: '0.3.0+3', Actual: '0.2.0+2'").
+- **For the analyst (the developer's point; QA agrees):** the catalog's
+  row shows `practices.json`'s whole prose `source` as its name (839
+  characters), including notes meant for the team ("The review is
+  docs/catalog/practices-review.md. Check again against TPWD yearly. …
+  by the owner's decision of 2026-11-30."). QA didn't change the catalog
+  (observation 172).
 
 ---
 
@@ -8573,7 +8642,7 @@ writer stored; dead code; the scan) are low.
 
 ### S03-30 Plan editing follow-ups: discarding an unchanged edit, and advice on the new version's date
 
-Status: Ready for QA
+Status: Done
 Traces: PLN-7 (leaving "Edit plan" with no changes offers to discard the draft, asking first; the new-version dialog warns, and never blocks, when the effective date falls in a year before the new version's plan years start), NFR-15; Q106 and Q107 (answered by the owner on 2026-11-30, `sprint-02.md`); Sprint 2 QA observations 84 and 102; S02-12 AC9, S02-13 AC6, AC8, AC9 and AC12, S02-19 (advice)
 
 As a landowner, I want "Edit plan" to offer to tidy up when I changed nothing,
@@ -8741,6 +8810,54 @@ Built on `07550ae`. Every criterion (AC1 to AC8) has tests; none is manual.
 - **Checks** (with S03-20 in the same tree): `flutter analyze` no issues;
   `flutter test` 3,401 passed (19 skipped) with `TZ=UTC` and 3,410 passed
   (10 skipped) with `TZ=America/Chicago`.
+
+**QA (2026-12-01, round 10a)**
+
+- **Done.** All 8 criteria pass, with no defect
+  (`docs/qa/sprint-03-report.md`, round 10a). QA agrees with the
+  assumption about the files' places since S03-24.
+- **QA's tests** (18, in `test/core/data/plan_edit_unchanged_qa_round10a_test.dart`
+  and `test/features/plan/plan_edit_followups_qa_round10a_test.dart`):
+  - "Unchanged": each plan field (start and end year, "Ongoing", a species
+    name, their order, all removed, the preparer, "I prepared this plan
+    myself", the activities) and each practice field (activity, catalog
+    entry, custom, description, target, no target, a decimal target, unit,
+    location, years, window start and end, year-round, frequency kind and
+    count) changed is a change, and changed back by hand is none; all of
+    them at once and back too. Activities stored in another order and a
+    practice's years in another order are no change; one year fewer, or
+    every plan year, is. Two practices' order swapped is a change, and
+    swapped back is none; a practice added and deleted again is none. A
+    file replaced by the same file again (a new document), or removed and
+    attached again, is a change. A draft whose base was deleted, a
+    first-import draft and an unknown id are not "unchanged".
+  - Walking every step with Next and no change still asks, on a plan
+    prepared by the owner with no file, and on one with a practice for
+    2027 and 2026 only, a decimal target and no location.
+  - The prompt: system back on steps 2 to 5 goes back a step with no
+    dialog; the close button asks on every step, and system back then
+    leaves the wizard on its step; taps at each corner and edge do
+    nothing; "Keep draft" leaves the draft row, its practices and its
+    file links exactly as they were (stamps included), and asks again
+    next time; two quick taps on the close button ask once; a draft whose
+    base was deleted closes with no dialog and no error.
+  - The advice: plan years from 2028 give the two-year text on today's
+    date, and "Use Jan 1, 2028" sets the date and revalidates it (today
+    it is too late, so its error shows, the advice goes and Save stays
+    blocked); version 3 names versions 3 and 2 and saves on an earlier
+    date (NFR-15); no advice when the plan years start in the date's year.
+- **The changed tests** (Q106): `plan_screen_test.dart` (S02-13 AC6),
+  `plan_edit_qa_test.dart` (QA S02-13 AC6, twice) and
+  `plan_edit_accessibility_test.dart` (S02-13 AC14) only add a tap on
+  "Keep draft". Each still proves its story: the card, its step and
+  "Continue editing" (AC6), the route opened on its own and Back on step
+  1 (QA AC6), the guidelines on the Plan screen with the card (AC14).
+  The tap also pins the new dialog, since it fails if none shows. Changed
+  edits closing with no dialog are S03-30 AC4's own test.
+- **For the developer (low, not a defect):** `_closeEdit` runs unawaited
+  with no `catch`, so a database error in `isEditUnchanged` or
+  `discardEdit` would leave the wizard open with no message
+  (observation 170).
 
 ---
 
