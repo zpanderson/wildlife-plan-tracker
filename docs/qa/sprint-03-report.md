@@ -3854,6 +3854,18 @@ as the map design says.
   example `circleEdgeMessage`, or a new "The circle can't cross 180°")
   when any point falls outside the ranges, instead of building a
   `GeoPoint` that throws.
+- **Fixed (developer, 2026-12-01):** as the fix idea says.
+  `circleToPolygon` builds each point through `_Plane.tryUnproject`, which
+  gives null for a latitude past ±90, a longitude past ±180 or a value
+  that isn't finite; the first such point returns
+  `ShapeToolResult.error(circleOutOfRangeMessage)`, "The circle can't
+  reach past 180° longitude or a pole. Draw a smaller circle." It never
+  throws, and circles inside the ranges are unchanged (AC7's tests pass
+  as before). QA's test runs unskipped; the developer's
+  `geometry_test.dart` "D03-110: a circle reaching past 180 degrees or a
+  pole gives a message, not an error thrown" (both sides of 180°, both
+  poles, a circle centred on the pole, and one just inside 180° that
+  still gives 64 points) failed before the fix.
 
 ### S03-8 Map tab: a satellite view of the current property
 
@@ -3996,6 +4008,32 @@ phone.
   height), the buttons above that, and the banner kept clear of the
   button column (`right: 64`) or the buttons placed below it. Six of
   QA's tests (skipped) pass once fixed.
+- **Fixed (developer, 2026-12-01):** the overlays are laid out around
+  the credit, not at fixed offsets.
+  - The credit moved from the surface's private `_Attribution` to
+    `core/map/map_credit.dart` (`MapCredit`, the same look: white 12 sp
+    on `#CC000000`, along the map's bottom), which the real surface still
+    draws. `MapCredit.heightFor(context, text, mapWidth)` measures it as
+    it is laid out (the context's text style, text scale and bold text).
+  - The Map tab pads its overlays by the credit's measured height plus
+    8 dp, so nothing is ever drawn over the credit.
+  - Above it: the buttons in a column at the bottom right; to their
+    left, the banner at the top and the card at the bottom, so neither
+    can run under a button. The card keeps its full height first (S03-9
+    and S03-12 add its buttons), the banner keeps at least 120 dp, and
+    whatever larger text makes taller than its share scrolls in place
+    instead of overlapping (on a 360 × 740 dp phone at 2.0x, the banner
+    above the card scrolls; with a feature instead of the card, the
+    banner has the whole height beside the buttons).
+  - QA's six tests run unskipped and pass. The developer's
+    `map_overlays_layout_test.dart` (24 tests: 320 × 568 and 360 × 740
+    dp, 1.0x, 1.3x and 2.0x, light and dark, with a feature and with the
+    card, all offline; it compares what is visible, clipped by any
+    scroll view) failed 18 of 24 before the fix, and a 25th test shows the
+    banner scrolls to its last words. `map_credit_test.dart` (18 tests)
+    checks `heightFor` against the drawn credit at three widths, three
+    scales and bold text.
+  - Checklist item 34 still applies on the phone.
 
 ### D03-112: Property details doesn't show "Saved imagery"
 
@@ -4017,6 +4055,17 @@ phone.
   section 1 lists it, after "Documents" once S03-18 adds that), with a
   widget test through Property details. Round 9b (S03-1) was told of it
   only through this report.
+- **Fixed (developer, 2026-12-01):** `PropertyDetailsScreen` ends with
+  `SavedImagerySection`, after "Owners" (section 1 orders the additions
+  "Photos on this phone", "Documents", then "Saved imagery", so S03-15
+  and S03-18 insert theirs above it). The section gained an `inset`
+  (16 on its own, 0 on Property details, which already pads its column),
+  so its heading lines up with the screen's others, and its heading is
+  now a semantics header like theirs. QA's test runs unskipped and
+  passes; the developer's `property_details_saved_imagery_test.dart`
+  (the heading after "Owners" and aligned with it, a header, the size,
+  and Clear through the dialog to "Saved imagery: <0.1 MB") failed
+  before the fix. The section's own 6 tests pass unchanged.
 
 ### Owner's device checklist, added for S03-8
 

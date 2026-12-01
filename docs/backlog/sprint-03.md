@@ -4567,6 +4567,14 @@ Added on 2026-11-30 (map design)
   ring gives a negative acreage shown as "<0.1 acres", which only an
   import can make (before MAP-7).
 
+**D03-110 fixed (developer, 2026-12-01).** Status stays Done.
+`circleToPolygon` now returns `ShapeToolResult.error(circleOutOfRangeMessage)`
+("The circle can't reach past 180° longitude or a pole. Draw a smaller
+circle.") when any of its points would fall outside the latitude or
+longitude ranges, instead of throwing (`geometry.dart`: `_Plane.tryUnproject`).
+QA's test runs unskipped; the new `geometry_test.dart` test "D03-110: …"
+failed before the fix. Circles inside the ranges are unchanged.
+
 ---
 
 ### S03-7 Schema v3: map features, entry locations, the property boundary and photos
@@ -5453,7 +5461,7 @@ there), no screen change.
 
 ### S03-8 Map tab: a satellite view of the current property
 
-Status: Failed QA (D03-111, D03-112)
+Status: Ready for QA (re-check: D03-111, D03-112)
 Traces: MAP-1 (satellite map with labels showing the boundary and features), MAP-10 (recently viewed imagery stays cached), MAP-13 (colours, including grey for no activity), NFR-2 (only uncached imagery needs a connection), NFR-3 (the Map tab loads only when opened), NFR-5, NFR-7 (only tile requests leave the phone, O13); Q49 (provider), Q51 (colours), Q56 (where the map lives); map design M3, M7, M8 and M9, D13, D20 and D21, O8, O10 and O13
 
 As a landowner, I want a satellite view of my property with what I've marked
@@ -5901,6 +5909,61 @@ the owner before QA judges AC11: USGS no longer serves imagery with labels**
   the credit's contrast measure, the banner after a late network check,
   the HEAD's user agent, sharpness, the seed comment, and QA's view of
   the seven decisions).
+
+**Handoff (developer, 2026-12-01, D03-111 and D03-112)**
+
+Built on `ec4b67d`. Details under each defect in
+`docs/qa/sprint-03-report.md`, "Round 9a".
+
+- **D03-111 (AC2, AC8).** The Map tab's overlays are laid out around the
+  credit instead of at fixed offsets.
+  - The credit is now `MapCredit` (`core/map/map_credit.dart`), the same
+    look as before, still drawn by the real surface. Its
+    `heightFor(context, text, mapWidth)` measures it as laid out (text
+    style, scale, bold text), and the screen pads its overlays by that
+    height plus 8 dp, so nothing covers the credit.
+  - The buttons sit in a column at the bottom right; the banner (top)
+    and the card (bottom) share the column to their left, so neither
+    runs under a button. The card keeps its full height first (S03-9 and
+    S03-12 add its buttons); the banner keeps at least 120 dp. Anything
+    larger text makes too tall scrolls in place.
+- **D03-112 (AC13).** Property details ends with `SavedImagerySection`,
+  after "Owners" (section 1's order puts S03-15's and S03-18's sections
+  above it). The section gained `inset` (0 there, since the screen pads
+  its column) and a header-semantics heading.
+- **Also: restore gap left by D03-100 (S03-5).** `reminders.scheduledAt`
+  is now `SettingKeys.remindersScheduledAt` and in
+  `SettingKeys.clearedByRestore`; `ReminderSync.scheduledAtKey` points to
+  it (same text). QA's `backup_restore_qa_test.dart` pin of the list is
+  updated, with a comment citing D03-100. S03-5's section isn't edited.
+- **Files.**
+  - Changed: `app/lib/features/map/map_screen.dart`,
+    `app/lib/core/map/surface/flutter_map_surface.dart` (shared with
+    S03-9: `_Attribution` replaced by `MapCredit`, nothing else),
+    `app/lib/core/map/saved_imagery_section.dart`,
+    `app/lib/features/properties/property_details_screen.dart` (shared
+    with S03-1: one import and one child),
+    `app/lib/core/data/repositories/local_settings_repository.dart`,
+    `app/lib/core/data/reminder_sync.dart` (the key's definition only).
+  - New: `app/lib/core/map/map_credit.dart`.
+  - Tests, new: `app/test/features/map/map_overlays_layout_test.dart`
+    (25; 19 failed before the fix), `app/test/core/map/map_credit_test.dart`
+    (18), `app/test/features/properties/property_details_saved_imagery_test.dart`
+    (1; failed before), `app/test/core/app/restore_scheduled_at_test.dart`
+    (1; failed before).
+  - QA's tests unskipped: 6 in `map_screen_round9a_qa_test.dart`, 1 in
+    `saved_imagery_on_details_round9a_qa_test.dart`; the list pin in
+    `backup_restore_qa_test.dart` updated. No other test changed.
+- **Verify.** From `app/`: `flutter test --plain-name "D03-111"`,
+  `--plain-name "D03-112"` and `--plain-name "D03-100 follow-up"`. On a
+  phone: checklist items 33 and 34.
+- **Results.** `flutter analyze`: no issues. `flutter test`: 3,321 passed, 11 skipped
+  in UTC; 3,330 passed, 2 skipped in `TZ=America/Chicago`; none failed
+  (the skips are the earlier ones; none is for D03-110 to D03-112).
+- **Notes.** On a small phone at 2.0x, with the banner and the card both
+  up, the banner shows its first lines and scrolls for the rest; I judged
+  that better than covering the credit or the card. Observation 147 (the
+  contrast guideline sampling the whole map) is unchanged.
 
 ---
 

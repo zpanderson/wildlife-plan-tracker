@@ -236,6 +236,12 @@ const rectangleCornersMessage = 'Tap two opposite corners of the rectangle.';
 const circleEdgeMessage =
     "Tap a point on the circle's edge, away from its centre.";
 
+/// D03-110: a circle whose points would fall past 180° longitude or a pole,
+/// where no [GeoPoint] can hold them.
+const circleOutOfRangeMessage =
+    "The circle can't reach past 180° longitude or a pole. "
+    'Draw a smaller circle.';
+
 /// "A shape can have up to 2,000 points. This one has 2,431." (S03-6 AC3).
 String tooManyPointsMessage(int count) =>
     'A shape can have up to ${formatNumber(maxShapePoints)} points. '
@@ -442,19 +448,26 @@ const minCircleRadiusMetres = 1.0;
 /// A circle as [circlePointCount] points, the first due north of [centre],
 /// going clockwise. The radius is [lengthMetres] from [centre] to
 /// [edgePoint]; under [minCircleRadiusMetres] gives [circleEdgeMessage].
+/// A circle with a point past 180° longitude or a pole gives
+/// [circleOutOfRangeMessage] (D03-110); it never throws.
 ShapeToolResult circleToPolygon(GeoPoint centre, GeoPoint edgePoint) {
   final radius = lengthMetres(LineGeometry([centre, edgePoint]));
   if (radius < minCircleRadiusMetres) {
     return const ShapeToolResult.error(circleEdgeMessage);
   }
   final plane = _Plane.at(centre);
-  return ShapeToolResult.points([
-    for (var i = 0; i < circlePointCount; i++)
-      plane.unproject(
-        radius * math.sin(2 * math.pi * i / circlePointCount),
-        radius * math.cos(2 * math.pi * i / circlePointCount),
-      ),
-  ]);
+  final points = <GeoPoint>[];
+  for (var i = 0; i < circlePointCount; i++) {
+    final point = plane.tryUnproject(
+      radius * math.sin(2 * math.pi * i / circlePointCount),
+      radius * math.cos(2 * math.pi * i / circlePointCount),
+    );
+    if (point == null) {
+      return const ShapeToolResult.error(circleOutOfRangeMessage);
+    }
+    points.add(point);
+  }
+  return ShapeToolResult.points(points);
 }
 
 // ---------------------------------------------------------------------------
@@ -625,6 +638,23 @@ final class _Plane {
     (_latitude0E6 + y / _metresPerMicroY) / microdegreesPerDegree,
     (_longitude0E6 + x / _metresPerMicroX) / microdegreesPerDegree,
   );
+
+  /// [unproject], or null when the point falls outside the latitude and
+  /// longitude ranges (or isn't a number), where [GeoPoint] would throw
+  /// (D03-110).
+  GeoPoint? tryUnproject(double x, double y) {
+    final latitude =
+        (_latitude0E6 + y / _metresPerMicroY) / microdegreesPerDegree;
+    final longitude =
+        (_longitude0E6 + x / _metresPerMicroX) / microdegreesPerDegree;
+    if (!latitude.isFinite ||
+        !longitude.isFinite ||
+        latitude.abs() > 90 ||
+        longitude.abs() > 180) {
+      return null;
+    }
+    return GeoPoint(latitude, longitude);
+  }
 }
 
 /// The shoelace sum: positive for counter-clockwise, in square metres.

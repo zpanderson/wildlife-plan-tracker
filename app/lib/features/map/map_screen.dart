@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -9,6 +10,7 @@ import '../../core/data/providers.dart';
 import '../../core/domain/map/geo_point.dart';
 import '../../core/domain/map/geometry.dart';
 import '../../core/map/base_layer.dart';
+import '../../core/map/map_credit.dart';
 import '../../core/map/map_providers.dart';
 import '../../core/map/map_surface.dart';
 import '../../core/platform/location_service.dart';
@@ -254,33 +256,114 @@ class _MapBody extends StatelessWidget {
             onTilesRecovered: onTilesRecovered,
           ),
         ),
-        if (offline)
-          const Positioned(
-            top: 8,
-            left: 8,
-            right: 8,
-            child: _OfflineBanner(),
-          ),
-        Positioned(
-          right: 8,
-          // Above the attribution and, later, S03-9's "Add" button.
-          bottom: 96,
-          child: _MapButtons(
-            controller: controller,
-            locating: locating,
-            onGoToMyLocation: onGoToMyLocation,
+        Positioned.fill(
+          child: LayoutBuilder(
+            builder: (context, constraints) => Padding(
+              // Above the credit the surface draws along the bottom, however
+              // tall larger text makes it (S03-8 AC2, D03-111).
+              padding: EdgeInsets.fromLTRB(
+                _overlayMargin,
+                _overlayMargin,
+                _overlayMargin,
+                MapCredit.heightFor(
+                      context,
+                      layer.attribution,
+                      constraints.maxWidth,
+                    ) +
+                    _overlayMargin,
+              ),
+              child: _MapOverlays(
+                offline: offline,
+                showEmptyCard: view.target == null,
+                buttons: _MapButtons(
+                  controller: controller,
+                  locating: locating,
+                  onGoToMyLocation: onGoToMyLocation,
+                ),
+              ),
+            ),
           ),
         ),
-        if (view.target == null)
-          const Positioned(
-            left: 8,
-            right: 72,
-            bottom: 32,
-            child: _EmptyMapCard(),
-          ),
       ],
     );
   }
+}
+
+/// The space between the map's edges, the credit and the overlays.
+const _overlayMargin = 8.0;
+
+/// The least height the offline banner keeps beside the card: its icon and
+/// first lines, the rest a scroll away (D03-111).
+const _minBannerHeight = 120.0;
+
+/// The map's buttons in a column at the bottom right, and to their left the
+/// offline banner at the top and the "Put your property on the map" card at
+/// the bottom, so none covers another or the credit below them at any text
+/// size (D03-111). Whatever larger text makes taller than its share of the
+/// map scrolls: the card keeps its full height first, so its buttons (S03-9,
+/// S03-12) stay in reach, and the banner keeps at least [_minBannerHeight].
+class _MapOverlays extends StatelessWidget {
+  const _MapOverlays({
+    required this.offline,
+    required this.showEmptyCard,
+    required this.buttons,
+  });
+
+  final bool offline;
+  final bool showEmptyCard;
+  final Widget buttons;
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final height = constraints.maxHeight;
+        final cardMax = offline
+            ? math.max(0.0, height - _overlayMargin - _minBannerHeight)
+            : height;
+        return Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Expanded(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (offline)
+                    const Flexible(child: _Scrolling(child: _OfflineBanner()))
+                  else
+                    const SizedBox.shrink(),
+                  if (offline && showEmptyCard)
+                    const SizedBox(height: _overlayMargin),
+                  if (showEmptyCard)
+                    ConstrainedBox(
+                      constraints: BoxConstraints(maxHeight: cardMax),
+                      child: const _Scrolling(child: _EmptyMapCard()),
+                    ),
+                ],
+              ),
+            ),
+            const SizedBox(width: _overlayMargin),
+            Align(
+              alignment: Alignment.bottomCenter,
+              child: _Scrolling(child: buttons),
+            ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+/// [child] at its own height, scrolling when there isn't room for it.
+class _Scrolling extends StatelessWidget {
+  const _Scrolling({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) =>
+      SingleChildScrollView(primary: false, child: child);
 }
 
 /// "+", "−" and "Go to my location" (S03-8 AC9, AC14), 48 dp each.

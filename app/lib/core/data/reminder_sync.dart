@@ -66,8 +66,9 @@ class ReminderSync {
   /// id was scheduled for, so that a new start knows them too (D03-100).
   /// JSON, each id's UTC instant: `{"479714355": "2026-12-01T14:00:00.000Z"}`.
   /// A value it can't read counts as nothing remembered, which schedules
-  /// each reminder once more.
-  static const scheduledAtKey = 'reminders.scheduledAt';
+  /// each reminder once more. It describes this phone, so a restore clears
+  /// it ([SettingKeys.clearedByRestore]).
+  static const scheduledAtKey = SettingKeys.remindersScheduledAt;
 
   /// The requests the last run left on the phone; null until a run has
   /// applied every change. A run that plans the same list again, at the

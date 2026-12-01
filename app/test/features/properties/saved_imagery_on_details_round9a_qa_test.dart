@@ -16,7 +16,6 @@ void main() {
   testWidgets(
     'QA S03-8 AC13 (D03-112): Property details shows "Saved imagery: 38.2 MB", '
     '"Imagery for all properties on this phone." and "Clear saved imagery"',
-    skip: true, // D03-112: the section isn't on Property details yet.
     (tester) async {
       useScreenSize(tester);
       final app = TestApp();
