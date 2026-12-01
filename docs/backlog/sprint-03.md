@@ -490,7 +490,7 @@ F13), added on 2026-11-30.
 
 ### S03-21 One write path for shared tables, and the table registry
 
-Status: Ready for QA (re-check: D03-70)
+Status: Done
 Traces: F1, F5, F9; D5 (one write path and a registry), D6 (names are a wire format), D7 (derived values), D8, D11 (validations below the forms), D14 (every row names its property); LOG-9, USR-6, NFR-14, NFR-15; prepares SYN-3 and SYN-4
 
 Plumbing story, with no change a user can see. Today seven repositories write
@@ -941,6 +941,29 @@ change.
   `app/test/core/data/write/write_path_scan_qa_test.dart` (skip
   removed).
 - **Verify:** `flutter test test/core/data/write/`.
+
+**QA (2026-12-01, round 7)**
+
+- **Done** at `63914c3`. **D03-70 is fixed.** QA's `QA S03-21 AC2
+  D03-70` test runs un-skipped and passes, and both scans pass on the
+  real `lib/` with schema v3. Details are in
+  `docs/qa/sprint-03-report.md`, "Round 7".
+- **S03-21's criteria on the v3 tables.** In a scratch copy of `app/`,
+  QA wrote the five new shared tables 18 honest ways from `lib/`:
+  - drift's `into`, `update`, `delete`, `insertOnConflictUpdate`,
+    `deleteAll`, `insertOne` and `DeleteStatement`;
+  - `customSelect` writes (quoted, lower case, `REPLACE INTO`, the SQL in
+    a `const`) and `customWriteReturning`;
+  - a write inside a `transaction`, `changes` outside the sink, and a
+    loop over `allTables`.
+
+  The analyzer scan named all 18 and the text scan the 17 it reads. A
+  `DatabaseAccessor` and a `.drift` file were refused, and `file_states`
+  writes and reads passed. Observation 73's deliberate evasions stay out
+  of scope.
+- AC1 and AC3 to AC7 pass with the v3 registry, history settings and
+  wire names (S03-7).
+- For the analyze and test results, see S03-7's QA note.
 
 ### S03-22 Device identity, and Android backup limited to the database
 
@@ -1803,7 +1826,7 @@ screen change.
 
 ### S03-26 Export a backup and restore it
 
-Status: Ready for QA (re-check: D03-71)
+Status: Done
 Traces: SYN-10 (the export and restore part, brought forward by the owner, O3), F6, F7 (the zip is untrusted input), D4 (a restore gets a new device id), D9; NFR-2, NFR-4
 
 As a landowner, I want to save everything in the app to one file and bring it
@@ -2424,6 +2447,36 @@ package policy says).
   reporter): 2,664 passed and 5 skipped (the Central-time tests) in UTC;
   2,669 passed and 0 skipped with `TZ=America/Chicago`. No test is
   skipped for a defect any more.
+
+**QA (2026-12-01, round 7)**
+
+- **Done** at `63914c3`. **D03-71 is fixed.** Any trigger or view is
+  refused, whatever its name:
+  - the developer's `S03-26 AC5 D03-71` tests pass;
+  - QA's round 6a tests pass, brought up to schema 3. Both `sqlite_qa`
+    tests now reach the schema check and name the trigger;
+  - QA's round 7 probes are refused with nothing on the phone changed:
+    - `sqlite_master` rows whose `type` and name the fix leaves out
+      (`table` `sqlite_stat1`, `sqlite_sequence`, `sqlite_stat4`) but
+      whose SQL makes a trigger or a view: SQLite itself refuses them as
+      a malformed schema;
+    - an `index` row named `sqlite_autoindex_…` with SQL;
+    - ordinary triggers on the new v3 tables, and a view.
+- **Observation 71 (not done): QA agrees.** Upgraded table SQL differs
+  from a fresh database's in 16 of 28 objects. After normalising quotes,
+  spaces and case it matches today, but such a check would refuse good
+  backups whenever drift's formatting or a step's column order differs.
+  QA records another way for v1.0, copying rows into a fresh schema
+  (observation 107).
+- **Observation 90 is fixed.** The Share test waits until the button is
+  enabled again, which happens only after the share ends. It passed 5
+  of 5 runs under load.
+- **QA round 6a's backup tests at schema 3.** 7 failed at `63914c3`, and
+  one more passed for the wrong reason. All now use the app's current
+  schema version and reach their checks again; see the report's table.
+- AC3's share sheet and AC8 still need a phone (the report's device
+  checklist). The v3 round trip and a v2 backup upgraded on restore pass
+  (S03-7).
 
 ---
 
@@ -3999,7 +4052,7 @@ Added on 2026-11-30 (map design)
 
 ### S03-7 Schema v3: map features, entry locations, the property boundary and photos
 
-Status: Ready for QA
+Status: Done
 Traces: MAP-2, MAP-4, MAP-5 (an entry points to one or more features, through `entry_features`, O9), MAP-6 and PLN-1 (the boundary, which may have several parts), MAP-9 (filters remembered per property), NFR-4; map design M1, M2, M4, M5 and M10, D15 to D17 and D19, O10 and O11; PHO-1 to PHO-4, PHO-6 and PHO-10 (the `photos` table, with the queued-for-upload state and each photo's origin), LOG-2 and PHO-5 (documents on an entry: `documents.log_entry_id` becomes a foreign key), LOG-14 (where each entry was logged); F1, F3, F7, F8, D9, D12 (foundations review); O15 (D9's safety extras deferred to v1.0); SYN-3 and SYN-6 (prepared: a device and an order on every change); PLN-1, RPT-9 and O16 (property and owner details for TPWD's forms, with the owner's addition of 2026-11-30: a physical address and a map point; AC18 to AC20), D5, D6, D7, D14, D15; O17 (each appraisal account number names its county; AC21 to AC23), D1, D8, D9
 
 Plumbing story. One migration moves the database from version 2 to 3. It also
@@ -4822,6 +4875,60 @@ there), no screen change.
 - **Verify** from `app/`: `dart run build_runner build
   --delete-conflicting-outputs`, `flutter analyze`, `flutter test`, and
   `TZ=America/Chicago flutter test`.
+
+**QA (2026-12-01, round 7)**
+
+- **Done** at `63914c3`: AC1 to AC13 and AC17 to AC23 pass. AC14 to AC16
+  are removed by O15 and weren't built. QA found no defect. Details are
+  in `docs/qa/sprint-03-report.md`, "Round 7".
+- **Schema.** QA dumped `sqlite_master` and checked each table, column,
+  CHECK and index against the notes:
+  - no UNIQUE on any shared table; only `file_states(file_id)` and
+    `local_settings(key)`, both local;
+  - no list CHECK on `map_features.type` (D17);
+  - every multi-column CHECK refuses a row with one side NULL (or NaN,
+    which SQLite stores as NULL).
+- **Registry, groups, property paths and history** are as the handoff
+  lists them. QA checked what `changes` holds:
+  - one drawing save that changes shape, name, notes and activity
+    writes one row (the earlier shape);
+  - setting the same boundary again writes none;
+  - link, unlink and relink write three rows with consecutive `seq`.
+- **The 2→3 upgrade with real-looking v2 data** (QA's
+  `migration_v2_to_v3_qa_test.dart`):
+  - owners and account lists that are odd JSON, a number, a BLOB or hold
+    a `null` give no rows;
+  - blanks (spaces, a tab, a no-break space) are skipped;
+  - unicode, quotes, inner spaces, repeats, a 5,000-character name and
+    60 owners are copied as stored;
+  - two phones make identical rows (D1);
+  - every value of every v2 table is unchanged by `quote()`, type
+    included.
+
+  Drift's generated 1→2, 1→3 and 2→3 tests pass. A v3 backup round
+  trip, and a v2 backup with odd lists and a deleted property, restore
+  correctly.
+- **The developer's 9 points:** QA agrees with each.
+  - For the analyst: observation 102 (S03-19: a position with no
+    accuracy), 105 (the v1.0 start-up gate should list the v2 data that
+    stops the upgrade: a bad entry date, and a document naming a missing
+    entry), 108 and 109. Also make sure S03-17 puts a feature's photos'
+    `deleted_at` into `softDelete` and restore (point 8).
+  - For the architect: observations 103 (a backfilled hash bypasses the
+    sink), 104 (a link's creation is a `deleted_at` change NULL→NULL;
+    name creations in the change format before SYN-3), 106
+    (`file_states` travels with the database, in backups and Android's
+    own backup), 101 and 110.
+- **Needs a phone (not a criterion):** the first APK installed over
+  v0.2.0 with data should open it. That runs `json_valid` on the bundled
+  SQLite (the report's device checklist, item 9).
+- QA's round 6a backup tests were brought up to schema 3. QA added 22
+  tests in 4 new files.
+  - `flutter analyze`: no issues.
+  - `flutter test`: 2,827 passed and 7 skipped in UTC (the 5
+    Central-time tests and round 6b's 2 observation 81 tests); 2,832
+    passed and 2 skipped with `TZ=America/Chicago`. None is skipped for
+    a defect of this round.
 
 ---
 
