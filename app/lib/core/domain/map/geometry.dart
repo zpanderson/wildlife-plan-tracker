@@ -359,6 +359,19 @@ double? areaAcres(AreaGeometry area) {
   return squareMetres / squareMetresPerAcre;
 }
 
+/// The size of one [part] in square metres, less its holes, measured as
+/// [areaAcres] measures, but without validating it, so a stored part whose
+/// edges cross still has a size. Used to pick an area's largest part
+/// (S03-14 AC11).
+double partSquareMetres(AreaPart part) {
+  final plane = _Plane.over(part.rings.expand((ring) => ring));
+  var squareMetres = _signedArea(part.outer.map(plane.project).toList()).abs();
+  for (final hole in part.holes) {
+    squareMetres -= _signedArea(hole.map(plane.project).toList()).abs();
+  }
+  return squareMetres;
+}
+
 /// The length of [line] in metres: the sum of its segments, each measured in
 /// the plane at its own middle latitude (S03-6 AC16, CEN-3).
 double lengthMetres(LineGeometry line) {

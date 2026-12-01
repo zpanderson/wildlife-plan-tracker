@@ -3,21 +3,27 @@ import '../domain/stored_files.dart';
 import '../platform/file_store.dart';
 import 'mappers.dart';
 import 'repositories/document_repository.dart';
+import 'repositories/photo_repository.dart';
 import 'repositories/plan_document_repository.dart';
 import 'repositories/stamped_repository.dart';
 import 'store_lock.dart';
 
-/// The start-up sweep of stored files (S03-23 AC3, F7). It runs after the
-/// first frame and never delays start-up (NFR-3).
+/// The start-up sweep of stored files (S03-23 AC3, F7; S03-15 AC10). It
+/// runs after the first frame and never delays start-up (NFR-3).
 ///
 /// A file under the store's folders is deleted when:
 /// - no row names it, deleted or not, and it is older than a day; or
 /// - it is a plan file whose `documents` row is deleted and linked by no
-///   version, catching a copy that the after-commit delete missed.
+///   version, catching a copy that the after-commit delete missed; or
+/// - it is a photo's original or display copy, and the photo was deleted
+///   more than 30 days ago (Q63). The row stays.
 ///
-/// Nothing else is: a deleted row keeps its file (Q63), apart from those
-/// plan files. S03-15 and S03-18 add the 30-day rule for photos, receipts
-/// and documents here.
+/// Nothing else is: a deleted row keeps its file (Q63), apart from those.
+/// S03-18 adds the 30-day rule for receipts and documents here.
+///
+/// After deleting, each photo's `file_states` row is brought in line with
+/// the files actually there, so a database restored from another phone or
+/// a backup never claims a file this phone doesn't have (S03-15 AC10).
 class FileSweep {
   FileSweep({
     required this.store,
@@ -25,12 +31,17 @@ class FileSweep {
     required this.planDocuments,
     required this.clock,
     this.lock,
-  });
+    PhotoFileStates? photoFiles,
+  }) : photoFiles = photoFiles ?? PhotoFileStates(documents.db);
 
   final FileStore store;
   final DocumentRepository documents;
   final PlanDocumentRepository planDocuments;
   final Clock clock;
+
+  /// The photo rows and their `file_states` rows; by default on the
+  /// documents' database.
+  final PhotoFileStates photoFiles;
 
   /// Held for the whole sweep, so a restore never unpacks or swaps files
   /// while it runs (S03-26).
@@ -41,9 +52,11 @@ class FileSweep {
 
   Future<List<String>> _run() async {
     final rule = await this.rule();
-    return store.sweep(
+    final deleted = await store.sweep(
       (file) => rule.removes(file.relativePath, file.modified),
     );
+    await _reconcilePhotoStates();
+    return deleted;
   }
 
   /// What a sweep now would delete, from the rows as they are.
@@ -62,6 +75,40 @@ class FileSweep {
           !linked.contains(row.id);
       (isReleased ? released : named).add(path);
     }
+    for (final photo in await photoFiles.allIncludingDeleted()) {
+      final deletedAt = photo.deletedAt;
+      final isReleased = deletedAt != null && isPastRetention(deletedAt, now);
+      for (final key in [photo.originalKey, photo.displayKey]) {
+        if (key == null) continue;
+        (isReleased ? released : named).add(key.relativePath);
+      }
+    }
     return FileSweepRule(named: named, released: released, now: now);
+  }
+
+  Future<void> _reconcilePhotoStates() async {
+    final states = await photoFiles.photoStates();
+    if (states.isEmpty) return;
+    final now = clock();
+    for (final photo in await photoFiles.allIncludingDeleted()) {
+      final state = states[photo.id];
+      if (state == null) continue;
+      try {
+        final original = photo.originalKey;
+        final display = photo.displayKey;
+        final hasOriginal = original != null && await store.exists(original);
+        final displaySize = display != null && await store.exists(display)
+            ? await (await store.open(display)).length()
+            : null;
+        await photoFiles.reconcile(
+          state,
+          hasOriginal: hasOriginal,
+          displaySizeBytes: displaySize,
+          at: now,
+        );
+      } on Object {
+        // Left as it is until the next start.
+      }
+    }
   }
 }
