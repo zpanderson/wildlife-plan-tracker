@@ -1066,22 +1066,6 @@ another developer at the same time, and this round doesn't verify them.
 
 ### Results of analyze and test (round 4)
 
-## Round 5: S03-24 re-check (D03-40, D03-41)
-
-Round 5, on 2026-12-01, in its own git worktree, with Flutter 3.50.1
-(`/opt/flutter`), after `git reset --hard 99c0e3a` ("Merge the D03-40 and
-D03-41 fixes for Sprint 3"). That commit holds the fix `d11300e` on top of
-`666600d` (S03-26 and the D03-10 fix, merged). S03-26 was verified at the
-same time by another QA agent and is not covered here. To keep numbers
-apart from that round, this round's defects start at D03-60 and its
-observations at 60.
-
-| Story | Criteria | PASS | FAIL | Needs device | Status |
-| --- | --- | --- | --- | --- | --- |
-| S03-24 Shared state and adapters move to `core/`, and one "today" | 4 | 3 | 1 (AC4: D03-60) | 0 | Failed QA (D03-60 minor; D03-40 and D03-41 Fixed) |
-
-### Results of analyze and test (round 5)
-
 Run from `app/` after `flutter pub get` and
 `dart run build_runner build --delete-conflicting-outputs`:
 
@@ -1491,6 +1475,25 @@ Install CI's debug APK (artifact `app-debug-apk` of the latest
 | --- | --- | --- |
 | S03-21 | Failed QA | D03-50 (minor); D03-10 fixed |
 | S03-26 | Failed QA | D03-51 (major), D03-52 (major) |
+
+## Round 5: S03-24 re-check (D03-40, D03-41)
+
+Round 5, on 2026-12-01, in its own git worktree, with Flutter 3.50.1
+(`/opt/flutter`), after `git reset --hard 99c0e3a` ("Merge the D03-40 and
+D03-41 fixes for Sprint 3"). That commit holds the fix `d11300e` on top of
+`666600d` (S03-26 and the D03-10 fix, merged). S03-26 was verified at the
+same time by another QA agent and is not covered here. To keep numbers
+apart from that round, this round's defects start at D03-60 and its
+observations at 60.
+
+| Story | Criteria | PASS | FAIL | Needs device | Status |
+| --- | --- | --- | --- | --- | --- |
+| S03-24 Shared state and adapters move to `core/`, and one "today" | 4 | 3 | 1 (AC4: D03-60) | 0 | Failed QA (D03-60 minor; D03-40 and D03-41 Fixed) |
+
+### Results of analyze and test (round 5)
+
+Run from `app/` after `flutter pub get` and
+`dart run build_runner build --delete-conflicting-outputs`:
 
 | Check | Before QA (at `99c0e3a`) | After QA (with QA's tests) |
 | --- | --- | --- |
