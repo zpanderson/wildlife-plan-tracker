@@ -90,6 +90,24 @@ changes S03-21 AC4's meaning for updates, described in S03-31's notes;
 S03-21's text isn't edited while it is in re-check. Each change is marked
 "(Q110, 2026-11-30)". The sprint now has 31 stories.
 
+Updated on 2026-12-01 from the analyst's triage of what QA and the developer
+left open for the analyst (`docs/qa/sprint-03-report.md`: observations 83,
+120, 121, 125, 160, 161, 170, 172, 181 to 188, 190 to 195 and 197 to 200;
+Q113 to Q115; S03-29 batch 1's assumption 6). A new story, S03-32, "Sprint 3
+follow-ups", fixes what a user would meet before v0.3.0: a chore flagged
+"Not in the current plan" while it still gets reminders (observation 120),
+notes meant for the team shown on About (observation 172), and four points
+about placing a point on the map (observations 181 to 184). It is built
+last. Where the built behaviour is right and a criterion's text was wrong or
+silent, the text is corrected in place and marked "Changed on 2026-12-01":
+S03-5 AC5, S03-9 AC5, S03-14 AC1, AC9 and AC11 (Q115), S03-15 AC15, AC16
+and AC18 (Q113, Q114), S03-21 AC4 (observation 83, now that S03-21 is Done)
+and S03-31 AC10 and AC11; S03-4 AC10 points to S03-32. Q113 to Q115 are
+answered in section 4. Low items that no user meets on one phone today go
+to Sprint 4 (`sprint-04.md`, "Carried over from Sprint 3"; section 3 lists
+them); observation 196 went to the developer. Nothing here needs the owner.
+The sprint now has 32 stories.
+
 Status values: `Todo` → `In progress` → `Ready for QA` → `Done` or `Failed QA`.
 Name tests after the story and criterion, e.g. `S03-4 AC2: ...`.
 
@@ -472,8 +490,13 @@ Changed on 2026-11-30. The ids keep their numbers; build in this order:
    S03-19 AC8 (photos without GPS showing the logged position) needs photos on
    entries, so it is built and checked with S03-16, and S03-19 can be Done
    without it.
-5. Photos, receipts and documents: S03-14 to S03-18, last. (The owner kept
+5. Photos, receipts and documents: S03-14 to S03-18. (The owner kept
    them in Sprint 3, Q98.)
+6. S03-32, Sprint 3's follow-ups (added on 2026-12-01 from QA's
+   observations), last of all. Its map criteria build on D03-140's fix to
+   S03-9 (S03-8's overlays) and come after S03-11, which reuses the
+   crosshair; its chore criteria change S03-4, and its About criteria
+   S03-20 and the practice catalog.
 
 S03-27, the Drive sharing spike, runs alongside once the owner's setup (Q96) is
 done and S02-20's release key exists. It changes nothing in `app/`, so it
@@ -525,7 +548,11 @@ attach there.
    `ArgumentError` naming the first failure, and the repository's `add` and
    `update` call it before writing. A future date or a negative amount passed
    straight to `LogEntryRepository.add` is refused. Advice is never checked
-   here (D11). [unit]
+   here (D11). Since S03-31, `add` and `create` run every rule, and `update`
+   runs only the rules that read a field whose value differs from the stored
+   row, so a stored value never refuses a change to another field (S03-31
+   AC8 and AC9). (Changed on 2026-12-01 (observation 83): the text still said
+   that `update` runs every rule.) [unit]
 5. Given a write with a column set to its current value, then `updated_at` does
    not change. (This extends S02-5 AC7 to every table.) This includes an
    in-place plan save (S02-12 AC5) that changes nothing: the version row keeps
@@ -2603,22 +2630,33 @@ Values the wizard's Property step doesn't show (QA observation 23)
    before. [unit]
 10. Given `PropertyFields.problems()`, then it returns each field whose value
     breaks a blocking rule, once, with the first failure's message, in the
-    property form's order ("Name", "Total acres", "Wildlife acres",
-    "Appraisal account numbers", "Owners", the form's labels), and an empty
-    list for a valid property. `validate()` throws for the first of them, as
-    before. Given `storedValueAdvice(label, message)` in
+    property form's order, with the form's labels ("Name", "Additional
+    counties", "Total acres", "Wildlife acres", "Street address", "City",
+    "State", "ZIP", "Location", "Legal description", "High fence note"), and
+    an empty list for a valid property. `validate()` throws for the first of
+    them, as before. Given `storedValueAdvice(label, message)` in
     `core/domain/property_input.dart`, then it gives a caution
     Recommendation with no link: "<label>: <message> This step keeps it as
     it is. Fix it in Edit property." For example: "Name: Use 100 characters
-    or fewer. This step keeps it as it is. Fix it in Edit property." [unit]
+    or fewer. This step keeps it as it is. Fix it in Edit property."
+    (Changed on 2026-12-01 (observation 160): S03-29 AC3 took account
+    numbers and owners out of `PropertyFields` and added its own fields, so
+    the list of labels follows; it named "Appraisal account numbers" and
+    "Owners".) [unit]
 11. Given the import or edit wizard's Property step for a property stored
-    with a 101-character name and the account number "R#1", then under the
+    with a 101-character name and a 501-character Location, then under the
     property's name the step shows AC10's advice for "Name" and for
-    "Appraisal account numbers", in that order, with S02-19's `AdviceView`,
-    and no error. Next saves the step (county, acres, ecoregion and the plan
-    fields) and goes on to step 3, and the property keeps its stored name and
-    account numbers. A property whose stored values pass every rule shows no
-    such advice. [widget]
+    "Location", in that order, with S02-19's `AdviceView`, and no error.
+    Next saves the step (county, acres, ecoregion and the plan fields) and
+    goes on to step 3, and the property keeps its stored name and Location.
+    A property whose stored values pass every rule shows no such advice.
+    Owners and account numbers are rows the step neither shows nor saves
+    (S03-29 AC3, AC4 and AC24), so a stored owner or account number that
+    breaks a rule shows no advice here and never stops the step; Edit
+    property shows its error under its field on Save. (Changed on
+    2026-12-01 (observation 160; S03-29 batch 1's assumption 6): the example
+    was a 101-character name and the account number "R#1", with advice for
+    "Appraisal account numbers".) [widget]
 12. Given the Property step, then it validates and blocks only the fields it
     shows, as today: with stored wildlife acres over total acres (both shown),
     Next shows "Wildlife acres can't be more than total acres" under Wildlife
@@ -3655,7 +3693,11 @@ nagging.
     that has it, listed last and selected, with "Not in the current plan"
     under it as caution advice (Recommendation, no link). Save works and keeps
     the chore's practice unless the user picks another; the mismatch never
-    blocks. [widget]
+    blocks. (Changed on 2026-12-01 (observation 120): "the current version"
+    is the version in effect today, and the practice must apply in today's
+    year, as S03-3 AC4's reminders read it, so the row says what the
+    reminders do. As built, the flag read the active version whatever the
+    date it takes effect. S03-32 AC1 and AC2 make the change.) [widget]
 11. Given both screens with sample data, then they pass
     `androidTapTargetGuideline` and `textContrastGuideline` in both themes.
     [widget]
@@ -3857,8 +3899,12 @@ Plumbing story that connects S03-2 to S03-4 to Android notifications through
    database, the S03-2 AC4 Harvest records fixture (Not started in 2026) and
    now 2026-11-29 10:00, then the 2026-12-17 midpoint is scheduled. After a
    harvest record entry dated 2026-11-29 is added and `run()` is called again,
-   that notification's id is cancelled and nothing else changes. A third
-   `run()` with no changes makes no scheduler calls. [unit]
+   that notification's id is cancelled, and, with S03-2's default settings,
+   December's monthly plan notification (2026-12-01) is cancelled and
+   scheduled again with its new on-track count; nothing else changes. A third
+   `run()` with no changes makes no scheduler calls. (Changed on 2026-12-01
+   (observation 125): the entry also changes the monthly notification's body,
+   so rescheduling it is right; the text said nothing else changed.) [unit]
 6. Given the app is running, then `ReminderSync` runs at start-up, when the app
    resumes, and once, within 2 seconds, after any burst of writes to
    `log_entries`, `practice_completions`, `plan_versions`, `planned_practices`,
@@ -6173,7 +6219,10 @@ bird house is.
      follows the type until the user edits it;
    - "Activity": "No activity" and the 7 activities, preset to the type's
      suggested activity, or to "No activity" when the type has none (O10,
-     Q100). "No activity" shows a grey swatch (section 1);
+     Q100). Like the name, it follows the type until the user changes it,
+     and before a type is chosen it is "No activity". (Changed on 2026-12-01
+     (observation 188): the developer's choice 1, which QA agreed with.) "No
+     activity" shows a grey swatch (section 1);
    - "Practice": "None", then the practices of the version in effect today
      under the chosen activity that apply this year, in plan order. With "No
      activity", only "None". Changing Activity clears a practice under another
@@ -7052,11 +7101,17 @@ File types
      `png`);
    - a `ftyp` box at offset 4 whose major or compatible brands include `heic`,
      `heix`, `heim`, `heis`, `hevc` or `hevx` gives HEIC (`image/heic`,
-     `heic`). One with only `mif1` or `msf1` gives HEIF (`image/heif`, `heif`);
+     `heic`), whatever other brands it lists. One with `mif1` or `msf1`, no
+     HEIC brand and neither `avif` nor `avis` gives HEIF (`image/heif`,
+     `heif`);
    - TIFF (`II*\0`, `MM\0*`), GIF, WebP, BMP, PDF, a `ftyp` box with only
-     `mp42` (a video), fewer than 12 bytes and no bytes give null.
+     `mp42` (a video), an AVIF (`avif` or `avis` with no HEIC brand, even
+     with `mif1`; AVIF isn't one of the app's types), fewer than 12 bytes and
+     no bytes give null.
    The type comes from the content, never the name, so `IMG_0001.jpg` holding a
-   PNG is a PNG. [unit]
+   PNG is a PNG. (Changed on 2026-12-01 (Q115 (1), observation 190): "only
+   `mif1` or `msf1`" didn't say what an AVIF, which also lists `mif1`,
+   gives.) [unit]
 
 EXIF
 
@@ -7117,7 +7172,12 @@ Adding photos
    With none skipped there is no message. 50,000,000 bytes is accepted and
    50,000,001 isn't. With 18 photos on the target and a pick of 3 good ones,
    the first 2 are accepted. The limit is applied after the other checks, and
-   deleted photos don't count. [unit]
+   deleted photos don't count. When some are over the limit and others are
+   skipped for another reason, the one message is the other reasons'
+   sentence (rows 1 to 3, 5 or 6), then the limit's: "IMG_0001.gif wasn't
+   added. Choose JPEG, PNG or HEIC photos. An entry can have up to 20
+   photos, so 1 wasn't added." (Changed on 2026-12-01 (Q115 (2),
+   observation 190): the table didn't cover that mix.) [unit]
 
 Display copy
 
@@ -7156,7 +7216,10 @@ Location and labels
       point halfway along its length (by `lengthMetres`), and an area its
       centroid, or its first point when the centroid falls outside it (S03-6
       AC14's U-shaped area). An area of several parts uses its largest part's
-      centroid. A feature whose shape can't be read gives none, and the next
+      centroid, or that part's own first point when the centroid falls
+      outside it (changed on 2026-12-01, Q115 (3), observation 190: "its
+      first point" didn't say which part's). A feature whose shape can't be
+      read gives none, and the next
       rule applies. The source reads "From Feeder 4, since the photo has no
       location".
     - Otherwise an entry logged on site (`onSite`) gives its logged position,
@@ -7512,16 +7575,26 @@ Saving camera photos to the gallery (Q69)
       `Pictures/Wildlife Plan Tracker`), through Android's MediaStore;
     - the name follows the photo's local time taken, e.g.
       `WPT_20260314_154207.jpg`, with S03-14 AC1's extension, and `_2`, `_3` …
-      when the name is taken (Q73);
+      when the app has already used the name since it started (two camera
+      photos in the same second). A name already in the gallery from earlier
+      is made unique by gal on Android 7 to 10 (`WPT_20260314_1542071.jpg`)
+      and by Android's MediaStore on 11 and later
+      (`WPT_20260314_154207 (1).jpg`), since the app can't read the gallery's
+      names without a read permission (Q73; changed on 2026-12-01, Q114,
+      observation 198: it said "when the name is taken");
     - the photo's `file_states.gallery_copy` is `saved`.
     It is saved as soon as the camera returns, before the entry is saved, so
     it survives a discarded entry or a closed app. A photo picked from the
     gallery is never saved again: its `file_states.gallery_copy` is null. [unit, with a
     fake saver]
-16. Given Android 10 or later, then saving asks for no permission. Given
-    Android 7 to 9, then storage access (`WRITE_EXTERNAL_STORAGE`) is asked for
+16. Given Android 11 or later, then saving asks for no permission. Given
+    Android 7 to 10, then storage access (`WRITE_EXTERNAL_STORAGE`) is asked for
     when a camera photo is first saved, and again for later photos while it is
-    refused, as far as Android allows. If saving is refused or fails, the photo
+    refused, as far as Android allows. (Changed on 2026-12-01 (Q113,
+    observations 197 and 198): gal writes album files by path up to Android
+    10, so Android 10 needs the prompt too; it said "Android 10 or later" and
+    "7 to 9". On those versions Android grants reading shared storage with
+    it; the app reads nothing there.) If saving is refused or fails, the photo
     is still attached, its `file_states.gallery_copy` is `failed`, and a
     snackbar says, at
     most once while the form or sheet is open:
@@ -7537,11 +7610,13 @@ Saving camera photos to the gallery (Q69)
     say "The copy in the phone's gallery stays." for one photo and "Copies in
     the phone's gallery stay." for several (S03-16, S03-17). [unit, widget for
     the text]
-18. Given a phone with Android 10 or later and, if one is available, a phone or
-    emulator with Android 7 to 9:
+18. Given a phone with Android 11 or later and, if one is available, a phone or
+    emulator with Android 7 to 10:
     - a camera photo appears in the gallery app's "Wildlife Plan Tracker"
       album, and its SHA-256 equals the stored original's;
-    - there is no permission prompt on Android 10 or later, and one on 7 to 9.
+    - there is no permission prompt on Android 11 or later, and one on 7 to
+      10 (changed on 2026-12-01, Q113, observation 198: it said "Android 10
+      or later" and "7 to 9").
       Refusing it still attaches the photo, with AC16's message;
     - deleting the photo in the app leaves the gallery copy;
     - after the app is uninstalled, the gallery copy is still there.
@@ -9467,6 +9542,176 @@ Built on `07550ae`. Every criterion (AC1 to AC8) has tests; none is manual.
 
 ---
 
+### S03-32 Sprint 3 follow-ups
+
+Status: Todo
+Traces: QA observations 120 (round 8), 172 (round 10a) and 181 to 184 (round 10b), triaged by the analyst on 2026-12-01; SCH-6, S03-3 AC4, S03-4 AC7 and AC10, O18 (AC1, AC2); RPT-11, S03-20 AC3, S02-3 AC4, S02-22 AC4, D13 (AC3, AC4); MAP-3, NFR-5, S03-8 AC3 and AC6, S03-9 AC2 to AC4 and AC6, S03-11 AC4, D21 (AC5 to AC9)
+
+As a landowner, I want the app to say what it does, and the map to behave
+the way I expect when I place a point, so that I can trust what I see in
+the field.
+
+What QA found in Sprint 3's built stories that a user meets in normal use,
+where the criteria didn't settle it or said something else. Each part is
+small; none needs the owner. No schema change and no package. Build it last
+(section 2's build order).
+
+**Acceptance criteria**
+
+A chore's practice and the plan in effect today (observation 120)
+
+1. Given `choreSubject` (S03-4's "Not in the current plan" flag), today from
+   `todayProvider` (D2), and a property whose version 1 has Brush management
+   and is in effect from 2026-01-01, and whose version 2, saved on
+   2026-11-20 to take effect on 2027-01-01, drops Brush management and adds
+   Water source checks, then:
+   - with today 2026-11-29, a chore for Brush management isn't flagged, and
+     one for Water source checks is;
+   - with today 2027-01-01, Brush management's chore is flagged, and Water
+     source checks' isn't;
+   - a practice of the version in effect today that is limited to other
+     years (S02-15) is flagged, and with no version in effect today every
+     practice chore is.
+   "In the current plan" means among the practices of the version in effect
+   today that apply in today's year, read as S03-3 AC4's reminders read
+   them, so a chore is flagged exactly when S03-3 AC4 gives it no reminder
+   on today's date. A custom chore ("Something else") is never flagged.
+   [unit]
+2. Given "Repeating chores" for AC1's property with today 2026-11-29, then:
+   - Brush management's chore row doesn't show "Not in the current plan",
+     and its editor shows no advice;
+   - Water source checks' chore row shows "Not in the current plan", and its
+     editor shows the practice in its place in "For" (the active version's
+     practices, S03-4 AC7, unchanged), selected, with S03-4 AC10's advice
+     under it;
+   - with today 2027-01-01, Brush management's row shows the flag, and its
+     editor lists the practice last, selected, with the advice, as S03-4
+     AC10 says.
+   Save works and keeps the chore's practice in each case; the flag never
+   blocks (O18). [widget]
+
+The catalog's row on About (observation 172)
+
+3. Given `app/assets/catalog/practices.json`, then `version` is 4, `updated`
+   is the date of the change, and `source` is exactly the text in the notes:
+   the TPWD documents with their addresses and "retrieved 2026-11-30", and
+   nothing meant for the team (no file path, no "Check again", no decision
+   notes). A test compares version 4 with version 3 field by field: only
+   `version`, `updated` and `source` differ, `format` stays 1, and no
+   top-level field is added or removed (`catalog_qa_test.dart`'s "only the
+   four top-level fields" still passes). On the new text, `sourceRetrievedOn`
+   gives 2026-11-30, and `sourceLinks` gives the same 3 addresses as before,
+   in the same order, each without a trailing ")" or ".". [unit]
+4. Given the About screen with the bundled files, then the catalog's row
+   shows AC3's `source` as its name, "Retrieved Nov 30, 2026" and its 3
+   links, which open through `openLink` as before; no other row changes, and
+   S03-20 AC5 still passes (both guidelines in both themes, scrolling on a
+   320 × 568 screen). [widget]
+
+Placing a point on the map (observations 181 to 184)
+
+5. Given "Point at my location" while the camera shows another part of the
+   property, when the point is saved (S03-9 AC6) at a position outside the
+   map's visible area, then the camera moves so that the point is at the
+   centre, keeping the zoom, and "Feeder 2 added" shows. A point saved inside
+   the visible area (a long-press, "Place point", or a fix in view) leaves
+   the camera where it was. [widget, with the fake surface]
+6. Given a snackbar on the Map tab (one of S03-9 AC3's messages, or "Feeder 4
+   added"), then while it shows, "Add", "Zoom in", "Zoom out", "Go to my
+   location" and, when it shows, S03-8 AC6's card sit above it, none of them
+   covered, and they move back when it goes. This holds at 1.0x and 2.0x
+   text on 320 × 568 and 360 × 740 screens, light and dark, and is checked
+   by `map_overlays_layout_test.dart`'s overlap checks with a showing
+   snackbar. After a location error, "Add" can be tapped while the message
+   still shows. [widget]
+7. Given the crosshair of "Point at the centre of the map" (S03-9 AC4), when
+   system Back is pressed, then it does the same as "Cancel": the crosshair
+   and its bar go, nothing is saved, the camera stays where it was, and the
+   app stays open on the Map tab. With no crosshair, Back does what it did
+   before. [widget]
+8. Given the crosshair shows, when the map is long-pressed, then the
+   crosshair mode ends and the feature form opens for the pressed spot, as
+   S03-9 AC4's long-press does. After Save or Back from the form, the Map
+   tab shows no crosshair. [widget, with the fake surface]
+9. Given a phone, then:
+   - with the crosshair showing, Android's Back removes it and the app stays
+     open;
+   - a long-press while the crosshair shows opens the form there, and after
+     Save the crosshair is gone;
+   - indoors with no fix, at the phone's largest font size, "Add" can be
+     tapped again while the timeout message shows;
+   - zoomed in on one corner of the property, "Point at my location" from
+     another part of it shows the new point on screen.
+   This replaces device checklist item 49 ("note what Android's Back does").
+   [manual, Needs device]
+
+**Notes for the developer**
+
+- **Order.** Build after D03-140's fix (S03-9), which reworks S03-8's
+  `_MapOverlays` (AC6), and after S03-11, which reuses the crosshair. AC7 and
+  AC8 are about S03-9's "Point at the centre of the map" only: S03-11 AC4
+  already makes Back act as Cancel while drawing, and its "Add point"
+  crosshair is part of drawing.
+- **AC1 and AC2** (observation 120): `core/domain/reminders/chore_form.dart`
+  (`choreSubject`), `features/schedule/chores_screen.dart` and
+  `chore_editor.dart`. Reuse the function S03-3's planner uses to find the
+  version in effect on a date and the practices that apply in its year (for
+  example `PropertyPlans.forYear` with the practice's years), so the flag and
+  the reminders can't disagree; don't write a second one. "For" keeps
+  `currentPlanPractices` (the active version), so a practice that a version
+  taking effect later adds can still be picked for a chore. This changes
+  S03-4's assumption 5 and AC10's "current version" (dated note there). Today
+  comes from `todayProvider`; the domain never reads the clock (D2).
+- **AC3** (observation 172): the new `source`, exactly:
+
+  > Texas Parks and Wildlife Department: Comprehensive Wildlife Management
+  > Planning Guidelines for each ecoregion
+  > (https://tpwd.texas.gov/landwater/land/private/agricultural_land/),
+  > Appendix A of the Edwards Plateau and Cross Timbers & Prairies edition
+  > (https://tpwd.texas.gov/landwater/land/private/agricultural_land/epxt2010/)
+  > and form PWD-885
+  > (https://tpwd.texas.gov/publications/pwdforms/media/pwd_885_w7000_open_space_agric_valuation_wildlife_mgmt_plan.pdf),
+  > retrieved 2026-11-30.
+
+  as one line in the JSON, with single spaces where the quote breaks lines.
+  - The sentences it drops (the starter catalog and its check date, "Each
+    practice's tpwdRef and references give its section.", "The review is
+    docs/catalog/practices-review.md.", "Check again against TPWD yearly." and
+    the warm-season food plots window, Q34) go to
+    `docs/catalog/practices-review.md`, under a heading such as "Notes kept
+    out of practices.json", where they aren't there already.
+  - It is a data revision only (D13): `format` stays 1, no key is added or
+    removed, the parser doesn't change, and `version` goes up. S02-3 AC4's
+    "says to check again yearly" and S02-22 AC4's sentence about the food
+    plots window now live in the review, not in the file. Update the tests
+    that pin those sentences, or that compare the bundled file with version
+    2 or 3, and name each in the handoff.
+  - A separate named row per TPWD document on About would need a `sources`
+    list like `ecoregions.json`'s, which is a change to the catalog's shape;
+    it isn't this story.
+- **AC5** (observation 181): use the camera calls `MapSurface` already has
+  (S03-8 AC3); "outside the visible area" is outside the surface's visible
+  bounds when the form closes with a saved point. No flutter_map type
+  outside `core/map/surface/` (D21).
+- **AC6** (observation 182): lift the overlays by the snackbar's height
+  while it shows, as the Scaffold does for a floating action button. Don't
+  shorten S03-9 AC3's messages. The credit (S03-8 AC7) and the crosshair bar
+  keep their places unless the layout test shows an overlap.
+- **AC7** (observation 183): for example a `PopScope` with `canPop: false`
+  while the crosshair shows, cancelling in `onPopInvokedWithResult`.
+- **AC8** (observation 184): the long-press handler ends the crosshair mode
+  before it opens the form.
+- **Tests:** name them `S03-32 ACn: …`. QA's tests that pin the old
+  behaviour change with it (for example `QA S03-4 AC10 / S03-3 AC4
+  (observation 120): …`, and round 10b's off-screen point and crosshair
+  probes in `add_point_round10b_qa_test.dart`); name each in the handoff.
+- **Not in this story** (Sprint 4, "Carried over from Sprint 3"): a fix that
+  arrives after leaving the Map tab (observation 185), "Discard?" prompts on
+  forms (186, 121), the route's `accuracy` (187), and the other low items
+  listed there.
+
+---
+
 ## 3. Out of scope for Sprint 3
 
 Provisional, like the sprint: this covers the stories above.
@@ -9523,6 +9768,7 @@ Provisional, like the sprint: this covers the stories above.
 | Calling an owner's phone, or opening a map app at the property, from Property details | — | Only if the owner asks |
 | Saving a new plan version when nothing changed ("Save changes" with work logged and no change still makes one) | PLN-7 | Not changed by S03-30; only if the owner asks |
 | "Ready for v1.0": a copy of the database before each upgrade, a start-up gate for a database that won't open, interruption tests on every upgrade path from the first v1.0 schema, and a policy test that every earlier v1.x database, backup and data file opens and upgrades without loss (section 3.1). Removed from S03-7 (AC14 to AC16) on 2026-11-30 | O15, D9, F8; NFR-4 | A story in the sprint of the release before v1.0 |
+| Sprint 3's low QA observations, carried over on 2026-12-01: an error while closing "Edit plan" (170), a position found after leaving the Map tab (185), "Discard?" prompts on forms (186, 121), the new-feature route's `accuracy` (187), an owner card with only its State changed (161), S03-14's small rule gaps (191 to 194), and refusals behind `on Exception` (195) | PLN-7, MAP-3, PLN-1, PHO-1, PHO-2, MAP-5 | Sprint 4 (`sprint-04.md`, "Carried over from Sprint 3") |
 
 ### 3.1 Ready for v1.0 (deferred by O15)
 
@@ -9700,9 +9946,9 @@ shared with `sprint-02.md`.
 | # | Question | Assumption |
 | --- | --- | --- |
 | Q112 | The owner approved `exif` (Q65) provided it is actively maintained when added. On pub.dev on 2026-12-01 its latest release, 3.3.0, is from **2023-10-09** (about 38 months; 3.2.0 and 3.2.1 were two weeks earlier), and it has **no verified publisher**. That fails the "no release in about 18 months" rule, so it wasn't added. Which EXIF reader should S03-15 use? | **For the owner.** Until answered, `ExifReader` is an interface with `NoExifReader`, which reads nothing: camera photos take the phone's GPS and the clock's time (S03-15 AC7), gallery photos have no date or location of their own (they show "Date taken unknown" and the entry's or feature's location, Q66, Q67), and a HEIC whose size `dart:ui` can't read gets no display copy. S03-15 AC14 waits. Alternatives found on pub.dev (none on CLAUDE.md's list, so each needs the owner's approval): (1) `exif_reader` 4.2.0, 2026-08-29, verified publisher mgenware.com, Dart ^3.4, pure Dart, "improved fork of exif" with the same tag model, so the adapter would barely change; small (11 likes, about 9,000 downloads a month); its `iso_base_media` dependency suggests HEIC support (not verified). (2) `native_exif` 0.8.0, 2026-05-08, verified publisher cloudacy.com, Flutter >=3.41, a plugin over Android's `ExifInterface`, which reads HEIC on the phone (about 54,000 downloads a month); its plugin channel is the package's, not the app's. (3) `image` 4.13.1, 2026-11-14, verified publisher taosengine.com, very widely used, reads JPEG EXIF but not HEIC, and is a large image library for a small need. (4) Accept `exif` 3.3.0 as it is: pure Dart, still Dart-3 compatible, 140/160 points. The developer's suggestion is (1), then (2). |
-| Q113 | S03-15 AC16 and AC18 say saving the gallery copy asks for no permission on Android 10 or later. gal 3.0.1 (Q72's package) writes album files by path up to Android 10 (API 29), so on Android 10 it needs storage access too, and its setup asks for `maxSdkVersion="29"` and `requestLegacyExternalStorage`. | **For the analyst.** Built as gal requires: Android 7 to **10** get the storage prompt when the first camera photo is saved; 11 and later ask nothing. AC16's and AC18's "Android 10 or later" would read "Android 11 or later", and "7 to 9" would read "7 to 10". The alternative, saving without the album on Android 10 (no prompt, but not in "Wildlife Plan Tracker"), breaks AC15's album; a custom channel needs the owner. |
-| Q114 | S03-15 AC15 adds `_2`, `_3` "when the name is taken". The app can't see which names are already in the gallery without a read permission (the manifest removes them, S01-8), and gal picks its own unique name when one is taken. | **For the analyst.** The app adds `_2`, `_3` for names it has already used since it started (two camera photos in the same second). A name already in the gallery from earlier is made unique by gal on Android 7 to 10 (`WPT_20260314_1542071.jpg`, no separator) and by MediaStore on 11 and later (`WPT_20260314_154207 (1).jpg`). Since names follow the second a photo was taken, a clash needs two photos in the same second or a clock change. QA records what the phone does (S03-15 AC12, AC18). |
-| Q115 | Three cases S03-14's criteria don't settle. (1) AC1: a `ftyp` box with `mif1` and also `avif` (an AVIF image, which is a HEIF container). (2) AC9: photos over the limit together with photos skipped for another reason. (3) AC11: "its first point" for an area of several parts whose largest part's centroid falls outside it. | **For the analyst.** Built as: (1) AVIF (`avif` or `avis` brand, no HEIC brand) gives null, since the app's types are JPEG, PNG and HEIC; HEIF is a `mif1` or `msf1` brand with no HEIC brand. (2) One message: the other reasons' sentence from AC9's table, then the limit's sentence ("IMG_0001.gif wasn't added. Choose JPEG, PNG or HEIC photos. An entry can have up to 20 photos, so 1 wasn't added."). (3) The first point of the largest part, the part whose centroid was tried. |
+| Q113 | S03-15 AC16 and AC18 say saving the gallery copy asks for no permission on Android 10 or later. gal 3.0.1 (Q72's package) writes album files by path up to Android 10 (API 29), so on Android 10 it needs storage access too, and its setup asks for `maxSdkVersion="29"` and `requestLegacyExternalStorage`. | **For the analyst.** Built as gal requires: Android 7 to **10** get the storage prompt when the first camera photo is saved; 11 and later ask nothing. AC16's and AC18's "Android 10 or later" would read "Android 11 or later", and "7 to 9" would read "7 to 10". The alternative, saving without the album on Android 10 (no prompt, but not in "Wildlife Plan Tracker"), breaks AC15's album; a custom channel needs the owner. **Answered by the analyst on 2026-12-01 (QA agreed, observation 198: gal's `hasPermission` confirms Android 10 needs the prompt for an album):** as built. S03-15 AC16 and AC18 now read "Android 11 or later" and "7 to 10", and Q69's "no permission on Android 10 and later, and the storage permission on Android 7 to 9" reads the same way. On Android 7 to 10, Android grants reading shared storage with the write permission (observation 197); the app reads nothing there, and QA's device checklist item 60 records what Android Settings shows. |
+| Q114 | S03-15 AC15 adds `_2`, `_3` "when the name is taken". The app can't see which names are already in the gallery without a read permission (the manifest removes them, S01-8), and gal picks its own unique name when one is taken. | **For the analyst.** The app adds `_2`, `_3` for names it has already used since it started (two camera photos in the same second). A name already in the gallery from earlier is made unique by gal on Android 7 to 10 (`WPT_20260314_1542071.jpg`, no separator) and by MediaStore on 11 and later (`WPT_20260314_154207 (1).jpg`). Since names follow the second a photo was taken, a clash needs two photos in the same second or a clock change. QA records what the phone does (S03-15 AC12, AC18). **Answered by the analyst on 2026-12-01 (QA agreed, observation 198: gal's source confirms its own suffix on 7 to 10):** as built. S03-15 AC15 now says so. |
+| Q115 | Three cases S03-14's criteria don't settle. (1) AC1: a `ftyp` box with `mif1` and also `avif` (an AVIF image, which is a HEIF container). (2) AC9: photos over the limit together with photos skipped for another reason. (3) AC11: "its first point" for an area of several parts whose largest part's centroid falls outside it. | **For the analyst.** Built as: (1) AVIF (`avif` or `avis` brand, no HEIC brand) gives null, since the app's types are JPEG, PNG and HEIC; HEIF is a `mif1` or `msf1` brand with no HEIC brand. (2) One message: the other reasons' sentence from AC9's table, then the limit's sentence ("IMG_0001.gif wasn't added. Choose JPEG, PNG or HEIC photos. An entry can have up to 20 photos, so 1 wasn't added."). (3) The first point of the largest part, the part whose centroid was tried. **Answered by the analyst on 2026-12-01 (QA agreed with each, observation 190):** as built, all three: Android's cameras write JPEG or HEIC, and an AVIF from elsewhere gets AC9's clear "Choose JPEG, PNG or HEIC photos."; both sentences fit one snackbar; the largest part's own first point is on the part whose centroid was tried. S03-14 AC1, AC9 and AC11 now say so. |
 
 ## 5. For the next requirements re-export
 

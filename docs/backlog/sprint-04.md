@@ -47,3 +47,73 @@ example the Properties tab, or the Map tab's AppBar), what a marker shows
 (the name; the source, boundary or placed), how properties with no map point
 are listed and reach S03-29's "Place on map", and how the view fits all the
 points, including one property alone.
+
+## Carried over from Sprint 3
+
+Added by the analyst on 2026-12-01 from the triage of Sprint 3's open QA
+observations (`docs/qa/sprint-03-report.md`; `sprint-03.md`, the update of
+2026-12-01 and section 3). Each is low or trivial: no user meets it on one
+phone in normal use today, so it didn't hold up v0.3.0. Each becomes a
+story, or joins one, when Sprint 4 is planned. What a user would meet went
+into S03-32 instead.
+
+1. **An error while closing "Edit plan"** (observation 170; S03-30, PLN-7).
+   `_closeEdit` runs unawaited, with `try`/`finally` and no `catch`. If
+   `isEditUnchanged` or `discardEdit` throws (a database error), the error
+   goes unhandled and the wizard stays open with no message. Show a
+   snackbar, or close as before with the card. Only a broken database
+   reaches it.
+2. **A position found after leaving the Map tab** (observation 185; S03-9,
+   MAP-3). If the user switches tab while "Finding your position…" shows,
+   the feature form opens over the other tab when the fix comes (it is
+   outside the shell), and the "added" snackbar shows on the Map tab's own
+   messenger, unseen. Proposal: when the Map tab isn't showing as the fix
+   arrives, drop it, with no form and no message, as if the user had
+   cancelled.
+3. **"Discard?" prompts on forms** (observations 186 and 121; S03-9, S03-5,
+   S01-11). The feature form, like the entry form, drops what was typed on
+   Back with no prompt, and a custom chore's notification route
+   (`/home?propertyId=B`, opened with `go`) replaces an open form the same
+   way. The plan wizard (S02-13 AC12), drawing (S03-11 AC4) and new photos
+   (S03-16 AC5) already ask. The analyst writes one rule for every form when
+   the sprint is planned; the notification route then pushes, or asks
+   first.
+4. **The new-feature route's `accuracy`** (observation 187; S03-9,
+   trivial). `double.tryParse` accepts `NaN`, `Infinity` and negatives from
+   a hand-made link, which would show "Accurate to about NaN ft". Only the
+   app builds the link. A value that isn't a finite number of 0 or more
+   should count as no accuracy, as a fix with none does (S03-9's choice 3).
+5. **An owner card with only its State changed** (observation 161; S03-29,
+   PLN-1, low). A new owner card whose only change is State "CO" shows no
+   "Enter the owner's name" and is dropped on Save, since S03-29 AC2 drops a
+   state with no street, city or ZIP. The user typed something and it
+   vanishes. Proposal: any State other than the prefilled "TX" counts as a
+   value, so the card asks for a name.
+6. **S03-14's small rule gaps** (PHO-1, PHO-2; trivial or low):
+   - observation 191: S03-14's assumption 4 says an offset beyond ±14:00 is
+     ignored, but the code checks only the hours, so "+14:01" to "+14:59"
+     (and "−12:01" to "−14:59") read as instants. Check the whole offset. No
+     real offset is there;
+   - observation 192: `_ascii` masks each byte with `0x7F`, so bytes over
+     `0x7F` can read as `ftyp` or a HEIC brand; such a byte can't be in a
+     brand, so it should give null. A `ftyp` box of size 0 or 1 is read as
+     a box under 16 bytes; no phone writes those;
+   - observation 193: with room for one photo and a pick of A, B and a copy
+     of B, B is skipped by the limit, and its copy is reported as "already
+     on this entry, so it wasn't added again", though B wasn't added. Count
+     only accepted photos as repeats;
+   - observation 194: `partSquareMetres` nets the lobes of a part whose
+     edges cross, so a symmetric bow-tie counts as about 0 m² and a much
+     smaller valid part is chosen as the largest (S03-14 AC11). Summing the
+     lobes' absolute areas would rank parts by what the user sees. Such
+     parts come only from imports or other phones (O12).
+7. **Refusals behind `on Exception`** (observation 195; S03-10, MAP-5,
+   trivial). The Move save (`map_screen.dart`) and the entry form's Save
+   catch `Exception`, but `setGeometry` and `setFeatures` refuse with
+   `ArgumentError` or `StateError`, so a refusal there shows nothing. Catch
+   them too and show the "couldn't be saved" message. Not reachable on one
+   phone today; it matters once changes from another phone can arrive.
+
+Not carried over: observation 196 (the start-up sweep and a photo type this
+version doesn't know) went to the developer; observations 188, 190, 197 to
+200 needed only wording or nothing (QA agreed, or closed them).
