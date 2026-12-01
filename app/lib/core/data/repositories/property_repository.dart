@@ -132,38 +132,160 @@ final class PropertyFields {
   /// each account number and owner. The minimum acreage note is advice and
   /// is never checked here. The report due date is checked by [MonthDay].
   ///
+  /// With no [stored], every rule runs (`create`). For an update (S03-31
+  /// AC8), [stored] is the stored row's fields and [changed] the columns
+  /// whose value differs from it (`RowWriter.changedColumns`); only the
+  /// rules that read a changed column run, so a value already stored is
+  /// never checked again and a new value always is:
+  /// - the name's rules when `name` changed;
+  /// - the acreage rules, as one group (F5), when `total_acres` or
+  ///   `wildlife_acres` changed;
+  /// - for account numbers and owners, each item that isn't in the stored
+  ///   list, against every other item for the repeat rule. Items that are
+  ///   in the stored list aren't checked, nor compared with each other.
+  ///
   /// Throws an [ArgumentError] naming the first failure, with the form's
   /// message.
-  void validate() {
-    void check(String field, Object? value, String? message) {
-      if (message != null) throw ArgumentError.value(value, field, message);
-    }
-
-    check('name', name, propertyNameError(name));
-    final acres = acreageErrors(
-      totalAcres: numberText(totalAcres),
-      wildlifeAcres: numberText(wildlifeAcres),
+  void validate({PropertyFields? stored, Set<String>? changed}) {
+    assert(
+      (stored == null) == (changed == null),
+      'stored and changed go together',
     );
-    check('totalAcres', totalAcres, acres.total);
-    check('wildlifeAcres', wildlifeAcres, acres.wildlife);
-    for (var i = 0; i < accountNumbers.length; i++) {
-      check(
-        'accountNumbers',
-        accountNumbers[i],
-        accountNumberError(
-          accountNumbers[i],
-          earlier: accountNumbers.sublist(0, i),
+    if (_problems(stored: stored, changed: changed).firstOrNull
+        case final problem?) {
+      throw ArgumentError.value(problem.value, problem.field, problem.message);
+    }
+  }
+
+  /// Each field whose value breaks a blocking rule of [validate], once,
+  /// with its first failure's message, in the property form's order
+  /// (S03-31 AC10). Empty for a valid property.
+  List<PropertyProblem> problems() => _problems();
+
+  List<PropertyProblem> _problems({
+    PropertyFields? stored,
+    Set<String>? changed,
+  }) {
+    bool runs(List<String> columns) =>
+        stored == null || columns.any(changed!.contains);
+    final problems = <PropertyProblem>[];
+    void check(String field, String label, Object? value, String? message) {
+      if (message == null) return;
+      problems.add(
+        PropertyProblem(
+          field: field,
+          label: label,
+          value: value,
+          message: message,
         ),
       );
     }
-    for (var i = 0; i < owners.length; i++) {
-      check(
-        'owners',
-        owners[i],
-        ownerError(owners[i], earlier: owners.sublist(0, i)),
-      );
+
+    if (runs(const [PropertyColumns.name])) {
+      check('name', 'Name', name, propertyNameError(name));
     }
+    if (runs(PropertyColumns.acreage)) {
+      final acres = acreageErrors(
+        totalAcres: numberText(totalAcres),
+        wildlifeAcres: numberText(wildlifeAcres),
+      );
+      check('totalAcres', 'Total acres', totalAcres, acres.total);
+      check('wildlifeAcres', 'Wildlife acres', wildlifeAcres, acres.wildlife);
+    }
+    if (runs(const [PropertyColumns.accountNumbers])) {
+      final (item, message) = _firstItemError(
+        accountNumbers,
+        stored?.accountNumbers,
+        accountNumberError,
+      );
+      check('accountNumbers', 'Appraisal account numbers', item, message);
+    }
+    if (runs(const [PropertyColumns.owners])) {
+      final (item, message) = _firstItemError(
+        owners,
+        stored?.owners,
+        ownerError,
+      );
+      check('owners', 'Owners', item, message);
+    }
+    return problems;
   }
+
+  /// The first item of [items] that breaks [error], and its message.
+  ///
+  /// With no [storedItems], each item is checked against the items above
+  /// it, as the form does. Otherwise only the items that aren't in
+  /// [storedItems] (each stored item matching one item) are checked, each
+  /// against every other item.
+  static (String?, String?) _firstItemError(
+    List<String> items,
+    List<String>? storedItems,
+    String? Function(String text, {List<String> earlier}) error,
+  ) {
+    final unmatched = storedItems == null ? null : [...storedItems];
+    for (var i = 0; i < items.length; i++) {
+      final List<String> others;
+      if (unmatched == null) {
+        others = items.sublist(0, i);
+      } else {
+        if (unmatched.remove(items[i])) continue;
+        others = [...items]..removeAt(i);
+      }
+      final message = error(items[i], earlier: others);
+      if (message != null) return (items[i], message);
+    }
+    return (null, null);
+  }
+}
+
+/// A property field whose value breaks a blocking rule
+/// ([PropertyFields.problems], S03-31 AC10).
+final class PropertyProblem {
+  const PropertyProblem({
+    required this.field,
+    required this.label,
+    required this.message,
+    this.value,
+  });
+
+  /// The [PropertyFields] field, as [ArgumentError.name] names it.
+  final String field;
+
+  /// The property form's label: "Name", "Total acres", "Wildlife acres",
+  /// "Appraisal account numbers" or "Owners".
+  final String label;
+
+  /// The form's message for the first failure.
+  final String message;
+
+  /// The value refused: the field's value, or the list's item.
+  final Object? value;
+
+  @override
+  bool operator ==(Object other) =>
+      other is PropertyProblem &&
+      other.field == field &&
+      other.label == label &&
+      other.message == message &&
+      other.value == value;
+
+  @override
+  int get hashCode => Object.hash(field, label, message, value);
+
+  @override
+  String toString() => 'PropertyProblem($field, "$message")';
+}
+
+/// The `properties` columns [PropertyFields.validate]'s rules read.
+abstract final class PropertyColumns {
+  static const name = 'name';
+  static const totalAcres = 'total_acres';
+  static const wildlifeAcres = 'wildlife_acres';
+  static const accountNumbers = 'account_numbers';
+  static const owners = 'owners';
+
+  /// Total and wildlife acres: their rules read both (F5).
+  static const acreage = [totalAcres, wildlifeAcres];
 }
 
 /// Properties: create, edit, list.
@@ -188,15 +310,22 @@ class PropertyRepository extends StampedRepository {
   /// Replaces the editable fields of property [id] and returns it. Nothing
   /// is written when no field differs.
   ///
-  /// Throws an [ArgumentError] when [fields] breaks a blocking rule
-  /// ([PropertyFields.validate]), and a [StateError] when there is no such
-  /// property (or it is deleted). Nothing is written then.
+  /// Only the blocking rules that read a field whose value differs from the
+  /// stored row run (S03-31 AC8, [PropertyFields.validate]), so a stored
+  /// value that breaks a rule never stops a change to another field.
+  ///
+  /// Throws an [ArgumentError] when a changed field breaks a blocking rule,
+  /// and a [StateError] when there is no such property (or it is deleted).
+  /// Nothing is written then.
   Future<Property> update(String id, PropertyFields fields) async {
-    fields.validate();
     final s = await stamp();
     return db.transaction(() async {
-      if (await getById(id) == null) throw StateError('No property $id');
-      return (await writer.update(db.properties, id, _values(fields), s))!;
+      final row = await getById(id);
+      if (row == null) throw StateError('No property $id');
+      final values = _values(fields);
+      final changed = await writer.changedColumns(db.properties, id, values);
+      fields.validate(stored: PropertyFields.of(row), changed: changed!);
+      return (await writer.update(db.properties, id, values, s))!;
     });
   }
 

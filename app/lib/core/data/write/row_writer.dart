@@ -118,9 +118,9 @@ final class RowWriter {
       final write = <String, Expression>{};
       final before = <String, Object?>{};
       final after = <String, Object?>{};
-      for (final MapEntry(key: name, value: expression) in requested.entries) {
+      for (final name in _differing(stored, requested)) {
+        final expression = requested[name]!;
         final value = _valueOf(expression, name);
-        if (_same(stored[name], value)) continue;
         switch (spec.roleOf(name)) {
           case ColumnRole.setOnce:
             throw StateError(
@@ -163,6 +163,26 @@ final class RowWriter {
       }
       return rows.single;
     });
+  }
+
+  /// The columns of [values] whose value differs from row [id]'s stored
+  /// value, compared exactly as [update] compares them when it decides what
+  /// to write and whether to stamp: as stored, after type converters, an
+  /// instant by its millisecond. Null when there is no such row (deleted or
+  /// not). Writes nothing.
+  ///
+  /// The repositories' `update` methods run only the blocking rules that
+  /// read one of these columns (S03-31 AC8, AC9), so "changed" means the
+  /// same thing for validating as for stamping.
+  Future<Set<String>?> changedColumns<T extends Table, D>(
+    TableInfo<T, D> table,
+    String id,
+    Insertable<D> values,
+  ) async {
+    _spec(table);
+    final row = await _read(table, id);
+    if (row == null) return null;
+    return _differing(_stored(row), values.toColumns(true)).toSet();
   }
 
   /// Marks row [id] deleted (`deleted_at` is the stamp's time), stamps it
@@ -275,6 +295,16 @@ final class RowWriter {
           'must be a value, not an SQL expression',
         ),
       };
+
+  /// The names in [requested] whose value differs from [stored], in
+  /// [requested]'s order.
+  static Iterable<String> _differing(
+    Map<String, Object?> stored,
+    Map<String, Expression> requested,
+  ) => [
+    for (final MapEntry(key: name, value: expression) in requested.entries)
+      if (!_same(stored[name], _valueOf(expression, name))) name,
+  ];
 
   /// Whether two stored values are the same. Instants compare by their
   /// millisecond, whatever their time zone flag.

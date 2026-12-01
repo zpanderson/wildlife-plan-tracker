@@ -9,7 +9,8 @@ import '../platform/document_files.dart';
 import '../platform/document_opener.dart';
 
 /// One attached file as a row (shared labels): its name, and "Document ·
-/// 2.4 MB" or "Page photo · 2.1 MB". Tapping it calls [onTap].
+/// 2.4 MB" or "Page photo · 2.1 MB". A file whose document row is deleted
+/// is titled "B.pdf (deleted)" (S03-31 AC5). Tapping it calls [onTap].
 class PlanFileTile extends StatelessWidget {
   const PlanFileTile({
     super.key,
@@ -30,7 +31,7 @@ class PlanFileTile extends StatelessWidget {
         PlanFileKind.document => Icons.description_outlined,
         PlanFileKind.image => Icons.image_outlined,
       }),
-      title: Text(document.fileName),
+      title: Text(document.title),
       subtitle: Text(planFileSubtitle(kind, document.sizeBytes ?? 0)),
       onTap: onTap,
       trailing: trailing,
@@ -40,13 +41,21 @@ class PlanFileTile extends StatelessWidget {
 
 /// Opens [document], that one file only, in another app with its MIME type,
 /// and explains in a snackbar when it can't be opened (S01-8 AC12, S02-10
-/// AC7).
+/// AC7). A document whose row is deleted is never opened, even when its
+/// copy is on the phone: the snackbar says so (S03-31 AC5), and its copy is
+/// left alone.
 Future<void> openPlanDocument(
   BuildContext context,
   WidgetRef ref,
   Document document,
 ) async {
   final messenger = ScaffoldMessenger.of(context);
+  if (document.deletedAt != null) {
+    messenger.showSnackBar(
+      const SnackBar(content: Text(deletedPlanFileMessage)),
+    );
+    return;
+  }
   final file = await documentFile(ref.read(fileStoreProvider), document);
   final result = file == null
       ? DocumentOpenResult.fileNotFound

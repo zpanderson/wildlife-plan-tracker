@@ -53,9 +53,14 @@ final class EntryFields {
   /// amount. Advice, such as a practice outside the plan's years, is never
   /// checked here.
   ///
+  /// With [changed] (an update, S03-31 AC9: the columns whose value
+  /// differs from the stored row, `RowWriter.changedColumns`), only the
+  /// rules that read a changed column run ([ruleColumns]); the start and
+  /// end date are one group. With none, every rule runs.
+  ///
   /// Throws an [ArgumentError] naming the first failure, with the form's
   /// message.
-  void validate({required DateTime today}) {
+  void validate({required DateTime today, Set<String>? changed}) {
     final result = validateEntry(
       EntryInput(
         startDate: startDate,
@@ -71,13 +76,28 @@ final class EntryFields {
       ),
       today: today,
     );
-    if (result.errors.entries.firstOrNull case MapEntry(
-      key: final field,
-      value: final message,
-    )) {
+    for (final MapEntry(key: field, value: message) in result.errors.entries) {
+      if (changed != null && !ruleColumns[field]!.any(changed.contains)) {
+        continue;
+      }
       throw ArgumentError.value(_valueOf(field), field.name, message);
     }
   }
+
+  /// The `log_entries` columns each field's rules read (S03-31 AC9). The
+  /// dates are one group; "What was done" and the unit are required only
+  /// for unplanned work, so they read the practice key too.
+  static const ruleColumns = {
+    EntryField.startDate: ['start_date', 'end_date'],
+    EntryField.endDate: ['start_date', 'end_date'],
+    EntryField.amount: ['amount'],
+    EntryField.unit: ['amount', 'unit', 'practice_key'],
+    EntryField.hours: ['hours'],
+    EntryField.cost: ['cost_cents'],
+    EntryField.performedBy: ['performed_by'],
+    EntryField.whatWasDone: ['description', 'practice_key'],
+    EntryField.notes: ['notes'],
+  };
 
   Object? _valueOf(EntryField field) => switch (field) {
     EntryField.startDate => startDate,
@@ -247,12 +267,16 @@ class LogEntryRepository extends StampedRepository {
   /// doesn't count as a change: when only it differs, it is corrected
   /// without stamping the row.
   ///
-  /// Throws an [ArgumentError] when [fields] breaks a blocking rule
-  /// ([EntryFields.validate]) or names another property, and a
-  /// [StateError] when there is no such entry or it is deleted. Nothing is
-  /// written then.
+  /// Only the blocking rules that read a field whose value differs from the
+  /// stored row run (S03-31 AC9, [EntryFields.validate]), so a stored value
+  /// that breaks a rule, such as a start date after today, never stops a
+  /// change to another field.
+  ///
+  /// Throws an [ArgumentError] when a changed field breaks a blocking rule
+  /// or [fields] names another property, and a [StateError] when there is
+  /// no such entry or it is deleted. Nothing is written then.
   Future<LogEntry> update(String id, EntryFields fields) async {
-    fields.validate(today: today());
+    final localToday = today();
     final s = await stamp();
     return db.transaction(() async {
       final row = await getEntry(id);
@@ -264,11 +288,14 @@ class LogEntryRepository extends StampedRepository {
           "is not the entry's property",
         );
       }
+      final values = _fieldValues(fields);
+      final changed = await writer.changedColumns(db.logEntries, id, values);
+      fields.validate(today: localToday, changed: changed!);
       final versionId = await _versionIdOn(fields.propertyId, fields.startDate);
       final updated = await writer.update(
         db.logEntries,
         id,
-        _fieldValues(fields).copyWith(planVersionId: Value(versionId)),
+        values.copyWith(planVersionId: Value(versionId)),
         s,
       );
       return updated!;

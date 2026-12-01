@@ -64,7 +64,9 @@ void main() {
     );
   });
 
-  test('S02-5 AC11: unlink closes the gap; deleted links and documents are left out', () async {
+  // Changed by S03-31 AC2 (Q110): a live link to a deleted document is
+  // listed, with its deletedAt set; a deleted link is still left out.
+  test('S02-5 AC11, S03-31 AC2: unlink closes the gap; deleted links are left out and a deleted document stays listed', () async {
     final a = await file('a.pdf', 'application/pdf');
     final b = await file('b.jpg', 'image/jpeg');
     final c = await file('c.png', 'image/png');
@@ -75,7 +77,11 @@ void main() {
     expect(await positions(draft.id), [1, 2]);
 
     await data.documents.softDelete(c.id);
-    expect(await names(draft.id), ['a.pdf']);
+    expect(await names(draft.id), ['a.pdf', 'c.png']);
+    expect(
+      (await data.planDocuments.documentsFor(draft.id)).last.deletedAt,
+      isNotNull,
+    );
 
     // Unlinking something that isn't linked changes nothing.
     await data.planDocuments.unlink(draft.id, b.id);

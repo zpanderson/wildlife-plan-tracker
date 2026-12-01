@@ -42,14 +42,24 @@ final class ReminderFields {
   /// Throws an [ArgumentError] unless these fields make a valid reminder
   /// (S02-5 AC9; NFR-15, D11). [ReminderRepository] calls it before it
   /// writes.
-  void validate() {
-    if ((practiceKey == null || practiceKey!.trim().isEmpty) &&
+  ///
+  /// With [changed] (an update, S03-31 AC9: the columns whose value
+  /// differs from the stored row, `RowWriter.changedColumns`), only the
+  /// rules that read a changed column run ([ruleColumns]); with none, every
+  /// rule runs.
+  void validate({Set<String>? changed}) {
+    bool runs(List<String> columns) =>
+        changed == null || columns.any(changed.contains);
+    if (runs(ruleColumns.subject) &&
+        (practiceKey == null || practiceKey!.trim().isEmpty) &&
         (title == null || title!.trim().isEmpty)) {
       throw ArgumentError('A reminder needs a practice key or a title');
     }
-    if (timeOfDay < 0 || timeOfDay > lastMinuteOfDay) {
+    if (runs(ruleColumns.time) &&
+        (timeOfDay < 0 || timeOfDay > lastMinuteOfDay)) {
       throw RangeError.range(timeOfDay, 0, lastMinuteOfDay, 'timeOfDay');
     }
+    if (!runs(ruleColumns.rule)) return;
     switch (ruleKind) {
       case ReminderRuleKind.weekly:
         if (weekdays.isEmpty) {
@@ -76,6 +86,15 @@ final class ReminderFields {
         }
     }
   }
+
+  /// The `reminders` columns each group of [validate]'s rules reads (S03-31
+  /// AC9): what it is for, its time, and its rule (the kind with its
+  /// weekdays or day of the month).
+  static const ruleColumns = (
+    subject: ['practice_key', 'title'],
+    time: ['time_of_day'],
+    rule: ['rule_kind', 'weekdays', 'day_of_month'],
+  );
 }
 
 /// Chore reminders (SCH-6, SCH-8). Used from Sprint 3.
@@ -105,10 +124,13 @@ class ReminderRepository extends StampedRepository {
   /// Replaces the fields of reminder [id] and returns it. Its property
   /// can't change, and a null `ownerId` keeps the owner.
   ///
-  /// Throws an [ArgumentError] for invalid [fields] or another property, and
-  /// a [StateError] when there is no such reminder; nothing is written then.
+  /// Only the rules that read a field whose value differs from the stored
+  /// row run (S03-31 AC9, [ReminderFields.validate]).
+  ///
+  /// Throws an [ArgumentError] when a changed field is invalid or [fields]
+  /// names another property, and a [StateError] when there is no such
+  /// reminder; nothing is written then.
   Future<Reminder> update(String id, ReminderFields fields) async {
-    fields.validate();
     final s = await stamp();
     return db.transaction(() async {
       final row = await _live(id).getSingleOrNull();
@@ -120,12 +142,10 @@ class ReminderRepository extends StampedRepository {
           "is not the reminder's property",
         );
       }
-      final updated = await writer.update(
-        db.reminders,
-        id,
-        _values(fields, ownerId: fields.ownerId ?? row.ownerId),
-        s,
-      );
+      final values = _values(fields, ownerId: fields.ownerId ?? row.ownerId);
+      final changed = await writer.changedColumns(db.reminders, id, values);
+      fields.validate(changed: changed!);
+      final updated = await writer.update(db.reminders, id, values, s);
       return updated!;
     });
   }
