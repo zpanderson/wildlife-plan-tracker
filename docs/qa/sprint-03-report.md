@@ -1784,3 +1784,424 @@ pop, and it goes Home too.
 | Story | Status | Open defects |
 | --- | --- | --- |
 | S03-24 | Failed QA | D03-60 (minor). D03-40 and D03-41 are Fixed. |
+
+## Round 6a: S03-26 and S03-21 re-check
+
+Round 6a, on 2026-12-01, in its own git worktree, with Flutter 3.50.1
+(`/opt/flutter`), after `git reset --hard 93b47b5` ("Merge the backup and
+restore fixes for Sprint 3"). That commit holds the fixes for D03-50,
+D03-51, D03-52 and observation 54 (`e66d567`) on top of S03-31 and S03-2
+and S03-3. Another QA agent checked S03-24, S03-31, S03-2 and S03-3 at the
+same time; this round doesn't verify them.
+
+| Story | Criteria | PASS | FAIL | Needs device | Status |
+| --- | --- | --- | --- | --- | --- |
+| S03-21 One write path for shared tables, and the table registry (re-check) | 7 | 6 | 1 (AC2: D03-70) | 0 | Failed QA (D03-50 fixed; D03-70 minor) |
+| S03-26 Export a backup and restore it (re-check) | 8 | 6 (AC3's share sheet: Needs device) | 1 (AC5: D03-71) | 1 (AC8) | Failed QA (D03-51, D03-52 and observation 54 fixed; D03-71 minor) |
+
+### Results of analyze and test (round 6a)
+
+Run from `app/` after `flutter pub get` and
+`dart run build_runner build --delete-conflicting-outputs`:
+
+| Check | Before QA (at `93b47b5`) | After QA (with QA tests) |
+| --- | --- | --- |
+| `git status --porcelain` after codegen | empty | only QA's 5 new test files, 1 changed test file, this report and the sprint file |
+| `flutter analyze` | No issues found! | No issues found! |
+| `flutter test` (UTC) | 2492 passed, 5 skipped | 2521 passed, 7 skipped, 0 failed (the 5 Central-time tests, D03-70 and D03-71) |
+| `TZ=America/Chicago flutter test` | not run separately | 2526 passed, 2 skipped, 0 failed (D03-70 and D03-71) |
+
+QA adds 31 tests: 29 run, and 2 are skipped for this round's defects. Run
+them with:
+
+```
+flutter test --run-skipped --plain-name D03-70 test/core/data/write/write_path_scan_qa_test.dart
+flutter test --run-skipped --plain-name "(D03-71)" test/core/data/backup_database_round6a_qa_test.dart
+```
+
+- `app/test/core/data/backup_sizes_round6a_qa_test.dart`: 13 tests
+  (D03-51). Zips are written byte by byte with every size field set on its
+  own: central directory, local header, zip64 extra fields (central and
+  local), data descriptors (32-bit or zip64, signed or not), stored or
+  deflated. While the archive unpacks in its own isolate, the test isolate
+  adds up the bytes in the staging folder every millisecond.
+- `app/test/core/data/backup_database_round6a_qa_test.dart`: 8 tests, 7
+  run and 1 skipped for D03-71 (D03-52). The databases are changed on a
+  raw SQLite connection, and each refusal's reason is checked.
+- `app/test/core/data/restore_kill_round6a_qa_test.dart`: 6 tests
+  (observation 54, and observation 70).
+- `app/test/main_start_app_round6a_qa_test.dart`: 2 widget tests that run
+  `main.dart`'s own `startApp`, with drift_flutter's open and only
+  path_provider faked.
+- `app/test/core/app/backup_providers_round6a_qa_test.dart`: 1 test
+  (D03-52 through `backupServiceProvider` and drift_flutter).
+- `app/test/core/data/write/write_path_scan_qa_test.dart`: 1 more test,
+  skipped for D03-70.
+
+No production code, Android file or fixture was changed. Throwaway probes
+for D03-50 ran in a copy of `app/` in the scratchpad, outside the
+repository: a repository file and a `.drift` file in `lib/`, built with
+`build_runner`, run against a database, and scanned by both scans.
+
+### D03-51: trying to unpack past the declared sizes
+
+**D03-51 is fixed.** QA's round 4 test runs un-skipped and passes, and
+the developer's `backup_archive_sizes_test.dart` passes. QA read
+`_checkedEntry` and `DeclaredSizeOutput` against `package:archive`
+4.7.1's `ZipFile`:
+- with `verify` on, every unpacked byte reaches the sink through
+  `writeBytes` (from `_Crc32Tee`);
+- `DeclaredSizeOutput` counts `writeByte`, `writeBytes`, `writeRange`,
+  `writeStream` and `writeBackReference` before it passes anything on,
+  and `writeUint16` to `writeUint64` go through `writeByte`;
+- `reserve` isn't passed on, so no buffer is sized from the zip.
+
+Each hostile entry below sat in an otherwise good backup. The manifest
+listed it with the size its central directory gives. Each was refused as
+"damaged or unsafe".
+- The staging folder, measured every millisecond during the unpacking,
+  never held more than the declared files.
+- The rows, the stored files, every other file under the test folder and
+  the before-restore copy were unchanged, and no staging folder was left.
+- Each refusal's reason was checked, so it came from the check meant.
+
+| Probe | Refused by | Bytes of the entry written |
+| --- | --- | --- |
+| zip64 sizes (central and local) of 0, with a zip64 descriptor of 32 MB, signed and unsigned | the descriptor check | 0 |
+| zip64 central size 0, zip64 local size 32 MB, no descriptor | the local header check | 0 |
+| a local zip64 field of 8 bytes, too short for both sizes: `package:archive` reads a 64-bit descriptor where the check reads a 32-bit one | the check of the library's own sizes (`sizes of …`) | 0 |
+| a 32-bit descriptor of 32 MB for a 0-byte entry, signed and unsigned, three such entries | the descriptor check | 0 |
+| a descriptor or local header whose compressed or unpacked size is one byte off | the descriptor or local header check | 0 |
+| a stored entry of 8 MB whose headers all say it unpacks to 0 (or 10) bytes, or with a descriptor of 8 MB | the unpacking's limit (`larger than the 0 bytes allowed`), or the descriptor check | 0 (or at most 10) |
+| a deflated entry that every header gives 0 bytes, holding 32 MB | the unpacking's limit | 0 |
+| a manifest whose headers give 10 bytes fewer, 10 more, 0 with a descriptor of its real size, or 1 KB for 32 MB | the unpacking's limit, `package:archive`'s size check, or the descriptor check | nothing unpacked |
+
+Accepted, as they should be: an honest zip64 entry (sizes only in zip64
+fields); honest data descriptors, signed and unsigned, with the local
+sizes at 0; an honest stored entry. An entry of 0 bytes with 1 MB hidden
+after its local header (compressed size 0) unpacks to an empty file: the
+hidden bytes are never read or written.
+
+### D03-52: trying to restore a database the app can't use
+
+**D03-52 is fixed for every case in the brief, but one trigger gets
+through: D03-71 (minor).** QA's round 4 tests pass: the v1 backup whose
+upgrade fails its foreign key check, and schema 2 with no tables. So do
+the developer's 10 schema cases and 4 after-commit tests.
+
+Refused as damaged before anything changed, with the reason checked:
+- **A `user_version` that lies.**
+  - Schema 2 saying 1 (manifest 1): the 1→2 upgrade fails in the staging
+    folder (`open: … index … already exists`).
+  - Schema 1 saying 2 (manifest 2): no upgrade runs, and the schema check
+    fails (`schema: missing [column changes.created_at …]`).
+  - `user_version` 0 or -1 under a manifest of 2: `schema 0, manifest 2`.
+    2³¹-1 is refused as a newer version.
+  - A real schema 1 file with a manifest of 2 is damaged; with a manifest
+    of 1 it upgrades and restores.
+- **Extras made on a raw connection** (not through drift): a table, a
+  column, a unique index, a view and a trigger, each `schema: missing
+  [], extra […]`.
+- **Through the app's own providers** (`backupServiceProvider`, so
+  `openAppDatabase(path:)` and drift_flutter on the staged copy): the v1
+  backup whose upgrade fails, and a schema 2 backup with a trigger, are
+  refused with nothing changed. A good v1 backup is upgraded there and
+  restored.
+
+**After the commit point,** QA read `restore`:
+- It throws only `BackupException`s.
+- `restoreFailed` ("Nothing on this phone was changed.") is thrown only
+  before the marker, or after the swap was undone. The developer's test
+  shows the undo brings back the rows, files and device id file.
+- When the swap can be neither finished nor undone, it throws
+  `restoreIncomplete`, and the database stays closed. The screen treats
+  any other error the same way, never as "nothing changed".
+- If `isPending` itself fails, the message is `restoreIncomplete`, which
+  errs on the safe side.
+
+**But D03-71.** `schemaShape` leaves out every `sqlite_master` row whose
+name starts with `sqlite_`, to skip SQLite's own tables and indexes.
+SQLite won't create an object with that prefix, but it loads one from a
+file. A trigger named `sqlite_qa`, written with `PRAGMA writable_schema`,
+passes `integrity_check`, the open, the schema check and the foreign key
+check, and it is restored. It then runs on the app's own writes: in QA's
+test, editing one entry deletes every done mark. A view of that name
+passes too, but does no harm.
+
+**Also seen (observation 71).** The shape compares columns, keys and
+indexes, not a table's SQL. So a `CHECK` constraint (or a `COLLATE`)
+added to a table, with its columns unchanged, passes. QA's test adds
+`CHECK (deleted_at IS NULL)` to `properties`: after the restore, no
+property can be deleted. The write fails loudly, so nothing is lost
+without a sign.
+
+### Observation 54: killing the process at every step
+
+**Observation 54 is fixed.** The app never opens its data while a marker
+remains, except after a second, unlikely failure (observation 70).
+
+"Killed" here means the swap's step hook never returns, which leaves the
+disk as a kill would. Each frozen state was copied, and the next start
+(`finishPendingRestore`, then the start's clean-up) ran twice on it: once
+with an open that works and once with one that fails. Every start ended
+finished, undone or stuck, never with the marker gone and the data a mix.
+- "Undone" means the phone's rows, files **and device id file** are
+  exactly as before.
+- None of these starts was stuck, since every old item could always be
+  found. The stuck path (the marker stays, and a later start with the
+  cause gone ends whole) is covered by the developer's tests, round 4's
+  observation 54 tests and the first `startApp` test below.
+- No staging folder or `.part` file was left.
+
+| Killed at | Next start, open works | Next start, open fails |
+| --- | --- | --- |
+| each of the 9 swap steps inside `restore` (`write marker` to `remove marker`) | finished (the restored data); nothing pending (the old data) for `write marker` | undone (the old data); nothing pending for `write marker` |
+| each of the 14 steps of a `restore` whose restored database won't open, so it undoes the swap: the 9 above, then `remove device_id` again, then `roll back` the database, `device_id`, `photos`, `documents` and the marker | finished | undone |
+| halfway through an undo step: the backup's database, photos or documents already back in staging, or the new device id deleted, with the phone's not yet back | finished | undone |
+| a second kill, inside the start's own finish or undo, at each of its steps, after the restore was killed at `move in documents`, `move in photos`, `move in` the database or `remove marker`; this includes the start killed between opening the restored database and removing the marker | finished | undone |
+
+That is 154 next starts (18 + 28 + 8 + 100). Also through `main.dart`'s
+own `startApp`, with drift_flutter and only path_provider faked:
+- A marker whose staging folder is gone (so the restore can be neither
+  finished nor undone) shows "The restore couldn't finish" with Try again
+  and Share database file. The app widget is never built, and not a byte
+  in the app's folder changes. Try again, still stuck, shows the screen
+  again, ready to use.
+- A restore killed mid-swap whose restored database drift_flutter can't
+  open is undone. "The backup wasn't restored" shows with Continue, and
+  the rows, files and device id file are back before the app starts.
+
+**The recovery screen's texts,** read against the story's style:
+- "The backup wasn't restored", "The restore couldn't finish. Close the
+  app and open it again to finish restoring.", Continue, Try again and
+  "Share database file" are short and plain. They say what happened and
+  what to do, like AC3's and AC5's messages.
+- The stuck text is longer than the story's messages. It fills a screen
+  rather than a snackbar, so that is reasonable. It is true: "It holds the
+  data that was on this phone before the restore" is the
+  `before-restore.bak` copy, which `restore` always writes before the
+  marker.
+- Small points (observation 72):
+  - the stuck screen shows the raw error (`finishing:
+    FileSystemException…; undoing: StateError…`) under the text, though
+    `BackupException.detail` says details are "never shown";
+  - "whoever helps you with the app" names no one, since the app has no
+    support contact;
+  - "Close the app and open it again to finish restoring" isn't always
+    what happens: the next start may undo the restore instead.
+
+### D03-50 and the analyzer-based scan: trying to get a write past them
+
+**D03-50 is fixed.** QA's round 4 test runs un-skipped and passes. The
+analyzer-based scan (`write_path_analyzer_test.dart`) resolves `lib/`,
+catches the developer's 19 probe forms, and finds nothing in the real
+`lib/`.
+
+**The dev dependency.** `analyzer` 14.7.0 is `direct dev` in
+`pubspec.lock` (it was transitive, through drift_dev, at the same
+version), and `^14.7.0` in `pubspec.yaml`. On pub.dev, its publisher is
+`tools.dart.dev`, and 14.7.0 is the latest version (2026-10-29), so it
+may be added without asking. CLAUDE.md's table should list it (main
+session).
+
+**But D03-70 (minor).** In a scratch copy, QA added a repository file to
+`lib/` with 10 more ways to write `log_entries`. Each compiled, and each,
+run against a database, wrote the table with no stamp and no change row.
+**Both scans passed with all 10 in `lib/`:**
+1. drift's statement classes built directly:
+   `DeleteStatement(db, db.logEntries).go()`,
+   `InsertStatement(db, db.logEntries).insert(row)` and
+   `UpdateStatement(db, db.logEntries).write(…)`;
+2. `customSelect` SQL that the text pattern doesn't read (the analyzer
+   scan judges a literal with the same `bypassingWrites`):
+   - `UPDATE OR REPLACE log_entries …`, a conflict clause after `UPDATE`
+     (`INSERT OR … INTO` is caught);
+   - a comment between the keyword and the table:
+     `DELETE /* … */ FROM log_entries`, or `UPDATE -- …` with the table
+     on the next line;
+   - the table name in single quotes: `DELETE FROM 'log_entries'`;
+3. a query in a `.drift` file, included by a `@DriftAccessor` in `lib/`.
+   Neither scan reads `.drift` or `.g.dart` files, and the generated
+   `customUpdate('DELETE FROM log_entries', …)` is in the DAO's `.g.dart`
+   part;
+4. `(db as dynamic).customStatement`, read as a property, then called;
+5. `NativeDatabase(file, setup: (raw) => raw.execute('DELETE ' 'FROM
+   log_entries'))`, which calls `package:sqlite3`'s `execute`, not
+   drift's.
+
+A developer who means well could write groups 1 to 3, as with D03-10's
+and D03-50's forms. They use drift's documented SQL files and DAOs, and
+SQLite's own conflict clause. So they are D03-70. Groups 4 and 5 are
+deliberate evasions, like the `Function.apply` the handoff already names
+(observation 73).
+
+| AC | Evidence | Result |
+| --- | --- | --- |
+| 2 | The developer's text scan tests, the analyzer scan's 2 tests, and QA's round 2a and round 4 tests (D03-10 and D03-50 un-skipped) all pass on `93b47b5`; QA's scratch-copy probe above. **But drift's statement classes, `UPDATE OR …`, comments and single-quoted names in `customSelect`, and `.drift` queries get past both scans: D03-70 (minor).** | FAIL (D03-70) |
+
+AC1 and AC3 to AC7 passed in round 2a. QA re-ran all of
+`test/core/data/write/` on `93b47b5`, which has S03-31's `changedColumns`
+change to `RowWriter`: every test passes. The real-tree scans still find
+nothing in `lib/`, S03-31's repositories included.
+
+### S03-26's criteria on the merged tree (`93b47b5`)
+
+S03-31 and S03-2/3 change no table, no restore code and nothing the
+export reads, so S03-26's tests run on the merged tree unchanged.
+
+| AC | Evidence | Result |
+| --- | --- | --- |
+| 1 | `pubspec.lock`: `archive` 4.7.1, `share_plus` 13.3.1 and `crypto` 3.0.8 direct; `posix` 6.5.4 and `share_plus_platform_interface` 7.2.0 transitive, as in round 4. The only lock change in `e66d567` is `analyzer` becoming `direct dev`. `backup_packages_test.dart` passes. | PASS |
+| 2 | The developer's two `S03-26 AC2` widget tests pass. | PASS |
+| 3 | The developer's `S03-26 AC3` tests and QA's round 4 AC3 test pass. The share sheet stays on the owner's checklist. | PASS (share sheet: Needs device) |
+| 4 | The developer's `S03-26 AC4` tests and QA's round trip tests pass: every table value for value, and every file with its SHA-256, through the service and through the app's providers. | PASS |
+| 5 | All of round 4's hostile-zip tests pass, D03-51's un-skipped; the developer's `backup_archive_sizes_test.dart` passes; QA's 13 round 6a size probes pass. The developer's schema cases and QA's round 6a database probes are refused as damaged. **But a trigger named `sqlite_…` in the backup's database passes every check, and after the restore it runs on the app's writes: D03-71 (minor).** | FAIL (D03-71) |
+| 6 | D03-52's round 4 tests (now "fixed") pass; the developer's after-commit tests pass; QA's provider-level test above. Round 4's tests of the dialog, Cancel, the `.bak` copy, the new device id and "Backup restored" pass. | PASS |
+| 7 | Round 4's 9-step freeze test and the observation 54 tests pass; the developer's 13 recovery tests and 5 recovery screen tests pass; QA's 154 next starts (18 + 28 + 8 + 100) and two `startApp` tests above. | PASS |
+| 8 | Needs a phone, a second phone, the share sheet and Files or Drive: the owner's checklist in round 4, with one more step below. | Needs device |
+
+**Owner's checklist, one more step (observation 54).** After step 5, also
+try a kill while "Restoring the backup…" shows on a nearly full phone
+(step 6's setup). Open the app again. It shows the old data, the restored
+data, "The backup wasn't restored" with Continue, or "The restore
+couldn't finish" with Try again; never a mix. On the last of these,
+"Share database file" opens the share sheet with
+`wildlife_plan_tracker.before-restore.bak`.
+
+### Diff review (`e66d567`)
+
+- No secrets, keys or client ids. Nothing in the restore needs the
+  network. Only "Share database file" goes to the share sheet, by the
+  user's choice.
+- `database.dart`'s `schemaShape`, `foreignKeyProblems` and
+  `storedSchemaVersion` only read. Table names from the file are passed
+  as parameters, never put into the SQL.
+- `RestoreSwap.finishPending` is now used only by
+  `restore_swap_test.dart`, since `recover` replaced it in `lib/`. It is
+  dead code (observation 72).
+- `restore` treats a commit that threw after `openedRestored` as done,
+  and leaves the marker (observation 70).
+- Nothing else found. Every path through `restore` ends in success or a
+  `BackupException`, and `main` opens the app only for `nothingPending`
+  and `finished`.
+
+#### D03-70 The write-path scans miss drift's statement classes, `.drift` queries, and SQL with `UPDATE OR`, comments or single-quoted names
+
+- **Story:** S03-21 (AC2). **Severity:** minor. Nothing in `lib/` does
+  any of this today (both scans pass on the real tree), so no data is at
+  risk now. D03-10 and D03-50 were opened for the same reason: a
+  developer who means well could add these forms, and nothing would stop
+  them.
+- **Steps:** in a scratch copy of `app/`, add to
+  `lib/core/data/repositories/` a file with:
+  - `DeleteStatement(db, db.logEntries).go()`;
+  - `db.customSelect("UPDATE OR REPLACE log_entries SET notes = 'x'
+    RETURNING id").get()`;
+  - `db.customSelect('DELETE /* every entry */ FROM log_entries RETURNING
+    id').get()`;
+  - `db.customSelect("DELETE FROM 'log_entries' RETURNING id").get()`;
+  - a `@DriftAccessor(include: {'qa_wipe.drift'})`, whose
+    `qa_wipe.drift` holds `qaWipeEntries: DELETE FROM log_entries;`.
+
+  Run `dart run build_runner build`, then `flutter test
+  test/core/data/write/write_path_scan_test.dart
+  test/core/data/write/write_path_analyzer_test.dart`.
+- **Expected:** both scans fail, naming each write.
+- **Actual:** all 5 tests pass. Each form, when run, wrote `log_entries`
+  with no stamp and no change row.
+- **Failing test (skipped):** `QA S03-21 AC2 D03-70: SQL with a conflict
+  clause after UPDATE, a comment between the keywords and the table, or
+  the table name in single quotes is caught` in
+  `app/test/core/data/write/write_path_scan_qa_test.dart`. It covers the
+  SQL forms, since the analyzer scan judges a `customSelect` literal with
+  the same function. The statement classes and the `.drift` query need
+  the analyzer scan's probe: add them there.
+- **Fix idea (test only):**
+  - judge `customSelect` SQL by allowing reads rather than listing
+    writes: once comments are stripped, it must start with `SELECT`,
+    `PRAGMA` or `WITH … SELECT`, and hold no `RETURNING`;
+  - in the analyzer scan, flag the constructors and write methods of
+    `InsertStatement`, `UpdateStatement` and `DeleteStatement`, with the
+    table from the constructor's argument;
+  - fail on any `.drift` file in `lib/`, and on a `@DriftAccessor`, or a
+    `queries:` or `include:`, outside `database.dart`. Or scan the
+    `.g.dart` parts of files other than `database.dart`.
+
+#### D03-71 A trigger named `sqlite_…` passes the restore's schema check and runs on the app's writes
+
+- **Story:** S03-26 (AC5; F7, the backup is untrusted input; the D03-52
+  fix's "no views or triggers of its own"). **Severity:** minor. Only a
+  crafted backup can hold one: SQLite won't create an object with that
+  name, but it loads one written with `PRAGMA writable_schema`. Such a
+  backup already replaces all the data. The trigger's harm lasts, though:
+  it changes the user's later writes without a sign, and it comes along in
+  every later export, whose restore passes the same check.
+- **Steps:**
+  1. Take a good backup's database and run: `PRAGMA writable_schema =
+     ON; INSERT INTO sqlite_master (type, name, tbl_name, rootpage, sql)
+     VALUES ('trigger', 'sqlite_qa', 'log_entries', 0, 'CREATE TRIGGER
+     sqlite_qa AFTER UPDATE ON log_entries BEGIN DELETE FROM
+     practice_completions; END'); PRAGMA writable_schema = OFF`.
+  2. Put it in the backup with its new size and SHA-256.
+  3. Restore it, then edit an entry.
+- **Expected:** the backup is refused as "damaged or unsafe", and nothing
+  changes.
+- **Actual:** `integrity_check`, the open, `schemaShape` (which leaves out
+  every name starting with `sqlite_`) and `foreign_key_check` all pass,
+  and the restore finishes. The trigger is in the app's database. Editing
+  one entry deletes every done mark.
+- **Failing test (skipped):** `QA S03-26 AC5 D03-52 (D03-71): a trigger
+  whose name starts with "sqlite_" … is refused as damaged` in
+  `app/test/core/data/backup_database_round6a_qa_test.dart`. `QA S03-26
+  AC5 D03-52 (D03-71, as it is now): …` passes, and records the done
+  marks being deleted.
+- **Fix idea:** in `schemaShape`, leave out only SQLite's own objects, by
+  type and name: `sqlite_sequence` and `sqlite_stat1` to `sqlite_stat4`
+  as tables, and `sqlite_autoindex_…` as indexes. Or refuse any trigger
+  or view at all, since the app has none. Then un-skip the test and turn
+  the "as it is now" test into a refusal.
+
+### Observations (round 6a; not defects)
+
+70. **When only removing the marker fails, the app runs with the marker
+    still there.** Once the restored database has opened, a failure to
+    delete `restore-pending.json` counts as done: `restore` returns
+    ("Backup restored"), or the start returns `finished` and `main` runs
+    the app. The data is the whole restored data, but the marker stays.
+    - At the next start, the swap is finished again. That deletes the
+      device id made after the restore, so a third one is made.
+    - If that start's open fails, the swap is undone, and anything saved
+      since the restore is lost without a word.
+
+    QA's two "(observation 70, as it is now)" tests show both. This needs
+    a failed delete in the app's own folder and then a failed open, so it
+    is unlikely. A fix: once the restored database has opened, never undo
+    the swap (record that in the marker), or treat a marker that can't be
+    removed as stuck.
+71. **The schema check doesn't compare a table's SQL.** A `CHECK`
+    constraint or a `COLLATE` added to a table, with its columns
+    unchanged, passes (see D03-52 above). Only a crafted backup can do
+    this, and the failure is loud. Comparing `CHECK` clauses would need
+    the table's SQL, which differs between an upgraded and a fresh
+    database, so it may not be worth doing.
+72. **Small points in the fix.** The stuck screen shows the raw error
+    text, though `BackupException.detail` is "never shown"; it could go
+    under a "Details" toggle, or not be shown. "Whoever helps you with
+    the app" names no one. `RestoreSwap.finishPending` is now dead code
+    in `lib/`.
+73. **Deliberate evasions of the write-path scans.** These get past both
+    scans:
+    - `(db as dynamic).customStatement`, read as a property and then
+      called;
+    - a `NativeDatabase` `setup` callback that calls `package:sqlite3`'s
+      `execute` with SQL split over two literals;
+    - `Function.apply`, the handoff's own example.
+
+    Each takes deliberate effort, so they are left as they are.
+
+### Sprint 3 status after round 6a
+
+| Story | Status | Open defects |
+| --- | --- | --- |
+| S03-21 | Failed QA | D03-70 (minor). D03-10 and D03-50 are Fixed. |
+| S03-26 | Failed QA | D03-71 (minor). D03-51, D03-52 and observation 54 are Fixed. |
