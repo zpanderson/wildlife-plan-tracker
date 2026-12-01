@@ -36,8 +36,8 @@ import 'entry_screen.dart' show EntryGone;
 /// the app, which also makes it current, S03-24 AC4), else for the current
 /// property.
 ///
-/// The form takes its property and year once, when it opens: once the form
-/// shows, they stay. So a form left open over New Year (when "today" and
+/// The form takes its property when it opens (observation 81) and its year
+/// when it first shows: from then on, they stay. So a form left open over New Year (when "today" and
 /// the shown year move on) keeps what was typed and saves for the year it
 /// opened in (D03-40), and a form under another property's route (which
 /// makes that property current) still saves for its own property (D03-60).
@@ -64,9 +64,19 @@ class _EntryFormScreenState extends ConsumerState<EntryFormScreen> {
   /// until then (while the plan loads, the year follows the shown year).
   int? _year;
 
-  /// The form's property, kept as [_year] is; null until then (while the
-  /// plan loads, it follows the current property).
+  /// The form's property: the route's, else the one current when the form
+  /// opens (observation 81), so another property's route made current
+  /// while this form's plan loads (a tapped notification, S03-5) can't
+  /// change it. Null only when no property was known at the open (the
+  /// properties still loading); it then follows the current property until
+  /// the form shows, and is kept from then on, as [_year] is.
   String? _propertyId;
+
+  @override
+  void initState() {
+    super.initState();
+    _propertyId = widget.propertyId ?? ref.read(currentPropertyIdProvider);
+  }
 
   /// Keeps the property and year the form is shown for (D03-40, D03-60).
   void _keep(String propertyId, int year) {

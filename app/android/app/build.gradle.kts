@@ -29,10 +29,16 @@ val hasReleaseSigning = missingReleaseSigning.isEmpty()
 
 android {
     namespace = "com.wildlifeplantracker.app"
-    compileSdk = flutter.compileSdkVersion
+    // flutter_local_notifications 23 (S03-5) needs compileSdk 37 at least;
+    // Flutter's default is lower. Never below Flutter's own.
+    compileSdk = maxOf(flutter.compileSdkVersion, 37)
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
+        // flutter_local_notifications schedules with java.time, which
+        // Android before 8.0 (API 26) lacks: desugaring supplies it on
+        // minSdk 24 (the plugin's Android setup).
+        isCoreLibraryDesugaringEnabled = true
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
@@ -96,4 +102,10 @@ kotlin {
 
 flutter {
     source = "../.."
+}
+
+dependencies {
+    // Core library desugaring for flutter_local_notifications (S03-5), the
+    // version its Android setup names.
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
 }

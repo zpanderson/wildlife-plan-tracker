@@ -108,10 +108,10 @@ void main() {
       expect(appBarText('Creek Place'), findsOneWidget);
     });
 
-    // Observation 81 (round 6b): while the plan loads, the form still
-    // follows the current property (accepted in D03-60's fix idea; the
-    // window is a database read). These fail today: run them with
-    // --run-skipped --plain-name "still loading".
+    // Observation 81 (round 6b): while the plan loads, the form followed
+    // the current property (accepted in D03-60's fix idea; the window is a
+    // database read). Fixed in S03-5: the form takes its property when it
+    // opens.
     for (final planned in [true, false]) {
       final kind = planned ? 'planned-practice' : 'unplanned-work';
       testWidgets('QA S03-24 AC4 D03-60: A\'s $kind form still loading its '
@@ -196,7 +196,7 @@ void main() {
           hasLength(1),
           reason: 'the form opened on A saves for A',
         );
-      }, skip: true); // Observation 81
+      });
     }
   });
 }

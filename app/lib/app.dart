@@ -4,9 +4,11 @@ import 'package:material_ui/material_ui.dart';
 
 import 'core/app/app_routes.dart';
 import 'core/app/import_steps.dart';
+import 'core/app/notifications.dart';
 import 'core/app/property_route.dart';
 import 'core/app/today.dart';
 import 'core/data/providers.dart';
+import 'core/data/repositories/local_settings_repository.dart';
 import 'core/domain/activity.dart';
 import 'core/domain/agenda.dart';
 import 'features/home/home_screen.dart';
@@ -56,16 +58,22 @@ typedef ImportGuard = Future<bool> Function(String propertyId);
 /// Whether the property exists and isn't deleted (S02-18 AC6).
 typedef PropertyGuard = Future<bool> Function(String propertyId);
 
+/// Makes the property current when it exists and isn't deleted (S03-5
+/// AC8).
+typedef PropertySelector = Future<void> Function(String propertyId);
+
 /// Builds the app's router: a shell with one navigation stack per tab.
 ///
 /// [canImport] guards the import routes: a property that already has a
 /// plan goes to Home instead, before the wizard opens. [propertyExists]
 /// guards the `propertyId` of the routes opened from outside the app (the
 /// Agenda and the log form): an unknown or deleted property goes to Home
-/// before the screen opens.
+/// before the screen opens. [selectProperty] makes the `propertyId` of
+/// Home's route (a custom chore's notification, S03-5 AC8) current.
 GoRouter buildRouter({
   ImportGuard? canImport,
   PropertyGuard? propertyExists,
+  PropertySelector? selectProperty,
   String initialLocation = AppRoutes.home,
 }) => GoRouter(
   initialLocation: initialLocation,
@@ -77,8 +85,18 @@ GoRouter buildRouter({
       branches: [
         StatefulShellBranch(
           routes: [
+            // `/home?propertyId=<id>` (a custom chore's notification,
+            // S03-5 AC8) makes that property current, if it exists, and
+            // opens Home. Done in the redirect, so the same route opened
+            // again, after the user switched property, selects it again.
             GoRoute(
               path: AppRoutes.home,
+              redirect: (_, state) async {
+                final propertyId = state.uri.queryParameters[propertyIdParam];
+                if (propertyId == null) return null;
+                await selectProperty?.call(propertyId);
+                return AppRoutes.home;
+              },
               builder: (_, _) => const HomeScreen(),
             ),
           ],
@@ -274,6 +292,19 @@ final routerProvider = Provider<GoRouter>((ref) {
         ref.read(planImportServiceProvider).canImport(propertyId),
     propertyExists: (propertyId) async =>
         await ref.read(propertyRepositoryProvider).getById(propertyId) != null,
+    selectProperty: (propertyId) async {
+      try {
+        if (await ref.read(propertyRepositoryProvider).getById(propertyId) ==
+            null) {
+          return;
+        }
+        await ref
+            .read(localSettingsRepositoryProvider)
+            .setValue(SettingKeys.lastPropertyId, propertyId);
+      } on Exception {
+        // Home opens for the current property.
+      }
+    },
   );
   ref.onDispose(router.dispose);
   return router;
@@ -284,14 +315,19 @@ class WildlifePlanTrackerApp extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    // "Today" moves on at midnight and on resume (S03-24 AC2).
+    final router = ref.watch(routerProvider);
+    // "Today" moves on at midnight and on resume (S03-24 AC2). A tapped
+    // notification opens its route (S03-5 AC8).
     return TodayUpdater(
-      child: MaterialApp.router(
-        title: appTitle,
-        theme: lightTheme,
-        darkTheme: darkTheme,
-        themeMode: ThemeMode.system,
-        routerConfig: ref.watch(routerProvider),
+      child: NotificationTaps(
+        router: router,
+        child: MaterialApp.router(
+          title: appTitle,
+          theme: lightTheme,
+          darkTheme: darkTheme,
+          themeMode: ThemeMode.system,
+          routerConfig: router,
+        ),
       ),
     );
   }

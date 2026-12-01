@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'core/app/backup.dart';
+import 'core/app/notifications.dart';
 import 'core/data/providers.dart';
 
 /// Runs the start-up work that no screen waits for, once, right after the
@@ -18,6 +19,11 @@ import 'core/data/providers.dart';
 /// A restore stopped part way was already finished or undone before the
 /// app started (`startApp` in `main.dart`, S03-26 AC7, observation 54).
 ///
+/// It also starts the reminder schedule (S03-5 AC6): right after the first
+/// frame, whenever the app comes back to the foreground, and after writes
+/// that change a reminder (`ReminderSyncTrigger`). When the database is
+/// replaced (a restore), the new database's trigger starts.
+///
 /// A failure in any step is caught: it is tried again on the next start.
 /// `main.dart` wraps the app in it; widget tests pump the app without it.
 class AppStartUp extends StatefulWidget {
@@ -30,15 +36,39 @@ class AppStartUp extends StatefulWidget {
 }
 
 class _AppStartUpState extends State<AppStartUp> {
+  late final AppLifecycleListener _lifecycle;
+  ProviderContainer? _container;
+  ProviderSubscription<ReminderSyncTrigger>? _reminders;
+
   @override
   void initState() {
     super.initState();
+    _lifecycle = AppLifecycleListener(onResume: _resume);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      unawaited(
-        runStartUpTasks(ProviderScope.containerOf(context, listen: false)),
+      final container = _container = ProviderScope.containerOf(
+        context,
+        listen: false,
+      );
+      unawaited(runStartUpTasks(container));
+      _reminders = container.listen<ReminderSyncTrigger>(
+        reminderSyncTriggerProvider,
+        (_, trigger) => trigger.start(),
+        fireImmediately: true,
       );
     });
+  }
+
+  void _resume() {
+    if (_reminders == null) return;
+    _container?.read(reminderSyncTriggerProvider).resume();
+  }
+
+  @override
+  void dispose() {
+    _lifecycle.dispose();
+    _reminders?.close();
+    super.dispose();
   }
 
   @override
