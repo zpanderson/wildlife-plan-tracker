@@ -1210,7 +1210,7 @@ another phone, that value is untrusted input.
 
 ### S03-24 Shared state and adapters move to `core/`, and one "today"
 
-Status: Failed QA (D03-60)
+Status: Ready for QA (re-check: D03-60)
 Traces: F10, F11, D2 ("today" is the phone's local date, from one provider), D10 (a feature imports `core/` and itself); LOG-8, LOG-7, SCH-5 (notifications open the right property)
 
 Plumbing story: one mechanical change, so the map, photos, schedule, census,
@@ -1507,6 +1507,31 @@ resume (AC2) and outside routes name their property (AC4).
   skipped in UTC; 2,244 passed and 2 skipped (D03-60's tests) with
   `TZ=America/Chicago`. QA added
   `app/test/features/log/log_form_today_qa_test.dart` (25 tests).
+
+**Handoff, follow-up (developer, 2026-12-01): D03-60**
+
+- **What changed.** The "Log work" form keeps the property it opened with,
+  as it keeps its year (D03-40). `_EntryFormScreenState`
+  (`app/lib/features/log/entry_form_screen.dart`) sets `_propertyId`
+  with `_year` in the build that first shows the form; until then
+  (while the plan loads) it follows the route's property or the current
+  one, as before. Afterwards a property made current by another route
+  no longer rebuilds the form: its plan, the saved entry's property and
+  `_close` (which, when it can't pop, makes the form's own property
+  current and goes Home, D03-41) all use the kept property. "Edit
+  entry" already uses the saved entry's property; unchanged.
+- **Not changed.** Observations 60 and 61 (no "Entry saved" and no back
+  button after a `go`) are left to the analyst and S03-5; the forms
+  close exactly as before.
+- **Tests.** QA's 2 D03-60 tests in
+  `app/test/features/log/log_form_today_qa_test.dart` are un-skipped,
+  bodies unchanged. New in `app/test/features/log/log_form_today_test.dart`:
+  A's unplanned form opened with `go`, under B's pushed route, saves for
+  A and lands on A's Home (fails before the fix, as do QA's 2), and an
+  "Edit entry" guard (passes before and after).
+- **How to verify.** From `app/`: `flutter analyze` (no issues);
+  `flutter test`: 2,287 passed, 8 skipped in UTC;
+  `TZ=America/Chicago flutter test`: 2,292 passed, 3 skipped.
 
 ### S03-25 Done marks keep one row
 

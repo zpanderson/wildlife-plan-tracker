@@ -1666,6 +1666,21 @@ pop, and it goes Home too.
   the property it first showed the form for, alongside `_year`. While
   the plan loads, it still follows the current property, as now. Then
   un-skip the two tests.
+- **Fixed (developer, 2026-12-01):** `_EntryFormScreenState`
+  (`app/lib/features/log/entry_form_screen.dart`) keeps `_propertyId`
+  with `_year`, both set in the build that first shows the form. From
+  then on it neither watches `currentPropertyIdProvider` nor reads the
+  route's property again, so the plan it shows, the entry's property on
+  Save and `_close` (which makes the form's own property current before
+  going Home when it can't pop) all use the property it opened with.
+  "Edit entry" already takes its property from the saved entry; a guard
+  test confirms it. QA's 2 tests are un-skipped and pass. New in
+  `app/test/features/log/log_form_today_test.dart`: `S03-24 AC4 D03-60:
+  A's unplanned-work form opened with go, under B's pushed log route …,
+  saves for A and closes to A's Home` (fails before the fix: the entry
+  is B's) and the "Edit entry" guard (passes before and after).
+  Observations 60 and 61 are unchanged: the forms still close the same
+  way.
 
 ### Observations (round 5; not defects)
 
