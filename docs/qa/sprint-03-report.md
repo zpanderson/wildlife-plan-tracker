@@ -905,6 +905,12 @@ secrets. The timer is cancelled in `dispose`. See observations 42 to 45.
   midnight …`. Observation 42 is fixed too (`entryViewProvider` watches
   `todayProvider`), with the test `S03-24 AC2: the Entry screen's view is
   rebuilt when today moves on at New Year`, which fails before.
+- **QA re-check (round 5, 2026-12-01): Fixed** at `99c0e3a`. A planned
+  practice, a practice the plan doesn't have in 2027 (a plan ending 2026,
+  and a version 2 that drops it from Jan 1, 2027), a `date=today` form,
+  unplanned work and "Edit entry" each keep what was typed at midnight
+  and on a resume days later, in UTC and in Central time, and Save
+  stores the Dec 31, 2026 entry. See "Round 5" below.
 
 #### D03-41 The log form opened from outside the app can't close after Save, and a second tap saves twice
 
@@ -947,6 +953,12 @@ secrets. The timer is cancelled in `dispose`. See observations 42 to 45.
   notification opens it with `push` (back to the screen under it) or `go`
   (to B's Home). "Entry saved" shows only after a `push` (its caller shows
   it); after `go` there is no snackbar.
+- **QA re-check (round 5, 2026-12-01): Fixed** at `99c0e3a`. Double and
+  triple taps (also during a slow save), a failed save then a retry, "Edit
+  entry" opened with `go` (changed and unchanged), and S03-5 AC8's route
+  opened with `push` and with `go` each save once and land on the right
+  property. See "Round 5" below. A new defect found on the way, D03-60
+  (a form under a pushed outside route switches property), is separate.
 
 ### S03-25 Done marks keep one row
 
@@ -1053,6 +1065,22 @@ another developer at the same time, and this round doesn't verify them.
 | S03-26 Export a backup and restore it | 8 | 5 (AC3's share sheet: Needs device) | 2 (AC5: D03-51; AC6: D03-52) | 1 (AC8) | Failed QA (D03-51 major, D03-52 major) |
 
 ### Results of analyze and test (round 4)
+
+## Round 5: S03-24 re-check (D03-40, D03-41)
+
+Round 5, on 2026-12-01, in its own git worktree, with Flutter 3.50.1
+(`/opt/flutter`), after `git reset --hard 99c0e3a` ("Merge the D03-40 and
+D03-41 fixes for Sprint 3"). That commit holds the fix `d11300e` on top of
+`666600d` (S03-26 and the D03-10 fix, merged). S03-26 was verified at the
+same time by another QA agent and is not covered here. To keep numbers
+apart from that round, this round's defects start at D03-60 and its
+observations at 60.
+
+| Story | Criteria | PASS | FAIL | Needs device | Status |
+| --- | --- | --- | --- | --- | --- |
+| S03-24 Shared state and adapters move to `core/`, and one "today" | 4 | 3 | 1 (AC4: D03-60) | 0 | Failed QA (D03-60 minor; D03-40 and D03-41 Fixed) |
+
+### Results of analyze and test (round 5)
 
 Run from `app/` after `flutter pub get` and
 `dart run build_runner build --delete-conflicting-outputs`:
@@ -1463,3 +1491,199 @@ Install CI's debug APK (artifact `app-debug-apk` of the latest
 | --- | --- | --- |
 | S03-21 | Failed QA | D03-50 (minor); D03-10 fixed |
 | S03-26 | Failed QA | D03-51 (major), D03-52 (major) |
+
+| Check | Before QA (at `99c0e3a`) | After QA (with QA's tests) |
+| --- | --- | --- |
+| `git status --porcelain` after codegen | empty | only QA's new test file, this report and the sprint file |
+| `flutter analyze` | No issues found! | No issues found! |
+| `flutter test` (UTC) | 2217 passed, 4 skipped | 2239 passed, 7 skipped, 0 failed |
+| `TZ=America/Chicago flutter test` | not run separately | 2244 passed, 2 skipped (the 2 D03-60 tests), 0 failed |
+
+Before QA, the 4 skipped tests in UTC are the two Central-time guards and
+QA's two Central-time tests from round 3 (D03-10's test now runs and
+passes). QA adds `app/test/features/log/log_form_today_qa_test.dart`: 25
+tests (19 declarations; 5 of them run once at midnight and once on a
+resume). In UTC, 22 run and 3 are skipped: 1 Central-time test and the
+2 failing tests for D03-60. In Central time, 23 run and the 2 D03-60
+tests are skipped. Run D03-60's tests with:
+
+```
+flutter test --run-skipped --plain-name D03-60 test/features/log/log_form_today_qa_test.dart
+```
+
+**The tests find the defects.** In a scratch copy of `app/` with
+`entry_form_screen.dart` and `entry_providers.dart` from `d11300e^`
+(before the fix), 9 of QA's tests fail: the version-2 and `date=today`
+cases (midnight and resume: 4), observation 42's "Retired" test, and 4
+D03-41 tests (the triple tap, and the failed save and the unchanged
+save of forms opened with `go`). With the fix, all pass. No production
+code was changed.
+
+### D03-40: trying to break the form's year
+
+Each case opens the form on Dec 31, 2026 (local), types, then crosses
+New Year in two ways: midnight with the app in front (the timer runs),
+and a resume on Jan 3 after the phone slept. Each then taps Save. All
+times are local (`localAt`), so the same tests run in UTC and in Central
+time; one more test uses fixed UTC instants and runs only in Central.
+
+| Case | Midnight | Resume on Jan 3 | Result (UTC and Central) |
+| --- | --- | --- | --- |
+| A planned practice (plan with no end) | `QA S03-24 AC2 D03-40: a planned practice's form (plan with no end) crossing New Year at midnight …` | `… on a resume days later …` | PASS: the date stays Dec 31, 2026, the typing stays, the entry is Dec 31, 2026 |
+| A practice the plan doesn't have in 2027: a plan ending 2026 | round 3's `QA S03-24 AC2 D03-40: a form left open over midnight on Dec 31 (plan ending 2026) …` | the developer's `S03-24 AC2 D03-40: a form open when the phone sleeps past New Year …` | PASS |
+| A practice the plan doesn't have in 2027: version 2 drops it from Jan 1, 2027 | `QA S03-24 AC2 D03-40: a practice that version 2 drops from Jan 1, 2027 keeps its form at midnight …` | `… on a resume days later …` | PASS: no "This practice isn't in your plan for 2027.", and the entry is under version 1 |
+| A `date=today` form (plan ending 2026) | `QA S03-24 AC2 D03-40: a date=today form (plan ending 2026) crossing New Year at midnight …` (and round 3's) | `… on a resume days later …` | PASS |
+| B's `date=today` form opened with `go` | the developer's `S03-24 AC2 D03-40 and AC4 D03-41: B's form opened with go and date=today …` | (as midnight) | PASS: Dec 31, 2026 entry for B, then B's Home |
+| Unplanned work | `QA S03-24 AC2 D03-40: unplanned work's form crossing New Year at midnight …` | `… on a resume days later …` | PASS |
+| "Edit entry" of a Dec 31, 2026 entry | `QA S03-24 AC2 D03-40: "Edit entry" (plan ending 2026) crossing New Year at midnight …` | `… on a resume days later …` | PASS: the change is kept, the entry is updated, and it goes back to the Entry screen |
+| Central time, fixed instants: opened at 05:59:30 UTC on Jan 1 (11:59 PM on Dec 31) | `QA S03-24 AC2 D03-40 (Central): a form opened at 11:59 PM on Dec 31 (05:59 UTC on Jan 1) …` (midnight at 06:00 UTC, then a resume on Jan 3) | | PASS in Central: the form shows Dec 31, 2026, and Home under it moves to 2027 |
+
+**Form and repository agree.**
+- `QA S03-24 AC2 D03-40: after a resume on Jan 3, the date picker of a
+  form opened on Dec 31 ends on Jan 3, 2027, and a picked Jan 2, 2027 is
+  saved as picked`. The form keeps its year, but its date picker and its
+  future-date check use the new today.
+- `QA S03-24 AC2 D03-40: a form opened just after midnight on Jan 1,
+  2027, with the phone's clock then corrected back to Dec 31, refuses
+  Save with "Date can't be in the future" …`. The repository, called at
+  the same clock with the same date, throws. Nothing is saved, nothing
+  is thrown in the app, and Save stays enabled. When the clock reaches
+  Jan 1 again, Save stores the Jan 1 entry.
+- QA read the code. On Save, `_validateAndSave` refreshes `todayProvider`
+  before the form's validators run (they read it through `_today()`).
+  The repository then reads the same clock a moment later. So the
+  repository's date is never earlier than the form's, and whatever the
+  form lets through, the repository accepts. The kept year only sets
+  the default date and the plan the form shows. It never takes part in
+  the future-date check.
+- **No flicker.** If the form's plan went to loading for one frame at
+  midnight, `_EntryForm` would be rebuilt and its date would reset to
+  Jan 1. In every case above, the typing and the Dec 31 date survive, so
+  it doesn't.
+
+### Observation 42: the Entry screen follows today
+
+- `QA S03-24 AC2: an Entry screen open at midnight on Dec 30 shows
+  "Retired" once version 2 (from Dec 31) is in effect, with no loading
+  frame and the same scroll position`. Version 2, saved on Dec 30, drops
+  "Brush management" from Dec 31, 2026. An Entry screen open on a Dec 10
+  brush entry shows "Retired" after midnight. For 20 frames after the
+  timer runs, it never shows a `CircularProgressIndicator`, the details
+  stay, the route stays, and the scroll offset is unchanged. This test
+  fails before the fix ("Retired" never shows).
+- `QA S03-24 AC2: an Entry screen for a Dec 31, 2026 entry crossing New
+  Year (midnight, then a resume) never shows a loading frame and stays
+  open`. Every `Text` on the screen is the same afterwards (a past
+  year's entry reads the same).
+- QA read `entryViewProvider`. It is a plain provider over
+  `entryProvider`, `propertyPlansProvider` and `currentUserProvider`,
+  none of which depends on `today`. So a new today recomputes it at once
+  from loaded values and never yields `AsyncLoading`. "Edit entry"
+  doesn't watch it.
+
+### D03-41: trying to save twice
+
+| Case | Test | Result |
+| --- | --- | --- |
+| Three taps while a slow save runs (pushed form) | `QA S03-24 AC4 D03-41: three taps while a slow save runs store one entry; Save is disabled from the first tap until the form closes (pushed form: back to Home)` | PASS: 1 `add`, and Save's `onPressed` is null from the first tap |
+| Three taps, S03-5 AC8's route opened with `go` | `QA S03-24 AC4 D03-41: a triple tap on B's form opened with go (S03-5 AC8's route) stores one entry for B and opens B's Home` | PASS: 1 entry for B on Dec 10, then `/home` with "Creek Place", and `lastPropertyId` is B |
+| S03-5 AC8's route opened with `push` over A's Home | `QA S03-24 AC4 D03-41: S03-5 AC8's route opened with push over A's Home stores one entry for B and goes back to Home, now showing B` | PASS |
+| A failed save, then a retry (`push` and `go`) | `QA S03-24 AC4 D03-41: a failed save (opened with push / go) shows "The entry couldn't be saved.", enables Save again, and the retry stores one entry and closes` | PASS: the typing stays, the retry (tapped twice) makes 1 more `add`, and the form lands on B's Home |
+| "Edit entry" opened with `go`, nothing changed | `QA S03-24 AC4 D03-41: "Edit entry" opened with go, saved with nothing changed, writes nothing and opens Home for the entry's property` | PASS: 1 `update` call, `updatedAt` unchanged, B's Home |
+| "Edit entry" opened with `go`, a failed save then a retry | `QA S03-24 AC4 D03-41: "Edit entry" opened with go, with a failed save then a retry, updates the entry once and opens Home for its property` | PASS |
+| Validation errors don't lock Save | `QA S03-24 AC4 D03-41: a form with validation errors keeps Save enabled, so it can be fixed and saved` | PASS |
+| The developer's tests | `S03-24 AC4 D03-41: Save tapped twice at once …`, `… a form opened with go … can't save twice …`, `… "Edit entry" opened with go for another property's entry …`, and round 3's `QA S03-24 AC4 D03-41: B's form opened with go …` | PASS |
+
+The failing saves use a `LogEntryRepository` subclass, injected through
+`logEntryRepositoryProvider`. It throws an `Exception` on the first write,
+or waits on a `Completer`. QA read `_save` and `_close`. `_saving` is set
+before anything is awaited, and it is cleared in `finally` only when the
+save didn't succeed. After a success, `_closing` keeps Save disabled.
+`_close` pops when `router.canPop()`. Otherwise it awaits
+`selectCurrentProperty` (an `Exception` there is swallowed) and then calls
+`router.go(AppRoutes.home)`. `/log/:entryId/edit` is a top-level route,
+not a child of `/log/:entryId`, so "Edit entry" opened with `go` can't
+pop, and it goes Home too.
+
+### S03-24's criteria on the merged tree (`99c0e3a`)
+
+| AC | Evidence | Result |
+| --- | --- | --- |
+| 1 | `test/core/layers_test.dart` (5 tests) passes on the merged tree, which adds S03-26's `features/settings/` and `core/app/backup.dart`. "Every test passes unchanged": the fix commit changes no existing test except QA's 3 skipped D03-40 and D03-41 tests in `today_qa_test.dart`. QA diffed them, and they are un-skipped with their bodies unchanged. | PASS |
+| 2 | `test/core/app/today_test.dart` (10), round 3's QA tests in `today_qa_test.dart` (16, all run now, the 2 Central ones in Central), the developer's `log_form_today_test.dart` (6) and QA's round 5 tests above. D03-40 is fixed, and observation 42 is fixed too. QA grepped `lib/` on the merged tree. `clockProvider` is read only by `todayProvider`, `TodayUpdater`, the repositories' stamps and S03-26's `BackupService`, which stamps a backup's `createdAt` (UTC). | PASS |
+| 3 | `test/core/domain/no_flutter_imports_test.dart` (6) passes with S03-26's new domain files (`backup.dart`, `stored_files.dart`). QA grepped `lib/core/domain/` for observation 41's patterns (`DateTime.now`/`timestamp`, `timeZoneOffset`/`Name`, a local `DateTime(…)`, `dart:io`, `toLocal`). Only doc comments match. | PASS |
+| 4 | `test/core/app/property_route_test.dart` (7), round 3's AC4 tests and the D03-41 tests above all pass. D03-41 is fixed. **But D03-60 (minor):** S03-5 AC8's route pushed over an open "Log work" form for A makes B current, and the form under it switches to B. Unplanned work typed for A is then saved for B, and a planned practice's form is replaced by "This practice isn't in your plan for 2026." | FAIL (D03-60) |
+
+### Diff review (`d11300e`)
+
+- `entry_form_screen.dart`. `EntryFormScreen` becomes stateful, and
+  `_year` is set in `build` once the form (or unplanned form) is
+  returned. That needs no `setState`, since nothing has to rebuild. The
+  save and close code is split into `_save`, `_validateAndSave` and
+  `_close`. The planned and edit branches of the old `try` are unchanged
+  apart from `result =` instead of `router.pop(…)`. The `on Exception`
+  branch now `return`s, so a failed save never reaches `_close`.
+  `ScaffoldMessenger` and `GoRouter` are read before the first `await`
+  that can unmount, as before.
+- `entry_providers.dart`: one word (`ref.read` → `ref.watch`).
+- Nothing new uses the network, there are no secrets and no dead code,
+  and no new package was added.
+- One thing to note: `_save` still catches only `Exception`. An
+  `ArgumentError` from the repository (its blocking rules) would escape.
+  QA found no way to reach it, because the form checks first and its
+  date is never later than the repository's (above).
+
+#### D03-60 A form under a pushed outside route switches to that route's property
+
+- **Story:** S03-24 (AC4). **Severity:** minor for now, because no
+  notification opens the route yet. Once S03-5 AC8 opens it with
+  `push`, it saves an entry to the wrong property without a word, so it
+  must be fixed before then. The analyst may move it to S03-5 instead.
+- **Steps:** with A ("Home Ranch") current, open "Log work" for
+  unplanned work (Erosion control) and type "Water bars on A" in "What
+  was done". A notification for B is tapped, and the app pushes
+  `/log/new?propertyId=B&practiceKey=K&date=today`. Save B's form (or
+  go back from it). A's form is on screen again. Tap Save.
+- **Expected:** the form is still A's, and its entry is saved for A.
+- **Actual:** opening B's route made B current (`OpensForProperty`). A's
+  form has no `propertyId` and watches `currentPropertyIdProvider`, so
+  it is rebuilt for B. Its `_EntryForm` key (`log-unplanned`) doesn't
+  change, so the typing stays, and Save stores "Water bars on A" for
+  **B**. With a planned practice's form for A (key `log-<K>`), the form
+  is replaced by "This practice isn't in your plan for 2026.", and the
+  typing is lost. A `go` replaces A's form outright, so it doesn't
+  happen with `go`. "Edit entry" isn't affected: it uses the saved
+  entry's property.
+- **Failing tests (skipped):** `QA S03-24 AC4 D03-60: A's unplanned-work
+  form, under B's pushed log route (S03-5 AC8), still saves its entry
+  for A` (Expected A's id, Actual B's), and `QA S03-24 AC4 D03-60: A's
+  planned-practice form, under B's pushed log route, keeps what was
+  typed`. Both fail in UTC and in Central time.
+- **Fix idea:** the same fix as D03-40. `_EntryFormScreenState` keeps
+  the property it first showed the form for, alongside `_year`. While
+  the plan loads, it still follows the current property, as now. Then
+  un-skip the two tests.
+
+### Observations (round 5; not defects)
+
+60. **No "Entry saved" after a form opened with `go`** (for the analyst,
+    S03-5). Opened with `push`, the caller that awaits the result
+    shows "Entry saved". Opened with `go`, as a notification or a cold
+    start would, the form saves and lands on Home without the snackbar
+    (checked with a throwaway probe: 0 "Entry saved" after Save). The
+    developer left this to S03-5. S03-5 AC8 could say whether the
+    practice-chore route confirms the save, for example by having
+    `_close` show "Entry saved" on Home's messenger before the `go`.
+61. **A form opened with `go` has no way out but Save** (for the analyst,
+    S03-5). The probe found no back button in the AppBar, and the
+    system Back isn't handled (`handlePopRoute` returns false), so on
+    Android, Back closes the app. A user who opens a chore's
+    notification and doesn't want to log anything can only leave
+    through Back (closing the app) or Save. S03-5 could decide whether
+    the form opened from a notification gets a close button to Home.
+
+### Sprint 3 status after round 5
+
+| Story | Status | Open defects |
+| --- | --- | --- |
+| S03-24 | Failed QA | D03-60 (minor). D03-40 and D03-41 are Fixed. |
