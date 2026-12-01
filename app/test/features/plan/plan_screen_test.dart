@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:wildlife_plan_tracker/core/data/repositories/property_repository.dart';
+import 'package:wildlife_plan_tracker/core/data/repositories/property_owner_repository.dart';
 import 'package:wildlife_plan_tracker/core/domain/activity.dart';
 import 'package:wildlife_plan_tracker/features/plan/plan_screen.dart';
 
@@ -174,11 +174,14 @@ void main() {
         await openPlanScreen(tester);
         expect(find.text('Jane Doe (landowner)'), findsOneWidget);
 
-        await plan.app.properties.update(
-          plan.property.id,
-          PropertyFields.of(plan.property)
-              .copyWith(owners: ['Jane Doe', 'John Doe']),
-        );
+        // Owners are rows since S03-29.
+        await plan.app.owners.setOwners(plan.property.id, [
+          for (final row in await plan.app.owners.getForProperty(
+            plan.property.id,
+          ))
+            OwnerFields.of(row),
+          const OwnerFields(name: 'John Doe'),
+        ]);
         await tester.pumpAndSettle();
         expect(find.text('Jane Doe and John Doe (landowners)'), findsOneWidget);
       },

@@ -15,6 +15,8 @@ import 'device_identity.dart';
 import 'file_sweep.dart';
 import 'map_filter_store.dart';
 import 'plan_import_service.dart';
+import 'property_service.dart';
+import 'repositories/appraisal_account_repository.dart';
 import 'repositories/completion_repository.dart';
 import 'repositories/document_repository.dart';
 import 'repositories/entry_feature_repository.dart';
@@ -23,6 +25,7 @@ import 'repositories/log_entry_repository.dart';
 import 'repositories/map_feature_repository.dart';
 import 'repositories/plan_document_repository.dart';
 import 'repositories/plan_repository.dart';
+import 'repositories/property_owner_repository.dart';
 import 'repositories/property_repository.dart';
 import 'repositories/reminder_repository.dart';
 import 'repositories/stamped_repository.dart';
@@ -102,6 +105,35 @@ final propertyRepositoryProvider = Provider<PropertyRepository>(
     ref.watch(databaseProvider),
     clock: ref.watch(clockProvider),
     currentUserId: ref.watch(currentUserIdProvider),
+  ),
+);
+
+/// A property's owners (S03-29 AC4).
+final propertyOwnerRepositoryProvider = Provider<PropertyOwnerRepository>(
+  (ref) => PropertyOwnerRepository(
+    ref.watch(databaseProvider),
+    clock: ref.watch(clockProvider),
+    currentUserId: ref.watch(currentUserIdProvider),
+  ),
+);
+
+/// A property's appraisal accounts (S03-29 AC24).
+final appraisalAccountRepositoryProvider = Provider<AppraisalAccountRepository>(
+  (ref) => AppraisalAccountRepository(
+    ref.watch(databaseProvider),
+    clock: ref.watch(clockProvider),
+    currentUserId: ref.watch(currentUserIdProvider),
+  ),
+);
+
+/// Saves a property with its owners and accounts in one transaction
+/// (S03-29 AC5, AC25).
+final propertyServiceProvider = Provider<PropertyService>(
+  (ref) => PropertyService(
+    db: ref.watch(databaseProvider),
+    properties: ref.watch(propertyRepositoryProvider),
+    ownerRepository: ref.watch(propertyOwnerRepositoryProvider),
+    accountRepository: ref.watch(appraisalAccountRepositoryProvider),
   ),
 );
 

@@ -4,6 +4,7 @@ import '../domain/activity.dart';
 import '../domain/document_kind.dart';
 import '../domain/plan_document.dart';
 import '../domain/plan_rules.dart';
+import '../domain/property_details_input.dart' show withoutCounty;
 import '../platform/file_store.dart';
 import '../platform/plan_file_picker.dart';
 import 'database.dart';
@@ -308,9 +309,16 @@ class PlanImportService {
         if (property == null) {
           throw StateError('No property ${draft.propertyId}');
         }
+        final stored = PropertyFields.of(property);
         await properties.update(
           property.id,
-          PropertyFields.of(property).copyWith(
+          stored.copyWith(
+            // A new County among the additional counties leaves them, by the
+            // form's rule (S03-29 AC25); an unchanged County leaves the
+            // stored list as it is (D16). The accounts aren't touched (O18).
+            additionalCounties: values.countyFips == stored.countyFips
+                ? stored.additionalCounties
+                : withoutCounty(stored.additionalCounties, values.countyFips),
             county: values.county,
             countyFips: values.countyFips,
             appraisalDistrict: values.appraisalDistrict,

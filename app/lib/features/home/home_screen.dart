@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/app/app_routes.dart';
 import '../../core/app/backup.dart' show backupAndRestoreLabel;
 import '../../core/app/current_property.dart';
+import '../../core/app/property_labels.dart';
 import '../../core/app/reminder_settings.dart' show remindersLabel;
 import '../../core/app/screen_notice.dart';
 import '../../core/app/year_providers.dart';
@@ -66,7 +67,7 @@ class HomeScreen extends ConsumerWidget {
   }
 }
 
-enum _HomeMenu { viewPlan, editProperty, reminders, backup }
+enum _HomeMenu { viewPlan, propertyDetails, editProperty, reminders, backup }
 
 /// Home for [property]: the dashboard once it has a saved plan (S01-10),
 /// else the plan card (S01-8). With a plan, the AppBar has the year button
@@ -102,6 +103,9 @@ class _PropertyHomeState extends ConsumerState<_PropertyHome>
             PopupMenuButton<_HomeMenu>(
               onSelected: (item) => switch (item) {
                 _HomeMenu.viewPlan => context.push(AppRoutes.plan(property.id)),
+                _HomeMenu.propertyDetails => context.push(
+                  AppRoutes.propertyDetails(property.id),
+                ),
                 _HomeMenu.editProperty => context.push(
                   AppRoutes.editProperty(property.id),
                 ),
@@ -115,9 +119,14 @@ class _PropertyHomeState extends ConsumerState<_PropertyHome>
                     value: _HomeMenu.viewPlan,
                     child: Text(viewPlanLabel),
                   ),
+                // S03-1 AC4.
+                const PopupMenuItem(
+                  value: _HomeMenu.propertyDetails,
+                  child: Text(propertyDetailsLabel),
+                ),
                 const PopupMenuItem(
                   value: _HomeMenu.editProperty,
-                  child: Text('Edit property'),
+                  child: Text(editPropertyLabel),
                 ),
                 // S03-4 AC1.
                 const PopupMenuItem(

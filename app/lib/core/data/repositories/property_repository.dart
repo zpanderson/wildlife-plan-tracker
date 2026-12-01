@@ -1,16 +1,21 @@
 import 'package:drift/drift.dart';
 
+import '../../domain/high_fence.dart';
 import '../../domain/map/boundary.dart';
 import '../../domain/map/geojson.dart';
 import '../../domain/map/geometry.dart';
 import '../../domain/month_day.dart';
 import '../../domain/number_input.dart';
+import '../../domain/property_details_input.dart';
 import '../../domain/property_input.dart';
 import '../../domain/report_requirement.dart';
 import '../database.dart';
 import 'stamped_repository.dart';
 
-/// The fields a user edits on a property (PLN-1, without the boundary).
+/// The fields a user edits on a property (PLN-1, without the boundary and
+/// the map point). Owners and appraisal accounts are rows of their own,
+/// written by `PropertyOwnerRepository.setOwners` and
+/// `AppraisalAccountRepository.setAccounts` (S03-29 AC3, AC4, AC24).
 final class PropertyFields {
   const PropertyFields({
     required this.name,
@@ -24,13 +29,23 @@ final class PropertyFields {
     this.wildlifeAcres,
     this.ecoregion,
     this.ecoregionKey,
-    this.accountNumbers = const [],
-    this.owners = const [],
     this.reportRequired = ReportRequirement.unknown,
     this.reportDue,
+    this.additionalCounties = const [],
+    this.locationDescription,
+    this.legalDescription,
+    this.highFence,
+    this.highFenceNote,
+    this.addressStreet,
+    this.addressCity,
+    this.addressState,
+    this.addressZip,
   });
 
-  /// The editable fields of [property], e.g. to change some of them.
+  /// The editable fields of [property], e.g. to change some of them. The
+  /// fields a screen doesn't show are copied as stored, so saving them
+  /// back changes nothing (S03-29 AC3). Additional counties are read
+  /// tolerantly ([readAdditionalCounties], D16).
   factory PropertyFields.of(Property property) => PropertyFields(
     name: property.name,
     county: property.county,
@@ -43,13 +58,20 @@ final class PropertyFields {
     wildlifeAcres: property.wildlifeAcres,
     ecoregion: property.ecoregion,
     ecoregionKey: property.ecoregionKey,
-    accountNumbers: property.accountNumbers,
-    owners: property.owners,
     reportRequired: property.reportRequired,
     reportDue: switch ((property.reportDueMonth, property.reportDueDay)) {
       (final int month, final int day) => MonthDay(month, day),
       _ => null,
     },
+    additionalCounties: readAdditionalCounties(property.additionalCounties),
+    locationDescription: property.locationDescription,
+    legalDescription: property.legalDescription,
+    highFence: property.highFence,
+    highFenceNote: property.highFenceNote,
+    addressStreet: property.addressStreet,
+    addressCity: property.addressCity,
+    addressState: property.addressState,
+    addressZip: property.addressZip,
   );
 
   final String name;
@@ -71,12 +93,26 @@ final class PropertyFields {
 
   /// The S02-2 key, when the ecoregion was chosen from the list.
   final String? ecoregionKey;
-  final List<String> accountNumbers;
-  final List<String> owners;
   final ReportRequirement reportRequired;
 
   /// The annual report's due date (CAD-2, Q20).
   final MonthDay? reportDue;
+
+  /// The other counties the property is in, as FIPS codes, in the order
+  /// chosen (O16).
+  final List<String> additionalCounties;
+
+  /// "Location": distance and direction from the nearest town (O16).
+  final String? locationDescription;
+  final String? legalDescription;
+  final HighFence? highFence;
+  final String? highFenceNote;
+
+  /// The physical address (O16), cleaned by [cleanAddress].
+  final String? addressStreet;
+  final String? addressCity;
+  final String? addressState;
+  final String? addressZip;
 
   /// A copy with the given fields replaced. Pass null to clear a nullable
   /// field; leave it out to keep it.
@@ -92,10 +128,17 @@ final class PropertyFields {
     Object? wildlifeAcres = _keep,
     Object? ecoregion = _keep,
     Object? ecoregionKey = _keep,
-    List<String>? accountNumbers,
-    List<String>? owners,
     ReportRequirement? reportRequired,
     Object? reportDue = _keep,
+    List<String>? additionalCounties,
+    Object? locationDescription = _keep,
+    Object? legalDescription = _keep,
+    Object? highFence = _keep,
+    Object? highFenceNote = _keep,
+    Object? addressStreet = _keep,
+    Object? addressCity = _keep,
+    Object? addressState = _keep,
+    Object? addressZip = _keep,
   }) {
     T pick<T>(Object? value, T current) =>
         identical(value, _keep) ? current : value as T;
@@ -120,32 +163,39 @@ final class PropertyFields {
       wildlifeAcres: pick(wildlifeAcres, this.wildlifeAcres),
       ecoregion: pick(ecoregion, this.ecoregion),
       ecoregionKey: pick(ecoregionKey, this.ecoregionKey),
-      accountNumbers: accountNumbers ?? this.accountNumbers,
-      owners: owners ?? this.owners,
       reportRequired: reportRequired ?? this.reportRequired,
       reportDue: pick(reportDue, this.reportDue),
+      additionalCounties: additionalCounties ?? this.additionalCounties,
+      locationDescription: pick(locationDescription, this.locationDescription),
+      legalDescription: pick(legalDescription, this.legalDescription),
+      highFence: pick(highFence, this.highFence),
+      highFenceNote: pick(highFenceNote, this.highFenceNote),
+      addressStreet: pick(addressStreet, this.addressStreet),
+      addressCity: pick(addressCity, this.addressCity),
+      addressState: pick(addressState, this.addressState),
+      addressZip: pick(addressZip, this.addressZip),
     );
   }
 
   static const _keep = Object();
 
-  /// Runs the blocking rules of S02-7's table for a property (NFR-15, D11):
-  /// the name, the total and wildlife acres (numbers, total acres required
-  /// with wildlife acres, wildlife acres not over the total; S02-8), and
-  /// each account number and owner. The minimum acreage note is advice and
-  /// is never checked here. The report due date is checked by [MonthDay].
+  /// Runs the blocking rules of S02-7's table and section 1's S03-29 rows
+  /// for a property (NFR-15, D11): the name; the total and wildlife acres
+  /// (numbers, total acres required with wildlife acres, wildlife acres not
+  /// over the total; S02-8); the additional counties (each `48` and 3
+  /// digits, no repeat, not the County's code; S03-29 AC3); and the lengths
+  /// and formats of the physical address, Location, Legal description and
+  /// High fence note (S03-29 AC1). The minimum acreage note and the high
+  /// fence advice are advice and are never checked here. The report due
+  /// date is checked by [MonthDay].
   ///
   /// With no [stored], every rule runs (`create`). For an update (S03-31
   /// AC8), [stored] is the stored row's fields and [changed] the columns
   /// whose value differs from it (`RowWriter.changedColumns`); only the
   /// rules that read a changed column run, so a value already stored is
-  /// never checked again and a new value always is:
-  /// - the name's rules when `name` changed;
-  /// - the acreage rules, as one group (F5), when `total_acres` or
-  ///   `wildlife_acres` changed;
-  /// - for account numbers and owners, each item that isn't in the stored
-  ///   list, against every other item for the repeat rule. Items that are
-  ///   in the stored list aren't checked, nor compared with each other.
+  /// never checked again and a new value always is. Total and wildlife
+  /// acres are one group (F5); the rule that an additional county isn't the
+  /// County reads both `additional_counties` and `county_fips`.
   ///
   /// Throws an [ArgumentError] naming the first failure, with the form's
   /// message.
@@ -154,23 +204,19 @@ final class PropertyFields {
       (stored == null) == (changed == null),
       'stored and changed go together',
     );
-    if (_problems(stored: stored, changed: changed).firstOrNull
-        case final problem?) {
+    if (_problems(changed: changed).firstOrNull case final problem?) {
       throw ArgumentError.value(problem.value, problem.field, problem.message);
     }
   }
 
   /// Each field whose value breaks a blocking rule of [validate], once,
-  /// with its first failure's message, in the property form's order
-  /// (S03-31 AC10). Empty for a valid property.
+  /// with its first failure's message, in the property form's order and
+  /// with its labels (S03-31 AC10, S03-29 AC3). Empty for a valid property.
   List<PropertyProblem> problems() => _problems();
 
-  List<PropertyProblem> _problems({
-    PropertyFields? stored,
-    Set<String>? changed,
-  }) {
+  List<PropertyProblem> _problems({Set<String>? changed}) {
     bool runs(List<String> columns) =>
-        stored == null || columns.any(changed!.contains);
+        changed == null || columns.any(changed.contains);
     final problems = <PropertyProblem>[];
     void check(String field, String label, Object? value, String? message) {
       if (message == null) return;
@@ -184,9 +230,35 @@ final class PropertyFields {
       );
     }
 
+    void text(
+      String field,
+      String label,
+      String column,
+      String? value,
+      String? Function(String) error,
+    ) {
+      if (value != null && runs([column])) {
+        check(field, label, value, error(value));
+      }
+    }
+
     if (runs(const [PropertyColumns.name])) {
       check('name', 'Name', name, propertyNameError(name));
     }
+    check(
+      'additionalCounties',
+      'Additional counties',
+      additionalCounties,
+      (runs(const [PropertyColumns.additionalCounties])
+              ? additionalCountiesOwnError(additionalCounties)
+              : null) ??
+          (runs(PropertyColumns.additionalCountiesAndCounty)
+              ? additionalCountyIsCountyError(
+                  additionalCounties,
+                  countyFips: countyFips,
+                )
+              : null),
+    );
     if (runs(PropertyColumns.acreage)) {
       final acres = acreageErrors(
         totalAcres: numberText(totalAcres),
@@ -195,49 +267,50 @@ final class PropertyFields {
       check('totalAcres', 'Total acres', totalAcres, acres.total);
       check('wildlifeAcres', 'Wildlife acres', wildlifeAcres, acres.wildlife);
     }
-    if (runs(const [PropertyColumns.accountNumbers])) {
-      final (item, message) = _firstItemError(
-        accountNumbers,
-        stored?.accountNumbers,
-        accountNumberError,
-      );
-      check('accountNumbers', 'Appraisal account numbers', item, message);
-    }
-    if (runs(const [PropertyColumns.owners])) {
-      final (item, message) = _firstItemError(
-        owners,
-        stored?.owners,
-        ownerError,
-      );
-      check('owners', 'Owners', item, message);
-    }
+    text(
+      'addressStreet',
+      'Street address',
+      PropertyColumns.addressStreet,
+      addressStreet,
+      streetError,
+    );
+    text(
+      'addressCity',
+      'City',
+      PropertyColumns.addressCity,
+      addressCity,
+      cityError,
+    );
+    text(
+      'addressState',
+      'State',
+      PropertyColumns.addressState,
+      addressState,
+      stateError,
+    );
+    text('addressZip', 'ZIP', PropertyColumns.addressZip, addressZip, zipError);
+    text(
+      'locationDescription',
+      'Location',
+      PropertyColumns.locationDescription,
+      locationDescription,
+      locationDescriptionError,
+    );
+    text(
+      'legalDescription',
+      'Legal description',
+      PropertyColumns.legalDescription,
+      legalDescription,
+      legalDescriptionError,
+    );
+    text(
+      'highFenceNote',
+      'High fence note',
+      PropertyColumns.highFenceNote,
+      highFenceNote,
+      highFenceNoteError,
+    );
     return problems;
-  }
-
-  /// The first item of [items] that breaks [error], and its message.
-  ///
-  /// With no [storedItems], each item is checked against the items above
-  /// it, as the form does. Otherwise only the items that aren't in
-  /// [storedItems] (each stored item matching one item) are checked, each
-  /// against every other item.
-  static (String?, String?) _firstItemError(
-    List<String> items,
-    List<String>? storedItems,
-    String? Function(String text, {List<String> earlier}) error,
-  ) {
-    final unmatched = storedItems == null ? null : [...storedItems];
-    for (var i = 0; i < items.length; i++) {
-      final List<String> others;
-      if (unmatched == null) {
-        others = items.sublist(0, i);
-      } else {
-        if (unmatched.remove(items[i])) continue;
-        others = [...items]..removeAt(i);
-      }
-      final message = error(items[i], earlier: others);
-      if (message != null) return (items[i], message);
-    }
-    return (null, null);
   }
 }
 
@@ -254,14 +327,14 @@ final class PropertyProblem {
   /// The [PropertyFields] field, as [ArgumentError.name] names it.
   final String field;
 
-  /// The property form's label: "Name", "Total acres", "Wildlife acres",
-  /// "Appraisal account numbers" or "Owners".
+  /// The property form's label, e.g. "Name", "Total acres", "Additional
+  /// counties" or "Legal description".
   final String label;
 
   /// The form's message for the first failure.
   final String message;
 
-  /// The value refused: the field's value, or the list's item.
+  /// The value refused.
   final Object? value;
 
   @override
@@ -282,13 +355,23 @@ final class PropertyProblem {
 /// The `properties` columns [PropertyFields.validate]'s rules read.
 abstract final class PropertyColumns {
   static const name = 'name';
+  static const countyFips = 'county_fips';
   static const totalAcres = 'total_acres';
   static const wildlifeAcres = 'wildlife_acres';
-  static const accountNumbers = 'account_numbers';
-  static const owners = 'owners';
+  static const additionalCounties = 'additional_counties';
+  static const addressStreet = 'address_street';
+  static const addressCity = 'address_city';
+  static const addressState = 'address_state';
+  static const addressZip = 'address_zip';
+  static const locationDescription = 'location_description';
+  static const legalDescription = 'legal_description';
+  static const highFenceNote = 'high_fence_note';
 
   /// Total and wildlife acres: their rules read both (F5).
   static const acreage = [totalAcres, wildlifeAcres];
+
+  /// "An additional county isn't the County" reads both (S03-29 AC3).
+  static const additionalCountiesAndCounty = [additionalCounties, countyFips];
 }
 
 /// Properties: create, edit, list.
@@ -325,7 +408,14 @@ class PropertyRepository extends StampedRepository {
     return db.transaction(() async {
       final row = await getById(id);
       if (row == null) throw StateError('No property $id');
-      final values = _values(fields);
+      // Additional counties that read the same as the stored text aren't
+      // written, so a value read tolerantly is never rewritten until the
+      // user changes it (D16, S03-29's notes).
+      final keepCounties = _sameList(
+        readAdditionalCounties(row.additionalCounties),
+        fields.additionalCounties,
+      );
+      final values = _values(fields, withCounties: !keepCounties);
       final changed = await writer.changedColumns(db.properties, id, values);
       fields.validate(stored: PropertyFields.of(row), changed: changed!);
       return (await writer.update(db.properties, id, values, s))!;
@@ -374,29 +464,50 @@ class PropertyRepository extends StampedRepository {
       readBoundary((await getById(propertyId))?.boundary);
 
   /// [getBoundary], emitted again whenever the property changes.
-  Stream<BoundaryReading> watchBoundary(String propertyId) => watchById(
-    propertyId,
-  ).map((property) => readBoundary(property?.boundary));
+  Stream<BoundaryReading> watchBoundary(String propertyId) =>
+      watchById(propertyId).map((property) => readBoundary(property?.boundary));
 
-  static PropertiesCompanion _values(PropertyFields fields) =>
-      PropertiesCompanion(
-        name: Value(fields.name),
-        county: Value(fields.county),
-        countyFips: Value(fields.countyFips),
-        appraisalDistrict: Value(fields.appraisalDistrict),
-        appraisalDistrictWebsite: Value(fields.appraisalDistrictWebsite),
-        appraisalDistrictPhone: Value(fields.appraisalDistrictPhone),
-        appraisalDistrictAddress: Value(fields.appraisalDistrictAddress),
-        totalAcres: Value(fields.totalAcres),
-        wildlifeAcres: Value(fields.wildlifeAcres),
-        ecoregion: Value(fields.ecoregion),
-        ecoregionKey: Value(fields.ecoregionKey),
-        accountNumbers: Value(fields.accountNumbers),
-        owners: Value(fields.owners),
-        reportRequired: Value(fields.reportRequired),
-        reportDueMonth: Value(fields.reportDue?.month),
-        reportDueDay: Value(fields.reportDue?.day),
-      );
+  /// The columns [fields] sets. `owners` and `account_numbers` aren't among
+  /// them: they are derived from the owner and account rows (S03-29 AC6,
+  /// AC24). With [withCounties] false, `additional_counties` is left out.
+  static PropertiesCompanion _values(
+    PropertyFields fields, {
+    bool withCounties = true,
+  }) => PropertiesCompanion(
+    name: Value(fields.name),
+    county: Value(fields.county),
+    countyFips: Value(fields.countyFips),
+    appraisalDistrict: Value(fields.appraisalDistrict),
+    appraisalDistrictWebsite: Value(fields.appraisalDistrictWebsite),
+    appraisalDistrictPhone: Value(fields.appraisalDistrictPhone),
+    appraisalDistrictAddress: Value(fields.appraisalDistrictAddress),
+    totalAcres: Value(fields.totalAcres),
+    wildlifeAcres: Value(fields.wildlifeAcres),
+    ecoregion: Value(fields.ecoregion),
+    ecoregionKey: Value(fields.ecoregionKey),
+    reportRequired: Value(fields.reportRequired),
+    reportDueMonth: Value(fields.reportDue?.month),
+    reportDueDay: Value(fields.reportDue?.day),
+    additionalCounties: withCounties
+        ? Value(writeAdditionalCounties(fields.additionalCounties))
+        : const Value.absent(),
+    locationDescription: Value(fields.locationDescription),
+    legalDescription: Value(fields.legalDescription),
+    highFence: Value(fields.highFence),
+    highFenceNote: Value(fields.highFenceNote),
+    addressStreet: Value(fields.addressStreet),
+    addressCity: Value(fields.addressCity),
+    addressState: Value(fields.addressState),
+    addressZip: Value(fields.addressZip),
+  );
+
+  static bool _sameList(List<String> a, List<String> b) {
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (a[i] != b[i]) return false;
+    }
+    return true;
+  }
 
   SimpleSelectStatement<$PropertiesTable, Property> _byId(String id) =>
       db.select(db.properties)

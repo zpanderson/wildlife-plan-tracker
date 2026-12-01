@@ -328,23 +328,23 @@ void main() {
             await tapVisible(tester, find.text('Add account number'));
             await tester.enterText(field('Account number').last, 'R-$i');
             await tapVisible(tester, find.text('Add owner'));
-            await tester.enterText(field('Owner').last, 'Owner $i');
+            await tester.enterText(field('Name').last, 'Owner $i');
           }
-          await tester.ensureVisible(field('Owner').last);
+          await tester.ensureVisible(field('Name').last);
           await tester.pumpAndSettle();
-          expect(tester.getTopLeft(field('Name')).dy, lessThan(0));
+          expect(tester.getTopLeft(field('Name').first).dy, lessThan(0));
 
           await tester.tap(find.widgetWithText(TextButton, 'Save'));
           await tester.pumpAndSettle();
 
           expect(errorOf(tester, 'Name'), 'Enter a name');
           expect(errorOf(tester, 'Total acres'), notNumber);
-          final nameTop = tester.getTopLeft(field('Name')).dy;
+          final nameTop = tester.getTopLeft(field('Name').first).dy;
           expect(nameTop, greaterThanOrEqualTo(0));
           expect(nameTop, lessThan(700));
           final editable = tester.widget<EditableText>(
             find.descendant(
-              of: field('Name'),
+              of: field('Name').first,
               matching: find.byType(EditableText),
             ),
           );
@@ -425,29 +425,23 @@ void main() {
       await openAddProperty(tester);
       for (final name in ['Jane Doe', 'jane doe']) {
         await tapVisible(tester, find.text('Add owner'));
-        await tester.enterText(field('Owner').last, name);
+        await tester.enterText(field('Name').last, name);
         await tester.pumpAndSettle();
       }
-      expect(
-        errorOf(tester, 'Owner', index: 1),
-        'This owner is already listed',
-      );
-      expect(errorOf(tester, 'Owner'), isNull);
+      expect(errorOf(tester, 'Name', index: 2), 'This owner is already listed');
+      expect(errorOf(tester, 'Name', index: 1), isNull);
 
-      await tapVisible(tester, find.byTooltip('Remove owner').first);
-      expect(field('Owner'), findsOneWidget);
-      expect(errorOf(tester, 'Owner'), isNull);
+      await tapVisible(tester, find.text('Remove owner').first);
+      expect(field('Name'), findsNWidgets(2));
+      expect(errorOf(tester, 'Name', index: 1), isNull);
 
       // And removing the second instead.
       await tapVisible(tester, find.text('Add owner'));
-      await tester.enterText(field('Owner').last, 'JANE DOE');
+      await tester.enterText(field('Name').last, 'JANE DOE');
       await tester.pumpAndSettle();
-      expect(
-        errorOf(tester, 'Owner', index: 1),
-        'This owner is already listed',
-      );
-      await tapVisible(tester, find.byTooltip('Remove owner').last);
-      expect(errorOf(tester, 'Owner'), isNull);
+      expect(errorOf(tester, 'Name', index: 2), 'This owner is already listed');
+      await tapVisible(tester, find.text('Remove owner').last);
+      expect(errorOf(tester, 'Name', index: 1), isNull);
     },
   );
 

@@ -69,7 +69,7 @@ void main() {
     await tapVisible(tester, find.text('Add account number'));
     expect(field('Account number'), findsOneWidget);
     await tapVisible(tester, find.text('Add owner'));
-    expect(field('Owner'), findsOneWidget);
+    expect(field('Name'), findsNWidgets(2));
   });
 
   testWidgets(
@@ -126,14 +126,18 @@ void main() {
       await pickCounty(tester, 'llano', 'Llano County');
       await tester.enterText(field('Total acres'), '1,250.5');
       await tester.enterText(field('Wildlife acres'), '800');
+      // Let the focused field finish scrolling its caret into view first:
+      // since S03-1 and S03-29 the form is taller, and that scroll would
+      // otherwise undo the ensureVisible below.
+      await tester.pumpAndSettle();
       for (final value in [' A-1 ', '   ', 'B-2']) {
         await tapVisible(tester, find.text('Add account number'));
         await tester.enterText(field('Account number').last, value);
       }
       await tapVisible(tester, find.text('Add owner'));
-      await tester.enterText(field('Owner').last, '');
+      await tester.enterText(field('Name').last, '');
       await tapVisible(tester, find.text('Add owner'));
-      await tester.enterText(field('Owner').last, ' Pat Smith ');
+      await tester.enterText(field('Name').last, ' Pat Smith ');
       await save(tester);
 
       final saved = (await app.properties.getAll()).single;

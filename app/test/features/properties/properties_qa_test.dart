@@ -6,7 +6,9 @@ import 'package:drift/drift.dart' show Value;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wildlife_plan_tracker/core/data/database.dart';
+import 'package:wildlife_plan_tracker/core/data/repositories/appraisal_account_repository.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/local_settings_repository.dart';
+import 'package:wildlife_plan_tracker/core/data/repositories/property_owner_repository.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/property_repository.dart';
 
 import '../../support/test_app.dart';
@@ -374,17 +376,24 @@ void main() {
       (tester) async {
         final app = TestApp();
         final other = await app.addProperty('A Ranch');
-        final property = await app.properties.create(
-          const PropertyFields(
+        // Owners and accounts are rows since S03-29.
+        final property = await app.propertyService.save(
+          fields: const PropertyFields(
             name: 'Home Ranch',
             county: 'Llano',
             appraisalDistrict: 'Llano CAD',
             totalAcres: 1250.5,
             wildlifeAcres: 0.25,
             ecoregion: 'Edwards Plateau',
-            accountNumbers: ['R-100', 'R-200'],
-            owners: ['Pat Smith', 'Lee Smith'],
           ),
+          accounts: const [
+            AccountFields(number: 'R-100'),
+            AccountFields(number: 'R-200'),
+          ],
+          owners: const [
+            OwnerFields(name: 'Pat Smith'),
+            OwnerFields(name: 'Lee Smith'),
+          ],
         );
         await app.setLastProperty(property.id);
         await app.pump(tester);
@@ -409,9 +418,9 @@ void main() {
         expect(field('Account number'), findsNWidgets(2));
         expect(fieldText(tester, 'Account number'), 'R-100');
         expect(fieldText(tester, 'Account number', index: 1), 'R-200');
-        expect(field('Owner'), findsNWidgets(2));
-        expect(fieldText(tester, 'Owner'), 'Pat Smith');
-        expect(fieldText(tester, 'Owner', index: 1), 'Lee Smith');
+        expect(field('Name'), findsNWidgets(3));
+        expect(fieldText(tester, 'Name', index: 1), 'Pat Smith');
+        expect(fieldText(tester, 'Name', index: 2), 'Lee Smith');
 
         // An invalid edit saves nothing.
         await tester.enterText(field('Total acres'), '0');
@@ -428,7 +437,7 @@ void main() {
         // since S02-8 the minimum acreage note makes the form taller, and that
         // scroll would otherwise undo ensureVisible below.
         await tester.pumpAndSettle();
-        final removeOwner = find.byTooltip('Remove owner').first;
+        final removeOwner = find.text('Remove owner').first;
         await tester.ensureVisible(removeOwner);
         await tester.pumpAndSettle();
         await tester.tap(removeOwner);
@@ -442,7 +451,14 @@ void main() {
         expect(updated.wildlifeAcres, 0.25);
         expect(updated.accountNumbers, ['R-100', 'R-200']);
         expect(updated.owners, ['Lee Smith']);
+        // The form matched the ecoregion text to the list (S02-6 AC9), so
+        // the property is stamped. Since S03-29 the removed owner's row is
+        // stamped and soft-deleted too.
         expect(updated.updatedAt, app.now);
+        final removed = (await app.db.select(app.db.propertyOwners).get())
+            .singleWhere((o) => o.name == 'Pat Smith');
+        expect(removed.deletedAt, app.now);
+        expect(removed.updatedAt, app.now);
         expect(updated.createdAt, property.createdAt);
         expect(appBarText('Home Ranch'), findsOneWidget);
         // Editing does not change which property is current.

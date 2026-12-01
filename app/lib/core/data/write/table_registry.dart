@@ -247,8 +247,11 @@ final tableRegistry = TableRegistry(const [
       'wildlife_acres': ColumnRole.shared,
       'ecoregion': ColumnRole.shared,
       'ecoregion_key': ColumnRole.shared,
-      'account_numbers': ColumnRole.shared,
-      'owners': ColumnRole.shared,
+      // The live accounts' numbers and owners' names, in order, worked out
+      // from `appraisal_accounts` and `property_owners` (S03-29 AC6, AC24;
+      // D7). Kept for older readers; written only through setDerived.
+      'account_numbers': ColumnRole.derived,
+      'owners': ColumnRole.derived,
       'report_required': ColumnRole.shared,
       'report_due_month': ColumnRole.shared,
       'report_due_day': ColumnRole.shared,

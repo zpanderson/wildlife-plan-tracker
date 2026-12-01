@@ -24,10 +24,12 @@ final _nameAdvice =
     'Name: Use 100 characters or fewer. This step keeps it as it is. Fix it '
     'in Edit property.';
 
-const _accountAdvice =
-    'Appraisal account numbers: Use only letters, numbers, spaces, hyphens, '
-    'periods and slashes. This step keeps it as it is. Fix it in Edit '
-    'property.';
+// Since S03-29 (AC3) account numbers and owners are rows the step neither
+// shows nor saves, so they get no advice here; a stored value of S03-29's
+// new fields, which the step doesn't show either, does.
+const _locationAdvice =
+    'Location: Use 500 characters or fewer. This step keeps it as it is. Fix '
+    'it in Edit property.';
 
 const _overTotal = "Wildlife acres can't be more than total acres";
 
@@ -57,11 +59,20 @@ class _FailingService extends PlanImportService {
   }
 }
 
-/// The current property stored with [fields], below the repository's
-/// checks, and its import draft saved at step 2 with a start year.
-Future<(TestApp, Property)> appAtPropertyStep(PropertyFields fields) async {
+/// The current property stored with [fields] (and [owners] and
+/// [accountNumbers] as rows), below the repository's checks, and its import
+/// draft saved at step 2 with a start year.
+Future<(TestApp, Property)> appAtPropertyStep(
+  PropertyFields fields, {
+  List<String> owners = const [],
+  List<String> accountNumbers = const [],
+}) async {
   final app = TestApp();
-  final property = await app.seedProperty(fields);
+  final property = await app.seedProperty(
+    fields,
+    owners: owners,
+    accountNumbers: accountNumbers,
+  );
   await app.setLastProperty(property.id);
   final draft = await app.plans.getOrCreateDraft(property.id);
   await app.plans.updateDraft(
@@ -103,27 +114,34 @@ PropertyFields badStored() => PropertyFields(
   county: 'Llano',
   totalAcres: 100,
   wildlifeAcres: 80,
-  accountNumbers: const ['R#1'],
+  locationDescription: 'L' * 501,
 );
+
+/// A stored account number the rules refuse, which the step leaves alone.
+const badAccount = ['R#1'];
 
 void main() {
   testWidgets(
-    'S03-31 AC11: a stored 101-character name and account number "R#1" show as advice under the name, in that order, with no error; Next saves the step and goes on to step 3, keeping both',
+    'S03-31 AC11 (S03-29 AC3): a stored 101-character name and 501-character Location show as advice under the name, in that order, with no error, and the stored account number "R#1" shows none; Next saves the step and goes on to step 3, keeping all three',
     (tester) async {
-      final (app, property) = await appAtPropertyStep(badStored());
+      final (app, property) = await appAtPropertyStep(
+        badStored(),
+        accountNumbers: badAccount,
+      );
       await openStep(tester, app);
 
       expect(advice('name'), findsOneWidget);
-      expect(advice('accountNumbers'), findsOneWidget);
+      expect(advice('locationDescription'), findsOneWidget);
+      expect(advice('accountNumbers'), findsNothing);
       expect(find.text(_nameAdvice), findsOneWidget);
-      expect(find.text(_accountAdvice), findsOneWidget);
+      expect(find.text(_locationAdvice), findsOneWidget);
       expect(
         tester.widget<AdviceView>(advice('name')).placement,
         AdvicePlacement.banner,
       );
       final heading = tester.getRect(find.text(_longName));
       final nameAdvice = tester.getRect(advice('name'));
-      final accountAdvice = tester.getRect(advice('accountNumbers'));
+      final accountAdvice = tester.getRect(advice('locationDescription'));
       expect(nameAdvice.top, greaterThan(heading.bottom - 1));
       expect(accountAdvice.top, greaterThan(nameAdvice.bottom - 1));
       expect(
@@ -141,6 +159,7 @@ void main() {
       expect(saved.totalAcres, 120);
       expect(saved.name, _longName);
       expect(saved.accountNumbers, ['R#1']);
+      expect(saved.locationDescription, 'L' * 501);
       expect(saved.county, property.county);
       expect((await app.draftOf(property.id))!.importStep, 3);
     },
@@ -154,12 +173,18 @@ void main() {
           name: 'Home Ranch',
           totalAcres: 100,
           wildlifeAcres: 80,
-          accountNumbers: ['R1'],
-          owners: ['Jane Doe'],
+          locationDescription: 'North of Llano',
         ),
+        accountNumbers: const ['R1'],
+        owners: const ['Jane Doe'],
       );
       await openStep(tester, app);
-      for (final key in ['name', 'accountNumbers', 'owners']) {
+      for (final key in [
+        'name',
+        'accountNumbers',
+        'owners',
+        'locationDescription',
+      ]) {
         expect(advice(key), findsNothing);
       }
       expect(find.textContaining('This step keeps it as it is'), findsNothing);
@@ -167,20 +192,15 @@ void main() {
   );
 
   testWidgets(
-    'S03-31 AC11: an owner stored over 100 characters shows as advice, and the step saves',
+    'S03-31 AC11 (changed by S03-29 AC3): an owner stored over 100 characters is a row the step doesn\'t save, so it shows no advice, and the step saves, keeping it',
     (tester) async {
       final (app, property) = await appAtPropertyStep(
-        PropertyFields(name: 'Home Ranch', owners: ['O' * 101]),
+        const PropertyFields(name: 'Home Ranch'),
+        owners: ['O' * 101],
       );
       await openStep(tester, app);
-      expect(advice('owners'), findsOneWidget);
-      expect(
-        find.text(
-          'Owners: Use 100 characters or fewer. This step keeps it as it '
-          'is. Fix it in Edit property.',
-        ),
-        findsOneWidget,
-      );
+      expect(advice('owners'), findsNothing);
+      expect(find.textContaining('This step keeps it as it is'), findsNothing);
       await tapVisible(tester, _next);
       expect(find.text('Step 3 of 5: Activities'), findsOneWidget);
       expect((await app.properties.getById(property.id))!.owners, ['O' * 101]);
@@ -197,7 +217,7 @@ void main() {
         plan.property.id,
         PropertiesCompanion(
           name: Value(_longName),
-          accountNumbers: const Value(['R#1']),
+          locationDescription: Value('L' * 501),
         ),
         (at: stampTime(app.now), by: 'local:test-user'),
       );
@@ -206,12 +226,12 @@ void main() {
       await nextStep(tester);
       expect(find.text('Step 2 of 5: Property'), findsOneWidget);
       expect(find.text(_nameAdvice), findsOneWidget);
-      expect(find.text(_accountAdvice), findsOneWidget);
+      expect(find.text(_locationAdvice), findsOneWidget);
       await nextStep(tester);
       expect(find.text('Step 3 of 5: Activities'), findsOneWidget);
       final saved = (await app.properties.getById(plan.property.id))!;
       expect(saved.name, _longName);
-      expect(saved.accountNumbers, ['R#1']);
+      expect(saved.locationDescription, 'L' * 501);
     },
   );
 
@@ -297,7 +317,7 @@ void main() {
         final (app, _) = await appAtPropertyStep(badStored());
         await openStep(tester, app);
         expect(find.text(_nameAdvice), findsOneWidget);
-        expect(find.text(_accountAdvice), findsOneWidget);
+        expect(find.text(_locationAdvice), findsOneWidget);
         final handle = tester.ensureSemantics();
         try {
           await expectLater(tester, meetsGuideline(androidTapTargetGuideline));

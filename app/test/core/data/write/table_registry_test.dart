@@ -201,6 +201,9 @@ void main() {
         'properties.appraisal_district_website',
         'properties.appraisal_district_phone',
         'properties.appraisal_district_address',
+        // S03-29 AC6, AC24: worked out from the owner and account rows.
+        'properties.owners',
+        'properties.account_numbers',
       },
     );
     expect([

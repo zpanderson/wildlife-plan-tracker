@@ -6,6 +6,7 @@
 import 'package:drift/drift.dart' hide isNull, isNotNull;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wildlife_plan_tracker/core/data/database.dart';
+import 'package:wildlife_plan_tracker/core/data/repositories/appraisal_account_repository.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/log_entry_repository.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/plan_repository.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/property_repository.dart';
@@ -113,25 +114,29 @@ void main() {
     test('QA S03-31 AC8: account numbers: reordering or removing stored '
         'items checks nothing; a stored bad item with its case changed is new '
         'and refused; a new item repeating a stored one is refused', () async {
-      final stored = await storedProperty(accountNumbers: ['R#1', 'R2']);
-      final reordered = await data.properties.update(
-        stored.id,
-        PropertyFields.of(stored).copyWith(accountNumbers: ['R2', 'R#1']),
-      );
+      // Since S03-29 (AC24) accounts are rows written by setAccounts, which
+      // follows the same rule.
+      final stored = await storedProperty();
+      final [r1, r2] = [
+        for (final row in await data.seedAccounts(stored.id, ['R#1', 'R2']))
+          AccountFields.of(row),
+      ];
+      await data.accounts.setAccounts(stored.id, [r2, r1]);
+      final reordered = (await data.properties.getById(stored.id))!;
       expect(reordered.accountNumbers, ['R2', 'R#1']);
       await expectLater(
-        data.properties.update(
-          stored.id,
-          PropertyFields.of(reordered).copyWith(accountNumbers: ['R2', 'r#1']),
-        ),
-        refuses('accountNumbers'),
+        data.accounts.setAccounts(stored.id, [
+          r2,
+          AccountFields(id: r1.id, number: 'r#1'),
+        ]),
+        refuses('number'),
       );
       await expectLater(
-        data.properties.update(
-          stored.id,
-          PropertyFields.of(reordered)
-              .copyWith(accountNumbers: ['R2', 'R#1', 'r 2']),
-        ),
+        data.accounts.setAccounts(stored.id, [
+          r2,
+          r1,
+          const AccountFields(number: 'r 2'),
+        ]),
         throwsA(
           isA<ArgumentError>().having(
             (e) => e.message,
@@ -140,10 +145,8 @@ void main() {
           ),
         ),
       );
-      final removed = await data.properties.update(
-        stored.id,
-        PropertyFields.of(reordered).copyWith(accountNumbers: ['R2']),
-      );
+      await data.accounts.setAccounts(stored.id, [r2]);
+      final removed = (await data.properties.getById(stored.id))!;
       expect(removed.accountNumbers, ['R2']);
     });
 
@@ -424,9 +427,12 @@ void main() {
       final cases = <PropertiesCompanion>[
         const PropertiesCompanion(totalAcres: Value(100.0)),
         const PropertiesCompanion(totalAcres: Value(120.0)),
+        // Since S03-29 (AC6, AC24) `owners` and `account_numbers` are
+        // derived, written without a stamp or a report; two shared columns
+        // take their place here.
         const PropertiesCompanion(
-          accountNumbers: Value(['R#1']),
-          owners: Value(['Jane']),
+          locationDescription: Value('Near Llano'),
+          legalDescription: Value('Abstract 123'),
         ),
         PropertiesCompanion(
           name: Value('N' * 101),
