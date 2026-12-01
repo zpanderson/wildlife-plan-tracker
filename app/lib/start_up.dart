@@ -3,15 +3,21 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'core/app/backup.dart';
 import 'core/data/providers.dart';
 
 /// Runs the start-up work that no screen waits for, once, right after the
 /// first frame, so it never delays start-up (NFR-3):
 /// 1. this phone's device id is read, or made when the database came from
 ///    another phone or an older backup (S03-22);
-/// 2. the stored files are swept (S03-23 AC3).
+/// 2. the stored files are swept (S03-23 AC3);
+/// 3. earlier backup exports and a restore's leftover staging folder are
+///    deleted (S03-26).
 ///
-/// A failure in either is caught: it is tried again on the next start.
+/// A restore stopped part way was already finished before the app started
+/// (`finishPendingRestore` in `main.dart`, S03-26 AC7).
+///
+/// A failure in any step is caught: it is tried again on the next start.
 /// `main.dart` wraps the app in it; widget tests pump the app without it.
 class AppStartUp extends StatefulWidget {
   const AppStartUp({super.key, required this.child});
@@ -59,5 +65,10 @@ Future<void> runStartUpTasks(
     await container.read(fileSweepProvider).run();
   } on Object {
     // Swept on the next start.
+  }
+  try {
+    await container.read(backupServiceProvider).cleanUp();
+  } on Object {
+    // Cleaned up on the next start.
   }
 }

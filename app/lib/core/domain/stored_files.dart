@@ -74,6 +74,50 @@ final class FileKey {
     }
   }
 
+  /// The key whose [relativePath] is exactly [relativePath], or null when
+  /// the store would never build that path (S03-26 AC5): a path from a
+  /// backup is checked here before anything is written. Plan files and
+  /// documents share a folder, so a `documents/` path comes back as a
+  /// [FileKind.planFile] key; the path, which is all a restore needs, is
+  /// the same.
+  static FileKey? tryParse(String relativePath) {
+    final parts = relativePath.split('/');
+    final (FileKind kind, String propertyId, String name) = switch (parts) {
+      ['documents', final property, final name] => (
+        FileKind.planFile,
+        property,
+        name,
+      ),
+      ['photos', final property, 'display', final name] => (
+        FileKind.photoDisplay,
+        property,
+        name,
+      ),
+      ['photos', final property, final name] => (
+        FileKind.photoOriginal,
+        property,
+        name,
+      ),
+      _ => (FileKind.planFile, '', ''),
+    };
+    final dot = name.lastIndexOf('.');
+    if (dot <= 0) return null;
+    final rowId = name.substring(0, dot);
+    final extension = name.substring(dot + 1);
+    if (!isUuid(propertyId) ||
+        !isUuid(rowId) ||
+        !kind.extensions.contains(extension)) {
+      return null;
+    }
+    final key = FileKey(
+      kind: kind,
+      propertyId: propertyId,
+      rowId: rowId,
+      extension: extension,
+    );
+    return key.relativePath == relativePath ? key : null;
+  }
+
   final FileKind kind;
   final String propertyId;
   final String rowId;

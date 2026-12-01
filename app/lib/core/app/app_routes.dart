@@ -10,6 +10,10 @@ abstract final class AppRoutes {
   static const entries = '/entries';
   static const properties = '/properties';
 
+  /// "Backup and restore" (S03-26), outside the shell; it works with no
+  /// property.
+  static const backup = '/settings/backup';
+
   /// The "Add property" form (S01-7).
   static const newProperty = '/properties/new';
 

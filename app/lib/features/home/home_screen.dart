@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/app/app_routes.dart';
+import '../../core/app/backup.dart' show backupAndRestoreLabel;
 import '../../core/app/current_property.dart';
 import '../../core/app/screen_notice.dart';
 import '../../core/app/year_providers.dart';
@@ -27,7 +28,21 @@ class HomeScreen extends ConsumerWidget {
       final property = current.value;
       if (property != null) return _PropertyHome(property: property);
       return Scaffold(
-        appBar: AppBar(title: const Text('Home')),
+        appBar: AppBar(
+          title: const Text('Home'),
+          // A new phone starts here: a restore needs no property (S03-26).
+          actions: [
+            PopupMenuButton<_HomeMenu>(
+              onSelected: (_) => context.push(AppRoutes.backup),
+              itemBuilder: (_) => const [
+                PopupMenuItem(
+                  value: _HomeMenu.backup,
+                  child: Text(backupAndRestoreLabel),
+                ),
+              ],
+            ),
+          ],
+        ),
         body: const AddPropertyPrompt(message: 'Add a property to get started'),
       );
     }
@@ -42,7 +57,7 @@ class HomeScreen extends ConsumerWidget {
   }
 }
 
-enum _HomeMenu { viewPlan, editProperty }
+enum _HomeMenu { viewPlan, editProperty, backup }
 
 /// Home for [property]: the dashboard once it has a saved plan (S01-10),
 /// else the plan card (S01-8). With a plan, the AppBar has the year button
@@ -81,6 +96,7 @@ class _PropertyHomeState extends ConsumerState<_PropertyHome>
                 _HomeMenu.editProperty => context.push(
                   AppRoutes.editProperty(property.id),
                 ),
+                _HomeMenu.backup => context.push(AppRoutes.backup),
               },
               itemBuilder: (_) => [
                 // The saved plan as the app holds it (S02-13 AC1).
@@ -92,6 +108,11 @@ class _PropertyHomeState extends ConsumerState<_PropertyHome>
                 const PopupMenuItem(
                   value: _HomeMenu.editProperty,
                   child: Text('Edit property'),
+                ),
+                // S03-26 AC2.
+                const PopupMenuItem(
+                  value: _HomeMenu.backup,
+                  child: Text(backupAndRestoreLabel),
                 ),
               ],
             ),

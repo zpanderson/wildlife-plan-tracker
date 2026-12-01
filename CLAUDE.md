@@ -82,6 +82,7 @@ Agents do not commit. The main session does:
 | IDs | uuid |
 | Dates and formatting | intl |
 | Text length (user-perceived characters) | characters (dart.dev) |
+| Checksums (backup manifest, S03-26) | crypto (dart.dev) |
 | Attach and open plan documents | file_picker, open_filex, path_provider, path |
 | Open links and phone numbers | url_launcher |
 | Reminders | flutter_local_notifications + timezone |

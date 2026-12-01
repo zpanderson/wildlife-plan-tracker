@@ -14,6 +14,12 @@ abstract final class SettingKeys {
   /// This phone's device id, a copy of the one in the device id file
   /// (S03-22, D4). It isn't the actor id: see `DeviceIdentity`.
   static const deviceId = 'deviceId';
+
+  /// The settings that describe a phone rather than its data, removed after
+  /// a restore brings in another phone's database (S03-26 AC6, Q97). The
+  /// device id is renewed instead. S03-5 adds `reminders.permissionAsked`
+  /// here.
+  static const clearedByRestore = <String>[];
 }
 
 /// Device-local settings, never synced.
