@@ -1,0 +1,332 @@
+// What a map draws (S03-8 AC4; M9, D21): the boundary and the features'
+// points, lines and areas, with colours as ARGB numbers and widths in dp.
+// Pure Dart with no Flutter or map-package type, so the screens draw it
+// through `MapSurface` and the report can draw the same scene.
+import 'dart:math' as math;
+
+import '../domain/map/activity_colors.dart';
+import '../domain/map/geo_point.dart';
+import '../domain/map/geometry.dart';
+import '../domain/map/map_feature.dart';
+import '../domain/map/map_filter.dart';
+
+/// An area's outline width, in dp.
+const areaOutlineWidth = 3.0;
+
+/// The selected area's outline width, in dp.
+const selectedAreaOutlineWidth = 6.0;
+
+/// An area's fill: its activity's colour at this opacity.
+const areaFillOpacity = 0.3;
+
+/// A line's width, in dp.
+const lineWidth = 4.0;
+
+/// The selected line's width, in dp.
+const selectedLineWidth = 7.0;
+
+/// The boundary's outline width, in dp.
+const boundaryOutlineWidth = 3.0;
+
+/// A point's disc diameter, in dp; its touch target is at least 48 dp.
+const pointDiscDiameter = 32.0;
+
+/// A point's outline width, in dp, and the selected point's.
+const pointOutlineWidth = 1.5;
+const selectedPointOutlineWidth = 4.0;
+
+/// An outline around a point's disc, so it stands out on imagery.
+const pointOutlineColor = 0xFF000000;
+
+/// The selected point's outline.
+const selectedPointOutlineColor = 0xFFFFFFFF;
+
+/// An area to draw: a feature's, or the boundary's.
+final class SceneArea {
+  const SceneArea({
+    required this.featureId,
+    required this.parts,
+    required this.strokeColor,
+    required this.strokeWidth,
+    required this.fillColor,
+    required this.dashed,
+    this.selected = false,
+  });
+
+  /// The feature's id; null for the boundary.
+  final String? featureId;
+
+  /// Each part's outer ring and holes (open rings).
+  final List<AreaPart> parts;
+
+  final int strokeColor;
+  final double strokeWidth;
+
+  /// ARGB, with 0 for no fill.
+  final int fillColor;
+
+  /// Whether the outline is dashed (the boundary).
+  final bool dashed;
+  final bool selected;
+
+  @override
+  String toString() => 'SceneArea(${featureId ?? 'boundary'})';
+}
+
+/// A line to draw.
+final class SceneLine {
+  const SceneLine({
+    required this.featureId,
+    required this.points,
+    required this.color,
+    required this.width,
+    this.selected = false,
+  });
+
+  final String featureId;
+  final List<GeoPoint> points;
+  final int color;
+  final double width;
+  final bool selected;
+
+  @override
+  String toString() => 'SceneLine($featureId)';
+}
+
+/// A point to draw: a disc of [color] showing [type]'s icon in
+/// [iconColor]. The scene names the type, never an icon; the surface picks
+/// the icon (`feature_icons.dart`).
+final class ScenePoint {
+  const ScenePoint({
+    required this.featureId,
+    required this.point,
+    required this.type,
+    required this.color,
+    required this.outlineColor,
+    required this.outlineWidth,
+    this.iconColor = pointIconColor,
+    this.selected = false,
+    this.draggable = false,
+  });
+
+  final String featureId;
+  final GeoPoint point;
+  final MapFeatureType type;
+  final int color;
+  final int iconColor;
+  final int outlineColor;
+  final double outlineWidth;
+  final bool selected;
+
+  /// Whether the surface lets the point be dragged (S03-10's "Move").
+  final bool draggable;
+
+  @override
+  String toString() => 'ScenePoint($featureId, ${type.name})';
+}
+
+/// A vertex handle of the shape being edited (S03-11): a 20 dp dot in a
+/// 48 dp target that the surface lets the user drag.
+final class SceneHandle {
+  const SceneHandle({
+    required this.featureId,
+    required this.index,
+    required this.point,
+  });
+
+  final String featureId;
+  final int index;
+  final GeoPoint point;
+}
+
+/// Everything a map draws, bottom to top: [boundary], [areas], [lines],
+/// [points], [handles], and then [myLocation].
+final class MapScene {
+  MapScene({
+    List<SceneArea> boundary = const [],
+    List<SceneArea> areas = const [],
+    List<SceneLine> lines = const [],
+    List<ScenePoint> points = const [],
+    List<SceneHandle> handles = const [],
+    this.myLocation,
+  }) : boundary = List.unmodifiable(boundary),
+       areas = List.unmodifiable(areas),
+       lines = List.unmodifiable(lines),
+       points = List.unmodifiable(points),
+       handles = List.unmodifiable(handles);
+
+  /// An empty scene.
+  static final empty = MapScene();
+
+  /// The boundary, a white dashed outline with no fill, under everything.
+  final List<SceneArea> boundary;
+
+  /// Feature areas, largest first; the selected one last.
+  final List<SceneArea> areas;
+
+  /// Feature lines; the selected one last.
+  final List<SceneLine> lines;
+
+  /// Feature points; the selected one last.
+  final List<ScenePoint> points;
+
+  /// Vertex handles of a shape being edited.
+  final List<SceneHandle> handles;
+
+  /// "Go to my location"'s dot (S03-8 AC9); it doesn't follow the phone.
+  final GeoPoint? myLocation;
+
+  /// This scene with [myLocation] set to [location].
+  MapScene withMyLocation(GeoPoint? location) => MapScene(
+    boundary: boundary,
+    areas: areas,
+    lines: lines,
+    points: points,
+    handles: handles,
+    myLocation: location,
+  );
+
+  /// Every feature id in the scene, in drawing order.
+  Iterable<String> get featureIds sync* {
+    for (final area in areas) {
+      yield area.featureId!;
+    }
+    for (final line in lines) {
+      yield line.featureId;
+    }
+    for (final point in points) {
+      yield point.featureId;
+    }
+  }
+}
+
+/// The scene for [features] under [filter] (S03-8 AC4):
+/// - areas in their activity's colour, a 3 dp outline and a 30% fill,
+///   largest first, so a small area inside a large one is on top;
+/// - lines 4 dp wide in their activity's colour;
+/// - points named by type, on a disc of their activity's colour;
+/// - grey for a feature with no activity (O10);
+/// - [boundary] as a white dashed outline with no fill, under everything;
+/// - no feature the filter hides, and none with no shape (S03-6 AC11,
+///   AC2), using [entryYearsByFeature] for the year filter;
+/// - the feature [selection] last in its list, with a wider outline.
+MapScene buildMapScene(
+  Iterable<MapFeatureInfo> features,
+  AreaGeometry? boundary,
+  MapFilter filter,
+  String? selection, {
+  Map<String, Set<int>> entryYearsByFeature = const {},
+}) {
+  final shown = visibleFeatures(features, filter, entryYearsByFeature);
+  final areas = <(double, SceneArea)>[];
+  final lines = <SceneLine>[];
+  final points = <ScenePoint>[];
+  SceneArea? selectedArea;
+  SceneLine? selectedLine;
+  ScenePoint? selectedPoint;
+  for (final feature in shown) {
+    final selected = feature.id == selection;
+    final color = activityColor(feature.activity);
+    switch (feature.geometry) {
+      case final AreaGeometry area:
+        final scene = SceneArea(
+          featureId: feature.id,
+          parts: area.parts,
+          strokeColor: color,
+          strokeWidth: selected ? selectedAreaOutlineWidth : areaOutlineWidth,
+          fillColor: withOpacity(color, areaFillOpacity),
+          dashed: false,
+          selected: selected,
+        );
+        if (selected) {
+          selectedArea = scene;
+        } else {
+          areas.add((_drawnSize(area), scene));
+        }
+      case final LineGeometry line:
+        final scene = SceneLine(
+          featureId: feature.id,
+          points: line.points,
+          color: color,
+          width: selected ? selectedLineWidth : lineWidth,
+          selected: selected,
+        );
+        if (selected) {
+          selectedLine = scene;
+        } else {
+          lines.add(scene);
+        }
+      case final PointGeometry point:
+        final scene = ScenePoint(
+          featureId: feature.id,
+          point: point.point,
+          type: feature.type,
+          color: color,
+          outlineColor: selected
+              ? selectedPointOutlineColor
+              : pointOutlineColor,
+          outlineWidth: selected
+              ? selectedPointOutlineWidth
+              : pointOutlineWidth,
+          selected: selected,
+        );
+        if (selected) {
+          selectedPoint = scene;
+        } else {
+          points.add(scene);
+        }
+      case null:
+        break;
+    }
+  }
+  // Largest first; a stable sort keeps equal sizes in feature order.
+  final ordered = [
+    for (var i = 0; i < areas.length; i++) (areas[i].$1, i, areas[i].$2),
+  ]..sort((a, b) {
+      final bySize = b.$1.compareTo(a.$1);
+      return bySize != 0 ? bySize : a.$2.compareTo(b.$2);
+    });
+  return MapScene(
+    boundary: [
+      if (boundary != null)
+        SceneArea(
+          featureId: null,
+          parts: boundary.parts,
+          strokeColor: boundaryColor,
+          strokeWidth: boundaryOutlineWidth,
+          fillColor: 0,
+          dashed: true,
+        ),
+    ],
+    areas: [for (final (_, _, area) in ordered) area, ?selectedArea],
+    lines: [...lines, ?selectedLine],
+    points: [...points, ?selectedPoint],
+  );
+}
+
+/// How large [area] looks, for ordering only: the outer rings' shoelace
+/// area in a plane scaled by the cosine of the middle latitude. Unlike
+/// `areaAcres`, it gives a size for a shape that can't be measured, such as
+/// one whose edges cross.
+double _drawnSize(AreaGeometry area) {
+  final bounds = boundsOf(area);
+  final midLatitude =
+      (bounds.southWest.latitude + bounds.northEast.latitude) / 2;
+  final xScale = math.cos(midLatitude * math.pi / 180);
+  var size = 0.0;
+  for (final part in area.parts) {
+    final ring = part.outer;
+    // Relative to the first point, so large coordinates don't cancel.
+    final origin = ring.first;
+    double x(GeoPoint p) => (p.longitudeE6 - origin.longitudeE6) * xScale;
+    double y(GeoPoint p) => (p.latitudeE6 - origin.latitudeE6).toDouble();
+    var sum = 0.0;
+    for (var i = 0; i < ring.length; i++) {
+      final a = ring[i];
+      final b = ring[(i + 1) % ring.length];
+      sum += x(a) * y(b) - x(b) * y(a);
+    }
+    size += sum.abs() / 2;
+  }
+  return size;
+}

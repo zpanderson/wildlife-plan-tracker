@@ -84,6 +84,7 @@ Agents do not commit. The main session does:
 | Text length (user-perceived characters) | characters (dart.dev) |
 | Checksums (backup manifest, S03-26) | crypto (dart.dev) |
 | Write-path scan in tests (dev only, D03-50) | analyzer (tools.dart.dev) |
+| Map tile requests (S03-8's tile store) | http (dart.dev) |
 | Attach and open plan documents | file_picker, open_filex, path_provider, path |
 | Open links and phone numbers | url_launcher |
 | Reminders | flutter_local_notifications + timezone |

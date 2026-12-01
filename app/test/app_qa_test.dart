@@ -252,7 +252,7 @@ void main() {
         await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
         await expectLater(tester, meetsGuideline(textContrastGuideline));
 
-        for (final label in ['Home', 'Entries', 'Properties']) {
+        for (final label in ['Home', 'Entries', 'Map', 'Properties']) {
           final size = tester.getSize(
             find.ancestor(
               of: navTab(label),
