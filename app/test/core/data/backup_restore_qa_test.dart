@@ -236,7 +236,9 @@ void main() {
         'move in $databaseEntryName',
         'remove marker',
       ]);
-    });
+      // Nine restores on disk: well inside 2 minutes alone, but past the
+      // default 30 s under other agents' load (observation 173).
+    }, timeout: const Timeout(Duration(minutes: 2)));
 
     test('QA S03-26 AC7: stale -journal and -wal files beside the old '
         'database are removed before the restored one moves in, and it '
@@ -797,7 +799,9 @@ void main() {
         expect(phone.leftovers(), isEmpty, reason: 'run $i');
         await phone.close();
       }
-    });
+      // Ten restores on disk: timed out once under heavy load (observation
+      // 173, S03-15's handoff).
+    }, timeout: const Timeout(Duration(minutes: 2)));
 
     test('QA S03-26: the start\'s clean-up racing a check leaves the checked '
         'backup\'s staging folder for the dialog', () async {
