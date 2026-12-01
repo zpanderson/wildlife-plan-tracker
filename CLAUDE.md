@@ -85,11 +85,12 @@ Agents do not commit. The main session does:
 | Checksums (backup manifest, S03-26) | crypto (dart.dev) |
 | Write-path scan in tests (dev only, D03-50) | analyzer (tools.dart.dev) |
 | Map tile requests (S03-8's tile store) | http (dart.dev) |
+| Fake photo picker in tests (dev only, S03-15) | image_picker_platform_interface (flutter.dev) |
 | Attach and open plan documents | file_picker, open_filex, path_provider, path |
 | Open links and phone numbers | url_launcher |
 | Reminders | flutter_local_notifications + timezone |
 | Map (Sprint 3) | flutter_map + latlong2, showing USGS National Map imagery (public domain; no API key). Tile source set in one place. |
-| Photos (Sprint 3) | image_picker; flutter_image_compress (display copies), exif (date and GPS) and gal (copies of camera photos in the gallery), approved by the owner on 2026-11-29 provided each is still actively maintained when added (if not, ask the owner) |
+| Photos (Sprint 3) | image_picker; flutter_image_compress (display copies), exif (date and GPS) and gal (copies of camera photos in the gallery), approved by the owner on 2026-11-29 provided each is still actively maintained when added (if not, ask the owner). image_picker, flutter_image_compress and gal were added in S03-15; exif was not, because it has had no release since 2023-10 (Q112, with the owner) |
 | Backup and restore (Sprint 3) | archive (writing and reading the zip) and share_plus (the share sheet), approved by the owner on 2026-11-30 provided each is still actively maintained when added (if not, ask the owner) |
 | Later sprints | geolocator, image_picker, pdf, printing, google_sign_in, googleapis, workmanager, pdfrx, google_mlkit_text_recognition |
 
