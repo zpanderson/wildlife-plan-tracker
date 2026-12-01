@@ -30,10 +30,19 @@ abstract final class SettingKeys {
   /// it.
   static const remindersPermissionAsked = 'reminders.permissionAsked';
 
+  /// The instant each reminder was scheduled for on this phone, kept by
+  /// `ReminderSync` (D03-100). It describes the phone's own scheduled
+  /// notifications, not the data, so a restore clears it, and the restored
+  /// reminders are scheduled afresh on this phone.
+  static const remindersScheduledAt = 'reminders.scheduledAt';
+
   /// The settings that describe a phone rather than its data, removed after
   /// a restore brings in another phone's database (S03-26 AC6, Q97). The
   /// device id is renewed instead.
-  static const clearedByRestore = <String>[remindersPermissionAsked];
+  static const clearedByRestore = <String>[
+    remindersPermissionAsked,
+    remindersScheduledAt,
+  ];
 }
 
 /// Device-local settings, never synced.

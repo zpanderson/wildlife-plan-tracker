@@ -9,7 +9,11 @@ import 'map_providers.dart';
 /// Here in `core/map/` so Property details (S03-1) and S03-28's saving can
 /// show it.
 class SavedImagerySection extends ConsumerStatefulWidget {
-  const SavedImagerySection({super.key});
+  const SavedImagerySection({super.key, this.inset = 16});
+
+  /// The space at the section's sides: 16 on its own, 0 inside a screen
+  /// that already pads its content, as Property details does (D03-112).
+  final double inset;
 
   @override
   ConsumerState<SavedImagerySection> createState() =>
@@ -54,17 +58,19 @@ class _SavedImagerySectionState extends ConsumerState<SavedImagerySection> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final inset = widget.inset;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-          child: Text(
-            savedImageryTitle,
-            style: theme.textTheme.titleMedium,
+          padding: EdgeInsets.fromLTRB(inset, 16, inset, 8),
+          child: Semantics(
+            header: true,
+            child: Text(savedImageryTitle, style: theme.textTheme.titleMedium),
           ),
         ),
         ListTile(
+          contentPadding: EdgeInsets.symmetric(horizontal: inset),
           title: FutureBuilder<int>(
             future: _size,
             builder: (context, snapshot) => Text(
@@ -78,7 +84,7 @@ class _SavedImagerySectionState extends ConsumerState<SavedImagerySection> {
           subtitle: const Text(savedImageryScope),
         ),
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
+          padding: EdgeInsets.symmetric(horizontal: inset),
           child: OutlinedButton.icon(
             onPressed: _clear,
             icon: const Icon(Icons.delete_outline),

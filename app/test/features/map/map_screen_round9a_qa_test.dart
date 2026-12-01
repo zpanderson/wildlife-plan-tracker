@@ -114,7 +114,6 @@ void main() {
         'QA S03-8 AC8 (D03-111): at text scale $scale on a 360 x 740 '
         'dp phone (${brightness.name}), the offline banner and the credit are '
         'clear of the map buttons',
-        skip: scale >= 2.0 /* D03-111 */,
         (tester) async {
           final r = await pumpMap(
             tester,
@@ -133,7 +132,6 @@ void main() {
         'QA S03-8 AC2 AC6 (D03-111): at text scale $scale on a 360 '
         'x 740 dp phone (${brightness.name}), with no target, the card '
         "doesn't cover the credit",
-        skip: scale > 1.0 /* D03-111 */,
         (tester) async {
           final r = await pumpMap(
             tester,

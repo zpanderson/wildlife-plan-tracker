@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -13,6 +14,7 @@ import '../../core/domain/map/geo_point.dart';
 import '../../core/domain/map/geojson.dart';
 import '../../core/domain/map/geometry.dart';
 import '../../core/map/base_layer.dart';
+import '../../core/map/map_credit.dart';
 import '../../core/map/map_providers.dart';
 import '../../core/map/map_surface.dart';
 import '../../core/platform/location_service.dart';
@@ -329,23 +331,15 @@ class _PropertyMapState extends ConsumerState<_PropertyMap> {
         onLongPress: _onLongPress,
         onAddPoint: _openAddSheet,
         onPlaceAtCentre: _placeAtCentre,
+        showAdd: !_placingAtCentre,
         onCancelPlacing: _cancelPlacing,
       );
     }
-    final showAdd = layers.hasValue && view.hasValue && !_placingAtCentre;
     // Its own messenger, so messages show above the map's buttons.
     return ScaffoldMessenger(
       child: Scaffold(
         appBar: AppBar(title: Text(property.name)),
         body: body,
-        floatingActionButton: showAdd
-            ? FloatingActionButton.extended(
-                heroTag: null,
-                onPressed: _busy ? null : _openAddSheet,
-                icon: const Icon(Icons.add_location_alt),
-                label: const Text(addLabel),
-              )
-            : null,
       ),
     );
   }
@@ -362,6 +356,7 @@ class _MapBody extends StatelessWidget {
     required this.busy,
     required this.findingPosition,
     required this.placingAtCentre,
+    required this.showAdd,
     required this.onGoToMyLocation,
     required this.onTilesFailed,
     required this.onTilesRecovered,
@@ -382,6 +377,9 @@ class _MapBody extends StatelessWidget {
   final bool busy;
   final bool findingPosition;
   final bool placingAtCentre;
+
+  /// Whether the "Add" button shows (not while the crosshair does).
+  final bool showAdd;
   final VoidCallback onGoToMyLocation;
   final VoidCallback onTilesFailed;
   final VoidCallback onTilesRecovered;
@@ -392,79 +390,225 @@ class _MapBody extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final buttons = _MapButtons(
-      controller: controller,
-      locating: locating,
-      enabled: !busy,
-      onGoToMyLocation: onGoToMyLocation,
-    );
-    return Stack(
+    // The tree keeps one shape in every mode, so the surface (and its
+    // camera) is never rebuilt from scratch: a column of the map and, while
+    // placing a point, the crosshair bar under it.
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Positioned.fill(
-          child: MapSurface(
-            layer: layer,
-            scene: view.scene.withMyLocation(myLocation),
-            controller: controller,
-            onLongPress: onLongPress,
-            onTilesFailed: onTilesFailed,
-            onTilesRecovered: onTilesRecovered,
+        Expanded(
+          child: Stack(
+            children: [
+              Positioned.fill(
+                child: MapSurface(
+                  layer: layer,
+                  scene: view.scene.withMyLocation(myLocation),
+                  controller: controller,
+                  onLongPress: onLongPress,
+                  onTilesFailed: onTilesFailed,
+                  onTilesRecovered: onTilesRecovered,
+                ),
+              ),
+              // Over the map, outside the surface, at its centre (S03-9
+              // AC4).
+              if (placingAtCentre)
+                const Positioned.fill(
+                  key: ValueKey('map-crosshair-layer'),
+                  child: MapCrosshair(key: ValueKey('map-crosshair')),
+                ),
+              Positioned.fill(
+                key: const ValueKey('map-overlays'),
+                child: _MapOverlays(
+                  attribution: layer.attribution,
+                  statusCards: [
+                    if (findingPosition) const _FindingPosition(),
+                    if (offline) const _OfflineBanner(),
+                  ],
+                  // The card steps aside while a point is being placed or a
+                  // position found: the user is already adding one.
+                  bottomCard:
+                      !placingAtCentre &&
+                          !findingPosition &&
+                          view.target == null
+                      ? _EmptyMapCard(onAddPoint: busy ? null : onAddPoint)
+                      : null,
+                  buttons: _MapButtons(
+                    controller: controller,
+                    locating: locating,
+                    enabled: !busy,
+                    onGoToMyLocation: onGoToMyLocation,
+                  ),
+                  action: showAdd
+                      ? FloatingActionButton.extended(
+                          heroTag: null,
+                          onPressed: busy ? null : onAddPoint,
+                          icon: const Icon(Icons.add_location_alt),
+                          label: const Text(addLabel),
+                        )
+                      : null,
+                ),
+              ),
+            ],
           ),
         ),
-        // Over the map, outside the surface, at its centre (S03-9 AC4).
+        // While placing a point (S03-9 AC4) the bar sits under the map, not
+        // over it: the map, with its credit along its bottom, ends above the
+        // bar, and the crosshair stays at the map's centre (D03-111).
         if (placingAtCentre)
-          const Positioned.fill(
-            child: MapCrosshair(key: ValueKey('map-crosshair')),
+          CrosshairBar(
+            actionLabel: CrosshairTexts.placePoint,
+            onCancel: onCancelPlacing,
+            onAction: onPlaceAtCentre,
           ),
-        if (offline)
-          const Positioned(top: 8, left: 8, right: 8, child: _OfflineBanner()),
-        if (findingPosition)
-          Positioned(
-            top: offline ? 120 : 8,
-            left: 8,
-            right: 8,
-            child: const _FindingPosition(),
-          ),
-        if (placingAtCentre)
-          // The bar at the bottom, with the map's buttons above it.
-          Positioned(
-            left: 0,
-            right: 0,
-            bottom: 0,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                Padding(
-                  padding: const EdgeInsets.only(right: 8, bottom: 8),
-                  child: buttons,
-                ),
-                CrosshairBar(
-                  actionLabel: CrosshairTexts.placePoint,
-                  onCancel: onCancelPlacing,
-                  onAction: onPlaceAtCentre,
-                ),
-              ],
-            ),
-          )
-        else ...[
-          Positioned(
-            right: 8,
-            // Above the attribution and the "Add" button.
-            bottom: 96,
-            child: buttons,
-          ),
-          if (view.target == null)
-            Positioned(
-              left: 8,
-              right: 72,
-              // Above the "Add" button.
-              bottom: 88,
-              child: _EmptyMapCard(onAddPoint: busy ? null : onAddPoint),
-            ),
-        ],
       ],
     );
   }
+}
+
+/// The space between the map's edges, the credit and the overlays.
+const _overlayMargin = 8.0;
+
+/// The least height the status cards keep above the empty map card: the
+/// banner's icon and first lines, the rest a scroll away (D03-111).
+const _minStatusHeight = 120.0;
+
+/// Everything drawn over the map, laid out so nothing covers the credit or
+/// another overlay at any text size (D03-111). Over the map, above the
+/// credit (measured by [MapCredit.heightFor], plus 8 dp):
+///
+/// - [statusCards], top left: messages about the map's state ("Finding
+///   your position…", the offline banner), in one column that scrolls when
+///   larger text makes it too tall. New status messages go here.
+/// - [bottomCard], bottom left: the card that invites the first step ("Put
+///   your property on the map"). It keeps its full height first, and the
+///   status cards keep at least [_minStatusHeight]; past that it scrolls,
+///   anchored at its bottom so its buttons stay in view.
+/// - [buttons], bottom right: the map's own buttons, in a column beside the
+///   two above, so neither runs under them. New map buttons go in
+///   `_MapButtons`.
+/// - [action], along the bottom, at the end: the screen's main action (the
+///   "Add" button), in a row of its own under everything else.
+///
+/// Bars that replace the actions while a tool runs (the crosshair bar) go
+/// under the map, not over it: see `_MapBody`.
+class _MapOverlays extends StatelessWidget {
+  const _MapOverlays({
+    required this.attribution,
+    required this.statusCards,
+    required this.bottomCard,
+    required this.buttons,
+    required this.action,
+  });
+
+  /// The base layer's credit, which the surface draws along the bottom.
+  final String attribution;
+  final List<Widget> statusCards;
+  final Widget? bottomCard;
+  final Widget buttons;
+  final Widget? action;
+
+  @override
+  Widget build(BuildContext context) {
+    final action = this.action;
+    return LayoutBuilder(
+      builder: (context, constraints) => Padding(
+        padding: EdgeInsets.fromLTRB(
+          _overlayMargin,
+          _overlayMargin,
+          _overlayMargin,
+          MapCredit.heightFor(context, attribution, constraints.maxWidth) +
+              _overlayMargin,
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Expanded(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Expanded(
+                    child: _CardsColumn(
+                      statusCards: statusCards,
+                      bottomCard: bottomCard,
+                    ),
+                  ),
+                  const SizedBox(width: _overlayMargin),
+                  Align(alignment: Alignment.bottomCenter, child: buttons),
+                ],
+              ),
+            ),
+            if (action != null) ...[
+              const SizedBox(height: _overlayMargin),
+              Align(alignment: AlignmentDirectional.centerEnd, child: action),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// [_MapOverlays]' left column: the status cards at the top and the bottom
+/// card at the bottom.
+class _CardsColumn extends StatelessWidget {
+  const _CardsColumn({required this.statusCards, required this.bottomCard});
+
+  final List<Widget> statusCards;
+  final Widget? bottomCard;
+
+  @override
+  Widget build(BuildContext context) {
+    final bottomCard = this.bottomCard;
+    final hasStatus = statusCards.isNotEmpty;
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final height = constraints.maxHeight;
+        final cardMax = hasStatus
+            ? math.max(0.0, height - _overlayMargin - _minStatusHeight)
+            : height;
+        return Column(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (hasStatus)
+              Flexible(
+                child: _Scrolling(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: statusCards,
+                  ),
+                ),
+              )
+            else
+              const SizedBox.shrink(),
+            if (hasStatus && bottomCard != null)
+              const SizedBox(height: _overlayMargin),
+            if (bottomCard != null)
+              ConstrainedBox(
+                constraints: BoxConstraints(maxHeight: cardMax),
+                // Anchored at its bottom, so its buttons stay in view.
+                child: _Scrolling(fromBottom: true, child: bottomCard),
+              ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+/// [child] at its own height, scrolling when there isn't room for it. With
+/// [fromBottom], it is anchored at its bottom: its end shows first and its
+/// start scrolls into view.
+class _Scrolling extends StatelessWidget {
+  const _Scrolling({required this.child, this.fromBottom = false});
+
+  final Widget child;
+  final bool fromBottom;
+
+  @override
+  Widget build(BuildContext context) =>
+      SingleChildScrollView(primary: false, reverse: fromBottom, child: child);
 }
 
 /// "Finding your position…" while "Point at my location" waits (S03-9
@@ -521,8 +665,14 @@ class _MapButtons extends StatelessWidget {
     final style = IconButton.styleFrom(minimumSize: size, fixedSize: size);
     return ListenableBuilder(
       listenable: controller,
-      builder: (context, _) => Column(
-        mainAxisSize: MainAxisSize.min,
+      // A column; when the map is too short for one (large text on a small
+      // phone, with the crosshair bar up), the buttons wrap into a second
+      // column to its left rather than scroll out of view (D03-111).
+      builder: (context, _) => Wrap(
+        direction: Axis.vertical,
+        alignment: WrapAlignment.end,
+        spacing: 8,
+        runSpacing: 8,
         children: [
           IconButton.filledTonal(
             style: style,
@@ -530,14 +680,12 @@ class _MapButtons extends StatelessWidget {
             onPressed: controller.canZoomIn ? controller.zoomIn : null,
             icon: const Icon(Icons.add),
           ),
-          const SizedBox(height: 8),
           IconButton.filledTonal(
             style: style,
             tooltip: 'Zoom out',
             onPressed: controller.canZoomOut ? controller.zoomOut : null,
             icon: const Icon(Icons.remove),
           ),
-          const SizedBox(height: 16),
           IconButton.filled(
             style: style,
             tooltip: 'Go to my location',

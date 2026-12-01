@@ -500,9 +500,6 @@ void main() {
     test(
       'QA S03-6 AC6 AC7 (D03-110): the rectangle and circle tools near the '
       'antimeridian or a pole give a result or a message, never throw',
-      skip:
-          'D03-110: circleToPolygon throws an ArgumentError when the circle '
-          'reaches past 180 degrees or a pole',
       () {
         expect(
           () => rectangleFromCorners(p(10, 179.999), p(10.001, -179.999)),

@@ -14,6 +14,7 @@ import '../../domain/map/geo_point.dart';
 import '../../domain/map/geometry.dart';
 import '../base_layer.dart';
 import '../feature_icons.dart';
+import '../map_credit.dart';
 import '../map_providers.dart';
 import '../map_scene.dart';
 import '../map_surface.dart';
@@ -266,7 +267,7 @@ class _FlutterMapSurfaceState extends ConsumerState<FlutterMapSurface> {
               ),
             ],
           ),
-        _Attribution(text: layer.attribution),
+        MapCredit(text: layer.attribution),
       ],
     );
   }
@@ -516,29 +517,6 @@ class _MyLocationDot extends StatelessWidget {
           color: const Color(0xFF1A73E8),
           shape: BoxShape.circle,
           border: Border.all(color: Colors.white, width: 3),
-        ),
-      ),
-    );
-  }
-}
-
-/// The base layer's credit, on the map (S03-8 AC2), readable on any
-/// imagery: white on a dark band.
-class _Attribution extends StatelessWidget {
-  const _Attribution({required this.text});
-
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    return Align(
-      alignment: Alignment.bottomLeft,
-      child: Container(
-        color: const Color(0xCC000000),
-        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-        child: Text(
-          text,
-          style: const TextStyle(color: Colors.white, fontSize: 12),
         ),
       ),
     );

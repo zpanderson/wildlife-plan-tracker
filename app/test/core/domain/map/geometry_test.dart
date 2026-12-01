@@ -551,6 +551,31 @@ void main() {
       }
       expect(circleToPolygon(centre, p(30.00001, -98)).error, isNull);
     });
+
+    test(
+      'D03-110: a circle reaching past 180 degrees or a pole gives a message, '
+      'not an error thrown',
+      () {
+        const message =
+            "The circle can't reach past 180° longitude or a pole. "
+            'Draw a smaller circle.';
+        for (final (centre, edge) in [
+          (p(30, 179.9995), p(30, 179.9985)),
+          (p(30, -179.9995), p(30, -179.9985)),
+          (p(89.9995, 0), p(89.9985, 0)),
+          (p(-89.9995, 0), p(-89.9985, 0)),
+          (p(90, 0), p(89.999, 0)),
+        ]) {
+          final result = circleToPolygon(centre, edge);
+          expect(result.points, isNull, reason: '$centre');
+          expect(result.error, message, reason: '$centre');
+        }
+        // A circle just inside 180 still gives its 64 points.
+        final inside = circleToPolygon(p(30, 179.998), p(30, 179.9985));
+        expect(inside.error, isNull);
+        expect(inside.points, hasLength(64));
+      },
+    );
   });
 
   group('S03-6 AC14: containsPoint', () {

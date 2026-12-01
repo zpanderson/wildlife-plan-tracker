@@ -31,7 +31,8 @@ class AddToMapSheet extends StatelessWidget {
     final theme = Theme.of(context);
     void choose(AddToMapChoice choice) => Navigator.of(context).pop(choice);
     return SafeArea(
-      child: Padding(
+      // Scrolls when larger text makes it taller than a sheet may be.
+      child: SingleChildScrollView(
         padding: const EdgeInsets.only(bottom: 16),
         child: Column(
           mainAxisSize: MainAxisSize.min,

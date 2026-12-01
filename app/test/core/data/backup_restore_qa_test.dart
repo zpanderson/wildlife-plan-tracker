@@ -474,11 +474,18 @@ void main() {
         {...settings}..remove(SettingKeys.deviceId),
         {...sourceSettings}..remove(SettingKeys.deviceId),
       );
-      // Q97: the only other setting that describes a phone is S03-5's
-      // reminders.permissionAsked, which the source doesn't have.
+      // Q97: the only other settings that describe a phone are S03-5's
+      // reminders.permissionAsked and, since D03-100's fix, ReminderSync's
+      // reminders.scheduledAt (the instants this phone scheduled), neither of
+      // which the source has.
       expect(SettingKeys.clearedByRestore, [
         SettingKeys.remindersPermissionAsked,
+        SettingKeys.remindersScheduledAt,
       ]);
+      expect(
+        sourceSettings.containsKey(SettingKeys.remindersScheduledAt),
+        isFalse,
+      );
       expect(
         sourceSettings.containsKey(SettingKeys.remindersPermissionAsked),
         isFalse,
