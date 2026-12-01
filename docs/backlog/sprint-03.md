@@ -3804,7 +3804,7 @@ id (D4).
 
 ### S03-5 Scheduling reminders on the phone
 
-Status: Failed QA (D03-100)
+Status: Ready for QA (re-check: D03-100)
 Moved from: S02-23 (Q46)
 Traces: SCH-8, SCH-4, SCH-5 (tapping opens that month's agenda), SCH-6, SCH-7, NFR-2, NFR-4 (reminders come back after a restart); O5, F10 (routes name their property)
 
@@ -4157,6 +4157,51 @@ else fails.
   `notification_taps_qa_round8_test.dart` and
   `restore_reminders_qa_round8_test.dart`. The developer's device
   checklist is in the report's owner's checklist (items 10 to 19).
+
+**Handoff (developer, 2026-12-01, D03-100)**
+
+- **What changed.** A change of the phone's time zone now reschedules
+  exactly the reminders whose instant moved, at the next run (start or
+  resume).
+  - `NotificationScheduler.instantOf(wallClock)`: the UTC instant
+    `schedule` uses (`wallClockToUtc`, with `instantOfWallClock`'s
+    daylight-saving rule unchanged). `LocalNotificationScheduler.schedule`
+    passes that same instant to `zonedSchedule`.
+  - `ReminderSync` remembers each id's scheduled instant in memory and in
+    `local_settings` (`ReminderSync.scheduledAtKey`,
+    `reminders.scheduledAt`, JSON id to UTC instant), written only when it
+    changes. It returns early only when the requests *and* their instants
+    are the same. Otherwise, besides the diff's cancels and schedules, it
+    schedules again each held, unchanged request whose instant moved or
+    isn't known (no cancel: scheduling an id replaces it). Never
+    `cancelAll`; no scheduler call when nothing changed in the same zone.
+  - `forget()` removed (dead code: a restore gets a new `ReminderSync`).
+- **Files.** `app/lib/core/data/reminder_sync.dart`,
+  `app/lib/core/platform/notification_scheduler.dart`,
+  `app/test/support/notification_fakes.dart` (the fake's `instantOf`, an
+  `offsetAt` zone a test can set, and `instants` per held id); new test
+  `app/test/core/data/reminder_sync_zone_test.dart` (6 tests, 5 fail
+  before the fix).
+- **Verify.** From `app/`: `flutter test --plain-name "D03-100"`, in any
+  host zone (the phone's zone is a `timezone` location). Device checklist
+  item 19.
+- **Assumptions and notes.**
+  - A missing or unreadable `reminders.scheduledAt` (the first run after
+    upgrading from `30055e7`, for example) schedules every pending
+    reminder once more; nothing is cancelled.
+  - `reminders.scheduledAt` describes this phone's alarms, but it isn't
+    in `SettingKeys.clearedByRestore` (I kept to `ReminderSync`, the
+    scheduler and their tests). After a restore it can at most leave a
+    reminder at an old zone's instant if the phone changed zone and was
+    restored before any run noticed. Adding it to `clearedByRestore`
+    would close that; QA's backup test pins that list.
+  - Writing the key is a `local_settings` write, so it triggers one more
+    debounced run, which plans and returns early with no scheduler call
+    (observation 123's cost).
+  - On a phone, a new start always reads the new zone; whether a resume
+    does depends on Dart reading the zone afresh in a running process.
+    If not, the next start catches it.
+  - Observation 124 (force stop) is unchanged.
 
 ---
 
