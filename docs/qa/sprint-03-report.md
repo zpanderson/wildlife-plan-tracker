@@ -4584,3 +4584,673 @@ same time; renumber when merging.)
 | --- | --- | --- |
 | S03-1 | Done | None. Checklist items 20 to 22 need a phone. |
 | S03-29 | In progress (batch 1 Done; batch 2 waits for S03-8 and S03-12) | None in batch 1 |
+
+## Round 10a: S03-5 re-check, S03-30 and S03-20
+
+Round 10a, on 2026-12-01, in its own git worktree, with Flutter 3.50.1
+(`/opt/flutter`), after `git reset --hard 5ab1e44` ("Merge S03-30 and
+S03-20 for Sprint 3"). That commit holds D03-100's fix (`815a6d9`,
+merged in `54373e5`), S03-30 and S03-20 (`7eec5bd`). S03-8, S03-9 and
+S03-10 (being fixed, merged or built by other developers) are not
+covered. This round's defects would start at D03-130 and its
+observations at 170.
+
+| Story | Criteria | PASS | FAIL | Needs device | Status |
+| --- | --- | --- | --- | --- | --- |
+| S03-5 Scheduling reminders on the phone (re-check: D03-100) | 11 | 10 | 0 | 1 (AC10) | Done |
+| S03-30 Plan editing follow-ups | 8 | 8 | 0 | 0 | Done |
+| S03-20 About screen: disclaimer, version and data sources | 6 | 5 | 0 | 1 (AC6) | Done |
+
+No defect. D03-100 is fixed: a change of the phone's time zone
+reschedules, once each, exactly the reminders whose instant moved, while
+the app runs and after a new start, across both of 2027's
+daylight-saving edges, and back again, with nothing cancelled, dropped
+or duplicated. S03-30 and S03-20 pass every criterion; QA's probes
+(below) found nothing to fix. S03-26 AC7's 30 restore tests passed in
+all 18 runs of this round: 10 alone, 6 with three copies running at
+once, and both full-suite runs (below), so no flake was reproduced. Observations 170 to 173 are below.
+
+### Results of analyze and test (round 10a)
+
+Run from `app/` after `flutter pub get` and
+`dart run build_runner build --delete-conflicting-outputs`:
+
+| Check | Result |
+| --- | --- |
+| `git status --porcelain` after codegen | empty (generated code up to date) |
+| `flutter analyze` (with QA's tests) | No issues found! |
+| `flutter test` (UTC), with QA's tests | 3,486 passed, 19 skipped, 0 failed |
+| `TZ=America/Chicago flutter test`, with QA's tests | 3,495 passed, 10 skipped, 0 failed |
+| `flutter test --plain-name "S03-5"` (UTC) | 99 passed, 5 skipped (the Central-only AC7 tests), 0 failed |
+| `TZ=America/Chicago flutter test --plain-name "S03-5 AC7"` | 13 passed, 1 skipped (a UTC-only check), 0 failed |
+
+QA added 32 tests in 4 files. None is skipped and none depends on the
+host's zone, so the counts at `5ab1e44` before QA are 32 fewer passed,
+with the same skips: at `5ab1e44`, 3,454 passed and 19 skipped in UTC,
+and 3,463 passed and 10 skipped in Central time. The two full runs ran
+at the same time (about 31 minutes each), each under the other's load.
+
+| File | Tests | For |
+| --- | --- | --- |
+| `app/test/core/data/reminder_sync_zone_qa_round10a_test.dart` | 8 | S03-5 D03-100: resume and a new start through the app's wiring, both DST edges, back to the first zone, no duplicates or drops, a refusal |
+| `app/test/core/data/plan_edit_unchanged_qa_round10a_test.dart` | 8 | S03-30 AC1 through the repository and service: every field changed and back, order, years as a set, a replaced file, a deleted base |
+| `app/test/features/plan/plan_edit_followups_qa_round10a_test.dart` | 10 | S03-30 AC2 to AC7: the prompt on each step, taps outside, "Keep draft", a double tap, walking the steps, a deleted base; the advice for 2028, version 3 and none |
+| `app/test/features/settings/about_screen_qa_round10a_test.dart` | 6 | S03-20 AC1 to AC5 on the bundled files: every link through `openLink`, 2.0x text at 320 dp in both themes, Home's no-property menu, "500 MB" |
+
+### S03-26 AC7: the interrupted-restore tests, again
+
+The merge of D03-100's fix noted one failure of "S03-26 AC7's
+interrupted-restore test" under load, passing twice alone. The note
+doesn't name the test, so QA ran every test whose name has
+`S03-26 AC7`: 30 tests in 7 files (`backup_restore_qa_test.dart`,
+`restore_kill_round6a_qa_test.dart`, `backup_restore_recovery_test.dart`,
+`restore_swap_test.dart`, `restore_recovery_screen_test.dart`,
+`backup_screen_qa_test.dart` and `main_start_app_round6a_qa_test.dart`).
+
+- **Alone:** 10 runs of all 30, one after another: 10 passed, 0 failed
+  (39 to 61 seconds of test time each).
+- **In the full suite:** both full runs above (UTC and Central time,
+  at the same time) passed all 30, with no failure anywhere in the
+  suite.
+- **Under load:** 3 copies of the 30 running at once, twice each: 6
+  passed, 0 failed (63 to 66 seconds of test time each, against 39 to
+  61 alone).
+- **Not reproduced**, so no defect. What could make one of them depend
+  on timing, from reading them: the `restore_kill_round6a` tests run
+  many restores on disk each and have 5-minute timeouts, but the
+  `backup_restore_qa_test.dart` group "a restore stopped inside each
+  step" keeps the default 30-second timeout, and its first test restores
+  9 times on disk. Under two other agents' runs, a slow disk could push
+  it past 30 seconds, which reads as a failure with no assertion
+  message (observation 173).
+
+### S03-5 re-check: D03-100
+
+QA read round 8's D03-100 entry, the developer's D03-100 handoff, and
+the diff of `815a6d9` (`reminder_sync.dart`,
+`notification_scheduler.dart`, `notification_fakes.dart` and the new
+`reminder_sync_zone_test.dart`).
+
+- **The fix.** `NotificationScheduler.instantOf(wallClock)` is the same
+  instant `LocalNotificationScheduler.schedule` passes to `zonedSchedule`
+  (both `wallClockToUtc`). `ReminderSync` remembers each id's instant in
+  memory and in `local_settings` (`reminders.scheduledAt`). It returns
+  early only when the requests *and* their instants are unchanged.
+  Otherwise it schedules, besides the diff's changes, each held request
+  whose instant moved or isn't known, leaving out those the diff already
+  schedules, so none goes twice. It never cancels for a move and never
+  calls `cancelAll`. `forget()` is gone (nothing called it).
+- **QA's tests** (`reminder_sync_zone_qa_round10a_test.dart`, 8; the
+  phone's zone is a `timezone` location the fake reads). After every run,
+  the phone holds each planned request once, at the instant its
+  wall-clock time has in the phone's zone, and `reminders.scheduledAt`
+  equals what the phone holds.
+  - **While the app runs:** the whole app under `AppStartUp`, in
+    Chicago. The zone moves to Denver and the app goes through
+    inactive, hidden, paused and back to resumed. Every held reminder is
+    scheduled once, an hour later, at the same local time, and nothing
+    is cancelled. The `reminders.scheduledAt` write that follows makes
+    one more debounced run, which makes no scheduler call.
+  - **While the app was closed:** a run through `reminderSyncProvider` in
+    a `ProviderContainer`, then disposed; the zone moves; a new container
+    on the same database and phone reschedules every reminder an hour
+    later. A third start in the same zone reads the phone once
+    (`pending`) and does nothing else.
+  - **March's edge:** Phoenix (no DST) to Chicago on 2027-03-10, daily
+    8:00 AM over 14 days. The days before 2027-03-14 move one hour
+    (15:00Z to 14:00Z); the 14th and later move two (to 13:00Z); each id
+    once. Back to Phoenix, every instant is the first one again; then no
+    call.
+  - **November's edge:** Phoenix to Denver on 2027-11-03: only Nov 3 to
+    6 move (Denver is UTC-6 until Nov 7, then UTC-7 like Phoenix). Back
+    to Phoenix moves the same four back.
+  - **Time passing over an edge in one zone** (Chicago, Mar 12 to Mar 15
+    and Nov 5 to Nov 8, with fired reminders gone from the phone):
+    nothing held is scheduled again, only the 3 new days at the horizon.
+  - **Back to the original zone:** Chicago to Denver and back before any
+    run: no call at all. With a run in Denver in between, every reminder
+    is scheduled once more, at exactly the first instants, and the stored
+    JSON equals the first one.
+  - **No duplicates or drops with other changes in the same run:** a
+    zone change with a chore's time moved from 8:00 to 9:00 cancels and
+    schedules each id once (AC3: the payload's `fireAt` changed), cancel
+    first, never scheduling one a second time as "moved". A zone change
+    with the chore deleted cancels its ids, schedules none, and empties
+    the stored instants.
+  - **A refusal during a zone change:** the refused id keeps the old
+    instant on the phone and leaves the stored map, the run is
+    incomplete, and the next run schedules that one id alone. The run
+    after that makes no call.
+- **Restore** (`reminders.scheduledAt` cleared and rebuilt): the map-fix
+  developer's change is **not on `5ab1e44`**. `SettingKeys.clearedByRestore`
+  is still `[reminders.permissionAsked]`, so a backup still carries and
+  restores the key. Skipped as asked (observation 171).
+- **On a phone:** whether a resume, and not only a new start, reads the
+  new zone depends on the Dart VM. It stays checklist item 19.
+
+| AC | Evidence (round 10a) | Result |
+| --- | --- | --- |
+| 1 | Unchanged since round 8 (the fix touches no manifest, Gradle or pubspec file); `S03-5 AC1: …` passes | PASS |
+| 2 | `S03-5 AC2: …` and round 8's QA tests pass | PASS |
+| 3 | `S03-5 AC3: …` pass; QA's zone-plus-time test: each changed id cancelled and scheduled once | PASS |
+| 4 | `S03-5 AC4: …` and round 8's QA cap test pass | PASS |
+| 5 | `S03-5 AC5: …` pass: the third run still makes no scheduler call | PASS |
+| 6 | `S03-5 AC6: …` pass; QA's resume test through `AppStartUp`; the stored key's write makes one more run with no call | PASS |
+| 7 | `S03-5 AC7: …` with `TZ=America/Chicago`; `reminder_sync_zone_test.dart`'s DST test after a move; QA's March and November edges | PASS |
+| 8 | `S03-5 AC8: …` and round 8's 9 QA tap tests pass | PASS |
+| 9 | `S03-5 AC9: …` and round 8's restore test pass | PASS |
+| 10 | Needs a phone (items 10 to 19; item 19 is the change of zone) | Needs device |
+| 11 | `S03-5 AC11: …` passes; the fix adds only `dart:convert` and repositories `reminder_sync.dart` already used | PASS |
+
+### S03-30 Plan editing follow-ups
+
+QA read the criteria, the notes, the Q106 and Q107 rows of
+`sprint-02.md`, Sprint 2's observations 84 and 102, the handoff, and the
+diff of `7eec5bd` for S03-30 (`plan_edit_rules.dart`, `plan_labels.dart`,
+`plan_import_service.dart`, `discard_edit.dart`,
+`import_wizard_screen.dart`, `new_version_dialog.dart`,
+`review_step.dart`) and its tests. `_samePractice` compares every column
+of `planned_practices` that describes the plan (all but the row's ids,
+stamps and `customConstraints`), and `documentIds` follows the links'
+`position` order.
+
+| AC | Evidence | Result |
+| --- | --- | --- |
+| 1 | `S03-30 AC1: …` in `test/core/domain/plan_edit_unchanged_test.dart` (one test per change, undone by hand, sets, keys) and `test/core/data/plan_edit_unchanged_test.dart`. QA's 8 `QA S03-30 AC1: …` tests: every plan and practice field changed and back, one at a time and all at once; activities and years as sets; order swapped and back; a practice added and deleted again; a file replaced by the same file, or removed and attached again; a deleted base, a first-import draft and an unknown id give false | PASS |
+| 2 | `S03-30 AC2: …` (the text, the buttons, a tap outside, system back; system back on step 1 after walking the steps). QA's: system back on steps 2 to 5 goes back a step with no dialog; the close button asks on each step and system back leaves the wizard on that step; taps at six points outside do nothing; two quick taps ask once; walking every step with Next on two other plans still asks | PASS |
+| 3 | `S03-30 AC3: …` ("Discard": the saved plan, no card, files kept; "Keep draft": the card). QA's: after "Keep draft", the draft row, its practices and its links are identical (stamps included), "Continue editing" reopens step 3, and closing asks again | PASS |
+| 4 | `S03-30 AC4: …` (a change: no dialog, the card; property details only: the dialog, and the property keeps 1,300 acres; both "Discard changes" keep S02-13 AC12's dialog; "Save changes" unchanged). QA's: a deleted base closes with no dialog and no error | PASS |
+| 5 | `S03-30 AC5: …`: the four texts, the version numbers, the nulls, `validateNewVersion` accepting Jul 1, 2026; `saveEdit` saves v2 from Jul 1, 2026 with years from 2027. QA read `validateNewVersion` and `saveEdit`: neither calls `effectiveDateAdvice` | PASS |
+| 6 | `S03-30 AC6: …` (under the field, a caution Recommendation, follows the date, hidden with an error). QA's: from 2028, the two-year text on today's date ("2026 and 2027 … from Nov 28, 2026 … until then, choose Jan 1, 2028."); version 3's text names versions 3 and 2; none when the years start in the date's year | PASS |
+| 7 | `S03-30 AC7: …` ("Use" sets Jan 1, 2027 and the advice goes; Save with Jul 1, 2026, the snackbar, and Home's "No plan in effect for 2026."). QA's: "Use Jan 1, 2028" revalidates at once (today the latest date is Dec 31, 2027, so "Choose a date no later than Dec 31, 2027." shows, the advice goes, and "Save version" saves nothing); version 3 saved on an earlier date with the advice showing (NFR-15) | PASS |
+| 8 | `S03-30 AC8: …` (both dialogs, both themes, the guidelines; 2.0x text at 320 x 568 with Roboto, scrolled to "Use", 48 dp buttons) | PASS |
+
+- **The existing tests changed for Q106** (`plan_screen_test.dart`
+  S02-13 AC6, `plan_edit_qa_test.dart` QA S02-13 AC6 twice, and
+  `plan_edit_accessibility_test.dart` S02-13 AC14): each only adds a tap
+  on "Keep draft" after closing an unchanged edit. QA read each in full.
+  They still prove their stories: the card with its step and "Continue
+  editing"; the wizard opened on its own and Back on step 1; the Plan
+  screen's guidelines with the card. The added tap fails if no dialog
+  shows, so they now pin AC2 too. A changed edit closing with no dialog
+  is AC4's own test.
+- **Diff review.** No network, no secrets, no dead code. One point for
+  the developer: observation 170.
+
+### S03-20 About screen
+
+QA read the criteria, the notes, the handoff, O13, Q78, M8 and D20, and
+the diff of `7eec5bd` for S03-20 (`about_screen.dart`, `about_texts.dart`,
+`app_version.dart`, the route and the three menus) and its tests.
+
+| AC | Evidence | Result |
+| --- | --- | --- |
+| 1 | `S03-20 AC1: …` (Properties tab, Home, Home with no property; `/about`, no NavigationBar, Back). QA's: Home's no-property menu lists exactly Reminders, Backup and restore and About; About opens and Back returns to Home | PASS |
+| 2 | `S03-20 AC2: …` (the name, the version, exactly the six paragraphs) and `about_texts_test.dart`. "500 MB" comes from `formatStorageLimit(maxTileStoreBytes)` (`500 * 1000 * 1000`, S03-8 AC12). QA's: the paragraph follows the limit it is given (250 MB, 1,500 MB, 2.5 MB), and the screen passes the constant | PASS |
+| 3 | `S03-20 AC3: …` on fixtures (the order, `openLink`, offline, each failure message in its row) and on the bundled files. QA's on the bundled files: all 14 addresses, once each, in order, each opened through `openLink` with the exact address; each row's own date (Nov 29, Nov 30 nine times, Dec 1); a link no app can open shows `openLink`'s message. The loaders already refuse a missing or non-https address, so no empty link can show | PASS |
+| 4 | `S03-20 AC4: …` (3 tests). QA set `pubspec.yaml`'s version to `0.3.0+3`, ran `test/core/app_version_test.dart`, saw the equality test fail ("Expected: '0.3.0+3', Actual: '0.2.0+2'"), and put the file back | PASS |
+| 5 | `S03-20 AC5: …` (the guidelines in both themes; 320 x 568 scrolled to the last link). QA's: 2.0x text at 320 x 568 in light and dark on the bundled data: no overflow, and each of the 14 links, scrolled to, is at least 48 x 48 dp, inside the screen, passes both guidelines there, and opens | PASS |
+| 6 | Needs a phone: checklist items 40 and 41 | Needs device |
+
+- **For the analyst (the developer's point).** `practices.json`'s
+  `source` is one prose string, so the catalog's row shows all 839
+  characters of it as its name, including notes meant for the team
+  (observation 172). QA didn't change the catalog.
+- **Diff review.** No network beyond `openLink`; no package added; no
+  secrets. `AboutScreen` reads only providers the app already loads.
+
+### Owner's device checklist, added for S03-20
+
+These need a phone; none blocks Done. (Round 10b may add items at the
+same time; renumber when merging.)
+
+40. **About from every menu.** Open About from the Properties tab, from
+    Home with a property, and from Home on a new phone with no property:
+    it shows "Version" with the installed APK's version and build.
+41. **About's links.** Online, each link opens in the browser; in
+    airplane mode, each shows the offline message with "Copy link". At
+    the phone's largest font size the screen scrolls to the last link.
+
+### Observations (round 10a; not defects)
+
+170. **An error while closing "Edit plan"** (S03-30, for the developer;
+     low). `_closeEdit` runs unawaited, with `try`/`finally` and no
+     `catch`. If `isEditUnchanged` or `discardEdit` throws (a database
+     error), the error goes unhandled and the wizard stays open with no
+     message. A snackbar, or closing as before with the card, would be
+     kinder. Not reachable without a broken database.
+171. **`reminders.scheduledAt` and a restore** (S03-5, for the main
+     session). The map-fix developer's change adding the key to
+     `SettingKeys.clearedByRestore` isn't on `5ab1e44`. Until it merges,
+     a backup carries the source phone's instants. That is harmless in
+     nearly every case: an instant that differs only causes one more
+     schedule, and a missing id is scheduled by the diff. The one gap is
+     the developer's: a phone whose zone changed with no run noticing,
+     restored from a backup made in the new zone. When the change
+     merges, `QA S03-5 AC9 (Q97)`'s pinned list in
+     `backup_restore_qa_test.dart` must include the key; QA will check it
+     then.
+172. **The catalog's row on About** (S03-20, for the analyst; the
+     developer's point, and QA agrees). The row shows `practices.json`'s
+     whole `source` (839 characters) as its name, including "The review
+     is docs/catalog/practices-review.md. Check again against TPWD
+     yearly." and the owner's decision on food plots' window. The links
+     and the date are right. A later catalog revision could add a
+     `sources` list like `ecoregions.json`'s (named TPWD documents with
+     their URLs and dates); `catalog_qa_test.dart`'s "only the four
+     top-level fields" test would change with it.
+173. **S03-26 AC7's timing** (for the developer). Not reproduced in 18
+     runs (alone, three at once, and in the full suite). If it fails
+     again, check
+     the log for a `TimeoutException`: "frozen before each of the 9
+     steps" keeps the default 30-second timeout and does 9 restores on
+     disk. A `timeout: const Timeout(Duration(minutes: 2))` on it, as the
+     kill tests have, would remove that cause.
+
+### Sprint 3 status after round 10a
+
+| Story | Status | Open defects |
+| --- | --- | --- |
+| S03-5 | Done | None. AC10 needs a phone (checklist items 10 to 19). |
+| S03-30 | Done | None |
+| S03-20 | Done | None. AC6 needs a phone (checklist items 40 and 41). |
+
+## Round 10b: S03-8 re-check, S03-9 and D03-110
+
+Round 10b, on 2026-12-01, in its own git worktree, with Flutter 3.50.1
+(`/opt/flutter`), after `git reset --hard 800cc86` ("Merge Sprint 3 QA
+round 10a"). That commit holds the D03-110, D03-111 and D03-112 fixes
+(`cd5fb16`), S03-9 (`d9e444d`, merged in `98a5912`) and their merge
+(`fbbcbc2`, `1eafa8c`). S03-10, S03-14 and S03-15 (being built by other
+developers) are not covered. This round's defects start at D03-140 and
+its observations at 180.
+
+| Story | Criteria | PASS | FAIL | Needs device | Status |
+| --- | --- | --- | --- | --- | --- |
+| S03-8 Map tab (re-check: D03-111, D03-112) | 16 | 14 | 0 | 2 (AC11, AC16) | Done |
+| S03-9 Points: add at my location or by long-press, and the feature form | 8 | 6 | 1 (AC4: D03-140) | 1 (AC8) | Failed QA (D03-140, major) |
+| S03-6 (re-check: D03-110) | 16 | 16 | 0 | 0 | Done (D03-110 closed) |
+| S03-5 (observation 171) | 11 | 10 | 0 | 1 (AC10) | Done (observation 171 closed) |
+
+D03-111 and D03-112 are fixed. In every mode (the empty card, a
+feature, finding a position, the crosshair bar), on both phones, at
+every text size and in both themes, nothing covers the credit or
+another control, every control is at least 48 dp, whole and reachable,
+and the camera is kept while the crosshair bar comes and goes. Property
+details shows "Saved imagery". S03-8 passes every criterion a test can
+reach, so it is Done. S03-9 fails on one major defect: **offline, the
+offline banner covers the crosshair** on a 320 dp phone at any text
+size and on a 360 dp phone from 1.3x, and a drag over the crosshair
+there scrolls the banner instead of moving the map (D03-140). Offline is
+where the crosshair is needed most (AC8 is airplane mode). Everything
+else in S03-9 passes, including the geolocator results end to end, a
+slow fix, and the form's lengths and stamps. D03-110 is fixed, with no
+throw in 20,000 random circles over the globe. Observation 171 is
+closed: a restore clears `reminders.scheduledAt`, and the next run
+rebuilds it from this phone's instants.
+
+### Results of analyze and test (round 10b)
+
+Run from `app/` after `flutter pub get` and
+`dart run build_runner build --delete-conflicting-outputs`:
+
+| Check | Result |
+| --- | --- |
+| `git status --porcelain` after codegen | empty (generated code up to date) |
+| `flutter analyze` (with QA's tests) | No issues found! |
+| `flutter test` (UTC), with QA's tests | 3,644 passed, 20 skipped, 0 failed (at `800cc86` before QA: 3,572 passed, 11 skipped) |
+| `TZ=America/Chicago flutter test`, with QA's tests | 3,653 passed, 11 skipped, 0 failed (before QA: 3,581 passed, 2 skipped) |
+| The map, S03-9 and restore tests the developers named, before QA's (`test/features/map`, `test/core/map`, `test/core/domain/map`, `location_service_test.dart`, `android_location_setup_test.dart`, `restore_scheduled_at_test.dart`, the two "Saved imagery" tests on Property details) | 431 passed, 1 skipped (the full-size seed zip), 0 failed |
+
+QA added 81 tests in 4 files: 72 pass and 9 are skipped for D03-140
+(they fail with `--run-skipped`, 6 of them on the phones and sizes
+where the banner reaches the crosshair, and should pass once it is
+fixed). None depends on the host's zone, so the counts at `800cc86`
+before QA are 72 fewer passed and 9 fewer skipped.
+
+| File | Tests | For |
+| --- | --- | --- |
+| `app/test/features/map/map_overlays_round10b_qa_test.dart` | 53 | S03-8 D03-111 with S03-9's modes: 48 cases (2 phones, 3 scales, 2 themes, 4 modes) of every control's size, wholeness and reachability, and the credit; the camera kept through the bar at 4 sizes; both status cards at 2.0x |
+| `app/test/features/map/add_point_round10b_qa_test.dart` | 21 (9 skipped, D03-140) | S03-9 AC1 to AC7 probes: geolocator results end to end, a slow fix, a far fix, lengths in user-perceived characters, stamps and GeoJSON, NFR-8, 2.0x at 320 dp; D03-140 at 9 sizes |
+| `app/test/core/domain/map/circle_range_round10b_qa_test.dart` | 6 | D03-110: both sides of 180°, both poles, just inside, under 1 m, 20,000 random circles, the rectangle tool |
+| `app/test/core/app/restore_scheduled_at_round10b_qa_test.dart` | 1 | Observation 171: cleared by a restore and rebuilt by the next run |
+
+### S03-8 re-check: D03-111 and D03-112
+
+QA read round 9a's D03-111 and D03-112 entries, the developer's notes
+under them, the updated handoff (the `_MapOverlays` layout), and the
+diff of `cd5fb16` and the S03-9 merge for `map_screen.dart`,
+`map_credit.dart`, `flutter_map_surface.dart` (only `_Attribution`
+replaced by `MapCredit`), `add_sheet.dart`, `saved_imagery_section.dart`
+and `property_details_screen.dart`, and the developer's
+`map_overlays_layout_test.dart` (57), `map_credit_test.dart` (18) and
+`property_details_saved_imagery_test.dart` (1).
+
+**D03-111, with QA's own tests** (`map_overlays_round10b_qa_test.dart`,
+the real surface with a fake tile source, Roboto, offline so the banner
+shows). For 320 × 568 and 360 × 740 dp, 1.0x, 1.3x and 2.0x text, light
+and dark, and each mode (the empty card; a feature; "Finding your
+position…"; the crosshair bar), 48 cases:
+
+- **Every control** in the mode ("Zoom in", "Zoom out", "Go to my
+  location", and "Add", or "Cancel" and "Place point" with the bar, and
+  the card's "Add a point") is at least 48 × 48 dp (the bar's buttons
+  56 dp), whole (not clipped by a scroll view), inside the screen, above
+  the navigation bar, clear of the credit and of each other, and a hit
+  test at its centre reaches it. `androidTapTargetGuideline` passes. At
+  2.0x on 320 × 568 with the bar up, the buttons wrap into two columns
+  and all three stay whole.
+- **The credit** is on the map, above the navigation bar, never cut off
+  (`didExceedMaxLines` false, its box as tall as its text), on its dark
+  `#CC000000` band, at 12 sp × the phone's scale up to 1.3x (15.6 sp at
+  2.0x).
+- **The camera** (4 tests, 320 and 360 dp, 1.0x and 2.0x): after a pan
+  and "Zoom in", the bar coming keeps the same controller, centre and
+  zoom while the map gets shorter, with the crosshair at the map's
+  centre; "Cancel" gives back the map's full height with the same
+  centre and zoom; a pan under the crosshair, then "Place point", opens
+  the form at exactly the camera's centre, and Back leaves the camera
+  there.
+- **Both status cards** ("Finding your position…" and the banner) at
+  2.0x on 320 dp: the first shows, and the banner's last words scroll
+  into view.
+- **But** with the bar up and offline, the banner covers the crosshair.
+  The developer's layout test checks the bar, not the crosshair, against
+  the other overlays. QA records it as D03-140 under S03-9 AC4, since it
+  is the crosshair's criterion; the fix lives in `_MapOverlays`. QA's
+  camera tests pan from the map's top right corner, which nothing
+  covers, for that reason.
+
+**D03-112.** `PropertyDetailsScreen` ends with `SavedImagerySection`
+after "Owners", aligned with the other headings. QA's round 9a test
+(unskipped) and the developer's pass. Clearing goes through the dialog
+to "Saved imagery: <0.1 MB".
+
+**The two decisions** (QA's view; no criterion fails):
+
+- **The credit stops growing at 1.3x (15.6 sp).** Legible: 15.6 sp is
+  larger than the app's 14 sp body text, in white on a band with 12.6:1
+  contrast over white imagery and 21:1 over black (observation 147). It
+  meets the attribution need: USGS imagery is public domain, the notes
+  ask that the credit be shown "as the service gives it", and it is, in
+  full and verbatim from `base_layer.json`, whole and uncovered in every
+  mode; the About screen gives the same credit and source at the
+  phone's own text size (S03-20 AC3). O19 is about labels, not the
+  credit. Someone reading at 2.0x sees the credit at 0.78 of their size;
+  since it is an attribution, not something to act on, QA agrees with
+  the cap (observation 180).
+- **"Add to the map" scrolls.** QA agrees. At 2.0x on 320 and 360 dp
+  both rows are 56 dp, whole once scrolled to, and pass the tap-target
+  guideline; the tip scrolls into view (the developer's 6 tests).
+  Letting the sheet grow taller (`isScrollControlled`) would only save a
+  scroll at 2.0x.
+
+| # | Criterion | Evidence (round 10b) | Result |
+| --- | --- | --- | --- |
+| 1 | Four destinations, each with its own stack | `map_screen_test.dart` AC1 (3 tests) pass | PASS |
+| 2 | No property: the prompt; a property: its name, the base layer, the credit visible | `map_screen_test.dart` AC2, `flutter_map_surface_test.dart` AC2; the developer's 48 layout cases; QA's 48 cases (the credit whole, unclipped and uncovered in every mode); QA's round 9a tests, unskipped | PASS (D03-111 closed) |
+| 3 | Draws only through `MapSurface`; gestures; the camera; rotation off; the seam | `flutter_map_surface_test.dart` AC3, `map_imports_test.dart`, QA's round 9a drag tests pass; only `core/map/surface/` imports flutter_map (unchanged) | PASS |
+| 4 | `buildMapScene` | `map_scene_test.dart` (12) pass | PASS |
+| 5 | Colours and icons | `activity_colors_test.dart`, `feature_icons_test.dart` pass | PASS |
+| 6 | The camera's fit; Texas and the card | `map_screen_test.dart` AC6 (6) pass; the card whole with "Add a point" at every size (QA's 48 cases) | PASS |
+| 7 | `base_layer.json` and its parser | `base_layer_test.dart` (9), `flutter_map_surface_test.dart` AC7 pass | PASS |
+| 8 | The offline banner | `map_screen_test.dart` AC8 (2) pass; the banner clear of the buttons and readable to its end at every size (both layout tests) | PASS |
+| 9 | "Go to my location" | `map_screen_test.dart` AC9 pass; now through `GeolocatorLocationService` (QA's NFR-8 test: one fix per press) | PASS |
+| 10 | The guidelines in both themes | `map_screen_test.dart` AC10 (4) pass; QA's tap-target guideline in 48 cases with the real surface | PASS |
+| 11 | On a phone | Checklist items 30 to 34 (item 34 is the larger-text check) | Needs device |
+| 12 | The tile store | `tile_store_test.dart`, `tile_store_start_up_test.dart`, QA's round 9a probes pass | PASS |
+| 13 | "Saved imagery" on Property details | `property_details_saved_imagery_test.dart`, QA's round 9a test (unskipped), `saved_imagery_section_test.dart` (6) | PASS (D03-112 closed) |
+| 14 | "+" and "−" | `map_screen_test.dart` AC14, `flutter_map_surface_test.dart` AC14 pass; 48 dp at every size | PASS |
+| 15 | The USGS values | Unchanged since round 9a (`base_layer.json` not touched) | PASS |
+| 16 | Smooth with 300 features | QA's round 9a seed restore passes; frames on a phone (item 35) | Needs device |
+
+### S03-9 Points: add at my location or by long-press, and the feature form
+
+QA read the criteria, the notes, the handoff (the package, the
+manifest, the five choices, the device checklist), D2, D10, D15, NFR-5
+and NFR-8, then `location_service.dart`, `feature_form.dart`,
+`add_sheet.dart`, `crosshair.dart`, `feature_form_screen.dart`,
+`map_screen.dart`, the route in `app.dart` and `app_routes.dart`,
+`AndroidManifest.xml`, geolocator_android 5.2.1's `getCurrentPosition`
+(it applies `timeLimit` with `Future.timeout` and cancels the native
+request), and the developer's 53 tests.
+
+**Probes** (QA's `add_point_round10b_qa_test.dart` unless named):
+
+- *"Add at my location", end to end through `GeolocatorLocationService`*,
+  with a fake of geolocator's platform (not the screen's fake service).
+  Opening the map asks nothing. Refused: the permission is asked once,
+  then AC3's message; the next press asks again. Refused for good: the
+  same message and no prompt. Location off: its message, with only
+  `isLocationServiceEnabled` asked. Allowed: one `getCurrentPosition`,
+  the form at 30.75102, −98.67541, "Accurate to about 26 ft". No
+  position stream at any point.
+- *A slow fix.* With the platform timing out at its `timeLimit` (as
+  geolocator_android does), "Finding your position…" shows for 29 s
+  with no message, "Add" is disabled and a long-press is ignored; at
+  30 s the timeout message shows, one request was made, nothing is
+  saved, and "Add" works again. A fix with no accuracy, or a latitude
+  of 91, shows the timeout message (the developer's choice 3).
+- *A fix outside the property's view* (Dallas, 32.776665, −96.796989):
+  the form opens there, saves "Feeder 2 added", and the point is in the
+  scene, but off screen: the camera doesn't move to it (observation
+  181).
+- *Long-press and the crosshair.* The developer's tests cover the
+  long-press, "Place point" at the camera's centre and "Cancel". QA's:
+  the crosshair is at the map's centre at every size, and the camera is
+  kept through the bar (above). **Offline, the banner covers it:
+  D03-140.** A long-press while the crosshair shows opens the form for
+  the pressed spot and leaves the crosshair up (observation 184).
+- *Validations block; advice doesn't (NFR-15).* A name of 101 family
+  emoji (each 8 code units) shows "Use 100 characters or fewer" and Save
+  saves nothing; 100 of them with spaces around pass and save trimmed.
+  Notes of 2,001 characters block Save with every other field valid;
+  notes of only spaces and newlines save as none. A 1,000 m fix shows
+  "Accurate to about 3,281 ft" and the warning, and saves. The
+  developer's tests cover "Choose a type", "Enter a name", 100 and 101,
+  2,000 and 2,001, saving with the stored practice's advice, and the
+  100 ft edge.
+- *The save (D2, D15).* `MapFeatureRepository.add` writes through
+  `writer.insert` (`RowWriter`). The saved row has a UUID v4 id,
+  `createdAt` and `updatedAt` from the clock, `createdBy` and
+  `updatedBy` the install's `local:` user, no `deletedAt`. A fix at
+  (30.12345650000001, −98.0000004) shows "30.12346, -98.00000" and is
+  stored as `{"type":"Point","coordinates":[-98,30.123457]}`: 6
+  decimals, no trailing zero.
+- *Back and discard.* Back from the form adds nothing (the developer's
+  test); there is no "Discard?" prompt, as on the entry form
+  (observation 186). System Back while the crosshair shows isn't
+  handled by the app, so on a phone it leaves the app with the
+  crosshair still up (observation 183).
+- *GPS only while adding (NFR-8).* Opening the map, switching tabs, a
+  long-press, saving, the crosshair, "Place point" and the form make no
+  platform call; "Point at my location" and "Go to my location" make one
+  `getCurrentPosition` each. `android_location_setup_test.dart` finds no
+  `getPositionStream` in `lib/` and no background location permission
+  in the manifest; QA read the manifest.
+- *Large text, themes and targets.* The form at 2.0x on 320 × 568 with
+  Roboto, light and dark, with the rough-fix warning: no overflow, the
+  Type and Activity menus open, every field and Save at least 48 dp,
+  both guidelines pass at the top and scrolled to the warning. "Add to
+  the map" at 2.0x on 320 and 360 dp: both rows 56 dp and reachable. The
+  developer's AC7 tests pass both guidelines in both themes at 1.0x.
+- *Diff review.* No network beyond geolocator; no secrets; no dead code.
+  The route's `accuracy` parameter is read with `double.tryParse`, so a
+  hand-made link could pass `NaN` or a negative number (the app builds
+  the link itself; trivial, observation 187).
+
+| # | Criterion | Evidence | Result |
+| --- | --- | --- | --- |
+| 1 | "Add" opens "Add to the map" with the two rows and the tip; the card's "Add a point" opens it | `add_point_test.dart` AC1 (2); QA's sheet at 2.0x on 320 and 360 dp | PASS |
+| 2 | One request, 30 s, "Finding your position…", the form with "Accurate to about 26 ft"; the warning past 100 ft, saving allowed | `add_point_test.dart` AC2 (3), `location_service_test.dart` (the 30 s `timeLimit`); QA's end-to-end fix, slow fix, far fix and 3,281 ft | PASS |
+| 3 | The three messages in a snackbar, nothing saved; the permission asked the first time, never at start-up | `add_point_test.dart` AC3 (5), `location_service_test.dart` (11); QA's run through `GeolocatorLocationService` for each result | PASS |
+| 4 | Long-press: the form there, no accuracy; "Point at the centre of the map": the crosshair, the bar, 56 dp buttons, "Place point" at the camera's centre | `add_point_test.dart` AC4 (3); QA's camera tests. **But offline the banner covers the crosshair** (QA's 9 skipped tests; 6 fail when run) | FAIL (D03-140) |
+| 5 | The form's fields, the defaults that follow the type, "No activity" grey, the practices, the stored practice with advice, coordinates and accuracy, the rules as the user types | `add_point_test.dart` AC5 (5), `feature_form_test.dart` (7); QA's lengths in user-perceived characters and trimming | PASS |
+| 6 | Saved, on the map in its colour (grey with none), "Feeder 4 added" | `add_point_test.dart` AC6 (4); QA's stamps and canonical GeoJSON | PASS |
+| 7 | The form and the sheet pass both guidelines in both themes | `add_point_test.dart` AC7 (10); QA's form at 2.0x on 320 dp in both themes | PASS |
+| 8 | Airplane mode outdoors: a fix, saved and shown; still there after a restart | Checklist items 42 to 49 below | Needs device |
+
+### D03-140: offline, the banner covers the crosshair
+
+- **Story:** S03-9 (AC4; the layout is S03-8's `_MapOverlays`).
+  **Severity:** major. The crosshair is how a point is placed exactly
+  without a long-press (NFR-5, gloves), and offline is the field's usual
+  state: AC8 is airplane mode, and the banner shows whenever the tile
+  server can't be reached.
+- **Steps:** a property with a feature, the network check offline (or a
+  tile failing), "Add", "Point at the centre of the map". QA's tests
+  `QA S03-9 AC4 (D03-140): offline, at <scale>x on a <phone> dp phone,
+  no overlay covers the crosshair, and a drag on it pans the map`
+  (skipped).
+- **Expected:** the crosshair marks the map's centre (AC4) and stays
+  visible, and dragging the map at the crosshair moves the map; nothing
+  covers it (D03-111's "nothing overlaps").
+- **Actual:** the banner sits in the left column from the top down; with
+  the bar up the map is shorter, so the banner reaches past the centre,
+  and it is drawn above the crosshair (the crosshair is under
+  `_MapOverlays` in the stack). Measured, the 48 dp crosshair against
+  the banner:
+
+  | Phone | 1.0x | 1.3x | 2.0x |
+  | --- | --- | --- | --- |
+  | 320 × 568 | covered (banner to y 216; crosshair 178 to 226) | covered (banner to y 256) | the left arm covered (banner to x 144 and y 150) |
+  | 360 × 740 | clear | the top arm covered (banner to y 278; crosshair 257 to 305) | covered (banner to y 344) |
+  | 412 × 915 | clear | clear | covered (banner to y 416) |
+
+  Where it covers, a vertical drag at the crosshair scrolls the banner's
+  scroll view instead of panning the map. "Place point" still uses the
+  right centre, but the user can't see the spot it marks.
+- **Fix idea:** while placing, keep the crosshair's area clear: for
+  example cap the status column at the space above the crosshair (half
+  the map's height less 24 dp and a margin), show the offline state as a
+  one-line chip while the bar is up, or put the status cards in the
+  bar. Add the crosshair to `map_overlays_layout_test.dart`'s overlap
+  checks. QA's 9 tests should then pass.
+
+### D03-110 re-check (S03-6)
+
+QA read the fix (`_Plane.tryUnproject`, `circleOutOfRangeMessage`) and
+the developer's test. QA's `circle_range_round10b_qa_test.dart`:
+
+- Circles crossing +180° and −180° (at 0°, 30°, −45° and −60°), centred
+  on ±180°, and with the edge tapped across 180° (the plane measures the
+  long way round, so the circle is far too big) all give "The circle
+  can't reach past 180° longitude or a pole. Draw a smaller circle."
+- Circles crossing either pole, centred on a pole, and at 89.9999°N,
+  where a few metres east are many degrees of longitude, give it too.
+- Just inside (179.998°, −179.998°, 179.99° at the equator, 89.99°N and
+  S) and a Texas circle give 64 points in range, which `validateArea`,
+  `areaProblem`, `areaAcres` and `centroid` read without throwing. A
+  point exactly on 180° is valid.
+- Under 1 m keeps `circleEdgeMessage`, also at the pole and on 180°.
+- 20,000 random circles over the globe (anywhere, small ones, near the
+  poles, near 180°): none throws; each gives 64 points in range or one
+  of the two messages.
+- `rectangleFromCorners` at the range ends gives its points or its
+  message.
+
+D03-110 is closed. S03-6 stays Done.
+
+### Observation 171: `reminders.scheduledAt` and a restore
+
+`SettingKeys.clearedByRestore` is now `[reminders.permissionAsked,
+reminders.scheduledAt]`, `ReminderSync.scheduledAtKey` points to the
+same key, and QA S03-5 AC9's pin in `backup_restore_qa_test.dart` lists
+both. QA's `restore_scheduled_at_round10b_qa_test.dart`, through the
+app's providers on real files: phone A schedules a daily chore, stores
+its instants plus a stale id, and exports. Phone B has its own chore,
+scheduled and stored, then restores A's backup. Right after the
+restore the key is empty and `reminderSyncProvider` is a new instance
+(no instants kept in memory). Its first run cancels B's own reminders,
+schedules A's once each, and writes the key with exactly the ids B now
+holds, at B's instants (the stale id gone). The run after makes no call.
+Round 8's test shows the new database gets a new trigger. Observation
+171 is closed; S03-5 stays Done.
+
+### Owner's device checklist, added for S03-9
+
+From the developer's checklist (AC8 and what only a phone shows). Round
+10a used 40 and 41; renumber when merging if another round used these.
+
+42. **The APK builds** in CI with geolocator (the manifest merge).
+43. **No prompt early.** Opening the app and the Map tab asks for
+    nothing. The first "Point at my location" (or "Go to my location")
+    shows Android's prompt, with precise and approximate.
+44. **Refusals.** Refuse: AC3's message. Refuse again with "Don't ask
+    again": the same message and no prompt next time. Allow it in
+    Android Settings: it works.
+45. **Location off** in quick settings: AC3's message.
+46. **A real fix outdoors:** "Finding your position…", then the form
+    with coordinates and an accuracy of about 10 to 50 ft, and the
+    point where you stand on the imagery. With "Approximate" only, the
+    warning shows and Save works. Indoors with no fix: the timeout
+    message after about 30 s, and the status bar's location icon goes
+    away.
+47. **AC8:** airplane mode outdoors, "Point at my location": a fix, the
+    point saved and shown over cached or blank imagery; force-stop and
+    reopen: it is still there.
+48. **The crosshair** one-handed and in gloves, on light and dark
+    imagery: "Cancel" and "Place point". Also offline (the banner
+    showing), once D03-140 is fixed: the crosshair stays visible.
+49. **Back while placing:** note what Android's Back does with the
+    crosshair up (observation 183).
+
+### Observations (round 10b; not defects)
+
+180. **The credit's 1.3x cap** (S03-8, the developer's decision; QA
+     agrees). See the decisions above. If the owner prefers the credit
+     to follow every text size, the layout now measures it, so only
+     `MapCredit.maxTextScale` changes, at the cost of map space on a
+     small phone.
+181. **A point saved outside the view stays out of sight** (S03-9, for
+     the analyst; low). After "Point at my location" with the camera
+     elsewhere, "Feeder 2 added" shows but the point is off screen.
+     Centring on a new point when it is outside the visible bounds, or a
+     "Show" action on the snackbar, would close it. S03-10's feature
+     details may want the same.
+182. **A snackbar covers "Add" and, at 2.0x, the map's buttons** (S03-8
+     and S03-9; low). The developer noted it for "Add". Measured: at
+     1.0x the snackbar (88 dp) covers only "Add"; at 2.0x an AC3 message
+     is 268 dp tall and covers "Add", "Zoom in", "Zoom out" and "Go to
+     my location" for its 4 seconds, on 320 and 360 dp. After a
+     location error the user can't press "Add" again until it goes (or
+     is swiped away). Lifting the overlays above a showing snackbar, as
+     the Scaffold does for a floating action button, would fix it.
+183. **System Back while the crosshair shows** (S03-9, for the analyst).
+     The app doesn't handle it (`handlePopRoute` returns false), so
+     Android leaves the app and the crosshair is still up on return.
+     S03-11 AC4 makes Back act as "Cancel" while drawing; QA suggests
+     the same for the crosshair, which S03-11's "Add point" reuses.
+184. **A long-press while the crosshair shows** (S03-9; low) opens the
+     form for the pressed spot, and after Back or Save the crosshair is
+     still up. Ending the crosshair mode on a long-press, or ignoring
+     the long-press while placing, would be clearer.
+185. **A position found after leaving the tab** (S03-9; low). If the
+     user switches tab while "Finding your position…" shows, the form
+     opens over that tab when the fix comes (it is outside the shell),
+     and the "added" snackbar shows on the Map tab's own messenger,
+     unseen.
+186. **No "Discard?" on the feature form** (S03-9, for the analyst).
+     Back drops what was typed, as on the entry form; no criterion asks
+     for a prompt.
+187. **The route's `accuracy`** (S03-9, trivial). `double.tryParse`
+     accepts `NaN`, `Infinity` and negatives from a hand-made link,
+     which would show as "Accurate to about NaN ft". Only the app builds
+     the link.
+188. **The developer's S03-9 choices** (QA's view). 1, the name and the
+     activity follow the type until edited: agree. 2, the stored
+     practice listed while its activity is chosen: agree. 3, a fix with
+     no accuracy counts as none: agree (QA's test). 4, the titles: agree.
+     5, trimming: agree (QA's emoji and blank-notes tests). Leaving
+     geolocator's own location service declared in its manifest: agree
+     until a phone shows otherwise; the plugin starts it only for
+     streams, which the app never opens.
+
+### Sprint 3 status after round 10b
+
+| Story | Status | Open defects |
+| --- | --- | --- |
+| S03-8 | Done | None. AC11 and AC16 need a phone (checklist items 30 to 36). The D03-140 fix touches its `_MapOverlays`. |
+| S03-9 | Failed QA | D03-140 (major). AC8 needs a phone (items 42 to 49). |
+| S03-6 | Done | None (D03-110 closed) |
+| S03-5 | Done | None (observation 171 closed). AC10 needs a phone. |
