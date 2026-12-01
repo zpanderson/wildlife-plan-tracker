@@ -226,7 +226,15 @@ void main() {
       final methods = {for (final m in declarations) m.group(1)!: m.group(2)!};
       expect(
         methods.keys,
-        unorderedEquals(['save', 'open', 'exists', 'delete', 'sweep']),
+        // S03-7 AC13 adds sha256Of, which takes a FileKey too.
+        unorderedEquals([
+          'save',
+          'open',
+          'exists',
+          'delete',
+          'sha256Of',
+          'sweep',
+        ]),
       );
       for (final MapEntry(key: name, value: parameters) in methods.entries) {
         expect(parameters, isNot(contains('String')), reason: name);

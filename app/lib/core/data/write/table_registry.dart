@@ -63,7 +63,8 @@ final class ThroughParent extends PropertyPath {
 }
 
 /// A `changes` row: the property is the changed row's, found through
-/// [tableColumn] and [rowIdColumn]. S03-7 adds `changes.property_id`.
+/// [tableColumn] and [rowIdColumn]. Rows recorded since S03-7 also hold it
+/// in `changes.property_id` (F1); older rows have none there.
 final class ThroughChangedRow extends PropertyPath {
   const ThroughChangedRow({
     this.tableColumn = 'table_name',
@@ -101,6 +102,8 @@ final class TableSpec {
     required this.property,
     required this.columns,
     this.history = false,
+    this.historyColumns = const {},
+    this.historyOnInsert = false,
     this.groups = const [],
     this.appendOnly = false,
     this.rules = const [],
@@ -115,8 +118,26 @@ final class TableSpec {
   final Map<String, ColumnRole> columns;
 
   /// Whether the default change sink keeps a `changes` row per changed
-  /// field (LOG-9; only `log_entries`, Q28, Q71).
+  /// field of every column (LOG-9; `log_entries`, Q28, Q71, and
+  /// `entry_features`, M10).
   final bool history;
+
+  /// The columns whose changes are kept when the table's [history] is off:
+  /// history per column (M10), e.g. a feature's `geometry` but not its
+  /// name.
+  final Set<String> historyColumns;
+
+  /// Whether creating a row is kept too: a link row's existence is all it
+  /// holds, so linking is recorded like unlinking (`entry_features`, S03-7
+  /// AC5). Elsewhere `created_*` records the creation.
+  final bool historyOnInsert;
+
+  /// Whether the default change sink keeps the changes of [column].
+  bool keepsHistoryOf(String column) =>
+      history || historyColumns.contains(column);
+
+  /// Whether any change to this table is kept.
+  bool get hasHistory => history || historyColumns.isNotEmpty;
 
   /// Columns that change together: a merge takes each group whole, as one
   /// field, so a CHECK over them holds (F5, D8).
@@ -203,7 +224,7 @@ const stampColumns = {'updated_at', 'updated_by'};
 /// The columns [RowWriter] sets when it makes a row.
 const creationColumns = {'id', 'created_at', 'created_by'};
 
-/// The registry of today's schema (version 2). A test fails when a table or
+/// The registry of today's schema (version 3). A test fails when a table or
 /// column in the Drift schema is missing from it, so a schema change updates
 /// it in the same story.
 final tableRegistry = TableRegistry(const [
@@ -231,7 +252,22 @@ final tableRegistry = TableRegistry(const [
       'report_required': ColumnRole.shared,
       'report_due_month': ColumnRole.shared,
       'report_due_day': ColumnRole.shared,
+      // S03-7 (M5, O16).
+      'boundary': ColumnRole.shared,
+      'location_description': ColumnRole.shared,
+      'legal_description': ColumnRole.shared,
+      'additional_counties': ColumnRole.shared,
+      'high_fence': ColumnRole.shared,
+      'high_fence_note': ColumnRole.shared,
+      'address_street': ColumnRole.shared,
+      'address_city': ColumnRole.shared,
+      'address_state': ColumnRole.shared,
+      'address_zip': ColumnRole.shared,
+      'map_point': ColumnRole.shared,
     },
+    // The boundary's earlier text is kept (M10): one slip in "Edit shape"
+    // replaces minutes of drawing.
+    historyColumns: {'boundary'},
     groups: [
       {'report_due_month', 'report_due_day'},
       {
@@ -244,6 +280,9 @@ final tableRegistry = TableRegistry(const [
       },
       {'ecoregion', 'ecoregion_key'},
       {'total_acres', 'wildlife_acres'},
+      // O16: an address merges whole, and so does the fence with its note.
+      {'address_street', 'address_city', 'address_state', 'address_zip'},
+      {'high_fence', 'high_fence_note'},
     ],
   ),
   TableSpec(
@@ -261,6 +300,9 @@ final tableRegistry = TableRegistry(const [
       'mime_type': ColumnRole.shared,
       'size_bytes': ColumnRole.shared,
       'drive_file_id': ColumnRole.shared,
+      // With the id, the file's identity (D12). Documents saved before
+      // S03-7 get it once, from their file (`RowWriter.fillSetOnce`, AC13).
+      'content_hash': ColumnRole.setOnce,
     },
   ),
   TableSpec(
@@ -352,9 +394,14 @@ final tableRegistry = TableRegistry(const [
       'cost_cents': ColumnRole.shared,
       'performed_by': ColumnRole.shared,
       'notes': ColumnRole.shared,
+      // Where the phone was when the entry was first saved (S03-19, M10).
+      'logged_latitude': ColumnRole.setOnce,
+      'logged_longitude': ColumnRole.setOnce,
+      'logged_accuracy_m': ColumnRole.setOnce,
     },
     groups: [
       {'start_date', 'end_date'},
+      {'logged_latitude', 'logged_longitude', 'logged_accuracy_m'},
     ],
   ),
   TableSpec(
@@ -410,6 +457,11 @@ final tableRegistry = TableRegistry(const [
       'field': ColumnRole.setOnce,
       'old_value': ColumnRole.setOnce,
       'new_value': ColumnRole.setOnce,
+      // F1 (S03-7): the phone, its order there, and the changed row's
+      // property. Null on rows recorded before.
+      'device_id': ColumnRole.setOnce,
+      'seq': ColumnRole.setOnce,
+      'property_id': ColumnRole.setOnce,
     },
   ),
   TableSpec(
@@ -430,6 +482,140 @@ final tableRegistry = TableRegistry(const [
     },
     groups: [
       {'rule_kind', 'weekdays', 'day_of_month'},
+    ],
+  ),
+  TableSpec(
+    name: 'map_features',
+    scope: TableScope.shared,
+    property: OwnPropertyColumn(),
+    columns: {
+      ..._sharedCommon,
+      'property_id': ColumnRole.setOnce,
+      'type': ColumnRole.shared,
+      'geometry': ColumnRole.shared,
+      'name': ColumnRole.shared,
+      'notes': ColumnRole.shared,
+      'activity': ColumnRole.shared,
+      'practice_key': ColumnRole.shared,
+    },
+    // A shape's earlier text is kept; an edit of the name, notes, type or
+    // activity isn't (M10, Q71).
+    historyColumns: {'geometry'},
+    groups: [
+      // A practice needs an activity (D8).
+      {'activity', 'practice_key'},
+    ],
+  ),
+  TableSpec(
+    name: 'entry_features',
+    scope: TableScope.shared,
+    property: OwnPropertyColumn(),
+    // Linking, unlinking and linking again are each kept (M10, AC5).
+    history: true,
+    historyOnInsert: true,
+    columns: {
+      ..._sharedCommon,
+      // Only `deleted_at` changes on a link (D19).
+      'property_id': ColumnRole.setOnce,
+      'log_entry_id': ColumnRole.setOnce,
+      'map_feature_id': ColumnRole.setOnce,
+    },
+    rules: [
+      RowRule(
+        columns: {'property_id', 'log_entry_id', 'map_feature_id'},
+        rule:
+            "the entry and the feature belong to the link's property, and "
+            'the id is derivedId([entry_features, log_entry_id, '
+            'map_feature_id])',
+      ),
+    ],
+  ),
+  TableSpec(
+    name: 'photos',
+    scope: TableScope.shared,
+    property: OwnPropertyColumn(),
+    columns: {
+      ..._sharedCommon,
+      'property_id': ColumnRole.setOnce,
+      'log_entry_id': ColumnRole.shared,
+      'map_feature_id': ColumnRole.shared,
+      'position': ColumnRole.shared,
+      // Taken in the app or imported (PHO-10): set when added.
+      'origin': ColumnRole.setOnce,
+      'file_name': ColumnRole.shared,
+      'mime_type': ColumnRole.shared,
+      'size_bytes': ColumnRole.shared,
+      'width': ColumnRole.shared,
+      'height': ColumnRole.shared,
+      'orientation': ColumnRole.shared,
+      // With the id, the file's identity (D12).
+      'content_hash': ColumnRole.setOnce,
+      'taken_at': ColumnRole.shared,
+      'taken_at_source': ColumnRole.shared,
+      'latitude': ColumnRole.shared,
+      'longitude': ColumnRole.shared,
+      'location_source': ColumnRole.shared,
+      'location_accuracy_m': ColumnRole.shared,
+      'caption': ColumnRole.shared,
+      'include_in_report': ColumnRole.shared,
+      'drive_file_id': ColumnRole.shared,
+    },
+    // The CHECKs over several columns (D8).
+    groups: [
+      {'log_entry_id', 'map_feature_id'},
+      {'taken_at', 'taken_at_source'},
+      {'latitude', 'longitude', 'location_source', 'location_accuracy_m'},
+    ],
+  ),
+  TableSpec(
+    name: 'file_states',
+    scope: TableScope.local,
+    property: NoProperty(),
+    columns: {
+      ..._localCommon,
+      'file_id': ColumnRole.local,
+      'kind': ColumnRole.local,
+      'has_original': ColumnRole.local,
+      'has_display': ColumnRole.local,
+      'display_size_bytes': ColumnRole.local,
+      'upload_state': ColumnRole.local,
+      'gallery_copy': ColumnRole.local,
+    },
+  ),
+  TableSpec(
+    name: 'property_owners',
+    scope: TableScope.shared,
+    property: OwnPropertyColumn(),
+    columns: {
+      ..._sharedCommon,
+      'property_id': ColumnRole.setOnce,
+      'position': ColumnRole.shared,
+      'name': ColumnRole.shared,
+      'mailing_street': ColumnRole.shared,
+      'mailing_city': ColumnRole.shared,
+      'mailing_state': ColumnRole.shared,
+      'mailing_zip': ColumnRole.shared,
+      'phone': ColumnRole.shared,
+    },
+    groups: [
+      // Two phones can't mix two addresses (O16).
+      {'mailing_street', 'mailing_city', 'mailing_state', 'mailing_zip'},
+    ],
+  ),
+  TableSpec(
+    name: 'appraisal_accounts',
+    scope: TableScope.shared,
+    property: OwnPropertyColumn(),
+    columns: {
+      ..._sharedCommon,
+      'property_id': ColumnRole.setOnce,
+      'position': ColumnRole.shared,
+      'account_number': ColumnRole.shared,
+      'county_fips': ColumnRole.shared,
+    },
+    groups: [
+      // An account is a number in one county's district (O17).
+      {'account_number', 'county_fips'},
     ],
   ),
 ]);

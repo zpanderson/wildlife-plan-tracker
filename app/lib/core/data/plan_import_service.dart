@@ -83,7 +83,7 @@ final class _TooLarge implements Exception {
 }
 
 /// A picked file copied into app storage, not yet saved as a row.
-typedef _Copy = ({_Pick pick, FileKey key, int sizeBytes});
+typedef _Copy = ({_Pick pick, FileKey key, int sizeBytes, String? contentHash});
 
 /// What the wizard's property step saves (S01-8 step 2).
 final class PropertyStepValues {
@@ -501,7 +501,14 @@ class PlanImportService {
           extension: pick.extension,
         );
         final size = await store.save(key, pick.limited);
-        copies.add((pick: pick, key: key, sizeBytes: size));
+        // The copy's SHA-256, read back from the store: with the row id,
+        // the file's identity (D12, S03-7 AC13).
+        copies.add((
+          pick: pick,
+          key: key,
+          sizeBytes: size,
+          contentHash: await store.sha256Of(key),
+        ));
       }
     } on _TooLarge catch (e) {
       await _deleteCopies(copies);
@@ -522,6 +529,7 @@ class PlanImportService {
     localPath: copy.key.relativePath,
     mimeType: copy.pick.type!.mimeType,
     sizeBytes: copy.sizeBytes,
+    contentHash: copy.contentHash,
   );
 
   Future<void> _deleteCopies(List<_Copy> copies) async {

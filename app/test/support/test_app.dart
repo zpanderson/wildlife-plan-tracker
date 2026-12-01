@@ -4,9 +4,11 @@
 // network check, URL launcher, and the backup's service, share sheet and
 // picker.
 import 'dart:async';
+import 'dart:convert' show utf8;
 import 'dart:io';
 import 'dart:math' show max;
 
+import 'package:crypto/crypto.dart' show sha256;
 import 'package:drift/drift.dart' show DatabaseConnection, Value;
 import 'package:drift/native.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -152,6 +154,15 @@ class FakeFileStore implements FileStore {
     files.remove(key.relativePath);
     deleted.add(key.relativePath);
   }
+
+  /// A stand-in content hash (S03-7 AC13): the copies have no bytes here,
+  /// so it is the SHA-256 of the path, the same for the same copy.
+  @override
+  Future<String?> sha256Of(FileKey key) async => files.containsKey(
+        key.relativePath,
+      )
+      ? sha256.convert(utf8.encode(key.relativePath)).toString()
+      : null;
 
   @override
   Future<List<String>> sweep(

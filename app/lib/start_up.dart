@@ -12,7 +12,8 @@ import 'core/data/providers.dart';
 ///    another phone or an older backup (S03-22);
 /// 2. the stored files are swept (S03-23 AC3);
 /// 3. earlier backup exports and a restore's leftover staging folder are
-///    deleted (S03-26).
+///    deleted (S03-26);
+/// 4. documents saved before schema 3 get their content hash (S03-7 AC13).
 ///
 /// A restore stopped part way was already finished or undone before the
 /// app started (`startApp` in `main.dart`, S03-26 AC7, observation 54).
@@ -59,7 +60,8 @@ Future<void> runStartUpTasks(
   try {
     await container.read(deviceIdProvider.future).timeout(deviceIdTimeout);
   } on Object {
-    // Made on the next start; nothing uses it before S03-7.
+    // Made on the next start; a change recorded meanwhile makes its own
+    // (ChangeRecorder), which that start renews.
   }
   try {
     await container.read(fileSweepProvider).run();
@@ -70,5 +72,10 @@ Future<void> runStartUpTasks(
     await container.read(backupServiceProvider).cleanUp();
   } on Object {
     // Cleaned up on the next start.
+  }
+  try {
+    await container.read(contentHashBackfillProvider).run();
+  } on Object {
+    // Filled on the next start.
   }
 }

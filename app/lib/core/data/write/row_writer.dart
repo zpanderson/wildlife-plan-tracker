@@ -246,6 +246,58 @@ final class RowWriter {
     return rows.single;
   }
 
+  /// Fills set-once columns of row [id] that are still null, and returns the
+  /// row, or null when there is no such row (deleted or not). This is for a
+  /// fact about the row that a later schema added and that can be worked out
+  /// for older rows once, such as a document's content hash (S03-7 AC13,
+  /// D12). Like [setDerived], the row is not stamped and the sink gets
+  /// nothing: nobody edited it.
+  ///
+  /// A column that already holds the same value is left as it is. Throws a
+  /// [StateError], writing nothing, when one holds another value, since a
+  /// set-once value never changes; and an [ArgumentError] when [values] sets
+  /// a column that isn't set once, or sets one to null.
+  Future<D?> fillSetOnce<T extends Table, D>(
+    TableInfo<T, D> table,
+    String id,
+    Insertable<D> values,
+  ) async {
+    final spec = _spec(table);
+    final requested = values.toColumns(true);
+    for (final MapEntry(key: name, value: expression) in requested.entries) {
+      if (spec.roleOf(name) != ColumnRole.setOnce ||
+          creationColumns.contains(name)) {
+        throw ArgumentError.value(
+          name,
+          'values',
+          'is not a set-once column of ${spec.name} that can be filled',
+        );
+      }
+      if (_valueOf(expression, name) == null) {
+        throw ArgumentError.value(name, 'values', 'fills no value');
+      }
+    }
+    return db.transaction(() async {
+      final row = await _read(table, id);
+      if (row == null) return null;
+      final stored = _stored(row);
+      final write = <String, Expression>{};
+      for (final name in _differing(stored, requested)) {
+        if (stored[name] != null) {
+          throw StateError(
+            '${spec.name}.$name is set once; row $id keeps ${stored[name]}',
+          );
+        }
+        write[name] = requested[name]!;
+      }
+      if (write.isEmpty) return row;
+      final rows =
+          await (db.update(table)..where((_) => _idColumn(table).equals(id)))
+              .writeReturning(RawValuesInsertable<Never>(write));
+      return rows.single;
+    });
+  }
+
   /// The registry entry of [table], which must be a shared table that isn't
   /// append-only.
   TableSpec _spec(TableInfo<Table, Object?> table) {

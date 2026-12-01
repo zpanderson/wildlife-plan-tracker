@@ -184,7 +184,7 @@ String _sha(List<int> bytes) => sha256.convert(bytes).toString();
 /// by [edit].
 Uint8List _manifest(
   List<(String, List<int>)> files, {
-  int schemaVersion = 2,
+  int schemaVersion = 3, // S03-7: the app's schema is 3.
   Map<String, Object?> Function(Map<String, Object?> json)? edit,
 }) {
   Map<String, Object?> json = {
@@ -306,7 +306,7 @@ void main() {
     List<_Raw> entries, {
     List<(String, List<int>)>? listed,
     Map<String, Object?> Function(Map<String, Object?> json)? edit,
-    int schemaVersion = 2,
+    int schemaVersion = 3, // S03-7: the app's schema is 3.
   }) {
     final manifest = _manifest(
       listed ?? [for (final e in entries) (e.name, e.data)],
@@ -994,18 +994,18 @@ void main() {
       ];
 
       await expectRefused(
-        hostile('m3.zip', goodEntries(), schemaVersion: 3),
+        hostile('m3.zip', goodEntries(), schemaVersion: 4), // S03-7: app is 3.
         BackupProblem.newerVersion,
       );
       await expectRefused(
-        hostile('f3.zip', withDatabase(withUserVersion(3))),
+        hostile('f3.zip', withDatabase(withUserVersion(4))),
         BackupProblem.newerVersion,
       );
       await expectRefused(
         hostile(
           'both3.zip',
-          withDatabase(withUserVersion(3)),
-          schemaVersion: 3,
+          withDatabase(withUserVersion(4)),
+          schemaVersion: 4,
         ),
         BackupProblem.newerVersion,
       );

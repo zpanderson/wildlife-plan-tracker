@@ -9,14 +9,18 @@ import '../platform/file_store.dart';
 import '../platform/link_opener.dart';
 import '../platform/network_check.dart';
 import '../platform/plan_file_picker.dart';
+import 'content_hash_backfill.dart';
 import 'database.dart';
 import 'device_identity.dart';
 import 'file_sweep.dart';
+import 'map_filter_store.dart';
 import 'plan_import_service.dart';
 import 'repositories/completion_repository.dart';
 import 'repositories/document_repository.dart';
+import 'repositories/entry_feature_repository.dart';
 import 'repositories/local_settings_repository.dart';
 import 'repositories/log_entry_repository.dart';
+import 'repositories/map_feature_repository.dart';
 import 'repositories/plan_document_repository.dart';
 import 'repositories/plan_repository.dart';
 import 'repositories/property_repository.dart';
@@ -170,6 +174,39 @@ final fileSweepProvider = Provider<FileSweep>(
     clock: ref.watch(clockProvider),
     lock: ref.watch(storeLockProvider),
   ),
+);
+
+/// The pass that gives documents saved before S03-7 their content hash
+/// (AC13), run after the first frame.
+final contentHashBackfillProvider = Provider<ContentHashBackfill>(
+  (ref) => ContentHashBackfill(
+    store: ref.watch(fileStoreProvider),
+    documents: ref.watch(documentRepositoryProvider),
+    lock: ref.watch(storeLockProvider),
+  ),
+);
+
+/// The map's features (S03-7).
+final mapFeatureRepositoryProvider = Provider<MapFeatureRepository>(
+  (ref) => MapFeatureRepository(
+    ref.watch(databaseProvider),
+    clock: ref.watch(clockProvider),
+    currentUserId: ref.watch(currentUserIdProvider),
+  ),
+);
+
+/// The links between entries and map features (S03-7).
+final entryFeatureRepositoryProvider = Provider<EntryFeatureRepository>(
+  (ref) => EntryFeatureRepository(
+    ref.watch(databaseProvider),
+    clock: ref.watch(clockProvider),
+    currentUserId: ref.watch(currentUserIdProvider),
+  ),
+);
+
+/// The map's filters, per property, on this phone (S03-7 AC7).
+final mapFilterStoreProvider = Provider<MapFilterStore>(
+  (ref) => MapFilterStore(ref.watch(localSettingsRepositoryProvider)),
 );
 
 /// The system picker for plan documents. Widget tests override it.

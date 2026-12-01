@@ -539,8 +539,73 @@ void main() {
       );
       final version = await data.activePlan(property.id);
       await data.planDocuments.link(version.id, [document.id]);
-      await data.entries.add(entryFields(property.id));
+      final entry = await data.entries.add(entryFields(property.id));
       await data.completions.markDone(property.id, 'key', 2026);
+      // S03-7: the schema 3 shared tables, one row each.
+      final stamp = data.stamps.stamp;
+      final feature = await data.writer.insert(
+        data.db.mapFeatures,
+        MapFeaturesCompanion(
+          propertyId: Value(property.id),
+          type: const Value('feeder'),
+          geometry: const Value(
+            '{"type":"Point","coordinates":[-98.675413,30.751024]}',
+          ),
+          name: const Value('Feeder 1'),
+          activity: const Value(Activity.supplementalFood),
+        ),
+        stamp,
+      );
+      await data.writer.insert(
+        data.db.entryFeatures,
+        EntryFeaturesCompanion(
+          propertyId: Value(property.id),
+          logEntryId: Value(entry.id),
+          mapFeatureId: Value(feature.id),
+        ),
+        stamp,
+      );
+      await data.writer.insert(
+        data.db.photos,
+        PhotosCompanion(
+          propertyId: Value(property.id),
+          mapFeatureId: Value(feature.id),
+          position: const Value(1),
+          origin: const Value('camera'),
+          fileName: const Value('IMG_0001.jpg'),
+          mimeType: const Value('image/jpeg'),
+          sizeBytes: const Value(1000),
+          contentHash: Value('a' * 64),
+          takenAt: Value(DateTime.utc(2026, 3, 1, 15)),
+          takenAtSource: const Value('device'),
+          latitude: const Value(30.75),
+          longitude: const Value(-98.67),
+          locationSource: const Value('device'),
+          locationAccuracyM: const Value(4.5),
+          includeInReport: const Value(true),
+        ),
+        stamp,
+      );
+      await data.writer.insert(
+        data.db.propertyOwners,
+        PropertyOwnersCompanion(
+          propertyId: Value(property.id),
+          position: const Value(1),
+          name: const Value('Jane Doe'),
+          mailingState: const Value('TX'),
+        ),
+        stamp,
+      );
+      await data.writer.insert(
+        data.db.appraisalAccounts,
+        AppraisalAccountsCompanion(
+          propertyId: Value(property.id),
+          position: const Value(1),
+          accountNumber: const Value('R12345'),
+          countyFips: const Value('48299'),
+        ),
+        stamp,
+      );
       await ReminderRepository(
         data.db,
         clock: data.stamps.clock,
@@ -565,7 +630,9 @@ void main() {
               when spec.isShared && !spec.appendOnly)
             table,
       ];
-      expect(tables, hasLength(8));
+      // 8 tables in schema 2; S03-7 adds map_features, entry_features,
+      // photos, property_owners and appraisal_accounts.
+      expect(tables, hasLength(13));
       for (final table in tables) {
         final rows = await data.db.select(table).get();
         expect(rows, isNotEmpty, reason: table.actualTableName);
