@@ -5126,6 +5126,10 @@ request), and the developer's 53 tests.
   one-line chip while the bar is up, or put the status cards in the
   bar. Add the crosshair to `map_overlays_layout_test.dart`'s overlap
   checks. QA's 9 tests should then pass.
+- **Extended in round 11a (S03-10's "Move" bar):** the same banner
+  covers the point being moved, in the same 6 of 9 cases. See round
+  11a's "D03-140, extended to Move's bar"; QA's 9 more skipped tests in
+  `feature_sheet_round11a_qa_test.dart` should pass with the fix.
 
 ### D03-110 re-check (S03-6)
 
@@ -5254,3 +5258,567 @@ From the developer's checklist (AC8 and what only a phone shows). Round
 | S03-9 | Failed QA | D03-140 (major). AC8 needs a phone (items 42 to 49). |
 | S03-6 | Done | None (D03-110 closed) |
 | S03-5 | Done | None (observation 171 closed). AC10 needs a phone. |
+
+## Round 11a: S03-10, S03-14 and S03-15
+
+Round 11a, on 2026-12-01, in its own git worktree, with Flutter 3.50.1
+(`/opt/flutter`), after `git reset --hard 6a35f81` ("Merge S03-14 and
+S03-15 for Sprint 3"): `sprint-03` with S03-10 and the merge of S03-14
+and S03-15. S03-15's AC14 (the real EXIF reader, `native_exif`, O21) is
+being added by another developer and is not checked; nor are S03-11,
+S03-12, S03-16 to S03-18 and the D03-140 fix, which are being built at
+the same time. This round's defects start at D03-150, its observations
+at 190 and its device checklist items at 50.
+
+| Story | Criteria | PASS | FAIL | Needs device | Status |
+| --- | --- | --- | --- | --- | --- |
+| S03-10 Feature details, and log entries on the map | 11 | 9 | 1 (AC5: D03-151; D03-140 extended) | 1 (AC11) | Failed QA (D03-151, minor; D03-140, major, extended) |
+| S03-14 Photo rules (domain) | 12 | 12 | 0 | 0 | Done |
+| S03-15 Taking, picking and storing photos (all but AC14) | 17 | 14 | 1 (AC5: D03-150) | 2 (AC12, AC18) | In progress (AC14 not checked; D03-150, major) |
+
+S03-14 passes every criterion, with 54 probes on top of the developer's
+102 tests, so it is Done. S03-10 works as specified in every criterion a
+test reaches: the sheet, its entries, Edit (observation 143 holds), the
+delete dialog ("Its 1 log entry is kept."), Move by drag and by GPS, the
+route, the picker, `EntryService`'s one transaction and D19's link rows.
+It fails on one minor defect: **a rough fix's warning in "Move Feeder 4
+here?" tells the user to long-press the map, which does nothing while
+moving** (D03-151). Also, **offline, the banner covers the point being
+moved** on the same phones and text sizes where it covers the crosshair,
+recorded as part of D03-140, which is being fixed. S03-15 passes
+everything QA could check except one major defect: **the engine's size
+reader gives the upright size, not the stored one** (D03-150). With
+today's `NoExifReader` (orientation always 1) the display copy happens
+to come out right, but once AC14's reader gives Orientation 6, a
+4032 × 3024 portrait photo's copy would be 2048 × 2730, not 1536 × 2048,
+and the row would hold a landscape size. It should be fixed with AC14.
+Observations 143 and 173 are closed.
+
+### Results of analyze and test (round 11a)
+
+Run from `app/` after `flutter pub get` and
+`dart run build_runner build --delete-conflicting-outputs`:
+
+| Check | Result |
+| --- | --- |
+| `git status --porcelain` after codegen | empty (generated code up to date) |
+| `flutter analyze` (with QA's tests) | No issues found! |
+| `flutter test` (UTC), with QA's tests and `1ce9a2b` | 4,092 passed, 34 skipped, 0 failed (the skips: round 10b's 9 for D03-140, earlier stories' and S03-15's zone twins and AC14 placeholder, and QA's 12 for D03-150, D03-151 and D03-140) |
+| `TZ=America/Chicago flutter test`, with QA's tests | 4,101 passed, 25 skipped, 0 failed |
+| The three stories' test files (the developers' 14 files, with QA's S03-14 probes) | 372 passed, 2 skipped (S03-15's AC14 placeholder and its Central-time test), 0 failed |
+| `flutter test` (UTC) at `6a35f81`, started before QA's changes (QA's files were being added during it, so its counts aren't comparable) | 3,975 passed, 22 skipped, 12 failed: only round 10b's 12 Move cases (below), not counted |
+
+**Round 10b's Move cases (not counted as failures).** At `6a35f81`, 12
+tests in QA's `map_overlays_round10b_qa_test.dart` failed: its loop over
+`map_overlays_layout_test.dart`'s `Mode.values` picked up S03-10's
+`Mode.moving`, where "Add" steps aside for the bar by design. Not a
+product defect. The coordinator fixed the test on `sprint-03`
+(`1ce9a2b`: in Move mode it checks the bar's "Cancel" and "Use my
+location" instead of "Add"); QA applied it here with `git cherry-pick
+--no-commit 1ce9a2b` and ran it: all 12 Move cases pass (48 dp, whole,
+above the navigation bar, reachable, off the credit, on both phones, at
+1.0x, 1.3x and 2.0x, light and dark).
+
+**Observation 173 is closed.** `backup_restore_qa_test.dart`'s "frozen
+before each of the 9 steps" (9 restores on disk) and "a sweep and a
+restore started at the same moment … 10 times" now have
+`timeout: const Timeout(Duration(minutes: 2))`, as the kill tests have.
+
+QA added 117 tests in 4 files: 105 pass and 12 are skipped for defects
+(they fail with `--run-skipped`: 2 for D03-150, 1 for D03-151, and 6 of
+9 for D03-140 on the phones and sizes where the banner reaches the
+point; all 12 should pass once fixed). None depends on the host's zone.
+
+| File | Tests | For |
+| --- | --- | --- |
+| `app/test/core/domain/photos/photo_rules_round11a_qa_test.dart` | 54 | S03-14: types from content, brands, truncated headers; EXIF rationals, references, ranges, offsets across the year end; the 2,048-px edges; limits and messages; the location fallbacks with several parts, holes and crossing edges; labels |
+| `app/test/core/data/photo_intake_round11a_qa_test.dart` | 20 (2 skipped, D03-150) | S03-15: the engine's size of a turned JPEG (D03-150); types from content through the intake; D12's paths and the untouched original; NFR-8; gallery names (Q114); the sweep's 30 days across DST, a late restore, and `file_states` for every mix of files |
+| `app/test/features/properties/photos_round11a_qa_test.dart` | 20 | S03-15: nothing at start-up through the real adapters; "Photos on this phone" and the "Add photos" sheet at 320 dp, 1.0x to 2.0x, both themes; every once-only message in one snackbar |
+| `app/test/features/map/feature_sheet_round11a_qa_test.dart` | 23 (10 skipped: D03-151, D03-140) | S03-10: the delete count, Move (long-press, 100 ft, D16 through the screen, D03-151), the route's feature, `EntryService.add`'s rollback, D19's rows, observation 143, "Places on the map" at 2.0x, Move's bar offline (D03-140) |
+| `app/test/features/map/map_overlays_round10b_qa_test.dart` (the coordinator's `1ce9a2b`, applied) | 12 Move cases pass | Round 10b's overlay checks with Move's bar (above) |
+| `app/test/core/data/backup_restore_qa_test.dart` (changed) | 2 timeouts | Observation 173 |
+
+### S03-10 Feature details, and log entries on the map
+
+QA read the criteria, the notes, the handoff and its six choices, D16,
+D19, Q110 and observation 143, then `feature_details.dart`,
+`entry_service.dart`, `EntryFeatureRepository`,
+`MapFeatureRepository.update` and `setGeometry`, `feature_sheet.dart`,
+`move_point.dart`, `map_screen.dart` (the route, Move, the bar),
+`map_location_picker.dart`, the entry form's Save and `_savedFeatureIds`,
+the Entry screen's line and "Places on the map", and the developer's 85
+tests.
+
+**Probes** (QA's `feature_sheet_round11a_qa_test.dart` unless named):
+
+- *The delete dialog.* A feeder with one live entry and one deleted
+  entry: "It will be removed from the map. Its 1 log entry is kept."
+  (the count is of live entries). After Delete the live entry keeps its
+  link and its Entry screen reads "Location on map: Feeder 4 (deleted)".
+- *Move.* A long-press while moving opens no form and moves nothing. A
+  fix of exactly 30.48 m (100 ft) shows "Accurate to about 100 ft" and no
+  warning; 30.49 m shows the warning. **But the warning is S03-9 AC2's
+  text, "…Long-press the map to place the point exactly, or save it here
+  anyway.", and a long-press does nothing while moving** (D03-151).
+- *D16 through the screen.* A `windmill` point from another phone with a
+  313-character name (over the form's limit) is dragged and moved: the
+  geometry changes; the type, name, activity, `created_by` and
+  `created_at` stay; `updated_at` moves; the only `changes` row is for
+  `geometry`; no "couldn't be moved". So `setGeometry` checks only what
+  it changes (S03-31 AC8).
+- *The route.* `/map?propertyId=<home>&featureId=<another property's
+  feature>`, a deleted feature's id, or a made-up id: no sheet, no
+  error, the current property stays, and the location becomes
+  `/map?propertyId=<home>`. After the sheet is closed, going to Home and
+  back to the Map tab opens nothing; asking for the feature again opens
+  it.
+- *`EntryService`.* `add` with another property's feature, or a missing
+  one, throws an `ArgumentError` and leaves no entry, no link and no
+  `log_entries` change (one transaction). Linking Feeder 1, then
+  changing to Feeder 2, then back: two link rows, Feeder 1's id is
+  `linkId(entry, feeder 1)` (D19's UUID v5) and the same row is restored;
+  the entry's `updated_at` never moves and it has no `changes` row for a
+  field. An update with the same links (a repeated id included) reports
+  `changed: false` and writes nothing.
+- *Observation 143, at the repository.* A stored `feeder` on a polygon
+  reads as "Other area"; renamed through `update` with that type, it
+  stays `feeder`; choosing Food plot writes `foodPlot`. A `windmill` with
+  a `GeometryCollection`, renamed, keeps both. The developer's sheet
+  tests cover the same through Edit. **Observation 143 is closed.**
+- *"Places on the map"* at 2.0x on a 320 dp phone, light and dark, with
+  five 51-character names (one deleted): the sheet scrolls to the last,
+  passes both guidelines, and tapping the last opens the map with its
+  sheet.
+- *Move's bar.* Round 10b's overlay checks, with the coordinator's
+  `1ce9a2b` (above), pass in all 12 Move cases. **Offline, the banner covers the moved point**
+  (D03-140, below).
+- *Read, no defect:* the move's save catches `Exception` only, so an
+  `ArgumentError` or `StateError` from `setGeometry` would escape
+  (unreachable on one phone today), and the entry form's Save has the
+  same gap for a foreign `mapFeatureId` saved before the property's
+  features load (observation 195).
+
+| # | Criterion | Evidence | Result |
+| --- | --- | --- | --- |
+| 1 | The sheet: name, "<type> · <activity>" (grey "No activity"), practice or "No practice", notes, acreage / "Can't be measured" with advice / length / coordinates, the four buttons; an unreadable shape opened from an entry: no camera move, "Shape can't be shown in this version", no Move | `feature_sheet_test.dart` AC1, `feature_details_test.dart` AC1 | PASS |
+| 2 | "Log entries": live linked entries, latest first, as Entries rows that open the Entry screen; "No log entries yet." | `feature_sheet_test.dart` AC2, `entry_service_test.dart` AC2; QA's deleted entry left out of the count | PASS |
+| 3 | A practice v2 dropped: its latest description and "Not in the current plan" | `feature_sheet_test.dart` AC3, `feature_details_test.dart` AC3 | PASS |
+| 4 | Edit: the form with saved values, same-kind types, Save updates; AC3's feature keeps K with the advice; None clears it | `feature_sheet_test.dart` AC4; QA's observation 143 probes | PASS |
+| 5 | Move: drag, "Move Feeder 4 here?", Cancel / Move; "Use my location" with the accuracy line | `feature_sheet_test.dart` AC5, `entry_service_test.dart` AC5; QA's long-press, 100 ft, D16 drag. **But the rough-fix warning asks for a long-press that does nothing while moving** (QA's skipped test), **and offline the banner covers the point** (9 skipped, 6 fail when run) | FAIL (D03-151; D03-140) |
+| 6 | "Delete Feeder 4?", "It will be removed from the map.", "Its 3 log entries are kept.", Cancel / Delete, a soft delete | `feature_sheet_test.dart` AC6; QA's one entry ("Its 1 log entry is kept.") | PASS |
+| 7 | "Log work here": the practice's form dated today with the feature, or "Pick a practice" leading to a form with it | `feature_sheet_test.dart` AC7, `feature_details_test.dart` AC7 | PASS |
+| 8 | "Location on map" and "Choose locations on the map": groups, order, checkboxes, deleted last, Clear all, Done; Save writes the entry and `setFeatures` in one transaction; links in `changes`; a links-only edit keeps `updated_at` and says "Entry updated" | `map_location_test.dart` AC8, `entry_service_test.dart` AC8, `feature_details_test.dart` AC8; QA's `add` rollback, D19 rows, unchanged save | PASS |
+| 9 | The Entry screen's "Location on map": one opens the map centred with its sheet; deleted doesn't; several open "Places on the map" | `feature_sheet_test.dart` AC9, `map_location_test.dart` AC9; QA's route probes and "Places on the map" at 2.0x | PASS |
+| 10 | The sheet and the picker pass both guidelines in both themes | `feature_sheet_test.dart` AC10, `map_location_test.dart` AC10; QA's "Places on the map" in both themes | PASS |
+| 11 | Airplane mode: a feeder, "Filled feeder" through "Log work here", restart: the sheet lists it and the Entry screen names it | Checklist items 50 to 54 below | Needs device |
+
+### D03-151: "Move" tells the user to long-press, which does nothing
+
+- **Story:** S03-10 (AC5; the developer's choice 1, the 100 ft warning).
+  **Severity:** minor. The point can still be moved by drag or saved
+  rough, but the advice sends the user to a gesture that is ignored.
+- **Steps:** a feeder, its sheet, "Move", "Use my location" with a fix
+  of 48.77 m. QA's `QA S03-10 AC5 (D03-151): a rough fix's warning in
+  "Move Feeder 4 here?" doesn't ask for a long-press, which does nothing
+  while moving` (skipped).
+- **Expected:** the warning names what works while moving, for example
+  "Your position is only accurate to about 160 ft. Drag the point to
+  place it exactly, or move it here anyway."
+- **Actual:** "Your position is only accurate to about 160 ft. Long-press
+  the map to place the point exactly, or save it here anyway." While
+  moving, `_onLongPress` returns at once (QA's long-press test), and the
+  dialog's button is "Move", not "Save".
+- **Fix idea:** a Move-specific warning next to `moveFeatureTitle` in
+  `feature_details.dart` (the analyst may want to word it), shown by
+  `MovePointDialog`. QA's test then passes.
+
+### D03-140, extended to Move's bar
+
+"Move" puts its bar where the crosshair's bar goes, so the map is as
+short. A point opened from an entry is centred at zoom 17, and a lone
+feeder is fitted to the centre, so the point sits where the crosshair
+does. Offline, measured with the real surface (the marker's rect,
+`ValueKey('point-<id>')`, against the banner's visible rect):
+
+| Phone | 1.0x | 1.3x | 2.0x |
+| --- | --- | --- | --- |
+| 320 × 568 | covered (banner to y 216; point from y 178) | covered (banner to y 256; point from y 171) | covered (banner to x 144, y 150; point from x 136, y 118) |
+| 360 × 740 | clear | covered (banner to y 278; point from y 257) | covered (banner to y 344; point from y 204) |
+| 412 × 915 | clear | clear | covered (banner to y 416; point from y 291.5) |
+
+A drag that starts on the covered point goes to the banner's scroll
+view. Unlike the crosshair, the point moves with the map, so panning
+from elsewhere uncovers it, but the user can't see it to know where to
+pan. QA's 9 tests `QA S03-10 AC5 (D03-140): offline, at <scale>x on a
+<phone> dp phone, the banner leaves the point being moved uncovered`
+(skipped; 6 fail when run) should pass with the D03-140 fix, which
+should keep the map's centre clear while either bar shows.
+
+### S03-14 Photo rules: types, EXIF values, display size, limits and labels (domain)
+
+QA read the criteria, the notes, the handoff and its five assumptions,
+Q115, then the eight files in `core/domain/photos/` and
+`partSquareMetres`, and the developer's 102 tests.
+
+**Probes** (QA's `photo_rules_round11a_qa_test.dart`):
+
+- *Types from content.* A JFIF JPEG named `IMG_0001.png` is JPEG (`jpg`)
+  and screens as a JPEG; a PNG named `.heic` is PNG; a GIF named `.jpg`
+  is refused with "IMG_0001.jpg wasn't added. Choose JPEG, PNG or HEIC
+  photos." HEIC as iPhones, Samsung and Pixel write it (`heic` with
+  `mif1`, `miaf`, `MiHE`…), `mif1` with a `heic` compatible brand, a
+  `msf1`/`hevc` burst and a bare `hevx` are HEIC. `mif1` with `miaf` is
+  HEIF (`image/heif`, `heif`). AVIF as Android and libavif write it
+  (`avif` with `mif1`, `miaf`, `MA1B`), `mif1` with `avif`, and `avis`
+  give null; `avif` beside `heic` is HEIC. Brands are case-sensitive.
+  `mp42`, `isom`, `qt  `, `3gp4` and `crx ` give null.
+- *Truncated headers.* 11 bytes of a JPEG give null and 12 give JPEG; a
+  bare PNG signature (8 bytes) gives null; a `ftyp` box cut after its
+  major brand is read from it; cut inside a compatible brand, the part
+  brand is never matched (HEIF at 20 and 22 bytes, HEIC at 24); a box
+  claiming 4,096 bytes reads what is there; a box size under 16 reads
+  the major brand only; all zeros give null. A `heic` brand past byte
+  32 isn't seen, so that file is HEIF (AC1's 32 bytes; both are
+  accepted). A megabyte of input reads the same as 16 bytes.
+- *EXIF values.* GPS with odd denominators (degrees as 30000000/1000000,
+  minutes as 2700/60), all in seconds, or decimal degrees in the first
+  part all read 30.751024. A missing, blank, NUL, "North" or wrong-axis
+  reference gives no location; "n\0" and " w " read. 90° and 180° read,
+  1/100″ more doesn't; a negative numerator or denominator, or both,
+  never reads. (0, 0) is none, but 0° latitude with a real longitude,
+  and the reverse, are kept. A bad location leaves the date and
+  orientation read (AC8).
+- *Dates.* An offset-less 2026:12:31 23:59:59 stays a wall-clock value;
+  Feb 29 reads in 2028 only. "+05:00" on Jan 1 01:00 gives Dec 31 20:00Z
+  of the year before, and "−06:00" on Dec 31 22:30 gives Jan 1 04:30Z.
+  "+05:30" and "−09:30" read; "+14:00" and "−12:00" are instants; "05:00",
+  "−5", "-5:00", "+15:00", "+05:60", "+0500", "Z", a blank, a Unicode
+  minus and "-05:00:00" leave the wall-clock time. OffsetTimeOriginal is
+  never applied to DateTimeDigitized. Twelve near-EXIF dates (no
+  seconds, one-digit month, a `T`, fractions, :60, 24:00, month 13 or 0,
+  Apr 31, year 0, full-width digits) give none.
+- *The 2,048-px copy.* 2049 × 1 → 2048 × 1; 2049 × 2049 → 2048 × 2048;
+  2049 × 2048 at 6 → 2047 × 2048; 4096 × 3 → 2048 × 2 and 4096 × 1 →
+  2048 × 1 (halves round up); 100,000 × 100,000 at 8 → 2048 × 2048;
+  mirrored orientations 2 and 4 keep the sides, 5 and 7 swap them; 48 MP
+  and 200 MP sensors; 0 and negative sizes throw.
+- *Limits and messages.* 19 on the entry and one pick: accepted; 20 and
+  one: "…so 1 wasn't added."; 23 already (from another phone): none
+  accepted, never a negative room. A 0-byte file is "not a photo"; 50 MB
+  exactly is accepted. A 125-character name with an emoji is used as
+  given. Deleted photos neither count nor block a re-add. Two GIFs and
+  a limit: both sentences (Q115 (2)). A repeat, a 50 MB+1 and a third
+  over the limit: the first two that pass are taken, in order, with the
+  mixed sentence then the limit's.
+- *Locations.* The largest part wins in either order; a part that is
+  mostly hole loses to a smaller solid one (holes are taken off first);
+  a centroid inside a hole falls back to the part's first point; a
+  U-shaped largest part gives its own first point (Q115 (3)). Three
+  crossing parts (a bow-tie, a lopsided one, a five-point one) have a
+  finite size of 0 or more and a location, without throwing. A
+  symmetric bow-tie's size is about 0, so a small valid part beside it is
+  chosen (observation 194). The full order (own fix "From the phone's
+  GPS, accurate to about 26 ft", then "From Feeder 4, since the photo
+  has no location", then on site, then "No location" for every other
+  status) holds; a device fix with no accuracy reads "From the phone's
+  GPS"; a long feature name is used as given.
+- *Labels.* 0, 1, 2 and 1,000 photos; midnight and noon; 200 emoji or
+  200 "e + combining accent" are accepted and 201 aren't; spaces around a
+  caption don't count; a blank caption is none.
+
+| # | Criterion | Evidence | Result |
+| --- | --- | --- | --- |
+| 1 | Types from the first 32 bytes: JPEG, PNG, HEIC, HEIF; TIFF, GIF, WebP, BMP, PDF, `mp42`, <12 bytes and none give null; the name never counts | `photo_type_test.dart`; QA's renamed files, brands, AVIF, truncated headers | PASS |
+| 2 | The fixture: 2026-03-14 20:42:07Z, (30.751024, −98.675413), orientation 6 | `photo_metadata_test.dart` AC2 | PASS |
+| 3 | Dates and offsets, DateTimeDigitized, never IFD0 DateTime, bad dates give none | `photo_metadata_test.dart` AC3; QA's year-end offsets, ranges, malformed offsets, 12 near-EXIF dates | PASS |
+| 4 | GPS: any denominators, S and W, references ignoring case, missing or bad values, (0, 0) | `photo_metadata_test.dart` AC4; QA's rationals, references, range edges, signs | PASS |
+| 5 | Orientation 1 to 8, else 1 | `photo_metadata_test.dart` AC5 | PASS |
+| 6 | EXIF size 1 to 100,000 | `photo_metadata_test.dart` AC6; QA's edges | PASS |
+| 7 | Empty values: no date, location or size, orientation 1 | `photo_metadata_test.dart` AC7 | PASS |
+| 8 | Never throws; trimmed of spaces and NULs | `photo_metadata_test.dart` AC8; QA's bad location with a good date | PASS |
+| 9 | `screenPhotos`: order, the six messages, 50 MB, 18 + 3, the limit last, deleted photos don't count | `photo_screening_test.dart`; QA's limits and messages | PASS |
+| 10 | `displayCopySize`: the table, never enlarged, ≥ 1, `ArgumentError`, named constants | `display_copy_test.dart`; QA's 16 edge cases | PASS |
+| 11 | `photoLocation`: own position, feature (point, halfway, centroid or first point, largest part), on site, none; the examples within 1 m; several features pass none | `photo_location_test.dart`; QA's parts, holes, crossing edges, order | PASS |
+| 12 | Labels and the caption rule | `photo_labels_test.dart`; QA's counts, times, characters | PASS |
+
+### S03-15 Taking, picking and storing photos (all but AC14)
+
+QA read the criteria, the notes, the handoff, Q112 to Q114 and O21, then
+the five adapters in `core/platform/`, `photo_intake.dart`,
+`photo_repository.dart`, `photo_providers.dart`, `file_sweep.dart`,
+`stored_files.dart`'s additions, `gallery_name.dart`,
+`photo_messages.dart`, `add_photos_sheet.dart`,
+`photo_storage_section.dart`, the manifest, `pubspec.yaml` and
+`pubspec.lock`; the installed sources of gal 3.0.1 (Dart and
+`GalPlugin.java`), image_picker 1.2.4 and image_picker_android
+0.8.13+25, flutter_image_compress_common 1.1.1, and the Flutter engine's
+`lib/ui/painting/image_generator.cc`; and the developer's 146 tests.
+
+**Checks against the decisions:**
+
+- *D10.* Each package is imported only by its adapter in
+  `core/platform/` (`photo_source.dart`, `display_copy_maker.dart`,
+  `gallery_saver.dart`; `exif_reader.dart` and `image_size_reader.dart`
+  use no package), each behind an interface with a provider, and the
+  fakes are in `test/support/photo_fakes.dart`. The shared sheet is in
+  `core/widgets/`, so features don't import one another
+  (`layers_test.dart` passes).
+- *D2 and D5.* `PhotoRepository.addAll`, `setCaption`,
+  `setIncludeInReport`, `softDelete` and the `softDeleteFor…` methods
+  write `photos` only through `writer` (`RowWriter`); `file_states` is a
+  local table (the registry's `TableScope.local`) written directly in
+  the same transaction. The write-path scan passes.
+- *D12.* Paths come from `FileKey` (checked UUIDs and an extension from
+  the sniffed type), never from a row; the intake saves through
+  `FileStore.save`. QA's test: after a camera JPEG and a gallery PNG,
+  the store holds exactly `photos/<propertyId>/<id>.<ext>` and
+  `photos/<propertyId>/display/<id>.jpg` for each; each original is the
+  picked bytes with the picked SHA-256, next to its copy; the copy was
+  made from the original; every picker file is deleted.
+- *NFR-8.* A gallery pick of 5 without EXIF GPS asks for no position and
+  gets no location or date; a camera photo with EXIF GPS asks none; one
+  without asks once with 30 s; a camera photo skipped as a repeat asks
+  nothing and saves no gallery copy; a fix out of range gives no
+  location and no error.
+- *The gallery copy and Q114.* Three camera photos in one second are
+  `WPT_<local>.jpg`, `_2`, `_3`; the next second starts again; a HEIF in
+  the first second is `WPT_<local>.heif` (its own extension). A name
+  follows the EXIF time when there is one, in local time. The app keeps
+  one `PhotoIntake` (`photoIntakeProvider` is not auto-disposed), so
+  names used stay used while it runs. gal's source confirms Q114: on
+  Android 7 to 10 it adds `1`, `2` … with no separator when the file
+  exists; from 11 MediaStore names it. The JPEG named `.png` is stored
+  and copied to the gallery as `.jpg`.
+- *The sweep (AC10).* With the March DST change inside the 30 days,
+  exactly 30 days is kept and 1 ms more is swept, both files, with the
+  row kept and `file_states` then saying no original, no display copy
+  and no upload. An entry restored after 31 days brings its photo back
+  with no files, and "Photos on this phone" counts it with 0 bytes and
+  none queued. A restored database's `file_states` claiming everything is
+  put right for each of: both files, no display copy, no original,
+  neither, and a display copy of another size (777 bytes); a second
+  sweep writes nothing. A HEIF original named by its row is kept.
+- *Start-up (AC4).* QA's widget test starts the app with the **real**
+  adapters (no photo provider overridden), mock handlers on the `gal`,
+  `flutter_image_compress`, image_picker and geolocator channels, and a
+  recording image_picker platform; Home and Property details with 34
+  photos send nothing to any of them.
+- *The manifest (AC1, Q113).* `WRITE_EXTERNAL_STORAGE` with
+  `android:maxSdkVersion="29"` and `requestLegacyExternalStorage="true"`,
+  as gal 3.0.1's README asks; `GalPlugin.hasPermission` returns true
+  only above API 29 (or on 29 without an album), so Android 10 gets the
+  prompt too (Q113). `READ_EXTERNAL_STORAGE` and `READ_MEDIA_*` are still
+  removed; no `CAMERA`, no `ACCESS_MEDIA_LOCATION`. The plugins merge in
+  no permission: gal's and native_exif 0.8.0's manifests are empty,
+  flutter_image_compress's has only `tools:overrideLibrary`,
+  image_picker_android's adds its `FileProvider` and the photo-picker
+  backport service; their AndroidX dependencies (core, activity,
+  exifinterface, heifwriter) and commons-io declare none. (Android
+  grants `READ_EXTERNAL_STORAGE` with `WRITE` on 7 to 10 as a split
+  permission: observation 197.) The APK build is the main session's.
+- *AC13.* No photo file uses `http`, sockets, `Uri.http(s)`,
+  `url_launcher`, `googleapis` or `google_sign_in` (QA's grep of
+  `core/domain/photos/`, the five adapters, the intake, the repository,
+  the providers, the sweep, the sheet and the section, and the
+  developer's scan). No secrets.
+- *Large text, themes and targets.* "Photos on this phone" at 320 dp
+  with 1.0x, 1.3x and 2.0x text, light and dark, with a long property
+  name: every line within 320 dp, nothing overflows, both guidelines
+  pass (the about text is taller than the screen from 1.3x and scrolls).
+  The "Add photos" sheet at 320 dp, three sizes, both themes, with room
+  and full: every text whole, rows at least 48 dp and full width, both
+  guidelines pass; tapping a disabled row asks nothing. Every once-only
+  message together at 2.0x on 320 dp fits one snackbar.
+- **The size of a turned photo (D03-150).** A 40 × 30 JPEG with
+  Orientation 6: `EngineImageSizeReader` gives 30 × 40, the upright
+  size, though its contract says "the stored pixel size … (before
+  orientation)". See D03-150.
+
+| # | Criterion | Evidence | Result |
+| --- | --- | --- | --- |
+| 1 | The packages (exif replaced by O21), pinned; maintenance recorded; no other package or channel; the manifest | `android_photos_setup_test.dart`; QA's read of pubspec, lock, manifest and the plugins' manifests and Gradle files. CI's APK build: the main session | PASS |
+| 2 | `PhotoSource`: camera, gallery with a limit, errors as results | `photo_source_test.dart` | PASS |
+| 3 | The "Add photos" sheet: two rows, disabled with the caller's text when full | `add_photos_sheet_test.dart` AC3; QA's 12 sizes, themes and fills at 320 dp | PASS |
+| 4 | The four messages, nothing for cancelled, nothing asked before a tap or at start-up | `add_photos_sheet_test.dart` AC4, `android_photos_setup_test.dart` AC4; QA's start-up through the real adapters. On the phone: item 58 | PASS |
+| 5 | `PhotoIntake.prepare`: the original through `FileStore`, EXIF mapped, wall-clock to UTC, the size, the display copy request, the gallery copy, `PreparedPhoto` with no path, temp files deleted, skipped photos' message | `photo_intake_test.dart` AC5; QA's D12, types, paths. **But the stored size and the copy's requested size are wrong for orientations 5 to 8** (QA's 2 skipped tests fail when run) | FAIL (D03-150) |
+| 6 | No display copy when it can't be made; a failed copy drops the photo with "couldn't be added." | `photo_intake_test.dart` AC6; QA's vanished file | PASS |
+| 7 | Camera GPS once, 30 s, location-off message once, timeout silent, clock time; gallery never | `photo_intake_test.dart` AC7, `add_photos_sheet_test.dart` AC7; QA's NFR-8 probes | PASS |
+| 8 | `PhotoRepository`: rows after the last, stamps, origin, `include_in_report`, `file_states` in the same transaction; refusals; deleted targets; watches; caption; soft deletes | `photo_repository_test.dart` AC8; QA's read of D2 | PASS |
+| 9 | `watchPhotoStorage`: count, bytes, queued, not in gallery | `photo_repository_test.dart` AC9; QA's late restore | PASS |
+| 10 | The sweep: unnamed files, 30 days, `file_states` in line, after the first frame | `photo_sweep_test.dart`, `start_up_test.dart` (the sweep runs after the first frame, through `fileSweepProvider`, whose `FileSweep` reads photos from the same database); QA's DST, late restore, mixed states, HEIF | PASS |
+| 11 | "Photos on this phone": the line, the text, the gallery line, hidden with none | `photo_storage_section_test.dart`; QA's 320 dp at three sizes and both themes | PASS |
+| 12 | On a phone: camera GPS, gallery EXIF and GPS, SHA-256, HEIC, display copy sizes, timings | Checklist items 55, 57 and 59 | Needs device |
+| 13 | No network API or Google service in the photo code | `android_photos_setup_test.dart` AC13; QA's grep | PASS |
+| 14 | The real EXIF reader | Not checked: `native_exif` (O21) is being added | Not checked |
+| 15 | A camera photo's copy, byte for byte, in "Wildlife Plan Tracker", named by its time with `_2`, `_3`; `saved`; never for a gallery photo | `photo_intake_test.dart` AC15, `gallery_saver_test.dart` AC15; QA's name series | PASS |
+| 16 | Refused or failed: attached, `failed`, the message once | `photo_intake_test.dart` AC16, `gallery_saver_test.dart` AC16, `add_photos_sheet_test.dart` AC16; QA's combined snackbar. The prompt itself: item 56 | PASS |
+| 17 | The gallery copy is never touched; the delete texts | `gallery_saver_test.dart` AC17 | PASS |
+| 18 | On phones: the album, SHA-256, prompts by Android version, refusal, delete and uninstall leave the copy | Checklist items 56 and 60 | Needs device |
+
+### D03-150: the engine's size reader gives the upright size
+
+- **Story:** S03-15 (AC5; `core/platform/image_size_reader.dart` and its
+  use in `photo_intake.dart`). **Severity:** major. Latent today, since
+  `NoExifReader` gives every photo orientation 1; it shows as soon as
+  AC14's reader gives Orientation 5 to 8, which many phones write for
+  portrait photos. Best fixed with AC14.
+- **Steps:** QA's `photo_intake_round11a_qa_test.dart`, `QA S03-15 AC5
+  (D03-150): …` (2 skipped; both fail with `--run-skipped`). A 40 × 30
+  JPEG (as stored) with EXIF Orientation 6, made with Pillow and kept in
+  the test as base64.
+- **Expected:** `ImageSizeReader.read` gives "the stored pixel size …
+  (before orientation)", 40 × 30, as S03-14 AC6's EXIF fallback does; the
+  row stores 40 × 30 with orientation 6; `displayCopySize(40, 30, 6)`
+  asks for the upright 30 × 40.
+- **Actual:** the engine's `ImageDescriptor` applies the EXIF orientation
+  (`image_generator.cc`, `getInfoIncludingExif` swaps width and height
+  when `SkEncodedOriginSwapsWidthHeight`), so the reader gives 30 × 40;
+  the intake then swaps again for orientation 6 and asks for 40 × 30.
+  For a 4032 × 3024 photo with Orientation 6: the reader gives
+  3024 × 4032, the request is 2048 × 1536, flutter_image_compress swaps
+  its minimums for the 90° turn (1536 × 2048) against the stored
+  4032 × 3024, scales by the smaller ratio (3024 / 2048) to 2730 × 2048
+  and turns it: **a 2048 × 2730 copy, long edge 2,730 px, not 2,048**
+  (PHO-3). The row would hold 3024 × 4032 with orientation 6, which reads
+  as a landscape photo. Today, with orientation 1, the request happens to
+  be upright (QA's third test), but the row's orientation is 1 whatever
+  the file says.
+- **Fix idea:** treat the engine's size as upright: store the stored
+  size by swapping it back when `orientationSwapsSides(orientation)`, so
+  `(width, height, orientation)` agree with EXIF's, and keep
+  `displayCopySize` as it is; or have the reader say which it gives.
+  Check HEIC on Android too (`AndroidImageGenerator` uses `ImageDecoder`,
+  which also applies the orientation). QA's two tests then pass, and
+  checklist item 55's portrait copy confirms it on a phone.
+
+### Owner's device checklist, added for S03-10 and S03-15
+
+From the developers' checklists (S03-10 AC11; S03-15 AC12 and AC18) and
+what only a phone shows. Rounds 10a and 10b used 40 to 49.
+
+50. **S03-10 AC11:** airplane mode; add a feeder; "Log work here",
+    "Filled feeder", Save; force-stop and reopen: the entry is in the
+    feeder's sheet and the Entry screen says "Location on map: Feeder 1".
+51. **Tapping features on real imagery:** a feeder, a line and an area
+    each open the right sheet and are drawn selected; a small plot
+    inside a pasture takes the tap.
+52. **Move:** drag the marker with a finger and with a glove; the dialog
+    on release. "Use my location" outdoors: the accuracy line, and the
+    warning with a rough fix (its wording once D03-151 is fixed).
+53. **From an entry,** "Location on map": the Map tab centred on the
+    feature with its sheet; Back from there. With several features,
+    "Places on the map".
+54. **Offline, once D03-140 is fixed:** "Move" with the banner showing:
+    the point stays visible and can be dragged.
+55. **S03-15 AC12, photos:** in airplane mode, "Take photo" with the
+    camera app's location tagging off: the photo gets the phone's GPS
+    position. A gallery photo: once AC14 is in, its EXIF date; record
+    whether its GPS survived the picker (Q66). A gallery photo's stored
+    original (`adb shell run-as`) has the DCIM file's SHA-256. A HEIC
+    from the gallery is kept as HEIC with an upright JPEG copy on
+    Android 9+ (and record 7 or 8 if available, Q62). A landscape
+    photo's copy has a 2,048-px long edge; a portrait photo's
+    (Orientation 6) is upright, 1536 × 2048 (once D03-150 is fixed; the
+    short edge within 1 px); a photo under 2,048 px isn't enlarged.
+    Record the phone, Android version, each original's and copy's size,
+    and the time from picking to the thumbnail, also for 48 MP if the
+    phone takes them.
+56. **S03-15 AC18, the gallery copy:** a camera photo appears in the
+    gallery's "Wildlife Plan Tracker" album with the stored original's
+    SHA-256. Android 11 or later: no prompt. Android 7 to 10: the storage
+    prompt at the first camera photo (Q113); refusing still attaches the
+    photo with AC16's message, once. Deleting the photo in the app leaves
+    the gallery copy; so does uninstalling the app.
+57. **Q114, names:** two camera photos in the same second
+    (`WPT_…_2.jpg`); a name already in the gallery from before (record
+    what gal or MediaStore names it).
+58. **No prompt early (AC4):** opening the app, Property details and the
+    Map tab asks for nothing; the camera's or picker's own prompt comes
+    only after "Take photo" or "Choose from gallery".
+59. **The camera and Android closing the app:** record whether a photo
+    is lost when Android closes the app while the camera is open.
+60. **Android 7 to 10's permission screen:** after allowing storage
+    access, record what Android Settings lists for the app (Files and
+    media or Storage; observation 197).
+
+### Observations (round 11a; not defects)
+
+190. **Q115's three cases** (S03-14, for the analyst; QA agrees with
+     each). (1) AVIF gives null: Android's cameras write JPEG or HEIC,
+     and an AVIF from elsewhere gets the clear "Choose JPEG, PNG or HEIC
+     photos." QA checked AVIF as Android and libavif write it, and that
+     a HEIC brand still wins. (2) Both sentences in one message reads
+     well and fits one snackbar. (3) The largest part's own first point
+     is the right fallback: it is on the part whose centroid was tried;
+     QA's U-shaped second part gives its own first point.
+191. **S03-14's assumptions 4 and 5** (for the developer; trivial).
+     5 (minutes and seconds of 60 or more read as written): agree. 4
+     says an offset beyond ±14:00 is ignored, but the code checks the
+     hours only, so "+14:01" to "+14:59" (and "−12:01" to "−14:59") are
+     read as instants. No real offset is there; either word the
+     assumption as "hours over 14" or check the whole offset.
+192. **Two sniffing corner cases** (S03-14; trivial). `_ascii` masks
+     each byte with `0x7F`, so bytes `E6 F4 F9 F0` at offset 4 read as
+     `ftyp` (and high-bit brands could read as `heic`); a byte over
+     `0x7F` can't be in a brand, so it could give null instead. A
+     `ftyp` box of size 0 ("to the end of the file") or 1 (a 64-bit
+     size) is read as a box under 16 bytes; no phone writes those.
+193. **A repeat of a photo dropped by the limit** (S03-14 AC9; low). With
+     room for one and a pick of A, B and a copy of B, B is skipped by
+     the limit and its copy is reported as "already on this entry, so
+     it wasn't added again", though B wasn't added. Counting only
+     accepted photos as repeats would fix it; the picker rarely returns
+     two files with the same content.
+194. **A crossing part's size** (S03-14 AC11, `partSquareMetres`; low).
+     On a part whose edges cross, the shoelace sum nets its lobes, so a
+     symmetric bow-tie counts as about 0 m² and a much smaller valid
+     part is chosen over it. It never throws (QA's tests). Such parts
+     only arrive from imports or other phones and are shown with a note
+     (O12); summing the lobes' absolute areas would rank them by what
+     the user sees.
+195. **`on Exception` around writes that throw `Error`s** (S03-10;
+     trivial). The move's save (`map_screen.dart`) and the entry form's
+     Save catch `Exception`, but `setGeometry` and `setFeatures` refuse
+     with `ArgumentError` or `StateError`. Neither is reachable on one
+     phone today: the form drops foreign ids once the property's
+     features have loaded (`_savedFeatureIds` keeps every id while they
+     load, a moment after the form opens). Catching `Object` there
+     would show "couldn't be saved" instead of nothing.
+196. **The sweep and a photo type this version doesn't know** (S03-15
+     AC10, for the architect; low, D16 and O15). `PhotoFiles.originalKey`
+     is null for an unknown MIME type, so its original isn't named, and
+     the sweep deletes it after a day as an unnamed file (and sets
+     `has_original` false). A newer version's photo type (AVIF, say)
+     arriving by sync or a restore would lose its file on an older
+     phone. Today a restore from a newer version is refused and there
+     is no sync; naming every file `photos/<propertyId>/<rowId>.*` of a
+     row would close it before v1.0.
+197. **Storage access on Android 7 to 10 includes reading** (S03-15,
+     Q113, for the analyst). Android grants `READ_EXTERNAL_STORAGE`
+     with `WRITE_EXTERNAL_STORAGE` (a split permission), though the
+     manifest removes it (S01-8), so once the user allows the gallery
+     copy on those versions the app may read shared storage. The app
+     reads nothing there; it matters for what the permission screen
+     says (item 60).
+198. **Q112 to Q114** (QA's view). Q112 is answered by O21. Q113: agree
+     with the build; gal's `hasPermission` confirms Android 10 needs the
+     prompt for an album, so AC16's and AC18's "Android 10 or later"
+     should read "Android 11 or later" and "7 to 9" should read "7 to
+     10". Q114: agree; gal's source confirms its own suffix on 7 to 10.
+199. **The developer's S03-10 choices** (QA's view). 1, Move's bar and
+     the dialog: agree, except the warning's text (D03-151). 2, "the
+     current plan" as the form's list: agree. 3, the sheet stays open
+     under Edit and "Log work here": agree. 4, the route reset: agree
+     (QA's tests). 5, the picker keeps a deleted link until Done and
+     drops foreign ids: agree. 6, unknown values kept (observation 143):
+     agree; **observation 143 closed**.
+200. **Observation 173 closed** (QA's own tests). Both slow
+     `backup_restore_qa_test.dart` tests have a 2-minute timeout.
+
+### Sprint 3 status after round 11a
+
+| Story | Status | Open defects |
+| --- | --- | --- |
+| S03-10 | Failed QA | D03-151 (minor); D03-140 (major, S03-9's, extended to Move's bar). AC11 needs a phone (items 50 to 54). |
+| S03-14 | Done | None |
+| S03-15 | In progress | D03-150 (major). AC14 not checked (O21, being added). AC12 and AC18 need a phone (items 55 to 60). |

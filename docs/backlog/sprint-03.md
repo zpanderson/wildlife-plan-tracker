@@ -6384,7 +6384,7 @@ below. No criterion changed.
 
 ### S03-10 Feature details, and log entries on the map
 
-Status: Ready for QA
+Status: Failed QA (D03-151; D03-140, extended to "Move"'s bar)
 Traces: MAP-4 (each feature lists its log entries), MAP-5 (an entry can point to map features, e.g. "Filled feeder 3"; several, O9), LOG-2 (an entry's location), PLN-8 (the practice is linked by its stable key), LOG-9 (changes recorded), CEN-3 (a line's length); map design M1, M3, M6 and M11, D16, D18 and D19, O9, O10 and O12
 
 As a landowner, I want to tap a feeder on the map and see when I last filled
@@ -6623,6 +6623,36 @@ checklist below. No criterion changed, no package added, no schema change.
   test/features/map test/features/log test/core/data/entry_service_test.dart
   test/core/domain/map`; then `flutter test` and
   `TZ=America/Chicago flutter test`.
+
+**QA (2026-12-01, round 11a)**
+
+- **Failed QA: D03-151 (minor); D03-140 (major, S03-9's) extended to
+  "Move"'s bar.** AC1 to AC4 and AC6 to AC10 pass; AC5 fails; AC11 needs
+  a phone (checklist items 50 to 54).
+- **D03-151:** with a rough fix, "Move Feeder 4 here?" shows S03-9 AC2's
+  warning, "…Long-press the map to place the point exactly, or save it
+  here anyway.", but a long-press does nothing while moving and the
+  button is "Move". It needs a Move-specific text (for example "Drag the
+  point to place it exactly, or move it here anyway.").
+- **D03-140, extended:** offline, the banner covers the point being moved
+  in the same 6 of 9 phone and text-size cases as the crosshair (the
+  point is at the map's centre when opened from an entry or fitted). The
+  D03-140 fix should keep the centre clear while either bar shows; QA's
+  9 skipped tests in `feature_sheet_round11a_qa_test.dart` check it.
+- **Passed probes:** "Its 1 log entry is kept." (deleted entries not
+  counted); a long-press while moving does nothing; 100 ft exactly gives
+  no warning; an unknown `windmill` with an over-long stored name dragged
+  and moved keeps every other column, with one `changes` row (D16,
+  S03-31 AC8); another property's, a deleted or a made-up `featureId`
+  opens nothing and resets the route; coming back to the tab doesn't
+  reopen; `EntryService.add` rolls back on a refused link; D19's link
+  rows are reused on relink and a links-only edit never stamps the
+  entry; "Places on the map" at 2.0x on 320 dp in both themes; Move's
+  bar passes round 10b's overlay checks (with the coordinator's
+  `1ce9a2b`, applied in QA's worktree). **Observation 143 closed.**
+- QA's tests: `test/features/map/feature_sheet_round11a_qa_test.dart` (23:
+  13 pass, 10 skipped for D03-151 and D03-140). Details:
+  `docs/qa/sprint-03-report.md`, round 11a.
 
 ---
 
@@ -6993,7 +7023,7 @@ documents. Their tables are in S03-7.
 
 ### S03-14 Photo rules: types, EXIF values, display size, limits and labels (domain)
 
-Status: Todo
+Status: Done
 Traces: PHO-2 (date, time and GPS kept; a photo without GPS takes the entry's location), PHO-3 (the 2,048-px copy), PHO-4 (caption), PHO-1 (which photos can be added), LOG-2 and MAP-4 (photos on an entry or a feature), PHO-10 (the origin label), LOG-14 (the logged position as the last fallback), MAP-5 (an entry's features, O9); Q61, Q62, Q65, Q66, Q67; map design M3, M6, O9 (AC11, changed on 2026-11-30)
 
 Pure Dart in `core/domain/photos/`, with no Flutter, `dart:io` or package
@@ -7176,11 +7206,71 @@ Location and labels
   inside test is S03-6 AC14's `containsPoint`, so the map's rules aren't
   repeated.
 
+**Handoff (developer, 2026-12-01)**
+
+- **What changed.** Pure Dart in `app/lib/core/domain/photos/`, as the notes
+  list: `photo_type.dart` (`PhotoType`, `sniffPhotoType`), `exif_values.dart`
+  (`ExifValues`, rationals as `(numerator, denominator)` records),
+  `photo_metadata.dart` (`photoMetadataFromExif`, `PhotoTakenAt` with an
+  `isInstant` flag over a `DateTime.utc`'s fields, `PhotoValueSource`),
+  `display_copy.dart` (`displayCopySize`, `PixelSize`,
+  `displayCopyLongEdge` 2048, `displayCopyJpegQuality` 85),
+  `photo_screening.dart` (`screenPhotos`, `PhotoTarget`, `ExistingPhoto`,
+  `maxPhotosPerTarget` 20, `maxPhotoBytes` 50,000,000),
+  `photo_location.dart` (`photoLocation`, `featureLocation`,
+  `entryPhotoFeature`) and `photo_labels.dart` (`photoCountLabel`,
+  `takenLabel`, `PhotoOrigin` with `photoOriginLabel`, `validateCaption`,
+  `cleanCaption`, `maxCaptionLength` 200). No Flutter, `dart:io`, Drift or
+  EXIF package import; S01-2's and S03-24's import tests cover the folder.
+- **One addition outside the folder:** `partSquareMetres(AreaPart)` in
+  `core/domain/map/geometry.dart`, the size of one part on S03-6's plane
+  without validating it, so AC11 can pick an area's largest part even when a
+  stored part's edges cross. The centroid and the inside test are S03-6's
+  `centroid` and `containsPoint`, run on that one part.
+- **How to verify.** `flutter test test/core/domain/photos` (fixture in
+  `photo_fixtures.dart`). Each criterion's tests are named `S03-14 ACn: …`.
+- **Assumptions (for the analyst; see Q115).**
+  1. AC1: a `ftyp` box whose brands include `avif` or `avis` (and no HEIC
+     brand) gives null, though AVIF files also carry `mif1`. "Only `mif1` or
+     `msf1`" is read as "a HEIF brand and no HEIC brand"; AVIF isn't one of
+     the app's types (section 1's "JPEG, PNG or HEIC").
+  2. AC9: when some photos are over the limit *and* others are skipped for
+     another reason, the message is the other reasons' sentence (table rows 1
+     to 3, 5 or 6) followed by the limit's sentence, in one message. The
+     table doesn't cover that mix.
+  3. AC11: "its first point when the centroid falls outside it" uses the
+     first point of the part whose centroid was used (the largest part). For
+     an area of one part, as AC11's example, that is the area's first point.
+  4. AC3: an offset beyond ±14:00 or with minutes over 59 counts as
+     malformed and is ignored.
+  5. AC4: minutes and seconds of 60 or more aren't refused (AC4 doesn't ask
+     it), so `(30/1, 4506144/100000, 0/1)` reads as written.
+- **Tests:** 102, in 6 files under `test/core/domain/photos/`.
+
+**QA (2026-12-01, round 11a)**
+
+- **Done.** Every criterion passes (the developer's 102 tests and QA's 54
+  probes in `test/core/domain/photos/photo_rules_round11a_qa_test.dart`):
+  a JPEG named `.png`, HEIC, HEIF and AVIF brands as phones and libavif
+  write them, truncated headers; rational GPS with odd denominators,
+  missing and wrong references, the 90° and 180° edges, signs, (0, 0);
+  offsets across the year end and malformed ones; the 2,048-px edges;
+  the limits and their messages; the location order with several
+  parts, holes and crossing edges.
+- **Q115 (for the analyst):** QA agrees with all three: AVIF gives null;
+  both sentences in one message; the largest part's own first point.
+  Assumption 5 agrees; assumption 4 is applied to the hours only, so
+  "+14:30" reads as an instant (trivial, observation 191).
+- Observations 192 to 194 (trivial or low): high-bit bytes in the
+  sniffer, a repeat of a photo dropped by the limit called "already on
+  this entry", and a symmetric bow-tie's near-zero size. Details:
+  `docs/qa/sprint-03-report.md`, round 11a.
+
 ---
 
 ### S03-15 Taking, picking and storing photos
 
-Status: Todo
+Status: In progress (QA round 11a checked all but AC14: AC5 fails on D03-150; AC14, the real EXIF reader, is being added with `native_exif`, O21)
 Traces: PHO-1 (taken in the app or picked from the gallery), PHO-2 (date, time and GPS kept, or recorded when taken in the app), PHO-3 (the original unmodified on the phone, plus the 2,048-px copy), PHO-6 (queued for upload), PHO-10 (each photo's origin stored), NFR-2, NFR-4, NFR-8 (GPS only while adding); the owner's decisions of 2026-11-29 (the packages, Q65; camera photos also saved to the gallery, Q69); Q61 to Q66, Q72, Q73; F3, F7, D12 (foundations review)
 
 As a landowner in the field, I want to take a photo, or pick one I took
@@ -7536,6 +7626,197 @@ Saving camera photos to the gallery (Q69)
 - If Android closes the app while the camera is open, the photo is lost before
   it reaches the gallery (image_picker's lost-data API is out of scope). Say
   in the handoff whether it happened on the test phone.
+
+**Handoff (developer, 2026-12-01)**
+
+- **Status.** Everything but AC14 is built and tested. The approved `exif`
+  package failed the maintenance check (below), so it isn't added: the EXIF
+  reader is an interface whose only implementation, `NoExifReader`, gives
+  empty values, and AC14 waits for the owner (Q112). AC5's EXIF mapping is
+  tested through a fake reader. The story stays `In progress` until Q112 is
+  answered; QA can check the rest now.
+- **Packages (AC1), checked on pub.dev on 2026-12-01 with Flutter 3.50.1 /
+  Dart 3.14.0:**
+
+  | Package | Version | Latest release | SDK constraint | Publisher | Platforms | Points, likes | Result |
+  | --- | --- | --- | --- | --- | --- | --- | --- |
+  | `image_picker` | 1.2.4 | 2026-10-06 | Dart ^3.11.0, Flutter >=3.41.0 | flutter.dev | Android, iOS, web, desktop | 160/160, 7,778 | Added |
+  | `flutter_image_compress` | 2.5.1 (common 1.1.1) | 2026-07-25 (2.5.0 on 2026-07-17, 2.4.0 on 2025-01-02) | Dart >=2.12 <4, Flutter >=2.0 | fluttercandies.com (verified) | Android (minSdk 21), iOS, macOS, web, OHOS | 150/160, 1,832 | Added |
+  | `gal` | 3.0.1 | 2026-11-15 (3.0.0 on 2026-11-12) | Dart ^3.11.0, Flutter >=3.41.0 | midoridesign.studio (verified) | Android (minSdk 24), iOS, macOS, Windows | 160/160, 606 | Added |
+  | `exif` | 3.3.0 | **2023-10-09**, about 38 months ago | Dart >=2.12 <4 | **none (unverified)** | pure Dart | 140/160, 131 | **Not added** (Q112) |
+  | `crypto` | 3.0.8 | (already a dependency, S03-26) | | dart.dev | | | Already there |
+
+  All added with `flutter pub add` and pinned in `pubspec.lock`.
+  `image_picker_platform_interface` (flutter.dev) is added as a **dev**
+  dependency so tests can set a fake `ImagePickerPlatform`, as AC2 asks;
+  CLAUDE.md's table should list it. No other package is added for photos and
+  there is no new platform channel (a test checks both; the app's one channel
+  is still S01-8's disk space check).
+- **Android setup (for the main session's CI check).** In
+  `app/android/app/src/main/AndroidManifest.xml`:
+  - added `WRITE_EXTERNAL_STORAGE` with `android:maxSdkVersion="29"` (not 28:
+    gal 3.0.1's Android setup asks for 29, since it writes album files by
+    path up to API 29), and `android:requestLegacyExternalStorage="true"` on
+    `<application>`, also from gal's setup;
+  - `READ_EXTERNAL_STORAGE` and `READ_MEDIA_*` are still removed; no
+    `CAMERA` (image_picker uses the camera app through an intent and needs
+    none unless the manifest declares it); no `ACCESS_MEDIA_LOCATION`.
+  - The plugins merge in no permission: gal's and flutter_image_compress's
+    manifests declare none; image_picker adds its `FileProvider` and the
+    photo-picker backport service. flutter_image_compress's manifest has
+    `tools:overrideLibrary="androidx.heifwriter"`. No Gradle change.
+- **What changed, and where.** The notes' `core/photos/` and
+  `features/photos/` would break D10, so:
+  - adapters in `app/lib/core/platform/` (D10): `photo_source.dart`
+    (image_picker), `exif_reader.dart` (the interface and `NoExifReader`),
+    `image_size_reader.dart` (`dart:ui`), `display_copy_maker.dart`
+    (flutter_image_compress) and `gallery_saver.dart` (gal). Each package is
+    imported only by its adapter (a test checks);
+  - `app/lib/core/data/photo_intake.dart` (`PhotoIntake.prepare`,
+    `PhotoIntakeTarget`, `PhotoIntakeResult`),
+    `app/lib/core/data/repositories/photo_repository.dart`
+    (`PhotoRepository`, `PhotoFiles` keys, `PhotoFileStates` for the sweep),
+    `app/lib/core/data/photo_providers.dart`, and
+    `app/lib/core/data/file_sweep.dart` (photos and `file_states`);
+  - domain additions: `core/domain/photos/prepared_photo.dart`,
+    `gallery_name.dart` (`galleryFileName`, `galleryAlbum`) and
+    `photo_messages.dart` (every text of AC3, AC4, AC7, AC11, AC16, AC17);
+    `deletedFileRetention` (30 days) in `core/domain/stored_files.dart`;
+  - the shared sheet in `app/lib/core/widgets/add_photos_sheet.dart`
+    (`AddPhotosSheet`, `showAddPhotosSheet`, `addPhotos`, `PhotoNotices`), not
+    `features/photos/`: S03-16 to S03-18 live in three features, which can't
+    import one another (D10);
+  - `app/lib/features/properties/photo_storage_section.dart`, placed in
+    Property details before "Saved imagery".
+- **How it works, briefly.**
+  - `addPhotos(context, ref, target:, notices:)` opens the sheet (rows
+    disabled with the caller's text when none fit), calls the camera or the
+    gallery (with how many fit as the limit), passes what comes back to
+    `PhotoIntake`, and shows one snackbar with what to say. A form keeps one
+    `PhotoNotices` so AC7's and AC16's messages show at most once while it is
+    open. It returns `PreparedPhoto`s; S03-16 and S03-17 store them with
+    `PhotoRepository.addAll` when the form is saved.
+  - `PhotoIntake.prepare` reads each picked file once off the main isolate
+    (first 32 bytes, size, chunked SHA-256), screens with S03-14 AC9, copies
+    each accepted one through `FileStore`, reads EXIF from the copy, asks for
+    a position only for a camera photo without EXIF GPS (30 s, once), reads
+    the size (header, else EXIF), asks for the display copy, saves a camera
+    photo to the gallery, and deletes every picker temp file at the end.
+  - `PhotoRepository.addAll` checks the target (exists, same property, at
+    most 20 live photos) and writes the rows through `RowWriter` and each
+    `file_states` row in the same transaction (local table, written
+    directly). A deleted target is written to (Q110).
+  - The sweep names every photo's two paths; a photo deleted more than 30
+    days ago (exactly 30 is kept) has its files released; then every
+    `file_states` row for a photo is brought in line with the files there.
+    When the original is gone, `upload_state` `queued` becomes null (nothing
+    to upload). A photo row with no `file_states` row isn't given one.
+- **To check on the phone (AC12, AC18; for QA, with these findings from the
+  installed sources):**
+  - flutter_image_compress (common 1.1.1, `CompressFileHandler`,
+    `calcScale`): its width and height are minimums checked against the
+    stored, unrotated image, and swapped first when the EXIF rotation is 90
+    or 270. It scales by the smaller ratio, never above 1, and rotates once
+    after scaling. So asking for S03-14 AC10's upright size gives that size
+    with the long edge at 2,048 for normal photos. Its `toInt()` truncates,
+    so an edge may come out 1 px short (2,047); a very thin image (10000 × 1)
+    isn't scaled at all, since its short ratio is 1. Orientations 2, 4, 5 and
+    7 (mirrored) are rotated but not mirrored. It reads the whole file and
+    decodes it at full size before scaling (no `inSampleSize`), so a 48 MP
+    photo needs about 190 MB for the bitmap: check time and memory there.
+    HEIC goes through Android's decoder (Android 9+ expected).
+  - gal 3.0.1: saves to `Pictures/Wildlife Plan Tracker`. On Android 7 to 10
+    it writes by path and needs storage access, asked by `Gal.putImage`
+    itself the first time (and again while refused, until "Don't ask
+    again"); on 11+ it uses MediaStore's relative path and asks nothing.
+    **Android 10 therefore also gets the prompt** (Q113). It names the
+    gallery file after the file it is given, so the saver passes a temporary
+    copy named `WPT_yyyyMMdd_HHmmss.<ext>` (the stored original's bytes) and
+    deletes it after. `_2`, `_3` are added for names this app run already
+    used; a name already in the gallery from before is made unique by gal
+    (`WPT_…1.jpg` on 7 to 10) or MediaStore (`WPT_… (1).jpg` on 11+) (Q114).
+    gal only adds files; `GallerySaver` has no delete.
+  - image_picker 1.2.4: the camera through `pickImage(source: camera,
+    preferredCameraDevice: rear)`; the gallery through
+    `pickMultiImage(limit:)`, which for a limit of 1 calls `pickImage` from
+    the gallery itself. No `maxWidth`, `maxHeight` or `imageQuality`. On
+    Android the gallery is the system photo picker (no permission).
+    Whether a photo is lost when Android closes the app during the camera is
+    for QA to record.
+  - Without an EXIF reader (Q112): a camera photo gets the phone's GPS and
+    the clock's time (AC7); a gallery photo has no date or location of its
+    own ("Date taken unknown", and its entry's or feature's location); and a
+    HEIC whose header `dart:ui` can't read gets no size, so no display copy
+    ("Preview not available", S03-16 AC10). Q62's first and fourth checks
+    can't be done until Q112 is answered.
+- **Manual checks.** AC4's start-up: a widget test starts the app with fake
+  camera, gallery, gal and location and checks none is asked; QA confirms on
+  the phone. AC13: a test scans the photo files for network and Google APIs
+  (none); QA's manual search stands. AC1's CI build is the main session's.
+- **Not wired yet (S03-16 and S03-17).** Nothing in the app opens the sheet
+  yet; deleting an entry or a feature doesn't yet call
+  `softDeleteForEntry` or `softDeleteForFeature`.
+- **Suite (S03-14 and S03-15 together, on a machine shared with other
+  agents' runs, load about 16 on 4 cores).** `flutter analyze`: no issues.
+  Full `flutter test` in UTC: 3,786 passed, 13 skipped. With
+  `TZ=America/Chicago`: 3,794 passed, 4 skipped, 1 failed on a 30-second
+  timeout: QA's "a sweep and a restore started at the same moment … 10
+  times" (`backup_restore_qa_test.dart`). It passes alone in 7 s in Central
+  time, passed in the UTC run, and the whole file passed on a rerun in
+  Central time. A rerun in UTC timed out once on another of that file's
+  tests, "frozen before each of the 9 steps", which doesn't use the sweep,
+  and then passed 3 of 3. Both look like load, not this story: the sweep's
+  new work (reading photo rows and fixing `file_states`) runs inside the
+  same store lock, after the reads the sweep already made. QA may want to
+  rerun that file on a quiet machine.
+- **Tests:** 146. In UTC 144 run, 1 is skipped (Central time only) and 1
+  is the placeholder for AC14 (skipped, Q112); with `TZ=America/Chicago` the
+  Central test runs and its UTC twin is skipped. Files: `test/core/data/photo_intake_test.dart`,
+  `photo_repository_test.dart`, `photo_sweep_test.dart`,
+  `photo_test_helpers.dart`; `test/core/platform/photo_source_test.dart`,
+  `gallery_saver_test.dart`, `photo_adapters_test.dart`;
+  `test/core/widgets/add_photos_sheet_test.dart`;
+  `test/features/properties/photo_storage_section_test.dart`;
+  `test/android_photos_setup_test.dart`; fakes in
+  `test/support/photo_fakes.dart`.
+
+**QA (2026-12-01, round 11a)**
+
+- **Status stays In progress.** QA checked everything but AC14 (the real
+  EXIF reader, `native_exif`, O21, being added). AC1 to AC4, AC6 to AC11,
+  AC13 and AC15 to AC17 pass; **AC5 fails on D03-150 (major)**; AC12 and
+  AC18 need a phone (checklist items 55 to 60).
+- **D03-150:** `EngineImageSizeReader` gives the upright size (the
+  engine applies the EXIF orientation), not the stored size its contract
+  promises. A 40 × 30 JPEG with Orientation 6 reads as 30 × 40. Today,
+  with orientation always 1, the copy happens to be right; once AC14
+  gives Orientation 6, a 4032 × 3024 portrait photo would get a
+  2048 × 2730 copy and a landscape size in its row. Fix it with AC14
+  (swap back when `orientationSwapsSides`). QA's 2 skipped tests check
+  it.
+- **Passed checks:** D10 (each package only in its adapter in
+  `core/platform/`, fakes in `test/support/`); D2 (photo rows only
+  through `RowWriter`, `file_states` local in the same transaction); D12
+  (only `photos/<propertyId>/<id>.<ext>` and `display/<id>.jpg`, the
+  original byte for byte next to its copy, picker files deleted); NFR-8
+  (no position for gallery photos, camera photos with EXIF GPS or
+  skipped ones); the gallery names (`_2`, `_3` in one second, the next
+  second fresh, one `PhotoIntake` for the app); the sweep's 30 days
+  across DST and `file_states` put right for every mix of files; nothing
+  at start-up through the real adapters; the manifest
+  (`WRITE_EXTERNAL_STORAGE` up to API 29 and
+  `requestLegacyExternalStorage`, Q113; the plugins merge in no
+  permission); "Photos on this phone" and the "Add photos" sheet at
+  320 dp with 1.0x to 2.0x text, both themes, 48 dp rows.
+- **Q113 and Q114 (for the analyst):** QA agrees with both; gal's source
+  confirms Android 10 needs the prompt for an album, so AC16 and AC18
+  should read "Android 11 or later" and "7 to 10". Observations 196
+  (the sweep and an unknown photo type, for the architect) and 197
+  (storage access on 7 to 10 includes reading).
+- QA's tests: `test/core/data/photo_intake_round11a_qa_test.dart` (20, 2
+  skipped for D03-150), `test/features/properties/photos_round11a_qa_test.dart`
+  (20). **Observation 173 closed** (2-minute timeouts on QA's two slow
+  restore tests). Details: `docs/qa/sprint-03-report.md`, round 11a.
 
 ---
 
@@ -9413,6 +9694,15 @@ shared with `sprint-02.md`.
 | --- | --- | --- |
 | Q110 | O18 names the removed-county case. Applying its general rule (a mismatch between related records is advice; blocks are for a value's own shape and range) left two cases where the analyst had to choose. (1) An account with no county on a property with no County and two or more additional counties: a required field (which NFR-15 keeps blocking) or a mismatch with the property's counties (which O18 makes advice)? (2) A write that names a row which has since been deleted (an owner or account id in the property form, a feature linked to an entry, photos or a document added to a deleted entry or feature): refuse it, or keep it? | **For the owner.** Assumption until answered: (1) both, split by whose data it is. A **new** row the user adds in this edit must have a county: "Choose a county" blocks, as a required field. A **stored** account with no county is advice ("This account has no county. …"), highlighted, and saves as it is, since the property's counties may have changed under it (S03-29 AC23, AC26, AC27). (2) Kept, never refused: a deleted owner or account named by the form is brought back with the form's values; a deleted feature is linked and shown with " (deleted)"; photos and documents are stored on a deleted entry or feature and come back with it (S03-7 AC5, S03-15 AC8, S03-18 AC11, S03-29 AC4 and AC24). A write that names another property's row is still refused, since it isn't a mismatch the user can see or fix. On one phone, before sync, (2) arises only through a mistake in the app. If the owner prefers, (1) can become advice for new rows too (they would save with no county), and (2) can go back to refusals; each is a small change to those criteria. **Answered by the owner on 2026-11-30:** (a) never block: a new account can also be saved without a county, and is highlighted with a warning until one is picked. (b) Keep links to deleted records and show them as "(deleted)"; writes into another property stay refused. Fix the two built spots (the plan-document link to a deleted document, and the wizard's Property step stopping silently on a field it doesn't show) in a small Sprint 3 story. **Applied the same day:** (a) section 1's account rows and S03-29 AC23, AC24, AC26 and the notes: a row with no county, new or stored, gets the caution advice and never blocks, and `accountCountyError` is removed; how repeats count among accounts with no county is Q111. (b) S03-7 AC5, S03-15 AC8, S03-18 AC11 and S03-29 AC4 and AC24 keep their wording, marked as confirmed. The two built spots are S03-31, built right after S03-26; it also makes a repository `update` check only the fields it changes, so a stored value that breaks a rule never traps a save of another field (S03-31 AC8, AC9). |
 | Q111 | With Q110's answer, an account can have no county even on a property with counties (a new row left without one, or a stored one). S02-7's repeat rule now applies within one county (O17). How are accounts with no county compared? | **For the owner** (assumption set by the main session on 2026-11-30). Rows with no county count as one county of their own, whether or not the property has counties: two accounts with no county and the same number (ignoring case and spaces) are a repeat, which blocks in the form and in `setAccounts`, as within one county; an account with no county never repeats one in a county, so "R1" with no county and "R1" in Llano County both save. `setAccounts` still refuses only the account's own values: S02-7's number rules, a repeat within its county (or among the accounts with no county), and a FIPS code that isn't `48` and 3 digits. The cost: when the user later gives a no-county "R1" the county Llano, it then repeats Llano's "R1", and the form says so at that point. If the owner prefers, an account with no county could instead be compared with every account, since it may belong to any of the counties; that is a change to S03-29 AC23's rule and its tests, and section 1's repeat row. |
+
+### New from S03-14 and S03-15 (developer, 2026-12-01)
+
+| # | Question | Assumption |
+| --- | --- | --- |
+| Q112 | The owner approved `exif` (Q65) provided it is actively maintained when added. On pub.dev on 2026-12-01 its latest release, 3.3.0, is from **2023-10-09** (about 38 months; 3.2.0 and 3.2.1 were two weeks earlier), and it has **no verified publisher**. That fails the "no release in about 18 months" rule, so it wasn't added. Which EXIF reader should S03-15 use? | **For the owner.** Until answered, `ExifReader` is an interface with `NoExifReader`, which reads nothing: camera photos take the phone's GPS and the clock's time (S03-15 AC7), gallery photos have no date or location of their own (they show "Date taken unknown" and the entry's or feature's location, Q66, Q67), and a HEIC whose size `dart:ui` can't read gets no display copy. S03-15 AC14 waits. Alternatives found on pub.dev (none on CLAUDE.md's list, so each needs the owner's approval): (1) `exif_reader` 4.2.0, 2026-08-29, verified publisher mgenware.com, Dart ^3.4, pure Dart, "improved fork of exif" with the same tag model, so the adapter would barely change; small (11 likes, about 9,000 downloads a month); its `iso_base_media` dependency suggests HEIC support (not verified). (2) `native_exif` 0.8.0, 2026-05-08, verified publisher cloudacy.com, Flutter >=3.41, a plugin over Android's `ExifInterface`, which reads HEIC on the phone (about 54,000 downloads a month); its plugin channel is the package's, not the app's. (3) `image` 4.13.1, 2026-11-14, verified publisher taosengine.com, very widely used, reads JPEG EXIF but not HEIC, and is a large image library for a small need. (4) Accept `exif` 3.3.0 as it is: pure Dart, still Dart-3 compatible, 140/160 points. The developer's suggestion is (1), then (2). |
+| Q113 | S03-15 AC16 and AC18 say saving the gallery copy asks for no permission on Android 10 or later. gal 3.0.1 (Q72's package) writes album files by path up to Android 10 (API 29), so on Android 10 it needs storage access too, and its setup asks for `maxSdkVersion="29"` and `requestLegacyExternalStorage`. | **For the analyst.** Built as gal requires: Android 7 to **10** get the storage prompt when the first camera photo is saved; 11 and later ask nothing. AC16's and AC18's "Android 10 or later" would read "Android 11 or later", and "7 to 9" would read "7 to 10". The alternative, saving without the album on Android 10 (no prompt, but not in "Wildlife Plan Tracker"), breaks AC15's album; a custom channel needs the owner. |
+| Q114 | S03-15 AC15 adds `_2`, `_3` "when the name is taken". The app can't see which names are already in the gallery without a read permission (the manifest removes them, S01-8), and gal picks its own unique name when one is taken. | **For the analyst.** The app adds `_2`, `_3` for names it has already used since it started (two camera photos in the same second). A name already in the gallery from earlier is made unique by gal on Android 7 to 10 (`WPT_20260314_1542071.jpg`, no separator) and by MediaStore on 11 and later (`WPT_20260314_154207 (1).jpg`). Since names follow the second a photo was taken, a clash needs two photos in the same second or a clock change. QA records what the phone does (S03-15 AC12, AC18). |
+| Q115 | Three cases S03-14's criteria don't settle. (1) AC1: a `ftyp` box with `mif1` and also `avif` (an AVIF image, which is a HEIF container). (2) AC9: photos over the limit together with photos skipped for another reason. (3) AC11: "its first point" for an area of several parts whose largest part's centroid falls outside it. | **For the analyst.** Built as: (1) AVIF (`avif` or `avis` brand, no HEIC brand) gives null, since the app's types are JPEG, PNG and HEIC; HEIF is a `mif1` or `msf1` brand with no HEIC brand. (2) One message: the other reasons' sentence from AC9's table, then the limit's sentence ("IMG_0001.gif wasn't added. Choose JPEG, PNG or HEIC photos. An entry can have up to 20 photos, so 1 wasn't added."). (3) The first point of the largest part, the part whose centroid was tried. |
 
 ## 5. For the next requirements re-export
 
