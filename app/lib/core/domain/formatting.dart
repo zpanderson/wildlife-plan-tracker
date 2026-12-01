@@ -163,3 +163,16 @@ String formatCost(int cents) =>
 /// Hours worked as shown on an entry: "3.5 hours", or "1 hour".
 String formatHours(double hours) =>
     hours == 1 ? '1 hour' : '${formatNumber(hours)} hours';
+
+/// A time of day, in minutes after midnight (D2), as shown to the user:
+/// 420 is "7:00 AM", 1110 is "6:30 PM", 0 is "12:00 AM" and 720 is
+/// "12:00 PM". A plain space comes before AM and PM.
+///
+/// Throws a [RangeError] outside 0 to 1439.
+String formatTimeOfDay(int minutes) {
+  RangeError.checkValueInInterval(minutes, 0, 24 * 60 - 1, 'minutes');
+  final hour = minutes ~/ 60;
+  final minute = (minutes % 60).toString().padLeft(2, '0');
+  final hour12 = hour % 12 == 0 ? 12 : hour % 12;
+  return '$hour12:$minute ${hour < 12 ? 'AM' : 'PM'}';
+}

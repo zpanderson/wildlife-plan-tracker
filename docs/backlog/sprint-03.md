@@ -2433,7 +2433,7 @@ and when to file.
 
 ### S03-2 Window and report reminder rules (domain)
 
-Status: Todo
+Status: Ready for QA
 Moved from: S02-20 (Q46)
 Traces: SCH-4, SCH-7, SCH-1 (windows that wrap the year), PLN-6, PLN-9 (the version in effect on the reminder's date)
 
@@ -2585,11 +2585,86 @@ Output
 - Files: `core/domain/reminders/seasons.dart`, `window_reminders.dart`,
   `report_reminders.dart` and `planned_notification.dart`.
 
+**Handoff (developer, 2026-12-01)**
+
+Pure Dart in `app/lib/core/domain/reminders/`; no schema change, no package,
+no screen. Nothing reads the clock or the time zone (D2): `now` is read by
+its own fields, so a local and a UTC `DateTime` with the same fields give the
+same result (tested), and every date is built from calendar fields.
+
+- **API.**
+  - `seasonOf(window, startYear)` returns a `Season` (start, end, days), and
+    `keyDates(season)` returns `(opens, midpoint?, closing)`.
+  - `planWindowReminders`, `planReportReminders` and `nextReportDue(today,
+    month, day)` (plus `reportDueIn(year, MonthDay)`). The planners take
+    `now:`, `settings:`, `properties:` and `horizonDays:` (default
+    `defaultHorizonDays` = 90; a negative value throws a `RangeError`).
+  - Output: `PlannedNotification` (key, `ReminderKind` kind, propertyId,
+    wall-clock `fireAt`, title, body, route; value equality) and
+    `sortNotifications` (by `fireAt`, then key).
+- **Inputs.**
+  - `PropertyScheduleInput` (`schedule_input.dart`): id, name, `plans` (the
+    existing `PropertyPlans`: saved versions and practices by version id),
+    `progressByYear` (`Map<int, Iterable<PracticeProgress>>`; a missing year
+    or practice is Not started), report requirement, `reportDue`
+    (`MonthDay?`), district name and chores (S03-3).
+  - `planOn(day)` gives the version in effect on the day (`versionInEffectOn`)
+    and its practices that apply in the day's year (`practicesForYear`).
+    Drafts and versions that end before they begin are never in effect.
+  - `ReminderSettings` (`reminder_settings.dart`, S03-4's file) holds the
+    model and S03-4's defaults, with range checks (monthly day 1–28, times
+    0–1439 minutes) that throw a `RangeError`. S03-4 adds load and save in
+    `core/data/`. `onlyMonthly` turns every other kind off (`windowOpensOn`,
+    `reportDueOn`, `choresOn` and the like).
+- **Reuse.**
+  - `schedule.dart`'s private `_progressFor` is now the public
+    `practiceProgressIn` (same behaviour); its three callers are unchanged
+    otherwise.
+  - Routes come from `agendaMonthParam` and `monthOf` (agenda.dart). The
+    texts use `cappedList`, `formatMonthDay` and `formatDate`.
+- **Assumptions (QA and analyst, please confirm).**
+  1. The closing body shows the progress label whenever the practice has a
+     target, so a Not started practice reads "Not started, 0 of 200 acres ·
+     Window ends Mar 31". AC5 only shows In progress.
+  2. Any window covering all 12 months is named "Year-round" in the texts
+     (Feb–Jan included, since Q18 treats it as Jan 1 to Dec 31). So a lone
+     year-round practice opens with "Hilltop Ranch · Year-round, until Dec 31".
+  3. Report reminders walk each due date until its 30-day date passes the
+     horizon, so a horizon over a year also gets the next year's pair.
+- **Edge cases tested.**
+  - Windows that wrap: Dec–Feb, Dec–Mar and Nov–Jan, with a per-year status
+    (Q16).
+  - Feb 29: Dec–Feb 2027's season ends Feb 29, and report due dates fall
+    back to Feb 28.
+  - Jan 1 and Dec 31 due dates, and year-round windows grouped on Jan 1.
+  - The horizon's last day kept and the day after dropped; 07:59 against
+    08:00.
+  - A practice limited to certain years, a retired practice (S02-16), and a
+    practice added after its window (S02-23 AC9), which gets nothing.
+  - Drafts, a version whose plan years don't include the date, an empty
+    version, no properties.
+  - 08:00 kept across the March and November DST changes.
+- **Files.**
+  - New in `app/lib/core/domain/reminders/`: `planned_notification.dart`,
+    `reminder_settings.dart`, `seasons.dart`, `schedule_input.dart`,
+    `window_reminders.dart` and `report_reminders.dart`.
+  - Changed: `app/lib/core/domain/schedule.dart` (the rename) and
+    `app/lib/core/domain/formatting.dart` (`formatTimeOfDay`, for S03-3).
+  - Tests in `app/test/core/domain/reminders/`: `seasons_test.dart`,
+    `window_reminders_test.dart`, `report_reminders_test.dart` and the shared
+    `reminder_fixtures.dart`. `plan_reminders_test.dart` checks that the
+    routes equal `AppRoutes.agenda` and `AppRoutes.logPractice`.
+- **Verify.** From `app/`: `flutter test test/core/domain/reminders
+  --plain-name "S03-2"` (74 tests), in UTC and with `TZ=America/Chicago`.
+- **Left for S03-5.** A reminder time in the hour that DST skips (2:30 AM
+  on 2027-03-14) is a valid wall-clock value here. Converting it to an
+  instant is S03-5's job.
+
 ---
 
 ### S03-3 Monthly plan notification and chore reminder rules (domain)
 
-Status: Todo
+Status: Ready for QA
 Moved from: S02-21 (Q46)
 Traces: SCH-5, SCH-6, LOG-7 (3-of-7 status in the notification), SCH-7 (report deadline line)
 
@@ -2724,6 +2799,66 @@ Combined
   them is its own setting (Q33).
 - Files: `core/domain/reminders/chore_reminders.dart`, `monthly_plan.dart` and
   `plan_reminders.dart`.
+
+**Handoff (developer, 2026-12-01)**
+
+Pure Dart beside S03-2, using the same inputs (`PropertyScheduleInput`,
+`ReminderSettings`) and output (`PlannedNotification`). No schema change,
+no package, no screen.
+
+- **API.**
+  - `ChoreRule.weekly(weekdays, timeOfDay:)` and `ChoreRule.monthly(day,
+    timeOfDay:)`, with `firesOn(day)`: a day past the month's end comes on
+    its last day. An empty or out-of-range rule throws.
+  - `choreRuleLabel(rule)`.
+  - `ChoreInfo` holds the `reminders` row's id, rule, practice key, title
+    and enabled. It needs a practice key or a title, as the table's check
+    does. The data layer passes only the current person's live chores (O5,
+    D4).
+  - `planChoreReminders`, `planMonthlyNotifications`,
+    `monthlyPlanBody(property, day)` and
+    `planReminders(now:, settings:, properties:, horizonDays:)`.
+  - `formatTimeOfDay(minutes)` in `formatting.dart` ("7:00 AM", with a plain
+    space), for S03-4's rows too.
+- **Reuse.**
+  - Monthly body: "In season" is S02-17's `agendaForMonth` without Done
+    items; "Overdue" is `overduePractices` on the fire date; "3-of-7" is
+    `evaluateThreeOfSeven` with today = the fire date (`statusLine`,
+    `onTrackWarning`).
+  - The report line uses S03-2's `nextReportDue`.
+  - Every part reads the version in effect on the fire date
+    (`PropertyScheduleInput.planOn`), as in S03-2.
+- **Assumptions (QA and analyst, please confirm).**
+  1. `onlyMonthly` on gives monthly notifications even when `monthly` is off,
+     matching S03-4 AC2 ("turns on").
+  2. The "Chores:" line lists the enabled custom chores whatever the `chores`
+     setting, in the order the data layer gives them. The notes list them
+     with no condition, as the report line ignores `reportDue`.
+  3. A practice chore keeps firing while its practice is Done. AC4 limits it
+     only by the version, the plan years and the window.
+  4. A practice chore whose practice isn't in effect on a day is skipped on
+     that day, never blocked or flagged here (O18; S03-4 AC10 shows the
+     advice).
+- **Edge cases tested.**
+  - Day 31 in 30-day months and in February, both leap and not.
+  - Day 1 across Jan 1, and day 28 in February for the monthly
+    notification.
+  - DST on 2027-03-14 and 2027-11-07.
+  - A practice limited to other years, a retired practice (S02-16), and a
+    practice added after its window (listed as Overdue, S02-23 AC10).
+  - No version in effect, an empty version, or one not covering the year,
+    with and without a report line.
+  - A Feb 29 report date in the report line, two properties, and the same
+    output for properties given in reverse order.
+- **Files.**
+  - New in `app/lib/core/domain/reminders/`: `chore_reminders.dart`,
+    `monthly_plan.dart` and `plan_reminders.dart`.
+  - Tests in `app/test/core/domain/reminders/`: `chore_reminders_test.dart`,
+    `monthly_plan_test.dart` and `plan_reminders_test.dart`, with the shared
+    `reminder_fixtures.dart` (S03-3's six practices, with keys `burn`,
+    `brush`, `water`, `feeders`, `harvest` and `spotlight`).
+- **Verify.** From `app/`: `flutter test test/core/domain/reminders
+  --plain-name "S03-3"` (48 tests), in UTC and with `TZ=America/Chicago`.
 
 ---
 
