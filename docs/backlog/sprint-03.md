@@ -1184,7 +1184,7 @@ another phone, that value is untrusted input.
 
 ### S03-24 Shared state and adapters move to `core/`, and one "today"
 
-Status: Ready for QA (re-check: D03-40, D03-41)
+Status: Failed QA (D03-60)
 Traces: F10, F11, D2 ("today" is the phone's local date, from one provider), D10 (a feature imports `core/` and itself); LOG-8, LOG-7, SCH-5 (notifications open the right property)
 
 Plumbing story: one mechanical change, so the map, photos, schedule, census,
@@ -1440,6 +1440,47 @@ resume (AC2) and outside routes name their property (AC4).
   `flutter test`: 2,156 passed, 5 skipped in UTC (the 2 Central-time
   guards, QA's 2 Central-time tests and D03-10's test);
   `TZ=America/Chicago flutter test`: 2,160 passed, 1 skipped (D03-10's test).
+
+**QA (2026-12-01, round 5)**
+
+- **Failed QA** at `99c0e3a` (the fixes merged with S03-26). **D03-40 and
+  D03-41 are Fixed.** AC1, AC2 and AC3 pass. AC4 fails on a new defect,
+  D03-60. Details are in `docs/qa/sprint-03-report.md`, "Round 5: S03-24
+  re-check (D03-40, D03-41)".
+- **D03-40 (Fixed).** QA tried a planned practice, a practice the plan
+  doesn't have in 2027 (a plan ending 2026, and a version 2 that drops it
+  from Jan 1, 2027), a `date=today` form, unplanned work and "Edit
+  entry". Each crossed New Year at midnight and on a resume on Jan 3, in
+  UTC and in Central time (plus one test at fixed UTC instants that runs
+  only in Central). Each keeps what was typed and stores the Dec 31, 2026
+  entry. Form and repository agree: after a resume, the date picker ends
+  at the new today, and a clock set back makes both refuse the same
+  future date.
+- **Observation 42 (fixed).** An open Entry screen shows "Retired" when a
+  version takes effect at midnight, with no loading frame and the same
+  scroll position.
+- **D03-41 (Fixed).** Double and triple taps (also during a slow save), a
+  failed save then a retry, and "Edit entry" opened with `go` (changed
+  and unchanged) each write once. S03-5 AC8's route
+  (`/log/new?propertyId=B&practiceKey=K&date=today`) saves one entry for
+  B and lands on B's Home, whether it is opened with `push` or `go`.
+- **D03-60 (minor; fix before S03-5 AC8 pushes the route):** a form under
+  a pushed outside route switches to that route's property. With A's
+  "Log work" form open, pushing B's route makes B current, and A's form
+  (which follows the current property) is rebuilt for B. Unplanned work
+  typed for A is then saved for **B**. A planned practice's form becomes
+  "This practice isn't in your plan for 2026.", and the typing is lost.
+  The fix: the form keeps its property from when it opened, as it now
+  keeps its year. QA's 2 failing tests are skipped with the ID. The
+  analyst may move this to S03-5.
+- **For the analyst (S03-5), observations 60 and 61.** After a `go`,
+  there is no "Entry saved" snackbar (the developer left this to S03-5).
+  A form opened with `go` has no back button, and the system Back closes
+  the app, so Save is the only way to Home.
+- `flutter analyze`: no issues. `flutter test`: 2,239 passed and 7
+  skipped in UTC; 2,244 passed and 2 skipped (D03-60's tests) with
+  `TZ=America/Chicago`. QA added
+  `app/test/features/log/log_form_today_qa_test.dart` (25 tests).
 
 ### S03-25 Done marks keep one row
 
