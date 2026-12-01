@@ -2149,6 +2149,8 @@ couldn't finish" with Try again; never a mix. On the last of these,
   - QA's test is un-skipped and passes. The developer's new tests are in
     `write_path_scan_test.dart` and `write_path_analyzer_test.dart`
     (`S03-21 AC2 D03-70`); see S03-21's follow-up handoff.
+- **Verified (QA round 7, at `63914c3`):** both scans fail on QA's
+  probes of D03-70's forms and of the v3 tables; see "Round 7".
 
 #### D03-71 A trigger named `sqlite_…` passes the restore's schema check and runs on the app's writes
 
@@ -2201,6 +2203,8 @@ couldn't finish" with Try again; never a mix. On the last of these,
     from a fresh one's in more than whitespace (all 10 tables, in
     identifier quoting and spacing; see S03-26's follow-up handoff), so
     comparing it would refuse good backups.
+- **Verified (QA round 7, at `63914c3`):** any trigger or view is
+  refused, whatever its name or its `sqlite_master` type; see "Round 7".
 
 ### Observations (round 6a; not defects)
 
@@ -2672,3 +2676,556 @@ no schema change and no screen.
 | S03-31 | Done | None |
 | S03-2 | Done | None |
 | S03-3 | Done | None |
+
+## Round 7: S03-7, and S03-21 and S03-26 re-checks
+
+Round 7, on 2026-12-01, in its own git worktree, with Flutter 3.50.1
+(`/opt/flutter`), after `git reset --hard 63914c3` ("Merge S03-7 (schema
+v3) for Sprint 3"). That commit holds S03-7 (`4546cc7`) and the D03-70
+and D03-71 fixes (`4d20255`). S03-4, being finished by another developer
+at the same time, is not covered. This round's defects would start at
+D03-90 and its observations start at 100.
+
+| Story | Criteria | PASS | FAIL | Needs device | Status |
+| --- | --- | --- | --- | --- | --- |
+| S03-7 Schema v3 | 20 (AC14 to AC16 removed by O15) | 20 | 0 | 0 | Done |
+| S03-21 One write path and the table registry (re-check: D03-70) | 7 | 7 | 0 | 0 | Done (D03-70 Fixed) |
+| S03-26 Export a backup and restore it (re-check: D03-71) | 8 | 7 (AC3's share sheet: Needs device) | 0 | 1 (AC8) | Done (D03-71 Fixed) |
+
+QA found no defect this round. Observations 100 to 110 are below; most
+are for the analyst or the architect, before the names freeze at v1.0.
+S03-7 has one check for the owner's phone (opening a v0.2.0 database),
+added to the device checklist below.
+
+### QA round 6a's backup tests, brought up to schema 3
+
+At `63914c3`, 7 tests in two round 6a files failed. Each had a schema
+version of 2 written into it. QA changed only the tests. Each now reads
+the app's current version (`AppDatabase.schemaVersion`, 3 today), so it
+keeps proving what it was written for when the schema changes again.
+Every "nothing on the phone changed" assertion is kept.
+
+`app/test/core/data/backup_database_round6a_qa_test.dart`: the crafted
+databases (`crafted`) and their manifests now default to the current
+version, and `_raw` takes the version it writes (no default of 2).
+
+| Test (round 6a's name) | At `63914c3` | Why it could no longer reach its check | Change |
+| --- | --- | --- | --- |
+| "a schema 2 database that says it is at 1 (manifest 1 too) is refused" | passed | It still reached the failing upgrade, but the database was now schema 3, so its name was wrong | Now "a current-schema database that says it is at any earlier version": it says 1, then 2, and the upgrade from each fails on it |
+| "a schema 1 database that says it is at 2 (manifest 2 too) is refused … its schema isn't the app's" | **failed** | Saying 2 now runs the 2→3 upgrade, which fails first ("no such column county_fips"), so the schema check is never reached | A schema 1 **and** a schema 2 database (from the committed v2 dump) each say the current version, with the manifest the same. No upgrade runs, and each is refused with `schema: missing …` |
+| "user_version 0, -1 or 2^31-1 under a manifest that says 2" | passed | The manifest disagreed with the file's real schema, so it no longer tested only the user_version | The manifest says the current version |
+| "a schema 1 database that says 1 and whose manifest says 2 is damaged; with a manifest of 1 it upgrades and restores" | **failed** (expected version 2, got 3) | It expected the upgrade to stop at 2 | Manifests 2 to current are each refused with `schema 1, manifest N`; with a manifest of 1 it upgrades to the current version |
+| "an extra table, column, index, view or trigger with an ordinary name is damaged" | **failed** | The schema 3 file said 2, so the 2→3 upgrade failed first ("index map_features_property already exists") | Crafted at the current version; the refusal is again `schema: missing [], extra …` |
+| "(D03-71): a trigger whose name starts with "sqlite_" … is refused as damaged" | passed, **for the wrong reason** | It asked only for "damaged", and the failed 2→3 upgrade gave that | Crafted at the current version, and the reason must now come from the schema check (`schema: `) |
+| "(D03-71, fixed): a trigger named "sqlite_qa" is refused … editing an entry keeps every done mark" | **failed** | The same failed upgrade, so the reason didn't name the trigger | Crafted at the current version; the reason names `trigger sqlite_qa on log_entries` again |
+| "(observation 71): a CHECK constraint added to a table … passes the schema check and is restored" | **failed** | The same failed upgrade | Crafted at the current version; the backup is restored again, so the test again records observation 71 |
+
+`app/test/core/data/backup_sizes_round6a_qa_test.dart`: `manifestFor`
+wrote `'schemaVersion': 2`. It now writes `source.db.schemaVersion`. The
+two honest restores ("honest descriptors, signed and unsigned … unpack
+and restore" and "an honest stored entry unpacks and restores") failed
+with `schema 3, manifest 2` and pass again. The 11 refusals in the file
+passed before and after: they are refused before anything is unpacked,
+and now no manifest mismatch could refuse them instead.
+
+All 21 tests in the two files pass.
+
+### Results of analyze and test (round 7)
+
+Run from `app/` after `flutter pub get` and
+`dart run build_runner build --delete-conflicting-outputs`:
+
+| Check | Before QA (at `63914c3`) | After QA (with QA's tests) |
+| --- | --- | --- |
+| `git status --porcelain` after codegen | empty (generated code up to date) | only QA's test files, this report and the sprint file |
+| `flutter analyze` | No issues found! | No issues found! |
+| `flutter test` (UTC) | the two round 6a files alone: 14 passed, 7 failed (above). After QA's fix to them and before QA's new tests: 2,805 passed, 7 skipped | 2,827 passed, 7 skipped, 0 failed |
+| `TZ=America/Chicago flutter test` | not run | 2,832 passed, 2 skipped (round 6b's observation 81 tests), 0 failed |
+
+In UTC, 5 skipped tests are the Central-time tests, which run only with
+`TZ=America/Chicago`, and 2 are round 6b's observation 81 tests. No test
+is skipped for a defect of this round.
+
+| File | Tests | For |
+| --- | --- | --- |
+| `app/test/core/data/backup_database_round6a_qa_test.dart` | 8 (changed) | S03-26 AC5, AC6, D03-52, D03-71 |
+| `app/test/core/data/backup_sizes_round6a_qa_test.dart` | 13 (changed) | S03-26 AC5, D03-51 |
+| `app/test/drift/app_database/migration_v2_to_v3_qa_test.dart` | 5 (new) | S03-7 AC2, AC19, AC22, D1, D9 |
+| `app/test/core/data/schema_v3_round7_qa_test.dart` | 8 (new) | S03-7 AC3, AC9, AC10, AC12, AC18, AC21, D8, D17 |
+| `app/test/core/data/map_history_round7_qa_test.dart` | 3 (new) | S03-7 AC5, AC6, AC11, AC17 |
+| `app/test/core/data/backup_round7_qa_test.dart` | 6 (new) | S03-26 AC5 (D03-71), S03-7 with S03-26 AC6 |
+
+### S03-7 Schema v3
+
+QA read the story with its five change paragraphs, the developer's
+handoff, the foundations review's S03-7 changes (section 9), the map
+design's S03-7 changes (section 6), and D1, D5 to D9, D12 to D19, O15 to
+O18 and Q110. QA then read `4546cc7`'s tables, migration step, registry,
+`ChangeRecorder`, `RowWriter.fillSetOnce`, the three new repositories,
+`setBoundary`, `MapFilterStore` and `ContentHashBackfill`, and dumped
+`sqlite_master` of a new database (SQLite 3.54.1 on the host).
+
+#### Tables, columns, CHECKs and indexes
+
+Each new table and column is as the notes give it, with its type,
+nullability, default, foreign key and index. Read from the dump:
+
+- **`map_features`**: `type` is plain `TEXT NOT NULL` with only
+  `length(trim(type)) > 0`, so there is no list CHECK (D17). `geometry`
+  has `json_valid`; `activity` keeps the list of 7, or NULL; and
+  `practice_key IS NULL OR activity IS NOT NULL`. There is no `kind`
+  column, and an index on `property_id`.
+- **`entry_features`**: three foreign keys and indexes on
+  `log_entry_id` and `map_feature_id`. No UNIQUE (D8).
+  `log_entries.map_feature_id` doesn't exist.
+- **`photos`**: every column in the notes and none of F3's five. The
+  CHECKs: exactly one parent (`IS NULL != IS NULL`); position ≥ 1;
+  origin, MIME type, taken-at and location source lists; size > 0;
+  orientation 1 to 8; hash length 64; and the coordinate group. Three
+  indexes. Beyond the notes: width and height > 0, and an accuracy ≥ 0
+  (the developer's point 3).
+- **`file_states`**: `file_id UNIQUE` (a local table), with the kind,
+  upload and gallery lists and the display-copy CHECK.
+- **`property_owners`** and **`appraisal_accounts`**: as AC18 and AC21,
+  each with an index on `property_id`. The only format CHECK is
+  `county_fips`, the same GLOB as `properties.county_fips`.
+- **`properties`**: the 11 new columns. `additional_counties` is
+  `NOT NULL DEFAULT '[]'`, `high_fence` has its list or NULL, and
+  `boundary` and `map_point` have `json_valid` CHECKs (`boundary`'s is
+  the developer's point 1).
+- **`log_entries`**: the logged position (each range, and all three or
+  none), and both dates `GLOB '[0-9]…-[0-9][0-9]-[0-9][0-9]'`.
+- **`documents`**: `log_entry_id REFERENCES log_entries (id)`, and
+  `content_hash` with length 64 when set.
+- **`changes`**: `device_id`, `seq` and `property_id`, nullable, with
+  the index `changes_device_seq`.
+
+**D8: no UNIQUE on a shared table.** QA's `QA S03-7 D8: no shared table
+has a UNIQUE constraint or index …` lists every UNIQUE index outside the
+primary keys of every table in the registry. There are only two:
+`file_states(file_id)` and `local_settings(key)`, both local.
+
+**D8: CHECKs that hold whoever writes, and NULLs.** Every new CHECK
+states a fact of the row alone: a range, a list, a length, a format, or
+"both or neither". None reads another table. Whether a link's entry and
+feature are its property's, or whether a camera photo has a gallery copy,
+is left to the repositories, as the notes say.
+
+QA's `QA S03-7 D8: a NULL never lets a row past a CHECK over several
+columns` (4 tests) wrote each multi-column CHECK with one side NULL. All
+of these fail as they should:
+- photos: neither parent; a source with no coordinates; coordinates with
+  no source; an accuracy with no source or coordinates; an accuracy with
+  `exif`; only one of the two taken-at columns; a latitude of NaN (SQLite
+  stores NaN as NULL, so it is "one coordinate only");
+- log entries: coordinates with no accuracy; an accuracy alone; no
+  longitude; a NaN longitude; text for a latitude; empty dates;
+- file states: a display with no size, a size with no display, sizes of
+  0 and -1, and an empty upload state;
+- a practice key `''` with no activity; and empty text for `geometry`,
+  `boundary`, `map_point`, `high_fence`, `county_fips` (also `"48 01"`
+  and `" 48001"`) and a document's `content_hash`.
+
+They hold because each side of the CHECK says `IS NULL` or `IS NOT NULL`
+explicitly, and the accuracy's says `location_source IS 'device'`.
+
+What the CHECKs don't catch is recorded as observations 100 and 101
+("as it is now" tests). SQLite's `trim()` removes only spaces, so a name
+of a tab passes. The tables aren't STRICT, so text can pass a range
+CHECK.
+
+**D17.** QA's `QA S03-7 D17: …` checks there is no `type IN` in
+`map_features`' SQL. A type from a later version (`saltLick2031`) and a
+row with no activity are stored, and an activity outside the 7 fails.
+
+#### Registry, merge groups, property paths and history
+
+Read in `table_registry.dart` against AC11, AC12, AC17, AC20 and AC23
+and the developer's handoff; all as listed there. In particular:
+- **Property paths (D14):** each of the five new shared tables has its
+  own `property_id` (`OwnPropertyColumn`), set once.
+- **Set once:** `entry_features`' three ids; `photos.origin`; the
+  logged position; and `content_hash` on photos and documents (point 4).
+- **Merge groups:** each multi-column CHECK's columns are one group:
+  - photos' parent pair, taken-at pair and coordinate four;
+  - `activity` with `practice_key`;
+  - the logged three.
+
+  The O16 and O17 groups are there too: the four mailing columns, the
+  four address columns, the fence with its note, and the account number
+  with its county.
+- **History:** whole-table history stays only on `log_entries`.
+  `entry_features` has whole-table history with `historyOnInsert`;
+  `map_features` keeps only `geometry` (per column); `properties` keeps
+  only `boundary`. History is off for photos, documents, owners and
+  accounts.
+- **`file_states`:** local, with no property path; `RowWriter` refuses
+  it (`registry_v3_test.dart`).
+
+QA's `map_history_round7_qa_test.dart` checks what `changes` actually
+holds:
+- one save of a drawing that changes its shape, name, notes and activity
+  together writes **one** row, the shape's earlier text, with the
+  property, a device id and `seq` 1. Adding a feature writes none;
+- setting the same boundary again writes nothing, and clearing it writes
+  one row (earlier text, then null);
+- linking, unlinking and relinking write three `deleted_at` rows on the
+  link's derived id, with consecutive `seq`, naming the property. The
+  first is `NULL → NULL` (point 5, observation 104).
+
+#### The wire-name list (AC20, AC23; S03-21 AC7)
+
+`wire_names_test.dart` lists the five new shared tables with every
+column, the new columns of `properties`, `documents`, `log_entries` and
+`changes`, and the enums `HighFence` and `MapFeatureType`. It also lists
+the plain-text CHECK values (photo origin, MIME types, sources), each
+checked against the table's SQL. `file_states` is with the local tables.
+The new names follow the existing style: snake_case columns, camelCase
+values, and units in the name (`logged_accuracy_m`). QA found nothing
+to rename before they freeze (D6).
+
+#### The 2→3 upgrade
+
+QA read `_from2To3` and `_ownersAndAccountsFromLists`:
+- one transaction with the foreign key check (S02-5's `_upgrade`);
+- only `Schema3` objects and raw SQL;
+- `TableMigration` rebuilds of `properties`, `log_entries` and
+  `documents`, and `addColumn` for `changes`;
+- then the owner and account rows, with ids from `derivedId([table,
+  propertyId, '<position>'])`, the property's stamps and `deleted_at`;
+- no file or network work (D9).
+
+Dart's `trim()` removes all whitespace and SQLite's only spaces, so an
+item the step keeps can never fail the CHECK on the new row.
+
+- **Drift's generated schema tests:** `migration_test.dart` runs "an empty
+  version 1 database migrates to 2", "1 … to 3" and "2 … to 3"; all pass.
+  The 1→2 tests with data and QA's round 3 re-check tests pass.
+- **The developer's tests** (`migration_v2_to_v3_test.dart`): AC2's
+  database (a property, an active plan with two plan files, entries,
+  entry changes, a reminder and settings) is unchanged value by value.
+  The verifier passes, the new tables are empty, and AC19's and AC22's
+  rows are right. A deleted property's rows take its `deleted_at`, and a
+  bad entry date rolls the upgrade back.
+- **QA's `migration_v2_to_v3_qa_test.dart`:**
+  - odd stored lists give **no rows**, and the upgrade succeeds:
+    `null`, a JSON string, a nested list, a list with `null` in it, a
+    number, a BLOB, an object and truncated JSON;
+  - **skipped** items: `""`, `" "`, a tab and a no-break space;
+  - items **copied as stored**: `O'Brien`, `José Ñúñez`, `  Pat  `
+    (inner spaces kept), an emoji, escaped quotes, repeated numbers
+    (`R1`, `R1`, `r1 `), a 5,000-character name and 60 owners (ids and
+    positions 1 to 60). Every id is checked against the recipe, and
+    every account takes its property's county;
+  - two phones upgrading copies of one v2 file make identical owner and
+    account rows (D1). An owner's id and an account's id at the same
+    position differ (the table name comes first);
+  - every column of every v2 table is compared with `quote()`, so a
+    changed type fails too. The values tried: 0 and 0.0, a whole number
+    in a REAL column, 2⁵³−1 cents, Dec 31 dates, a 10,000-character
+    unicode note, a soft-deleted entry with a receipt pointing at it,
+    and a `map.filters.*` setting;
+  - an empty v2 database upgrades;
+  - "(as it is now)": a v2 document whose `log_entry_id` names no entry
+    breaks the new foreign key. The upgrade rolls back to version 2 at
+    every start. v0.2.0 never sets that column; see observation 105.
+
+#### The backup
+
+- **v3 round trip:** `backup_schema_v3_test.dart`'s "a version 3 backup
+  with map features, links, a boundary, owners and accounts restores
+  with the same rows, value for value" passes.
+- **v2 backup restored and upgraded:** the developer's test, and QA's
+  `QA S03-7 AC19 AC22 S03-26 AC6: a v2 backup with blank names, odd JSON
+  and a deleted property restores, with the owner and account rows an
+  upgrade on the phone makes (same derived ids)`. The rows take the
+  property's stamps; a deleted property's take its `deleted_at`; `" R2 "`
+  is kept as stored; and `null`, `"R1"`, `["Ann",null]` and `[["R1"]]`
+  give none.
+
+#### S03-7's criteria
+
+| AC | Evidence | Result |
+| --- | --- | --- |
+| 1 | `schema_v3_test.dart`, `S03-7 AC1: …`; QA's `sqlite_master` dump | PASS |
+| 2 | `migration_v2_to_v3_test.dart`, `S03-7 AC2: every row and value …`; `migration_test.dart`'s generated 1→2, 1→3 and 2→3; the 1→2 tests with data unchanged except the version asserts (handoff). QA's `QA S03-7 AC2: every value of every version 2 table, quoted (type included), is unchanged …`, `… an empty version 2 database …` and `… (as it is now): a version 2 document whose log_entry_id names no entry …` | PASS |
+| 3 | `schema_v3_test.dart`, `S03-7 AC3: …`; QA's `QA S03-7 D17: …` | PASS |
+| 4 | `map_feature_repository_test.dart`, `S03-7 AC4: …`, D16's tolerant reading and the geometry kept on a rename included | PASS |
+| 5 | `entry_feature_repository_test.dart`, `S03-7 AC5: …`, the derived id, another property's feature refused, a deleted feature linked (O18, Q110), and the caller's transaction included; QA's `QA S03-7 AC5 AC11: link, unlink and relink …` | PASS |
+| 6 | `property_boundary_test.dart`, `S03-7 AC6: …`; QA's `QA S03-7 AC6 AC17: setting the same boundary again writes nothing …` | PASS |
+| 7 | `map_filter_store_test.dart`, `S03-7 AC7: …` | PASS |
+| 8 | `entry_feature_repository_test.dart`, `S03-7 AC8: …` | PASS |
+| 9 | `schema_v3_test.dart`, `S03-7 AC9: …`; QA's `QA S03-7 AC9: photos` | PASS |
+| 10 | `schema_v3_test.dart`, `S03-7 AC10: …`; QA's `QA S03-7 AC10: log_entries' logged position` | PASS |
+| 11 | `change_order_test.dart`, `S03-7 AC11: …`; `registry_v3_test.dart`; QA's `QA S03-7 AC5 AC11: …` (consecutive `seq`, the link's property) | PASS |
+| 12 | `schema_v3_test.dart`, `S03-7 AC12: …`; `registry_v3_test.dart`, `S03-7 AC12: file_states is local …`; QA's `QA S03-7 AC12: file_states' display copy` | PASS |
+| 13 | `content_hash_test.dart`, `S03-7 AC13: …`; `registry_v3_test.dart`'s `fillSetOnce` tests. QA read the only document writer (`DocumentRepository.add`, called by `PlanImportService`, which passes the copy's hash) | PASS |
+| 14 to 16 | Removed by O15; not built (QA checked: no `VACUUM INTO` before the upgrade, no start-up gate) | n/a |
+| 17 | `registry_v3_test.dart`, `S03-7 AC17: …`; `map_feature_repository_test.dart` and `property_boundary_test.dart`'s history tests; QA's `QA S03-7 AC17: one save of a drawing … writes one changes row` | PASS |
+| 18 | `schema_v3_test.dart`, `S03-7 AC18: …` | PASS |
+| 19 | `migration_v2_to_v3_test.dart`, `S03-7 AC19: …` and `AC19, AC22: a deleted property's …`; QA's `QA S03-7 AC19 AC22: owners and account lists that are odd JSON …`, `QA S03-7 D1 D9: two phones …` and the v2 backup test | PASS |
+| 20 | `registry_v3_test.dart`, `S03-7 AC20: …`; `wire_names_test.dart`, `S03-7 AC20, D6: …` | PASS |
+| 21 | `schema_v3_test.dart`, `S03-7 AC21: …`; QA's county code probes | PASS |
+| 22 | `migration_v2_to_v3_test.dart`, `S03-7 AC22: …`; QA's tests as for AC19 | PASS |
+| 23 | `registry_v3_test.dart`, `S03-7 AC23: …`; `wire_names_test.dart` | PASS |
+
+#### The developer's points, judged
+
+The handoff's "Decisions and questions" lists 9 points.
+
+1. **`json_valid` on `boundary` too: agreed.** It holds whoever writes
+   (D8), and it matches the other two shape columns. The app bundles
+   SQLite through `package:sqlite3` 3.9.2's build hooks, the same as
+   v0.2.0 (`pubspec.lock` at `d00d48e`), and never uses Android's own
+   SQLite. Older Android versions ship an older SQLite (3.9 on Android
+   7), built without the JSON functions as far as QA knows, so using it
+   would make the 2→3 step fail on such phones. Whether
+   the bundled library loads on a phone is for the owner's checklist
+   (item 9 below).
+2. **All three logged columns or none: agreed, with a question for the
+   analyst (observation 102).**
+3. **The extra CHECKs (width, height, accuracy) and the null-safe forms:
+   agreed.** QA's NULL probes above pass.
+4. **`content_hash` set once and filled through `fillSetOnce`: agreed
+   for now; for the architect (observation 103).**
+5. **A link's creation recorded as a `deleted_at` change from NULL to
+   NULL: works, but for the architect before sync (observation 104).**
+6. **A change before the device id exists makes its own id: agreed.**
+   Any new UUID names only this phone, and a restore renews the id
+   (`backup.dart`'s `afterRestore`), so `(device_id, seq)` never
+   repeats, even after an older backup brings back an older counter.
+7. **An unknown type with an unreadable shape reads as `otherPoint`:
+   agreed (D16), with a note for S03-10 (observation 109).**
+8. **Deferred items: agreed.** A feature's photos taking its
+   `deleted_at` belongs with the photo repository (S03-17 AC5). The
+   analyst should make sure S03-17 puts it in
+   `MapFeatureRepository.softDelete` and in the restore, so D3 holds.
+9. **A v2 entry date that breaks the new CHECK stops the upgrade:
+   agreed it is right for D8.** QA found the same for a v2 document that
+   names a missing entry (observation 105).
+
+### S03-21 re-check (D03-70)
+
+QA read the fix (`4d20255`, tests only). Both scans now require
+`customSelect` SQL to be a read (`sqlOnlyReads`). The analyzer scan
+flags drift's statement classes, and a test refuses `.drift` files, DAOs
+outside `database.dart`, and `queries:` or `include:` anywhere.
+
+**Honest mistakes only (observation 73 is out of scope).** In a scratch
+copy of `app/` (since deleted), QA added a file to `lib/` with 18 ways to
+write the **v3 tables** directly. Each compiled (`flutter analyze`: no
+issues):
+- `into(db.mapFeatures).insert` and `.insertOnConflictUpdate`;
+- `update(db.entryFeatures).write`;
+- `delete(db.photos).go()`;
+- `db.propertyOwners.deleteAll()` and `db.appraisalAccounts.insertOne`;
+- `DeleteStatement(db, db.appraisalAccounts)`;
+- `customSelect` with `UPDATE map_features`, `INSERT INTO
+  property_owners`, `UPDATE properties SET boundary`, `UPDATE "photos"`,
+  lower-case `update appraisal_accounts` and `REPLACE INTO
+  map_features`, each with `RETURNING`;
+- `customSelect` with the SQL in a `const`;
+- `customWriteReturning('DELETE FROM entry_features …')`;
+- an `update` of `property_owners` inside a `transaction`;
+- `db.into(db.changes)` outside the change sink;
+- `delete(table)` over `db.allTables`.
+
+QA also added a `DatabaseAccessor` subclass in a repository file and a
+`qa_r7.drift` file.
+
+- **The text scan** named all 17 of the 18 it reads. The statement class
+  is the analyzer scan's alone, by design.
+- **The analyzer scan** named all 18, each with its table. It reported
+  the `const` SQL as "SQL that isn't one literal", and `allTables` as
+  `TableInfo`.
+- **The D03-70 test** named the DAO and the `.drift` file.
+- **4 local or read forms** passed both scans, as they should: a
+  `file_states` insert and SQL `UPDATE`, a `select` of features, and a
+  `customSelect` join.
+
+So every new shared table is written only through `RowWriter`, and the
+real `lib/` passes both scans. The developer's probes cover D03-70's own
+forms, QA's included, and QA's `QA S03-21 AC2 D03-70` test runs
+un-skipped and passes.
+
+| AC | Evidence | Result |
+| --- | --- | --- |
+| 1 | `table_registry_test.dart` (every table and column of the v3 schema is in the registry); `registry_v3_test.dart` | PASS |
+| 2 | Both scans and `S03-21 AC2 D03-70` tests pass on `63914c3`; QA's scratch probe above | PASS (D03-70 Fixed) |
+| 3 | `row_writer_test.dart`, `change_order_test.dart`, `map_history_round7_qa_test.dart`; history only where the registry turns it on | PASS |
+| 4 | `fields_validate_test.dart` and the S03-7 repositories' `ArgumentError` tests (`MapFeatureRepository` calls `validateFeatureFields` below the form) | PASS |
+| 5 | `row_writer_test.dart`'s AC5 test over all 13 shared tables; `S03-7 AC4: an update that changes nothing writes nothing`; QA's boundary test | PASS |
+| 6 | `row_writer_test.dart` (set-once columns refused, `setDerived`); `registry_v3_test.dart`'s `RowWriter.update refuses to change a document's content_hash` | PASS |
+| 7 | `wire_names_test.dart` with the v3 names | PASS |
+
+### S03-26 re-check (D03-71)
+
+QA read the fix (`4d20255`). `schemaShape` now leaves out only
+`sqlite_sequence` and `sqlite_stat1` to `sqlite_stat4` as tables, and
+`sqlite_autoindex_…` as indexes with no SQL. A fresh database has no
+trigger or view, so any trigger or view is an extra.
+
+**Probes (`backup_round7_qa_test.dart`, all at the current schema
+version):**
+- SQLite builds each object from the row's `sql`, not its `type`. So
+  QA wrote rows whose `type` and name are ones the fix leaves out, but
+  whose SQL makes something else: a `table` row named `sqlite_stat1`
+  holding `CREATE TRIGGER sqlite_stat1 …`, one named `sqlite_sequence`
+  holding `CREATE TRIGGER qa_t …`, and one named `sqlite_stat4` holding
+  `CREATE VIEW …`. SQLite itself refuses each ("malformed database
+  schema"), so the check before the open refuses the backup as damaged.
+  Nothing changes on the phone. Had SQLite loaded one, the schema check
+  would not have seen it, so the test fails with the done-mark count if
+  a restore ever succeeds.
+- An `index` row named `sqlite_autoindex_qa_1` with a trigger's SQL is
+  refused, since only an autoindex with **no** SQL is left out.
+- Ordinary triggers on `map_features`, `entry_features` and
+  `property_owners`, and a view over `appraisal_accounts`, are refused
+  with `schema: …`.
+- QA's round 6a tests, brought up to schema 3 (above), pass. Both
+  `sqlite_qa` tests now reach the schema check and name the trigger.
+
+**Observation 71, not done: QA's judgement.** The handoff says an
+upgraded database's table SQL differs from a fresh one's, "even
+normalised for whitespace". QA measured it:
+- after the app's upgrade from version 1 and from version 2, **16 of
+  28** `sqlite_master` objects' SQL differ from a fresh database's;
+- normalised further (quote characters removed, whitespace collapsed,
+  spaces around `(`, `)` and `,` dropped, lower case), **0 of 28**
+  differ, from either version.
+
+So a comparison would work **today**. But it would make every good
+backup depend on how each future upgrade spells its SQL: a column added
+with `addColumn` lands last, and drift's formatting may change between
+drift versions. After a dependency update, good backups from older
+installs could be refused. A crafted `CHECK` fails loudly and only
+blocks writes, while a refused good backup loses the user's only copy.
+QA agrees with leaving it, and records an alternative for v1.0 in
+observation 107.
+
+**Observation 90 is fixed.** The Share test no longer waits a fixed
+100 ms. It taps, then pumps in real-time steps of 5 ms until "Share
+database file" is enabled again, with a 30-second deadline. The button
+is disabled synchronously in `_run` and enabled only after the share has
+finished or failed, so the loop can't end before the share does. QA ran
+the file 5 times with `TZ=America/Chicago` while a full test run used
+the same machine: 5 of 5 passed.
+
+| AC | Evidence | Result |
+| --- | --- | --- |
+| 1 to 4, 6, 7 | Passed in round 6a; re-run on `63914c3` (with the v3 round trip and the v2 upgrade on restore) | PASS (AC3's share sheet: Needs device) |
+| 5 | The developer's `S03-26 AC5 D03-71` tests; round 6a's tests at schema 3; QA's round 7 probes above | PASS (D03-71 Fixed) |
+| 8 | On a phone | Needs device (checklist) |
+
+### Diff review (`4546cc7`, `4d20255`)
+
+- No secrets, keys or client ids.
+- No network in the core: the backfill reads local files only.
+- No dead code beyond what later stories use:
+  - `watchBoundary`, `MapFilterStore.watch` and `getFeature` are for
+    S03-8 to S03-13;
+  - the photo columns are for S03-14 to S03-18.
+- `ContentHashBackfill` holds the store lock for the whole pass, so a
+  restore waits for it. It hashes in an isolate, after the first frame.
+- `ChangeRecorder.record` nests its transaction inside the caller's. The
+  counter is read and raised there, so two changes in one millisecond
+  get consecutive numbers (`change_order_test.dart`).
+- The generated code is up to date: `git status` was clean after
+  `build_runner`.
+
+### Owner's device checklist, added for S03-7
+
+9. **A v0.2.0 database opens in this version.** Install v0.2.0 from its
+   GitHub Release on a phone, ideally one on Android 7 or 8. Add a
+   property with two owners and two account numbers, a plan with its
+   file, and a few entries. Then install this sprint's APK over it. The
+   app opens with every property, plan, entry and file as it was (the
+   owners and accounts show once S03-29's screens exist). This runs the
+   bundled SQLite's JSON functions (`json_valid`) on the phone. If it
+   fails, note the error: the upgrade is one transaction, so the data
+   stays at version 2 for the next try.
+
+### Observations (round 7; not defects)
+
+100. **SQLite's `trim()` removes only spaces** (for the analyst, low). A
+     name, type or account number of only a tab, a line break or a
+     no-break space passes `length(trim(x)) > 0`. The app trims in Dart
+     before writing (S03-6 AC10, S03-29), so only another writer can
+     store one. QA's "(observation 100, as it is now)" test records it.
+     If wanted, `trim(x, ' ' || char(9, 10, 13))` would cover tabs and
+     line breaks. Since it needs a table rebuild, it is best added at
+     the next one.
+101. **The tables aren't STRICT** (for the architect, low; true since
+     Sprint 1). Text in an INTEGER column passes a range CHECK, because
+     SQLite sorts text after numbers. So does a fraction in `orientation`
+     or `position`. QA's "(observation 101, as it is now)" test stores
+     `position = 'first'`, `orientation = 1.5` and `size_bytes = 'big'`.
+     Only another writer can, and D11's validations and drift's types
+     stop the app. If D8 should cover types, `typeof()` CHECKs or STRICT
+     tables could come with v1.0's rebuilds.
+102. **A position with no accuracy** (for the analyst, S03-19). An
+     entry's logged position needs all three columns (point 2). A
+     photo's `device` position may have no accuracy. S03-19 should say
+     what an entry stores when the phone gives a position without one:
+     nothing, or the position with some accuracy. Storing 0 would claim
+     an exact fix. The two tables could also follow one rule.
+103. **A backfilled content hash bypasses the change sink** (for the
+     architect, sync design). `fillSetOnce` writes a shared column
+     without a stamp or a sink call (point 4). Every phone that holds
+     the file works out the same hash, so nothing is wrong today. The
+     sync design should say whether a hash travels in the change stream
+     or is always worked out on the phone.
+104. **How a link's creation is recorded** (for the architect, before
+     SYN-3). Creating an `entry_features` row writes a `deleted_at`
+     change from NULL to NULL. Its shape is that of a no-op, and only
+     the convention says "created". `changes` rows are meant to travel
+     (F1). The change format should name a creation explicitly, before
+     any such rows leave the phone.
+105. **v2 data only another writer could store stops the upgrade at
+     every start** (for the analyst, "Ready for v1.0"). Point 9 covers an
+     entry date in another format. QA adds a document whose
+     `log_entry_id` names no entry, which the new foreign key refuses.
+     v0.2.0 writes neither, and O15 removed the start-up gate, so this
+     is accepted now. The v1.0 item that brings the gate back should
+     list both cases.
+106. **`file_states` travels with the database** (for the analyst and
+     the architect, S03-15 and S03-26). It is local to a phone (F3), but
+     it is inside the database file:
+     - an app backup restored on another phone brings the first phone's
+       `has_display` and `upload_state`;
+     - Android's own backup (O4) restores the database without the
+       photo files, so `has_original` says a file is there when it
+       isn't.
+
+     S03-15 should treat `file_states` as a hint it checks against the
+     file store, or rebuild it whenever a database arrives from
+     elsewhere (where the device id is renewed).
+107. **Observation 71, for v1.0** (for the architect). Comparing table
+     SQL works today only after normalising, and is fragile across
+     drift versions (see the S03-26 re-check). Another way to get the
+     same safety: restore by copying each table's rows from the staged
+     database into a fresh one made by the app. The backup's own schema
+     objects (CHECKs, collations, triggers) then never reach the phone.
+108. **A restored v2 backup's documents get their hash only at the next
+     start** (for the analyst, low). `ContentHashBackfill` runs in the
+     start-up tasks, not after a restore. The hashes come at the next
+     start.
+109. **A feature this version can't read at all** (for the analyst,
+     S03-10). With an unknown type and an unreadable shape, it reads as
+     `otherPoint` (point 7). `update` then refuses any line or area
+     type for it. Its details screen should offer only rename and
+     delete, with the reason (D16).
+110. **The photo original's facts are shared, its hash set once** (for
+     the architect, low). `content_hash` is set once (D12), while
+     `size_bytes`, `mime_type`, `width` and `height` describe the same
+     unchanging original but are shared. Marking them set once is a
+     registry change, with no schema change. Leave `orientation` shared
+     if a "rotate" may change it.
+
+### Sprint 3 status after round 7
+
+| Story | Status | Open defects |
+| --- | --- | --- |
+| S03-7 | Done | None |
+| S03-21 | Done | None. D03-10, D03-50 and D03-70 are Fixed. |
+| S03-26 | Done | None. D03-51, D03-52, D03-71 and observation 54 are Fixed. AC3's share sheet and AC8 need a phone (checklist). |

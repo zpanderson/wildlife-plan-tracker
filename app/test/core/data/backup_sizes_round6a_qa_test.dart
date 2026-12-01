@@ -354,7 +354,10 @@ void main() {
     final json = jsonEncode({
       'format': 1,
       'createdAt': backupTime.toIso8601String(),
-      'schemaVersion': 2,
+      // The app's current schema version, as the good backup's own
+      // manifest gives it (QA round 7: was a hard-coded 2, which became
+      // "schema 3, manifest 2" when S03-7 raised the schema to 3).
+      'schemaVersion': source.db.schemaVersion,
       'files': [
         for (final (path, bytes) in good)
           {'path': path, 'size': bytes.length, 'sha256': _sha(bytes)},
