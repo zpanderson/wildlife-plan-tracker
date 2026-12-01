@@ -887,6 +887,20 @@ secrets. The timer is cancelled in `dispose`. See observations 42 to 45.
 - **Fix idea:** the form takes its year once, when it opens: the route's
   builder reads the year (rather than watching it), or the form keeps it
   in its state. Then un-skip the tests.
+- **Fixed (developer, 2026-11-30):** `EntryFormScreen` is now stateful and
+  keeps its year from the first build that shows the form (while the plan
+  loads, the year still follows the shown year, so a property switch on
+  opening is unchanged). After that it no longer watches the shown year or
+  `today`, so midnight and a resume leave the form and its typing as they
+  were, and Save stores the Dec 31 entry. The refresh of `today` on Save
+  and when the date picker opens is unchanged. QA's 2 tests are un-skipped
+  and pass. New tests in `app/test/features/log/log_form_today_test.dart`
+  (both fail before the fix): `S03-24 AC2 D03-40: a form open when the
+  phone sleeps past New Year …` (the resume path) and `S03-24 AC2 D03-40
+  and AC4 D03-41: B's form opened with go and date=today, left open over
+  midnight …`. Observation 42 is fixed too (`entryViewProvider` watches
+  `todayProvider`), with the test `S03-24 AC2: the Entry screen's view is
+  rebuilt when today moves on at New Year`, which fails before.
 
 #### D03-41 The log form opened from outside the app can't close after Save, and a second tap saves twice
 
@@ -910,6 +924,25 @@ secrets. The timer is cancelled in `dispose`. See observations 42 to 45.
   `discard_edit.dart` does for Discard. The analyst may move this to S03-5
   instead, but then S03-24 AC4's "a route that can be opened from outside
   the app" needs rewording.
+- **Fixed (developer, 2026-11-30):** after a save, the form closes through
+  one helper: it pops with the result when the router can pop, and
+  otherwise makes the form's property current and goes to Home (so the
+  form opened with `go`, by a notification or a cold start, lands on B's
+  Home). The same applies to "Edit entry" opened with `go`. Save is
+  disabled from the first tap (before validation is awaited) and stays
+  disabled once the entry is saved, so a second save can't run; a failed
+  save enables it again as before. Closing is outside the `try`, so a
+  saved entry never shows "The entry couldn't be saved." QA's test is
+  un-skipped and passes. New tests in
+  `app/test/features/log/log_form_today_test.dart`: `S03-24 AC4 D03-41: a
+  form opened with go … can't save twice …` and `… "Edit entry" opened
+  with go for another property's entry closes after Save to Home for that
+  property` (both fail before), and `… Save tapped twice at once saves one
+  entry` (a guard; it passed before too). S03-5 AC8's practice-chore route
+  (`/log/new?propertyId=B&practiceKey=K&date=today`) works whether the
+  notification opens it with `push` (back to the screen under it) or `go`
+  (to B's Home). "Entry saved" shows only after a `push` (its caller shows
+  it); after `go` there is no snackbar.
 
 ### S03-25 Done marks keep one row
 

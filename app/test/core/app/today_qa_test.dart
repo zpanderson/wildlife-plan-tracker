@@ -170,26 +170,22 @@ void main() {
       await expectDec31EntrySaved(app, tester);
     });
 
-    testWidgets(
-      'QA S03-24 AC2 D03-40: a form left open over midnight on '
-      'Dec 31 (plan ending 2026) keeps what was typed and saves a Dec 31, '
-      '2026 entry',
-      skip: true,
-      (tester) async {
-        final (app, _) = await openFormAt(tester, endYear: 2026);
-        app.now = localAt(2027, 1, 1, 0, 0, 5);
-        await tester.pump(const Duration(seconds: 35));
-        await tester.pumpAndSettle();
-        expect(
-          find.text("This practice isn't in your plan for 2027."),
-          findsNothing,
-        );
-        expect(appBarText('Log work'), findsOneWidget);
-        expect(dateText(tester, 'Date'), 'Dec 31, 2026');
-        await saveForm(tester);
-        await expectDec31EntrySaved(app, tester);
-      },
-    ); // D03-40: run with --run-skipped --plain-name D03-40
+    testWidgets('QA S03-24 AC2 D03-40: a form left open over midnight on '
+        'Dec 31 (plan ending 2026) keeps what was typed and saves a Dec 31, '
+        '2026 entry', (tester) async {
+      final (app, _) = await openFormAt(tester, endYear: 2026);
+      app.now = localAt(2027, 1, 1, 0, 0, 5);
+      await tester.pump(const Duration(seconds: 35));
+      await tester.pumpAndSettle();
+      expect(
+        find.text("This practice isn't in your plan for 2027."),
+        findsNothing,
+      );
+      expect(appBarText('Log work'), findsOneWidget);
+      expect(dateText(tester, 'Date'), 'Dec 31, 2026');
+      await saveForm(tester);
+      await expectDec31EntrySaved(app, tester);
+    });
 
     testWidgets('QA S03-24 AC2: Save tapped just after midnight on Dec 31 '
         '(plan ending 2026, before the timer runs) saves the Dec 31, 2026 '
@@ -200,25 +196,17 @@ void main() {
       await expectDec31EntrySaved(app, tester);
     });
 
-    testWidgets(
-      'QA S03-24 AC2 D03-40: a form from the schedule '
-      '(date=today) left open over midnight on Dec 31 (plan ending 2026) '
-      'saves the Dec 31, 2026 entry',
-      skip: true,
-      (tester) async {
-        final (app, _) = await openFormAt(
-          tester,
-          endYear: 2026,
-          dateToday: true,
-        );
-        app.now = localAt(2027, 1, 1, 0, 0, 5);
-        await tester.pump(const Duration(seconds: 35));
-        await tester.pumpAndSettle();
-        expect(appBarText('Log work'), findsOneWidget);
-        await saveForm(tester);
-        await expectDec31EntrySaved(app, tester);
-      },
-    );
+    testWidgets('QA S03-24 AC2 D03-40: a form from the schedule '
+        '(date=today) left open over midnight on Dec 31 (plan ending 2026) '
+        'saves the Dec 31, 2026 entry', (tester) async {
+      final (app, _) = await openFormAt(tester, endYear: 2026, dateToday: true);
+      app.now = localAt(2027, 1, 1, 0, 0, 5);
+      await tester.pump(const Duration(seconds: 35));
+      await tester.pumpAndSettle();
+      expect(appBarText('Log work'), findsOneWidget);
+      await saveForm(tester);
+      await expectDec31EntrySaved(app, tester);
+    });
 
     testWidgets('QA S03-24 AC2: the date picker opened after midnight '
         '(before the timer runs) ends at the new today', (tester) async {
@@ -313,38 +301,35 @@ void main() {
       expect(dateText(tester, 'Date'), 'Dec 10, 2026');
     });
 
-    // D03-41: run with --run-skipped --plain-name D03-41.
-    testWidgets(
-      'QA S03-24 AC4 D03-41: B\'s form opened with go (as a '
-      'notification opens it) saves one entry and then leaves the form',
-      skip: true,
-      (tester) async {
-        useTallScreen(tester);
-        final (app, _, _) = await scheduleApp();
-        final creek = await app.addProperty('Creek Place');
-        final (_, [nestBox]) = await app.addPlan(
-          creek.id,
-          practices: [
-            windowed('Nest box setup', Activity.supplementalShelter, 1, 2),
-          ],
-        );
-        await app.pump(tester);
-        await goTo(
-          tester,
-          AppRoutes.logPractice(
-            nestBox.practiceKey,
-            propertyId: creek.id,
-            dateToday: true,
-          ),
-        );
-        expect(appBarText('Log work'), findsOneWidget);
-        await tester.tap(find.text('Save'));
-        await tester.pumpAndSettle();
-        expect(tester.takeException(), isNull);
-        expect(await storedEntries(app), hasLength(1));
-        expect(appBarText('Log work'), findsNothing);
-      },
-    );
+    testWidgets('QA S03-24 AC4 D03-41: B\'s form opened with go (as a '
+        'notification opens it) saves one entry and then leaves the form', (
+      tester,
+    ) async {
+      useTallScreen(tester);
+      final (app, _, _) = await scheduleApp();
+      final creek = await app.addProperty('Creek Place');
+      final (_, [nestBox]) = await app.addPlan(
+        creek.id,
+        practices: [
+          windowed('Nest box setup', Activity.supplementalShelter, 1, 2),
+        ],
+      );
+      await app.pump(tester);
+      await goTo(
+        tester,
+        AppRoutes.logPractice(
+          nestBox.practiceKey,
+          propertyId: creek.id,
+          dateToday: true,
+        ),
+      );
+      expect(appBarText('Log work'), findsOneWidget);
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(await storedEntries(app), hasLength(1));
+      expect(appBarText('Log work'), findsNothing);
+    });
 
     testWidgets('QA S03-24 AC4: an unknown property id with no practice key '
         'still goes Home', (tester) async {

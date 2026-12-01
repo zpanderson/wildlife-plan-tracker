@@ -1184,7 +1184,7 @@ another phone, that value is untrusted input.
 
 ### S03-24 Shared state and adapters move to `core/`, and one "today"
 
-Status: Failed QA (D03-40, minor; D03-41, minor)
+Status: Ready for QA (re-check: D03-40, D03-41)
 Traces: F10, F11, D2 ("today" is the phone's local date, from one provider), D10 (a feature imports `core/` and itself); LOG-8, LOG-7, SCH-5 (notifications open the right property)
 
 Plumbing story: one mechanical change, so the map, photos, schedule, census,
@@ -1405,6 +1405,41 @@ resume (AC2) and outside routes name their property (AC4).
     imports.
 - `flutter analyze`: no issues. `flutter test`: 2,147 passed and 8 skipped
   in UTC; 2,151 passed and 4 skipped (the defects' tests) with `TZ=America/Chicago`.
+
+**Handoff, follow-up (developer, 2026-11-30): D03-40 and D03-41**
+
+- **D03-40.** `EntryFormScreen` (`app/lib/features/log/entry_form_screen.dart`)
+  is stateful and keeps its year from the first build that shows the form;
+  until then (while the plan loads) it follows the shown year, or `today`'s
+  year with `date=today`, as before. Midnight and a resume no longer
+  rebuild it for the new year, so the typing stays and Save stores the
+  Dec 31 entry. The refresh of `today` on Save and when the date picker
+  opens is unchanged.
+- **Observation 42 (same kind, one word).** `entryViewProvider`
+  (`app/lib/features/log/entry_providers.dart`) watches `todayProvider`
+  instead of reading it, so an open Entry screen follows New Year. It is
+  not a form, so nothing typed can be lost.
+- **D03-41.** After a save, the form (and "Edit entry") pops with its result
+  when the router can pop; otherwise it makes the form's property current
+  and goes to Home (Home still opens if that settings write fails, since
+  the entry is already saved). Closing is outside the save's `try`, so a
+  saved entry never shows "The entry couldn't be saved." Save is disabled
+  from the first tap and stays disabled
+  once the entry is saved; a failed save enables it again. S03-5 AC8's
+  practice-chore route works opened with `push` or `go`. Opened with `go`,
+  no "Entry saved" snackbar shows (that is the pushing screen's job);
+  S03-5 can add one if wanted.
+- **Tests.** QA's 3 defect tests in `app/test/core/app/today_qa_test.dart`
+  are un-skipped. New: `app/test/features/log/log_form_today_test.dart`, 6
+  tests. 5 fail before the fix (D03-40 on resume; B's form opened with
+  `go` over midnight; a second Save on a form opened with `go`; "Edit
+  entry" opened with `go` for another property; observation 42). The
+  sixth, Save tapped twice at once, passed before too and guards the new
+  disable-on-first-tap.
+- **How to verify.** From `app/`: `flutter analyze` (no issues);
+  `flutter test`: 2,156 passed, 5 skipped in UTC (the 2 Central-time
+  guards, QA's 2 Central-time tests and D03-10's test);
+  `TZ=America/Chicago flutter test`: 2,160 passed, 1 skipped (D03-10's test).
 
 ### S03-25 Done marks keep one row
 

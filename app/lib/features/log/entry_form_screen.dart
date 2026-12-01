@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/app/app_routes.dart';
 import '../../core/app/current_property.dart';
 import '../../core/app/today.dart';
 import '../../core/app/year_providers.dart';
@@ -34,7 +35,12 @@ import 'entry_screen.dart' show EntryGone;
 /// The form is for [propertyId] when given (a route opened from outside
 /// the app, which also makes it current, S03-24 AC4), else for the current
 /// property.
-class EntryFormScreen extends ConsumerWidget {
+///
+/// The form takes its year once, when it opens: once the form shows, its
+/// year stays, so a form left open over New Year (when "today" and the
+/// shown year move on) keeps what was typed and saves for the year it
+/// opened in (D03-40).
+class EntryFormScreen extends ConsumerStatefulWidget {
   const EntryFormScreen({
     super.key,
     this.propertyId,
@@ -49,11 +55,23 @@ class EntryFormScreen extends ConsumerWidget {
   final bool dateToday;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final propertyId = this.propertyId ?? ref.watch(currentPropertyIdProvider);
-    final year = dateToday
-        ? ref.watch(todayProvider).year
-        : ref.watch(shownYearProvider);
+  ConsumerState<EntryFormScreen> createState() => _EntryFormScreenState();
+}
+
+class _EntryFormScreenState extends ConsumerState<EntryFormScreen> {
+  /// The form's year, kept from the first build that shows the form; null
+  /// until then (while the plan loads, the year follows the shown year).
+  int? _year;
+
+  @override
+  Widget build(BuildContext context) {
+    final propertyId =
+        widget.propertyId ?? ref.watch(currentPropertyIdProvider);
+    final int year =
+        _year ??
+        (widget.dateToday
+            ? ref.watch(todayProvider).year
+            : ref.watch(shownYearProvider));
     if (propertyId == null) return const _Message('Add a property first.');
     final yearPlan = ref.watch(
       yearPlanProvider((propertyId: propertyId, year: year)),
@@ -64,12 +82,13 @@ class EntryFormScreen extends ConsumerWidget {
     if (!yearPlan.hasValue) return const _Message(null);
     final (:plans, :plan) = yearPlan.requireValue;
 
-    final key = practiceKey;
+    final key = widget.practiceKey;
     if (key != null) {
       final practice = plan?.practice(key);
       if (practice == null) {
         return _Message("This practice isn't in your plan for $year.");
       }
+      _year = year;
       return _EntryForm(
         key: ValueKey('log-$key'),
         propertyId: propertyId,
@@ -79,8 +98,9 @@ class EntryFormScreen extends ConsumerWidget {
         activity: practice.activity,
       );
     }
-    final forActivity = activity;
+    final forActivity = widget.activity;
     if (forActivity == null) return const _Message('Choose a practice first.');
+    _year = year;
     return _EntryForm(
       key: const ValueKey('log-unplanned'),
       propertyId: propertyId,
@@ -240,6 +260,10 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
   PracticeUnit? _unit;
   var _range = false;
   var _saving = false;
+
+  /// Set once the entry is saved: the form is closing, and Save stays
+  /// disabled (D03-41).
+  var _closing = false;
 
   /// Fields checked again when another changes (S02-7 AC6).
   final _startKey = GlobalKey<FormFieldState<String>>();
@@ -413,8 +437,37 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
     if (_isUnplanned) _unitKey.currentState?.validate();
   }
 
+  /// Closes the form with [result]: back to the screen under it, or, when
+  /// the form was opened on its own (with `go`, as a notification or a cold
+  /// start opens it), to Home for the form's property (D03-41).
+  Future<void> _close(GoRouter router, bool result) async {
+    if (router.canPop()) {
+      router.pop(result);
+      return;
+    }
+    // The entry is saved: Home opens even if the property can't be made
+    // current (it then shows the current one).
+    try {
+      if (mounted) await selectCurrentProperty(ref, widget.propertyId);
+    } on Exception {
+      // Nothing to undo.
+    }
+    router.go(AppRoutes.home);
+  }
+
   Future<void> _save() async {
-    if (_saving) return;
+    // One save at a time, and none after one succeeded (D03-41): the
+    // button is disabled from the first tap.
+    if (_saving || _closing) return;
+    setState(() => _saving = true);
+    try {
+      await _validateAndSave();
+    } finally {
+      if (mounted && !_closing) setState(() => _saving = false);
+    }
+  }
+
+  Future<void> _validateAndSave() async {
     // The date is checked against today as it is now, as the repository
     // checks it (S03-24 AC2).
     ref.read(todayProvider.notifier).refresh();
@@ -423,12 +476,12 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
     if (!mounted) return;
     final values = _validate().values;
     if (values == null) return;
-    setState(() => _saving = true);
     final router = GoRouter.of(context);
     final messenger = ScaffoldMessenger.of(context);
     final practice = widget.planned;
     final saved = widget.saved;
     final entries = ref.read(logEntryRepositoryProvider);
+    final bool result;
     try {
       if (saved == null) {
         await entries.add(
@@ -448,41 +501,43 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
             notes: values.notes,
           ),
         );
-        router.pop(true);
-        return;
+        result = true;
+      } else {
+        // A planned entry keeps its practice, activity, unit and text; an
+        // unplanned one takes the form's (Q27).
+        final updated = await entries.update(
+          saved.id,
+          EntryFields(
+            propertyId: saved.propertyId,
+            practiceKey: saved.practiceKey,
+            activity: practice == null ? _activity : saved.activity,
+            startDate: values.startDate,
+            endDate: values.endDate,
+            amount: values.amount,
+            unit: practice == null
+                ? values.unit
+                : saved.unit ?? (values.amount == null ? null : practice.unit),
+            description: practice == null
+                ? values.description
+                : saved.description,
+            hours: values.hours,
+            costCents: values.costCents,
+            performedBy: values.performedBy,
+            notes: values.notes,
+          ),
+        );
+        // Unchanged, nothing was written: no "Entry updated" (S02-14 AC5).
+        result = !updated.updatedAt.isAtSameMomentAs(saved.updatedAt);
       }
-      // A planned entry keeps its practice, activity, unit and text; an
-      // unplanned one takes the form's (Q27).
-      final updated = await entries.update(
-        saved.id,
-        EntryFields(
-          propertyId: saved.propertyId,
-          practiceKey: saved.practiceKey,
-          activity: practice == null ? _activity : saved.activity,
-          startDate: values.startDate,
-          endDate: values.endDate,
-          amount: values.amount,
-          unit: practice == null
-              ? values.unit
-              : saved.unit ?? (values.amount == null ? null : practice.unit),
-          description: practice == null
-              ? values.description
-              : saved.description,
-          hours: values.hours,
-          costCents: values.costCents,
-          performedBy: values.performedBy,
-          notes: values.notes,
-        ),
-      );
-      // Unchanged, nothing was written: no "Entry updated" (S02-14 AC5).
-      router.pop(!updated.updatedAt.isAtSameMomentAs(saved.updatedAt));
     } on Exception {
       messenger.showSnackBar(
         const SnackBar(content: Text("The entry couldn't be saved.")),
       );
-    } finally {
-      if (mounted) setState(() => _saving = false);
+      return;
     }
+    // Saved: Save stays disabled while the form closes.
+    _closing = true;
+    await _close(router, result);
   }
 
   @override

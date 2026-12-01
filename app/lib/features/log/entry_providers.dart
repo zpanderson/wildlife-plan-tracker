@@ -61,7 +61,7 @@ final entryViewProvider = Provider.autoDispose
         detail: entryDetail(
           entryRecordOf(row),
           plans: plans.requireValue,
-          today: ref.read(todayProvider),
+          today: ref.watch(todayProvider),
           currentUserId: user.requireValue,
           localTime: (time) => time.toLocal(),
         ),
