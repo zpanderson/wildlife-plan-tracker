@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:geolocator/geolocator.dart';
 
 /// How long one position request may take (S03-9 AC2).
 const locationTimeout = Duration(seconds: 30);
@@ -52,8 +55,8 @@ abstract interface class LocationService {
   Future<LocationResult> currentPosition({Duration timeout = locationTimeout});
 }
 
-/// Stands in until S03-9 adds the `geolocator` implementation: it finds no
-/// position, which shows S03-9 AC3's timeout message.
+/// Finds no position: for platforms with no location service. Shows S03-9
+/// AC3's timeout message.
 class UnavailableLocationService implements LocationService {
   const UnavailableLocationService();
 
@@ -63,8 +66,76 @@ class UnavailableLocationService implements LocationService {
   }) async => const LocationTimedOut();
 }
 
-/// The phone's location service. S03-9 replaces the default with
-/// `geolocator`'s; widget tests override it with a fake.
+/// The phone's location through `geolocator` (S03-9): one fix per call,
+/// never a position stream (NFR-8, Q55). The permission is asked here, the
+/// first time a position is needed, never at start-up.
+///
+/// [platform] is `geolocator`'s platform interface; tests pass a fake.
+class GeolocatorLocationService implements LocationService {
+  GeolocatorLocationService([GeolocatorPlatform? platform])
+    : _platform = platform ?? GeolocatorPlatform.instance;
+
+  final GeolocatorPlatform _platform;
+
+  @override
+  Future<LocationResult> currentPosition({
+    Duration timeout = locationTimeout,
+  }) async {
+    try {
+      if (!await _platform.isLocationServiceEnabled()) {
+        return const LocationOff();
+      }
+      var permission = await _platform.checkPermission();
+      if (permission == LocationPermission.denied) {
+        permission = await _platform.requestPermission();
+      }
+      switch (permission) {
+        case LocationPermission.denied || LocationPermission.unableToDetermine:
+          return const LocationPermissionDenied();
+        case LocationPermission.deniedForever:
+          return const LocationPermissionDeniedForever();
+        case LocationPermission.whileInUse || LocationPermission.always:
+          break;
+      }
+      // One fix; `timeLimit` cancels the request when it runs out.
+      final position = await _platform.getCurrentPosition(
+        locationSettings: LocationSettings(timeLimit: timeout),
+      );
+      final latitude = position.latitude;
+      final longitude = position.longitude;
+      final accuracy = position.accuracy;
+      // A fix with no accuracy can't be judged (the 100 ft warning, "Logged
+      // on site"), so it counts as none: the user tries again.
+      if (!position.hasAccuracy ||
+          !_inRange(latitude, 90) ||
+          !_inRange(longitude, 180) ||
+          !accuracy.isFinite ||
+          accuracy < 0) {
+        return const LocationTimedOut();
+      }
+      return LocationFound(
+        latitude: latitude,
+        longitude: longitude,
+        accuracyMetres: accuracy,
+      );
+    } on TimeoutException {
+      return const LocationTimedOut();
+    } on LocationServiceDisabledException {
+      return const LocationOff();
+    } on PermissionDeniedException {
+      return const LocationPermissionDenied();
+    } on Object {
+      // Never throws (the interface): any other failure is no position.
+      return const LocationTimedOut();
+    }
+  }
+
+  static bool _inRange(double value, double limit) =>
+      value.isFinite && value >= -limit && value <= limit;
+}
+
+/// The phone's location service: `geolocator`'s (S03-9). Widget tests
+/// override it with a fake.
 final locationServiceProvider = Provider<LocationService>(
-  (ref) => const UnavailableLocationService(),
+  (ref) => GeolocatorLocationService(),
 );

@@ -1,0 +1,637 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../core/app/app_routes.dart';
+import '../../core/app/today.dart';
+import '../../core/app/year_providers.dart';
+import '../../core/data/providers.dart';
+import '../../core/data/repositories/map_feature_repository.dart';
+import '../../core/domain/activity.dart';
+import '../../core/domain/dashboard.dart';
+import '../../core/domain/map/activity_colors.dart';
+import '../../core/domain/map/feature_form.dart';
+import '../../core/domain/map/geo_point.dart';
+import '../../core/domain/map/geojson.dart';
+import '../../core/domain/map/geometry.dart';
+import '../../core/domain/map/map_feature.dart';
+import '../../core/domain/plan_rules.dart';
+import '../../core/map/feature_icons.dart';
+import '../../core/widgets/advice_view.dart';
+import '../../core/widgets/form_validation.dart';
+import 'map_data.dart';
+
+/// The feature form's texts (S03-9 AC5, AC6).
+abstract final class FeatureFormTexts {
+  static String newTitle(GeometryKind kind) => switch (kind) {
+    GeometryKind.point => 'New point',
+    GeometryKind.line => 'New line',
+    GeometryKind.area => 'New area',
+  };
+  static const editTitle = 'Edit feature';
+  static const type = 'Type';
+  static const name = 'Name';
+  static const activity = 'Activity';
+  static const practice = 'Practice';
+  static const notes = 'Notes';
+  static const location = 'Location';
+  static const save = 'Save';
+
+  /// The Activity choice for a feature with none (O10).
+  static const noActivity = 'No activity';
+
+  /// The Practice choice for no practice.
+  static const noPractice = 'None';
+
+  /// The snackbar on the map once a feature is saved (S03-9 AC6).
+  static String added(String name) => '$name added';
+
+  static const saveFailed = "The feature couldn't be saved.";
+  static const loadFailed = "The feature couldn't be loaded.";
+  static const gone = 'This feature was deleted.';
+}
+
+/// The value of the "No activity" and "None" choices in the dropdowns.
+/// Activity names and practice keys are never empty.
+const _none = '';
+
+/// The feature form (S03-9 AC5): a new feature of [geometry] on property
+/// [propertyId] ([FeatureFormScreen.add]), or the stored feature
+/// [featureId] ([FeatureFormScreen.edit], for S03-10).
+///
+/// Saving writes through `MapFeatureRepository` and closes the form with
+/// the feature's name, which the map shows as "Feeder 4 added" (AC6).
+class FeatureFormScreen extends ConsumerWidget {
+  const FeatureFormScreen.add({
+    super.key,
+    required String this.propertyId,
+    required Geometry this.geometry,
+    this.accuracyMetres,
+  }) : featureId = null;
+
+  const FeatureFormScreen.edit({super.key, required String this.featureId})
+    : propertyId = null,
+      geometry = null,
+      accuracyMetres = null;
+
+  final String? propertyId;
+  final Geometry? geometry;
+
+  /// A GPS point's accuracy, in metres; null for a point placed on the map.
+  final double? accuracyMetres;
+
+  final String? featureId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final id = featureId;
+    if (id == null) {
+      return _withPlans(
+        ref,
+        propertyId!,
+        title: FeatureFormTexts.newTitle(geometry!.kind),
+        build: (plans, names) => _FeatureForm(
+          propertyId: propertyId!,
+          geometry: geometry!,
+          accuracyMetres: accuracyMetres,
+          plans: plans,
+          existingNames: names,
+        ),
+      );
+    }
+    final stored = ref.watch(_storedFeatureProvider(id));
+    if (stored.hasError) {
+      return const _Message(
+        FeatureFormTexts.editTitle,
+        FeatureFormTexts.loadFailed,
+      );
+    }
+    if (!stored.hasValue) {
+      return const _Message(FeatureFormTexts.editTitle, null);
+    }
+    final feature = stored.requireValue;
+    if (feature == null || feature.deletedAt != null) {
+      return const _Message(FeatureFormTexts.editTitle, FeatureFormTexts.gone);
+    }
+    return _withPlans(
+      ref,
+      feature.propertyId,
+      title: FeatureFormTexts.editTitle,
+      build: (plans, names) => _FeatureForm(
+        key: ValueKey('edit-${feature.id}'),
+        propertyId: feature.propertyId,
+        geometry: feature.info.geometry,
+        plans: plans,
+        existingNames: names,
+        initial: feature,
+      ),
+    );
+  }
+
+  /// [build] once the property's plans and feature names are loaded.
+  static Widget _withPlans(
+    WidgetRef ref,
+    String propertyId, {
+    required String title,
+    required Widget Function(PropertyPlans plans, List<String> names) build,
+  }) {
+    final plans = ref.watch(propertyPlansProvider(propertyId));
+    final features = ref.watch(mapFeaturesProvider(propertyId));
+    if (plans.hasError || features.hasError) {
+      return _Message(title, "The form couldn't be loaded.");
+    }
+    if (!plans.hasValue || !features.hasValue) return _Message(title, null);
+    return build(plans.requireValue, [
+      for (final feature in features.requireValue) feature.name,
+    ]);
+  }
+}
+
+/// A stored feature by id, deleted or not (S03-10's "Edit").
+final _storedFeatureProvider = FutureProvider.autoDispose
+    .family<StoredMapFeature?, String>(
+      (ref, id) => ref.watch(mapFeatureRepositoryProvider).getFeature(id),
+    );
+
+class _Message extends StatelessWidget {
+  const _Message(this.title, this.text);
+
+  final String title;
+
+  /// The message, or null while loading.
+  final String? text;
+
+  @override
+  Widget build(BuildContext context) {
+    final message = text;
+    return Scaffold(
+      appBar: AppBar(title: Text(title)),
+      body: Center(
+        child: message == null
+            ? const CircularProgressIndicator()
+            : Padding(
+                padding: const EdgeInsets.all(24),
+                child: Text(message, textAlign: TextAlign.center),
+              ),
+      ),
+    );
+  }
+}
+
+class _FeatureForm extends ConsumerStatefulWidget {
+  const _FeatureForm({
+    super.key,
+    required this.propertyId,
+    required this.geometry,
+    required this.plans,
+    required this.existingNames,
+    this.accuracyMetres,
+    this.initial,
+  });
+
+  final String propertyId;
+
+  /// The shape; null for a stored shape this version can't read (D16),
+  /// which an edit keeps as it is.
+  final Geometry? geometry;
+  final double? accuracyMetres;
+  final PropertyPlans plans;
+
+  /// The property's feature names, for the default name (S03-6 AC9).
+  final List<String> existingNames;
+
+  /// The feature being edited; null for a new one.
+  final StoredMapFeature? initial;
+
+  @override
+  ConsumerState<_FeatureForm> createState() => _FeatureFormState();
+}
+
+class _FeatureFormState extends ConsumerState<_FeatureForm> {
+  final _formKey = GlobalKey<FormState>();
+  final _nameKey = GlobalKey<FormFieldState<String>>();
+  late final TextEditingController _name;
+  late final TextEditingController _notes;
+  MapFeatureType? _type;
+  Activity? _activity;
+  String? _practiceKey;
+
+  /// The name and activity follow the type until the user changes them
+  /// (AC5). An edited feature's are the user's own.
+  late bool _nameEdited;
+  late bool _activityEdited;
+  var _saving = false;
+
+  /// Set once the feature is saved: the form is closing, and Save stays
+  /// disabled, so a second tap can't add it twice.
+  var _closing = false;
+
+  bool get _isNew => widget.initial == null;
+
+  GeometryKind get _kind => widget.geometry?.kind ?? widget.initial!.info.kind;
+
+  @override
+  void initState() {
+    super.initState();
+    final info = widget.initial?.info;
+    _name = TextEditingController(text: info?.name ?? '');
+    _notes = TextEditingController(text: info?.notes ?? '');
+    _type = info?.type;
+    _activity = info?.activity;
+    _practiceKey = info?.practiceKey;
+    _nameEdited = info != null;
+    _activityEdited = info != null;
+  }
+
+  @override
+  void dispose() {
+    _name.dispose();
+    _notes.dispose();
+    super.dispose();
+  }
+
+  DateTime _today() => ref.read(todayProvider);
+
+  /// The practices offered under the chosen activity (AC5).
+  List<PlannedPracticeInfo> _choices(Activity? activity) =>
+      featurePracticeChoices(widget.plans, activity, ref.watch(todayProvider));
+
+  /// The stored practice when it isn't among the choices for the stored
+  /// activity: listed last while that activity is chosen (AC5, O18).
+  ({String key, String description})? _storedOutsideChoices(
+    List<PlannedPracticeInfo> choices,
+  ) {
+    final info = widget.initial?.info;
+    final key = info?.practiceKey;
+    if (info == null || key == null || _activity != info.activity) return null;
+    if (choices.any((p) => p.practiceKey == key)) return null;
+    return (
+      key: key,
+      description:
+          widget.plans.latestPractice(key)?.description ??
+          unknownFeaturePracticeTitle,
+    );
+  }
+
+  MapFeatureFieldErrors _errors() => validateFeatureFields(
+    type: _type,
+    name: _name.text,
+    activity: _activity,
+    practiceKey: _practiceKey,
+    notes: _notes.text,
+  );
+
+  void _setType(MapFeatureType? type) {
+    if (type == null || type == _type) return;
+    setState(() {
+      _type = type;
+      if (!_nameEdited) {
+        _name.text = defaultFeatureName(type, widget.existingNames);
+      }
+      if (!_activityEdited) _changeActivity(type.suggestedActivity);
+    });
+    // A name filled in clears "Enter a name" (S02-7 AC6).
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      revalidateDependent(_nameKey.currentState);
+    });
+  }
+
+  void _setActivity(String? value) {
+    final activity = value == null || value == _none
+        ? null
+        : Activity.values.byName(value);
+    if (activity == _activity) return;
+    setState(() {
+      _activityEdited = true;
+      _changeActivity(activity);
+    });
+  }
+
+  /// Sets the activity, clearing a practice that isn't under it (AC5).
+  void _changeActivity(Activity? activity) {
+    _activity = activity;
+    final key = _practiceKey;
+    if (key == null) return;
+    final kept =
+        featurePracticeChoices(
+          widget.plans,
+          activity,
+          _today(),
+        ).any((p) => p.practiceKey == key) ||
+        (key == widget.initial?.info.practiceKey &&
+            activity == widget.initial?.info.activity);
+    if (!kept) _practiceKey = null;
+  }
+
+  Future<void> _save() async {
+    if (_saving || _closing) return;
+    setState(() => _saving = true);
+    try {
+      await _validateAndSave();
+    } finally {
+      if (mounted && !_closing) setState(() => _saving = false);
+    }
+  }
+
+  Future<void> _validateAndSave() async {
+    // Every error shows, and the first is brought into view (S02-7 AC7).
+    if (!await validateAndReveal(_formKey.currentState!)) return;
+    if (!mounted) return;
+    final type = _type!;
+    final name = _name.text.trim();
+    final notes = _notes.text.trim();
+    final geometry = widget.geometry;
+    final fields = MapFeatureFields(
+      type: type,
+      name: name,
+      // An edit keeps the stored shape (S03-10 changes it).
+      geometry: _isNew ? toGeoJson(geometry!) : null,
+      notes: notes.isEmpty ? null : notes,
+      activity: _activity,
+      practiceKey: _activity == null ? null : _practiceKey,
+    );
+    final messenger = ScaffoldMessenger.of(context);
+    final repository = ref.read(mapFeatureRepositoryProvider);
+    try {
+      final initial = widget.initial;
+      if (initial == null) {
+        await repository.add(widget.propertyId, fields);
+      } else {
+        await repository.update(initial.id, fields);
+      }
+    } on Exception {
+      messenger.showSnackBar(
+        const SnackBar(content: Text(FeatureFormTexts.saveFailed)),
+      );
+      return;
+    }
+    _closing = true;
+    if (mounted) _close(name);
+  }
+
+  /// Back to the map with [name]: to the screen under the form, or the
+  /// property's map when the form was opened on its own.
+  void _close(String name) {
+    final router = GoRouter.maybeOf(context);
+    if (router == null) {
+      Navigator.of(context).pop(name);
+    } else if (router.canPop()) {
+      router.pop(name);
+    } else {
+      router.go(AppRoutes.mapOf(widget.propertyId));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final types = [
+      for (final type in MapFeatureType.values)
+        if (type.kind == _kind) type,
+    ];
+    final choices = _choices(_activity);
+    final stored = _storedOutsideChoices(choices);
+    final advice = _activity == null
+        ? null
+        : featurePracticeAdvice(
+            practiceKey: _practiceKey,
+            activity: _activity,
+            choices: [for (final p in choices) p.practiceKey],
+            description: stored?.description ?? unknownFeaturePracticeTitle,
+          );
+    final scheme = Theme.of(context).colorScheme;
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(
+          _isNew
+              ? FeatureFormTexts.newTitle(_kind)
+              : FeatureFormTexts.editTitle,
+        ),
+        actions: [
+          TextButton(
+            onPressed: _saving ? null : _save,
+            child: const Text(FeatureFormTexts.save),
+          ),
+        ],
+      ),
+      body: Form(
+        key: _formKey,
+        // A column, not a lazy list, so every field is built and checked.
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _gap(
+                DropdownButtonFormField<MapFeatureType>(
+                  key: const ValueKey('feature-type'),
+                  autovalidateMode: AutovalidateMode.onUserInteraction,
+                  initialValue: _type,
+                  isExpanded: true,
+                  itemHeight: 56,
+                  decoration: _decoration(FeatureFormTexts.type),
+                  items: [
+                    for (final type in types)
+                      DropdownMenuItem(
+                        value: type,
+                        child: Row(
+                          children: [
+                            Icon(featureIcon(type)),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Text(
+                                type.label,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                  ],
+                  validator: (_) => _errors().type,
+                  onChanged: _setType,
+                ),
+              ),
+              _gap(
+                TextFormField(
+                  key: _nameKey,
+                  autovalidateMode: AutovalidateMode.onUserInteraction,
+                  controller: _name,
+                  decoration: _decoration(FeatureFormTexts.name),
+                  textCapitalization: TextCapitalization.sentences,
+                  validator: (_) => _errors().name,
+                  onChanged: (_) => _nameEdited = true,
+                ),
+              ),
+              _gap(
+                DropdownButtonFormField<String>(
+                  // A new key when the type presets the activity, so the
+                  // field shows it.
+                  key: ValueKey('feature-activity-${_activity?.name}'),
+                  initialValue: _activity?.name ?? _none,
+                  isExpanded: true,
+                  itemHeight: 56,
+                  decoration: _decoration(FeatureFormTexts.activity),
+                  items: [
+                    for (final activity in [null, ...Activity.values])
+                      DropdownMenuItem(
+                        value: activity?.name ?? _none,
+                        child: Row(
+                          children: [
+                            _Swatch(activityColor(activity)),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Text(
+                                activity?.label ?? FeatureFormTexts.noActivity,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                  ],
+                  onChanged: _setActivity,
+                ),
+              ),
+              _gap(
+                DropdownButtonFormField<String>(
+                  // A new key when the activity changes, as its choices do.
+                  key: ValueKey('feature-practice-${_activity?.name}'),
+                  autovalidateMode: AutovalidateMode.onUserInteraction,
+                  initialValue: _practiceKey ?? _none,
+                  isExpanded: true,
+                  decoration: _decoration(FeatureFormTexts.practice).copyWith(
+                    enabledBorder: advice == null
+                        ? null
+                        : OutlineInputBorder(
+                            borderSide: BorderSide(
+                              color: scheme.tertiary,
+                              width: 2,
+                            ),
+                          ),
+                    helper: advice == null
+                        ? null
+                        : AdviceView(
+                            advice,
+                            key: const ValueKey('feature-practice-advice'),
+                          ),
+                  ),
+                  items: [
+                    const DropdownMenuItem(
+                      value: _none,
+                      child: Text(FeatureFormTexts.noPractice),
+                    ),
+                    for (final practice in choices)
+                      DropdownMenuItem(
+                        value: practice.practiceKey,
+                        child: Text(
+                          practice.description,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    // The feature's practice that left the plan, last (O18).
+                    if (stored != null)
+                      DropdownMenuItem(
+                        value: stored.key,
+                        child: Text(
+                          stored.description,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                  ],
+                  validator: (_) => _errors().practice,
+                  onChanged: (value) => setState(
+                    () => _practiceKey = value == null || value == _none
+                        ? null
+                        : value,
+                  ),
+                ),
+              ),
+              _gap(
+                TextFormField(
+                  key: const ValueKey('feature-notes'),
+                  autovalidateMode: AutovalidateMode.onUserInteraction,
+                  controller: _notes,
+                  decoration: _decoration(FeatureFormTexts.notes),
+                  minLines: 2,
+                  maxLines: 6,
+                  textCapitalization: TextCapitalization.sentences,
+                  validator: (_) => _errors().notes,
+                ),
+              ),
+              if (widget.geometry case PointGeometry(:final point))
+                _PointLocation(
+                  point: point,
+                  accuracyMetres: _isNew ? widget.accuracyMetres : null,
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  static InputDecoration _decoration(String label) => InputDecoration(
+    labelText: label,
+    border: const OutlineInputBorder(),
+    errorMaxLines: 3,
+  );
+
+  static Widget _gap(Widget child) =>
+      Padding(padding: const EdgeInsets.only(bottom: 16), child: child);
+}
+
+/// A point's coordinates and, for a GPS point, its accuracy and the
+/// warning beyond 100 ft (AC2, AC5).
+class _PointLocation extends StatelessWidget {
+  const _PointLocation({required this.point, required this.accuracyMetres});
+
+  final GeoPoint point;
+  final double? accuracyMetres;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final accuracy = accuracyMetres;
+    final warning = accuracy == null ? null : roughPositionWarning(accuracy);
+    return Column(
+      key: const ValueKey('feature-location'),
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(FeatureFormTexts.location, style: theme.textTheme.titleSmall),
+        const SizedBox(height: 4),
+        Text(
+          formatCoordinates(point),
+          key: const ValueKey('feature-coordinates'),
+          style: theme.textTheme.bodyLarge,
+        ),
+        if (accuracy != null)
+          Text(
+            accuracyLabel(accuracy),
+            key: const ValueKey('feature-accuracy'),
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+        if (warning != null) FieldWarning(warning),
+      ],
+    );
+  }
+}
+
+/// An activity's colour, as on the map (section 1): grey for no activity.
+class _Swatch extends StatelessWidget {
+  const _Swatch(this.argb);
+
+  final int argb;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: 24,
+    height: 24,
+    decoration: BoxDecoration(
+      color: Color(argb),
+      shape: BoxShape.circle,
+      border: Border.all(color: Theme.of(context).colorScheme.outline),
+    ),
+  );
+}

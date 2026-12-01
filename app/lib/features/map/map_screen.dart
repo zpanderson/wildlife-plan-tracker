@@ -1,18 +1,25 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+
+import '../../core/app/app_routes.dart';
 
 import '../../core/app/current_property.dart';
 import '../../core/data/database.dart';
 import '../../core/data/providers.dart';
 import '../../core/domain/map/geo_point.dart';
+import '../../core/domain/map/geojson.dart';
 import '../../core/domain/map/geometry.dart';
 import '../../core/map/base_layer.dart';
 import '../../core/map/map_providers.dart';
 import '../../core/map/map_surface.dart';
 import '../../core/platform/location_service.dart';
 import '../../core/widgets/add_property_prompt.dart';
+import 'add_sheet.dart';
+import 'crosshair.dart';
+import 'feature_form_screen.dart';
 import 'map_data.dart';
 
 /// The banner shown offline, or when tiles fail to load (S03-8 AC8).
@@ -25,6 +32,15 @@ const offlineBannerText =
 const emptyMapTitle = 'Put your property on the map';
 const emptyMapMessage =
     'Draw your boundary or add a point, and the map will show it here.';
+
+/// The card's button that opens "Add to the map" (S03-9 AC1).
+const addPointLabel = 'Add a point';
+
+/// The map's FAB, which opens "Add to the map" (S03-9 AC1).
+const addLabel = 'Add';
+
+/// Shown while "Point at my location" waits for a fix (S03-9 AC2).
+const findingPositionText = 'Finding your position…';
 
 /// "Go to my location"'s messages (S03-9 AC3).
 const locationDeniedMessage =
@@ -90,6 +106,18 @@ class _PropertyMapState extends ConsumerState<_PropertyMap> {
   GeoPoint? _myLocation;
   var _locating = false;
 
+  /// "Point at my location" is waiting for a fix (S03-9 AC2).
+  var _findingPosition = false;
+
+  /// "Point at the centre of the map": the crosshair shows (S03-9 AC4).
+  var _placingAtCentre = false;
+
+  /// The feature form is open, so a second gesture doesn't open another.
+  var _formOpen = false;
+
+  /// One position request at a time, from either button.
+  bool get _busy => _locating || _findingPosition;
+
   @override
   void initState() {
     super.initState();
@@ -150,7 +178,7 @@ class _PropertyMapState extends ConsumerState<_PropertyMap> {
   }
 
   Future<void> _goToMyLocation() async {
-    if (_locating) return;
+    if (_busy) return;
     setState(() => _locating = true);
     final LocationResult result;
     try {
@@ -164,13 +192,102 @@ class _PropertyMapState extends ConsumerState<_PropertyMap> {
         final point = GeoPoint(latitude, longitude);
         setState(() => _myLocation = point);
         _controller.move(CentreOn(point, pointZoom));
+      case LocationPermissionDenied() ||
+          LocationPermissionDeniedForever() ||
+          LocationOff() ||
+          LocationTimedOut():
+        _showLocationError(result);
+    }
+  }
+
+  /// S03-9 AC3's message for a request that found no position.
+  void _showLocationError(LocationResult result) {
+    switch (result) {
       case LocationPermissionDenied() || LocationPermissionDeniedForever():
         _showMessage(locationDeniedMessage);
       case LocationOff():
         _showMessage(locationOffMessage);
       case LocationTimedOut():
         _showMessage(locationTimeoutMessage);
+      case LocationFound():
+        break;
     }
+  }
+
+  /// "Add" and the card's "Add a point" (S03-9 AC1).
+  Future<void> _openAddSheet() async {
+    if (_busy || _formOpen) return;
+    final choice = await showAddToMapSheet(context);
+    if (!mounted || choice == null) return;
+    switch (choice) {
+      case AddToMapChoice.pointAtMyLocation:
+        await _addPointAtMyLocation();
+      case AddToMapChoice.pointAtCentre:
+        setState(() => _placingAtCentre = true);
+    }
+  }
+
+  /// One fix, with a 30-second timeout, then the form at it (S03-9 AC2).
+  Future<void> _addPointAtMyLocation() async {
+    if (_busy) return;
+    setState(() => _findingPosition = true);
+    final LocationResult result;
+    try {
+      result = await ref
+          .read(locationServiceProvider)
+          .currentPosition(timeout: locationTimeout);
+    } finally {
+      if (mounted) setState(() => _findingPosition = false);
+    }
+    if (!mounted) return;
+    if (result case LocationFound(
+      :final latitude,
+      :final longitude,
+      :final accuracyMetres,
+    )) {
+      await _openForm(
+        GeoPoint(latitude, longitude),
+        accuracyMetres: accuracyMetres,
+      );
+    } else {
+      _showLocationError(result);
+    }
+  }
+
+  /// A long-press places a point there (S03-9 AC4).
+  void _onLongPress(GeoPoint point) {
+    if (_busy) return;
+    _openForm(point);
+  }
+
+  /// "Place point": a point at the camera's centre (S03-9 AC4).
+  void _placeAtCentre() {
+    final centre = _controller.centre;
+    setState(() => _placingAtCentre = false);
+    if (centre != null) _openForm(centre);
+  }
+
+  void _cancelPlacing() => setState(() => _placingAtCentre = false);
+
+  /// Opens the feature form for a point at [point], and says "Feeder 4
+  /// added" once it is saved (S03-9 AC6).
+  Future<void> _openForm(GeoPoint point, {double? accuracyMetres}) async {
+    if (_formOpen) return;
+    _formOpen = true;
+    final String? name;
+    try {
+      name = await context.push<String>(
+        AppRoutes.newMapFeature(
+          widget.property.id,
+          geometry: toGeoJson(PointGeometry(point)),
+          accuracyMetres: accuracyMetres,
+        ),
+      );
+    } finally {
+      _formOpen = false;
+    }
+    if (!mounted || name == null) return;
+    _showMessage(FeatureFormTexts.added(name));
   }
 
   void _showMessage(String message) {
@@ -203,16 +320,32 @@ class _PropertyMapState extends ConsumerState<_PropertyMap> {
         myLocation: _myLocation,
         offline: _offline || _tilesFailing,
         locating: _locating,
+        busy: _busy,
+        findingPosition: _findingPosition,
+        placingAtCentre: _placingAtCentre,
         onGoToMyLocation: _goToMyLocation,
         onTilesFailed: _onTilesFailed,
         onTilesRecovered: _onTilesRecovered,
+        onLongPress: _onLongPress,
+        onAddPoint: _openAddSheet,
+        onPlaceAtCentre: _placeAtCentre,
+        onCancelPlacing: _cancelPlacing,
       );
     }
+    final showAdd = layers.hasValue && view.hasValue && !_placingAtCentre;
     // Its own messenger, so messages show above the map's buttons.
     return ScaffoldMessenger(
       child: Scaffold(
         appBar: AppBar(title: Text(property.name)),
         body: body,
+        floatingActionButton: showAdd
+            ? FloatingActionButton.extended(
+                heroTag: null,
+                onPressed: _busy ? null : _openAddSheet,
+                icon: const Icon(Icons.add_location_alt),
+                label: const Text(addLabel),
+              )
+            : null,
       ),
     );
   }
@@ -226,9 +359,16 @@ class _MapBody extends StatelessWidget {
     required this.myLocation,
     required this.offline,
     required this.locating,
+    required this.busy,
+    required this.findingPosition,
+    required this.placingAtCentre,
     required this.onGoToMyLocation,
     required this.onTilesFailed,
     required this.onTilesRecovered,
+    required this.onLongPress,
+    required this.onAddPoint,
+    required this.onPlaceAtCentre,
+    required this.onCancelPlacing,
   });
 
   final BaseLayer layer;
@@ -237,12 +377,27 @@ class _MapBody extends StatelessWidget {
   final GeoPoint? myLocation;
   final bool offline;
   final bool locating;
+
+  /// A position request is running: the location buttons wait.
+  final bool busy;
+  final bool findingPosition;
+  final bool placingAtCentre;
   final VoidCallback onGoToMyLocation;
   final VoidCallback onTilesFailed;
   final VoidCallback onTilesRecovered;
+  final ValueChanged<GeoPoint> onLongPress;
+  final VoidCallback onAddPoint;
+  final VoidCallback onPlaceAtCentre;
+  final VoidCallback onCancelPlacing;
 
   @override
   Widget build(BuildContext context) {
+    final buttons = _MapButtons(
+      controller: controller,
+      locating: locating,
+      enabled: !busy,
+      onGoToMyLocation: onGoToMyLocation,
+    );
     return Stack(
       children: [
         Positioned.fill(
@@ -250,35 +405,96 @@ class _MapBody extends StatelessWidget {
             layer: layer,
             scene: view.scene.withMyLocation(myLocation),
             controller: controller,
+            onLongPress: onLongPress,
             onTilesFailed: onTilesFailed,
             onTilesRecovered: onTilesRecovered,
           ),
         ),
+        // Over the map, outside the surface, at its centre (S03-9 AC4).
+        if (placingAtCentre)
+          const Positioned.fill(
+            child: MapCrosshair(key: ValueKey('map-crosshair')),
+          ),
         if (offline)
-          const Positioned(
-            top: 8,
+          const Positioned(top: 8, left: 8, right: 8, child: _OfflineBanner()),
+        if (findingPosition)
+          Positioned(
+            top: offline ? 120 : 8,
             left: 8,
             right: 8,
-            child: _OfflineBanner(),
+            child: const _FindingPosition(),
           ),
-        Positioned(
-          right: 8,
-          // Above the attribution and, later, S03-9's "Add" button.
-          bottom: 96,
-          child: _MapButtons(
-            controller: controller,
-            locating: locating,
-            onGoToMyLocation: onGoToMyLocation,
+        if (placingAtCentre)
+          // The bar at the bottom, with the map's buttons above it.
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 0,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.only(right: 8, bottom: 8),
+                  child: buttons,
+                ),
+                CrosshairBar(
+                  actionLabel: CrosshairTexts.placePoint,
+                  onCancel: onCancelPlacing,
+                  onAction: onPlaceAtCentre,
+                ),
+              ],
+            ),
+          )
+        else ...[
+          Positioned(
+            right: 8,
+            // Above the attribution and the "Add" button.
+            bottom: 96,
+            child: buttons,
           ),
-        ),
-        if (view.target == null)
-          const Positioned(
-            left: 8,
-            right: 72,
-            bottom: 32,
-            child: _EmptyMapCard(),
-          ),
+          if (view.target == null)
+            Positioned(
+              left: 8,
+              right: 72,
+              // Above the "Add" button.
+              bottom: 88,
+              child: _EmptyMapCard(onAddPoint: busy ? null : onAddPoint),
+            ),
+        ],
       ],
+    );
+  }
+}
+
+/// "Finding your position…" while "Point at my location" waits (S03-9
+/// AC2).
+class _FindingPosition extends StatelessWidget {
+  const _FindingPosition();
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return Card(
+      key: const ValueKey('finding-position'),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Row(
+          children: [
+            const SizedBox.square(
+              dimension: 24,
+              child: CircularProgressIndicator(strokeWidth: 3),
+            ),
+            const SizedBox(width: 16),
+            Expanded(
+              child: Text(
+                findingPositionText,
+                style: TextStyle(color: colors.onSurface),
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
@@ -288,11 +504,15 @@ class _MapButtons extends StatelessWidget {
   const _MapButtons({
     required this.controller,
     required this.locating,
+    required this.enabled,
     required this.onGoToMyLocation,
   });
 
   final MapSurfaceController controller;
   final bool locating;
+
+  /// Whether "Go to my location" can be pressed (no request running).
+  final bool enabled;
   final VoidCallback onGoToMyLocation;
 
   @override
@@ -321,7 +541,7 @@ class _MapButtons extends StatelessWidget {
           IconButton.filled(
             style: style,
             tooltip: 'Go to my location',
-            onPressed: locating ? null : onGoToMyLocation,
+            onPressed: enabled ? onGoToMyLocation : null,
             icon: locating
                 ? const SizedBox.square(
                     dimension: 20,
@@ -363,10 +583,13 @@ class _OfflineBanner extends StatelessWidget {
   }
 }
 
-/// "Put your property on the map" (S03-8 AC6). S03-9 adds "Add a point" and
-/// S03-12 "Draw boundary".
+/// "Put your property on the map" (S03-8 AC6), with "Add a point" (S03-9
+/// AC1). S03-12 adds "Draw boundary".
 class _EmptyMapCard extends StatelessWidget {
-  const _EmptyMapCard();
+  const _EmptyMapCard({required this.onAddPoint});
+
+  /// Opens "Add to the map"; null while a position request runs.
+  final VoidCallback? onAddPoint;
 
   @override
   Widget build(BuildContext context) {
@@ -381,6 +604,15 @@ class _EmptyMapCard extends StatelessWidget {
             Text(emptyMapTitle, style: theme.textTheme.titleMedium),
             const SizedBox(height: 4),
             Text(emptyMapMessage, style: theme.textTheme.bodyMedium),
+            const SizedBox(height: 8),
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: FilledButton.tonalIcon(
+                onPressed: onAddPoint,
+                icon: const Icon(Icons.add_location_alt),
+                label: const Text(addPointLabel),
+              ),
+            ),
           ],
         ),
       ),
