@@ -2,6 +2,7 @@ import 'package:drift/drift.dart';
 
 import '../../domain/ids.dart';
 import '../database.dart';
+import 'map_feature_repository.dart';
 import 'stamped_repository.dart';
 
 /// The links between log entries and the map features they name (MAP-5,
@@ -108,6 +109,59 @@ class EntryFeatureRepository extends StampedRepository {
               ]))
             .get();
     return [for (final link in links) link.mapFeatureId];
+  }
+
+  /// The features entry [entryId] is linked to by live links, deleted
+  /// features included (they show as "Feeder 4 (deleted)", Q110), in the
+  /// order they were linked (S03-10 AC8, AC9). Emitted again when a link or
+  /// one of the features changes.
+  Stream<List<StoredMapFeature>> watchFeaturesForEntry(String entryId) {
+    final query =
+        db.select(db.entryFeatures).join([
+            innerJoin(
+              db.mapFeatures,
+              db.mapFeatures.id.equalsExp(db.entryFeatures.mapFeatureId),
+            ),
+          ])
+          ..where(
+            db.entryFeatures.logEntryId.equals(entryId) &
+                db.entryFeatures.deletedAt.isNull(),
+          )
+          ..orderBy([
+            OrderingTerm.asc(db.entryFeatures.createdAt),
+            OrderingTerm.asc(db.entryFeatures.id),
+          ]);
+    return query.watch().map(
+      (rows) => [
+        for (final row in rows) StoredMapFeature(row.readTable(db.mapFeatures)),
+      ],
+    );
+  }
+
+  /// The entries linked to feature [featureId] by live links, leaving out
+  /// deleted entries: latest start date first, then latest `created_at`,
+  /// then id (S03-10 AC2). Emitted again when an entry or a link changes.
+  Stream<List<LogEntry>> watchEntriesForFeature(String featureId) {
+    final query =
+        db.select(db.logEntries).join([
+            innerJoin(
+              db.entryFeatures,
+              db.entryFeatures.logEntryId.equalsExp(db.logEntries.id),
+            ),
+          ])
+          ..where(
+            db.entryFeatures.mapFeatureId.equals(featureId) &
+                db.entryFeatures.deletedAt.isNull() &
+                db.logEntries.deletedAt.isNull(),
+          )
+          ..orderBy([
+            OrderingTerm.desc(db.logEntries.startDate),
+            OrderingTerm.desc(db.logEntries.createdAt),
+            OrderingTerm.desc(db.logEntries.id),
+          ]);
+    return query.watch().map(
+      (rows) => [for (final row in rows) row.readTable(db.logEntries)],
+    );
   }
 
   /// For each feature of property [propertyId], the years of the entries

@@ -16,6 +16,24 @@ abstract final class AppRoutes {
   static String mapOf(String propertyId) =>
       Uri(path: map, queryParameters: {'propertyId': propertyId}).toString();
 
+  /// The query parameter naming a map feature: the Map tab's feature to
+  /// centre on with its sheet open, or the one the log form preselects
+  /// under "Location on map" (S03-10).
+  static const featureIdParam = 'featureId';
+  static const mapFeatureIdParam = 'mapFeatureId';
+
+  /// The Map tab for [propertyId], centred on feature [featureId] with its
+  /// sheet open (S03-10 AC9). Opening it makes the property current first
+  /// (F10).
+  static String mapFeature(String propertyId, String featureId) => Uri(
+    path: map,
+    queryParameters: {'propertyId': propertyId, featureIdParam: featureId},
+  ).toString();
+
+  /// The feature form for the stored feature [featureId] (S03-10 AC4).
+  static String editMapFeature(String featureId) =>
+      '/map-features/$featureId/edit';
+
   /// The feature form for a new feature of [propertyId] (S03-9 AC5),
   /// outside the shell. [geometry] is the shape as GeoJSON text (D15);
   /// [accuracyMetres] is a GPS point's accuracy. Opening it makes the
@@ -115,8 +133,21 @@ abstract final class AppRoutes {
   /// "Pick a practice", the first step of "Log work" (S01-11).
   static const logPick = '/log/pick';
 
+  /// "Pick a practice" for work at map feature [mapFeatureId]: the form it
+  /// leads to has "Location on map" set to it (S03-10 AC7).
+  static String logPickAt(String? mapFeatureId) => Uri(
+    path: logPick,
+    queryParameters: {mapFeatureIdParam: ?mapFeatureId},
+  ).toString();
+
   /// The activities to log unplanned work under (S01-11 AC11).
   static const logUnplanned = '/log/unplanned';
+
+  /// [logUnplanned] for work at map feature [mapFeatureId] (S03-10 AC7).
+  static String logUnplannedAt(String? mapFeatureId) => Uri(
+    path: logUnplanned,
+    queryParameters: {mapFeatureIdParam: ?mapFeatureId},
+  ).toString();
 
   /// The "Log work" form for the planned practice [practiceKey]. With
   /// [dateToday], the form is for today's year and its date is today,
@@ -126,16 +157,21 @@ abstract final class AppRoutes {
   /// chore notification's), the form is that property's, and opening it
   /// makes the property current (S03-24 AC4). Without it, the form is the
   /// current property's.
+  ///
+  /// With [mapFeatureId], "Location on map" starts with that feature
+  /// (S03-10 AC7).
   static String logPractice(
     String practiceKey, {
     bool dateToday = false,
     String? propertyId,
+    String? mapFeatureId,
   }) => Uri(
     path: '/log/new',
     queryParameters: {
       'propertyId': ?propertyId,
       'practiceKey': practiceKey,
       if (dateToday) 'date': logDateToday,
+      mapFeatureIdParam: ?mapFeatureId,
     },
   ).toString();
 
@@ -162,9 +198,14 @@ abstract final class AppRoutes {
   /// The "Edit entry" form of the log entry [entryId] (S02-14).
   static String editEntry(String entryId) => '/log/$entryId/edit';
 
-  /// The "Log work" form for unplanned work under [activity].
-  static String logUnplannedWork(Activity activity) => Uri(
-    path: '/log/new',
-    queryParameters: {'activity': activity.name},
-  ).toString();
+  /// The "Log work" form for unplanned work under [activity], with
+  /// "Location on map" set to [mapFeatureId] when given (S03-10 AC7).
+  static String logUnplannedWork(Activity activity, {String? mapFeatureId}) =>
+      Uri(
+        path: '/log/new',
+        queryParameters: {
+          'activity': activity.name,
+          mapFeatureIdParam: ?mapFeatureId,
+        },
+      ).toString();
 }

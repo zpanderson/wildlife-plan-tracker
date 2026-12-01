@@ -1,0 +1,507 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../core/app/app_routes.dart';
+import '../../core/app/today.dart';
+import '../../core/app/year_providers.dart';
+import '../../core/data/database.dart';
+import '../../core/data/mappers.dart';
+import '../../core/data/providers.dart';
+import '../../core/data/watch_providers.dart';
+import '../../core/domain/dashboard.dart';
+import '../../core/domain/entry_list.dart';
+import '../../core/domain/map/feature_details.dart';
+import '../../core/domain/map/geometry.dart';
+import '../../core/domain/map/map_feature.dart';
+import '../../core/domain/retired_practices.dart';
+import '../../core/map/feature_badge.dart';
+import '../../core/widgets/advice_view.dart';
+import '../../core/widgets/entry_tile.dart';
+import 'map_data.dart';
+
+/// The feature sheet's texts (S03-10 AC1, AC2, AC6, AC7).
+abstract final class FeatureSheetTexts {
+  static const logWorkHere = 'Log work here';
+  static const edit = 'Edit';
+  static const move = 'Move';
+  static const delete = 'Delete';
+  static const cancel = 'Cancel';
+  static const logEntries = 'Log entries';
+  static const noEntries = 'No log entries yet.';
+  static const entriesFailed = "The log entries couldn't be loaded.";
+  static const deleteFailed = "The feature couldn't be deleted.";
+
+  /// After "Log work here" saved an entry, as "Log work" says it (S01-11).
+  static const entrySaved = 'Entry saved';
+}
+
+/// What the sheet asks the map to do once it has closed.
+enum FeatureSheetResult {
+  /// "Move": let the point be dragged (S03-10 AC5).
+  move,
+}
+
+/// Opens feature [featureId]'s sheet over the map (S03-10 AC1). It returns
+/// [FeatureSheetResult.move] when "Move" was tapped, else null. "Edit", "Log
+/// work here" and "Delete" are done from the sheet.
+Future<FeatureSheetResult?> showFeatureSheet(
+  BuildContext context, {
+  required String propertyId,
+  required String featureId,
+}) => showModalBottomSheet<FeatureSheetResult>(
+  context: context,
+  isScrollControlled: true,
+  showDragHandle: true,
+  useSafeArea: true,
+  builder: (_) => FeatureSheet(propertyId: propertyId, featureId: featureId),
+);
+
+/// Feature [featureId]'s linked entries that aren't deleted, latest start
+/// date first (S03-10 AC2).
+final featureEntriesProvider = StreamProvider.autoDispose
+    .family<List<LogEntry>, String>(
+      (ref, featureId) => ref
+          .watch(entryFeatureRepositoryProvider)
+          .watchEntriesForFeature(featureId),
+      retry: noRetry,
+    );
+
+/// A property and one of its features: the key of [featureEntryRowsProvider].
+typedef FeatureKey = ({String propertyId, String featureId});
+
+/// The sheet's "Log entries" as Entries rows (S01-11 AC12), each named and
+/// marked for its own year, as the Entries tab shows it.
+final featureEntryRowsProvider = Provider.autoDispose
+    .family<AsyncValue<List<EntryRow>>, FeatureKey>((ref, key) {
+      final entries = ref.watch(featureEntriesProvider(key.featureId));
+      final plans = ref.watch(propertyPlansProvider(key.propertyId));
+      final today = ref.watch(todayProvider);
+      for (final value in [entries, plans]) {
+        if (value case AsyncError(:final error, :final stackTrace)) {
+          return AsyncError(error, stackTrace);
+        }
+      }
+      if (!entries.hasValue || !plans.hasValue) return const AsyncLoading();
+      final all = plans.requireValue;
+      final retired = <int, List<RetiredPractice>>{};
+      return AsyncData([
+        for (final entry in entries.requireValue)
+          ...entryRows(
+            year: entry.startDate.year,
+            plan: all.forYear(entry.startDate.year, today),
+            plans: all,
+            entries: [entry.toInfo()],
+            localTime: (utc) => utc.toLocal(),
+            retired: retired.putIfAbsent(
+              entry.startDate.year,
+              () => all.retiredIn(entry.startDate.year, today),
+            ),
+          ),
+      ]);
+    });
+
+/// The sheet of a feature tapped on the map (S03-10 AC1 to AC3, AC6, AC7):
+/// its name, type and activity, practice, notes and measurement, the
+/// buttons, and its log entries. It follows the feature as it changes, and
+/// closes when the feature is deleted.
+class FeatureSheet extends ConsumerStatefulWidget {
+  const FeatureSheet({
+    super.key,
+    required this.propertyId,
+    required this.featureId,
+  });
+
+  final String propertyId;
+  final String featureId;
+
+  @override
+  ConsumerState<FeatureSheet> createState() => _FeatureSheetState();
+}
+
+class _FeatureSheetState extends ConsumerState<FeatureSheet> {
+  /// The sheet is closing: nothing more is done from it.
+  var _closing = false;
+
+  /// One action at a time.
+  var _busy = false;
+
+  FeatureKey get _key =>
+      (propertyId: widget.propertyId, featureId: widget.featureId);
+
+  void _close([FeatureSheetResult? result]) {
+    if (_closing) return;
+    _closing = true;
+    Navigator.of(context).pop(result);
+  }
+
+  /// "Log work here" (AC7): the form for the feature's practice when the
+  /// plan for today's year has it, else "Pick a practice"; either way,
+  /// "Location on map" starts with the feature.
+  Future<void> _logWorkHere(MapFeatureInfo feature, PropertyPlans plans) async {
+    final key = logWorkPracticeKey(
+      practiceKey: feature.practiceKey,
+      plans: plans,
+      today: ref.read(todayProvider),
+    );
+    final location = key == null
+        ? AppRoutes.logPickAt(feature.id)
+        : AppRoutes.logPractice(
+            key,
+            dateToday: true,
+            propertyId: widget.propertyId,
+            mapFeatureId: feature.id,
+          );
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    final saved = await _run(() => context.push<bool>(location));
+    if (saved != true) return;
+    messenger?.showSnackBar(
+      const SnackBar(content: Text(FeatureSheetTexts.entrySaved)),
+    );
+  }
+
+  /// "Edit" (AC4): the feature form with the saved values. The sheet stays
+  /// open and shows the saved changes.
+  Future<void> _edit(MapFeatureInfo feature) =>
+      _run(() => context.push<String>(AppRoutes.editMapFeature(feature.id)));
+
+  /// "Delete" (AC6): "Delete Feeder 4?", then a soft delete. Its links to
+  /// entries stay, so the entries still name it (Q110).
+  Future<void> _delete(MapFeatureInfo feature, int linkedEntries) async {
+    final confirmed = await _run(
+      () => showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: Text(deleteFeatureTitle(feature.name)),
+          content: Text(deleteFeatureMessage(linkedEntries)),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(false),
+              child: const Text(FeatureSheetTexts.cancel),
+            ),
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(true),
+              child: const Text(FeatureSheetTexts.delete),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    try {
+      _closing = true;
+      await ref.read(mapFeatureRepositoryProvider).softDelete(feature.id);
+    } on Exception {
+      _closing = false;
+      messenger?.showSnackBar(
+        const SnackBar(content: Text(FeatureSheetTexts.deleteFailed)),
+      );
+      return;
+    }
+    if (mounted) Navigator.of(context).pop();
+  }
+
+  Future<T?> _run<T>(Future<T?> Function() action) async {
+    if (_busy || _closing) return null;
+    _busy = true;
+    try {
+      return await action();
+    } finally {
+      _busy = false;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final features = ref.watch(mapFeaturesProvider(widget.propertyId));
+    final plans = ref.watch(propertyPlansProvider(widget.propertyId));
+    if (features.hasError || plans.hasError) {
+      return const _Padded(Text("This feature couldn't be loaded."));
+    }
+    if (!features.hasValue || !plans.hasValue) {
+      return const _Padded(Center(child: CircularProgressIndicator()));
+    }
+    MapFeatureInfo? feature;
+    for (final f in features.requireValue) {
+      if (f.id == widget.featureId) feature = f;
+    }
+    if (feature == null) {
+      // Deleted, here or elsewhere: the sheet closes.
+      if (!_closing) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) _close();
+        });
+      }
+      return const SizedBox(height: 120);
+    }
+    final rows = ref.watch(featureEntryRowsProvider(_key));
+    return DraggableScrollableSheet(
+      expand: false,
+      initialChildSize: 0.6,
+      minChildSize: 0.3,
+      maxChildSize: 0.95,
+      builder: (context, controller) => ListView(
+        controller: controller,
+        padding: const EdgeInsets.only(bottom: 24),
+        children: [
+          _Details(
+            feature: feature!,
+            practice: featurePracticeLine(
+              practiceKey: feature.practiceKey,
+              plans: plans.requireValue,
+              today: ref.watch(todayProvider),
+            ),
+          ),
+          _Buttons(
+            feature: feature,
+            onLogWork: () => _logWorkHere(feature!, plans.requireValue),
+            onEdit: () => _edit(feature!),
+            onMove: () => _close(FeatureSheetResult.move),
+            onDelete: () => _delete(feature!, rows.value?.length ?? 0),
+          ),
+          const Divider(height: 32),
+          _Entries(rows: rows),
+        ],
+      ),
+    );
+  }
+}
+
+class _Padded extends StatelessWidget {
+  const _Padded(this.child);
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) =>
+      Padding(padding: const EdgeInsets.all(24), child: child);
+}
+
+/// The name, "Feeder · Supplemental food", practice, notes and measurement
+/// (AC1, AC3).
+class _Details extends StatelessWidget {
+  const _Details({required this.feature, required this.practice});
+
+  final MapFeatureInfo feature;
+  final FeaturePracticeLine? practice;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final secondary = theme.textTheme.bodyMedium?.copyWith(
+      color: theme.colorScheme.onSurfaceVariant,
+    );
+    final measure = featureMeasure(feature);
+    final advice = measure.advice;
+    final notes = feature.notes;
+    final practice = this.practice;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              FeatureBadge(type: feature.type, activity: feature.activity),
+              const SizedBox(width: 16),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      feature.name,
+                      key: const ValueKey('feature-sheet-name'),
+                      style: theme.textTheme.titleLarge,
+                    ),
+                    Text(
+                      featureKindLine(feature.type, feature.activity),
+                      key: const ValueKey('feature-sheet-kind'),
+                      style: secondary,
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          _Line(
+            key: const ValueKey('feature-sheet-practice'),
+            icon: Icons.assignment_outlined,
+            text: practice?.description ?? noPracticeText,
+            below: practice == null || practice.inCurrentPlan
+                ? null
+                : Text(notInCurrentPlanText, style: secondary),
+          ),
+          if (notes != null)
+            _Line(
+              key: const ValueKey('feature-sheet-notes'),
+              icon: Icons.notes,
+              text: notes,
+            ),
+          _Line(
+            key: const ValueKey('feature-sheet-measure'),
+            icon: switch (feature.geometry) {
+              null => Icons.help_outline,
+              PointGeometry() => Icons.place_outlined,
+              LineGeometry() => Icons.straighten,
+              AreaGeometry() => Icons.square_foot,
+            },
+            text: measure.text,
+            below: advice == null
+                ? null
+                : AdviceView(
+                    advice,
+                    key: const ValueKey('feature-sheet-area-advice'),
+                  ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// One line of the details: an icon, [text], and [below] under it.
+class _Line extends StatelessWidget {
+  const _Line({super.key, required this.icon, required this.text, this.below});
+
+  final IconData icon;
+  final String text;
+  final Widget? below;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final below = this.below;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(icon, color: theme.colorScheme.onSurfaceVariant),
+          const SizedBox(width: 16),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(text, style: theme.textTheme.bodyLarge),
+                if (below != null) ...[const SizedBox(height: 4), below],
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// "Log work here", "Edit", "Move" (a point with a shape this version can
+/// read) and "Delete" (AC1), each at least 48 dp high.
+class _Buttons extends StatelessWidget {
+  const _Buttons({
+    required this.feature,
+    required this.onLogWork,
+    required this.onEdit,
+    required this.onMove,
+    required this.onDelete,
+  });
+
+  final MapFeatureInfo feature;
+  final VoidCallback onLogWork;
+  final VoidCallback onEdit;
+  final VoidCallback onMove;
+  final VoidCallback onDelete;
+
+  @override
+  Widget build(BuildContext context) {
+    const size = Size(48, 48);
+    final outlined = OutlinedButton.styleFrom(minimumSize: size);
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 24),
+      child: Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        children: [
+          FilledButton.icon(
+            style: FilledButton.styleFrom(minimumSize: size),
+            onPressed: onLogWork,
+            icon: const Icon(Icons.edit_note),
+            label: const Text(FeatureSheetTexts.logWorkHere),
+          ),
+          OutlinedButton.icon(
+            style: outlined,
+            onPressed: onEdit,
+            icon: const Icon(Icons.edit_outlined),
+            label: const Text(FeatureSheetTexts.edit),
+          ),
+          if (feature.geometry is PointGeometry)
+            OutlinedButton.icon(
+              style: outlined,
+              onPressed: onMove,
+              icon: const Icon(Icons.open_with),
+              label: const Text(FeatureSheetTexts.move),
+            ),
+          OutlinedButton.icon(
+            style: outlined,
+            onPressed: onDelete,
+            icon: const Icon(Icons.delete_outline),
+            label: const Text(FeatureSheetTexts.delete),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// "Log entries" (AC2): the linked entries as Entries rows, or "No log
+/// entries yet.". Tapping one opens the Entry screen.
+class _Entries extends StatelessWidget {
+  const _Entries({required this.rows});
+
+  final AsyncValue<List<EntryRow>> rows;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final rows = this.rows;
+    final Widget content;
+    if (rows.hasError) {
+      content = const _Padded(Text(FeatureSheetTexts.entriesFailed));
+    } else if (!rows.hasValue) {
+      content = const _Padded(Center(child: CircularProgressIndicator()));
+    } else if (rows.requireValue.isEmpty) {
+      content = const Padding(
+        padding: EdgeInsets.fromLTRB(24, 8, 24, 0),
+        child: Text(
+          FeatureSheetTexts.noEntries,
+          key: ValueKey('feature-sheet-no-entries'),
+        ),
+      );
+    } else {
+      final list = rows.requireValue;
+      content = Column(
+        key: const ValueKey('feature-sheet-entries'),
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (final (i, row) in list.indexed) ...[
+            if (i > 0) const Divider(height: 1, indent: 16, endIndent: 16),
+            EntryTile(row: row),
+          ],
+        ],
+      );
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(24, 0, 24, 4),
+          child: Text(
+            FeatureSheetTexts.logEntries,
+            style: theme.textTheme.titleMedium,
+          ),
+        ),
+        content,
+      ],
+    );
+  }
+}

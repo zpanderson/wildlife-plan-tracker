@@ -3,18 +3,26 @@
 // button, the map's buttons, the "Add" button and, while placing a point, the
 // crosshair bar) never cover the imagery credit or each other, at 1.0x, 1.3x
 // and 2.0x text, on 320 and 360 dp wide phones, in light and dark themes.
+// S03-10 adds "Move"'s bar, which sits where the crosshair bar does.
 // The real surface draws the credit, with a fake tile source (no network)
 // and Roboto, so text has real widths.
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wildlife_plan_tracker/app.dart';
+import 'package:wildlife_plan_tracker/core/data/repositories/map_feature_repository.dart';
+import 'package:wildlife_plan_tracker/core/domain/activity.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/geo_point.dart';
+import 'package:wildlife_plan_tracker/core/domain/map/geojson.dart';
+import 'package:wildlife_plan_tracker/core/domain/map/geometry.dart';
+import 'package:wildlife_plan_tracker/core/domain/map/map_feature.dart';
 import 'package:wildlife_plan_tracker/core/map/map_credit.dart';
 import 'package:wildlife_plan_tracker/core/map/map_surface.dart';
 import 'package:wildlife_plan_tracker/features/map/add_sheet.dart';
 import 'package:wildlife_plan_tracker/features/map/crosshair.dart';
+import 'package:wildlife_plan_tracker/features/map/feature_sheet.dart';
 import 'package:wildlife_plan_tracker/features/map/map_screen.dart';
+import 'package:wildlife_plan_tracker/features/map/move_point.dart';
 
 import '../../support/fake_map_surface.dart';
 import '../plan/plan_edit_qa_test.dart' show loadRoboto, materialFonts;
@@ -49,7 +57,13 @@ enum Mode {
   finding('"Finding your position…"'),
 
   /// "Point at the centre of the map": the crosshair and its bar.
-  placing('the crosshair bar');
+  placing('the crosshair bar'),
+
+  /// A feeder's "Move" (S03-10 AC5): its bar under the map.
+  moving('"Move"\'s bar');
+
+  /// Whether a bar replaces "Add" under the map.
+  bool get hasBar => this == placing || this == moving;
 
   const Mode(this.label);
   final String label;
@@ -86,6 +100,17 @@ Future<void> pumpMap(WidgetTester tester, Mode mode) async {
       GeoPoint(30.745, -98.69),
     ]);
   }
+  final feeder = mode == Mode.moving
+      ? await map.features.add(
+          property.id,
+          MapFeatureFields(
+            type: MapFeatureType.feeder,
+            name: 'Feeder 4',
+            activity: Activity.supplementalFood,
+            geometry: toGeoJson(PointGeometry(GeoPoint(30.742, -98.687))),
+          ),
+        )
+      : null;
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
@@ -114,7 +139,33 @@ Future<void> pumpMap(WidgetTester tester, Mode mode) async {
       await tester.pumpAndSettle();
       await tester.tap(find.text(AddSheetTexts.pointAtCentre));
       await tester.pumpAndSettle();
+    case Mode.moving:
+      await startMoving(tester, feeder!);
   }
+}
+
+/// Opens [feeder]'s sheet, as a tap on it does, and taps "Move" (S03-10
+/// AC5).
+Future<void> startMoving(WidgetTester tester, StoredMapFeature feeder) async {
+  tester.widget<MapSurface>(find.byType(MapSurface)).onFeatureTap!(feeder.id);
+  await tester.pumpAndSettle();
+  final move = find.descendant(
+    of: find.byType(FeatureSheet),
+    matching: find.text(FeatureSheetTexts.move),
+  );
+  await tester.scrollUntilVisible(
+    move,
+    100,
+    scrollable: find
+        .descendant(
+          of: find.byType(FeatureSheet),
+          matching: find.byType(Scrollable),
+        )
+        .first,
+  );
+  await tester.pumpAndSettle();
+  await tester.tap(move);
+  await tester.pumpAndSettle();
 }
 
 void main() {
@@ -196,17 +247,35 @@ void main() {
                 overlays['finding'] = finding;
               }
 
-              if (mode == Mode.placing) {
+              if (mode.hasBar) {
                 expect(addFab, findsNothing);
                 // The bar sits under the map, so the credit ends above it,
                 // and the crosshair is at the map's centre.
                 final bar = tester.getRect(find.byType(CrosshairBar));
                 expect(bar.top, greaterThanOrEqualTo(mapRect.bottom));
                 expect(creditText.bottom, lessThanOrEqualTo(bar.top));
-                expect(
-                  tester.getCenter(find.byKey(const ValueKey('map-crosshair'))),
-                  mapRect.center,
-                );
+                if (mode == Mode.placing) {
+                  expect(
+                    tester.getCenter(
+                      find.byKey(const ValueKey('map-crosshair')),
+                    ),
+                    mapRect.center,
+                  );
+                } else {
+                  expect(
+                    find.text(MoveTexts.prompt('Feeder 4')),
+                    findsOneWidget,
+                  );
+                  // Its buttons are whole, above the navigation bar.
+                  for (final label in [
+                    CrosshairTexts.cancel,
+                    MoveTexts.useMyLocation,
+                  ]) {
+                    final button = tester.getRect(find.text(label));
+                    expect(bar.contains(button.topLeft), isTrue);
+                    expect(bar.contains(button.bottomRight), isTrue);
+                  }
+                }
                 final nav = tester.getRect(find.byType(NavigationBar));
                 expect(bar.bottom, lessThanOrEqualTo(nav.top));
                 overlays['crosshair bar'] = bar;
@@ -285,6 +354,30 @@ void main() {
       await tester.dragFrom(viewport.center, const Offset(0, 600));
       await tester.pumpAndSettle();
       expect(tester.getRect(title).top, greaterThanOrEqualTo(viewport.top));
+    },
+  );
+
+  testWidgets(
+    "S03-10 AC5: \"Move\"'s bar coming and going keeps the map's surface "
+    '(and so its camera): it is never built afresh',
+    (tester) async {
+      await useLargeText(tester, phone: const Size(360, 740), scale: 1);
+      await pumpMap(tester, Mode.moving);
+      expect(find.byType(CrosshairBar), findsOneWidget);
+      State surfaceState() => tester.state(
+        find
+            .descendant(
+              of: find.byType(MapSurface),
+              matching: find.byWidgetPredicate((w) => w is StatefulWidget),
+            )
+            .first,
+      );
+      final during = surfaceState();
+      await tester.tap(find.widgetWithText(OutlinedButton, 'Cancel'));
+      await tester.pumpAndSettle();
+      expect(find.byType(CrosshairBar), findsNothing);
+      expect(surfaceState(), same(during));
+      expect(addFab, findsOneWidget);
     },
   );
 
