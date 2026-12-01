@@ -490,7 +490,7 @@ F13), added on 2026-11-30.
 
 ### S03-21 One write path for shared tables, and the table registry
 
-Status: Failed QA (D03-70)
+Status: Ready for QA (re-check: D03-70)
 Traces: F1, F5, F9; D5 (one write path and a registry), D6 (names are a wire format), D7 (derived values), D8, D11 (validations below the forms), D14 (every row names its property); LOG-9, USR-6, NFR-14, NFR-15; prepares SYN-3 and SYN-4
 
 Plumbing story, with no change a user can see. Today seven repositories write
@@ -883,6 +883,64 @@ change.
 - QA added 1 test to `app/test/core/data/write/write_path_scan_qa_test.dart`
   (skipped for D03-70). For the analyze and test results, see S03-26's QA
   note.
+
+**Handoff (developer, 2026-12-01, follow-up: D03-70)**
+
+- **Tests only; no production code changed.**
+- **`customSelect` SQL is judged by allowing reads** (`customSelectWrites`
+  and `sqlOnlyReads` in `write_path_scan_test.dart`, used by both scans).
+  The SQL is split into tokens with comments left out and quoted names
+  and strings kept apart. It passes when it starts with `SELECT` or
+  `WITH`, and holds no `INSERT`, `UPDATE`, `DELETE`, `RETURNING` or
+  `REPLACE` (the `replace(…)` function aside) outside a quoted name or
+  string, and nothing after a `;`.
+  - Anything else must be one `INSERT`/`REPLACE`/`UPDATE`/`DELETE`
+    (conflict clause, schema and any quoting allowed) of a table the file
+    may write: a local table anywhere, any table in `RowWriter`. So the
+    existing "`update local_settings` stays allowed" cases still pass;
+    `WITH … DELETE`, `VALUES` or a second statement are flagged.
+  - The text scan now reads each `customSelect` call's literal (adjacent
+    literals joined, Dart escapes read) the same way. Its keyword regex
+    also takes `UPDATE OR …` and single-quoted names.
+  - `database.dart` (the migration steps) stays exempt, as for all raw
+    SQL.
+- **The analyzer scan flags drift's statement classes** built directly:
+  `InsertStatement`, `UpdateStatement` and `DeleteStatement`, with the
+  table from the constructor's second argument. A tear-off
+  (`DeleteStatement.new`) counts as an unknown table. Only `RowWriter`
+  may.
+- **No `.drift` files, DAOs or declared queries.** A new test fails on
+  any `.drift` file in `lib/`, and `declaredQueries` flags
+  `@DriftAccessor`, `DatabaseAccessor` or `@DriftDatabase` outside
+  `core/data/database.dart`, and `queries:` or `include:` in a
+  `@DriftDatabase` or `@DriftAccessor` anywhere. Their writes are
+  generated code, which neither scan reads.
+- **Scope.** Both scan files' header comments say these scans guard
+  against honest mistakes, not deliberate evasion: observation 73's forms
+  (`dynamic` read as a property then called, `Function.apply`,
+  `package:sqlite3`'s `execute` in a `setup` callback) are out of scope.
+- **Tests** (each fails before the fix):
+  - `write_path_scan_test.dart`: `S03-21 AC2 D03-70` tests for the real
+    `lib/` (no `.drift` file, DAO or declared queries), the
+    `declaredQueries` probes, and `customSelect` forms (flagged:
+    `REPLACE INTO`, `WITH … DELETE`, `SELECT 1; DELETE …`, a local
+    `UPDATE` followed by a shared `DELETE`, `UPDATE OR ROLLBACK
+    [main].[log_entries]`, comments split across adjacent literals,
+    `customSelectQuery` with `INSERT /* c */ INTO "reminders"`, a raw
+    string, `VALUES`; allowed: column names like `updated_at`, the
+    `replace()` function, write words inside strings, comments or quoted
+    names, `WITH … SELECT`, `UPDATE OR REPLACE local_settings`).
+  - `write_path_analyzer_test.dart`: 12 more probe functions (9 writes,
+    3 that aren't) and a `S03-21 AC2 D03-70` test naming each finding.
+    The probe count check goes from 22 to 34.
+  - QA's `QA S03-21 AC2 D03-70` test in `write_path_scan_qa_test.dart` is
+    un-skipped and passes.
+- **Real tree:** both scans still find nothing in `lib/`.
+- **Files:** `app/test/core/data/write/write_path_scan_test.dart`,
+  `app/test/core/data/write/write_path_analyzer_test.dart`,
+  `app/test/core/data/write/write_path_scan_qa_test.dart` (skip
+  removed).
+- **Verify:** `flutter test test/core/data/write/`.
 
 ### S03-22 Device identity, and Android backup limited to the database
 
@@ -1745,7 +1803,7 @@ screen change.
 
 ### S03-26 Export a backup and restore it
 
-Status: Failed QA (D03-71)
+Status: Ready for QA (re-check: D03-71)
 Traces: SYN-10 (the export and restore part, brought forward by the owner, O3), F6, F7 (the zip is untrusted input), D4 (a restore gets a new device id), D9; NFR-2, NFR-4
 
 As a landowner, I want to save everything in the app to one file and bring it
@@ -2297,6 +2355,75 @@ package policy says).
   - `flutter analyze`: no issues.
   - `flutter test`: 2,521 passed and 7 skipped in UTC; 2,526 passed
     and 2 skipped (the defects' tests) with `TZ=America/Chicago`.
+
+**Handoff (developer, 2026-12-01, follow-up: D03-71, observation 71, QA round 6b's observation 90)**
+
+- **D03-71.** `AppDatabase.schemaShape` now lists every `sqlite_master`
+  row, whatever its name, except SQLite's own objects, matched by type
+  and exact name (`_isSqliteInternal`):
+  - tables `sqlite_sequence` and `sqlite_stat1` to `sqlite_stat4`
+    (`ANALYZE` or `PRAGMA optimize` may leave the statistics tables in a
+    real backup, so they still pass);
+  - indexes named `sqlite_autoindex_…` with no SQL: the only `sqlite_`
+    objects a fresh database at schema 2 holds (checked). They stay
+    compared by origin with their table's indexes, as before.
+
+  So a trigger or view named `sqlite_…` (or named after one of SQLite's
+  own objects of another type) is an extra line, and the backup is
+  refused as damaged before anything changes. A fresh database has no
+  trigger or view, so any trigger or view at all is refused. Only
+  `schemaShape` changed in `lib/`; its callers and the tables are as they
+  were.
+- **Observation 71 (a `CHECK` added to a table): not done, and why.**
+  Comparing each table's `CREATE` SQL with a fresh database's isn't
+  reliable, even normalised for whitespace. A probe (since removed)
+  upgraded a schema 1 database through the app's migration and compared
+  `sqlite_master.sql` with a fresh database's: **all 10 tables
+  differed**. drift spells the same table differently in each path:
+  `REFERENCES properties(id)` against `REFERENCES properties (id)`,
+  `CHECK (activity IN …)` against `CHECK("activity" IN …)`,
+  `PRIMARY KEY(id)` against `PRIMARY KEY ("id")`. This holds for tables
+  untouched since v1, for tables the 1→2 step created from the
+  `database.steps.dart` snapshot, and for the two rebuilt with
+  `alterTable`. Any drift upgrade that changes its formatting would also
+  make every older backup "damaged". Telling these apart from a real
+  added `CHECK` would need an SQL parser, which isn't simple. QA's
+  observation 71 test still passes unchanged (it records the behaviour);
+  the failure it shows is loud.
+- **Observation 90.** `restore_recovery_screen_test.dart`'s Share test
+  no longer waits a fixed 100 ms of real time. The tap makes the screen
+  busy (its buttons disabled) until the share has finished or failed, so
+  the test now waits for the button to be enabled again: real time in
+  small steps with a pump after each, up to 30 seconds. It no longer
+  depends on how loaded the machine is.
+- **Tests:**
+  - `backup_restore_recovery_test.dart`, 3 new `S03-26 AC5 D03-71`
+    tests. 5 crafted backups are refused as damaged with nothing changed:
+    a `sqlite_dev` trigger, triggers named `sqlite_stat1` and
+    `sqlite_autoindex_qa_1`, a `sqlite_dev_view` view, and a view named
+    `sqlite_sequence`. `schemaShape` lists every object of a fresh
+    database except its autoindexes, and lists a `sqlite_` trigger. A
+    backup after `ANALYZE` (with `sqlite_stat1`) still passes. The first
+    two fail before the fix (checked by putting the old prefix rule
+    back).
+  - QA's `(D03-71)` test is un-skipped and passes. QA's "(D03-71, as it
+    is now)" test, which recorded the restored trigger deleting the done
+    marks, is now "(D03-71, fixed)": the same backup is refused (the
+    reason names `trigger sqlite_qa on log_entries`), the phone is
+    unchanged, no trigger is in its database, and editing an entry keeps
+    every done mark.
+- **Files:** `app/lib/core/data/database.dart` (`schemaShape`,
+  `_isSqliteInternal`), `app/test/core/data/backup_restore_recovery_test.dart`,
+  `app/test/core/data/backup_database_round6a_qa_test.dart`,
+  `app/test/features/settings/restore_recovery_screen_test.dart`.
+- **Verify:** `flutter test test/core/data/backup_restore_recovery_test.dart
+  test/core/data/backup_database_round6a_qa_test.dart
+  test/features/settings/restore_recovery_screen_test.dart`.
+- **Checks (D03-70 and D03-71 together, on `6522bcd` plus these
+  changes):** `flutter analyze`: no issues. `flutter test` (JSON
+  reporter): 2,664 passed and 5 skipped (the Central-time tests) in UTC;
+  2,669 passed and 0 skipped with `TZ=America/Chicago`. No test is
+  skipped for a defect any more.
 
 ---
 

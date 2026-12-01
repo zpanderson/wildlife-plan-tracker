@@ -13,7 +13,18 @@
 // - raw SQL writes, batches, the executor and the migrator only in
 //   database.dart (the migration steps);
 // - customSelect is a read only when its SQL is one string literal (no
-//   interpolation) that writes no table.
+//   interpolation) that reads: SELECT or WITH … SELECT (D03-70); a write
+//   of a local table stays allowed;
+// - drift's statement classes built directly (`DeleteStatement(db, t)`,
+//   `InsertStatement`, `UpdateStatement`) count as writes of their table
+//   (D03-70).
+// .drift files, DAOs and declared queries are refused by the text scan's
+// test (write_path_scan_test.dart), since their writes are generated code.
+//
+// These scans guard against honest mistakes, not deliberate evasion. Calls
+// through `dynamic` read as a property and then called, `Function.apply`,
+// and `package:sqlite3`'s own `execute` (in a NativeDatabase `setup`
+// callback, say) get past them, and are out of scope (QA's observation 73).
 //
 // The analyzer is a dev dependency (publisher tools.dart.dev).
 import 'dart:io';
@@ -33,11 +44,19 @@ import 'package:wildlife_plan_tracker/core/data/write/table_registry.dart';
 
 import 'write_path_scan_test.dart'
     show
-        bypassingWrites,
         changeRecorderFile,
+        customSelectWrites,
         databaseFile,
         getterOf,
         rowWriterFile;
+
+/// drift's statement classes whose constructor takes the database, then
+/// the table they write (D03-70).
+const _statementClasses = {
+  'InsertStatement',
+  'UpdateStatement',
+  'DeleteStatement',
+};
 
 /// drift's write methods on `DatabaseConnectionUser` whose first argument
 /// is the table.
@@ -184,10 +203,33 @@ class _WriteFinder extends RecursiveAstVisitor<void> {
         if (path != rowWriterFile) {
           _raw(node, '$name with SQL that isn\'t one literal');
         }
-      } else if (bypassingWrites(path, text).isNotEmpty) {
+      } else if (customSelectWrites(path, text).isNotEmpty) {
         _flag(node, '$name that writes');
       }
     }
+  }
+
+  /// `DeleteStatement(db, db.logEntries)`, `InsertStatement<T, D>(…)`, or a
+  /// tear-off (`DeleteStatement.new`, table unknown) (D03-70).
+  @override
+  void visitConstructorName(ConstructorName node) {
+    super.visitConstructorName(node);
+    final element = node.element;
+    if (element == null ||
+        !element.library.uri.toString().startsWith('package:drift/')) {
+      return;
+    }
+    final owner = element.enclosingElement.name ?? '';
+    if (!_statementClasses.contains(owner)) return;
+    final parent = node.parent;
+    final arguments = parent is InstanceCreationExpression
+        ? parent.argumentList.arguments.map((a) => a.argumentExpression)
+        : const <Expression>[];
+    _table(
+      node,
+      arguments.length < 2 ? null : arguments.elementAt(1).staticType,
+      owner,
+    );
   }
 
   @override
@@ -268,11 +310,47 @@ Future<void> wProvider(Ref ref) => ref
     .go();
 Future<void> wDynamic(AppDatabase db) =>
     (db as dynamic).delete(db.logEntries).go() as Future<void>;
+Future<void> wNewDelete(AppDatabase db) =>
+    DeleteStatement(db, db.logEntries).go();
+Future<void> wNewInsert(AppDatabase db, LogEntriesCompanion row) =>
+    InsertStatement(db, db.logEntries).insert(row);
+Future<void> wNewUpdate(AppDatabase db) =>
+    UpdateStatement(db, db.logEntries).write(const LogEntriesCompanion());
+Future<void> wNewTearOff(AppDatabase db) {
+  final make = DeleteStatement<$LogEntriesTable, LogEntry>.new;
+  return make(db, db.logEntries).go();
+}
+Future<void> wUpdateOrReplace(AppDatabase db) => db
+    .customSelect("UPDATE OR REPLACE log_entries SET notes = 'x' RETURNING id")
+    .get();
+Future<void> wBlockComment(AppDatabase db) => db
+    .customSelect('DELETE /* every entry */ FROM log_entries RETURNING id')
+    .get();
+Future<void> wLineComment(AppDatabase db) => db
+    .customSelect("""
+UPDATE -- the entries
+  log_entries SET notes = NULL RETURNING id""")
+    .get();
+Future<void> wSingleQuoted(AppDatabase db) =>
+    db.customSelect("DELETE FROM 'log_entries' RETURNING id").get();
+Future<void> wWithDelete(AppDatabase db) => db
+    .customSelect('WITH x AS (SELECT 1) DELETE FROM log_entries RETURNING id')
+    .get();
 
 Future<void> okLocal(AppDatabase db, LocalSettingsCompanion row) =>
     db.into(db.localSettings).insert(row);
 Future<void> okRead(AppDatabase db) => db.select(db.logEntries).get();
 Future<void> okRawRead(AppDatabase db) => db.customSelect('SELECT 1').get();
+Future<void> okNewLocal(AppDatabase db) =>
+    DeleteStatement(db, db.localSettings).go();
+Future<void> okWithSelect(AppDatabase db) => db
+    .customSelect('WITH x AS (SELECT id FROM log_entries) SELECT * FROM x')
+    .get();
+Future<void> okLocalSql(AppDatabase db) => db
+    .customSelect(
+      'UPDATE OR REPLACE local_settings SET value = ? RETURNING id',
+    )
+    .get();
 ''';
 
 const _probePath = 'lib/core/data/repositories/zz_write_scan_probe.dart';
@@ -343,13 +421,47 @@ void main() {
     final functions = probeUnit.declarations
         .whereType<FunctionDeclaration>()
         .toList();
-    expect(functions.length, 22);
+    // QA's 22 (round 4), and D03-70's 9 writes and 3 that don't.
+    expect(functions.length, 34);
     for (final function in functions) {
       final name = function.name.lexeme;
       final inside = writes.where(
         (w) => w.offset >= function.offset && w.offset < function.end,
       );
       expect(inside, name.startsWith('w') ? isNotEmpty : isEmpty, reason: name);
+    }
+  }, timeout: const Timeout(Duration(minutes: 5)));
+
+  test("S03-21 AC2 D03-70: the resolved scan catches drift's statement "
+      'classes built directly (and a tear-off of one), and customSelect SQL '
+      'that isn\'t a read (UPDATE OR …, comments, a single-quoted name, '
+      'WITH … DELETE), naming each; a local table and WITH … SELECT pass', () {
+    final writes = found[_probePath]!;
+    List<String> inFunction(String name) {
+      final function = probeUnit.declarations
+          .whereType<FunctionDeclaration>()
+          .singleWhere((f) => f.name.lexeme == name);
+      return [
+        for (final w in writes)
+          if (w.offset >= function.offset && w.offset < function.end) w.what,
+      ];
+    }
+
+    for (final (name, what) in [
+      ('wNewDelete', 'DeleteStatement on log_entries'),
+      ('wNewInsert', 'InsertStatement on log_entries'),
+      ('wNewUpdate', 'UpdateStatement on log_entries'),
+      ('wNewTearOff', 'DeleteStatement on null'),
+      ('wUpdateOrReplace', 'customSelect that writes'),
+      ('wBlockComment', 'customSelect that writes'),
+      ('wLineComment', 'customSelect that writes'),
+      ('wSingleQuoted', 'customSelect that writes'),
+      ('wWithDelete', 'customSelect that writes'),
+    ]) {
+      expect(inFunction(name), contains(contains(what)), reason: name);
+    }
+    for (final name in ['okNewLocal', 'okWithSelect', 'okLocalSql']) {
+      expect(inFunction(name), isEmpty, reason: name);
     }
   }, timeout: const Timeout(Duration(minutes: 5)));
 }

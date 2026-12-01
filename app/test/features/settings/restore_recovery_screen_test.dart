@@ -131,12 +131,25 @@ void main() {
         'one; with neither, it says it couldn\'t', (tester) async {
       await pump(tester, const RestoreRecovery(RecoveryResult.stuck));
       // The file is looked for on the disk, outside the test's fake time.
+      // The tap disables the buttons at once (the screen is busy) until the
+      // share has finished or failed, so this waits for that, however long
+      // the disk takes, rather than for a fixed time (observation 90).
+      bool busy() => !tester
+          .widget<ButtonStyleButton>(_button('Share database file'))
+          .enabled;
       Future<void> tapShare() async {
-        await tester.runAsync(() async {
-          await tester.tap(_button('Share database file'));
-          await Future<void>.delayed(const Duration(milliseconds: 100));
-        });
+        await tester.runAsync(
+          () async => tester.tap(_button('Share database file')),
+        );
         await tester.pump();
+        final deadline = DateTime.now().add(const Duration(seconds: 30));
+        while (busy()) {
+          expect(DateTime.now().isBefore(deadline), isTrue, reason: 'share');
+          await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 5)),
+          );
+          await tester.pump();
+        }
         await tester.pump(const Duration(milliseconds: 500));
       }
 

@@ -91,7 +91,8 @@ class AppDatabase extends _$AppDatabase {
   /// A description of this database's schema, one sorted line per thing,
   /// for comparing a restored database with a fresh one (S03-26, D03-52):
   /// - every table, index, view and trigger SQLite keeps in
-  ///   `sqlite_master` (its own internal ones aside);
+  ///   `sqlite_master`, whatever its name, except SQLite's own objects,
+  ///   matched by type and exact name ([_isSqliteInternal], D03-71);
   /// - every column of every table, with its type, NOT NULL, default,
   ///   primary key position and whether it is hidden or generated;
   /// - every foreign key, and every index's columns, uniqueness and origin
@@ -103,13 +104,15 @@ class AppDatabase extends _$AppDatabase {
   Future<List<String>> schemaShape() async {
     final lines = <String>[];
     final objects = await customSelect(
-      'SELECT type, name, tbl_name FROM sqlite_master '
-      "WHERE substr(name, 1, 7) != 'sqlite_'",
+      'SELECT type, name, tbl_name, sql FROM sqlite_master',
     ).get();
     final tables = <String>[];
     for (final row in objects) {
       final type = row.read<String>('type');
       final name = row.read<String>('name');
+      if (_isSqliteInternal(type, name, row.readNullable<String>('sql'))) {
+        continue;
+      }
       lines.add('$type $name on ${row.read<String>('tbl_name')}');
       if (type == 'table') tables.add(name);
     }
@@ -156,6 +159,31 @@ class AppDatabase extends _$AppDatabase {
     }
     return lines..sort();
   }
+
+  /// Whether the `sqlite_master` row ([type], [name], [sql]) is one of
+  /// SQLite's own objects, which [schemaShape] leaves out (D03-71). Only
+  /// these, by type and exact name; anything else whose name starts with
+  /// `sqlite_` (SQLite won't create one, but loads one written with
+  /// `PRAGMA writable_schema`) counts like any other object, so a trigger
+  /// or view a fresh database doesn't have is always an extra:
+  /// - `sqlite_sequence` (AUTOINCREMENT) and `sqlite_stat1` to
+  ///   `sqlite_stat4` (`ANALYZE`, `PRAGMA optimize`), as tables;
+  /// - `sqlite_autoindex_…` indexes with no SQL, which SQLite makes for a
+  ///   UNIQUE or PRIMARY KEY constraint (a fresh database has one per such
+  ///   constraint). Their names follow the table's history, so each is
+  ///   compared by its origin with its table's indexes instead.
+  static bool _isSqliteInternal(String type, String name, String? sql) =>
+      switch (type) {
+        'table' => const {
+          'sqlite_sequence',
+          'sqlite_stat1',
+          'sqlite_stat2',
+          'sqlite_stat3',
+          'sqlite_stat4',
+        }.contains(name),
+        'index' => name.startsWith('sqlite_autoindex_') && sql == null,
+        _ => false,
+      };
 
   /// How many rows break a foreign key (`PRAGMA foreign_key_check`), as the
   /// upgrade checks before it commits (D02-3). Reads only.

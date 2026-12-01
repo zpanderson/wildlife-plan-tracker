@@ -120,5 +120,5 @@ void main() {
     ]) {
       expect(bypassingWrites(_repo, source), isNotEmpty, reason: source);
     }
-  }, skip: 'D03-70: SQL forms that get past both write-path scans');
+  });
 }
