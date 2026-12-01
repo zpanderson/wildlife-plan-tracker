@@ -4,7 +4,7 @@
 // network check, URL launcher, and the backup's service, share sheet and
 // picker.
 import 'dart:async';
-import 'dart:convert' show utf8;
+import 'dart:convert' show jsonEncode, utf8;
 import 'dart:io';
 import 'dart:math' show max;
 
@@ -29,6 +29,9 @@ import 'package:wildlife_plan_tracker/core/catalog/references.dart';
 import 'package:wildlife_plan_tracker/core/catalog/references_provider.dart';
 import 'package:wildlife_plan_tracker/core/data/database.dart';
 import 'package:wildlife_plan_tracker/core/data/plan_import_service.dart';
+import 'package:wildlife_plan_tracker/core/data/property_service.dart';
+import 'package:wildlife_plan_tracker/core/data/repositories/appraisal_account_repository.dart';
+import 'package:wildlife_plan_tracker/core/data/repositories/property_owner_repository.dart';
 import 'package:wildlife_plan_tracker/core/data/providers.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/change_recorder.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/completion_repository.dart';
@@ -161,9 +164,8 @@ class FakeFileStore implements FileStore {
   /// A stand-in content hash (S03-7 AC13): the copies have no bytes here,
   /// so it is the SHA-256 of the path, the same for the same copy.
   @override
-  Future<String?> sha256Of(FileKey key) async => files.containsKey(
-        key.relativePath,
-      )
+  Future<String?> sha256Of(FileKey key) async =>
+      files.containsKey(key.relativePath)
       ? sha256.convert(utf8.encode(key.relativePath)).toString()
       : null;
 
@@ -318,6 +320,22 @@ class TestApp {
     currentUserId: _user,
   );
   late final plans = PlanRepository(db, clock: clock, currentUserId: _user);
+  late final owners = PropertyOwnerRepository(
+    db,
+    clock: clock,
+    currentUserId: _user,
+  );
+  late final accounts = AppraisalAccountRepository(
+    db,
+    clock: clock,
+    currentUserId: _user,
+  );
+  late final propertyService = PropertyService(
+    db: db,
+    properties: properties,
+    ownerRepository: owners,
+    accountRepository: accounts,
+  );
   late final documents = DocumentRepository(
     db,
     clock: clock,
@@ -384,13 +402,16 @@ class TestApp {
     await tester.pumpAndSettle();
   }
 
-  /// A property with [name] (and other fields), stored directly.
+  /// A property with [name] (and other fields), stored directly, with
+  /// [owners] and [accountNumbers] as rows (S03-29).
   Future<Property> addProperty(
     String name, {
     String? county,
     double? totalAcres,
     double? wildlifeAcres,
     String? ecoregion,
+    List<String> owners = const [],
+    List<String> accountNumbers = const [],
   }) => seedProperty(
     PropertyFields(
       name: name,
@@ -399,6 +420,8 @@ class TestApp {
       wildlifeAcres: wildlifeAcres,
       ecoregion: ecoregion,
     ),
+    owners: owners,
+    accountNumbers: accountNumbers,
   );
 
   /// The write path below the repositories (S03-21).
@@ -408,29 +431,107 @@ class TestApp {
 
   /// A property with [fields] as stored data, written below the
   /// repository's checks (S03-21 AC4), e.g. a Sprint 1 property that breaks
-  /// a later rule, or a name longer than the form allows.
-  Future<Property> seedProperty(PropertyFields fields) async => writer.insert(
-    db.properties,
-    PropertiesCompanion(
-      name: Value(fields.name),
-      county: Value(fields.county),
-      countyFips: Value(fields.countyFips),
-      appraisalDistrict: Value(fields.appraisalDistrict),
-      appraisalDistrictWebsite: Value(fields.appraisalDistrictWebsite),
-      appraisalDistrictPhone: Value(fields.appraisalDistrictPhone),
-      appraisalDistrictAddress: Value(fields.appraisalDistrictAddress),
-      totalAcres: Value(fields.totalAcres),
-      wildlifeAcres: Value(fields.wildlifeAcres),
-      ecoregion: Value(fields.ecoregion),
-      ecoregionKey: Value(fields.ecoregionKey),
-      accountNumbers: Value(fields.accountNumbers),
-      owners: Value(fields.owners),
-      reportRequired: Value(fields.reportRequired),
-      reportDueMonth: Value(fields.reportDue?.month),
-      reportDueDay: Value(fields.reportDue?.day),
-    ),
-    await _stamp(),
-  );
+  /// a later rule, or a name longer than the form allows. [owners] become
+  /// owner rows and [accountNumbers] account rows in the property's
+  /// `countyFips`, as S03-7's upgrade makes them, also below the checks
+  /// ([seedOwners], [seedAccounts]); the derived `owners` and
+  /// `account_numbers` follow (S03-29).
+  Future<Property> seedProperty(
+    PropertyFields fields, {
+    List<String> owners = const [],
+    List<String> accountNumbers = const [],
+  }) async {
+    final property = await writer.insert(
+      db.properties,
+      PropertiesCompanion(
+        name: Value(fields.name),
+        county: Value(fields.county),
+        countyFips: Value(fields.countyFips),
+        appraisalDistrict: Value(fields.appraisalDistrict),
+        appraisalDistrictWebsite: Value(fields.appraisalDistrictWebsite),
+        appraisalDistrictPhone: Value(fields.appraisalDistrictPhone),
+        appraisalDistrictAddress: Value(fields.appraisalDistrictAddress),
+        totalAcres: Value(fields.totalAcres),
+        wildlifeAcres: Value(fields.wildlifeAcres),
+        ecoregion: Value(fields.ecoregion),
+        ecoregionKey: Value(fields.ecoregionKey),
+        reportRequired: Value(fields.reportRequired),
+        reportDueMonth: Value(fields.reportDue?.month),
+        reportDueDay: Value(fields.reportDue?.day),
+        additionalCounties: Value(jsonEncode(fields.additionalCounties)),
+        locationDescription: Value(fields.locationDescription),
+        legalDescription: Value(fields.legalDescription),
+        highFence: Value(fields.highFence),
+        highFenceNote: Value(fields.highFenceNote),
+        addressStreet: Value(fields.addressStreet),
+        addressCity: Value(fields.addressCity),
+        addressState: Value(fields.addressState),
+        addressZip: Value(fields.addressZip),
+      ),
+      await _stamp(),
+    );
+    await seedOwners(property.id, [
+      for (final name in owners) OwnerFields(name: name),
+    ]);
+    await seedAccounts(property.id, [
+      for (final number in accountNumbers)
+        AccountFields(number: number, countyFips: fields.countyFips),
+    ]);
+    return (await properties.getById(property.id))!;
+  }
+
+  /// Adds [owners] after property [propertyId]'s live owners, written below
+  /// the repository's checks (S03-21 AC4), and derives `owners` again.
+  Future<List<PropertyOwner>> seedOwners(
+    String propertyId,
+    List<OwnerFields> owners,
+  ) async {
+    final start = (await this.owners.getForProperty(propertyId)).length;
+    final rows = [
+      for (final (i, owner) in owners.indexed)
+        await writer.insert(
+          db.propertyOwners,
+          PropertyOwnersCompanion(
+            propertyId: Value(propertyId),
+            position: Value(start + i + 1),
+            name: Value(owner.name),
+            mailingStreet: Value(owner.mailingStreet),
+            mailingCity: Value(owner.mailingCity),
+            mailingState: Value(owner.mailingState),
+            mailingZip: Value(owner.mailingZip),
+            phone: Value(owner.phone),
+          ),
+          await _stamp(),
+        ),
+    ];
+    await this.owners.deriveOwners(propertyId);
+    return rows;
+  }
+
+  /// Adds [accounts] after property [propertyId]'s live accounts, written
+  /// below the repository's checks (S03-21 AC4), and derives
+  /// `account_numbers` again.
+  Future<List<AppraisalAccount>> seedAccounts(
+    String propertyId,
+    List<AccountFields> accounts,
+  ) async {
+    final start = (await this.accounts.getForProperty(propertyId)).length;
+    final rows = [
+      for (final (i, account) in accounts.indexed)
+        await writer.insert(
+          db.appraisalAccounts,
+          AppraisalAccountsCompanion(
+            propertyId: Value(propertyId),
+            position: Value(start + i + 1),
+            accountNumber: Value(account.number),
+            countyFips: Value(account.countyFips),
+          ),
+          await _stamp(),
+        ),
+    ];
+    await this.accounts.deriveAccountNumbers(propertyId);
+    return rows;
+  }
 
   /// A practice with [fields] at the end of draft [versionId], written below
   /// the repository's checks (S03-21 AC4), e.g. a location longer than the

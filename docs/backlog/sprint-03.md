@@ -2958,7 +2958,7 @@ Reminders and the annual report, moved from Sprint 2 (S03-1 to S03-5).
 
 ### S03-1 Annual report fields and Property details screen
 
-Status: Todo
+Status: Ready for QA
 Moved from: S02-19 (Q46)
 Traces: CAD-2, SCH-7 (the due date field, and its suggestion when the directory has one), PLN-1 and CAD-1 (showing the district)
 
@@ -3005,6 +3005,62 @@ and when to file.
   section of the property form. Links use S02-4's `LinkOpener` and `openLink`.
 - The report fields write `report_required`, `report_due_month` and
   `report_due_day` (S02-5).
+
+**Handoff (developer, 2026-12-01)**
+
+Built with S03-29's first batch, since both change the property form and
+Property details (S03-1 AC4 names S03-29's additions). No schema change, no
+new package.
+
+- **The form's "Annual report" section** (`features/properties/
+  annual_report_fields.dart`, AC1 to AC3), between Additional counties and
+  Total acres: "Report required" (`SegmentedButton`, Unknown by default);
+  "Due date" with "Month" (Jan to Dec), "Day" (1 to the month's longest
+  length, 29 for February) and "Clear", hidden when "No" is chosen. The two
+  dropdowns validate always, so "Choose a day" / "Choose a month" show as
+  soon as one half is set, and Save does nothing while they show. Changing
+  the month keeps the day only when the month has it (Mar 31 → April clears
+  it). With the County's directory entry holding `suggestedReportDue`, the
+  line "Suggested by the county list: Apr 30" and "Use" show under it.
+  Rules and labels are pure Dart in `core/domain/annual_report.dart`
+  (`reportDueErrors`, `dayForMonth`, `daysOfMonth`, `reportDueLabel`,
+  `reportRequiredText`, `showsDistrictVisitLink`, …).
+- **Property details** (`features/properties/property_details_screen.dart`,
+  AC4 to AC6) at `/properties/<id>` (`AppRoutes.propertyDetails`), opened by
+  a new "Property details" item in Home's overflow menu, above "Edit
+  property". Title: the property's name; "Edit" in the AppBar. It shows
+  County, S03-29's fields, Total and Wildlife acres, Ecoregion, Appraisal
+  account numbers, "Appraisal district" (Name, Website, Phone, Address, each
+  "Not set" when empty, and S02-6 AC2's line when the county was picked),
+  "Annual report" and "Owners". "Visit <website>" opens through `openLink`.
+- **Edit returns to where it was opened** (AC6): after Save, Edit property
+  now pops back (Home or Property details) instead of `go(home)`; opened on
+  its own, it still goes Home. Add property is unchanged.
+- **Assumptions:**
+  1. "Due date is Unknown" for AC5 means it shows as Unknown: with "No"
+     the due date is hidden, so No with no due date shows no link.
+  2. Choosing "No" hides the due date but keeps it (reminders already skip
+     a report that isn't required, S03-2 AC15); a half-filled due date that
+     is hidden is not saved.
+  3. The details screen is one scroll view built whole (not a lazy list),
+     so every section is there at once and it scrolls on a small screen.
+- **Shared files changed:** `lib/app.dart` (the route, after
+  `/properties/new`), `lib/core/app/app_routes.dart`
+  (`propertyDetails`), `lib/core/app/property_labels.dart` (new: the two
+  menu labels), `lib/features/home/home_screen.dart` (the menu item).
+- **Tests:** `test/core/domain/annual_report_test.dart` (AC1, AC2, AC4,
+  AC5 rules), `test/features/properties/annual_report_test.dart` (AC1 to
+  AC3, with a directory fixture whose Llano entry suggests Apr 30, since the
+  bundled file has none), `test/features/properties/property_details_test.dart`
+  (AC4 to AC6, with a fake opener; also S03-29 AC13, AC14 and AC27). Helpers
+  in `test/support/property_helpers.dart`.
+- **How to verify:** from `app/`, `flutter analyze`, `flutter test` (UTC and
+  `TZ=America/Chicago`). By hand: Home's menu → Property details; Edit →
+  change the report fields → Save returns to the details.
+- **Results** (with S03-29's batch 1): `flutter analyze`: no issues.
+  `flutter test`: 3,003 passed and 7 skipped in UTC; 3,008 passed and 2
+  skipped with `TZ=America/Chicago` (the skips are the existing time-zone
+  and observation tests). 118 tests are new across both stories.
 
 ---
 
@@ -7399,7 +7455,7 @@ AC16 to AC22, after S03-12), and S03-30 after S03-5.
 
 ### S03-29 Property and owner details for TPWD's forms
 
-Status: Todo
+Status: In progress (batch 1 ready for QA; batch 2, the map point, waits for S03-8 and S03-12)
 Traces: PLN-1 (the property's details and its owners), RPT-9 (the fields TPWD's PWD-888 asks for; filling the form waits for the reports sprint), O16 (owner's decision of 2026-11-30) and the owner's addition of the same day (a physical address and a map point); NFR-14 and NFR-15 (validations block, advice never does); D5, D7, D10, D11, D14, D15, D16, D18; MAP-6 (the boundary gives the map point); S02-6, S02-7, S03-1 AC4, S03-7 AC18 to AC20; O17 (each appraisal account number names its county; AC23 to AC27), S03-7 AC21 to AC23, CAD-1 (the counties' names from the directory); O18 (a mismatch between an account and the property's counties is advice, never a block; AC4, AC23 to AC27), S02-19 (advice); Q110 (answered by the owner on 2026-11-30: a missing county never blocks; links to deleted owners and accounts are kept), Q111 (repeats among accounts with no county), S03-31 AC8 (updates check only what changes)
 
 As a landowner, I want to keep the property and owner details that TPWD's
@@ -7985,6 +8041,154 @@ isn't designed here, RPT-9):
 Which owner fills the single owner block when there are several, and whether
 the others are listed, is for the reports sprint; "Move up" lets the user
 choose the first.
+
+**Handoff (developer, 2026-12-01, batch 1: AC1 to AC15 and AC23 to AC27)**
+
+Batch 2 (AC16 to AC22, the map point) isn't built: it waits for S03-8's
+map, S03-9's `LocationService` and S03-12's boundary. No schema change
+(S03-7 built the columns and tables), no new package.
+
+- **Rules (pure Dart).**
+  - `core/domain/property_details_input.dart` (AC1, AC2, AC7, AC11):
+    `streetError`, `cityError`, `phoneError`, `stateError`
+    (`usStateCodes`: the 50 states, DC, AS, GU, MP, PR, VI, AA, AE, AP),
+    `zipError`, `locationDescriptionError`, `legalDescriptionError`,
+    `highFenceNoteError`, `ownerNameError` (then S02-7's `ownerError`
+    unchanged); `cleanAddress` → `Address` (with `oneLine` for Property
+    details), `cleanMultiline`, `cleanSingleLine`; `highFenceAdvice`;
+    `withoutCounty`; `readAdditionalCounties` (tolerant, D16),
+    `shownAdditionalCounties`, `additionalCountiesError`.
+  - `core/domain/property_input.dart` (AC23): `accountCounties`,
+    `accountCountyAdvice`, `accountRowError` (S02-7's `accountNumberError`
+    given only the same county's earlier rows; no county is its own county,
+    Q111), `accountLabel`, `accountRowCounty` (a row's own county, else the
+    County, else the property's one county), `showsAccountCounty`.
+- **Data.**
+  - `PropertyFields` (AC3) gains the new fields, loses `owners` and
+    `accountNumbers`; `of` copies the new fields, so the wizard's Property
+    step saves them unchanged. `validate()` runs AC1's rules and refuses an
+    additional county that isn't `48` + 3 digits, a repeat, or the County's
+    code; on update only rules whose columns differ run (S03-31 AC8; the
+    "not the County" rule reads `additional_counties` and `county_fips`).
+    `problems()` covers the new fields with the form's labels in form order
+    and no longer lists owners or account numbers. `update` doesn't write
+    `additional_counties` when it reads the same as the stored text, so an
+    unreadable stored value is never rewritten until changed (D16).
+  - `PropertyOwnerRepository` (`OwnerFields`, AC4, AC6) and
+    `AppraisalAccountRepository` (`AccountFields`, AC24):
+    `watchForProperty`, `getForProperty`, `setOwners` / `setAccounts` as
+    the criteria say (check new or changed items first; unchanged items
+    aren't checked or stamped; deleted items of this property come back;
+    another property's id, an unknown id or one listed twice throw
+    `ArgumentError`; positions 1 to n; one `deleted_at` for those left out;
+    inside the caller's transaction), then `deriveOwners` /
+    `deriveAccountNumbers`, the one writer of `properties.owners` /
+    `account_numbers`, through `RowWriter.setDerived`.
+  - `table_registry.dart`: `properties.owners` and `account_numbers` are
+    `derived` (AC6, AC24). `PropertyRepository` no longer writes them.
+  - `core/data/property_service.dart` (`PropertyService.save`, AC5, AC25):
+    property, then owners, then accounts, in one transaction.
+  - `PlanImportService.savePropertyStep` (AC25): a new County that is among
+    the additional counties leaves them (`withoutCounty`); the accounts
+    aren't touched. With the County unchanged the stored list is kept as
+    it is (D16).
+  - Providers: `propertyOwnerRepositoryProvider`,
+    `appraisalAccountRepositoryProvider`, `propertyServiceProvider`,
+    `propertyOwnersProvider`, `appraisalAccountsProvider`.
+- **The form** (`features/properties/property_form_screen.dart`, with
+  `additional_counties_field.dart`, `owner_cards.dart`, `account_rows.dart`,
+  `county_names.dart`, `property_texts.dart`): AC8 to AC12, AC14, AC26 as
+  written. It saves through `PropertyService`. Account rows keep their own
+  county apart from the dropdown; a stored row with no county is preset to
+  the County when the form opens, a new row when it is added. A row whose
+  county isn't the property's lists it last as "<name> (not on this
+  property)", selected, and the row gets a caution-coloured border
+  (`colorScheme.tertiary`) and AC23's advice (`AdviceView`) under its
+  County field; never an error. Rows the user changed are checked again
+  when another row, the County or Additional counties change.
+- **Property details** (AC13, AC14, AC27): see S03-1's handoff.
+- **Shared files changed** besides the property screens and repositories:
+  `core/widgets/county_picker_screen.dart` (`exclude`, for "Add county"),
+  `features/import/property_step.dart` (`propertyStepHiddenFields`),
+  `core/data/plan_import_service.dart` (`savePropertyStep`),
+  `core/data/providers.dart`, `core/data/watch_providers.dart`,
+  `core/data/write/table_registry.dart`, `core/domain/property_input.dart`;
+  and S03-1's route and Home menu item.
+- **Assumptions and decisions (none changes a criterion):**
+  1. **The owner card's "Name"** has the same label as the property's
+     Name (AC8). Tests find the property's as the first "Name" field.
+  2. **The prefilled "TX" alone** doesn't count as "another field with a
+     value" for the owner name rule, so an untouched new card is dropped
+     (AC2's rule applied to AC1 and AC10).
+  3. **Below the form**, an owner with a blank name and an account with a
+     blank number are refused ("Enter the owner's name", "Enter an account
+     number"): the form drops blank cards and rows, and the tables' CHECKs
+     need a value.
+  4. **"Remove owner" and "Move up"** are text buttons on each card (S01-7's
+     owner rows used an icon with the tooltip "Remove owner").
+  5. **Additional counties when the directory fails:** "Add county" stays
+     enabled (the picker shows its own message); the field shows S02-6
+     AC10's message only when it has counties it can't name, since the
+     County field above already shows it. Property details names an
+     unknown code "County 48999".
+  6. **S03-31 AC11 changes with AC3:** the wizard's Property step no longer
+     shows advice for stored account numbers or owners (they are rows it
+     neither shows nor saves); it shows it for S03-29's new fields
+     (`propertyStepHiddenFields`).
+- **Existing tests changed** (setup moved to `setOwners`, `setAccounts` or
+  the seeding helpers, assertions kept, S03-21 AC3; or required by a
+  criterion):
+  - Helpers: `test/support/test_app.dart` (`seedProperty` and `addProperty`
+    take `owners:` and `accountNumbers:` and write rows; `seedOwners`,
+    `seedAccounts`; `owners`, `accounts`, `propertyService`),
+    `test/core/data/data_test_helpers.dart` (the same, plus `propertyWith`
+    and `derivedColumnWrites`), `test/support/plan_edit_helpers.dart`.
+  - Setup only: `plan_import_service_test.dart`,
+    `plan_import_service_qa_test.dart`, `property_repository_test.dart`
+    ("S01-6 AC14: … lists round-trip"), `plan_screen_test.dart` ("S02-13
+    AC1, S02-9 AC6"), `prepared_by_test.dart`, `prepared_by_qa_test.dart`
+    (a blank name can't be a row, so the derived list keeps it, as S03-7's
+    upgrade leaves it), `properties_qa_test.dart` ("QA S01-7 AC9": also
+    checks the removed owner's row), `validation_qa_test.dart`
+    (`openEditProperty`).
+  - The owner field's label is "Name" (AC8): `validation_test.dart`,
+    `validation_qa_test.dart`, `properties_test.dart`,
+    `properties_qa_test.dart`, `prepared_by_qa_test.dart` ("Owner" at index
+    k is now "Name" at k + 1; "Remove owner" is found by its text).
+    `properties_test.dart` "S01-7 AC4 AC5" also settles the focused field
+    before scrolling, as the form is taller.
+  - Owners and account numbers move out of `PropertyFields` (AC3, AC4,
+    AC24): `fields_validate_test.dart` (S03-21 AC4's account and owner
+    cases now call `AccountFields` / `OwnerFields`, same messages),
+    `update_changed_fields_test.dart` and `update_changed_fields_qa_test.dart`
+    (S03-31 AC8's account and owner cases now go through `setAccounts` /
+    `setOwners`; AC10's `problems()` case lists the new fields; the
+    changed-columns cases use Location in place of `owners`, which is now
+    derived), `property_step_stored_values_test.dart` and its QA file (a
+    501-character Location, a long street and a long fence note take the
+    place of "R#1" and the repeated owner, which now show no advice; named
+    "(S03-29 AC3)").
+  - `owners` and `account_numbers` are derived (AC6, AC24):
+    `table_registry_test.dart` ("S03-21 AC1: derived columns …"),
+    `registry_v3_test.dart` (S03-7 AC20 and AC23 said "stays shared"),
+    `row_writer_test.dart` (an insert no longer reports `account_numbers`).
+- **New tests** (118, named `S03-29 ACn: …`):
+  `test/core/domain/property_details_input_test.dart` (AC1, AC2, AC7, AC11,
+  AC3), `account_counties_test.dart` (AC23),
+  `test/core/data/property_owner_repository_test.dart` (AC4, AC6),
+  `appraisal_account_repository_test.dart` (AC24),
+  `property_service_test.dart` (AC3, AC5, AC25),
+  `test/features/properties/property_form_details_test.dart` (AC8 to AC12,
+  AC14), `account_rows_test.dart` (AC26), `property_details_test.dart`
+  (AC13, AC14, AC27, with S03-1's), `property_screens_a11y_test.dart`
+  (AC15). The count includes S03-1's.
+- **How to verify:** from `app/`, `flutter analyze`; `flutter test` in UTC
+  and with `TZ=America/Chicago`. By hand: Edit property → add Burnet under
+  Additional counties, two owners and accounts in both counties → Save →
+  Property details; then remove Burnet with an account still in it.
+- **Results:** `flutter analyze`: no issues. `flutter test`: 3,003 passed
+  and 7 skipped in UTC; 3,008 passed and 2 skipped with
+  `TZ=America/Chicago` (2,885 passed before).
 
 ---
 

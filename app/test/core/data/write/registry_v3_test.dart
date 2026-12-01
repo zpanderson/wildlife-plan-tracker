@@ -146,7 +146,7 @@ void main() {
 
   test('S03-7 AC20: on properties, the physical address is one group, high '
       'fence and its note one group, the rest each alone; all shared, history '
-      'off; owners stays shared', () {
+      'off; owners is derived since S03-29 AC6', () {
     final properties = spec('properties');
     const address = {
       'address_street',
@@ -182,12 +182,12 @@ void main() {
       expect(properties.roleOf(c), ColumnRole.shared, reason: c);
       expect(properties.keepsHistoryOf(c), isFalse, reason: c);
     }
-    expect(properties.roleOf('owners'), ColumnRole.shared);
+    expect(properties.roleOf('owners'), ColumnRole.derived);
   });
 
   test('S03-7 AC23: appraisal_accounts is shared with its own property_id '
       '(set once), history off, number and county one group, position alone; '
-      'account_numbers stays shared', () {
+      'account_numbers is derived since S03-29 AC24', () {
     final accounts = spec('appraisal_accounts');
     expect(accounts.isShared, isTrue);
     expect(accounts.property, isA<OwnPropertyColumn>());
@@ -200,7 +200,7 @@ void main() {
     expect(accounts.groupOf('county_fips'), {'account_number', 'county_fips'});
     expect(accounts.groupOf('position'), isNull);
     expect(accounts.roleOf('position'), ColumnRole.shared);
-    expect(spec('properties').roleOf('account_numbers'), ColumnRole.shared);
+    expect(spec('properties').roleOf('account_numbers'), ColumnRole.derived);
   });
 
   test('S03-7 AC11: changes carries device_id, seq and property_id, set once '

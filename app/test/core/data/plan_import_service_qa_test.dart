@@ -52,12 +52,10 @@ void main() {
       planDocuments: data.planDocuments,
       store: store,
     );
-    property = await data.properties.create(
-      const PropertyFields(
-        name: 'Home Ranch',
-        accountNumbers: ['A-1'],
-        owners: ['Pat'],
-      ),
+    property = await data.propertyWith(
+      const PropertyFields(name: 'Home Ranch'),
+      accountNumbers: ['A-1'],
+      ownerNames: ['Pat'],
     );
   });
   tearDown(() async {

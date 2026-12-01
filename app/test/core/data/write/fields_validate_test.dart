@@ -4,8 +4,10 @@
 import 'package:drift/drift.dart' hide isNull, isNotNull;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wildlife_plan_tracker/core/data/database.dart';
+import 'package:wildlife_plan_tracker/core/data/repositories/appraisal_account_repository.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/log_entry_repository.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/plan_repository.dart';
+import 'package:wildlife_plan_tracker/core/data/repositories/property_owner_repository.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/property_repository.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/reminder_repository.dart';
 import 'package:wildlife_plan_tracker/core/domain/activity.dart';
@@ -264,10 +266,24 @@ void main() {
         name: 'N' * 100,
         totalAcres: maxQuantity,
         wildlifeAcres: maxQuantity,
-        accountNumbers: ['A' * 30, '0012-0004-0010-00', '12.345/A'],
-        owners: ['O' * 100, 'Jane Doe'],
       ).validate();
       const PropertyFields(name: 'Home Ranch', totalAcres: 0.01).validate();
+      // Since S03-29 (AC3, AC4, AC24) account numbers and owners are rows,
+      // checked by AccountFields and OwnerFields against the others.
+      final accounts = [
+        for (final number in ['A' * 30, '0012-0004-0010-00', '12.345/A'])
+          AccountFields(number: number),
+      ];
+      for (final (i, account) in accounts.indexed) {
+        account.validate(
+          others: [
+            for (final (j, other) in accounts.indexed)
+              if (j != i) other.row,
+          ],
+        );
+      }
+      OwnerFields(name: 'O' * 100).validate(others: ['Jane Doe']);
+      const OwnerFields(name: 'Jane Doe').validate(others: ['O']);
     });
 
     test('S03-21 AC4: each blocking rule of the property form throws an '
@@ -309,37 +325,47 @@ void main() {
           'wildlifeAcres',
           'Enter a number greater than 0',
         ),
-        (
-          PropertyFields(name: 'H', accountNumbers: ['A' * 31]),
-          'accountNumbers',
-          'Use 30 characters or fewer',
-        ),
-        (
-          const PropertyFields(name: 'H', accountNumbers: ['R12345#']),
-          'accountNumbers',
-          'Use only letters, numbers, spaces, hyphens, periods and slashes',
-        ),
-        (
-          const PropertyFields(
-            name: 'H',
-            accountNumbers: ['R12345', 'r 12345'],
-          ),
-          'accountNumbers',
-          'This account number is already listed',
-        ),
-        (
-          PropertyFields(name: 'H', owners: ['O' * 101]),
-          'owners',
-          'Use 100 characters or fewer',
-        ),
-        (
-          const PropertyFields(name: 'H', owners: ['Jane Doe', 'jane doe']),
-          'owners',
-          'This owner is already listed',
-        ),
       ];
       for (final (fields, name, message) in cases) {
         expect(fields.validate, refuses(name, message), reason: message);
+      }
+    });
+
+    test('S03-21 AC4 (moved by S03-29 AC3, AC4, AC24): the account number '
+        'and owner rules throw from AccountFields and OwnerFields', () {
+      final cases = <(void Function(), String, String)>[
+        (
+          () => AccountFields(number: 'A' * 31).validate(),
+          'number',
+          'Use 30 characters or fewer',
+        ),
+        (
+          () => const AccountFields(number: 'R12345#').validate(),
+          'number',
+          'Use only letters, numbers, spaces, hyphens, periods and slashes',
+        ),
+        (
+          () =>
+              const AccountFields(number: 'r 12345')
+                  .validate(others: [(number: 'R12345', countyFips: null)]),
+          'number',
+          'This account number is already listed',
+        ),
+        (
+          () => OwnerFields(name: 'O' * 101).validate(),
+          'name',
+          'Use 100 characters or fewer',
+        ),
+        (
+          () =>
+              const OwnerFields(name: 'jane doe')
+                  .validate(others: ['Jane Doe']),
+          'name',
+          'This owner is already listed',
+        ),
+      ];
+      for (final (validate, name, message) in cases) {
+        expect(validate, refuses(name, message), reason: message);
       }
     });
 

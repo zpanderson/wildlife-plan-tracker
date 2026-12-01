@@ -150,7 +150,9 @@ void main() {
       expect(change.before, isEmpty);
       expect(change.after['name'], 'Home');
       expect(change.after['report_required'], 'unknown');
-      expect(change.after['account_numbers'], '[]');
+      // S03-29 AC24: account_numbers is derived now, so it isn't reported.
+      expect(change.after['additional_counties'], '[]');
+      expect(change.after.keys, isNot(contains('account_numbers')));
       expect(change.after.keys, isNot(contains('updated_at')));
       expect(change.after.keys, isNot(contains('id')));
       expect(change.after.keys, isNot(contains('appraisal_district')));

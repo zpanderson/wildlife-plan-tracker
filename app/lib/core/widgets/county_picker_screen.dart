@@ -7,18 +7,29 @@ import '../catalog/county_directory_provider.dart';
 /// "Choose county" (S02-6 AC1): every county in `search` order, filtered as
 /// the user types. Pops with the chosen [County].
 class CountyPickerScreen extends ConsumerStatefulWidget {
-  const CountyPickerScreen({super.key, this.initialQuery = ''});
+  const CountyPickerScreen({
+    super.key,
+    this.initialQuery = '',
+    this.exclude = const {},
+  });
 
   /// Search text to start with, e.g. Sprint 1's county text (AC5).
   final String initialQuery;
 
+  /// FIPS codes of counties left out of the list, e.g. the County and the
+  /// counties already added under "Additional counties" (S03-29 AC8).
+  final Set<String> exclude;
+
   /// Opens the picker and returns the chosen county, or null.
-  static Future<County?> open(BuildContext context, {String query = ''}) =>
-      Navigator.of(context).push<County>(
-        MaterialPageRoute(
-          builder: (_) => CountyPickerScreen(initialQuery: query),
-        ),
-      );
+  static Future<County?> open(
+    BuildContext context, {
+    String query = '',
+    Set<String> exclude = const {},
+  }) => Navigator.of(context).push<County>(
+    MaterialPageRoute(
+      builder: (_) => CountyPickerScreen(initialQuery: query, exclude: exclude),
+    ),
+  );
 
   @override
   ConsumerState<CountyPickerScreen> createState() => _CountyPickerState();
@@ -72,7 +83,10 @@ class _CountyPickerState extends ConsumerState<CountyPickerScreen> {
   }
 
   Widget _results(CountyDirectory directory) {
-    final counties = directory.search(_search.text);
+    final counties = [
+      for (final county in directory.search(_search.text))
+        if (!widget.exclude.contains(county.fips)) county,
+    ];
     if (counties.isEmpty) {
       return const Center(
         child: Padding(

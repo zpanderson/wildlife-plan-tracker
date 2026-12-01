@@ -227,18 +227,22 @@ void main() {
     });
   });
 
-  group('QA S03-5: a report reminder\'s route (S03-1, not built yet)', () {
+  // Updated at the merge with S03-1 (2026-12-01): the route now opens
+  // S03-1's Property details screen instead of "Page not found".
+  group('QA S03-5: a report reminder\'s route (S03-1)', () {
     testWidgets('QA S03-5 (for S03-1): /properties/<id> is pushed and shows '
-        '"Page not found" with a way back, until S03-1 builds the screen', (
-      tester,
-    ) async {
+        'Property details with a way back', (tester) async {
       useTallScreen(tester);
       final (app, home, _, _) = await _ranches();
       await app.pump(tester);
       app.notifications.tap(_payload('/properties/${home.id}'));
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
-      expect(find.text('Page not found'), findsOneWidget);
+      expect(find.text('Page not found'), findsNothing);
+      // Property details is titled with the property's name and lists its
+      // fields (S03-1 AC4).
+      expect(appBarText('Home Ranch'), findsOneWidget);
+      expect(find.text('Legal description'), findsOneWidget);
       expect(await tester.binding.handlePopRoute(), isTrue);
       await tester.pumpAndSettle();
       expect(appBarText('Home Ranch'), findsOneWidget);

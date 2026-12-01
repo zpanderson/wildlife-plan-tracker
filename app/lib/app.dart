@@ -23,6 +23,7 @@ import 'features/log/unplanned_activity_screen.dart';
 import 'features/map/map_screen.dart';
 import 'features/plan/plan_screen.dart';
 import 'features/properties/properties_screen.dart';
+import 'features/properties/property_details_screen.dart';
 import 'features/properties/property_form_screen.dart';
 import 'features/schedule/agenda_screen.dart';
 import 'features/schedule/chore_editor.dart';
@@ -148,6 +149,13 @@ GoRouter buildRouter({
     GoRoute(
       path: AppRoutes.newProperty,
       builder: (_, _) => const PropertyFormScreen(),
+    ),
+    // "Property details" (S03-1 AC4), after `/properties/new`.
+    GoRoute(
+      path: '/properties/:propertyId',
+      builder: (_, state) => PropertyDetailsScreen(
+        propertyId: state.pathParameters['propertyId']!,
+      ),
     ),
     GoRoute(
       path: '/properties/:propertyId/edit',

@@ -4,8 +4,10 @@
 import 'package:drift/drift.dart' hide isNull, isNotNull;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wildlife_plan_tracker/core/data/database.dart';
+import 'package:wildlife_plan_tracker/core/data/repositories/appraisal_account_repository.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/log_entry_repository.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/plan_repository.dart';
+import 'package:wildlife_plan_tracker/core/data/repositories/property_owner_repository.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/property_repository.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/reminder_repository.dart';
 import 'package:wildlife_plan_tracker/core/data/write/change_sink.dart';
@@ -52,34 +54,75 @@ void main() {
   ];
 
   /// A property stored below the repository's checks, as a restore or an
-  /// earlier version could leave it.
+  /// earlier version could leave it. Since S03-29 its [accountNumbers] and
+  /// [owners] are rows, also written below the checks, and the lists on
+  /// the property are derived from them.
   Future<Property> storedProperty({
     String name = 'Home Ranch',
     double? totalAcres,
     double? wildlifeAcres,
     List<String> accountNumbers = const [],
     List<String> owners = const [],
-  }) async => data.writer.insert(
-    data.db.properties,
-    PropertiesCompanion(
-      name: Value(name),
-      totalAcres: Value(totalAcres),
-      wildlifeAcres: Value(wildlifeAcres),
-      accountNumbers: Value(accountNumbers),
-      owners: Value(owners),
-    ),
-    data.stamps.stamp,
-  );
+  }) async {
+    final property = await data.writer.insert(
+      data.db.properties,
+      PropertiesCompanion(
+        name: Value(name),
+        totalAcres: Value(totalAcres),
+        wildlifeAcres: Value(wildlifeAcres),
+      ),
+      data.stamps.stamp,
+    );
+    for (final (i, number) in accountNumbers.indexed) {
+      await data.writer.insert(
+        data.db.appraisalAccounts,
+        AppraisalAccountsCompanion(
+          propertyId: Value(property.id),
+          position: Value(i + 1),
+          accountNumber: Value(number),
+        ),
+        data.stamps.stamp,
+      );
+    }
+    for (final (i, owner) in owners.indexed) {
+      await data.writer.insert(
+        data.db.propertyOwners,
+        PropertyOwnersCompanion(
+          propertyId: Value(property.id),
+          position: Value(i + 1),
+          name: Value(owner),
+        ),
+        data.stamps.stamp,
+      );
+    }
+    await data.accounts.deriveAccountNumbers(property.id);
+    await data.owners.deriveOwners(property.id);
+    return (await data.properties.getById(property.id))!;
+  }
+
+  /// The accounts [propertyId] has, as AccountFields with their ids.
+  Future<List<AccountFields>> accountsOf(String propertyId) async => [
+    for (final row in await data.accounts.getForProperty(propertyId))
+      AccountFields.of(row),
+  ];
+
+  /// The owners [propertyId] has, as OwnerFields with their ids.
+  Future<List<OwnerFields>> ownersOf(String propertyId) async => [
+    for (final row in await data.owners.getForProperty(propertyId))
+      OwnerFields.of(row),
+  ];
 
   group('S03-31 AC8: RowWriter.changedColumns', () {
     test('S03-31 AC8: changedColumns names the columns whose value differs, '
         'as update compares them, and writes nothing', () async {
       final property = await data.property();
-      final values = PropertiesCompanion(
-        name: const Value('Home Ranch'),
-        totalAcres: const Value(120),
-        accountNumbers: const Value([]),
-        owners: const Value(['Jane']),
+      // Since S03-29 `owners` is derived, so the shared column that changes
+      // with total acres is Location.
+      const values = PropertiesCompanion(
+        name: Value('Home Ranch'),
+        totalAcres: Value(120),
+        accountNumbers: Value([]),
+        locationDescription: Value('Near Llano'),
       );
       final before = await rawRows('properties');
       expect(
@@ -88,7 +131,7 @@ void main() {
           property.id,
           values,
         ),
-        {'total_acres', 'owners'},
+        {'total_acres', 'location_description'},
       );
       expect(await rawRows('properties'), before);
       expect(await rawRows('changes'), isEmpty);
@@ -103,9 +146,12 @@ void main() {
       ).update(
         property.id,
         PropertyFields.of(property)
-            .copyWith(totalAcres: 120.0, owners: ['Jane']),
+            .copyWith(totalAcres: 120.0, locationDescription: 'Near Llano'),
       );
-      expect(sink.changes.single.fields, ['total_acres', 'owners']);
+      expect(sink.changes.single.fields, [
+        'total_acres',
+        'location_description',
+      ]);
     });
 
     test('S03-31 AC8: changedColumns is empty when nothing differs, and '
@@ -140,8 +186,17 @@ void main() {
         properties,
         containsAll([
           PropertyColumns.name,
-          PropertyColumns.accountNumbers,
-          PropertyColumns.owners,
+          // S03-29 AC3: owners and account numbers are rows; the new
+          // fields' columns.
+          PropertyColumns.countyFips,
+          PropertyColumns.additionalCounties,
+          PropertyColumns.addressStreet,
+          PropertyColumns.addressCity,
+          PropertyColumns.addressState,
+          PropertyColumns.addressZip,
+          PropertyColumns.locationDescription,
+          PropertyColumns.legalDescription,
+          PropertyColumns.highFenceNote,
         ]),
       );
       expect(
@@ -199,22 +254,24 @@ void main() {
       expect(await rawRows('changes'), isEmpty);
     });
 
+    // Since S03-29 (AC4, AC24) account numbers and owners are rows, set by
+    // setAccounts and setOwners, which follow the same rule.
     test('S03-31 AC8: adding "R2" saves; adding "R#2" is refused', () async {
-      final saved = await data.properties.update(
-        stored.id,
-        PropertyFields.of(stored).copyWith(accountNumbers: ['R#1', 'R2']),
-      );
+      await data.accounts.setAccounts(stored.id, [
+        ...await accountsOf(stored.id),
+        const AccountFields(number: 'R2'),
+      ]);
+      final saved = (await data.properties.getById(stored.id))!;
       expect(saved.accountNumbers, ['R#1', 'R2']);
-      final before = await rawRows('properties');
+      final before = await rawRows('appraisal_accounts');
       await expectLater(
-        data.properties.update(
-          stored.id,
-          PropertyFields.of(saved)
-              .copyWith(accountNumbers: ['R#1', 'R2', 'R#2']),
-        ),
-        refuses('accountNumbers', _accountShape),
+        data.accounts.setAccounts(stored.id, [
+          ...await accountsOf(stored.id),
+          const AccountFields(number: 'R#2'),
+        ]),
+        refuses('number', _accountShape),
       );
-      expect(await rawRows('properties'), before);
+      expect(await rawRows('appraisal_accounts'), before);
     });
 
     test('S03-31 AC8: a new account number is checked for repeats against '
@@ -225,29 +282,32 @@ void main() {
         accountNumbers: ['R1', 'r 1'],
       );
       // The stored repeat stays; a new item that isn't a repeat saves.
-      final saved = await data.properties.update(
-        repeated.id,
-        PropertyFields.of(repeated)
-            .copyWith(accountNumbers: ['R1', 'r 1', 'R3']),
-      );
-      expect(saved.accountNumbers, ['R1', 'r 1', 'R3']);
+      final stored = await accountsOf(repeated.id);
+      await data.accounts.setAccounts(repeated.id, [
+        ...stored,
+        const AccountFields(number: 'R3'),
+      ]);
+      expect((await data.properties.getById(repeated.id))!.accountNumbers, [
+        'R1',
+        'r 1',
+        'R3',
+      ]);
+      final saved = await accountsOf(repeated.id);
       // A new item before the item it repeats.
       await expectLater(
-        data.properties.update(
-          repeated.id,
-          PropertyFields.of(saved)
-              .copyWith(accountNumbers: ['R 3', 'R1', 'r 1', 'R3']),
-        ),
-        refuses('accountNumbers', 'This account number is already listed'),
+        data.accounts.setAccounts(repeated.id, [
+          const AccountFields(number: 'R 3'),
+          ...saved,
+        ]),
+        refuses('number', 'This account number is already listed'),
       );
-      // A stored item listed a second time is a new item.
+      // The same number again, as a new item.
       await expectLater(
-        data.properties.update(
-          repeated.id,
-          PropertyFields.of(saved)
-              .copyWith(accountNumbers: ['R1', 'r 1', 'R3', 'R3']),
-        ),
-        refuses('accountNumbers', 'This account number is already listed'),
+        data.accounts.setAccounts(repeated.id, [
+          ...saved,
+          const AccountFields(number: 'R3'),
+        ]),
+        refuses('number', 'This account number is already listed'),
       );
     });
 
@@ -256,26 +316,28 @@ void main() {
         name: 'Owners',
         owners: ['O' * 101],
       );
-      final saved = await data.properties.update(
-        withOwner.id,
-        PropertyFields.of(withOwner).copyWith(owners: ['O' * 101, 'Jane']),
-      );
-      expect(saved.owners, ['O' * 101, 'Jane']);
+      await data.owners.setOwners(withOwner.id, [
+        ...await ownersOf(withOwner.id),
+        const OwnerFields(name: 'Jane'),
+      ]);
+      expect((await data.properties.getById(withOwner.id))!.owners, [
+        'O' * 101,
+        'Jane',
+      ]);
+      final saved = await ownersOf(withOwner.id);
       await expectLater(
-        data.properties.update(
-          withOwner.id,
-          PropertyFields.of(saved)
-              .copyWith(owners: ['O' * 101, 'Jane', 'P' * 101]),
-        ),
-        refuses('owners', _tooLong),
+        data.owners.setOwners(withOwner.id, [
+          ...saved,
+          OwnerFields(name: 'P' * 101),
+        ]),
+        refuses('name', _tooLong),
       );
       await expectLater(
-        data.properties.update(
-          withOwner.id,
-          PropertyFields.of(saved)
-              .copyWith(owners: ['jane ', 'O' * 101, 'Jane']),
-        ),
-        refuses('owners', 'This owner is already listed'),
+        data.owners.setOwners(withOwner.id, [
+          const OwnerFields(name: 'jane '),
+          ...saved,
+        ]),
+        refuses('name', 'This owner is already listed'),
       );
     });
 
@@ -324,17 +386,24 @@ void main() {
         data.properties.create(PropertyFields(name: 'N' * 101)),
         refuses('name', _tooLong),
       );
+      // Since S03-29 a new property's accounts and owners are new rows,
+      // each checked (AC5, AC24).
       await expectLater(
-        data.properties.create(
-          const PropertyFields(name: 'Ranch', accountNumbers: ['R#1']),
+        data.propertyService.save(
+          fields: const PropertyFields(name: 'Ranch'),
+          accounts: const [AccountFields(number: 'R#1')],
         ),
-        refuses('accountNumbers', _accountShape),
+        refuses('number', _accountShape),
       );
       await expectLater(
-        data.properties.create(
-          const PropertyFields(name: 'Ranch', owners: ['Jane', 'jane']),
+        data.propertyService.save(
+          fields: const PropertyFields(name: 'Ranch'),
+          owners: const [
+            OwnerFields(name: 'Jane'),
+            OwnerFields(name: 'jane'),
+          ],
         ),
-        refuses('owners', 'This owner is already listed'),
+        refuses('name', 'This owner is already listed'),
       );
     });
 
@@ -347,10 +416,21 @@ void main() {
         () => fields.validate(stored: fields, changed: const {'name'}),
         refuses('name', _tooLong),
       );
-      // "R#1" is in the stored list: not checked even when the list changed.
       fields
-          .copyWith(name: 'Ranch', accountNumbers: ['R#1', 'R2'])
-          .validate(stored: fields, changed: const {'name', 'account_numbers'});
+          .copyWith(name: 'Ranch')
+          .validate(stored: fields, changed: const {'name'});
+    });
+
+    test('S03-31 AC8 (S03-29 AC24): "R#1" is stored, so it isn\'t checked '
+        'even when the list changes', () async {
+      await data.accounts.setAccounts(stored.id, [
+        ...await accountsOf(stored.id),
+        const AccountFields(number: 'R2'),
+      ]);
+      expect((await data.properties.getById(stored.id))!.accountNumbers, [
+        'R#1',
+        'R2',
+      ]);
     });
   });
 
@@ -571,26 +651,56 @@ void main() {
   group('S03-31 AC10: problems() and storedValueAdvice', () {
     test('S03-31 AC10: problems() lists each field that breaks a rule '
         'once, with its first failure, in the form\'s order', () {
+      // S03-29 AC3: no account numbers or owners any more; the new fields,
+      // with the form's labels in the form's order.
       final fields = PropertyFields(
         name: 'N' * 101,
+        countyFips: '48299',
+        additionalCounties: const ['48299'],
         totalAcres: -1,
         wildlifeAcres: 0,
-        accountNumbers: ['R#1', 'x' * 31],
-        owners: ['O' * 101, 'Jane', 'jane'],
+        addressStreet: 'S' * 201,
+        addressCity: 'C' * 101,
+        addressState: 'Tex',
+        addressZip: '7864',
+        locationDescription: 'L' * 501,
+        legalDescription: 'D' * 10001,
+        highFenceNote: 'H' * 501,
       );
       expect(
         [for (final p in fields.problems()) (p.label, p.message)],
         [
           ('Name', _tooLong),
+          (
+            'Additional counties',
+            'County 48299 is the County, not an additional county',
+          ),
           ('Total acres', 'Enter a number greater than 0'),
           ('Wildlife acres', 'Enter a number greater than 0'),
-          ('Appraisal account numbers', _accountShape),
-          ('Owners', _tooLong),
+          ('Street address', 'Use 200 characters or fewer'),
+          ('City', _tooLong),
+          ('State', 'Use a 2-letter state code, such as TX'),
+          ('ZIP', 'Enter a 5-digit ZIP code, or ZIP+4 such as 78643-1234'),
+          ('Location', 'Use 500 characters or fewer'),
+          ('Legal description', 'Use 10,000 characters or fewer'),
+          ('High fence note', 'Use 500 characters or fewer'),
         ],
       );
       expect(
         [for (final p in fields.problems()) p.field],
-        ['name', 'totalAcres', 'wildlifeAcres', 'accountNumbers', 'owners'],
+        [
+          'name',
+          'additionalCounties',
+          'totalAcres',
+          'wildlifeAcres',
+          'addressStreet',
+          'addressCity',
+          'addressState',
+          'addressZip',
+          'locationDescription',
+          'legalDescription',
+          'highFenceNote',
+        ],
       );
       expect(fields.validate, refuses('name', _tooLong));
     });
@@ -602,17 +712,21 @@ void main() {
           name: 'Home Ranch',
           totalAcres: 100,
           wildlifeAcres: 80,
-          accountNumbers: ['R1'],
-          owners: ['Jane'],
+          additionalCounties: ['48053'],
+          addressState: 'tx',
+          addressZip: '786431234',
         ).problems(),
         isEmpty,
       );
-      const accounts = PropertyFields(
-        name: 'Home Ranch',
-        accountNumbers: ['R#1'],
+      const zip = PropertyFields(name: 'Home Ranch', addressZip: 'ABCDE');
+      expect(zip.problems().single.label, 'ZIP');
+      expect(
+        zip.validate,
+        refuses(
+          'addressZip',
+          'Enter a 5-digit ZIP code, or ZIP+4 such as 78643-1234',
+        ),
       );
-      expect(accounts.problems().single.label, 'Appraisal account numbers');
-      expect(accounts.validate, refuses('accountNumbers', _accountShape));
     });
 
     test('S03-31 AC10: storedValueAdvice is a caution Recommendation with '

@@ -37,6 +37,9 @@ abstract final class AppRoutes {
   /// The "Add property" form (S01-7).
   static const newProperty = '/properties/new';
 
+  /// "Property details" (S03-1 AC4).
+  static String propertyDetails(String propertyId) => '/properties/$propertyId';
+
   /// The "Edit property" form (S01-7).
   static String editProperty(String propertyId) =>
       '/properties/$propertyId/edit';

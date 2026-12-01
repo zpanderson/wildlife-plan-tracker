@@ -21,6 +21,25 @@ final propertyProvider = StreamProvider.autoDispose.family<Property?, String>(
   retry: noRetry,
 );
 
+/// The live owners of the property with this id, in order (S03-29).
+final propertyOwnersProvider = StreamProvider.autoDispose
+    .family<List<PropertyOwner>, String>(
+      (ref, propertyId) => ref
+          .watch(propertyOwnerRepositoryProvider)
+          .watchForProperty(propertyId),
+      retry: noRetry,
+    );
+
+/// The live appraisal accounts of the property with this id, in order
+/// (S03-29).
+final appraisalAccountsProvider = StreamProvider.autoDispose
+    .family<List<AppraisalAccount>, String>(
+      (ref, propertyId) => ref
+          .watch(appraisalAccountRepositoryProvider)
+          .watchForProperty(propertyId),
+      retry: noRetry,
+    );
+
 /// The stored `lastPropertyId` (S01-7), or null.
 final lastPropertyIdProvider = StreamProvider<String?>(
   (ref) => ref

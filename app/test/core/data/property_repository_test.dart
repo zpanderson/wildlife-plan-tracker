@@ -71,16 +71,16 @@ void main() {
   test(
     'S01-6 AC14: watchAll sorts names case-insensitively; lists round-trip',
     () async {
-      await data.properties.create(
-        const PropertyFields(
-          name: 'b Ranch',
-          accountNumbers: ['R12345', 'R67890'],
-          owners: ['Ana Diaz', 'Ben Diaz'],
-        ),
+      // Owners and accounts are rows since S03-29; the lists are derived.
+      await data.propertyWith(
+        const PropertyFields(name: 'b Ranch'),
+        accountNumbers: ['R12345', 'R67890'],
+        ownerNames: ['Ana Diaz', 'Ben Diaz'],
       );
       await data.properties.create(const PropertyFields(name: 'A Ranch'));
-      await data.properties.create(
-        const PropertyFields(name: 'c Ranch', owners: ['Cy Lee']),
+      await data.propertyWith(
+        const PropertyFields(name: 'c Ranch'),
+        ownerNames: ['Cy Lee'],
       );
       final all = await data.properties.watchAll().first;
       expect(all.map((p) => p.name), ['A Ranch', 'b Ranch', 'c Ranch']);
@@ -124,7 +124,5 @@ extension on PropertyFields {
     totalAcres: totalAcres,
     wildlifeAcres: wildlifeAcres,
     ecoregion: ecoregion,
-    accountNumbers: accountNumbers,
-    owners: owners,
   );
 }

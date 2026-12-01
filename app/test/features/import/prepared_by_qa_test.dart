@@ -7,7 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wildlife_plan_tracker/core/data/database.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/plan_repository.dart';
-import 'package:wildlife_plan_tracker/core/data/repositories/property_repository.dart';
+import 'package:wildlife_plan_tracker/core/data/repositories/property_owner_repository.dart';
 import 'package:wildlife_plan_tracker/core/domain/activity.dart';
 import 'package:wildlife_plan_tracker/core/domain/formatting.dart';
 import 'package:wildlife_plan_tracker/core/domain/practice_unit.dart';
@@ -57,8 +57,21 @@ Future<(TestApp, Property, PlanVersion)> openStep(
 }) async {
   useScreen(tester, width: width);
   final app = TestApp();
-  final property = await app.properties.create(
-    PropertyFields(name: 'Home Ranch', owners: owners, totalAcres: 1250),
+  // Owners are rows since S03-29. A blank name can't be a row; the list
+  // on the property keeps it, as S03-7's upgrade leaves a Sprint 1 list
+  // until the owners are next saved.
+  final property = await app.addProperty(
+    'Home Ranch',
+    totalAcres: 1250,
+    owners: [
+      for (final owner in owners)
+        if (owner.trim().isNotEmpty) owner,
+    ],
+  );
+  await app.writer.setDerived(
+    app.db.properties,
+    property.id,
+    PropertiesCompanion(owners: Value(owners)),
   );
   await app.setLastProperty(property.id);
   final draft = await app.plans.getOrCreateDraft(property.id);
@@ -310,17 +323,17 @@ void main() {
       await tester.pumpAndSettle();
       await tapVisible(tester, find.text('Add owner'));
       await tester.enterText(
-        find.widgetWithText(TextFormField, 'Owner').last,
+        find.widgetWithText(TextFormField, 'Name').last,
         'John Doe',
       );
       await tapVisible(tester, find.text('Add owner'));
       await tester.enterText(
-        find.widgetWithText(TextFormField, 'Owner').last,
+        find.widgetWithText(TextFormField, 'Name').last,
         'Pat Roe',
       );
       await tapVisible(tester, find.text('Add owner'));
       await tester.enterText(
-        find.widgetWithText(TextFormField, 'Owner').last,
+        find.widgetWithText(TextFormField, 'Name').last,
         'Sam Poe',
       );
       await tapVisible(tester, find.widgetWithText(TextButton, 'Save'));
@@ -337,11 +350,7 @@ void main() {
       );
 
       // The owners removed: "The landowner".
-      final current = (await app.properties.getById(property.id))!;
-      await app.properties.update(
-        property.id,
-        PropertyFields.of(current).copyWith(owners: const <String>[]),
-      );
+      await app.owners.setOwners(property.id, const []);
       await tester.pumpAndSettle();
       expect(
         find.descendant(of: review, matching: find.text('The landowner')),
@@ -391,10 +400,9 @@ void main() {
       final (app, property, _) = await openStep(tester);
       await tapVisible(tester, checkbox());
       expect(ownersText(tester), 'Jane Doe (landowner)');
-      await app.properties.update(
-        property.id,
-        PropertyFields.of(property).copyWith(owners: const ['Jo Roe']),
-      );
+      await app.owners.setOwners(property.id, const [
+        OwnerFields(name: 'Jo Roe'),
+      ]);
       await tester.pumpAndSettle();
       expect(ownersText(tester), 'Jo Roe (landowner)');
     },
