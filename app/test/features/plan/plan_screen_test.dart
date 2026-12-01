@@ -257,6 +257,9 @@ void main() {
         await nextStep(tester);
         expect(find.text('Step 3 of 5: Activities'), findsOneWidget);
         await tapVisible(tester, find.byTooltip('Close'));
+        // Nothing in the plan changed, so S03-30 AC2 asks first; "Keep
+        // draft" closes as before (S03-30 AC3).
+        await tapVisible(tester, find.widgetWithText(TextButton, 'Keep draft'));
 
         expect(appBarText('Plan'), findsOneWidget);
         expect(find.text('Unsaved plan changes'), findsOneWidget);

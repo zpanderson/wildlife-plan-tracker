@@ -40,6 +40,9 @@ abstract final class AppRoutes {
   /// property.
   static const backup = '/settings/backup';
 
+  /// "About" (S03-20), outside the shell; it works with no property.
+  static const about = '/about';
+
   /// "Reminders" (S03-4), outside the shell; the settings are this phone's,
   /// for every property.
   static const reminders = '/settings/reminders';

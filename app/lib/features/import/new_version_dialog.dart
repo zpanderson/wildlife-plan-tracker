@@ -1,8 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/domain/advice.dart';
 import '../../core/domain/formatting.dart';
 import '../../core/domain/plan_edit_rules.dart';
 import '../../core/domain/plan_labels.dart';
+import '../../core/widgets/advice_view.dart';
 
 /// What the "Save as version `n`" dialog gives: the new version's first
 /// day (a date-only UTC value) and the note on what changed.
@@ -10,13 +12,15 @@ typedef NewVersionValues = ({DateTime effectiveFrom, String changeNote});
 
 /// Shows "Save as version [versionNumber]" (S02-13 AC8, AC9) for an edit of
 /// version [baseVersionNumber], which took effect on
-/// [previousEffectiveFrom]. [today] is the local date. Returns the values
-/// once both are valid, or null when cancelled.
+/// [previousEffectiveFrom]. [startYear] is the draft's first plan year,
+/// for S03-30's advice. [today] is the local date. Returns the values once
+/// both are valid, or null when cancelled.
 Future<NewVersionValues?> showNewVersionDialog(
   BuildContext context, {
   required int versionNumber,
   required int baseVersionNumber,
   required DateTime previousEffectiveFrom,
+  required int? startYear,
   required DateTime today,
 }) => showDialog<NewVersionValues>(
   context: context,
@@ -27,6 +31,7 @@ Future<NewVersionValues?> showNewVersionDialog(
     versionNumber: versionNumber,
     baseVersionNumber: baseVersionNumber,
     previousEffectiveFrom: previousEffectiveFrom,
+    startYear: startYear,
     today: today,
   ),
 );
@@ -35,18 +40,26 @@ Future<NewVersionValues?> showNewVersionDialog(
 /// (S02-13 AC8). Each field shows its S02-12 AC9 message under it, checked
 /// by `validateNewVersion` as the user picks and types; "Save version"
 /// gives nothing while any message shows (a data validation, NFR-15).
+///
+/// While "Takes effect" is valid but in a year before the plan years start,
+/// `effectiveDateAdvice` shows under it with a button that picks Jan 1 of
+/// the start year (S03-30 AC6, AC7). It is advice: it never stops a save.
 class NewVersionDialog extends StatefulWidget {
   const NewVersionDialog({
     super.key,
     required this.versionNumber,
     required this.baseVersionNumber,
     required this.previousEffectiveFrom,
+    this.startYear,
     required this.today,
   });
 
   final int versionNumber;
   final int baseVersionNumber;
   final DateTime previousEffectiveFrom;
+
+  /// The new version's first plan year; null shows no advice.
+  final int? startYear;
   final DateTime today;
 
   @override
@@ -103,15 +116,30 @@ class _NewVersionDialogState extends State<NewVersionDialog> {
       lastDate: last,
     );
     if (picked == null || !mounted) return;
+    _setDate(DateTime.utc(picked.year, picked.month, picked.day));
+  }
+
+  /// Sets "Takes effect" to [date] and checks it at once (S02-7 AC6).
+  void _setDate(DateTime date) {
     setState(() {
-      _effectiveFrom = DateTime.utc(picked.year, picked.month, picked.day);
+      _effectiveFrom = date;
       _date.text = _dateText;
     });
-    // A picked date is checked at once (S02-7 AC6).
     WidgetsBinding.instance.addPostFrameCallback(
       (_) => _dateKey.currentState?.validate(),
     );
   }
+
+  /// S03-30's advice for the date, or null. None shows while the field has
+  /// an error.
+  Advice? get _advice => _errors.effectiveFrom != null
+      ? null
+      : effectiveDateAdvice(
+          effectiveFrom: _effectiveFrom,
+          startYear: widget.startYear,
+          newVersionNumber: widget.versionNumber,
+          previousVersionNumber: widget.versionNumber - 1,
+        );
 
   void _save() {
     if (!_formKey.currentState!.validate()) return;
@@ -146,6 +174,22 @@ class _NewVersionDialogState extends State<NewVersionDialog> {
               validator: (_) => _errors.effectiveFrom,
               onTap: _pickDate,
             ),
+            if ((_advice, widget.startYear) case (
+              final advice?,
+              final startYear?,
+            )) ...[
+              AdviceView(advice, key: const ValueKey('effective-date-advice')),
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: TextButton(
+                  onPressed: () =>
+                      _setDate(suggestedEffectiveDate(startYear)),
+                  child: Text(
+                    useSuggestedDateLabel(suggestedEffectiveDate(startYear)),
+                  ),
+                ),
+              ),
+            ],
             const SizedBox(height: 16),
             TextFormField(
               controller: _note,

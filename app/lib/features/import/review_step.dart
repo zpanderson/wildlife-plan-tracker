@@ -117,6 +117,7 @@ class _ReviewStepState extends ConsumerState<ReviewStep> {
         ]),
         baseVersionNumber: base.versionNumber,
         previousEffectiveFrom: base.effectiveFrom!,
+        startYear: draft.startYear,
         today: ref.read(todayProvider),
       );
       if (values == null) return;
