@@ -490,7 +490,7 @@ F13), added on 2026-11-30.
 
 ### S03-21 One write path for shared tables, and the table registry
 
-Status: Ready for QA (re-check: D03-10)
+Status: Failed QA (D03-50, minor; D03-10 fixed)
 Traces: F1, F5, F9; D5 (one write path and a registry), D6 (names are a wire format), D7 (derived values), D8, D11 (validations below the forms), D14 (every row names its property); LOG-9, USR-6, NFR-14, NFR-15; prepares SYN-3 and SYN-4
 
 Plumbing story, with no change a user can see. Today seven repositories write
@@ -784,6 +784,32 @@ change.
   bypass, S03-26's new code included.
 - **How to verify:** `flutter test test/core/data/write/`. Full suite with
   S03-26: see S03-26's handoff.
+
+**QA (2026-12-01, round 4)**
+
+- **Failed QA** at `666600d`. **D03-10 is fixed**: QA's round 2a test
+  passes un-skipped, and `customStatement`, a batch, `db.delete(…)` and a
+  call spread over lines are caught too. AC1 and AC3 to AC7 still pass.
+  Details are in `docs/qa/sprint-03-report.md`, "Round 4: S03-26 and
+  D03-10".
+- **D03-50 (minor):** in a scratch copy, QA wrote `log_entries` 14 ways
+  from a repository in `lib/`. Each compiled and wrote the table with no
+  stamp and no change row. The scan missed nine of them. Five are forms a
+  generic helper would use, as D03-10's were:
+  - a table held in a variable or passed as a parameter, written with
+    drift's table extensions (`t.deleteAll()`, `table.deleteAll()`);
+  - SQL that names the table through interpolation
+    (`${db.logEntries.actualTableName}`) or with a schema prefix
+    (`main.log_entries`, `"main"."log_entries"`).
+
+  The fix is in the test only. QA's failing test is skipped with the ID.
+  The other four (type arguments, a tear-off, a comment inside the call,
+  SQL split over two string literals) are observation 50, which suggests
+  an analyzer-based check instead of more regexes.
+- Nothing in `lib/` bypasses `RowWriter` today, S03-26's code included.
+- QA added 2 tests to `app/test/core/data/write/write_path_scan_qa_test.dart`
+  (1 runs, 1 is skipped for D03-50). For the analyze and test results, see
+  S03-26's QA note.
 
 ### S03-22 Device identity, and Android backup limited to the database
 
@@ -1553,7 +1579,7 @@ screen change.
 
 ### S03-26 Export a backup and restore it
 
-Status: Ready for QA
+Status: Failed QA (D03-51, major; D03-52, major)
 Traces: SYN-10 (the export and restore part, brought forward by the owner, O3), F6, F7 (the zip is untrusted input), D4 (a restore gets a new device id), D9; NFR-2, NFR-4
 
 As a landowner, I want to save everything in the app to one file and bring it
@@ -1859,6 +1885,100 @@ package policy says).
   7. A backup with many photos exports and restores without running out
      of memory.
   8. CI's release APK builds with the `MainActivity.kt` change.
+
+**QA (2026-12-01, round 4)**
+
+- **Failed QA** at `666600d`. AC1 to AC4 and AC7 pass (AC3's share sheet
+  needs a phone). AC5 fails on D03-51 and AC6 on D03-52. AC8 needs a
+  phone. Details, and the owner's device checklist, are in
+  `docs/qa/sprint-03-report.md`, "Round 4: S03-26 and D03-10".
+- **D03-51 (major):** a data descriptor lifts the unpacking limit. An
+  entry whose central directory (and manifest) says 0 bytes, but whose
+  data descriptor claims 8 MB, is unpacked in full, because
+  `package:archive` takes the descriptor's size when the central one is 0.
+  Three of them, about 8 KB of zip each, wrote 24 MB into the staging
+  folder against a 1 MB limit before the size check refused the backup.
+  The 4 GB limit and the free-space check don't hold, and a small zip can
+  fill the phone. The fix: `extract` gets each target's expected size and
+  never writes past it, or refuses an entry whose local size differs from
+  the central one.
+- **D03-52 (major):** a backup whose database passes `integrity_check`
+  but can't be opened or upgraded replaces everything. Example: a schema 1
+  database with an entry whose property doesn't exist. After Replace, the
+  upgrade's foreign key check throws, the screen says "The backup couldn't
+  be restored. Nothing on this phone was changed.", and the app's
+  database fails the same upgrade at every start. The old data is only in
+  `before-restore.bak`. A schema 2 database with no tables passes too. The
+  fix: open (and so upgrade) the staged database through the app's own
+  open path, and check its schema, before the commit point. Map any
+  failure after the commit to a true message.
+  QA's failing tests are skipped with the IDs.
+- **Checked as asked.**
+  - Hostile zips, each refused with nothing on the phone changed (rows,
+    stored files, every other file in the test folder, no staging folder,
+    no `.bak`):
+    - 32 unsafe names (`..`, absolute paths, backslashes, drive letters,
+      the database's sidecars, the marker);
+    - a Unicode Path field that renames an entry;
+    - symbolic links (refused before anything is read), devices, FIFOs,
+      sockets and folders;
+    - duplicate manifests, databases and files;
+    - an entry that inflates past its declared size (cut off there);
+    - a bomb over the limit, and totals over the limit;
+    - a manifest over 16 MB;
+    - a missing or extra file, wrong sizes and SHA-256s;
+    - unknown formats (above 1 is a newer version, else damaged), and a
+      newer schema in the manifest or the file;
+    - databases cut short, empty or scrambled;
+    - non-zips, an empty zip, an encrypted entry.
+
+    Zip has no hard-link type, and a second entry of the same name is
+    refused.
+  - Names that differ only in case are two files, neither able to
+    overwrite the other (observation 52). A link made on macOS is
+    unpacked as a plain file (observation 53).
+  - AC7:
+    - The developer's 9 steps are confirmed.
+    - QA froze `restore` itself before each step, as a kill leaves it,
+      including after `documents/` moved in but before `photos/`.
+    - Each next start found all of the old data (stopped before the
+      marker) or all of the restored data, with no staging folder.
+    - `before-restore.bak` held the old rows every time.
+    - Stale `-journal` and `-wal` files never reach the restored database.
+    - A second failure (finishing fails at the next start too) leaves the
+      app on a mix (observation 54).
+  - The round trip:
+    - Every table, value for value, and every file with its manifest's
+      SHA-256 come back, also through the app's own providers.
+    - The device id is new, in the file and the database, and differs from
+      both phones'.
+    - `currentUserId` (the person) is the backup's, on a fresh and on a
+      used phone.
+    - `lastPropertyId` and the reminders come along.
+    - `clearedByRestore` is empty until S03-5.
+  - A schema 1 backup restores and upgrades. S03-7 should add a 2→3
+    restore test.
+  - The store lock: a sweep (with its clock 30 days ahead) and a restore
+    started together, 10 times in both orders; the start's clean-up
+    racing a check; and an export during a restore. Each time the restored
+    files all stayed.
+  - Packages:
+    - `pubspec.lock` has `archive` 4.7.1, `share_plus` 13.3.1, `crypto`
+      3.0.8, `posix` 6.5.4 and `share_plus_platform_interface` 7.2.0.
+    - Each is its latest version, released 2026-07-23 to 2026-11-13, and
+      none is discontinued.
+    - `posix` (`onepub.dev`) comes with `archive` (observation 51).
+    - `crypto` still needs CLAUDE.md's table (main session).
+  - `MainActivity.kt` uses the path only for `StatFs`, a read, and every
+    failure is an error reply (observation 55). CI run 46541661179 built
+    the debug APK at `666600d`.
+  - The two new messages fit the story's style. The first is false in
+    D03-52's case. For the second, "finish restoring" would read better
+    than "complete it".
+- QA added 47 tests (44 run, 3 skipped for D03-50 to D03-52).
+  - `flutter analyze`: no issues.
+  - `flutter test`: 2,252 passed and 10 skipped in UTC; 2,256 passed and
+    6 skipped (the defects' tests) with `TZ=America/Chicago`.
 
 ---
 
