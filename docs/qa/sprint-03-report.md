@@ -6907,3 +6907,400 @@ Round 11a used 50 to 60; 61 to 80 are left to the other rounds.
 | S03-16 | Failed QA | D03-170 (major); D03-171, D03-172, D03-173 (minor). AC15 needs a phone (item 82). |
 | S03-17 | Failed QA | D03-172 (minor). AC8 needs a phone (item 83). |
 | S03-18 | Failed QA | D03-170 (major); D03-174 (minor). AC14 needs a phone (item 84). |
+
+## Round 13a: S03-13 and S03-28
+
+Round 13a, on 2026-12-02, in its own git worktree, with Flutter 3.50.1
+(`/opt/flutter`), after `git reset --hard 1d1b522` ("Merge Sprint 3 QA
+round 12b"): `sprint-03` with the developer's `9f8ecde` (S03-13 and
+S03-28, merged as `e929154`) and QA rounds 12a and 12b. Two developers
+are working at the same time (photo defects and S03-19; a map surface
+defect, S03-29 batch 2 and S03-32); none of that is checked here. This
+round's defects start at D03-180, its observations at 250 and its
+device checklist items at 90.
+
+| Story | Criteria | PASS | FAIL | Needs device | Status |
+| --- | --- | --- | --- | --- | --- |
+| S03-13 Filters and the map legend | 9 | 8 | 0 | 1 (AC9, item 90) | Done |
+| S03-28 Save a property's imagery for use with no signal | 7 | 5 (AC1 with Q120 open) | 1 (AC3: D03-180) | 1 (AC7, items 91 and 92) | Failed QA (D03-180, major) |
+
+**S03-13 is Done.** Each filter dimension, their combinations, "Show
+everything", the bar and its "Clear", persistence per property through
+`MapFilterStore`, the legend, AC5's snackbar and the colours work as
+specified, including for a type this version doesn't know (D16, D17)
+and a shape it can't read. The open questions are the analyst's:
+QA's view on Q121 is that "Show" should also set "Any year"
+(observation 250), and on Q122 that the card should show only for a
+property with nothing on the map (observation 251). The legend's
+layout trade-off (the offline banner a scroll away on a 320 dp phone at
+large text) is acceptable (observation 252).
+
+**S03-28 works as specified except for one major defect: a tile the
+store can't write (a full disk) is counted as saved** (D03-180), so a
+save on a full phone ends with "Imagery saved for offline use" and
+nothing on the phone. Everything else QA probed holds: the plan's
+levels and limits, 2 workers, "Stop", a dropped connection, error and
+portal pages, held tiles (of any age) not fetched again, the same
+request and user agent as a viewed tile, one save at a time that
+outlives the screen, "Clear saved imagery" disabled while saving, the
+end messages after leaving the screen, the banner's new text, and no
+network in any test. QA's view on Q120 is observation 256.
+
+### Results of analyze and test (round 13a)
+
+RESULTS_PLACEHOLDER
+
+QA added 46 tests in 4 files: 45 pass and 1 is skipped for D03-180. It
+fails with `--run-skipped` today ("Expected: (bytes: 400, failed: 9,
+fetched: 4); Actual: (bytes: 1300, failed: 0, fetched: 13)") and should
+pass once D03-180 is fixed. None depends on the host's zone.
+
+| File | Tests | For |
+| --- | --- | --- |
+| `app/test/core/map/imagery_round13a_qa_test.dart` | 16 (1 skipped: D03-180) | S03-28 AC2: a plan of exactly the limit and one under, the architect's 1,262-acre property, an 825,000-acre ranch and all of Texas, a hole and a repeated tract, every tile in range. AC3: the connection dropping after 5 tiles, then saving again; 503, 429 and 500 with an image type, an HTML page, an empty image and no content type; a request that never answers; a full disk (D03-180); a saved and a viewed tile's requests and files compared; the map and a save asking for the same tile at once; a 400-day-old tile held; a zero-byte leftover fetched again; "Stop" before the first request; progress only going up. O13: the cap's trim after a save. AC5: one save at a time, and a downloader that throws |
+| `app/test/features/properties/save_imagery_round13a_qa_test.dart` | 7 | S03-28 AC4, AC5: a save ending while another property's details show (no message there; "Clear saved imagery" disabled while it runs), its message once on its own property; "Stop" then leaving and returning; "4,999 of 5,000" and "1 tile". AC4, AC6: the large-property dialog and the saving section on 320 dp at 1.3x and 2.0x, light and dark |
+| `app/test/features/map/map_filters_round13a_qa_test.dart` | 11 | S03-13: an unknown point type and an unreadable shape in the filters, the bar and the legend (D16, D17); a stored filter naming unknown values; year, activity and type combined, and "Show everything"; Dec 31 and Jan 1, and a deleted entry; a stored year the list no longer offers; "Showing 0 of 1 feature"; "Show" with a year set (Q121, as built); everything hidden with no boundary (Q122, as built); the legend while a line is drawn; every point type in the legend at 2.0x on 320 dp; a wider AC7 scan (Material colour names and `Color.fromARGB` channels) |
+| `app/test/features/map/legend_layout_round13a_qa_test.dart` | 12 | S03-13 AC2, AC6 offline with the real surface and Roboto, on 320 × 568 and 360 × 740 dp at 1.0x, 1.3x and 2.0x in both themes: the filter bar and "Close legend" whole, the legend over 48 dp, and the banner back on closing the legend. QA measured the banner's share here (observation 252) |
+
+### S03-13 Filters and the map legend
+
+QA read the criteria, the notes, the handoff and its four decisions,
+then `map_filter.dart`, `map_legend.dart`, `filters_sheet.dart`,
+`legend_card.dart`, `map_data.dart`, the map screen's diff (the AppBar
+actions, `_announceAdded`, `_FilterBar`, `_MapOverlays`'
+`bottomCardYields` and `_CardsColumn`), `feature_form_screen.dart`'s
+`NewFeatureSaved`, `buildMapScene`, `selectableYearsProvider`, and the
+developer's 15 unit tests, 22 widget tests and 24 layout cases.
+
+- *Each dimension.* Activities are `FilterChip`s in the enum's order,
+  then "No activity"; types are grouped under "Points", "Lines" (with
+  "Other line") and "Areas" by each type's kind; years are "Any year"
+  then `selectableYearsProvider`'s list (S01-4's, the same as the year
+  button), plus a stored year the list no longer offers (QA: 2019 with
+  a 2025 plan shows, selected, and "Any year" clears it). A feature
+  shows only when its activity, its type and (with a year) a live entry
+  linked to it all pass. QA's combination: year 2026 with four linked
+  features, then Feeder hidden, then Census, then "No activity": 4, 3,
+  2 and 1 shown, "Showing 1 of 12 features"; "Show everything" clears
+  all four, the year included. Dec 31, 2025 counts for 2025 and Jan 1,
+  2026 for 2026; soft-deleting the 2026 entry hides its feeder at once
+  ("Showing 0 of 12 features").
+- *Persistence.* Each tap saves the whole filter through
+  `MapFilterStore` (S03-7 AC7), and the map reads it back through
+  `mapFilterProvider`, so the sheet, the bar's "Clear", "Show" and a
+  restart all go one way. A stored filter naming an activity or a type
+  this version doesn't know, or with a year as text, loads without them
+  and never throws; text that isn't a filter loads the default.
+- *Unknown types and shapes (D16, D17).* A stored type "windmill" (a
+  point) reads as "Other point", is drawn, is listed in the legend as
+  "Other point", and its chip hides it; its stored type stays
+  "windmill". A food plot stored as a GeoJSON "Circle" is neither drawn,
+  counted ("Showing 1 of 2 features", not "of 3") nor listed.
+- *Hidden features can't be tapped.* `buildMapScene` and the counts use
+  the same `visibleFeatures`, so a hidden feature isn't in the scene and
+  the surface (S03-8 AC3) has nothing of it to report. The camera
+  target counts only the visible ones (the developer's test). Opening a
+  hidden feature from an entry's "Location on map" still opens its
+  sheet (S03-10 AC9) over a map that doesn't draw it (observation 254).
+- *AC5's snackbar.* The form now returns the stored feature, and the
+  screen asks `visibleFeatures` about it with the current filter and
+  years. "Show" re-reads the stored filter and shows the activity (or
+  "No activity") and the type. With a year set, a new feature has no
+  entries, so after "Show" it stays hidden and the bar still counts it
+  (QA's test pins this, as built; observation 250).
+- *The legend.* Activities with a visible feature in order, "No
+  activity", the point types on show, "Property boundary" with the
+  dashed line on a dark band; "Nothing to show…" only when no feature
+  is on show and there is no boundary (with a boundary and every
+  feature hidden it lists the boundary alone, which QA thinks right).
+  "Legend" is disabled while a tool's bar shows; the open legend steps
+  aside and comes back when the tool ends (QA, drawing a line). With all
+  8 point types and 7 activities on a 320 dp phone at 2.0x, the card
+  scrolls and "Close legend" stays whole at 48 dp.
+- *AC7.* `activityColor` is the only source: the developer's scan finds
+  no other file with an activity's colour or the grey as a hex number,
+  and QA's wider scan finds no Material name equal to one
+  (`Colors.lightGreenAccent[400]`, `Colors.grey`, …) and no
+  `Color.fromARGB` with their channels. The other users of the colours
+  (`feature_badge.dart`, the form's `_Swatch`, the scenes) call
+  `activityColor`.
+- *Layout, `bottomCardYields`.* With the legend open the status cards
+  (the filter bar first, then the offline banner) keep their full
+  height first, and the legend keeps at least 96 dp. QA measured the
+  banner's share offline with the real surface: on 320 × 568 dp it is
+  106 of 152 dp at 1.0x, 46 of 240 at 1.3x and **18 of 552 at 2.0x**;
+  on 360 × 740 dp it is whole at 1.0x and 1.3x and 212 of 432 at 2.0x.
+  The filter bar and "Close legend" are whole in every case, nothing
+  overflows or covers the credit (the developer's 24 cases), and
+  closing the legend gives the banner its D03-111 share back (122 dp at
+  2.0x on 320 dp). QA's judgement is in observation 252: acceptable.
+- *Large text, themes, targets.* The developer's tests run both
+  guidelines on the sheet (scrolled to both ends), the legend and the
+  bar in both themes, and check every chip at 48 dp within 320 dp at
+  2.0x in both themes; QA's 12 layout cases add 1.0x and 1.3x.
+
+| # | Criterion | Evidence | Result |
+| --- | --- | --- | --- |
+| 1 | The "Filters" sheet: activities with colours and "No activity", types by kind with icons, the years with the helper, "Show everything"; changes apply at once | `map_filters_test.dart` AC1 (3), `map_legend_test.dart` AC1 (5); QA's combination, stored year, unknown type | PASS |
+| 2 | "Showing 8 of 12 features" with "Clear"; no bar with nothing hidden | `map_filters_test.dart` AC2 (2), `map_legend_test.dart` AC2 (3); QA's "0 of 1 feature", an unreadable shape not counted | PASS |
+| 3 | The year from the links: a 2025-only feeder hidden, shown after "Log work here"; one entry, two feeders; unlinking; a gate with "No activity" | `map_filters_test.dart` AC3 (2); QA's Dec 31 and Jan 1, a deleted entry | PASS |
+| 4 | Filters per property, restored on switching back and on restart | `map_filters_test.dart` AC4; QA's stored filter with unknown names | PASS |
+| 5 | Hidden features not tappable; the camera counts the visible ones; "Feeder 4 added. Your filters hide it." with "Show" | `map_filters_test.dart` AC5 (3), `map_legend_test.dart` AC5 (3); reading `buildMapScene`; QA's Q121 test (as built) | PASS |
+| 6 | The legend: activities, "No activity", point types, the boundary; "Close legend"; "Nothing to show…" | `map_filters_test.dart` AC6 (2), `map_legend_test.dart` AC6 (3); QA's unknown type, boundary only, a tool running, 8 point types at 2.0x | PASS |
+| 7 | Every activity colour, and the grey, from `activityColor` | `map_legend_test.dart` AC7, `map_filters_test.dart` AC7; QA's wider scan | PASS |
+| 8 | The sheet and the legend pass both guidelines in both themes | `map_filters_test.dart` AC8 (6), `map_overlays_layout_test.dart` (24); QA's 12 layout cases | PASS |
+| 9 | In sunlight: colours told apart, the legend readable | Checklist item 90 | Needs device |
+
+### S03-28 Save a property's imagery for use with no signal
+
+QA read the criteria, the notes, the handoff with its AC1 record and
+five decisions, Q102 and Q120, then `tile_math.dart`,
+`imagery_downloader.dart`, `imagery_saver.dart`,
+`saved_imagery_section.dart`, `tile_store.dart`'s diff (`holds`,
+`fetchAndStore`) with its `_fetch`, `_download` and `_write`,
+`map_providers.dart`'s moved `mapBoundaryProvider`, the texts, and the
+developer's 11 plan, 8 downloader and 17 widget tests.
+
+- *AC1.* The handoff records three sources with their links, the date
+  (2026-12-02) and the words found (none on bulk, offline or rates;
+  `exportTilesAllowed: true`, `maxExportTilesCount: 100000`), and the
+  six usgs.gov and nationalmap.gov pages the proxy refused. The main
+  session confirmed the two service settings and the credit. As
+  instructed, Q120 doesn't fail the story; QA's view is observation 256.
+- *The plan (AC2).* Web Mercator columns and rows, each part's bounds
+  (a hole changes nothing; a repeated tract adds nothing), zoom 10 to
+  the layer's `maxNativeZoom` (16), and the deepest levels dropped until
+  the plan fits 5,000. QA: a plan of exactly the limit keeps every
+  level, and one tile under drops zoom 16 (21 tiles to 12); the
+  architect's 1,262-acre square plans 10 to 16 in under 100 tiles; an
+  825,000-acre ranch drops zoom 16 only; all of Texas plans zoom 10
+  only; every tile is in range, shallowest first. The three limits are
+  named constants.
+- *Workers and "Stop" (AC3).* The missing tiles are listed first by
+  `holds` (a stat, no request), then 2 workers take them in turn; each
+  checks "Stop" before its next request. QA: "Stop" before the first
+  request asks nothing; a plan already stored asks nothing and isn't
+  "stopped"; progress only goes up and ends at the total, with stored,
+  fetched and failed adding up to it.
+- *Failures midway.* The connection dropping after 5 tiles: 8 failed and
+  counted, the save ends (not stopped), the 5 stay, and saving again
+  asks for the 8 only. 503, 429, 500 (even with an image type), an HTML
+  portal page, an empty image and a response with no content type each
+  fail, are counted and store nothing, with no temporary files left. A
+  request that never answers fails at the store's timeout while the
+  other worker goes on. **A full disk is counted as saved (D03-180).**
+- *Tiles already held.* A stored tile is held whatever its age: 400
+  days on, a save asks nothing and leaves the bytes as they were (only
+  viewing refreshes a stale tile). A zero-byte leftover isn't held and
+  is fetched again.
+- *The same fetch path (D20, O13).* `fetchAndStore` goes through the
+  viewed tile's `_fetch`. QA compared a viewed and a saved tile's
+  requests: both `GET`, the same host, no query, no body, and exactly
+  one header, `User-Agent: com.wildlifeplantracker.app`; both land in
+  `map_tiles/<layer>/<z>/<x>/<y>` and read back through `read`. The map
+  and a save asking for the same tile at once make one request.
+- *The 500 MB cap (O13).* A save writes into the shared store and
+  doesn't check the cap while it runs; the next start-up's `trimToCap`
+  removes the least recently used, and saved tiles are stamped used
+  when saved. QA: with a 1,500-byte cap, 5 tiles viewed a day earlier
+  and 13 saved (1,800 bytes), the trim removes 3 viewed tiles and keeps
+  every saved one. A save is at most 5,000 tiles, so on its own it
+  stays under 500 MB unless tiles average over 100 kB (Q102: saved
+  tiles aren't pinned).
+- *One save, outliving the screen (AC5).* `imagerySaverProvider` is
+  never auto-disposed; `start` refuses a second save (QA); disposing
+  the scope stops the save before its next request (the developer's
+  test); a downloader that throws ends the save with the rest counted
+  as failed rather than leaving it running (QA). "Clear saved imagery"
+  is disabled while any property's save runs (QA, from the other
+  property's details), and "Save imagery for offline use" is disabled
+  there too.
+- *The end messages.* On the property's details as the save ends; if
+  the user left, the next time that property's details open, once;
+  never on another property's details (QA); none after "Stop", also
+  after leaving and coming back (QA); "1 tile" in the singular (QA).
+- *AC4's banner.* `offlineBannerText` reads exactly as AC4 says. The one
+  S03-8 test changed is `map_screen_test.dart`'s pin of the wording,
+  with a comment; its other assertions (the banner shows; the network
+  check asked the tile server only) are unchanged. No other existing
+  test changed.
+- *No network in tests.* The downloader tests and QA's use `MockClient`
+  and a temporary folder; the widget tests override
+  `imageryDownloaderProvider` with a fake and use the fake network
+  check, tile source and saved imagery.
+- *Large text, themes, targets.* The developer's tests run both
+  guidelines on the section idle and saving in both themes, and check it
+  on 320 dp at 2.0x. QA's add the large-property dialog (with the
+  dropped-levels sentence) and the saving section at 1.3x and 2.0x in
+  both themes: nothing overflows, "Cancel", "Save", "Stop" and "Clear
+  saved imagery" are whole and 48 dp, and the contrast guideline passes.
+  (QA's tap-target check at that size caught S03-18's "Add document"
+  half scrolled out at the list's edge, which the guideline measures
+  clipped; it isn't a defect.)
+- *Code review.* No secrets; no network outside the tile store's
+  injected client; `tile_math.dart` is pure Dart; `flutter_map` stays in
+  `core/map/surface/`; `layers_test.dart` passes.
+
+| # | Criterion | Evidence | Result |
+| --- | --- | --- | --- |
+| 1 | USGS's guidance checked first, with links, date and words | The handoff's AC1 record; the main session's check of the service; Q120 with the owner (observation 256) | PASS (Q120 open) |
+| 2 | `imageryTiles` (9 tiles at zoom 16 for AC5's rectangle) and `imageryPlan` (10 to `maxNativeZoom`, at most 5,000, dropping the deepest) | `tile_math_test.dart` (11); QA's 5 plan probes | PASS |
+| 3 | Only missing tiles, through the store; at most 2 open; progress; failures skipped and counted; "Stop"; again fetches only what is missing | `imagery_downloader_test.dart` (8); QA's 10 probes. **But a tile the store can't write (a full disk) is counted as fetched and its bytes as saved (D03-180)** | FAIL (D03-180) |
+| 4 | The button, its helper, the offline message, the dialog, "Saving imagery: 420 of 1,700" with "Stop", the end messages, the banner's text | `save_imagery_test.dart` AC4 (8); QA's message tests (3). The end message relies on AC3's counts, so it is wrong after a full disk (D03-180, under AC3) | PASS |
+| 5 | It outlives the screen; progress again when reopened; stops when the app closes; never in the background | `save_imagery_test.dart` AC5 (3); QA's one-save and throwing-downloader tests; the app in the background is item 92 | PASS |
+| 6 | Both guidelines in both themes | `save_imagery_test.dart` AC6 (6); QA's 4 large-text cases | PASS |
+| 7 | On a phone: saved, airplane mode, restart, the imagery at every zoom over the boundary | Checklist items 91 and 92 | Needs device |
+
+### D03-180: a tile the store can't write (a full disk) is counted as saved
+
+- **Story:** S03-28 (AC3, and through it AC4's end message and size
+  line); `core/map/tile_store.dart`: `_write` catches the
+  `FileSystemException` and returns normally, `_download` then returns
+  `TileResult(bytes, TileFetch.succeeded)`, and `fetchAndStore` reports
+  the tile's length. **Severity:** major. The story's purpose is
+  imagery in the pasture; on a phone short of storage (map design 3.3:
+  "a phone full of photos") the save downloads every tile, says
+  "Imagery saved for offline use", and the map is blank once there is
+  no signal. Until the save ends, "Saved imagery" also grows by bytes
+  that were never written.
+- **Steps:** QA's `imagery_round13a_qa_test.dart`, "QA S03-28 AC3: a
+  tile the store can't write (a full disk) …" (skipped; fails with
+  `--run-skipped`). The test puts a file where zoom 16's folder goes, so
+  `file.parent.create` throws as a write does on a full disk, and saves
+  S03-6 AC5's rectangle at zooms 15 and 16.
+- **Expected:** the 9 tiles not stored are counted as failed and add no
+  bytes (`failed: 9, fetched: 4, bytesSaved: 400`), and the end message
+  is "Imagery saved, except 9 tiles that couldn't be loaded. Try again
+  later." (or a message about storage).
+- **Actual:** `failed: 0, fetched: 13, bytesSaved: 1300`; `holds` is
+  false for all 9 zoom-16 tiles; the message would be "Imagery saved
+  for offline use".
+- **Fix idea:** let `_write` report whether the tile was stored, and
+  have `fetchAndStore` return null when it wasn't (a viewed tile still
+  shows this time, as S03-8 wants). Whether a save should then stop at
+  the first write failure with a message about storage, rather than
+  download the rest for nothing, is the analyst's call (observation
+  255).
+
+### Owner's device checklist, added for S03-13 and S03-28
+
+From the developers' checklists (S03-13 AC9, S03-28 AC7) and what only
+a phone shows. Rounds 12a and 12b used up to 84; 85 to 89 are left to
+the other rounds.
+
+90. **S03-13 AC9:** outdoors in sunlight, on the Map tab over imagery
+    with features of all 7 activities and one with no activity: each
+    activity's colour can be told from the imagery and from the others;
+    "Legend" is readable; "Filters" in the light and dark themes: the
+    chips' colour discs are readable. On a small phone at the largest
+    text, offline with a filter set, open the legend and record whether
+    the offline banner's edge above it is noticed (observation 252).
+91. **S03-28 AC7:** on Wi-Fi with the boundary drawn: Property details,
+    "Save imagery for offline use", to the end; record the tile count,
+    the size saved ("Saved imagery" before and after) and the time
+    taken. Then airplane mode, force-stop, reopen, and zoom across the
+    property from 10 to 16 and on to 19 (overzoom): the imagery shows
+    over the whole boundary at every level. Also: "Stop" part-way, then
+    save again (the count starts at what was stored, and only the rest
+    is fetched); leave Property details while saving and come back
+    (the progress shows); let it end on another screen, then open
+    Property details (the message shows once).
+92. **S03-28 AC5:** start a save and switch to another app for a
+    minute, then come back: record whether the count moved meanwhile
+    (the save runs while Android keeps the app's process, which AC5
+    allows as "while the app is open"); swipe the app away from recents
+    during a save, reopen and save again: only the missing tiles are
+    fetched. Once D03-180 is fixed, with the phone's storage nearly
+    full: the end message counts the tiles that couldn't be saved.
+
+### Observations (round 13a; not defects)
+
+250. **Q121, QA's view: "Show" should also set "Any year"** (S03-13 AC5,
+     for the analyst). A new feature never has entries, so with a year
+     set it can't show after "Show" as built: the user taps "Show",
+     nothing appears, and the bar still counts it. The action's whole
+     purpose is to show the feature just added. QA recommends AC5 read
+     "…which shows its activity and type again, and sets 'Any year'".
+     QA's Q121 test pins today's behaviour and would change with it.
+251. **Q122, QA's view: the card only for a property with nothing on the
+     map** (S03-13 with S03-8 AC6, for the analyst). With every feature
+     hidden and no boundary, "Put your property on the map" invites the
+     user to add what they already have, and its "Add a point" competes
+     with the bar's "Clear", which is the real answer. QA agrees with
+     Q122's alternative: the card only when the property has no feature
+     with a readable shape and no boundary; with everything filtered
+     out, leave the camera where it is and let "Showing 0 of 12
+     features" with "Clear" (and the legend's "Nothing to show. Change
+     your filters to see features.") explain. QA's Q122 test pins
+     today's behaviour.
+252. **The offline banner a scroll away with the legend open** (S03-13,
+     `bottomCardYields`; low, acceptable). On a 320 × 568 dp phone,
+     offline with a filter set and the legend open, 46 of the banner's
+     240 dp show at 1.3x (its icon and first line) and 18 of 552 dp at
+     2.0x (its top edge, no text); on 360 × 740 dp it is whole up to
+     1.3x and shows 212 dp at 2.0x. QA finds this acceptable: the user
+     opened the legend and closes it with one tap (the banner then gets
+     D03-111's share back); the blank imagery and the bar still say what
+     matters; and on that screen something must give, since the bar
+     (160 dp at 2.0x), D03-111's 120 dp of banner and the legend's 96 dp
+     don't all fit. Round 12a accepted the same under "Finding your
+     position…" (observation 218). Item 90 checks it on a phone. If the
+     analyst wants more, the cheapest change is to keep the banner's
+     first line in view, as D03-111 does, and let the legend scroll in
+     what is left.
+253. **The developers' choices** (QA's view). S03-13: the scene as the
+     one rule for taps: agree (a second check would only repeat it);
+     the bar only when the filter hides one of this property's
+     features: agree; the legend stepping aside while a tool runs, with
+     "Legend" disabled: agree; "Clear" on its own line when it doesn't
+     fit: agree. S03-28: the message on the property's own details,
+     later if the user left: agree; another property's details with no
+     progress and the button disabled: agree; the dialog's count
+     including tiles already stored: agree (it is the plan's, as AC4
+     says); "This property is too large to save its imagery.": agree;
+     the About text "Map imagery you view is kept on this phone, up to
+     500 MB" should read "view or save" at S03-20's next change (for
+     the analyst).
+254. **A hidden feature opened from an entry** (S03-13 with S03-10 AC9;
+     low, for the analyst). "Location on map: Feeder 1" on an entry
+     opens the map, centres on the feeder and opens its sheet even when
+     the filters hide it, so the sheet sits over an empty spot. The
+     developer's AC3 test relies on it (to log work on a hidden feeder).
+     A line in the sheet, "Your filters hide this feature.", with
+     "Show", would explain it; not needed for v0.3.0.
+255. **A save with no connection or no room goes on to the end** (S03-28
+     AC3; low, for the analyst). AC3 asks that a failed tile be skipped
+     and the rest go on, and that is what happens; but when the
+     connection drops (or, after D03-180's fix, the disk is full), every
+     remaining tile fails one by one. A fast failure ends in seconds; a
+     connection that hangs (a captive portal, a weak signal) takes the
+     store's 20 s timeout per tile, 2 at a time: up to about 14 hours
+     for 5,000 tiles, with "Stop" the only way out. Stopping after, say,
+     20 failures in a row with "Saving stopped: the connection was lost.
+     Try again later." (or a storage message) would fit Q102's caution.
+     After "Stop", the section also keeps "Saving imagery: n of N" and
+     "Stop" until the requests already open finish (up to 20 s), with
+     nothing to say "Stop" was taken.
+256. **Q120, QA's view** (for the owner). What could be read supports
+     going ahead: the imagery is public domain, and the service's own
+     settings (`exportTilesAllowed: true`, `maxExportTilesCount:
+     100000`) enable ArcGIS's offline tile export of up to 100,000 tiles
+     a request, while the app asks for at most 5,000 tiles a save, 2 at
+     a time, each with the application id as user agent: gentler than
+     the export the service offers. QA would not hold the release on
+     it, but agrees with the handoff that someone with access should
+     read `https://www.usgs.gov/information-policies-and-instructions`
+     and `https://apps.nationalmap.gov/services/` before v0.3.0; if they
+     set a rate, only the constants change, and if they discourage
+     saving ahead, the button goes with no data change. The credit the
+     main session found, "USDA, USGS The National Map: Orthoimagery",
+     begins `base_layer.json`'s `attribution`.
+257. **A test's label** (trivial). `map_legend_test.dart`'s "S03-13 AC5:
+     the year is kept (Q120)" means Q121.
+
+### Sprint 3 status after round 13a
+
+| Story | Status | Open defects |
+| --- | --- | --- |
+| S03-13 | Done | None. AC9 needs a phone (item 90). |
+| S03-28 | Failed QA | D03-180 (major). AC7 needs a phone (items 91 and 92). |
