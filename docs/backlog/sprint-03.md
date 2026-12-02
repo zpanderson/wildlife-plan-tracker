@@ -6206,7 +6206,7 @@ defect in `docs/qa/sprint-03-report.md`, "Round 9a".
 
 ### S03-9 Points: add at my location or by long-press, and the feature form
 
-Status: Ready for QA (re-check: D03-140)
+Status: Done
 Traces: MAP-3 (a pin at the phone's GPS position or by long-pressing the map), MAP-2 (point types), MAP-4 (name, notes, linked practice), MAP-10 (points can be added by GPS without signal), NFR-8 (GPS only while adding), NFR-5 (a way to place a point without a long-press); the owner's request of 2026-11-29 (an activity on each feature, Q52); O10 ("No activity"); map design 3.4 and section 6, D10
 
 **Changed on 2026-11-30** by the map design and O10: the add sheet gets "Point
@@ -6506,11 +6506,30 @@ No criterion changed.
 
 Status: Ready for QA (re-check: D03-140), set at the top of this story.
 
+**QA (2026-12-02, round 12a)**
+
+- **Done** at `d4bdf2c`. **D03-140 is fixed:** round 10b's 9 tests now
+  run and pass, and QA's 18 real-surface cases (offline, 320 × 568,
+  360 × 740 and 412 × 915 dp, 1.0x, 1.3x and 2.0x text, light and dark)
+  find nothing over a 48 dp square at the map's centre, a drag at the
+  crosshair pans the map, the bar sits under the map with "Cancel" and
+  "Place point" whole at 56 dp, and the prompt scrolls end to end. AC4
+  passes; AC1 to AC3 and AC5 to AC7 passed in round 10b; AC8 needs a
+  phone (items 42 to 49 and 68).
+- Observations 218 and 219 (the banner a scroll away under "Finding your
+  position…" on a 320 dp phone at large text; the prompt shows two lines
+  at a time at 2.0x): low, the crosshair stays clear.
+- Tests: `test/features/map/map_tools_round12a_qa_test.dart`. Details:
+  `docs/qa/sprint-03-report.md`, round 12a.
+- With QA's tests at `d4bdf2c`: `flutter analyze` no issues; `flutter
+  test` 4,579 passed, 13 skipped in UTC and 4,588 passed, 4 skipped with
+  `TZ=America/Chicago`, none failed.
+
 ---
 
 ### S03-10 Feature details, and log entries on the map
 
-Status: Ready for QA (re-check: D03-140, D03-151)
+Status: Done
 Traces: MAP-4 (each feature lists its log entries), MAP-5 (an entry can point to map features, e.g. "Filled feeder 3"; several, O9), LOG-2 (an entry's location), PLN-8 (the practice is linked by its stable key), LOG-9 (changes recorded), CEN-3 (a line's length); map design M1, M3, M6 and M11, D16, D18 and D19, O9, O10 and O12
 
 As a landowner, I want to tap a feeder on the map and see when I last filled
@@ -6809,11 +6828,27 @@ Built on `sprint-03` at `8f3cdaf`. No criterion changed.
 Status: Ready for QA (re-check: D03-140, D03-151), set at the top of this
 story.
 
+**QA (2026-12-02, round 12a)**
+
+- **Done** at `d4bdf2c`. **D03-151 is fixed:** "Move Feeder 4 here?" with
+  a rough fix says "…Drag the point to place it exactly, or move it here
+  anyway."; QA's round 11a test and `move_warning_test.dart` pass.
+  **D03-140 for "Move" is fixed:** round 11a's 9 tests now run and pass,
+  and QA's 18 real-surface cases (3 phones, 3 text sizes, both themes,
+  offline) find the point at the centre uncovered and drag it with a real
+  gesture to "Move Feeder 4 here?". AC5 passes; the rest passed in round
+  11a; AC11 needs a phone (items 50 to 54).
+- Tests: `test/features/map/map_tools_round12a_qa_test.dart`. Details:
+  `docs/qa/sprint-03-report.md`, round 12a.
+- With QA's tests at `d4bdf2c`: `flutter analyze` no issues; `flutter
+  test` 4,579 passed, 13 skipped in UTC and 4,588 passed, 4 skipped with
+  `TZ=America/Chicago`, none failed.
+
 ---
 
 ### S03-11 Lines and areas: draw by tapping, rectangle and circle tools, and edit shapes
 
-Status: Ready for QA
+Status: Done
 Traces: MAP-3 (draw lines and areas by tapping points), MAP-2 (line and area types), MAP-6 (acreage), MAP-10 and NFR-2 (a shape can be walked with GPS and no imagery), NFR-5 (one-handed, gloves), NFR-8 (one fix per press); the owner's requests of 2026-11-29 (undo, finish and cancel; rectangle and circle tools; moving points; Q50); map design M4, M9 and M11, O12
 
 As a landowner, I want to outline a food plot or trace a fence on the imagery,
@@ -7033,11 +7068,54 @@ checklist below. No criterion changed, no package, no schema change.
   `TZ=America/Chicago`, none failed. The skips are earlier stories'
   (Central-time tests, and D03-150's 2 for S03-15); none is this batch's.
 
+**QA (2026-12-02, round 12a)**
+
+- **Done** at `d4bdf2c`. AC1 to AC8 pass; AC9 needs a phone (items 61 to
+  65). Details: `docs/qa/sprint-03-report.md`, round 12a.
+- **The flutter_map 8.3.2 workaround is needed and kept the camera:** in a
+  scratch copy of `app/`, without the remount the developer's regression
+  test and QA's fail (taps go deaf), and without the camera restore the
+  map jumps to Texas. QA's end-to-end test on the Map tab with the real
+  surface: real taps add points at once, a quick second tap adds a point
+  rather than zooming, a tap on the crosshair adds one, and after Cancel
+  the camera is where it was and a double tap on imagery zooms.
+- **QA's probes, passing:** the one-vertex check agrees with Save's full
+  check on 3,000 random moves; observation 141's 1 cm (a point exactly on
+  an edge blocks, 11 cm off doesn't); a crossing between edges the drag
+  doesn't touch is caught on Save, nothing written; exactly 2,000 points
+  finish and save in D15's form, 2,001 are refused (domain and screen);
+  D18's area and length within 0.01% of the WGS84 ellipsoid's own
+  formulas (the sphere is 0.11 to 0.19% off in Texas); circles past 180°
+  and the poles refused with D03-110's message, never throwing; Undo after
+  a tool's refusal; Back over "Discard this drawing?"; "Edit shape" on an
+  unknown `windmill` area (one `changes` row, everything else kept) and an
+  unknown line, and never on a Point stored as an area, broken
+  coordinates or an unknown geometry; a rectangle edited; the drawing and
+  editing bars on 3 phones at 3 text sizes in both themes.
+- **D03-160 (minor), found here, not against this story's criteria:** a
+  double tap on an area, line, point or the boundary's outline opens its
+  sheet instead of zooming (S03-8's feature-tap detectors). One skipped
+  test, `flutter_map_surface_round12a_qa_test.dart`.
+- **For the analyst:** observations 210 (Q119: a drawing wording), 211 to
+  215 and 217 (a handle dropped on its neighbour; a rectangle across 180°;
+  the acreage while a crossing elsewhere remains; snackbars over the bars;
+  Edit's Cancel and Back don't ask; the form's "Size" check at each
+  rebuild), 220 (QA's view of the eight choices: agree, except 7, see
+  215) and 221.
+- Tests: `test/core/domain/map/drawing_round12a_qa_test.dart` (14),
+  `test/features/map/draw_shapes_round12a_qa_test.dart` (7),
+  `test/core/map/flutter_map_surface_round12a_qa_test.dart` (3, 1 skipped
+  for D03-160) and the drawing and editing cases of
+  `test/features/map/map_tools_round12a_qa_test.dart`.
+- With QA's tests at `d4bdf2c`: `flutter analyze` no issues; `flutter
+  test` 4,579 passed, 13 skipped in UTC and 4,588 passed, 4 skipped with
+  `TZ=America/Chicago`, none failed.
+
 ---
 
 ### S03-12 Property boundary and its acreage
 
-Status: Ready for QA
+Status: Done
 Traces: MAP-6 (draw the property boundary; the app shows its computed acreage), PLN-1 (optional boundary; "one or more" appraisal accounts, so several tracts are possible), PLN-14 and S02-8 (wildlife acres can't exceed total acres), MAP-1; map design M5, M6 and M11, D18, O11 and O12
 
 As a landowner, I want to outline my property and see its acreage, so that the
@@ -7183,6 +7261,36 @@ change.
   `flutter_map_surface_drawing_test.dart` 3, `drawing_scene_test.dart` 2,
   and `map_overlays_layout_test.dart`'s boundary mode and 6 "Draw
   boundary" card cases).
+
+**QA (2026-12-02, round 12a)**
+
+- **Done** at `d4bdf2c`. AC1 to AC8 pass; AC9 needs a phone (items 66 and
+  67). Details: `docs/qa/sprint-03-report.md`, round 12a.
+- **QA's probes, passing** (`test/features/map/boundary_round12a_qa_test.dart`,
+  18): one tract stored as one `Polygon` and nothing offering another
+  (O11); total acres 0.06 from the rounded acreage get the offer with both
+  numbers, 0.05 get none (Q117); a boundary of about 0.03 acre reads "<0.1
+  acres" and offers nothing, one of 0.1 acre offers "Use 0.1";
+  wildlife and total acres above the boundary's: it saves, the dialog only
+  advises, nothing changes, and `update` saves any total acres with a
+  boundary stored (O18, NFR-15); "Use as total acres" on a property whose
+  stored name is over the form's limit keeps every other column (S03-31
+  AC8) and `setTotalAcres(…, 0.04)` is refused below the screen; the map
+  point untouched by drawing, "Use", "Edit shape" and "Delete boundary";
+  five boundaries this version can't read (a GeometryCollection, a
+  LineString, a Point, text coordinates, a `Curve`) open a sheet with only
+  "Delete boundary", are never rewritten, and delete; a crossing boundary
+  fixed through "Edit shape" then offered; all the sheets and dialogs at
+  1.3x and 2.0x on a 320 dp phone in both themes (48 dp, both
+  guidelines).
+- **D03-160 (minor)** also covers the outline band: a double tap on it
+  opens the sheet instead of zooming. Not against this story's criteria.
+- **For the analyst:** QA's view of Q117 to Q119 (observation 210: agree
+  with Q117's offer and Q118's outline; Q119 wants a drawing wording),
+  observation 216, and the eight choices (observation 220: agree).
+- With QA's tests at `d4bdf2c`: `flutter analyze` no issues; `flutter
+  test` 4,579 passed, 13 skipped in UTC and 4,588 passed, 4 skipped with
+  `TZ=America/Chicago`, none failed.
 
 ---
 
