@@ -128,7 +128,7 @@ void main() {
       File(path).writeAsBytesSync(orientation6Jpeg);
       // The engine reads the size with the EXIF orientation applied.
       expect(await const EngineImageSizeReader().read(path), PixelSize(40, 30));
-    }, skip: 'D03-150: the engine gives the upright size, 30 × 40');
+    });
 
     test('QA S03-15 AC5 (D03-150): with the real size reader and an EXIF '
         'reader giving Orientation 6, the display copy asked for is the '
@@ -142,7 +142,7 @@ void main() {
       expect(photo.orientation, 6);
       expect(photo.size, PixelSize(40, 30));
       expect(maker.requests.single.size, PixelSize(30, 40));
-    }, skip: 'D03-150: asks for 40 × 30, a sideways copy');
+    });
 
     test('QA S03-15 AC5: today, with no EXIF reader (Q112), the real size '
         'reader and orientation 1 still ask for the upright copy', () async {

@@ -1,5 +1,6 @@
 import 'package:drift/drift.dart';
 
+import '../../domain/document_kind.dart';
 import '../database.dart';
 import 'stamped_repository.dart';
 
@@ -233,6 +234,9 @@ class PlanDocumentRepository extends StampedRepository {
                 ..where((d) => d.id.equals(documentId) & d.deletedAt.isNull()))
               .getSingleOrNull();
       if (document == null) return null;
+      // Only a plan file is ever released: never a receipt or a property
+      // document (S03-18 AC11).
+      if (document.kind != DocumentKind.planSource) return null;
       final l = db.planDocuments;
       final v = db.planVersions;
       final count = l.id.count();

@@ -13,6 +13,7 @@ import 'content_hash_backfill.dart';
 import 'database.dart';
 import 'device_identity.dart';
 import 'entry_service.dart';
+import 'feature_service.dart';
 import 'file_sweep.dart';
 import 'map_filter_store.dart';
 import 'plan_import_service.dart';
@@ -24,6 +25,7 @@ import 'repositories/entry_feature_repository.dart';
 import 'repositories/local_settings_repository.dart';
 import 'repositories/log_entry_repository.dart';
 import 'repositories/map_feature_repository.dart';
+import 'repositories/photo_repository.dart';
 import 'repositories/plan_document_repository.dart';
 import 'repositories/plan_repository.dart';
 import 'repositories/property_owner_repository.dart';
@@ -237,12 +239,33 @@ final entryFeatureRepositoryProvider = Provider<EntryFeatureRepository>(
   ),
 );
 
-/// Saves an entry with the map features it names (S03-10 AC8).
+/// The photos on entries and map features (S03-15 AC8).
+final photoRepositoryProvider = Provider<PhotoRepository>(
+  (ref) => PhotoRepository(
+    ref.watch(databaseProvider),
+    clock: ref.watch(clockProvider),
+    currentUserId: ref.watch(currentUserIdProvider),
+  ),
+);
+
+/// Saves an entry with the map features it names (S03-10 AC8) and its
+/// photos (S03-16), and deletes and restores it with them.
 final entryServiceProvider = Provider<EntryService>(
   (ref) => EntryService(
     db: ref.watch(databaseProvider),
     entries: ref.watch(logEntryRepositoryProvider),
     entryFeatures: ref.watch(entryFeatureRepositoryProvider),
+    photos: ref.watch(photoRepositoryProvider),
+    documents: ref.watch(documentRepositoryProvider),
+  ),
+);
+
+/// Deletes a map feature with its photos, and adds photos to it (S03-17).
+final featureServiceProvider = Provider<FeatureService>(
+  (ref) => FeatureService(
+    db: ref.watch(databaseProvider),
+    features: ref.watch(mapFeatureRepositoryProvider),
+    photos: ref.watch(photoRepositoryProvider),
   ),
 );
 

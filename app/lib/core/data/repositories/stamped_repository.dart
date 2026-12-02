@@ -29,6 +29,11 @@ abstract class StampedRepository {
   final Clock _clock;
   final CurrentUserId _currentUserId;
 
+  /// The clock and user this repository stamps with, so a service can make
+  /// a sibling repository that stamps the same way.
+  Clock get clock => _clock;
+  CurrentUserId get currentUserId => _currentUserId;
+
   /// Where [writer] reports changes. Repositories made by this one pass it
   /// on, so every write of a call reaches the same sink.
   final ChangeSink changeSink;

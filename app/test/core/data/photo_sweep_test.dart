@@ -257,4 +257,73 @@ void main() {
     expect(row.copyWith(mimeType: 'image/gif').originalKey, isNull);
     expect(row.copyWith(mimeType: 'image/gif').displayKey, isNotNull);
   });
+
+  group('Observation 196 (D16, O15): an original of a type this version '
+      "doesn't know", () {
+    /// A photo row of [mimeType], as a newer version could leave it (the
+    /// CHECK is set aside, as that version's schema would allow it), with
+    /// its original at `photos/<propertyId>/<id>.<extension>`, a year old.
+    Future<Photo> newerPhoto(String mimeType, String extension) async {
+      final row = (await data.photos.addAll([
+        prepared(propertyId, displaySizeBytes: null),
+      ], entryId: entryId)).single;
+      await data.db.customStatement('PRAGMA ignore_check_constraints = ON');
+      await data.db.customStatement(
+        'UPDATE photos SET mime_type = ? WHERE id = ?',
+        [mimeType, row.id],
+      );
+      await data.db.customStatement('PRAGMA ignore_check_constraints = OFF');
+      put('photos/$propertyId/${row.id}.$extension', bytes: 3000);
+      return row;
+    }
+
+    test('Observation 196: its file is kept with its row, whatever its age, '
+        'and has_original stays true', () async {
+      final row = await newerPhoto('image/avif', 'avif');
+      final path = 'photos/$propertyId/${row.id}.avif';
+      expect(await sweep.run(), isEmpty);
+      expect(onDisk(path).existsSync(), isTrue);
+      expect((await data.stateOf(row.id))!.hasOriginal, isTrue);
+      expect((await data.stateOf(row.id))!.uploadState, 'queued');
+    });
+
+    test('Observation 196: a known type stored under another extension is '
+        'kept too', () async {
+      final row = (await data.photos.addAll([
+        prepared(propertyId, displaySizeBytes: null),
+      ], entryId: entryId)).single;
+      final path = 'photos/$propertyId/${row.id}.jpeg';
+      put(path, bytes: 3000);
+      expect(await sweep.run(), isEmpty);
+      expect(onDisk(path).existsSync(), isTrue);
+      expect((await data.stateOf(row.id))!.hasOriginal, isTrue);
+    });
+
+    test('Observation 196: deleted more than 30 days ago, its file goes like '
+        'any photo\'s, and the row stays', () async {
+      final row = await newerPhoto('image/avif', 'avif');
+      await deleteAt(row, now.subtract(const Duration(days: 31)));
+      expect(await sweep.run(), ['photos/$propertyId/${row.id}.avif']);
+      expect((await data.stateOf(row.id))!.hasOriginal, isFalse);
+    });
+
+    test('Observation 196: a file whose stem names no row is still swept '
+        'after a day', () async {
+      final stray = 'photos/$propertyId/${newId()}.avif';
+      put(stray, modified: now.subtract(const Duration(days: 2)));
+      expect(await sweep.run(), [stray]);
+    });
+
+    test('Observation 196: pathStem and photoOriginalStem', () {
+      expect(pathStem('photos/p/r.avif'), 'photos/p/r');
+      expect(pathStem('photos/p/display/r.jpg'), 'photos/p/display/r');
+      expect(pathStem('photos/p/r'), isNull);
+      expect(pathStem('photos/p.d/r'), isNull);
+      expect(
+        photoOriginalStem(propertyId, entryId),
+        'photos/$propertyId/$entryId',
+      );
+      expect(photoOriginalStem('../x', entryId), isNull);
+    });
+  });
 }

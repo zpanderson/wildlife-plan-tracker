@@ -15,11 +15,11 @@ import 'store_lock.dart';
 /// - no row names it, deleted or not, and it is older than a day; or
 /// - it is a plan file whose `documents` row is deleted and linked by no
 ///   version, catching a copy that the after-commit delete missed; or
-/// - it is a photo's original or display copy, and the photo was deleted
-///   more than 30 days ago (Q63). The row stays.
+/// - it is a photo's original or display copy, or a receipt's or property
+///   document's file, and its row was deleted more than 30 days ago (Q63;
+///   S03-15 AC10, S03-18 AC12). The row stays.
 ///
 /// Nothing else is: a deleted row keeps its file (Q63), apart from those.
-/// S03-18 adds the 30-day rule for receipts and documents here.
 ///
 /// After deleting, each photo's `file_states` row is brought in line with
 /// the files actually there, so a database restored from another phone or
@@ -52,10 +52,15 @@ class FileSweep {
 
   Future<List<String>> _run() async {
     final rule = await this.rule();
-    final deleted = await store.sweep(
-      (file) => rule.removes(file.relativePath, file.modified),
-    );
-    await _reconcilePhotoStates();
+    // The files kept, as listed: an original of a type this version
+    // doesn't know is found by its stem (observation 196).
+    final kept = <String>{};
+    final deleted = await store.sweep((file) {
+      final removes = rule.removes(file.relativePath, file.modified);
+      if (!removes) kept.add(file.relativePath);
+      return removes;
+    });
+    await _reconcilePhotoStates(kept);
     return deleted;
   }
 
@@ -69,12 +74,16 @@ class FileSweep {
     for (final row in rows) {
       final path = row.fileKey?.relativePath;
       if (path == null) continue;
-      final isReleased =
-          row.kind == DocumentKind.planSource &&
-          row.deletedAt != null &&
-          !linked.contains(row.id);
+      final deletedAt = row.deletedAt;
+      // A plan file keeps S02-5's rule; a receipt or property document is
+      // released 30 days after its delete, like a photo (S03-18 AC12).
+      final isReleased = row.kind == DocumentKind.planSource
+          ? deletedAt != null && !linked.contains(row.id)
+          : deletedAt != null && isPastRetention(deletedAt, now);
       (isReleased ? released : named).add(path);
     }
+    final namedStems = <String>{};
+    final releasedStems = <String>{};
     for (final photo in await photoFiles.allIncludingDeleted()) {
       final deletedAt = photo.deletedAt;
       final isReleased = deletedAt != null && isPastRetention(deletedAt, now);
@@ -82,22 +91,36 @@ class FileSweep {
         if (key == null) continue;
         (isReleased ? released : named).add(key.relativePath);
       }
+      // The original whatever its extension, so one of a type a newer
+      // version knows is kept with its row (observation 196, D16, O15).
+      final stem = photoOriginalStem(photo.propertyId, photo.id);
+      if (stem != null) (isReleased ? releasedStems : namedStems).add(stem);
     }
-    return FileSweepRule(named: named, released: released, now: now);
+    return FileSweepRule(
+      named: named,
+      released: released,
+      now: now,
+      namedStems: namedStems,
+      releasedStems: releasedStems,
+    );
   }
 
-  Future<void> _reconcilePhotoStates() async {
+  /// Brings each photo's `file_states` row in line with [kept], the files
+  /// the sweep listed and left.
+  Future<void> _reconcilePhotoStates(Set<String> kept) async {
     final states = await photoFiles.photoStates();
     if (states.isEmpty) return;
+    final keptStems = {for (final path in kept) ?pathStem(path)};
     final now = clock();
     for (final photo in await photoFiles.allIncludingDeleted()) {
       final state = states[photo.id];
       if (state == null) continue;
       try {
-        final original = photo.originalKey;
+        final stem = photoOriginalStem(photo.propertyId, photo.id);
         final display = photo.displayKey;
-        final hasOriginal = original != null && await store.exists(original);
-        final displaySize = display != null && await store.exists(display)
+        final hasOriginal = stem != null && keptStems.contains(stem);
+        final displaySize =
+            display != null && kept.contains(display.relativePath)
             ? await (await store.open(display)).length()
             : null;
         await photoFiles.reconcile(

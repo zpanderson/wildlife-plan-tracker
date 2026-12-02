@@ -7270,7 +7270,7 @@ Location and labels
 
 ### S03-15 Taking, picking and storing photos
 
-Status: In progress (QA round 11a checked all but AC14: AC5 fails on D03-150; AC14, the real EXIF reader, is being added with `native_exif`, O21)
+Status: Ready for QA (AC14, D03-150 and observation 196)
 Traces: PHO-1 (taken in the app or picked from the gallery), PHO-2 (date, time and GPS kept, or recorded when taken in the app), PHO-3 (the original unmodified on the phone, plus the 2,048-px copy), PHO-6 (queued for upload), PHO-10 (each photo's origin stored), NFR-2, NFR-4, NFR-8 (GPS only while adding); the owner's decisions of 2026-11-29 (the packages, Q65; camera photos also saved to the gallery, Q69); Q61 to Q66, Q72, Q73; F3, F7, D12 (foundations review)
 
 As a landowner in the field, I want to take a photo, or pick one I took
@@ -7818,11 +7818,91 @@ Saving camera photos to the gallery (Q69)
   (20). **Observation 173 closed** (2-minute timeouts on QA's two slow
   restore tests). Details: `docs/qa/sprint-03-report.md`, round 11a.
 
+**Follow-up: AC14 with `native_exif` (developer, 2026-12-01)**
+
+The owner answered Q112 with `native_exif` (O21). The two bullets above
+about the missing EXIF reader no longer apply.
+
+- **Package.** `native_exif` 0.8.0 (released 2026-05-08, verified publisher
+  cloudacy.com, Flutter >=3.41, Dart ^3.11), added with `flutter pub add`.
+  Its Android part has **minSdk 24** (the app's), depends on
+  `androidx.exifinterface:exifinterface:1.4.2` through its own Gradle file,
+  and its manifest declares nothing. **No manifest or Gradle change in the
+  app.** CLAUDE.md's table already lists it (the main session's commit).
+- **What changed.** `app/lib/core/platform/exif_reader.dart`:
+  `NativeExifReader` is the app's reader (`exifReaderProvider`); `NoExifReader`
+  stays for platforms without the plugin, and tests keep their fake
+  (`FakeExifReader`). It opens the file with `Exif.fromPath`, reads the 11
+  tags of S03-14's notes by their `ExifInterface` names (`Orientation`,
+  `DateTimeOriginal`, `OffsetTimeOriginal`, `DateTimeDigitized`,
+  `OffsetTimeDigitized`, `PixelXDimension`, `PixelYDimension`,
+  `GPSLatitudeRef`, `GPSLatitude`, `GPSLongitudeRef`, `GPSLongitude`), and
+  closes it. `exifValuesOf` maps them: text tags as written; whole numbers
+  from text; GPS as the plugin gives it, unsigned decimal degrees (from
+  `ExifInterface.getLatLong`), handed over as degrees over 10⁹ with zero
+  minutes and seconds, so S03-14's rules keep 6 decimal places and the
+  references still set the sign. Any failure gives empty values; a tag
+  that fails or has another type is missing.
+- **Formats.** Whatever `androidx.exifinterface` 1.4.2 reads: JPEG, PNG,
+  WebP, HEIF/HEIC (Android 9 and later) and raw formats. So Q62's first
+  check is "yes, from Android 9", to confirm on the phone.
+- **AC14's file checks move to the phone** (the plugin runs on Android, as
+  AC14 allows). In unit tests the plugin's Dart side runs against a mocked
+  method channel: S03-14's fixture tags give AC2's result; a photo with
+  neither date nor GPS gives neither; a file the plugin can't open, and a
+  tag that fails, give empty or missing values without throwing.
+- **Device check for QA (adds to AC12).** On a phone with Android 9 or
+  later, from the gallery:
+  1. a JPEG with a date and GPS: the stored photo has its EXIF date
+     (`taken_at_source` `exif`) and position (`location_source` `exif`),
+     and the right orientation;
+  2. a HEIC with a date and GPS: the same, and record whether the display
+     copy is made and upright;
+  3. a JPEG with neither (for example a screenshot): "Date taken unknown"
+     and no position of its own.
+  Record whether the photo picker removed the GPS (Q66); if it did, the
+  position is missing in 1 and 2 although the file had one.
+- **Tests:** 8 for AC14 in `test/core/platform/photo_adapters_test.dart`
+  (replacing the skipped placeholder), and the package checks in
+  `test/android_photos_setup_test.dart` now expect `native_exif`, imported
+  only by its adapter.
+
+**Follow-up: D03-150 and observation 196 (developer, 2026-12-01)**
+
+- **D03-150 fixed.** `ImageSizeReader.read` keeps its contract, the size
+  as stored: `EngineImageSizeReader.read` now takes it from the file's own
+  header (a JPEG's frame header, SOF0 to SOF15, found by walking the
+  segments past EXIF; a PNG's `IHDR`), not from the engine, which applies
+  the EXIF orientation. Other formats (HEIC) give null there, and the EXIF
+  size is used, as before. A second method, `readUpright`, is the engine's
+  size. `PhotoIntake` asks for the display copy at S03-14 AC10's size of
+  the upright size when the reader knows it, else of the stored size with
+  the EXIF orientation; the row keeps the stored size. So a turned JPEG
+  gets an upright copy whether or not its EXIF orientation was read
+  (QA's third test in that group still passes). QA's two D03-150 tests in
+  `test/core/data/photo_intake_round11a_qa_test.dart` are unskipped (only
+  `skip:` changed) and pass; 5 more in `photo_adapters_test.dart` and
+  `photo_intake_test.dart`. `FakeImageSizeReader` gains `upright` (null by
+  default).
+- **Observation 196 fixed.** The sweep names each photo row's original by
+  its stem, `photos/<propertyId>/<rowId>`, whatever its extension
+  (`FileSweepRule.namedStems` and `releasedStems`, `pathStem`,
+  `photoOriginalStem` in `core/domain/stored_files.dart`), so an original
+  of a type this version doesn't know is kept with its row; past the 30
+  days it goes like any photo's. `file_states.has_original` now follows the
+  files the sweep listed and kept (by stem), not `FileStore.exists` on a key
+  that can't be built for an unknown type. A stray whose stem names no row
+  is still swept after a day. 5 tests in `photo_sweep_test.dart` (a newer
+  type is simulated by setting the CHECK aside, as a newer schema would
+  allow it). Left for the architect: a restore's `FileKey.tryParse` still
+  refuses an extension this version doesn't list, so a backup from a newer
+  version would arrive without such a file (O15 makes that a v1.0 concern).
+
 ---
 
 ### S03-16 Photos on log entries: the entry form, the Entry screen and the photo viewer
 
-Status: Todo
+Status: Ready for QA
 Traces: PHO-1 (several photos attached to a log entry), LOG-2 (an entry's photos), PHO-2 (date, time and location shown), PHO-4 (caption and "include in report"), PHO-6 (shown as not uploaded yet), PHO-10 (origin shown on thumbnails and in the viewer), LOG-8 (photos on late and back-filled entries), LOG-9 (deleting an entry), NFR-3, NFR-5; Q63, Q67, Q68, Q71, Q77
 
 As a landowner, I want to add photos of the work when I log it, and look
@@ -7962,11 +8042,75 @@ Checks
   `map_feature_id`), read through S03-7's `getFeature`, which also returns
   deleted features.
 
+**Handoff (developer, 2026-12-01)**
+
+- **Where things are.** The notes' `features/photos/photo_section.dart` and
+  `caption_dialog.dart` would be shared by `features/log` and
+  `features/map`, which can't import one another (D10), so:
+  - `app/lib/core/widgets/photo_section.dart`: `PhotoSection` (heading,
+    "3 photos", thumbnails, "Add photos"), `PhotoThumbnail` (96 dp, origin
+    badge, AC14's semantics label), `OriginBadge` (white icon on a `#CC000000`
+    scrim), `StoredPhotoImage` (display copy, else the original decoded at
+    the shown size with `cacheWidth`, else `Icons.image_not_supported` and
+    "Preview not available on this phone", AC10) and `PreviewNotAvailable`;
+  - `app/lib/core/widgets/photo_list.dart`: `PhotoList` (what the viewer
+    reads and changes) and `FormPhotoList`, the form's photos in memory
+    (saved ones with pending edits, new prepared ones, placeholders while
+    preparing) and its `PhotoChanges` for Save;
+  - `app/lib/features/photos/photo_viewer_screen.dart` and
+    `caption_dialog.dart`: the viewer is a feature of its own, reached only
+    by route, so no feature imports it. Routes (outside the shell):
+    `/log/:entryId/photos/:photoId` and `/map-features/:featureId/photos/:photoId`
+    (saved mode), and `/photo-viewer?photoId=` with the form's
+    `FormPhotoList` as `extra` (form mode).
+  - `app/lib/core/domain/photos/photo_item.dart` (`PhotoItem`, the semantics
+    label, "2 of 5", the origin line), texts in `photo_messages.dart`, and
+    `entryPhotoPlace`/`photoLocationIn` in `photo_location.dart`.
+- **Data.** `EntryService` (`core/data/entry_service.dart`) now takes the
+  photos: `add`/`update` apply a `PhotoChanges` in the entry's transaction
+  (AC3), a change of photos alone counts as a change but leaves the entry's
+  `updated_at` and writes no `changes` rows (AC4), and `softDelete`/`restore`
+  take the entry's photos with the same `deleted_at` (AC13, D3; "Undo" in
+  `core/widgets/entry_tile.dart` restores them too). Its `photos` argument
+  is optional (it defaults to a repository that stamps like `entries`), so
+  QA's round 11a test that builds `EntryService` without it is unchanged.
+  `PhotoRepository` gains `applyChanges`, `restoreDeletedWith`,
+  `watchItemsForEntry`/`Feature`, and `addAll` takes captions and settings
+  chosen before saving. Providers in `core/data/photo_providers.dart`
+  (`entryPhotosProvider`, `entryPhotoPlaceProvider`, ...);
+  `photoRepositoryProvider` moved to `core/data/providers.dart` (re-exported).
+- **The form** (`features/log/entry_form_screen.dart`): "Photos" below
+  "Location on map"; `addPhotos` gets the form's photos for S03-14 AC9's
+  screening and shows placeholders through a new `onPicked` hook. Save while
+  preparing reads "Saving photos…" and waits. Leaving with new photos asks
+  (AC5) through `PopScope`; Save and Discard wait for the frame that lets
+  the route pop. A refused photo write (an `ArgumentError`) now gets "The
+  entry couldn't be saved." like a failed one. New photos deleted in the
+  form's viewer lose their files at once; saved ones are deleted on Save.
+- **The Entry screen**: "Photos" after "Location on map", shown only with
+  photos; the delete dialog adds `deletedWithText` (AC13).
+- **AC11**: the fallback is the entry's one linked feature (none with
+  several, O9) and its logged position checked against the boundary now
+  (S03-6 AC15); the form uses its current "Location on map", the viewer from
+  the Entry screen follows the saved links as they change.
+- **Assumptions.** "Discard 1 new photo?" / "It hasn't been saved with the
+  entry." for one photo (AC5 gives the plural only). The thumbnails count
+  ("3 photos") leaves out photos still being prepared. When the viewer
+  deletes the last photo it closes and the screen under it says "Photo
+  deleted".
+- **Manual (AC15)**: for QA on a phone.
+- **Tests**: `test/features/log/entry_photos_test.dart` (24 widget, AC1 to
+  AC14, guidelines in both themes), `test/core/data/entry_photos_test.dart`
+  (the service's transactions, shared with S03-17), and
+  `test/core/domain/photos/photo_item_test.dart` (14). Harness:
+  `test/support/photo_widget_helpers.dart` (`PhotoTestApp`,
+  `ScriptedPhotoIntake`).
+
 ---
 
 ### S03-17 Photos on map features
 
-Status: Todo
+Status: Ready for QA
 Traces: MAP-4 (each map feature has photos; moved in from the out-of-scope list), PHO-1 (photos attached to map features), PHO-2 (a photo without GPS takes the feature's location), PHO-4, PHO-6, PHO-10; Q63, Q67, Q68
 
 As a landowner, I want to keep photos of a feeder, a blind or a burn unit on its
@@ -8024,11 +8168,41 @@ map feature, so that I can see what each place looks like.
 - Photos aren't added on the feature form (S03-9) while the feature is new,
   only from its sheet once it is saved, so a feature never has unsaved photos.
 
+**Handoff (developer, 2026-12-01)**
+
+- **The sheet** (`features/map/feature_sheet.dart`): "Photos" (with "No
+  photos yet." when empty) comes after S03-10's buttons, which is still
+  below the notes: placed above them it pushed the buttons out of the
+  sheet's first view. The sheet's list is lazy, so two of S03-10's "Edit"
+  tests scrolled the details out of the tree; they now call a new
+  `scrollSheetToTop` before their unchanged assertions
+  (`test/features/map/feature_sheet_test.dart`, harness only).
+- **Adding (AC2)**: `addPhotos` with `onPicked` (placeholders) and
+  `onPrepared`, which saves through `FeatureService.addPhotos` (a provider
+  that outlives the sheet), so closing the sheet while preparing still
+  saves; the snackbar says "2 photos added" before any skipped-photo
+  message.
+- **Viewer (AC3, AC4)**: the saved mode at
+  `/map-features/:featureId/photos/:photoId`; "It will be removed from
+  Feeder 4." uses the feature's name, and the location follows the feature
+  as it moves (`MapFeatureRepository.watchFeature`, a small read added).
+- **Delete (AC5)**: `FeatureService.softDelete` (`core/data/feature_service.dart`)
+  deletes the feature and its photos with one `deleted_at`; links and the
+  entries' own photos stay.
+- **Not done, as the notes say**: photos aren't added on the feature form,
+  only from the saved feature's sheet. The coordinator's message mentioned
+  the feature form; the criteria and notes keep it to the sheet.
+- **AC6**: the map scene is the same with and without photos (a test
+  compares the drawn points). `map_screen.dart` isn't touched.
+- **Manual (AC8)**: for QA on a phone.
+- **Tests**: `test/features/map/feature_photos_test.dart` (12 widget),
+  plus the feature cases in `test/core/data/entry_photos_test.dart`.
+
 ---
 
 ### S03-18 Receipts and other documents on entries and the property
 
-Status: Todo
+Status: Ready for QA
 Traces: LOG-2 (a receipt photo on an entry, kept apart from the evidence photos), PHO-5 (receipts, contracts, appraisal district letters and TPWD correspondence on the property or an entry), PHO-1 (taking the receipt photo in the app), NFR-2; Q61, Q63, Q64, Q70
 
 As a landowner, I want to keep the receipt for a job with its entry, and my
@@ -8167,6 +8341,92 @@ Checks
 - The report's "Supporting documents" section (section 8 in the requirements,
   RPT-2) will list receipts and documents later. Nothing reads them this
   sprint.
+
+**Handoff (developer, 2026-12-01)**
+
+- **Where things are.** The notes' `features/documents/` would be shared
+  by `features/log` and `features/properties` (D10), so:
+  - `app/lib/core/domain/attachments.dart`: kinds and labels, the
+    subtitle, `receiptPhotoName`, `checkAttachments` (AC4, AC10: type,
+    then 50 MB, then 10 on an entry or 100 on the property; a pick with a
+    message attaches nothing, as S02-10 does), the texts, and `DocumentItem`
+    (a row, with its `fileKey` built as `Document.fileKey` builds it);
+  - `app/lib/core/data/attachment_service.dart`: `AttachmentService`
+    (`attachFiles`, `attachPhoto`, `discard`), `PreparedDocument` and
+    `DocumentChanges`; `app/lib/core/data/document_providers.dart`;
+  - `app/lib/core/widgets/documents_section.dart`: `DocumentsSection`,
+    `DocumentRow` (thumbnail for JPEG/PNG, else the type's icon; "File
+    options" with the kinds checked and "Remove", which asks), and the
+    flows `addReceiptPhoto`, `attachFiles` and `openDocumentItem`;
+    `app/lib/core/widgets/document_list.dart`: `FormDocumentList`;
+  - `app/lib/features/properties/property_documents_section.dart`, placed
+    between "Photos on this phone" and "Saved imagery".
+- **Files and photos (AC2).** Through `FileStore` (kind document) at
+  `documents/<propertyId>/<documentId>.<ext>`, the extension worked out as
+  `Document.fileKey` works it out (the name's, else the type's), with the
+  copy's SHA-256 and its measured size. A receipt photo comes through
+  `PhotoSource` but not `PhotoIntake`: its type from its first bytes, no
+  metadata, no position, no display copy; a camera one is named "Receipt
+  2026-03-14 1542.jpg" from the local time and saved to the gallery under
+  that name (`GallerySaver`), its `file_states` row (kind `document`) keeps
+  `gallery_copy`, and S03-15 AC16's messages show once per form. The file
+  picker is S02-10's `PlanFilePicker` with every S02-10 AC1 extension, as
+  it already takes them; the plan flow is unchanged.
+- **Data (AC11).** `DocumentRepository` gains `addAttached` (checks the
+  entry's property and the limits, writes the rows and their `file_states`
+  rows, joins the caller's transaction; a deleted entry doesn't stop it),
+  `watchForEntry`, `watchPropertyDocuments` and `watch…Items` (with the
+  gallery copy), `setKind`, `applyChanges`, `softDeleteForEntry` and
+  `restoreDeletedWith`. **Naming:** AC11 says `watchForProperty` should
+  leave out entries' documents and plan files, but S01-6's tests use
+  `watchForProperty` for plan files, so it keeps its meaning and the new
+  list is `watchPropertyDocuments`. `PlanDocumentRepository.release` now
+  returns null for anything but a plan file. `EntryService` writes the
+  form's `DocumentChanges` in the entry's transaction and deletes and
+  restores them with the entry (AC7, D3).
+- **Screens.** The entry form: "Receipts and documents" below "Photos";
+  kinds and removals apply with Save (a new one removed loses its copy at
+  once); AC8's dialog counts photos and files. The Entry screen: the
+  section when there is any; a tap opens the file (S02-10 AC7's messages in
+  the screen's own messenger); a kind or a removal there is saved at once
+  (the criteria don't say; Property details works the same way). The
+  delete dialog counts files and receipt photos' gallery copies. Property
+  details: "Documents", saved at once, new ones "Letter or
+  correspondence".
+- **Sweep (AC12).** A receipt's or property document's file is deleted 30
+  days after its row (`isPastRetention`); plan files keep S02-5's rules.
+  `file_states` rows of documents aren't reconciled with the files yet
+  (S03-15 AC10 does it for photos only); say if that's wanted.
+- **Assumptions.** One receipt photo per "Add receipt photo" (the gallery
+  asks for one). A file that can't be read or copied gives "<name>
+  couldn't be attached." The thumbnail decodes at 48 dp.
+- **Manual (AC14)**: for QA on a phone.
+- **For QA: three earlier QA tests conflict with S03-18 and are left as
+  they are (failing), for QA to update.**
+  1. `test/core/data/stored_files_qa_test.dart`, "QA S03-23 AC3: a
+     database as v0.1.0 and v0.2.0 left it …": its deleted receipt,
+     letter and other document (deleted 2025-07-01) "keep their files
+     (Q63), whatever their age". AC12 (and Q63's 30 days, which S03-23
+     AC3 says S03-18 adds) deletes those files; the sweep now also lists
+     the three `.jpg` files.
+  2. `test/core/data/file_sweep_links_qa_test.dart`, "QA S03-23 AC3:
+     release() … keeps the linked plan file and the deleted receipt": the
+     receipt is deleted at the data's March 2026 stamp and swept in late
+     November, past 30 days, so its file goes too.
+  3. `test/core/data/stored_files_qa_test.dart`, "QA S03-23 AC2: every
+     mention of localPath or local_path in lib/ is one of the known
+     writes": `DocumentRepository.addAttached` is a new **write** of the
+     column (`localPath: Value(key?.relativePath ?? '')`, still never
+     read), which its allowlist doesn't know.
+  The developer's own S03-23 test (`file_sweep_test.dart`, "a file a row
+  names is kept however old …") now deletes its documents 29 days before
+  the sweep (the files stay old), and a new test covers 31 days.
+- **Tests**: `test/core/domain/attachments_test.dart`,
+  `test/core/data/attachment_service_test.dart` (real files),
+  `test/core/data/entry_documents_test.dart` (repository, service,
+  sweep, release), `test/features/log/entry_documents_test.dart` and
+  `test/features/properties/property_documents_test.dart` (widget, with
+  `test/support/document_fakes.dart`).
 
 ---
 
@@ -9699,7 +9959,7 @@ shared with `sprint-02.md`.
 
 | # | Question | Assumption |
 | --- | --- | --- |
-| Q112 | The owner approved `exif` (Q65) provided it is actively maintained when added. On pub.dev on 2026-12-01 its latest release, 3.3.0, is from **2023-10-09** (about 38 months; 3.2.0 and 3.2.1 were two weeks earlier), and it has **no verified publisher**. That fails the "no release in about 18 months" rule, so it wasn't added. Which EXIF reader should S03-15 use? | **For the owner.** Until answered, `ExifReader` is an interface with `NoExifReader`, which reads nothing: camera photos take the phone's GPS and the clock's time (S03-15 AC7), gallery photos have no date or location of their own (they show "Date taken unknown" and the entry's or feature's location, Q66, Q67), and a HEIC whose size `dart:ui` can't read gets no display copy. S03-15 AC14 waits. Alternatives found on pub.dev (none on CLAUDE.md's list, so each needs the owner's approval): (1) `exif_reader` 4.2.0, 2026-08-29, verified publisher mgenware.com, Dart ^3.4, pure Dart, "improved fork of exif" with the same tag model, so the adapter would barely change; small (11 likes, about 9,000 downloads a month); its `iso_base_media` dependency suggests HEIC support (not verified). (2) `native_exif` 0.8.0, 2026-05-08, verified publisher cloudacy.com, Flutter >=3.41, a plugin over Android's `ExifInterface`, which reads HEIC on the phone (about 54,000 downloads a month); its plugin channel is the package's, not the app's. (3) `image` 4.13.1, 2026-11-14, verified publisher taosengine.com, very widely used, reads JPEG EXIF but not HEIC, and is a large image library for a small need. (4) Accept `exif` 3.3.0 as it is: pure Dart, still Dart-3 compatible, 140/160 points. The developer's suggestion is (1), then (2). |
+| Q112 | The owner approved `exif` (Q65) provided it is actively maintained when added. On pub.dev on 2026-12-01 its latest release, 3.3.0, is from **2023-10-09** (about 38 months; 3.2.0 and 3.2.1 were two weeks earlier), and it has **no verified publisher**. That fails the "no release in about 18 months" rule, so it wasn't added. Which EXIF reader should S03-15 use? | **For the owner.** Until answered, `ExifReader` is an interface with `NoExifReader`, which reads nothing: camera photos take the phone's GPS and the clock's time (S03-15 AC7), gallery photos have no date or location of their own (they show "Date taken unknown" and the entry's or feature's location, Q66, Q67), and a HEIC whose size `dart:ui` can't read gets no display copy. S03-15 AC14 waits. **Answered by the owner on 2026-12-01 (O21): use `native_exif`.** Built the same day: `NativeExifReader` in `core/platform/exif_reader.dart`, S03-15 AC14 done (see S03-15's AC14 follow-up). Alternatives found on pub.dev (none on CLAUDE.md's list, so each needs the owner's approval): (1) `exif_reader` 4.2.0, 2026-08-29, verified publisher mgenware.com, Dart ^3.4, pure Dart, "improved fork of exif" with the same tag model, so the adapter would barely change; small (11 likes, about 9,000 downloads a month); its `iso_base_media` dependency suggests HEIC support (not verified). (2) `native_exif` 0.8.0, 2026-05-08, verified publisher cloudacy.com, Flutter >=3.41, a plugin over Android's `ExifInterface`, which reads HEIC on the phone (about 54,000 downloads a month); its plugin channel is the package's, not the app's. (3) `image` 4.13.1, 2026-11-14, verified publisher taosengine.com, very widely used, reads JPEG EXIF but not HEIC, and is a large image library for a small need. (4) Accept `exif` 3.3.0 as it is: pure Dart, still Dart-3 compatible, 140/160 points. The developer's suggestion is (1), then (2). |
 | Q113 | S03-15 AC16 and AC18 say saving the gallery copy asks for no permission on Android 10 or later. gal 3.0.1 (Q72's package) writes album files by path up to Android 10 (API 29), so on Android 10 it needs storage access too, and its setup asks for `maxSdkVersion="29"` and `requestLegacyExternalStorage`. | **For the analyst.** Built as gal requires: Android 7 to **10** get the storage prompt when the first camera photo is saved; 11 and later ask nothing. AC16's and AC18's "Android 10 or later" would read "Android 11 or later", and "7 to 9" would read "7 to 10". The alternative, saving without the album on Android 10 (no prompt, but not in "Wildlife Plan Tracker"), breaks AC15's album; a custom channel needs the owner. |
 | Q114 | S03-15 AC15 adds `_2`, `_3` "when the name is taken". The app can't see which names are already in the gallery without a read permission (the manifest removes them, S01-8), and gal picks its own unique name when one is taken. | **For the analyst.** The app adds `_2`, `_3` for names it has already used since it started (two camera photos in the same second). A name already in the gallery from earlier is made unique by gal on Android 7 to 10 (`WPT_20260314_1542071.jpg`, no separator) and by MediaStore on 11 and later (`WPT_20260314_154207 (1).jpg`). Since names follow the second a photo was taken, a clash needs two photos in the same second or a clock change. QA records what the phone does (S03-15 AC12, AC18). |
 | Q115 | Three cases S03-14's criteria don't settle. (1) AC1: a `ftyp` box with `mif1` and also `avif` (an AVIF image, which is a HEIF container). (2) AC9: photos over the limit together with photos skipped for another reason. (3) AC11: "its first point" for an area of several parts whose largest part's centroid falls outside it. | **For the analyst.** Built as: (1) AVIF (`avif` or `avis` brand, no HEIC brand) gives null, since the app's types are JPEG, PNG and HEIC; HEIF is a `mif1` or `msf1` brand with no HEIC brand. (2) One message: the other reasons' sentence from AC9's table, then the limit's sentence ("IMG_0001.gif wasn't added. Choose JPEG, PNG or HEIC photos. An entry can have up to 20 photos, so 1 wasn't added."). (3) The first point of the largest part, the part whose centroid was tried. |

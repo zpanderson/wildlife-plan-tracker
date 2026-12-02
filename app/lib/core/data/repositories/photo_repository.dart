@@ -1,5 +1,6 @@
 import 'package:drift/drift.dart';
 
+import '../../domain/photos/photo_item.dart';
 import '../../domain/photos/photo_labels.dart';
 import '../../domain/photos/photo_metadata.dart';
 import '../../domain/photos/photo_screening.dart';
@@ -36,6 +37,59 @@ extension PhotoFiles on Photo {
       return null;
     }
   }
+}
+
+/// [photo] and this phone's [state] of it as the photo section shows it.
+PhotoItem photoItemOf(Photo photo, FileState? state) => PhotoItem(
+  id: photo.id,
+  propertyId: photo.propertyId,
+  origin: PhotoOrigin.fromName(photo.origin) ?? PhotoOrigin.gallery,
+  mimeType: photo.mimeType,
+  hasDisplay: state?.hasDisplay ?? false,
+  caption: photo.caption,
+  includeInReport: photo.includeInReport,
+  takenAt: photo.takenAt,
+  position: photoPositionOf(
+    photo.latitude,
+    photo.longitude,
+    switch (photo.locationSource) {
+      'exif' => PhotoValueSource.exif,
+      'device' => PhotoValueSource.device,
+      _ => null,
+    },
+    photo.locationAccuracyM,
+  ),
+  galleryCopy: switch (state?.galleryCopy) {
+    'saved' => GalleryCopyState.saved,
+    'failed' => GalleryCopyState.failed,
+    _ => null,
+  },
+  contentHash: photo.contentHash,
+);
+
+/// What a form changed of an entry's or a feature's photos, applied on Save
+/// (S03-16 AC3, AC9): new photos, captions and "Include in report" by
+/// photo id (new or saved), and the saved photos deleted.
+final class PhotoChanges {
+  const PhotoChanges({
+    this.added = const [],
+    this.captions = const {},
+    this.includeInReport = const {},
+    this.deleted = const {},
+  });
+
+  static const none = PhotoChanges();
+
+  final List<PreparedPhoto> added;
+  final Map<String, String?> captions;
+  final Map<String, bool> includeInReport;
+  final Set<String> deleted;
+
+  bool get isEmpty =>
+      added.isEmpty &&
+      captions.isEmpty &&
+      includeInReport.isEmpty &&
+      deleted.isEmpty;
 }
 
 /// A property's photos on this phone (S03-15 AC9, AC11).
@@ -82,15 +136,26 @@ class PhotoRepository extends StampedRepository {
   /// another property, or the target would pass [maxPhotosPerTarget]
   /// photos that aren't deleted. A deleted target is written to as given
   /// (LOG-10, O18, Q110).
+  ///
+  /// [captions] and [includeInReport], by photo id, give a photo the
+  /// caption (S03-14 AC12's rule) and setting chosen on a form before it
+  /// was saved (S03-16 AC9).
   Future<List<Photo>> addAll(
     List<PreparedPhoto> prepared, {
     String? entryId,
     String? featureId,
+    Map<String, String?> captions = const {},
+    Map<String, bool> includeInReport = const {},
   }) async {
     if ((entryId == null) == (featureId == null)) {
       throw ArgumentError('Give exactly one of entryId and featureId');
     }
     if (prepared.isEmpty) return const [];
+    for (final photo in prepared) {
+      final caption = captions[photo.id];
+      final error = caption == null ? null : validateCaption(caption);
+      if (error != null) throw ArgumentError.value(caption, 'captions', error);
+    }
     final s = await stamp();
     return db.transaction(() async {
       final propertyId = entryId != null
@@ -169,7 +234,10 @@ class PhotoRepository extends StampedRepository {
                     ? photo.locationAccuracyMetres
                     : null,
               ),
-              includeInReport: Value(entryId != null),
+              caption: Value(cleanCaption(captions[photo.id])),
+              includeInReport: Value(
+                includeInReport[photo.id] ?? entryId != null,
+              ),
             ),
             s,
           ),
@@ -338,6 +406,110 @@ class PhotoRepository extends StampedRepository {
         await writer.softDelete(db.photos, photo.id, s);
       }
     });
+  }
+
+  /// Clears `deleted_at` on the entry's or feature's photos deleted at
+  /// [deletedAt], the time of the delete that took them with it (D3, Q63),
+  /// when that delete is undone. Each is stamped, as a restore is the
+  /// user's own action.
+  Future<void> restoreDeletedWith({
+    String? entryId,
+    String? featureId,
+    required DateTime deletedAt,
+  }) async {
+    final s = await stamp();
+    await db.transaction(() async {
+      final rows =
+          await (db.select(db.photos)..where(
+                (p) =>
+                    (entryId != null
+                        ? p.logEntryId.equals(entryId)
+                        : p.mapFeatureId.equals(featureId!)) &
+                    p.deletedAt.equals(stampTime(deletedAt)),
+              ))
+              .get();
+      for (final row in rows) {
+        await writer.update(
+          db.photos,
+          row.id,
+          const PhotosCompanion(deletedAt: Value(null)),
+          s,
+        );
+      }
+    });
+  }
+
+  /// Applies a form's photo [changes] to the entry or feature (S03-16 AC3,
+  /// AC9), in one transaction that joins the caller's: deletes (the others
+  /// renumbered), captions, "Include in report", then the new photos after
+  /// the others. Each photo row it changes is stamped; nothing else is.
+  Future<void> applyChanges(
+    PhotoChanges changes, {
+    String? entryId,
+    String? featureId,
+  }) async {
+    if (changes.isEmpty) return;
+    for (final caption in changes.captions.values) {
+      final error = caption == null ? null : validateCaption(caption);
+      if (error != null) throw ArgumentError.value(caption, 'caption', error);
+    }
+    await db.transaction(() async {
+      if (changes.deleted.isNotEmpty) await softDelete(changes.deleted);
+      for (final MapEntry(key: id, value: caption)
+          in changes.captions.entries) {
+        if (changes.deleted.contains(id)) continue;
+        await setCaption(id, caption);
+      }
+      for (final MapEntry(key: id, value: include)
+          in changes.includeInReport.entries) {
+        if (changes.deleted.contains(id)) continue;
+        await setIncludeInReport(id, include);
+      }
+      if (changes.added.isNotEmpty) {
+        await addAll(
+          changes.added,
+          entryId: entryId,
+          featureId: featureId,
+          captions: changes.captions,
+          includeInReport: changes.includeInReport,
+        );
+      }
+    });
+  }
+
+  /// The entry's photos that aren't deleted, by position, with this
+  /// phone's file state (S03-16).
+  Stream<List<PhotoItem>> watchItemsForEntry(String entryId) =>
+      _watchItems(db.photos.logEntryId.equals(entryId));
+
+  /// The feature's photos that aren't deleted, by position, with this
+  /// phone's file state (S03-17).
+  Stream<List<PhotoItem>> watchItemsForFeature(String featureId) =>
+      _watchItems(db.photos.mapFeatureId.equals(featureId));
+
+  Stream<List<PhotoItem>> _watchItems(Expression<bool> target) {
+    final query =
+        db.select(db.photos).join([
+            leftOuterJoin(
+              db.fileStates,
+              db.fileStates.fileId.equalsExp(db.photos.id),
+            ),
+          ])
+          ..where(target & db.photos.deletedAt.isNull())
+          ..orderBy([
+            OrderingTerm.asc(db.photos.position),
+            OrderingTerm.asc(db.photos.createdAt),
+            OrderingTerm.asc(db.photos.id),
+          ]);
+    return query.watch().map(
+      (rows) => [
+        for (final row in rows)
+          photoItemOf(
+            row.readTable(db.photos),
+            row.readTableOrNull(db.fileStates),
+          ),
+      ],
+    );
   }
 
   /// The property's photos on this phone (S03-15 AC9): of the photos that

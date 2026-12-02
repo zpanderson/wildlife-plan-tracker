@@ -7,6 +7,7 @@ import '../../core/app/today.dart';
 import '../../core/app/year_providers.dart';
 import '../../core/data/database.dart';
 import '../../core/data/mappers.dart';
+import '../../core/data/photo_providers.dart';
 import '../../core/data/providers.dart';
 import '../../core/data/watch_providers.dart';
 import '../../core/domain/dashboard.dart';
@@ -14,10 +15,16 @@ import '../../core/domain/entry_list.dart';
 import '../../core/domain/map/feature_details.dart';
 import '../../core/domain/map/geometry.dart';
 import '../../core/domain/map/map_feature.dart';
+import '../../core/domain/photos/photo_item.dart';
+import '../../core/domain/photos/photo_messages.dart';
+import '../../core/domain/photos/photo_screening.dart';
 import '../../core/domain/retired_practices.dart';
 import '../../core/map/feature_badge.dart';
+import '../../core/widgets/add_photos_sheet.dart';
 import '../../core/widgets/advice_view.dart';
 import '../../core/widgets/entry_tile.dart';
+import '../../core/widgets/photo_list.dart' show photoViewerDeletedLast;
+import '../../core/widgets/photo_section.dart';
 import 'map_data.dart';
 
 /// The feature sheet's texts (S03-10 AC1, AC2, AC6, AC7).
@@ -165,15 +172,83 @@ class _FeatureSheetState extends ConsumerState<FeatureSheet> {
   Future<void> _edit(MapFeatureInfo feature) =>
       _run(() => context.push<String>(AppRoutes.editMapFeature(feature.id)));
 
-  /// "Delete" (AC6): "Delete Feeder 4?", then a soft delete. Its links to
-  /// entries stay, so the entries still name it (Q110).
+  /// Photos being prepared for this feature: shown as placeholders until
+  /// they are saved (S03-17 AC2).
+  var _preparing = 0;
+
+  /// "Add photos" (S03-17 AC1, AC2): S03-15's sheet; the photos are saved
+  /// to the feature as soon as they are prepared, by a service that
+  /// outlives this sheet, so closing it meanwhile still saves them.
+  Future<void> _addPhotos(List<PhotoItem> saved) async {
+    final features = ref.read(featureServiceProvider);
+    final featureId = widget.featureId;
+    var picked = 0;
+    await addPhotos(
+      context,
+      ref,
+      target: PhotoIntakeTarget(
+        kind: PhotoTarget.feature,
+        propertyId: widget.propertyId,
+        existing: [
+          for (final item in saved)
+            if (item.contentHash case final hash?)
+              (contentHash: hash, isDeleted: false),
+        ],
+      ),
+      onPicked: (count) {
+        picked = count;
+        if (mounted) setState(() => _preparing += count);
+      },
+      onPrepared: (photos) async {
+        try {
+          if (photos.isEmpty) return const [];
+          await features.addPhotos(featureId, photos);
+          return [photosAddedMessage(photos.length)];
+        } on Exception {
+          return const [photoFailedMessage];
+        } finally {
+          if (mounted) setState(() => _preparing -= picked);
+        }
+      },
+    );
+  }
+
+  /// Opens the viewer at [item], in its saved mode (S03-17 AC3).
+  Future<void> _openPhoto(PhotoItem item) async {
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    final result = await _run(
+      () => context.push<Object?>(
+        AppRoutes.featurePhoto(widget.featureId, item.id),
+      ),
+    );
+    if (result == photoViewerDeletedLast) {
+      messenger?.showSnackBar(
+        const SnackBar(content: Text(photoDeletedMessage)),
+      );
+    }
+  }
+
+  /// "Delete" (AC6): "Delete Feeder 4?", then a soft delete, with its
+  /// photos (S03-17 AC5). Its links to entries stay, so the entries still
+  /// name it (Q110), and they keep their own photos.
   Future<void> _delete(MapFeatureInfo feature, int linkedEntries) async {
+    final photos =
+        ref.read(featurePhotosProvider(feature.id)).value ?? const [];
+    final withPhotos = deletedWithText(
+      photos.length,
+      anyInGallery: photos.any((photo) => photo.hasGalleryCopy),
+    );
     final confirmed = await _run(
       () => showDialog<bool>(
         context: context,
         builder: (context) => AlertDialog(
           title: Text(deleteFeatureTitle(feature.name)),
-          content: Text(deleteFeatureMessage(linkedEntries)),
+          content: Text(
+            [
+              deleteFeatureMessage(linkedEntries),
+              if (withPhotos.isNotEmpty) withPhotos,
+            ].join(' '),
+          ),
           actions: [
             TextButton(
               onPressed: () => Navigator.of(context).pop(false),
@@ -191,7 +266,7 @@ class _FeatureSheetState extends ConsumerState<FeatureSheet> {
     final messenger = ScaffoldMessenger.maybeOf(context);
     try {
       _closing = true;
-      await ref.read(mapFeatureRepositoryProvider).softDelete(feature.id);
+      await ref.read(featureServiceProvider).softDelete(feature.id);
     } on Exception {
       _closing = false;
       messenger?.showSnackBar(
@@ -236,6 +311,7 @@ class _FeatureSheetState extends ConsumerState<FeatureSheet> {
       return const SizedBox(height: 120);
     }
     final rows = ref.watch(featureEntryRowsProvider(_key));
+    final photos = ref.watch(featurePhotosProvider(widget.featureId)).value;
     return DraggableScrollableSheet(
       expand: false,
       initialChildSize: 0.6,
@@ -260,6 +336,25 @@ class _FeatureSheetState extends ConsumerState<FeatureSheet> {
             onMove: () => _close(FeatureSheetResult.move),
             onDelete: () => _delete(feature!, rows.value?.length ?? 0),
           ),
+          // S03-17 AC1: below the notes; after S03-10's buttons, so they
+          // stay in the sheet's first view.
+          if (photos != null) ...[
+            const Divider(height: 32),
+            PhotoSection(
+              padding: const EdgeInsets.symmetric(horizontal: 24),
+              items: [
+                ...photos,
+                for (var i = 0; i < _preparing; i++)
+                  PhotoItem.preparing(
+                    'preparing-$i',
+                    propertyId: widget.propertyId,
+                  ),
+              ],
+              emptyText: noPhotosYet,
+              onOpen: _openPhoto,
+              onAdd: () => _addPhotos(photos),
+            ),
+          ],
           const Divider(height: 32),
           _Entries(rows: rows),
         ],

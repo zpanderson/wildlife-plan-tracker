@@ -69,11 +69,14 @@ class FakeExifReader implements ExifReader {
   }
 }
 
-/// An [ImageSizeReader] that answers [size] and records the paths read.
+/// An [ImageSizeReader] that answers [size] (stored) and [upright] (null
+/// by default: the copy then follows the EXIF orientation), and records
+/// the paths read.
 class FakeImageSizeReader implements ImageSizeReader {
   FakeImageSizeReader([this.size]);
 
   PixelSize? size;
+  PixelSize? upright;
   final reads = <String>[];
 
   @override
@@ -81,6 +84,9 @@ class FakeImageSizeReader implements ImageSizeReader {
     reads.add(path);
     return size;
   }
+
+  @override
+  Future<PixelSize?> readUpright(String path) async => upright;
 }
 
 /// A [DisplayCopyMaker] that writes [bytes] bytes at the target path, or

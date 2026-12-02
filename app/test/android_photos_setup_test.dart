@@ -48,6 +48,7 @@ void main() {
       'image_picker',
       'flutter_image_compress',
       'gal',
+      'native_exif',
       'crypto',
     ]) {
       test('S03-15 AC1: $name is a dependency, pinned in pubspec.lock', () {
@@ -64,17 +65,13 @@ void main() {
       });
     }
 
-    test(
-      "S03-15 AC1: exif isn't added: it failed the maintenance check (Q112)",
-      () {
-        expect(pubspec, isNot(contains(RegExp(r'^  exif:', multiLine: true))));
-        expect(lock, isNot(contains(RegExp(r'^  exif:', multiLine: true))));
-      },
-    );
+    test("S03-15 AC1: exif isn't added: it failed the maintenance check, and the owner chose native_exif (Q112, O21)", () {
+      expect(pubspec, isNot(contains(RegExp(r'^  exif:', multiLine: true))));
+      expect(lock, isNot(contains(RegExp(r'^  exif:', multiLine: true))));
+    });
 
     test('S03-15 AC1: no other package is added for photos, and there is no custom platform channel', () {
       for (final name in [
-        'native_exif',
         'exif_reader',
         'image',
         'camera',
@@ -147,6 +144,7 @@ void main() {
         'package:flutter_image_compress/':
             'lib/core/platform/display_copy_maker.dart',
         'package:gal/': 'lib/core/platform/gallery_saver.dart',
+        'package:native_exif/': 'lib/core/platform/exif_reader.dart',
       };
       for (final MapEntry(key: path, value: source) in _libSources().entries) {
         for (final MapEntry(key: package, value: home) in homes.entries) {

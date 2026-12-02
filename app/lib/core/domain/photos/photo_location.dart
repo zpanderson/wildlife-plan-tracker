@@ -62,6 +62,35 @@ final class PhotoLocation {
   String toString() => 'PhotoLocation($label)';
 }
 
+/// What a photo without its own position falls back to (S03-16 AC11,
+/// S03-17 AC4): a feature, and where its entry was logged.
+typedef PhotoPlace = ({PhotoLocationFeature? feature, LoggedPosition? logged});
+
+/// No fallback: "No location".
+const PhotoPlace noPhotoPlace = (feature: null, logged: null);
+
+/// The fallback of an entry's photos: the entry's one linked feature (none
+/// with several, O9), and its logged position with its status against the
+/// property's [boundary] (S03-6 AC15; worked out now, never stored, Q75).
+PhotoPlace entryPhotoPlace({
+  required List<PhotoLocationFeature> linked,
+  GeoPoint? loggedAt,
+  double? loggedAccuracyMetres,
+  AreaGeometry? boundary,
+}) => (
+  feature: entryPhotoFeature(linked),
+  logged: loggedAt == null
+      ? null
+      : (
+          position: loggedAt,
+          status: loggedSiteStatus(loggedAt, loggedAccuracyMetres, boundary),
+        ),
+);
+
+/// [photo]'s location with [place]'s fallbacks.
+PhotoLocation photoLocationIn(PhotoPosition? photo, PhotoPlace place) =>
+    photoLocation(photo, feature: place.feature, loggedPosition: place.logged);
+
 /// The feature an entry's photo falls back to: the entry's map feature when
 /// it is linked to exactly one, and none when it is linked to several, since
 /// the photo could be at any of them (O9).
