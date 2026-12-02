@@ -7961,7 +7961,7 @@ Location and labels
 
 ### S03-15 Taking, picking and storing photos
 
-Status: Ready for QA (AC14, D03-150 and observation 196)
+Status: Done
 Traces: PHO-1 (taken in the app or picked from the gallery), PHO-2 (date, time and GPS kept, or recorded when taken in the app), PHO-3 (the original unmodified on the phone, plus the 2,048-px copy), PHO-6 (queued for upload), PHO-10 (each photo's origin stored), NFR-2, NFR-4, NFR-8 (GPS only while adding); the owner's decisions of 2026-11-29 (the packages, Q65; camera photos also saved to the gallery, Q69); Q61 to Q66, Q72, Q73; F3, F7, D12 (foundations review)
 
 As a landowner in the field, I want to take a photo, or pick one I took
@@ -8601,11 +8601,41 @@ about the missing EXIF reader no longer apply.
   refuses an extension this version doesn't list, so a backup from a newer
   version would arrive without such a file (O15 makes that a v1.0 concern).
 
+**QA (2026-12-02, round 12b)**
+
+- **Done.** AC14, D03-150 and observation 196 pass; with round 11a's
+  results every criterion passes except AC12 and AC18, which need a
+  phone (checklist items 55 to 60, and 81 for AC14's reads of real
+  files, which AC14 allows to move to AC12).
+- **AC14:** `NativeExifReader` asks for exactly the 11 tags by
+  `ExifInterface`'s names and closes the reader; GPS (unsigned degrees
+  from `getLatLong`) over 10⁹ keeps the same 6 decimals S03-14 reads
+  from the camera's rationals, with the references setting the sign; no
+  plugin, a failed or empty `initPath`, a failing tag or close, bad or
+  missing GPS and 0, 0 give empty or missing values, never a throw
+  (QA's 10 channel probes, with `native_exif` 0.8.0's Kotlin read).
+- **D03-150 closed:** `read` gives the stored 40 × 30 for orientations 1
+  to 8, a progressive JPEG, a JPEG whose APP1 holds a thumbnail with its
+  own frame header, a PNG and every truncation; the copy is asked for
+  upright in each case, with or without EXIF's orientation; a HEIF uses
+  EXIF's size (1536 × 2048 for 4032 × 3024 at Orientation 6). Round
+  11a's two tests pass unskipped.
+- **Observation 196 closed:** an unknown type's original is kept with
+  its row, released after 30 days (exactly 30 kept), `has_original`
+  follows; the same id elsewhere is a stray. The same gap for
+  documents is observation 231 (for the architect); a HEIC with no
+  EXIF size gets no copy even when the engine knows its size
+  (observation 232, item 81).
+- QA's tests: `test/core/platform/exif_size_round12b_qa_test.dart` (18),
+  `test/core/data/photo_round12b_qa_test.dart` (10), fixtures in
+  `test/core/platform/round12b_image_fixtures.dart`. Details:
+  `docs/qa/sprint-03-report.md`, round 12b.
+
 ---
 
 ### S03-16 Photos on log entries: the entry form, the Entry screen and the photo viewer
 
-Status: Ready for QA
+Status: Failed QA (D03-170, D03-171, D03-172, D03-173)
 Traces: PHO-1 (several photos attached to a log entry), LOG-2 (an entry's photos), PHO-2 (date, time and location shown), PHO-4 (caption and "include in report"), PHO-6 (shown as not uploaded yet), PHO-10 (origin shown on thumbnails and in the viewer), LOG-8 (photos on late and back-filled entries), LOG-9 (deleting an entry), NFR-3, NFR-5; Q63, Q67, Q68, Q71, Q77
 
 As a landowner, I want to add photos of the work when I log it, and look
@@ -8809,11 +8839,43 @@ Checks
   `test/support/photo_widget_helpers.dart` (`PhotoTestApp`,
   `ScriptedPhotoIntake`).
 
+**QA (2026-12-02, round 12b)**
+
+- **Failed QA.** AC1, AC3 and AC6 to AC14 pass; AC15 needs a phone
+  (checklist item 82); AC2, AC4 and AC5 fail on four defects. Each has a
+  skipped QA test in `test/features/log/entry_photos_round12b_qa_test.dart`
+  that fails with `--run-skipped` and should pass once fixed.
+- **D03-170 (major):** Back while Save waits ("Saving photos…"), then
+  "Discard", still saves the entry, with the new photos (and receipts,
+  S03-18 AC8) whose files Discard has just deleted. Save and Discard
+  both wait on `_photos.idle`; Save resumes first and reads the changes.
+  Either don't offer Discard while Save waits, or let Discard cancel the
+  waiting save; only one of them should close the form.
+- **D03-171 (minor):** a photo edit that changes nothing ("Include in
+  report" off and on, or the same caption saved) still says "Entry
+  updated" (S02-14 AC5), though nothing is written. The same for a
+  receipt's kind set back.
+- **D03-172 (minor, with S03-17):** photos being prepared aren't counted
+  toward the 20: with 18 photos, two picks of 2 while the first is
+  prepared leave 22 on the form, and Save fails until two are deleted.
+- **D03-173 (minor):** Back while photos are still being prepared asks
+  "Discard 0 new photos?".
+- **Passed checks:** D10 (shared pieces in `core/`, the viewer reached
+  only by route), D2 and D3 (one transaction each: QA's SQLite triggers
+  refusing a receipt delete, a photo restore and a receipt insert leave
+  nothing half-done; a refused photo write on an edit rolls back the
+  entry's change and keeps the photo on the form), Undo from the
+  Entries list (LOG-9) with photos and receipts, the viewer's routes,
+  "Saving photos…" disabled, the 20 on the form, large text at 320 dp
+  in both themes. Observations 233 and 235 (the gallery sentence when
+  the copy failed; typing while Save waits) and 239 (the developer's
+  choices: agreed). Details: `docs/qa/sprint-03-report.md`, round 12b.
+
 ---
 
 ### S03-17 Photos on map features
 
-Status: Ready for QA
+Status: Failed QA (D03-172)
 Traces: MAP-4 (each map feature has photos; moved in from the out-of-scope list), PHO-1 (photos attached to map features), PHO-2 (a photo without GPS takes the feature's location), PHO-4, PHO-6, PHO-10; Q63, Q67, Q68
 
 As a landowner, I want to keep photos of a feeder, a blind or a burn unit on its
@@ -8901,11 +8963,33 @@ map feature, so that I can see what each place looks like.
 - **Tests**: `test/features/map/feature_photos_test.dart` (12 widget),
   plus the feature cases in `test/core/data/entry_photos_test.dart`.
 
+**QA (2026-12-02, round 12b)**
+
+- **Failed QA on one minor defect.** AC1 and AC3 to AC7 pass; AC8 needs
+  a phone (checklist item 83); AC2 fails on D03-172.
+- **D03-172 (minor, with S03-16):** photos being prepared aren't counted
+  toward the 20. With 18 photos on a feature, a second pick of 2 while
+  the first 2 are prepared is offered 2 more; the second batch's
+  `addAll` throws an `ArgumentError`, which escapes the sheet's
+  `on Exception`: no message, the photos vanish, their files wait for
+  the sweep. QA's skipped test in
+  `test/features/map/feature_photos_round12b_qa_test.dart` fails with
+  `--run-skipped`. Count the photos being prepared, and catch the
+  refusal with a message.
+- **Passed checks:** the section after S03-10's buttons and below the
+  notes; closing the sheet mid-preparation still saves; one transaction
+  for the feature and its photos (QA's trigger refusing the photos'
+  delete leaves the feature live; a second delete changes nothing);
+  PHO-2 for a point, a moved point, an area and QA's fence line
+  (halfway); NFR-8 (a position only for a camera photo without EXIF
+  GPS, while adding); 320 dp at 2.0x in both themes. Details:
+  `docs/qa/sprint-03-report.md`, round 12b.
+
 ---
 
 ### S03-18 Receipts and other documents on entries and the property
 
-Status: Ready for QA
+Status: Failed QA (D03-170, D03-174)
 Traces: LOG-2 (a receipt photo on an entry, kept apart from the evidence photos), PHO-5 (receipts, contracts, appraisal district letters and TPWD correspondence on the property or an entry), PHO-1 (taking the receipt photo in the app), NFR-2; Q61, Q63, Q64, Q70
 
 As a landowner, I want to keep the receipt for a job with its entry, and my
@@ -9130,6 +9214,42 @@ Checks
   sweep, release), `test/features/log/entry_documents_test.dart` and
   `test/features/properties/property_documents_test.dart` (widget, with
   `test/support/document_fakes.dart`).
+
+**QA (2026-12-02, round 12b)**
+
+- **Failed QA.** AC1 to AC7 and AC9 to AC12 pass; AC14 needs a phone
+  (checklist item 84); AC8 fails on D03-170 (S03-16's, through the same
+  form) and AC13 on D03-174. Skipped QA tests in
+  `test/features/log/entry_documents_round12b_qa_test.dart` fail with
+  `--run-skipped` and should pass once fixed.
+- **D03-170 (major, S03-16's):** with Save waiting for a photo, Back and
+  "Discard" delete a new receipt's copy, and the receipt is saved with
+  the entry anyway.
+- **D03-174 (minor):** "Remove <file name>?" is a non-scrolling
+  `AlertDialog`; at 320 dp it runs off the screen with a 25-character
+  name at 2.0x text, or a 57-character one from 1.3x, so "Remove" can't
+  be reached. Make it scrollable, or put the name in the content.
+- **The coordinator's questions.** Receipts stay apart from photos
+  (LOG-2; Q64 both ways); property documents (PHO-5) and the limits
+  pass; `watchPropertyDocuments` with `watchForProperty` keeping S01-6's
+  meaning: agreed, AC11's text should follow (observation 239);
+  `release` never touches a receipt or property document, and `setKind`
+  never makes or changes a plan file; kinds and removals on the Entry
+  screen are saved at once, stamped, the entry untouched; AC12's sweep
+  keeps a file at exactly 30 days and deletes only the path built from
+  the ids, whatever an old row's `local_path` says (S03-23). The three
+  QA tests updated at the merge still test what S03-23 needs (QA's
+  hostile `local_path` probe covers what the old-database test used to
+  guard; observation 238 is a naming nit). **`file_states`: yes, a
+  criterion is missing** (observation 230): after the sweep deletes a
+  receipt's file its row still says `has_original` and `queued`; QA's
+  skipped test states the wanted behaviour, for S03-32 or Sprint 4.
+- Other observations: 231 (documents of an unknown type swept after a
+  day, for the architect), 234 (two camera receipts in one minute share
+  a name), 236 (no message if a change on the Entry screen or Property
+  details fails). QA's tests: `test/core/data/entry_files_round12b_qa_test.dart`
+  (11, 1 skipped) and the file above (6, 3 skipped). Details:
+  `docs/qa/sprint-03-report.md`, round 12b.
 
 ---
 
