@@ -5822,3 +5822,644 @@ what only a phone shows. Rounds 10a and 10b used 40 to 49.
 | S03-10 | Failed QA | D03-151 (minor); D03-140 (major, S03-9's, extended to Move's bar). AC11 needs a phone (items 50 to 54). |
 | S03-14 | Done | None |
 | S03-15 | In progress | D03-150 (major). AC14 not checked (O21, being added). AC12 and AC18 need a phone (items 55 to 60). |
+
+## Round 12b: S03-15 re-check, S03-16, S03-17 and S03-18
+
+Round 12b, on 2026-12-02, in its own git worktree, with Flutter 3.50.1
+(`/opt/flutter`), after `git reset --hard d4bdf2c` ("Merge S03-15's
+follow-ups, S03-16, S03-17 and S03-18 for Sprint 3"): `sprint-03` with
+the developer's `bc90216` and the main session's three QA test updates
+for S03-18 AC12. Another QA agent is checking the map (S03-9 to S03-12)
+and a developer is building S03-13; neither is checked here. This
+round's defects start at D03-170, its observations at 230 and its device
+checklist items at 81.
+
+| Story | Criteria | PASS | FAIL | Needs device | Status |
+| --- | --- | --- | --- | --- | --- |
+| S03-15 Taking, picking and storing photos (re-check: AC14, D03-150, observation 196) | 18 | 16 | 0 | 2 (AC12, AC18; AC14's reads of real files moved to AC12, item 81) | Done |
+| S03-16 Photos on log entries, the Entry screen and the viewer | 15 | 11 | 3 (AC2: D03-170, D03-172; AC4: D03-171; AC5: D03-170, D03-173) | 1 (AC15) | Failed QA (D03-170 major; D03-171, D03-172, D03-173 minor) |
+| S03-17 Photos on map features | 8 | 6 | 1 (AC2: D03-172) | 1 (AC8) | Failed QA (D03-172, minor) |
+| S03-18 Receipts and other documents on entries and the property | 14 | 11 | 2 (AC8: D03-170; AC13: D03-174) | 1 (AC14) | Failed QA (D03-170 major; D03-174 minor) |
+
+**S03-15 is Done.** AC14's `NativeExifReader` hands S03-14 the 11 tags
+by `ExifInterface`'s names, GPS as unsigned degrees over 10⁹ that keep
+the same 6 decimals S03-14 reads from rationals, and empty values for
+every failure QA could make on the channel; reading real files needs the
+phone, which AC14 allows, so that is checklist item 81. D03-150 is
+fixed: `read` gives the stored size from the frame header or `IHDR` for
+orientations 1 to 8, a progressive JPEG, a JPEG whose EXIF thumbnail has
+its own frame header, a PNG and every truncation, and the copy is asked
+for upright in each case. Observation 196 is closed: the sweep keeps any
+photo row's `photos/<propertyId>/<rowId>.*`, and `has_original` follows
+what it kept.
+
+**S03-16, S03-17 and S03-18 work as specified in almost every criterion
+a test reaches**, with one major defect in the entry form they share:
+**pressing back while Save waits for photos ("Saving photos…") and
+choosing "Discard" still saves the entry, with the new photos and
+receipts whose files Discard has just deleted** (D03-170). Four minor
+ones: an edit of photos that changes nothing still says "Entry updated"
+(D03-171); photos being prepared aren't counted toward the 20, so a
+second pick can overfill the entry form (Save then fails) or a feature
+(the extra photos vanish behind an uncaught `ArgumentError`) (D03-172);
+leaving while photos are still being prepared asks "Discard 0 new
+photos?" (D03-173); and "Remove <file name>?" runs off the screen with a
+long file name at 2.0x text on 320 dp (D03-174). The coordinator's
+question about `file_states` gets a yes: a criterion is missing for
+receipts' and documents' rows (observation 230).
+
+### Results of analyze and test (round 12b)
+
+Run from `app/` after `flutter pub get` and
+`dart run build_runner build --delete-conflicting-outputs`:
+
+| Check | Result |
+| --- | --- |
+| `git status --porcelain` after codegen | only QA's new test files (generated code up to date) |
+| `flutter analyze` (with QA's tests) | No issues found! |
+| `flutter test` (UTC), with QA's tests | 4,518 passed, 20 skipped, 2 failed: only QA's two D03-174 tests, which were then marked skipped (below) |
+| `TZ=America/Chicago flutter test`, with QA's tests | 4,527 passed, 13 skipped, 0 failed |
+| QA's last two files after the full runs (the D03-174 skips, and one AC10 test added) | UTC: 12 passed, 8 skipped, 0 failed; `entry_photos_round12b_qa_test.dart` in Central time: 9 passed, 5 skipped, 0 failed |
+
+Both full runs count 4,540 tests; the skips differ by the zone twins
+(tests that run only in Central time, or only outside it). The UTC run
+started before QA had marked the two D03-174 tests skipped, so they
+failed there as expected; the Central run has them skipped. QA's AC10
+test (which file a thumbnail and the viewer decode) was added after both
+runs had passed its file, and was run on its own in both zones.
+**Two `flutter test` processes in the same checkout at once break each
+other** (QA's first attempts died with "The Dart compiler exited
+unexpectedly"), so these runs were made one at a time; each took about
+30 minutes.
+
+QA added 64 tests in 6 files, and one file of image fixtures: 54 pass
+and 10 are skipped, each for a defect or an observation. Each skipped
+test fails with `--run-skipped` today (QA ran the four files that way:
+25 passed, 10 failed: 2 for D03-170, 2 for D03-171, 2 for D03-172, 1 for
+D03-173, 2 for D03-174 and 1 for observation 230); all 10 should pass
+once fixed. None depends on the host's zone.
+
+| File | Tests | For |
+| --- | --- | --- |
+| `app/test/core/platform/exif_size_round12b_qa_test.dart` | 18 | S03-15 AC14 through the `native_exif` channel: no plugin, nothing from `initPath`, every tag missing, a close that fails, padded text and int tags, GPS signs and 6 decimals against S03-14's rationals, bad GPS, 0, 0, the 11 names. D03-150 on real files: orientations 1 to 8, a progressive JPEG, a thumbnail inside APP1, a PNG, a HEIF, every truncation, 0 lines, fill bytes and RST markers |
+| `app/test/core/platform/round12b_image_fixtures.dart` | (fixtures) | A progressive JPEG with Orientation 6, a JPEG with a thumbnail in APP1, a PNG; made with Pillow 13, kept as base64 |
+| `app/test/core/data/photo_round12b_qa_test.dart` | 10 | D03-150 through `PhotoIntake` with the real reader: orientations 1 to 8, EXIF's orientation missing, the header against EXIF's size, a HEIF with and without EXIF's size. Observation 196: an unknown type live, at exactly 30 days and at 30 days and 1 s, the same id in another property's folder or under `documents/`, a missing original, ids that aren't UUIDs |
+| `app/test/core/data/entry_files_round12b_qa_test.dart` | 11 (1 skipped: observation 230) | One transaction each, with an SQLite trigger refusing the write: deleting an entry, Undo, editing one, deleting a feature; a second feature delete; `watchForProperty` against `watchPropertyDocuments`; `release` and `setKind` on receipts, letters and plan files; AC12's sweep with hostile `local_path`s, and its 30-day edge |
+| `app/test/features/log/entry_photos_round12b_qa_test.dart` | 14 (5 skipped: D03-170, D03-171 ×2, D03-172, D03-173) | S03-16: leaving while Save waits, a second tap on "Saving photos…", leaving while photos are prepared, edits that change nothing, a refused write when editing (rolled back), the 20 on the form, a second pick while preparing, the display copy or the original at the right size, the viewer's routes, Undo from the Entries list with photos and receipts, 320 dp at 2.0x in both themes |
+| `app/test/features/log/entry_documents_round12b_qa_test.dart` | 6 (3 skipped: D03-170, D03-174 ×2) | S03-18: a kind and a removal on the Entry screen saved at once, Q64 both ways, a removed receipt freeing its place, Discard while Save waits, Property details' "Documents" at 320 dp at 2.0x in both themes |
+| `app/test/features/map/feature_photos_round12b_qa_test.dart` | 5 (1 skipped: D03-172) | S03-17: a second pick while preparing near 20, the section after S03-10's buttons, a fence's halfway point, 320 dp at 2.0x in both themes |
+
+### S03-15 re-check: AC14, D03-150 and observation 196
+
+QA read the follow-ups in the handoff, O21, `exif_reader.dart`,
+`image_size_reader.dart`, the intake's size and copy lines,
+`file_sweep.dart` and `stored_files.dart`'s stems, and the installed
+sources of `native_exif` 0.8.0 (`lib/native_exif.dart` and
+`NativeExifPlugin.kt`) and the developer's new tests.
+
+- **AC14, the mapping.** The plugin's `getAttribute` gives
+  `ExifInterface.getAttribute(tag)` as text for every tag, except
+  `GPSLatitude` and `GPSLongitude`, which it answers with
+  `exif.latLong?.get(i)?.absoluteValue`: unsigned decimal degrees, or
+  null when any of the four GPS tags is missing or a reference isn't
+  N, S, E or W (`ExifInterface.getLatLong`). `NativeExifReader` asks for
+  exactly S03-14's 11 tags by `ExifInterface`'s names, on the path given,
+  and closes the reader. Text tags are handed over as written, padding
+  included, and S03-14 cleans them; `Orientation` and the pixel
+  dimensions come as text or int. GPS becomes `[(round(d × 10⁹), 10⁹),
+  (0, 1), (0, 1)]` with the references as written, so S03-14's rules set
+  the sign. QA's check against S03-14 reading the camera's own rationals
+  (degrees, minutes, seconds over 10,000) gives the same 6 decimals for
+  five positions, including 29° 59' 59.9999" and 0° 0' 0.0001"; four
+  sign combinations, 0.000001 and 89.999999 come out exact.
+- **AC14, failures.** No plugin (`MissingPluginException`), a
+  `PlatformException` from `initPath` (a missing or unreadable file),
+  `initPath` answering nothing, a tag that fails or has another type, a
+  close that fails, every tag missing (a screenshot), negative,
+  out-of-range, infinite or non-numeric degrees, a missing or unknown
+  reference, and 0, 0 (Q66): empty values or a missing tag, never a
+  throw, and the close is only asked of a reader that was opened.
+- **AC14, files.** `native_exif` runs Android's `ExifInterface`, so the
+  JPEG, PNG, random bytes, truncated and missing files can only be read
+  on a phone, as AC14 allows ("these checks move to AC12"). They are
+  checklist item 81, with the owner's three gallery photos and Q66.
+- **D03-150.** `EngineImageSizeReader.read` now walks the JPEG's
+  segments by their lengths to the first frame header (SOF0 to SOF15,
+  not DHT, JPG or DAC), or reads a PNG's `IHDR`, and gives null for
+  anything else; `readUpright` is the engine's size. On real files: the
+  round 11a fixture with each orientation 1 to 8 reads 40 × 30 stored,
+  and 40 × 30 upright for 1 to 4 and 30 × 40 for 5 to 8; a progressive
+  JPEG (SOF2) with Orientation 6 reads 40 × 30 and 30 × 40; a JPEG whose
+  APP1 holds a whole 8 × 6 JPEG thumbnail with its own SOF0 reads the
+  main 40 × 30; a Pillow PNG reads 21 × 9 both ways; a HEIF gives null
+  both ways on the host; each of the fixture's 756 truncations gives
+  null or 40 × 30 and never throws; a frame of 0 lines (DNL) or 0
+  columns gives null; fill bytes and RST markers are walked past. Through
+  `PhotoIntake` with the real reader: each orientation keeps 40 × 30 and
+  its orientation in the row and asks for `displayCopySize(40, 30, o)`,
+  upright; with no EXIF orientation the copy is still upright (from the
+  engine) and the row says 1; the header's size wins over EXIF's
+  `PixelXDimension`; a HEIF with EXIF's 4032 × 3024 and Orientation 6
+  keeps 4032 × 3024 and asks for 1536 × 2048; with no size anywhere it
+  is kept with no copy and nothing asked. Round 11a's two D03-150 tests
+  are unskipped and pass. **D03-150 is closed.**
+- **Observation 196.** The sweep names each photo row's stem
+  `photos/<propertyId>/<rowId>` (UUIDs checked) whatever the extension,
+  releases it past 30 days, and sets `has_original` from the files it
+  listed and kept. QA's probes: an AVIF row keeps its original and
+  display copy, with `has_original`, `has_display` and the measured
+  display size; exactly 30 days keeps them, 30 days and 1 second deletes
+  both, and the row and `file_states` stay (no original, nothing
+  queued); the same id under another property's folder, under
+  `documents/` or as `display/<id>.avif` is a stray swept after a day; a
+  known type whose original is missing but whose copy is there reads no
+  original, a copy, nothing queued. **Observation 196 is closed**; the
+  same gap for documents is observation 231.
+
+| # | Criterion | Evidence | Result |
+| --- | --- | --- | --- |
+| 1 to 4, 6 to 9, 11, 13, 15 to 17 | As in round 11a | Unchanged code paths; the developer's and round 11a's tests pass in both runs | PASS |
+| 5 | `PhotoIntake.prepare`, with the stored size and the upright copy | `photo_intake_test.dart` AC5, `photo_adapters_test.dart` D03-150; round 11a's 2 D03-150 tests, unskipped; QA's 13 size and intake probes this round | PASS |
+| 10 | The sweep, with observation 196 | `photo_sweep_test.dart` (5 new); QA's 5 probes | PASS |
+| 12 | On a phone, with AC14's file reads | Checklist items 55 to 59 and 81 | Needs device |
+| 14 | `ExifReader` over `native_exif` (O21) | `photo_adapters_test.dart` AC14 (8); QA's 10 channel probes. Reading real files: AC12, item 81 | PASS |
+| 18 | On phones: the gallery copy | Checklist items 56 and 60 | Needs device |
+
+### S03-16 Photos on log entries: the entry form, the Entry screen and the photo viewer
+
+QA read the criteria, the notes, the handoff and its assumptions, then
+`entry_service.dart`, `photo_repository.dart`'s additions,
+`photo_providers.dart`, `photo_list.dart`, `photo_section.dart`,
+`add_photos_sheet.dart`, `photo_item.dart`, `photo_location.dart`,
+`photo_messages.dart`, the entry form's photo code (Save, `PopScope`,
+`_confirmLeave`), the Entry screen, `entry_tile.dart`'s Undo,
+`photo_viewer_screen.dart`, `caption_dialog.dart` and the routes in
+`app.dart`, and the developer's 24 widget tests, the service tests and
+the 14 domain tests.
+
+- *D10.* The shared pieces are in `core/` (`photo_section.dart`,
+  `photo_list.dart`, `documents_section.dart`, `document_list.dart`,
+  `add_photos_sheet.dart`); the viewer is a feature of its own reached
+  only by route, so `features/log`, `features/map` and
+  `features/properties` import none of each other or of
+  `features/photos` (QA's grep; `layers_test.dart` passes).
+  `core/domain`'s new files import only `core/domain`.
+- *D2 and D3.* `EntryService` writes the entry, its links, its photos
+  and its receipts in one transaction; photo and document rows go
+  through `RowWriter`, `file_states` directly (local). QA forced each
+  step to fail with an SQLite trigger: a refused receipt delete leaves
+  the entry and its photos live; a refused photo restore leaves the
+  entry and its receipts deleted, and a second Undo then restores all;
+  a refused receipt insert on an edit rolls back the entry's new
+  description and its new photo, and writes no `file_states` row. A
+  refused photo write on the edit form ("20 reached meanwhile") shows
+  "The entry couldn't be saved.", leaves the entry's description and
+  `updatedAt` as they were, and keeps the new photo on the form.
+- *LOG-9, Undo.* From the Entries list: "Delete entry" on an entry with
+  3 photos (one deleted a minute earlier) and 2 receipts (one removed
+  earlier) reads "Its 2 photos and 1 file are deleted with it."; "Undo"
+  brings back the entry, its 2 photos and its 1 receipt, not the ones
+  removed before. (With a frozen clock, a photo removed in the same
+  millisecond as the entry's delete comes back too: D3 matches on the
+  shared `deleted_at`; on a phone the clock moves.)
+- *The viewer's routes.* `/log/<entryId>/photos/<unknown>` opens at the
+  first photo ("1 of 2"); `/photo-viewer` without the form's list shows
+  the not-found screen and throws nothing; a deleted entry's viewer
+  shows "No photos yet." with no "Edit caption" or "Delete photo".
+- *Preparing.* While "Saving photos…" the button is disabled, and a
+  second tap saves nothing more (one entry, two photos). With 19 saved
+  photos and one new one, the sheet says "An entry can have up to 20
+  photos." with both rows disabled; deleting one on the form gives the
+  gallery a limit of 1 again, and Save stores 20.
+- *Large text.* The Entry screen with two photos and a receipt with a
+  long name, the viewer (scrolled to its details) and the edit form at
+  320 dp with 2.0x text, light and dark: nothing overflows, and both
+  guidelines pass.
+- **Leaving while Save waits** (D03-170), **edits that change nothing**
+  (D03-171), **a second pick while preparing** (D03-172) and **leaving
+  while preparing** (D03-173): see below.
+
+| # | Criterion | Evidence | Result |
+| --- | --- | --- | --- |
+| 1 | "Photos" below "Location on map", "Add photos", "3 photos", 96 dp thumbnails in order with the origin badge; quick add unchanged | `entry_photos_test.dart` AC1 (2); S01-11 AC5's tests pass; QA's 20 on the form | PASS |
+| 2 | Each photo shows at once with a progress indicator; Save reads "Saving photos…" and saves when preparing ends; a failed photo is dropped with its message | `entry_photos_test.dart` AC2 (2); QA's second tap. **But leaving and choosing Discard while Save waits saves the entry with the discarded photos (D03-170), and a second pick while preparing can pass 20 (D03-172)** | FAIL (D03-170, D03-172) |
+| 3 | The entry and its photos in one transaction; "The entry couldn't be saved." and the photos stay | `entry_photos_test.dart` (widget) AC3, `test/core/data/entry_photos_test.dart` AC3 (3); QA's refused write on an edit, rolled back | PASS |
+| 4 | Only photos change: `updatedAt` kept, no `changes` rows, photo rows stamped, "Entry updated"; not late; no change at all as S02-14 AC5 | `entry_photos_test.dart` AC4 (2), `entry_photos_test.dart` (data) AC4 (3). **But a photo edit that changes nothing still says "Entry updated" (D03-171)** | FAIL (D03-171) |
+| 5 | Leaving with new photos: "Discard 3 new photos?", the gallery sentence, Keep editing and Discard; none: closes as before | `entry_photos_test.dart` AC5 (2). **But with photos still being prepared it asks "Discard 0 new photos?" (D03-173), and with Save waiting Discard doesn't stop the save (D03-170)** | FAIL (D03-170, D03-173) |
+| 6 | The viewer: "2 of 5", swiping, pinch zoom, caption, date, location, "Include in report", "Not uploaded yet", the origin line | `entry_photos_test.dart` AC6 (2); QA's routes | PASS |
+| 7 | "Edit caption": the rule as typed, the trimmed caption or none | `entry_photos_test.dart` AC7, AC9 | PASS |
+| 8 | "Delete photo": the dialog, the gallery line, the next photo, "Photo deleted" | `entry_photos_test.dart` AC8 | PASS |
+| 9 | From the form, changes wait for Save; from the Entry screen, saved at once | `entry_photos_test.dart` AC7, AC9, AC9 (form) | PASS |
+| 10 | No display copy: the original; neither: `Icons.image_not_supported` and "Preview not available on this phone", details and Delete still work | `entry_photos_test.dart` AC10; QA's test: the display copy when there is one, else the original, decoded at 96 dp times the pixel ratio in a thumbnail and at the screen's width in the viewer | PASS |
+| 11 | Location fallbacks: the one feature, then none with two, the logged position on site, a photo's own GPS kept | `entry_photos_test.dart` AC11 (2) | PASS |
+| 12 | The Entry screen's "Photos", hidden with none | `entry_photos_test.dart` AC12 | PASS |
+| 13 | "Delete entry": "Its 3 photos are deleted with it.", the gallery line; one transaction, one `deleted_at`, files kept | `entry_photos_test.dart` AC13 (2), `entry_photos_test.dart` (data) AC13 (3); QA's Undo from the list and two refused writes | PASS |
+| 14 | Guidelines in both themes; semantics labels; the badge over white and black | `entry_photos_test.dart` AC14 (4); QA's 320 dp at 2.0x in both themes | PASS |
+| 15 | On a phone | Checklist item 82 | Needs device |
+
+### D03-170: Discard while Save waits for photos still saves the entry, with the discarded files
+
+- **Story:** S03-16 (AC2, AC5), and S03-18 (AC8) through the same form;
+  `features/log/entry_form_screen.dart` (`_validateAndSave` and
+  `_confirmLeave`). **Severity:** major: the user's choice to discard is
+  ignored, and the saved entry's new photos and receipts have no files
+  (their `file_states` rows still claim the originals), so their
+  previews read "Preview not available on this phone" and a photo
+  picked from the gallery is no longer in the app. A real fix can take
+  30 s (S03-15 AC7), long enough for a user to give up and go back.
+- **Steps:** QA's `entry_photos_round12b_qa_test.dart`, "QA S03-16 AC2,
+  AC5: back while "Saving photos…", then Discard …", and
+  `entry_documents_round12b_qa_test.dart`, "QA S03-18 AC8 (D03-170) …"
+  (skipped; both fail with `--run-skipped`). Log work; attach a file;
+  "Add photos", gallery, 2 photos held in preparation; Save ("Saving
+  photos…"); Back; the dialog asks; Discard; the photos finish.
+- **Expected:** either leaving isn't offered while Save waits, or
+  Discard cancels the save: no entry, and the new photos' and files'
+  copies deleted.
+- **Actual:** "dialog shown: true; entries saved: 1; photo rows: 2;
+  files discarded: 2". `PopScope` lets the dialog open while
+  `_waitingForPhotos`, since `_canLeave` is false whenever photos are
+  being prepared. Save and Discard both wait on `_photos.idle`; Save
+  resumes first, takes `_photos.changes` and `_documents.changes` and
+  starts writing; Discard then deletes the same photos' and receipts'
+  files and also closes the form.
+- **Fix idea:** while Save waits, either don't offer Discard (keep
+  `canPop` false and ignore the pop, or say "Saving photos…"), or let
+  Discard cancel the waiting save (a flag checked after `idle`, before
+  `changes` is read). Also make sure only one of the two closes the
+  form.
+
+### D03-171: an edit of photos that changes nothing still says "Entry updated"
+
+- **Story:** S03-16 (AC4: "With no change at all, S02-14 AC5 still
+  holds"); `FormPhotoList.setCaption` and `setIncludeInReport` record a
+  change whatever the value, and `EntryService.update` counts any
+  non-empty `PhotoChanges` (the same holds for `FormDocumentList.setKind`
+  and `DocumentChanges`). **Severity:** minor: nothing is written (the
+  photo row's `updatedAt` is unchanged), only the message is wrong.
+- **Steps:** QA's `entry_photos_round12b_qa_test.dart`, "QA S03-16 AC4:
+  turning "Include in report" off and on again …" and "… saving the
+  caption it already has …" (skipped; both fail with `--run-skipped`).
+  Edit an entry with a photo; open it; turn "Include in report" off and
+  on (or "Edit caption", Save with the same caption); back; Save.
+- **Expected:** S02-14 AC5: the form closes with no "Entry updated".
+- **Actual:** "Entry updated".
+- **Fix idea:** compare with the saved value (drop a pending caption or
+  setting that equals it, and a kind equal to the saved kind), or let
+  `applyChanges` report whether it wrote anything and use that for
+  `changed`.
+
+### D03-172: photos being prepared aren't counted toward the 20
+
+- **Story:** S03-16 (AC1, AC2) and S03-17 (AC2), through S03-15 AC3's
+  "how many more fit"; `FormPhotoList.existing` and the feature sheet's
+  `existing` leave out the photos still being prepared, and the
+  sheet's `onPrepared` catches only `Exception`. **Severity:** minor:
+  it needs a second pick while the first is still being prepared, near
+  the limit.
+- **Steps:** QA's `entry_photos_round12b_qa_test.dart`, "QA S03-16 AC2:
+  with 18 saved photos, two picks of 2 …", and
+  `feature_photos_round12b_qa_test.dart`, "QA S03-17 AC2: a second pick
+  while the first is still being prepared …" (skipped; both fail with
+  `--run-skipped`). With 18 photos, "Add photos", 2 from the gallery,
+  held in preparation; "Add photos" again, 2 more; the photos finish.
+- **Expected:** the second sheet offers what is left after the photos
+  being prepared (0 here, with "An entry can have up to 20 photos."), or
+  the extra photos are skipped with S03-14 AC9's limit message; never
+  more than 20.
+- **Actual:** the gallery was offered 2 both times. On the entry form,
+  22 photos (Save then fails with "The entry couldn't be saved." until
+  two are deleted). On the feature, the second batch's
+  `PhotoRepository.addAll` throws `ArgumentError: The target has 20
+  photos and takes at most 20`, which escapes `on Exception`: no
+  message, the placeholders vanish, and the prepared files stay until
+  the sweep. Repeats aren't screened across the two picks either.
+- **Fix idea:** count the photos being prepared (the picked count is
+  known in `onPicked`) toward the limit, and catch `Object` (or
+  `ArgumentError`) in the feature sheet's `onPrepared`, discarding the
+  files with S03-15 AC6's or AC9's message.
+
+### D03-173: leaving while photos are still being prepared asks "Discard 0 new photos?"
+
+- **Story:** S03-16 (AC5); `_confirmLeave` counts `_photos.newPhotos`,
+  which holds only prepared photos, though `_canLeave` asks because
+  photos are being prepared. **Severity:** minor (the text).
+- **Steps:** QA's `entry_photos_round12b_qa_test.dart`, "QA S03-16 AC5:
+  back while 2 photos are still being prepared …" (skipped; fails with
+  `--run-skipped`). "Add photos", 2 from the gallery, held; Back.
+- **Expected:** "Discard 2 new photos?" (the photos being prepared are
+  new photos), and Discard deletes their files once they are ready.
+- **Actual:** "Discard 0 new photos?" with "They haven't been saved with
+  the entry." (By the code, Discard then waits for them and deletes
+  their files.)
+- **Fix idea:** count the placeholders too (`_photos.items` that are
+  preparing), and the camera sentence once their origin is known.
+
+### S03-17 Photos on map features
+
+QA read the criteria, the notes, the handoff, `feature_service.dart`,
+`feature_sheet.dart`'s photo code, `MapFeatureRepository.watchFeature`,
+the viewer's feature mode and `featurePhotoPlaceProvider`, and the
+developer's 12 widget tests and the feature cases of
+`entry_photos_test.dart` (data).
+
+- *The section after S03-10's buttons.* "Photos" is below the notes and
+  the measurement, and below "Edit", "Move" and "Delete", as the handoff
+  says (so the buttons stay in the sheet's first view); QA's test checks
+  "Delete" is above "Add photos". The criterion says "below the notes",
+  which holds.
+- *Saving when the sheet closes.* `FeatureService` is read before the
+  sheet opens the camera or gallery, and `onPrepared` uses neither the
+  sheet's `ref` nor its `context`, so closing the sheet mid-preparation
+  still saves (the developer's test), with "1 photo added". A second
+  pick near the limit: D03-172.
+- *One transaction.* `FeatureService.softDelete` deletes the feature
+  and then its photos with the feature's own `deleted_at`. QA's trigger
+  refusing the photos' update leaves the feature live and its photo
+  live; a second delete returns null and leaves the first delete's
+  `deleted_at` on the photos. Links and the entries' own photos stay
+  (the developer's test).
+- *PHO-2.* A photo without GPS takes the feature's location: a point's
+  position, which follows a move (the developer's test), an area's
+  centroid (the developer's), and QA's fence line's halfway point
+  ("30.00000, -97.99500 · From North fence, since the photo has no
+  location"); a photo with its own GPS keeps it.
+- *NFR-8.* A position is asked only for a camera photo without EXIF GPS,
+  while adding (S03-15's intake); nothing on the sheet or the viewer
+  asks for one.
+- *Large text.* The sheet's photo section with three photos at 320 dp
+  with 2.0x text, light and dark: nothing overflows, and both guidelines
+  pass.
+
+| # | Criterion | Evidence | Result |
+| --- | --- | --- | --- |
+| 1 | "Photos" below the notes, "2 photos", thumbnails with badges, "Add photos", the full text, "No photos yet." | `feature_photos_test.dart` AC1 (3); QA's position check | PASS |
+| 2 | Each shows while prepared and is saved as soon as ready; "2 photos added"; "this map feature"; closing the sheet still saves | `feature_photos_test.dart` AC2 (2). **But a second pick while the first is prepared, near 20, loses the extra photos with an uncaught `ArgumentError` (D03-172)** | FAIL (D03-172) |
+| 3 | The saved viewer; "Include in report" off; "It will be removed from Feeder 4." with the gallery line | `feature_photos_test.dart` AC3 | PASS |
+| 4 | Feeder 4's position, the new one after a move, an area's centroid | `feature_photos_test.dart` AC4 (2); QA's fence line | PASS |
+| 5 | "Its 2 photos are deleted with it." and the gallery line; one transaction, one `deleted_at`, files kept; entries keep their photos | `feature_photos_test.dart` AC5, `entry_photos_test.dart` (data) S03-17 AC5; QA's refused write and second delete | PASS |
+| 6 | The map looks the same with photos | `feature_photos_test.dart` AC6 | PASS |
+| 7 | Guidelines in both themes | `feature_photos_test.dart` AC7 (2); QA's 320 dp at 2.0x in both themes | PASS |
+| 8 | On a phone | Checklist item 83 | Needs device |
+
+### S03-18 Receipts and other documents on entries and the property
+
+QA read the criteria, the notes, the handoff (its naming change, its
+choices and its three conflicting QA tests), `attachments.dart`,
+`attachment_service.dart`, `document_repository.dart`'s additions,
+`document_providers.dart`, `document_list.dart`,
+`documents_section.dart`, `property_documents_section.dart`, the entry
+form's and the Entry screen's document code, `EntryService`, S02-5's
+`release`, `file_sweep.dart`, `stored_files.dart`, and the developer's
+tests in five files.
+
+- *LOG-2, receipts apart from photos.* Receipts are `documents` rows,
+  copied through `FileStore` (kind document) by `AttachmentService`, not
+  `PhotoIntake`: no display copy, no metadata, no position (the service
+  has no location service at all, NFR-8). An entry with 2 photos and a
+  receipt photo says "2 photos" and the viewer swipes 2 (the developer's
+  test). Q64 both ways (QA): an entry with 20 photos still takes a
+  receipt, and one with 10 receipts still offers the gallery 20 photos.
+- *PHO-5, property documents.* "Documents" lists the property's
+  documents on no entry that aren't plan files, oldest first; new ones
+  are "Letter or correspondence"; changes are saved at once (the
+  developer's tests).
+- *The limits.* Type, then 50 MB, then 10 on an entry or 100 on the
+  property, a pick with a message attaching nothing (the developer's
+  domain, service and widget tests); a copy found over 50 MB after
+  copying is removed. QA: with 10 receipts, an eleventh gives "An entry
+  can have up to 10 receipts and documents." and attaches nothing;
+  removing one on the form frees its place, and Save stores 10 without
+  the removed one.
+- *The naming change.* `watchForProperty` keeps S01-6's meaning (every
+  live document of the property, plan files and receipts included; only
+  tests use it) and the new list is `watchPropertyDocuments` (no entry,
+  no plan file). QA's test shows both on one property. QA agrees with
+  the change: AC11's `watchForProperty` should read
+  `watchPropertyDocuments` (observation 239).
+- *S02-5's `release`.* It now returns null for anything but a plan file
+  (the developer's test); QA's: a receipt and a property letter are
+  left live, with no `changes` row. `setKind` never makes a plan file
+  (an `ArgumentError`) and never changes one (null).
+- *Kinds and removal on the Entry screen, saved at once.* QA: "File
+  options", "Letter or correspondence" stores the kind at once, stamped,
+  and the row reads "Letter or correspondence · 1.2 MB"; "Remove" asks
+  "It will be removed from this entry.", then soft-deletes at once, and
+  the section goes with none left; the entry itself is untouched (its
+  `updatedAt` kept). The criteria don't say how the Entry screen saves;
+  QA agrees with saving at once, as Property details does
+  (observation 239).
+- *AC12's sweep.* A receipt's or property document's file goes 30 days
+  after its row's delete (`isPastRetention`): QA's letter at exactly 30
+  days is kept, at 30 days and 1 s deleted. Under S03-23's rule that
+  only the path built from the ids is ever deleted, QA's receipts
+  deleted 31 days ago whose `local_path` names the database, a file
+  outside the app folder, or another live receipt's file: the sweep
+  deletes only their own `documents/<propertyId>/<id>.pdf`; the database,
+  the outside file and the live receipt stay.
+- *The three QA tests updated at the merge.* QA agrees with each and
+  they still test what S03-23 needs. `stored_files_qa_test.dart`'s old
+  database: the plan files v0.1.0 and v0.2.0 left, linked, live or
+  deleted, all keep their files; only the released plan file, the old
+  stray and now the receipt, letter and other document deleted on
+  2025-07-01 (past 30 days) go; the database and a young stray stay; a
+  second sweep deletes nothing. Those three kinds never existed before
+  S03-18, so nothing real is lost, and QA's hostile `local_path` probe
+  above covers what the old version of the test guarded (only the
+  built path). `addAttached`'s `local_path` write is a write of the
+  built path or `''`, still never read (the allowlist's regex matches
+  exactly that line). `file_sweep_links_qa_test.dart`: the receipt is
+  deleted through `RowWriter`, then its `deleted_at` moved to 29 days
+  before the sweep, so it stays a sentinel that must survive the
+  release and the sweep; the test still checks that `release` goes
+  through the write path and the sweep deletes only the released plan
+  file. One nit: the old-database test's name still says "deletes only
+  the released plan file and the old stray" (observation 238).
+- *`file_states` of receipts and documents* aren't brought in line with
+  the files: after AC12's sweep deletes a receipt's file, its row still
+  says `has_original` true and `upload_state` `queued` (QA's skipped
+  test fails with `--run-skipped`). Yes, a criterion is missing:
+  observation 230.
+- *Large text.* The Entry screen with a long receipt name at 320 dp,
+  2.0x, both themes, passes. Property details' "Documents" section
+  passes too, but **"Remove <file name>?" with a long name runs off the
+  screen at 2.0x** (D03-174).
+
+| # | Criterion | Evidence | Result |
+| --- | --- | --- | --- |
+| 1 | "Receipts and documents" below "Photos" with "Add receipt photo" and "Attach files"; rows: name, "Receipt · 1.2 MB", thumbnail or icon, "File options" | `entry_documents_test.dart` (widget) AC1, AC2 (2), `attachments_test.dart` AC1 (3) | PASS |
+| 2 | Kept as picked through `FileStore` at `documents/<propertyId>/<id>.<ext>` with its hash; a `receipt` row with type and size, `log_entry_id` in the entry's transaction; a camera photo "Receipt 2026-03-14 1542.jpg", also in the gallery, `gallery_copy` in `file_states`, AC16's messages; no metadata, no position | `attachment_service_test.dart` AC2 (5), `entry_documents_test.dart` (data) AC2 (2), `attachments_test.dart` AC2 | PASS |
+| 3 | "File options": the kinds checked, "Remove" with its texts and the gallery line; on the form, with Save | `entry_documents_test.dart` AC3 (2), `entry_documents_test.dart` (data) AC3; QA's Entry screen, saved at once | PASS |
+| 4 | 50 MB, 10 on an entry (nothing from that pick), unknown types; Q64 | `attachments_test.dart` AC4 (4), `attachment_service_test.dart` AC4 (3), `entry_documents_test.dart` AC4 (widget, data); QA's Q64 both ways and the freed place | PASS |
+| 5 | The Entry screen lists them; opens through `DocumentOpener`, S02-10 AC7's message; hidden with none | `entry_documents_test.dart` AC5 (2) | PASS |
+| 6 | "2 photos"; the receipt only under "Receipts and documents" | `entry_documents_test.dart` AC6 | PASS |
+| 7 | "Its 3 photos and 2 files are deleted with it.", "Its 1 file …", the gallery line counting receipts; one transaction, one `deleted_at`, files kept | `entry_documents_test.dart` AC7 (2, widget), (1, data), `attachments_test.dart` AC7; QA's Undo from the list and refused writes | PASS |
+| 8 | AC5's dialog counts files; the gallery sentence covers camera receipts; Discard deletes the app's copies | `entry_documents_test.dart` AC8, `attachment_service_test.dart` AC8, `attachments_test.dart` AC8. **But with Save waiting for a photo, Discard deletes the receipt's copy and the receipt is saved anyway (D03-170)** | FAIL (D03-170) |
+| 9 | Property details' "Documents": the list, "Add document" with three rows, letters, saved at once, "It will be removed from Hilltop Ranch.", the empty text | `property_documents_test.dart` AC9 (5) | PASS |
+| 10 | 100 on the property; 50 MB each | `attachments_test.dart` AC10, `entry_documents_test.dart` (data) AC10, `property_documents_test.dart` AC10 | PASS |
+| 11 | `DocumentRepository`: the two lists without deleted ones, stamps, another property's entry refused, a deleted entry allowed, `release` never touches them | `entry_documents_test.dart` (data) AC11 (4); QA's naming, `release` and `setKind` probes | PASS |
+| 12 | The sweep: receipts' and property documents' files 30 days after the delete; plan files keep S02-5's rules | `entry_documents_test.dart` (data) AC12 (2), `file_sweep_test.dart`, the three updated QA tests; QA's 30-day edge and hostile `local_path`s | PASS |
+| 13 | Both sections pass the guidelines in both themes | `entry_documents_test.dart` AC13 (2), `property_documents_test.dart` AC13 (2); QA's 320 dp at 2.0x, both themes. **But the remove dialog with a long name runs off the screen at 2.0x (D03-174)** | FAIL (D03-174) |
+| 14 | On a phone | Checklist item 84 | Needs device |
+
+### D03-174: "Remove <file name>?" runs off the screen with large text
+
+- **Story:** S03-18 (AC3 and AC9's dialog, checked under AC13 with the
+  coordinator's large-text check); `core/widgets/documents_section.dart`,
+  `_confirmRemove`: an `AlertDialog` whose title is "Remove <file
+  name>?", not scrollable. **Severity:** minor: with large text and a
+  long name the dialog's text and its buttons are cut off, so "Remove"
+  can't be reached (tapping outside still cancels).
+- **Steps:** QA's `entry_documents_round12b_qa_test.dart`, "QA S03-18
+  AC13: Property details' "Documents" at 320 dp with 2.0x text …" (light
+  and dark; skipped, both fail with `--run-skipped`). Property details
+  at 320 dp with 2.0x text; a letter named "Letter from the Llano County
+  appraisal district about the 2026 wildlife valuation.pdf"; "File
+  options", "Remove". The section itself, its menu and both guidelines
+  pass.
+- **Expected:** the dialog fits or scrolls, and "Cancel" and "Remove"
+  can be reached, at every text size.
+- **Actual:** "A RenderFlex overflowed by 1072 pixels on the bottom."
+  QA's one-off probe of the same section at 320 dp (a receipt with a
+  gallery copy, so with the gallery line): a 12-character name fits at
+  every size; a 25-character one ("Llano CAD letter 2026.pdf")
+  overflows at 2.0x (176 px); a 57-character one at 1.3x (39 px), 1.5x
+  (216 px) and 2.0x (688 px). The same dialog is used on the entry form
+  and the Entry screen.
+- **Fix idea:** `AlertDialog(scrollable: true, …)`, or a fixed title
+  ("Remove this file?") with the name in the scrolling content.
+
+### Owner's device checklist, added for S03-15 to S03-18
+
+From the developers' checklists (S03-15 AC12 with AC14's follow-up,
+S03-16 AC15, S03-17 AC8, S03-18 AC14) and what only a phone shows.
+Round 11a used 50 to 60; 61 to 80 are left to the other rounds.
+
+81. **S03-15 AC14 on Android 9 or later (O21), from the gallery:** (1) a
+    JPEG with a date and GPS: the stored photo (`adb shell run-as`, or
+    the viewer) has its EXIF date, `taken_at_source` `exif`, and its
+    position, `location_source` `exif`, upright; (2) a HEIC with a date
+    and GPS: the same, and record whether a display copy is made and
+    whether it is upright (observation 232); (3) a JPEG with neither (a
+    screenshot): "Date taken unknown" and no position of its own. Record
+    whether the photo picker removed the GPS (Q66): if it did, 1 and 2
+    have no position although the file had one. And a portrait camera
+    photo (Orientation 6): the row says 4032 × 3024 (or the phone's
+    size) with orientation 6, and the copy is upright at 1536 × 2048
+    (D03-150, with item 55).
+82. **S03-16 AC15:** airplane mode; log an entry with two camera photos
+    and one gallery photo; set a caption on one, turn "Include in
+    report" off on another; from the Entry screen delete a third;
+    force-stop and reopen: the entry has its two photos with that
+    caption and setting, and both camera photos are in the gallery's
+    "Wildlife Plan Tracker" album, the deleted one included. Swiping and
+    pinch zoom work one-handed; saving with photos feels as quick as
+    without (NFR-3). Indoors, a camera photo while the GPS searches:
+    "Saving photos…" until the fix or 30 s (once D03-170 is fixed, try
+    Back there too).
+83. **S03-17 AC8:** airplane mode, location on, the camera app's
+    location tagging off: a photo taken from a feeder's sheet gets the
+    phone's GPS position and is in the album; a gallery photo without a
+    location shows the feeder's position; after a force-stop and
+    reopen, both are on the feeder. Close the sheet while a photo is
+    being prepared: it is still added.
+84. **S03-18 AC14:** airplane mode; photograph a receipt for an entry,
+    attach a PDF receipt from Downloads, add a letter to the property
+    from Property details; open each from its row; force-stop and
+    reopen: all three are there with their kinds, each opens in another
+    app, and the receipt photo is in the album as "Receipt <date>
+    <time>.jpg". Take two receipt photos in the same minute and record
+    the gallery's names (observation 234). Record the name a receipt
+    picked from the gallery gets (the picker's file name).
+
+### Observations (round 12b; not defects)
+
+230. **A criterion is missing for receipts' and documents' `file_states`**
+     (S03-18, for the analyst; the coordinator's question). S03-15 AC10
+     brings each photo's `file_states` row in line with the files there,
+     so a restored database or a swept file never claims a file the
+     phone doesn't have; nothing does that for kind `document`. After
+     AC12's sweep deletes a receipt's file, its row still says
+     `has_original` true and `upload_state` `queued`; a database restored
+     from another phone or a backup without some files says the same.
+     Nothing reads those columns for documents yet (only `gallery_copy`,
+     for the dialogs), so no screen is wrong today, but Sprint 4's upload
+     queue would try to upload files that aren't there (F3). QA's skipped
+     test in `entry_files_round12b_qa_test.dart` states the wanted
+     behaviour; it could be an S03-32 criterion: "the sweep also brings
+     each document's `file_states` row in line, as S03-15 AC10 does for
+     photos" (plan files have no `file_states` rows today).
+231. **Documents of a type this version doesn't know** (for the
+     architect; low, D16 and O15). Observation 196's gap, for documents:
+     `Document.fileKey` (`storedDocumentExtension`) is null when neither
+     the name's extension nor the MIME type is one this version lists, so
+     a newer version's attachment (an `.xlsx`, say) arriving by sync is an
+     unnamed file and is swept after a day. Today a restore refuses such
+     a file (`FileKey.tryParse`) and there is no sync. Naming every file
+     `documents/<propertyId>/<rowId>.*` of a row, as the photo stems do,
+     would close it before v1.0.
+232. **A HEIC whose size only the engine knows gets no display copy**
+     (S03-15 AC6; low). The copy is asked for only when the stored size
+     is known (`size != null`), from the header (JPEG and PNG only) or
+     EXIF's `PixelXDimension`. If a phone's HEIC has no
+     `PixelXDimension` but Android's decoder reads it (Flutter's engine
+     decodes HEIF through `ImageDecoder` on Android 9+), `readUpright`
+     knows its size but no copy is made: the thumbnail and viewer decode
+     the original each time (AC10's fallback), or show "Preview not
+     available on this phone" where that fails. Item 81 records whether
+     it happens; if it does, the upright size and the EXIF orientation
+     give the stored size too.
+233. **"Photos you took are still in the phone's gallery." when saving
+     there failed** (S03-16 AC5, S03-18 AC8; for the analyst, low). The
+     dialog adds it for any camera photo or receipt, as the criteria say,
+     including one whose gallery copy failed (S03-15 AC16), for which it
+     isn't true. Saying it only when a copy was saved would match the
+     viewer's "Not in the phone's gallery".
+234. **Two camera receipts in the same minute get the same name**
+     (S03-18 AC2; trivial). "Receipt 2026-03-14 1542.jpg" has no seconds,
+     and the receipts don't get S03-15 AC15's `_2`, `_3` for names this
+     app run used, so both rows have the same file name and the gallery
+     (gal on 7 to 10, MediaStore on 11+) makes the second unique its own
+     way (Q114). Nothing is lost; item 84 records the names.
+235. **Typing while "Saving photos…"** (S03-16 AC2; low, from reading
+     `_validateAndSave`). The form's values are read and checked before
+     the wait, so a field changed during the wait (up to 30 s with a GPS
+     fix) isn't saved and nothing says so. Reading the values after the
+     wait (and checking again) would keep the edit.
+236. **No message if a change on the Entry screen or Property details
+     fails** (S03-18; trivial). `onKindChanged` and `onRemove` there call
+     `setKind` and `softDelete` without awaiting or catching, so a failed
+     write shows nothing (and an `Error` would be uncaught). The viewer
+     has `photoChangeFailedMessage` for the same case. There is no Undo
+     after "Remove" either; the criteria ask for none.
+237. **Unused code** (trivial). `FormPhotoList.addPrepared` and
+     `PhotoRepository.existingOn` have no caller in `lib/`.
+238. **The old-database test's name** (QA's own test; trivial).
+     `stored_files_qa_test.dart`'s "… the sweep deletes only the released
+     plan file and the old stray, never a file a row names" now also
+     deletes the receipts, letters and other documents deleted on
+     2025-07-01; its name could add "and documents deleted more than 30
+     days ago".
+239. **The developers' choices** (QA's view). S03-16: "Discard 1 new
+     photo?" and "It hasn't been saved with the entry." for one photo:
+     agree; the count leaving out photos being prepared: agree for "3
+     photos", not for the discard dialog (D03-173); the viewer closing
+     after the last photo with "Photo deleted" under it: agree. S03-17:
+     "Photos" after S03-10's buttons, still below the notes: agree;
+     photos only from a saved feature's sheet: agree (the notes say so).
+     S03-18: `watchPropertyDocuments` for AC11's list, with
+     `watchForProperty` keeping S01-6's meaning: agree, AC11's text
+     should follow; one receipt photo per pick, "<name> couldn't be
+     attached.", the 48 dp thumbnail: agree; the Entry screen saving a
+     kind or a removal at once, as Property details does: agree.
+240. **D03-150 and observation 196 closed** (S03-15). Round 11a's two
+     D03-150 tests pass unskipped; QA's probes this round pass.
+
+### Sprint 3 status after round 12b
+
+| Story | Status | Open defects |
+| --- | --- | --- |
+| S03-15 | Done | None. AC12 and AC18 need a phone (items 55 to 60 and 81). |
+| S03-16 | Failed QA | D03-170 (major); D03-171, D03-172, D03-173 (minor). AC15 needs a phone (item 82). |
+| S03-17 | Failed QA | D03-172 (minor). AC8 needs a phone (item 83). |
+| S03-18 | Failed QA | D03-170 (major); D03-174 (minor). AC14 needs a phone (item 84). |
