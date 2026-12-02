@@ -191,7 +191,7 @@ class _Details extends ConsumerWidget {
             ),
             // S03-8 AC13 (D03-112). Section 1 orders the additions "Photos
             // on this phone" (S03-15), "Documents" (S03-18), then this.
-            const SavedImagerySection(inset: 0),
+            SavedImagerySection(inset: 0, propertyId: property.id),
           ],
         ),
       ),

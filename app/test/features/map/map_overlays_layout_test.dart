@@ -4,24 +4,29 @@
 // crosshair bar) never cover the imagery credit or each other, at 1.0x, 1.3x
 // and 2.0x text, on 320 and 360 dp wide phones, in light and dark themes.
 // S03-10 adds "Move"'s bar, which sits where the crosshair bar does.
+// S03-13 adds the filter bar ("Showing 3 of 4 features"), a status card,
+// and the legend, which takes the bottom card's place.
 // The real surface draws the credit, with a fake tile source (no network)
 // and Roboto, so text has real widths.
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wildlife_plan_tracker/app.dart';
+import 'package:wildlife_plan_tracker/core/data/map_filter_store.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/map_feature_repository.dart';
 import 'package:wildlife_plan_tracker/core/domain/activity.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/geo_point.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/geojson.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/geometry.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/map_feature.dart';
+import 'package:wildlife_plan_tracker/core/domain/map/map_filter.dart';
 import 'package:wildlife_plan_tracker/core/map/map_credit.dart';
 import 'package:wildlife_plan_tracker/core/map/map_surface.dart';
 import 'package:wildlife_plan_tracker/features/map/add_sheet.dart';
 import 'package:wildlife_plan_tracker/features/map/crosshair.dart';
 import 'package:wildlife_plan_tracker/features/map/drawing/drawing_bar.dart';
 import 'package:wildlife_plan_tracker/features/map/feature_sheet.dart';
+import 'package:wildlife_plan_tracker/features/map/legend_card.dart';
 import 'package:wildlife_plan_tracker/features/map/map_screen.dart';
 import 'package:wildlife_plan_tracker/features/map/move_point.dart';
 
@@ -61,7 +66,11 @@ enum Mode {
   placing('the crosshair bar'),
 
   /// A feeder's "Move" (S03-10 AC5): its bar under the map.
-  moving('"Move"\'s bar');
+  moving('"Move"\'s bar'),
+
+  /// A filter hiding a game camera, so the filter bar shows, and the
+  /// legend open (S03-13 AC2, AC6).
+  legend('the filter bar and the legend');
 
   /// Whether a bar replaces "Add" under the map.
   bool get hasBar => this == placing || this == moving;
@@ -93,7 +102,7 @@ Future<void> pumpMap(WidgetTester tester, Mode mode) async {
   final map = MapTestApp(realSurface: true);
   map.app.network.online = false;
   final property = await map.property('Rocking R');
-  if (mode == Mode.feature || mode == Mode.placing) {
+  if (mode == Mode.feature || mode == Mode.placing || mode == Mode.legend) {
     await map.addArea(property.id, 'Plot', [
       GeoPoint(30.74, -98.69),
       GeoPoint(30.74, -98.685),
@@ -112,6 +121,7 @@ Future<void> pumpMap(WidgetTester tester, Mode mode) async {
           ),
         )
       : null;
+  if (mode == Mode.legend) await addFiltered(map, property.id);
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
@@ -126,6 +136,9 @@ Future<void> pumpMap(WidgetTester tester, Mode mode) async {
   switch (mode) {
     case Mode.card || Mode.feature:
       break;
+    case Mode.legend:
+      await tester.tap(find.byTooltip(LegendTexts.action));
+      await tester.pumpAndSettle();
     case Mode.finding:
       await openSheet(tester);
       await tester.ensureVisible(find.text(AddSheetTexts.pointAtMyLocation));
@@ -143,6 +156,29 @@ Future<void> pumpMap(WidgetTester tester, Mode mode) async {
     case Mode.moving:
       await startMoving(tester, feeder!);
   }
+}
+
+/// A feeder and a gate on show, and a game camera that the stored filter
+/// hides (S03-13): the legend lists Supplemental food, "No activity",
+/// Feeder and Gate, and the bar reads "Showing 3 of 4 features".
+Future<void> addFiltered(MapTestApp map, String propertyId) async {
+  await map.addPoint(propertyId, 'Feeder 1', GeoPoint(30.742, -98.687));
+  await map.addPoint(
+    propertyId,
+    'North gate',
+    GeoPoint(30.743, -98.688),
+    type: MapFeatureType.gate,
+    activity: null,
+  );
+  await map.addPoint(
+    propertyId,
+    'Camera 1',
+    GeoPoint(30.744, -98.689),
+    type: MapFeatureType.gameCamera,
+    activity: Activity.census,
+  );
+  await MapFilterStore(map.app.settings)
+      .save(propertyId, MapFilter(hiddenActivities: [Activity.census]));
 }
 
 /// Opens [feeder]'s sheet, as a tap on it does, and taps "Move" (S03-10
@@ -314,6 +350,10 @@ void main() {
                   'button $i': visibleRect(tester, find.byTooltip(tip)),
               };
               for (final MapEntry(key: name, value: rect) in overlays.entries) {
+                // With the legend open, the filter bar comes first in the
+                // status column; on a small phone with large text the
+                // banner under it is a scroll away (checked below).
+                if (mode == Mode.legend && name == 'banner') continue;
                 expect(rect.height, greaterThan(40), reason: '$name $rect');
               }
 
@@ -330,6 +370,32 @@ void main() {
                 expect(visibleRect(tester, addPoint), tester.getRect(addPoint));
               } else {
                 expect(find.text(emptyMapTitle), findsNothing);
+              }
+              if (mode == Mode.legend) {
+                final bar = visibleRect(
+                  tester,
+                  find.byKey(const ValueKey('map-filter-bar')),
+                );
+                expect(bar.height, greaterThan(40), reason: '$bar');
+                overlays['filter bar'] = bar;
+                final legend = visibleRect(
+                  tester,
+                  find.byKey(const ValueKey('map-legend')),
+                );
+                expect(legend.height, greaterThan(48), reason: '$legend');
+                overlays['legend'] = legend;
+                // "Close legend" is whole on screen, and 48 dp high.
+                final close = find.widgetWithText(
+                  TextButton,
+                  LegendTexts.close,
+                );
+                expect(visibleRect(tester, close), tester.getRect(close));
+                expect(tester.getRect(close).height, greaterThanOrEqualTo(48));
+                // So is the bar's "Clear".
+                final clear = find.widgetWithText(TextButton, 'Clear');
+                expect(visibleRect(tester, clear), tester.getRect(clear));
+              } else {
+                expect(find.byKey(const ValueKey('map-legend')), findsNothing);
               }
               if (mode == Mode.finding) {
                 final finding = visibleRect(
@@ -403,6 +469,39 @@ void main() {
                     reason: '$name $rect covers $other $otherRect',
                   );
                 }
+              }
+
+              if (mode == Mode.legend) {
+                // The status column keeps at least the filter bar whole and
+                // scrolls to the banner, which then shows its first lines,
+                // still clear of the credit and the legend.
+                final bannerCard = find
+                    .ancestor(
+                      of: find.text(offlineBannerText),
+                      matching: find.byType(Card),
+                    )
+                    .first;
+                final barCard = find.byKey(const ValueKey('map-filter-bar'));
+                expect(
+                  visibleRect(tester, barCard),
+                  tester.getRect(barCard),
+                  reason: 'the filter bar is whole',
+                );
+                final viewport = tester.getRect(
+                  find
+                      .ancestor(
+                        of: bannerCard,
+                        matching: find.byType(Scrollable),
+                      )
+                      .first,
+                );
+                await tester.dragFrom(viewport.center, const Offset(0, -1000));
+                await tester.pumpAndSettle();
+                final banner = visibleRect(tester, bannerCard);
+                expect(banner.height, greaterThan(40), reason: '$banner');
+                expect(overlaps(banner, creditText), isFalse);
+                expect(overlaps(banner, overlays['legend']!), isFalse);
+                expect(tester.takeException(), isNull);
               }
             },
           );
@@ -665,6 +764,79 @@ void main() {
             },
           );
         }
+      }
+    }
+  }
+
+  for (final phone in phones) {
+    for (final brightness in Brightness.values) {
+      for (final scale in [1.0, 1.3, 2.0]) {
+        testWidgets(
+          'S03-13 AC2 AC6 (D03-140): offline, drawing an area with the '
+          'filter bar up and the legend open, at text scale $scale on a '
+          '${phone.width.toInt()} x ${phone.height.toInt()} dp phone '
+          '(${brightness.name}): the legend steps aside, and the filter bar '
+          'and the banner stay above the crosshair and clear of the credit '
+          'and the buttons',
+          (tester) async {
+            await useLargeText(
+              tester,
+              phone: phone,
+              scale: scale,
+              brightness: brightness,
+            );
+            await pumpMap(tester, Mode.legend);
+            await startDrawMode(tester, DrawMode.area);
+            expect(tester.takeException(), isNull);
+            expect(find.byKey(const ValueKey('map-legend')), findsNothing);
+
+            final mapRect = tester.getRect(find.byType(MapSurface));
+            expect(mapRect.height, greaterThanOrEqualTo(_minMapHeightSeen));
+            final creditText = tester.getRect(
+              find.descendant(
+                of: find.byType(MapCredit),
+                matching: find.byType(Text),
+              ),
+            );
+            final cross = Rect.fromCenter(
+              center: mapRect.center,
+              width: MapCrosshair.size,
+              height: MapCrosshair.size,
+            );
+            expect(
+              tester.getCenter(find.byKey(const ValueKey('map-crosshair'))),
+              mapRect.center,
+            );
+            final filterBar = visibleRect(
+              tester,
+              find.byKey(const ValueKey('map-filter-bar')),
+            );
+            expect(filterBar.height, greaterThan(0), reason: '$filterBar');
+            final overlays = <String, Rect>{
+              'filter bar': filterBar,
+              'banner': visibleRect(
+                tester,
+                find
+                    .ancestor(
+                      of: find.text(offlineBannerText),
+                      matching: find.byType(Card),
+                    )
+                    .first,
+              ),
+              for (final tip in ['Zoom in', 'Zoom out', 'Go to my location'])
+                tip: visibleRect(tester, find.byTooltip(tip)),
+            };
+            for (final MapEntry(key: name, value: rect) in overlays.entries) {
+              expect(overlaps(rect, creditText), isFalse, reason: name);
+              expect(overlaps(rect, cross), isFalse, reason: name);
+              for (final MapEntry(key: other, value: otherRect)
+                  in overlays.entries) {
+                if (other == name) continue;
+                expect(overlaps(rect, otherRect), isFalse, reason: name);
+              }
+            }
+          },
+        );
       }
     }
   }

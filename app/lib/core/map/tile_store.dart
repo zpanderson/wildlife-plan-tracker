@@ -144,20 +144,44 @@ class TileStore implements TileSource, SavedImagery {
     }
   }
 
+  /// Whether tile [z]/[x]/[y] of [layerId] is stored, whatever its age. It
+  /// never asks the server and doesn't mark the tile used (S03-28 AC3).
+  Future<bool> holds(String layerId, int z, int x, int y) async {
+    try {
+      final stat = await (await fileFor(layerId, z, x, y)).stat();
+      return stat.type == FileSystemEntityType.file && stat.size > 0;
+    } on Object {
+      return false;
+    }
+  }
+
+  /// Fetches tile [z]/[x]/[y] of [layer] and stores it as a viewed tile is
+  /// stored: the same file, written to a temporary name and renamed, with
+  /// the same request (S03-28 AC3). The bytes stored, 0 when the server has
+  /// no tile there, or null when it failed.
+  Future<int?> fetchAndStore(BaseLayer layer, int z, int x, int y) async {
+    final File file;
+    try {
+      file = await fileFor(layer.id, z, x, y);
+    } on Object {
+      return null;
+    }
+    final result = await _fetch(layer, z, x, y, file);
+    return result.fetch == TileFetch.failed ? null : result.bytes?.length ?? 0;
+  }
+
   /// Completes when every request under way, background ones included, has
   /// finished.
   Future<void> settled() => Future.wait(_inFlight.values.toList());
 
   /// One request per tile at a time.
   Future<TileResult> _fetch(BaseLayer layer, int z, int x, int y, File file) =>
-      _inFlight[file.path] ??= _download(
-        layer.tileUri(z, x, y),
-        file,
-      ).whenComplete(() {
-        // A block, not `=>`: returning the removed future would make this
-        // future wait for itself.
-        _inFlight.remove(file.path);
-      });
+      _inFlight[file.path] ??= _download(layer.tileUri(z, x, y), file)
+          .whenComplete(() {
+            // A block, not `=>`: returning the removed future would make this
+            // future wait for itself.
+            _inFlight.remove(file.path);
+          });
 
   Future<TileResult> _download(Uri uri, File file) async {
     final http.Response response;
