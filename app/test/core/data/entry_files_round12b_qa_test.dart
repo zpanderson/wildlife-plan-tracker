@@ -404,9 +404,7 @@ void main() {
         expect(state.hasOriginal, isFalse);
         expect(state.uploadState, isNull);
       },
-      skip:
-          'Observation 230: no criterion brings document file_states in '
-          'line with the files yet (S03-18 handoff); for the analyst',
+      skip: false,
     );
   });
 }

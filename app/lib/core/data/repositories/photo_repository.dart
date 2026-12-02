@@ -565,10 +565,16 @@ class PhotoFileStates {
   Future<List<Photo>> allIncludingDeleted() => db.select(db.photos).get();
 
   /// This phone's `file_states` rows for photos, by file id.
-  Future<Map<String, FileState>> photoStates() async => {
+  Future<Map<String, FileState>> photoStates() => _states('photo');
+
+  /// This phone's `file_states` rows for receipts and documents, by file id
+  /// (observation 230).
+  Future<Map<String, FileState>> documentStates() => _states('document');
+
+  Future<Map<String, FileState>> _states(String kind) async => {
     for (final row in await (db.select(
       db.fileStates,
-    )..where((f) => f.kind.equals('photo'))).get())
+    )..where((f) => f.kind.equals(kind))).get())
       row.fileId: row,
   };
 

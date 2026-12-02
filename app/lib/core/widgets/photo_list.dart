@@ -43,7 +43,8 @@ class FormPhotoList extends ChangeNotifier implements PhotoList {
     List<PhotoItem> saved = const [],
     required this.discardFiles,
     this.target = PhotoTarget.entry,
-  }) : _items = [...saved];
+  }) : _items = [...saved],
+       _saved = {for (final item in saved) item.id: item};
 
   final String propertyId;
   final PhotoTarget target;
@@ -52,7 +53,15 @@ class FormPhotoList extends ChangeNotifier implements PhotoList {
   final Future<void> Function(List<PreparedPhoto> photos) discardFiles;
 
   final List<PhotoItem> _items;
+
+  /// The saved photos as the form opened, so an edit that puts a value
+  /// back is no change (D03-171, S02-14 AC5).
+  final Map<String, PhotoItem> _saved;
   final _prepared = <String, PreparedPhoto>{};
+
+  /// The placeholders of photos still being prepared, with where each came
+  /// from (D03-173).
+  final _placeholders = <String, PhotoOrigin>{};
   final _captions = <String, String?>{};
   final _include = <String, bool>{};
   final _deleted = <String>{};
@@ -88,6 +97,10 @@ class FormPhotoList extends ChangeNotifier implements PhotoList {
   /// Whether photos are still being prepared.
   bool get isPreparing => _preparing.isNotEmpty;
 
+  /// How many photos are still being prepared: they count toward the limit
+  /// (D03-172) and are new photos to discard (D03-173).
+  int get preparingCount => _placeholders.length;
+
   /// Completes once no photo is being prepared (S03-16 AC2).
   Future<void> get idle async {
     while (_preparing.isNotEmpty) {
@@ -100,9 +113,11 @@ class FormPhotoList extends ChangeNotifier implements PhotoList {
     for (final item in _items) ?_prepared[item.id],
   ];
 
-  /// Whether any new photo was taken with the camera (S03-16 AC5).
+  /// Whether any new photo was taken with the camera (S03-16 AC5), ones
+  /// still being prepared included (D03-173).
   bool get anyNewFromCamera =>
-      newPhotos.any((photo) => photo.origin == PhotoOrigin.camera);
+      newPhotos.any((photo) => photo.origin == PhotoOrigin.camera) ||
+      _placeholders.values.contains(PhotoOrigin.camera);
 
   /// What Save writes: the new photos with their captions and settings,
   /// and the saved photos' edits and deletes.
@@ -119,10 +134,17 @@ class FormPhotoList extends ChangeNotifier implements PhotoList {
   ///
   /// Photos that come back after the form has gone are discarded, files
   /// and all.
-  void preparing(int count, Future<List<PreparedPhoto>> prepared) {
+  void preparing(
+    int count,
+    Future<List<PreparedPhoto>> prepared, {
+    PhotoOrigin origin = PhotoOrigin.gallery,
+  }) {
     final ids = [
       for (var i = 0; i < count; i++) 'preparing-${_nextPlaceholder++}',
     ];
+    for (final id in ids) {
+      _placeholders[id] = origin;
+    }
     _items.addAll([
       for (final id in ids) PhotoItem.preparing(id, propertyId: propertyId),
     ]);
@@ -138,6 +160,7 @@ class FormPhotoList extends ChangeNotifier implements PhotoList {
         }, onError: (Object _) {})
         .whenComplete(() {
           _items.removeWhere((item) => ids.contains(item.id));
+          ids.forEach(_placeholders.remove);
           _preparing.remove(done);
           if (!_disposed) notifyListeners();
         });
@@ -177,7 +200,12 @@ class FormPhotoList extends ChangeNotifier implements PhotoList {
     if (index < 0) return;
     final cleaned = cleanCaption(caption);
     _items[index] = _items[index].copyWith(caption: () => cleaned);
-    _captions[id] = cleaned;
+    // Back to the saved caption is no change (D03-171).
+    if (_saved[id] case final saved? when saved.caption == cleaned) {
+      _captions.remove(id);
+    } else {
+      _captions[id] = cleaned;
+    }
     notifyListeners();
   }
 
@@ -186,7 +214,12 @@ class FormPhotoList extends ChangeNotifier implements PhotoList {
     final index = _items.indexWhere((item) => item.id == id);
     if (index < 0) return;
     _items[index] = _items[index].copyWith(includeInReport: include);
-    _include[id] = include;
+    // Back to the saved setting is no change (D03-171).
+    if (_saved[id] case final saved? when saved.includeInReport == include) {
+      _include.remove(id);
+    } else {
+      _include[id] = include;
+    }
     notifyListeners();
   }
 

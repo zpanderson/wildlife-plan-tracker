@@ -187,6 +187,7 @@ class _FeatureSheetState extends ConsumerState<FeatureSheet> {
   /// outlives this sheet, so closing it meanwhile still saves them.
   Future<void> _addPhotos(List<PhotoItem> saved) async {
     final features = ref.read(featureServiceProvider);
+    final intake = ref.read(photoIntakeProvider);
     final featureId = widget.featureId;
     var picked = 0;
     await addPhotos(
@@ -200,8 +201,10 @@ class _FeatureSheetState extends ConsumerState<FeatureSheet> {
             if (item.contentHash case final hash?)
               (contentHash: hash, isDeleted: false),
         ],
+        // Photos still being prepared count toward the 20 (D03-172).
+        reserved: _preparing,
       ),
-      onPicked: (count) {
+      onPicked: (count, _) {
         picked = count;
         if (mounted) setState(() => _preparing += count);
       },
@@ -210,8 +213,24 @@ class _FeatureSheetState extends ConsumerState<FeatureSheet> {
           if (photos.isEmpty) return const [];
           await features.addPhotos(featureId, photos);
           return [photosAddedMessage(photos.length)];
-        } on Exception {
-          return const [photoFailedMessage];
+        } on Object catch (error) {
+          if (error is! Exception &&
+              error is! ArgumentError &&
+              error is! StateError) {
+            rethrow;
+          }
+          // Not saved: their files go now, not with the sweep. A refusal
+          // (the feature filled meanwhile, D03-172) says why.
+          try {
+            await intake.discard(photos);
+          } on Exception {
+            // The sweep takes them later.
+          }
+          return [
+            error is ArgumentError
+                ? overLimitMessage(PhotoTarget.feature, photos.length)
+                : photoFailedMessage,
+          ];
         } finally {
           if (mounted) setState(() => _preparing -= picked);
         }

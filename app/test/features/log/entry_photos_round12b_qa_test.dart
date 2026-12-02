@@ -147,7 +147,7 @@ void main() {
       },
       // D03-170: Discard while Save waits for photos still saves the entry,
       // with the photos whose files Discard deleted.
-      skip: true,
+      skip: false,
     );
 
     testWidgets(
@@ -224,7 +224,7 @@ void main() {
       },
       // D03-173: the dialog reads "Discard 0 new photos?" while they are
       // being prepared.
-      skip: true,
+      skip: false,
     );
   });
 
@@ -255,7 +255,7 @@ void main() {
       },
       // D03-171: an edit of the photos that changes nothing still says
       // "Entry updated".
-      skip: true,
+      skip: false,
     );
 
     testWidgets(
@@ -281,7 +281,7 @@ void main() {
         expect(find.text('Entry updated'), findsNothing);
       },
       // D03-171.
-      skip: true,
+      skip: false,
     );
   });
 
@@ -427,7 +427,7 @@ void main() {
         );
       },
       // D03-172: photos being prepared aren't counted toward the limit.
-      skip: true,
+      skip: false,
     );
   });
 

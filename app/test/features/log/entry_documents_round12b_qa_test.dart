@@ -242,7 +242,7 @@ void main() {
     },
     // D03-170: the receipt is saved with the entry after Discard deleted
     // its copy.
-    skip: true,
+    skip: false,
   );
 
   for (final (name, brightness) in [
@@ -299,7 +299,7 @@ void main() {
         );
       },
       // D03-174: "Remove <name>?" overflows with a long name at 2.0x.
-      skip: true,
+      skip: false,
     );
   }
 }

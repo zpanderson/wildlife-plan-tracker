@@ -28,12 +28,25 @@ final class PhotoIntakeTarget {
     required this.propertyId,
     this.existing = const [],
     this.limit = maxPhotosPerTarget,
+    this.reserved = 0,
   });
 
   final PhotoTarget kind;
   final String propertyId;
   final List<ExistingPhoto> existing;
   final int limit;
+
+  /// Photos from an earlier pick still being prepared for the target: they
+  /// count toward [limit] (D03-172).
+  final int reserved;
+
+  /// How many more photos fit: [limit] less the live [existing] photos and
+  /// the [reserved] ones; never below 0.
+  int get remaining {
+    final live = existing.where((photo) => !photo.isDeleted).length;
+    final left = limit - live - reserved;
+    return left < 0 ? 0 : left;
+  }
 }
 
 /// What [PhotoIntake.prepare] gave: the photos stored and read, in the
@@ -120,6 +133,7 @@ class PhotoIntake {
         candidates,
         existing: target.existing,
         limit: target.limit,
+        reserved: target.reserved,
         target: target.kind,
       );
       if (screening.message case final message?) messages.insert(0, message);

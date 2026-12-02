@@ -3,6 +3,9 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:geolocator/geolocator.dart';
 
+import '../data/providers.dart' show localSettingsRepositoryProvider;
+import '../data/repositories/local_settings_repository.dart';
+
 /// How long one position request may take (S03-9 AC2).
 const locationTimeout = Duration(seconds: 30);
 
@@ -51,8 +54,14 @@ final class LocationTimedOut extends LocationResult {
 /// at start-up. Platform plugins sit behind this interface (D10); tests use
 /// a fake.
 abstract interface class LocationService {
-  /// One position, or why there is none. Never throws.
+  /// One position, or why there is none. Never throws. Asks for the
+  /// permission (Android's prompt) when it hasn't been given.
   Future<LocationResult> currentPosition({Duration timeout = locationTimeout});
+
+  /// Whether location permission is granted now, asking nothing and never
+  /// showing Android's prompt (S03-19 AC3): entry forms that may not ask
+  /// check this first. Never throws; false when it can't be told.
+  Future<bool> hasPermission();
 }
 
 /// Finds no position: for platforms with no location service. Shows S03-9
@@ -64,6 +73,9 @@ class UnavailableLocationService implements LocationService {
   Future<LocationResult> currentPosition({
     Duration timeout = locationTimeout,
   }) async => const LocationTimedOut();
+
+  @override
+  Future<bool> hasPermission() async => false;
 }
 
 /// The phone's location through `geolocator` (S03-9): one fix per call,
@@ -71,11 +83,29 @@ class UnavailableLocationService implements LocationService {
 /// first time a position is needed, never at start-up.
 ///
 /// [platform] is `geolocator`'s platform interface; tests pass a fake.
+/// [onPermissionRequest] is called just before Android's prompt is asked
+/// for, whoever asks (the map, the camera or an entry form), so entry forms
+/// know the phone has asked (S03-19 AC3).
 class GeolocatorLocationService implements LocationService {
-  GeolocatorLocationService([GeolocatorPlatform? platform])
-    : _platform = platform ?? GeolocatorPlatform.instance;
+  GeolocatorLocationService([
+    GeolocatorPlatform? platform,
+    this.onPermissionRequest,
+  ]) : _platform = platform ?? GeolocatorPlatform.instance;
 
   final GeolocatorPlatform _platform;
+  final Future<void> Function()? onPermissionRequest;
+
+  @override
+  Future<bool> hasPermission() async {
+    try {
+      return switch (await _platform.checkPermission()) {
+        LocationPermission.whileInUse || LocationPermission.always => true,
+        _ => false,
+      };
+    } on Object {
+      return false;
+    }
+  }
 
   @override
   Future<LocationResult> currentPosition({
@@ -87,6 +117,11 @@ class GeolocatorLocationService implements LocationService {
       }
       var permission = await _platform.checkPermission();
       if (permission == LocationPermission.denied) {
+        try {
+          await onPermissionRequest?.call();
+        } on Object {
+          // Recording it never stops the prompt.
+        }
         permission = await _platform.requestPermission();
       }
       switch (permission) {
@@ -134,8 +169,14 @@ class GeolocatorLocationService implements LocationService {
       value.isFinite && value >= -limit && value <= limit;
 }
 
-/// The phone's location service: `geolocator`'s (S03-9). Widget tests
-/// override it with a fake.
+/// The phone's location service: `geolocator`'s (S03-9). Each time it asks
+/// for Android's prompt it records `location.permissionAsked` (S03-19 AC3).
+/// Widget tests override it with a fake.
 final locationServiceProvider = Provider<LocationService>(
-  (ref) => GeolocatorLocationService(),
+  (ref) => GeolocatorLocationService(
+    null,
+    () => ref
+        .read(localSettingsRepositoryProvider)
+        .setValue(SettingKeys.locationPermissionAsked, 'true'),
+  ),
 );

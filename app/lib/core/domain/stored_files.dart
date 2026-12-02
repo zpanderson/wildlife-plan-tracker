@@ -193,14 +193,17 @@ final class FileSweepRule {
   /// The time the sweep runs (UTC).
   final DateTime now;
 
-  /// Paths without their extension (`photos/<propertyId>/<rowId>`) whose
-  /// file a row names whatever its extension: a photo's original, even of
-  /// a type this version doesn't know (observation 196, D16, O15), so a
+  /// Paths without their extension (`photos/<propertyId>/<rowId>`,
+  /// `documents/<propertyId>/<rowId>`) whose file a row names whatever its
+  /// extension: a photo's original or a document's file, even of a type
+  /// this version doesn't know (observations 196 and 231, D16, O15), so a
   /// newer version's file arriving by restore or sync is never lost here.
   final Set<String> namedStems;
 
-  /// Paths without their extension whose files are released: a photo
-  /// deleted more than [deletedFileRetention] ago, whatever its type.
+  /// Paths without their extension whose files are released: a photo, a
+  /// receipt or a property document deleted more than
+  /// [deletedFileRetention] ago, or a released plan file, whatever its
+  /// type.
   final Set<String> releasedStems;
 
   /// Whether the file at [relativePath], last modified at [modified], is
@@ -230,3 +233,9 @@ String? pathStem(String relativePath) {
 /// `photos/<propertyId>/<rowId>`, or null when the ids aren't UUIDs.
 String? photoOriginalStem(String propertyId, String rowId) =>
     isUuid(propertyId) && isUuid(rowId) ? 'photos/$propertyId/$rowId' : null;
+
+/// The stem every file of document [rowId] of [propertyId] has,
+/// `documents/<propertyId>/<rowId>`, whatever its type, or null when the
+/// ids aren't UUIDs (observation 231, D16, O15).
+String? documentStem(String propertyId, String rowId) =>
+    isUuid(propertyId) && isUuid(rowId) ? 'documents/$propertyId/$rowId' : null;

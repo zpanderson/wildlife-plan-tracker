@@ -108,7 +108,7 @@ void main() {
     },
     // D03-172: photos being prepared aren't counted toward the limit; the
     // second batch's ArgumentError escapes the sheet's `on Exception`.
-    skip: true,
+    skip: false,
   );
 
   testWidgets(

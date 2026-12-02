@@ -21,9 +21,14 @@ import 'store_lock.dart';
 ///
 /// Nothing else is: a deleted row keeps its file (Q63), apart from those.
 ///
-/// After deleting, each photo's `file_states` row is brought in line with
-/// the files actually there, so a database restored from another phone or
-/// a backup never claims a file this phone doesn't have (S03-15 AC10).
+/// A row names its file by its stem, whatever the extension, so a file of
+/// a type this version doesn't know is kept with its row (observations 196
+/// and 231, D16, O15).
+///
+/// After deleting, each photo's and document's `file_states` row is brought
+/// in line with the files actually there, so a database restored from
+/// another phone or a backup never claims a file this phone doesn't have
+/// (S03-15 AC10; S03-18 AC12 with observation 230).
 class FileSweep {
   FileSweep({
     required this.store,
@@ -61,6 +66,7 @@ class FileSweep {
       return removes;
     });
     await _reconcilePhotoStates(kept);
+    await _reconcileDocumentStates(kept);
     return deleted;
   }
 
@@ -71,19 +77,22 @@ class FileSweep {
     final linked = await planDocuments.linkedDocumentIds();
     final named = <String>{};
     final released = <String>{};
+    final namedStems = <String>{};
+    final releasedStems = <String>{};
     for (final row in rows) {
       final path = row.fileKey?.relativePath;
-      if (path == null) continue;
       final deletedAt = row.deletedAt;
       // A plan file keeps S02-5's rule; a receipt or property document is
       // released 30 days after its delete, like a photo (S03-18 AC12).
       final isReleased = row.kind == DocumentKind.planSource
           ? deletedAt != null && !linked.contains(row.id)
           : deletedAt != null && isPastRetention(deletedAt, now);
-      (isReleased ? released : named).add(path);
+      if (path != null) (isReleased ? released : named).add(path);
+      // The row's file whatever its extension, so one of a type a newer
+      // version knows is kept with its row (observation 231, D16, O15).
+      final stem = documentStem(row.propertyId, row.id);
+      if (stem != null) (isReleased ? releasedStems : namedStems).add(stem);
     }
-    final namedStems = <String>{};
-    final releasedStems = <String>{};
     for (final photo in await photoFiles.allIncludingDeleted()) {
       final deletedAt = photo.deletedAt;
       final isReleased = deletedAt != null && isPastRetention(deletedAt, now);
@@ -127,6 +136,33 @@ class FileSweep {
           state,
           hasOriginal: hasOriginal,
           displaySizeBytes: displaySize,
+          at: now,
+        );
+      } on Object {
+        // Left as it is until the next start.
+      }
+    }
+  }
+
+  /// Brings each receipt's and document's `file_states` row in line with
+  /// [kept], as [_reconcilePhotoStates] does for photos (observation 230):
+  /// once the sweep has deleted a file, or a restored database names one
+  /// this phone never had, its row says the phone has no original and
+  /// nothing to upload. Documents have no display copy.
+  Future<void> _reconcileDocumentStates(Set<String> kept) async {
+    final states = await photoFiles.documentStates();
+    if (states.isEmpty) return;
+    final keptStems = {for (final path in kept) ?pathStem(path)};
+    final now = clock();
+    for (final row in await documents.allIncludingDeleted()) {
+      final state = states[row.id];
+      if (state == null) continue;
+      try {
+        final stem = documentStem(row.propertyId, row.id);
+        await photoFiles.reconcile(
+          state,
+          hasOriginal: stem != null && keptStems.contains(stem),
+          displaySizeBytes: null,
           at: now,
         );
       } on Object {

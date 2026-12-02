@@ -10,6 +10,7 @@ import '../../core/data/providers.dart';
 import '../../core/data/repositories/map_feature_repository.dart';
 import '../../core/domain/entry_detail.dart';
 import '../../core/domain/map/feature_details.dart';
+import '../../core/domain/map/logged_site.dart';
 import '../../core/domain/photos/photo_item.dart';
 import '../../core/domain/attachments.dart';
 import '../../core/domain/photos/photo_messages.dart';
@@ -21,6 +22,7 @@ import '../../core/widgets/photo_list.dart' show photoViewerDeletedLast;
 import '../../core/widgets/photo_section.dart';
 import '../../core/widgets/status_pill.dart';
 import 'entry_providers.dart';
+import 'logged_site_line.dart';
 import 'map_location_picker.dart';
 
 /// The Entry screen at `/log/<id>` (S02-14 AC1, AC2, AC10, AC12): the
@@ -158,6 +160,8 @@ class _EntryScreenState extends ConsumerState<EntryScreen> {
       final photos = ref.watch(entryPhotosProvider(entry.id)).value;
       body = _EntryDetails(
         detail: shown.detail,
+        // S03-19 AC6, AC7: from the boundary as it is now.
+        loggedSite: watchLoggedSite(ref, entry),
         location: _LocationOnMap(
           propertyId: entry.propertyId,
           features:
@@ -264,11 +268,15 @@ class _EntryDetails extends StatelessWidget {
   const _EntryDetails({
     required this.detail,
     required this.location,
+    this.loggedSite,
     this.photos,
     this.documents,
   });
 
   final EntryDetail detail;
+
+  /// Where it was logged (S03-19 AC6); null while the boundary loads.
+  final LoggedSite? loggedSite;
 
   /// "Location on map" (S03-10 AC9); it shows nothing with no features.
   final Widget location;
@@ -286,6 +294,8 @@ class _EntryDetails extends StatelessWidget {
       color: theme.colorScheme.onSurfaceVariant,
     );
     final changed = detail.changedText;
+    final site = loggedSite;
+    final onSite = site?.status == LoggedSiteStatus.onSite;
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
@@ -308,7 +318,8 @@ class _EntryDetails extends StatelessWidget {
         if (detail.isUnplanned ||
             detail.isOutsidePlanYears ||
             detail.isRetired ||
-            detail.isLate)
+            detail.isLate ||
+            onSite)
           Padding(
             key: const ValueKey('entry-chips'),
             padding: const EdgeInsets.only(top: 8),
@@ -334,6 +345,13 @@ class _EntryDetails extends StatelessWidget {
                     label: EntryTexts.lateChip,
                     tone: PillTone.caution,
                   ),
+                // S03-19 AC6: beside "Unplanned" and "Late".
+                if (onSite)
+                  const StatusPill(
+                    key: ValueKey('logged-on-site'),
+                    label: loggedOnSiteChip,
+                    tone: PillTone.done,
+                  ),
               ],
             ),
           ),
@@ -353,6 +371,8 @@ class _EntryDetails extends StatelessWidget {
           key: const ValueKey('entry-logged'),
           style: secondary,
         ),
+        // S03-19 AC6: under "Logged by You on …".
+        if (site != null) LoggedSiteLine(site),
         if (changed != null)
           Padding(
             padding: const EdgeInsets.only(top: 4),

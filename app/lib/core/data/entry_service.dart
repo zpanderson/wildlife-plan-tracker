@@ -1,3 +1,4 @@
+import '../domain/map/logged_site.dart' show LoggedFix;
 import '../domain/photos/prepared_photo.dart';
 import 'attachment_service.dart';
 import 'database.dart';
@@ -54,13 +55,19 @@ class EntryService {
   /// ([LogEntryRepository.add], [EntryFeatureRepository.setFeatures],
   /// [PhotoRepository.addAll]), it throws their error and nothing is
   /// written.
+  ///
+  /// [loggedPosition] is where the phone was, stored with the entry in the
+  /// same transaction (S03-19 AC2).
   Future<LogEntry> add(
     EntryFields fields, {
     Iterable<String> featureIds = const [],
     PhotoChanges photoChanges = PhotoChanges.none,
     DocumentChanges documentChanges = DocumentChanges.none,
+    LoggedFix? loggedPosition,
   }) => db.transaction(() async {
-    final entry = await entries.add(fields);
+    final entry = loggedPosition == null
+        ? await entries.add(fields)
+        : await entries.addLogged(fields, loggedPosition);
     final ids = featureIds.toSet();
     if (ids.isNotEmpty) await entryFeatures.setFeatures(entry.id, ids);
     final List<PreparedPhoto> added = photoChanges.added;

@@ -63,6 +63,10 @@ final class PhotoScreening<T extends PhotoCandidate> {
 /// Screens [candidates] for [target], which already has [existing] photos
 /// and takes at most [limit] (S03-14 AC9).
 ///
+/// [reserved] photos are on their way to the target, still being prepared
+/// from an earlier pick: they count toward [limit] like the live ones
+/// (D03-172), though they have no hash to screen repeats against yet.
+///
 /// A candidate is skipped when it isn't a JPEG, PNG or HEIC photo, when it
 /// is over [maxPhotoBytes], or when its hash is a live photo's on the
 /// target or an earlier accepted candidate's. The limit is applied after
@@ -71,6 +75,7 @@ PhotoScreening<T> screenPhotos<T extends PhotoCandidate>(
   List<T> candidates, {
   required Iterable<ExistingPhoto> existing,
   int limit = maxPhotosPerTarget,
+  int reserved = 0,
   required PhotoTarget target,
 }) {
   final live = [
@@ -95,7 +100,7 @@ PhotoScreening<T> screenPhotos<T extends PhotoCandidate>(
     hashes.add(candidate.contentHash);
     passed.add(candidate);
   }
-  final room = limit - live.length;
+  final room = limit - live.length - (reserved < 0 ? 0 : reserved);
   final fits = room <= 0 ? 0 : room;
   final accepted = passed.length <= fits ? passed : passed.sublist(0, fits);
   final overLimit = passed.length - accepted.length;
@@ -125,12 +130,20 @@ String? _message(
 }) {
   final parts = [
     ?_checksMessage(checks, target),
-    if (overLimit > 0)
-      '${target.aLabel} can have up to $limit photos, so $overLimit '
-          '${overLimit == 1 ? "wasn't" : "weren't"} added.',
+    if (overLimit > 0) overLimitMessage(target, overLimit, limit: limit),
   ];
   return parts.isEmpty ? null : parts.join(' ');
 }
+
+/// S03-14 AC9's message for [count] photos left out because [target] is
+/// full: "A map feature can have up to 20 photos, so 2 weren't added."
+String overLimitMessage(
+  PhotoTarget target,
+  int count, {
+  int limit = maxPhotosPerTarget,
+}) =>
+    '${target.aLabel} can have up to $limit photos, so $count '
+    '${count == 1 ? "wasn't" : "weren't"} added.';
 
 String? _checksMessage(
   List<(String, PhotoSkipReason)> checks,

@@ -1,0 +1,59 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../core/data/database.dart';
+import '../../core/data/photo_providers.dart';
+import '../../core/domain/map/logged_site.dart';
+
+/// Where an entry was logged, against the property's boundary as it is now
+/// (S03-19 AC6, AC7; S03-6 AC15, Q75): worked out each time it is shown,
+/// never stored. Null while the boundary loads, so a recorded position
+/// never flashes the wrong line.
+typedef LoggedSite = ({LoggedSiteStatus status, String line});
+
+/// [entry]'s [LoggedSite], following the boundary as it is drawn, changed
+/// or deleted (S03-12).
+LoggedSite? watchLoggedSite(WidgetRef ref, LogEntry entry) {
+  final point = loggedPointOf(entry);
+  if (point == null) {
+    return (status: LoggedSiteStatus.notRecorded, line: loggedNotRecordedLine);
+  }
+  final boundary = ref.watch(propertyBoundaryProvider(entry.propertyId));
+  if (!boundary.hasValue && !boundary.hasError) return null;
+  // A boundary that can't be read is treated as none (Q131).
+  final status = loggedSiteStatus(
+    point,
+    entry.loggedAccuracyM,
+    boundary.value?.area,
+  );
+  return (
+    status: status,
+    line: loggedSiteLine(
+      status,
+      position: point,
+      accuracyMetres: entry.loggedAccuracyM,
+    ),
+  );
+}
+
+/// The Entry screen's line under "Logged by …" (S03-19 AC6).
+class LoggedSiteLine extends StatelessWidget {
+  const LoggedSiteLine(this.site, {super.key});
+
+  final LoggedSite site;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(top: 4),
+      child: Text(
+        site.line,
+        key: const ValueKey('entry-logged-site'),
+        style: theme.textTheme.bodyMedium?.copyWith(
+          color: theme.colorScheme.onSurfaceVariant,
+        ),
+      ),
+    );
+  }
+}

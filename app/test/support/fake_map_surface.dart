@@ -191,6 +191,12 @@ class FakeLocationService implements LocationService {
   LocationResult result;
   var calls = 0;
 
+  /// Whether location permission is granted (S03-19 AC3).
+  bool permitted = true;
+
+  @override
+  Future<bool> hasPermission() async => permitted;
+
   @override
   Future<LocationResult> currentPosition({
     Duration timeout = locationTimeout,
