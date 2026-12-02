@@ -88,3 +88,19 @@ const noPhoneLabel = 'No phone';
 const noOwnersLabel = 'No owners listed. Add them in Edit property.';
 const propertyMissingMessage = 'This property no longer exists.';
 const propertyLoadFailedMessage = "This property couldn't be loaded.";
+
+// The map point (S03-29 AC19 to AC21).
+const placeOnMapLabel = 'Place on map';
+const useMyLocationLabel = 'Use my current location';
+const removeMapPointLabel = 'Remove';
+const notPlacedLabel = 'Not placed';
+const fromBoundaryLabel = 'From the property boundary';
+const placedOnMapLabel = 'Placed on the map';
+const findingPositionLabel = 'Finding your position…';
+const locationFailedMessage = "Couldn't get your location.";
+const mapPointSaveFailedMessage = "Couldn't save the point. Try again.";
+
+// "Place on map" (S03-29 AC20).
+const placeOnMapTitle = 'Place on map';
+const placeOnMapHint = 'Move the map to put the cross on your property';
+const cancelLabel = 'Cancel';

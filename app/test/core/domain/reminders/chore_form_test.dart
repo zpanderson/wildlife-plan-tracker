@@ -95,6 +95,9 @@ void main() {
       },
     );
 
+    // v2 is in effect (S03-32 AC1 reads the plan in effect today).
+    final inV2 = at(2027, 1, 5);
+
     test(
       'S03-4 AC7: "For" lists the active version\'s practices in plan order',
       () {
@@ -112,37 +115,62 @@ void main() {
     );
 
     test('S03-4 AC9: a practice chore is titled with its description in the current version', () {
-      expect(choreSubject(practiceKey: 'water', title: null, plans: plans), (
-        title: 'Water source checks',
-        notInCurrentPlan: false,
-      ));
+      expect(
+        choreSubject(
+          practiceKey: 'water',
+          title: null,
+          plans: plans,
+          today: inV2,
+        ),
+        (title: 'Water source checks', notInCurrentPlan: false),
+      );
     });
 
     test('S03-4 AC9: a custom chore is titled with its name', () {
       expect(
-        choreSubject(practiceKey: null, title: 'Fill feeders', plans: plans),
+        choreSubject(
+          practiceKey: null,
+          title: 'Fill feeders',
+          plans: plans,
+          today: inV2,
+        ),
         (title: 'Fill feeders', notInCurrentPlan: false),
       );
     });
 
     test('S03-4 AC10: a practice that left the plan is named from the latest version that has it, and flagged', () {
-      expect(choreSubject(practiceKey: 'burn', title: null, plans: plans), (
-        title: 'Prescribed burning',
-        notInCurrentPlan: true,
-      ));
+      expect(
+        choreSubject(
+          practiceKey: 'burn',
+          title: null,
+          plans: plans,
+          today: inV2,
+        ),
+        (title: 'Prescribed burning', notInCurrentPlan: true),
+      );
     });
 
     test(
       'S03-4 AC10: a practice in no saved version is flagged and keeps a title',
       () {
-        expect(choreSubject(practiceKey: 'gone', title: 'Old', plans: plans), (
-          title: 'Old',
-          notInCurrentPlan: true,
-        ));
-        expect(choreSubject(practiceKey: 'gone', title: null, plans: plans), (
-          title: unknownPracticeTitle,
-          notInCurrentPlan: true,
-        ));
+        expect(
+          choreSubject(
+            practiceKey: 'gone',
+            title: 'Old',
+            plans: plans,
+            today: inV2,
+          ),
+          (title: 'Old', notInCurrentPlan: true),
+        );
+        expect(
+          choreSubject(
+            practiceKey: 'gone',
+            title: null,
+            plans: plans,
+            today: inV2,
+          ),
+          (title: unknownPracticeTitle, notInCurrentPlan: true),
+        );
       },
     );
 
@@ -153,10 +181,15 @@ void main() {
           'v1': [oldBurn],
         },
       );
-      expect(choreSubject(practiceKey: 'burn', title: null, plans: none), (
-        title: 'Prescribed burning',
-        notInCurrentPlan: true,
-      ));
+      expect(
+        choreSubject(
+          practiceKey: 'burn',
+          title: null,
+          plans: none,
+          today: inV2,
+        ),
+        (title: 'Prescribed burning', notInCurrentPlan: true),
+      );
     });
 
     test('S03-4 AC10: the advice is a caution Recommendation with no link', () {

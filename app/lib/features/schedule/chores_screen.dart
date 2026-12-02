@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/app/app_routes.dart';
 import '../../core/app/reminder_settings.dart';
+import '../../core/app/today.dart';
 import '../../core/app/year_providers.dart';
 import '../../core/data/database.dart';
 import '../../core/data/providers.dart';
@@ -107,7 +108,8 @@ ReminderFields choreFields(Reminder chore, {bool? enabled}) => ReminderFields(
 );
 
 /// One chore: its title, the S03-3 rule label, "Not in the current plan"
-/// when its practice has left the plan (AC10), and its switch (AC9).
+/// when its practice isn't in the plan in effect today (AC10, S03-32 AC1),
+/// and its switch (AC9).
 /// Tapping it opens the editor.
 class _ChoreRow extends ConsumerWidget {
   const _ChoreRow({super.key, required this.chore, required this.plans});
@@ -121,6 +123,7 @@ class _ChoreRow extends ConsumerWidget {
       practiceKey: chore.practiceKey,
       title: chore.title,
       plans: plans,
+      today: ref.watch(todayProvider),
     );
     final rule = choreRuleOf(
       kind: chore.ruleKind,

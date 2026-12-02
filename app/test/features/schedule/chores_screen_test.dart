@@ -237,48 +237,47 @@ void main() {
     },
   );
 
-  testWidgets(
-    'S03-4 AC7: a Weekly practice preselects Weekly and Monday; a Monthly practice preselects Monthly and day 1',
-    (tester) async {
-      final plan = await choresPlan();
-      await pumpTall(plan.app, tester);
-      await openChores(tester);
-      await tester.tap(find.text('Add chore'));
-      await tester.pumpAndSettle();
+  testWidgets('S03-4 AC7: a Weekly practice preselects Weekly and Monday; a Monthly practice preselects Monthly and day 1, '
+      'only while no day is chosen (S03-32 AC9)', (tester) async {
+    final plan = await choresPlan();
+    await pumpTall(plan.app, tester);
+    await openChores(tester);
+    await tester.tap(find.text('Add chore'));
+    await tester.pumpAndSettle();
 
-      // From Monthly on day 15 to a Weekly practice.
-      await tester.tap(find.text('Monthly'));
-      await tester.pumpAndSettle();
-      await tapVisible(tester, find.byType(DropdownButtonFormField<int>));
-      await tester.tap(find.text('15').last);
-      await tester.pumpAndSettle();
-      expect(choreDay(tester), 15);
-      await pickFor(tester, 'Feeders and mineral supplements');
-      expect(repeats(tester), ReminderRuleKind.weekly);
-      expect(selectedDays(tester), ['Mon']);
+    // From Monthly on day 15 to a Weekly practice: day 15 is chosen, so
+    // only "For" changes (S03-32 AC9).
+    await tester.tap(find.text('Monthly'));
+    await tester.pumpAndSettle();
+    await tapVisible(tester, find.byType(DropdownButtonFormField<int>));
+    await tester.tap(find.text('15').last);
+    await tester.pumpAndSettle();
+    expect(choreDay(tester), 15);
+    await pickFor(tester, 'Feeders and mineral supplements');
+    expect(repeats(tester), ReminderRuleKind.monthly);
+    expect(choreDay(tester), 15);
 
-      // From Weekly to a Monthly practice, which sets day 1.
-      await tester.tap(find.text('Monthly'));
-      await tester.pumpAndSettle();
-      await tapVisible(tester, find.byType(DropdownButtonFormField<int>));
-      await tester.tap(find.text('20').last);
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Weekly'));
-      await tester.pumpAndSettle();
-      await pickFor(tester, 'Water source checks');
-      expect(repeats(tester), ReminderRuleKind.monthly);
-      expect(choreDay(tester), 1);
+    // From Weekly to a Monthly practice, which sets day 1.
+    await tester.tap(find.text('Monthly'));
+    await tester.pumpAndSettle();
+    await tapVisible(tester, find.byType(DropdownButtonFormField<int>));
+    await tester.tap(find.text('20').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Weekly'));
+    await tester.pumpAndSettle();
+    await pickFor(tester, 'Water source checks');
+    expect(repeats(tester), ReminderRuleKind.monthly);
+    expect(choreDay(tester), 1);
 
-      // A practice done once leaves the editor as it is.
-      await tester.tap(find.text('Weekly'));
-      await tester.pumpAndSettle();
-      await tester.tap(dayChip('Wed'));
-      await tester.pumpAndSettle();
-      await pickFor(tester, 'Prescribed burning');
-      expect(repeats(tester), ReminderRuleKind.weekly);
-      expect(selectedDays(tester), ['Mon', 'Wed']);
-    },
-  );
+    // A practice done once leaves the editor as it is.
+    await tester.tap(find.text('Weekly'));
+    await tester.pumpAndSettle();
+    await tester.tap(dayChip('Wed'));
+    await tester.pumpAndSettle();
+    await pickFor(tester, 'Prescribed burning');
+    expect(repeats(tester), ReminderRuleKind.weekly);
+    expect(selectedDays(tester), ['Wed']);
+  });
 
   testWidgets(
     'S03-4 AC8: Save shows "Choose at least one day" and "Enter a name"; a long name shows "Use 100 characters or fewer" as the user types',
@@ -513,6 +512,9 @@ void main() {
         effectiveFrom: DateTime.utc(2027, 1, 1),
         changeNote: 'Dropped burning',
       );
+      // Once v2 is in effect: the flag reads the plan in effect today
+      // (S03-32 AC1).
+      app.now = DateTime.utc(2027, 1, 5, 15);
       return (plan, chore);
     }
 

@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -140,6 +141,23 @@ class _PropertyMapState extends ConsumerState<_PropertyMap> {
 
   /// The surface said tiles failed to load.
   var _tilesFailing = false;
+
+  /// A tile has loaded from the network since the tab opened, so a late
+  /// "offline" from the network check is out of date (S03-32 AC10).
+  var _tileLoaded = false;
+
+  /// The height of the snack bar showing, as the Scaffold lays it out, so
+  /// the overlays sit above it (S03-32 AC6).
+  final _snackBarHeight = ValueNotifier<double>(0);
+  late final _snackBarProbe = _SnackBarProbe((height) {
+    if (mounted) _snackBarHeight.value = height;
+  });
+
+  /// The Map tab's own messenger, below this state's context, so its
+  /// messages show in the Map tab's Scaffold, which lifts the overlays over
+  /// them (S03-32 AC6). `ScaffoldMessenger.of(context)` here would find the
+  /// app's messenger above it.
+  final _messengerKey = GlobalKey<ScaffoldMessengerState>();
 
   /// "Go to my location"'s dot; it doesn't follow the phone (NFR-8).
   GeoPoint? _myLocation;
@@ -587,9 +605,12 @@ class _PropertyMapState extends ConsumerState<_PropertyMap> {
   }
 
   /// System back while a tool runs does what its "Cancel" does (S03-11
-  /// AC4).
+  /// AC4), and so it does while the crosshair of "Point at the centre of
+  /// the map" shows (S03-32 AC7).
   void _onBack() {
-    if (_drawing != null) {
+    if (_placingAtCentre) {
+      _cancelPlacing();
+    } else if (_drawing != null) {
       unawaited(_cancelDrawing());
     } else if (_edit != null) {
       _cancelEdit();
@@ -699,6 +720,7 @@ class _PropertyMapState extends ConsumerState<_PropertyMap> {
   @override
   void dispose() {
     _controller.dispose();
+    _snackBarHeight.dispose();
     super.dispose();
   }
 
@@ -709,7 +731,9 @@ class _PropertyMapState extends ConsumerState<_PropertyMap> {
       final online = await ref
           .read(networkCheckProvider)
           .isOnline(layers.defaultLayer.origin);
-      if (!mounted || online) return;
+      // An answer that comes after a tile has loaded from the network is
+      // out of date: the tiles got through (S03-32 AC10).
+      if (!mounted || online || _tileLoaded) return;
       setState(() => _offline = true);
     } on Object {
       // No banner from the check; the tiles still report failures.
@@ -720,9 +744,12 @@ class _PropertyMapState extends ConsumerState<_PropertyMap> {
     if (mounted) setState(() => _tilesFailing = true);
   }
 
+  /// The first tile from the network since the tab opened, or the first
+  /// after failures (S03-8 AC8).
   void _onTilesRecovered() {
     if (!mounted) return;
     setState(() {
+      _tileLoaded = true;
       _tilesFailing = false;
       _offline = false;
     });
@@ -847,9 +874,12 @@ class _PropertyMapState extends ConsumerState<_PropertyMap> {
 
   /// A long-press places a point there (S03-9 AC4). While drawing it adds
   /// a point, as a tap does (S03-11 AC1); while editing it does nothing.
+  /// While the crosshair of "Point at the centre of the map" shows, it ends
+  /// that first (S03-32 AC8).
   void _onLongPress(GeoPoint point) {
     if (_drawing != null) return _addPoint(point);
     if (_busy || _moving != null || _edit != null) return;
+    if (_placingAtCentre) setState(() => _placingAtCentre = false);
     _openForm(point);
   }
 
@@ -868,13 +898,23 @@ class _PropertyMapState extends ConsumerState<_PropertyMap> {
   void _cancelPlacing() => setState(() => _placingAtCentre = false);
 
   /// Opens the feature form for a point at [point], and says "Feeder 4
-  /// added" once it is saved (S03-9 AC6).
+  /// added" once it is saved (S03-9 AC6). A point saved outside what the
+  /// map shows is brought to its centre, at the same zoom (S03-32 AC5).
   Future<void> _openForm(GeoPoint point, {double? accuracyMetres}) async {
     final saved = await _pushForm(
       PointGeometry(point),
       accuracyMetres: accuracyMetres,
     );
     if (!mounted || saved == null) return;
+    final at = switch (saved.feature.geometry) {
+      PointGeometry(:final point) => point,
+      _ => point,
+    };
+    final bounds = _controller.visibleBounds;
+    final zoom = _controller.zoom;
+    if (bounds != null && zoom != null && !bounds.contains(at)) {
+      _controller.move(CentreOn(at, zoom));
+    }
     _announceAdded(saved);
   }
 
@@ -947,7 +987,7 @@ class _PropertyMapState extends ConsumerState<_PropertyMap> {
   }
 
   void _showMessage(String message, {SnackBarAction? action}) {
-    ScaffoldMessenger.of(context)
+    (_messengerKey.currentState ?? ScaffoldMessenger.of(context))
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(content: Text(message), action: action));
   }
@@ -997,6 +1037,7 @@ class _PropertyMapState extends ConsumerState<_PropertyMap> {
         controller: _controller,
         myLocation: _myLocation,
         offline: _offline || _tilesFailing,
+        snackBarHeight: _snackBarHeight,
         locating: _locating,
         busy: _busy,
         findingPosition: _findingPosition,
@@ -1051,14 +1092,16 @@ class _PropertyMapState extends ConsumerState<_PropertyMap> {
       );
     }
     // Its own messenger, so messages show above the map's buttons. While a
-    // drawing or editing tool runs, system back does what its "Cancel"
-    // does (S03-11 AC4).
+    // drawing or editing tool runs, or the crosshair of "Point at the
+    // centre of the map" shows, system back does what its "Cancel" does
+    // (S03-11 AC4, S03-32 AC7).
     return PopScope(
-      canPop: !_toolRunning,
+      canPop: !_toolRunning && !_placingAtCentre,
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop) _onBack();
       },
       child: ScaffoldMessenger(
+        key: _messengerKey,
         child: Scaffold(
           appBar: AppBar(
             title: Text(property.name),
@@ -1082,9 +1125,36 @@ class _PropertyMapState extends ConsumerState<_PropertyMap> {
             ],
           ),
           body: body,
+          // Not a button: it reports the snack bar's height (S03-32 AC6).
+          floatingActionButton: const SizedBox.shrink(),
+          floatingActionButtonLocation: _snackBarProbe,
         ),
       ),
     );
+  }
+}
+
+/// Where the Scaffold puts its floating action button, used only to hear
+/// the height of the snack bar it lays out, as it does to lift a floating
+/// action button over it (S03-32 AC6). The screen's button is an empty
+/// box; the map's own buttons are overlays, which `_MapOverlays` lifts.
+///
+/// The height is reported after the frame, since the Scaffold works it out
+/// during layout, and changes while the snack bar slides in and out.
+class _SnackBarProbe extends FloatingActionButtonLocation {
+  _SnackBarProbe(this.onHeight);
+
+  final ValueChanged<double> onHeight;
+  double _reported = 0;
+
+  @override
+  Offset getOffset(ScaffoldPrelayoutGeometry scaffoldGeometry) {
+    final height = scaffoldGeometry.snackBarSize.height;
+    if (height != _reported) {
+      _reported = height;
+      WidgetsBinding.instance.addPostFrameCallback((_) => onHeight(_reported));
+    }
+    return Offset(0, scaffoldGeometry.contentBottom);
   }
 }
 
@@ -1095,6 +1165,7 @@ class _MapBody extends StatelessWidget {
     required this.controller,
     required this.myLocation,
     required this.offline,
+    required this.snackBarHeight,
     required this.locating,
     required this.busy,
     required this.findingPosition,
@@ -1128,6 +1199,10 @@ class _MapBody extends StatelessWidget {
   final MapSurfaceController controller;
   final GeoPoint? myLocation;
   final bool offline;
+
+  /// The height of the snack bar showing at the body's bottom, or 0 (S03-32
+  /// AC6).
+  final ValueListenable<double> snackBarHeight;
   final bool locating;
 
   /// A position request is running: the location buttons wait.
@@ -1250,6 +1325,8 @@ class _MapBody extends StatelessWidget {
                   key: const ValueKey('map-overlays'),
                   child: _MapOverlays(
                     attribution: layer.attribution,
+                    snackBarHeight: snackBarHeight,
+                    bodyHeight: constraints.maxHeight,
                     keepCentreClear: bar != null,
                     bottomCardYields: bar == null && legendOpen,
                     statusCards: [
@@ -1324,7 +1401,9 @@ const _overlayMargin = 8.0;
 const _minStatusHeight = 120.0;
 
 /// The least height a bottom card that yields to the status cards (the
-/// legend) keeps: its "Close legend" and a row above it (S03-13).
+/// legend) keeps: its "Close legend" and a row above it (S03-13). The empty
+/// map card keeps it too when a snack bar leaves little room (S03-32 AC6):
+/// its "Add a point" and a little above it.
 const _minYieldingCardHeight = 96.0;
 
 /// Everything drawn over the map, laid out so nothing covers the credit or
@@ -1363,6 +1442,8 @@ const _minYieldingCardHeight = 96.0;
 class _MapOverlays extends StatelessWidget {
   const _MapOverlays({
     required this.attribution,
+    required this.snackBarHeight,
+    required this.bodyHeight,
     required this.statusCards,
     required this.bottomCard,
     required this.buttons,
@@ -1373,6 +1454,13 @@ class _MapOverlays extends StatelessWidget {
 
   /// The base layer's credit, which the surface draws along the bottom.
   final String attribution;
+
+  /// The snack bar showing at the bottom of the body, which is
+  /// [bodyHeight] tall: what it covers of the map (all of it, less a tool's
+  /// bar under the map) lifts the overlays, as the Scaffold lifts a
+  /// floating action button (S03-32 AC6). The credit stays where it is.
+  final ValueListenable<double> snackBarHeight;
+  final double bodyHeight;
   final List<Widget> statusCards;
   final Widget? bottomCard;
   final Widget buttons;
@@ -1389,52 +1477,74 @@ class _MapOverlays extends StatelessWidget {
   Widget build(BuildContext context) {
     final action = this.action;
     return LayoutBuilder(
-      builder: (context, constraints) => Padding(
-        padding: EdgeInsets.fromLTRB(
-          _overlayMargin,
-          _overlayMargin,
-          _overlayMargin,
-          MapCredit.heightFor(context, attribution, constraints.maxWidth) +
-              _overlayMargin,
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Expanded(
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Expanded(
-                    child: _CardsColumn(
-                      statusCards: statusCards,
-                      bottomCard: bottomCard,
-                      bottomCardYields: bottomCardYields,
-                      // The crosshair's top, less the top margin and 8 dp
-                      // to spare, in the column's own coordinates.
-                      statusMaxHeight: keepCentreClear
-                          ? math.max(
-                              0.0,
-                              constraints.maxHeight / 2 -
-                                  MapCrosshair.size / 2 -
-                                  2 * _overlayMargin,
-                            )
-                          : double.infinity,
-                    ),
-                  ),
-                  const SizedBox(width: _overlayMargin),
-                  Align(alignment: Alignment.bottomCenter, child: buttons),
-                ],
-              ),
-            ),
-            if (action != null) ...[
-              const SizedBox(height: _overlayMargin),
-              Align(alignment: AlignmentDirectional.centerEnd, child: action),
-            ],
-          ],
+      builder: (context, constraints) => ValueListenableBuilder<double>(
+        valueListenable: snackBarHeight,
+        builder: (context, snackBar, _) => _layout(
+          context,
+          constraints,
+          action,
+          // Under the map, a tool's bar takes the snack bar's first part.
+          covered: math.max(
+            0.0,
+            snackBar - (bodyHeight - constraints.maxHeight),
+          ),
         ),
       ),
     );
   }
+
+  Widget _layout(
+    BuildContext context,
+    BoxConstraints constraints,
+    Widget? action, {
+    required double covered,
+  }) => Padding(
+    padding: EdgeInsets.fromLTRB(
+      _overlayMargin,
+      _overlayMargin,
+      _overlayMargin,
+      math.max(
+            MapCredit.heightFor(context, attribution, constraints.maxWidth),
+            covered,
+          ) +
+          _overlayMargin,
+    ),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Expanded(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(
+                child: _CardsColumn(
+                  statusCards: statusCards,
+                  bottomCard: bottomCard,
+                  bottomCardYields: bottomCardYields,
+                  // The crosshair's top, less the top margin and 8 dp
+                  // to spare, in the column's own coordinates.
+                  statusMaxHeight: keepCentreClear
+                      ? math.max(
+                          0.0,
+                          constraints.maxHeight / 2 -
+                              MapCrosshair.size / 2 -
+                              2 * _overlayMargin,
+                        )
+                      : double.infinity,
+                ),
+              ),
+              const SizedBox(width: _overlayMargin),
+              Align(alignment: Alignment.bottomCenter, child: buttons),
+            ],
+          ),
+        ),
+        if (action != null) ...[
+          const SizedBox(height: _overlayMargin),
+          Align(alignment: AlignmentDirectional.centerEnd, child: action),
+        ],
+      ],
+    ),
+  );
 }
 
 /// [_MapOverlays]' left column: the status cards at the top and the bottom
@@ -1490,8 +1600,19 @@ class _CardsColumn extends StatelessWidget {
             ],
           );
         }
+        // The card keeps its full height first, and the status cards at
+        // least [_minStatusHeight]; when a snack bar leaves too little room
+        // for both (S03-32 AC6), the card keeps at least
+        // [_minYieldingCardHeight], so its last button stays whole, and the
+        // status cards scroll in what is left.
         final cardMax = hasStatus
-            ? math.max(0.0, height - _overlayMargin - _minStatusHeight)
+            ? math.min(
+                math.max(0.0, height - _overlayMargin),
+                math.max(
+                  _minYieldingCardHeight,
+                  height - _overlayMargin - _minStatusHeight,
+                ),
+              )
             : height;
         return Column(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,

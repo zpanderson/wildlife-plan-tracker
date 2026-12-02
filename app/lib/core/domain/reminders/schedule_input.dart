@@ -77,16 +77,5 @@ final class PropertyScheduleInput {
   /// practices that apply in [day]'s year (PLN-6), or null when no saved
   /// version is in effect on it. The version in effect on each reminder's
   /// date decides what it lists (S03-2 AC9).
-  PlanOnDay? planOn(DateTime day) {
-    final version = versionInEffectOn(plans.versions, day);
-    if (version == null) return null;
-    return (
-      version: version,
-      practices: practicesForYear(
-        version,
-        plans.practicesOf(version.id),
-        day.year,
-      ),
-    );
-  }
+  PlanOnDay? planOn(DateTime day) => plans.planOn(day);
 }

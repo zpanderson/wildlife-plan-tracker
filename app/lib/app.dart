@@ -26,6 +26,7 @@ import 'features/map/feature_form_screen.dart';
 import 'features/map/map_screen.dart';
 import 'features/photos/photo_viewer_screen.dart';
 import 'features/plan/plan_screen.dart';
+import 'features/properties/place_on_map_screen.dart';
 import 'features/properties/properties_screen.dart';
 import 'features/properties/property_details_screen.dart';
 import 'features/properties/property_form_screen.dart';
@@ -199,6 +200,12 @@ GoRouter buildRouter({
       path: '/properties/:propertyId/edit',
       builder: (_, state) =>
           PropertyFormScreen(propertyId: state.pathParameters['propertyId']),
+    ),
+    // "Place on map" (S03-29 AC20).
+    GoRoute(
+      path: '/properties/:propertyId/place-on-map',
+      builder: (_, state) =>
+          PlaceOnMapScreen(propertyId: state.pathParameters['propertyId']!),
     ),
     // "Repeating chores" and the chore editor (S03-4 AC6 to AC9).
     GoRoute(

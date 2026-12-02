@@ -124,10 +124,11 @@ void main() {
 
   // S02-3 AC4 and AC6: version 2, checked against TPWD on 2026-11-30.
   // S02-22 AC4: version 3 changes warm-season food plots' window.
+  // S03-32 AC3: version 4 changes only `source`, on 2026-12-02.
   test('S01-3 AC1: the bundled file parses to 49 practices with metadata', () {
     expect(catalog.practices, hasLength(49));
-    expect(catalog.version, 3);
-    expect(catalog.updated, '2026-11-30');
+    expect(catalog.version, 4);
+    expect(catalog.updated, '2026-12-02');
     expect(catalog.source.trim(), isNotEmpty);
   });
 
