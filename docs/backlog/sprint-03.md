@@ -8635,7 +8635,7 @@ about the missing EXIF reader no longer apply.
 
 ### S03-16 Photos on log entries: the entry form, the Entry screen and the photo viewer
 
-Status: Ready for QA (re-check: D03-170, D03-171, D03-172, D03-173)
+Status: Done
 Traces: PHO-1 (several photos attached to a log entry), LOG-2 (an entry's photos), PHO-2 (date, time and location shown), PHO-4 (caption and "include in report"), PHO-6 (shown as not uploaded yet), PHO-10 (origin shown on thumbnails and in the viewer), LOG-8 (photos on late and back-filled entries), LOG-9 (deleting an entry), NFR-3, NFR-5; Q63, Q67, Q68, Q71, Q77
 
 As a landowner, I want to add photos of the work when I log it, and look
@@ -8927,11 +8927,34 @@ Checks
   and `app/test/core/domain/photos/photo_limit_reserved_test.dart` (4).
   Each fails without its fix.
 
+**QA (2026-12-02, round 13b)**
+
+- **Done.** AC1 to AC14 pass; AC15 needs a phone (checklist items 82 and
+  102). D03-170 to D03-173 are closed: round 12b's five skipped tests
+  pass unskipped, with only `skip:` changed.
+- **D03-170:** QA agrees with refusing rather than cancelling. QA's
+  probes in `app/test/features/log/entry_form_round13b_qa_test.dart`:
+  Back and Discard, then a tap on the disabled Save and a second Back;
+  "Keep editing" then Save; the photos finishing while the dialog is
+  open; a refused write, then Back and Discard; Back while "Saving
+  photos…" on the edit form, and while "Finding your position…" with a
+  receipt. In every order nothing is saved without its files and no
+  saved file is deleted. Back gives no feedback while Save runs
+  (observation 272).
+- **D03-171, D03-172, D03-173:** closed, with QA's probes (a caption
+  with spaces around the saved one; a camera photo that fails to prepare
+  frees its place; prepared, camera and gallery photos with a file).
+- **"Saving photos…"** overflows the app bar at 2.0x text on 320 and 360
+  dp (D03-193, S03-19's): 200% text is NFR-10 (Next) and the button is
+  disabled meanwhile, so it doesn't hold this story; the fix for
+  "Finding your position…" covers it. Details:
+  `docs/qa/sprint-03-report.md`, round 13b.
+
 ---
 
 ### S03-17 Photos on map features
 
-Status: Ready for QA (re-check: D03-172)
+Status: Done
 Traces: MAP-4 (each map feature has photos; moved in from the out-of-scope list), PHO-1 (photos attached to map features), PHO-2 (a photo without GPS takes the feature's location), PHO-4, PHO-6, PHO-10; Q63, Q67, Q68
 
 As a landowner, I want to keep photos of a feeder, a blind or a burn unit on its
@@ -9061,11 +9084,23 @@ map feature, so that I can see what each place looks like.
   unskipped and passes; `entry_form_photo_fixes_test.dart` adds "when the
   feature fills while its photos are being prepared".
 
+**QA (2026-12-02, round 13b)**
+
+- **Done.** AC1 to AC7 pass; AC8 needs a phone (checklist item 83).
+  D03-172 is closed: round 12b's skipped test passes unskipped (only
+  `skip:` changed), and a refusal is caught with S03-14 AC9's message.
+- **Observation 271 (low):** a sheet closed while 2 photos are prepared
+  and opened again doesn't count them, so near the limit it offers 2
+  more; the feature never passes 20 and nothing is thrown, but the closed
+  sheet's photos are refused with no message (its context is gone). QA's
+  skipped test is in `app/test/features/log/entry_form_round13b_qa_test.dart`.
+  Details: `docs/qa/sprint-03-report.md`, round 13b.
+
 ---
 
 ### S03-18 Receipts and other documents on entries and the property
 
-Status: Ready for QA (re-check: D03-170, D03-171 for a receipt's kind, D03-174, observations 230 and 231)
+Status: Done
 Traces: LOG-2 (a receipt photo on an entry, kept apart from the evidence photos), PHO-5 (receipts, contracts, appraisal district letters and TPWD correspondence on the property or an entry), PHO-1 (taking the receipt photo in the app), NFR-2; Q61, Q63, Q64, Q70
 
 As a landowner, I want to keep the receipt for a job with its entry, and my
@@ -9366,6 +9401,27 @@ Checks
   observation 231, three for observation 230), and the D03-171 and
   D03-174 tests in `entry_form_photo_fixes_test.dart`.
 
+**QA (2026-12-02, round 13b)**
+
+- **Done.** AC1 to AC13 pass; AC14 needs a phone (checklist item 84).
+  D03-170 and D03-174 are closed, and D03-171 for a receipt's kind: round
+  12b's four skipped tests pass unskipped (only `skip:` changed). QA's
+  probes: a new receipt with Back and Discard while photos are prepared
+  (its copy discarded, nothing saved) and with Back while Save runs
+  (saved with its copy); the kind already checked chosen on the Entry
+  screen writes nothing; "Remove <103-character name>?" on the Entry
+  screen and the discard dialog at 320 dp with 2.0x text, both themes.
+- **AC12's dated note (observation 230):** matches the build. QA: a
+  receipt at exactly 30 days keeps its file and `file_states` row; at 30
+  days and 1 s both follow; a property letter past 30 days the same, and
+  a second sweep writes nothing.
+- **Observation 231:** closed for the sweep (an unknown-type property
+  letter keeps its file). Backups still leave out a file of a type this
+  version doesn't know (observation 275, for the architect, before
+  v1.0). QA's tests: `app/test/core/data/file_sweep_documents_round13b_qa_test.dart`
+  and `app/test/features/log/entry_form_round13b_qa_test.dart`. Details:
+  `docs/qa/sprint-03-report.md`, round 13b.
+
 ---
 
 Two stories from the owner's decisions of 2026-11-29, after a review of
@@ -9375,7 +9431,7 @@ boundary and S03-6 AC14 and AC15, and S03-20 stands alone.
 
 ### S03-19 Where each entry was logged, and "Logged on site"
 
-Status: Ready for QA
+Status: Failed QA (D03-190, D03-191, D03-192, D03-193)
 Traces: LOG-14 (the app part: the phone's GPS position and the time saved, and "Logged on site" for entries logged inside the boundary; the report part waits for the reports sprint), LOG-1 (quick add stays within 4 taps), NFR-8 (GPS only while adding an entry), NFR-3, NFR-2; Q67, Q74 to Q76; map design M5 and M10, O9 and O11 (AC6, AC8 and the notes, changed on 2026-11-30)
 
 As a landowner, I want each entry to record where I was when I logged it, so
@@ -9570,6 +9626,44 @@ On a phone
   harness's `TestApp` overrides `entryLocationProvider` with
   `NoEntryLocation` unless a test sets `entryLocation`, so other tests
   never touch the phone or `local_settings`.
+
+**QA (2026-12-02, round 13b)**
+
+- **Failed QA on four minor defects.** AC1 and AC4 to AC9 pass, and AC11
+  (QA's search of `lib/` agrees); AC10 needs a phone (checklist items 100
+  and 101); AC2 fails on D03-190 and D03-193, AC3 on D03-191 and D03-192.
+  Each has a skipped QA test that fails with `--run-skipped`.
+- **D03-190:** a fix that comes while Save is still waiting for photos,
+  more than 5 s after the tap, is thrown away although the entry is
+  written after it came: the 5-second wait starts at the tap and ends
+  with "none", which replaces `_position`. Fall back to `_position` after
+  the wait, or start the 5 s once the photos are ready.
+- **D03-191 (the developer's Q130):** a restore brings back the other
+  phone's `location.askedForEntries` and `location.permissionAsked`, so
+  the restored phone's entry forms never ask. Add both to
+  `SettingKeys.clearedByRestore`; QA agrees that the two QA tests pinning
+  that list change with it.
+- **D03-192:** with the phone's location off at the first new form,
+  `location.askedForEntries` is recorded but the adapter answers
+  "location off" before the prompt, so the prompt is never shown, then
+  or later. Count the ask only when the prompt was really asked for (the
+  adapter's `location.permissionAsked` already records that).
+- **D03-193:** "Finding your position…" overflows the app bar: 14 px at
+  1.0x on 320 dp, from 1.15x on 360 dp and from 1.3x on 411 dp. ("Saving
+  photos…" only at 2.0x on 320 and 360 dp, NFR-10.) Keep "Save" and show
+  the wait another way, or let the label shrink.
+- **Passed checks:** NFR-8 (one request per new form, none on Home, the
+  Entries list or the Entry screen, a late fix after the form closed
+  writes nothing), LOG-1's taps, the fix kept unrounded, observation
+  102's fixes out of range or without accuracy, the time saved (Q74),
+  the boundary's edge, a corner, 22 cm outside, 100 ft exactly, a hole,
+  two parts, an unreadable boundary (Q131), late and back-filled entries
+  with three chips, and 320 dp at 2.0x in both themes. Observations 270
+  (the phone's request runs on up to 30 s after the form closes), 272,
+  273 (Q131: QA prefers the position alone), 274, 276 to 278. QA's tests:
+  `app/test/features/log/logged_position_round13b_qa_test.dart` (18, 6
+  skipped) and `app/test/core/data/entry_location_round13b_qa_test.dart`
+  (2, 1 skipped). Details: `docs/qa/sprint-03-report.md`, round 13b.
 
 ---
 
