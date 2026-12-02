@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/app/app_routes.dart';
 import '../../core/app/reminder_settings.dart';
+import '../../core/app/today.dart';
 import '../../core/app/year_providers.dart';
 import '../../core/data/database.dart';
 import '../../core/data/providers.dart';
@@ -118,6 +119,12 @@ class _ChoreFormState extends ConsumerState<_ChoreForm> {
   late var _kind = widget.initial?.ruleKind ?? ReminderRuleKind.weekly;
   late var _weekdays = {...?widget.initial?.weekdays};
   late var _day = widget.initial?.dayOfMonth ?? 1;
+
+  /// Whether a day of the month is chosen: a stored monthly chore's, or
+  /// one the user picked. A new chore's day 1 isn't (S03-32 AC9).
+  late var _dayChosen =
+      widget.initial?.ruleKind == ReminderRuleKind.monthly &&
+      widget.initial?.dayOfMonth != null;
   late var _time = widget.initial?.timeOfDay ?? defaultReminderTime;
   final _weekdaysKey = GlobalKey<FormFieldState<Set<int>>>();
   var _saving = false;
@@ -128,24 +135,48 @@ class _ChoreFormState extends ConsumerState<_ChoreForm> {
     super.dispose();
   }
 
-  /// The chore's own practice when it isn't in the current version (AC10):
-  /// listed last in "For", with its description from the latest version
-  /// that has it. Null otherwise.
-  ({String key, String title})? get _retired {
+  /// The chore's own practice when the active version, which "For" lists,
+  /// doesn't have it (AC10): listed last, with its description from the
+  /// latest version that has it. Null otherwise.
+  ({String key, String title})? _retired(DateTime today) {
     final key = widget.initial?.practiceKey;
     if (key == null) return null;
+    if (currentPlanPractices(widget.plans)
+        .any((practice) => practice.practiceKey == key)) {
+      return null;
+    }
     final subject = choreSubject(
       practiceKey: key,
       title: widget.initial?.title,
       plans: widget.plans,
+      today: today,
     );
-    return subject.notInCurrentPlan ? (key: key, title: subject.title) : null;
+    return (key: key, title: subject.title);
   }
+
+  /// Whether the practice chosen in "For" isn't in the plan in effect
+  /// [today], so its advice shows under "For" (AC10, S03-32 AC1, AC2).
+  bool _chosenNotInPlan(DateTime today) =>
+      _for != _somethingElse &&
+      choreSubject(
+        practiceKey: _for,
+        title: null,
+        plans: widget.plans,
+        today: today,
+      ).notInCurrentPlan;
 
   void _pickFor(String? value) {
     if (value == null || value == _for) return;
     setState(() {
       _for = value;
+      // A preset only while no day is chosen (S03-32 AC9).
+      if (!presetApplies(
+        kind: _kind,
+        weekdays: _weekdays,
+        dayOfMonthChosen: _dayChosen,
+      )) {
+        return;
+      }
       for (final practice in currentPlanPractices(widget.plans)) {
         if (practice.practiceKey != value) continue;
         final preset = presetForFrequency(practice.frequency);
@@ -235,7 +266,8 @@ class _ChoreFormState extends ConsumerState<_ChoreForm> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final practices = currentPlanPractices(widget.plans);
-    final retired = _retired;
+    final today = ref.watch(todayProvider);
+    final retired = _retired(today);
     final weekly = _kind == ReminderRuleKind.weekly;
     return Scaffold(
       appBar: AppBar(
@@ -279,7 +311,7 @@ class _ChoreFormState extends ConsumerState<_ChoreForm> {
               ],
               onChanged: _pickFor,
             ),
-            if (retired != null && _for == retired.key)
+            if (_chosenNotInPlan(today))
               const AdviceView(notInCurrentPlanAdvice),
             if (_for == _somethingElse) ...[
               const SizedBox(height: 16),
@@ -374,7 +406,11 @@ class _ChoreFormState extends ConsumerState<_ChoreForm> {
                       DropdownMenuItem(value: day, child: Text('$day')),
                   ],
                   onChanged: (day) {
-                    if (day != null) setState(() => _day = day);
+                    if (day == null) return;
+                    setState(() {
+                      _day = day;
+                      _dayChosen = true;
+                    });
                   },
                 ),
               ),

@@ -66,9 +66,10 @@ abstract final class AppRoutes {
 
   /// The photo viewer over a form's photos, passed as the route's `extra`
   /// (a `FormPhotoList`), at photo [photoId] (S03-16 AC6, AC9).
-  static String formPhoto(String photoId) =>
-      Uri(path: formPhotoPath, queryParameters: {'photoId': photoId})
-          .toString();
+  static String formPhoto(String photoId) => Uri(
+    path: formPhotoPath,
+    queryParameters: {'photoId': photoId},
+  ).toString();
 
   /// The path of [formPhoto].
   static const formPhotoPath = '/photo-viewer';
@@ -103,6 +104,11 @@ abstract final class AppRoutes {
   /// The "Edit property" form (S01-7).
   static String editProperty(String propertyId) =>
       '/properties/$propertyId/edit';
+
+  /// "Place on map": the property's map point under a cross (S03-29
+  /// AC20).
+  static String placeOnMap(String propertyId) =>
+      '/properties/$propertyId/place-on-map';
 
   /// The guided plan import (S01-8, S01-9).
   static String importPlan(String propertyId) =>

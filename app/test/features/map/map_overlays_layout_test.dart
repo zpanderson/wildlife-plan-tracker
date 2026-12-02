@@ -906,6 +906,135 @@ void main() {
       });
     }
   }
+
+  // S03-32 AC6 (observation 182): while a snackbar shows, "Add", the map's
+  // buttons and the card sit above it, none covered, and move back when it
+  // goes. With the crosshair bar, the bar takes the snackbar's first part.
+  for (final phone in phones) {
+    for (final brightness in Brightness.values) {
+      for (final scale in [1.0, 2.0]) {
+        for (final mode in [Mode.card, Mode.feature, Mode.placing]) {
+          testWidgets(
+            'S03-32 AC6: with a snackbar showing, with ${mode.label}, at text '
+            'scale $scale on a ${phone.width.toInt()} x '
+            '${phone.height.toInt()} dp phone (${brightness.name}), nothing '
+            'it lifts is covered, and it all moves back when it goes',
+            (tester) async {
+              await useLargeText(
+                tester,
+                phone: phone,
+                scale: scale,
+                brightness: brightness,
+              );
+              await pumpMap(tester, mode);
+
+              Map<String, Rect> lifted() => {
+                for (final (i, tip) in [
+                  'Zoom in',
+                  'Zoom out',
+                  'Go to my location',
+                ].indexed)
+                  'button $i': visibleRect(tester, find.byTooltip(tip)),
+                if (mode != Mode.placing) 'Add': tester.getRect(addFab),
+                if (mode == Mode.card)
+                  'card': visibleRect(
+                    tester,
+                    find
+                        .ancestor(
+                          of: find.text(emptyMapMessage),
+                          matching: find.byType(Card),
+                        )
+                        .first,
+                  ),
+                if (mode == Mode.placing)
+                  'crosshair bar': tester.getRect(find.byType(CrosshairBar)),
+              };
+              final before = lifted();
+              final credit = tester.getRect(find.byType(MapCredit));
+
+              // S03-9 AC3's longest message, through the map's messenger.
+              ScaffoldMessenger.of(tester.element(find.byType(MapSurface)))
+                  .showSnackBar(
+                    const SnackBar(content: Text(locationTimeoutMessage)),
+                  );
+              await tester.pumpAndSettle();
+              expect(tester.takeException(), isNull);
+              final snackBar = tester.getRect(find.byType(SnackBar));
+              final mapRect = tester.getRect(find.byType(MapSurface));
+              final during = lifted();
+              for (final MapEntry(key: name, value: rect) in during.entries) {
+                if (name == 'crosshair bar') {
+                  // The bar and the credit keep their places.
+                  expect(rect, before[name], reason: name);
+                  continue;
+                }
+                expect(rect.height, greaterThan(40), reason: '$name $rect');
+                expect(
+                  overlaps(rect, snackBar),
+                  isFalse,
+                  reason: '$name $rect is under the snackbar $snackBar',
+                );
+                expect(mapRect.contains(rect.topLeft), isTrue, reason: name);
+                expect(
+                  mapRect.contains(rect.bottomRight),
+                  isTrue,
+                  reason: name,
+                );
+                for (final MapEntry(key: other, value: otherRect)
+                    in during.entries) {
+                  if (other == name) continue;
+                  expect(
+                    overlaps(rect, otherRect),
+                    isFalse,
+                    reason: '$name $rect covers $other $otherRect',
+                  );
+                }
+              }
+              expect(tester.getRect(find.byType(MapCredit)), credit);
+              if (mode == Mode.card) {
+                // Its "Add a point" stays whole.
+                final addPoint = find.widgetWithText(
+                  FilledButton,
+                  addPointLabel,
+                );
+                expect(visibleRect(tester, addPoint), tester.getRect(addPoint));
+              }
+              if (mode == Mode.placing) {
+                // The crosshair stays at the map's centre, clear of the
+                // buttons.
+                final cross = Rect.fromCenter(
+                  center: tester.getCenter(
+                    find.byKey(const ValueKey('map-crosshair')),
+                  ),
+                  width: 48,
+                  height: 48,
+                );
+                expect(cross.center, mapRect.center);
+                for (final tip in [
+                  'Zoom in',
+                  'Zoom out',
+                  'Go to my location',
+                ]) {
+                  expect(
+                    overlaps(tester.getRect(find.byTooltip(tip)), cross),
+                    isFalse,
+                    reason: tip,
+                  );
+                }
+              }
+
+              ScaffoldMessenger.of(tester.element(find.byType(MapSurface)))
+                  .hideCurrentSnackBar();
+              await tester.pumpAndSettle();
+              expect(find.byType(SnackBar), findsNothing);
+              expect(lifted(), before);
+              expect(tester.takeException(), isNull);
+            },
+          );
+        }
+      }
+    }
+  }
 }
 
 /// The least map height left beside a tool's bar on these phones: the

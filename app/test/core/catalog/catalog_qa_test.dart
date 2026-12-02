@@ -77,8 +77,9 @@ void main() {
       'source',
       'practices',
     });
-    expect(doc['version'], 3);
-    expect(doc['updated'], '2026-11-30');
+    // S03-32 AC3: version 4, which changes only `source`.
+    expect(doc['version'], 4);
+    expect(doc['updated'], '2026-12-02');
     for (final p in practicesOf(doc)) {
       expect(p.keys.toSet(), {
         'key',

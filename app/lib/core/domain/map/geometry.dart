@@ -605,6 +605,15 @@ final class GeoBounds {
   /// Whether the box is a single point.
   bool get isPoint => southWest == northEast;
 
+  /// Whether [point] is in the box, its edges included (S03-32 AC5: a
+  /// saved point outside what the map shows). Boxes don't cross the 180°
+  /// meridian (Texas).
+  bool contains(GeoPoint point) =>
+      point.latitudeE6 >= southWest.latitudeE6 &&
+      point.latitudeE6 <= northEast.latitudeE6 &&
+      point.longitudeE6 >= southWest.longitudeE6 &&
+      point.longitudeE6 <= northEast.longitudeE6;
+
   @override
   bool operator ==(Object other) =>
       other is GeoBounds &&
