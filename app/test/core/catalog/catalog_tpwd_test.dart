@@ -35,14 +35,19 @@ String windowLabel(TimingWindow window) {
 }
 
 void main() {
-  // S02-22 AC4 made it version 3 on the same day.
+  // S02-22 AC4 made it version 3 on the same day. S03-32 AC3 made it
+  // version 4 on 2026-12-02, and moved the yearly re-check from `source`
+  // to the review.
   test('S02-3 AC4: version 2, dated the day of the check, with a source naming TPWD\'s documents, their retrieval date and a yearly re-check', () {
-    expect(catalog.version, 3);
-    expect(catalog.updated, '2026-11-30');
+    expect(catalog.version, 4);
+    expect(catalog.updated, '2026-12-02');
     expect(catalog.source, contains('https://tpwd.texas.gov/'));
     expect(catalog.source, contains('PWD-885'));
     expect(catalog.source, contains('retrieved 2026-11-30'));
-    expect(catalog.source, contains('yearly'));
+    expect(
+      File('../docs/catalog/practices-review.md').readAsStringSync(),
+      contains('Check again against TPWD yearly'),
+    );
   });
 
   test('S02-3 AC4: every practice has a tpwdRef', () {

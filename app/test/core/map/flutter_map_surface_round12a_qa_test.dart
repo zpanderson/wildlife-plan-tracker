@@ -74,6 +74,5 @@ void main() {
       expect(harness.controller.zoom, 16, reason: "on the boundary's outline");
       expect(harness.calls.boundaryTaps, lessThan(2));
     },
-    skip: true, // D03-160
   );
 }

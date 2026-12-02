@@ -5625,7 +5625,7 @@ there), no screen change.
 
 ### S03-8 Map tab: a satellite view of the current property
 
-Status: Done
+Status: Done (D03-160 fixed, for QA re-check)
 Traces: MAP-1 (satellite map with labels showing the boundary and features), MAP-10 (recently viewed imagery stays cached), MAP-13 (colours, including grey for no activity), NFR-2 (only uncached imagery needs a connection), NFR-3 (the Map tab loads only when opened), NFR-5, NFR-7 (only tile requests leave the phone, O13); Q49 (provider), Q51 (colours), Q56 (where the map lives); map design M3, M7, M8 and M9, D13, D20 and D21, O8, O10 and O13
 
 As a landowner, I want a satellite view of my property with what I've marked
@@ -6201,6 +6201,51 @@ defect in `docs/qa/sprint-03-report.md`, "Round 9a".
 - With QA's tests: `flutter analyze` no issues; `flutter test`
   3,644 passed, 20 skipped in UTC and 3,653 passed, 11 skipped in
   `TZ=America/Chicago`, none failed (9 skips are D03-140's).
+
+**Handoff (developer, 2026-12-02): D03-160 fixed**
+
+Status: Done (D03-160 fixed, for QA re-check). D03-160 (minor, round
+12a): a double tap on an area, a line, a point or the boundary's outline
+opened its sheet instead of zooming. It was started by another developer
+(stopped by the usage limit) and finished here.
+
+- **Cause.** S03-8's surface wrapped the area and line layers in
+  `GestureDetector`s, and each point in a target with its own tap
+  recognizer; S03-12's 48 dp outline band had one too. Each won the first
+  tap from flutter_map, so its double-tap zoom never saw the second.
+- **Fix** (`app/lib/core/map/surface/flutter_map_surface.dart` only, as
+  QA's first idea). No layer takes taps any more. Feature and outline taps
+  are heard through flutter_map's own `onTap`, which waits to see whether
+  a second tap makes a double tap, so a double tap zooms wherever it
+  lands. On a single tap, `_onMapTap` hit-tests the map again at the tap's
+  position (`_hitAt`), which sets the layers' hit notifiers afresh, and
+  the top-most thing under it takes the tap: a point (named through a
+  `MetaData` tag on its target), then a line, then an area, then the
+  outline band; otherwise it is a tap on the map, as before. Points keep
+  their drag recognizer (S03-11's handles and S03-10's "Move" are
+  unchanged) and a semantics `onTap`, so a screen reader's double tap
+  still opens the point's sheet. While drawing, features take no taps (a
+  tap on one adds a point), as before.
+- **S03-11's remount workaround** for the flutter_map 8.3.2 bug is kept
+  unchanged (the map is remounted when double-tap zoom turns on or off).
+- **Behaviour to know:** a single tap on a feature or the outline now
+  opens its sheet after flutter_map's double-tap wait (about 250 ms), as
+  a tap on blank imagery already did; while drawing, taps are still
+  heard at once.
+- **Tests.** QA's `QA S03-8 S03-10 AC1 S03-12 AC6 (D03-160): …` in
+  `app/test/core/map/flutter_map_surface_round12a_qa_test.dart` is
+  unskipped (only `skip:` changed) and passes. New:
+  `app/test/core/map/flutter_map_surface_double_tap_test.dart` (6, the
+  real surface at zoom 15): a double tap on a point, a line, an area and
+  the outline zooms one level and names nothing; a single tap on each
+  names it after the wait and keeps the zoom; two quick taps far apart
+  are two taps; a screen reader's tap on a point names it. All 4 that
+  exercise taps (and QA's) fail on the surface as it was before the fix.
+- **Verify.** From `app/`: `flutter test test/core/map/`. On a phone:
+  checklist item 69 (double tap on a food plot, a fence and the
+  boundary's outline: it zooms, and no sheet flashes), and item 67 (the
+  outline still opens its sheet with a single tap).
+- **Results:** see S03-32's handoff (one run for the three items).
 
 ---
 
@@ -9908,7 +9953,7 @@ AC16 to AC22, after S03-12), and S03-30 after S03-5.
 
 ### S03-29 Property and owner details for TPWD's forms
 
-Status: In progress (batch 1 Done; batch 2 waits for S03-8 and S03-12)
+Status: Ready for QA (batch 2)
 Traces: PLN-1 (the property's details and its owners), RPT-9 (the fields TPWD's PWD-888 asks for; filling the form waits for the reports sprint), O16 (owner's decision of 2026-11-30) and the owner's addition of the same day (a physical address and a map point); NFR-14 and NFR-15 (validations block, advice never does); D5, D7, D10, D11, D14, D15, D16, D18; MAP-6 (the boundary gives the map point); S02-6, S02-7, S03-1 AC4, S03-7 AC18 to AC20; O17 (each appraisal account number names its county; AC23 to AC27), S03-7 AC21 to AC23, CAD-1 (the counties' names from the directory); O18 (a mismatch between an account and the property's counties is advice, never a block; AC4, AC23 to AC27), S02-19 (advice); Q110 (answered by the owner on 2026-11-30: a missing county never blocks; links to deleted owners and accounts are kept), Q111 (repeats among accounts with no county), S03-31 AC8 (updates check only what changes)
 
 As a landowner, I want to keep the property and owner details that TPWD's
@@ -10690,6 +10735,90 @@ AC10's list of labels and AC11's example ("Appraisal account numbers",
 (for the developer: the wizard's step and the form with a list another
 writer stored; dead code; the scan) are low.
 
+**Handoff (developer, 2026-12-02, batch 2: AC16 to AC22, the map point)**
+
+Status: Ready for QA (batch 2). Started by another developer (stopped by
+the usage limit) and finished here. No schema change (S03-7 built
+`map_point`), no new package.
+
+- **Rules (pure Dart), `app/lib/core/domain/map/inner_point.dart`.**
+  - `areaInnerPoint(area)` (AC16): of several parts, the largest by
+    `areaAcres` (a part that can't be measured is passed over); its
+    centroid when `containsPoint` puts it inside; otherwise the middle of
+    the widest stretch inside the part along the east–west line through
+    the centroid's latitude (crossings of every ring, holes included,
+    taken in pairs), the western one winning a tie (widths within 1e-8°
+    count as equal). Rounded to 6 places through `GeoPoint`; null when the
+    result isn't inside or nothing can be measured.
+  - `propertyMapPoint(boundary:, mapPoint:)` (AC17) returns a
+    `PropertyMapPoint` (`point`, `source`: `MapPointSource.boundary` or
+    `placed`, and `reason` for a placed text it can't read). It never
+    throws and rewrites nothing; it takes one property's texts, for
+    MAP-14 in Sprint 4.
+- **Data** (`property_repository.dart`, AC18): `setMapPoint` writes
+  `toGeoJson(PointGeometry(point))` (S03-6 AC2's written form) through
+  `RowWriter`, stamped; `clearMapPoint` sets null; both share
+  `_writeColumn` with `setBoundary` / `clearBoundary`, which write only
+  `boundary`. Writing the same point again changes nothing (the writer
+  compares). A latitude outside −90 to 90 or a longitude outside −180
+  to 180 can't be made into a `GeoPoint` (its constructor throws an
+  `ArgumentError`), so nothing reaches the database.
+- **Property details** (`features/properties/map_point_row.dart`, AC19,
+  AC21): a row headed "Place on map", after "Legal description" and before
+  "High fence", with the coordinates (section 1's format) and "From the
+  property boundary" (no buttons), "Placed on the map" (with "Place on
+  map", "Use my current location" and "Remove"), or "Not placed" (with
+  the first two). A stored point this version can't read shows S03-6's
+  "Shape can't be shown in this version" and is kept (D16); it can be
+  replaced or removed. "Use my current location" asks S03-9's
+  `LocationService` for one fix (its 30-second timeout); while it waits the
+  button reads "Finding your position…" and the row's buttons are off. A
+  fix worse than 100 ft is stored and the row adds S03-9's
+  `FieldWarning` "Accurate to about 650 ft" (Q141). Refused, off or timed
+  out: "Couldn't get your location." and nothing changes.
+- **"Place on map"** (`features/properties/place_on_map_screen.dart`,
+  AC20) at `/properties/<id>/place-on-map` (`AppRoutes.placeOnMap`;
+  the route in `app.dart`): S03-8's `MapSurface` and base layer, the
+  property's boundary and features (Q140), S03-9's `MapCrosshair` fixed at
+  the centre, "+" and "−", and a bar with the hint, "Cancel" and "Save"
+  (56 dp; the bar keeps at most half the screen and its hint scrolls).
+  It starts at the placed point (zoom 17, S03-8's `pointZoom`), else
+  where the Map tab starts (`cameraTarget`: the boundary, else the
+  features, else Texas). "Save" stores the map's centre and pops back to
+  Property details; "Cancel", the back arrow and system Back change
+  nothing. Nothing from flutter_map outside `core/map/surface/` (D21).
+- **Shared files:** `app/lib/app.dart` (one import, one route),
+  `app/lib/core/app/app_routes.dart` (`placeOnMap`; `dart format` also
+  rewrapped `formPhoto`, no change in behaviour),
+  `property_details_screen.dart` (one import, one child),
+  `property_texts.dart` (the texts),
+  `core/domain/map/geometry.dart` (`GeoBounds.contains`, used by S03-32
+  AC5).
+- **Tests** (45 new, named `S03-29 ACn: …`):
+  `app/test/core/domain/map/inner_point_test.dart` (AC16, AC17: S03-6's
+  rectangle, the U shape at about (30.0044, −97.9985), the tie either way
+  the ring is wound, several parts, the hole at about (30.005, −97.998),
+  the same point every time, null for an area failing S03-6 AC4, a C shape;
+  the boundary first, the placed point, neither, an unreadable boundary or
+  one with no inner point, an unreadable point);
+  `app/test/core/data/property_map_point_test.dart` (AC18);
+  `app/test/features/properties/map_point_test.dart` (AC19 to AC21, with
+  the fake surface and a fake `LocationService`; AC19's "after the
+  boundary is deleted" uses S03-12's `clearBoundary`);
+  `app/test/features/properties/map_point_a11y_test.dart` (NFR-5: both
+  guidelines in both themes for the row with its warning and for "Place on
+  map", at a tall size and at 320 × 568 with 2.0x text; every button whole
+  and at least 48 dp at 320 × 568, 2.0x; the cross clear of "+", "−" and
+  the bar).
+- **AC22 (manual, needs a phone)** is for QA's device checklist: in
+  airplane mode, "Use my current location" stores a point; "Place on
+  map" over cached imagery; draw the boundary and the row reads "From the
+  property boundary" with a point inside it; delete it and the placed
+  point is back.
+- **Verify.** From `app/`: `flutter test` on the four files above. By hand: Property details → "Use my current
+  location", then "Place on map", move the map, "Save".
+- **Results:** see S03-32's handoff (one run for the three items).
+
 ---
 
 ### S03-30 Plan editing follow-ups: discarding an unchanged edit, and advice on the new version's date
@@ -10915,7 +11044,7 @@ Built on `07550ae`. Every criterion (AC1 to AC8) has tests; none is manual.
 
 ### S03-32 Sprint 3 follow-ups
 
-Status: Todo
+Status: Ready for QA
 Traces: QA observations 120 (round 8), 172 (round 10a) and 181 to 184 (round 10b), triaged by the analyst on 2026-12-01; observations 126 (round 8) and 148 (round 9a), added by the analyst's second triage the same day; SCH-6, S03-3 AC4, S03-4 AC7 and AC10, O18 (AC1, AC2, AC9); RPT-11, S03-20 AC3, S02-3 AC4, S02-22 AC4, D13 (AC3, AC4); MAP-3, NFR-5, S03-8 AC3 and AC6, S03-9 AC2 to AC4 and AC6, S03-11 AC4, D21 (AC5 to AC8, AC11); MAP-1, MAP-11, NFR-2, S02-4, S03-8 AC8, D21 (AC10, AC11)
 
 As a landowner, I want the app to say what it does, and the map to behave
@@ -11124,6 +11253,131 @@ The offline banner after a late network check (observation 148)
   arrives after leaving the Map tab (observation 185), "Discard?" prompts on
   forms (186, 121), the route's `accuracy` (187), a stored tile that isn't
   an image (146), and the other low items listed there.
+
+**Handoff (developer, 2026-12-02)**
+
+Status: Ready for QA. Started by another developer (stopped by the usage
+limit) and finished here: AC1 to AC10 were built; I found and fixed a gap
+in AC6 (below), added the guideline tests at 320 dp and 2.0x, and wrote
+this note. No schema change, no package.
+
+- **AC1, AC2 (observation 120).** `PropertyPlans.planOn(day)`
+  (`core/domain/dashboard.dart`) is now the one function for "the version
+  in effect on a date and its practices that apply in that year";
+  `PropertyScheduleInput.planOn` (S03-3's reminders) calls it, so the flag
+  and the reminders can't disagree. `choreSubject` takes `today` and flags
+  a practice chore exactly when that practice isn't in `planOn(today)`; a
+  custom chore is never flagged. `chores_screen.dart` and
+  `chore_editor.dart` read `todayProvider`. "For" still lists the active
+  version (`currentPlanPractices`); the chore's own practice is added last
+  when the active version doesn't have it (so on 2026-11-29 Brush
+  management is listed last, selected, with no advice, since v1 is still
+  in effect), and the advice shows whenever the chosen practice is out of
+  the plan in effect today, including a new chore picking a practice that
+  takes effect later. Never blocks (O18).
+- **AC3, AC4 (observation 172).** `app/assets/catalog/practices.json`:
+  `version` 4, `updated` 2026-12-02, `source` exactly the notes' text on
+  one line; nothing else changes. The dropped sentences are in
+  `docs/catalog/practices-review.md` under "Notes kept out of
+  practices.json" (with "Changes in version 4"). Version 3 is kept as a
+  fixture, `app/test/core/catalog/fixtures/practices_v3.json`, for the
+  field-by-field comparison and S02-22 AC4's tests. About needed no code
+  change: its catalog row already shows `source`, `sourceRetrievedOn` and
+  `sourceLinks`.
+- **AC5 (observation 181).** `_openForm` (`map_screen.dart`): when the form
+  saves a point outside `MapSurfaceController.visibleBounds`
+  (`GeoBounds.contains`, new in `core/domain/map/geometry.dart`), the
+  camera moves with `CentreOn(point, zoom)` at the zoom it had; a point in
+  view leaves the camera alone.
+- **AC6 (observation 182).** The Map tab's Scaffold gets an empty
+  floating action button whose `FloatingActionButtonLocation`
+  (`_SnackBarProbe`) only reads the height of the snack bar the Scaffold
+  lays out; `_MapOverlays` lifts its bottom padding to cover it (less a
+  tool's bar under the map, which takes the snack bar's first part), as
+  the Scaffold lifts a real button. The credit and the crosshair bar keep
+  their places. `_CardsColumn` lets the empty map card shrink to 96 dp
+  (its "Add a point" stays whole) when a snack bar leaves little room.
+  **Fixed here:** the screen's messages ("Feeder 4 added", S03-9 AC3's)
+  were shown with `ScaffoldMessenger.of(context)` from the map state's
+  own context, which is above the Map tab's own `ScaffoldMessenger`, so
+  they went to the app's messenger and showed in the app's Scaffold, where
+  nothing lifted the overlays (the layout test passed because it showed
+  its snack bar through the Map tab's messenger). `_showMessage` now uses
+  the Map tab's messenger (a `GlobalKey`). Messages from the feature and
+  boundary sheets ("Entry saved", a failed delete) still go to the app's
+  messenger (Q142).
+- **AC7 (observation 183).** The Map tab's `PopScope` can't pop while the
+  crosshair shows; `_onBack` cancels it first.
+- **AC8 (observation 184).** `_onLongPress` ends the crosshair mode, then
+  opens the form.
+- **AC9 (observation 126).** `presetApplies(kind:, weekdays:,
+  dayOfMonthChosen:)` (`core/domain/reminders/chore_form.dart`); the editor
+  keeps whether a day of the month was chosen (a stored monthly chore's,
+  or one picked from the menu; a new chore's day 1 isn't). Clearing every
+  weekday lets the preset apply again. The time never changes.
+- **AC10 (observation 148).** The screen ignores an "offline" answer
+  that arrives after a tile has loaded from the network since the tab
+  opened (QA's first idea; `_tileLoaded`, set by the surface's existing
+  "tiles recovered" report). The network check and S03-8 AC8's text are
+  unchanged. `FakeNetworkCheck` (`test/support/test_app.dart`) gains
+  `answerLater`, a completer for a check that answers late.
+- **Existing tests changed** (S03-32's notes):
+  - Catalog version 4: `catalog_test.dart` ("S01-3 AC1": version 4 and
+    the new date), `catalog_qa_test.dart` (the same; the "only the four
+    top-level fields" check is unchanged and passes),
+    `catalog_tpwd_test.dart` ("S02-3 AC4": version 4; "check again yearly"
+    is now looked for in the review), `data_file_format_test.dart`
+    ("S02-22 AC4" group: reads version 3 from the new fixture),
+    `catalog_version_qa_test.dart` and `warm_season_window_test.dart`
+    (version 4, which keeps version 3's values).
+  - AC1: `chore_form_test.dart` (S03-4 AC10's `choreSubject` cases pass a
+    `today` when v2 is in effect; same expectations),
+    `chores_screen_test.dart` (S03-4 AC10's tests set today to 2027-01-05,
+    after v2 takes effect, so the flag reads as before).
+  - AC9: `chores_screen_test.dart` "S03-4 AC7: … only while no day is
+    chosen (S03-32 AC9)": day 15 chosen now keeps Monthly on day 15, and
+    the last step expects ["Wed"] (Monday was never preset).
+  - AC5: `add_point_round10b_qa_test.dart` "QA S03-9 AC2 AC6: a fix
+    outside the map's view …": the camera now centres on the point at the
+    same zoom (it stayed). QA's `QA S03-4 AC10 / S03-3 AC4 (observation
+    120)` test checks only reminders, which don't change, so it stays.
+- **New tests** (named `S03-32 ACn: …`):
+  `app/test/core/domain/reminders/chore_followups_test.dart` (AC1, AC9),
+  `app/test/features/schedule/chore_followups_test.dart` (AC2, AC9; both
+  guidelines at 320 × 568, 2.0x, light and dark),
+  `app/test/core/catalog/catalog_v4_test.dart` (AC3),
+  `app/test/features/settings/about_catalog_source_test.dart` (AC4, with
+  S03-20 AC5's guidelines and scrolling),
+  `app/test/features/map/map_followups_test.dart` (AC5 to AC8, AC10;
+  AC6's real flows: "Feeder 2 added" and a location error each show in
+  the Map tab's Scaffold with "Add" and the buttons above them; at 320 ×
+  568, 2.0x, with Roboto, light and dark, both guidelines pass and "Add"
+  opens its sheet; these 3 fail without the messenger fix), and 24 cases
+  in `app/test/features/map/map_overlays_layout_test.dart` (AC6: two
+  phones, both themes, 1.0x and 2.0x, with the card, a feature or the
+  crosshair; nothing lifted under the snack bar or another control, the
+  credit and the crosshair bar where they were, everything back after).
+- **AC11 (manual, needs a phone)** replaces checklist item 49: Back with
+  the crosshair; a long-press with the crosshair, then Save; "Add" during
+  the timeout message at the largest font; "Point at my location" from
+  another corner; the banner on a weak signal (record what was seen and
+  the signal bars). Worth adding: a message from the feature sheet
+  ("Entry saved") on a small phone (Q142).
+- **Shared files:** `app/lib/features/map/map_screen.dart` (AC5 to AC8,
+  AC10, and the messenger), `app/lib/core/domain/dashboard.dart`
+  (`planOn`), `app/lib/core/domain/reminders/schedule_input.dart`,
+  `app/assets/catalog/practices.json`, `test/support/test_app.dart`.
+  `flutter_map_surface.dart` is changed by D03-160 only.
+- **Verify.** From `app/`: `flutter test --plain-name "S03-32"`.
+- **Results** (D03-160, S03-29 batch 2 and S03-32 together):
+  `flutter analyze`: no issues. `flutter test`: 4,863 passed, 22 skipped
+  in UTC; 4,872 passed, 13 skipped with `TZ=America/Chicago`; none failed
+  (the skips are earlier stories' Central-time twins and placeholders, and QA's skipped
+  tests for D03-170 to D03-174; QA's D03-160 test is no longer skipped).
+  New tests: D03-160 6 (plus QA's 1 unskipped), S03-29 batch 2 45,
+  S03-32 69 (chore_followups 10 + 10, catalog_v4 5, about_catalog_source
+  6, map_followups 14, the layout test's 24 snack bar cases). Changed
+  files were formatted with `dart format`.
 
 ---
 
@@ -11387,6 +11641,17 @@ assumption; changing it is a small change to the screen and its tests.
 | Q130 | S03-19 AC3 records `location.askedForEntries` in `local_settings`, and the build adds `location.permissionAsked` (any prompt on this phone). Both describe the phone, like `reminders.permissionAsked`, which a restore clears (Q97). Should a restore clear them too? | **For the analyst.** Not cleared today: `SettingKeys.clearedByRestore` is pinned by two QA tests (`restore_scheduled_at_round10b_qa_test.dart`, `backup_restore_qa_test.dart`). The effect is small: after restoring another phone's database, this phone's entry forms may not show Android's prompt once more; the map and the camera still ask, and a permission given there is used. Clearing them is one line plus those two tests. |
 | Q131 | S03-19 AC6: an entry with a recorded position on a property whose stored boundary this version can't read (D16: listed, not drawn). Which line? | **For the analyst.** Built as no boundary: "Logged at …. Draw the property boundary on the map to show whether entries were logged on site.", which is wrong when a boundary exists but can't be read. An alternative: "Logged at 30.75102, -98.67541" alone, with no status. |
 | Q132 | D03-172's aside: two picks of the same photo, the second made while the first is still being prepared, both pass S03-14 AC9's repeat check, since a photo's hash is known only once it is prepared. | **For the analyst.** Not fixed. The limit holds (D03-172). Screening again when the second batch arrives would drop the repeat, with AC9's "is already on this entry" message; it is rare (a second pick within seconds, of the same photo). |
+
+### New from building S03-29 batch 2 and S03-32 (developer, 2026-12-02)
+
+Each is built as its assumption; changing it is a small change to the
+screen and its tests.
+
+| # | Question | Assumption |
+| --- | --- | --- |
+| Q140 | S03-29 AC20's "Place on map" shows "S03-8's map". Should it draw the property's features as the Map tab's filters (S03-13) show them, or all of them? | **For the analyst.** All of them, with the boundary: the screen is for finding the property, and a filter set on the Map tab for other work shouldn't hide the landmarks the user steers by. The screen has no filter or legend controls. |
+| Q141 | S03-29 AC21's "Accurate to about 650 ft" after "Use my current location". The point's accuracy isn't stored (`map_point` is a GeoJSON point), so how long does the warning show? | **For the analyst.** While Property details stays open after the fix; once the user leaves and comes back, the row shows the point and "Placed on the map" with no warning. Keeping it would need a stored accuracy (a schema change). |
+| Q142 | S03-32 AC6 lifts the Map tab's overlays over its messages. The feature and boundary sheets show theirs ("Entry saved" after logging from a feature, a failed boundary delete) through the app's messenger, as built in S03-10 and S03-12, so those don't lift the overlays and can cover "Add" for their 4 seconds once the sheet closes. | **For the analyst.** Left as built: AC6 names S03-9 AC3's messages and "Feeder 4 added", which now show in the Map tab's own Scaffold. Routing the sheets' messages there too is a small change if wanted. |
 
 ## 5. For the next requirements re-export
 

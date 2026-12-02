@@ -5,6 +5,7 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:latlong2/latlong.dart';
@@ -193,9 +194,14 @@ class _FlutterMapSurfaceState extends ConsumerState<FlutterMapSurface> {
         interactionOptions: InteractionOptions(flags: flags),
         onMapReady: _onMapReady,
         onPositionChanged: (_, _) => surface.controller.cameraChanged(),
-        onTap: surface.onTap == null
+        // Feature and outline taps are heard here too, so that a double
+        // tap on them zooms as it does on imagery (D03-160).
+        onTap:
+            surface.onTap == null &&
+                surface.onFeatureTap == null &&
+                surface.onBoundaryTap == null
             ? null
-            : (_, latLng) => surface.onTap!(_toGeoPoint(latLng)),
+            : _onMapTap,
         onLongPress: surface.onLongPress == null
             ? null
             : (_, latLng) => surface.onLongPress!(_toGeoPoint(latLng)),
@@ -260,11 +266,53 @@ class _FlutterMapSurfaceState extends ConsumerState<FlutterMapSurface> {
     );
   }
 
-  void _tapHit(LayerHitNotifier<String> hits) {
-    final values = hits.value?.hitValues;
-    if (values == null || values.isEmpty) return;
+  /// A tap the map heard (after waiting to see whether a second tap makes
+  /// it a double tap): on a point, a line, an area or the boundary's
+  /// outline, the top-most takes it; otherwise it is a tap on the map.
+  ///
+  /// The feature layers take no taps themselves: a detector on them would
+  /// win the tap from the map, so a double tap on a feature would open its
+  /// sheet instead of zooming (D03-160). Instead the map is hit-tested again
+  /// at the tap's position, which sets the layers' hit notifiers afresh.
+  void _onMapTap(TapPosition position, LatLng latLng) {
+    final surface = _surface;
+    switch (_hitAt(position.global)) {
+      case _FeatureHit(:final featureId):
+        surface.onFeatureTap?.call(featureId);
+      case _BoundaryHit():
+        surface.onBoundaryTap?.call();
+      case null:
+        surface.onTap?.call(_toGeoPoint(latLng));
+    }
+  }
+
+  /// What a tap at [globalOffset] lands on, or null for the map itself.
+  ///
+  /// The layers are a stack, so only the top-most layer under the offset
+  /// is hit-tested: its notifier is set and those below it stay cleared.
+  _Hit? _hitAt(Offset globalOffset) {
+    final box = _mapKey.currentContext?.findRenderObject();
+    if (box is! RenderBox || !box.hasSize) return null;
+    _areaHits.value = null;
+    _lineHits.value = null;
+    _boundaryHits.value = null;
+    final result = BoxHitTestResult();
+    box.hitTest(result, position: box.globalToLocal(globalOffset));
+    for (final entry in result.path) {
+      final target = entry.target;
+      if (target is RenderMetaData) {
+        if (target.metaData case _PointTag(:final featureId)) {
+          return _FeatureHit(featureId);
+        }
+      }
+    }
     // The first value is the top-most element.
-    _surface.onFeatureTap?.call(values.first);
+    if (_lineHits.value?.hitValues case [final id, ...]) return _FeatureHit(id);
+    if (_areaHits.value?.hitValues case [final id, ...]) return _FeatureHit(id);
+    if (_boundaryHits.value?.hitValues.isNotEmpty ?? false) {
+      return const _BoundaryHit();
+    }
+    return null;
   }
 
   /// The layers of the boundary and the features, built again only when
@@ -292,59 +340,47 @@ class _FlutterMapSurfaceState extends ConsumerState<FlutterMapSurface> {
           polygons: [for (final area in scene.boundary) ..._polygons(area)],
         ),
       // A band 48 dp wide along the boundary's outline takes taps on it
-      // (S03-12 AC6); taps inside it, away from the outline, are the map's.
+      // (S03-12 AC6, through `_onMapTap`); taps inside it, away from the
+      // outline, are the map's.
       if (scene.boundary.isNotEmpty && surface.onBoundaryTap != null)
-        GestureDetector(
-          onTap: () {
-            final values = _boundaryHits.value?.hitValues;
-            if (values == null || values.isEmpty) return;
-            _surface.onBoundaryTap?.call();
-          },
-          child: PolylineLayer<String>(
-            hitNotifier: _boundaryHits,
-            minimumHitbox: boundaryHitWidth / 2,
-            polylines: [
-              for (final area in scene.boundary)
-                for (final part in area.parts)
-                  for (final ring in part.rings)
-                    Polyline<String>(
-                      points: [
-                        for (final p in ring) _toLatLng(p),
-                        _toLatLng(ring.first),
-                      ],
-                      color: const Color(0x00000000),
-                      strokeWidth: 1,
-                      hitValue: boundaryHitValue,
-                    ),
-            ],
-          ),
+        PolylineLayer<String>(
+          hitNotifier: _boundaryHits,
+          minimumHitbox: boundaryHitWidth / 2,
+          polylines: [
+            for (final area in scene.boundary)
+              for (final part in area.parts)
+                for (final ring in part.rings)
+                  Polyline<String>(
+                    points: [
+                      for (final p in ring) _toLatLng(p),
+                      _toLatLng(ring.first),
+                    ],
+                    color: const Color(0x00000000),
+                    strokeWidth: 1,
+                    hitValue: boundaryHitValue,
+                  ),
+          ],
         ),
+      // Without feature taps (while drawing), a tap on a feature is a tap
+      // on the map, which adds a point.
       if (scene.areas.isNotEmpty)
-        _tappable(
-          tappable,
-          _areaHits,
-          PolygonLayer<String>(
-            hitNotifier: tappable ? _areaHits : null,
-            polygons: [for (final area in scene.areas) ..._polygons(area)],
-          ),
+        PolygonLayer<String>(
+          hitNotifier: tappable ? _areaHits : null,
+          polygons: [for (final area in scene.areas) ..._polygons(area)],
         ),
       if (scene.lines.isNotEmpty)
-        _tappable(
-          tappable,
-          _lineHits,
-          PolylineLayer<String>(
-            hitNotifier: tappable ? _lineHits : null,
-            minimumHitbox: 16,
-            polylines: [
-              for (final line in scene.lines)
-                Polyline<String>(
-                  points: [for (final p in line.points) _toLatLng(p)],
-                  color: Color(line.color),
-                  strokeWidth: line.width,
-                  hitValue: line.featureId,
-                ),
-            ],
-          ),
+        PolylineLayer<String>(
+          hitNotifier: tappable ? _lineHits : null,
+          minimumHitbox: 16,
+          polylines: [
+            for (final line in scene.lines)
+              Polyline<String>(
+                points: [for (final p in line.points) _toLatLng(p)],
+                color: Color(line.color),
+                strokeWidth: line.width,
+                hitValue: line.featureId,
+              ),
+          ],
         ),
       if (scene.points.isNotEmpty)
         MarkerLayer(
@@ -355,18 +391,26 @@ class _FlutterMapSurfaceState extends ConsumerState<FlutterMapSurface> {
                 point: _toLatLng(point.point),
                 width: pointTargetSize,
                 height: pointTargetSize,
-                child: _DraggableTarget(
-                  pointAt: _pointAt,
-                  onTap: tappable
-                      ? () => _surface.onFeatureTap?.call(point.featureId)
-                      : null,
-                  onDrag: point.draggable && surface.onMarkerDrag != null
-                      ? (p) => _surface.onMarkerDrag?.call(point.featureId, p)
-                      : null,
-                  onDragEnd: point.draggable
-                      ? () => _surface.onMarkerDragEnd?.call(point.featureId)
-                      : null,
-                  child: _PointDisc(point: point),
+                child: MetaData(
+                  // Names the point to `_hitAt` when it can be tapped.
+                  metaData: tappable ? _PointTag(point.featureId) : null,
+                  child: _DraggableTarget(
+                    pointAt: _pointAt,
+                    onDrag: point.draggable && surface.onMarkerDrag != null
+                        ? (p) => _surface.onMarkerDrag?.call(point.featureId, p)
+                        : null,
+                    onDragEnd: point.draggable
+                        ? () => _surface.onMarkerDragEnd?.call(point.featureId)
+                        : null,
+                    child: _PointDisc(
+                      point: point,
+                      // For a screen reader's double tap, which no map
+                      // gesture hears.
+                      onTap: tappable
+                          ? () => _surface.onFeatureTap?.call(point.featureId)
+                          : null,
+                    ),
+                  ),
                 ),
               ),
           ],
@@ -375,16 +419,6 @@ class _FlutterMapSurfaceState extends ConsumerState<FlutterMapSurface> {
     _layers = (key: key, layers: layers);
     return layers;
   }
-
-  /// [layer], taking taps on its features when [tappable]. Otherwise (while
-  /// drawing) a tap on a feature is a tap on the map, which adds a point.
-  Widget _tappable(
-    bool tappable,
-    LayerHitNotifier<String> hits,
-    Widget layer,
-  ) => tappable
-      ? GestureDetector(onTap: () => _tapHit(hits), child: layer)
-      : layer;
 
   /// The shape being drawn or edited (S03-11): a ring as a polygon, a line
   /// (or a ring of 2 points) as a polyline, and nothing for 1 point, which
@@ -421,6 +455,29 @@ class _FlutterMapSurfaceState extends ConsumerState<FlutterMapSurface> {
       ],
     );
   }
+}
+
+/// What a tap landed on ([_FlutterMapSurfaceState._hitAt]).
+sealed class _Hit {
+  const _Hit();
+}
+
+final class _FeatureHit extends _Hit {
+  const _FeatureHit(this.featureId);
+
+  final String featureId;
+}
+
+final class _BoundaryHit extends _Hit {
+  const _BoundaryHit();
+}
+
+/// A point's tag in the hit-test path.
+@immutable
+class _PointTag {
+  const _PointTag(this.featureId);
+
+  final String featureId;
 }
 
 /// The width of the band along the boundary's outline that takes a tap on
@@ -511,20 +568,19 @@ class _CameraView implements MapCameraView {
   }
 }
 
-/// A target that reports taps, and drags as positions while they move.
+/// A target that reports drags as positions while they move. It takes no
+/// taps: the map hears them, so a double tap on it zooms (D03-160).
 /// The drag keeps the finger's offset from the target's centre, so the
 /// point doesn't jump under the finger.
 class _DraggableTarget extends StatefulWidget {
   const _DraggableTarget({
     required this.pointAt,
     required this.child,
-    this.onTap,
     this.onDrag,
     this.onDragEnd,
   });
 
   final GeoPoint? Function(Offset globalOffset) pointAt;
-  final VoidCallback? onTap;
   final ValueChanged<GeoPoint>? onDrag;
   final VoidCallback? onDragEnd;
   final Widget child;
@@ -553,17 +609,10 @@ class _DraggableTargetState extends State<_DraggableTarget> {
 
   @override
   Widget build(BuildContext context) {
-    final onTap = widget.onTap;
     final settings = MediaQuery.maybeGestureSettingsOf(context);
     return RawGestureDetector(
       behavior: HitTestBehavior.opaque,
       gestures: {
-        if (onTap != null)
-          TapGestureRecognizer:
-              GestureRecognizerFactoryWithHandlers<TapGestureRecognizer>(
-                () => TapGestureRecognizer(debugOwner: this),
-                (recognizer) => recognizer.onTap = onTap,
-              ),
         if (widget.onDrag != null)
           _TargetDragRecognizer:
               GestureRecognizerFactoryWithHandlers<_TargetDragRecognizer>(
@@ -603,15 +652,17 @@ class _TargetDragRecognizer extends PanGestureRecognizer {
 
 /// A point: its type's icon in black on a disc of its activity's colour.
 class _PointDisc extends StatelessWidget {
-  const _PointDisc({required this.point});
+  const _PointDisc({required this.point, this.onTap});
 
   final ScenePoint point;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     return Semantics(
       button: true,
       label: point.type.label,
+      onTap: onTap,
       child: Center(
         child: Container(
           width: pointDiscDiameter,

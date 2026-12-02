@@ -1,8 +1,8 @@
 {
   "format": 1,
-  "version": 3,
-  "updated": "2026-11-30",
-  "source": "Starter catalog following TPWD's seven activities, checked on 2026-11-30 against TPWD's Comprehensive Wildlife Management Planning Guidelines for each ecoregion (listed at https://tpwd.texas.gov/landwater/land/private/agricultural_land/, Appendix A of the Edwards Plateau and Cross Timbers & Prairies edition at https://tpwd.texas.gov/landwater/land/private/agricultural_land/epxt2010/) and form PWD-885 (https://tpwd.texas.gov/publications/pwdforms/media/pwd_885_w7000_open_space_agric_valuation_wildlife_mgmt_plan.pdf), retrieved 2026-11-30. Each practice's tpwdRef and references give its section. The review is docs/catalog/practices-review.md. Check again against TPWD yearly. Warm-season food plots' window, Apr–May, follows TPWD's Appendix N (\"Most plantings should be made after April 15th\"), by the owner's decision of 2026-11-30.",
+  "version": 4,
+  "updated": "2026-12-02",
+  "source": "Texas Parks and Wildlife Department: Comprehensive Wildlife Management Planning Guidelines for each ecoregion (https://tpwd.texas.gov/landwater/land/private/agricultural_land/), Appendix A of the Edwards Plateau and Cross Timbers & Prairies edition (https://tpwd.texas.gov/landwater/land/private/agricultural_land/epxt2010/) and form PWD-885 (https://tpwd.texas.gov/publications/pwdforms/media/pwd_885_w7000_open_space_agric_valuation_wildlife_mgmt_plan.pdf), retrieved 2026-11-30.",
   "practices": [
     {
       "key": "grazing_management",

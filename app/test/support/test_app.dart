@@ -227,9 +227,15 @@ class FakeNetworkCheck implements NetworkCheck {
   var online = true;
   final checked = <Uri>[];
 
+  /// When set, each check waits for it and answers what it completes with
+  /// (a slow check, S03-32 AC10).
+  Completer<bool>? answerLater;
+
   @override
   Future<bool> isOnline(Uri url) async {
     checked.add(url);
+    final later = answerLater;
+    if (later != null) return later.future;
     return online;
   }
 }

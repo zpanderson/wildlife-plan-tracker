@@ -18,13 +18,15 @@ import '../../core/widgets/advice_view.dart';
 import '../../core/widgets/open_link.dart';
 import '../../core/catalog/property_location.dart' show districtSourceLine;
 import 'county_names.dart';
+import 'map_point_row.dart';
 import 'photo_storage_section.dart';
 import 'property_documents_section.dart';
 import 'property_texts.dart';
 
 /// "Property details" at `/properties/<id>` (S03-1 AC4 to AC6; S03-29
 /// AC13, AC14, AC27): the property's fields, its appraisal accounts, its
-/// appraisal district, its annual report and its owners, with "Edit"; then
+/// appraisal district, its annual report and its owners, with "Edit", and
+/// its map point (AC19 to AC21); then
 /// the photos on this phone (S03-15 AC11) and the phone's saved map
 /// imagery (S03-8 AC13).
 class PropertyDetailsScreen extends ConsumerWidget {
@@ -154,6 +156,8 @@ class _Details extends ConsumerWidget {
               legalDescriptionLabel,
               property.legalDescription ?? notSetLabel,
             ),
+            // S03-29 AC19 to AC21.
+            MapPointRow(property: property),
             _Detail(
               highFenceLabel,
               property.highFence?.label ?? notSetLabel,

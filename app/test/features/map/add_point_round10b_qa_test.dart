@@ -205,16 +205,21 @@ void main() {
   });
 
   group('QA S03-9 AC2 AC6: a fix far from the property', () {
+    // S03-32 AC5 changed the end: the camera now centres on the point,
+    // keeping the zoom (it stayed where it was).
     testWidgets('QA S03-9 AC2 AC6: a fix outside the map\'s view opens the '
         'form there, saves, and the point is in the scene; the camera '
-        'stays where it was (observation 181)', (tester) async {
+        'centres on it at the same zoom (observation 181, S03-32 AC5)', (
+      tester,
+    ) async {
       final map = PointTestApp();
       final property = await map.property('Rocking R');
       await map.addPoint(property.id, 'Feeder 1', p(30.75, -98.68));
       await map.pump(tester);
       await openMap(tester);
       final camera = map.surface.camera!;
-      final centreBefore = camera.centre;
+      final zoomBefore = camera.zoom;
+      final boundsBefore = camera.visibleBounds;
       final movesBefore = camera.moves.length;
 
       await pointAtMyLocation(tester);
@@ -242,8 +247,9 @@ void main() {
         map.surface.scene.points.map((point) => point.point),
         contains(p(32.776665, -96.796989)),
       );
-      // Not in view, and the camera didn't move to it.
-      final bounds = camera.visibleBounds;
+      // It wasn't in view; the camera moved once, to centre it, at the
+      // same zoom.
+      final bounds = boundsBefore;
       expect(
         32.776665 <= bounds.northEast.latitude &&
             32.776665 >= bounds.southWest.latitude &&
@@ -251,8 +257,9 @@ void main() {
             -96.796989 >= bounds.southWest.longitude,
         isFalse,
       );
-      expect(camera.centre, centreBefore);
-      expect(camera.moves, hasLength(movesBefore));
+      expect(camera.centre, p(32.776665, -96.796989));
+      expect(camera.zoom, zoomBefore);
+      expect(camera.moves, hasLength(movesBefore + 1));
     });
   });
 

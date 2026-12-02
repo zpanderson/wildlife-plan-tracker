@@ -38,7 +38,8 @@ String? choreWeekdaysError(ReminderRuleKind kind, Iterable<int> weekdays) =>
 
 /// What picking a practice of [frequency] preselects (S03-4 AC7): a Weekly
 /// practice gives Weekly on Monday, a Monthly one gives Monthly on day 1.
-/// Null for other frequencies, which leave the editor as it is.
+/// Null for other frequencies, which leave the editor as it is. It applies
+/// only while [presetApplies] (S03-32 AC9).
 ({ReminderRuleKind kind, List<int> weekdays, int dayOfMonth})?
 presetForFrequency(Frequency frequency) => switch (frequency.kind) {
   FrequencyKind.weekly => (
@@ -54,8 +55,23 @@ presetForFrequency(Frequency frequency) => switch (frequency.kind) {
   _ => null,
 };
 
+/// Whether picking a practice may apply its preset ([presetForFrequency])
+/// to a chore whose editor shows [kind] under "Repeats" (S03-32 AC9): only
+/// while no day is chosen there, no weekday for Weekly ([weekdays] empty)
+/// and no day of the month for Monthly ([dayOfMonthChosen] false). Once a
+/// day is chosen, picking another practice changes only "For". A preset
+/// never changes the time.
+bool presetApplies({
+  required ReminderRuleKind kind,
+  required Iterable<int> weekdays,
+  required bool dayOfMonthChosen,
+}) => switch (kind) {
+  ReminderRuleKind.weekly => weekdays.isEmpty,
+  ReminderRuleKind.monthly => !dayOfMonthChosen,
+};
+
 /// The row's and the editor's text for a chore whose practice isn't in the
-/// current version (S03-4 AC10, O18).
+/// plan in effect today (S03-4 AC10, S03-32 AC1, O18).
 const notInCurrentPlanText = 'Not in the current plan';
 
 /// The editor's advice under "For" for such a chore: a caution
@@ -82,27 +98,33 @@ typedef ChoreSubject = ({
   /// The row's title: a practice's description, or the chore's own name.
   String title,
 
-  /// Whether the chore is for a practice that isn't in the current
-  /// version (S03-4 AC10).
+  /// Whether the chore is for a practice that isn't in the plan in effect
+  /// today (S03-4 AC10, S03-32 AC1).
   bool notInCurrentPlan,
 });
 
 /// The title of a chore for [practiceKey] (or with its own [title]), and
-/// whether its practice has left the plan (S03-4 AC9, AC10).
+/// whether its practice is out of the plan on [today] (S03-4 AC9, AC10;
+/// S03-32 AC1).
 ///
-/// A practice in the active version gives its description there. A
-/// practice that isn't gives its description from the latest version that
-/// has it, and [ChoreSubject.notInCurrentPlan]; this is advice, never a
-/// block (O18).
+/// "In the current plan" is among the practices of the version in effect
+/// on [today] that apply in [today]'s year ([PropertyPlans.planOn]), as
+/// S03-3 AC4's chore reminders read the plan, so a version saved to take
+/// effect later changes nothing until its date. Such a practice gives its
+/// description there. Any other gives its description from the latest
+/// version that has it, and [ChoreSubject.notInCurrentPlan]; this is
+/// advice, never a block (O18). A custom chore is never flagged.
 ChoreSubject choreSubject({
   required String? practiceKey,
   required String? title,
   required PropertyPlans plans,
+  required DateTime today,
 }) {
   if (practiceKey == null) {
     return (title: title ?? '', notInCurrentPlan: false);
   }
-  for (final practice in currentPlanPractices(plans)) {
+  for (final practice
+      in plans.planOn(today)?.practices ?? const <PlannedPracticeInfo>[]) {
     if (practice.practiceKey == practiceKey) {
       return (title: practice.description, notInCurrentPlan: false);
     }

@@ -2,6 +2,7 @@ import 'package:drift/drift.dart';
 
 import '../../domain/high_fence.dart';
 import '../../domain/map/boundary.dart';
+import '../../domain/map/geo_point.dart';
 import '../../domain/map/geojson.dart';
 import '../../domain/map/geometry.dart';
 import '../../domain/month_day.dart';
@@ -460,18 +461,42 @@ class PropertyRepository extends StampedRepository {
   Future<Property> clearBoundary(String propertyId) =>
       _writeBoundary(propertyId, null);
 
-  Future<Property> _writeBoundary(String propertyId, String? text) async {
+  Future<Property> _writeBoundary(String propertyId, String? text) =>
+      _writeColumn(propertyId, PropertiesCompanion(boundary: Value(text)));
+
+  /// Stores [point] as property [propertyId]'s map point (S03-29 AC18): a
+  /// GeoJSON `Point` in D15's written form, and returns the property, which
+  /// is stamped. The boundary is never touched. Writing the same point
+  /// again changes nothing.
+  ///
+  /// A [GeoPoint] holds only a latitude from −90 to 90 and a longitude from
+  /// −180 to 180: making one outside them throws an [ArgumentError], so
+  /// nothing is written. Throws a [StateError] when there is no such
+  /// property (or it is deleted).
+  Future<Property> setMapPoint(String propertyId, GeoPoint point) =>
+      _writeColumn(
+        propertyId,
+        PropertiesCompanion(mapPoint: Value(toGeoJson(PointGeometry(point)))),
+      );
+
+  /// Removes property [propertyId]'s map point (sets it to null) and
+  /// returns the property (S03-29 AC18). Throws a [StateError] when there
+  /// is no such property.
+  Future<Property> clearMapPoint(String propertyId) => _writeColumn(
+    propertyId,
+    const PropertiesCompanion(mapPoint: Value(null)),
+  );
+
+  Future<Property> _writeColumn(
+    String propertyId,
+    PropertiesCompanion values,
+  ) async {
     final s = await stamp();
     return db.transaction(() async {
       if (await getById(propertyId) == null) {
         throw StateError('No property $propertyId');
       }
-      return (await writer.update(
-        db.properties,
-        propertyId,
-        PropertiesCompanion(boundary: Value(text)),
-        s,
-      ))!;
+      return (await writer.update(db.properties, propertyId, values, s))!;
     });
   }
 
