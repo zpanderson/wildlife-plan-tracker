@@ -544,7 +544,7 @@ void main() {
             await tester.pumpAndSettle();
             expect(controller.centre, isNot(before));
           },
-          skip: true, // D03-140
+          skip: false, // D03-140
         );
       }
     }

@@ -11,6 +11,7 @@ import '../../core/data/providers.dart';
 import '../../core/data/watch_providers.dart';
 import '../../core/domain/dashboard.dart';
 import '../../core/domain/entry_list.dart';
+import '../../core/domain/map/drawing.dart';
 import '../../core/domain/map/feature_details.dart';
 import '../../core/domain/map/geometry.dart';
 import '../../core/domain/map/map_feature.dart';
@@ -25,6 +26,7 @@ abstract final class FeatureSheetTexts {
   static const logWorkHere = 'Log work here';
   static const edit = 'Edit';
   static const move = 'Move';
+  static const editShape = 'Edit shape';
   static const delete = 'Delete';
   static const cancel = 'Cancel';
   static const logEntries = 'Log entries';
@@ -40,10 +42,14 @@ abstract final class FeatureSheetTexts {
 enum FeatureSheetResult {
   /// "Move": let the point be dragged (S03-10 AC5).
   move,
+
+  /// "Edit shape": move a line's or an area's points (S03-11 AC6).
+  editShape,
 }
 
 /// Opens feature [featureId]'s sheet over the map (S03-10 AC1). It returns
-/// [FeatureSheetResult.move] when "Move" was tapped, else null. "Edit", "Log
+/// [FeatureSheetResult.move] when "Move" was tapped,
+/// [FeatureSheetResult.editShape] for "Edit shape" (S03-11 AC6), else null. "Edit", "Log
 /// work here" and "Delete" are done from the sheet.
 Future<FeatureSheetResult?> showFeatureSheet(
   BuildContext context, {
@@ -258,6 +264,7 @@ class _FeatureSheetState extends ConsumerState<FeatureSheet> {
             onLogWork: () => _logWorkHere(feature!, plans.requireValue),
             onEdit: () => _edit(feature!),
             onMove: () => _close(FeatureSheetResult.move),
+            onEditShape: () => _close(FeatureSheetResult.editShape),
             onDelete: () => _delete(feature!, rows.value?.length ?? 0),
           ),
           const Divider(height: 32),
@@ -396,13 +403,15 @@ class _Line extends StatelessWidget {
 }
 
 /// "Log work here", "Edit", "Move" (a point with a shape this version can
-/// read) and "Delete" (AC1), each at least 48 dp high.
+/// read), "Edit shape" (a line, or an area of one part with no holes,
+/// S03-11 AC6, Q103) and "Delete" (AC1), each at least 48 dp high.
 class _Buttons extends StatelessWidget {
   const _Buttons({
     required this.feature,
     required this.onLogWork,
     required this.onEdit,
     required this.onMove,
+    required this.onEditShape,
     required this.onDelete,
   });
 
@@ -410,6 +419,7 @@ class _Buttons extends StatelessWidget {
   final VoidCallback onLogWork;
   final VoidCallback onEdit;
   final VoidCallback onMove;
+  final VoidCallback onEditShape;
   final VoidCallback onDelete;
 
   @override
@@ -440,6 +450,13 @@ class _Buttons extends StatelessWidget {
               onPressed: onMove,
               icon: const Icon(Icons.open_with),
               label: const Text(FeatureSheetTexts.move),
+            ),
+          if (canEditShape(feature.geometry))
+            OutlinedButton.icon(
+              style: outlined,
+              onPressed: onEditShape,
+              icon: const Icon(Icons.edit_location_alt_outlined),
+              label: const Text(FeatureSheetTexts.editShape),
             ),
           OutlinedButton.icon(
             style: outlined,

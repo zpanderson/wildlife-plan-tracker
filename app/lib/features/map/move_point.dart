@@ -50,7 +50,9 @@ class MovePointDialog extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final accuracy = accuracyMetres;
-    final warning = accuracy == null ? null : roughPositionWarning(accuracy);
+    final warning = accuracy == null
+        ? null
+        : moveRoughPositionWarning(accuracy);
     return AlertDialog(
       title: Text(moveFeatureTitle(name)),
       content: Column(

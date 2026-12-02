@@ -6,25 +6,36 @@ abstract final class AddSheetTexts {
   static const pointAtMyLocation = 'Point at my location';
   static const pointAtCentre = 'Point at the centre of the map';
   static const longPressTip = 'Or long-press the map to place a point there.';
+  static const line = 'Line';
+  static const area = 'Area';
+  static const boundary = 'Property boundary';
+  static const editBoundary = 'Edit property boundary';
 }
 
-/// What the user chose in the "Add to the map" sheet. S03-11 adds lines and
-/// areas, and S03-12 the property boundary.
-enum AddToMapChoice { pointAtMyLocation, pointAtCentre }
+/// What the user chose in the "Add to the map" sheet: a point (S03-9), a
+/// line or an area (S03-11), or the property boundary (S03-12).
+enum AddToMapChoice { pointAtMyLocation, pointAtCentre, line, area, boundary }
 
 /// Shows the "Add to the map" sheet (S03-9 AC1) and returns the choice, or
-/// null when it was closed without one.
-Future<AddToMapChoice?> showAddToMapSheet(BuildContext context) =>
-    showModalBottomSheet<AddToMapChoice>(
-      context: context,
-      showDragHandle: true,
-      builder: (context) => const AddToMapSheet(),
-    );
+/// null when it was closed without one. With [hasBoundary], the boundary's
+/// row reads "Edit property boundary" (S03-12).
+Future<AddToMapChoice?> showAddToMapSheet(
+  BuildContext context, {
+  bool hasBoundary = false,
+}) => showModalBottomSheet<AddToMapChoice>(
+  context: context,
+  showDragHandle: true,
+  builder: (context) => AddToMapSheet(hasBoundary: hasBoundary),
+);
 
-/// The sheet's content: one 48 dp row per way of adding, and the
-/// long-press tip.
+/// The sheet's content: one 56 dp row per way of adding, the long-press
+/// tip under the points, then lines, areas and the boundary.
 class AddToMapSheet extends StatelessWidget {
-  const AddToMapSheet({super.key});
+  const AddToMapSheet({super.key, this.hasBoundary = false});
+
+  /// Whether the property has a boundary (S03-12: "Edit property
+  /// boundary").
+  final bool hasBoundary;
 
   @override
   Widget build(BuildContext context) {
@@ -79,6 +90,32 @@ class AddToMapSheet extends StatelessWidget {
                   ),
                 ],
               ),
+            ),
+            const SizedBox(height: 8),
+            ListTile(
+              key: const ValueKey('add-line'),
+              minTileHeight: 56,
+              leading: const Icon(Icons.polyline),
+              title: const Text(AddSheetTexts.line),
+              onTap: () => choose(AddToMapChoice.line),
+            ),
+            ListTile(
+              key: const ValueKey('add-area'),
+              minTileHeight: 56,
+              leading: const Icon(Icons.pentagon_outlined),
+              title: const Text(AddSheetTexts.area),
+              onTap: () => choose(AddToMapChoice.area),
+            ),
+            ListTile(
+              key: const ValueKey('add-boundary'),
+              minTileHeight: 56,
+              leading: const Icon(Icons.fence),
+              title: Text(
+                hasBoundary
+                    ? AddSheetTexts.editBoundary
+                    : AddSheetTexts.boundary,
+              ),
+              onTap: () => choose(AddToMapChoice.boundary),
             ),
           ],
         ),

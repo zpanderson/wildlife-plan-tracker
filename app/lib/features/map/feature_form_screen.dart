@@ -35,6 +35,9 @@ abstract final class FeatureFormTexts {
   static const practice = 'Practice';
   static const notes = 'Notes';
   static const location = 'Location';
+
+  /// The heading of a line's length or an area's acreage (S03-11 AC2).
+  static const size = 'Size';
   static const save = 'Save';
 
   /// The Activity choice for a feature with none (O10).
@@ -563,6 +566,10 @@ class _FeatureFormState extends ConsumerState<_FeatureForm> {
                   point: point,
                   accuracyMetres: _isNew ? widget.accuracyMetres : null,
                 ),
+              if (widget.geometry case final LineGeometry line)
+                _ShapeSize(lengthLabel(lengthMetres(line))),
+              if (widget.geometry case final AreaGeometry area)
+                _ShapeSize(acresLabel(areaAcres(area))),
             ],
           ),
         ),
@@ -613,6 +620,31 @@ class _PointLocation extends StatelessWidget {
             ),
           ),
         if (warning != null) FieldWarning(warning),
+      ],
+    );
+  }
+}
+
+/// A line's length or an area's acreage (S03-11 AC2), e.g. "12.4 acres".
+class _ShapeSize extends StatelessWidget {
+  const _ShapeSize(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Column(
+      key: const ValueKey('feature-size'),
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(FeatureFormTexts.size, style: theme.textTheme.titleSmall),
+        const SizedBox(height: 4),
+        Text(
+          text,
+          key: const ValueKey('feature-measure'),
+          style: theme.textTheme.bodyLarge,
+        ),
       ],
     );
   }

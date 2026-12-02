@@ -46,11 +46,19 @@ class FlutterMapSurface extends ConsumerStatefulWidget {
 enum _TileState { ok, failing }
 
 class _FlutterMapSurfaceState extends ConsumerState<FlutterMapSurface> {
-  final _mapController = MapController();
-  final _mapKey = GlobalKey();
+  var _mapController = MapController();
+  var _mapKey = GlobalKey();
+
+  /// The camera to start a remounted map at ([_remount]).
+  CentreOn? _restore;
   final LayerHitNotifier<String> _areaHits = ValueNotifier(null);
   final LayerHitNotifier<String> _lineHits = ValueNotifier(null);
+  final LayerHitNotifier<String> _boundaryHits = ValueNotifier(null);
   final _reset = StreamController<void>.broadcast();
+
+  /// The boundary's and the features' layers, and what they were built
+  /// from ([_sceneLayers]).
+  ({Object key, List<Widget> layers})? _layers;
   _CameraView? _view;
   _TileState? _tileState;
   _StoreTileProvider? _tileProvider;
@@ -67,6 +75,32 @@ class _FlutterMapSurfaceState extends ConsumerState<FlutterMapSurface> {
       _surface.controller.attach(view);
     }
     if (view != null) view.layer = _surface.layer;
+    if (oldWidget.surface.doubleTapZoom != _surface.doubleTapZoom) _remount();
+  }
+
+  /// A fresh map, at the same camera, for a change of double-tap zoom.
+  ///
+  /// flutter_map 8.3.2's tap detector restarts its tap stream when
+  /// double-tap zoom is switched on a map that is already on screen, and
+  /// the restart waits for a future that completes only when the map is
+  /// disposed: from then on the map hears no taps (and a timer outlives
+  /// it). Drawing switches double-tap zoom off and taps add points
+  /// (S03-11 AC1), so the surface mounts a new `FlutterMap` with a new
+  /// controller instead of switching the flag on the old one. The camera,
+  /// the layers' widgets and this state are kept.
+  void _remount() {
+    final view = _view;
+    if (view != null) {
+      final camera = _mapController.camera;
+      _restore = CentreOn(_toGeoPoint(camera.center), camera.zoom);
+      _surface.controller.detach(view);
+      _view = null;
+    }
+    final old = _mapController;
+    // The old map lets go of its controller when it unmounts, this frame.
+    WidgetsBinding.instance.addPostFrameCallback((_) => old.dispose());
+    _mapController = MapController();
+    _mapKey = GlobalKey();
   }
 
   @override
@@ -76,11 +110,13 @@ class _FlutterMapSurfaceState extends ConsumerState<FlutterMapSurface> {
     _mapController.dispose();
     _areaHits.dispose();
     _lineHits.dispose();
+    _boundaryHits.dispose();
     unawaited(_reset.close());
     super.dispose();
   }
 
   void _onMapReady() {
+    _restore = null;
     final view = _CameraView(_mapController, _surface.layer);
     _view = view;
     _surface.controller.attach(view);
@@ -128,10 +164,12 @@ class _FlutterMapSurfaceState extends ConsumerState<FlutterMapSurface> {
         : _StoreTileProvider(source, layer, _onTileFetch);
     var flags = InteractiveFlag.all & ~InteractiveFlag.rotate;
     if (!surface.doubleTapZoom) {
-      flags &= ~(InteractiveFlag.doubleTapZoom |
-          InteractiveFlag.doubleTapDragZoom);
+      flags &=
+          ~(InteractiveFlag.doubleTapZoom | InteractiveFlag.doubleTapDragZoom);
     }
-    final pending = surface.controller.pending;
+    // A remounted map starts where the last one was; a move the screen
+    // asked for meanwhile is applied once it is ready.
+    final pending = _restore ?? surface.controller.pending;
     return FlutterMap(
       key: _mapKey,
       mapController: _mapController,
@@ -173,64 +211,11 @@ class _FlutterMapSurfaceState extends ConsumerState<FlutterMapSurface> {
           tileDimension: layer.tileSize,
           userAgentPackageName: 'com.wildlifeplantracker.app',
           reset: _reset.stream,
-          evictErrorTileStrategy: EvictErrorTileStrategy.notVisibleRespectMargin,
+          evictErrorTileStrategy:
+              EvictErrorTileStrategy.notVisibleRespectMargin,
         ),
-        if (scene.boundary.isNotEmpty)
-          PolygonLayer<String>(
-            polygons: [
-              for (final area in scene.boundary) ..._polygons(area),
-            ],
-          ),
-        if (scene.areas.isNotEmpty)
-          GestureDetector(
-            onTap: () => _tapHit(_areaHits),
-            child: PolygonLayer<String>(
-              hitNotifier: _areaHits,
-              polygons: [for (final area in scene.areas) ..._polygons(area)],
-            ),
-          ),
-        if (scene.lines.isNotEmpty)
-          GestureDetector(
-            onTap: () => _tapHit(_lineHits),
-            child: PolylineLayer<String>(
-              hitNotifier: _lineHits,
-              minimumHitbox: 16,
-              polylines: [
-                for (final line in scene.lines)
-                  Polyline<String>(
-                    points: [for (final p in line.points) _toLatLng(p)],
-                    color: Color(line.color),
-                    strokeWidth: line.width,
-                    hitValue: line.featureId,
-                  ),
-              ],
-            ),
-          ),
-        if (scene.points.isNotEmpty)
-          MarkerLayer(
-            markers: [
-              for (final point in scene.points)
-                Marker(
-                  key: ValueKey('point-${point.featureId}'),
-                  point: _toLatLng(point.point),
-                  width: pointTargetSize,
-                  height: pointTargetSize,
-                  child: _DraggableTarget(
-                    pointAt: _pointAt,
-                    onTap: surface.onFeatureTap == null
-                        ? null
-                        : () => surface.onFeatureTap!(point.featureId),
-                    onDrag: point.draggable && surface.onMarkerDrag != null
-                        ? (p) => surface.onMarkerDrag!(point.featureId, p)
-                        : null,
-                    onDragEnd: point.draggable
-                        ? () => surface.onMarkerDragEnd?.call(point.featureId)
-                        : null,
-                    child: _PointDisc(point: point),
-                  ),
-                ),
-            ],
-          ),
+        ..._sceneLayers(scene),
+        ?_sketchLayer(scene.sketch),
         if (scene.handles.isNotEmpty)
           MarkerLayer(
             markers: [
@@ -242,12 +227,15 @@ class _FlutterMapSurfaceState extends ConsumerState<FlutterMapSurface> {
                   height: handleTargetSize,
                   child: _DraggableTarget(
                     pointAt: _pointAt,
-                    onDrag: (p) => surface.onVertexDrag?.call(
-                      handle.featureId,
-                      handle.index,
-                      p,
-                    ),
-                    onDragEnd: () => surface.onVertexDragEnd?.call(
+                    // Without a listener, the map pans under the handle.
+                    onDrag: surface.onVertexDrag == null
+                        ? null
+                        : (p) => _surface.onVertexDrag?.call(
+                            handle.featureId,
+                            handle.index,
+                            p,
+                          ),
+                    onDragEnd: () => _surface.onVertexDragEnd?.call(
                       handle.featureId,
                       handle.index,
                     ),
@@ -278,7 +266,169 @@ class _FlutterMapSurfaceState extends ConsumerState<FlutterMapSurface> {
     // The first value is the top-most element.
     _surface.onFeatureTap?.call(values.first);
   }
+
+  /// The layers of the boundary and the features, built again only when
+  /// one of their lists, or whether they can be tapped, changes. A scene
+  /// that changes only its sketch or handles (a handle moving, S03-11)
+  /// keeps the same layer widgets, so flutter_map doesn't project them
+  /// again (map design 3.7).
+  List<Widget> _sceneLayers(MapScene scene) {
+    final surface = _surface;
+    final key = (
+      scene.boundary,
+      scene.areas,
+      scene.lines,
+      scene.points,
+      surface.onFeatureTap != null,
+      surface.onBoundaryTap != null,
+      surface.onMarkerDrag != null,
+    );
+    final cached = _layers;
+    if (cached != null && cached.key == key) return cached.layers;
+    final tappable = surface.onFeatureTap != null;
+    final layers = [
+      if (scene.boundary.isNotEmpty)
+        PolygonLayer<String>(
+          polygons: [for (final area in scene.boundary) ..._polygons(area)],
+        ),
+      // A band 48 dp wide along the boundary's outline takes taps on it
+      // (S03-12 AC6); taps inside it, away from the outline, are the map's.
+      if (scene.boundary.isNotEmpty && surface.onBoundaryTap != null)
+        GestureDetector(
+          onTap: () {
+            final values = _boundaryHits.value?.hitValues;
+            if (values == null || values.isEmpty) return;
+            _surface.onBoundaryTap?.call();
+          },
+          child: PolylineLayer<String>(
+            hitNotifier: _boundaryHits,
+            minimumHitbox: boundaryHitWidth / 2,
+            polylines: [
+              for (final area in scene.boundary)
+                for (final part in area.parts)
+                  for (final ring in part.rings)
+                    Polyline<String>(
+                      points: [
+                        for (final p in ring) _toLatLng(p),
+                        _toLatLng(ring.first),
+                      ],
+                      color: const Color(0x00000000),
+                      strokeWidth: 1,
+                      hitValue: boundaryHitValue,
+                    ),
+            ],
+          ),
+        ),
+      if (scene.areas.isNotEmpty)
+        _tappable(
+          tappable,
+          _areaHits,
+          PolygonLayer<String>(
+            hitNotifier: tappable ? _areaHits : null,
+            polygons: [for (final area in scene.areas) ..._polygons(area)],
+          ),
+        ),
+      if (scene.lines.isNotEmpty)
+        _tappable(
+          tappable,
+          _lineHits,
+          PolylineLayer<String>(
+            hitNotifier: tappable ? _lineHits : null,
+            minimumHitbox: 16,
+            polylines: [
+              for (final line in scene.lines)
+                Polyline<String>(
+                  points: [for (final p in line.points) _toLatLng(p)],
+                  color: Color(line.color),
+                  strokeWidth: line.width,
+                  hitValue: line.featureId,
+                ),
+            ],
+          ),
+        ),
+      if (scene.points.isNotEmpty)
+        MarkerLayer(
+          markers: [
+            for (final point in scene.points)
+              Marker(
+                key: ValueKey('point-${point.featureId}'),
+                point: _toLatLng(point.point),
+                width: pointTargetSize,
+                height: pointTargetSize,
+                child: _DraggableTarget(
+                  pointAt: _pointAt,
+                  onTap: tappable
+                      ? () => _surface.onFeatureTap?.call(point.featureId)
+                      : null,
+                  onDrag: point.draggable && surface.onMarkerDrag != null
+                      ? (p) => _surface.onMarkerDrag?.call(point.featureId, p)
+                      : null,
+                  onDragEnd: point.draggable
+                      ? () => _surface.onMarkerDragEnd?.call(point.featureId)
+                      : null,
+                  child: _PointDisc(point: point),
+                ),
+              ),
+          ],
+        ),
+    ];
+    _layers = (key: key, layers: layers);
+    return layers;
+  }
+
+  /// [layer], taking taps on its features when [tappable]. Otherwise (while
+  /// drawing) a tap on a feature is a tap on the map, which adds a point.
+  Widget _tappable(
+    bool tappable,
+    LayerHitNotifier<String> hits,
+    Widget layer,
+  ) => tappable
+      ? GestureDetector(onTap: () => _tapHit(hits), child: layer)
+      : layer;
+
+  /// The shape being drawn or edited (S03-11): a ring as a polygon, a line
+  /// (or a ring of 2 points) as a polyline, and nothing for 1 point, which
+  /// its handle shows. It takes no taps.
+  Widget? _sketchLayer(SceneSketch? sketch) {
+    if (sketch == null || sketch.points.length < 2) return null;
+    final points = [for (final p in sketch.points) _toLatLng(p)];
+    final pattern = sketch.dashed
+        ? StrokePattern.dashed(segments: const [12, 8])
+        : const StrokePattern.solid();
+    if (sketch.closed && points.length >= 3) {
+      return PolygonLayer<String>(
+        key: const ValueKey('sketch-layer'),
+        polygons: [
+          Polygon<String>(
+            points: points,
+            color: sketch.fillColor == 0 ? null : Color(sketch.fillColor),
+            borderColor: Color(sketch.strokeColor),
+            borderStrokeWidth: sketch.strokeWidth,
+            pattern: pattern,
+          ),
+        ],
+      );
+    }
+    return PolylineLayer<String>(
+      key: const ValueKey('sketch-layer'),
+      polylines: [
+        Polyline<String>(
+          points: points,
+          color: Color(sketch.strokeColor),
+          strokeWidth: sketch.strokeWidth,
+          pattern: pattern,
+        ),
+      ],
+    );
+  }
 }
+
+/// The width of the band along the boundary's outline that takes a tap on
+/// it, in dp (S03-12 AC6; NFR-5's 48 dp).
+const boundaryHitWidth = 48.0;
+
+/// The hit value of the boundary's outline.
+const boundaryHitValue = 'boundary';
 
 /// [area]'s parts as flutter_map polygons.
 Iterable<Polygon<String>> _polygons(SceneArea area) => [
@@ -288,7 +438,8 @@ Iterable<Polygon<String>> _polygons(SceneArea area) => [
       holePointsList: part.holes.isEmpty
           ? null
           : [
-              for (final hole in part.holes) [for (final p in hole) _toLatLng(p)],
+              for (final hole in part.holes)
+                [for (final p in hole) _toLatLng(p)],
             ],
       color: area.fillColor == 0 ? null : Color(area.fillColor),
       borderColor: Color(area.strokeColor),
@@ -598,9 +749,8 @@ class _StoreTileImage extends ImageProvider<_StoreTileImage> {
     }
   }
 
-  void _evict(_StoreTileImage key) => scheduleMicrotask(
-    () => PaintingBinding.instance.imageCache.evict(key),
-  );
+  void _evict(_StoreTileImage key) =>
+      scheduleMicrotask(() => PaintingBinding.instance.imageCache.evict(key));
 
   @override
   bool operator ==(Object other) =>

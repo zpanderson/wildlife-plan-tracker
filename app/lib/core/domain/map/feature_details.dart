@@ -225,5 +225,15 @@ String deleteFeatureMessage(int linkedEntries) {
 /// The point a "Move" saves, as the dialog names it (S03-10 AC5).
 String moveFeatureTitle(String name) => 'Move $name here?';
 
+/// The warning in "Move Feeder 4 here?" for a fix less accurate than 100 ft
+/// (S03-10 AC5, D03-151), or null: "Your position is only accurate to about
+/// 160 ft. Drag the point to place it exactly, or move it here anyway."
+/// S03-9 AC2's wording asks for a long-press, which does nothing while a
+/// point is moved, and says "save" where the button says "Move".
+String? moveRoughPositionWarning(double metres) => metres > roughPositionMetres
+    ? 'Your position is only accurate to about ${accuracyFeet(metres)} ft. '
+          'Drag the point to place it exactly, or move it here anyway.'
+    : null;
+
 /// The delete dialog's title (S03-10 AC6).
 String deleteFeatureTitle(String name) => 'Delete $name?';

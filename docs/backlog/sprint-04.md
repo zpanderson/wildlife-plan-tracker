@@ -116,9 +116,8 @@ into S03-32 instead.
 
 Added on 2026-12-01 by the analyst's second triage (observations 82, 84,
 142, 144 and 146). Same rule: none is met on one phone in normal use today.
-Owner's question Q116 (`sprint-03.md`, section 4) may add a small story
-here: one last notification when the 90 days of scheduled reminders run
-out.
+The owner answered Q116 on 2026-12-02 (O22): item 13 below adds one
+last notification when the 90 days of scheduled reminders run out.
 
 8. **"Remove B.pdf?" for a deleted plan file** (observation 82; S03-31,
    PLN-3, trivial). Step 1's list and its File options say "B.pdf
@@ -156,6 +155,14 @@ out.
     Check the first bytes before storing (JPEG `FF D8 FF`, PNG
     `89 50 4E 47`), or delete a stored tile that fails to decode so it is
     fetched again.
+13. **A last notification when scheduled reminders run out** (Q116,
+    answered by the owner on 2026-12-02 as O22; SCH-6, S03-5). Reminders
+    are scheduled 90 days ahead and rebuilt only when the app opens or a
+    notification is tapped. Schedule one more notification on the last
+    day the schedule covers: "Open Wildlife Plan Tracker to keep your
+    reminders coming". Tapping it opens the app, which schedules the next
+    90 days. No network and no new package. It stays until background
+    rescheduling (workmanager) arrives with sync.
 
 Not carried over: observation 196 (the start-up sweep and a photo type this
 version doesn't know) went to the developer; observations 188, 190, 197 to
@@ -163,4 +170,4 @@ version doesn't know) went to the developer; observations 188, 190, 197 to
 second triage: observations 126 and 148 went into S03-32 (AC9, AC10);
 80, 86, 102 and 129 (points 4 and 5) needed only wording in `sprint-03.md`;
 87, 127, 147 and 149 to 152 needed nothing; 129 point 6 is the owner's
-question Q116 (`sprint-03.md`, section 4).
+question Q116 (`sprint-03.md`, section 4), answered as O22 (item 13).
