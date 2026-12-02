@@ -10,6 +10,8 @@ import '../../core/app/app_routes.dart';
 import '../../core/app/current_property.dart';
 import '../../core/data/database.dart';
 import '../../core/data/providers.dart';
+import '../../core/domain/map/boundary.dart';
+import '../../core/domain/map/drawing.dart';
 import '../../core/domain/map/geo_point.dart';
 import '../../core/domain/map/geojson.dart';
 import '../../core/domain/map/geometry.dart';
@@ -17,11 +19,15 @@ import '../../core/domain/map/map_feature.dart';
 import '../../core/map/base_layer.dart';
 import '../../core/map/map_credit.dart';
 import '../../core/map/map_providers.dart';
+import '../../core/map/map_scene.dart';
 import '../../core/map/map_surface.dart';
 import '../../core/platform/location_service.dart';
 import '../../core/widgets/add_property_prompt.dart';
 import 'add_sheet.dart';
+import 'boundary_sheet.dart';
 import 'crosshair.dart';
+import 'drawing/drawing_bar.dart';
+import 'drawing/drawing_scene.dart';
 import 'feature_form_screen.dart';
 import 'feature_sheet.dart';
 import 'map_data.dart';
@@ -43,6 +49,9 @@ const addPointLabel = 'Add a point';
 
 /// The map's FAB, which opens "Add to the map" (S03-9 AC1).
 const addLabel = 'Add';
+
+/// The card's button that draws the boundary (S03-12 AC1).
+const drawBoundaryLabel = 'Draw boundary';
 
 /// Shown while "Point at my location" waits for a fix (S03-9 AC2).
 const findingPositionText = 'Finding your position…';
@@ -151,8 +160,35 @@ class _PropertyMapState extends ConsumerState<_PropertyMap> {
   /// The route's feature, waiting for the features to load (S03-10 AC9).
   String? _focus;
 
+  /// A line, an area or the boundary being drawn (S03-11, S03-12), and the
+  /// accuracy of its last point from "Add my position".
+  Drawing? _drawing;
+  double? _drawingAccuracy;
+
+  /// A shape whose points are being moved (S03-11 AC6): the edit, the id of
+  /// what it belongs to (a feature's, or [boundaryId]), the feature (null
+  /// for the boundary), and whether a handle is held.
+  ShapeEdit? _edit;
+  String? _editId;
+  MapFeatureInfo? _editFeature;
+  var _handleHeld = false;
+  var _savingShape = false;
+
+  /// The boundary was deleted: the camera fits the features once the map
+  /// has caught up (S03-12 AC7).
+  var _refitWithoutBoundary = false;
+
+  /// The scene without the shape being edited, worked out once per scene
+  /// and shape, so the layers under the moving shape stay as they are
+  /// (map design 3.7).
+  ({MapScene from, String id, MapScene scene})? _hidden;
+
   /// One position request at a time, from either button.
   bool get _busy => _locating || _findingPosition;
+
+  /// A drawing or editing tool is running: taps add points, features and
+  /// the boundary aren't opened, and double-tap zoom is off (S03-11 AC1).
+  bool get _toolRunning => _drawing != null || _edit != null;
 
   @override
   void initState() {
@@ -166,6 +202,11 @@ class _PropertyMapState extends ConsumerState<_PropertyMap> {
     super.didUpdateWidget(oldWidget);
     final focus = widget.focusFeatureId;
     if (focus != null && focus != oldWidget.focusFeatureId) _focus = focus;
+    if (widget.property.id != oldWidget.property.id) {
+      // Another property is current: what was drawn belongs to the last.
+      _endDrawing();
+      _endEdit();
+    }
   }
 
   /// Centres on the route's feature and opens its sheet, once the
@@ -200,7 +241,9 @@ class _PropertyMapState extends ConsumerState<_PropertyMap> {
 
   /// A feature tapped on the map: its sheet (S03-10 AC1).
   Future<void> _openFeature(String featureId) async {
-    if (_moving != null || _placingAtCentre || _formOpen) return;
+    if (_moving != null || _placingAtCentre || _formOpen || _toolRunning) {
+      return;
+    }
     setState(() => _selected = featureId);
     final result = await showFeatureSheet(
       context,
@@ -209,16 +252,366 @@ class _PropertyMapState extends ConsumerState<_PropertyMap> {
     );
     if (!mounted) return;
     setState(() => _selected = null);
-    if (result != FeatureSheetResult.move) return;
+    if (result == null) return;
     final features = ref.read(mapFeaturesProvider(widget.property.id)).value;
-    for (final feature in features ?? const <MapFeatureInfo>[]) {
-      if (feature.id == featureId && feature.geometry is PointGeometry) {
-        setState(() {
-          _moving = feature;
-          _movedTo = null;
-        });
-      }
+    MapFeatureInfo? feature;
+    for (final f in features ?? const <MapFeatureInfo>[]) {
+      if (f.id == featureId) feature = f;
     }
+    if (feature == null) return;
+    switch (result) {
+      case FeatureSheetResult.move:
+        if (feature.geometry is PointGeometry) {
+          setState(() {
+            _moving = feature;
+            _movedTo = null;
+          });
+        }
+      case FeatureSheetResult.editShape:
+        _startEdit(feature.id, feature.geometry, feature: feature);
+    }
+  }
+
+  // -------------------------------------------------------------------------
+  // Drawing a line, an area or the boundary (S03-11 AC1 to AC5, S03-12 AC1,
+  // AC2)
+
+  void _startDrawing(DrawingTarget target) {
+    if (_toolRunning || _moving != null) return;
+    setState(() {
+      _placingAtCentre = false;
+      _selected = null;
+      _drawing = Drawing(target);
+      _drawingAccuracy = null;
+    });
+  }
+
+  void _endDrawing() {
+    _drawing = null;
+    _drawingAccuracy = null;
+  }
+
+  void _setDrawing(Drawing drawing, {double? accuracyMetres}) => setState(() {
+    _drawing = drawing;
+    _drawingAccuracy = accuracyMetres;
+  });
+
+  /// A tap, a long-press or "Add point" adds a point there.
+  void _addPoint(GeoPoint point) {
+    final drawing = _drawing;
+    if (drawing == null || _formOpen) return;
+    _setDrawing(drawing.add(point));
+  }
+
+  /// "Add point": a point at the crosshair, the camera's centre.
+  void _addPointAtCentre() {
+    final centre = _controller.centre;
+    if (centre != null) _addPoint(centre);
+  }
+
+  /// "Add my position": one fix, with a 30-second timeout (NFR-8), and its
+  /// accuracy line; S03-9 AC3's messages when there is none (S03-11 AC1).
+  Future<void> _addMyPosition() async {
+    if (_busy || _drawing == null) return;
+    setState(() => _findingPosition = true);
+    final LocationResult result;
+    try {
+      result = await ref
+          .read(locationServiceProvider)
+          .currentPosition(timeout: locationTimeout);
+    } finally {
+      if (mounted) setState(() => _findingPosition = false);
+    }
+    final drawing = _drawing;
+    if (!mounted || drawing == null) return;
+    if (result case LocationFound(
+      :final latitude,
+      :final longitude,
+      :final accuracyMetres,
+    )) {
+      final point = GeoPoint(latitude, longitude);
+      _setDrawing(drawing.add(point), accuracyMetres: accuracyMetres);
+      // The point is in view, at the zoom the user chose.
+      _controller.move(CentreOn(point, _controller.zoom ?? pointZoom));
+    } else {
+      _showLocationError(result);
+    }
+  }
+
+  void _undoPoint() {
+    final drawing = _drawing;
+    if (drawing != null) _setDrawing(drawing.undo());
+  }
+
+  /// "Discard this drawing?" with "Keep drawing" and "Discard" (S03-11 AC4);
+  /// true for "Discard".
+  Future<bool> _confirmDiscard() async {
+    final discard = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text(DrawingTexts.discardTitle),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text(DrawingTexts.keepDrawing),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text(DrawingTexts.discard),
+          ),
+        ],
+      ),
+    );
+    return discard ?? false;
+  }
+
+  /// "Cancel", or system back: with points, asks first (S03-11 AC4).
+  Future<void> _cancelDrawing() async {
+    final drawing = _drawing;
+    if (drawing == null) return;
+    if (drawing.points.isNotEmpty && !await _confirmDiscard()) return;
+    if (mounted && identical(_drawing, drawing)) setState(_endDrawing);
+  }
+
+  /// "Points", "Rectangle" or "Circle": with points drawn, asks first
+  /// (S03-11 AC5).
+  Future<void> _changeTool(DrawingTool tool) async {
+    final drawing = _drawing;
+    if (drawing == null || drawing.tool == tool) return;
+    if (drawing.points.isNotEmpty && !await _confirmDiscard()) return;
+    if (mounted && identical(_drawing, drawing)) {
+      _setDrawing(drawing.withTool(tool));
+    }
+  }
+
+  /// "Finish" (S03-11 AC2, S03-12 AC2): an error goes in the bar and
+  /// drawing goes on; otherwise the feature form, or for the boundary its
+  /// sheet. Leaving either without saving goes back to the drawing.
+  Future<void> _finishDrawing() async {
+    final drawing = _drawing;
+    if (drawing == null || _formOpen) return;
+    final finished = drawing.finish();
+    final geometry = finished.geometry;
+    if (geometry == null) {
+      _setDrawing(finished.drawing!, accuracyMetres: _drawingAccuracy);
+      return;
+    }
+    if (drawing.target == DrawingTarget.boundary) {
+      await _saveBoundary(drawing, geometry as AreaGeometry);
+      return;
+    }
+    final name = await _pushForm(geometry);
+    if (!mounted || name == null || !identical(_drawing, drawing)) return;
+    setState(_endDrawing);
+    _showMessage(FeatureFormTexts.added(name));
+  }
+
+  /// The boundary's sheet "Property boundary" with its acreage; "Save"
+  /// stores it, fits the camera to it, and offers its acreage as total
+  /// acres (S03-12 AC2, AC3).
+  Future<void> _saveBoundary(Drawing drawing, AreaGeometry area) async {
+    _formOpen = true;
+    final bool? save;
+    try {
+      save = await showBoundaryFinishSheet(context, area: area);
+    } finally {
+      _formOpen = false;
+    }
+    if (!mounted || save != true || !identical(_drawing, drawing)) return;
+    final repository = ref.read(propertyRepositoryProvider);
+    if (!await _written(repository.setBoundary(widget.property.id, area))) {
+      _showMessage(BoundaryTexts.saveFailed);
+      return;
+    }
+    if (!mounted) return;
+    setState(_endDrawing);
+    _controller.move(FitToBounds(boundsOf(area)));
+    await _offerBoundaryAcres(areaAcres(area));
+  }
+
+  /// S03-12 AC3's offer, with the property as stored now.
+  Future<void> _offerBoundaryAcres(double? acres) async {
+    final property = await ref
+        .read(propertyRepositoryProvider)
+        .getById(widget.property.id);
+    if (!mounted || property == null) return;
+    await useBoundaryAcres(
+      context,
+      ref,
+      property: property,
+      boundaryAcres: acres,
+    );
+  }
+
+  // -------------------------------------------------------------------------
+  // The boundary's sheet (S03-12 AC6, AC7)
+
+  /// The boundary tapped, or "Edit property boundary": its sheet.
+  Future<void> _openBoundary() async {
+    if (_moving != null || _placingAtCentre || _formOpen || _toolRunning) {
+      return;
+    }
+    final result = await showBoundarySheet(
+      context,
+      propertyId: widget.property.id,
+    );
+    if (!mounted || result == null) return;
+    switch (result) {
+      case BoundarySheetResult.editShape:
+        final reading = await ref
+            .read(propertyRepositoryProvider)
+            .getBoundary(widget.property.id);
+        if (!mounted) return;
+        _startEdit(boundaryId, reading.area);
+      case BoundarySheetResult.deleted:
+        setState(() => _refitWithoutBoundary = true);
+    }
+  }
+
+  // -------------------------------------------------------------------------
+  // Moving a shape's points (S03-11 AC6, S03-12 AC6)
+
+  /// "Edit shape" on a line or an area of one part, a feature's (with
+  /// [feature]) or the boundary's ([boundaryId]).
+  void _startEdit(String id, Geometry? shape, {MapFeatureInfo? feature}) {
+    if (!canEditShape(shape)) return;
+    setState(() {
+      _edit = switch (shape) {
+        final LineGeometry line => ShapeEdit.line(line),
+        final AreaGeometry area => ShapeEdit.area(area),
+        _ => null,
+      };
+      _editId = id;
+      _editFeature = feature;
+      _handleHeld = false;
+    });
+  }
+
+  void _endEdit() {
+    _edit = null;
+    _editId = null;
+    _editFeature = null;
+    _handleHeld = false;
+    _savingShape = false;
+  }
+
+  /// A handle moves: the shape and its measurement follow, and only its two
+  /// edges are checked. The first position of a drag starts a move that
+  /// "Undo" takes back.
+  void _onVertexDrag(String id, int index, GeoPoint point) {
+    final edit = _edit;
+    if (edit == null || id != _editId || index >= edit.points.length) return;
+    final start = !_handleHeld;
+    setState(() {
+      _handleHeld = true;
+      _edit = edit.drag(index, point, start: start);
+    });
+  }
+
+  void _onVertexDragEnd(String id, int index) {
+    if (id == _editId) _handleHeld = false;
+  }
+
+  void _undoMove() {
+    final edit = _edit;
+    if (edit != null) setState(() => _edit = edit.undo());
+  }
+
+  /// "Cancel", or system back: the shape stays as it was saved.
+  void _cancelEdit() => setState(_endEdit);
+
+  /// "Save": the full check, then one write, so the shape's history gets
+  /// one change (S03-7 AC17). The boundary's acreage is then offered when
+  /// it changed (S03-12 AC6).
+  Future<void> _saveEdit() async {
+    final edit = _edit;
+    final id = _editId;
+    if (edit == null || id == null || _savingShape) return;
+    final saved = edit.save();
+    final geometry = saved.geometry;
+    if (geometry == null) {
+      setState(() => _edit = saved.edit);
+      return;
+    }
+    if (!edit.changed) {
+      setState(_endEdit);
+      return;
+    }
+    setState(() => _savingShape = true);
+    final Future<Object> write = id == boundaryId
+        ? ref
+              .read(propertyRepositoryProvider)
+              .setBoundary(widget.property.id, geometry as AreaGeometry)
+        : ref
+              .read(mapFeatureRepositoryProvider)
+              .setGeometry(id, toGeoJson(geometry));
+    if (!await _written(write)) {
+      if (mounted) setState(() => _savingShape = false);
+      _showMessage(DrawingTexts.saveFailed);
+      return;
+    }
+    if (!mounted) return;
+    setState(_endEdit);
+    if (id == boundaryId) {
+      final before = areaAcres(edit.original as AreaGeometry);
+      final after = areaAcres(geometry as AreaGeometry);
+      final changed =
+          before == null ||
+          after == null ||
+          roundAcres(before) != roundAcres(after);
+      if (changed) await _offerBoundaryAcres(after);
+    }
+  }
+
+  /// Whether [write] succeeded. A refusal from the write path (an
+  /// `ArgumentError` for a rule, a `StateError` for a row that's gone) or a
+  /// failed write gives false; the screen says so and the tool goes on.
+  static Future<bool> _written(Future<Object> write) async {
+    try {
+      await write;
+      return true;
+    } on Exception {
+      return false;
+    } on ArgumentError {
+      return false;
+    } on StateError {
+      return false;
+    }
+  }
+
+  /// System back while a tool runs does what its "Cancel" does (S03-11
+  /// AC4).
+  void _onBack() {
+    if (_drawing != null) {
+      unawaited(_cancelDrawing());
+    } else if (_edit != null) {
+      _cancelEdit();
+    }
+  }
+
+  /// The scene with the shape being drawn or edited over it.
+  MapScene _sceneWithTool(MapScene scene) {
+    final drawing = _drawing;
+    if (drawing != null) {
+      return scene.withSketch(drawingSketch(drawing), drawingHandles(drawing));
+    }
+    final edit = _edit;
+    final id = _editId;
+    if (edit == null || id == null) return scene;
+    var hidden = _hidden;
+    if (hidden == null || !identical(hidden.from, scene) || hidden.id != id) {
+      hidden = _hidden = (
+        from: scene,
+        id: id,
+        scene: id == boundaryId
+            ? scene.hiding(withoutBoundary: true)
+            : scene.hiding(featureId: id),
+      );
+    }
+    return hidden.scene.withSketch(
+      editSketch(edit, feature: _editFeature),
+      editHandles(edit, id),
+    );
   }
 
   /// The point's marker while it is dragged (S03-10 AC5).
@@ -333,6 +726,12 @@ class _PropertyMapState extends ConsumerState<_PropertyMap> {
     if (_fittedPropertyId == propertyId) return;
     _fittedPropertyId = propertyId;
     _myLocation = null;
+    _fitTo(target);
+  }
+
+  /// Fits the camera to [target]: Texas with none, zoom 17 for one point
+  /// (S03-8 AC6).
+  void _fitTo(GeoBounds? target) {
     final move = switch (target) {
       null => CentreOn(texasCentre, texasZoom),
       final bounds when bounds.isPoint => CentreOn(bounds.southWest, pointZoom),
@@ -386,16 +785,29 @@ class _PropertyMapState extends ConsumerState<_PropertyMap> {
     }
   }
 
-  /// "Add" and the card's "Add a point" (S03-9 AC1).
+  /// "Add" and the card's "Add a point" (S03-9 AC1): points, lines and
+  /// areas (S03-11), and the boundary (S03-12), or its sheet when there is
+  /// one ("Edit property boundary").
   Future<void> _openAddSheet() async {
-    if (_busy || _formOpen) return;
-    final choice = await showAddToMapSheet(context);
+    if (_busy || _formOpen || _toolRunning) return;
+    final hasBoundary = widget.property.boundary != null;
+    final choice = await showAddToMapSheet(context, hasBoundary: hasBoundary);
     if (!mounted || choice == null) return;
     switch (choice) {
       case AddToMapChoice.pointAtMyLocation:
         await _addPointAtMyLocation();
       case AddToMapChoice.pointAtCentre:
         setState(() => _placingAtCentre = true);
+      case AddToMapChoice.line:
+        _startDrawing(DrawingTarget.line);
+      case AddToMapChoice.area:
+        _startDrawing(DrawingTarget.area);
+      case AddToMapChoice.boundary:
+        if (hasBoundary) {
+          await _openBoundary();
+        } else {
+          _startDrawing(DrawingTarget.boundary);
+        }
     }
   }
 
@@ -426,10 +838,17 @@ class _PropertyMapState extends ConsumerState<_PropertyMap> {
     }
   }
 
-  /// A long-press places a point there (S03-9 AC4).
+  /// A long-press places a point there (S03-9 AC4). While drawing it adds
+  /// a point, as a tap does (S03-11 AC1); while editing it does nothing.
   void _onLongPress(GeoPoint point) {
-    if (_busy || _moving != null) return;
+    if (_drawing != null) return _addPoint(point);
+    if (_busy || _moving != null || _edit != null) return;
     _openForm(point);
+  }
+
+  /// A tap adds a point while drawing (S03-11 AC1).
+  void _onTap(GeoPoint point) {
+    if (_drawing != null) _addPoint(point);
   }
 
   /// "Place point": a point at the camera's centre (S03-9 AC4).
@@ -444,22 +863,30 @@ class _PropertyMapState extends ConsumerState<_PropertyMap> {
   /// Opens the feature form for a point at [point], and says "Feeder 4
   /// added" once it is saved (S03-9 AC6).
   Future<void> _openForm(GeoPoint point, {double? accuracyMetres}) async {
-    if (_formOpen) return;
+    final name = await _pushForm(
+      PointGeometry(point),
+      accuracyMetres: accuracyMetres,
+    );
+    if (!mounted || name == null) return;
+    _showMessage(FeatureFormTexts.added(name));
+  }
+
+  /// The feature form for a new feature of [geometry] (S03-9 AC5, S03-11
+  /// AC2); the saved feature's name, or null when it was left unsaved.
+  Future<String?> _pushForm(Geometry geometry, {double? accuracyMetres}) async {
+    if (_formOpen) return null;
     _formOpen = true;
-    final String? name;
     try {
-      name = await context.push<String>(
+      return await context.push<String>(
         AppRoutes.newMapFeature(
           widget.property.id,
-          geometry: toGeoJson(PointGeometry(point)),
+          geometry: toGeoJson(geometry),
           accuracyMetres: accuracyMetres,
         ),
       );
     } finally {
       _formOpen = false;
     }
-    if (!mounted || name == null) return;
-    _showMessage(FeatureFormTexts.added(name));
   }
 
   void _showMessage(String message) {
@@ -488,17 +915,25 @@ class _PropertyMapState extends ConsumerState<_PropertyMap> {
       if (_focus != null) {
         _focusOnce(ref.read(mapFeaturesProvider(property.id)).value ?? []);
       }
+      if (_refitWithoutBoundary && mapView.scene.boundary.isEmpty) {
+        // The boundary is gone: the camera fits the features (S03-12 AC7).
+        _refitWithoutBoundary = false;
+        _fitTo(mapView.target);
+      }
       final moving = _moving;
+      final drawing = _drawing;
+      final edit = _edit;
+      var scene = mapView.scene;
+      if (moving != null) {
+        scene = scene.withMovingPoint(movingScenePoint(moving, _movedTo));
+      }
+      scene = _sceneWithTool(scene);
+      final idle = !_toolRunning && moving == null && !_placingAtCentre;
       body = _MapBody(
         layer: layers.requireValue.defaultLayer,
-        view: moving == null
+        view: identical(scene, mapView.scene)
             ? mapView
-            : MapView(
-                scene: mapView.scene.withMovingPoint(
-                  movingScenePoint(moving, _movedTo),
-                ),
-                target: mapView.target,
-              ),
+            : MapView(scene: scene, target: mapView.target),
         controller: _controller,
         myLocation: _myLocation,
         offline: _offline || _tilesFailing,
@@ -506,32 +941,66 @@ class _PropertyMapState extends ConsumerState<_PropertyMap> {
         busy: _busy,
         findingPosition: _findingPosition,
         placingAtCentre: _placingAtCentre,
+        showCrosshair: _placingAtCentre || drawing != null,
+        doubleTapZoom: !_toolRunning,
         onGoToMyLocation: _goToMyLocation,
         onTilesFailed: _onTilesFailed,
         onTilesRecovered: _onTilesRecovered,
+        onTap: drawing == null ? null : _onTap,
         onLongPress: _onLongPress,
         onAddPoint: _openAddSheet,
+        onDrawBoundary: () => _startDrawing(DrawingTarget.boundary),
         onPlaceAtCentre: _placeAtCentre,
-        showAdd: !_placingAtCentre && _moving == null,
+        showAdd: idle,
         onCancelPlacing: _cancelPlacing,
-        onFeatureTap: _openFeature,
+        onFeatureTap: _toolRunning ? null : _openFeature,
+        onBoundaryTap: idle ? _openBoundary : null,
         onMarkerDrag: _onMarkerDrag,
         onMarkerDragEnd: _onMarkerDragEnd,
-        movingBar: moving == null
-            ? null
-            : CrosshairBar(
-                prompt: MoveTexts.prompt(moving.name),
-                actionLabel: MoveTexts.useMyLocation,
-                onCancel: _cancelMove,
-                onAction: _moveToMyLocation,
-              ),
+        onVertexDrag: edit == null ? null : _onVertexDrag,
+        onVertexDragEnd: edit == null ? null : _onVertexDragEnd,
+        toolBar: switch ((drawing, edit, moving)) {
+          (final drawing?, _, _) => DrawingBar(
+            drawing: drawing,
+            accuracyMetres: _drawingAccuracy,
+            locating: _busy,
+            onUndo: _undoPoint,
+            onCancel: _cancelDrawing,
+            onFinish: _finishDrawing,
+            onAddPoint: _addPointAtCentre,
+            onAddMyPosition: _addMyPosition,
+            onTool: _changeTool,
+          ),
+          (_, final edit?, _) => ShapeEditBar(
+            edit: edit,
+            saving: _savingShape,
+            onUndo: _undoMove,
+            onCancel: _cancelEdit,
+            onSave: _saveEdit,
+          ),
+          (_, _, final moving?) => CrosshairBar(
+            prompt: MoveTexts.prompt(moving.name),
+            actionLabel: MoveTexts.useMyLocation,
+            onCancel: _cancelMove,
+            onAction: _moveToMyLocation,
+          ),
+          _ => null,
+        },
       );
     }
-    // Its own messenger, so messages show above the map's buttons.
-    return ScaffoldMessenger(
-      child: Scaffold(
-        appBar: AppBar(title: Text(property.name)),
-        body: body,
+    // Its own messenger, so messages show above the map's buttons. While a
+    // drawing or editing tool runs, system back does what its "Cancel"
+    // does (S03-11 AC4).
+    return PopScope(
+      canPop: !_toolRunning,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _onBack();
+      },
+      child: ScaffoldMessenger(
+        child: Scaffold(
+          appBar: AppBar(title: Text(property.name)),
+          body: body,
+        ),
       ),
     );
   }
@@ -556,10 +1025,17 @@ class _MapBody extends StatelessWidget {
     required this.onAddPoint,
     required this.onPlaceAtCentre,
     required this.onCancelPlacing,
+    this.showCrosshair = false,
+    this.doubleTapZoom = true,
+    this.onTap,
+    this.onDrawBoundary,
     this.onFeatureTap,
+    this.onBoundaryTap,
     this.onMarkerDrag,
     this.onMarkerDragEnd,
-    this.movingBar,
+    this.onVertexDrag,
+    this.onVertexDragEnd,
+    this.toolBar,
   });
 
   final BaseLayer layer;
@@ -584,93 +1060,150 @@ class _MapBody extends StatelessWidget {
   final VoidCallback onPlaceAtCentre;
   final VoidCallback onCancelPlacing;
 
+  /// The crosshair shows: placing a point (S03-9 AC4) or drawing (S03-11
+  /// AC1).
+  final bool showCrosshair;
+
+  /// Off while drawing or editing (S03-11 AC1).
+  final bool doubleTapZoom;
+
+  /// A tap on the map: while drawing, it adds a point (S03-11 AC1).
+  final ValueChanged<GeoPoint>? onTap;
+
+  /// The card's "Draw boundary" (S03-12 AC1).
+  final VoidCallback? onDrawBoundary;
+
   /// A feature was tapped (S03-10 AC1); the moved point is dragged (AC5).
   final ValueChanged<String>? onFeatureTap;
+
+  /// The boundary's outline was tapped (S03-12 AC6).
+  final VoidCallback? onBoundaryTap;
   final void Function(String featureId, GeoPoint point)? onMarkerDrag;
   final ValueChanged<String>? onMarkerDragEnd;
 
-  /// "Move"'s bar (S03-10 AC5), shown where the crosshair's bar shows.
-  final Widget? movingBar;
+  /// A handle of the shape being edited moves (S03-11 AC6).
+  final void Function(String id, int index, GeoPoint point)? onVertexDrag;
+  final void Function(String id, int index)? onVertexDragEnd;
+
+  /// The bar of the tool that is running, shown where the crosshair's bar
+  /// shows: "Move"'s (S03-10 AC5), the drawing bar (S03-11 AC1) or the
+  /// shape-editing bar (S03-11 AC6).
+  final Widget? toolBar;
+
+  /// The map's height that a tool's bar leaves at least, when the body has
+  /// room for it: the credit at its largest, the margins and the three map
+  /// buttons in one column at the right edge, clear of the crosshair
+  /// (D03-140).
+  static const minMapHeight = 240.0;
+
+  /// The least share of the body a bar may take, on a body too short for
+  /// [minMapHeight] (landscape).
+  static const minBarShare = 0.4;
+
+  /// The most height a tool's bar takes in a body [bodyHeight] tall: what
+  /// leaves the map [minMapHeight], but at least [minBarShare] of the body.
+  /// Past it, the bar scrolls its text and keeps its buttons whole.
+  static double maxBarHeight(double bodyHeight) =>
+      math.max(bodyHeight * minBarShare, bodyHeight - minMapHeight);
 
   @override
   Widget build(BuildContext context) {
-    // While placing a point the crosshair bar shows; while moving one, the
-    // move bar (S03-10 AC5).
+    // While placing a point the crosshair bar shows; otherwise the running
+    // tool's bar, if any.
     final bar = placingAtCentre
         ? CrosshairBar(
             actionLabel: CrosshairTexts.placePoint,
             onCancel: onCancelPlacing,
             onAction: onPlaceAtCentre,
           )
-        : movingBar;
+        : toolBar;
     // The tree keeps one shape in every mode, so the surface (and its
     // camera) is never rebuilt from scratch: a column of the map and, while
-    // placing or moving a point, its bar under it.
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Expanded(
-          child: Stack(
-            children: [
-              Positioned.fill(
-                child: MapSurface(
-                  layer: layer,
-                  scene: view.scene.withMyLocation(myLocation),
-                  controller: controller,
-                  onLongPress: onLongPress,
-                  onFeatureTap: onFeatureTap,
-                  onMarkerDrag: onMarkerDrag,
-                  onMarkerDragEnd: onMarkerDragEnd,
-                  onTilesFailed: onTilesFailed,
-                  onTilesRecovered: onTilesRecovered,
-                ),
-              ),
-              // Over the map, outside the surface, at its centre (S03-9
-              // AC4).
-              if (placingAtCentre)
-                const Positioned.fill(
-                  key: ValueKey('map-crosshair-layer'),
-                  child: MapCrosshair(key: ValueKey('map-crosshair')),
-                ),
-              Positioned.fill(
-                key: const ValueKey('map-overlays'),
-                child: _MapOverlays(
-                  attribution: layer.attribution,
-                  statusCards: [
-                    if (findingPosition) const _FindingPosition(),
-                    if (offline) const _OfflineBanner(),
-                  ],
-                  // The card steps aside while a point is being placed,
-                  // moved or a position found: the user is already at it.
-                  bottomCard:
-                      bar == null && !findingPosition && view.target == null
-                      ? _EmptyMapCard(onAddPoint: busy ? null : onAddPoint)
-                      : null,
-                  buttons: _MapButtons(
+    // a tool runs, its bar under it.
+    return LayoutBuilder(
+      builder: (context, constraints) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(
+            child: Stack(
+              children: [
+                Positioned.fill(
+                  child: MapSurface(
+                    layer: layer,
+                    scene: view.scene.withMyLocation(myLocation),
                     controller: controller,
-                    locating: locating,
-                    enabled: !busy,
-                    onGoToMyLocation: onGoToMyLocation,
+                    doubleTapZoom: doubleTapZoom,
+                    onTap: onTap,
+                    onLongPress: onLongPress,
+                    onFeatureTap: onFeatureTap,
+                    onBoundaryTap: onBoundaryTap,
+                    onMarkerDrag: onMarkerDrag,
+                    onMarkerDragEnd: onMarkerDragEnd,
+                    onVertexDrag: onVertexDrag,
+                    onVertexDragEnd: onVertexDragEnd,
+                    onTilesFailed: onTilesFailed,
+                    onTilesRecovered: onTilesRecovered,
                   ),
-                  action: showAdd
-                      ? FloatingActionButton.extended(
-                          heroTag: null,
-                          onPressed: busy ? null : onAddPoint,
-                          icon: const Icon(Icons.add_location_alt),
-                          label: const Text(addLabel),
-                        )
-                      : null,
                 ),
-              ),
-            ],
+                // Over the map, outside the surface, at its centre (S03-9
+                // AC4, S03-11 AC1).
+                if (showCrosshair)
+                  const Positioned.fill(
+                    key: ValueKey('map-crosshair-layer'),
+                    child: MapCrosshair(key: ValueKey('map-crosshair')),
+                  ),
+                Positioned.fill(
+                  key: const ValueKey('map-overlays'),
+                  child: _MapOverlays(
+                    attribution: layer.attribution,
+                    keepCentreClear: bar != null,
+                    statusCards: [
+                      if (findingPosition) const _FindingPosition(),
+                      if (offline) const _OfflineBanner(),
+                    ],
+                    // The card steps aside while a tool runs or a position
+                    // is found: the user is already at it.
+                    bottomCard:
+                        bar == null && !findingPosition && view.target == null
+                        ? _EmptyMapCard(
+                            onAddPoint: busy ? null : onAddPoint,
+                            onDrawBoundary: busy ? null : onDrawBoundary,
+                          )
+                        : null,
+                    buttons: _MapButtons(
+                      controller: controller,
+                      locating: locating,
+                      enabled: !busy,
+                      onGoToMyLocation: onGoToMyLocation,
+                    ),
+                    action: showAdd
+                        ? FloatingActionButton.extended(
+                            heroTag: null,
+                            onPressed: busy ? null : onAddPoint,
+                            icon: const Icon(Icons.add_location_alt),
+                            label: const Text(addLabel),
+                          )
+                        : null,
+                  ),
+                ),
+              ],
+            ),
           ),
-        ),
-        // While placing (S03-9 AC4) or moving (S03-10 AC5) a point the bar
-        // sits under the map, not over it: the map, with its credit along
-        // its bottom, ends above the bar, and the crosshair stays at the
-        // map's centre (D03-111).
-        ?bar,
-      ],
+          // While a tool runs (placing or moving a point, drawing, editing a
+          // shape) its bar sits under the map, not over it: the map, with
+          // its credit along its bottom, ends above the bar, and the
+          // crosshair stays at the map's centre (D03-111). Every bar scrolls
+          // its own text, so it is capped at [maxBarHeight] and the map
+          // keeps room for its buttons beside the crosshair (D03-140).
+          if (bar != null)
+            ConstrainedBox(
+              constraints: BoxConstraints(
+                maxHeight: maxBarHeight(constraints.maxHeight),
+              ),
+              child: bar,
+            ),
+        ],
+      ),
     );
   }
 }
@@ -692,15 +1225,25 @@ const _minStatusHeight = 120.0;
 /// - [bottomCard], bottom left: the card that invites the first step ("Put
 ///   your property on the map"). It keeps its full height first, and the
 ///   status cards keep at least [_minStatusHeight]; past that it scrolls,
-///   anchored at its bottom so its buttons stay in view.
+///   anchored at its bottom so its last button ("Add a point") stays in
+///   view, and "Draw boundary" above it is at most a scroll away.
 /// - [buttons], bottom right: the map's own buttons, in a column beside the
 ///   two above, so neither runs under them. New map buttons go in
 ///   `_MapButtons`.
 /// - [action], along the bottom, at the end: the screen's main action (the
 ///   "Add" button), in a row of its own under everything else.
 ///
-/// Bars that replace the actions while a tool runs (the crosshair bar) go
-/// under the map, not over it: see `_MapBody`.
+/// With [keepCentreClear] (a tool's bar shows: the crosshair while placing a
+/// point or drawing, the point being moved, which "Move" starts at the
+/// centre, or the shape being edited), the status cards end above a 48 dp
+/// square at the map's centre, with 8 dp to spare, and scroll within that
+/// space, so nothing covers the crosshair or the point and a drag there pans
+/// the map or moves the point (D03-140). The buttons sit at the right edge and the bottom card
+/// and the action step aside while a tool runs, so they stay clear of it.
+///
+/// Bars that replace the actions while a tool runs (the crosshair bar,
+/// "Move"'s bar, the drawing and shape-editing bars) go under the map, not
+/// over it: see `_MapBody`.
 class _MapOverlays extends StatelessWidget {
   const _MapOverlays({
     required this.attribution,
@@ -708,6 +1251,7 @@ class _MapOverlays extends StatelessWidget {
     required this.bottomCard,
     required this.buttons,
     required this.action,
+    this.keepCentreClear = false,
   });
 
   /// The base layer's credit, which the surface draws along the bottom.
@@ -716,6 +1260,10 @@ class _MapOverlays extends StatelessWidget {
   final Widget? bottomCard;
   final Widget buttons;
   final Widget? action;
+
+  /// Whether the map's centre (the crosshair, or the point being moved)
+  /// must stay clear (D03-140).
+  final bool keepCentreClear;
 
   @override
   Widget build(BuildContext context) {
@@ -740,6 +1288,16 @@ class _MapOverlays extends StatelessWidget {
                     child: _CardsColumn(
                       statusCards: statusCards,
                       bottomCard: bottomCard,
+                      // The crosshair's top, less the top margin and 8 dp
+                      // to spare, in the column's own coordinates.
+                      statusMaxHeight: keepCentreClear
+                          ? math.max(
+                              0.0,
+                              constraints.maxHeight / 2 -
+                                  MapCrosshair.size / 2 -
+                                  2 * _overlayMargin,
+                            )
+                          : double.infinity,
                     ),
                   ),
                   const SizedBox(width: _overlayMargin),
@@ -761,10 +1319,18 @@ class _MapOverlays extends StatelessWidget {
 /// [_MapOverlays]' left column: the status cards at the top and the bottom
 /// card at the bottom.
 class _CardsColumn extends StatelessWidget {
-  const _CardsColumn({required this.statusCards, required this.bottomCard});
+  const _CardsColumn({
+    required this.statusCards,
+    required this.bottomCard,
+    this.statusMaxHeight = double.infinity,
+  });
 
   final List<Widget> statusCards;
   final Widget? bottomCard;
+
+  /// The most height the status cards take before they scroll: the space
+  /// above the crosshair while it shows (D03-140).
+  final double statusMaxHeight;
 
   @override
   Widget build(BuildContext context) {
@@ -782,11 +1348,14 @@ class _CardsColumn extends StatelessWidget {
           children: [
             if (hasStatus)
               Flexible(
-                child: _Scrolling(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: statusCards,
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(maxHeight: statusMaxHeight),
+                  child: _Scrolling(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: statusCards,
+                    ),
                   ),
                 ),
               )
@@ -942,12 +1511,15 @@ class _OfflineBanner extends StatelessWidget {
 }
 
 /// "Put your property on the map" (S03-8 AC6), with "Add a point" (S03-9
-/// AC1). S03-12 adds "Draw boundary".
+/// AC1) and "Draw boundary" (S03-12 AC1).
 class _EmptyMapCard extends StatelessWidget {
-  const _EmptyMapCard({required this.onAddPoint});
+  const _EmptyMapCard({required this.onAddPoint, required this.onDrawBoundary});
 
   /// Opens "Add to the map"; null while a position request runs.
   final VoidCallback? onAddPoint;
+
+  /// Starts drawing the boundary; null while a position request runs.
+  final VoidCallback? onDrawBoundary;
 
   @override
   Widget build(BuildContext context) {
@@ -963,13 +1535,24 @@ class _EmptyMapCard extends StatelessWidget {
             const SizedBox(height: 4),
             Text(emptyMapMessage, style: theme.textTheme.bodyMedium),
             const SizedBox(height: 8),
-            Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: FilledButton.tonalIcon(
-                onPressed: onAddPoint,
-                icon: const Icon(Icons.add_location_alt),
-                label: const Text(addPointLabel),
-              ),
+            // "Add a point" last: when large text makes the card scroll, it
+            // is anchored at its end, so this one is always whole and
+            // "Draw boundary" at most a scroll away (D03-111).
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                FilledButton.tonalIcon(
+                  onPressed: onDrawBoundary,
+                  icon: const Icon(Icons.fence),
+                  label: const Text(drawBoundaryLabel),
+                ),
+                FilledButton.tonalIcon(
+                  onPressed: onAddPoint,
+                  icon: const Icon(Icons.add_location_alt),
+                  label: const Text(addPointLabel),
+                ),
+              ],
             ),
           ],
         ),

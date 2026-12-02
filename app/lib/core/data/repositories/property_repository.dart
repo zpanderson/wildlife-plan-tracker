@@ -437,6 +437,24 @@ class PropertyRepository extends StampedRepository {
     return _writeBoundary(propertyId, toGeoJson(area));
   }
 
+  /// Sets property [propertyId]'s total acres to [acres], rounded to one
+  /// decimal place as the boundary's acreage is shown (S03-12 AC5, "Use"),
+  /// and returns the property. Every other field is kept, and the property
+  /// is stamped (through [update]).
+  ///
+  /// Throws an [ArgumentError], writing nothing, when the total would break
+  /// S02-8's rules (wildlife acres more than total acres, PLN-14), and a
+  /// [StateError] when there is no such property.
+  Future<Property> setTotalAcres(String propertyId, double acres) =>
+      db.transaction(() async {
+        final row = await getById(propertyId);
+        if (row == null) throw StateError('No property $propertyId');
+        return update(
+          propertyId,
+          PropertyFields.of(row).copyWith(totalAcres: roundAcres(acres)),
+        );
+      });
+
   /// Removes property [propertyId]'s boundary (sets it to null) and returns
   /// the property. Throws a [StateError] when there is no such property.
   Future<Property> clearBoundary(String propertyId) =>

@@ -37,7 +37,9 @@ final class FitToBounds extends CameraMove {
 
   @override
   bool operator ==(Object other) =>
-      other is FitToBounds && other.bounds == bounds && other.padding == padding;
+      other is FitToBounds &&
+      other.bounds == bounds &&
+      other.padding == padding;
 
   @override
   int get hashCode => Object.hash(bounds, padding);
@@ -171,6 +173,7 @@ class MapSurface extends ConsumerWidget {
     this.onTap,
     this.onLongPress,
     this.onFeatureTap,
+    this.onBoundaryTap,
     this.onMarkerDrag,
     this.onMarkerDragEnd,
     this.onVertexDrag,
@@ -190,14 +193,20 @@ class MapSurface extends ConsumerWidget {
   final ValueChanged<GeoPoint>? onTap;
   final ValueChanged<GeoPoint>? onLongPress;
 
-  /// A feature's area, line or point was tapped.
+  /// A feature's area, line or point was tapped. Without it (while
+  /// drawing), a tap on a feature is a tap on the map.
   final ValueChanged<String>? onFeatureTap;
+
+  /// The boundary's outline was tapped (S03-12 AC6): within 24 dp of it,
+  /// where no feature takes the tap.
+  final VoidCallback? onBoundaryTap;
 
   /// A draggable point moved to a position, while it is dragged.
   final void Function(String featureId, GeoPoint point)? onMarkerDrag;
   final ValueChanged<String>? onMarkerDragEnd;
 
-  /// A vertex handle moved to a position, while it is dragged.
+  /// A vertex handle moved to a position, while it is dragged. Without it,
+  /// handles can't be dragged and the map pans under them.
   final void Function(String featureId, int index, GeoPoint point)?
   onVertexDrag;
   final void Function(String featureId, int index)? onVertexDragEnd;

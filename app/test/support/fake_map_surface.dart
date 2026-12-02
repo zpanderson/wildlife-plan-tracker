@@ -75,8 +75,7 @@ class FakeMapSurface {
   MapScene get scene => last!.scene;
   MapSurface get surface => last!;
 
-  Override get override =>
-      mapSurfaceBuilderProvider.overrideWithValue(_build);
+  Override get override => mapSurfaceBuilderProvider.overrideWithValue(_build);
 
   Widget _build(MapSurface surface) {
     last = surface;
@@ -92,6 +91,18 @@ class FakeMapSurface {
   void dragMarker(String id, GeoPoint point) =>
       surface.onMarkerDrag!(id, point);
   void endMarkerDrag(String id) => surface.onMarkerDragEnd!(id);
+
+  /// Drags vertex handle [index] of [id] through [points], one report per
+  /// position, then lets go: one move (S03-11 AC6).
+  void dragVertex(String id, int index, List<GeoPoint> points) {
+    for (final point in points) {
+      surface.onVertexDrag!(id, index, point);
+    }
+    surface.onVertexDragEnd!(id, index);
+  }
+
+  /// A tap on the boundary's outline (S03-12 AC6).
+  void tapBoundary() => surface.onBoundaryTap!();
   void tilesFailed() => surface.onTilesFailed!();
   void tilesRecovered() => surface.onTilesRecovered!();
 }
@@ -206,6 +217,7 @@ List<Override> mapOverrides({
   tileSourceProvider.overrideWithValue(tiles),
   if (surface != null) surface.override,
   if (location != null) locationServiceProvider.overrideWithValue(location),
-  if (savedImagery != null) savedImageryProvider.overrideWithValue(savedImagery),
+  if (savedImagery != null)
+    savedImageryProvider.overrideWithValue(savedImagery),
   baseLayersProvider.overrideWith((ref) => layers ?? diskBaseLayers()),
 ];

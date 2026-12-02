@@ -121,7 +121,7 @@ void main() {
       );
       expect(warning.data, contains('160 ft'));
       expect(warning.data, isNot(contains('Long-press')));
-    }, skip: true); // D03-151
+    }, skip: false); // D03-151
 
     testWidgets('QA S03-10 AC5: at 100 ft exactly there is no warning; just '
         'over, there is', (tester) async {
@@ -528,7 +528,7 @@ void main() {
                 'the banner $banner covers the point $point (map '
                 '${tester.getRect(find.byType(MapSurface))})',
           );
-        }, skip: true); // D03-140
+        }, skip: false); // D03-140
       }
     }
   });

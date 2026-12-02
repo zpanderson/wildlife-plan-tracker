@@ -139,8 +139,49 @@ final class SceneHandle {
   final GeoPoint point;
 }
 
+/// The id the handles of a shape being drawn carry (S03-11): it isn't a
+/// feature yet.
+const sketchId = 'sketch';
+
+/// The id the boundary's handles carry while it is edited (S03-12).
+const boundaryId = 'boundary';
+
+/// A shape being drawn or edited (S03-11 AC1, AC6; S03-12): its own layer
+/// over the features, redrawn as points are added or a handle moves while
+/// the layers under it stay as they are (map design 3.7). An open line, or
+/// a ring closed back to its first point.
+final class SceneSketch {
+  SceneSketch({
+    required List<GeoPoint> points,
+    required this.closed,
+    required this.strokeColor,
+    required this.strokeWidth,
+    this.fillColor = 0,
+    this.dashed = false,
+  }) : points = List.unmodifiable(points);
+
+  final List<GeoPoint> points;
+  final bool closed;
+  final int strokeColor;
+  final double strokeWidth;
+
+  /// ARGB, with 0 for no fill.
+  final int fillColor;
+  final bool dashed;
+
+  @override
+  String toString() => 'SceneSketch(${points.length} points, closed: $closed)';
+}
+
+/// A new line or area's outline while it is drawn: white, which shows on
+/// imagery and is no activity's colour (section 1).
+const sketchStrokeColor = 0xFFFFFFFF;
+
+/// A new area's fill while it is drawn.
+const sketchFillColor = 0x33FFFFFF;
+
 /// Everything a map draws, bottom to top: [boundary], [areas], [lines],
-/// [points], [handles], and then [myLocation].
+/// [points], [sketch], [handles], and then [myLocation].
 final class MapScene {
   MapScene({
     List<SceneArea> boundary = const [],
@@ -148,12 +189,25 @@ final class MapScene {
     List<SceneLine> lines = const [],
     List<ScenePoint> points = const [],
     List<SceneHandle> handles = const [],
+    this.sketch,
     this.myLocation,
   }) : boundary = List.unmodifiable(boundary),
        areas = List.unmodifiable(areas),
        lines = List.unmodifiable(lines),
        points = List.unmodifiable(points),
        handles = List.unmodifiable(handles);
+
+  /// A scene sharing lists that are already unmodifiable, so a surface can
+  /// tell by identity which layers are unchanged.
+  MapScene._shared({
+    required this.boundary,
+    required this.areas,
+    required this.lines,
+    required this.points,
+    required this.handles,
+    required this.sketch,
+    required this.myLocation,
+  });
 
   /// An empty scene.
   static final empty = MapScene();
@@ -170,19 +224,24 @@ final class MapScene {
   /// Feature points; the selected one last.
   final List<ScenePoint> points;
 
-  /// Vertex handles of a shape being edited.
+  /// Vertex handles of a shape being drawn or edited.
   final List<SceneHandle> handles;
+
+  /// The shape being drawn or edited (S03-11), over the features.
+  final SceneSketch? sketch;
 
   /// "Go to my location"'s dot (S03-8 AC9); it doesn't follow the phone.
   final GeoPoint? myLocation;
 
-  /// This scene with [myLocation] set to [location].
-  MapScene withMyLocation(GeoPoint? location) => MapScene(
+  /// This scene with [myLocation] set to [location]. The other layers are
+  /// the same lists.
+  MapScene withMyLocation(GeoPoint? location) => MapScene._shared(
     boundary: boundary,
     areas: areas,
     lines: lines,
     points: points,
     handles: handles,
+    sketch: sketch,
     myLocation: location,
   );
 
@@ -199,8 +258,46 @@ final class MapScene {
       point,
     ],
     handles: handles,
+    sketch: sketch,
     myLocation: myLocation,
   );
+
+  /// This scene without feature [featureId] (when given) and, with
+  /// [withoutBoundary], without the boundary: the shape being edited is
+  /// drawn as the sketch instead (S03-11 AC6, S03-12 AC6). Lists that lose
+  /// nothing are kept as they are.
+  MapScene hiding({String? featureId, bool withoutBoundary = false}) {
+    List<T> drop<T>(List<T> list, String? Function(T) id) =>
+        featureId == null || !list.any((e) => id(e) == featureId)
+        ? list
+        : List.unmodifiable([
+            for (final e in list)
+              if (id(e) != featureId) e,
+          ]);
+    return MapScene._shared(
+      boundary: withoutBoundary ? const [] : boundary,
+      areas: drop(areas, (a) => a.featureId),
+      lines: drop(lines, (l) => l.featureId),
+      points: drop(points, (p) => p.featureId),
+      handles: handles,
+      sketch: sketch,
+      myLocation: myLocation,
+    );
+  }
+
+  /// This scene with [sketch] and its [handles] over everything else. The
+  /// other layers are the same lists, so they aren't drawn again while a
+  /// handle moves (map design 3.7).
+  MapScene withSketch(SceneSketch? sketch, List<SceneHandle> handles) =>
+      MapScene._shared(
+        boundary: boundary,
+        areas: areas,
+        lines: lines,
+        points: points,
+        handles: List.unmodifiable(handles),
+        sketch: sketch,
+        myLocation: myLocation,
+      );
 
   /// Every feature id in the scene, in drawing order.
   Iterable<String> get featureIds sync* {
@@ -296,12 +393,12 @@ MapScene buildMapScene(
     }
   }
   // Largest first; a stable sort keeps equal sizes in feature order.
-  final ordered = [
-    for (var i = 0; i < areas.length; i++) (areas[i].$1, i, areas[i].$2),
-  ]..sort((a, b) {
-      final bySize = b.$1.compareTo(a.$1);
-      return bySize != 0 ? bySize : a.$2.compareTo(b.$2);
-    });
+  final ordered =
+      [for (var i = 0; i < areas.length; i++) (areas[i].$1, i, areas[i].$2)]
+        ..sort((a, b) {
+          final bySize = b.$1.compareTo(a.$1);
+          return bySize != 0 ? bySize : a.$2.compareTo(b.$2);
+        });
   return MapScene(
     boundary: [
       if (boundary != null)

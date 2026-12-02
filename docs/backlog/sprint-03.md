@@ -6123,7 +6123,7 @@ defect in `docs/qa/sprint-03-report.md`, "Round 9a".
 
 ### S03-9 Points: add at my location or by long-press, and the feature form
 
-Status: Failed QA (D03-140)
+Status: Ready for QA (re-check: D03-140)
 Traces: MAP-3 (a pin at the phone's GPS position or by long-pressing the map), MAP-2 (point types), MAP-4 (name, notes, linked practice), MAP-10 (points can be added by GPS without signal), NFR-8 (GPS only while adding), NFR-5 (a way to place a point without a long-press); the owner's request of 2026-11-29 (an activity on each feature, Q52); O10 ("No activity"); map design 3.4 and section 6, D10
 
 **Changed on 2026-11-30** by the map design and O10: the add sheet gets "Point
@@ -6380,11 +6380,51 @@ below. No criterion changed.
   3,644 passed, 20 skipped in UTC and 3,653 passed, 11 skipped in
   `TZ=America/Chicago`, none failed (9 skips are D03-140's).
 
+**D03-140 fixed (developer, 2026-12-01, with S03-11 and S03-12)**
+
+Built on `7b1cb1b` merged with `sprint-03` at `8f3cdaf` (QA rounds 10b and 11a).
+No criterion changed.
+
+- **The fix** (`features/map/map_screen.dart`, `_MapOverlays` and
+  `_CardsColumn`): while any tool's bar shows (the crosshair while
+  placing a point or drawing, S03-10's "Move", S03-11's shape editing),
+  the status column ("Finding your
+  position…", the offline banner) is capped at the space above the
+  crosshair: half the map's height less 24 dp, the top margin and 8 dp
+  to spare. Past that it scrolls within that space, so nothing is drawn
+  over the crosshair and a drag at it pans the map.
+- **Also needed for the map's buttons.** On a 320 × 568 phone at 2.0x the
+  crosshair bar was 260 dp tall and left a 172 dp map, where the three
+  map buttons could only lie side by side and "Zoom in" landed on the
+  crosshair (QA's test checks the buttons too). Every bar under the map
+  (the crosshair bar, "Move"'s, and S03-11's) now takes at most what
+  leaves the map 240 dp (`_MapBody.minMapHeight`; at least 40% of the
+  body on a body too short for that), and its text scrolls past that
+  while its buttons stay whole. `CrosshairBar`'s prompt is now in a
+  scroll view for that (`features/map/crosshair.dart`); at 1.0x nothing
+  changes.
+- **Tests.** QA's 9 tests in `add_point_round10b_qa_test.dart` now run
+  (`skip: true` became `skip: false`, nothing else) and pass; they
+  failed before the fix. `map_overlays_layout_test.dart` now checks the
+  crosshair against the banner and the map's buttons, and a drag at it,
+  in S03-11's and S03-12's drawing modes (2 phones, 3 text sizes, both
+  themes).
+- **QA's `map_overlays_round10b_qa_test.dart`:** its "Move" cases come
+  with the main session's fix `1ce9a2b` (in `8f3cdaf`), and pass with this
+  fix. S03-11's
+  and S03-12's modes are a separate `DrawMode` list in
+  `map_overlays_layout_test.dart`, so that test's modes are unchanged.
+- **Not built:** observations 181 to 188. S03-11's drawing gives system
+  Back and a long-press meanings while *drawing* (Back is Cancel; a
+  long-press adds a point), but placing a point is unchanged.
+
+Status: Ready for QA (re-check: D03-140), set at the top of this story.
+
 ---
 
 ### S03-10 Feature details, and log entries on the map
 
-Status: Failed QA (D03-151; D03-140, extended to "Move"'s bar)
+Status: Ready for QA (re-check: D03-140, D03-151)
 Traces: MAP-4 (each feature lists its log entries), MAP-5 (an entry can point to map features, e.g. "Filled feeder 3"; several, O9), LOG-2 (an entry's location), PLN-8 (the practice is linked by its stable key), LOG-9 (changes recorded), CEN-3 (a line's length); map design M1, M3, M6 and M11, D16, D18 and D19, O9, O10 and O12
 
 As a landowner, I want to tap a feeder on the map and see when I last filled
@@ -6654,11 +6694,40 @@ checklist below. No criterion changed, no package added, no schema change.
   13 pass, 10 skipped for D03-151 and D03-140). Details:
   `docs/qa/sprint-03-report.md`, round 11a.
 
+**D03-140 (extended to "Move") and D03-151 fixed (developer, 2026-12-01, with S03-11 and S03-12)**
+
+Built on `sprint-03` at `8f3cdaf`. No criterion changed.
+
+- **D03-140, "Move"'s bar** (`features/map/map_screen.dart`). The map's
+  centre now stays clear while *any* tool's bar shows, not only the
+  crosshair's: the status column ends above a 48 dp square at the centre,
+  where "Move" starts the point (and where S03-11's crosshair is), and
+  scrolls within that space. The bar itself takes at most what leaves the
+  map 240 dp (see the D03-140 note under S03-9), so the map's buttons stay
+  at its right edge, clear of the centre. QA's 9 tests "QA S03-10 AC5
+  (D03-140): … the banner leaves the point being moved uncovered" now run
+  (`skip: true` became `skip: false`) and pass; 6 failed without the
+  change.
+- **D03-151** (`core/domain/map/feature_details.dart`,
+  `features/map/move_point.dart`). "Move Feeder 4 here?" shows its own
+  warning beyond 100 ft, `moveRoughPositionWarning`: "Your position is
+  only accurate to about 160 ft. Drag the point to place it exactly, or
+  move it here anyway." (QA's suggested wording; the analyst may want to
+  word it). S03-9 AC2's `roughPositionWarning` is unchanged. QA's test
+  "QA S03-10 AC5 (D03-151): …" now runs and passes; new
+  `test/core/domain/map/move_warning_test.dart` (3), which failed before.
+- **Verify:** `flutter test test/features/map/feature_sheet_round11a_qa_test.dart
+  test/core/domain/map/move_warning_test.dart`. On a phone: checklist
+  item 3 above, offline, with large text.
+
+Status: Ready for QA (re-check: D03-140, D03-151), set at the top of this
+story.
+
 ---
 
 ### S03-11 Lines and areas: draw by tapping, rectangle and circle tools, and edit shapes
 
-Status: Todo
+Status: Ready for QA
 Traces: MAP-3 (draw lines and areas by tapping points), MAP-2 (line and area types), MAP-6 (acreage), MAP-10 and NFR-2 (a shape can be walked with GPS and no imagery), NFR-5 (one-handed, gloves), NFR-8 (one fix per press); the owner's requests of 2026-11-29 (undo, finish and cancel; rectangle and circle tools; moving points; Q50); map design M4, M9 and M11, O12
 
 As a landowner, I want to outline a food plot or trace a fence on the imagery,
@@ -6753,11 +6822,136 @@ AC6 and AC9 changed.
 - Adding or removing single points on a saved shape isn't in this story: only
   moving them (section 3).
 
+**Handoff (developer, 2026-12-01)**
+
+Built on `7b1cb1b` (S03-10), merged with `sprint-03` at `8f3cdaf`, with
+S03-12, D03-140 and D03-151 in the same batch. AC1 to AC8 have tests; AC9 is on the device
+checklist below. No criterion changed, no package, no schema change.
+
+- **What changed.**
+  - `core/domain/map/drawing.dart` (pure): `Drawing` (target line, area
+    or boundary; tool points, rectangle or circle; `add`, `undo`,
+    `withTool`, `canUndo`, `canFinish`, `shape`, `acres`, `metres`,
+    `finish`), `ShapeEdit` (`drag(index, to, start:)`, `undo`, `acres`,
+    `metres`, `changed`, `save`), `canEditShape` and the prompts. Each way
+    of adding a point (tap, long-press, "Add point", "Add my position") is
+    one call to `add`.
+  - `core/domain/map/geometry.dart`: `movedVertexCrosses(ring, index)` (the
+    two edges at a moved point against the others, with S03-6's 1 cm touch
+    tolerance, observation 141) and `unvalidatedAcres` (the same plane and
+    shoelace as `areaAcres`, D18, without the full check, for the readout
+    while a handle moves; `areaAcres` now calls it).
+  - `core/map/map_scene.dart`: `SceneSketch`, `MapScene.sketch`,
+    `withSketch`, `hiding`, `sketchId`, `boundaryId`; `withMyLocation`
+    and `withSketch` share the other layers' lists.
+  - `core/map/map_surface.dart` and `surface/flutter_map_surface.dart`:
+    the sketch as its own layer; with no `onFeatureTap` (while drawing) a
+    tap on a feature is a tap on the map; a handle with no `onVertexDrag`
+    lets the map pan; the boundary's and features' layer widgets are kept
+    while only the sketch or handles change (map design 3.7); S03-12's
+    boundary tap band; and the flutter_map workaround below.
+  - `features/map/drawing/drawing_bar.dart` (`DrawingBar`, `ShapeEditBar`,
+    `DrawingTexts`) and `drawing_scene.dart` (sketch and handles).
+  - `features/map/map_screen.dart`: drawing and editing modes, system Back
+    as Cancel while either runs (`PopScope`), Finish to the feature form
+    (`/map-features/new`, unchanged), Save of a shape through
+    `MapFeatureRepository.setGeometry` (one write, so one `changes` row,
+    S03-7 AC17).
+  - `features/map/add_sheet.dart` ("Line", "Area", and S03-12's row),
+    `feature_sheet.dart` ("Edit shape"), `feature_form_screen.dart` ("Size":
+    an area's acreage, a line's length).
+  - `core/map/map_crosshair.dart`: `MapCrosshair` moved from
+    `features/map/crosshair.dart` (which re-exports it), so S03-29's
+    "Place on map" in `features/properties/` can use it (D10).
+- **A flutter_map 8.3.2 bug, worked around.** Switching double-tap zoom on
+  a map already on screen leaves it deaf to taps: its tap detector
+  restarts its stream only when a future completes, and that future
+  completes when the map is disposed. AC1 turns double-tap zoom off while
+  drawing, so on a phone no tap would have added a point. The fake
+  surface can't show this. `FlutterMapSurface` now mounts a new
+  `FlutterMap` with a new `MapController` at the same camera when the
+  flag changes; the surface's state, the layers and the camera are kept.
+  Test: `flutter_map_surface_drawing_test.dart` "taps still reach the map
+  after double-tap zoom is switched…" (fails without the workaround).
+  Worth re-checking whenever flutter_map is upgraded.
+- **Choices worth checking (no criterion changed).**
+  1. *Where the state lives.* The notes put the drawing state in
+     `features/map/drawing/`; it is in `core/domain/map/drawing.dart` so the
+     purity checks cover it, and only the bar and scene helpers are in
+     `features/map/drawing/`.
+  2. *The bar.* Prompt; the acreage or length so far ("264.3 acres",
+     "Can't be measured" while the edges cross); the last GPS point's
+     accuracy and S03-9 AC2's warning; the error; for areas the
+     `SegmentedButton`; "Undo" (labelled, tooltip "Undo last point"), "Add
+     my position" and "Add point" (56 dp); then "Cancel" and "Finish"
+     (56 dp), which stay in view while the rest scrolls on a small phone.
+     The bar takes at most what leaves the map 240 dp (D03-140).
+  3. *A long-press while drawing adds a point*, as a tap does (no point
+     form). S03-9 AC2's warning, reused as AC1 asks, says "Long-press the
+     map to place the point exactly, or save it here anyway", which reads
+     oddly while drawing: the analyst may want a drawing wording.
+  4. *"Add my position"* centres the map on the new point at the current
+     zoom, so a walked shape stays in view.
+  5. *Rectangle and circle.* A second tap the tool refuses is left out,
+     with its message; once the shape is made, a further tap replaces the
+     second corner (or edge point).
+  6. *Leaving the feature form unsaved* (Back) returns to the drawing with
+     its points.
+  7. *Editing.* "Undo" takes back one drag. A stored area that fails S03-6
+     AC4 shows the message in the bar when editing starts. While a handle
+     moves only its two edges are checked, so a crossing between other
+     edges can leave the bar without a message until Save, whose full
+     check catches it (tested). "Cancel" and Back put the shape back with
+     no question (AC6 says only "puts the shape back"). Save with nothing
+     moved writes nothing.
+  8. *While drawing or editing*, features and the boundary don't open (a
+     tap adds a point, or does nothing while editing), "Add" steps aside,
+     and the crosshair shows only while drawing.
+- **Shared files changed:** `features/map/map_screen.dart`,
+  `core/map/map_surface.dart`, `core/map/surface/flutter_map_surface.dart`,
+  `core/map/map_scene.dart`, `features/map/crosshair.dart`,
+  `features/map/add_sheet.dart`, `features/map/feature_sheet.dart`,
+  `features/map/feature_form_screen.dart`, `test/support/fake_map_surface.dart`
+  (`dragVertex`, `tapBoundary`), `test/features/map/map_overlays_layout_test.dart`
+  (drawing and editing modes added, nothing weakened). Not `app.dart` or
+  `app_routes.dart`; no photo code.
+- **Device checklist (AC9, and what only a phone shows):**
+  1. Draw a fence as a line and a food plot as an area by tapping; draw a
+     rectangle and a circle; move a point of the food plot. Each saves and
+     shows in its activity's colour.
+  2. A field of known size measures within about 2% of it.
+  3. One-handed: tap points, "Add point" with the crosshair (it places the
+     point where intended), Undo, Finish.
+  4. Airplane mode over blank imagery: walk an area's corners pressing "Add
+     my position" at each; it saves with a plausible acreage. One fix per
+     press: the location icon goes after each.
+  5. Move a handle with a gloved hand; the map doesn't pan with it.
+  6. Taps add points straight away (no 250 ms wait) and a quick second tap
+     elsewhere adds a point, not a zoom; after Cancel, double-tap zooms
+     again (the workaround above).
+  7. With the seeded 2,000-point boundary (S03-8 AC16): edit it and drag a
+     handle; record the slowest frames.
+- **Tests** (named `S03-11 ACn: …`): `test/core/domain/map/drawing_test.dart`
+  (40, one of them S03-12's), `test/core/map/flutter_map_surface_drawing_test.dart`
+  (11, three of them S03-12's), `test/features/map/draw_shapes_test.dart`
+  (52), `test/features/map/drawing/drawing_scene_test.dart` (7, two of
+  them S03-12's), and in `map_overlays_layout_test.dart` 48 layout cases
+  over the drawing and editing modes (2 phones, 3 text sizes, both
+  themes, with S03-12's boundary mode) and 4 "the surface is kept" tests.
+- **Verify** from `app/`: `flutter analyze`; `flutter test
+  test/core/domain/map test/core/map test/features/map`; then `flutter
+  test` and `TZ=America/Chicago flutter test`.
+- **Results** (the whole batch, S03-11, S03-12, D03-140 and D03-151, on
+  `8f3cdaf`): `flutter analyze` no issues; `flutter test` 4,329 passed,
+  15 skipped in UTC and 4,338 passed, 6 skipped with
+  `TZ=America/Chicago`, none failed. The skips are earlier stories'
+  (Central-time tests, and D03-150's 2 for S03-15); none is this batch's.
+
 ---
 
 ### S03-12 Property boundary and its acreage
 
-Status: Todo
+Status: Ready for QA
 Traces: MAP-6 (draw the property boundary; the app shows its computed acreage), PLN-1 (optional boundary; "one or more" appraisal accounts, so several tracts are possible), PLN-14 and S02-8 (wildlife acres can't exceed total acres), MAP-1; map design M5, M6 and M11, D18, O11 and O12
 
 As a landowner, I want to outline my property and see its acreage, so that the
@@ -6829,6 +7023,80 @@ acreage (AC6, O12). AC6 and AC8 changed.
 - Two tracts in one property are expected (PLN-1). If the owner later asks
   for "Add another tract" (O11), it draws one more part and adds "Delete this
   tract" on a tapped part, with no data change.
+
+**Handoff (developer, 2026-12-01)**
+
+Built with S03-11 in one batch. AC1 to AC8 have tests; AC9 is on the
+device checklist below. No criterion changed, no package, no schema
+change.
+
+- **What changed.**
+  - `core/domain/map/boundary.dart` (pure): `boundaryAcresOffer` (none,
+    `UseBoundaryAcres`, or `WildlifeAcresTooHigh`), `roundAcres`,
+    `boundaryAcresNumber` ("1,262.4").
+  - `core/data/repositories/property_repository.dart`: `setTotalAcres`
+    ("Use"): rounds to one decimal place and writes through `update`, so
+    the property is stamped, every other field kept, and S02-8's rule
+    (wildlife acres not above total acres) is checked below the screen too
+    (D11).
+  - `features/map/boundary_sheet.dart`: Finish's sheet "Property boundary"
+    (AC2), the boundary's sheet (AC6, AC7), `useBoundaryAcres` (AC3 to AC5)
+    and `confirmDeleteBoundary`.
+  - `features/map/map_screen.dart`: drawing the boundary (S03-11's tools,
+    `DrawingTarget.boundary`), Save through `PropertyRepository.setBoundary`
+    and the camera fitted to it, the offer, "Edit shape" through S03-11's
+    `ShapeEdit` with the offer after it when the rounded acreage changed,
+    and, after "Delete boundary", the camera fitted to the features.
+    The card's "Draw boundary"; the add sheet's "Property boundary", or
+    "Edit property boundary" when there is one.
+  - The real surface takes a tap within 24 dp of the boundary's outline
+    (`MapSurface.onBoundaryTap`, a transparent 48 dp band); a feature on
+    top takes the tap first.
+- **Choices worth checking (no criterion changed).**
+  1. *Tapping the boundary* means its outline, not anywhere inside it: the
+     boundary covers the whole property, so a tap anywhere inside would
+     open it for every tap on blank imagery. "Edit property boundary" in
+     the add sheet opens the same sheet, so it can always be reached.
+  2. *Between 0.05 and 0.1 acre apart* (AC3 names neither case), the offer
+     is made: it is skipped only within 0.05 acre (0.05 included).
+  3. *"Use as total acres"* on the sheet applies at once (the button is
+     the choice), or shows AC4's dialog. Its dialogs, and AC3's second
+     case, keep AC3's title "Use the boundary's acreage?".
+  4. *After a reshape*, the offer comes only when the rounded acreage
+     changed (AC6 "when the acreage changes"), still by AC3's rules.
+  5. *A boundary under 0.05 acres* offers nothing: total acres must be
+     more than 0 (S02-8).
+  6. *"Cancel" on Finish's sheet* goes back to the drawing.
+  7. *A stored boundary this version can't read* (D16) isn't drawn, so it
+     can't be tapped; "Edit property boundary" opens its sheet, which says
+     "Shape can't be shown in this version" and offers only "Delete
+     boundary".
+  8. *AC5's "S02-8's minimum-acreage helper is worked out again"*: it is
+     worked out from the form's fields whenever Edit property opens,
+     nothing is stored; the test opens Edit property and finds the new
+     total and no limit error.
+- **For S03-29 batch 2 (not built):** `setBoundary`, `clearBoundary` and
+  `setTotalAcres` never touch `map_point` (tested); after "Delete boundary"
+  the property reads as having no boundary, so `propertyMapPoint` will fall
+  back to the placed point. `MapCrosshair` is in `core/map/` for "Place on
+  map". Its start ("where S03-8's Map tab starts") needs the camera target,
+  which `features/map/map_data.dart` works out; the pure parts
+  (`cameraTarget`, `readBoundary`) are already in `core/domain/map/`.
+- **Device checklist (AC9):**
+  1. Draw the boundary over the imagery: its acreage is close to the
+     appraisal district's for the property; "Use" fills total acres.
+  2. The same in airplane mode over cached imagery.
+  3. Tap the dashed outline (with a finger and a glove): the sheet opens;
+     a tap inside, away from the outline, doesn't.
+  4. "Edit shape" and "Delete boundary"; the camera fits the features
+     after the delete.
+- **Tests** (named `S03-12 ACn: …`): `test/features/map/boundary_test.dart`
+  (33), `test/core/domain/map/boundary_offer_test.dart` (9),
+  `test/core/data/property_total_acres_test.dart` (5), plus S03-12's
+  cases in S03-11's files (`drawing_test.dart` 1,
+  `flutter_map_surface_drawing_test.dart` 3, `drawing_scene_test.dart` 2,
+  and `map_overlays_layout_test.dart`'s boundary mode and 6 "Draw
+  boundary" card cases).
 
 ---
 
@@ -9703,6 +9971,17 @@ shared with `sprint-02.md`.
 | Q113 | S03-15 AC16 and AC18 say saving the gallery copy asks for no permission on Android 10 or later. gal 3.0.1 (Q72's package) writes album files by path up to Android 10 (API 29), so on Android 10 it needs storage access too, and its setup asks for `maxSdkVersion="29"` and `requestLegacyExternalStorage`. | **For the analyst.** Built as gal requires: Android 7 to **10** get the storage prompt when the first camera photo is saved; 11 and later ask nothing. AC16's and AC18's "Android 10 or later" would read "Android 11 or later", and "7 to 9" would read "7 to 10". The alternative, saving without the album on Android 10 (no prompt, but not in "Wildlife Plan Tracker"), breaks AC15's album; a custom channel needs the owner. |
 | Q114 | S03-15 AC15 adds `_2`, `_3` "when the name is taken". The app can't see which names are already in the gallery without a read permission (the manifest removes them, S01-8), and gal picks its own unique name when one is taken. | **For the analyst.** The app adds `_2`, `_3` for names it has already used since it started (two camera photos in the same second). A name already in the gallery from earlier is made unique by gal on Android 7 to 10 (`WPT_20260314_1542071.jpg`, no separator) and by MediaStore on 11 and later (`WPT_20260314_154207 (1).jpg`). Since names follow the second a photo was taken, a clash needs two photos in the same second or a clock change. QA records what the phone does (S03-15 AC12, AC18). |
 | Q115 | Three cases S03-14's criteria don't settle. (1) AC1: a `ftyp` box with `mif1` and also `avif` (an AVIF image, which is a HEIF container). (2) AC9: photos over the limit together with photos skipped for another reason. (3) AC11: "its first point" for an area of several parts whose largest part's centroid falls outside it. | **For the analyst.** Built as: (1) AVIF (`avif` or `avis` brand, no HEIC brand) gives null, since the app's types are JPEG, PNG and HEIC; HEIF is a `mif1` or `msf1` brand with no HEIC brand. (2) One message: the other reasons' sentence from AC9's table, then the limit's sentence ("IMG_0001.gif wasn't added. Choose JPEG, PNG or HEIC photos. An entry can have up to 20 photos, so 1 wasn't added."). (3) The first point of the largest part, the part whose centroid was tried. |
+
+### New from building S03-11 and S03-12 (developer, 2026-12-01)
+
+The sequence is shared with `sprint-02.md`. Each is built as its
+assumption; changing it is a small change to the screen and its tests.
+
+| # | Question | Assumption |
+| --- | --- | --- |
+| Q116 | S03-12 AC3 offers the boundary's acreage when total acres differ by "0.1 acre or more" and not "within 0.05 acre". Total acres can have two decimals, so a difference between 0.05 and 0.1 (1,262.47 against 1,262.4) is neither. Offer or not? | **For the analyst.** Offered: only a difference of 0.05 acre or less gets no dialog (`boundaryAcresTolerance`). The numbers then shown differ ("1,262.5" against "1,262.4"), so the offer makes sense. |
+| Q117 | S03-12 AC6 says "Given the boundary is tapped". A boundary encloses the whole property, so if a tap anywhere inside it opened its sheet, every tap on blank imagery inside the property would. What counts as tapping it? | **For the analyst** (and the owner on a phone). A tap within 24 dp of its outline (a 48 dp band, NFR-5), where no feature takes the tap; a tap inside, away from the outline, does what a tap on the map does. "Edit property boundary" in the add sheet opens the same sheet, so it can always be reached. |
+| Q118 | S03-11 AC1 reuses S03-9 AC2's warning beyond 100 ft for "Add my position". Its text ends "Long-press the map to place the point exactly, or save it here anyway.", which fits a single point. Keep it for drawing? | **For the analyst.** Kept as written (AC1 asks for S03-9 AC2's warning). A long-press while drawing adds a point, as a tap does, so the advice still works. A drawing wording could be "Your position is only accurate to about 160 ft. Tap the map or use "Add point" to place this corner exactly, or keep it." |
 
 ## 5. For the next requirements re-export
 

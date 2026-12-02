@@ -319,6 +319,43 @@ String? areaProblem(AreaGeometry area) {
   return null;
 }
 
+/// Whether the two edges that meet at [index] of the open [ring] cross or
+/// touch another edge, or fold back over a neighbouring one: the check while
+/// a vertex handle moves (S03-11 AC6, map design 3.4). The other edges
+/// aren't checked against each other; [validateArea] does that on Save. A
+/// ring of fewer than 3 points never crosses.
+bool movedVertexCrosses(List<GeoPoint> ring, int index) {
+  final n = ring.length;
+  if (n < 3) return false;
+  final plane = _Plane.over(ring);
+  final xy = ring.map(plane.project).toList();
+  int at(int i) => ((i % n) + n) % n;
+  const tolerance = _touchToleranceMetres;
+  // At the moved vertex and its two neighbours, the edges that meet may meet
+  // only there.
+  for (final v in [index - 1, index, index + 1]) {
+    final previous = xy[at(v - 1)];
+    final shared = xy[at(v)];
+    final next = xy[at(v + 1)];
+    if (_distanceToSegment(next, previous, shared) <= tolerance ||
+        _distanceToSegment(previous, shared, next) <= tolerance) {
+      return true;
+    }
+  }
+  if (n < 4) return false;
+  // The two moved edges, (index - 1, index) and (index, index + 1), against
+  // every edge that is neither of them nor a neighbour.
+  for (final edge in {at(index - 1), at(index)}) {
+    final a = xy[edge];
+    final b = xy[at(edge + 1)];
+    for (var j = 0; j < n; j++) {
+      if (j == edge || j == at(edge - 1) || j == at(edge + 1)) continue;
+      if (_segmentsTouch(a, b, xy[j], xy[at(j + 1)], tolerance)) return true;
+    }
+  }
+  return false;
+}
+
 /// Fewer than 3 points, in a line, or crossing; [ring] is already clean.
 ///
 /// "In a line" is checked on the points' convex hull first, since points in
@@ -348,6 +385,15 @@ const squareMetresPerAcre = 4046.8564224;
 /// winding gives the same positive value.
 double? areaAcres(AreaGeometry area) {
   if (areaProblem(area) != null) return null;
+  return unvalidatedAcres(area);
+}
+
+/// [areaAcres] without [areaProblem]'s check: the shoelace sum of the parts,
+/// less their holes, in the same plane. For a live readout while a handle
+/// moves (S03-11 AC6), where only the moved vertex's edges are checked
+/// ([movedVertexCrosses]) and the full check waits for Save. Anything shown
+/// as a stored shape's acreage uses [areaAcres].
+double unvalidatedAcres(AreaGeometry area) {
   final plane = _Plane.over(area.allPoints);
   var squareMetres = 0.0;
   for (final part in area.parts) {
