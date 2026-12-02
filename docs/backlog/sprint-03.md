@@ -7296,7 +7296,7 @@ change.
 
 ### S03-13 Filters and the map legend
 
-Status: Ready for QA
+Status: Done
 Traces: MAP-9 (filter by type and by year, e.g. brush treated in 2026; moved from Next to MVP by the owner, Q53), MAP-1, MAP-13 (colours and the legend); the owner's requests of 2026-11-29 (filter by activity, the main ask; colours by activity and a legend; Q51); O9 and O10; map design M1, D19
 
 As a landowner, I want to show only one activity's features, or only what I
@@ -7449,6 +7449,39 @@ Two cases the criteria don't settle are Q121 and Q122.
   ones; none is new.
 - **Verify** from `app/`: `flutter test --plain-name "S03-13"`.
 
+**QA (2026-12-02, round 13a)**
+
+- **Done** at `1d1b522`. AC1 to AC8 pass; AC9 needs a phone (item 90).
+  QA probed each filter dimension and their combinations (year,
+  activity, type and "No activity" together; "Show everything" clears
+  the year too), Dec 31 and Jan 1, a deleted entry, a stored year the
+  list no longer offers, persistence through `MapFilterStore` with
+  unknown names, "Showing 0 of 1 feature", an unknown point type (an
+  "Other point" in the chips and the legend, its stored type kept) and
+  an unreadable shape (not counted or listed) (D16, D17), the legend
+  with a boundary only, while a tool runs and with all 8 point types at
+  2.0x, and a wider AC7 scan. Hidden features aren't in the scene, so
+  the surface can't report a tap on them; QA checked that on the real
+  surface too, for a feature hidden by its activity, its type, "No
+  activity" and the year.
+- **Q121 and Q122, QA's view (for the analyst):** "Show" should also set
+  "Any year", since a new feature has no entries and stays hidden
+  otherwise (observation 250); the card "Put your property on the map"
+  should show only for a property with no feature and no boundary
+  (observation 251). QA's tests pin today's behaviour of both.
+- **The layout trade-off is acceptable** (observation 252): offline with
+  the filter bar and the legend on a 320 × 568 dp phone, 46 of the
+  banner's 240 dp show at 1.3x and 18 of 552 dp at 2.0x; closing the
+  legend gives it back. Observations 253, 254 and 256 are low.
+- Tests: `test/features/map/map_filters_round13a_qa_test.dart`,
+  `test/features/map/legend_layout_round13a_qa_test.dart`,
+  `test/core/map/hidden_features_surface_round13a_qa_test.dart`. Details:
+  `docs/qa/sprint-03-report.md`, round 13a.
+- With QA's tests at `1d1b522`: `flutter analyze` no issues; `flutter
+  test` 4,792 passed, 24 skipped in UTC and 4,801 passed, 15 skipped
+  with `TZ=America/Chicago`, none failed (the one new skip is
+  D03-180's).
+
 ---
 
 Saving a property's imagery for use with no signal (MAP-11), brought into
@@ -7457,7 +7490,7 @@ tile store and S03-12's boundary (build order, section 2).
 
 ### S03-28 Save a property's imagery for use with no signal
 
-Status: Ready for QA
+Status: Failed QA (D03-180)
 Traces: MAP-11 (satellite imagery for a property can be downloaded for use with no signal; Later in the requirements, brought into Sprint 3 by the owner, O14, Q99), MAP-10 (cached tiles), NFR-2 (only uncached imagery needs a connection), NFR-7 (only tile requests leave the phone, O13); map design 3.3 (M7), D13 and D20; Q102
 
 As a landowner, I want to save my property's imagery while I have Wi-Fi at
@@ -7692,6 +7725,42 @@ release. AC2 to AC6 have tests; AC7 is on the device checklist.
   skipped in `TZ=America/Chicago`, none failed. The skips are earlier
   ones; none is new.
 - **Verify** from `app/`: `flutter test --plain-name "S03-28"`.
+
+**QA (2026-12-02, round 13a)**
+
+- **Failed QA** at `1d1b522`: **D03-180 (major)**. A tile the store
+  can't write (a full disk) is counted as saved: `TileStore._write`
+  swallows the `FileSystemException`, so `fetchAndStore` reports the
+  tile's bytes, the save ends with "Imagery saved for offline use" and
+  the map is blank with no signal. QA's skipped test in
+  `imagery_round13a_qa_test.dart` fails with `--run-skipped` today
+  (`failed: 0, fetched: 13` where 9 of 13 weren't stored).
+- AC1 passes: the owner answered Q120 on 2026-12-02 (O23), ship as
+  built. AC2, AC4, AC5 and AC6 pass; AC3 fails (D03-180); AC7 needs a
+  phone (items 91 and 92).
+- Everything else QA probed holds: exactly 5,000 and one under, a
+  1,262-acre and an 825,000-acre ranch and all of Texas; 2 workers;
+  "Stop" before the first request; the connection dropping midway and
+  saving again; 503, 429, 500, a portal page, an empty image, no content
+  type and a request that never answers; a 400-day-old tile held; a
+  zero-byte leftover fetched again; the same `GET`, host, file and only
+  header (`User-Agent: com.wildlifeplantracker.app`) as a viewed tile,
+  and one request when the map asks at the same moment; the cap's trim
+  keeping saved tiles; one save at a time; a downloader that throws;
+  "Clear saved imagery" disabled from another property's details; the
+  end message only on its own property's details, once, and none after
+  "Stop"; the banner's new text and the one S03-8 test changed for it;
+  320 dp at 1.3x and 2.0x in both themes; no network in any test.
+- Observation 255 (for the analyst): a save goes on to the end when the
+  connection drops or hangs (up to 20 s a tile), and "Stop" shows no
+  change until the open requests finish.
+- Tests: `test/core/map/imagery_round13a_qa_test.dart`,
+  `test/features/properties/save_imagery_round13a_qa_test.dart`. Details:
+  `docs/qa/sprint-03-report.md`, round 13a.
+- With QA's tests at `1d1b522`: `flutter analyze` no issues; `flutter
+  test` 4,792 passed, 24 skipped in UTC and 4,801 passed, 15 skipped
+  with `TZ=America/Chicago`, none failed (the one new skip is
+  D03-180's).
 
 Photos, receipts and documents (S03-14 to S03-18), which the owner moved into
 this sprint on 2026-11-29. The rules come first, then taking and storing
