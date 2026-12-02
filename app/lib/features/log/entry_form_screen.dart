@@ -10,6 +10,7 @@ import '../../core/app/today.dart';
 import '../../core/app/year_providers.dart';
 import '../../core/data/database.dart';
 import '../../core/data/document_providers.dart';
+import '../../core/data/entry_location.dart';
 import '../../core/data/photo_providers.dart';
 import '../../core/data/providers.dart';
 import '../../core/data/repositories/log_entry_repository.dart';
@@ -23,6 +24,7 @@ import '../../core/domain/dashboard.dart';
 import '../../core/domain/entry_validation.dart';
 import '../../core/domain/formatting.dart';
 import '../../core/domain/map/feature_details.dart';
+import '../../core/domain/map/logged_site.dart';
 import '../../core/domain/photos/photo_item.dart';
 import '../../core/domain/photos/photo_location.dart';
 import '../../core/domain/photos/photo_messages.dart';
@@ -360,6 +362,23 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
   /// Save was tapped while photos were still being prepared (S03-16 AC2).
   var _waitingForPhotos = false;
 
+  /// Where the phone is (S03-19 AC1): asked for once when a new entry's
+  /// form opens, never when editing, and kept in memory. Null when editing.
+  Future<LoggedFix?>? _positionRequest;
+
+  /// Whether [_positionRequest] has answered, and its fix (null for none).
+  var _positionAnswered = false;
+  LoggedFix? _position;
+
+  /// Save waiting for the position, at most [savePositionWait] (AC2).
+  _PositionWait? _positionWait;
+  var _findingPosition = false;
+
+  /// "Discard" was chosen: the form waits for photos still being prepared,
+  /// deletes the new files and closes. Save is refused from then on
+  /// (D03-170).
+  var _discarding = false;
+
   /// Fields checked again when another changes (S02-7 AC6).
   final _startKey = GlobalKey<FormFieldState<String>>();
   final _endKey = GlobalKey<FormFieldState<String>>();
@@ -412,6 +431,21 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
       saved: widget.savedDocuments,
       discardFiles: ref.read(attachmentServiceProvider).discard,
     )..addListener(_photosChanged);
+    // S03-19 AC1: one fix for a new entry, while the user fills in the
+    // form; never when editing (NFR-8). The result is ignored once the
+    // form has gone.
+    if (saved == null) {
+      final request = ref.read(entryLocationProvider).request();
+      _positionRequest = request;
+      unawaited(
+        request.then((fix) {
+          _positionAnswered = true;
+          _position = fix;
+          // New photos may fall back to it (S03-19 AC8).
+          if (mounted && fix != null) setState(() {});
+        }),
+      );
+    }
   }
 
   void _photosChanged() {
@@ -441,6 +475,7 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
     _documents
       ..removeListener(_photosChanged)
       ..dispose();
+    _positionWait?.cancel();
     super.dispose();
   }
 
@@ -572,9 +607,10 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
   }
 
   Future<void> _save() async {
-    // One save at a time, and none after one succeeded (D03-41): the
-    // button is disabled from the first tap.
-    if (_saving || _closing) return;
+    // One save at a time, and none after one succeeded (D03-41) or once
+    // Discard was chosen (D03-170): the button is disabled from the first
+    // tap.
+    if (_saving || _closing || _discarding) return;
     setState(() => _saving = true);
     try {
       await _validateAndSave();
@@ -592,12 +628,23 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
     if (!mounted) return;
     final values = _validate().values;
     if (values == null) return;
+    // S03-19 AC2: from Save, the position gets at most 5 more seconds.
+    final position = _startPositionWait();
     // Photos still being prepared are saved with the entry (S03-16 AC2).
     if (_photos.isPreparing) {
       setState(() => _waitingForPhotos = true);
       await _photos.idle;
       if (!mounted) return;
       setState(() => _waitingForPhotos = false);
+    }
+    // Still being found: "Finding your position…", then saved with it or
+    // without it (AC2).
+    LoggedFix? loggedPosition = _position;
+    if (position != null) {
+      if (!position.isDone) setState(() => _findingPosition = true);
+      loggedPosition = await position.future;
+      if (!mounted) return;
+      if (_findingPosition) setState(() => _findingPosition = false);
     }
     final photoChanges = _photos.changes;
     final documentChanges = _documents.changes;
@@ -629,6 +676,7 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
           featureIds: featureIds,
           photoChanges: photoChanges,
           documentChanges: documentChanges,
+          loggedPosition: loggedPosition,
         );
         result = true;
       } else {
@@ -683,6 +731,16 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
     await _close(router, result);
   }
 
+  /// The wait for the position Save starts (S03-19 AC2): none when editing
+  /// or when the request has already answered, else at most
+  /// [savePositionWait] from now.
+  _PositionWait? _startPositionWait() {
+    final request = _positionRequest;
+    if (request == null || _positionAnswered) return null;
+    _positionWait?.cancel();
+    return _positionWait = _PositionWait(request);
+  }
+
   /// "Add photos" (S03-16 AC1, AC2): S03-15's sheet; each photo shows at
   /// once with a progress indicator until it is prepared.
   ///
@@ -698,9 +756,12 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
           kind: PhotoTarget.entry,
           propertyId: widget.propertyId,
           existing: _photos.existing,
+          // Photos still being prepared count toward the 20 (D03-172).
+          reserved: _photos.preparingCount,
         ),
         notices: _notices,
-        onPicked: (count) => _photos.preparing(count, prepared.future),
+        onPicked: (count, origin) =>
+            _photos.preparing(count, prepared.future, origin: origin),
       );
       if (!prepared.isCompleted) prepared.complete(photos);
     } on Exception {
@@ -724,8 +785,14 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
 
   /// Leaving with new photos asks first (S03-16 AC5); Discard deletes the
   /// app's files of the new photos and closes the form. Gallery copies stay.
+  ///
+  /// While Save runs (waiting for photos included) leaving isn't offered:
+  /// the save goes on and closes the form (D03-170). Once Discard is
+  /// chosen, Save is refused, so only Discard closes the form.
   Future<void> _confirmLeave() async {
-    final count = _photos.newPhotos.length;
+    if (_saving || _discarding || _closing) return;
+    // Photos still being prepared are new photos too (D03-173).
+    final count = _photos.newPhotos.length + _photos.preparingCount;
     final files = _documents.newDocuments.length;
     final text = [
       discardNewText(count, files),
@@ -736,6 +803,7 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
     final discard = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
+        scrollable: true,
         title: Text(discardNewTitle(count, files)),
         content: Text(text),
         actions: [
@@ -751,6 +819,9 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
       ),
     );
     if (discard != true || !mounted) return;
+    // Save tapped meanwhile can't have started: the dialog covered it.
+    if (_saving || _closing) return;
+    setState(() => _discarding = true);
     await _photos.idle;
     await _photos.discardNew();
     await _documents.discardNew();
@@ -768,10 +839,13 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
   }
 
   /// Whether leaving needs no question: no new photos, or the form is
-  /// closing after Save or Discard.
+  /// closing after Save or Discard. While Save or Discard runs, leaving
+  /// waits for it (D03-170).
   bool get _canLeave =>
       _closing ||
-      (_photos.newPhotos.isEmpty &&
+      (!_saving &&
+          !_discarding &&
+          _photos.newPhotos.isEmpty &&
           !_photos.isPreparing &&
           _documents.newDocuments.isEmpty);
 
@@ -884,8 +958,11 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
         for (final id in _featureIds)
           if (features[id] case final feature?) photoFeatureOf(feature),
       ],
-      loggedAt: saved == null ? null : loggedPointOf(saved),
-      loggedAccuracyMetres: saved?.loggedAccuracyM,
+      // A new entry's position as found so far (S03-19 AC8).
+      loggedAt: saved == null ? _position?.point : loggedPointOf(saved),
+      loggedAccuracyMetres: saved == null
+          ? _position?.accuracyMetres
+          : saved.loggedAccuracyM,
       boundary: ref
           .watch(propertyBoundaryProvider(widget.propertyId))
           .value
@@ -906,8 +983,14 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
         ),
         actions: [
           TextButton(
-            onPressed: _saving ? null : _save,
-            child: Text(_waitingForPhotos ? savingPhotosLabel : 'Save'),
+            onPressed: _saving || _discarding ? null : _save,
+            child: Text(
+              _waitingForPhotos
+                  ? savingPhotosLabel
+                  : _findingPosition
+                  ? findingPositionLabel
+                  : 'Save',
+            ),
           ),
         ],
       ),
@@ -1197,4 +1280,30 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
 
   static Widget _gap(Widget child) =>
       Padding(padding: const EdgeInsets.only(bottom: 16), child: child);
+}
+
+/// Save's wait for the position (S03-19 AC2): done when the request
+/// answers or [savePositionWait] has passed, whichever is first.
+final class _PositionWait {
+  _PositionWait(Future<LoggedFix?> request) {
+    _timer = Timer(savePositionWait, () => _finish(null));
+    unawaited(request.then(_finish));
+  }
+
+  final _done = Completer<LoggedFix?>();
+  late final Timer _timer;
+
+  bool get isDone => _done.isCompleted;
+
+  /// The fix, or null when none came in time.
+  Future<LoggedFix?> get future => _done.future;
+
+  void _finish(LoggedFix? fix) {
+    if (_done.isCompleted) return;
+    _timer.cancel();
+    _done.complete(fix);
+  }
+
+  /// Ends the wait with no position, as when the form closes.
+  void cancel() => _finish(null);
 }

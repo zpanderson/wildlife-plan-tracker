@@ -28,6 +28,7 @@ import 'package:wildlife_plan_tracker/core/catalog/ecoregion_data_provider.dart'
 import 'package:wildlife_plan_tracker/core/catalog/references.dart';
 import 'package:wildlife_plan_tracker/core/catalog/references_provider.dart';
 import 'package:wildlife_plan_tracker/core/data/database.dart';
+import 'package:wildlife_plan_tracker/core/data/entry_location.dart';
 import 'package:wildlife_plan_tracker/core/data/plan_import_service.dart';
 import 'package:wildlife_plan_tracker/core/data/property_service.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/appraisal_account_repository.dart';
@@ -308,6 +309,10 @@ class TestApp {
   /// The phone's notifications (S03-5).
   final notifications = FakeNotificationScheduler();
 
+  /// Where a new entry's form finds the phone (S03-19): nothing, at once,
+  /// unless a test sets it before pumping.
+  EntryLocation entryLocation = const NoEntryLocation();
+
   DateTime clock() => now;
 
   static final _directory = diskCountyDirectory();
@@ -377,6 +382,7 @@ class TestApp {
     shareSheetProvider.overrideWithValue(shareSheet),
     backupFilePickerProvider.overrideWithValue(backupPicker),
     notificationSchedulerProvider.overrideWithValue(notifications),
+    entryLocationProvider.overrideWithValue(entryLocation),
     catalogProvider.overrideWith((ref) => (catalog ?? diskCatalog)()),
     countyDirectoryProvider.overrideWith(
       (ref) => (countyDirectory ?? _diskDirectory)(),

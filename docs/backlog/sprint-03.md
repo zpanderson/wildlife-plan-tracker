@@ -8704,7 +8704,7 @@ about the missing EXIF reader no longer apply.
 
 ### S03-16 Photos on log entries: the entry form, the Entry screen and the photo viewer
 
-Status: Failed QA (D03-170, D03-171, D03-172, D03-173)
+Status: Done
 Traces: PHO-1 (several photos attached to a log entry), LOG-2 (an entry's photos), PHO-2 (date, time and location shown), PHO-4 (caption and "include in report"), PHO-6 (shown as not uploaded yet), PHO-10 (origin shown on thumbnails and in the viewer), LOG-8 (photos on late and back-filled entries), LOG-9 (deleting an entry), NFR-3, NFR-5; Q63, Q67, Q68, Q71, Q77
 
 As a landowner, I want to add photos of the work when I log it, and look
@@ -8940,11 +8940,90 @@ Checks
   the copy failed; typing while Save waits) and 239 (the developer's
   choices: agreed). Details: `docs/qa/sprint-03-report.md`, round 12b.
 
+**Handoff (developer, 2026-12-02, round 12b's defects)**
+
+- **D03-170 (major): leaving isn't offered while Save runs.** Of QA's two
+  fixes, refusing is the safer one: once Save has started (validation,
+  waiting for photos or, since S03-19, for the position, and the write),
+  back does nothing and no dialog opens; the button already reads
+  "Saving photos…" (or "Finding your position…"), and the save finishes
+  and closes the form within S03-15 AC7's 30 s at most. Cancelling
+  instead would need a flag checked between `idle` and the write, but the
+  wait can end and the write begin while the dialog is still open, so
+  "Discard" could be chosen after the entry is already being written,
+  and its file deletes would then race the transaction: the same defect
+  in a narrower window. Refusing has no window at all, never deletes a
+  file a saved row names, and keeps the user's earlier choice (Save); an
+  unwanted entry can still be deleted, with Undo. The reverse case is
+  closed too: once "Discard" is chosen (while photos are still being
+  prepared), Save is disabled and refused, so only Discard closes the
+  form. `PopScope.canPop` is false while saving or discarding, and
+  `_confirmLeave` returns at once then
+  (`app/lib/features/log/entry_form_screen.dart`).
+- **D03-171: an edit that puts a value back is no change.**
+  `FormPhotoList` keeps the saved photos as the form opened, and
+  `setCaption` and `setIncludeInReport` drop a pending value equal to the
+  saved one, so `PhotoChanges` is empty and S02-14 AC5 holds (no "Entry
+  updated", nothing written). `FormDocumentList.setKind` does the same for
+  a receipt's kind (`app/lib/core/widgets/photo_list.dart`,
+  `document_list.dart`).
+- **D03-172: photos being prepared count toward the 20.**
+  `PhotoIntakeTarget` gains `reserved` (photos still being prepared from
+  an earlier pick) and `remaining`; `addPhotos` offers `remaining`, and
+  `screenPhotos` takes `reserved` off the room, so the second sheet says
+  "An entry can have up to 20 photos." when the first pick fills it. The
+  form passes `FormPhotoList.preparingCount`
+  (`app/lib/core/domain/photos/photo_screening.dart`,
+  `app/lib/core/data/photo_intake.dart`,
+  `app/lib/core/widgets/add_photos_sheet.dart`). S03-17's part is under
+  S03-17.
+- **D03-173: the dialog counts photos being prepared.** "Discard 2 new
+  photos?" while they are prepared; `onPicked` now also says where the
+  photos came from, so the camera sentence shows for a camera photo still
+  being prepared. Discard waits for them and deletes their files, as
+  before.
+- **Not changed:** a photo picked twice in two picks made while the first
+  is still being prepared isn't screened as a repeat, since its hash is
+  only known once prepared (QA's aside under D03-172; Q132).
+- **Tests.** QA's five skipped tests in
+  `app/test/features/log/entry_photos_round12b_qa_test.dart` are unskipped
+  (only `skip:` changed) and pass. New:
+  `app/test/features/log/entry_form_photo_fixes_test.dart` (9 widget: back
+  while saving, Save refused after Discard, a caption set and cleared, a
+  receipt's kind set back, the limit with photos being prepared on the
+  form and a feature filled meanwhile, the camera sentence while
+  preparing, the remove dialog at 320 dp with 2.0x text in both themes)
+  and `app/test/core/domain/photos/photo_limit_reserved_test.dart` (4).
+  Each fails without its fix.
+
+**QA (2026-12-02, round 13b)**
+
+- **Done.** AC1 to AC14 pass; AC15 needs a phone (checklist items 82 and
+  102). D03-170 to D03-173 are closed: round 12b's five skipped tests
+  pass unskipped, with only `skip:` changed.
+- **D03-170:** QA agrees with refusing rather than cancelling. QA's
+  probes in `app/test/features/log/entry_form_round13b_qa_test.dart`:
+  Back and Discard, then a tap on the disabled Save and a second Back;
+  "Keep editing" then Save; the photos finishing while the dialog is
+  open; a refused write, then Back and Discard; Back while "Saving
+  photos…" on the edit form, and while "Finding your position…" with a
+  receipt. In every order nothing is saved without its files and no
+  saved file is deleted. Back gives no feedback while Save runs
+  (observation 272).
+- **D03-171, D03-172, D03-173:** closed, with QA's probes (a caption
+  with spaces around the saved one; a camera photo that fails to prepare
+  frees its place; prepared, camera and gallery photos with a file).
+- **"Saving photos…"** overflows the app bar at 2.0x text on 320 and 360
+  dp (D03-193, S03-19's): 200% text is NFR-10 (Next) and the button is
+  disabled meanwhile, so it doesn't hold this story; the fix for
+  "Finding your position…" covers it. Details:
+  `docs/qa/sprint-03-report.md`, round 13b.
+
 ---
 
 ### S03-17 Photos on map features
 
-Status: Failed QA (D03-172)
+Status: Done
 Traces: MAP-4 (each map feature has photos; moved in from the out-of-scope list), PHO-1 (photos attached to map features), PHO-2 (a photo without GPS takes the feature's location), PHO-4, PHO-6, PHO-10; Q63, Q67, Q68
 
 As a landowner, I want to keep photos of a feeder, a blind or a burn unit on its
@@ -9054,11 +9133,43 @@ map feature, so that I can see what each place looks like.
   GPS, while adding); 320 dp at 2.0x in both themes. Details:
   `docs/qa/sprint-03-report.md`, round 12b.
 
+**Handoff (developer, 2026-12-02, D03-172)**
+
+- **The feature sheet counts its photos being prepared.** `_addPhotos`
+  passes the sheet's placeholders as `PhotoIntakeTarget.reserved` (see
+  S03-16's handoff), so a second pick near the limit is offered what is
+  left, or none with "A map feature can have up to 20 photos.".
+- **A refused save is caught.** `onPrepared` now catches
+  `ArgumentError` and `StateError` as well as `Exception`. When the
+  feature has filled meanwhile (another write, or a later sync), the
+  prepared photos' files are deleted at once and the snackbar says S03-14
+  AC9's "A map feature can have up to 20 photos, so 2 weren't added."
+  (`overLimitMessage`, now public in `photo_screening.dart`); another
+  failure deletes them too and keeps "The photo couldn't be added. Try
+  again." (`app/lib/features/map/feature_sheet.dart`, the photo code
+  only).
+- **Tests.** QA's skipped test in
+  `app/test/features/map/feature_photos_round12b_qa_test.dart` is
+  unskipped and passes; `entry_form_photo_fixes_test.dart` adds "when the
+  feature fills while its photos are being prepared".
+
+**QA (2026-12-02, round 13b)**
+
+- **Done.** AC1 to AC7 pass; AC8 needs a phone (checklist item 83).
+  D03-172 is closed: round 12b's skipped test passes unskipped (only
+  `skip:` changed), and a refusal is caught with S03-14 AC9's message.
+- **Observation 271 (low):** a sheet closed while 2 photos are prepared
+  and opened again doesn't count them, so near the limit it offers 2
+  more; the feature never passes 20 and nothing is thrown, but the closed
+  sheet's photos are refused with no message (its context is gone). QA's
+  skipped test is in `app/test/features/log/entry_form_round13b_qa_test.dart`.
+  Details: `docs/qa/sprint-03-report.md`, round 13b.
+
 ---
 
 ### S03-18 Receipts and other documents on entries and the property
 
-Status: Failed QA (D03-170, D03-174)
+Status: Done
 Traces: LOG-2 (a receipt photo on an entry, kept apart from the evidence photos), PHO-5 (receipts, contracts, appraisal district letters and TPWD correspondence on the property or an entry), PHO-1 (taking the receipt photo in the app), NFR-2; Q61, Q63, Q64, Q70
 
 As a landowner, I want to keep the receipt for a job with its entry, and my
@@ -9167,6 +9278,10 @@ Data and tidying
     deletes the files of receipts and property documents deleted more than 30
     days ago. Files under `documents/` that no row names are already S03-23's.
     Plan files keep S02-5's rules. (Changed on 2026-11-30: one sweep, F7.)
+    It then brings each receipt's and document's `file_states` row in line
+    with the files it keeps, as S03-15 AC10 does for photos: with no file
+    kept, `has_original` is false and no upload is queued. (Added on
+    2026-12-02 (observation 230).)
     [unit]
 
 Checks
@@ -9320,6 +9435,62 @@ Checks
   (11, 1 skipped) and the file above (6, 3 skipped). Details:
   `docs/qa/sprint-03-report.md`, round 12b.
 
+**Handoff (developer, 2026-12-02, round 12b's defects and observations)**
+
+- **D03-170**: fixed with S03-16's (see its handoff): leaving isn't
+  offered while Save runs, so a receipt's copy is never deleted for an
+  entry that is then saved.
+- **D03-171 for a receipt's kind**: setting it back to the saved kind on
+  the edit form is no change (`FormDocumentList.setKind`).
+- **D03-174**: the "Remove <file name>?" dialog is `scrollable`, so a long
+  name with large text scrolls and "Cancel" and "Remove" stay on screen
+  (`app/lib/core/widgets/documents_section.dart`); the entry form's
+  discard dialog is scrollable too.
+- **Observation 230 (AC12's note):** the sweep now brings each receipt's
+  and document's `file_states` row in line with the files it keeps, as
+  S03-15 AC10 does for photos: no original kept means `has_original`
+  false and no queued upload (an upload already made stays recorded);
+  documents have no display copy. The same holds for a restored database
+  naming a file this phone doesn't have. `PhotoFileStates` gains
+  `documentStates` (`app/lib/core/data/file_sweep.dart`,
+  `app/lib/core/data/repositories/photo_repository.dart`).
+- **Observation 231 (D16, O15):** each document row names
+  `documents/<propertyId>/<rowId>` as its stem, whatever its type, as
+  observation 196 did for photos (`documentStem` in
+  `app/lib/core/domain/stored_files.dart`): a receipt, letter or plan file
+  of a type this version doesn't know keeps its file while its row does,
+  and its file goes by the row's own rule (30 days after a receipt's or
+  document's delete; a plan file once released). The same id in another
+  property's folder or under `photos/` is still a stray.
+- **Tests.** QA's three skipped tests (D03-170, D03-174 twice) in
+  `app/test/features/log/entry_documents_round12b_qa_test.dart` and the
+  observation 230 test in `app/test/core/data/entry_files_round12b_qa_test.dart`
+  are unskipped (only `skip:` changed) and pass. New:
+  `app/test/core/data/file_sweep_documents_test.dart` (7: four for
+  observation 231, three for observation 230), and the D03-171 and
+  D03-174 tests in `entry_form_photo_fixes_test.dart`.
+
+**QA (2026-12-02, round 13b)**
+
+- **Done.** AC1 to AC13 pass; AC14 needs a phone (checklist item 84).
+  D03-170 and D03-174 are closed, and D03-171 for a receipt's kind: round
+  12b's four skipped tests pass unskipped (only `skip:` changed). QA's
+  probes: a new receipt with Back and Discard while photos are prepared
+  (its copy discarded, nothing saved) and with Back while Save runs
+  (saved with its copy); the kind already checked chosen on the Entry
+  screen writes nothing; "Remove <103-character name>?" on the Entry
+  screen and the discard dialog at 320 dp with 2.0x text, both themes.
+- **AC12's dated note (observation 230):** matches the build. QA: a
+  receipt at exactly 30 days keeps its file and `file_states` row; at 30
+  days and 1 s both follow; a property letter past 30 days the same, and
+  a second sweep writes nothing.
+- **Observation 231:** closed for the sweep (an unknown-type property
+  letter keeps its file). Backups still leave out a file of a type this
+  version doesn't know (observation 275, for the architect, before
+  v1.0). QA's tests: `app/test/core/data/file_sweep_documents_round13b_qa_test.dart`
+  and `app/test/features/log/entry_form_round13b_qa_test.dart`. Details:
+  `docs/qa/sprint-03-report.md`, round 13b.
+
 ---
 
 Two stories from the owner's decisions of 2026-11-29, after a review of
@@ -9329,7 +9500,7 @@ boundary and S03-6 AC14 and AC15, and S03-20 stands alone.
 
 ### S03-19 Where each entry was logged, and "Logged on site"
 
-Status: Todo
+Status: Failed QA (D03-190, D03-191, D03-192, D03-193)
 Traces: LOG-14 (the app part: the phone's GPS position and the time saved, and "Logged on site" for entries logged inside the boundary; the report part waits for the reports sprint), LOG-1 (quick add stays within 4 taps), NFR-8 (GPS only while adding an entry), NFR-3, NFR-2; Q67, Q74 to Q76; map design M5 and M10, O9 and O11 (AC6, AC8 and the notes, changed on 2026-11-30)
 
 As a landowner, I want each entry to record where I was when I logged it, so
@@ -9448,6 +9619,120 @@ On a phone
   `GeoPoint`'s 6 decimals and never converted (map design, section 6). The
   three `logged_…` columns are one set-once group in the registry (S03-7
   AC17, M10).
+
+**Handoff (developer, 2026-12-02)**
+
+- **Asking (AC1, AC3, NFR-8).** A new entry's form (`_EntryForm` with no
+  saved entry, so every route: Home, Entries, the Agenda, a notification,
+  "Log work here") asks `entryLocationProvider` once in `initState` and
+  keeps the answer in memory; editing never asks. `PhoneEntryLocation`
+  (`app/lib/core/data/entry_location.dart`) asks for one fix with S03-9's
+  30-second timeout. It may show Android's prompt only when neither
+  `location.askedForEntries` (recorded before asking, whatever the
+  answer) nor `location.permissionAsked` is set; otherwise it asks for a
+  position only while `LocationService.hasPermission()` says it is
+  granted, so a permission given later through the map is used.
+- **How "the map or the camera has already asked" is known.** Android
+  can't tell "never asked" from "refused once", so
+  `GeolocatorLocationService` now records `location.permissionAsked` in
+  `local_settings` just before it calls `requestPermission`, whoever asks
+  (the provider wires that; a failing record never stops the prompt).
+- **Deviation from the notes.** The notes suggest
+  `currentPosition(timeout:, askForPermission: false)`. Changing that
+  signature would break two map test fakes that override
+  `currentPosition` (in `add_point_test.dart` and `draw_shapes_test.dart`,
+  another developer's area), so the interface instead gains
+  `hasPermission()` (asks nothing, never prompts); the map and the camera
+  are unchanged. The two shared fakes (`FakeLocationService`,
+  `FakePhotoLocation`) gain `permitted` (default true).
+- **Saving (AC2, AC5).** At Save the position gets at most
+  `savePositionWait` (5 s) more, from the tap: photos still being
+  prepared are waited for first ("Saving photos…"), then "Finding your
+  position…" while the request is pending; the entry is then saved with
+  the fix or without it. The 5 s timer is cancelled when the fix comes or
+  the form closes. A fix with no accuracy, or an accuracy or position out
+  of range, is no position (`LoggedFix.tryCreate`, the observation 102
+  rule S03-9 uses), so the three columns are written together or not at
+  all. `LogEntryRepository.addLogged(fields, loggedPosition)` writes them
+  (`add(fields)` is `addLogged(fields, null)`, so QA's repository that
+  overrides `add` still compiles); `update` and `EntryFields` can't, and
+  `EntryService.add` takes `loggedPosition` in the entry's transaction.
+  Values are stored as the phone reports them, never rounded.
+- **Showing it (AC6, AC7).** `app/lib/features/log/logged_site_line.dart`
+  works the status out from the boundary as it is now
+  (`propertyBoundaryProvider`, S03-6 AC15's `loggedSiteStatus`, S03-12),
+  so drawing, changing or deleting the boundary updates the line live.
+  The Entry screen shows the chip "Logged on site" with "Unplanned" and
+  "Late", and the line under "Logged by …"; the texts are
+  `loggedSiteLine` in `app/lib/core/domain/map/logged_site.dart`. Until
+  the boundary has loaded, a recorded position shows no line rather than
+  a wrong one.
+- **Photos (AC8).** Already worked out by S03-16 AC11's `entryPhotoPlace`
+  from the stored position; on a new entry's form, a photo without GPS
+  also falls back to the position found so far.
+- **Assumptions.** A stored boundary this version can't read (D16) is
+  treated as none, so the line says "Draw the property boundary on the
+  map …" (Q131). The two new settings describe the phone, but aren't
+  added to `SettingKeys.clearedByRestore`, whose list two QA tests pin
+  (Q130).
+- **AC11 (manual), checked:** in `app/lib/`, `entryLocationProvider` is
+  read only in `_EntryForm.initState` when there is no saved entry;
+  `currentPosition` is called only by the map (`map_screen.dart`, the
+  user's own "my location" actions), the camera intake
+  (`photo_intake.dart`, a camera photo with no EXIF position) and
+  `PhoneEntryLocation`. There is no position stream. A request is a
+  single future: when the form closes first, its answer is ignored and
+  the 5 s timer is cancelled (geolocator's own `timeLimit` ends the
+  phone's request).
+- **AC10 (manual)**: for QA on a phone (the four checks and the timings).
+- **Tests.** `app/test/core/domain/map/logged_fix_test.dart` (8),
+  `app/test/core/data/logged_position_test.dart` (11: the repository,
+  the registry group, the service's transaction, `PhoneEntryLocation`'s
+  asking rules and the geolocator adapter's record and
+  `hasPermission`), `app/test/features/log/logged_position_test.dart`
+  (16 widget: AC1 to AC4 through S01-11 AC5's taps, the routes, the
+  pending request with fake time, AC6 to AC9 in both themes). The test
+  harness's `TestApp` overrides `entryLocationProvider` with
+  `NoEntryLocation` unless a test sets `entryLocation`, so other tests
+  never touch the phone or `local_settings`.
+
+**QA (2026-12-02, round 13b)**
+
+- **Failed QA on four minor defects.** AC1 and AC4 to AC9 pass, and AC11
+  (QA's search of `lib/` agrees); AC10 needs a phone (checklist items 100
+  and 101); AC2 fails on D03-190 and D03-193, AC3 on D03-191 and D03-192.
+  Each has a skipped QA test that fails with `--run-skipped`.
+- **D03-190:** a fix that comes while Save is still waiting for photos,
+  more than 5 s after the tap, is thrown away although the entry is
+  written after it came: the 5-second wait starts at the tap and ends
+  with "none", which replaces `_position`. Fall back to `_position` after
+  the wait, or start the 5 s once the photos are ready.
+- **D03-191 (the developer's Q130):** a restore brings back the other
+  phone's `location.askedForEntries` and `location.permissionAsked`, so
+  the restored phone's entry forms never ask. Add both to
+  `SettingKeys.clearedByRestore`; QA agrees that the two QA tests pinning
+  that list change with it.
+- **D03-192:** with the phone's location off at the first new form,
+  `location.askedForEntries` is recorded but the adapter answers
+  "location off" before the prompt, so the prompt is never shown, then
+  or later. Count the ask only when the prompt was really asked for (the
+  adapter's `location.permissionAsked` already records that).
+- **D03-193:** "Finding your position…" overflows the app bar: 14 px at
+  1.0x on 320 dp, from 1.15x on 360 dp and from 1.3x on 411 dp. ("Saving
+  photos…" only at 2.0x on 320 and 360 dp, NFR-10.) Keep "Save" and show
+  the wait another way, or let the label shrink.
+- **Passed checks:** NFR-8 (one request per new form, none on Home, the
+  Entries list or the Entry screen, a late fix after the form closed
+  writes nothing), LOG-1's taps, the fix kept unrounded, observation
+  102's fixes out of range or without accuracy, the time saved (Q74),
+  the boundary's edge, a corner, 22 cm outside, 100 ft exactly, a hole,
+  two parts, an unreadable boundary (Q131), late and back-filled entries
+  with three chips, and 320 dp at 2.0x in both themes. Observations 270
+  (the phone's request runs on up to 30 s after the form closes), 272,
+  273 (Q131: QA prefers the position alone), 274, 276 to 278. QA's tests:
+  `app/test/features/log/logged_position_round13b_qa_test.dart` (18, 6
+  skipped) and `app/test/core/data/entry_location_round13b_qa_test.dart`
+  (2, 1 skipped). Details: `docs/qa/sprint-03-report.md`, round 13b.
 
 ---
 
@@ -11099,6 +11384,9 @@ assumption; changing it is a small change to the screen and its tests.
 | Q120 | S03-28 AC1 asks for USGS's published guidance on bulk or offline tile requests. From the developer's environment only `basemap.nationalmap.gov` answers; the proxy refuses `www.usgs.gov`, `apps.nationalmap.gov`, `nationalmap.gov` and `www.doi.gov`, so USGS's policies pages weren't read (S03-28's handoff lists them). | **Answered by the owner on 2026-12-02 (O23): ship S03-28 as built.** The main session confirmed the service's `exportTilesAllowed: true` and `maxExportTilesCount: 100000`; usgs.gov's policy pages refuse the cloud machine (a CloudFront 403), so the owner may read them later. The developer's notes: Assumption: what could be read (the service's description and item info) says nothing on bulk requests or rates, and the service enables ArcGIS's offline tile export (up to 100,000 tiles), so S03-28 is built with Q102's defaults. Before v0.3.0, someone with access reads `https://www.usgs.gov/information-policies-and-instructions` and `https://apps.nationalmap.gov/services/` (and the others listed). If they discourage bulk or offline requests, the owner decides (O14); the button can be removed with no data change. If they set a rate, the constants change. |
 | Q121 | S03-13 AC5's "Show" "shows its activity and type again". With a year set, a new feature has no entries yet, so the year filter still hides it after "Show". Should "Show" also set "Any year"? | **For the analyst.** Built as written: "Show" changes only the activity (or "No activity") and the type, and keeps the year, so with a year set the feature stays hidden and the bar still counts it. Setting "Any year" too would be one line. |
 | Q122 | S03-8 AC6 shows the card "Put your property on the map" whenever the camera has no target. With filters (S03-13), a property with features but no boundary has no target when the filters hide every feature, so the card invites the user to add what they already have. | **For the analyst.** Built as S03-8 AC6 says: the card shows, with S03-13's bar "Showing 0 of 12 features" and its "Clear" above it, and the camera shows Texas. An alternative: show the card only when the property has no feature and no boundary at all, and otherwise leave the camera where it is. |
+| Q130 | S03-19 AC3 records `location.askedForEntries` in `local_settings`, and the build adds `location.permissionAsked` (any prompt on this phone). Both describe the phone, like `reminders.permissionAsked`, which a restore clears (Q97). Should a restore clear them too? | **For the analyst.** Not cleared today: `SettingKeys.clearedByRestore` is pinned by two QA tests (`restore_scheduled_at_round10b_qa_test.dart`, `backup_restore_qa_test.dart`). The effect is small: after restoring another phone's database, this phone's entry forms may not show Android's prompt once more; the map and the camera still ask, and a permission given there is used. Clearing them is one line plus those two tests. |
+| Q131 | S03-19 AC6: an entry with a recorded position on a property whose stored boundary this version can't read (D16: listed, not drawn). Which line? | **For the analyst.** Built as no boundary: "Logged at …. Draw the property boundary on the map to show whether entries were logged on site.", which is wrong when a boundary exists but can't be read. An alternative: "Logged at 30.75102, -98.67541" alone, with no status. |
+| Q132 | D03-172's aside: two picks of the same photo, the second made while the first is still being prepared, both pass S03-14 AC9's repeat check, since a photo's hash is known only once it is prepared. | **For the analyst.** Not fixed. The limit holds (D03-172). Screening again when the second batch arrives would drop the repeat, with AC9's "is already on this entry" message; it is rare (a second pick within seconds, of the same photo). |
 
 ## 5. For the next requirements re-export
 

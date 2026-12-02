@@ -55,7 +55,10 @@ class DocumentsSection extends StatelessWidget {
   Future<void> _confirmRemove(BuildContext context, DocumentItem item) async {
     final confirmed = await showDialog<bool>(
       context: context,
+      // Scrolls, so a long file name with large text never pushes "Remove"
+      // off the screen (D03-174).
       builder: (context) => AlertDialog(
+        scrollable: true,
         title: Text(removeDocumentTitle(item.fileName)),
         content: Text(
           [

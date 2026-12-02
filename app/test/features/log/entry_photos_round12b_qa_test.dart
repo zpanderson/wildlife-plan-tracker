@@ -145,9 +145,8 @@ void main() {
         }
         expect(tester.takeException(), isNull);
       },
-      // D03-170: Discard while Save waits for photos still saves the entry,
-      // with the photos whose files Discard deleted.
-      skip: true,
+      // D03-170 (fixed; QA round 13b): Back is refused while Save runs.
+      skip: false,
     );
 
     testWidgets(
@@ -222,9 +221,8 @@ void main() {
         expect(photos.intake.discarded, hasLength(2));
         expect(await photos.db.select(photos.db.logEntries).get(), isEmpty);
       },
-      // D03-173: the dialog reads "Discard 0 new photos?" while they are
-      // being prepared.
-      skip: true,
+      // D03-173 (fixed; QA round 13b).
+      skip: false,
     );
   });
 
@@ -253,9 +251,8 @@ void main() {
         expect(after.updatedAt, rows[0].updatedAt, reason: 'nothing written');
         expect(find.text('Entry updated'), findsNothing);
       },
-      // D03-171: an edit of the photos that changes nothing still says
-      // "Entry updated".
-      skip: true,
+      // D03-171 (fixed; QA round 13b).
+      skip: false,
     );
 
     testWidgets(
@@ -280,8 +277,8 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.text('Entry updated'), findsNothing);
       },
-      // D03-171.
-      skip: true,
+      // D03-171 (fixed; QA round 13b).
+      skip: false,
     );
   });
 
@@ -426,8 +423,8 @@ void main() {
           reason: 'gallery limits offered: $limits',
         );
       },
-      // D03-172: photos being prepared aren't counted toward the limit.
-      skip: true,
+      // D03-172 (fixed; QA round 13b).
+      skip: false,
     );
   });
 

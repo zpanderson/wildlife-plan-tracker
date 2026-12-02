@@ -240,9 +240,8 @@ void main() {
           if (discarded.contains(row.id)) row.fileName,
       ], isEmpty);
     },
-    // D03-170: the receipt is saved with the entry after Discard deleted
-    // its copy.
-    skip: true,
+    // D03-170 (fixed; QA round 13b): Back is refused while Save runs.
+    skip: false,
   );
 
   for (final (name, brightness) in [
@@ -298,8 +297,8 @@ void main() {
           findsOneWidget,
         );
       },
-      // D03-174: "Remove <name>?" overflows with a long name at 2.0x.
-      skip: true,
+      // D03-174 (fixed; QA round 13b): the dialog scrolls.
+      skip: false,
     );
   }
 }

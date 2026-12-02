@@ -106,9 +106,8 @@ void main() {
         reason: 'gallery limits offered: $limits; live photos: $live',
       );
     },
-    // D03-172: photos being prepared aren't counted toward the limit; the
-    // second batch's ArgumentError escapes the sheet's `on Exception`.
-    skip: true,
+    // D03-172 (fixed; QA round 13b).
+    skip: false,
   );
 
   testWidgets(

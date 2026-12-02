@@ -2,6 +2,7 @@ import 'package:drift/drift.dart';
 
 import '../../domain/activity.dart';
 import '../../domain/entry_validation.dart';
+import '../../domain/map/logged_site.dart' show LoggedFix;
 import '../../domain/number_input.dart';
 import '../../domain/plan_rules.dart';
 import '../../domain/practice_unit.dart';
@@ -157,7 +158,16 @@ class LogEntryRepository extends StampedRepository {
   /// Throws an [ArgumentError] when [fields] breaks a blocking rule
   /// ([EntryFields.validate], today being the clock's local date); nothing
   /// is written then.
-  Future<LogEntry> add(EntryFields fields) async {
+  Future<LogEntry> add(EntryFields fields) => addLogged(fields, null);
+
+  /// [add], storing where the phone was when the entry was saved: the
+  /// three `logged_…` columns together, as the phone reported them
+  /// ([loggedPosition]; none when null) (S03-19 AC2, AC5; set once, M10).
+  /// Only adding writes them: [update] and [EntryFields] can't.
+  Future<LogEntry> addLogged(
+    EntryFields fields,
+    LoggedFix? loggedPosition,
+  ) async {
     fields.validate(today: today());
     final s = await stamp();
     return db.transaction(() async {
@@ -167,6 +177,9 @@ class LogEntryRepository extends StampedRepository {
         _fieldValues(fields).copyWith(
           propertyId: Value(fields.propertyId),
           planVersionId: Value(versionId),
+          loggedLatitude: Value(loggedPosition?.latitude),
+          loggedLongitude: Value(loggedPosition?.longitude),
+          loggedAccuracyM: Value(loggedPosition?.accuracyMetres),
         ),
         s,
       );

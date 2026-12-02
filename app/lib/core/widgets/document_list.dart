@@ -24,7 +24,8 @@ class FormDocumentList extends ChangeNotifier {
   FormDocumentList({
     List<DocumentItem> saved = const [],
     required this.discardFiles,
-  }) : _items = [...saved];
+  }) : _items = [...saved],
+       _savedKinds = {for (final item in saved) item.id: item.kind};
 
   /// Deletes the app's copies of new documents dropped from the form.
   final Future<void> Function(List<PreparedDocument> documents) discardFiles;
@@ -32,6 +33,10 @@ class FormDocumentList extends ChangeNotifier {
   final List<DocumentItem> _items;
   final _prepared = <String, PreparedDocument>{};
   final _kinds = <String, DocumentKind>{};
+
+  /// The saved documents' kinds as the form opened, so setting a kind back
+  /// is no change (D03-171, S02-14 AC5).
+  final Map<String, DocumentKind> _savedKinds;
   final _removed = <String>{};
 
   List<DocumentItem> get items => List.unmodifiable(_items);
@@ -81,7 +86,11 @@ class FormDocumentList extends ChangeNotifier {
     final index = _items.indexWhere((item) => item.id == id);
     if (index < 0) return;
     _items[index] = _items[index].withKind(kind);
-    _kinds[id] = kind;
+    if (_savedKinds[id] == kind) {
+      _kinds.remove(id);
+    } else {
+      _kinds[id] = kind;
+    }
     notifyListeners();
   }
 

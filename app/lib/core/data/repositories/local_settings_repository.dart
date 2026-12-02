@@ -30,6 +30,16 @@ abstract final class SettingKeys {
   /// it.
   static const remindersPermissionAsked = 'reminders.permissionAsked';
 
+  /// Whether an entry form has asked for the location permission, "true"
+  /// once it has, whatever the answer (S03-19 AC3): entry forms ask at most
+  /// once per install.
+  static const locationAskedForEntries = 'location.askedForEntries';
+
+  /// Whether this phone has asked for Android's location prompt, "true"
+  /// once anything has (the map, the camera or an entry form), so entry
+  /// forms don't ask after the map or the camera has (S03-19 AC3).
+  static const locationPermissionAsked = 'location.permissionAsked';
+
   /// The instant each reminder was scheduled for on this phone, kept by
   /// `ReminderSync` (D03-100). It describes the phone's own scheduled
   /// notifications, not the data, so a restore clears it, and the restored

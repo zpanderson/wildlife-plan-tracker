@@ -136,9 +136,10 @@ String photoSourceMessage(PhotoSourceFailure failure) => switch (failure) {
 /// [notices] keeps the once-only messages to once while the caller's form
 /// is open; without it they are once for this sheet.
 ///
-/// [onPicked] is told how many photos came back, before they are prepared,
-/// so the caller can show them with a progress indicator (S03-16 AC2,
-/// S03-17 AC2). [onPrepared] gets the prepared photos before the snackbar
+/// [onPicked] is told how many photos came back, and from where, before
+/// they are prepared, so the caller can show them with a progress indicator
+/// (S03-16 AC2, S03-17 AC2) and count them toward the limit and in its
+/// discard dialog (D03-172, D03-173). [onPrepared] gets the prepared photos before the snackbar
 /// shows, and returns messages to show first: S03-17 saves them there and
 /// says "2 photos added". Both are called even when the caller's widget
 /// has gone meanwhile, so they must not use its `ref` or `context`.
@@ -147,11 +148,11 @@ Future<List<PreparedPhoto>> addPhotos(
   WidgetRef ref, {
   required PhotoIntakeTarget target,
   PhotoNotices? notices,
-  void Function(int count)? onPicked,
+  void Function(int count, PhotoOrigin origin)? onPicked,
   Future<List<String>> Function(List<PreparedPhoto> photos)? onPrepared,
 }) async {
-  final live = target.existing.where((photo) => !photo.isDeleted).length;
-  final remaining = target.limit - live;
+  // Photos still being prepared from an earlier pick count too (D03-172).
+  final remaining = target.remaining;
   final choice = await showAddPhotosSheet(
     context,
     remaining: remaining,
@@ -176,14 +177,11 @@ Future<List<PreparedPhoto>> addPhotos(
   }
   if (picked.isCancelled) return const [];
   final intake = ref.read(photoIntakeProvider);
-  onPicked?.call(picked.photos.length);
-  final result = await intake.prepare(
-    picked.photos,
-    target,
-    origin: choice == AddPhotosChoice.camera
-        ? PhotoOrigin.camera
-        : PhotoOrigin.gallery,
-  );
+  final origin = choice == AddPhotosChoice.camera
+      ? PhotoOrigin.camera
+      : PhotoOrigin.gallery;
+  onPicked?.call(picked.photos.length, origin);
+  final result = await intake.prepare(picked.photos, target, origin: origin);
   final first = onPrepared == null
       ? const <String>[]
       : await onPrepared(result.photos);

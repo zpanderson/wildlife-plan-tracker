@@ -7335,3 +7335,487 @@ the other rounds.
 | --- | --- | --- |
 | S03-13 | Done | None. AC9 needs a phone (item 90). |
 | S03-28 | Failed QA | D03-180 (major). AC7 needs a phone (items 91 and 92). |
+
+## Round 13b: round 12b re-checks and S03-19
+
+Round 13b, on 2026-12-02, in its own git worktree, with Flutter 3.50.1
+(`/opt/flutter`), after `git reset --hard a44229f` (branch
+`wip/s03-photo-fixes-s03-19`: `sprint-03`'s `1d1b522` plus the
+developer's one commit, "fix D03-170 to D03-174 and observations 230,
+231; build S03-19"). The developer stopped at the usage limit before
+their report arrived, so their handoff notes and statuses in
+`docs/backlog/sprint-03.md` were read as their report. A developer is
+finishing D03-160, S03-29 batch 2 and S03-32, and another QA agent round
+13a (S03-13, S03-28); neither is checked here. This round's defects start
+at D03-190, its observations at 270 and its device checklist items at 100.
+
+| Story | Criteria | PASS | FAIL | Needs device | Status |
+| --- | --- | --- | --- | --- | --- |
+| S03-16 Photos on log entries, the Entry screen and the viewer (re-check: D03-170 to D03-173) | 15 | 14 | 0 | 1 (AC15) | Done |
+| S03-17 Photos on map features (re-check: D03-172) | 8 | 7 | 0 | 1 (AC8) | Done |
+| S03-18 Receipts and other documents on entries and the property (re-check: D03-170, D03-171, D03-174, observations 230 and 231) | 14 | 13 | 0 | 1 (AC14) | Done |
+| S03-19 Where each entry was logged, and "Logged on site" | 11 | 8 | 2 (AC2: D03-190, D03-193; AC3: D03-191, D03-192) | 1 (AC10) | Failed QA (D03-190 to D03-193, all minor) |
+
+**S03-16, S03-17 and S03-18 are Done.** Each of round 12b's defects is
+fixed, and each of its 10 skipped QA tests now passes, with only `skip:`
+changed (QA's `git diff 1d1b522 a44229f` of the four files). D03-170 is
+closed by refusing to leave while Save runs and refusing Save once
+Discard is chosen. QA tried every order of Save, Back, Discard, "Keep
+editing", a refused write and the photos finishing, with a receipt, with
+the position still being found and on the edit form: no entry is saved
+without its files, and no file of a saved entry is deleted. Observation
+230 (S03-18 AC12's dated note) and observation 231 (D16, O15) are closed.
+
+**S03-19 works as specified in nearly every case a test reaches**: one
+request per new form and none anywhere else, LOG-1's 4 taps, the fix
+stored as the phone gave it with the time of Save, fixes with no accuracy
+or out of range stored as none, the status worked out live from the
+boundary (its edge, a corner, 22 cm outside, a hole, two parts, an
+unreadable boundary, no boundary), late and back-filled entries, and the
+Entry screen at 320 dp with 2.0x text in both themes. Four minor defects:
+**a fix that comes while Save is still waiting for photos, more than 5
+seconds after the tap, is thrown away** although the entry is written
+after it came (D03-190); **a restore brings back the other phone's
+"already asked" records**, so a restored phone's entry forms never ask
+for location (D03-191, the developer's Q130); **the first new entry form
+opened with the phone's location off spends the one prompt without
+showing it**, so entry forms never ask again (D03-192); and **"Finding
+your position…" is wider than the app bar** at normal text sizes on
+small and common phones (D03-193).
+
+### Results of analyze and test (round 13b)
+
+Run from `app/` after `flutter pub get` and
+`dart run build_runner build --delete-conflicting-outputs`:
+
+| Check | Result |
+| --- | --- |
+| `git status --porcelain` after codegen | clean (generated code up to date) |
+| `flutter analyze` (with QA's tests) | No issues found! |
+| `TZ=UTC flutter test`, the developer's commit before QA's files existed | 4,807 passed, 13 skipped, 0 failed (as the developer's run) |
+| QA's four new files and three edited files, `TZ=UTC` | 54 passed, 8 skipped, 0 failed (QA's 29 new tests and the 25 of round 12b's three files) |
+| QA's three files with skipped tests, `--run-skipped` | 26 passed, 8 failed: exactly the 8 skipped tests (D03-190, D03-191, D03-192, D03-193 ×4, observation 271) |
+| `TZ=America/Chicago flutter test`, with QA's tests | 4,845 passed, 12 skipped, 0 failed |
+
+The UTC full run was made first, before QA's files existed, so QA's
+files were then run on their own in UTC; the Central-time run has
+everything: 4,857 tests, the UTC run's 4,820 and QA's 37. Apart from
+QA's 8, the skips differ between the zones by the zone twins (tests that
+run only in Central time, or only outside it), as in earlier rounds, and
+include the seed-map writer (`SEED_MAP_BACKUP`). Runs were made one at a time (two `flutter test` processes in
+one checkout break each other); a full run took about 27 minutes.
+
+QA added 37 tests in 4 files: 29 pass and 8 are skipped, each for a
+defect or an observation, and each fails with `--run-skipped` today. QA
+also updated the stale defect comments beside round 12b's unskipped
+tests in three files (comments only).
+
+| File | Tests | For |
+| --- | --- | --- |
+| `app/test/features/log/entry_form_round13b_qa_test.dart` | 14 (1 skipped: observation 271) | D03-170: Back and Discard with photos and a receipt, then Save and a second Back; "Keep editing" then Save; the photos finishing while the dialog is open; a refused write, then Back; Back while "Saving photos…" on the edit form. D03-171: a caption with spaces around the saved one, "Include in report" off and on, then off alone; the kind already checked chosen on the Entry screen. D03-172: a camera photo that fails to prepare frees its place; a feature's sheet closed and opened again. D03-173: prepared, camera and gallery photos and a file. D03-174: "Remove <long name>?" on the Entry screen, and the discard dialog, at 320 dp with 2.0x text in both themes |
+| `app/test/features/log/logged_position_round13b_qa_test.dart` | 18 (6 skipped: D03-190, D03-191, D03-193 ×4) | S03-19: the fix against Save's wait for photos (within and after 5 s); Back while "Finding your position…" with a receipt; a refused write, then a second Save; NFR-8 (a form left before the fix; Home, Entries and the Entry screen never ask; one request per form whatever happens on it); the time saved (Q74); the boundary's edge, a corner, 22 cm outside, 100 ft exactly, 30.49 m, 0 m; a hole; an unreadable boundary, then a readable one; a late, back-filled, unplanned entry on site and one too rough at 320 dp with 2.0x text in both themes; the Save labels in the app bar; fixes out of range through `PhoneEntryLocation`; a restore (Q130) |
+| `app/test/core/data/entry_location_round13b_qa_test.dart` | 2 (1 skipped: D03-192) | S03-19 AC3 through the real geolocator adapter over a fake platform: location on; location off at the first form |
+| `app/test/core/data/file_sweep_documents_round13b_qa_test.dart` | 3 | S03-18 AC12 with observations 230 and 231: a receipt at exactly 30 days and at 30 days and 1 s; a property letter (on no entry) past 30 days, and a second sweep; an unknown-type property letter |
+
+### Re-checks of round 12b's defects and observations
+
+QA read the handoffs under S03-16, S03-17 and S03-18, the diff of
+`a44229f` for `entry_form_screen.dart`, `photo_list.dart`,
+`document_list.dart`, `add_photos_sheet.dart`, `photo_screening.dart`,
+`photo_intake.dart`, `feature_sheet.dart`, `documents_section.dart`,
+`file_sweep.dart`, `stored_files.dart` and `photo_repository.dart`, and
+the developer's `entry_form_photo_fixes_test.dart`,
+`photo_limit_reserved_test.dart` and `file_sweep_documents_test.dart`.
+
+- **D03-170 (major): closed.** The developer refused rather than
+  cancelled, and the handoff's reason holds: a cancel flag checked after
+  `idle` still leaves a window in which the dialog is open while the
+  write starts, so Discard's file deletes could race the transaction.
+  Now `_save` sets `_saving` before anything else; while it is set,
+  `PopScope.canPop` is false and `_confirmLeave` returns at once, so Back
+  does nothing until the save ends (and closes the form) or fails (and
+  clears `_saving`). Discard sets `_discarding`, which disables Save and
+  makes `_save` return, before it waits for the photos; and the dialog is
+  modal, so Save can't be tapped while it is open. QA's probes, with the
+  intake held: Back, Discard (2 photos and a receipt), then a tap on the
+  disabled Save and a second Back: no second dialog, and when the photos
+  finish nothing is saved, all 3 copies are discarded and the form closes
+  once (Home is under it); Back, "Keep editing", Save: saved with both
+  photos, nothing discarded; the photos finishing while the dialog is
+  open, then Discard: both discarded, nothing saved; a refused write (an
+  SQLite trigger) after Save waited: "The entry couldn't be saved.", the
+  2 photos still on the form, and Back then asks "Discard 2 new photos?"
+  again and Discard deletes them; Back while "Saving photos…" on the
+  edit form: no dialog, the edit saved with its photo, nothing discarded,
+  "Entry updated"; Back twice while "Finding your position…" (S03-19)
+  with a new receipt: no dialog, the entry saved with the receipt and the
+  fix, nothing discarded. Round 12b's two tests pass unskipped (the
+  dialog isn't shown; the entry is saved with its files). Observation 272
+  is about Back giving no feedback meanwhile.
+- **D03-171: closed.** `FormPhotoList` keeps the saved photos and drops a
+  pending caption or setting equal to the saved one;
+  `FormDocumentList.setKind` does the same for a kind. QA: the saved
+  caption typed again with spaces around it (cleaned to the same) and
+  "Include in report" off and on: no "Entry updated", and the photo
+  row's `updatedAt` unchanged (with the clock moved on); then "Include in
+  report" off alone: "Entry updated", stamped. The receipt's kind (the
+  S03-18 status): the developer's test sets "Letter or correspondence"
+  and back on the edit form, and nothing is written; QA's: on the Entry
+  screen (saved at once), choosing the kind already checked writes
+  nothing.
+- **D03-172: closed.** `PhotoIntakeTarget.reserved` (the placeholders)
+  counts toward the limit in the sheet and in `screenPhotos`; the feature
+  sheet passes its `_preparing` and catches `ArgumentError` and
+  `StateError`, deleting the files with S03-14 AC9's message. QA: with 19
+  saved photos and a camera photo being prepared, "Add photos" says "An
+  entry can have up to 20 photos."; when that photo fails to prepare, the
+  gallery is offered 1 again, and Save stores 20. A feature's sheet
+  closed while 2 are prepared and opened again is offered 2 more; never
+  more than 20 are stored and nothing is thrown, but the closed sheet's
+  photos are refused with no message (observation 271).
+- **D03-173: closed.** With a prepared gallery photo, a camera photo and
+  a gallery photo still being prepared, and a file: "Discard 3 new photos
+  and 1 file?" with "Photos you took are still in the phone's gallery.";
+  Discard deletes all three photos' copies once ready, and the file's.
+- **D03-174: closed.** The remove dialog is `scrollable`. QA: on the
+  Entry screen at 320 dp with 2.0x text, both themes, a 103-character
+  name: nothing overflows, "Remove" is on screen and removes the receipt
+  at once. The entry form's discard dialog, now scrollable too, passes the
+  same check, and Discard deletes the camera photo's and the file's
+  copies. Round 12b's Property details tests and the developer's entry
+  form tests pass.
+- **Observation 230: closed.** S03-18 AC12's dated note (2026-12-02)
+  matches the build: `FileSweep._reconcileDocumentStates` brings each
+  document's `file_states` row in line with the files kept, by its stem.
+  QA: a receipt deleted exactly 30 days ago keeps its file and its row
+  (`has_original`, `queued`); at 30 days and 1 s both follow (no
+  original, nothing queued); a property letter (on no entry) past 30
+  days the same, and a second sweep deletes and writes nothing (its
+  `updatedAt` unchanged). Round 12b's test passes unskipped.
+- **Observation 231: closed for the sweep.** `documentStem` names
+  `documents/<propertyId>/<rowId>` for every document row whatever its
+  type, kept while the row's own rule keeps it. QA: an unknown-type
+  property letter (`.dwg`, `application/acad`) keeps its file however
+  old, with `has_original`. Backups still leave out a file whose name
+  `FileKey.tryParse` doesn't know, photos and documents alike
+  (observation 275).
+
+| Story | # | Criterion | Evidence | Result |
+| --- | --- | --- | --- | --- |
+| S03-16 | 2 | Placeholders while preparing; "Saving photos…" and save when ready; a failed photo dropped | `entry_photos_test.dart` AC2 (2); round 12b's D03-170 and D03-172 tests, unskipped; `entry_form_photo_fixes_test.dart` D03-170 (2), D03-172; QA's 5 D03-170 orders and the failed camera photo | PASS |
+| S03-16 | 4 | Only photos change: stamps, "Entry updated"; no change at all as S02-14 AC5 | `entry_photos_test.dart` AC4 (2); round 12b's 2 D03-171 tests, unskipped; the developer's caption test; QA's spaces, off and on, then off alone | PASS |
+| S03-16 | 5 | "Discard 3 new photos?", the gallery sentence, Discard deletes, none closes | `entry_photos_test.dart` AC5 (2); round 12b's D03-170 and D03-173 tests, unskipped; the developer's camera test; QA's mixed count and "Keep editing" | PASS |
+| S03-16 | 1, 3, 6 to 14 | As in round 12b | Unchanged paths; their tests pass in both runs | PASS |
+| S03-16 | 15 | On a phone | Checklist items 82 and 102 | Needs device |
+| S03-17 | 2 | Each shows while prepared and is saved when ready; "2 photos added"; closing the sheet still saves | `feature_photos_test.dart` AC2 (2); round 12b's D03-172 test, unskipped; the developer's "feature fills meanwhile". Observation 271 (a reopened sheet) | PASS |
+| S03-17 | 1, 3 to 7 | As in round 12b | Unchanged paths; their tests pass | PASS |
+| S03-17 | 8 | On a phone | Checklist item 83 | Needs device |
+| S03-18 | 3 | "File options", the kinds, "Remove" | Round 12b's tests; the developer's D03-171 kind test; QA's kind on the Entry screen | PASS |
+| S03-18 | 8 | AC5's dialog counts files; Discard deletes the copies | `entry_documents_test.dart` AC8; round 12b's D03-170 test, unskipped; QA's D03-170 with a receipt and D03-173's mixed count | PASS |
+| S03-18 | 12 | The sweep, and documents' `file_states` (dated 2026-12-02) | `file_sweep_documents_test.dart` (7); round 12b's observation 230 test, unskipped; QA's 3 probes | PASS |
+| S03-18 | 13 | Guidelines in both themes | `entry_documents_test.dart` AC13 (2), `property_documents_test.dart` AC13 (2); round 12b's 2 D03-174 tests, unskipped; the developer's 2; QA's Entry screen and discard dialog at 320 dp with 2.0x text, both themes | PASS |
+| S03-18 | 1, 2, 4 to 7, 9 to 11 | As in round 12b | Unchanged paths; their tests pass | PASS |
+| S03-18 | 14 | On a phone | Checklist item 84 | Needs device |
+
+### S03-19 Where each entry was logged, and "Logged on site"
+
+QA read the criteria, the notes, the handoff (its deviation, its
+assumptions and Q130 to Q132), `entry_location.dart`, `logged_site.dart`,
+`logged_site_line.dart`, the entry form's and the Entry screen's
+changes, `EntryService.add`, `LogEntryRepository.addLogged`, the changes
+to `location_service.dart`, the `log_entries` table's checks,
+`geolocator_android` 5.2.1's `getCurrentPosition`, and the developer's
+35 tests in three files.
+
+- *AC1 and NFR-8.* `entryLocationProvider` is read in one place,
+  `_EntryForm.initState`, only when there is no saved entry, and every
+  new-entry route (Home, Entries, the Agenda, a notification, "Log work
+  here") builds the form at `/log/new` with none; editing is
+  `/log/:entryId/edit`. `currentPosition` is called only by the map's own
+  "my location" actions, the camera intake and `PhoneEntryLocation`, and
+  nothing uses a position stream (QA's grep of `lib/`). QA's probes: Home,
+  the Entries list and the Entry screen ask nothing; a new form asks
+  once, whatever happens on it (typing, the theme changing, photos and a
+  receipt added); a form left before the fix closes at once, and the
+  late fix writes and throws nothing; the next new form asks again. The
+  platform's request goes on until its fix or its 30 s (observation 270).
+- *AC2, saving.* The fix is stored as the phone gave it, never rounded
+  (30.0051234, -97.9951234, 8 m), in the entry's transaction. "Finding
+  your position…" while it is pending, disabled, at most 5 s from the
+  tap. A refused write leaves the form open with Save enabled, and a
+  second Save stores the fix that has come meanwhile (one request per
+  form). A fix that comes during Save's wait for photos within 5 s of the
+  tap is stored; **one that comes later, while Save is still waiting for
+  photos, is thrown away** (D03-190). **"Finding your position…"
+  overflows the app bar** (D03-193).
+- *AC2, observation 102.* `LoggedFix.tryCreate` refuses a missing, NaN,
+  infinite or negative accuracy and a latitude or longitude out of range,
+  NaN or infinite; ±90 and ±180 with 0 m are kept. Through
+  `PhoneEntryLocation`, QA's fixes of 90.0001°, -180.5°, NaN, -1 m and
+  infinite metres, and "refused for good", each give no position. The
+  table's checks make a part-stored or out-of-range position impossible
+  whoever writes it.
+- *AC2 (Q74), the time saved.* The form opened at 15:00:00 and Save at
+  15:07:30.250 UTC: `created_at` is the moment of Save, to the
+  millisecond.
+- *AC3 and AC4.* The developer's tests cover the first prompt, a refusal,
+  a permission given later through the map, and the map or camera having
+  asked; S01-11 AC5's taps save with or without a position. Through the
+  real adapter over a fake platform with location on, the first form
+  shows the prompt once and records both settings, and the next form asks
+  nothing and uses the permission. **But with the phone's location off at
+  the first form, the prompt is never shown, then or later** (D03-192),
+  **and a restore brings back the other phone's records** (D03-191).
+- *AC5.* Only `addLogged` writes the three columns; `update` and
+  `EntryFields` can't (the developer's tests); `add` keeps its signature,
+  so earlier callers and QA's earlier fakes compile.
+- *AC6 and AC7, "Logged on site".* On the rectangle's south edge and at a
+  corner: on site; 22 cm outside (29.999998°): "Logged outside the
+  property boundary"; 30.48 m (100 ft) exactly: on site, "accurate to
+  about 100 ft"; 30.49 m: too rough; 0 m: on site, "about 0 ft". In a hole
+  (an inholding): outside; beside it: on site. Two parts (the
+  developer's): the second part on site, between them outside. An
+  unreadable stored boundary (D16): the no-boundary line and no chip,
+  nothing thrown; drawing a readable one puts the entry on site at once
+  (Q131: observation 273).
+- *O9 and O11.* Several features: a photo without GPS shows the logged
+  position; exactly one: the feature's (the developer's test). One tract
+  is the owner's case; storage and the rule handle several parts and
+  holes.
+- *LOG-8, late and back-filled entries.* An unplanned entry for Dec 20,
+  2025 logged on site on Mar 14, 2026 shows "Unplanned", "Late" and
+  "Logged on site" together; one too rough shows its line. At 320 dp
+  with 2.0x text in both themes nothing overflows and both guidelines
+  pass. Editing never asks and keeps the position (AC5).
+- *AC11 (manual), NFR-8.* QA's search of `lib/` above agrees with the
+  developer's: entry forms ask only for a new entry; when the form closes
+  the answer is ignored and Save's 5 s timer cancelled. Geolocator's
+  platform interface has no way to cancel a `getCurrentPosition`
+  (`geolocator_android` cancels only on its own time limit), so the
+  phone's request runs on for up to 30 s (observation 270); the notes
+  accept this ("If the form closes first, the result is ignored").
+- *Large text and targets.* The Entry screen with each status, and a
+  late entry with three chips, at 320 dp with 2.0x text in both themes:
+  nothing overflows; 48 dp targets and contrast pass (the developer's AC9
+  tests and QA's). The form's app bar: D03-193.
+- *D10.* `core/platform/location_service.dart` now imports `core/data`
+  for its provider (observation 276); `core/domain/map/logged_site.dart`
+  imports only `core/domain`; `layers_test.dart` passes.
+
+| # | Criterion | Evidence | Result |
+| --- | --- | --- | --- |
+| 1 | A new form, by any route, asks once with a 30 s timeout while the user fills it in; editing never asks | `logged_position_test.dart` (widget) AC1 (2), (data) AC1, AC3; QA's NFR-8 probe and one request per form; QA's read of the routes | PASS |
+| 2 | Stored with the entry; "Finding your position…" and at most 5 more seconds; none after a refusal, location off, a timeout or an error; observation 102; `created_at` | `logged_position_test.dart` (widget) AC2 (4), (data) AC2 (2), `logged_fix_test.dart` AC2 (4); QA's fix within 5 s during the photo wait, Back while finding, the refused write, Q74, fixes out of range. **But a fix that comes after 5 s while Save still waits for photos is thrown away (D03-190), and the label overflows the app bar (D03-193)** | FAIL (D03-190, D03-193) |
+| 3 | The first new form asks once and records `location.askedForEntries`; never again after a refusal; a later permission used; not after the map or camera | `logged_position_test.dart` (widget) AC3 (2), (data) AC3 (6); QA's adapter test with location on. **But with location off at the first form the prompt is spent unseen (D03-192), and a restored phone never asks (D03-191)** | FAIL (D03-191, D03-192) |
+| 4 | S01-11 AC5's taps save, granted or refused; the prompt isn't one of LOG-1's taps | `logged_position_test.dart` "AC1, AC2, AC4" and "AC4" | PASS |
+| 5 | Only `add` writes the position; `update` and `EntryFields` can't | `logged_position_test.dart` (data) AC5 (3) | PASS |
+| 6 | Each status's line and the chip; two parts | `logged_position_test.dart` AC6 (3), `logged_fix_test.dart` AC6 (3); QA's edge, corner, 22 cm outside, 100 ft, hole, unreadable boundary, late entry | PASS |
+| 7 | The line follows the boundary live; never stored | `logged_position_test.dart` AC7; QA's unreadable, then readable, boundary | PASS |
+| 8 | Photos without GPS: the logged position with none or several features, the feature with one | `logged_position_test.dart` AC8 | PASS |
+| 9 | Guidelines in both themes | `logged_position_test.dart` AC9 (2); QA's 320 dp at 2.0x, both themes | PASS |
+| 10 | On a phone: on site, outside, refused, the first prompt, timings | Checklist items 100 and 101 | Needs device |
+| 11 | `lib/` searched: only new entries ask, and the request is dropped when the form closes | QA's grep and read (above); observation 270 | PASS |
+
+### D03-190: a fix that comes while Save waits for photos, after 5 seconds, is thrown away
+
+- **Story:** S03-19 (AC2); `features/log/entry_form_screen.dart`,
+  `_validateAndSave` and `_PositionWait`. **Severity:** minor: LOG-14's
+  evidence is lost for an entry whose photos take more than 5 s to
+  prepare (a camera photo indoors can take up to S03-15 AC7's 30 s),
+  although the phone found its position before the entry was written.
+- **Steps:** QA's `logged_position_round13b_qa_test.dart`, "QA S03-19
+  AC2: a fix that has come by the time the entry is written …" (skipped;
+  fails with `--run-skipped`). A new entry's form, the position still
+  being found; "Add photos", a photo held in preparation; Save ("Saving
+  photos…"); the fix comes 10 s after the tap; the photo is ready at
+  20 s.
+- **Expected:** AC2: "Save waits at most 5 more seconds, then saves the
+  entry with the position if it has come": the entry is written at 20 s
+  and the fix came at 10 s, so it is stored.
+- **Actual:** `logged_latitude` is null. `_startPositionWait` starts the
+  5-second `_PositionWait` at the tap, before the wait for photos; it
+  completes with null at 5 s, and `loggedPosition = await
+  position.future` then replaces `_position`, which the request set at
+  10 s.
+- **Fix idea:** after the wait, fall back to what has come
+  (`await position.future ?? _position`), or start the 5 seconds only
+  once the photos are ready.
+
+### D03-191: a restore brings back the other phone's "already asked" records, so entry forms never ask
+
+- **Story:** S03-19 (AC3, AC4), with S03-26 AC6; `SettingKeys` in
+  `core/data/repositories/local_settings_repository.dart`. **Severity:**
+  minor: on a phone set up from a backup (the usual way to move to a new
+  phone), entries record no position, and nothing says so, until the
+  user happens to use the map's "my location" or take a camera photo
+  without a position. The developer raised it as Q130.
+- **Steps:** QA's `logged_position_round13b_qa_test.dart`, "QA S03-19 AC3
+  (D03-191): the restore clears the records of the old phone's location
+  prompts …" (skipped; fails with `--run-skipped`). On phone A, log an
+  entry (the prompt) and use the map's "my location"; export; on a new
+  phone B, restore; log an entry.
+- **Expected:** AC3: "Given location permission has never been asked for
+  [on B], then the first new entry form asks for it once"; AC4: "at most
+  once per install".
+- **Actual:** no prompt and no position: `location.askedForEntries` and
+  `location.permissionAsked` came with A's database, and the restore
+  clears only `SettingKeys.clearedByRestore` (`reminders.permissionAsked`
+  and `reminders.scheduledAt`), as Q97 does for the reminders' prompt.
+- **Fix idea:** add both keys to `clearedByRestore`. QA agrees that the
+  two QA tests pinning that list
+  (`restore_scheduled_at_round10b_qa_test.dart`,
+  `backup_restore_qa_test.dart`) change with it: they pin it so that a
+  key describing the phone isn't forgotten, which is this case. Android's
+  own backup (O4) is observation 274.
+
+### D03-192: the first new entry form opened with location off spends the one prompt without showing it
+
+- **Story:** S03-19 (AC3); `core/data/entry_location.dart`
+  (`PhoneEntryLocation.request`) with S03-9's
+  `GeolocatorLocationService.currentPosition`. **Severity:** minor: a
+  landowner who keeps location off, or has it off the first time they
+  log, never gets the entry form's prompt, and entries record no
+  position from then on, with nothing said (AC2), until the map or the
+  camera asks.
+- **Steps:** QA's `entry_location_round13b_qa_test.dart`, "QA S03-19 AC3
+  (D03-192): …" (skipped; fails with `--run-skipped`). A phone that has
+  never shown the prompt; location off; open a new entry form (or quick
+  add); turn location on; open another.
+- **Expected:** the prompt shows once, on the first form at which it can
+  show, and the position is recorded.
+- **Actual:** no prompt on either form, and no position:
+  `location.askedForEntries` is recorded before `currentPosition`, which
+  answers `LocationOff` before it reaches `requestPermission`; the next
+  form sees `askedForEntries` and only checks `hasPermission`.
+  `location.permissionAsked`, which the adapter records just before the
+  real prompt, stays unset.
+- **Fix idea:** count the entry form's one ask only when the prompt was
+  really asked for: rely on the adapter's `location.permissionAsked`
+  (recorded just before `requestPermission`, so still at most once even
+  if the app is closed with the prompt up), or record `askedForEntries`
+  only when the answer isn't `LocationOff`.
+
+### D03-193: "Finding your position…" is wider than the entry form's app bar
+
+- **Story:** S03-19 (AC2's label), and S03-16 AC2's "Saving photos…" at
+  200% text; `features/log/entry_form_screen.dart`, the app bar's
+  `TextButton`. **Severity:** minor: while Save waits (at most 5 s for
+  the position), the label is cut off and the title squeezed; a debug
+  build shows the overflow stripes. The button is disabled meanwhile.
+- **Steps:** QA's `logged_position_round13b_qa_test.dart`, "QA S03-19 AC2
+  (D03-193): on a … dp phone with …x text …" (3, skipped) and "QA S03-16
+  AC2 (D03-193, NFR-10): on a 320 dp phone with 2.0x text, "Saving
+  photos…" fits the app bar" (skipped); each fails with `--run-skipped`.
+  A new entry's form with the position still being found; Save.
+- **Expected:** the label fits, at least at the widths and text sizes in
+  common use (NFR-10's 200% is Next).
+- **Actual:** QA's one-off probe of the form's app bar (the practices
+  "Fill feeders" and "Brush management" give the same): "Finding your
+  position…" overflows by 14 px at 1.0x on 320 dp; on 360 dp by 19 px at
+  1.15x, 64 px at 1.3x and 124 px at 1.5x; on 411 dp by 13 px at 1.3x,
+  73 px at 1.5x and 223 px at 2.0x. "Saving photos…" overflows only at
+  2.0x, by 89 px on 320 dp and 49 px on 360 dp, and fits on 411 dp.
+  "Save" fits everywhere.
+- **Fix idea:** keep "Save" as the button's text and show the wait
+  another way (a small progress indicator in the button, with the label
+  as its tooltip and semantics, or the label in a line under the app
+  bar), or let the label shrink (`FittedBox`). S03-16 stays Done: its
+  label fits until 200% text, which is NFR-10 (Next), and the same fix
+  covers it.
+
+### Owner's device checklist, added for S03-19 and D03-170
+
+100. **S03-19 AC10, on Android 9 or later, location on:** (1) stand
+     inside the boundary and log an entry by Home's quick add, once also
+     in airplane mode: the Entry screen shows "Logged on site" and the
+     line with its accuracy; (2) away from the property: "Logged outside
+     the property boundary"; (3) with location permission refused in
+     Android's settings: the same taps save and the line reads "Where it
+     was logged wasn't recorded"; (4) on a fresh install, the first new
+     entry form shows Android's prompt once, and later forms don't.
+     Record the time from Save to "Entry saved" with the form opened just
+     before Save and with it open for 30 s. Once D03-192 is fixed: on a
+     fresh install with location off, open a form, then turn location on
+     and open another: the prompt shows then.
+101. **NFR-8 (observation 270):** open a new entry form indoors and close
+     it at once; note how long Android's location indicator (the status
+     bar icon, or the privacy dot on Android 12 and later) stays on. Then
+     open Home, the Entries list and an entry: the indicator doesn't come
+     on.
+102. **D03-170 on a phone (with item 82):** indoors, take a camera photo
+     on a new entry (the GPS searching), tap Save ("Saving photos…") and
+     press Back several times: nothing happens, then the entry is saved
+     with its photo, which opens in the viewer. On another new entry,
+     take a photo, press Back at once and choose Discard: no entry, and
+     the photo is still in the gallery's "Wildlife Plan Tracker" album.
+
+### Observations (round 13b; not defects)
+
+270. **The phone's GPS runs on after a new form closes** (S03-19 AC11,
+     NFR-8; for the analyst, low). The form ignores a late answer and
+     cancels its 5-second timer, but geolocator's platform interface has
+     no way to cancel `getCurrentPosition`; `geolocator_android` cancels
+     only when its own time limit passes. So after a quick add saved in
+     a few seconds, or a form left at once, the phone keeps looking for
+     up to 30 s unless a fix comes first. NFR-8 says "GPS runs only while
+     adding an entry"; the notes accept ignoring the answer. A shorter
+     time limit for entry forms (say 15 s) would halve it. Item 101
+     records it.
+271. **A feature's sheet closed and opened again doesn't count the first
+     sheet's photos still being prepared** (S03-17 AC2, a variant of
+     D03-172; low). `_preparing` belongs to the sheet, so the reopened
+     sheet offers 2 more near the limit. The catch keeps the feature at
+     20 and deletes the refused files, but the refused photos were the
+     closed sheet's, whose message has nowhere to show: only "2 photos
+     added" appears. QA's skipped test states the wanted message; keeping
+     the count in `FeatureService` by feature id would close it.
+272. **Back does nothing while Save runs, and says nothing** (S03-16,
+     S03-19, D03-170's fix; for the analyst, low). It can last up to
+     S03-15 AC7's 30 s plus 5 s. QA agrees with refusing (the handoff's
+     reason), but a snackbar on Back such as "Saving… The form closes
+     when the entry is saved." would show the app hasn't frozen.
+273. **Q131: the line for an unreadable boundary** (S03-19 AC6; for the
+     analyst). "Draw the property boundary on the map …" asks the user to
+     draw what is already there (the map lists it as unreadable, D16).
+     QA prefers the handoff's alternative, "Logged at 30.75102,
+     -98.67541" alone.
+274. **Android's own backup brings the "already asked" records too**
+     (D03-191's other path; for the architect, low). O4 keeps Android's
+     backup of the database file. Restored on a new phone, it brings all
+     of `local_settings`, and `clearedByRestore` runs only after the
+     app's own restore, so `reminders.permissionAsked` (since S03-5) and
+     the two location keys come back. The device id file is left out of
+     that backup, so a new device id is made, but the settings that
+     describe the phone aren't cleared then.
+275. **Backups leave out files of a type this version doesn't know**
+     (observation 231's other half; for the architect, before v1.0).
+     `BackupService._storedFiles` lists only names `FileKey.tryParse`
+     knows, and a restore refuses others, so a file the sweep now keeps
+     by its stem (a newer version's `.xlsx` or AVIF arriving by sync)
+     would be left out of a backup made on this version. Nothing can
+     bring such a file today (no sync; a newer version's backup is
+     refused).
+276. **`core/platform/location_service.dart` imports `core/data`**
+     (S03-19, D10; trivial). Its provider wires the record of the prompt
+     through `localSettingsRepositoryProvider`. The adapter itself only
+     takes a callback, so moving the provider into `core/data` would keep
+     the platform folder free of data imports (`document_files.dart` is
+     the one earlier exception).
+277. **Q132** (one photo picked twice while the first pick is prepared):
+     QA agrees with leaving it; the limit holds.
+278. **The developer's choices** (QA's view). D03-170: refusing Back
+     while Save runs rather than cancelling: agree. S03-19:
+     `hasPermission()` instead of `currentPosition(askForPermission:
+     false)`, so the map's fakes are untouched: agree; `addLogged` beside
+     `add`: agree; no line until the boundary has loaded: agree; the
+     adapter recording every prompt in `location.permissionAsked`: agree,
+     and D03-192's fix can rest on it.
+
+### Sprint 3 status after round 13b
+
+| Story | Status | Open defects |
+| --- | --- | --- |
+| S03-16 | Done | None (D03-193's "Saving photos…" at 200% text is fixed with S03-19's label). AC15 needs a phone (items 82 and 102). |
+| S03-17 | Done | None. AC8 needs a phone (item 83). |
+| S03-18 | Done | None. AC14 needs a phone (item 84). |
+| S03-19 | Failed QA | D03-190, D03-191, D03-192, D03-193 (minor). AC10 needs a phone (items 100 and 101). |
