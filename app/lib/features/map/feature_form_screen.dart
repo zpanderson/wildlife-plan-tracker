@@ -54,6 +54,17 @@ abstract final class FeatureFormTexts {
   static const gone = 'This feature was deleted.';
 }
 
+/// What the form returns once a new feature is saved: the feature as
+/// stored, so the map can say whether its filters hide it (S03-13 AC5).
+/// An edit returns the saved name.
+final class NewFeatureSaved {
+  const NewFeatureSaved(this.feature);
+
+  final MapFeatureInfo feature;
+
+  String get name => feature.name;
+}
+
 /// The value of the "No activity" and "None" choices in the dropdowns.
 /// Activity names and practice keys are never empty.
 const _none = '';
@@ -355,12 +366,16 @@ class _FeatureFormState extends ConsumerState<_FeatureForm> {
     );
     final messenger = ScaffoldMessenger.of(context);
     final repository = ref.read(mapFeatureRepositoryProvider);
+    final Object result;
     try {
       final initial = widget.initial;
       if (initial == null) {
-        await repository.add(widget.propertyId, fields);
+        result = NewFeatureSaved(
+          (await repository.add(widget.propertyId, fields)).info,
+        );
       } else {
         await repository.update(initial.id, fields);
+        result = name;
       }
     } on Exception {
       messenger.showSnackBar(
@@ -369,17 +384,18 @@ class _FeatureFormState extends ConsumerState<_FeatureForm> {
       return;
     }
     _closing = true;
-    if (mounted) _close(name);
+    if (mounted) _close(result);
   }
 
-  /// Back to the map with [name]: to the screen under the form, or the
-  /// property's map when the form was opened on its own.
-  void _close(String name) {
+  /// Back to the map with [result] (a [NewFeatureSaved], or an edit's
+  /// name): to the screen under the form, or the property's map when the
+  /// form was opened on its own.
+  void _close(Object result) {
     final router = GoRouter.maybeOf(context);
     if (router == null) {
-      Navigator.of(context).pop(name);
+      Navigator.of(context).pop(result);
     } else if (router.canPop()) {
-      router.pop(name);
+      router.pop(result);
     } else {
       router.go(AppRoutes.mapOf(widget.propertyId));
     }

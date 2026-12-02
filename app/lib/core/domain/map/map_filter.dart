@@ -97,6 +97,59 @@ final class MapFilter {
     return !hiddenTypes.contains(feature.type);
   }
 
+  /// Whether features with [activity] show; null for "No activity".
+  bool showsActivity(Activity? activity) =>
+      activity == null ? !hideNoActivity : !hiddenActivities.contains(activity);
+
+  /// Whether features of [type] show.
+  bool showsType(MapFeatureType type) => !hiddenTypes.contains(type);
+
+  /// This filter with [activity]'s features shown or hidden; null for "No
+  /// activity" (S03-13 AC1).
+  MapFilter withActivity(Activity? activity, {required bool shown}) {
+    if (activity == null) {
+      return MapFilter(
+        hiddenActivities: hiddenActivities,
+        hideNoActivity: !shown,
+        hiddenTypes: hiddenTypes,
+        year: year,
+      );
+    }
+    return MapFilter(
+      hiddenActivities: shown
+          ? hiddenActivities.where((a) => a != activity)
+          : {...hiddenActivities, activity},
+      hideNoActivity: hideNoActivity,
+      hiddenTypes: hiddenTypes,
+      year: year,
+    );
+  }
+
+  /// This filter with [type]'s features shown or hidden (S03-13 AC1).
+  MapFilter withType(MapFeatureType type, {required bool shown}) => MapFilter(
+    hiddenActivities: hiddenActivities,
+    hideNoActivity: hideNoActivity,
+    hiddenTypes: shown
+        ? hiddenTypes.where((t) => t != type)
+        : {...hiddenTypes, type},
+    year: year,
+  );
+
+  /// This filter with [year], or any year for null (S03-13 AC1).
+  MapFilter withYear(int? year) => MapFilter(
+    hiddenActivities: hiddenActivities,
+    hideNoActivity: hideNoActivity,
+    hiddenTypes: hiddenTypes,
+    year: year,
+  );
+
+  /// This filter with [feature]'s activity (or "No activity") and type on
+  /// show again: the "Show" of S03-13 AC5. The year is kept.
+  MapFilter showingActivityAndTypeOf(MapFeatureInfo feature) => withActivity(
+    feature.activity,
+    shown: true,
+  ).withType(feature.type, shown: true);
+
   @override
   bool operator ==(Object other) =>
       other is MapFilter &&
@@ -159,4 +212,37 @@ GeoBounds? cameraTarget(
     for (final feature in visibleFeatures) ...?feature.geometry?.allPoints,
   ];
   return points.isEmpty ? null : GeoBounds.around(points);
+}
+
+/// How many of a property's features the map draws, and how many it could:
+/// those with a shape this version can read (S03-13 AC2). [shown] is below
+/// [total] when the filter hides something.
+final class FeatureCounts {
+  const FeatureCounts({required this.shown, required this.total});
+
+  /// The features of [features] that the map can draw, and the
+  /// [visible] ones among them.
+  factory FeatureCounts.of(
+    Iterable<MapFeatureInfo> features,
+    Iterable<MapFeatureInfo> visible,
+  ) => FeatureCounts(
+    shown: visible.length,
+    total: features.where((f) => f.geometry != null).length,
+  );
+
+  final int shown;
+  final int total;
+
+  /// Whether the filter hides any feature that could be drawn.
+  bool get hidesAny => shown < total;
+
+  @override
+  bool operator ==(Object other) =>
+      other is FeatureCounts && other.shown == shown && other.total == total;
+
+  @override
+  int get hashCode => Object.hash(shown, total);
+
+  @override
+  String toString() => 'FeatureCounts($shown of $total)';
 }

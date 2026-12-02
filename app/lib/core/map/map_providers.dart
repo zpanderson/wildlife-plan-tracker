@@ -4,6 +4,8 @@ import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
 
 import '../data/providers.dart';
+import '../data/watch_providers.dart';
+import '../domain/map/boundary.dart';
 import 'base_layer.dart';
 import 'tile_source.dart';
 import 'tile_store.dart';
@@ -15,7 +17,8 @@ const baseLayerAssetPath = 'assets/map/base_layer.json';
 /// first is the one every map uses. It never retries: reading the same
 /// bundled file again can't fix a parse error.
 final baseLayersProvider = FutureProvider<BaseLayers>(
-  (ref) async => parseBaseLayers(await rootBundle.loadString(baseLayerAssetPath)),
+  (ref) async =>
+      parseBaseLayers(await rootBundle.loadString(baseLayerAssetPath)),
   retry: (_, _) => null,
 );
 
@@ -37,6 +40,15 @@ final tileStoreProvider = Provider<TileStore>((ref) {
 final tileSourceProvider = Provider<TileSource>(
   (ref) => ref.watch(tileStoreProvider),
 );
+
+/// The property's boundary (S03-7 AC6): the map draws it, and Property
+/// details saves the imagery over it (S03-28).
+final mapBoundaryProvider = StreamProvider.autoDispose
+    .family<BoundaryReading, String>(
+      (ref, propertyId) =>
+          ref.watch(propertyRepositoryProvider).watchBoundary(propertyId),
+      retry: noRetry,
+    );
 
 /// The saved imagery Property details shows and clears (S03-8 AC13).
 /// Widget tests override it with a fake.

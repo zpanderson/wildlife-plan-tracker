@@ -357,11 +357,12 @@ void main() {
       await openMap(tester);
 
       expect(find.text(offlineBannerText), findsOneWidget);
+      // S03-28 AC4 changed the wording of S03-8 AC8's banner.
       expect(
         offlineBannerText,
-        "You're offline. Imagery you viewed recently still shows, and other "
-        'areas stay blank until you reconnect. Your map features and GPS '
-        'still work.',
+        "You're offline. Imagery you've viewed or saved still shows, and "
+        'other areas stay blank until you reconnect. Your map features and '
+        'GPS still work.',
       );
       // The check asked the tile server only, nothing about the property.
       expect(map.app.network.checked, [

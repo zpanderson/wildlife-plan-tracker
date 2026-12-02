@@ -7188,7 +7188,7 @@ change.
 
 ### S03-13 Filters and the map legend
 
-Status: Todo
+Status: Ready for QA
 Traces: MAP-9 (filter by type and by year, e.g. brush treated in 2026; moved from Next to MVP by the owner, Q53), MAP-1, MAP-13 (colours and the legend); the owner's requests of 2026-11-29 (filter by activity, the main ask; colours by activity and a legend; Q51); O9 and O10; map design M1, D19
 
 As a landowner, I want to show only one activity's features, or only what I
@@ -7253,6 +7253,94 @@ to several features shows each of them (O9; AC3).
   work.
 - Files: `features/map/filters_sheet.dart` and `legend_card.dart`.
 
+**Handoff (developer, 2026-12-02)**
+
+Built on `d4bdf2c`. AC1 to AC8 have tests; AC9 is on the device checklist.
+Two cases the criteria don't settle are Q121 and Q122.
+
+- **What changed.**
+  - `core/domain/map/map_filter.dart`: `MapFilter.showsActivity`,
+    `showsType`, `withActivity`, `withType`, `withYear` and
+    `showingActivityAndTypeOf` (AC1, AC5), and `FeatureCounts` (AC2:
+    shown, and total of the features with a shape this version can read,
+    since one it can't read is never drawn, D16).
+  - New `core/domain/map/map_legend.dart`: `MapLegend.of(visibleFeatures,
+    hasBoundary:)` (AC6), pure Dart.
+  - New `features/map/filters_sheet.dart`: the "Filters" sheet
+    (`MapFiltersSheet`), its texts (`MapFilterTexts`). Each tap saves the
+    property's filter through `MapFilterStore` (S03-7 AC7) at once; the
+    sheet keeps its own copy too, so quick taps build on each other.
+    Activities are `FilterChip`s with a colour disc then the name, "No
+    activity" last; types are grouped under "Points", "Lines" and "Areas"
+    with their icons; "Year" is `ChoiceChip`s, "Any year" then
+    `selectableYearsProvider`'s years (S01-4, the same list as the year
+    button), plus the stored year if that list no longer has it.
+  - New `features/map/legend_card.dart`: `MapLegendCard`, `ActivitySwatch`
+    (the only widget that draws an activity's colour off the map, always
+    from `activityColor`) and `BoundarySwatch` (the boundary's white dashed
+    line, on a dark band so it shows on a light card).
+  - `features/map/map_screen.dart` (shared with S03-9 to S03-12): AppBar
+    actions "Filters" and "Legend" (icon buttons, tooltips as the AC names
+    them; "Legend" toggles and is disabled while a tool's bar shows); the
+    filter bar "Showing 8 of 12 features" with "Clear" as the first of
+    `statusCards`; the legend in `bottomCard`'s place while open (it
+    steps aside while a tool runs, as the card does); and AC5's snackbar.
+    `_MapOverlays` gained one flag, `bottomCardYields`, set while the
+    legend shows: then the status cards keep their full height first and
+    the legend at least 96 dp (`_minYieldingCardHeight`: "Close legend"
+    and a row), still anchored at its bottom, the reverse of the first-step
+    card's priority (the legend is something the user opened and can
+    close; the status messages are about the map). With the legend shut
+    nothing changed, so D03-140's cap and the 240 dp rule hold. The filter
+    bar puts "Clear" beside the count while it fits and on its own line
+    with larger text (found at 2.0x on 320 dp, where it was squeezed out of
+    view).
+  - `features/map/map_data.dart`: `MapView` gains `filter`, `counts` and
+    `legend`, worked out with the scene (one `visibleFeatures` pass), and
+    `withScene`.
+  - `features/map/feature_form_screen.dart` (S03-9's): a new feature's
+    form returns `NewFeatureSaved` (the stored feature) instead of its
+    name, so the map knows its activity and type (AC5); an edit still
+    returns the name. Its two callers in `map_screen.dart` changed with it.
+- **Decisions to check.**
+  1. *Hidden features can't be tapped* because they aren't in the scene,
+     and the surface reports taps only on what it draws. I first added a
+     second check in the screen, but it broke S03-11's test that opens an
+     unreadable feature through the fake surface, so I removed it; the
+     scene is the one rule.
+  2. *The bar* shows only when the filter hides a feature this property
+     has, so a filter that hides nothing here (Predator control on a
+     property without any) shows no bar (AC2's "With nothing hidden").
+  3. *"Show"* shows the feature's activity (or "No activity") and type
+     again and keeps the year (Q121).
+  4. *Everything hidden, no boundary*: the camera target is null, so S03-8
+     AC6's card "Put your property on the map" shows with the bar (Q122).
+- **Layout** (`map_overlays_layout_test.dart`, as asked): a mode "the
+  filter bar and the legend" in the main loop (2 phones, 3 text sizes,
+  both themes: nothing covers the credit, the buttons, "Add" or each
+  other; "Close legend" and "Clear" whole), and a loop drawing an area with
+  the filter bar up and the legend open (the legend steps aside; the bar
+  and the banner stay above the crosshair, D03-140). 24 new cases. One
+  trade-off: offline, with the filter bar and the legend both up, on a
+  320 × 568 dp phone at 1.3x and 2.0x text, the offline banner under the
+  filter bar is a scroll away in the status column (the bar is whole; the
+  test scrolls to the banner and checks it then shows clear of the credit
+  and the legend). Closing the legend gives it the room back.
+- **Tests** (named `S03-13 ACn: …`): `test/core/domain/map/map_legend_test.dart`
+  (15: the filter changes, counts, "Show", the legend, and a scan that no
+  file in `lib/` but `activity_colors.dart` writes an activity's colour or
+  the grey as a number, AC7), `test/features/map/map_filters_test.dart`
+  (22: AC1 to AC8, with guideline tests in both themes and 320 dp, 2.0x
+  checks of the sheet, the legend and the bar), and the 24 layout cases.
+- **Device checklist (AC9).** In sunlight: each activity's colour against
+  the imagery and the others; the legend readable; the chips' colour discs
+  readable in both themes.
+- **Results** (S03-13 and S03-28 together): `flutter analyze` no issues;
+  `flutter test` 4,574 passed, 12 skipped in UTC and 4,583 passed, 3
+  skipped in `TZ=America/Chicago`, none failed. The skips are earlier
+  ones; none is new.
+- **Verify** from `app/`: `flutter test --plain-name "S03-13"`.
+
 ---
 
 Saving a property's imagery for use with no signal (MAP-11), brought into
@@ -7261,7 +7349,7 @@ tile store and S03-12's boundary (build order, section 2).
 
 ### S03-28 Save a property's imagery for use with no signal
 
-Status: Todo
+Status: Ready for QA
 Traces: MAP-11 (satellite imagery for a property can be downloaded for use with no signal; Later in the requirements, brought into Sprint 3 by the owner, O14, Q99), MAP-10 (cached tiles), NFR-2 (only uncached imagery needs a connection), NFR-7 (only tile requests leave the phone, O13); map design 3.3 (M7), D13 and D20; Q102
 
 As a landowner, I want to save my property's imagery while I have Wi-Fi at
@@ -7369,6 +7457,133 @@ requests, the story stops there and goes to the owner (O14).**
   as well as viewing (S03-20 AC2).
 - If AC1 stops the story, nothing of AC2 to AC7 is built, and S03-8's "Saved
   imagery" section stays as S03-8 left it.
+
+**Handoff (developer, 2026-12-02)**
+
+Built on `d4bdf2c`, after S03-13. **AC1 was only partly possible from here:
+USGS's policy pages are on hosts this environment's proxy refuses (Q120).**
+What could be read says nothing against saving, so the story went on with
+Q102's defaults; the main session should have the pages read before
+release. AC2 to AC6 have tests; AC7 is on the device checklist.
+
+- **AC1, read on 2026-12-02** (scratch copies only):
+  1. *The service's own description*,
+     `https://basemap.nationalmap.gov/arcgis/rest/services/USGSImageryOnly/MapServer?f=json`
+     (and its HTML page without `?f=json`). Its `serviceDescription`,
+     `description` and `documentInfo` describe the imagery and say nothing
+     on bulk, offline or pre-fetched requests or on request rates. The only
+     words on downloading: "The National Map download client allows free
+     downloads of public domain, 1-meter resolution orthoimagery in JPEG
+     2000 (jp2) format for the conterminous United States." The service
+     sets `"exportTilesAllowed": true` and `"maxExportTilesCount": 100000`,
+     and its supported operations include "EstimateExportTilesSize" and
+     "ExportTiles", ArcGIS's operations for taking a service's tiles
+     offline. No rate or quota is published.
+  2. *The item info*,
+     `https://basemap.nationalmap.gov/arcgis/rest/services/USGSImageryOnly/MapServer/info/iteminfo?f=json`:
+     `"licenseInfo": "--ACCESS USE AND CONSTRAINTS:"`, with nothing after
+     it; `accessInformation` is the credit.
+  3. *The services directory*,
+     `https://basemap.nationalmap.gov/arcgis/rest/services`: no usage
+     terms; its footer links to "Policies and Notices"
+     (`http://www.usgs.gov/laws/policies_notices.html`), "The National Map
+     - Data Delivery" (`https://www.usgs.gov/the-national-map-data-delivery/`)
+     and the contact `tnm_help@usgs.gov`.
+  4. *Not read*: the proxy refuses (CONNECT 403) `www.usgs.gov`,
+     `apps.nationalmap.gov`, `nationalmap.gov` and `www.doi.gov`, so these
+     weren't read: `https://www.usgs.gov/information-policies-and-instructions`,
+     `http://www.usgs.gov/laws/policies_notices.html`,
+     `https://www.usgs.gov/the-national-map-data-delivery/`,
+     `https://apps.nationalmap.gov/services/`,
+     `https://apps.nationalmap.gov/help/` and
+     `https://nationalmap.gov/ortho.html`. I didn't try another way round
+     the proxy (Q120).
+  5. *So*: nothing read discourages saving tiles ahead of use (the service
+     enables offline export) and nothing sets a rate, so AC1's third case
+     applies to what could be read: Q102's defaults, unchanged
+     (`savedImageryMinZoom` 10, `maxSavedTiles` 5,000,
+     `maxConcurrentTileRequests` 2), with the deepest zoom the layer's
+     `maxNativeZoom` (16). A property of S03-6 AC5's size is 21 tiles; the
+     architect's 1,262-acre example is far below 5,000 at zoom 16.
+- **What changed.**
+  - New `core/domain/map/tile_math.dart` (pure Dart): `TileId`,
+    `tileColumn`, `tileRow`, `imageryTiles(area, minZoom, maxZoom)` (each
+    part's bounds, once each, shallowest zoom first), `TilePlan`,
+    `planTiles` (drops the deepest levels until it fits; empty when even
+    zoom 10 wouldn't), and the three constants.
+  - New `core/map/imagery_downloader.dart`: `ImageryPlan` and
+    `imageryPlan(area, layer)` (AC2's signature; it needs the layer, so it
+    sits beside the store, not in the domain), `ImageryProgress`,
+    `ImagerySaveResult`, `StopSignal`, the `ImageryDownloader` interface
+    and `TileStoreDownloader` (AC3: checks what the store holds, then 2
+    workers take the missing tiles in turn, each checking "Stop" before its
+    next request).
+  - `core/map/tile_store.dart` (S03-8's): `holds` (a stat, no request, not
+    marked used) and `fetchAndStore`, which goes through the same `_fetch`
+    as a viewed tile: same file, temporary name then rename, same
+    `User-Agent` and nothing else, one request per tile even if the map
+    asks for it at the same moment. A 404 (no tile there) isn't a failure
+    and isn't stored, as for viewing.
+  - New `core/map/imagery_saver.dart`: `imageryDownloaderProvider` and
+    `imagerySaverProvider`, a `Notifier` that is never auto-disposed, so a
+    save outlives Property details; one save at a time for the app;
+    disposing it (the app closing) stops the save before its next request
+    (AC5).
+  - `core/map/saved_imagery_section.dart` (S03-8's, extended rather than
+    duplicated): with a `propertyId`, the button, its helper, the offline
+    message, the dialog, "Saving imagery: 420 of 1,700" with "Stop" and a
+    progress bar, the size growing by the bytes saved, and the end
+    messages. "Clear saved imagery" is disabled while a save writes to the
+    store. `features/properties/property_details_screen.dart` passes the
+    property's id (one line).
+  - `core/map/map_providers.dart`: `mapBoundaryProvider` moved here from
+    `features/map/map_data.dart`, which re-exports it, so the section can
+    read the boundary without importing a feature (D10).
+  - `core/domain/map/saved_imagery.dart`: the texts.
+  - `features/map/map_screen.dart`: `offlineBannerText` now reads "You're
+    offline. Imagery you've viewed or saved still shows, …" (AC4). S03-8's
+    pin of the old wording in `test/features/map/map_screen_test.dart`
+    now pins the new one, with a comment; no other test changed.
+- **Decisions to check.**
+  1. *The end message* shows on Property details. If the user left it, it
+     shows the next time the property's details open (the saver keeps the
+     result until shown). After "Stop" there's no message.
+  2. *Another property's details while a save runs*: no progress line (it
+     isn't that property's save) and the button disabled, since the store
+     is shared.
+  3. *Tile count* in the dialog is the plan's, all of it, even tiles
+     already stored, as the AC says ("the plan's tile count"); progress
+     counts stored ones as done at once.
+  4. *A plan with no tiles* (a boundary thousands of kilometres across)
+     says "This property is too large to save its imagery." That can't
+     happen with a real property; the text is mine.
+  5. *About screen*: S03-20 AC2's paragraph "Showing or saving map imagery
+     tells …" already covers saving, so it is unchanged. Its next one,
+     "Map imagery you view is kept on this phone, up to 500 MB, …", is
+     exact text in S03-20 AC2, so I left it; "view or save" would read
+     better (for the analyst).
+- **Tests** (named `S03-28 ACn: …`, none touch the network):
+  `test/core/domain/map/tile_math_test.dart` (11: AC5's rectangle at zoom
+  16, the zoom range, parts and duplicates, bounds not outline, the limits,
+  dropped levels, never over the limit, the bundled layer),
+  `test/core/map/imagery_downloader_test.dart` (8, `MockClient` and a
+  temporary folder: only missing tiles, the same files and headers, at
+  most 2 open, progress, a failed tile, a portal page, "Stop" then running
+  again, a 404), `test/features/properties/save_imagery_test.dart` (17,
+  with a fake downloader: each part of AC4, the banner's new text, AC5
+  leaving and reopening, closing the app and a second property, AC6 in
+  both themes idle and saving, and 320 dp at 2.0x idle and saving).
+- **Device checklist (AC7).** On Wi-Fi with the boundary drawn: "Save
+  imagery for offline use" to the end; airplane mode, force-stop, reopen,
+  zoom across the property from 10 to 16 (and the overzoom to 19): the
+  imagery shows over the whole boundary. Record the tile count, the size
+  saved and the time taken. Also: "Stop" part-way, then save again (only
+  the rest is fetched); leave Property details while saving and come back.
+- **Results** (S03-13 and S03-28 together): `flutter analyze` no issues;
+  `flutter test` 4,574 passed, 12 skipped in UTC and 4,583 passed, 3
+  skipped in `TZ=America/Chicago`, none failed. The skips are earlier
+  ones; none is new.
+- **Verify** from `app/`: `flutter test --plain-name "S03-28"`.
 
 Photos, receipts and documents (S03-14 to S03-18), which the owner moved into
 this sprint on 2026-11-29. The rules come first, then taking and storing
@@ -10584,6 +10799,9 @@ assumption; changing it is a small change to the screen and its tests.
 | Q117 | S03-12 AC3 offers the boundary's acreage when total acres differ by "0.1 acre or more" and not "within 0.05 acre". Total acres can have two decimals, so a difference between 0.05 and 0.1 (1,262.47 against 1,262.4) is neither. Offer or not? | **For the analyst.** Offered: only a difference of 0.05 acre or less gets no dialog (`boundaryAcresTolerance`). The numbers then shown differ ("1,262.5" against "1,262.4"), so the offer makes sense. |
 | Q118 | S03-12 AC6 says "Given the boundary is tapped". A boundary encloses the whole property, so if a tap anywhere inside it opened its sheet, every tap on blank imagery inside the property would. What counts as tapping it? | **For the analyst** (and the owner on a phone). A tap within 24 dp of its outline (a 48 dp band, NFR-5), where no feature takes the tap; a tap inside, away from the outline, does what a tap on the map does. "Edit property boundary" in the add sheet opens the same sheet, so it can always be reached. |
 | Q119 | S03-11 AC1 reuses S03-9 AC2's warning beyond 100 ft for "Add my position". Its text ends "Long-press the map to place the point exactly, or save it here anyway.", which fits a single point. Keep it for drawing? | **For the analyst.** Kept as written (AC1 asks for S03-9 AC2's warning). A long-press while drawing adds a point, as a tap does, so the advice still works. A drawing wording could be "Your position is only accurate to about 160 ft. Tap the map or use "Add point" to place this corner exactly, or keep it." |
+| Q120 | S03-28 AC1 asks for USGS's published guidance on bulk or offline tile requests. From the developer's environment only `basemap.nationalmap.gov` answers; the proxy refuses `www.usgs.gov`, `apps.nationalmap.gov`, `nationalmap.gov` and `www.doi.gov`, so USGS's policies pages weren't read (S03-28's handoff lists them). | **For the main session or the owner.** Assumption: what could be read (the service's description and item info) says nothing on bulk requests or rates, and the service enables ArcGIS's offline tile export (up to 100,000 tiles), so S03-28 is built with Q102's defaults. Before v0.3.0, someone with access reads `https://www.usgs.gov/information-policies-and-instructions` and `https://apps.nationalmap.gov/services/` (and the others listed). If they discourage bulk or offline requests, the owner decides (O14); the button can be removed with no data change. If they set a rate, the constants change. |
+| Q121 | S03-13 AC5's "Show" "shows its activity and type again". With a year set, a new feature has no entries yet, so the year filter still hides it after "Show". Should "Show" also set "Any year"? | **For the analyst.** Built as written: "Show" changes only the activity (or "No activity") and the type, and keeps the year, so with a year set the feature stays hidden and the bar still counts it. Setting "Any year" too would be one line. |
+| Q122 | S03-8 AC6 shows the card "Put your property on the map" whenever the camera has no target. With filters (S03-13), a property with features but no boundary has no target when the filters hide every feature, so the card invites the user to add what they already have. | **For the analyst.** Built as S03-8 AC6 says: the card shows, with S03-13's bar "Showing 0 of 12 features" and its "Clear" above it, and the camera shows Texas. An alternative: show the card only when the property has no feature and no boundary at all, and otherwise leave the camera where it is. |
 
 ## 5. For the next requirements re-export
 

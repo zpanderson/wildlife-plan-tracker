@@ -16,6 +16,7 @@ import '../../core/domain/map/geo_point.dart';
 import '../../core/domain/map/geojson.dart';
 import '../../core/domain/map/geometry.dart';
 import '../../core/domain/map/map_feature.dart';
+import '../../core/domain/map/map_filter.dart';
 import '../../core/map/base_layer.dart';
 import '../../core/map/map_credit.dart';
 import '../../core/map/map_providers.dart';
@@ -30,12 +31,15 @@ import 'drawing/drawing_bar.dart';
 import 'drawing/drawing_scene.dart';
 import 'feature_form_screen.dart';
 import 'feature_sheet.dart';
+import 'filters_sheet.dart';
+import 'legend_card.dart';
 import 'map_data.dart';
 import 'move_point.dart';
 
-/// The banner shown offline, or when tiles fail to load (S03-8 AC8).
+/// The banner shown offline, or when tiles fail to load (S03-8 AC8, as
+/// S03-28 AC4 words it now that imagery can be saved).
 const offlineBannerText =
-    "You're offline. Imagery you viewed recently still shows, and other "
+    "You're offline. Imagery you've viewed or saved still shows, and other "
     'areas stay blank until you reconnect. Your map features and GPS still '
     'work.';
 
@@ -152,6 +156,9 @@ class _PropertyMapState extends ConsumerState<_PropertyMap> {
 
   /// The feature whose sheet is open, drawn selected (S03-10 AC1).
   String? _selected;
+
+  /// The legend card shows (S03-13 AC6).
+  var _legendOpen = false;
 
   /// "Move": the point being moved, and where it is now (S03-10 AC5).
   MapFeatureInfo? _moving;
@@ -400,10 +407,10 @@ class _PropertyMapState extends ConsumerState<_PropertyMap> {
       await _saveBoundary(drawing, geometry as AreaGeometry);
       return;
     }
-    final name = await _pushForm(geometry);
-    if (!mounted || name == null || !identical(_drawing, drawing)) return;
+    final saved = await _pushForm(geometry);
+    if (!mounted || saved == null || !identical(_drawing, drawing)) return;
     setState(_endDrawing);
-    _showMessage(FeatureFormTexts.added(name));
+    _announceAdded(saved);
   }
 
   /// The boundary's sheet "Property boundary" with its acreage; "Save"
@@ -863,36 +870,86 @@ class _PropertyMapState extends ConsumerState<_PropertyMap> {
   /// Opens the feature form for a point at [point], and says "Feeder 4
   /// added" once it is saved (S03-9 AC6).
   Future<void> _openForm(GeoPoint point, {double? accuracyMetres}) async {
-    final name = await _pushForm(
+    final saved = await _pushForm(
       PointGeometry(point),
       accuracyMetres: accuracyMetres,
     );
-    if (!mounted || name == null) return;
-    _showMessage(FeatureFormTexts.added(name));
+    if (!mounted || saved == null) return;
+    _announceAdded(saved);
   }
 
   /// The feature form for a new feature of [geometry] (S03-9 AC5, S03-11
-  /// AC2); the saved feature's name, or null when it was left unsaved.
-  Future<String?> _pushForm(Geometry geometry, {double? accuracyMetres}) async {
+  /// AC2); the saved feature, or null when it was left unsaved.
+  Future<NewFeatureSaved?> _pushForm(
+    Geometry geometry, {
+    double? accuracyMetres,
+  }) async {
     if (_formOpen) return null;
     _formOpen = true;
     try {
-      return await context.push<String>(
+      final result = await context.push<Object?>(
         AppRoutes.newMapFeature(
           widget.property.id,
           geometry: toGeoJson(geometry),
           accuracyMetres: accuracyMetres,
         ),
       );
+      return result is NewFeatureSaved ? result : null;
     } finally {
       _formOpen = false;
     }
   }
 
-  void _showMessage(String message) {
+  /// "Feeder 4 added" (S03-9 AC6); when the filters hide the new feature,
+  /// "Feeder 4 added. Your filters hide it." with "Show", which shows its
+  /// activity and type again (S03-13 AC5).
+  void _announceAdded(NewFeatureSaved saved) {
+    final id = widget.property.id;
+    final filter = ref.read(mapFilterProvider(id)).value ?? MapFilter.none();
+    final years = ref.read(entryYearsByFeatureProvider(id)).value ?? const {};
+    final feature = saved.feature;
+    if (visibleFeatures([feature], filter, years).isNotEmpty) {
+      _showMessage(FeatureFormTexts.added(saved.name));
+      return;
+    }
+    _showMessage(
+      MapFilterTexts.addedButHidden(saved.name),
+      action: SnackBarAction(
+        label: MapFilterTexts.show,
+        onPressed: () => _saveFilter(
+          id,
+          (ref.read(mapFilterProvider(id)).value ?? filter)
+              .showingActivityAndTypeOf(feature),
+        ),
+      ),
+    );
+  }
+
+  /// Saves [filter] for property [propertyId] on this phone (S03-7 AC7);
+  /// the map follows it.
+  void _saveFilter(String propertyId, MapFilter filter) {
+    unawaited(
+      ref
+          .read(mapFilterStoreProvider)
+          .save(propertyId, filter)
+          .catchError((Object _) {}),
+    );
+  }
+
+  /// "Filters" (S03-13 AC1).
+  Future<void> _openFilters() async {
+    final id = widget.property.id;
+    await showMapFiltersSheet(
+      context,
+      propertyId: id,
+      filter: ref.read(mapFilterProvider(id)).value ?? MapFilter.none(),
+    );
+  }
+
+  void _showMessage(String message, {SnackBarAction? action}) {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(message)));
+      ..showSnackBar(SnackBar(content: Text(message), action: action));
   }
 
   @override
@@ -933,7 +990,10 @@ class _PropertyMapState extends ConsumerState<_PropertyMap> {
         layer: layers.requireValue.defaultLayer,
         view: identical(scene, mapView.scene)
             ? mapView
-            : MapView(scene: scene, target: mapView.target),
+            : mapView.withScene(scene),
+        legendOpen: _legendOpen,
+        onCloseLegend: () => setState(() => _legendOpen = false),
+        onClearFilters: () => _saveFilter(property.id, MapFilter.none()),
         controller: _controller,
         myLocation: _myLocation,
         offline: _offline || _tilesFailing,
@@ -953,6 +1013,8 @@ class _PropertyMapState extends ConsumerState<_PropertyMap> {
         onPlaceAtCentre: _placeAtCentre,
         showAdd: idle,
         onCancelPlacing: _cancelPlacing,
+        // A feature the filters hide isn't in the scene, so the surface
+        // can't report a tap on it (S03-13 AC5).
         onFeatureTap: _toolRunning ? null : _openFeature,
         onBoundaryTap: idle ? _openBoundary : null,
         onMarkerDrag: _onMarkerDrag,
@@ -998,7 +1060,27 @@ class _PropertyMapState extends ConsumerState<_PropertyMap> {
       },
       child: ScaffoldMessenger(
         child: Scaffold(
-          appBar: AppBar(title: Text(property.name)),
+          appBar: AppBar(
+            title: Text(property.name),
+            actions: [
+              if (view.hasValue && layers.hasValue) ...[
+                IconButton(
+                  tooltip: MapFilterTexts.action,
+                  onPressed: _openFilters,
+                  icon: const Icon(Icons.filter_list),
+                ),
+                IconButton(
+                  tooltip: LegendTexts.action,
+                  isSelected: _legendOpen,
+                  // The legend steps aside while a tool's bar shows.
+                  onPressed: _toolRunning || _moving != null || _placingAtCentre
+                      ? null
+                      : () => setState(() => _legendOpen = !_legendOpen),
+                  icon: const Icon(Icons.legend_toggle),
+                ),
+              ],
+            ],
+          ),
           body: body,
         ),
       ),
@@ -1025,6 +1107,9 @@ class _MapBody extends StatelessWidget {
     required this.onAddPoint,
     required this.onPlaceAtCentre,
     required this.onCancelPlacing,
+    this.legendOpen = false,
+    this.onCloseLegend,
+    this.onClearFilters,
     this.showCrosshair = false,
     this.doubleTapZoom = true,
     this.onTap,
@@ -1052,6 +1137,15 @@ class _MapBody extends StatelessWidget {
 
   /// Whether the "Add" button shows (not while the crosshair does).
   final bool showAdd;
+
+  /// Whether the legend shows (S03-13 AC6), unless a tool's bar does.
+  final bool legendOpen;
+
+  /// The legend's "Close legend".
+  final VoidCallback? onCloseLegend;
+
+  /// The filter bar's "Clear" (S03-13 AC2).
+  final VoidCallback? onClearFilters;
   final VoidCallback onGoToMyLocation;
   final VoidCallback onTilesFailed;
   final VoidCallback onTilesRecovered;
@@ -1157,14 +1251,28 @@ class _MapBody extends StatelessWidget {
                   child: _MapOverlays(
                     attribution: layer.attribution,
                     keepCentreClear: bar != null,
+                    bottomCardYields: bar == null && legendOpen,
                     statusCards: [
+                      if (view.counts.hidesAny)
+                        _FilterBar(
+                          shown: view.counts.shown,
+                          total: view.counts.total,
+                          onClear: onClearFilters,
+                        ),
                       if (findingPosition) const _FindingPosition(),
                       if (offline) const _OfflineBanner(),
                     ],
-                    // The card steps aside while a tool runs or a position
-                    // is found: the user is already at it.
-                    bottomCard:
-                        bar == null && !findingPosition && view.target == null
+                    // The legend, while open, takes the card's place. Both
+                    // step aside while a tool runs; the card does too while
+                    // a position is found: the user is already at it.
+                    bottomCard: bar != null
+                        ? null
+                        : legendOpen
+                        ? MapLegendCard(
+                            legend: view.legend,
+                            onClose: onCloseLegend ?? () {},
+                          )
+                        : !findingPosition && view.target == null
                         ? _EmptyMapCard(
                             onAddPoint: busy ? null : onAddPoint,
                             onDrawBoundary: busy ? null : onDrawBoundary,
@@ -1215,6 +1323,10 @@ const _overlayMargin = 8.0;
 /// banner's icon and first lines, the rest a scroll away (D03-111).
 const _minStatusHeight = 120.0;
 
+/// The least height a bottom card that yields to the status cards (the
+/// legend) keeps: its "Close legend" and a row above it (S03-13).
+const _minYieldingCardHeight = 96.0;
+
 /// Everything drawn over the map, laid out so nothing covers the credit or
 /// another overlay at any text size (D03-111). Over the map, above the
 /// credit (measured by [MapCredit.heightFor], plus 8 dp):
@@ -1226,7 +1338,11 @@ const _minStatusHeight = 120.0;
 ///   your property on the map"). It keeps its full height first, and the
 ///   status cards keep at least [_minStatusHeight]; past that it scrolls,
 ///   anchored at its bottom so its last button ("Add a point") stays in
-///   view, and "Draw boundary" above it is at most a scroll away.
+///   view, and "Draw boundary" above it is at most a scroll away. With
+///   [bottomCardYields] (the legend, S03-13 AC6, which the user opened and
+///   can close), it is the other way round: the status cards keep their
+///   full height first and the card at least [_minYieldingCardHeight],
+///   still anchored at its bottom, so "Close legend" stays in view.
 /// - [buttons], bottom right: the map's own buttons, in a column beside the
 ///   two above, so neither runs under them. New map buttons go in
 ///   `_MapButtons`.
@@ -1252,6 +1368,7 @@ class _MapOverlays extends StatelessWidget {
     required this.buttons,
     required this.action,
     this.keepCentreClear = false,
+    this.bottomCardYields = false,
   });
 
   /// The base layer's credit, which the surface draws along the bottom.
@@ -1264,6 +1381,9 @@ class _MapOverlays extends StatelessWidget {
   /// Whether the map's centre (the crosshair, or the point being moved)
   /// must stay clear (D03-140).
   final bool keepCentreClear;
+
+  /// Whether [bottomCard] gives way to the status cards (the legend).
+  final bool bottomCardYields;
 
   @override
   Widget build(BuildContext context) {
@@ -1288,6 +1408,7 @@ class _MapOverlays extends StatelessWidget {
                     child: _CardsColumn(
                       statusCards: statusCards,
                       bottomCard: bottomCard,
+                      bottomCardYields: bottomCardYields,
                       // The crosshair's top, less the top margin and 8 dp
                       // to spare, in the column's own coordinates.
                       statusMaxHeight: keepCentreClear
@@ -1323,10 +1444,14 @@ class _CardsColumn extends StatelessWidget {
     required this.statusCards,
     required this.bottomCard,
     this.statusMaxHeight = double.infinity,
+    this.bottomCardYields = false,
   });
 
   final List<Widget> statusCards;
   final Widget? bottomCard;
+
+  /// Whether [bottomCard] gives way to the status cards (the legend).
+  final bool bottomCardYields;
 
   /// The most height the status cards take before they scroll: the space
   /// above the crosshair while it shows (D03-140).
@@ -1339,6 +1464,32 @@ class _CardsColumn extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, constraints) {
         final height = constraints.maxHeight;
+        if (bottomCardYields && hasStatus && bottomCard != null) {
+          // The status cards first, up to all but the card's least height;
+          // the card takes what is left.
+          final statusMax = math.min(
+            statusMaxHeight,
+            math.max(0.0, height - _overlayMargin - _minYieldingCardHeight),
+          );
+          return Column(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              ConstrainedBox(
+                constraints: BoxConstraints(maxHeight: statusMax),
+                child: _Scrolling(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: statusCards,
+                  ),
+                ),
+              ),
+              const SizedBox(height: _overlayMargin),
+              Flexible(child: _Scrolling(fromBottom: true, child: bottomCard)),
+            ],
+          );
+        }
         final cardMax = hasStatus
             ? math.max(0.0, height - _overlayMargin - _minStatusHeight)
             : height;
@@ -1388,6 +1539,60 @@ class _Scrolling extends StatelessWidget {
   @override
   Widget build(BuildContext context) =>
       SingleChildScrollView(primary: false, reverse: fromBottom, child: child);
+}
+
+/// "Showing 8 of 12 features" with "Clear", while the filters hide
+/// something (S03-13 AC2).
+class _FilterBar extends StatelessWidget {
+  const _FilterBar({
+    required this.shown,
+    required this.total,
+    required this.onClear,
+  });
+
+  final int shown;
+  final int total;
+  final VoidCallback? onClear;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return Card(
+      key: const ValueKey('map-filter-bar'),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 4, 4, 4),
+        // "Clear" beside the count while it fits; with larger text, on a
+        // line of its own under it, so it is never squeezed out of view.
+        child: Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 4,
+          children: [
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Icons.filter_list, color: colors.onSurfaceVariant),
+                  const SizedBox(width: 12),
+                  Flexible(
+                    child: Text(
+                      MapFilterTexts.showing(shown, total),
+                      style: TextStyle(color: colors.onSurface),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            TextButton(
+              onPressed: onClear,
+              child: const Text(MapFilterTexts.clear),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 /// "Finding your position…" while "Point at my location" waits (S03-9
