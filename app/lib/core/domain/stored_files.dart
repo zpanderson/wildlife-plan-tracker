@@ -178,6 +178,8 @@ final class FileSweepRule {
     required this.named,
     required this.released,
     required this.now,
+    this.namedStems = const {},
+    this.releasedStems = const {},
   });
 
   /// The paths of files a row names, deleted or not, that keep their file.
@@ -191,12 +193,40 @@ final class FileSweepRule {
   /// The time the sweep runs (UTC).
   final DateTime now;
 
+  /// Paths without their extension (`photos/<propertyId>/<rowId>`) whose
+  /// file a row names whatever its extension: a photo's original, even of
+  /// a type this version doesn't know (observation 196, D16, O15), so a
+  /// newer version's file arriving by restore or sync is never lost here.
+  final Set<String> namedStems;
+
+  /// Paths without their extension whose files are released: a photo
+  /// deleted more than [deletedFileRetention] ago, whatever its type.
+  final Set<String> releasedStems;
+
   /// Whether the file at [relativePath], last modified at [modified], is
-  /// deleted: a released plan file, or a file no row names that is older
-  /// than [unnamedFileGrace]. Anything else is kept.
+  /// deleted: a released file, or a file no row names that is older than
+  /// [unnamedFileGrace]. Anything else is kept.
   bool removes(String relativePath, DateTime modified) {
     if (released.contains(relativePath)) return true;
     if (named.contains(relativePath)) return false;
+    final stem = pathStem(relativePath);
+    if (stem != null) {
+      if (releasedStems.contains(stem)) return true;
+      if (namedStems.contains(stem)) return false;
+    }
     return now.difference(modified) > unnamedFileGrace;
   }
 }
+
+/// [relativePath] without the extension of its last part, or null when it
+/// has none: `photos/p/r.avif` gives `photos/p/r`.
+String? pathStem(String relativePath) {
+  final slash = relativePath.lastIndexOf('/');
+  final dot = relativePath.lastIndexOf('.');
+  return dot > slash + 1 ? relativePath.substring(0, dot) : null;
+}
+
+/// The stem every original of photo [rowId] of [propertyId] has,
+/// `photos/<propertyId>/<rowId>`, or null when the ids aren't UUIDs.
+String? photoOriginalStem(String propertyId, String rowId) =>
+    isUuid(propertyId) && isUuid(rowId) ? 'photos/$propertyId/$rowId' : null;

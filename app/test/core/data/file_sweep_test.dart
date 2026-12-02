@@ -99,6 +99,9 @@ void main() {
     final receipt = await document(DocumentKind.receipt, modified: old);
     final letter = await document(DocumentKind.letter, modified: old);
     final other = await document(DocumentKind.other, modified: old);
+    // Deleted within the 30 days S03-18 AC12 keeps their files for (Q63);
+    // the files themselves are old.
+    data.stamps.now = now.subtract(const Duration(days: 29));
     for (final row in [receipt, letter, other]) {
       await data.documents.softDelete(row.id);
     }
@@ -107,6 +110,26 @@ void main() {
     for (final row in [live, unlinked, receipt, letter, other]) {
       expect(exists(row), isTrue, reason: row.kind.name);
     }
+  });
+
+  test('S03-18 AC12: a receipt, letter or other document deleted more than 30 days ago loses its file; its row stays', () async {
+    final rows = [
+      for (final kind in [
+        DocumentKind.receipt,
+        DocumentKind.letter,
+        DocumentKind.other,
+      ])
+        await document(kind, modified: old),
+    ];
+    data.stamps.now = now.subtract(const Duration(days: 31));
+    for (final row in rows) {
+      await data.documents.softDelete(row.id);
+    }
+    expect(
+      await sweep.run(),
+      unorderedEquals([for (final row in rows) row.fileKey!.relativePath]),
+    );
+    expect(await data.documents.allIncludingDeleted(), hasLength(3));
   });
 
   test('S03-23 AC3: a plan file whose row is deleted and linked by no version is deleted, however new', () async {

@@ -360,6 +360,28 @@ void main() {
     });
   });
 
+  group('D03-150: the stored size and the upright copy', () {
+    test('D03-150: the row keeps the stored size, and the copy follows the upright size the reader gives, whatever EXIF says', () async {
+      sizes
+        ..size = PixelSize(4032, 3024)
+        ..upright = PixelSize(3024, 4032);
+      final result = await fromGallery([
+        picked.photo('IMG_0001.jpg', jpegBytes()),
+      ]);
+      final photo = result.photos.single;
+      expect(photo.size, PixelSize(4032, 3024));
+      expect(photo.orientation, 1);
+      expect(maker.requests.single.size, PixelSize(1536, 2048));
+    });
+
+    test('D03-150: with no upright size, the copy follows the stored size and the EXIF orientation', () async {
+      sizes.size = PixelSize(4032, 3024);
+      exif.values = const ExifValues(orientation: 6);
+      await fromGallery([picked.photo('IMG_0001.jpg', jpegBytes())]);
+      expect(maker.requests.single.size, PixelSize(1536, 2048));
+    });
+  });
+
   group('S03-15 AC6: when something fails', () {
     test("S03-15 AC6: the display copy can't be made: the photo is prepared with no display copy, and the original is kept", () async {
       maker.fails = true;

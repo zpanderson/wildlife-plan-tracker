@@ -271,16 +271,25 @@ class PhotoIntake {
     }
 
     // Its size, from the header, or from EXIF when that can't be read.
+    // Its stored size, from its header, or from EXIF when that can't be
+    // read; and its upright size where the reader knows it (D03-150).
     final size = await sizes.read(originalPath) ?? metadata.size;
+    final upright = await sizes.readUpright(originalPath);
 
-    // The display copy (AC5, AC6).
+    // The display copy (AC5, AC6): upright, from the upright size when it
+    // is known, else from the stored size and the EXIF orientation.
     int? displaySize;
-    if (size != null) {
+    final copySize = upright != null
+        ? displayCopySize(upright.width, upright.height, 1)
+        : size == null
+        ? null
+        : displayCopySize(size.width, size.height, metadata.orientation);
+    if (size != null && copySize != null) {
       final displayPath = (await store.open(displayKey)).path;
       displaySize = await displayCopies.make(
         sourcePath: originalPath,
         targetPath: displayPath,
-        size: displayCopySize(size.width, size.height, metadata.orientation),
+        size: copySize,
         quality: displayCopyJpegQuality,
       );
       if (displaySize == null) await _deleteQuietly(displayKey);
@@ -325,6 +334,31 @@ class PhotoIntake {
       locationOff: locationOff,
       gallery: galleryResult,
     );
+  }
+
+  /// Deletes the app's files of [photos], prepared and never saved: the
+  /// original and the display copy (S03-16 AC5). Gallery copies stay
+  /// (S03-15 AC17). Never throws; what is left is swept at a later start.
+  Future<void> discard(Iterable<PreparedPhoto> photos) async {
+    for (final photo in photos) {
+      for (final (kind, extension) in [
+        (FileKind.photoOriginal, photo.type.extension),
+        (FileKind.photoDisplay, 'jpg'),
+      ]) {
+        try {
+          await _deleteQuietly(
+            FileKey(
+              kind: kind,
+              propertyId: photo.propertyId,
+              rowId: photo.id,
+              extension: extension,
+            ),
+          );
+        } on ArgumentError {
+          // Not a path the store would build: nothing there.
+        }
+      }
+    }
   }
 
   /// One position, never throwing, within [locationTimeout] (AC7).

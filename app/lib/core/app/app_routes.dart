@@ -54,6 +54,25 @@ abstract final class AppRoutes {
   /// The path of [newMapFeature].
   static const newMapFeaturePath = '/map-features/new';
 
+  /// The photo viewer at feature [featureId]'s saved photo [photoId]
+  /// (S03-17 AC3), outside the shell.
+  static String featurePhoto(String featureId, String photoId) =>
+      '/map-features/$featureId/photos/$photoId';
+
+  /// The photo viewer at entry [entryId]'s saved photo [photoId] (S03-16
+  /// AC6), outside the shell.
+  static String entryPhoto(String entryId, String photoId) =>
+      '/log/$entryId/photos/$photoId';
+
+  /// The photo viewer over a form's photos, passed as the route's `extra`
+  /// (a `FormPhotoList`), at photo [photoId] (S03-16 AC6, AC9).
+  static String formPhoto(String photoId) =>
+      Uri(path: formPhotoPath, queryParameters: {'photoId': photoId})
+          .toString();
+
+  /// The path of [formPhoto].
+  static const formPhotoPath = '/photo-viewer';
+
   /// "Backup and restore" (S03-26), outside the shell; it works with no
   /// property.
   static const backup = '/settings/backup';

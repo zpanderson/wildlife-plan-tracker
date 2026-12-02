@@ -4,12 +4,21 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/app/app_routes.dart';
 import '../../core/data/database.dart';
+import '../../core/data/document_providers.dart';
+import '../../core/data/photo_providers.dart';
 import '../../core/data/providers.dart';
 import '../../core/data/repositories/map_feature_repository.dart';
 import '../../core/domain/entry_detail.dart';
 import '../../core/domain/map/feature_details.dart';
+import '../../core/domain/photos/photo_item.dart';
+import '../../core/domain/attachments.dart';
+import '../../core/domain/photos/photo_messages.dart';
+import '../../core/domain/photos/photo_screening.dart';
 import '../../core/domain/retired_practices.dart';
+import '../../core/widgets/documents_section.dart';
 import '../../core/widgets/entry_texts.dart';
+import '../../core/widgets/photo_list.dart' show photoViewerDeletedLast;
+import '../../core/widgets/photo_section.dart';
 import '../../core/widgets/status_pill.dart';
 import 'entry_providers.dart';
 import 'map_location_picker.dart';
@@ -43,13 +52,65 @@ class _EntryScreenState extends ConsumerState<EntryScreen> {
     );
   }
 
+  /// "Receipts and documents" (S03-18 AC5), or null with none. A kind or a
+  /// removal is saved at once here.
+  Widget? _documents(LogEntry entry) {
+    final items = ref.watch(entryDocumentsProvider(entry.id)).value;
+    if (items == null || items.isEmpty) return null;
+    final documents = ref.read(documentRepositoryProvider);
+    return Padding(
+      padding: const EdgeInsets.only(top: 8, bottom: 8),
+      child: DocumentsSection(
+        title: receiptsSectionTitle,
+        items: items,
+        removeTarget: PhotoTarget.entry.thisLabel,
+        onOpen: (item) => openDocumentItem(
+          context,
+          ref,
+          item,
+          messenger: _messengerKey.currentState,
+        ),
+        onKindChanged: (item, kind) => documents.setKind(item.id, kind),
+        onRemove: (item) => documents.softDelete(item.id),
+      ),
+    );
+  }
+
+  /// Opens the viewer at [item], in its saved mode (S03-16 AC6, AC9).
+  Future<void> _openPhoto(String entryId, PhotoItem item) async {
+    final result = await context.push<Object?>(
+      AppRoutes.entryPhoto(entryId, item.id),
+    );
+    if (result == photoViewerDeletedLast) {
+      _messengerKey.currentState?.showSnackBar(
+        const SnackBar(content: Text(photoDeletedMessage)),
+      );
+    }
+  }
+
   Future<void> _delete(LogEntry entry) async {
     if (_deleting) return;
+    // S03-16 AC13: its photos go with it.
+    final photos = ref.read(entryPhotosProvider(entry.id)).value ?? const [];
+    // S03-18 AC7: and its receipts and documents.
+    final files = ref.read(entryDocumentsProvider(entry.id)).value ?? const [];
+    final withIt = deletedWithText(
+      photos.length,
+      files: files.length,
+      anyInGallery:
+          photos.any((photo) => photo.hasGalleryCopy) ||
+          files.any((file) => file.hasGalleryCopy),
+    );
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         title: const Text(EntryTexts.deleteTitle),
-        content: Text(EntryTexts.deleteMessage(entry.startDate.year)),
+        content: Text(
+          [
+            EntryTexts.deleteMessage(entry.startDate.year),
+            if (withIt.isNotEmpty) withIt,
+          ].join(' '),
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(false),
@@ -67,7 +128,7 @@ class _EntryScreenState extends ConsumerState<EntryScreen> {
     final router = GoRouter.of(context);
     try {
       final deletion = await ref
-          .read(logEntryRepositoryProvider)
+          .read(entryServiceProvider)
           .softDelete(entry.id);
       if (!mounted) return;
       if (router.canPop()) {
@@ -94,6 +155,7 @@ class _EntryScreenState extends ConsumerState<EntryScreen> {
     final List<Widget> actions;
     if (shown != null) {
       final entry = shown.entry;
+      final photos = ref.watch(entryPhotosProvider(entry.id)).value;
       body = _EntryDetails(
         detail: shown.detail,
         location: _LocationOnMap(
@@ -102,6 +164,16 @@ class _EntryScreenState extends ConsumerState<EntryScreen> {
               ref.watch(entryLinkedFeaturesProvider(entry.id)).value ??
               const [],
         ),
+        // S03-18 AC5: not shown with none.
+        documents: _documents(entry),
+        // S03-16 AC12: not shown with no photos.
+        photos: photos == null || photos.isEmpty
+            ? null
+            : PhotoSection(
+                padding: const EdgeInsets.only(top: 8, bottom: 8),
+                items: photos,
+                onOpen: (item) => _openPhoto(entry.id, item),
+              ),
       );
       actions = [
         IconButton(
@@ -189,12 +261,23 @@ class _Centered extends StatelessWidget {
 }
 
 class _EntryDetails extends StatelessWidget {
-  const _EntryDetails({required this.detail, required this.location});
+  const _EntryDetails({
+    required this.detail,
+    required this.location,
+    this.photos,
+    this.documents,
+  });
 
   final EntryDetail detail;
 
   /// "Location on map" (S03-10 AC9); it shows nothing with no features.
   final Widget location;
+
+  /// "Photos" (S03-16 AC12), or null with none.
+  final Widget? photos;
+
+  /// "Receipts and documents" (S03-18 AC5), or null with none.
+  final Widget? documents;
 
   @override
   Widget build(BuildContext context) {
@@ -262,6 +345,8 @@ class _EntryDetails extends StatelessWidget {
         ?_field('notes', EntryTexts.notes, detail.notes),
         ?_field('version', EntryTexts.planVersion, detail.versionText),
         location,
+        ?photos,
+        ?documents,
         const Divider(height: 32),
         Text(
           detail.loggedText,

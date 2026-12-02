@@ -71,3 +71,76 @@ String notInGalleryText(int count) => count == 1
     ? "1 photo you took isn't in the gallery and is kept only in the app."
     : "${photoCountLabel(count)} you took aren't in the gallery and are "
           'kept only in the app.';
+
+// S03-16 and S03-17: the photo section, the form, the viewer and deletes.
+
+const photosSectionTitle = 'Photos';
+const addPhotosButton = 'Add photos';
+
+/// S03-17 AC1: a feature with no photos.
+const noPhotosYet = 'No photos yet.';
+
+/// S03-16 AC2: Save while photos are still being prepared.
+const savingPhotosLabel = 'Saving photos…';
+
+/// S03-17 AC2: "2 photos added", "1 photo added".
+String photosAddedMessage(int count) => '${photoCountLabel(count)} added';
+
+// S03-16 AC5: leaving a form with new photos.
+const keepEditingLabel = 'Keep editing';
+const discardLabel = 'Discard';
+
+const photosYouTookStayText =
+    "Photos you took are still in the phone's gallery.";
+
+String _photosAndFiles(int photos, int files, {String adjective = ''}) {
+  final a = adjective.isEmpty ? '' : '$adjective ';
+  final photoPart = photos == 1 ? '1 ${a}photo' : '$photos ${a}photos';
+  final filePart = files == 1 ? '1 file' : '$files files';
+  if (files <= 0) return photoPart;
+  if (photos <= 0) return files == 1 ? '1 ${a}file' : '$files ${a}files';
+  return '$photoPart and $filePart';
+}
+
+/// S03-16 AC5 and S03-18 AC8: "Discard 3 new photos?", "Discard 3 new
+/// photos and 1 file?", "Discard 1 new file?".
+String discardNewTitle(int photos, [int files = 0]) =>
+    'Discard ${_photosAndFiles(photos, files, adjective: 'new')}?';
+
+/// "They haven't been saved with the entry.", or "It hasn't …" for one.
+String discardNewText(int photos, [int files = 0]) => photos + files == 1
+    ? "It hasn't been saved with the entry."
+    : "They haven't been saved with the entry.";
+
+/// The delete dialog's line for an entry's or a feature's photos and files
+/// (S03-16 AC13, S03-17 AC5, S03-18 AC7): "Its 3 photos are deleted with
+/// it.", "Its 3 photos and 2 files are deleted with it.", "Its 1 file is
+/// deleted with it.", then "Copies in the phone's gallery stay." when any
+/// has a copy there, as the criteria write it. Empty with none.
+String deletedWithText(int photos, {int files = 0, bool anyInGallery = false}) {
+  if (photos + files <= 0) return '';
+  final verb = photos + files == 1 ? 'is' : 'are';
+  final line = 'Its ${_photosAndFiles(photos, files)} $verb deleted with it.';
+  return anyInGallery ? '$line ${galleryCopiesStayText(2)}' : line;
+}
+
+// S03-16 AC6 to AC10: the viewer.
+const noCaptionText = 'No caption';
+const includeInReportLabel = 'Include in report';
+const notUploadedYetText = 'Not uploaded yet';
+const editCaptionLabel = 'Edit caption';
+const deletePhotoLabel = 'Delete photo';
+const captionTitle = 'Caption';
+const captionCancel = 'Cancel';
+const captionSave = 'Save';
+const deletePhotoTitle = 'Delete this photo?';
+const deletePhotoCancel = 'Cancel';
+const deletePhotoConfirm = 'Delete';
+const photoDeletedMessage = 'Photo deleted';
+const previewNotAvailableText = 'Preview not available on this phone';
+const photoChangeFailedMessage = "The change couldn't be saved.";
+
+/// "It will be removed from this entry.", "It will be removed from Feeder
+/// 4." (S03-16 AC8, S03-17 AC3).
+String photoRemovedFromText(String target) =>
+    'It will be removed from $target.';

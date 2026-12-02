@@ -12,6 +12,7 @@ import 'core/data/repositories/local_settings_repository.dart';
 import 'core/domain/activity.dart';
 import 'core/domain/agenda.dart';
 import 'core/domain/map/geojson.dart';
+import 'core/widgets/photo_list.dart';
 import 'features/home/home_screen.dart';
 import 'features/import/catalog_picker_screen.dart';
 import 'features/import/import_wizard_screen.dart';
@@ -23,6 +24,7 @@ import 'features/log/pick_practice_screen.dart';
 import 'features/log/unplanned_activity_screen.dart';
 import 'features/map/feature_form_screen.dart';
 import 'features/map/map_screen.dart';
+import 'features/photos/photo_viewer_screen.dart';
 import 'features/plan/plan_screen.dart';
 import 'features/properties/properties_screen.dart';
 import 'features/properties/property_details_screen.dart';
@@ -303,6 +305,32 @@ GoRouter buildRouter({
       path: '/log/:entryId/edit',
       builder: (_, state) =>
           EditEntryScreen(entryId: state.pathParameters['entryId']!),
+    ),
+    // The photo viewer (S03-16 AC6, S03-17 AC3): an entry's or a feature's
+    // saved photos, or a form's photos passed as `extra`.
+    GoRoute(
+      path: '/log/:entryId/photos/:photoId',
+      builder: (_, state) => PhotoViewerScreen.entry(
+        entryId: state.pathParameters['entryId']!,
+        initialId: state.pathParameters['photoId']!,
+      ),
+    ),
+    GoRoute(
+      path: '/map-features/:featureId/photos/:photoId',
+      builder: (_, state) => PhotoViewerScreen.feature(
+        featureId: state.pathParameters['featureId']!,
+        initialId: state.pathParameters['photoId']!,
+      ),
+    ),
+    GoRoute(
+      path: AppRoutes.formPhotoPath,
+      builder: (_, state) => switch (state.extra) {
+        final FormPhotoList list => PhotoViewerScreen.form(
+          list: list,
+          initialId: state.uri.queryParameters['photoId'] ?? '',
+        ),
+        _ => const NotFoundScreen(),
+      },
     ),
   ],
   errorBuilder: (_, _) => const NotFoundScreen(),

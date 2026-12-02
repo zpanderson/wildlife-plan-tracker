@@ -499,6 +499,13 @@ void main() {
         final staying = await attach(version.id, 'Plan.pdf');
         final leaving = await attach(version.id, 'Old plan.pdf');
         await data.documents.softDelete(kept.id); // a deleted receipt (Q63)
+        // Updated at the merge with S03-18 (2026-12-02): its AC12 sweeps a
+        // receipt's file 30 days after the row is deleted, so the receipt is
+        // deleted 29 days before the sweep, inside Q63's 30 days, to stay.
+        await data.db.customStatement(
+          'UPDATE documents SET deleted_at = ? WHERE id = ?',
+          [now.subtract(const Duration(days: 29)).toIso8601String(), kept.id],
+        );
 
         // Still linked: release does nothing.
         expect(await data.planDocuments.release(leaving.id), isNull);

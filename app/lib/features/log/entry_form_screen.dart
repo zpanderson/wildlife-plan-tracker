@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -7,22 +9,36 @@ import '../../core/app/current_property.dart';
 import '../../core/app/today.dart';
 import '../../core/app/year_providers.dart';
 import '../../core/data/database.dart';
+import '../../core/data/document_providers.dart';
+import '../../core/data/photo_providers.dart';
 import '../../core/data/providers.dart';
 import '../../core/data/repositories/log_entry_repository.dart';
 import '../../core/data/repositories/map_feature_repository.dart';
 import '../../core/data/watch_providers.dart';
 import '../../core/domain/activity.dart';
+import '../../core/domain/attachments.dart';
+import '../../core/domain/document_kind.dart';
 import '../../core/domain/advice.dart';
 import '../../core/domain/dashboard.dart';
 import '../../core/domain/entry_validation.dart';
 import '../../core/domain/formatting.dart';
 import '../../core/domain/map/feature_details.dart';
+import '../../core/domain/photos/photo_item.dart';
+import '../../core/domain/photos/photo_location.dart';
+import '../../core/domain/photos/photo_messages.dart';
+import '../../core/domain/photos/photo_screening.dart';
+import '../../core/domain/photos/prepared_photo.dart';
 import '../../core/domain/plan_rules.dart';
 import '../../core/domain/practice_unit.dart';
 import '../../core/domain/property_input.dart';
+import '../../core/widgets/add_photos_sheet.dart';
 import '../../core/widgets/advice_view.dart';
+import '../../core/widgets/document_list.dart';
+import '../../core/widgets/documents_section.dart';
 import '../../core/widgets/entry_texts.dart';
 import '../../core/widgets/form_validation.dart';
+import '../../core/widgets/photo_list.dart';
+import '../../core/widgets/photo_section.dart';
 import 'entry_providers.dart';
 import 'entry_screen.dart' show EntryGone;
 import 'map_location_picker.dart';
@@ -203,10 +219,20 @@ class EditEntryScreen extends ConsumerWidget {
     final plans = ref.watch(propertyPlansProvider(saved.propertyId));
     // The features it names, deleted ones included (S03-10 AC8).
     final linked = ref.watch(entryLinkedFeaturesProvider(entryId));
-    if (plans.hasError || linked.hasError) {
+    // Its saved photos, as the form opens (S03-16 AC1).
+    final photos = ref.watch(entryPhotosProvider(entryId));
+    // And its receipts and documents (S03-18 AC1).
+    final documents = ref.watch(entryDocumentsProvider(entryId));
+    if (plans.hasError ||
+        linked.hasError ||
+        photos.hasError ||
+        documents.hasError) {
       return const _Message(EntryTexts.loadFailed, title: EntryTexts.editTitle);
     }
-    if (!plans.hasValue || !linked.hasValue) {
+    if (!plans.hasValue ||
+        !linked.hasValue ||
+        !photos.hasValue ||
+        !documents.hasValue) {
       return const _Message(null, title: EntryTexts.editTitle);
     }
     final key = saved.practiceKey;
@@ -230,6 +256,8 @@ class EditEntryScreen extends ConsumerWidget {
       activity: saved.activity,
       saved: saved,
       featureIds: {for (final feature in linked.requireValue) feature.id},
+      savedPhotos: photos.requireValue,
+      savedDocuments: documents.requireValue,
     );
   }
 }
@@ -259,6 +287,8 @@ class _EntryForm extends ConsumerStatefulWidget {
     this.planned,
     this.saved,
     this.featureIds = const {},
+    this.savedPhotos = const [],
+    this.savedDocuments = const [],
   });
 
   final String propertyId;
@@ -280,6 +310,12 @@ class _EntryForm extends ConsumerStatefulWidget {
   /// The map features "Location on map" starts with: the edited entry's,
   /// or the one "Log work here" names (S03-10 AC7, AC8).
   final Set<String> featureIds;
+
+  /// The edited entry's saved photos (S03-16 AC1).
+  final List<PhotoItem> savedPhotos;
+
+  /// The edited entry's saved receipts and documents (S03-18 AC1).
+  final List<DocumentItem> savedDocuments;
 
   @override
   ConsumerState<_EntryForm> createState() => _EntryFormState();
@@ -309,6 +345,20 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
   /// Set once the entry is saved: the form is closing, and Save stays
   /// disabled (D03-41).
   var _closing = false;
+
+  /// The entry's photos on the form: saved ones with pending edits, and new
+  /// ones, written only on Save (S03-16 AC1 to AC5).
+  late final FormPhotoList _photos;
+
+  /// The entry's receipts and documents on the form, written only on Save
+  /// (S03-18 AC1 to AC3).
+  late final FormDocumentList _documents;
+
+  /// AC7's and AC16's once-only messages, once while the form is open.
+  final _notices = PhotoNotices();
+
+  /// Save was tapped while photos were still being prepared (S03-16 AC2).
+  var _waitingForPhotos = false;
 
   /// Fields checked again when another changes (S02-7 AC6).
   final _startKey = GlobalKey<FormFieldState<String>>();
@@ -352,6 +402,20 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
     _endText = TextEditingController(text: formatDate(_end));
     _activity = widget.activity;
     _featureIds = {...widget.featureIds};
+    final intake = ref.read(photoIntakeProvider);
+    _photos = FormPhotoList(
+      propertyId: widget.propertyId,
+      saved: widget.savedPhotos,
+      discardFiles: intake.discard,
+    )..addListener(_photosChanged);
+    _documents = FormDocumentList(
+      saved: widget.savedDocuments,
+      discardFiles: ref.read(attachmentServiceProvider).discard,
+    )..addListener(_photosChanged);
+  }
+
+  void _photosChanged() {
+    if (mounted) setState(() {});
   }
 
   static String _numberText(double? value) =>
@@ -371,6 +435,12 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
     ]) {
       controller.dispose();
     }
+    _photos
+      ..removeListener(_photosChanged)
+      ..dispose();
+    _documents
+      ..removeListener(_photosChanged)
+      ..dispose();
     super.dispose();
   }
 
@@ -522,6 +592,15 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
     if (!mounted) return;
     final values = _validate().values;
     if (values == null) return;
+    // Photos still being prepared are saved with the entry (S03-16 AC2).
+    if (_photos.isPreparing) {
+      setState(() => _waitingForPhotos = true);
+      await _photos.idle;
+      if (!mounted) return;
+      setState(() => _waitingForPhotos = false);
+    }
+    final photoChanges = _photos.changes;
+    final documentChanges = _documents.changes;
     final router = GoRouter.of(context);
     final messenger = ScaffoldMessenger.of(context);
     final practice = widget.planned;
@@ -548,6 +627,8 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
             notes: values.notes,
           ),
           featureIds: featureIds,
+          photoChanges: photoChanges,
+          documentChanges: documentChanges,
         );
         result = true;
       } else {
@@ -574,20 +655,162 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
             notes: values.notes,
           ),
           featureIds: featureIds,
+          photoChanges: photoChanges,
+          documentChanges: documentChanges,
         );
         // Unchanged, nothing was written: no "Entry updated" (S02-14 AC5).
-        // A change of links alone counts (S03-10 AC8).
+        // A change of links or photos alone counts (S03-10 AC8, S03-16
+        // AC4).
         result = updated.changed;
       }
-    } on Exception {
+    } on Object catch (error) {
+      // A refused write (the repositories' ArgumentError or StateError, for
+      // example photos that no longer fit, S03-16 AC3) leaves everything
+      // as it was, like a failed one.
+      if (error is! Exception &&
+          error is! ArgumentError &&
+          error is! StateError) {
+        rethrow;
+      }
       messenger.showSnackBar(
         const SnackBar(content: Text("The entry couldn't be saved.")),
       );
       return;
     }
-    // Saved: Save stays disabled while the form closes.
-    _closing = true;
+    // Saved: Save stays disabled while the form closes, and leaving no
+    // longer asks about new photos.
+    await _markClosing();
     await _close(router, result);
+  }
+
+  /// "Add photos" (S03-16 AC1, AC2): S03-15's sheet; each photo shows at
+  /// once with a progress indicator until it is prepared.
+  ///
+  /// The prepared photos reach the form through [FormPhotoList.preparing],
+  /// which discards them if the form has gone meanwhile.
+  Future<void> _addPhotos() async {
+    final prepared = Completer<List<PreparedPhoto>>();
+    try {
+      final photos = await addPhotos(
+        context,
+        ref,
+        target: PhotoIntakeTarget(
+          kind: PhotoTarget.entry,
+          propertyId: widget.propertyId,
+          existing: _photos.existing,
+        ),
+        notices: _notices,
+        onPicked: (count) => _photos.preparing(count, prepared.future),
+      );
+      if (!prepared.isCompleted) prepared.complete(photos);
+    } on Exception {
+      if (!prepared.isCompleted) prepared.complete(const []);
+    }
+  }
+
+  /// Opens the viewer at [item] over the form's photos (S03-16 AC6, AC9).
+  Future<void> _openPhoto(PhotoItem item) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final result = await context.push<Object?>(
+      AppRoutes.formPhoto(item.id),
+      extra: _photos,
+    );
+    if (result == photoViewerDeletedLast) {
+      messenger.showSnackBar(
+        const SnackBar(content: Text(photoDeletedMessage)),
+      );
+    }
+  }
+
+  /// Leaving with new photos asks first (S03-16 AC5); Discard deletes the
+  /// app's files of the new photos and closes the form. Gallery copies stay.
+  Future<void> _confirmLeave() async {
+    final count = _photos.newPhotos.length;
+    final files = _documents.newDocuments.length;
+    final text = [
+      discardNewText(count, files),
+      if (_photos.anyNewFromCamera || _documents.anyNewFromCamera)
+        photosYouTookStayText,
+    ].join(' ');
+    final router = GoRouter.of(context);
+    final discard = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(discardNewTitle(count, files)),
+        content: Text(text),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text(keepEditingLabel),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text(discardLabel),
+          ),
+        ],
+      ),
+    );
+    if (discard != true || !mounted) return;
+    await _photos.idle;
+    await _photos.discardNew();
+    await _documents.discardNew();
+    if (!mounted) return;
+    await _markClosing();
+    await _close(router, false);
+  }
+
+  /// Marks the form as closing and waits for the frame that lets the route
+  /// pop: until then, `PopScope` would still hold it (S03-16 AC5).
+  Future<void> _markClosing() async {
+    if (!mounted) return;
+    setState(() => _closing = true);
+    await WidgetsBinding.instance.endOfFrame;
+  }
+
+  /// Whether leaving needs no question: no new photos, or the form is
+  /// closing after Save or Discard.
+  bool get _canLeave =>
+      _closing ||
+      (_photos.newPhotos.isEmpty &&
+          !_photos.isPreparing &&
+          _documents.newDocuments.isEmpty);
+
+  /// "Add receipt photo" (S03-18 AC1, AC2): a receipt on the form.
+  Future<void> _addReceiptPhoto() async {
+    final documents = await addReceiptPhoto(
+      context,
+      ref,
+      propertyId: widget.propertyId,
+      existing: _documents.count,
+      target: AttachmentTarget.entry,
+      kind: DocumentKind.receipt,
+      notices: _notices,
+    );
+    if (documents.isEmpty) return;
+    if (!mounted) {
+      await ref.read(attachmentServiceProvider).discard(documents);
+      return;
+    }
+    _documents.add(documents);
+  }
+
+  /// "Attach files" (S03-18 AC1): receipts on the form.
+  Future<void> _attachFiles() async {
+    final service = ref.read(attachmentServiceProvider);
+    final documents = await attachFiles(
+      context,
+      ref,
+      propertyId: widget.propertyId,
+      existing: _documents.count,
+      target: AttachmentTarget.entry,
+      kind: DocumentKind.receipt,
+    );
+    if (documents.isEmpty) return;
+    if (!mounted) {
+      await service.discard(documents);
+      return;
+    }
+    _documents.add(documents);
   }
 
   /// The property's features, deleted ones included, by id; null while
@@ -641,6 +864,41 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
       totalAcres: totalAcres,
     );
     final warning = amountWarning == null ? null : FieldWarning(amountWarning);
+    _photos.place = _photoPlace();
+    return PopScope(
+      canPop: _canLeave,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _confirmLeave();
+      },
+      child: _scaffold(theme, practice, number, warning),
+    );
+  }
+
+  /// What the form's photos fall back to (S03-16 AC11): the one feature
+  /// under "Location on map", and where the entry was logged.
+  PhotoPlace _photoPlace() {
+    final features = _propertyFeatures() ?? const {};
+    final saved = widget.saved;
+    return entryPhotoPlace(
+      linked: [
+        for (final id in _featureIds)
+          if (features[id] case final feature?) photoFeatureOf(feature),
+      ],
+      loggedAt: saved == null ? null : loggedPointOf(saved),
+      loggedAccuracyMetres: saved?.loggedAccuracyM,
+      boundary: ref
+          .watch(propertyBoundaryProvider(widget.propertyId))
+          .value
+          ?.area,
+    );
+  }
+
+  Widget _scaffold(
+    ThemeData theme,
+    _Planned? practice,
+    TextInputType number,
+    FieldWarning? warning,
+  ) {
     return Scaffold(
       appBar: AppBar(
         title: Text(
@@ -649,7 +907,7 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
         actions: [
           TextButton(
             onPressed: _saving ? null : _save,
-            child: const Text('Save'),
+            child: Text(_waitingForPhotos ? savingPhotosLabel : 'Save'),
           ),
         ],
       ),
@@ -833,6 +1091,44 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
                 ),
               ),
               _gap(_locationOnMap()),
+              // S03-16 AC1: below "Location on map".
+              _gap(
+                PhotoSection(
+                  items: _photos.items,
+                  onOpen: _openPhoto,
+                  onAdd: _addPhotos,
+                ),
+              ),
+              // S03-18 AC1: below "Photos"; changes apply with Save.
+              _gap(
+                DocumentsSection(
+                  title: receiptsSectionTitle,
+                  items: _documents.items,
+                  removeTarget: PhotoTarget.entry.thisLabel,
+                  onOpen: (item) => openDocumentItem(context, ref, item),
+                  onKindChanged: (item, kind) =>
+                      _documents.setKind(item.id, kind),
+                  onRemove: (item) => _documents.remove(item.id),
+                  buttons: [
+                    OutlinedButton.icon(
+                      style: OutlinedButton.styleFrom(
+                        minimumSize: const Size(48, 48),
+                      ),
+                      onPressed: _addReceiptPhoto,
+                      icon: const Icon(Icons.receipt_long_outlined),
+                      label: const Text(addReceiptPhotoLabel),
+                    ),
+                    OutlinedButton.icon(
+                      style: OutlinedButton.styleFrom(
+                        minimumSize: const Size(48, 48),
+                      ),
+                      onPressed: _attachFiles,
+                      icon: const Icon(Icons.attach_file),
+                      label: const Text(attachFilesLabel),
+                    ),
+                  ],
+                ),
+              ),
             ],
           ),
         ),

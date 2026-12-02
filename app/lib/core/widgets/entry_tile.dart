@@ -20,7 +20,8 @@ Future<void> openEntry(
   String entryId,
 ) async {
   final messenger = ScaffoldMessenger.of(context);
-  final entries = ref.read(logEntryRepositoryProvider);
+  // The entry and what was deleted with it (S03-16 AC13, D3).
+  final entries = ref.read(entryServiceProvider);
   final result = await context.push<Object?>(AppRoutes.entry(entryId));
   if (result is! EntryDeletion) return;
   messenger.showSnackBar(

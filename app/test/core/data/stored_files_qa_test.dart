@@ -465,6 +465,9 @@ void main() {
           // S03-21 writes through RowWriter with a companion (added at the
           // merge of S03-21 and S03-23); still a write.
           RegExp(r'^localPath: Value\(localPath\),$'),
+          // S03-18's addAttached writes the path for older versions (added
+          // at the merge of S03-18, 2026-12-02); still a write, never read.
+          RegExp(r"^localPath: Value\(key\?\.relativePath \?\? ''\),$"),
         ],
         'lib/core/data/plan_import_service.dart': [
           RegExp(r'^localPath: copy\.key\.relativePath,$'),
@@ -635,28 +638,29 @@ void main() {
           )).localPath,
         ),
       );
-      // Deleted receipts, letters and other documents keep their files
-      // (Q63), whatever their age.
+      // Deleted receipts, letters and other documents keep their files for
+      // 30 days (Q63). Updated at the merge with S03-18 (2026-12-02): its
+      // AC12 adds that rule to this sweep, as S03-23 AC3 says it would, so
+      // these, deleted on 2025-07-01, are now swept.
+      final expired = <String>[];
       for (final kind in [
         DocumentKind.receipt,
         DocumentKind.letter,
         DocumentKind.other,
       ]) {
         final id = newId();
-        named.add(
-          onDisk(
-            (await add(
-              _row(
-                id: id,
-                propertyId: property.id,
-                fileName: 'Receipt.jpg',
-                mimeType: 'image/jpeg',
-                localPath: 'documents/${property.id}/$id.jpg',
-                kind: kind,
-              ),
-              deleted: true,
-            )).localPath,
-          ),
+        expired.add(
+          (await add(
+            _row(
+              id: id,
+              propertyId: property.id,
+              fileName: 'Receipt.jpg',
+              mimeType: 'image/jpeg',
+              localPath: 'documents/${property.id}/$id.jpg',
+              kind: kind,
+            ),
+            deleted: true,
+          )).localPath,
         );
       }
       // A plan file v0.1.0 replaced (S01-8 AC10), whose copy's delete
@@ -679,6 +683,7 @@ void main() {
         unorderedEquals([
           released.localPath,
           p.posix.joinAll(p.split(p.relative(stray.path, from: root.path))),
+          ...expired,
         ]),
       );
       for (final file in named) {
@@ -805,32 +810,29 @@ void main() {
       expect(fileLink.existsSync(), isTrue);
     });
 
-    test(
-      'QA S03-23 AC3 D03-1: when documents/ or photos/ is itself a link (to a folder outside, or back to the app folder), the sweep deletes nothing through it',
-      () async {
-        final target = File(p.join(outside.path, 'outside.pdf'))
-          ..writeAsStringSync('keep');
-        target.setLastModifiedSync(ancient);
-        final database = put('wildlife_plan_tracker.sqlite', ancient);
-        final deviceId = put('device_id', ancient);
-        Link(p.join(root.path, 'documents')).createSync(outside.path);
-        Link(p.join(root.path, 'photos')).createSync(root.path);
+    test('QA S03-23 AC3 D03-1: when documents/ or photos/ is itself a link (to a folder outside, or back to the app folder), the sweep deletes nothing through it', () async {
+      final target = File(p.join(outside.path, 'outside.pdf'))
+        ..writeAsStringSync('keep');
+      target.setLastModifiedSync(ancient);
+      final database = put('wildlife_plan_tracker.sqlite', ancient);
+      final deviceId = put('device_id', ancient);
+      Link(p.join(root.path, 'documents')).createSync(outside.path);
+      Link(p.join(root.path, 'photos')).createSync(root.path);
 
-        final deleted = await sweep.run();
+      final deleted = await sweep.run();
 
-        // D03-1: Directory.list(followLinks: false) still lists the folder
-        // it is given when that folder is a link, so both files go.
-        expect(
-          [
-            if (!target.existsSync()) 'outside.pdf (outside the app folder)',
-            if (!database.existsSync()) 'the database',
-            if (!deviceId.existsSync()) 'the device id file',
-          ],
-          isEmpty,
-          reason: 'deleted: $deleted',
-        );
-      },
-    );
+      // D03-1: Directory.list(followLinks: false) still lists the folder
+      // it is given when that folder is a link, so both files go.
+      expect(
+        [
+          if (!target.existsSync()) 'outside.pdf (outside the app folder)',
+          if (!database.existsSync()) 'the database',
+          if (!deviceId.existsSync()) 'the device id file',
+        ],
+        isEmpty,
+        reason: 'deleted: $deleted',
+      );
+    });
 
     test('QA S03-23 AC3: a row whose ids aren\'t UUIDs names no file; a file at its stored path outside documents/ is untouched', () async {
       final property = await data.property();

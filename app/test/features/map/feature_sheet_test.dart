@@ -54,6 +54,17 @@ Future<void> scrollSheetTo(WidgetTester tester, Finder finder) async {
   await tester.pumpAndSettle();
 }
 
+/// Scrolls the sheet back to its top, where the details are. Its list is
+/// lazy, so details scrolled far out of view aren't built (S03-17 added
+/// the photo section below the buttons).
+Future<void> scrollSheetToTop(WidgetTester tester) async {
+  tester
+      .state<ScrollableState>(inSheet(find.byType(Scrollable)).first)
+      .position
+      .jumpTo(0);
+  await tester.pumpAndSettle();
+}
+
 /// Taps the sheet's button [label], scrolled into view.
 Future<void> tapSheetButton(WidgetTester tester, String label) async {
   await scrollSheetTo(tester, sheetButton(label));
@@ -425,6 +436,7 @@ void main() {
       await tester.pumpAndSettle();
 
       // Back on the sheet, which follows the saved feature.
+      await scrollSheetToTop(tester);
       expect(inSheet(find.text('Trough 1')), findsOneWidget);
       expect(
         inSheet(find.text('Water source · Supplemental food')),
@@ -478,6 +490,7 @@ void main() {
       expect(row.name, 'East unit');
       expect(row.practiceKey, practices[1].practiceKey);
       expect(row.activity, Activity.habitatControl);
+      await scrollSheetToTop(tester);
       expect(inSheet(find.text('East unit')), findsOneWidget);
     });
 

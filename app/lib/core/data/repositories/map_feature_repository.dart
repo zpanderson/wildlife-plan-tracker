@@ -232,6 +232,13 @@ class MapFeatureRepository extends StampedRepository {
     return row == null ? null : StoredMapFeature(row);
   }
 
+  /// [getFeature], emitted again whenever the feature changes (S03-17 AC4:
+  /// a photo's location follows a moved feature).
+  Stream<StoredMapFeature?> watchFeature(String id) =>
+      (db.select(db.mapFeatures)..where((f) => f.id.equals(id)))
+          .watchSingleOrNull()
+          .map((row) => row == null ? null : StoredMapFeature(row));
+
   Future<MapFeature?> _byId(String id) => (db.select(
     db.mapFeatures,
   )..where((f) => f.id.equals(id))).getSingleOrNull();
