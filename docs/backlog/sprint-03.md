@@ -127,6 +127,17 @@ AC6, 150 by O8 and S03-8 AC11). One question is for the owner: Q116,
 whether reminders may stop when the app isn't opened for 90 days (Q30,
 observation 129 point 6). The sprint still has 32 stories.
 
+Updated on 2026-12-03 from the analyst's third triage (section 4: Q117 to
+Q119, Q121, Q122, Q131, Q132, Q140 to Q142, Q150 and Q160 answered, and the
+table "Observations triaged by the analyst (2026-12-03)"). One change comes
+before v0.3.0: a new story, S03-33, makes the entry form's discard dialog
+say photos are in the gallery only when their copies were saved there
+(observation 233). Text corrected in place to match the build, marked
+"Reworded on 2026-12-03": S03-12 AC3 (Q117) and S03-18 AC11 (observation
+239). The rest goes to Sprint 4 (`sprint-04.md`, "Carried over from Sprint
+3", items 14 to 28; section 3) or needs nothing. Nothing here needs the
+owner. The sprint now has 33 stories.
+
 Status values: `Todo` → `In progress` → `Ready for QA` → `Done` or `Failed QA`.
 Name tests after the story and criterion, e.g. `S03-4 AC2: ...`.
 
@@ -516,6 +527,9 @@ Changed on 2026-11-30. The ids keep their numbers; build in this order:
    S03-9 (S03-8's overlays) and come after S03-11, which reuses the
    crosshair; its chore criteria change S03-4, its About criteria S03-20
    and the practice catalog, and its banner criterion S03-8's banner.
+7. S03-33, the discard dialog's gallery sentence (added on 2026-12-03 from
+   QA's observation 233), before v0.3.0. It needs only S03-15 to S03-18 and
+   may be built alongside the re-checks still open.
 
 S03-27, the Drive sharing spike, runs alongside once the owner's setup (Q96) is
 done and S02-20's release key exists. It changes nothing in `app/`, so it
@@ -7209,11 +7223,13 @@ acreage (AC6, O12). AC6 and AC8 changed.
 3. Given the boundary was just saved or reshaped, then:
    - with no total acres: a dialog "Use the boundary's acreage?" says "Set
      Hilltop Ranch's total acres to 1,262.4?" with "Not now" and "Use 1,262.4";
-   - with total acres that differ by 0.1 acre or more: "Hilltop Ranch's total
-     acres is 1,250. The boundary measures 1,262.4 acres." with "Keep 1,250" and
-     "Use 1,262.4";
-   - with total acres within 0.05 acre: no dialog.
-   Total acres changes only through "Use". [widget]
+   - with total acres that differ by more than 0.05 acre: "Hilltop Ranch's
+     total acres is 1,250. The boundary measures 1,262.4 acres." with "Keep
+     1,250" and "Use 1,262.4";
+   - with total acres within 0.05 acre (0.05 included): no dialog.
+   Total acres changes only through "Use". (Reworded on 2026-12-03 to match
+   the build, Q117: it said "0.1 acre or more", which left a difference
+   between 0.05 and 0.1 acre to neither case.) [widget]
 4. Given "Use" would leave wildlife acres above total acres (e.g. 1,300 wildlife
    acres and a 1,262.4-acre boundary), then the dialog instead says "Wildlife
    acres (1,300) would be more than the boundary's 1,262.4 acres. Check both in
@@ -9402,8 +9418,11 @@ On the property
 Data and tidying
 
 11. Given `DocumentRepository`, then:
-    - `watchForEntry(entryId)` and `watchForProperty(propertyId)` (no entry,
-      no `planSource`) leave out deleted documents;
+    - `watchForEntry(entryId)` and `watchPropertyDocuments(propertyId)` (no
+      entry, no `planSource`) leave out deleted documents. `watchForProperty`
+      keeps S01-6's meaning (every live document of the property, plan
+      files and receipts included). (Reworded on 2026-12-03 to match the
+      build, observation 239: it named `watchForProperty` for AC9's list.)
     - `setKind` and `softDelete` stamp the common columns;
     - adding to an entry throws an `ArgumentError` when the entry belongs to
       another property. A deleted entry doesn't stop it, as for photos
@@ -11612,6 +11631,96 @@ this note. No schema change, no package.
 
 ---
 
+### S03-33 The discard dialog only says photos are in the gallery when they are
+
+Status: Todo
+Traces: QA observation 233 (round 12b), raised by the analyst's triage of 2026-12-03 and taken before v0.3.0 by the main session; PHO-1 (taking photos in the app), LOG-2 (an entry's photos and receipt photo), PHO-5 (receipts on an entry), PHO-3 (the original kept on the phone); Q69 and Q73 (camera photos also saved to the gallery); S03-15 AC15 to AC17, S03-16 AC5, S03-18 AC8
+
+As a landowner, I want the app to tell me the truth about which photos are
+safe in my phone's gallery before I discard them, so that I don't delete
+the only copy of a photo I took.
+
+S03-16 AC5 and S03-18 AC8 add "Photos you took are still in the phone's
+gallery." to the entry form's discard dialog whenever a new photo or
+receipt was taken with the camera. When saving its gallery copy was refused
+or failed (S03-15 AC16: storage access off on Android 7 to 10, or a full
+phone), that isn't true, and Discard then deletes the only copy. This story
+changes only that sentence. No schema change and no package.
+
+**Acceptance criteria**
+
+1. Given the new items on the entry form that were taken with the camera
+   (photos and receipt photos), each with its gallery copy `saved`, `failed`
+   or not known yet (still being saved or prepared), then the discard
+   dialog's gallery sentence is:
+   - with every one `saved`: "Photos you took are still in the phone's
+     gallery.", as before;
+   - with any not `saved`: "2 photos you took aren't saved in the phone's
+     gallery, so Discard deletes them.", counting only those not `saved`, or
+     "1 photo you took isn't saved in the phone's gallery, so Discard
+     deletes it." for one. A copy not known yet counts as not `saved`. With
+     1 saved and 2 failed, the sentence is the one for 2, alone;
+   - with none taken with the camera (only photos picked from the gallery,
+     which never get a copy, and files): no gallery sentence, as before.
+   Receipt photos count with photos, in one count. [unit]
+2. Given the entry form with a fake camera and a fake gallery saver, when it
+   is left with new items and the dialog shows, then:
+   - one camera photo whose copy failed: "Discard 1 new photo?" with "It
+     hasn't been saved with the entry. 1 photo you took isn't saved in the
+     phone's gallery, so Discard deletes it.";
+   - three camera photos, the first copy saved and the next two refused:
+     "… 2 photos you took aren't saved in the phone's gallery, so Discard
+     deletes them.";
+   - a saved camera photo and a camera receipt whose copy failed: the
+     sentence for 1;
+   - a camera photo still being prepared, its copy not reported yet: counted
+     as not saved;
+   - every copy saved: "Photos you took are still in the phone's gallery.";
+   - only gallery-picked photos and a file: no gallery sentence.
+   "Keep editing" and Discard behave as before (S03-16 AC5, S03-18 AC8,
+   D03-170, D03-173). [widget]
+3. Given the other dialogs that say a copy is in the gallery (S03-15 AC17:
+   the viewer's "Delete this photo?", a receipt's "Remove", and the entry and
+   feature delete dialogs of S03-16 AC13, S03-17 AC5 and S03-18 AC7), then
+   each says a gallery copy stays only when at least one item it names has
+   a `saved` copy. A test pins each with only failed copies: no gallery
+   sentence. (By the analyst's reading on 2026-12-03 they already use
+   `hasGalleryCopy`, which is `saved` only, so tests are expected to be all
+   this needs.) [widget]
+4. Given the dialog with the longer sentence at 320 dp with 2.0x text in
+   both themes, then nothing overflows, "Discard" can be reached, and it
+   passes `androidTapTargetGuideline` and `textContrastGuideline`. [widget]
+5. Given the existing tests that pin "Photos you took are still in the
+   phone's gallery." (`test/core/domain/photos/photo_item_test.dart`,
+   `test/features/log/entry_photos_test.dart`,
+   `test/features/log/entry_documents_test.dart`,
+   `test/features/log/entry_form_photo_fixes_test.dart` and QA's
+   `test/features/log/entry_form_round13b_qa_test.dart`), then each one
+   whose fake leaves a copy not `saved` is updated to AC1's sentence, with a
+   comment naming S03-33; those whose copies are saved keep the old
+   sentence; no other assertion changes. QA checks the diff. [manual]
+
+**Notes for the developer**
+
+- The texts: `photosYouTookStayText` in `core/domain/photos/photo_messages.dart`
+  is the only text with "still in the phone's gallery". Replace it with a
+  pure function of the counts, for example `discardGalleryText(saved:,
+  notSaved:)`, returning AC1's sentence or an empty string, and use
+  `photoCountLabel` for the count.
+- The counts: `FormPhotoList.anyNewFromCamera` (`core/widgets/photo_list.dart`)
+  counts camera photos and camera placeholders; `FormDocumentList`'s
+  (`core/widgets/document_list.dart`) counts a document with any
+  `galleryCopy`. Each needs the camera items' gallery states instead: a
+  placeholder, or a `galleryCopy` that is null for a camera item, is not
+  `saved`. The dialog is `_confirmLeave` in
+  `features/log/entry_form_screen.dart`.
+- Out of scope: retrying a failed copy (section 3), the delete dialogs'
+  "Copies in the phone's gallery stay." when only some items have one (true
+  as written), and Property details' "Photos on this phone" text, which
+  already counts photos not in the gallery (S03-15 AC11).
+
+---
+
 ## 3. Out of scope for Sprint 3
 
 Provisional, like the sprint: this covers the stories above.
@@ -11668,7 +11777,7 @@ Provisional, like the sprint: this covers the stories above.
 | Calling an owner's phone, or opening a map app at the property, from Property details | — | Only if the owner asks |
 | Saving a new plan version when nothing changed ("Save changes" with work logged and no change still makes one) | PLN-7 | Not changed by S03-30; only if the owner asks |
 | "Ready for v1.0": a copy of the database before each upgrade, a start-up gate for a database that won't open, interruption tests on every upgrade path from the first v1.0 schema, and a policy test that every earlier v1.x database, backup and data file opens and upgrades without loss (section 3.1). Removed from S03-7 (AC14 to AC16) on 2026-11-30 | O15, D9, F8; NFR-4 | A story in the sprint of the release before v1.0 |
-| Sprint 3's low QA observations, carried over on 2026-12-01: an error while closing "Edit plan" (170), a position found after leaving the Map tab (185), "Discard?" prompts on forms (186, 121), the new-feature route's `accuracy` (187), an owner card with only its State changed (161), S03-14's small rule gaps (191 to 194), and refusals behind `on Exception` (195). Added by the second triage the same day: "Remove B.pdf?" without "(deleted)" (82), the wizard once its property is deleted (84), the point limit in `areaProblem` (142), holes and parts checked against each other (144), and a stored tile that isn't an image (146) | PLN-7, MAP-3, PLN-1, PHO-1, PHO-2, MAP-5; PLN-3, IMP-1, SYN-4, MAP-7, MAP-1 | Sprint 4 (`sprint-04.md`, "Carried over from Sprint 3") |
+| Sprint 3's low QA observations, carried over on 2026-12-01: an error while closing "Edit plan" (170), a position found after leaving the Map tab (185), "Discard?" prompts on forms (186, 121), the new-feature route's `accuracy` (187), an owner card with only its State changed (161), S03-14's small rule gaps (191 to 194), and refusals behind `on Exception` (195). Added by the second triage the same day: "Remove B.pdf?" without "(deleted)" (82), the wizard once its property is deleted (84), the point limit in `areaProblem` (142), holes and parts checked against each other (144), and a stored tile that isn't an image (146). Added by the third triage on 2026-12-03 (items 14 to 28): "Add my position"'s warning while drawing (Q119), "Show" also setting "Any year" (Q121, 250), the empty map's card (Q122, 251), the logged line for an unreadable boundary (Q131, 273), the map's other messages lifting the overlays (Q142, 293, 214), saving imagery stopping when it can't go on (Q150, 255), a hidden feature opened from an entry (254), About's imagery sentence (253), photos prepared for a closed feature sheet (271), the entry form while Save waits (272, 235), Android's own backup and the "already asked" records (274), the location dot taking taps (291), a chore preset and hidden days (294), shape checks while editing and the form's size (213, 217), and housekeeping (256, 221, 237, 238, 276); items 3 and 7 also gained 215, 216 and 236 | PLN-7, MAP-3, PLN-1, PHO-1, PHO-2, MAP-5; PLN-3, IMP-1, SYN-4, MAP-7, MAP-1; MAP-6, MAP-9, MAP-11, LOG-1, LOG-14, SCH-6, RPT-11 | Sprint 4 (`sprint-04.md`, "Carried over from Sprint 3") |
 
 ### 3.1 Ready for v1.0 (deferred by O15)
 
@@ -11937,7 +12046,7 @@ doesn't know) are the architect's and aren't triaged here. "Item" means
 | 220 (round 12a) | No action: QA agrees, except choice 7 (observation 215) | — |
 | 221 (round 12a), 237, 238 (round 12b) | Sprint 4, housekeeping | Item 28 |
 | 232 (round 12b) | No action unless device checklist item 81 shows it; then a Sprint 4 item | — |
-| 233 (round 12b) | Raised to the main session before v0.3.0: the discard dialog says a camera photo is in the gallery when its copy failed, just before deleting the only copy | The analyst's report of 2026-12-03 |
+| 233 (round 12b) | Fixed before v0.3.0 (the main session's decision): the discard dialog says a camera photo is in the gallery when its copy failed, just before deleting the only copy | S03-33 |
 | 234 (round 12b) | No action: nothing is lost; item 84 records the names | — |
 | 235 (round 12b) | Sprint 4, with 272: what is typed while Save waits is lost without a word | Item 23 |
 | 239 (round 12b) | No action in code: agreed. S03-18 AC11's text follows `watchPropertyDocuments` at its next change | — |

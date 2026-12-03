@@ -308,6 +308,5 @@ second triage: observations 126 and 148 went into S03-32 (AC9, AC10);
 question Q116 (`sprint-03.md`, section 4), answered as O22 (item 13).
 From the third triage (2026-12-03): the observations marked "No action" in
 `sprint-03.md`'s table; 231 and 275 are the architect's; 233 (the discard
-dialog's gallery sentence when the gallery copy failed) went to the main
-session as a possible change before v0.3.0, and becomes an item here if it
-waits.
+dialog's gallery sentence when the gallery copy failed) is done in Sprint 3
+as S03-33.
