@@ -1113,7 +1113,7 @@ observation 2).
 
 ### S04-6 Symbols: the picture library, the rule and the credits
 
-Status: Ready for QA
+Status: Done
 Traces: O28 (the default pictures, second pass of 2026-12-03), O31 (the 115-picture library each symbol can later be changed to; every shipped picture credited), O32 (the "Licences" row and the Apache 2.0 text), D24 (`MapSymbol`, one domain rule from type and activity; partly replaced by D26), D26 (a symbol's picture is one pure function of the symbol, the property's choices and the library; the scene carries it; renderers never choose; permanent ids and names), D21, D6, D16, D17; MAP-2 (types with their own icons), MAP-13 (an "Other" feature shows its activity's icon; worded at the next re-export), NFR-5 (contrast); S03-8 AC5, S03-13 AC6, S03-20 AC3; design 4.4 and 4.6, finding A4
 
 As a landowner looking at the map, I want each icon to look like the thing
@@ -1420,6 +1420,20 @@ Deferred, assumed, for QA:
   - Check each default picture is recognizable on the 32 dp disc, and that game-icons and MDI pictures sit like the Material glyphs.
   - If a set looks too large or small, adjust `gameIconsScale` or `materialDesignIconsScale` in `core/map/map_symbol_icon.dart` (AC8's pixel test guards the box).
   - From the pixel test, the lightest pictures are `game-icons:road` (a default; about 7% of its box) and `game-icons:crosshair` (about 8%). Check Road first.
+
+**QA (round 4, 2026-12-03, on `7ca06c2`)**
+
+Done: AC1 to AC11 pass, with no defects; AC12 needs the owner's phone
+(`docs/qa/sprint-04-report.md`, "Round 4: S04-6", with the device
+checklist, Road first). The merge resolution in the form's Activity items
+is correct: D04-2's tests and AC6 and AC7's form tests all pass. QA added
+16 tests in `app/test/features/map/map_symbols_qa_test.dart` (the moving
+point's picture; an activity's and "No activity"'s choice reaching every
+renderer alike; the map screen end to end; library edge cases; credits
+for a new author; the license file's sha256). For S04-9 (observation 1):
+the form's routes in `app.dart` and `buildMapScene` rely on a defaulted
+`SymbolChoices.none`, which a scan for the literal won't find; make the
+choices required or read them inside.
 
 ### S04-7 The feature form's activity list
 

@@ -744,3 +744,157 @@ None. D04-1 and D04-2 are closed.
 | S04-4 | Done | none |
 | S04-5 | Done | none |
 | S04-7 | Done | none |
+
+## Round 4: S04-6
+
+On 2026-12-03, in its own git worktree, after `git reset --hard 7ca06c2`
+("Merge S04-6 into sprint-04", holding S04-6's `311ee00` on top of
+`9c0288e`).
+
+| Story | Result | Status |
+| --- | --- | --- |
+| S04-6 Symbols: the picture library, the rule and the credits | AC1 to AC11 pass; AC12 needs the owner's phone | Done |
+
+Round 4 found no defects.
+
+### Results of analyze and test (round 4)
+
+Run from `app/` after `git reset --hard 7ca06c2`, `flutter pub get` and
+`dart run build_runner build --delete-conflicting-outputs`, once, at the
+end, with QA's tests in place:
+
+| Check | Result |
+| --- | --- |
+| `git status --porcelain` after codegen | clean (codegen is up to date) |
+| `dart run tool/generate_symbol_library.dart` run again | no change to `symbol_library_data.dart` (`git diff` empty) |
+| `flutter analyze` | No issues found! |
+| `flutter test` (UTC) | All tests passed: 5557 passed, 13 skipped, 0 failed (43:30, on a machine shared with another run). The 13 skips predate Sprint 4; QA's 16 new tests run |
+
+QA added 16 tests in one new file,
+`app/test/features/map/map_symbols_qa_test.dart` (AC2 to AC6, AC7, AC9,
+AC10). No production code was changed.
+
+### The merge resolution in `feature_form_screen.dart`
+
+Correct. The Activity items keep D04-2's shape (an 8 dp vertical
+`Padding` around the row, the label in an `Expanded` `Text` with no
+ellipsis and no line limit, `itemHeight: null`, not dense) and draw
+S04-6's `ActivitySwatch` (24 dp, the activity's picture from
+`symbolChoices.pictureFor(activitySymbol(activity))`) in place of the old
+private `_Swatch`, which is gone with no leftover reference. The Type list
+draws `MapSymbolIcon(symbolChoices.pictureFor(featureSymbol(type,
+_activity)))`. `map_symbols_test.dart`'s `_row` and `_pictureOf` look
+through a `Padding` and nothing else, so they don't hide a missing row.
+In the full run, D04-2's tests (round 1's three `QA S04-7 AC4 D04-2: …`
+at 360 dp 1.0x, 411 dp 1.3x and 320 dp 2.0x, the developer's `S04-7 AC4
+D04-2: at 320 dp and 2.0x text (light/dark) …`, and the four S04-7 AC6
+accessibility tests) and S04-6's AC6 and AC7 form tests all pass. The
+swatch is 24 dp, as `_Swatch` was, so round 3's field heights are
+unchanged.
+
+### S04-6 Symbols: the picture library, the rule and the credits
+
+| AC | Evidence | Result |
+| --- | --- | --- |
+| 1 | The developer's three `S04-6 AC1: …` tests (each specific type gives its own symbol whatever the activity; the three "Other" types give the activity's symbol or `noActivity`; `MapSymbol` has 22 values, named by type or activity, unique, and no `property`). QA read `map_symbol.dart`: it imports only `../activity.dart` and `map_feature.dart`, and `featureSymbol` is an exhaustive switch. | PASS |
+| 2 | The developer's six `S04-6 AC2: …` tests: JSON against the constants field by field, defaults and suggestions, every `MapSymbol` covered, the 115 shipped ids pinned in `_shippedIds` (length 115, no repeats, each in the library; new ids pass), every id matching the pattern, the committed file equal to `generateSymbolLibrary(json)`, and the generator refusing a key that differs from its id. QA checked independently with a Python script reading the JSON and the generated Dart: 115 pictures in the JSON's order (22 Material glyphs, 63 game-icons.net, 30 Material Design Icons), 24 symbols with each default first among its suggestions and every suggestion a picture, no unused picture, and every id matching the pattern. QA re-ran the generator: no diff. QA's `QA S04-6 AC2: every MapSymbol name is a library symbol, and the library's two symbols S04-8 adds are already there`. | PASS |
+| 3 | The developer's `S04-6 AC3: 93 path pictures, each string only path commands and numbers …` and `… the box is 512 for game-icons.net and 24 for Material Design Icons …`. QA's script found the same 93 path strings, all made only of SVG path characters, with the same boxes, authors and licenses. QA's `QA S04-6 AC3: the property marker is outside the library, its glyph is drawable, and no symbol defaults to it`. `materialGlyphs` holds the 22 glyph names plus `home`, as constant `IconData`. | PASS |
+| 4 | The developer's eight `S04-6 AC4: …` tests (O28's table for each symbol with `none`; a stored id of any library picture for any symbol; "game-icons:not-yet" and none give the default; another symbol's choice changes nothing; "someNewType" kept and ignored; never throws; equal by value; the property marker fixed). QA read `pictureFor` and `defaultPictureOf`: a lookup with a fallback to the default, then to the pin, so nothing can throw. QA's `QA S04-6 AC4: the property marker's id, an empty id, a null id and an id of the wrong case all give the default` and `QA S04-6 AC4: a glyph can stand for a path default and a path for a glyph default`. | PASS |
+| 5 | The developer's three `S04-6 AC5: …` tests (symbol and picture on each `ScenePoint`; Feeder set to the barrel changes only the feeders; `map_scene.dart` and the library import no Flutter). QA read `map_scene.dart`'s imports: `dart:math` and `core/domain/map/` only (D21). QA found the moving point's `movingScenePoint` untested and added `QA S04-6 AC5: a moving point carries the symbol and picture it has when still` (with `none`, and with the barrel and a changed "No activity") and `QA S04-6 AC5: the moving point follows the choices it is given`. | PASS |
+| 6 | The developer's tests in `map_symbols_test.dart`, one group per renderer: the real flutter_map surface (the boar on the red disc, the barrel by hand, the default without choices, the property marker drawing `propertyMarkerPicture`), `FeatureBadge`, the filter sheet's chips (Q173's pin on the three "Other" type chips), the legend (and its "Property location" row) and the form's Type and Activity lists. QA read every renderer's diff: each draws `MapSymbolIcon` with a picture it is handed, and only the callers call `pictureFor` (D26); nothing in `lib/` outside `core/domain/` reads `symbolPictures` or `defaultPictureOf`. QA added an activity's choice reaching the scene, the badge, the legend and the chips alike while a feeder with the same activity keeps its own; "No activity" changed reaching the three "Other" chips, the "No activity" chip and the scene's "Other point" but not a gate with no activity (Q173's note); and the map screen end to end (`QA S04-6 AC6, AC7: stored points reach the surface with their pictures, and the legend has the boar …`). The form's Type list draws the bare picture without a disc, as it did before (the developer's flagged choice); the red disc with the boar shows in the Activity list beside it. QA accepts this: AC6's "on the red disc" reads for the renderers that draw discs. | PASS |
+| 7 | The developer's five `S04-6 AC7: …` tests (each activity row its color and picture; "No activity" the gray disc with the pin; no "Other point" row from `MapLegend.of`; the form's Activity list and the chips the same discs; black at 4.5:1 or more on every activity color and the gray). S03-8 AC5's contrast test still passes in the full run. QA's end-to-end test adds that the map screen's legend has no `legend-type-otherPoint` row. | PASS |
+| 8 | The developer's `S04-6 AC8: each of the 93 path pictures at 24 / 32 dp paints its color inside its box and nothing outside it` (QA read it: a `toImage` of a grid with a 12 dp margin round each icon; any non-transparent pixel outside the box fails, any solid pixel of another color fails, and each picture must cover at least 4% of its box), `… a glyph picture draws as Icon does`, `… a path picture is size dp square and silent unless given a label`, `… the scale is a constant per set: game-icons.net 0.85, …` and `… each path is built once and kept by id`. QA read `MapSymbolIcon`: each string parsed on its own and added to one `Path`, cached by id, scaled from the box times the set's scale, centered, no clip, default nonzero fill. | PASS |
+| 9 | The developer's four `S04-6 AC9: …` unit tests (`joinNames` with 1, 2, 3 and 5 names; the exact two lines; every set, author and license in a line, with both links; ordering) and two widget tests (the credits end "Data sources" with their 4 links, which open; they show when every data file fails, with no spinner). QA's script counted the game-icons.net authors: Delapouite 44, Lorc 12, Caro Asercion 4, Sbed 2, Skoll 1, which is the line's order; Material Design Icons' 30 are all Pictogrammers. QA's `QA S04-6 AC9: a new game-icons.net author joins the line, and a set the links table lacks has no links` and `QA S04-6 AC9: only glyphs give no lines`. | PASS |
+| 10 | The developer's three `S04-6 AC10: …` tests (the row 48 dp or more, after the last credit's link and "Data sources"; it opens `LicensePage`, which lists "Material Design Icons" once after a second `registerAppLicenses()`; the entry's text equals the bundled file). QA's `QA S04-6 AC10: the file is the standard Apache License 2.0 text (sha256 pinned) and pubspec bundles its folder`: 11358 bytes, sha256 `cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30`, as expected; the file is also byte for byte the `LICENSE` of an Apache 2.0 package in the pub cache. QA read `app_licenses.dart`: registration is guarded by a flag, `main()` calls it before `startApp()`, and the text is read from the asset bundle only when the page asks. The row reads "Licenses" (O34; Q174). | PASS |
+| 11 | QA read `pubspec.yaml` (`path_parsing: ^1.1.0`) and `pubspec.lock` (1.1.0, direct main, hosted on pub.dev); pub.dev's API gives its publisher as `flutter.dev`; CLAUDE.md's stack table has the row "Map icon paths (S04-6's picture library: SVG path text to a `Path`) / path_parsing (flutter.dev)"; the handoff records it. `pdf` (approved, later) depends on `path_parsing` too, so the report can reuse it. | PASS |
+| 12 | Each default recognizable at the map's 32 dp disc in both themes, and the path sets sitting like the Material glyphs, can only be judged on a phone. On the host, AC8's pixel test shows every path picture stays inside its box at 0.85 and 1.0 and covers at least 4% of it. Checklist below. | Needs device |
+
+### Review of the code against CLAUDE.md and the decisions (round 4)
+
+| Rule | Finding |
+| --- | --- |
+| The domain stays pure | `map_symbol.dart`, `symbol_library.dart`, `symbol_library_data.dart` and `symbol_credits.dart` import only each other, `activity.dart` and `map_feature.dart`. The developer's AC5 import test and `layers_test.dart` pass. |
+| D21: the scene is pure | `map_scene.dart` imports `dart:math` and `core/domain/map/` only; `ScenePoint` carries a `MapSymbol` and a `SymbolPicture`, both pure. flutter_map stays in `core/map/surface/`. |
+| D26: renderers never choose | `_PointDisc`, `FeatureBadge`, `SymbolDisc`, `ActivitySwatch`, `PropertyMarker`, the chips, the legend and the form's lists all take a picture. `pictureFor` is called by the scene builder, `movingScenePoint` and the screens that own the choices; `featureIcon` and the old `propertyMarkerIcon` are gone. |
+| D6: permanent names | `MapSymbol` names are the types' and activities' stored names plus `noActivity` (AC1 test); the 115 ids are pinned (AC2 test). |
+| No feature imports another | `feature_form_screen.dart` imports `ActivitySwatch` from `legend_card.dart`, the same feature. `layers_test.dart` passes. |
+| Packages | `path_parsing` only, published by flutter.dev, recorded in CLAUDE.md. No SVG package and no icon font. |
+| Offline | The credits are constants and the license text is a bundled asset, so About and the licenses page need no network. |
+| Secrets | None in the diff. |
+| American spelling (O34) | The new code, tests and texts use "color", "gray", "centered", "license" and "Licenses". One rewrapped line of `buildMapScene`'s older doc comment keeps "colour", as the lines round it do. British names that predate the story (`centre` in `flutter_map_surface_test.dart`'s helper, `accuracyMetres`, `_placingAtCentre`) are left to S04-10. |
+
+### Defects (round 4)
+
+None.
+
+### Observations (round 4; not defects)
+
+1. **S04-9's scan for `SymbolChoices.none` won't see a defaulted
+   parameter.** `FeatureFormScreen.add` and `.edit` default
+   `symbolChoices` to `SymbolChoices.none`, and `app.dart`'s two form
+   routes pass nothing; `buildMapScene` defaults `choices` too. A scan of
+   `lib/features/` for the literal finds the defaults' declarations but
+   not the routes that rely on them. S04-9 should make `symbolChoices`
+   (and `choices`) required, or read the choices inside the form, so a
+   caller can't silently show the defaults.
+2. **Road's picture is smallest in the filter chips.** Lines and areas
+   have no disc on the map, so `game-icons:road`, the lightest default
+   (about 7% of its box), shows at 18 dp in its type chip (about 15 dp
+   after the 0.85 scale), at 24 dp in the form's Type list and at 25 dp on
+   the feature sheet's 40 dp badge. The device check below looks there,
+   not only on the 32 dp disc.
+3. **`SymbolChoices` with a key mapped to null is not equal to `none`**,
+   though both draw every default. Harmless now; S04-9 may want to drop
+   null entries when it reads the table, so a reset choice compares equal
+   to no choice.
+4. **Round 3's observation 1 stands.** The Activity field is still taller
+   than its neighbors; the 24 dp swatch is the old swatch's size, so
+   S04-6 doesn't change it.
+
+### Owner's device checklist for S04-6 AC12 (CI's debug APK from `7ca06c2` or later)
+
+In light and then dark theme (Settings, Theme), on a property with one
+feature of each type, an "Other point" for each activity and one with
+"No activity":
+
+1. **Road first** (`game-icons:road`, the lightest default). Open the map's
+   Filters: the Road chip's 18 dp picture reads as a road. Tap a road
+   line: the feature sheet's badge shows it on its 40 dp disc. Open
+   "Edit": the Type list shows it at 24 dp. Note any that looks faint or
+   broken up.
+2. **Crosshair** (`game-icons:crosshair`, the next lightest; no symbol's
+   default in this story, offered to choose in S04-9). Nothing to see
+   until S04-9's chooser; check it there at the 32 dp disc.
+3. On the map, every point type's 32 dp disc: Feeder (propane tank),
+   Water source (water tank), Nest box (bird house), Blind or stand
+   (watchtower), Game camera (CCTV camera), Photo point (camera), Gate
+   (ranch gate). Each is recognizable in both themes.
+4. On the map, each "Other point" by activity: Habitat control (tree
+   growth), Erosion control (landslide), Predator control (boar, on red),
+   Supplemental water (drop), Supplemental food (corn), Supplemental
+   shelter (village), Census (binoculars), and "No activity" (the pin, on
+   gray).
+5. The game-icons.net pictures (boar, corn, binoculars, watchtower) sit
+   about as large and as centered on their discs as the Material glyphs
+   (propane tank, drop, pin) beside them. If a set looks too large or too
+   small, say which; the developer adjusts `gameIconsScale` or
+   `materialDesignIconsScale` and AC8's pixel test guards the box.
+6. Open the legend: each activity row is the same disc as the map's
+   "Other point" of that activity; there is no "Other point" row; the
+   area and line types have no rows; "Property location" is the home on
+   white.
+7. Settings, About: "Data sources" ends with the two "Map icons by …"
+   lines, each with its two links. Turn on airplane mode, tap
+   "Licenses": the page opens, and "Material Design Icons" shows the
+   Apache License 2.0.
+
+### Sprint 4 status after round 4
+
+| Story | Status | Open |
+| --- | --- | --- |
+| S04-1 | Ready for QA (passed QA except AC8's release part and AC9) | AC8's release APK at the v0.3.1 release run; AC9, the owner's check |
+| S04-2 | Done | none |
+| S04-4 | Done | none |
+| S04-5 | Done | none |
+| S04-6 | Done | AC12, the owner's check (above) |
+| S04-7 | Done | none |
