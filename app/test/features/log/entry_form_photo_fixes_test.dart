@@ -351,11 +351,14 @@ void main() {
         await _frames(tester);
 
         expect(_inDialog('Discard 1 new photo?'), findsOneWidget);
+        // S03-33: the photo's gallery copy isn't known yet while it is
+        // being prepared, so it counts as not saved (AC1's sentence for 1).
         expect(
           find.descendant(
             of: find.byType(AlertDialog),
             matching: find.textContaining(
-              "Photos you took are still in the phone's gallery.",
+              "1 photo you took isn't saved in the phone's gallery, so "
+              'Discard deletes it.',
             ),
           ),
           findsOneWidget,

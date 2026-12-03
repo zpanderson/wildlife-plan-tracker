@@ -11719,7 +11719,7 @@ this note. No schema change, no package.
 
 ### S03-33 The discard dialog only says photos are in the gallery when they are
 
-Status: Todo
+Status: Ready for QA
 Traces: QA observation 233 (round 12b), raised by the analyst's triage of 2026-12-03 and taken before v0.3.0 by the main session; PHO-1 (taking photos in the app), LOG-2 (an entry's photos and receipt photo), PHO-5 (receipts on an entry), PHO-3 (the original kept on the phone); Q69 and Q73 (camera photos also saved to the gallery); S03-15 AC15 to AC17, S03-16 AC5, S03-18 AC8
 
 As a landowner, I want the app to tell me the truth about which photos are
@@ -11804,6 +11804,89 @@ changes only that sentence. No schema change and no package.
   "Copies in the phone's gallery stay." when only some items have one (true
   as written), and Property details' "Photos on this phone" text, which
   already counts photos not in the gallery (S03-15 AC11).
+
+**Handoff (developer, 2026-12-03)**
+
+Status: Ready for QA. Only the discard dialog's gallery sentence changes.
+No schema change, no package, no refactor around it.
+
+- **AC1.** `discardGalleryText(Iterable<GalleryCopyState?> cameraCopies)`
+  in `core/domain/photos/photo_messages.dart`, pure: it takes the gallery
+  copies of the form's new camera items, photos and receipt photos in one
+  list (null = not known yet, counted as not `saved`), and returns
+  `photosYouTookStayText` (kept, unchanged) when every one is `saved`,
+  AC1's sentence for 1 or for n (`photoCountLabel`) counting only those
+  not `saved`, or `''` with none.
+- **The counts.** `FormPhotoList.anyNewFromCamera` became
+  `newCameraGalleryCopies` (`core/widgets/photo_list.dart`): each new
+  camera photo's `galleryCopy`, plus null for each camera placeholder still
+  being prepared (D03-173). `FormDocumentList.anyNewFromCamera` became
+  `newCameraGalleryCopies` (`core/widgets/document_list.dart`): the
+  `galleryCopy` of each new document that has one (only camera receipts
+  do; the attachment service always sets `saved` or `failed` for them).
+  `_confirmLeave` (`features/log/entry_form_screen.dart`) joins both lists
+  and adds the sentence when it isn't empty. "Keep editing" and Discard
+  are untouched.
+- **AC3.** No fix needed: the viewer (`PhotoItem.hasGalleryCopy`), a
+  receipt's "Remove" (`DocumentItem.hasGalleryCopy`, `== 'saved'` from the
+  repository, `== GalleryCopyState.saved` on the form) and the entry and
+  feature delete dialogs (`photos.any(hasGalleryCopy)`,
+  `files.any(hasGalleryCopy)`) already say a copy stays only for `saved`.
+  Tests only, as the analyst expected.
+- **AC5.** Of the five files, two had a copy not `saved`, both a camera
+  photo still being prepared (not known yet): the D03-173 test in
+  `entry_form_photo_fixes_test.dart` and QA's D03-173 test in
+  `entry_form_round13b_qa_test.dart`. Each now expects the sentence for 1,
+  with a comment naming S03-33; nothing else in them changed. The other
+  three keep the old sentence: `photo_item_test.dart` pins the constant
+  itself, which stays; `entry_photos_test.dart` and
+  `entry_documents_test.dart` use fakes whose camera copies are `saved`.
+
+**Tests** (named `S03-33 ACn: …`)
+
+- `test/core/domain/photos/discard_gallery_text_test.dart` (AC1, 7 unit
+  tests): all saved, one failed, 1 saved and 2 failed gives the sentence
+  for 2 alone, not known yet, receipts in one count, none, and a large
+  count.
+- `test/features/log/entry_form_discard_gallery_test.dart`: AC2's six
+  cases (the "being prepared" case also checks that once the copy is
+  saved the old sentence comes back; the first two also tap "Keep editing"
+  and Discard); AC3 on the Entry screen and the entry form (the viewer's
+  delete on each, a new camera receipt's "Remove" on the form, a saved
+  one's on the Entry screen, and "Delete entry" with a failed camera photo
+  and a failed camera receipt); AC4 at 320 dp with 2.0x text in both
+  themes (no exception, "Discard" within the screen and tapped,
+  `androidTapTargetGuideline` and `textContrastGuideline`). The fake camera
+  gives the photos; the gallery saver's answer for each camera photo is
+  scripted at the scripted intake, mapping `refused` and `failed` to a
+  `failed` copy as the real intake does (S03-15 AC16's unit tests pin that
+  mapping). Camera receipts use `FakeAttachmentService.cameraGalleryCopy`.
+  The photos in AC4 are taken at the default size and the view is then set
+  to 320 dp with 2.0x text before Back, since at that size a gallery
+  message covers "Add photos" between two takes.
+- `test/features/map/feature_gallery_copy_test.dart` (AC3 on a feature):
+  the viewer's delete and the feature's delete dialog with a failed camera
+  photo.
+- Before the fix (the four `lib/` files put back to 6d504d5, tests
+  unchanged), AC2's four not-saved cases and both AC4 tests fail; AC2's
+  "all saved" and "none" cases and all AC3 tests pass, as expected.
+
+**Checks.** `dart format` on the touched files; `flutter analyze`: no
+issues. `flutter test`, one run at a time: UTC +5110 ~13, all passed;
+`TZ=America/Chicago` +5119 ~4, all passed (5123 tests in each; the new
+tests skip nothing, the zone-dependent skips are existing ones). Logs in
+the shared scratchpad under `dev-s0333/`.
+
+**How to verify.** On a phone with Android 7 to 10, turn storage access
+off, take a photo on a new entry, press Back: "1 photo you took isn't
+saved in the phone's gallery, so Discard deletes it." With access on,
+"Photos you took are still in the phone's gallery.".
+
+**Assumed** (Q170): a camera photo still being prepared is counted as not
+saved, as AC1 says, so the dialog may say "Discard deletes it" for a photo
+whose gallery copy is then saved while Discard waits for it; its gallery
+copy stays. The text is worked out when the dialog opens and doesn't
+change while it shows.
 
 ---
 
@@ -12085,6 +12168,12 @@ screen and its tests.
 | # | Question | Assumption |
 | --- | --- | --- |
 | Q150 | S03-28 AC3 says a failed tile "is skipped and counted, and the rest go on". After D03-180's fix, a tile the store can't write (a full disk) is a failed tile, so on a full phone a save downloads every remaining tile and fails each one, and ends "Imagery saved, except 1,650 tiles that couldn't be loaded. Try again later.": the tiles were loaded, but couldn't be stored, and "Try again later" won't help until there is room. Should a save stop at the first tile it can't write, with a message about storage? | **Answered by the analyst on 2026-12-03, changed in Sprint 4:** yes. When a tile can't be written, the save stops before its next request and says "Saving stopped: imagery couldn't be stored on this phone. Free some space and try again." For QA's observation 255, after 20 failed requests in a row (a named constant) it stops and says "Saving stopped: the connection was lost. Try again later." In both cases what was stored stays, and saving again fetches only what is missing (AC3). The store tells a write failure from a request failure. Not needed before v0.3.0: since D03-180's fix nothing unstored is counted, the end message says tiles are missing, "Stop" ends it, and nothing is lost; the cost is downloads wasted on a full phone, which the dialog's Wi-Fi advice limits. `sprint-04.md`, carried-over item 19. QA's view comes with round 14b. The developer's notes: Built as AC3 says: no early stop, and AC4's message. A proposal: when a tile can't be written, stop the save before its next request and say "Saving stopped: this phone is out of storage. Free some space and try again." (what was stored stays, and saving again fetches only what is missing, as AC3 says). The store would need to tell a write failure from a request failure (today both are null from `fetchAndStore`). |
+
+### New from S03-33 (developer, 2026-12-03)
+
+| # | Question | Assumption |
+| --- | --- | --- |
+| Q170 | S03-33 AC1 counts a camera photo still being prepared as not saved, so the discard dialog can say "1 photo you took isn't saved in the phone's gallery, so Discard deletes it." for a photo whose gallery copy is then saved while Discard waits for it to be prepared (D03-173); the gallery copy stays. The dialog's text is worked out when it opens and doesn't change while it shows. Is this cautious wording acceptable, or should Discard (or the dialog) wait for the copy's result first? | As AC1 says: acceptable. The sentence errs on the safe side (it never claims a copy that doesn't exist), a photo is prepared within seconds, and waiting would delay the dialog. |
 
 ### Observations triaged by the analyst (2026-12-03)
 

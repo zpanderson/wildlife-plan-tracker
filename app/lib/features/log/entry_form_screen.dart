@@ -796,10 +796,14 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
     // Photos still being prepared are new photos too (D03-173).
     final count = _photos.newPhotos.length + _photos.preparingCount;
     final files = _documents.newDocuments.length;
+    // S03-33: the gallery sentence only claims copies that were saved.
+    final gallery = discardGalleryText([
+      ..._photos.newCameraGalleryCopies,
+      ..._documents.newCameraGalleryCopies,
+    ]);
     final text = [
       discardNewText(count, files),
-      if (_photos.anyNewFromCamera || _documents.anyNewFromCamera)
-        photosYouTookStayText,
+      if (gallery.isNotEmpty) gallery,
     ].join(' ');
     final router = GoRouter.of(context);
     final discard = await showDialog<bool>(

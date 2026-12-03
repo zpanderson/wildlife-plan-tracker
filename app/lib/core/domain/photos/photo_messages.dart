@@ -4,6 +4,7 @@ library;
 
 import 'photo_labels.dart';
 import 'photo_screening.dart';
+import 'prepared_photo.dart';
 
 const addPhotosTitle = 'Add photos';
 const takePhotoLabel = 'Take photo';
@@ -90,8 +91,35 @@ String photosAddedMessage(int count) => '${photoCountLabel(count)} added';
 const keepEditingLabel = 'Keep editing';
 const discardLabel = 'Discard';
 
+/// The discard dialog's gallery sentence when every new item taken with
+/// the camera has its gallery copy `saved` (S03-33 AC1).
 const photosYouTookStayText =
     "Photos you took are still in the phone's gallery.";
+
+/// S03-33 AC1: the discard dialog's gallery sentence, from the gallery
+/// copies of the form's new items taken with the camera, photos and
+/// receipt photos in one list. A copy not known yet (null: still being
+/// prepared or saved) counts as not `saved`.
+///
+/// Every one `saved`: [photosYouTookStayText]. Otherwise only those not
+/// `saved` are counted: "2 photos you took aren't saved in the phone's
+/// gallery, so Discard deletes them.", "1 photo you took isn't …". Empty
+/// with none taken with the camera.
+String discardGalleryText(Iterable<GalleryCopyState?> cameraCopies) {
+  var any = false;
+  var notSaved = 0;
+  for (final copy in cameraCopies) {
+    any = true;
+    if (copy != GalleryCopyState.saved) notSaved++;
+  }
+  if (!any) return '';
+  if (notSaved == 0) return photosYouTookStayText;
+  return notSaved == 1
+      ? "1 photo you took isn't saved in the phone's gallery, so Discard "
+            'deletes it.'
+      : "${photoCountLabel(notSaved)} you took aren't saved in the phone's "
+            'gallery, so Discard deletes them.';
+}
 
 String _photosAndFiles(int photos, int files, {String adjective = ''}) {
   final a = adjective.isEmpty ? '' : '$adjective ';
