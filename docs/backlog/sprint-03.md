@@ -7535,7 +7535,7 @@ tile store and S03-12's boundary (build order, section 2).
 
 ### S03-28 Save a property's imagery for use with no signal
 
-Status: Failed QA (D03-180)
+Status: Ready for QA (re-check: D03-180)
 Traces: MAP-11 (satellite imagery for a property can be downloaded for use with no signal; Later in the requirements, brought into Sprint 3 by the owner, O14, Q99), MAP-10 (cached tiles), NFR-2 (only uncached imagery needs a connection), NFR-7 (only tile requests leave the phone, O13); map design 3.3 (M7), D13 and D20; Q102
 
 As a landowner, I want to save my property's imagery while I have Wi-Fi at
@@ -7806,6 +7806,76 @@ release. AC2 to AC6 have tests; AC7 is on the device checklist.
   test` 4,792 passed, 24 skipped in UTC and 4,801 passed, 15 skipped
   with `TZ=America/Chicago`, none failed (the one new skip is
   D03-180's).
+
+**Handoff (developer, 2026-12-02, D03-180)**
+
+Built on `649f9af`. A tile the store can't write (a full disk) is now a
+failed tile for a save, and is never counted as held or saved; a viewed
+tile still shows.
+
+- **What changed** (`app/lib/core/map/tile_store.dart` only):
+  - `_write` returns whether the tile is now in its file: false when
+    making the folder, writing the temporary file or renaming it throws
+    (the temporary file is removed, as before). Stamping the times after
+    the rename is a separate step: if that alone fails, the tile is on
+    disk, so it counts as stored (only its age and the least recently
+    used order are off).
+  - `_download` and `_fetch` carry that with the result (a private record
+    `({TileResult result, bool stored})`), so the map and a save asking
+    for the same tile at once still share one request.
+  - `fetchAndStore` returns null (failed) when the server gave a tile but
+    it wasn't written; a 404 still returns 0, and a failed request null,
+    as before.
+  - `TileSource`, `TileResult`, the downloader, the saver and the section
+    are unchanged: the downloader already counts null as failed and adds
+    no bytes, so progress, `bytesSaved`, the "Saved imagery" size while
+    saving and the end message follow.
+- **Saving (AC3, AC4).** QA's case ends `failed: 9, fetched: 4,
+  bytesSaved: 400`, so the end message is AC4's "Imagery saved, except 9
+  tiles that couldn't be loaded. Try again later." AC4 has no storage
+  message, so none was added (Q150).
+- **Viewing (S03-8 AC12).** A tile the store can't write still shows
+  this time, reported as `TileFetch.succeeded` (the server was reached,
+  so it isn't S03-8 AC8's offline case). It isn't held (`holds` false,
+  `read` null), offline it is blank, and the next view asks for it
+  again. This is what S03-8 already did; the tests now pin it.
+- **The 500 MB cap and "held" (O13).** `holds`, `sizeBytes` and
+  `trimToCap` read the disk, so they never counted a tile that isn't
+  there; the only count that did was the save's `bytesSaved` (and with
+  it the size line while saving), which is now fixed. The tests check
+  that at every progress report `bytesSaved` is never more than the bytes
+  on disk, and that at the end it equals `sizeBytes()`.
+- **Disk full: not stopped early.** AC3 says "a failed tile is skipped
+  and counted, and the rest go on", and no criterion supports stopping,
+  so the save goes on to the end, fetching every remaining tile and
+  failing each one. Recorded as Q150 (with QA's observation 255).
+- **Tests.** QA's "QA S03-28 AC3: a tile the store can't write (a full
+  disk) …" in `test/core/map/imagery_round13a_qa_test.dart` is unskipped
+  (only `skip:` changed, to `false`) and passes. New, 8 tests:
+  - `test/core/map/tile_store_test.dart`, group "D03-180: a tile the store
+    can't write (a full disk)" (5): `fetchAndStore` returns null and the
+    tile is neither held nor read; a failed rename (a folder in the
+    tile's place) the same, with no temporary file; viewing still shows
+    it, as fetched, isn't held, asks again next time and is blank
+    offline; the map and a save at once (one request, the map shows it,
+    the save fails it); `sizeBytes` and `trimToCap` count only tiles on
+    disk.
+  - `test/core/map/imagery_downloader_test.dart`, group "S03-28 AC3
+    (D03-180): tiles the store can't write" (3): progress never counts a
+    byte not on disk and ends equal to `sizeBytes()`; with room again,
+    saving again fetches only the 9 that failed; the saver (a
+    `ProviderContainer` with the real `TileStoreDownloader`) ends with 9
+    failed and 400 bytes, and AC4's message for 9.
+  - Against the unfixed store, 7 of the 8 fail (and QA's, as QA showed);
+    the viewing test passes both ways, since viewing was already right.
+- **Results** (with every test in the tree, QA's included): `flutter
+  analyze` no issues; `TZ=UTC flutter test` 4,801 passed, 23 skipped, 0
+  failed (33 min); `TZ=America/Chicago flutter test` 4,810 passed, 14
+  skipped, 0 failed (35 min). Both count 4,824 tests (QA's round 13a
+  4,816 plus these 8); one skip fewer than round 13a in each zone (QA's
+  D03-180 test). No generated code changed.
+- **Verify** from `app/`: `flutter test --plain-name "D03-180"` and
+  `flutter test test/core/map/imagery_round13a_qa_test.dart`.
 
 Photos, receipts and documents (S03-14 to S03-18), which the owner moved into
 this sprint on 2026-11-29. The rules come first, then taking and storing
@@ -11652,6 +11722,12 @@ screen and its tests.
 | Q140 | S03-29 AC20's "Place on map" shows "S03-8's map". Should it draw the property's features as the Map tab's filters (S03-13) show them, or all of them? | **For the analyst.** All of them, with the boundary: the screen is for finding the property, and a filter set on the Map tab for other work shouldn't hide the landmarks the user steers by. The screen has no filter or legend controls. |
 | Q141 | S03-29 AC21's "Accurate to about 650 ft" after "Use my current location". The point's accuracy isn't stored (`map_point` is a GeoJSON point), so how long does the warning show? | **For the analyst.** While Property details stays open after the fix; once the user leaves and comes back, the row shows the point and "Placed on the map" with no warning. Keeping it would need a stored accuracy (a schema change). |
 | Q142 | S03-32 AC6 lifts the Map tab's overlays over its messages. The feature and boundary sheets show theirs ("Entry saved" after logging from a feature, a failed boundary delete) through the app's messenger, as built in S03-10 and S03-12, so those don't lift the overlays and can cover "Add" for their 4 seconds once the sheet closes. | **For the analyst.** Left as built: AC6 names S03-9 AC3's messages and "Feeder 4 added", which now show in the Map tab's own Scaffold. Routing the sheets' messages there too is a small change if wanted. |
+
+### New from fixing D03-180 (developer, 2026-12-02)
+
+| # | Question | Assumption |
+| --- | --- | --- |
+| Q150 | S03-28 AC3 says a failed tile "is skipped and counted, and the rest go on". After D03-180's fix, a tile the store can't write (a full disk) is a failed tile, so on a full phone a save downloads every remaining tile and fails each one, and ends "Imagery saved, except 1,650 tiles that couldn't be loaded. Try again later.": the tiles were loaded, but couldn't be stored, and "Try again later" won't help until there is room. Should a save stop at the first tile it can't write, with a message about storage? | **For the analyst** (with QA's observation 255, which asks the same for a lost connection). Built as AC3 says: no early stop, and AC4's message. A proposal: when a tile can't be written, stop the save before its next request and say "Saving stopped: this phone is out of storage. Free some space and try again." (what was stored stays, and saving again fetches only what is missing, as AC3 says). The store would need to tell a write failure from a request failure (today both are null from `fetchAndStore`). |
 
 ## 5. For the next requirements re-export
 

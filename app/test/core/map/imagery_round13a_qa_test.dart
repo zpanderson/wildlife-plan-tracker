@@ -299,7 +299,7 @@ void main() {
       // D03-180: TileStore._write swallows the FileSystemException, and
       // fetchAndStore reports the tile's bytes as saved: the save says
       // "Imagery saved for offline use" with nothing written.
-      skip: true,
+      skip: false,
     );
   });
 
