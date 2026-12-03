@@ -5625,7 +5625,7 @@ there), no screen change.
 
 ### S03-8 Map tab: a satellite view of the current property
 
-Status: Done (D03-160 fixed, for QA re-check)
+Status: Done
 Traces: MAP-1 (satellite map with labels showing the boundary and features), MAP-10 (recently viewed imagery stays cached), MAP-13 (colours, including grey for no activity), NFR-2 (only uncached imagery needs a connection), NFR-3 (the Map tab loads only when opened), NFR-5, NFR-7 (only tile requests leave the phone, O13); Q49 (provider), Q51 (colours), Q56 (where the map lives); map design M3, M7, M8 and M9, D13, D20 and D21, O8, O10 and O13
 
 As a landowner, I want a satellite view of my property with what I've marked
@@ -6246,6 +6246,28 @@ opened its sheet instead of zooming. It was started by another developer
   boundary's outline: it zooms, and no sheet flashes), and item 67 (the
   outline still opens its sheet with a single tap).
 - **Results:** see S03-32's handoff (one run for the three items).
+
+**QA (2026-12-02, round 14a)**
+
+- **Done** at `2a568b7`: D03-160 is fixed. AC1 to AC10 and AC12 to AC15
+  pass as in round 10b; AC11's imagery and AC16 need a phone (items 30 to
+  36, and item 110, which replaces item 69). Details:
+  `docs/qa/sprint-03-report.md`, round 14a.
+- On the real surface (QA's 12 tests in
+  `test/core/map/flutter_map_surface_round14a_qa_test.dart`, with a feeder
+  on a fence across a pasture that crosses the boundary's outline): a
+  double tap on each of five spots zooms one level and names nothing; a
+  single tap names the top-most (point, line, area, then outline; a
+  selected area still loses to a line and a point) once, after the wait;
+  S03-10's Move still drags, and a single and a double tap on the
+  draggable point work; while drawing, taps on features add points within
+  one frame and two quick taps are two points; a screen reader opens a
+  point; the remount workaround holds twice with features on the map.
+  QA's round 12a test passes unskipped (only `skip:` changed).
+- QA agrees with the 250 ms wait on a single tap. Observations 291 (the
+  "Go to my location" dot takes a tap on a point's centre) and 292 (while
+  drawing, a point's label merges into the map's node) are low and were
+  so before the fix.
 
 ---
 
@@ -10023,7 +10045,7 @@ AC16 to AC22, after S03-12), and S03-30 after S03-5.
 
 ### S03-29 Property and owner details for TPWD's forms
 
-Status: Ready for QA (batch 2)
+Status: Done
 Traces: PLN-1 (the property's details and its owners), RPT-9 (the fields TPWD's PWD-888 asks for; filling the form waits for the reports sprint), O16 (owner's decision of 2026-11-30) and the owner's addition of the same day (a physical address and a map point); NFR-14 and NFR-15 (validations block, advice never does); D5, D7, D10, D11, D14, D15, D16, D18; MAP-6 (the boundary gives the map point); S02-6, S02-7, S03-1 AC4, S03-7 AC18 to AC20; O17 (each appraisal account number names its county; AC23 to AC27), S03-7 AC21 to AC23, CAD-1 (the counties' names from the directory); O18 (a mismatch between an account and the property's counties is advice, never a block; AC4, AC23 to AC27), S02-19 (advice); Q110 (answered by the owner on 2026-11-30: a missing county never blocks; links to deleted owners and accounts are kept), Q111 (repeats among accounts with no county), S03-31 AC8 (updates check only what changes)
 
 As a landowner, I want to keep the property and owner details that TPWD's
@@ -10889,6 +10911,32 @@ the usage limit) and finished here. No schema change (S03-7 built
   location", then "Place on map", move the map, "Save".
 - **Results:** see S03-32's handoff (one run for the three items).
 
+**QA (2026-12-02, round 14a, batch 2)**
+
+- **Done** at `2a568b7`: batch 2 passes (AC16 to AC21; AC22 needs a
+  phone, item 111), and batch 1 passed in round 9b. No defect. Details:
+  `docs/qa/sprint-03-report.md`, round 14a.
+- **Found at the merge (observation 290):** `map_point_test.dart`'s
+  `RecordingLocationService` didn't implement `hasPermission`, which
+  S03-19 added to `LocationService` in `938a514`, so at `2a568b7`
+  `flutter analyze` reported an error and the file's 17 tests didn't
+  load. QA added the method to the fake (test code only); they pass.
+- QA added 33 tests in 2 files:
+  `test/core/domain/map/inner_point_round14a_qa_test.dart` (23: an L shape
+  and a chevron whose centroid line runs through two vertices; two parts
+  with the larger a U shape; a larger part that can't be measured passed
+  over; equal parts; the ring started at each vertex; an 11 m strip; seven
+  unreadable placed texts with and without a boundary, never throwing;
+  boundaries that are a point, a line, empty or `{}`) and
+  `test/features/properties/map_point_round14a_qa_test.dart` (10: Q140
+  with the Map tab hiding everything; a rough fix, then a U-shaped
+  boundary drawn, edited and deleted, the stored point untouched; an
+  unreadable boundary; 30.48 m and 30.49 m; 9 decimals; a physical address
+  and no point reads "Not placed" and asks for nothing (O16); points in
+  Oregon and Sydney saved with no block (O18); the boundary row and an
+  unreadable row at 2.0x on 320 × 568 in both themes).
+- Q140 and Q141: QA agrees with the developer (observation 296).
+
 ---
 
 ### S03-30 Plan editing follow-ups: discarding an unchanged edit, and advice on the new version's date
@@ -11114,7 +11162,7 @@ Built on `07550ae`. Every criterion (AC1 to AC8) has tests; none is manual.
 
 ### S03-32 Sprint 3 follow-ups
 
-Status: Ready for QA
+Status: Done
 Traces: QA observations 120 (round 8), 172 (round 10a) and 181 to 184 (round 10b), triaged by the analyst on 2026-12-01; observations 126 (round 8) and 148 (round 9a), added by the analyst's second triage the same day; SCH-6, S03-3 AC4, S03-4 AC7 and AC10, O18 (AC1, AC2, AC9); RPT-11, S03-20 AC3, S02-3 AC4, S02-22 AC4, D13 (AC3, AC4); MAP-3, NFR-5, S03-8 AC3 and AC6, S03-9 AC2 to AC4 and AC6, S03-11 AC4, D21 (AC5 to AC8, AC11); MAP-1, MAP-11, NFR-2, S02-4, S03-8 AC8, D21 (AC10, AC11)
 
 As a landowner, I want the app to say what it does, and the map to behave
@@ -11448,6 +11496,35 @@ this note. No schema change, no package.
   S03-32 69 (chore_followups 10 + 10, catalog_v4 5, about_catalog_source
   6, map_followups 14, the layout test's 24 snack bar cases). Changed
   files were formatted with `dart format`.
+
+**QA (2026-12-02, round 14a)**
+
+- **Done** at `2a568b7`: AC1 to AC10 pass; AC11 needs a phone (item 112,
+  which replaces item 49). No defect. Details:
+  `docs/qa/sprint-03-report.md`, round 14a.
+- **AC1, AC2:** `PropertyPlans.planOn` is the one function the flag and
+  S03-3 AC4's reminders read. QA's
+  `test/core/domain/reminders/chore_followups_round14a_qa_test.dart` (2)
+  checks every day from 2025-12-25 to 2029-01-10 over three versions with
+  two mid-year changes, practices limited to some years and plan years
+  that end: the flag is exactly "no reminder on that day", in UTC and
+  Central time.
+- **AC3, AC4:** QA's own diff: only `version`, `updated` and `source`
+  change in `practices.json`, and the version 3 fixture is byte-identical
+  to the file it replaced.
+- **AC6 with real messages:** QA's
+  `test/features/map/map_followups_round14a_qa_test.dart` (7) at 2.0x on
+  320 × 568: each of S03-9 AC3's four results from "Go to my location",
+  and "… Your filters hide it." with "Show", show in the Map tab's own
+  Scaffold with "Add", the map's buttons and the empty map's card above
+  them, and "Add" works. The `GlobalKey` messenger fix holds.
+- **Q142 (observation 293):** QA's test confirms "Entry saved" from the
+  feature sheet shows in the app's Scaffold and overlaps "Add" once the
+  sheet closes. Outside AC6's list, so not a defect; QA suggests routing
+  the sheets' messages through the Map tab's messenger in Sprint 4.
+- **For the analyst:** observation 294 (a preset replaces days hidden
+  under the other "Repeats", as AC9's wording allows) and 295 (AC1's
+  "exactly when" holds for practices in season), both low.
 
 ---
 
