@@ -13,6 +13,7 @@ import '../../core/data/mappers.dart';
 import '../../core/data/providers.dart';
 import '../../core/data/repositories/property_repository.dart';
 import '../../core/data/watch_providers.dart';
+import '../../core/domain/address_lookup.dart';
 import '../../core/domain/formatting.dart';
 import '../../core/domain/high_fence.dart';
 import '../../core/domain/month_day.dart';
@@ -20,6 +21,7 @@ import '../../core/domain/number_input.dart';
 import '../../core/domain/property_details_input.dart';
 import '../../core/domain/property_input.dart';
 import '../../core/domain/report_requirement.dart';
+import '../../core/platform/address_lookup.dart';
 import '../../core/widgets/acreage_notice.dart';
 import '../../core/widgets/advice_view.dart';
 import '../../core/widgets/county_field.dart';
@@ -28,6 +30,7 @@ import '../../core/widgets/ecoregion_field.dart';
 import '../../core/widgets/form_validation.dart';
 import 'account_rows.dart';
 import 'additional_counties_field.dart';
+import 'address_suggestions.dart';
 import 'annual_report_fields.dart';
 import 'owner_cards.dart';
 import 'property_texts.dart';
@@ -151,6 +154,21 @@ class _PropertyFormState extends ConsumerState<_PropertyForm> {
     text: _hasAddress ? _stored?.addressState : defaultAddressState,
   );
   late final _zip = TextEditingController(text: _stored?.addressZip);
+
+  /// The physical address's suggestions, searched within Texas and with
+  /// their points (S04-3).
+  late final _addressSuggester = AddressSuggester(
+    street: _street,
+    city: _city,
+    state: _state,
+    zip: _zip,
+    keepPoints: true,
+    within: texasLookupBounds,
+  );
+
+  /// The phone's address lookup once it has said it is available; null
+  /// until then, and for good on a phone without one (S04-3).
+  AddressLookup? _lookup;
   late final _locationText = TextEditingController(
     text: _stored?.locationDescription,
   );
@@ -198,7 +216,30 @@ class _PropertyFormState extends ConsumerState<_PropertyForm> {
   );
 
   @override
+  void initState() {
+    super.initState();
+    // Asked once when the form opens; it sends nothing (S04-3's notes).
+    // Nothing is looked up until the user edits an address (D23).
+    final lookup = ref.read(addressLookupProvider);
+    lookup.isAvailable().then((available) {
+      if (!mounted || !available) return;
+      _lookup = lookup;
+      for (final suggester in _suggesters) {
+        suggester.lookup = lookup;
+      }
+    }, onError: (Object _) {});
+  }
+
+  /// Every address's suggestions: the physical address's, then each
+  /// owner card's.
+  Iterable<AddressSuggester> get _suggesters => [
+    _addressSuggester,
+    for (final owner in _owners) owner.suggester,
+  ];
+
+  @override
   void dispose() {
+    _addressSuggester.dispose();
     for (final controller in [
       _name,
       _totalAcres,
@@ -228,6 +269,11 @@ class _PropertyFormState extends ConsumerState<_PropertyForm> {
     if (!await validateAndReveal(_formKey.currentState!)) return;
     if (!mounted) return;
     _saving = true;
+    // Save never waits on a lookup, and an answer arriving afterwards
+    // changes nothing (S04-3 AC6).
+    for (final suggester in _suggesters) {
+      suggester.close();
+    }
     final address = cleanAddress(
       street: _street.text,
       city: _city.text,
@@ -237,8 +283,8 @@ class _PropertyFormState extends ConsumerState<_PropertyForm> {
     final (month, day) = (_dueMonth, _dueDay);
     final stored = _stored;
     // The address's point goes with the address (S04-2 AC5): kept while the
-    // address stays in its place, none once it moves or is cleared. S04-3
-    // passes the suggestion picked in this edit.
+    // address stays in its place, none once it moves or is cleared; a
+    // suggestion picked in this edit brings its own (S04-3 AC5).
     final addressPoint = addressPointOnSave(
       stored: Address(
         street: stored?.addressStreet,
@@ -248,6 +294,7 @@ class _PropertyFormState extends ConsumerState<_PropertyForm> {
       ),
       storedPoint: stored?.addressPoint,
       saved: address,
+      picked: _addressSuggester.picked,
     );
     // Start from the saved property, so fields this form doesn't show are
     // kept.
@@ -304,6 +351,9 @@ class _PropertyFormState extends ConsumerState<_PropertyForm> {
       _saving = false;
     }
   }
+
+  /// The user changed the physical address (S04-3 AC1).
+  void _addressEdited(String _) => _addressSuggester.userEdited();
 
   void _setLocation(PropertyLocation location) {
     final countyChanged = location.countyFips != _location.countyFips;
@@ -431,12 +481,14 @@ class _PropertyFormState extends ConsumerState<_PropertyForm> {
                 streetAddressLabel,
                 validator: streetError,
                 capitalization: TextCapitalization.words,
+                onChanged: _addressEdited,
               ),
               _field(
                 _city,
                 cityLabel,
                 validator: cityError,
                 capitalization: TextCapitalization.words,
+                onChanged: _addressEdited,
               ),
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -447,6 +499,7 @@ class _PropertyFormState extends ConsumerState<_PropertyForm> {
                       stateLabel,
                       validator: stateError,
                       capitalization: TextCapitalization.characters,
+                      onChanged: _addressEdited,
                     ),
                   ),
                   const SizedBox(width: 12),
@@ -457,10 +510,12 @@ class _PropertyFormState extends ConsumerState<_PropertyForm> {
                       zipLabel,
                       validator: zipError,
                       keyboard: TextInputType.number,
+                      onChanged: _addressEdited,
                     ),
                   ),
                 ],
               ),
+              AddressSuggestionsView(suggester: _addressSuggester),
               _field(
                 _locationText,
                 locationLabel,
@@ -537,7 +592,9 @@ class _PropertyFormState extends ConsumerState<_PropertyForm> {
               const SizedBox(height: 8),
               OwnerCards(
                 owners: _owners,
-                onAdd: () => setState(() => _owners.add(OwnerDraft())),
+                onAdd: () => setState(
+                  () => _owners.add(OwnerDraft()..suggester.lookup = _lookup),
+                ),
                 onRemove: (index) =>
                     setState(() => _owners.removeAt(index).dispose()),
                 onMoveUp: (index) => setState(

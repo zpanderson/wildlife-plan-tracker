@@ -264,7 +264,7 @@ void main() {
 
   group('Name, version and "Important" (AC2)', () {
     testWidgets(
-      'S03-20 AC2: the app\'s name, its real version and exactly the six "Important" paragraphs',
+      'S03-20 AC2, S04-3 AC7: the app\'s name, its real version and exactly the seven "Important" paragraphs',
       (tester) async {
         useTallScreen(tester);
         await pumpAbout(tester, opener: FakeLinkOpener());
@@ -293,6 +293,10 @@ void main() {
               'is sent.',
           'Map imagery you view is kept on this phone, up to 500 MB, until '
               'you clear it in Property details.',
+          // S04-3 AC7: the address lookup's paragraph comes last.
+          'When you type an address with signal, it is sent to Google '
+              "through this phone's address lookup, to suggest matching "
+              'addresses. Nothing else is sent.',
         ]);
         // "500 MB" follows the tile store's constant.
         expect(maxTileStoreBytes, 500 * 1000 * 1000);

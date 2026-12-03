@@ -222,6 +222,36 @@ void main() {
         address.oneLine,
       );
     });
+
+    test('S04-3 AC1: a street over 200 or a city over 100 user-perceived '
+        "characters (the form's own limits) gives no query; at the limits it "
+        'does', () {
+      final street200 = '1 ${'é' * 198}';
+      final street201 = '1 ${'é' * 199}';
+      final city100 = 'C' * 100;
+      final city101 = 'C' * 101;
+      expect(lookupQuery(street: street200, state: 'TX'), isNotNull);
+      expect(lookupQuery(street: street201, state: 'TX'), isNull);
+      expect(
+        lookupQuery(street: '1234 County Road 102', city: city100),
+        isNotNull,
+      );
+      expect(
+        lookupQuery(street: '1234 County Road 102', city: city101),
+        isNull,
+      );
+      // User-perceived characters: 101 family emoji is over the limit.
+      expect(
+        lookupQuery(street: '1234 County Road 102', city: '👨‍👩‍👧' * 100),
+        isNotNull,
+      );
+      expect(
+        lookupQuery(street: '1234 County Road 102', city: '👨‍👩‍👧' * 101),
+        isNull,
+      );
+      // The limit is the form's: spaces around the text don't count.
+      expect(lookupQuery(street: '  $street200  ', state: 'TX'), isNotNull);
+    });
   });
 
   group('S04-1 AC2: suggestionsFrom', () {

@@ -57,22 +57,36 @@ class GeocoderAddressLookup implements AddressLookup {
   /// without blocking: 13 (API 33).
   static const minSdkVersion = 33;
 
-  Future<bool>? _available;
+  /// The answer of a check that completed, kept for the adapter's life
+  /// (the app's run): true, or false where the phone can't look up (below
+  /// Android 13, or no Geocoder). Null until a check completes.
+  bool? _known;
+
+  /// The check running now, shared by everyone who asks while it runs.
+  Future<bool>? _checking;
 
   /// Listeners waiting for an answer, kept so nothing collects them before
   /// the Geocoder calls back.
   final _waiting = <android.GeocodeListener>{};
 
+  /// A completed check's answer is kept; one that threw or timed out gives
+  /// false and isn't kept, so the next call (the next form that opens) asks
+  /// again (S04-3 AC11).
   @override
-  Future<bool> isAvailable() => _available ??= _checkAvailable();
+  Future<bool> isAvailable() {
+    final known = _known;
+    if (known != null) return Future.value(known);
+    return _checking ??= _checkAvailable().whenComplete(() => _checking = null);
+  }
 
   Future<bool> _checkAvailable() async {
     try {
-      return await (() async {
+      final available = await (() async {
         final sdk = await android.Build.getSdkVersion();
         if (sdk < minSdkVersion) return false;
         return android.Geocoder.isPresent();
       })().timeout(timeout);
+      return _known = available;
     } on Object {
       return false;
     }

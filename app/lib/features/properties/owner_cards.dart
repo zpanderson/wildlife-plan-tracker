@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/data/database.dart';
 import '../../core/data/repositories/property_owner_repository.dart';
 import '../../core/domain/property_details_input.dart';
+import 'address_suggestions.dart';
 import 'property_texts.dart';
 
 /// One owner card's text, as the user types it (S03-29 AC8).
@@ -45,6 +46,16 @@ final class OwnerDraft {
   /// The Name field, checked again when another field of the card changes.
   final nameKey = GlobalKey<FormFieldState<String>>();
 
+  /// The mailing address's suggestions (S04-3): no search box, since an
+  /// owner can live anywhere, and no points (design 4.2).
+  late final suggester = AddressSuggester(
+    street: street,
+    city: city,
+    state: state,
+    zip: zip,
+    keepPoints: false,
+  );
+
   /// The owner as saved, cleaned (S03-29 AC2); null for a card with every
   /// field blank, which is dropped (AC10). The prefilled State alone counts
   /// as blank.
@@ -83,6 +94,7 @@ final class OwnerDraft {
   );
 
   void dispose() {
+    suggester.dispose();
     for (final controller in [name, street, city, state, zip, phone]) {
       controller.dispose();
     }
@@ -165,6 +177,12 @@ class _OwnerCard extends StatelessWidget {
 
   void _revalidateName(String _) => owner.nameKey.currentState?.validate();
 
+  /// The user changed the mailing address (S04-3 AC1).
+  void _addressEdited(String text) {
+    _revalidateName(text);
+    owner.suggester.userEdited();
+  }
+
   @override
   Widget build(BuildContext context) {
     return Card.outlined(
@@ -187,14 +205,14 @@ class _OwnerCard extends StatelessWidget {
               ownerStreetLabel,
               validator: streetError,
               capitalization: TextCapitalization.words,
-              onChanged: _revalidateName,
+              onChanged: _addressEdited,
             ),
             _text(
               owner.city,
               cityLabel,
               validator: cityError,
               capitalization: TextCapitalization.words,
-              onChanged: _revalidateName,
+              onChanged: _addressEdited,
             ),
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -205,7 +223,7 @@ class _OwnerCard extends StatelessWidget {
                     stateLabel,
                     validator: stateError,
                     capitalization: TextCapitalization.characters,
-                    onChanged: _revalidateName,
+                    onChanged: _addressEdited,
                   ),
                 ),
                 const SizedBox(width: 12),
@@ -216,10 +234,15 @@ class _OwnerCard extends StatelessWidget {
                     zipLabel,
                     validator: zipError,
                     keyboard: TextInputType.number,
-                    onChanged: _revalidateName,
+                    onChanged: _addressEdited,
                   ),
                 ),
               ],
+            ),
+            AddressSuggestionsView(
+              suggester: owner.suggester,
+              // A pick changes the address, which the Name's check reads.
+              onPicked: () => _revalidateName(''),
             ),
             _text(
               owner.phone,
