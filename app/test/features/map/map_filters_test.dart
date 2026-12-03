@@ -13,7 +13,7 @@ import 'package:wildlife_plan_tracker/core/domain/map/activity_colors.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/geometry.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/map_feature.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/map_filter.dart';
-import 'package:wildlife_plan_tracker/core/map/feature_icons.dart';
+import 'package:wildlife_plan_tracker/core/domain/map/map_symbol.dart';
 import 'package:wildlife_plan_tracker/core/map/map_surface.dart';
 import 'package:wildlife_plan_tracker/features/map/feature_form_screen.dart';
 import 'package:wildlife_plan_tracker/features/map/feature_sheet.dart';
@@ -22,6 +22,7 @@ import 'package:wildlife_plan_tracker/features/map/legend_card.dart';
 import 'package:wildlife_plan_tracker/features/map/map_screen.dart';
 
 import '../../support/feature_helpers.dart';
+import '../../support/symbol_finders.dart';
 import '../../support/test_app.dart';
 import 'add_point_test.dart' show choose, save, typeField;
 import 'feature_sheet_test.dart' show tapSheetButton;
@@ -232,7 +233,12 @@ void main() {
         await tester.ensureVisible(chip);
         expect(tester.widget<FilterChip>(chip).selected, isTrue);
         expect(
-          find.descendant(of: chip, matching: find.byIcon(featureIcon(type))),
+          // S04-6 AC6: the type's picture; an "Other" type shows the "No
+          // activity" pin (Q173).
+          find.descendant(
+            of: chip,
+            matching: findDefaultPicture(featureSymbol(type, null)),
+          ),
           findsOneWidget,
         );
         final heading = switch (type.kind) {
@@ -672,7 +678,8 @@ void main() {
       expect(
         find.descendant(
           of: find.byKey(const ValueKey('legend-type-gate')),
-          matching: find.byIcon(featureIcon(MapFeatureType.gate)),
+          // S04-6 AC6: the gate's picture.
+          matching: findDefaultPicture(MapSymbol.gate),
         ),
         findsOneWidget,
       );

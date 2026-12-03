@@ -1,26 +1,32 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../domain/map/map_feature.dart';
-
-/// The icon of each feature type (S03-8 AC5), drawn in black on the
-/// activity's disc. Here in `core/map/` so the surface, the lists and the
-/// legend all use the same icons (D10).
-IconData featureIcon(MapFeatureType type) => switch (type) {
-  MapFeatureType.feeder => Icons.grain,
-  MapFeatureType.waterSource => Icons.water_drop,
-  MapFeatureType.nestBox => Icons.egg,
-  MapFeatureType.blindOrStand => Icons.deck,
-  MapFeatureType.gameCamera => Icons.videocam,
-  MapFeatureType.photoPoint => Icons.photo_camera,
-  MapFeatureType.gate => Icons.door_front_door,
-  MapFeatureType.otherPoint => Icons.place,
-  MapFeatureType.spotlightRoute => Icons.flashlight_on,
-  MapFeatureType.fence => Icons.fence,
-  MapFeatureType.road => Icons.add_road,
-  MapFeatureType.otherLine => Icons.timeline,
-  MapFeatureType.foodPlot => Icons.eco,
-  MapFeatureType.brushTreatment => Icons.forest,
-  MapFeatureType.burnUnit => Icons.local_fire_department,
-  MapFeatureType.pasture => Icons.grass,
-  MapFeatureType.otherArea => Icons.crop_square,
+/// Each Material glyph the picture library names, and the property
+/// marker's `home` (S04-6 AC3; design 4.6), by its name in Flutter's
+/// `Icons`. Constant `IconData`, so icon tree shaking keeps only these.
+/// `MapSymbolIcon` draws a glyph picture through it; which picture a
+/// symbol shows is `SymbolChoices.pictureFor`, never a switch here (D26).
+const materialGlyphs = <String, IconData>{
+  'agriculture': Icons.agriculture,
+  'cabin': Icons.cabin,
+  'camera_outdoor': Icons.camera_outdoor,
+  'cottage': Icons.cottage,
+  'door_sliding': Icons.door_sliding,
+  'fence': Icons.fence,
+  'flashlight_on': Icons.flashlight_on,
+  'forest': Icons.forest,
+  'grass': Icons.grass,
+  'holiday_village': Icons.holiday_village,
+  'home': Icons.home,
+  'landslide': Icons.landslide,
+  'local_fire_department': Icons.local_fire_department,
+  'park': Icons.park,
+  'pets': Icons.pets,
+  'photo_camera': Icons.photo_camera,
+  'place': Icons.place,
+  'propane_tank': Icons.propane_tank,
+  'rice_bowl': Icons.rice_bowl,
+  'route': Icons.route,
+  'terrain': Icons.terrain,
+  'track_changes': Icons.track_changes,
+  'water_drop': Icons.water_drop,
 };

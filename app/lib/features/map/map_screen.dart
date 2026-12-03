@@ -19,6 +19,7 @@ import '../../core/domain/map/geojson.dart';
 import '../../core/domain/map/geometry.dart';
 import '../../core/domain/map/map_feature.dart';
 import '../../core/domain/map/map_filter.dart';
+import '../../core/domain/map/symbol_library.dart';
 import '../../core/map/base_layer.dart';
 import '../../core/map/map_credit.dart';
 import '../../core/map/map_providers.dart';
@@ -995,13 +996,15 @@ class _PropertyMapState extends ConsumerState<_PropertyMap> {
     );
   }
 
-  /// "Filters" (S03-13 AC1).
-  Future<void> _openFilters() async {
+  /// "Filters" (S03-13 AC1), drawn with the property's icon [choices]
+  /// (S04-6 AC6).
+  Future<void> _openFilters(SymbolChoices choices) async {
     final id = widget.property.id;
     await showMapFiltersSheet(
       context,
       propertyId: id,
       filter: ref.read(mapFilterProvider(id)).value ?? MapFilter.none(),
+      choices: choices,
     );
   }
 
@@ -1041,7 +1044,9 @@ class _PropertyMapState extends ConsumerState<_PropertyMap> {
       final edit = _edit;
       var scene = mapView.scene;
       if (moving != null) {
-        scene = scene.withMovingPoint(movingScenePoint(moving, _movedTo));
+        scene = scene.withMovingPoint(
+          movingScenePoint(moving, _movedTo, mapView.choices),
+        );
       }
       scene = _sceneWithTool(scene);
       final idle = !_toolRunning && moving == null && !_placingAtCentre;
@@ -1130,7 +1135,7 @@ class _PropertyMapState extends ConsumerState<_PropertyMap> {
               if (view.hasValue && layers.hasValue) ...[
                 IconButton(
                   tooltip: MapFilterTexts.action,
-                  onPressed: _openFilters,
+                  onPressed: () => _openFilters(view.requireValue.choices),
                   icon: const Icon(Icons.filter_list),
                 ),
                 IconButton(
@@ -1372,6 +1377,7 @@ class _MapBody extends StatelessWidget {
                         : legendOpen
                         ? MapLegendCard(
                             legend: view.legend,
+                            choices: view.choices,
                             onClose: onCloseLegend ?? () {},
                           )
                         : !findingPosition && view.isEmpty

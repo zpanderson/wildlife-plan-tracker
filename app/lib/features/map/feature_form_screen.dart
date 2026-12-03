@@ -9,16 +9,18 @@ import '../../core/data/providers.dart';
 import '../../core/data/repositories/map_feature_repository.dart';
 import '../../core/domain/activity.dart';
 import '../../core/domain/dashboard.dart';
-import '../../core/domain/map/activity_colors.dart';
 import '../../core/domain/map/feature_form.dart';
 import '../../core/domain/map/geo_point.dart';
 import '../../core/domain/map/geojson.dart';
 import '../../core/domain/map/geometry.dart';
 import '../../core/domain/map/map_feature.dart';
+import '../../core/domain/map/map_symbol.dart';
+import '../../core/domain/map/symbol_library.dart';
 import '../../core/domain/plan_rules.dart';
-import '../../core/map/feature_icons.dart';
+import '../../core/map/map_symbol_icon.dart';
 import '../../core/widgets/advice_view.dart';
 import '../../core/widgets/form_validation.dart';
+import 'legend_card.dart' show ActivitySwatch;
 import 'map_data.dart';
 
 /// The feature form's texts (S03-9 AC5, AC6).
@@ -85,12 +87,16 @@ class FeatureFormScreen extends ConsumerWidget {
     required String this.propertyId,
     required Geometry this.geometry,
     this.accuracyMetres,
+    this.symbolChoices = SymbolChoices.none,
   }) : featureId = null;
 
-  const FeatureFormScreen.edit({super.key, required String this.featureId})
-    : propertyId = null,
-      geometry = null,
-      accuracyMetres = null;
+  const FeatureFormScreen.edit({
+    super.key,
+    required String this.featureId,
+    this.symbolChoices = SymbolChoices.none,
+  }) : propertyId = null,
+       geometry = null,
+       accuracyMetres = null;
 
   final String? propertyId;
   final Geometry? geometry;
@@ -99,6 +105,10 @@ class FeatureFormScreen extends ConsumerWidget {
   final double? accuracyMetres;
 
   final String? featureId;
+
+  /// The property's icon choices, which the Type and Activity lists draw:
+  /// every default until S04-9 reads them (S04-6 AC6).
+  final SymbolChoices symbolChoices;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -114,6 +124,7 @@ class FeatureFormScreen extends ConsumerWidget {
           accuracyMetres: accuracyMetres,
           plans: plans,
           existingNames: names,
+          symbolChoices: symbolChoices,
         ),
       );
     }
@@ -142,6 +153,7 @@ class FeatureFormScreen extends ConsumerWidget {
         plans: plans,
         existingNames: names,
         initial: feature,
+        symbolChoices: symbolChoices,
       ),
     );
   }
@@ -205,6 +217,7 @@ class _FeatureForm extends ConsumerStatefulWidget {
     required this.existingNames,
     this.accuracyMetres,
     this.initial,
+    required this.symbolChoices,
   });
 
   final String propertyId;
@@ -220,6 +233,8 @@ class _FeatureForm extends ConsumerStatefulWidget {
 
   /// The feature being edited; null for a new one.
   final StoredMapFeature? initial;
+
+  final SymbolChoices symbolChoices;
 
   @override
   ConsumerState<_FeatureForm> createState() => _FeatureFormState();
@@ -475,7 +490,13 @@ class _FeatureFormState extends ConsumerState<_FeatureForm> {
                         value: type,
                         child: Row(
                           children: [
-                            Icon(featureIcon(type)),
+                            // Each type as a feature of it with the
+                            // form's activity would look (S04-6 AC6, Q173).
+                            MapSymbolIcon(
+                              widget.symbolChoices.pictureFor(
+                                featureSymbol(type, _activity),
+                              ),
+                            ),
                             const SizedBox(width: 12),
                             Expanded(
                               child: Text(
@@ -520,7 +541,13 @@ class _FeatureFormState extends ConsumerState<_FeatureForm> {
                             value: activity?.name ?? _none,
                             child: Row(
                               children: [
-                                _Swatch(activityColor(activity)),
+                                ActivitySwatch(
+                                  activity: activity,
+                                  picture: widget.symbolChoices.pictureFor(
+                                    activitySymbol(activity),
+                                  ),
+                                  size: 24,
+                                ),
                                 const SizedBox(width: 12),
                                 Expanded(
                                   child: Text(switch (activity) {
@@ -710,22 +737,4 @@ class _ShapeSize extends StatelessWidget {
       ],
     );
   }
-}
-
-/// An activity's colour, as on the map (section 1): grey for no activity.
-class _Swatch extends StatelessWidget {
-  const _Swatch(this.argb);
-
-  final int argb;
-
-  @override
-  Widget build(BuildContext context) => Container(
-    width: 24,
-    height: 24,
-    decoration: BoxDecoration(
-      color: Color(argb),
-      shape: BoxShape.circle,
-      border: Border.all(color: Theme.of(context).colorScheme.outline),
-    ),
-  );
 }

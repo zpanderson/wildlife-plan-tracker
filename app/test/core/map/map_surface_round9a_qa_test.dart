@@ -10,6 +10,8 @@ import 'package:http/testing.dart';
 import 'package:path/path.dart' as p;
 import 'package:wildlife_plan_tracker/core/domain/activity.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/map_feature.dart';
+import 'package:wildlife_plan_tracker/core/domain/map/map_symbol.dart';
+import 'package:wildlife_plan_tracker/core/domain/map/symbol_library.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/map_filter.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/geometry.dart';
 import 'package:wildlife_plan_tracker/core/map/base_layer.dart';
@@ -24,6 +26,8 @@ ScenePoint feederAt({bool draggable = true}) => ScenePoint(
   featureId: 'feeder',
   point: centre,
   type: MapFeatureType.feeder,
+  symbol: MapSymbol.feeder,
+  picture: defaultPictureOf(MapSymbol.feeder),
   color: 0xFFFFEA00,
   outlineColor: 0xFF000000,
   outlineWidth: 1.5,

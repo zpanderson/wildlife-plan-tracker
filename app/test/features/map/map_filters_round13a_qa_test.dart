@@ -14,7 +14,8 @@ import 'package:wildlife_plan_tracker/core/domain/map/activity_colors.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/geometry.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/map_feature.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/map_filter.dart';
-import 'package:wildlife_plan_tracker/core/map/feature_icons.dart';
+import 'package:wildlife_plan_tracker/core/domain/map/map_symbol.dart';
+import 'package:wildlife_plan_tracker/core/domain/map/symbol_library.dart';
 import 'package:wildlife_plan_tracker/core/map/map_surface.dart';
 import 'package:wildlife_plan_tracker/features/map/add_sheet.dart';
 import 'package:wildlife_plan_tracker/features/map/filters_sheet.dart';
@@ -22,6 +23,7 @@ import 'package:wildlife_plan_tracker/features/map/legend_card.dart';
 import 'package:wildlife_plan_tracker/features/map/map_screen.dart';
 
 import '../../support/feature_helpers.dart';
+import '../../support/symbol_finders.dart';
 import 'add_point_test.dart' show choose, openSheet, save, typeField;
 import 'map_filters_test.dart'
     show
@@ -93,12 +95,20 @@ void main() {
 
       await tester.tap(legendAction);
       await tester.pumpAndSettle();
+      // S04-6 AC7: "Other point" has no row of its own; the windmill shows
+      // its activity's picture, which Supplemental water's row shows.
       expect(legendKeys(tester), [
         'legend-activity-supplementalWater',
         'legend-activity-supplementalFood',
         'legend-type-feeder',
-        'legend-type-otherPoint',
       ]);
+      expect(
+        pictureIdsIn(
+          tester,
+          find.byKey(const ValueKey('legend-activity-supplementalWater')),
+        ),
+        [defaultPictureOf(MapSymbol.supplementalWater).id],
+      );
 
       await openFilters(tester);
       await tapChip(tester, typeChip(MapFeatureType.otherPoint));
@@ -384,12 +394,14 @@ void main() {
       await tester.tap(legendAction);
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
-      // Each point type has its row, after every activity's.
+      // Each point type has its row, after every activity's; "Other point"
+      // has none (S04-6 AC7).
       final pointTypes = [
         for (final t in MapFeatureType.values)
-          if (t.kind == GeometryKind.point) t,
+          if (t.kind == GeometryKind.point && t != MapFeatureType.otherPoint)
+            t,
       ];
-      expect(pointTypes, hasLength(8));
+      expect(pointTypes, hasLength(7));
       final keys = legendKeys(tester);
       expect(
         keys.where((k) => k.startsWith('legend-type-')).toList(),
@@ -401,7 +413,10 @@ void main() {
       );
       for (final t in pointTypes) {
         expect(
-          find.descendant(of: legendCard, matching: find.byIcon(featureIcon(t))),
+          find.descendant(
+            of: legendCard,
+            matching: findDefaultPicture(featureSymbol(t, null)),
+          ),
           findsWidgets,
           reason: t.name,
         );

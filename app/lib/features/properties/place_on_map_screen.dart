@@ -10,6 +10,7 @@ import '../../core/domain/map/geometry.dart';
 import '../../core/domain/map/inner_point.dart';
 import '../../core/domain/map/map_feature.dart';
 import '../../core/domain/map/map_filter.dart';
+import '../../core/domain/map/symbol_library.dart';
 import '../../core/map/base_layer.dart';
 import '../../core/map/map_credit.dart';
 import '../../core/map/map_crosshair.dart';
@@ -137,7 +138,13 @@ class _PlaceOnMapScreenState extends ConsumerState<PlaceOnMapScreen> {
       _start(found, boundary, featureList);
       body = _Body(
         layer: layers.requireValue.defaultLayer,
-        scene: buildMapScene(featureList, boundary, MapFilter.none(), null),
+        scene: buildMapScene(
+          featureList,
+          boundary,
+          MapFilter.none(),
+          null,
+          choices: SymbolChoices.none,
+        ),
         controller: _controller,
         saving: _saving,
         onCancel: () => context.pop(),

@@ -14,11 +14,11 @@ import 'package:material_ui/material_ui.dart';
 import '../../domain/map/geo_point.dart';
 import '../../domain/map/geometry.dart';
 import '../base_layer.dart';
-import '../feature_icons.dart';
 import '../map_credit.dart';
 import '../map_providers.dart';
 import '../map_scene.dart';
 import '../map_surface.dart';
+import '../map_symbol_icon.dart';
 import '../property_marker.dart';
 import '../tile_source.dart';
 
@@ -676,7 +676,8 @@ class _TargetDragRecognizer extends PanGestureRecognizer {
       computeHitSlop(pointerDeviceKind, gestureSettings);
 }
 
-/// A point: its type's icon in black on a disc of its activity's colour.
+/// A point: the scene's picture for it in black on a disc of its activity's
+/// color (S04-6 AC6).
 class _PointDisc extends StatelessWidget {
   const _PointDisc({required this.point, this.onTap});
 
@@ -701,10 +702,13 @@ class _PointDisc extends StatelessWidget {
               width: point.outlineWidth,
             ),
           ),
-          child: Icon(
-            featureIcon(point.type),
-            size: 20,
-            color: Color(point.iconColor),
+          // The picture the scene carries (S04-6 AC6, D26).
+          child: Center(
+            child: MapSymbolIcon(
+              point.picture,
+              size: 20,
+              color: Color(point.iconColor),
+            ),
           ),
         ),
       ),

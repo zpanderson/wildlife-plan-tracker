@@ -8,6 +8,8 @@ import 'package:wildlife_plan_tracker/core/domain/activity.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/geo_point.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/geometry.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/map_feature.dart';
+import 'package:wildlife_plan_tracker/core/domain/map/map_symbol.dart';
+import 'package:wildlife_plan_tracker/core/domain/map/symbol_library.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/map_filter.dart';
 import 'package:wildlife_plan_tracker/core/map/base_layer.dart';
 import 'package:wildlife_plan_tracker/core/map/map_providers.dart';
@@ -294,6 +296,8 @@ void main() {
               featureId: 'feeder',
               point: centre,
               type: MapFeatureType.feeder,
+              symbol: MapSymbol.feeder,
+              picture: defaultPictureOf(MapSymbol.feeder),
               color: 0xFFFFEA00,
               outlineColor: 0xFF000000,
               outlineWidth: 1.5,

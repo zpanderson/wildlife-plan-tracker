@@ -326,6 +326,16 @@ void main() {
           'Retrieved Nov 24, 2026',
           'https://tiles.example/credit',
           'https://tiles.example/service?f=json',
+          // S04-6 AC9: the map icons' credits end the list, with no date;
+          // S04-6 AC10: the "Licenses" row follows.
+          'Map icons by Delapouite, Lorc, Caro Asercion, Sbed and Skoll, '
+              'game-icons.net, CC BY 3.0',
+          'https://game-icons.net/',
+          'https://creativecommons.org/licenses/by/3.0/',
+          'Map icons by Pictogrammers, Material Design Icons, Apache 2.0',
+          'https://pictogrammers.com/library/mdi/',
+          'https://www.apache.org/licenses/LICENSE-2.0',
+          'Licenses',
         ]);
       },
     );
