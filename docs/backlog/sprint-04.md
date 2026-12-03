@@ -384,7 +384,7 @@ See `docs/qa/sprint-04-report.md`, "Round 1".
 
 ### S04-2 Schema v4: the address's point, the icon choices' table, and the map point's new order
 
-Status: Ready for QA
+Status: Done
 Traces: O25 (a picked address places a property with no boundary and no placed point), D22 (the map point worked out, never stored; the address's point stored with the address), D9 (one schema change per sprint), O15 (make-migrations steps before v1.0), D6, D8, D15, D16; PLN-1 (the property's map point; worded at the next re-export); S03-29 AC17 to AC21; design 4.2, finding A1. For O31 (the icon choices' table): D27 (a row per property and symbol, one field that changes), D1 (a derived id), D8, D14, D17 (no list CHECK); design 4.6, "Storage" and "Schema v4 is defined once"
 
 As a landowner whose property has no boundary yet, I want the address I
@@ -606,6 +606,25 @@ Notes for QA:
   - a v0.3.0 install upgrades and every property reads as before;
   - "Place on map" and "Remove" on Property details still work.
 
+**QA (round 2, 2026-12-03, on `d341256`)**
+
+Done: AC1 to AC9 pass, with no defects (`docs/qa/sprint-04-report.md`,
+"Round 2: S04-2, S04-4"). QA added 25 tests for this story:
+`test/drift/app_database/migration_v3_to_v4_qa_test.dart` (a row in every
+one of the 16 version 3 tables upgraded and restored from a v0.3.0 backup,
+value by value; the CHECKs, foreign keys and indexes on an upgraded file;
+the v4 dump against a fresh and an upgraded database),
+`test/core/data/schema_v4_qa_test.dart`,
+`test/core/domain/address_point_qa_test.dart` and
+`test/features/properties/address_point_form_qa_test.dart` (the rule
+through "Edit property"). The pinned ids of AC8 were checked again with
+Python's `uuid5`. The flag about `trim()` is accepted as the story writes
+the CHECK (the same as `map_features`'); S04-9's repository should refuse a
+blank symbol or picture by Dart's `trim()` (observation 4). Observation 3
+(the rule compares each Save with the stored address only) is for the
+architect, as designed. The owner's device checklist in the report repeats
+the manual checks above.
+
 ### S04-3 Address suggestions in the property form
 
 Status: Todo
@@ -704,7 +723,7 @@ Not started.
 
 ### S04-4 The map finds the property
 
-Status: Ready for QA
+Status: Done
 Traces: O25 (the address's point), O17 and MAP-14 (groundwork: the property marker as a scene item, D25), D22, D21; S03-8 AC6 (where the map starts and the empty card), S03-29 AC20 ("Place on map"); carried-over item 16 (Q122, observation 251); optionally carried-over item 25 (observation 291); NFR-5; design 4.3, finding A5
 
 As a landowner opening the Map tab for a property I haven't drawn yet, I
@@ -883,6 +902,22 @@ Manual checks (for QA on a phone, with CI's debug APK):
 5. With large text (Settings, Display size and text, largest) on a narrow
    phone, the card's "Add a point" is whole, and the other buttons and the
    sentence scroll into view.
+
+**QA (round 2, 2026-12-03, on `d341256`)**
+
+Done: AC1 to AC8 pass, with no defects (`docs/qa/sprint-04-report.md`,
+"Round 2: S04-2, S04-4"). AC8 is built and passes, so carried-over item 25
+can leave the list. QA added 5 tests in
+`test/features/map/map_finds_property_qa_test.dart` (the property
+changing; a map point set with every feature hidden by the filters; a
+placed point this version can't read, on the Map tab and in "Place on
+map"; the legend beside features). The developer's flags are accepted: the
+AC7 sentence scrolling meets AC7 as written; the label in
+`core/app/property_labels.dart` keeps D10; the drag of 2000 doesn't weaken
+S03-8 AC6's test; the camera's moves match AC6. For the analyst and the
+owner: offline, on a 360 x 640 phone at normal text size, the empty card
+now opens with its title scrolled out of view, and its sentence speaks of
+suggestions that only S04-3 brings (observations 1 and 2).
 
 ### S04-5 The property picker on the Map tab
 
