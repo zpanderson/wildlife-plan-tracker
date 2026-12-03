@@ -1,11 +1,842 @@
 # Sprint 04 backlog
 
 Started by the analyst on 2026-11-30 from the owner's decision O17
-(`docs/design/decisions.md`). **Not planned yet:** this file only collects
-what is already decided for Sprint 4. Full stories, a sprint goal, the out of
-scope list and the open questions come when the sprint is planned, after the
-architect's sync design pass (O6). Sprint 4 builds on Sprint 3
-(`sprint-03.md`).
+(`docs/design/decisions.md`). Sprint 4 builds on Sprint 3 (`sprint-03.md`).
+
+**Partly planned.** Updated on 2026-12-03: v0.3.1's stories, S04-1 to S04-8,
+are planned in the next section ("v0.3.1: map and address fixes"), with
+their goal, out of scope list and open questions. The owner asked for these
+fixes after trying v0.3.0, and they ship first, as v0.3.1 from `sprint-04`
+(O27). **The rest of Sprint 4 isn't planned yet:** the sections after
+v0.3.1's only collect what is already decided for it. Its stories, goal, out
+of scope list and open questions come when it is planned, after v0.3.1 and
+the architect's sync design pass (O6). Sprint 4 still ends with v0.4.0.
+
+## v0.3.1: map and address fixes
+
+Written by the analyst on 2026-12-03 from the architect's map and address
+design (`docs/design/map-and-address.md`; its section 7 proposes these
+stories and the points their criteria pin, as updated for O28's second
+pass), the owner's decisions O24 to O30 and the architecture decisions D22
+to D25 (`docs/design/decisions.md`), and the checked path data and authors
+in `docs/design/map-symbol-paths.json`. The design's section numbers are
+quoted as "design 4.1" and so on.
+
+### Goal
+
+Typing a property's or an owner's address offers matching addresses from
+the phone's own lookup, and picking one puts a property with no boundary
+and no placed point on the map. The Map tab opens where the property is and
+has a property picker; the map's icons look like the things and their
+activities; and the feature form offers the plan's activities first.
+Everything still works with no signal: the address lookup is the app's one
+new online call, a failed lookup is silent, and it never delays Save.
+
+### Build order
+
+| Story | After | Why |
+| --- | --- | --- |
+| S04-1 Address lookup: rules, adapter, check on a phone | — | The riskiest: it depends on what Android's Geocoder returns, which only the owner's phone shows. Its AC9 is the gate before S04-3. |
+| S04-2 Schema v4: the address's point | — | Sprint 4's one schema change (D9). |
+| S04-3 Address suggestions in the property form | S04-1's AC9 check, S04-2 | Built only once the owner's check says the results are worth showing. |
+| S04-4 The map finds the property | S04-2 | Reads the address's point. Does carried-over item 16. |
+| S04-5 The property picker on the Map tab | S04-4 | The camera moves by S04-4's rule. |
+| S04-6 Symbols: a picture per type and per activity | S04-4 | Moves S04-4's property marker onto `MapSymbol.property`. |
+| S04-7 The feature form's activity list | — | Independent. Its discs come from S04-6 when that is built first; otherwise the form keeps today's swatch until S04-6. |
+| S04-8 Trap and Erosion structure | S04-6 | Last, so it can slip to the rest of Sprint 4 without holding v0.3.1. |
+
+While the owner's check (S04-1 AC9) is pending, the developer goes on with
+S04-2 and S04-4 to S04-7; S04-3 waits. v0.3.1 ships when S04-1 to S04-7 are
+`Done`, with S04-8 if it is `Done` by then. If the check finds the results
+aren't good enough, the owner decides whether S04-3 is built (design 6,
+"Things to know").
+
+### Texts and labels
+
+New texts used by more than one criterion. The stories quote them exactly.
+
+| Where | Text |
+| --- | --- |
+| Property details' map point source, for the address's point (S04-2) | "From the address (approximate)" |
+| Under an address that offers suggestions, while lookup is available (S04-3) | "With signal, the address you type is sent to Google to suggest matches." |
+| The suggestions' heading (S04-3) | "Suggested addresses, from Google" |
+| The suggestions' close button's tooltip (S04-3) | "Hide suggestions" |
+| About, "Important", a new last paragraph (S04-3) | "When you type an address with signal, it is sent to Google through this phone's address lookup, to suggest matching addresses. Nothing else is sent." |
+| The empty map card's new button (S04-4) | "Place on map" |
+| The empty map card's new sentence (S04-4) | "Or add the property's address in Edit property and pick a suggestion: the map will go there." |
+| The legend's row for the property marker (S04-4) | "Property location" |
+| The feature form's button (S04-7) | "Show all activities" |
+| An activity outside this year's plan in the feature form (S04-7) | "Supplemental food (not in this year's plan)" |
+| About, "Data sources", the icons' credit (S04-6, S04-8) | "Map icons by Delapouite and Caro Asercion, game-icons.net, CC BY 3.0"; with S04-8, "Map icons by Delapouite, Caro Asercion and Skoll, game-icons.net, CC BY 3.0" |
+
+### S04-1 Address lookup: the rules, the adapter and the check on a phone
+
+Status: Todo
+Traces: O24 (address lookup while typing, through Android's Geocoder and the `geocoding` package), O29 (`geocoding_android` named directly), O30 (lookups only on Android 13 and later), D23 (an online lookup behind an interface: silent, timed out, never per keystroke, writes nothing), D10; NFR-2 and NFR-7 (the one new online call; worded at the next re-export), NFR-15 (a lookup never blocks); PLN-1 (S03-29's physical address and owners' mailing addresses); design 4.1, finding A2
+
+Plumbing story, ending with a check on the owner's phone. It builds the
+pure rules that turn what the phone's lookup returns into suggestions, the
+platform adapter over Android's Geocoder, and a fake for tests. No screen
+uses them yet: S04-3 adds suggestions to the forms once AC9 shows the
+Geocoder's results for the owner's own addresses are worth showing.
+
+**Acceptance criteria**
+
+1. Given `lookupQuery(street:, city:, state:, zip:)`, then it is null when
+   the street, trimmed with inner spaces collapsed, has fewer than 6
+   user-perceived characters (`minLookupLength`) or fewer than two words;
+   otherwise it is the parts that aren't blank, joined as `Address.oneLine`
+   joins them: "1234 County Road 102, Llano, TX 78643". A table of cases
+   includes "12 Elm" (a query), "CR 10" (5 characters: null),
+   "CountyRoad102" (one word: null), a blank city and ZIP ("1234 County
+   Road 102, TX"), a blank State, and inner spaces collapsed. [unit]
+2. Given `suggestionsFrom(places, typed:, keepPoints:)` with `LookupPlace`s
+   and the address as typed, then each row of design 4.1's "Reading the
+   results" table holds, with a case each:
+   - a place whose country code isn't `US`, or has none, is dropped;
+   - street: a number and a street name give both ("1234 County Road
+     102"); a street name with no number keeps the number the user typed
+     at the start of the street ("1234 county rd 102 llano" with "County
+     Road 102" gives "1234 County Road 102"); with no typed number, the
+     name alone; with no street name, the street as typed;
+   - city: the place's locality, else as typed; a place with a county and
+     no locality never puts the county in City;
+   - state: "TX", "Texas" and "TEXAS" each give TX; a state it doesn't know
+     ("Tejas") leaves the typed one;
+   - ZIP: a postal code that fails `zipError` ("7864") leaves the typed
+     one; "78643-1234" is kept;
+   - point: set only when the place has a street name and a latitude from
+     -90 to 90 and a longitude from -180 to 180 (finite numbers); a
+     town-only place keeps the typed street and has no point; a missing
+     latitude or longitude gives no point; with `keepPoints: false` (an
+     owner's mailing address) no suggestion has a point;
+   - dropped: a suggestion whose address equals the typed one (both cleaned
+     by `cleanAddress`, ignoring case) unless it adds a point; a repeat of
+     an earlier suggestion's address (ignoring case); one whose street is
+     over 200 or city over 100 characters;
+   - at most 3 (`maxSuggestions`), in the lookup's order;
+   - every suggestion's address is `cleanAddress`'s output and passes
+     `streetError`, `cityError`, `stateError` and `zipError`.
+   [unit]
+3. Given `usStateCode(text)`, then every code in `usStateCodes` in any case
+   gives itself in capitals; the name of each of the 50 states, the
+   District of Columbia and the five territories, in any case and with
+   spaces trimmed, gives its code ("new mexico" gives NM); anything else
+   gives null. [unit]
+4. Given `core/platform/address_lookup.dart`, then it holds the
+   `AddressLookup` interface (`isAvailable()`, `find(query, {within})`),
+   `AddressLookupFound` and `AddressLookupUnavailable`,
+   `GeocoderAddressLookup` and `addressLookupProvider`; `LookupPlace`,
+   `lookupQuery`, `suggestionsFrom`, `usStateCode` and the constants are in
+   `core/domain/address_lookup.dart`. The layers test still passes, the
+   pure-domain test covers the new domain file, and a test pins that
+   `package:geocoding` and `package:geocoding_android` are imported nowhere
+   else in `lib/`. [unit]
+5. Given the real `GeocoderAddressLookup` in `flutter test`, with no plugin
+   behind it, then `isAvailable()` is false and `find` returns
+   `AddressLookupUnavailable` within 2 seconds, and neither throws. [unit]
+6. Given `FakeAddressLookup` in `test/support/`, then it returns canned
+   results per query, records each query and its `within` box, can be
+   unavailable, and can hold a result until the test releases it (for
+   S04-3's slow and out-of-order cases). `test_app.dart`'s default overrides
+   make the lookup unavailable, so no existing test reaches the plugin, and
+   every existing test still passes unchanged. [unit]
+7. Given `android/app/src/main/AndroidManifest.xml`, then it gains no
+   permission and no `<queries>` entry for the lookup, pinned by a test like
+   `android_location_setup_test.dart`, and minSdk stays 24. (The plugin's
+   own manifest is empty, design 4.1; CI's build in AC8 merges it.) [unit]
+8. Given a push of the branch, then CI analyses, tests and builds the debug
+   APK with the plugin, and the release build job builds the release APK
+   (CI's run is linked in the handoff). [manual, CI]
+9. Given the owner's phone and the "WPT debug" APK from this branch's CI run
+   (Q171), then the developer's check screen records, and the handoff
+   copies:
+   - the phone's Android version, and `isAvailable()`;
+   - for the property's address, a mailing address in town, a county-road
+     address and a PO box (each typed by the owner): the query, how long
+     `find` took, and each place's parts and point as received;
+   - the same in airplane mode: no result shown, no freeze, no error;
+   - whether the state comes back as "TX", "Texas" or something else.
+   If the state comes back in a form `usStateCode` doesn't know, or rural
+   addresses return nothing useful, the developer stops and the main
+   session tells the owner before S04-3 starts. [manual, Needs device]
+
+**Notes for the developer**
+
+- Packages: `flutter pub add geocoding geocoding_android` (O24, O29;
+  baseflow.com). Record both, with their versions, in CLAUDE.md's
+  "Address lookup (Sprint 4, O24)" row and in the handoff. The design read
+  `geocoding` 5.0.1, `geocoding_android` 5.1.0 and
+  `geocoding_platform_interface` 5.0.0; take what `pub add` pins.
+- The adapter (design 4.1): `isAvailable` is `Build.getSdkVersion() >= 33`
+  and `Geocoder.isPresent()`, false on any error. `find` makes one
+  `Geocoder().getFromLocationName(query, 5, listener, bounds)` call;
+  `onGeocode` completes with the places and `onError` with "unavailable";
+  `lookupTimeout` (6 s) covers a callback that never comes; the whole body
+  is in one `try`, so anything thrown is "unavailable". Copy each `Address`
+  with `getSubThouroughfare`, `getThouroughfare`, `getLocality`,
+  `getAdminArea`, `getPostalCode`, `getCountryCode`, and the latitude and
+  longitude only when `hasLatitude` and `hasLongitude` say so. The adapter
+  holds no rule. The fallback over `Geocoding()` (design 4.1, "If the owner
+  doesn't approve") isn't built: O29 approved.
+- Constants, named in `core/domain/address_lookup.dart`: `lookupPause`
+  (1 s), `lookupTimeout` (6 s), `minLookupLength` (6), `maxSuggestions` (3),
+  `lookupResultsAsked` (5) and `texasLookupBounds` (about 25.8 to 36.6
+  north, 106.7 to 93.5 west), as a `GeoBounds`. The adapter turns the box
+  into a `GeographicBounds`.
+- An `AddressSuggestion` is an `Address` (S03-29's class) and an optional
+  `GeoPoint`. `keepPoints` is true for the property's physical address and
+  false for an owner's mailing address (design 4.2: owners get no point).
+  A typed address with no point to add is the one "would change nothing"
+  case: a place that matches the typed address exactly but brings a point
+  is kept, or a user who typed the address in full could never place the
+  property from it.
+- The typed number "at the start of the street" is the first word of the
+  typed street when it starts with a digit ("1234", "1234B").
+- Lookups run only on Android 13 and later (O30, D23); minSdk stays 24.
+  Nothing else in the app changes for older phones.
+- AC9's check screen: see Q171. Print what the Geocoder returns exactly;
+  don't run it through `suggestionsFrom` first, so the owner's check shows
+  what the rules must handle.
+
+**Handoff (developer)**
+
+Not started.
+
+### S04-2 Schema v4: the address's point, and the map point's new order
+
+Status: Todo
+Traces: O25 (a picked address places a property with no boundary and no placed point), D22 (the map point worked out, never stored; the address's point stored with the address), D9 (one schema change per sprint), O15 (make-migrations steps before v1.0), D6, D8, D15, D16; PLN-1 (the property's map point; worded at the next re-export); S03-29 AC17 to AC21; design 4.2, finding A1
+
+As a landowner whose property has no boundary yet, I want the address I
+picked to put my property on the map, and to see where its map point came
+from, so that the map opens in the right place without my drawing anything,
+and a point I placed myself is never moved.
+
+Schema v4 adds one nullable column, `properties.address_point`. No row is
+changed or created by the upgrade. S04-3 fills it from a picked suggestion;
+this story stores it, reads it and shows it.
+
+**Acceptance criteria**
+
+1. Given a fresh database and one upgraded from v3, then `properties` has
+   `address_point`, nullable text, with `CHECK (address_point IS NULL OR
+   json_valid(address_point))`, and the schema version is 4. The
+   `make-migrations` dump for v4 and the generated v3-to-v4 tests are
+   committed, and `_from3To4` runs inside the one upgrade transaction with
+   the foreign key check. [unit]
+2. Given a v3 database with properties (with and without boundaries,
+   placed points and addresses), when it is upgraded, then every row reads
+   the same as before, with no address point. Given a v0.3.0 backup, then
+   it restores on this version through the same step. [unit]
+3. Given the table registry, then `address_point` is
+   `ColumnRole.shared` and in the address's merge group with
+   `address_street`, `address_city`, `address_state` and `address_zip`.
+   [unit]
+4. Given `propertyMapPoint(boundary:, mapPoint:, addressPoint:)`, then the
+   first that applies is the point: the boundary's inner point ("From the
+   property boundary"); the placed point ("Placed on the map"); the
+   address's point ("From the address (approximate)"); none ("Not
+   placed"). A boundary this version can't read falls through. A placed
+   point that can't be read gives no point and a reason, and does *not*
+   fall through to the address's point. An address's point that can't be
+   read, with no placed point, gives no point and a reason. It never
+   throws. [unit]
+5. Given `sameLocality(a, b)` and `addressPointOnSave(stored:,
+   storedPoint:, saved:, picked:)`, then each row of design 4.2's table
+   holds: a cleared address gives none; a pick with a point whose locality
+   matches the saved address gives the pick's point; with no pick, or a
+   pick with no point, a saved address in the stored one's locality keeps
+   the stored point; anything else gives none. And: an edit to the street
+   only keeps the point; ZIP+4 added to the same ZIP keeps it; another
+   5-digit ZIP drops it; with no ZIP on either side, the same city and
+   state, ignoring case, keep it and another city drops it; a pick with a
+   point followed by a hand edit to another town gives none. [unit]
+6. Given `PropertyFields.addressPoint` (a `GeoPoint?`), then it is written
+   in D15's one form; a point with no address throws an `ArgumentError`
+   from `validate`; a stored text this version can't read is left as it is
+   while the four address parts are unchanged; the import wizard's property
+   step keeps it. `PropertyRepository.clearAddressPoint(propertyId)` clears
+   only that column through `RowWriter`. None of them ever changes
+   `map_point` or `boundary`. [unit]
+7. Given Property details' map point row, then:
+   - with only an address's point: the point, "From the address
+     (approximate)", and "Place on map", "Use my current location" and
+     "Remove";
+   - "Remove" clears the address's point and keeps the address; the row
+     then says "Not placed";
+   - "Use my current location" or "Place on map" stores a placed point, and
+     the row says "Placed on the map";
+   - with a placed point and an address's point stored, "Remove" removes
+     the placed one and the row shows the address's, "From the address
+     (approximate)";
+   - with a boundary, "From the property boundary" and no buttons, as
+     today, whatever points are stored.
+   [widget]
+
+**Notes for the developer**
+
+- Files (design 4.2, "Data"): `core/data/tables/properties.dart` (the
+  column and CHECK; its comment "never looked up online (O16)" is out of
+  date since O24), `core/data/write/table_registry.dart` (the role and the
+  merge group), `core/data/repositories/property_repository.dart`
+  (`PropertyFields.addressPoint`, `clearAddressPoint` through
+  `_writeColumn` like `clearMapPoint`, tolerant reading like
+  `additional_counties`), `core/domain/map/inner_point.dart` (the third
+  source; its line 5 comment is out of date too),
+  `core/domain/property_details_input.dart` (`sameLocality`,
+  `addressPointOnSave`, pure), `features/properties/map_point_row.dart` and
+  `property_texts.dart` (`fromAddressLabel`), `core/data/database.dart`
+  (`_from3To4` with `TableMigration(properties, newColumns:
+  [properties.addressPoint])`, as `_from2To3` did for `map_point`).
+- The import wizard's property step doesn't show the address
+  (`propertyStepHiddenFields`); add `addressPoint` there so the step keeps
+  it.
+- D22: the address's point is stored with the address even when the
+  property has a boundary or a placed point; it shows only when neither
+  does. Deleting the boundary or removing the placed point then shows it.
+  So "never replaces a boundary or a placed point" (O25) holds by the
+  order, with no check at write time.
+- `sameLocality` compares the first 5 digits of each ZIP when both have
+  one; otherwise city (ignoring case) and state; otherwise not the same.
+- Owners' mailing addresses get no point (design 4.2).
+- A v0.3.1 backup is refused by v0.3.0 as "made by a newer version"; that
+  is the existing rule and needs no change.
+- This is Sprint 4's one schema change (D9). Anything else the rest of
+  Sprint 4 needs in the schema joins a later version.
+
+**Handoff (developer)**
+
+Not started.
+
+### S04-3 Address suggestions in the property form
+
+Status: Todo
+Traces: O24 (suggestions after a pause, only with signal; typing by hand always works), O25 (a picked suggestion places the property), D23, D22; NFR-7 and NFR-2 (the notice; worded at the next re-export), NFR-15 (never blocks Save), NFR-5 (48 dp rows, readable in both themes); PLN-1 (S03-29's physical address and owner cards); S03-20 AC2 (About's "Important"); design 4.1 and 4.2
+
+**Starts only after S04-1's AC9 check** and its result has been reported to
+the owner, and after S04-2.
+
+As a landowner typing my ranch's address in the truck, I want the app to
+offer the full address once I've typed enough, so that I can fill the form
+with one tap and the property lands on the map, and I can still type it by
+hand with no signal.
+
+**Acceptance criteria**
+
+1. Given Add property or Edit property with a fake lookup that is
+   available, when the user types in the physical address's street, city,
+   state or ZIP, then 1 second (`lookupPause`) after the last change the
+   lookup is asked `lookupQuery`'s query once, with `texasLookupBounds`;
+   for an owner card's mailing address, the same with no box. Typing
+   "1234 County Road 102" one key at a time and pausing records exactly one
+   query. A street too short for `lookupQuery` asks nothing. [widget, with
+   `FakeAddressLookup`]
+2. Given Add property, or Edit property for a property with a stored
+   physical address and owners with mailing addresses, when the form opens
+   and the test pumps past `lookupPause`, then nothing is asked. A query
+   equal to the last one asked, or to the address a picked suggestion just
+   filled in, isn't asked again. [widget]
+3. Given a request for "1234 County Ro" held by the fake, when the user
+   types on to "1234 County Road 102" and pauses, then nothing more is
+   asked while the first request runs (one request at a time per address);
+   when it returns, its places are ignored, since its query is no longer
+   the current one, and "1234 County Road 102, TX" is asked; only that
+   answer's suggestions show. The physical address and an owner card each
+   have their own request. [widget]
+4. Given suggestions, then they show under the address that asked, headed
+   "Suggested addresses, from Google", one row each with its one-line
+   address; each row is at least 48 dp. Tapping one fills street, city,
+   state and ZIP with the suggestion's parts and closes the list; the close
+   button ("Hide suggestions") closes it with nothing filled; editing the
+   fields afterwards is allowed. [widget]
+5. Given a picked suggestion with a point, when the property form is saved,
+   then the address and `address_point` are stored by
+   `addressPointOnSave`, and Property details' row says "From the address
+   (approximate)". Given the property's stored address and point and a
+   hand edit to another ZIP, then Save stores no address point. Given a
+   pick on an owner card, then the owner's mailing address is stored and no
+   point anywhere. `map_point` and the boundary are never changed. [widget]
+6. Given the lookup unavailable, returning nothing, failing or never
+   answering, then no suggestions and no message show, and the fields work
+   as before. Given a request in flight, when the user taps Save, then the
+   form saves at once with what is typed, and a result arriving afterwards
+   changes nothing. [widget]
+7. Given lookup available, then "With signal, the address you type is sent
+   to Google to suggest matches." shows under the physical address and
+   under each owner card's address; given it unavailable, it doesn't show.
+   About's "Important" ends with "When you type an address with signal, it
+   is sent to Google through this phone's address lookup, to suggest
+   matching addresses. Nothing else is sent.", and S03-20 AC2's test is
+   updated for the new paragraph. [widget]
+8. Given the property form with three suggestions showing, at 320 dp with
+   2.0x text in both themes, then nothing overflows, every row and the
+   close button can be reached, and the form passes
+   `androidTapTargetGuideline` and `textContrastGuideline`. [widget]
+9. Given the owner's phone with signal: type the property's address in Edit
+   property, pick a suggestion, save, and see the row say "From the address
+   (approximate)"; with S04-4 built, the Map tab opens centred there. In
+   airplane mode, typing shows nothing, and Save works at once. Recorded in
+   the handoff. [manual, Needs device]
+
+**Notes for the developer**
+
+- Files: `features/properties/address_suggestions.dart` (the pause, one
+  request at a time per address, the list), used by
+  `property_form_screen.dart` and `owner_cards.dart`. The lookup comes from
+  `addressLookupProvider` (S04-1); `isAvailable()` is asked once when the
+  form opens (it sends nothing).
+- Only a change the user makes counts as a change: filling the fields from
+  a pick, or the form setting its initial values, starts no pause.
+- A user whose property has a stored address and no point re-types any
+  part of it to get suggestions; opening the form never asks (D23).
+- The form keeps the suggestion picked in this edit and passes it to
+  `addressPointOnSave` (S04-2) on Save; a pick followed by a hand edit is
+  allowed and decided by that rule.
+- Save never awaits the lookup: dispose the pending timer and ignore any
+  answer once the form is closing.
+- The "Important" text lives in `core/domain/about_texts.dart`
+  (`importantParagraphs`). Carried-over item 21 also rewords a paragraph
+  there; it isn't part of v0.3.1.
+- No switch to turn lookups off in v0.3.1 (design 4.1; out of scope
+  below).
+
+**Handoff (developer)**
+
+Not started.
+
+### S04-4 The map finds the property
+
+Status: Todo
+Traces: O25 (the address's point), O17 and MAP-14 (groundwork: the property marker as a scene item, D25), D22, D21; S03-8 AC6 (where the map starts and the empty card), S03-29 AC20 ("Place on map"); carried-over item 16 (Q122, observation 251); optionally carried-over item 25 (observation 291); NFR-5; design 4.3, finding A5
+
+As a landowner opening the Map tab for a property I haven't drawn yet, I
+want the map to go to where the property is, so that I don't have to
+scroll from the middle of Texas to find it.
+
+**Acceptance criteria**
+
+1. Given `mapStart(boundary:, features:, visible:, mapPoint:)`, then the
+   first that applies is the camera: a readable boundary, fit its bounds;
+   visible features with a shape, fit them (one point at zoom 17); with
+   every feature hidden by the filters, every feature with a shape; the
+   property's map point (placed or the address's), centre on it at zoom 15
+   (`propertyZoom`); nothing, Texas. Cases include a boundary this version
+   can't read (falls through) and the filters hiding every feature. [unit]
+2. Given the Map tab and "Place on map" (S03-29 AC20), then both start
+   where `mapStart` says, except that "Place on map" starts at the placed
+   point when there is one. `cameraTarget` and `PlaceOnMapScreen._start`'s
+   own order are replaced. [widget, with the fake surface]
+3. Given a property with only an address's point, or only a placed point,
+   when the Map tab opens, then the camera centres on it at `propertyZoom`
+   and the scene has one `SceneProperty` there (`approximate` true for the
+   address's point only); a property with a boundary has none. [unit,
+   widget]
+4. Given the property marker on the map, then it is drawn above lines and
+   below feature points, and takes no taps: a tap or long-press on it
+   reaches the map (a long-press opens the new point form there). The
+   legend lists "Property location" while the marker shows. [widget]
+5. Given the empty card ("Put your property on the map"), then it shows only
+   when the property has no boundary, no feature with a readable shape and
+   no map point. It has "Draw boundary", "Place on map" and "Add a point",
+   with "Add a point" last (D03-111), and the sentence "Or add the
+   property's address in Edit property and pick a suggestion: the map will
+   go there." "Place on map" opens `/properties/<id>/place-on-map`. With
+   every feature hidden by the filters there is no card, and the camera
+   goes where it would with nothing hidden; QA's Q122 test
+   (`map_filters_round13a_qa_test.dart`) changes with it. [widget]
+6. Given the Map tab at its start, then the camera moves on its own only
+   when: the property changes; the boundary is deleted (S03-12 AC7, as
+   today); or the map point is set, moved or removed while the property
+   has no boundary and no feature with a shape (for example "Place on map"
+   saved from the card or from Property details), when it goes where
+   `mapStart` now says. Adding, moving or deleting a feature never moves
+   it. [widget]
+7. Given the empty card with all three buttons, at 320 dp with 2.0x text in
+   both themes, then nothing overflows, "Add a point" is whole on screen
+   and the others are at most a scroll away, and the card passes
+   `androidTapTargetGuideline` and `textContrastGuideline`. [widget]
+8. *Optional: carried-over item 25.* Given "Go to my location"'s dot over a
+   point feature, when the user taps the dot, then the tap reaches the
+   point and opens its sheet, as a tap beside the dot does; the dot takes
+   no taps. If this isn't built in the story's batch, the handoff says so,
+   item 25 stays in the carried-over list and QA skips this criterion.
+   [widget]
+
+**Notes for the developer**
+
+- Files: `core/domain/map/map_filter.dart` (`mapStart` beside or instead of
+  `cameraTarget`), `core/map/map_surface.dart` (`propertyZoom` = 15 beside
+  `pointZoom`), `core/map/map_scene.dart` (`SceneProperty`: `propertyId`,
+  `name`, `point`, `approximate`; `MapScene.properties`, a list because
+  MAP-14's overview will hold one per property), the surface's marker
+  layer, `features/map/map_data.dart`, `map_screen.dart`, `legend_card.dart`
+  and `features/properties/place_on_map_screen.dart`.
+- The map point comes from S04-2's `propertyMapPoint`. With it from the
+  boundary, the scene has no marker: the outline already shows the
+  property.
+- The marker's picture until S04-6: Q172. S04-6 moves it onto
+  `MapSymbol.property`.
+- D10: the route is in `core/app/app_routes.dart`
+  (`AppRoutes.placeOnMap`). "Place on map"'s label is in
+  `features/properties/property_texts.dart`; move it to a shared place in
+  `core/` (or give the map its own constant with the same text) so
+  `features/map/` imports nothing from `features/properties/`.
+- AC6: today `_fitOnce` fits once per property. Keep that, and add the map
+  point change as the one new reason to move, as `_refitWithoutBoundary`
+  does for a deleted boundary.
+- AC8 (item 25): the dot is `_MyLocationDot` in
+  `core/map/surface/flutter_map_surface.dart`. Wrap it so it ignores
+  pointers, as the marker in AC4 does, so the hit test finds the point
+  under it. It fits here because the marker needs the same treatment.
+
+**Handoff (developer)**
+
+Not started.
+
+### S04-5 The property picker on the Map tab
+
+Status: Todo
+Traces: USR-2 (the property switcher; one current property), D25 (one current property for the whole app; a change of property ends any tool), D10; O26's consequences (the map's picker comes in the same batch); MAP-14 (groundwork: the overview becomes a choice in this picker); S01-7 AC8 (Home's title and sheet); design 4.3, finding A6
+
+As a landowner with several properties, I want to switch property from the
+Map tab and have the map go there, so that I don't have to go back to Home
+to look at another ranch.
+
+**Acceptance criteria**
+
+1. Given the property title with its dropdown arrow, then it is one widget
+   in `core/widgets/`, used by Home and the Map tab, and Home looks and
+   works as before. The layers test passes: `features/map/` imports nothing
+   from `features/home/` or any other feature. [unit]
+2. Given the Map tab with property A, when the user taps its title, then
+   "Switch property" opens (`core/widgets/property_switcher_sheet.dart`);
+   when they choose B, then B is current (`selectCurrentProperty`,
+   `lastPropertyId`), Home shows B, and the camera goes where S04-4's
+   `mapStart` says for B. [widget, with the fake surface]
+3. Given a drawing, a shape edit, "Move" or "Point at the centre of the map"
+   running, then the Map tab's title is disabled (it doesn't open the
+   sheet), as the legend button is. [widget]
+4. Given "Move" running, the crosshair showing or a feature selected on the
+   Map tab, when the current property changes by any route (this picker,
+   Home's sheet, or a link such as a notification's `/home?propertyId=B`),
+   then the move, the crosshair and the selection end, along with a
+   drawing and a shape edit as today, and nothing is saved to A's feature.
+   Start "Move" on A, switch to B from Home, and go back: the Map tab shows
+   B with no tool running, and A's point is where it was. [widget]
+5. Given the sheet from the Map tab, then "Add property" still opens the
+   property form; with one property the sheet shows it and "Add property".
+   [widget]
+6. Given a 60-character property name, at 320 dp with 2.0x text in both
+   themes, then the Map tab's title doesn't overflow (it ends in an
+   ellipsis), its target is at least 48 dp, and the app bar passes
+   `androidTapTargetGuideline` and `textContrastGuideline`. [widget]
+
+**Notes for the developer**
+
+- Move `_PropertyTitle` (`features/home/home_screen.dart`) to `core/widgets/`
+  with an `enabled` flag; Home always passes true.
+- The Map tab already follows the current property and fits once per
+  property (`_fitOnce`), so choosing a property moves the camera with no
+  new state (design 4.3).
+- `_PropertyMapState.didUpdateWidget` ends the drawing and the edit on a
+  change of property; add `_moving`, `_movedTo`, `_placingAtCentre` and
+  `_selected`, and close an open feature sheet of the old property's. A
+  "Move" save already in flight (`_moving?.id` checks) must not save to the
+  old feature once the property has changed.
+- D25: no screen keeps a property choice of its own. The overview of all
+  properties ("All properties" as the sheet's first row on the Map tab) is
+  MAP-14's, in the rest of Sprint 4.
+
+**Handoff (developer)**
+
+Not started.
+
+### S04-6 Symbols: a picture per type and per activity
+
+Status: Todo
+Traces: O28 (the icon list, second pass of 2026-12-03), D24 (`MapSymbol`, one rule for which picture a feature shows; pictures from outside Material as path text with their credit), D21; MAP-2 (types with their own icons), MAP-13 (an "Other" feature shows its activity's icon; worded at the next re-export), NFR-5 (contrast); S03-8 AC5, S03-13 AC6, S03-20 AC3; design 4.4, finding A4
+
+As a landowner looking at the map, I want each icon to look like the thing
+it marks, and an "Other" point to show what kind of work it is for, so that
+I can read the map at a glance.
+
+O28 chose 24 pictures; this story draws 22 of them, plus the property
+marker's (Q172). Twelve come from game-icons.net as path text, drawn by one
+small mechanism with `path_parsing`. S04-8 adds the last two with its two
+types.
+
+**Acceptance criteria**
+
+1. Given `featureSymbol(type, activity)` in `core/domain/map/map_symbol.dart`,
+   then each specific type gives its own symbol whatever the activity;
+   "Other point", "Other line" and "Other area" give the activity's symbol,
+   or `noActivity` with no activity. `MapSymbol` has one value per specific
+   type, one per activity, `noActivity` and `property`. [unit]
+2. Given `symbolPicture(MapSymbol)` in `core/map/feature_icons.dart`, an
+   exhaustive switch, then every symbol has a picture, and each is O28's
+   (the table in the notes): a Material glyph by its `Icons` name, or the
+   path constant whose `symbol` matches in `map-symbol-paths.json`.
+   `feature_icons_test.dart` changes with it; two symbols may share a
+   picture, so it doesn't require them all to differ. [unit]
+3. Given `buildMapScene`, then each `ScenePoint` carries `symbol` beside
+   `type`, and `core/map/map_scene.dart` still imports no Flutter type.
+   [unit]
+4. Given the map's point discs, `FeatureBadge`, the filter sheet's chips,
+   the legend and the feature form's Type list, then each draws through
+   `MapSymbolIcon`. An "Other point" with Predator control shows the boar
+   on the red disc wherever it appears. Each "Other" type in a list with no
+   feature behind it shows Q173's picture. [widget]
+5. Given the legend, then each activity's row is a disc in its colour with
+   the activity's icon (what an "Other" feature of that activity looks
+   like); "Other point" has no row of its own (`MapLegend.pointTypes`
+   leaves it out); "No activity" is the grey disc with the pin. The form's
+   Activity list and the filter sheet's activity chips show the same discs.
+   [unit, widget]
+6. Given each activity colour and the grey of "No activity", then the
+   icon's colour on it keeps a contrast of at least 4.5:1 (S03-8 AC5's test
+   still passes). [unit]
+7. Given each path constant in `core/map/symbol_paths.dart`, then its
+   strings hold only SVG path commands and numbers, its `viewBox` is 512,
+   its `author`, `source` ("game-icons.net") and `licence` ("CC BY 3.0")
+   are set, and its author and path text are those of its entry in
+   `map-symbol-paths.json`. [unit]
+8. Given `MapSymbolIcon` with a path symbol at 24 and 32 dp in a colour,
+   then it paints that colour inside the icon's box and nothing outside it
+   (a pixel check, or a golden on the host), for every path constant
+   without throwing; a Material symbol draws its glyph as `Icon` does.
+   [widget]
+9. Given About's "Data sources", then it has the line "Map icons by
+   Delapouite and Caro Asercion, game-icons.net, CC BY 3.0", built from the
+   authors of the path constants: each author once, the one with the most
+   pictures first and ties by name, joined as "A", "A and B" or "A, B and
+   C". A unit test of the joining rule includes three authors. [unit,
+   widget]
+10. Given `path_parsing`, then it is added with `flutter pub add`, is
+    published by flutter.dev, and is recorded in CLAUDE.md's stack table
+    and the handoff. [manual]
+11. Given the owner's phone, then each picture is recognisable at the map's
+    32 dp disc in both themes, and the game-icons.net pictures sit like the
+    Material ones (the scale constant, `pathSymbolScale`, is adjusted if
+    not). Recorded in the handoff and QA's device checklist. [manual,
+    Needs device]
+
+**Notes for the developer**
+
+- O28's pictures for this story (Material names are Flutter's `Icons`;
+  "game-icons" names are in `map-symbol-paths.json`):
+
+  | Symbol | Picture |
+  | --- | --- |
+  | Feeder | Material `propane_tank` |
+  | Water source | game-icons `water-tank` |
+  | Nest box or bird house | game-icons `bird-house` |
+  | Blind or stand | game-icons `watchtower` |
+  | Game camera | game-icons `cctv-camera` |
+  | Photo point | Material `photo_camera` |
+  | Gate | game-icons `ranch-gate` |
+  | Spotlight route | Material `flashlight_on` |
+  | Fence | Material `fence` |
+  | Road | game-icons `road` |
+  | Food plot | Material `agriculture` |
+  | Brush treatment | game-icons `berry-bush` |
+  | Burn unit | game-icons `burning-forest` |
+  | Pasture | Material `grass` |
+  | Habitat control | game-icons `tree-growth` |
+  | Erosion control | Material `landslide` |
+  | Predator control | game-icons `boar` |
+  | Supplemental water | Material `water_drop` |
+  | Supplemental food | game-icons `corn` |
+  | Supplemental shelter | Material `holiday_village` |
+  | Census | game-icons `binoculars` |
+  | No activity | Material `place` |
+  | Property (S04-4's marker) | Q172 |
+
+- The mechanism (design 4.4): `SymbolPath(viewBox: 512, paths: ['m…'],
+  author:, source:, licence:)` constants in `core/map/symbol_paths.dart`,
+  copied exactly from the JSON's `paths`. `MapSymbolIcon` builds each
+  symbol's `Path` once (cache it), parsing each string on its own with
+  `writeSvgPathDataToPath` (some start with a relative `m`, which counts
+  from 0,0 only at the start of a parse), and paints it scaled from the 512
+  box to the icon's size, centred, with the default nonzero fill.
+  `pathSymbolScale` starts at 0.85 so the pictures sit like Material's
+  glyphs. No SVG package and no icon font file.
+- This story adds the 12 constants its symbols use. The trap (Skoll) and
+  the dam are S04-8's, so the credit names Skoll only once S04-8 is built;
+  it is read from the constants, so it changes with no other edit.
+- The scene names each point by its symbol (D24 replaces map.md 3.4's "by
+  its type"); D21 stands. The report (RPT-6) will map `MapSymbol` itself
+  later, reading the same path text with the same parser (`pdf` depends on
+  `path_parsing`).
+- The existing accessibility tests of the legend, the filter sheet and the
+  form must still pass.
+
+**Handoff (developer)**
+
+Not started.
+
+### S04-7 The feature form's activity list
+
+Status: Todo
+Traces: O26 (the plan's activities first, then the others behind "Show all activities", and "No activity"; nothing hidden for good), MAP-4 (a feature's activity, or "No activity"), PLN-12 (the plan's activities are those its practices cover), NFR-15 and O18 (an activity outside the plan is advice, never a block); S03-9 AC5; design 4.4, finding A7
+
+As a landowner marking a feeder on the map, I want the form to offer my
+plan's activities first, so that I pick the right one quickly, and can
+still choose any activity for work the plan doesn't cover yet.
+
+**Acceptance criteria**
+
+1. Given `featureActivityChoices(plans, today, selected:)` in
+   `core/domain/map/feature_form.dart`, then `planned` is the activities of
+   the practices of `plans.forYear(today.year, today)` that apply this
+   year, each once, in the activities' order; `others` is the rest; and
+   `hasPlan` says whether such a plan has a practice. Cases: a plan
+   covering three activities; a plan covering all seven (no others); no
+   plan in effect; a plan with no practice this year; a plan version that
+   takes effect later this year (the one in effect today counts); a
+   selected activity outside the plan (listed with the plan's, in the
+   activities' order, and marked as outside it); no selection.
+   For the same `today`, its plan is the one `featurePracticeChoices`
+   reads. [unit]
+2. Given a plan covering three activities, then the form's Activity list
+   shows those three, then "No activity", and under the field a "Show all
+   activities" button at least 48 dp high; tapping it adds the other four
+   (after the plan's, in the activities' order) for the rest of that form,
+   and the button goes. [widget]
+3. Given no plan in effect, or a plan with no practice this year, then the
+   list shows all seven and "No activity", and there is no button. A plan
+   covering all seven shows no button either. [widget]
+4. Given an edited feature whose stored activity isn't in this year's plan,
+   or a type whose preset activity isn't (a Feeder on a plan with no
+   supplemental food), then that activity is in the list, selected and
+   labelled "Supplemental food (not in this year's plan)", and Save stores
+   it with no warning dialog. Nothing blocks. [widget]
+5. Given an activity chosen from the list, including one added by "Show
+   all activities", then the Practice list offers that activity's
+   practices, as S03-9 AC5 has it. [widget]
+6. Given the form with the button and a marked activity, at 320 dp with
+   2.0x text in both themes, then nothing overflows and the form passes
+   `androidTapTargetGuideline` and `textContrastGuideline`. [widget]
+
+**Notes for the developer**
+
+- `FeatureActivityChoices` holds `planned`, `others` and `hasPlan`, and
+  says which activity is outside the plan. A dropdown can't hold an item
+  that expands it, so "Show all activities" sits under the field (design
+  4.4). The dropdown must always contain its current value.
+- Not the Map tab's year filter: that is about logged work, and features
+  aren't tied to plan versions (map.md 3.5).
+- The filter sheet's activity chips keep all seven.
+- The marking is wording only, never an error colour or a block.
+
+**Handoff (developer)**
+
+Not started.
+
+### S04-8 Trap and Erosion structure, and their pictures
+
+Status: Todo
+Traces: O28 (new types: Trap, game-icons `box-trap`; Erosion structure, game-icons `dam`), MAP-2 (two point types; worded at the next re-export), D17 (types stored as text, read with a fallback; no migration), D6 (stored names are permanent), D16, D24; design 4.4 ("New types"), finding A3
+
+**May slip** to the rest of Sprint 4 without holding v0.3.1.
+
+As a landowner who traps feral hogs and builds erosion structures, I want a
+point type for each, so that my traps and dams are marked as what they are
+and preset to the right activity.
+
+**Acceptance criteria**
+
+1. Given `MapFeatureType`, then it has 19 types: `trap` (label "Trap",
+   default name "Trap", Predator control) and `erosionStructure` ("Erosion
+   structure", "Erosion structure", Erosion control) are points, before
+   `otherPoint`. The tests that count 17 types, or 8 point types, change.
+   [unit]
+2. Given a feature stored as `trap`, read by a build that doesn't know the
+   type (`MapFeatureType.fromName` with the name removed from the lookup),
+   then it reads as "Other point", and saving another of its fields keeps
+   the stored name (the existing D16 test, with this name). [unit]
+3. Given the two types, then `featureSymbol` gives `MapSymbol.trap` and
+   `MapSymbol.erosionStructure`, drawn from path constants for `box-trap`
+   (Skoll) and `dam` (Delapouite) that pass S04-6 AC7, and About's credit
+   reads "Map icons by Delapouite, Caro Asercion and Skoll, game-icons.net,
+   CC BY 3.0". [unit]
+4. Given the new point form, when the user chooses "Trap", then the
+   activity is Predator control and the name "Trap 1"; "Erosion structure"
+   presets Erosion control. The filter sheet's type chips and the legend
+   list both types. [widget]
+5. Given the owner's phone, then the trap and the dam are recognisable at
+   the map's 32 dp disc in both themes. [manual, Needs device]
+
+**Notes for the developer**
+
+- The stored names `trap` and `erosionStructure` are permanent (D6);
+  labels can change later. No migration (D17): v0.3.0 reads both as
+  "Other point" and keeps the name. Nothing stores an enum index.
+- Lines and areas for erosion or predator work stay "Other line" and
+  "Other area", which show the activity's icon since S04-6.
+- With S04-7 built, a Trap on a plan with no predator control shows
+  "Predator control (not in this year's plan)" (S04-7 AC4).
+
+**Handoff (developer)**
+
+Not started.
+
+### Out of scope for v0.3.1
+
+From design section 8, and what a reader might expect here. Each is cheap
+to add later.
+
+| Item | Requirement IDs | When |
+| --- | --- | --- |
+| MAP-14's overview of all properties ("All properties" as the Map tab picker's first row), and what tapping a property marker does | MAP-14, O17 | The rest of Sprint 4 (design 4.3); D25 settles that it is reached from S04-5's picker |
+| Listing properties with no map point, each with "Place on map"; low-zoom imagery with no signal for the overview | MAP-14, MAP-11 | The rest of Sprint 4 |
+| Framing the map point by the property's total acres instead of a fixed zoom | — | Later; a pure function over nothing stored |
+| Address suggestions on Android 12 and earlier | — | Later (O30) |
+| A switch to turn address suggestions off | NFR-7 | With the Play Store pass |
+| "Go to my location" on the "Place on map" screen | MAP-3 | Later |
+| More types (a brush pile, a pond, a trough) | MAP-2 | When the owner asks; each is a name and a picture, no migration |
+| An iOS adapter for `AddressLookup` | NFR-12 | Later (D23) |
+| The other carried-over items (1 to 15, 17 to 24 and 26 to 28; item 25 unless S04-4 AC8 is built) | see the list below | The rest of Sprint 4 |
+| Not recommended by the design, and not planned: a stored source for the map point; a CHECK tying `address_point` to the address columns; a point for owners' mailing addresses; placing a property from a town or ZIP match; `flutter_svg` or an icon font file; going to the phone's position automatically when the map is empty (NFR-8); looking a stored address up in the background (D23) | — | — |
+
+### Open questions for v0.3.1
+
+Each has the assumption the developer uses until it is answered.
+Numbering continues from `sprint-03.md` (Q170).
+
+**Answered before the stories were written**
+
+| # | Question | Assumption |
+| --- | --- | --- |
+| O29 | The design's question 1: may the address lookup's adapter name `geocoding_android` directly? | **Answered by the owner on 2026-12-03 (O29): yes.** S04-1 builds the adapter over `package:geocoding_android/geocoder.dart`, so one request gives each place's parts and point, errors are reported, and the property's search is limited to a box around Texas. The fallback over `Geocoding()` isn't built. |
+| O30 | The design's question 2: address suggestions only on Android 13 and later, since below that the package blocks the app's main thread? | **Answered by the owner on 2026-12-03 (O30): accepted.** The owner's phone is on Android 13 or later. On Android 12 and earlier `isAvailable()` is false and addresses are typed by hand, as in v0.3.0, with no notice. Lookups below 13 are out of scope above. |
+
+**New**
+
+| # | Question | Assumption |
+| --- | --- | --- |
+| Q171 | S04-1 AC9's check needs a build on the owner's phone before S04-3's form exists. How does the owner run it? | A check screen shown only in debug builds (`kDebugMode`), reached from About, in the "WPT debug" APK that CI builds from `sprint-04` on every push and installs beside the release app. It has the four address fields, "Look up", and shows the query, the time taken and every place's parts and point as received. The release APK never shows it. S04-3 removes it, or keeps it debug-only, and says which in its handoff. |
+| Q172 | The property marker (S04-4) and `MapSymbol.property` (S04-6) need a picture, which O28 doesn't name. Should an address's point (approximate) look different from a placed one? | Material `home`, black on a white disc with the feature points' outline, 32 dp, the same for both sources; the legend's row is "Property location" either way, and Property details says which source it is. The owner can choose another picture at QA with no other change. |
+| Q173 | In lists that show a type with no feature behind it (the filter sheet's type chips and the feature form's Type list), which picture does "Other point", "Other line" or "Other area" show, now that an "Other" feature shows its activity's icon (O28)? | The filter chips show `featureSymbol(type, null)`, the "No activity" pin, for all three. The form's Type list shows each "Other" type with the form's current activity, so it previews what the feature will look like (the pin with "No activity"). |
+
+### For the next requirements re-export
+
+From design section 7 ("Also for the analyst"). The main session updates
+`docs/requirements.md` from this list; the wording is a suggestion.
+
+1. **PLN-1:** the optional physical address may be looked up online while
+   typed (O24), and the property's map point comes from its boundary, else
+   a placed point, else the address's point, else none (D22, O25). This
+   replaces `sprint-03.md` section 5 item 1's "never looked up online" and
+   item 3's "The address is never geocoded".
+2. **MAP-2:** points add "trap" and "erosion structure" (with S04-8).
+3. **MAP-13:** an "Other" feature shows its activity's icon (O28).
+4. **MAP-14:** the overview of all properties is reached from the Map
+   tab's property picker (D25).
+5. **NFR-2:** a fifth exception, address suggestions (Android's Geocoder).
+   **NFR-7:** a third exception: address text the user types is sent to
+   Google through the phone's address lookup, to suggest matches (the
+   About screen says so).
 
 ## Planned so far
 
@@ -47,6 +878,15 @@ example the Properties tab, or the Map tab's AppBar), what a marker shows
 (the name; the source, boundary or placed), how properties with no map point
 are listed and reach S03-29's "Place on map", and how the view fits all the
 points, including one property alone.
+
+Updated on 2026-12-03 by v0.3.1's planning (above): the map point gains a
+third source, the address's point, stored in schema v4 (S04-2, D22), so
+`propertyMapPoint` takes `addressPoint:` too. The property marker
+(`SceneProperty`, S04-4) and the Map tab's property picker (S04-5) are
+built in v0.3.1, and D25 settles where the overview lives: "All
+properties" as the first row of the Map tab picker's sheet (design 4.3).
+What a marker does when tapped, the list of properties with no map point
+and the overview's fit are still for the rest of Sprint 4.
 
 ## Carried over from Sprint 3
 
@@ -197,7 +1037,9 @@ gained observations 215, 216 and 236.
     filters hide every feature, there is no card, the camera goes where it
     would with nothing hidden, and the bar's "Showing 0 of 12 features"
     with "Clear" (and the legend's "Nothing to show…") explain the empty
-    map. QA's Q122 test changes with it.
+    map. QA's Q122 test changes with it. **Done by S04-4 (v0.3.1),** whose
+    AC5 also adds "Place on map" to the card and leaves it out once the
+    property has a map point (design 4.3).
 17. **The Entry screen's line for a boundary this version can't read**
     (Q131, observation 273; S03-19 AC6, LOG-14, D16, trivial). It shows the
     no-boundary line, "… Draw the property boundary on the map …", though a
@@ -270,7 +1112,9 @@ gained observations 215, 216 and 236.
     (observation 291; S03-8, S03-9, low). The 22 dp dot is drawn on top, so
     after "Go to my location" a tap on the middle of the feeder the user
     stands at is a tap on the map. The dot ignores pointers, so the tap
-    reaches the point.
+    reaches the point. **Offered as S04-4 AC8 (v0.3.1), optional:** it is
+    the same fix as S04-4's property marker. If S04-4's batch doesn't build
+    it, it stays here for the rest of Sprint 4.
 26. **A chore's preset and days chosen under the other "Repeats"**
     (observation 294; S03-32 AC9, SCH-6, low). A practice's preset applies
     when no day is chosen under the kind shown, so a saved "Every Saturday"
