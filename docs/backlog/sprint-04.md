@@ -699,7 +699,7 @@ the manual checks above.
 
 ### S04-3 Address suggestions in the property form
 
-Status: Done (AC9 needs the owner's phone; D04-5, from the triage of QA round 8, below: Ready for QA, D04-7 fixed)
+Status: Done (AC9 needs the owner's phone; D04-5, from the triage of QA round 8, below: Failed QA on D04-8 in round 8c, D04-7 fixed)
 Traces: O24 (suggestions after a pause, only with signal; typing by hand always works), O25 (a picked suggestion places the property), D23, D22; NFR-7 and NFR-2 (the notice; worded at the next re-export), NFR-15 (never blocks Save), NFR-5 (48 dp rows, readable in both themes); PLN-1 (S03-29's physical address and owner cards); S03-20 AC2 (About's "Important"); design 4.1 and 4.2
 
 **Starts only after S04-1's AC9 check** and its result has been reported to
@@ -1050,7 +1050,7 @@ changes. QA's 23 tests are in
 **D04-5 The first suggestion is behind the keyboard** (from the analyst's
 triage of QA round 8, 2026-12-03)
 
-Status: Ready for QA (D04-7 fixed)
+Status: Failed QA (D04-8; D04-7 fixed; criterion 7 needs the owner's phone)
 Source: QA round 8's observation 3 and the developer's handoff item 3.
 Severity: moderate. The suggestions work, but a user typing an address
 may never see them, which defeats the feature. QA measured the best
@@ -1342,6 +1342,27 @@ See `docs/qa/sprint-04-report.md`, "Round 8b: D04-5".
 - **Results:** `flutter analyze` reports no issues. Full `flutter test`:
   5962 passed, 13 skipped (the earlier 13; QA's 4 D04-7 skips are gone),
   0 failed.
+
+*QA note (round 8c, 2026-12-03, at `b231ca2`):* Failed QA: D04-8 (minor).
+D04-7 is fixed. When the pause ends on another query, or an answer brings
+nothing, the field typed in stays exactly where it was on every frame. QA
+checked this at 1.0x and 1.15x, for City, ZIP and an owner card's City,
+with focus and a mid-text caret untouched. Street address comes back into
+view above the field. The clamp at the form's top can't be reached in the
+property form, since Street address starts about 800 dp down. Criteria 1,
+2, 3, 5 and 6 still pass; 7 needs the owner's phone (round 8's checklist,
+steps 4, 4a and the new 4b).
+
+Criterion 4 still fails in one case. With a list under Street address and
+City being typed in where the caret scroll leaves it, a pick or "Hide
+suggestions" in that list gets no correction. City lands where the list's
+top was, which is itself under the app bar: y 25 to 81 at 1.0x, y -3 to
+57 at 1.15x. The exception came from QA's own round 8b suggestion. The
+analyst chooses between applying the correction there too (recommended)
+and accepting it with criterion 4 reworded; the details are in the
+report. QA's 9 new tests (6 running, 3 skipped for D04-8) are in
+`app/test/features/properties/address_suggestions_keyboard_qa_test.dart`.
+See `docs/qa/sprint-04-report.md`, "Round 8c: D04-5 with D04-7's fix".
 
 ### S04-4 The map finds the property
 

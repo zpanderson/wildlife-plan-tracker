@@ -328,4 +328,167 @@ void main() {
     expect(tester.getRect(zip).bottom, greaterThan(_roomTop(tester)));
     expect(tester.takeException(), isNull);
   });
+
+  group('QA D04-7 (round 8c): the fix', () {
+    for (final (label, index, scale, owner) in [
+      ('City', 0, 1.0, false),
+      ('City', 0, 1.15, false),
+      ('ZIP', 0, 1.15, false),
+      ('City', 1, 1.15, true),
+    ]) {
+      final where = owner ? "an owner card's $label" : label;
+      testWidgets('QA D04-7: at ${scale}x text, $where stays exactly where '
+          'it was on every frame from the pause ending through the list '
+          'going and an answer with nothing; focus and a caret mid-text '
+          'are untouched', (tester) async {
+        final app = await _phone(tester, scale: scale);
+        app.addressLookup
+          ..holding = true
+          ..answer('1234 County Road 102, TX', _three);
+        await openAdd(tester, app);
+        if (owner) {
+          await tapVisible(tester, find.text('Add owner'));
+          final ownerStreet = textField('Street or PO box');
+          await tester.ensureVisible(ownerStreet);
+          await tester.pumpAndSettle();
+          await _type(tester, ownerStreet, '1234 County Road 102');
+          await tester.pump(lookupPause);
+          app.addressLookup.releaseAll();
+          await tester.pumpAndSettle();
+          expect(_list, findsOneWidget);
+        } else {
+          await _streetList(tester, app);
+        }
+        final field = textField(label, index: index);
+        await _type(tester, field, label == 'City' ? 'Llano' : '78643');
+        _editable(tester, field).controller.selection =
+            const TextSelection.collapsed(offset: 2);
+        await tester.pump();
+        final before = tester.getRect(field);
+        expect(_inRoom(tester, before), isTrue);
+        // Frame by frame, 16 ms apart, through the frame the pause ends in
+        // and 20 frames after it.
+        expect(_list, findsOneWidget);
+        var framesAfter = -1;
+        for (var frame = 0; frame < 100 && framesAfter < 20; frame++) {
+          await tester.pump(const Duration(milliseconds: 16));
+          if (framesAfter >= 0 || _list.evaluate().isEmpty) framesAfter++;
+          expect(
+            tester.getRect(field).top,
+            moreOrLessEquals(before.top),
+            reason: 'frame $frame',
+          );
+        }
+        expect(_list, findsNothing);
+        expect(framesAfter, 20);
+        app.addressLookup.releaseAll();
+        await tester.pump();
+        expect(tester.getRect(field).top, moreOrLessEquals(before.top));
+        await tester.pumpAndSettle();
+        expect(tester.getRect(field).top, moreOrLessEquals(before.top));
+        expect(_editable(tester, field).focusNode.hasFocus, isTrue);
+        expect(_editable(tester, field).controller.selection.baseOffset, 2);
+        expect(tester.takeException(), isNull);
+      });
+    }
+
+    testWidgets('QA D04-7: the correction is the list with its space: the '
+        'content above the list moves down by it, so Street address comes '
+        'back into view above City', (tester) async {
+      final app = await _phone(tester);
+      app.addressLookup
+        ..holding = true
+        ..answer('1234 County Road 102, TX', _three);
+      await openAdd(tester, app);
+      await _streetList(tester, app);
+      final street = textField('Street address');
+      final city = textField('City');
+      await _type(tester, city, 'Llano');
+      final listAndSpace =
+          tester.getRect(city).top - tester.getRect(street).bottom;
+      final streetBefore = tester.getRect(street);
+      await tester.pump(lookupPause);
+      await tester.pumpAndSettle();
+      expect(_list, findsNothing);
+      final gap = tester.getRect(city).top - tester.getRect(street).bottom;
+      expect(
+        tester.getRect(street).top - streetBefore.top,
+        moreOrLessEquals(listAndSpace - gap),
+      );
+      expect(_inRoom(tester, tester.getRect(street)), isTrue);
+      app.addressLookup.releaseAll();
+      await tester.pumpAndSettle();
+    });
+
+    for (final (action, scale) in [
+      ('pick', 1.0),
+      ('pick', 1.15),
+      ('hide', 1.0),
+    ]) {
+      testWidgets('QA D04-7 D04-8: a $action in the list under Street address '
+          'while City is being typed in, at ${scale}x text, leaves City in '
+          'view', (tester) async {
+        final app = await _phone(tester, scale: scale);
+        app.addressLookup.answer('1234 County Road 102, TX', _three);
+        await openAdd(tester, app);
+        await _streetList(tester, app);
+        final city = textField('City');
+        await _type(tester, city, 'Llan');
+        expect(_list, findsOneWidget);
+        final target = action == 'pick'
+            ? _row(_alphaLine)
+            : find.ancestor(
+                of: find.byTooltip(_hide),
+                matching: find.byType(IconButton),
+              );
+        // Tapped where it shows below the app bar, as the user would.
+        final rect = tester.getRect(target);
+        expect(rect.bottom, greaterThan(_roomTop(tester) + 8));
+        await tester.tapAt(Offset(rect.center.dx, rect.bottom - 8));
+        await tester.pumpAndSettle();
+        expect(_list, findsNothing);
+        expect(
+          _inRoom(tester, tester.getRect(city)),
+          isTrue,
+          reason: 'City at ${tester.getRect(city)}',
+        );
+      }, skip: true); // D04-8
+    }
+
+    testWidgets('QA D04-7 today (D04-8): a pick in the list under Street '
+        'address while City is being typed in (City where the caret scroll '
+        'leaves it, y 281 to 337) moves City up to y 25 to 81, 31 dp under '
+        'the app bar; a hide does the same until the next key', (tester) async {
+      for (final action in ['pick', 'hide']) {
+        final app = await _phone(tester);
+        app.addressLookup.answer('1234 County Road 102, TX', _three);
+        await openAdd(tester, app);
+        await _streetList(tester, app);
+        final city = textField('City');
+        await _type(tester, city, 'Llan');
+        expect(tester.getRect(city).top, moreOrLessEquals(281, epsilon: 2));
+        final target = action == 'pick'
+            ? _row(_alphaLine)
+            : find.ancestor(
+                of: find.byTooltip(_hide),
+                matching: find.byType(IconButton),
+              );
+        final rect = tester.getRect(target);
+        await tester.tapAt(Offset(rect.center.dx, rect.bottom - 8));
+        await tester.pumpAndSettle();
+        expect(_list, findsNothing);
+        expect(tester.getRect(city).top, moreOrLessEquals(25, epsilon: 2));
+        expect(_editable(tester, city).focusNode.hasFocus, isTrue);
+        if (action == 'hide') {
+          // The next key's caret scroll brings it back.
+          await tester.enterText(city, 'Llano');
+          await tester.pumpAndSettle();
+          expect(_inRoom(tester, tester.getRect(city)), isTrue);
+        } else {
+          expect(_editable(tester, city).controller.text, 'Llano');
+        }
+        await tester.pumpWidget(const SizedBox());
+      }
+    });
+  });
 }
