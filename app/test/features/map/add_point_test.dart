@@ -586,8 +586,11 @@ void main() {
       expect(selectedText(tester, activityField()), 'Supplemental food');
     });
 
-    testWidgets('S03-9 AC5: Activity offers "No activity" with a grey swatch, '
-        'then the 7 activities in their colours', (tester) async {
+    // S04-7 (O26) moved "No activity" after the activities: with no plan,
+    // the 7 activities, then "No activity".
+    testWidgets('S03-9 AC5, S04-7 AC3: with no plan, Activity offers the 7 '
+        'activities in their colours, then "No activity" with a grey '
+        'swatch', (tester) async {
       final map = PointTestApp();
       await map.property('Rocking R');
       await map.pump(tester);
@@ -596,8 +599,8 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(await menuLabels(tester, activityField()), [
-        'No activity',
         for (final activity in Activity.values) activity.label,
+        'No activity',
       ]);
       await tester.tap(activityField());
       await tester.pumpAndSettle();
