@@ -3,7 +3,7 @@
 Started by the analyst on 2026-11-30 from the owner's decision O17
 (`docs/design/decisions.md`). Sprint 4 builds on Sprint 3 (`sprint-03.md`).
 
-**Partly planned.** Updated on 2026-12-03: v0.3.1's stories, S04-1 to S04-9,
+**Partly planned.** Updated on 2026-12-03: v0.3.1's stories, S04-1 to S04-10,
 are planned in the next section ("v0.3.1: map and address fixes"), with
 their goal, out of scope list and open questions. The owner asked for these
 fixes after trying v0.3.0, and they ship first, as v0.3.1 from `sprint-04`
@@ -31,6 +31,9 @@ rewritten on the library and builds the credits and the "Licences" row,
 S04-8 only adds its two types and their symbols, and S04-9 is new. S04-1 and
 S04-7 are unchanged.
 
+Updated again on 2026-12-03 for O34 (American English spelling): S04-10
+is new. It runs last in v0.3.1, alone, and Q174 is answered.
+
 ### Goal
 
 Typing a property's or an owner's address offers matching addresses from
@@ -55,11 +58,12 @@ new online call, a failed lookup is silent, and it never delays Save.
 | S04-7 The feature form's activity list | — | Independent. Its discs come from S04-6 when that is built first; otherwise the form keeps today's swatch until S04-6. |
 | S04-9 A property's own map icons | S04-2, S04-6 | Needs S04-2's table and S04-6's library and rule; replaces every `SymbolChoices.none` in the screens. |
 | S04-8 Trap and Erosion structure | S04-6 | Last, so it can slip to the rest of Sprint 4 without holding v0.3.1. Before or after S04-9: either order works. |
+| S04-10 American English spelling | Every other v0.3.1 story merged (S04-8 too if it ships in v0.3.1) | Last in v0.3.1, and alone, with no story in parallel: it renames spellings in about 150 files the other stories touch, so it runs once they are merged and no merge conflicts arise. A story built after it starts from its commit. |
 
 While the owner's check (S04-1 AC9) is pending, the developer goes on with
 S04-2, S04-4 to S04-7 and S04-9; S04-3 waits. v0.3.1 ships when S04-1 to
-S04-7 and S04-9 are `Done`, with S04-8 if it is `Done` by then (O31 ships in
-v0.3.1). If the check finds the results aren't good enough, the owner
+S04-7, S04-9 and S04-10 are `Done`, with S04-8 if it is `Done` by then (O31
+ships in v0.3.1); S04-8 may slip. If the check finds the results aren't good enough, the owner
 decides whether S04-3 is built (design 6, "Things to know").
 
 ### Texts and labels
@@ -80,7 +84,7 @@ New texts used by more than one criterion. The stories quote them exactly.
 | An activity outside this year's plan in the feature form (S04-7) | "Supplemental food (not in this year's plan)" |
 | About, "Data sources", the game-icons.net credit (S04-6; built by `symbolCredits()` from the library, so S04-8 doesn't change it) | "Map icons by Delapouite, Lorc, Caro Asercion, Sbed and Skoll, game-icons.net, CC BY 3.0" |
 | About, "Data sources", the Material Design Icons credit (S04-6) | "Map icons by Pictogrammers, Material Design Icons, Apache 2.0" |
-| About's row that opens Flutter's licences page (S04-6, O32) | "Licences" |
+| About's row that opens Flutter's licenses page (S04-6, O32; spelling O34, S04-10) | "Licenses" |
 | The licences page's entry for the icons' Apache 2.0 text (S04-6, O32) | "Material Design Icons" |
 | The legend card's button beside "Close legend" (S04-9) | "Change icons" |
 | The icons screen's title, and Property details' row that opens it (S04-9) | "Map icons" |
@@ -1290,6 +1294,184 @@ of my place, and everyone I share the property with sees the same.
 
 Not started.
 
+### S04-10 American English spelling
+
+Status: Todo
+Traces: O34 (American English everywhere: the app's text, code identifiers, comments, tests and CI; answers Q174: About's row reads "Licenses"), D6 (stored names are a wire format and never change); CLAUDE.md's Conventions ("American English spelling everywhere")
+
+**Last in v0.3.1, and alone.** Built after S04-9 and every other v0.3.1
+story is merged to `sprint-04` (S04-3 too, unless the owner decides it
+isn't built; S04-8 if it ships in v0.3.1), with no other story in progress
+while it runs. It touches about 150 files that the other stories also
+touch, so running it alone avoids merge conflicts. A story built after it
+(S04-8 if it slips) starts from its commit, and AC5's guard holds that
+story to the same spelling.
+
+As a landowner in Texas, I want the app to read in American English, so
+that its words are spelled the way I spell them ("the center of the map",
+"meters", "color").
+
+**Acceptance criteria**
+
+1. Given every user-visible text in `lib/` (texts, labels, hints,
+   tooltips, semantics labels, error, advice and empty-state messages,
+   notification titles and bodies, and texts a share or a backup writes
+   for the user), then none has a British spelling. For example, "Point at
+   the center of the map", "Tap the center, then a point on its edge.",
+   "meters", "canceled", "color", "gray", "labeled". About's row reads
+   "Licenses", the same as the title of the Flutter licenses page it
+   opens (O34, Q174). The tests that find these texts by their words find
+   the American text. [widget, unit]
+2. Given our own identifiers in `lib/` and `test/` (classes, enums that
+   aren't stored, members, parameters, constants, widget keys, providers
+   and test helpers), then they are American. For example,
+   `accuracyMetres` becomes `accuracyMeters`, `metresPerMile` becomes
+   `metersPerMile`, `pointAtCentre` becomes `pointAtCenter`,
+   `lengthMetres` becomes `lengthMeters`, `isCancelled` becomes
+   `isCanceled`, and the key `add-point-at-centre` becomes
+   `add-point-at-center`. Third-party API names keep their own spelling
+   (Flutter's `Colors.grey`), and so do stored names (AC4). [unit]
+3. Given the comments, doc comments, and test and group names in `lib/`
+   and `test/`, the messages and comments in `.github/workflows/ci.yml`
+   ("labelled WPT debug" becomes "labeled WPT debug", and the same for
+   "labelled Wildlife Plan Tracker"), and the comment in
+   `app/android/app/build.gradle.kts`, then they are American. A test that
+   reads `ci.yml` (`release_signing_qa_test.dart`) and pins a message
+   pins the American text. A test name keeps its story and criterion ID;
+   only the spelling in it changes. [unit]
+4. Given every persisted name, then none is renamed. That covers table and
+   column names, stored enum, type and symbol names, JSON keys (GeoJSON,
+   backup manifest, plan import), local setting keys, notification channel
+   ids and payloads (including the route paths and query parameter names
+   in a payload), picture ids, and file and folder names in app storage or
+   a backup. `app/drift_schemas/` is unchanged byte for byte,
+   `schemaVersion` is unchanged, and the existing migration, backup and
+   restore tests pass unchanged. A stored name that is British keeps its
+   spelling. It gets a comment where it is declared
+   (`// Stored name (D6): keeps its British spelling (O34).`), goes on the
+   guard's allow-list (AC5) and is listed in the handoff. None was found
+   before the story; if none is found, the handoff says so. [unit]
+5. Given a guard test, `test/core/american_spelling_test.dart`, then:
+   - it reads every text file under `lib/`, `test/`, `assets/catalog/`
+     and `../.github/` (Dart, YAML, JSON and any other text);
+   - it fails on each British spelling from its word list (see the notes),
+     naming the file, the line and the word. It matches whole words in any
+     case and the parts of camelCase, snake_case and kebab-case names, so
+     "Centre", `accuracyMetres`, `ACCURACY_METRES` and
+     `add-point-at-centre` fail, while `propertyRepository`, "analysis",
+     "analyst", "cancellation", "otherwise", "advise", "hour" and
+     `cancelLabel` pass;
+   - its allow-list holds only stored names (D6) and third-party API names
+     (`Colors.grey`). Each entry is a file, the exact token and a reason,
+     and an entry that matches nothing fails the test, so the list can't
+     go stale;
+   - it skips only its own word list;
+   - a self-check plants a British string, identifier and comment in
+     memory and sees each fail, and sees an allow-listed token pass.
+   It runs in `flutter test`, so CI fails on new British text. [unit]
+6. Given the story's commit, then `flutter analyze` reports no issues,
+   `dart run build_runner build --delete-conflicting-outputs` leaves the
+   generated files as committed, and `flutter test` passes. [unit, manual:
+   the developer's and QA's runs, recorded in the handoff and the QA
+   report]
+7. Given the diff, then nothing changes but spelling. No logic, layout,
+   route, stored value or test expectation changes except the renamed
+   texts and identifiers. The test count is the count before the story
+   plus the guard's own tests: no test is removed, skipped or merged into
+   another. The handoff records both counts, from `flutter test`'s summary
+   line on the commit before the story and on the story's commit. [manual:
+   QA compares the counts and reads the diff]
+
+**Notes for the developer**
+
+- **Model and effort:** mechanical code and test work. It runs on the
+  developer's usual settings (Opus, high) in one batch. It needs no
+  architect pass, no schema change and no new package.
+- **Size (the main session's count, before S04-1 to S04-9):** about 430
+  British spellings in 64 files under `lib/`, and about 690 in 88 files
+  under `test/`. In `lib/` they are mostly metre(s) (187) and centre (153),
+  then cancelled or cancelling (24), colour(s) (22), neighbour (6), grey
+  (6) and labelled (3), plus one each of recognise, kilometre, initialise
+  and behaviour. Tests also have "honoured" and "spelt". There are two in
+  `ci.yml` and one in `build.gradle.kts`. The stories merged since then
+  add some, especially "colour", "grey" and "licence" from S04-6 and
+  S04-9.
+- **Order of work:** write the guard first. Its failure list is the
+  to-do list. Rename identifiers with the analyzer's rename (by symbol,
+  not by text replace), so a string that happens to share a word is
+  never swept up by accident. Then change the texts, comments and test
+  names, and run analyze and the tests.
+- **The words the guard checks.** It flags the British form, in any
+  inflection, so the American form is the one that passes:
+  - color (colour, colours, coloured, colouring, colourful);
+  - center (centre, centres, centred, centring);
+  - meter and kilometer (metre(s), kilometre(s)); also fiber, liter and
+    theater (fibre, litre, theatre);
+  - license, the noun too (licence, licences);
+  - canceled and canceling (cancelled, cancelling); "cancel" and
+    "cancellation" are American and pass;
+  - gray (grey, greys, greyed, greyish);
+  - labeled and labeling (labelled, labelling); also modeled, modeling,
+    traveled and traveling (modelled, modelling, travelled, travelling);
+  - neighbor, behavior, honor and favor (neighbour(s), neighbouring,
+    behaviour(s), honour(ed), favour(ed), favourite);
+  - analyze (analyse, analysed, analysing, analyser); "analysis",
+    "analyses", "analyst" and "analyzer" pass;
+  - -ize and -ization: the -ise forms of recognize, initialize, organize,
+    normalize, serialize, localize, summarize, prioritize, minimize,
+    maximize, optimize, finalize, customize, authorize, categorize,
+    standardize, synchronize, visualize, realize, emphasize, utilize,
+    specialize, sanitize and apologize, with their -ised, -ising, -iser
+    and -isation forms. The guard uses this list, not a rule for "-ise",
+    because "otherwise", "advise", "raise", "precise", "promise",
+    "exercise" and "surprise" are American;
+  - catalog (catalogue, catalogues);
+  - also dialog (dialogue), judgment (judgement), defense (defence),
+    program (programme), practice as a verb (practise, practised,
+    practising), spelled (spelt), learned (learnt) and while (whilst).
+  "Towards" is accepted American usage and isn't flagged. The list lives
+  in the guard test. A word added later is one line there.
+- **Stored names: where to look before renaming.** Look at
+  `core/data/tables/`, `drift_schemas/`, the enums stored by `.name`, the
+  JSON writers (GeoJSON, backup manifest, plan import), the local setting
+  keys, the notification channels and payloads, the backup's file names,
+  and the picture ids in the symbol library. The main session found none
+  British. The accuracy columns are stored as `..._accuracy_m`
+  (`logged_accuracy_m`) and the route's query parameter is `accuracy`, so
+  renaming the Dart names around them (`accuracyMetres`,
+  `locationAccuracyMetres`, `loggedAccuracyMetres`) changes nothing
+  stored. If a Drift column getter turns out to be British, keep it (AC4)
+  rather than renaming it with `.named(...)`: the schema dump must not
+  change.
+- **Third-party names.** Flutter's `Colors.grey` is used in
+  `test/features/map/map_filters_round13a_qa_test.dart`. Allow-list it
+  there. The map key `'grey'` beside it is ours and becomes `'gray'`. If
+  a generated file (`*.g.dart`) trips the guard on drift's own text,
+  allow-list that token with the reason "generated by drift". Don't skip
+  generated files wholesale: their names come from ours.
+- **The "Licenses" row.** S04-6's criteria and notes predate O34 and say
+  "Licences". If S04-6 built "Licences", this story changes the row to
+  "Licenses", along with the tests that find it. The texts table above and
+  Q174 say "Licenses". The licenses page's "Material Design Icons" entry
+  doesn't change.
+- **Reading `.github/`:** `flutter test` runs in `app/`, so the guard
+  reads `../.github/`, as `release_signing_qa_test.dart` reads
+  `../.github/workflows/ci.yml`. `app/android/` isn't scanned: fix its one
+  comment by hand. No file names are British (checked under `lib/`,
+  `test/` and `assets/`).
+- **Out of reach:** Flutter's and the packages' own texts. Documents are
+  out of reach too: the main session swept the living docs on 2026-12-03.
+  Past sprints' backlogs, QA reports and published release notes stay as
+  written (O34), so a QA report from before this story may cite a test
+  name in its old spelling.
+- **Handoff:** list the before and after test counts (AC7), the hits
+  fixed under `lib/`, `test/` and `.github/`, every allow-list entry with
+  its reason, and the stored British names (expected: none).
+
+**Handoff (developer)**
+
+Not started.
+
 ### Out of scope for v0.3.1
 
 From design section 8, and what a reader might expect here. Each is cheap
@@ -1336,7 +1518,7 @@ after, with O31 (design section 6, questions 3 and 4).
 | Q171 | S04-1 AC9's check needs a build on the owner's phone before S04-3's form exists. How does the owner run it? | A check screen shown only in debug builds (`kDebugMode`), reached from About, in the "WPT debug" APK that CI builds from `sprint-04` on every push and installs beside the release app. It has the four address fields, "Look up", and shows the query, the time taken and every place's parts and point as received. The release APK never shows it. S04-3 removes it, or keeps it debug-only, and says which in its handoff. |
 | Q172 | The property marker (S04-4) needs a picture, which O28 doesn't name. Should an address's point (approximate) look different from a placed one? | Material `home`, black on a white disc with the feature points' outline, 32 dp, the same for both sources; the legend's row is "Property location" either way, and Property details says which source it is. *Rechecked for O31 (2026-12-03): still holds, with one change.* The marker is no longer a `MapSymbol` (`MapSymbol.property` is dropped, D26, design 4.6): its picture is the fixed `propertyMarkerPicture`, a glyph picture outside the library, drawn through `MapSymbolIcon`. It isn't in "Map icons" and users can't change it, so MAP-14's overview looks the same for every property. The owner can still choose another fixed picture at QA: a one-line change to `propertyMarkerPicture`. |
 | Q173 | In lists that show a type with no feature behind it (the filter sheet's type chips and the feature form's Type list), which picture does "Other point", "Other line" or "Other area" show, now that an "Other" feature shows its activity's icon (O28)? | The filter chips show `featureSymbol(type, null)`, the "No activity" pin, for all three. The form's Type list shows each "Other" type with the form's current activity, so it previews what the feature will look like (the pin with "No activity"). *Rechecked for O31: still holds.* Each picture comes from the property's choices (`pictureFor`), so with "No activity" changed, the chips show the changed picture. |
-| Q174 | O32's row is "Licences", as the app writes "centre" and "colour". Flutter's licences page titles itself "Licenses" (its US English text), so the row and the page it opens are spelt differently. Should the page's title follow the app? | Keep the row "Licences" (O32's word) and Flutter's page as it is: retitling it needs a localisation override of Flutter's own texts for one word. The owner can ask for it at QA. |
+| Q174 | O32's row is "Licences", as the app writes "centre" and "colour". Flutter's licences page titles itself "Licenses" (its US English text), so the row and the page it opens are spelled differently. Should the page's title follow the app? | **Answered by the owner on 2026-12-03 (O34):** American English everywhere, so the row reads "Licenses", the same as Flutter's page; no override of Flutter's texts is needed. S04-10 makes the change (AC1) if S04-6 built "Licences". |
 | Q175 | Many of the library's 115 pictures share a label, sometimes within one set: "Corn", "Road", "Camera", "Fence", "Tractor", "Drop", "Flashlight", "Forest", "Grass" and others (Material Design Icons has two "Road"s). S04-9's picker sorts "All icons" by label and reads each tile's label to screen readers, so tiles with the same label sort and sound alike. How are they told apart? | Sort by label, then by set (Material icons, game-icons.net, Material Design Icons), then by id. A tile whose label other pictures share reads its place among them after the label, in that order: "Road, 1 of 3", "Road, 2 of 3". The same holds in "Suggested". The labels in `map-symbol-library.json` stay as they are; if the owner prefers distinct labels, the file and the generated constants change, with no stored data (ids are what is stored). |
 
 ### For the next requirements re-export
