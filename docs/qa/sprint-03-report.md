@@ -7819,3 +7819,211 @@ to `location_service.dart`, the `log_entries` table's checks,
 | S03-17 | Done | None. AC8 needs a phone (item 83). |
 | S03-18 | Done | None. AC14 needs a phone (item 84). |
 | S03-19 | Failed QA | D03-190, D03-191, D03-192, D03-193 (minor). AC10 needs a phone (items 100 and 101). |
+
+## Round 14b: D03-180 re-check
+
+Round 14b, on 2026-12-03, in its own git worktree, with Flutter 3.50.1
+(`/opt/flutter`), after `git reset --hard 4588c16` ("Merge the D03-180
+fix for Sprint 3"): `sprint-03` with the developer's `669acc5` (D03-180)
+merged. Round 14a (D03-160, S03-29 batch 2, S03-32) and a developer
+(D03-190 to D03-193, S03-19) work at the same time; none of that is
+checked here. This round's defects start at D03-210, its observations at
+300 and its device checklist items at 120.
+
+At `4588c16`, `test/features/properties/map_point_test.dart` didn't
+compile (S03-19's new `LocationService.hasPermission` merged with S03-29
+batch 2's fake), so `flutter analyze` reported 1 error and that file's
+tests couldn't run. Round 14a found it (its observation 290). At the main
+session's request, this worktree applies round 14a's exact one-method
+fix to that file, so the two merges stay identical. The counts below
+come from the fixed tree.
+
+| Story | Criteria | PASS | FAIL | Needs device | Status |
+| --- | --- | --- | --- | --- | --- |
+| S03-28 Save a property's imagery for use with no signal | 7 | 6 | 0 | 1 (AC7, items 91, 92 and 120) | Done |
+
+**D03-180 is fixed, and S03-28 is Done.** A tile the store can't write
+now counts as failed for a save at every step that can fail (the
+folder, the temporary file, the rename). It is never held or counted in
+`bytesSaved`, and it leaves no temporary file. A tile that was written
+but whose file times couldn't be set counts as stored. The save ends
+with AC4's message for the tiles not stored, and the size shown while
+saving counts only bytes on disk. The map still shows such a tile once
+and asks for it again next time. Saving again with room fetches only the
+tiles that failed. QA also checked it on a real full disk (a 40 kB
+tmpfs, `ENOSPC`): the unfixed store says "Imagery saved for offline use",
+and the fixed one counts the 8 tiles it couldn't write. No defects.
+Observation 300 gives QA's view on Q150.
+
+### Results of analyze and test (round 14b)
+
+Run from `app/` after `flutter pub get` and
+`dart run build_runner build --delete-conflicting-outputs`, with QA's
+tests and round 14a's fix to `map_point_test.dart`, one run at a time:
+
+| Check | Result |
+| --- | --- |
+| `git status --porcelain` after codegen | only QA's test files, round 14a's one-method fix and the two docs (generated code up to date) |
+| `flutter analyze` at `4588c16` as merged | 1 error: `map_point_test.dart:57`, `RecordingLocationService` doesn't implement `hasPermission` (round 14a's observation 290) |
+| `flutter analyze` with round 14a's fix and QA's tests | No issues found! |
+| `TZ=UTC flutter test` | UTC_RESULT |
+| `TZ=America/Chicago flutter test` | CHICAGO_RESULT |
+| The developer's verify step: `flutter test --plain-name "D03-180"` and `imagery_round13a_qa_test.dart` | all pass, within the full runs and the targeted run of the 9 imagery files (91 passed) |
+| QA's two new files against the unfixed store (`669acc5^`'s `tile_store.dart`, in a scratch copy of `app/`, not in the worktree) | 13 of the 23 fail, as D03-180 predicts. The 10 that pass both ways cover what was already right: file times, viewing, a stale tile's refresh, and the map and a save sharing a request for a tile that is stored |
+| A real full disk (a scratch copy of `app/` with a throwaway test, the support folder on a 40 kB tmpfs, 8,000-byte tiles, S03-6 AC5's rectangle at zoom 15 and 16) | Fixed: `fetched=5 failed=8 bytesSaved=40000 sizeBytes=40000`, no temporary file, the message "Imagery saved, except 8 tiles that couldn't be loaded. Try again later.", and viewing a missing tile shows it (`succeeded`, 8,000 bytes) without holding it. Unfixed: `fetched=13 failed=0 bytesSaved=104000 sizeBytes=40000`, "Imagery saved for offline use" |
+
+COUNTS_NOTE
+
+QA added 23 tests in 2 files. All pass, and none depends on the host's
+time zone. QA also updated the stale comment above its round 13a D03-180
+test; the test itself is unchanged.
+
+| File | Tests | For |
+| --- | --- | --- |
+| `app/test/core/map/tile_store_round14b_qa_test.dart` | 22 | **Each failure point**, injected with `IOOverrides` at the exact call (tests run as root, which ignores file permissions, so a read-only folder can't make a write fail): the tile's own column folder blocked; the temporary file failing half-written with `ENOSPC` (it is removed); the rename failing (the temporary file is removed); the rename failing and the temporary file not removable (it stays and counts in `sizeBytes` until the start-up trim removes it, observation 301; with room, the tile is then stored); `setLastModified` or `setLastAccessed` failing after the rename (stored, held, counted, and shown offline). **Viewing:** the tile shows once as fetched, isn't held, is asked for again, is stored once there is room, and then shows with no request; a stale tile whose background refresh can't be written keeps its old bytes and stays held. **The map and a save at once**, in both orders, with the server held until both had asked: one request; the map shows the tile; the save counts it failed (rename failing) or counts its bytes (file times failing). **A save on a disk that fills after 5 tiles**, with tiles of different sizes: 5 fetched and 8 failed. At every progress report `bytesSaved` is at most the bytes on disk and at most a `sizeBytes()` read started then; at the end it equals `sizeBytes()` and the held tiles' bytes. Saving again with room asks for exactly the 8 not held. **A save where each step fails for zoom 16:** write or rename, 9 failed; file times, none failed. **The saver:** AC4's message for 8 tiles, and "Imagery saved for offline use" when only the file times fail. **O13:** `holds` is true for exactly the tiles on disk; a trim to a cap equal to the bytes on disk removes nothing, and one byte under removes one viewed tile and no saved tile |
+| `app/test/features/properties/save_imagery_round14b_qa_test.dart` | 1 | S03-28 AC4 on Property details, with the real store and downloader, zoom 16 unwritable, 0.1 MB tiles, and the server held after 14 requests: "Saving imagery: 14 of 21" with "Saved imagery: 1.2 MB" (12 tiles written; 1.4 MB before the fix). Then "Imagery saved, except 9 tiles that couldn't be loaded. Try again later.", "Saved imagery: 1.2 MB" and 1,200,000 bytes on disk. The message is taken once |
+
+### S03-28 Save a property's imagery for use with no signal (D03-180 re-check)
+
+QA read round 13a's D03-180, the developer's D03-180 handoff and Q150,
+`669acc5`'s diff, `tile_store.dart` in full, `imagery_downloader.dart`,
+`imagery_saver.dart`, `saved_imagery_section.dart` and
+`saved_imagery.dart`, and the developer's 8 new tests.
+
+- *The fix.* `_write` returns false when making the folder, writing the
+  temporary file or renaming it throws a `FileSystemException`; it
+  first removes the temporary file if it can. Setting the file times is
+  a separate step after the rename, and if only that fails, `_write`
+  still returns true.
+  `_download` returns `({TileResult result, bool stored})`, and a 404 is
+  `stored: false` with no bytes. `fetchAndStore` returns null for a
+  failed request, 0 for a 404, and the length only when `stored`. The
+  in-flight map now holds the record, so the map and a save share one
+  request and each reads its own part. `TileSource`, `TileResult`, the
+  downloader, the saver and the section are unchanged; the downloader
+  already counted null as failed and added no bytes.
+- *Each failure point.* When the folder, the temporary file (half
+  written, `ENOSPC`) or the rename fails, `fetchAndStore` returns null:
+  the tile isn't held, `read` returns null, there is no tile file and no
+  temporary file, and `sizeBytes` is 0. When only the file times fail,
+  it returns the tile's bytes, and the tile is held, reads back and
+  shows offline from the store. A temporary file that can't be removed
+  is the one case that leaves a file behind. It isn't held, and the
+  start-up trim removes it (observation 301).
+- *`bytesSaved` and `sizeBytes()`.* The test uses tiles of different
+  sizes and a disk that fills after 5. At every progress report,
+  `bytesSaved` is at most the tile bytes on disk at that moment, and at
+  most a `sizeBytes()` read started then. At the end it equals
+  `sizeBytes()` and the sum of the held tiles. On Property details,
+  mid-save, the size line reads 1.2 MB for 12 tiles written (1.4 MB
+  before the fix).
+- *`holds`, `trimToCap` and the 500 MB cap.* `holds` reads the file's
+  stats, so it was never wrong. QA checked that it is true for exactly
+  the 5 (or 4) tiles written and false for the rest. The trim reads the
+  disk: with the cap equal to what is on disk it removes nothing, and
+  one byte under it removes one viewed tile and keeps every saved one.
+  `maxTileStoreBytes` is still 500,000,000 (O13).
+- *Viewing (S03-8 AC12).* A tile the store can't write shows once as
+  `succeeded`, isn't held, is asked for again on the next view, and is
+  blank offline. Once there is room, the next view stores it and the
+  one after comes from the store with no request. A stale tile whose
+  background refresh can't be written keeps its old bytes and stays
+  held. On a full phone, every view of a tile that isn't held asks the
+  server again. That isn't new: it was so before the fix, and
+  flutter_map keeps the images it shows in memory.
+- *The map and a save at once.* QA ran both orders, holding the server
+  until both had asked. There is one request and the map shows the
+  tile. The save counts it as failed when it couldn't be written, and
+  counts its bytes when only the file times failed.
+- *Saving again after space is freed.* Exactly the 8 tiles not held
+  are requested (checked by URL): `alreadyStored` 5, `fetched` 8,
+  `failed` 0. Every planned tile is then held, and the store's size is
+  both saves' bytes. The developer's test checks the same with a
+  blocked zoom.
+- *The end message (AC4).* Through the saver: "Imagery saved, except 8
+  tiles that couldn't be loaded. Try again later." On Property details
+  with the real store: the same message for 9 tiles. When only the file
+  times fail: "Imagery saved for offline use".
+- *Nothing else regressed.* Every S03-8 and S03-28 test passes in both
+  time zones: the tile store's header cases, the 400-day tile, the
+  start-up trim, Property details' "Saved imagery", and QA's round 9a,
+  10b and 13a files.
+- *Code review.* The change is limited to `tile_store.dart`. There is no
+  dead code (the old path that swallowed the error is gone), no secrets
+  and no new network use (only the injected client). The record type
+  is private, and the doc comments match the behaviour. `flutter_map`
+  stays in `core/map/surface/`.
+
+| # | Criterion | Evidence | Result |
+| --- | --- | --- | --- |
+| 1 | USGS's guidance checked first | Unchanged since round 13a (O23) | PASS |
+| 2 | `imageryTiles` and `imageryPlan` | Unchanged; `tile_math_test.dart` and QA's round 13a plan tests pass | PASS |
+| 3 | Only missing tiles, through the store; at most 2 open; progress; failures skipped and counted; "Stop"; again fetches only what is missing | `imagery_downloader_test.dart` (11, including the 3 for D03-180); the D03-180 group in `tile_store_test.dart` (5); QA's round 13a D03-180 test, now running; QA's 22 round 14b tests; the real full disk | PASS (D03-180 fixed) |
+| 4 | The button, the dialog, progress, the end messages, the size while saving | `save_imagery_test.dart`; QA's round 13a tests; QA's round 14b widget test with the real store (the size mid-save and the end message after a write failure) | PASS |
+| 5 | It outlives the screen | Unchanged; tests pass | PASS |
+| 6 | Both guidelines in both themes | Unchanged; tests pass | PASS |
+| 7 | On a phone | Items 91, 92 and 120 | Needs device |
+
+### Owner's device checklist, added in round 14b
+
+120. **S03-28 (D03-180), a phone that is nearly full:** fill the phone
+     until about 20 MB is free (with a large video, or by copying files).
+     Then, on Wi-Fi, save the imagery of a property with a boundary.
+     Record the end message: it should be "Imagery saved, except N tiles
+     that couldn't be loaded. Try again later.", not "Imagery saved for
+     offline use". Record "Saved imagery" before, during and after: it
+     should never go above what the phone could hold. Turn on airplane
+     mode: the imagery shows where tiles were saved and is blank
+     elsewhere. Free some space and save again: the count starts at what
+     was stored, only the rest is fetched, and it ends "Imagery saved for
+     offline use". Record how long the first save took to end once the
+     phone was full (Q150, observation 300).
+
+### Observations (round 14b; not defects)
+
+300. **Q150, QA's view: stop a save at the first tile it can't write,
+     with a storage message** (S03-28 AC3 and AC4, for the analyst;
+     with observation 255). A write failure isn't like a failed request.
+     A full disk doesn't clear by itself during a save, so going on
+     downloads every remaining tile (up to 5,000, on the user's mobile
+     data if they aren't on Wi-Fi) only to drop each one. And "couldn't
+     be loaded. Try again later." points the user at the connection when
+     what they need to do is free space. On the real full disk QA used,
+     the fixed store requested all 13 tiles though only the first 5
+     could be kept. QA agrees with Q150's proposal: when a tile can't be
+     written, end the save before its next request (a request already
+     open finishes), keep what is stored, and say "Saving stopped: this
+     phone is out of storage. Free some space and try again." Saving
+     again then fetches only what is missing (AC3 as it is). For that,
+     the store has to tell the downloader which kind of failure it was
+     (today both are null from `fetchAndStore`), for example with a
+     small result type in place of `int?`. A one-off write failure that
+     isn't a full disk (a stray file in the store) would also stop the
+     save. That is fine: the store is broken, and "Clear saved imagery"
+     mends it; the message could say "couldn't store the imagery" to
+     cover both cases. For a lost or hanging connection (observation
+     255), QA's earlier proposal stands as a separate rule: end the save
+     after, say, 20 failed requests in a row, with "Saving stopped: the
+     connection was lost. Try again later." v0.3.0 needs neither: AC3 as
+     written is met, the counts are now correct, and "Stop" always
+     works. If the analyst takes it on, it becomes a new criterion under
+     AC3 and a new message under AC4.
+301. **A temporary file that can't be removed counts in "Saved imagery"
+     until the next start-up** (S03-8 AC13; trivial). This happens only
+     when both the rename and the clean-up fail (unlikely, since deleting
+     frees space). `sizeBytes` then counts the leftover `.tmp` file, so
+     the size line may read a little high until `trimToCap` removes the
+     file at the next start-up. `holds` and the save's counts are
+     correct. `sizeBytes` could skip `.tmp` files as `trimToCap` does,
+     but it isn't needed.
+302. **A tile whose file times couldn't be set keeps the times the
+     system gave it** (S03-8 AC12; trivial, as the developer said). Its
+     age then counts from when the file was written, by the system clock
+     instead of the store's `clock`; on a phone these are the same. It
+     is refreshed 30 days later as usual.
+
+### Sprint 3 status after round 14b
+
+| Story | Status | Open defects |
+| --- | --- | --- |
+| S03-28 | Done | None. AC7 needs a phone (items 91, 92 and 120). Q150 is the analyst's (observation 300). |
