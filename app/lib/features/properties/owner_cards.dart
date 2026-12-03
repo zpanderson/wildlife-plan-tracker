@@ -177,11 +177,21 @@ class _OwnerCard extends StatelessWidget {
 
   void _revalidateName(String _) => owner.nameKey.currentState?.validate();
 
-  /// The user changed the mailing address (S04-3 AC1).
-  void _addressEdited(String text) {
-    _revalidateName(text);
-    owner.suggester.userEdited();
+  /// The user changed the mailing address's [part] (S04-3 AC1, D04-5).
+  void _addressEdited(AddressPart part) {
+    _revalidateName('');
+    owner.suggester.userEdited(part);
   }
+
+  /// [field] with the suggestions under it while they are for [part].
+  Widget _slot(AddressPart part, Widget field) => AddressSuggestionsSlot(
+    suggester: owner.suggester,
+    part: part,
+    field: field,
+    spacing: 12,
+    // A pick changes the address, which the Name's check reads.
+    onPicked: () => _revalidateName(''),
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -200,50 +210,57 @@ class _OwnerCard extends StatelessWidget {
               capitalization: TextCapitalization.words,
               onChanged: (_) => onNameChanged(),
             ),
-            _text(
-              owner.street,
-              ownerStreetLabel,
-              validator: streetError,
-              capitalization: TextCapitalization.words,
-              onChanged: _addressEdited,
+            // Suggestions show under the part typed in (D04-5); the notice
+            // stays under the State and ZIP row (S04-3 AC7).
+            _slot(
+              AddressPart.street,
+              _text(
+                owner.street,
+                ownerStreetLabel,
+                validator: streetError,
+                capitalization: TextCapitalization.words,
+                onChanged: (_) => _addressEdited(AddressPart.street),
+              ),
             ),
-            _text(
-              owner.city,
-              cityLabel,
-              validator: cityError,
-              capitalization: TextCapitalization.words,
-              onChanged: _addressEdited,
+            _slot(
+              AddressPart.city,
+              _text(
+                owner.city,
+                cityLabel,
+                validator: cityError,
+                capitalization: TextCapitalization.words,
+                onChanged: (_) => _addressEdited(AddressPart.city),
+              ),
             ),
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(
-                  child: _text(
-                    owner.state,
-                    stateLabel,
-                    validator: stateError,
-                    capitalization: TextCapitalization.characters,
-                    onChanged: _addressEdited,
+            _slot(
+              AddressPart.stateZip,
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: _text(
+                      owner.state,
+                      stateLabel,
+                      validator: stateError,
+                      capitalization: TextCapitalization.characters,
+                      onChanged: (_) => _addressEdited(AddressPart.stateZip),
+                    ),
                   ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  flex: 2,
-                  child: _text(
-                    owner.zip,
-                    zipLabel,
-                    validator: zipError,
-                    keyboard: TextInputType.number,
-                    onChanged: _addressEdited,
+                  const SizedBox(width: 12),
+                  Expanded(
+                    flex: 2,
+                    child: _text(
+                      owner.zip,
+                      zipLabel,
+                      validator: zipError,
+                      keyboard: TextInputType.number,
+                      onChanged: (_) => _addressEdited(AddressPart.stateZip),
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
-            AddressSuggestionsView(
-              suggester: owner.suggester,
-              // A pick changes the address, which the Name's check reads.
-              onPicked: () => _revalidateName(''),
-            ),
+            AddressLookupNotice(suggester: owner.suggester),
             _text(
               owner.phone,
               phoneLabel,

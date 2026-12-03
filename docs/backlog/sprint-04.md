@@ -699,7 +699,7 @@ the manual checks above.
 
 ### S04-3 Address suggestions in the property form
 
-Status: Done (AC9 needs the owner's phone; D04-5, from the triage of QA round 8, below: Todo)
+Status: Done (AC9 needs the owner's phone; D04-5, from the triage of QA round 8, below: Ready for QA)
 Traces: O24 (suggestions after a pause, only with signal; typing by hand always works), O25 (a picked suggestion places the property), D23, D22; NFR-7 and NFR-2 (the notice; worded at the next re-export), NFR-15 (never blocks Save), NFR-5 (48 dp rows, readable in both themes); PLN-1 (S03-29's physical address and owner cards); S03-20 AC2 (About's "Important"); design 4.1 and 4.2
 
 **Starts only after S04-1's AC9 check** and its result has been reported to
@@ -1050,7 +1050,7 @@ changes. QA's 23 tests are in
 **D04-5 The first suggestion is behind the keyboard** (from the analyst's
 triage of QA round 8, 2026-12-03)
 
-Status: Todo
+Status: Ready for QA (criterion 7 needs the owner's phone)
 Source: QA round 8's observation 3 and the developer's handoff item 3.
 Severity: moderate. The suggestions work, but a user typing an address
 may never see them, which defeats the feature. QA measured the best
@@ -1156,7 +1156,135 @@ list under the field being typed in and scrolls it into view.
 
 *Handoff (developer)*
 
-Not started.
+Built on 2026-12-03 on `93bda97` (sprint-04 with S04-10). Criteria 1 to 6
+have tests; criterion 7 is the owner's check on the phone (round 8's
+checklist, step 4, with a build that has D04-5). All criteria are met
+together; none needed bending.
+
+*What changed*
+
+- `app/lib/features/properties/address_suggestions.dart`:
+  - `AddressPart` (street, city, stateZip). `AddressSuggester.userEdited`
+    takes the part edited (optional: with none it keeps the last one,
+    State and ZIP at first). When an answer's list is shown, the suggester
+    keeps the part then last edited (`shownPart`) and counts the list
+    (`listsShown`); the part changes only when another answer's list
+    replaces it, so a list stays put while the user types on. Nothing
+    about when or what to ask changed.
+  - `AddressSuggestionsView` is split in two. `AddressLookupNotice` is the
+    notice alone (same text and style). `AddressSuggestionsSlot` wraps a
+    part's field (or the State and ZIP row) and shows the list (same
+    heading, close button, rows and key) under it while `shownPart` is
+    that part. When a new list arrives in a slot, after that frame it
+    brings the rect from the field's top to the first row's bottom into
+    view with the least movement (`getOffsetToReveal` at 0 and 1, the
+    current offset clamped between them, so a rect already in view
+    doesn't scroll); when the rect is taller than the room it puts the
+    field's top at the room's top. It animates 200 ms and never touches
+    focus. Pick, hide, an empty answer and a list going away don't scroll.
+- `property_form_screen.dart`: Street address, City and the State and ZIP
+  row are each a slot; each field's `onChanged` passes its part. The
+  notice stays under the State and ZIP row, above Location.
+- `owner_cards.dart`: the same for each card (street, city, the State and
+  ZIP row; 12 dp spacing, as the card's fields); the notice stays under
+  the card's State and ZIP, above Phone; a pick still checks Name again.
+
+*Measured* (360 x 640 dp, Roboto, 280 dp keyboard, so the room is y 56 to
+360; "heading" is the heading text with the 48 dp close button; y in dp;
+from `address_suggestions_keyboard_test.dart`):
+
+| Case | Start (field) | Scroll | Field | Heading | First row |
+| --- | --- | --- | --- | --- | --- |
+| 1.0x, Street address, top | 56 to 112 | none | 56 to 112 | 128 to 176 | 176 to 240 |
+| 1.0x, Street address, low | 304 to 360 | 128 | 176 to 232 | 248 to 296 | 296 to 360 |
+| 1.15x, Street address, top | 56 to 116 | none | 56 to 116 | 132 to 180 | 180 to 252 |
+| 1.15x, Street address, low | 300 to 360 | 136 | 164 to 224 | 240 to 288 | 288 to 360 |
+| 1.0x, City, top / low | 56 to 112 / 304 to 360 | none / 128 | 56 to 112 / 176 to 232 | 128 to 176 / 248 to 296 | 176 to 240 / 296 to 360 |
+| 1.0x, ZIP (and State), top / low | as City | none / 128 | as City | as City | as City |
+| 1.0x, owner's street, top / low | 56 to 112 / 304 to 360 | none / 124 | 56 to 112 / 180 to 236 | 124 to 172 / 248 to 296 | 172 to 236 / 296 to 360 |
+| 2.0x, Street address, top / low | 56 to 136 / 280 to 360 | none / 224 | 56 to 136 | 152 to 272 | 272 to 432 (rows by scrolling) |
+
+So criterion 1's "before" (QA: first row at y 400 to 472 with the street
+at 60 to 116) is now y 176 to 240 with no scroll, and y 296 to 360 from the
+low start. **1.15x also fits** from both starts. At 2.0x the field (80),
+heading (120) and first row (160) are taller than the 304 dp room, so
+criterion 5's rule applies: the field's top at y 56, the heading's top at
+y 152.
+
+*Tests*
+
+- New: `app/test/features/properties/address_suggestions_keyboard_test.dart`
+  (22, Roboto, 360 x 640 dp, `viewInsets` bottom 280 dp with the form's
+  real Scaffold resizing). Each test types as the user does (focus, then
+  text), then, before the pause ends, scrolls the form so the field is
+  exactly at the start (top: its top at the app bar's bottom; low: its
+  bottom at y 360) and checks it got there. AC1 (both starts: list
+  between Street address and City, three rows, field, heading with close
+  button and the whole first row within y 56 to 360, Street address keeps
+  focus, the notice still under ZIP); AC2 (City, State and ZIP, both
+  starts each: the list under City above the State and ZIP row, or under
+  the row above the notice, all in the room, focus kept; a list under
+  Street address stays there while City is typed during the pause, and
+  the next answer's list shows under City, one list only, in the room);
+  AC3 (owner card's street, both starts: under it above the card's City,
+  in the room, focus kept, no box); AC4 (already visible: offset
+  unchanged; low: the first row's bottom ends exactly at y 360; a pick, "Hide
+  suggestions", an answer with no suggestions and an answer that takes a
+  list away leave the offset unchanged; a ZIP answer replacing a Street
+  list scrolls just enough, ZIP in the room); AC5 (2.0x, both starts:
+  Street address whole at the room's top, the heading's top above y 360,
+  focus kept, each row reached by `ensureVisible` and hit-testable in the
+  room); 1.15x (both starts, in the room); dark theme (1.0x, low).
+- `address_suggestions_test.dart`, 2 new (criterion 6): `D04-5 AC6: S04-3
+  AC8 with the list under the State and ZIP row ...` (320 x 568 dp, 2.0x,
+  light and dark: list under ZIP and above the notice, three rows; no
+  overflow; the close button and every row reached and hit-testable, 48
+  dp; tap-target and contrast guidelines). S04-3's own AC8 test, unchanged,
+  now runs with the list under Street address (it types the street).
+- **Changed because they pinned the list under ZIP** (only the place
+  checks; everything else in them is as it was), in
+  `address_suggestions_test.dart`:
+  - `S04-3 AC4: suggestions show under the physical address, headed, one
+    48 dp row each; ...`: was below ZIP and above Location; now below
+    Street address and above City.
+  - `S04-3 AC4: an owner card's suggestions show under that card's
+    address, and a tap fills the card's fields only`: was below the
+    card's ZIP and above Phone; now below "Street or PO box" and above the
+    card's City.
+  QA's `address_suggestions_qa_test.dart` needed no change (it calls
+  `userEdited()` with no part, which still works). S04-3 AC7's notice test
+  is unchanged and passes.
+
+*Results:* `flutter analyze` reports no issues. Full `flutter test`:
+5947 passed, 13 skipped (the same 13 as before), 0 failed.
+
+*Choices to check (QA)*
+
+1. Under the State and ZIP row the list now comes directly under the row
+   and the notice after it (before, the notice came first). The notice is
+   still under the row (AC7's test unchanged); this keeps "directly under"
+   the same for all three parts and the reveal rect shorter.
+2. The list sits after the field's own bottom space (16 dp in the form,
+   12 dp in a card) and has the same space under it.
+3. Found while testing (fixed, and its test, AC3 low, failed before the
+   fix): the slot's "lists seen" count must be read when the slot is
+   made, or a card added after the lookup was known didn't scroll for its
+   first list.
+4. When a list goes away (pick, hide, empty answer) near the form's end,
+   the content gets shorter and Flutter clamps the offset if it is past
+   the new end. That isn't a scroll the form makes; no test start meets
+   it (the owner card has Add owner and the form's padding under it).
+5. The tests set the start after typing: a field's own caret scroll
+   (`scrollPadding` 20 dp) would otherwise leave a field placed with its
+   bottom at y 360 at about y 281 to 337 before the pause ends.
+
+*Criterion 7 (manual, needs the owner's phone):* with the build from CI's
+run of the commit that brings D04-5 (artifact `app-debug-apk`), round 8's
+checklist step 4: Edit property, tap Street address, type the street and
+stop typing. The first suggestion shows under Street address with the
+keyboard up, without scrolling or closing the keyboard. Send the phone's
+display size and font size (Settings, Display), and whether the screen
+moved by itself when the list came.
 
 ### S04-4 The map finds the property
 
