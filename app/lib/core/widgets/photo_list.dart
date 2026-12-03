@@ -113,11 +113,15 @@ class FormPhotoList extends ChangeNotifier implements PhotoList {
     for (final item in _items) ?_prepared[item.id],
   ];
 
-  /// Whether any new photo was taken with the camera (S03-16 AC5), ones
-  /// still being prepared included (D03-173).
-  bool get anyNewFromCamera =>
-      newPhotos.any((photo) => photo.origin == PhotoOrigin.camera) ||
-      _placeholders.values.contains(PhotoOrigin.camera);
+  /// The gallery copies of the new photos taken with the camera (S03-16
+  /// AC5, S03-33): null for one still being prepared (D03-173), whose copy
+  /// isn't known yet.
+  List<GalleryCopyState?> get newCameraGalleryCopies => [
+    for (final photo in newPhotos)
+      if (photo.origin == PhotoOrigin.camera) photo.galleryCopy,
+    for (final origin in _placeholders.values)
+      if (origin == PhotoOrigin.camera) null,
+  ];
 
   /// What Save writes: the new photos with their captions and settings,
   /// and the saved photos' edits and deletes.

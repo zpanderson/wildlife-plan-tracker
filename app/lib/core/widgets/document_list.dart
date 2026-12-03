@@ -60,9 +60,11 @@ class FormDocumentList extends ChangeNotifier {
         ),
   ];
 
-  /// Whether a new receipt photo was taken with the camera (S03-18 AC8).
-  bool get anyNewFromCamera =>
-      _prepared.values.any((document) => document.galleryCopy != null);
+  /// The gallery copies of the new receipt photos taken with the camera
+  /// (S03-18 AC8, S03-33): only those have a [PreparedDocument.galleryCopy].
+  List<GalleryCopyState> get newCameraGalleryCopies => [
+    for (final document in _prepared.values) ?document.galleryCopy,
+  ];
 
   /// What Save writes.
   DocumentChanges get changes => DocumentChanges(
