@@ -110,6 +110,16 @@ void main() {
       expect(tag, lessThan(publish));
       expect(releaseSteps[tag], contains(r'$GITHUB_SHA'));
       expect(releaseSteps[publish], contains('target_commitish'));
+      // v0.3.0's first button run: for a tag that doesn't exist, gh prints
+      // the 404's body instead of an empty sha, which read as "a tag at
+      // another commit". Both lookups treat only a 404 as "no tag" and stop
+      // on any other error; neither swallows the error with `|| true`.
+      for (final step in [checkStep, releaseSteps[tag]]) {
+        expect(step, contains("--jq '.object.sha'"));
+        expect(step, contains("grep -q 'HTTP 404'"));
+        expect(step, isNot(contains("--jq '.object.sha' 2>/dev/null")));
+        expect(step, isNot(contains('|| true')));
+      }
       // The typed version is never pasted into a script.
       for (final job in ['build', 'release-build', 'release']) {
         for (final step in _steps(_job(workflow, job))) {
