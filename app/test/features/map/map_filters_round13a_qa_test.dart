@@ -3,7 +3,7 @@
 // at the year's edge and after an entry is deleted; a stored year the list
 // no longer offers; "Show" with a year set (Q121); everything hidden with
 // no boundary (Q122); the bar's singular; the legend while a tool runs; and
-// a wider scan for activity colours (AC7). With the fake surface.
+// a wider scan for activity colors (AC7). With the fake surface.
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -433,15 +433,15 @@ void main() {
     });
   });
 
-  group('QA S03-13 AC7: one source for activity colours', () {
+  group('QA S03-13 AC7: one source for activity colors', () {
     test('QA S03-13 AC7: no file in lib/ but activity_colors.dart names a '
-        "Material colour equal to an activity's colour or the grey, or "
+        "Material color equal to an activity's color or the gray, or "
         'builds one from its channels', () {
       final targets = {
         for (final activity in [...Activity.values, null])
           activityColor(activity),
       };
-      // Material's named colours that equal one of them.
+      // Material's named colors that equal one of them.
       final swatches = <String, ColorSwatch<int>>{
         'lightGreenAccent': Colors.lightGreenAccent,
         'orangeAccent': Colors.orangeAccent,
@@ -455,11 +455,11 @@ void main() {
       final names = <String>[];
       for (final MapEntry(key: name, value: swatch) in swatches.entries) {
         for (final shade in [50, 100, 200, 300, 400, 500, 600, 700, 800, 900]) {
-          final colour = swatch[shade];
-          if (colour != null && targets.contains(colour.toARGB32())) {
+          final color = swatch[shade];
+          if (color != null && targets.contains(color.toARGB32())) {
             names.add('Colors.$name[$shade]');
             names.add('Colors.$name.shade$shade');
-            if (swatch.toARGB32() == colour.toARGB32()) {
+            if (swatch.toARGB32() == color.toARGB32()) {
               names.add('Colors.$name,');
               names.add('Colors.$name)');
               names.add('Colors.$name;');
@@ -467,7 +467,7 @@ void main() {
           }
         }
       }
-      expect(names, isNotEmpty, reason: 'the accents and grey 500 match');
+      expect(names, isNotEmpty, reason: 'the accents and gray 500 match');
       final channels = [
         for (final c in targets)
           RegExp(

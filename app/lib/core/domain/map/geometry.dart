@@ -234,7 +234,7 @@ const rectangleCornersMessage = 'Tap two opposite corners of the rectangle.';
 
 /// S03-6 AC7.
 const circleEdgeMessage =
-    "Tap a point on the circle's edge, away from its centre.";
+    "Tap a point on the circle's edge, away from its center.";
 
 /// D03-110: a circle whose points would fall past 180° longitude or a pole,
 /// where no [GeoPoint] can hold them.
@@ -247,16 +247,16 @@ String tooManyPointsMessage(int count) =>
     'A shape can have up to ${formatNumber(maxShapePoints)} points. '
     'This one has ${formatNumber(count)}.';
 
-/// The smallest area that isn't "in a line", in square metres (S03-6 AC4).
-const _minAreaSquareMetres = 1.0;
+/// The smallest area that isn't "in a line", in square meters (S03-6 AC4).
+const _minAreaSquareMeters = 1.0;
 
 /// How close a vertex may come to an edge before the two count as touching,
-/// in metres. Distinct 6-decimal positions are at least about 0.096 m apart,
+/// in meters. Distinct 6-decimal positions are at least about 0.096 m apart,
 /// so two distinct points never count as the same.
-const _touchToleranceMetres = 0.01;
+const _touchToleranceMeters = 0.01;
 
 /// How close to an edge a point counts as on it, for [containsPoint].
-const _onEdgeToleranceMetres = 0.10;
+const _onEdgeToleranceMeters = 0.10;
 
 /// [points] with repeated consecutive points dropped, as a line keeps them.
 List<GeoPoint> cleanLinePoints(Iterable<GeoPoint> points) {
@@ -320,7 +320,7 @@ String? areaProblem(AreaGeometry area) {
 }
 
 /// Whether the two edges that meet at [index] of the open [ring] cross or
-/// touch another edge, or fold back over a neighbouring one: the check while
+/// touch another edge, or fold back over a neighboring one: the check while
 /// a vertex handle moves (S03-11 AC6, map design 3.4). The other edges
 /// aren't checked against each other; [validateArea] does that on Save. A
 /// ring of fewer than 3 points never crosses.
@@ -330,8 +330,8 @@ bool movedVertexCrosses(List<GeoPoint> ring, int index) {
   final plane = _Plane.over(ring);
   final xy = ring.map(plane.project).toList();
   int at(int i) => ((i % n) + n) % n;
-  const tolerance = _touchToleranceMetres;
-  // At the moved vertex and its two neighbours, the edges that meet may meet
+  const tolerance = _touchToleranceMeters;
+  // At the moved vertex and its two neighbors, the edges that meet may meet
   // only there.
   for (final v in [index - 1, index, index + 1]) {
     final previous = xy[at(v - 1)];
@@ -344,7 +344,7 @@ bool movedVertexCrosses(List<GeoPoint> ring, int index) {
   }
   if (n < 4) return false;
   // The two moved edges, (index - 1, index) and (index, index + 1), against
-  // every edge that is neither of them nor a neighbour.
+  // every edge that is neither of them nor a neighbor.
   for (final edge in {at(index - 1), at(index)}) {
     final a = xy[edge];
     final b = xy[at(edge + 1)];
@@ -366,19 +366,19 @@ String? _ringProblem(List<GeoPoint> ring) {
   if (ring.length < 3) return areaTooFewPointsMessage;
   final plane = _Plane.over(ring);
   final xy = ring.map(plane.project).toList();
-  if (_signedArea(_convexHull(xy)).abs() < _minAreaSquareMetres) {
+  if (_signedArea(_convexHull(xy)).abs() < _minAreaSquareMeters) {
     return areaInALineMessage;
   }
   if (_edgesCrossOrTouch(xy)) return areaEdgesCrossMessage;
-  if (_signedArea(xy).abs() < _minAreaSquareMetres) return areaInALineMessage;
+  if (_signedArea(xy).abs() < _minAreaSquareMeters) return areaInALineMessage;
   return null;
 }
 
 // ---------------------------------------------------------------------------
 // Measuring (S03-6 AC5, AC16; M6, D18)
 
-/// Square metres in an acre.
-const squareMetresPerAcre = 4046.8564224;
+/// Square meters in an acre.
+const squareMetersPerAcre = 4046.8564224;
 
 /// The area in acres: the sum of the parts, less their holes, or null when
 /// [areaProblem] faults the area ("Can't be measured", S03-6 AC5). Either
@@ -395,40 +395,40 @@ double? areaAcres(AreaGeometry area) {
 /// as a stored shape's acreage uses [areaAcres].
 double unvalidatedAcres(AreaGeometry area) {
   final plane = _Plane.over(area.allPoints);
-  var squareMetres = 0.0;
+  var squareMeters = 0.0;
   for (final part in area.parts) {
-    squareMetres += _signedArea(part.outer.map(plane.project).toList()).abs();
+    squareMeters += _signedArea(part.outer.map(plane.project).toList()).abs();
     for (final hole in part.holes) {
-      squareMetres -= _signedArea(hole.map(plane.project).toList()).abs();
+      squareMeters -= _signedArea(hole.map(plane.project).toList()).abs();
     }
   }
-  return squareMetres / squareMetresPerAcre;
+  return squareMeters / squareMetersPerAcre;
 }
 
-/// The size of one [part] in square metres, less its holes, measured as
+/// The size of one [part] in square meters, less its holes, measured as
 /// [areaAcres] measures, but without validating it, so a stored part whose
 /// edges cross still has a size. Used to pick an area's largest part
 /// (S03-14 AC11).
-double partSquareMetres(AreaPart part) {
+double partSquareMeters(AreaPart part) {
   final plane = _Plane.over(part.rings.expand((ring) => ring));
-  var squareMetres = _signedArea(part.outer.map(plane.project).toList()).abs();
+  var squareMeters = _signedArea(part.outer.map(plane.project).toList()).abs();
   for (final hole in part.holes) {
-    squareMetres -= _signedArea(hole.map(plane.project).toList()).abs();
+    squareMeters -= _signedArea(hole.map(plane.project).toList()).abs();
   }
-  return squareMetres;
+  return squareMeters;
 }
 
-/// The length of [line] in metres: the sum of its segments, each measured in
+/// The length of [line] in meters: the sum of its segments, each measured in
 /// the plane at its own middle latitude (S03-6 AC16, CEN-3).
-double lengthMetres(LineGeometry line) {
-  var metres = 0.0;
+double lengthMeters(LineGeometry line) {
+  var meters = 0.0;
   for (var i = 1; i < line.points.length; i++) {
-    metres += _segmentMetres(line.points[i - 1], line.points[i]);
+    meters += _segmentMeters(line.points[i - 1], line.points[i]);
   }
-  return metres;
+  return meters;
 }
 
-double _segmentMetres(GeoPoint a, GeoPoint b) {
+double _segmentMeters(GeoPoint a, GeoPoint b) {
   final plane = _Plane.over([a, b]);
   final (ax, ay) = plane.project(a);
   final (bx, by) = plane.project(b);
@@ -452,18 +452,18 @@ String acresLabel(double? acres) {
   return '${_acresFormat.format(acres)} acres';
 }
 
-/// Feet in a metre (section 1).
-const feetPerMetre = 3.28084;
+/// Feet in a meter (section 1).
+const feetPerMeter = 3.28084;
 
-/// Metres in a statute mile.
-const metresPerMile = 1609.344;
+/// Meters in a statute mile.
+const metersPerMile = 1609.344;
 
 /// Section 1's Length format: whole feet under 1,000 ft ("850 ft"),
 /// otherwise miles with two decimals ("3.18 miles", "0.19 miles").
-String lengthLabel(double metres) {
-  final feet = (metres * feetPerMetre).round();
+String lengthLabel(double meters) {
+  final feet = (meters * feetPerMeter).round();
   if (feet < 1000) return '${formatNumber(feet)} ft';
-  return '${_milesFormat.format(metres / metresPerMile)} miles';
+  return '${_milesFormat.format(meters / metersPerMile)} miles';
 }
 
 // ---------------------------------------------------------------------------
@@ -501,20 +501,20 @@ ShapeToolResult rectangleFromCorners(GeoPoint a, GeoPoint b) {
 /// How many points [circleToPolygon] makes.
 const circlePointCount = 64;
 
-/// The shortest radius [circleToPolygon] accepts, in metres.
-const minCircleRadiusMetres = 1.0;
+/// The shortest radius [circleToPolygon] accepts, in meters.
+const minCircleRadiusMeters = 1.0;
 
-/// A circle as [circlePointCount] points, the first due north of [centre],
-/// going clockwise. The radius is [lengthMetres] from [centre] to
-/// [edgePoint]; under [minCircleRadiusMetres] gives [circleEdgeMessage].
+/// A circle as [circlePointCount] points, the first due north of [center],
+/// going clockwise. The radius is [lengthMeters] from [center] to
+/// [edgePoint]; under [minCircleRadiusMeters] gives [circleEdgeMessage].
 /// A circle with a point past 180° longitude or a pole gives
 /// [circleOutOfRangeMessage] (D03-110); it never throws.
-ShapeToolResult circleToPolygon(GeoPoint centre, GeoPoint edgePoint) {
-  final radius = lengthMetres(LineGeometry([centre, edgePoint]));
-  if (radius < minCircleRadiusMetres) {
+ShapeToolResult circleToPolygon(GeoPoint center, GeoPoint edgePoint) {
+  final radius = lengthMeters(LineGeometry([center, edgePoint]));
+  if (radius < minCircleRadiusMeters) {
     return const ShapeToolResult.error(circleEdgeMessage);
   }
-  final plane = _Plane.at(centre);
+  final plane = _Plane.at(center);
   final points = <GeoPoint>[];
   for (var i = 0; i < circlePointCount; i++) {
     final point = plane.tryUnproject(
@@ -532,7 +532,7 @@ ShapeToolResult circleToPolygon(GeoPoint centre, GeoPoint edgePoint) {
 // ---------------------------------------------------------------------------
 // Centroid, bounds and points inside (S03-6 AC13, AC14)
 
-/// The area's centroid: the area-weighted centre of all its parts, less
+/// The area's centroid: the area-weighted center of all its parts, less
 /// their holes, in the local plane, rounded as every [GeoPoint] is. It may
 /// fall outside a concave area (S03-6 AC14's U shape). Null when the area
 /// has no size.
@@ -568,7 +568,7 @@ GeoPoint? centroid(AreaGeometry area) {
       addRing(hole, hole: true);
     }
   }
-  if (totalArea.abs() < _minAreaSquareMetres) return null;
+  if (totalArea.abs() < _minAreaSquareMeters) return null;
   return plane.unproject(momentX / totalArea, momentY / totalArea);
 }
 
@@ -639,12 +639,12 @@ bool containsPoint(AreaGeometry area, GeoPoint point) {
   final p = plane.project(point);
   for (final part in area.parts) {
     final outer = part.outer.map(plane.project).toList();
-    if (_nearRing(p, outer, _onEdgeToleranceMetres)) return true;
+    if (_nearRing(p, outer, _onEdgeToleranceMeters)) return true;
     if (!_insideRing(p, outer)) continue;
     var inHole = false;
     for (final hole in part.holes) {
       final ring = hole.map(plane.project).toList();
-      if (_nearRing(p, ring, _onEdgeToleranceMetres)) return true;
+      if (_nearRing(p, ring, _onEdgeToleranceMeters)) return true;
       if (_insideRing(p, ring)) {
         inHole = true;
         break;
@@ -658,7 +658,7 @@ bool containsPoint(AreaGeometry area, GeoPoint point) {
 // ---------------------------------------------------------------------------
 // The local plane on the WGS84 ellipsoid (M6)
 
-/// WGS84's semi-major axis, in metres.
+/// WGS84's semi-major axis, in meters.
 const wgs84SemiMajorAxis = 6378137.0;
 
 /// WGS84's flattening.
@@ -675,8 +675,8 @@ final class _Plane {
     final meridian = wgs84SemiMajorAxis * (1 - e2) / (w * math.sqrt(w));
     final primeVertical = wgs84SemiMajorAxis / math.sqrt(w);
     const radiansPerMicrodegree = math.pi / 180 / microdegreesPerDegree;
-    _metresPerMicroX = primeVertical * math.cos(phi) * radiansPerMicrodegree;
-    _metresPerMicroY = meridian * radiansPerMicrodegree;
+    _metersPerMicroX = primeVertical * math.cos(phi) * radiansPerMicrodegree;
+    _metersPerMicroY = meridian * radiansPerMicrodegree;
   }
 
   /// The plane at the middle of [points]' latitudes and longitudes.
@@ -688,23 +688,23 @@ final class _Plane {
     );
   }
 
-  /// The plane centred on [point].
+  /// The plane centered on [point].
   factory _Plane.at(GeoPoint point) =>
       _Plane._(point.latitudeE6.toDouble(), point.longitudeE6.toDouble());
 
   final double _latitude0E6;
   final double _longitude0E6;
-  late final double _metresPerMicroX;
-  late final double _metresPerMicroY;
+  late final double _metersPerMicroX;
+  late final double _metersPerMicroY;
 
   _XY project(GeoPoint point) => (
-    (point.longitudeE6 - _longitude0E6) * _metresPerMicroX,
-    (point.latitudeE6 - _latitude0E6) * _metresPerMicroY,
+    (point.longitudeE6 - _longitude0E6) * _metersPerMicroX,
+    (point.latitudeE6 - _latitude0E6) * _metersPerMicroY,
   );
 
   GeoPoint unproject(double x, double y) => GeoPoint(
-    (_latitude0E6 + y / _metresPerMicroY) / microdegreesPerDegree,
-    (_longitude0E6 + x / _metresPerMicroX) / microdegreesPerDegree,
+    (_latitude0E6 + y / _metersPerMicroY) / microdegreesPerDegree,
+    (_longitude0E6 + x / _metersPerMicroX) / microdegreesPerDegree,
   );
 
   /// [unproject], or null when the point falls outside the latitude and
@@ -712,9 +712,9 @@ final class _Plane {
   /// (D03-110).
   GeoPoint? tryUnproject(double x, double y) {
     final latitude =
-        (_latitude0E6 + y / _metresPerMicroY) / microdegreesPerDegree;
+        (_latitude0E6 + y / _metersPerMicroY) / microdegreesPerDegree;
     final longitude =
-        (_longitude0E6 + x / _metresPerMicroX) / microdegreesPerDegree;
+        (_longitude0E6 + x / _metersPerMicroX) / microdegreesPerDegree;
     if (!latitude.isFinite ||
         !longitude.isFinite ||
         latitude.abs() > 90 ||
@@ -725,7 +725,7 @@ final class _Plane {
   }
 }
 
-/// The shoelace sum: positive for counter-clockwise, in square metres.
+/// The shoelace sum: positive for counter-clockwise, in square meters.
 double _signedArea(List<_XY> ring) {
   var sum = 0.0;
   for (var i = 0; i < ring.length; i++) {
@@ -790,11 +790,11 @@ bool _segmentsTouch(_XY a, _XY b, _XY c, _XY d, double tolerance) {
 }
 
 /// Whether any two edges of the closed [ring] cross or touch, other than
-/// neighbouring edges at their shared point (S03-6 AC4).
+/// neighboring edges at their shared point (S03-6 AC4).
 bool _edgesCrossOrTouch(List<_XY> ring) {
   final n = ring.length;
-  const tolerance = _touchToleranceMetres;
-  // Neighbouring edges (p[i-1], p[i]) and (p[i], p[i+1]) may meet only at
+  const tolerance = _touchToleranceMeters;
+  // Neighboring edges (p[i-1], p[i]) and (p[i], p[i+1]) may meet only at
   // p[i]: either far end lying on the other edge is an overlap.
   for (var i = 0; i < n; i++) {
     final previous = ring[(i - 1 + n) % n];
@@ -815,7 +815,7 @@ bool _edgesCrossOrTouch(List<_XY> ring) {
     final b = ring[(i + 1) % n];
     final boxA = boxes[i];
     for (var j = i + 2; j < n; j++) {
-      if (i == 0 && j == n - 1) continue; // Neighbours across the start.
+      if (i == 0 && j == n - 1) continue; // Neighbors across the start.
       final boxB = boxes[j];
       if (boxA.$1 > boxB.$3 ||
           boxB.$1 > boxA.$3 ||

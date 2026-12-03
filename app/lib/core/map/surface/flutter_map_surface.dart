@@ -53,7 +53,7 @@ class _FlutterMapSurfaceState extends ConsumerState<FlutterMapSurface> {
   var _mapKey = GlobalKey();
 
   /// The camera to start a remounted map at ([_remount]).
-  CentreOn? _restore;
+  CenterOn? _restore;
   final LayerHitNotifier<String> _areaHits = ValueNotifier(null);
   final LayerHitNotifier<String> _lineHits = ValueNotifier(null);
   final LayerHitNotifier<String> _boundaryHits = ValueNotifier(null);
@@ -95,7 +95,7 @@ class _FlutterMapSurfaceState extends ConsumerState<FlutterMapSurface> {
     final view = _view;
     if (view != null) {
       final camera = _mapController.camera;
-      _restore = CentreOn(_toGeoPoint(camera.center), camera.zoom);
+      _restore = CenterOn(_toGeoPoint(camera.center), camera.zoom);
       _surface.controller.detach(view);
       _view = null;
     }
@@ -178,9 +178,9 @@ class _FlutterMapSurfaceState extends ConsumerState<FlutterMapSurface> {
       mapController: _mapController,
       options: MapOptions(
         initialCenter: _toLatLng(
-          pending is CentreOn ? pending.centre : texasCentre,
+          pending is CenterOn ? pending.center : texasCenter,
         ),
-        initialZoom: pending is CentreOn ? pending.zoom : texasZoom,
+        initialZoom: pending is CenterOn ? pending.zoom : texasZoom,
         initialCameraFit: switch (pending) {
           FitToBounds(:final bounds, :final padding) when !bounds.isPoint =>
             CameraFit.bounds(
@@ -555,7 +555,7 @@ class _CameraView implements MapCameraView {
   MapCamera get _camera => _controller.camera;
 
   @override
-  GeoPoint get centre => _toGeoPoint(_camera.center);
+  GeoPoint get center => _toGeoPoint(_camera.center);
 
   @override
   double get zoom => _camera.zoom;
@@ -578,8 +578,8 @@ class _CameraView implements MapCameraView {
   @override
   void apply(CameraMove move) {
     switch (move) {
-      case CentreOn(:final centre, :final zoom):
-        _controller.move(_toLatLng(centre), zoom);
+      case CenterOn(:final center, :final zoom):
+        _controller.move(_toLatLng(center), zoom);
       case FitToBounds(:final bounds) when bounds.isPoint:
         _controller.move(_toLatLng(bounds.southWest), pointZoom);
       case FitToBounds(:final bounds, :final padding):
@@ -596,7 +596,7 @@ class _CameraView implements MapCameraView {
 
 /// A target that reports drags as positions while they move. It takes no
 /// taps: the map hears them, so a double tap on it zooms (D03-160).
-/// The drag keeps the finger's offset from the target's centre, so the
+/// The drag keeps the finger's offset from the target's center, so the
 /// point doesn't jump under the finger.
 class _DraggableTarget extends StatefulWidget {
   const _DraggableTarget({
@@ -620,8 +620,8 @@ class _DraggableTargetState extends State<_DraggableTarget> {
 
   void _onStart(DragStartDetails details) {
     final box = context.findRenderObject()! as RenderBox;
-    final centre = box.localToGlobal(box.size.center(Offset.zero));
-    _grabOffset = details.globalPosition - centre;
+    final center = box.localToGlobal(box.size.center(Offset.zero));
+    _grabOffset = details.globalPosition - center;
   }
 
   void _onUpdate(DragUpdateDetails details) {

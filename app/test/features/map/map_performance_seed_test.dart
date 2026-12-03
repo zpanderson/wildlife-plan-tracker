@@ -23,31 +23,31 @@ import 'package:wildlife_plan_tracker/core/domain/map/map_feature.dart';
 import '../../core/data/backup_support.dart';
 import '../../core/data/data_test_helpers.dart';
 
-/// The property's centre: rural Llano County.
-final _centre = GeoPoint(30.75, -98.68);
+/// The property's center: rural Llano County.
+final _center = GeoPoint(30.75, -98.68);
 
-/// A regular polygon of [count] points, [radiusMetres] round [centre].
-List<GeoPoint> _ring(GeoPoint centre, double radiusMetres, int count) {
-  const metresPerDegree = 111320.0;
-  final cosLat = math.cos(centre.latitude * math.pi / 180);
+/// A regular polygon of [count] points, [radiusMeters] round [center].
+List<GeoPoint> _ring(GeoPoint center, double radiusMeters, int count) {
+  const metersPerDegree = 111320.0;
+  final cosLat = math.cos(center.latitude * math.pi / 180);
   return [
     for (var i = 0; i < count; i++)
       GeoPoint(
-        centre.latitude +
-            radiusMetres * math.sin(2 * math.pi * i / count) / metresPerDegree,
-        centre.longitude +
-            radiusMetres *
+        center.latitude +
+            radiusMeters * math.sin(2 * math.pi * i / count) / metersPerDegree,
+        center.longitude +
+            radiusMeters *
                 math.cos(2 * math.pi * i / count) /
-                (metresPerDegree * cosLat),
+                (metersPerDegree * cosLat),
       ),
   ];
 }
 
-/// A point [north] and [east] metres from [_centre].
+/// A point [north] and [east] meters from [_center].
 GeoPoint _offset(double north, double east) => GeoPoint(
-  _centre.latitude + north / 111320,
-  _centre.longitude +
-      east / (111320 * math.cos(_centre.latitude * math.pi / 180)),
+  _center.latitude + north / 111320,
+  _center.longitude +
+      east / (111320 * math.cos(_center.latitude * math.pi / 180)),
 );
 
 /// What [seedMapPerformance] wrote.
@@ -76,7 +76,7 @@ Future<SeededMap> seedMapPerformance(
   );
   await data.properties.setBoundary(
     property.id,
-    AreaGeometry.ring(_ring(_centre, 1500, boundaryPoints)),
+    AreaGeometry.ring(_ring(_center, 1500, boundaryPoints)),
   );
   final grid = (math.sqrt(points + lines + areas)).ceil();
   var cell = 0;

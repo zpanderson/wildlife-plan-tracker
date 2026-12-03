@@ -280,7 +280,7 @@ void main() {
       await openMap(tester);
 
       expect(map.surface.camera!.moves, [
-        CentreOn(p(30.75102, -98.67541), 17),
+        CenterOn(p(30.75102, -98.67541), 17),
       ]);
       expect(map.surface.camera!.zoom, 17);
     });
@@ -292,7 +292,7 @@ void main() {
       await map.pump(tester);
       await openMap(tester);
 
-      expect(map.surface.camera!.moves, [CentreOn(p(31.0, -99.9), 6)]);
+      expect(map.surface.camera!.moves, [CenterOn(p(31.0, -99.9), 6)]);
       expect(find.text('Put your property on the map'), findsOneWidget);
       expect(
         find.text(
@@ -311,7 +311,7 @@ void main() {
       await map.addPoint(second.id, 'Feeder 9', p(26.30, -98.16));
       await map.pump(tester);
       await openMap(tester);
-      expect(map.surface.camera!.moves, [CentreOn(p(30.75, -98.68), 17)]);
+      expect(map.surface.camera!.moves, [CenterOn(p(30.75, -98.68), 17)]);
 
       // A feature added later doesn't move the camera.
       await map.addPoint(first.id, 'Feeder 2', p(30.80, -98.60));
@@ -323,9 +323,9 @@ void main() {
       expect(appBarTitle('Bar Q'), findsOneWidget);
       // The map may be built again for the new property; either way its
       // camera's last move fits the new property.
-      expect(map.surface.camera!.moves.last, CentreOn(p(26.30, -98.16), 17));
+      expect(map.surface.camera!.moves.last, CenterOn(p(26.30, -98.16), 17));
       expect(map.surface.camera!.zoom, 17);
-      expect(map.surface.camera!.centre, p(26.30, -98.16));
+      expect(map.surface.camera!.center, p(26.30, -98.16));
     });
 
     testWidgets('S03-8 AC6: the map route with propertyId makes that '
@@ -393,7 +393,7 @@ void main() {
   });
 
   group('S03-8 AC9: Go to my location', () {
-    testWidgets('S03-8 AC9: it asks for one position, centres the map there '
+    testWidgets('S03-8 AC9: it asks for one position, centers the map there '
         "at zoom 17 and shows a dot that doesn't follow the phone", (
       tester,
     ) async {
@@ -402,7 +402,7 @@ void main() {
       map.location.result = const LocationFound(
         latitude: 30.751023,
         longitude: -98.675411,
-        accuracyMetres: 8,
+        accuracyMeters: 8,
       );
       await map.pump(tester);
       await openMap(tester);
@@ -412,14 +412,14 @@ void main() {
 
       expect(map.location.calls, 1);
       final here = p(30.751023, -98.675411);
-      expect(map.surface.camera!.moves.last, CentreOn(here, 17));
+      expect(map.surface.camera!.moves.last, CenterOn(here, 17));
       expect(map.surface.scene.myLocation, here);
 
       // The phone moves; the dot doesn't, until asked again.
       map.location.result = const LocationFound(
         latitude: 30.76,
         longitude: -98.66,
-        accuracyMetres: 8,
+        accuracyMeters: 8,
       );
       await tester.pump(const Duration(minutes: 1));
       expect(map.location.calls, 1);
@@ -519,7 +519,7 @@ void main() {
       expect(enabled(zoomOut), isTrue);
 
       // The least zoom: minZoom (0).
-      camera.apply(CentreOn(camera.centre, 1));
+      camera.apply(CenterOn(camera.center, 1));
       await tester.pumpAndSettle();
       await tester.tap(zoomOut);
       await tester.pumpAndSettle();

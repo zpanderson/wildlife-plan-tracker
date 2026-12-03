@@ -79,7 +79,7 @@ android {
         debug {
             signingConfig = signingConfigs.getByName("debug")
             // Q94 (the owner, 2026-11-30): debug builds are a separate app,
-            // com.wildlifeplantracker.app.debug labelled "WPT debug", so one
+            // com.wildlifeplantracker.app.debug labeled "WPT debug", so one
             // installs beside the release app, each with its own data.
             applicationIdSuffix = ".debug"
             manifestPlaceholders["appLabel"] = "WPT debug"

@@ -171,7 +171,7 @@ class _AccountRow extends StatelessWidget {
       inForm: true,
     );
     final scheme = Theme.of(context).colorScheme;
-    // The caution level's hue (S01-10's banner colours), as a border.
+    // The caution level's hue (S01-10's banner colors), as a border.
     final cautionColor = scheme.tertiary;
     final number = Row(
       crossAxisAlignment: CrossAxisAlignment.start,

@@ -179,7 +179,7 @@ class LogEntryRepository extends StampedRepository {
           planVersionId: Value(versionId),
           loggedLatitude: Value(loggedPosition?.latitude),
           loggedLongitude: Value(loggedPosition?.longitude),
-          loggedAccuracyM: Value(loggedPosition?.accuracyMetres),
+          loggedAccuracyM: Value(loggedPosition?.accuracyMeters),
         ),
         s,
       );

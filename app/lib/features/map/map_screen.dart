@@ -87,7 +87,7 @@ const locationTimeoutMessage =
 /// with its boundary and features.
 ///
 /// With [focusFeatureId] (`/map?propertyId=…&featureId=…`, S03-10 AC9), it
-/// centres on that feature of property [focusPropertyId] and opens its
+/// centers on that feature of property [focusPropertyId] and opens its
 /// sheet; a shape this version can't read opens the sheet without moving
 /// the camera.
 class MapScreen extends ConsumerWidget {
@@ -133,7 +133,7 @@ class _PropertyMap extends ConsumerStatefulWidget {
 
   final Property property;
 
-  /// The feature to centre on with its sheet open (S03-10 AC9).
+  /// The feature to center on with its sheet open (S03-10 AC9).
   final String? focusFeatureId;
 
   @override
@@ -186,8 +186,8 @@ class _PropertyMapState extends ConsumerState<_PropertyMap> {
   /// "Point at my location" is waiting for a fix (S03-9 AC2).
   var _findingPosition = false;
 
-  /// "Point at the centre of the map": the crosshair shows (S03-9 AC4).
-  var _placingAtCentre = false;
+  /// "Point at the center of the map": the crosshair shows (S03-9 AC4).
+  var _placingAtCenter = false;
 
   /// The feature form is open, so a second gesture doesn't open another.
   var _formOpen = false;
@@ -267,7 +267,7 @@ class _PropertyMapState extends ConsumerState<_PropertyMap> {
       _endEdit();
       _moving = null;
       _movedTo = null;
-      _placingAtCentre = false;
+      _placingAtCenter = false;
       _selected = null;
       // An open feature sheet, the "Add to the map" sheet or a dialog of
       // the last property's closes; its caller then sees no result.
@@ -282,9 +282,9 @@ class _PropertyMapState extends ConsumerState<_PropertyMap> {
   /// drawing, a shape edit, "Move" or the crosshair runs (S04-5 AC3), as
   /// the legend button.
   bool get _canSwitchProperty =>
-      !_toolRunning && _moving == null && !_placingAtCentre;
+      !_toolRunning && _moving == null && !_placingAtCenter;
 
-  /// Centres on the route's feature and opens its sheet, once the
+  /// Centers on the route's feature and opens its sheet, once the
   /// features are loaded (S03-10 AC9). A feature that isn't one of this
   /// property's, or is deleted, opens nothing.
   void _focusOnce(List<MapFeatureInfo> features) {
@@ -306,7 +306,7 @@ class _PropertyMapState extends ConsumerState<_PropertyMap> {
       if (shape != null) {
         _fittedPropertyId = widget.property.id;
         _controller.move(switch (shape) {
-          PointGeometry(:final point) => CentreOn(point, pointZoom),
+          PointGeometry(:final point) => CenterOn(point, pointZoom),
           _ => FitToBounds(boundsOf(shape)),
         });
       }
@@ -316,7 +316,7 @@ class _PropertyMapState extends ConsumerState<_PropertyMap> {
 
   /// A feature tapped on the map: its sheet (S03-10 AC1).
   Future<void> _openFeature(String featureId) async {
-    if (_moving != null || _placingAtCentre || _formOpen || _toolRunning) {
+    if (_moving != null || _placingAtCenter || _formOpen || _toolRunning) {
       return;
     }
     setState(() => _selected = featureId);
@@ -354,7 +354,7 @@ class _PropertyMapState extends ConsumerState<_PropertyMap> {
   void _startDrawing(DrawingTarget target) {
     if (_toolRunning || _moving != null) return;
     setState(() {
-      _placingAtCentre = false;
+      _placingAtCenter = false;
       _selected = null;
       _drawing = Drawing(target);
       _drawingAccuracy = null;
@@ -366,9 +366,9 @@ class _PropertyMapState extends ConsumerState<_PropertyMap> {
     _drawingAccuracy = null;
   }
 
-  void _setDrawing(Drawing drawing, {double? accuracyMetres}) => setState(() {
+  void _setDrawing(Drawing drawing, {double? accuracyMeters}) => setState(() {
     _drawing = drawing;
-    _drawingAccuracy = accuracyMetres;
+    _drawingAccuracy = accuracyMeters;
   });
 
   /// A tap, a long-press or "Add point" adds a point there.
@@ -378,10 +378,10 @@ class _PropertyMapState extends ConsumerState<_PropertyMap> {
     _setDrawing(drawing.add(point));
   }
 
-  /// "Add point": a point at the crosshair, the camera's centre.
-  void _addPointAtCentre() {
-    final centre = _controller.centre;
-    if (centre != null) _addPoint(centre);
+  /// "Add point": a point at the crosshair, the camera's center.
+  void _addPointAtCenter() {
+    final center = _controller.center;
+    if (center != null) _addPoint(center);
   }
 
   /// "Add my position": one fix, with a 30-second timeout (NFR-8), and its
@@ -402,12 +402,12 @@ class _PropertyMapState extends ConsumerState<_PropertyMap> {
     if (result case LocationFound(
       :final latitude,
       :final longitude,
-      :final accuracyMetres,
+      :final accuracyMeters,
     )) {
       final point = GeoPoint(latitude, longitude);
-      _setDrawing(drawing.add(point), accuracyMetres: accuracyMetres);
+      _setDrawing(drawing.add(point), accuracyMeters: accuracyMeters);
       // The point is in view, at the zoom the user chose.
-      _controller.move(CentreOn(point, _controller.zoom ?? pointZoom));
+      _controller.move(CenterOn(point, _controller.zoom ?? pointZoom));
     } else {
       _showLocationError(result);
     }
@@ -468,7 +468,7 @@ class _PropertyMapState extends ConsumerState<_PropertyMap> {
     final finished = drawing.finish();
     final geometry = finished.geometry;
     if (geometry == null) {
-      _setDrawing(finished.drawing!, accuracyMetres: _drawingAccuracy);
+      _setDrawing(finished.drawing!, accuracyMeters: _drawingAccuracy);
       return;
     }
     if (drawing.target == DrawingTarget.boundary) {
@@ -523,7 +523,7 @@ class _PropertyMapState extends ConsumerState<_PropertyMap> {
 
   /// The boundary tapped, or "Edit property boundary": its sheet.
   Future<void> _openBoundary() async {
-    if (_moving != null || _placingAtCentre || _formOpen || _toolRunning) {
+    if (_moving != null || _placingAtCenter || _formOpen || _toolRunning) {
       return;
     }
     final result = await showBoundarySheet(
@@ -655,10 +655,10 @@ class _PropertyMapState extends ConsumerState<_PropertyMap> {
   }
 
   /// System back while a tool runs does what its "Cancel" does (S03-11
-  /// AC4), and so it does while the crosshair of "Point at the centre of
+  /// AC4), and so it does while the crosshair of "Point at the center of
   /// the map" shows (S03-32 AC7).
   void _onBack() {
-    if (_placingAtCentre) {
+    if (_placingAtCenter) {
       _cancelPlacing();
     } else if (_drawing != null) {
       unawaited(_cancelDrawing());
@@ -722,12 +722,12 @@ class _PropertyMapState extends ConsumerState<_PropertyMap> {
     if (result case LocationFound(
       :final latitude,
       :final longitude,
-      :final accuracyMetres,
+      :final accuracyMeters,
     )) {
       final point = GeoPoint(latitude, longitude);
       setState(() => _movedTo = point);
-      _controller.move(CentreOn(point, _controller.zoom ?? pointZoom));
-      await _confirmMove(point, accuracyMetres: accuracyMetres);
+      _controller.move(CenterOn(point, _controller.zoom ?? pointZoom));
+      await _confirmMove(point, accuracyMeters: accuracyMeters);
     } else {
       _showLocationError(result);
     }
@@ -735,7 +735,7 @@ class _PropertyMapState extends ConsumerState<_PropertyMap> {
 
   /// "Move Feeder 4 here?" with "Cancel" and "Move" (S03-10 AC5). "Move"
   /// saves the point there; "Cancel" puts it back and keeps moving.
-  Future<void> _confirmMove(GeoPoint to, {double? accuracyMetres}) async {
+  Future<void> _confirmMove(GeoPoint to, {double? accuracyMeters}) async {
     final feature = _moving;
     if (feature == null) return;
     final propertyId = widget.property.id;
@@ -744,7 +744,7 @@ class _PropertyMapState extends ConsumerState<_PropertyMap> {
       builder: (context) => MovePointDialog(
         name: feature.name,
         to: to,
-        accuracyMetres: accuracyMetres,
+        accuracyMeters: accuracyMeters,
       ),
     );
     // Another property became current while the dialog was open: the move
@@ -862,7 +862,7 @@ class _PropertyMapState extends ConsumerState<_PropertyMap> {
       case LocationFound(:final latitude, :final longitude):
         final point = GeoPoint(latitude, longitude);
         setState(() => _myLocation = point);
-        _controller.move(CentreOn(point, pointZoom));
+        _controller.move(CenterOn(point, pointZoom));
       case LocationPermissionDenied() ||
           LocationPermissionDeniedForever() ||
           LocationOff() ||
@@ -896,8 +896,8 @@ class _PropertyMapState extends ConsumerState<_PropertyMap> {
     switch (choice) {
       case AddToMapChoice.pointAtMyLocation:
         await _addPointAtMyLocation();
-      case AddToMapChoice.pointAtCentre:
-        setState(() => _placingAtCentre = true);
+      case AddToMapChoice.pointAtCenter:
+        setState(() => _placingAtCenter = true);
       case AddToMapChoice.line:
         _startDrawing(DrawingTarget.line);
       case AddToMapChoice.area:
@@ -930,11 +930,11 @@ class _PropertyMapState extends ConsumerState<_PropertyMap> {
     if (result case LocationFound(
       :final latitude,
       :final longitude,
-      :final accuracyMetres,
+      :final accuracyMeters,
     )) {
       await _openForm(
         GeoPoint(latitude, longitude),
-        accuracyMetres: accuracyMetres,
+        accuracyMeters: accuracyMeters,
       );
     } else {
       _showLocationError(result);
@@ -943,12 +943,12 @@ class _PropertyMapState extends ConsumerState<_PropertyMap> {
 
   /// A long-press places a point there (S03-9 AC4). While drawing it adds
   /// a point, as a tap does (S03-11 AC1); while editing it does nothing.
-  /// While the crosshair of "Point at the centre of the map" shows, it ends
+  /// While the crosshair of "Point at the center of the map" shows, it ends
   /// that first (S03-32 AC8).
   void _onLongPress(GeoPoint point) {
     if (_drawing != null) return _addPoint(point);
     if (_busy || _moving != null || _edit != null) return;
-    if (_placingAtCentre) setState(() => _placingAtCentre = false);
+    if (_placingAtCenter) setState(() => _placingAtCenter = false);
     _openForm(point);
   }
 
@@ -957,22 +957,22 @@ class _PropertyMapState extends ConsumerState<_PropertyMap> {
     if (_drawing != null) _addPoint(point);
   }
 
-  /// "Place point": a point at the camera's centre (S03-9 AC4).
-  void _placeAtCentre() {
-    final centre = _controller.centre;
-    setState(() => _placingAtCentre = false);
-    if (centre != null) _openForm(centre);
+  /// "Place point": a point at the camera's center (S03-9 AC4).
+  void _placeAtCenter() {
+    final center = _controller.center;
+    setState(() => _placingAtCenter = false);
+    if (center != null) _openForm(center);
   }
 
-  void _cancelPlacing() => setState(() => _placingAtCentre = false);
+  void _cancelPlacing() => setState(() => _placingAtCenter = false);
 
   /// Opens the feature form for a point at [point], and says "Feeder 4
   /// added" once it is saved (S03-9 AC6). A point saved outside what the
-  /// map shows is brought to its centre, at the same zoom (S03-32 AC5).
-  Future<void> _openForm(GeoPoint point, {double? accuracyMetres}) async {
+  /// map shows is brought to its center, at the same zoom (S03-32 AC5).
+  Future<void> _openForm(GeoPoint point, {double? accuracyMeters}) async {
     final saved = await _pushForm(
       PointGeometry(point),
-      accuracyMetres: accuracyMetres,
+      accuracyMeters: accuracyMeters,
     );
     if (!mounted || saved == null) return;
     final at = switch (saved.feature.geometry) {
@@ -982,7 +982,7 @@ class _PropertyMapState extends ConsumerState<_PropertyMap> {
     final bounds = _controller.visibleBounds;
     final zoom = _controller.zoom;
     if (bounds != null && zoom != null && !bounds.contains(at)) {
-      _controller.move(CentreOn(at, zoom));
+      _controller.move(CenterOn(at, zoom));
     }
     _announceAdded(saved);
   }
@@ -991,7 +991,7 @@ class _PropertyMapState extends ConsumerState<_PropertyMap> {
   /// AC2); the saved feature, or null when it was left unsaved.
   Future<NewFeatureSaved?> _pushForm(
     Geometry geometry, {
-    double? accuracyMetres,
+    double? accuracyMeters,
   }) async {
     if (_formOpen) return null;
     _formOpen = true;
@@ -1000,7 +1000,7 @@ class _PropertyMapState extends ConsumerState<_PropertyMap> {
         AppRoutes.newMapFeature(
           widget.property.id,
           geometry: toGeoJson(geometry),
-          accuracyMetres: accuracyMetres,
+          accuracyMeters: accuracyMeters,
         ),
       );
       return result is NewFeatureSaved ? result : null;
@@ -1098,7 +1098,7 @@ class _PropertyMapState extends ConsumerState<_PropertyMap> {
         );
       }
       scene = _sceneWithTool(scene);
-      final idle = !_toolRunning && moving == null && !_placingAtCentre;
+      final idle = !_toolRunning && moving == null && !_placingAtCenter;
       body = _MapBody(
         layer: layers.requireValue.defaultLayer,
         view: identical(scene, mapView.scene)
@@ -1117,8 +1117,8 @@ class _PropertyMapState extends ConsumerState<_PropertyMap> {
         locating: _locating,
         busy: _busy,
         findingPosition: _findingPosition,
-        placingAtCentre: _placingAtCentre,
-        showCrosshair: _placingAtCentre || drawing != null,
+        placingAtCenter: _placingAtCenter,
+        showCrosshair: _placingAtCenter || drawing != null,
         doubleTapZoom: !_toolRunning,
         onGoToMyLocation: _goToMyLocation,
         onTilesFailed: _onTilesFailed,
@@ -1129,7 +1129,7 @@ class _PropertyMapState extends ConsumerState<_PropertyMap> {
         onDrawBoundary: () => _startDrawing(DrawingTarget.boundary),
         onPlaceOnMap: () =>
             context.push(AppRoutes.placeOnMap(widget.property.id)),
-        onPlaceAtCentre: _placeAtCentre,
+        onPlaceAtCenter: _placeAtCenter,
         showAdd: idle,
         onCancelPlacing: _cancelPlacing,
         // A feature the filters hide isn't in the scene, so the surface
@@ -1143,12 +1143,12 @@ class _PropertyMapState extends ConsumerState<_PropertyMap> {
         toolBar: switch ((drawing, edit, moving)) {
           (final drawing?, _, _) => DrawingBar(
             drawing: drawing,
-            accuracyMetres: _drawingAccuracy,
+            accuracyMeters: _drawingAccuracy,
             locating: _busy,
             onUndo: _undoPoint,
             onCancel: _cancelDrawing,
             onFinish: _finishDrawing,
-            onAddPoint: _addPointAtCentre,
+            onAddPoint: _addPointAtCenter,
             onAddMyPosition: _addMyPosition,
             onTool: _changeTool,
           ),
@@ -1171,10 +1171,10 @@ class _PropertyMapState extends ConsumerState<_PropertyMap> {
     }
     // Its own messenger, so messages show above the map's buttons. While a
     // drawing or editing tool runs, or the crosshair of "Point at the
-    // centre of the map" shows, system back does what its "Cancel" does
+    // center of the map" shows, system back does what its "Cancel" does
     // (S03-11 AC4, S03-32 AC7).
     return PopScope(
-      canPop: !_toolRunning && !_placingAtCentre,
+      canPop: !_toolRunning && !_placingAtCenter,
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop) _onBack();
       },
@@ -1198,7 +1198,7 @@ class _PropertyMapState extends ConsumerState<_PropertyMap> {
                   tooltip: LegendTexts.action,
                   isSelected: _legendOpen,
                   // The legend steps aside while a tool's bar shows.
-                  onPressed: _toolRunning || _moving != null || _placingAtCentre
+                  onPressed: _toolRunning || _moving != null || _placingAtCenter
                       ? null
                       : () => setState(() => _legendOpen = !_legendOpen),
                   icon: const Icon(Icons.legend_toggle),
@@ -1252,14 +1252,14 @@ class _MapBody extends StatelessWidget {
     required this.locating,
     required this.busy,
     required this.findingPosition,
-    required this.placingAtCentre,
+    required this.placingAtCenter,
     required this.showAdd,
     required this.onGoToMyLocation,
     required this.onTilesFailed,
     required this.onTilesRecovered,
     required this.onLongPress,
     required this.onAddPoint,
-    required this.onPlaceAtCentre,
+    required this.onPlaceAtCenter,
     required this.onCancelPlacing,
     this.legendOpen = false,
     this.onCloseLegend,
@@ -1296,7 +1296,7 @@ class _MapBody extends StatelessWidget {
   /// A position request is running: the location buttons wait.
   final bool busy;
   final bool findingPosition;
-  final bool placingAtCentre;
+  final bool placingAtCenter;
 
   /// Whether the "Add" button shows (not while the crosshair does).
   final bool showAdd;
@@ -1317,7 +1317,7 @@ class _MapBody extends StatelessWidget {
   final VoidCallback onTilesRecovered;
   final ValueChanged<GeoPoint> onLongPress;
   final VoidCallback onAddPoint;
-  final VoidCallback onPlaceAtCentre;
+  final VoidCallback onPlaceAtCenter;
   final VoidCallback onCancelPlacing;
 
   /// The crosshair shows: placing a point (S03-9 AC4) or drawing (S03-11
@@ -1373,11 +1373,11 @@ class _MapBody extends StatelessWidget {
   Widget build(BuildContext context) {
     // While placing a point the crosshair bar shows; otherwise the running
     // tool's bar, if any.
-    final bar = placingAtCentre
+    final bar = placingAtCenter
         ? CrosshairBar(
             actionLabel: CrosshairTexts.placePoint,
             onCancel: onCancelPlacing,
-            onAction: onPlaceAtCentre,
+            onAction: onPlaceAtCenter,
           )
         : toolBar;
     // The tree keeps one shape in every mode, so the surface (and its
@@ -1408,7 +1408,7 @@ class _MapBody extends StatelessWidget {
                     onTilesRecovered: onTilesRecovered,
                   ),
                 ),
-                // Over the map, outside the surface, at its centre (S03-9
+                // Over the map, outside the surface, at its center (S03-9
                 // AC4, S03-11 AC1).
                 if (showCrosshair)
                   const Positioned.fill(
@@ -1421,7 +1421,7 @@ class _MapBody extends StatelessWidget {
                     attribution: layer.attribution,
                     snackBarHeight: snackBarHeight,
                     bodyHeight: constraints.maxHeight,
-                    keepCentreClear: bar != null,
+                    keepCenterClear: bar != null,
                     bottomCardYields: bar == null && legendOpen,
                     statusCards: [
                       if (view.counts.hidesAny)
@@ -1476,7 +1476,7 @@ class _MapBody extends StatelessWidget {
           // While a tool runs (placing or moving a point, drawing, editing a
           // shape) its bar sits under the map, not over it: the map, with
           // its credit along its bottom, ends above the bar, and the
-          // crosshair stays at the map's centre (D03-111). Every bar scrolls
+          // crosshair stays at the map's center (D03-111). Every bar scrolls
           // its own text, so it is capped at [maxBarHeight] and the map
           // keeps room for its buttons beside the crosshair (D03-140).
           if (bar != null)
@@ -1527,10 +1527,10 @@ const _minYieldingCardHeight = 96.0;
 /// - [action], along the bottom, at the end: the screen's main action (the
 ///   "Add" button), in a row of its own under everything else.
 ///
-/// With [keepCentreClear] (a tool's bar shows: the crosshair while placing a
+/// With [keepCenterClear] (a tool's bar shows: the crosshair while placing a
 /// point or drawing, the point being moved, which "Move" starts at the
-/// centre, or the shape being edited), the status cards end above a 48 dp
-/// square at the map's centre, with 8 dp to spare, and scroll within that
+/// center, or the shape being edited), the status cards end above a 48 dp
+/// square at the map's center, with 8 dp to spare, and scroll within that
 /// space, so nothing covers the crosshair or the point and a drag there pans
 /// the map or moves the point (D03-140). The buttons sit at the right edge and the bottom card
 /// and the action step aside while a tool runs, so they stay clear of it.
@@ -1547,7 +1547,7 @@ class _MapOverlays extends StatelessWidget {
     required this.bottomCard,
     required this.buttons,
     required this.action,
-    this.keepCentreClear = false,
+    this.keepCenterClear = false,
     this.bottomCardYields = false,
   });
 
@@ -1565,9 +1565,9 @@ class _MapOverlays extends StatelessWidget {
   final Widget buttons;
   final Widget? action;
 
-  /// Whether the map's centre (the crosshair, or the point being moved)
+  /// Whether the map's center (the crosshair, or the point being moved)
   /// must stay clear (D03-140).
-  final bool keepCentreClear;
+  final bool keepCenterClear;
 
   /// Whether [bottomCard] gives way to the status cards (the legend).
   final bool bottomCardYields;
@@ -1622,7 +1622,7 @@ class _MapOverlays extends StatelessWidget {
                   bottomCardYields: bottomCardYields,
                   // The crosshair's top, less the top margin and 8 dp
                   // to spare, in the column's own coordinates.
-                  statusMaxHeight: keepCentreClear
+                  statusMaxHeight: keepCenterClear
                       ? math.max(
                           0.0,
                           constraints.maxHeight / 2 -

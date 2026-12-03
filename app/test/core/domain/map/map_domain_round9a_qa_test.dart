@@ -344,7 +344,7 @@ void main() {
     });
 
     test(
-      'QA S03-6 AC4: a vertex 1 m from a non-neighbouring edge is valid',
+      'QA S03-6 AC4: a vertex 1 m from a non-neighboring edge is valid',
       () {
         // The U with its notch's corner about 1.0 m short of the south edge.
         expect(
@@ -443,7 +443,7 @@ void main() {
 
     test('QA S03-6 AC16: a diagonal line', () {
       expect(
-        lengthMetres(
+        lengthMeters(
           LineGeometry([p(30.751024, -98.675413), p(30.772, -98.681234)]),
         ),
         within2bp(2391.3594),
@@ -452,14 +452,14 @@ void main() {
 
     test('QA S03-6 AC7: a circle drawn at 30.5°N stays within 0.5 m of its '
         'radius by pyproj too', () {
-      // The radius is lengthMetres to (30.5, -98.49896): pyproj 99.8389 m.
+      // The radius is lengthMeters to (30.5, -98.49896): pyproj 99.8389 m.
       // pyproj measured the 64 written points at 99.804 to 99.886 m from
-      // the centre and the polygon at 7.725298 acres.
+      // the center and the polygon at 7.725298 acres.
       final result = circleToPolygon(p(30.5, -98.5), p(30.5, -98.49896));
       expect(result.points, hasLength(64));
       expect(areaAcres(AreaGeometry.ring(result.points!)), within2bp(7.725298));
       expect(
-        lengthMetres(LineGeometry([p(30.5, -98.5), p(30.5, -98.49896)])),
+        lengthMeters(LineGeometry([p(30.5, -98.5), p(30.5, -98.49896)])),
         within2bp(99.8389),
       );
     });
@@ -488,7 +488,7 @@ void main() {
         returnsNormally,
       );
       expect(
-        () => lengthMetres(LineGeometry([p(10, 179.999), p(10, -179.999)])),
+        () => lengthMeters(LineGeometry([p(10, 179.999), p(10, -179.999)])),
         returnsNormally,
       );
       expect(

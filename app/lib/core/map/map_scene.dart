@@ -1,5 +1,5 @@
 // What a map draws (S03-8 AC4; M9, D21): the boundary and the features'
-// points, lines and areas, with colours as ARGB numbers and widths in dp.
+// points, lines and areas, with colors as ARGB numbers and widths in dp.
 // Pure Dart with no Flutter or map-package type, so the screens draw it
 // through `MapSurface` and the report can draw the same scene.
 import 'dart:math' as math;
@@ -18,7 +18,7 @@ const areaOutlineWidth = 3.0;
 /// The selected area's outline width, in dp.
 const selectedAreaOutlineWidth = 6.0;
 
-/// An area's fill: its activity's colour at this opacity.
+/// An area's fill: its activity's color at this opacity.
 const areaFillOpacity = 0.3;
 
 /// A line's width, in dp.
@@ -223,7 +223,7 @@ final class SceneSketch {
 }
 
 /// A new line or area's outline while it is drawn: white, which shows on
-/// imagery and is no activity's colour (section 1).
+/// imagery and is no activity's color (section 1).
 const sketchStrokeColor = 0xFFFFFFFF;
 
 /// A new area's fill while it is drawn.
@@ -374,12 +374,12 @@ final class MapScene {
 }
 
 /// The scene for [features] under [filter] (S03-8 AC4):
-/// - areas in their activity's colour, a 3 dp outline and a 30% fill,
+/// - areas in their activity's color, a 3 dp outline and a 30% fill,
 ///   largest first, so a small area inside a large one is on top;
-/// - lines 4 dp wide in their activity's colour;
+/// - lines 4 dp wide in their activity's color;
 /// - points named by type and symbol, on a disc of their activity's
-///   colour, each with the picture [choices] give its symbol (S04-6 AC5);
-/// - grey for a feature with no activity (O10);
+///   color, each with the picture [choices] give its symbol (S04-6 AC5);
+/// - gray for a feature with no activity (O10);
 /// - [boundary] as a white dashed outline with no fill, under everything;
 /// - no feature the filter hides, and none with no shape (S03-6 AC11,
 ///   AC2), using [entryYearsByFeature] for the year filter;

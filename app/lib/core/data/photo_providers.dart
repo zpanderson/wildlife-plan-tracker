@@ -91,7 +91,7 @@ final entryPhotoPlaceProvider = Provider.autoDispose.family<PhotoPlace, String>(
     return entryPhotoPlace(
       linked: [for (final feature in linked) photoFeatureOf(feature)],
       loggedAt: loggedPointOf(entry),
-      loggedAccuracyMetres: entry.loggedAccuracyM,
+      loggedAccuracyMeters: entry.loggedAccuracyM,
       boundary: boundary?.area,
     );
   },

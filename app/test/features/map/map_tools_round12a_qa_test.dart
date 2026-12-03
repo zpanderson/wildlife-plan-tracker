@@ -2,7 +2,7 @@
 // 320 x 568, 360 x 740 and 412 x 915 dp phones, at 1.0x, 1.3x and 2.0x text,
 // in light and dark: with each tool's bar (placing a point, "Move", drawing
 // an area while "Add my position" waits, editing a shape) nothing covers the
-// map's centre, a drag there pans the map (or moves the point), the bar sits
+// map's center, a drag there pans the map (or moves the point), the bar sits
 // under the map with its buttons whole, and its text scrolls. Then S03-11's
 // flutter_map workaround end to end: real taps add points while drawing, a
 // quick second tap is a point and not a zoom, and after drawing the camera
@@ -24,7 +24,7 @@ import 'map_overlays_layout_test.dart'
 /// The tool running when the map is measured.
 enum Tool {
   placing('placing a point (the crosshair)', 'crosshair-bar'),
-  moving('"Move" (the point at the centre)', 'crosshair-bar'),
+  moving('"Move" (the point at the center)', 'crosshair-bar'),
   drawing('drawing an area while "Add my position" waits', 'drawing-bar'),
   editing('editing a shape', 'shape-edit-bar');
 
@@ -86,7 +86,7 @@ void main() {
             'QA S03-9 AC4 S03-10 AC5 S03-11 AC1 AC6 (D03-140): offline, '
             '${tool.label}, at ${scale}x on a ${phone.width.toInt()} x '
             '${phone.height.toInt()} dp phone (${brightness.name}): nothing '
-            "covers the map's centre, a drag there works, and the bar is "
+            "covers the map's center, a drag there works, and the bar is "
             'whole under the map',
             (tester) async {
               await useLargeText(
@@ -108,12 +108,12 @@ void main() {
               }
 
               final mapRect = tester.getRect(find.byType(MapSurface));
-              final centre = Rect.fromCenter(
+              final center = Rect.fromCenter(
                 center: mapRect.center,
                 width: MapCrosshair.size,
                 height: MapCrosshair.size,
               );
-              // The things that must stay clear of the centre.
+              // The things that must stay clear of the center.
               final finding = find.byKey(const ValueKey('finding-position'));
               Map<String, Rect> measure() => {
                 'banner': visibleRect(tester, banner),
@@ -122,31 +122,31 @@ void main() {
                 if (tool == Tool.drawing)
                   'finding': visibleRect(tester, finding),
               };
-              void expectCentreClear(Map<String, Rect> covers) {
+              void expectCenterClear(Map<String, Rect> covers) {
                 for (final MapEntry(key: name, value: rect) in covers.entries) {
                   expect(
-                    rect.overlaps(centre),
+                    rect.overlaps(center),
                     isFalse,
-                    reason: '$name $rect covers the centre $centre',
+                    reason: '$name $rect covers the center $center',
                   );
                 }
               }
 
               if (tool == Tool.drawing) expect(finding, findsOneWidget);
               final covers = measure();
-              expectCentreClear(covers);
+              expectCenterClear(covers);
               if (covers['banner']!.height <= 0) {
                 // Under "Finding your position…" on a small phone with
                 // large text: the banner is a scroll away (observation
-                // 218), and scrolled to, it still leaves the centre clear.
+                // 218), and scrolled to, it still leaves the center clear.
                 expect(tool, Tool.drawing);
                 await Scrollable.ensureVisible(tester.element(banner));
                 await settle();
                 final scrolled = measure();
                 expect(scrolled['banner']!.height, greaterThan(0));
-                expectCentreClear(scrolled);
+                expectCenterClear(scrolled);
               }
-              // The map keeps room for its buttons beside the centre.
+              // The map keeps room for its buttons beside the center.
               expect(mapRect.height, greaterThanOrEqualTo(240));
 
               // The bar: under the map, above the navigation bar, its
@@ -220,15 +220,15 @@ void main() {
                 case Tool.placing || Tool.drawing:
                   final crosshair = find.byKey(const ValueKey('map-crosshair'));
                   expect(tester.getCenter(crosshair), mapRect.center);
-                  final before = controller.centre;
+                  final before = controller.center;
                   await tester.dragFrom(mapRect.center, const Offset(20, -30));
                   await settle();
-                  expect(controller.centre, isNot(before));
+                  expect(controller.center, isNot(before));
                 case Tool.moving:
-                  // The point sits at the centre, uncovered, and a drag on
+                  // The point sits at the center, uncovered, and a drag on
                   // it moves it and asks "Move Feeder 4 here?".
                   final point = tester.getRect(pointMarker);
-                  expect(point.overlaps(centre), isTrue, reason: '$point');
+                  expect(point.overlaps(center), isTrue, reason: '$point');
                   for (final MapEntry(key: name, value: rect)
                       in covers.entries) {
                     expect(rect.overlaps(point), isFalse, reason: name);
@@ -266,7 +266,7 @@ void main() {
     final controller = tester
         .widget<MapSurface>(find.byType(MapSurface))
         .controller;
-    final centre = controller.centre;
+    final center = controller.center;
     final zoom = controller.zoom!;
 
     await openSheet(tester);
@@ -274,16 +274,16 @@ void main() {
     await tester.pumpAndSettle();
     final bar = find.byKey(const ValueKey('drawing-bar'));
     expect(bar, findsOneWidget);
-    expect(controller.centre, centre);
+    expect(controller.center, center);
     expect(controller.zoom, zoom);
-    final mapCentre = tester.getRect(find.byType(MapSurface)).center;
-    // Below the centre (the banner is above it), round the crosshair.
+    final mapCenter = tester.getRect(find.byType(MapSurface)).center;
+    // Below the center (the banner is above it), round the crosshair.
     for (final offset in const [
       Offset(-60, 30),
       Offset(60, 30),
       Offset(60, 100),
     ]) {
-      await tester.tapAt(mapCentre + offset);
+      await tester.tapAt(mapCenter + offset);
       await tester.pump(const Duration(milliseconds: 50));
     }
     await tester.pumpAndSettle();
@@ -300,15 +300,15 @@ void main() {
     );
     expect(finish.onPressed, isNotNull);
     // A quick second tap elsewhere: two more points, and no zoom.
-    await tester.tapAt(mapCentre + const Offset(-60, 100));
+    await tester.tapAt(mapCenter + const Offset(-60, 100));
     await tester.pump(const Duration(milliseconds: 40));
-    await tester.tapAt(mapCentre + const Offset(0, 130));
+    await tester.tapAt(mapCenter + const Offset(0, 130));
     await tester.pumpAndSettle();
     expect(controller.zoom, zoom);
     final surface = tester.widget<MapSurface>(find.byType(MapSurface));
     expect(surface.scene.handles, hasLength(5));
     // The crosshair takes no touches: a tap on it adds a point too.
-    await tester.tapAt(mapCentre);
+    await tester.tapAt(mapCenter);
     await tester.pumpAndSettle();
     expect(
       tester.widget<MapSurface>(find.byType(MapSurface)).scene.handles,
@@ -323,22 +323,22 @@ void main() {
     await tester.pumpAndSettle();
     expect(bar, findsNothing);
     expect(addFab, findsOneWidget);
-    expect(controller.centre, centre);
+    expect(controller.center, center);
     expect(controller.zoom, zoom);
     // Double-tap zoom is back, on blank imagery: two levels out first, so
-    // the food plot (which takes taps, D03-160) is small at the centre.
+    // the food plot (which takes taps, D03-160) is small at the center.
     for (var i = 0; i < 2; i++) {
       await tester.tap(find.byTooltip('Zoom out'));
       await tester.pumpAndSettle();
     }
     final out = controller.zoom!;
     expect(out, closeTo(zoom - 2, 1e-6));
-    // The map is taller again without the bar: its centre moved down.
-    final idleCentre = tester.getRect(find.byType(MapSurface)).center;
-    expect(idleCentre.dy, greaterThan(mapCentre.dy));
-    await tester.tapAt(idleCentre + const Offset(0, 110));
+    // The map is taller again without the bar: its center moved down.
+    final idleCenter = tester.getRect(find.byType(MapSurface)).center;
+    expect(idleCenter.dy, greaterThan(mapCenter.dy));
+    await tester.tapAt(idleCenter + const Offset(0, 110));
     await tester.pump(const Duration(milliseconds: 80));
-    await tester.tapAt(idleCentre + const Offset(0, 110));
+    await tester.tapAt(idleCenter + const Offset(0, 110));
     await tester.pumpAndSettle();
     expect(controller.zoom!, closeTo(out + 1, 1e-6));
     expect(find.byType(FeatureSheet), findsNothing);

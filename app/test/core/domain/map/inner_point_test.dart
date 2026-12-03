@@ -19,10 +19,10 @@ void main() {
     test('S03-29 AC16: the U shape, whose centroid is in the notch, gives the '
         "middle of the west arm's stretch at the centroid's latitude", () {
       final area = AreaGeometry.ring(uShape);
-      final centre = centroid(area)!;
-      expect(containsPoint(area, centre), isFalse);
+      final center = centroid(area)!;
+      expect(containsPoint(area, center), isFalse);
       final point = areaInnerPoint(area)!;
-      expect(point.latitude, centre.latitude);
+      expect(point.latitude, center.latitude);
       expect(point.latitude, closeTo(30.0044, 0.0001));
       expect(point.longitude, -97.9985);
       expect(containsPoint(area, point), isTrue);

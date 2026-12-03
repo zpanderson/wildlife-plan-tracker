@@ -119,7 +119,7 @@ Future<void> startTool(
         isTrue,
       );
     case Tool.crosshair:
-      await chooseAdd(tester, AddSheetTexts.pointAtCentre);
+      await chooseAdd(tester, AddSheetTexts.pointAtCenter);
       await tester.pumpAndSettle();
       expect(crosshair, findsOneWidget);
     case Tool.selection:
@@ -248,7 +248,7 @@ void main() {
       expect(await lastPropertyId(f.app), b.id);
       // mapStart for B, which has only a placed point: there, at
       // propertyZoom (S04-4 AC1).
-      expect(f.surface.camera!.moves.last, CentreOn(placedB, propertyZoom));
+      expect(f.surface.camera!.moves.last, CenterOn(placedB, propertyZoom));
       // A's features are gone from the map.
       expect(f.surface.scene.points, isEmpty);
       expect(f.surface.scene.lines, isEmpty);
@@ -435,7 +435,7 @@ void main() {
         const LocationFound(
           latitude: 30.005,
           longitude: -97.995,
-          accuracyMetres: 5,
+          accuracyMeters: 5,
         ),
       );
       expect(find.byType(FeatureFormScreen), findsNothing);

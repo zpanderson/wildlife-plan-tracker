@@ -3,7 +3,7 @@
 // 2,000-point limit at its edge (M4), D15's written form for what the tools
 // make, D18's lengths and areas against the ellipsoid's own formulas (not
 // the sphere), the circle and rectangle at 180° and the poles (D03-110),
-// Undo after a tool's refusal, and a handle dropped on its neighbour.
+// Undo after a tool's refusal, and a handle dropped on its neighbor.
 import 'dart:math' as math;
 
 import 'package:flutter_test/flutter_test.dart';
@@ -18,24 +18,24 @@ GeoPoint p(double lat, double lng) => GeoPoint(lat, lng);
 Drawing drawn(Drawing start, List<GeoPoint> points) =>
     points.fold(start, (d, point) => d.add(point));
 
-/// [count] points on a circle of [radiusMetres] round (30.5, -98.5), going
+/// [count] points on a circle of [radiusMeters] round (30.5, -98.5), going
 /// round once: a valid ring, or a line when left open.
-List<GeoPoint> ringOf(int count, {double radiusMetres = 2000}) {
+List<GeoPoint> ringOf(int count, {double radiusMeters = 2000}) {
   const lat0 = 30.5;
   const lng0 = -98.5;
-  const metresPerDegreeLat = 110850.0;
-  final metresPerDegreeLng = 96490.0;
+  const metersPerDegreeLat = 110850.0;
+  final metersPerDegreeLng = 96490.0;
   return [
     for (var i = 0; i < count; i++)
       p(
         lat0 +
-            radiusMetres *
+            radiusMeters *
                 math.cos(2 * math.pi * i / count) /
-                metresPerDegreeLat,
+                metersPerDegreeLat,
         lng0 +
-            radiusMetres *
+            radiusMeters *
                 math.sin(2 * math.pi * i / count) /
-                metresPerDegreeLng,
+                metersPerDegreeLng,
       ),
   ];
 }
@@ -57,8 +57,8 @@ double _q(double phi) {
 }
 
 /// The exact area of the latitude and longitude box on the WGS84 ellipsoid,
-/// in square metres.
-double ellipsoidBoxSquareMetres(
+/// in square meters.
+double ellipsoidBoxSquareMeters(
   double south,
   double north,
   double west,
@@ -66,7 +66,7 @@ double ellipsoidBoxSquareMetres(
 ) => _a * _a * _rad(east - west) / 2 * (_q(_rad(north)) - _q(_rad(south)));
 
 /// The same box on a sphere of the mean radius: what D18 replaced.
-double sphereBoxSquareMetres(
+double sphereBoxSquareMeters(
   double south,
   double north,
   double west,
@@ -81,7 +81,7 @@ double sphereBoxSquareMetres(
 
 /// The meridian arc from [south] to [north] on the ellipsoid, by Simpson's
 /// rule over M(φ).
-double meridianArcMetres(double south, double north) {
+double meridianArcMeters(double south, double north) {
   double m(double phi) {
     final s = math.sin(phi);
     return _a * (1 - _e2) / math.pow(1 - _e2 * s * s, 1.5);
@@ -180,7 +180,7 @@ void main() {
     ];
 
     test('QA S03-11 AC6 (O12, observation 141): a point moved exactly onto a '
-        'non-neighbouring edge touches it and blocks; one millionth of a '
+        'non-neighboring edge touches it and blocks; one millionth of a '
         'degree off (about 11 cm) is clear, in both checks', () {
       expect(validateArea(notched), isNull);
       final onEdge = [...notched]..[3] = p(30.000, -97.995);
@@ -211,7 +211,7 @@ void main() {
     });
 
     test('QA S03-11 AC6 (observation 211): a point dropped exactly on its '
-        'neighbour reads as a fold while it is held, and Save then drops the '
+        'neighbor reads as a fold while it is held, and Save then drops the '
         'repeated point (S03-6 AC3) and saves one point fewer', () {
       final square = [
         p(30.00, -98.00),
@@ -337,9 +337,9 @@ void main() {
             p(south + 0.01, -98.00),
           ];
           final exact =
-              ellipsoidBoxSquareMetres(south, south + 0.01, -98, -97.99) / acre;
+              ellipsoidBoxSquareMeters(south, south + 0.01, -98, -97.99) / acre;
           final sphere =
-              sphereBoxSquareMetres(south, south + 0.01, -98, -97.99) / acre;
+              sphereBoxSquareMeters(south, south + 0.01, -98, -97.99) / acre;
           final drawing = drawn(Drawing(DrawingTarget.area), box);
           final measured = drawing.acres!;
           expect(
@@ -368,8 +368,8 @@ void main() {
       const north = 27.5215;
       const west = -98.0257;
       const east = -98.0;
-      final exact = ellipsoidBoxSquareMetres(south, north, west, east) / acre;
-      final sphere = sphereBoxSquareMetres(south, north, west, east) / acre;
+      final exact = ellipsoidBoxSquareMeters(south, north, west, east) / acre;
+      final sphere = sphereBoxSquareMeters(south, north, west, east) / acre;
       final measured = areaAcres(
         AreaGeometry.ring([
           p(south, west),
@@ -386,22 +386,22 @@ void main() {
         "0.01% of the meridian arc on the ellipsoid; the drawing bar's line "
         'and an edited line give the same', () {
       for (final south in [26.0, 30.0, 36.0]) {
-        final exact = meridianArcMetres(south, south + 0.1);
+        final exact = meridianArcMeters(south, south + 0.1);
         final points = [p(south, -98.0), p(south + 0.1, -98.0)];
         final drawing = drawn(Drawing(DrawingTarget.line), points);
         expect(
-          (drawing.metres! - exact).abs() / exact,
+          (drawing.meters! - exact).abs() / exact,
           lessThan(1e-4),
           reason: '$south',
         );
-        expect(ShapeEdit.line(LineGeometry(points)).metres, drawing.metres);
+        expect(ShapeEdit.line(LineGeometry(points)).meters, drawing.meters);
       }
     });
   });
 
   group('QA S03-11 AC5 (D03-110): the tools at 180° and the poles', () {
     test('QA S03-11 AC5 (D03-110): a circle reaching past 180° or a pole is '
-        'refused with the message, never throws, and the centre stays', () {
+        'refused with the message, never throws, and the center stays', () {
       final cases = [
         (p(30.0, 179.995), p(30.0, 179.98)),
         (p(30.0, -179.995), p(30.0, -179.98)),
@@ -410,17 +410,17 @@ void main() {
         (p(90.0, 0.0), p(89.999, 0.0)),
         (p(-89.999, 45.0), p(-89.995, 45.0)),
       ];
-      for (final (centre, edge) in cases) {
+      for (final (center, edge) in cases) {
         final drawing = drawn(
           Drawing(DrawingTarget.area, tool: DrawingTool.circle),
-          [centre, edge],
+          [center, edge],
         );
-        expect(drawing.error, circleOutOfRangeMessage, reason: '$centre');
-        expect(drawing.points, [centre]);
+        expect(drawing.error, circleOutOfRangeMessage, reason: '$center');
+        expect(drawing.points, [center]);
         expect(drawing.canFinish, isFalse);
-        expect(drawing.shape, [centre]);
+        expect(drawing.shape, [center]);
         expect(drawing.acres, isNull);
-        // Undo takes the centre back and clears the message.
+        // Undo takes the center back and clears the message.
         final undone = drawing.undo();
         expect(undone.points, isEmpty);
         expect(undone.error, isNull);

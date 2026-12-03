@@ -33,7 +33,7 @@ const llanoFields = PropertyFields(
   ecoregion: 'Edwards Plateau',
 );
 
-/// The detail row labelled [label]: its label and value texts, in order.
+/// The detail row labeled [label]: its label and value texts, in order.
 List<String?> detail(WidgetTester tester, String label) {
   final column = find
       .ancestor(of: find.text(label), matching: find.byType(Column))

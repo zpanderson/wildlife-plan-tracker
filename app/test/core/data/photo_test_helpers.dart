@@ -115,6 +115,6 @@ PreparedPhoto prepared(
   takenAtSource: takenAtSource,
   location: location,
   locationSource: locationSource,
-  locationAccuracyMetres: accuracy,
+  locationAccuracyMeters: accuracy,
   galleryCopy: origin == PhotoOrigin.gallery ? null : galleryCopy,
 );

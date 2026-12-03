@@ -108,7 +108,7 @@ void main() {
       map.location.result = const LocationFound(
         latitude: 30.751024,
         longitude: -98.675413,
-        accuracyMetres: 48.77,
+        accuracyMeters: 48.77,
       );
       await map.pump(tester);
       await openMapTab(tester);
@@ -129,11 +129,11 @@ void main() {
       final feeder = await map.feeder(property.id, 'Feeder 4');
       await map.pump(tester);
       await openMapTab(tester);
-      for (final (metres, warned) in [(30.48, false), (30.49, true)]) {
+      for (final (meters, warned) in [(30.48, false), (30.49, true)]) {
         map.location.result = LocationFound(
           latitude: 30.751024,
           longitude: -98.675413,
-          accuracyMetres: metres,
+          accuracyMeters: meters,
         );
         await openFeature(tester, map, feeder.id);
         await tapSheetButton(tester, 'Move');
@@ -143,7 +143,7 @@ void main() {
         expect(
           find.byKey(const ValueKey('move-warning')),
           warned ? findsOneWidget : findsNothing,
-          reason: '$metres m',
+          reason: '$meters m',
         );
         await tester.tap(find.widgetWithText(TextButton, MoveTexts.cancel));
         await tester.pumpAndSettle();

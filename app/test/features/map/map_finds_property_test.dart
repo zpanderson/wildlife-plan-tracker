@@ -87,7 +87,7 @@ void main() {
         tester,
         (f, p) => withAddressPoint(f, p),
       );
-      expect(camera.moves, [CentreOn(addressPoint, propertyZoom)]);
+      expect(camera.moves, [CenterOn(addressPoint, propertyZoom)]);
       expect(f.surface.scene.properties, [
         SceneProperty(
           propertyId: property.id,
@@ -107,7 +107,7 @@ void main() {
         tester,
         (f, p) => f.app.properties.setMapPoint(p.id, placed),
       );
-      expect(camera.moves, [CentreOn(placed, propertyZoom)]);
+      expect(camera.moves, [CenterOn(placed, propertyZoom)]);
       expect(f.surface.scene.properties, [
         SceneProperty(
           propertyId: property.id,
@@ -124,7 +124,7 @@ void main() {
         await withAddressPoint(f, p);
         await f.app.properties.setMapPoint(p.id, placed);
       });
-      expect(camera.moves, [CentreOn(placed, propertyZoom)]);
+      expect(camera.moves, [CenterOn(placed, propertyZoom)]);
       expect(f.surface.scene.properties.single.point, placed);
       expect(f.surface.scene.properties.single.approximate, isFalse);
     });
@@ -159,13 +159,13 @@ void main() {
           [collectionGeoJson, p.id],
         );
       });
-      expect(camera.moves, [CentreOn(addressPoint, propertyZoom)]);
+      expect(camera.moves, [CenterOn(addressPoint, propertyZoom)]);
       expect(f.surface.scene.properties.single.point, addressPoint);
     });
 
     testWidgets('S04-4 AC2: with nothing at all, Texas', (tester) async {
       final (_, _, camera) = await openMapWith(tester);
-      expect(camera.moves, [CentreOn(texasCentre, texasZoom)]);
+      expect(camera.moves, [CenterOn(texasCenter, texasZoom)]);
     });
   });
 
@@ -189,7 +189,7 @@ void main() {
         tester,
         (f, p) => withAddressPoint(f, p),
       );
-      expect(camera.moves.first, CentreOn(addressPoint, propertyZoom));
+      expect(camera.moves.first, CenterOn(addressPoint, propertyZoom));
     });
 
     testWidgets("S04-4 AC2: with a placed point (and an address's), at the "
@@ -198,7 +198,7 @@ void main() {
         await withAddressPoint(f, p);
         await f.app.properties.setMapPoint(p.id, placed);
       });
-      expect(camera.moves.first, CentreOn(placed, pointZoom));
+      expect(camera.moves.first, CenterOn(placed, pointZoom));
     });
 
     testWidgets("S04-4 AC2: features come before the address's point, as on "
@@ -353,27 +353,27 @@ void main() {
       tester,
     ) async {
       final (f, property, camera) = await openMapWith(tester);
-      expect(camera.moves, [CentreOn(texasCentre, texasZoom)]);
+      expect(camera.moves, [CenterOn(texasCenter, texasZoom)]);
 
       await f.app.properties.setMapPoint(property.id, placed);
       await tester.pumpAndSettle();
-      expect(camera.moves.last, CentreOn(placed, propertyZoom));
+      expect(camera.moves.last, CenterOn(placed, propertyZoom));
 
       final moved = GeoPoint(30.76, -98.68);
       await f.app.properties.setMapPoint(property.id, moved);
       await tester.pumpAndSettle();
-      expect(camera.moves.last, CentreOn(moved, propertyZoom));
+      expect(camera.moves.last, CenterOn(moved, propertyZoom));
 
       // The placed point removed: the address's point, then Texas.
       await withAddressPoint(f, (await f.app.properties.getById(property.id))!);
       await tester.pumpAndSettle();
-      expect(camera.moves.last, CentreOn(moved, propertyZoom));
+      expect(camera.moves.last, CenterOn(moved, propertyZoom));
       await f.app.properties.clearMapPoint(property.id);
       await tester.pumpAndSettle();
-      expect(camera.moves.last, CentreOn(addressPoint, propertyZoom));
+      expect(camera.moves.last, CenterOn(addressPoint, propertyZoom));
       await f.app.properties.clearAddressPoint(property.id);
       await tester.pumpAndSettle();
-      expect(camera.moves.last, CentreOn(texasCentre, texasZoom));
+      expect(camera.moves.last, CenterOn(texasCenter, texasZoom));
       expect(camera.moves, hasLength(5));
 
       // Something else about the property changes: no move.
@@ -393,7 +393,7 @@ void main() {
       await tester.pumpAndSettle();
       final placeCamera = f.surface.camera!;
       expect(placeCamera, isNot(same(camera)));
-      placeCamera.apply(CentreOn(GeoPoint(30.51234, -98.43219), 15));
+      placeCamera.apply(CenterOn(GeoPoint(30.51234, -98.43219), 15));
       await tester.pumpAndSettle();
       await tester.tap(find.widgetWithText(FilledButton, 'Save'));
       await tester.pumpAndSettle();
@@ -401,7 +401,7 @@ void main() {
       expect(find.byType(MapScreen), findsOneWidget);
       expect(
         camera.moves.last,
-        CentreOn(GeoPoint(30.51234, -98.43219), propertyZoom),
+        CenterOn(GeoPoint(30.51234, -98.43219), propertyZoom),
       );
       expect(card, findsNothing);
     });
@@ -434,7 +434,7 @@ void main() {
         tester,
         (f, p) => withAddressPoint(f, p),
       );
-      expect(camera.moves, [CentreOn(addressPoint, propertyZoom)]);
+      expect(camera.moves, [CenterOn(addressPoint, propertyZoom)]);
       final feeder = await f.feeder(property.id, 'Feeder 1');
       await tester.pumpAndSettle();
       await f.features.setGeometry(
@@ -444,7 +444,7 @@ void main() {
       await tester.pumpAndSettle();
       await f.features.softDelete(feeder.info.id);
       await tester.pumpAndSettle();
-      expect(camera.moves, [CentreOn(addressPoint, propertyZoom)]);
+      expect(camera.moves, [CenterOn(addressPoint, propertyZoom)]);
 
       // On a property with nothing: the card goes and comes back, and the
       // camera stays.
@@ -463,7 +463,7 @@ void main() {
       await g.features.softDelete(plot.info.id);
       await tester.pumpAndSettle();
       expect(card, findsOneWidget);
-      expect(otherCamera.moves, [CentreOn(texasCentre, texasZoom)]);
+      expect(otherCamera.moves, [CenterOn(texasCenter, texasZoom)]);
     });
 
     testWidgets('S04-4 AC6: the boundary deleted still moves the camera '
@@ -475,7 +475,7 @@ void main() {
       expect(camera.moves, [FitToBounds(boundsOf(rectangle))]);
       await f.app.properties.clearBoundary(property.id);
       await tester.pumpAndSettle();
-      expect(camera.moves.last, CentreOn(addressPoint, propertyZoom));
+      expect(camera.moves.last, CenterOn(addressPoint, propertyZoom));
     });
   });
 }

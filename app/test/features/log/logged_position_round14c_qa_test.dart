@@ -196,7 +196,7 @@ void main() {
         final entry = (await _entries(photos)).single;
         expect(entry.loggedLatitude, _fix.latitude);
         expect(entry.loggedLongitude, _fix.longitude);
-        expect(entry.loggedAccuracyM, _fix.accuracyMetres);
+        expect(entry.loggedAccuracyM, _fix.accuracyMeters);
         final stored = await photos.db.select(photos.db.photos).get();
         expect(stored.single.logEntryId, entry.id);
         expect(location.requests, 1, reason: 'one request per form');

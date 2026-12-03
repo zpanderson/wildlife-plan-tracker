@@ -14,7 +14,7 @@ enum LoggedSiteStatus {
   /// A position, but the property has no boundary.
   noBoundary,
 
-  /// Inside the boundary and accurate to [onSiteAccuracyMetres] or better.
+  /// Inside the boundary and accurate to [onSiteAccuracyMeters] or better.
   onSite,
 
   /// Inside the boundary but less accurate, or with no accuracy.
@@ -25,32 +25,32 @@ enum LoggedSiteStatus {
 }
 
 /// The worst accuracy that still counts as on site: 100 ft (Q75).
-const onSiteAccuracyMetres = 30.48;
+const onSiteAccuracyMeters = 30.48;
 
-/// The status of a logged [position] with its [accuracyMetres] against
+/// The status of a logged [position] with its [accuracyMeters] against
 /// [boundary], an area that may have several parts (S03-6 AC15). Inside
 /// means [containsPoint]: any part, not a hole, an edge counting as inside.
 LoggedSiteStatus loggedSiteStatus(
   GeoPoint? position,
-  double? accuracyMetres,
+  double? accuracyMeters,
   AreaGeometry? boundary,
 ) {
   if (position == null) return LoggedSiteStatus.notRecorded;
   if (boundary == null) return LoggedSiteStatus.noBoundary;
   if (!containsPoint(boundary, position)) return LoggedSiteStatus.outside;
-  return accuracyMetres != null &&
-          accuracyMetres >= 0 &&
-          accuracyMetres <= onSiteAccuracyMetres
+  return accuracyMeters != null &&
+          accuracyMeters >= 0 &&
+          accuracyMeters <= onSiteAccuracyMeters
       ? LoggedSiteStatus.onSite
       : LoggedSiteStatus.tooRough;
 }
 
 /// Where the phone was when a new entry was first saved (LOG-14, S03-19):
 /// the fix as the phone reported it (WGS84, never rounded or converted)
-/// with its accuracy in metres. The three are stored together or not at
+/// with its accuracy in meters. The three are stored together or not at
 /// all (S03-7 AC10, M10).
 final class LoggedFix {
-  const LoggedFix._(this.latitude, this.longitude, this.accuracyMetres);
+  const LoggedFix._(this.latitude, this.longitude, this.accuracyMeters);
 
   /// The fix, or null when it can't be one (S03-19 AC2, observation 102,
   /// as S03-9 reads a fix): a latitude outside −90 to 90 or a longitude
@@ -59,19 +59,19 @@ final class LoggedFix {
   static LoggedFix? tryCreate(
     double? latitude,
     double? longitude,
-    double? accuracyMetres,
+    double? accuracyMeters,
   ) {
-    if (latitude == null || longitude == null || accuracyMetres == null) {
+    if (latitude == null || longitude == null || accuracyMeters == null) {
       return null;
     }
     if (!_inRange(latitude, 90) || !_inRange(longitude, 180)) return null;
-    if (!accuracyMetres.isFinite || accuracyMetres < 0) return null;
-    return LoggedFix._(latitude, longitude, accuracyMetres);
+    if (!accuracyMeters.isFinite || accuracyMeters < 0) return null;
+    return LoggedFix._(latitude, longitude, accuracyMeters);
   }
 
   final double latitude;
   final double longitude;
-  final double accuracyMetres;
+  final double accuracyMeters;
 
   /// The position as the map shows it (6 decimal places, M4).
   GeoPoint get point => GeoPoint(latitude, longitude);
@@ -84,13 +84,13 @@ final class LoggedFix {
       other is LoggedFix &&
       other.latitude == latitude &&
       other.longitude == longitude &&
-      other.accuracyMetres == accuracyMetres;
+      other.accuracyMeters == accuracyMeters;
 
   @override
-  int get hashCode => Object.hash(latitude, longitude, accuracyMetres);
+  int get hashCode => Object.hash(latitude, longitude, accuracyMeters);
 
   @override
-  String toString() => 'LoggedFix($latitude, $longitude, ±$accuracyMetres m)';
+  String toString() => 'LoggedFix($latitude, $longitude, ±$accuracyMeters m)';
 }
 
 /// How long Save waits, at most, for a position still being found before
@@ -114,7 +114,7 @@ bool entryMayAskForLocation({
 const loggedOnSiteChip = 'Logged on site';
 
 /// Section 1's "Logged on site" line (S03-19 AC6) for an entry logged at
-/// [position] with [accuracyMetres], whose [status] is worked out from
+/// [position] with [accuracyMeters], whose [status] is worked out from
 /// today's boundary (Q75):
 /// - on site: "Logged at 30.75102, -98.67541, accurate to about 26 ft";
 /// - too rough: "Logged at …, accurate to about 650 ft. That's too rough
@@ -126,15 +126,15 @@ const loggedOnSiteChip = 'Logged on site';
 String loggedSiteLine(
   LoggedSiteStatus status, {
   GeoPoint? position,
-  double? accuracyMetres,
+  double? accuracyMeters,
 }) {
   if (position == null || status == LoggedSiteStatus.notRecorded) {
     return loggedNotRecordedLine;
   }
   final at = formatCoordinates(position);
-  final accurate = accuracyMetres == null
+  final accurate = accuracyMeters == null
       ? ''
-      : ', accurate to about ${accuracyFeet(accuracyMetres)} ft';
+      : ', accurate to about ${accuracyFeet(accuracyMeters)} ft';
   return switch (status) {
     LoggedSiteStatus.notRecorded => loggedNotRecordedLine,
     LoggedSiteStatus.onSite => 'Logged at $at$accurate',

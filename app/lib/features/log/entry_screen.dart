@@ -386,7 +386,7 @@ class _EntryDetails extends StatelessWidget {
     );
   }
 
-  /// A labelled value, or null when [value] is empty (AC1).
+  /// A labeled value, or null when [value] is empty (AC1).
   Widget? _field(String key, String label, String? value) {
     if (value == null) return null;
     return _Field(
@@ -425,7 +425,7 @@ class _Field extends StatelessWidget {
 }
 
 /// The Entry screen's "Location on map" (S03-10 AC9): "Location on map:
-/// Feeder 4", which opens the Map tab centred on the feature with its sheet
+/// Feeder 4", which opens the Map tab centered on the feature with its sheet
 /// open; "… Feeder 4 (deleted)", which opens nothing; or, with several,
 /// "… Feeder 1, Feeder 2 and 4 more", which opens "Places on the map".
 class _LocationOnMap extends StatelessWidget {
@@ -474,7 +474,7 @@ class _LocationOnMap extends StatelessWidget {
   }
 }
 
-/// Opens the Map tab centred on feature [featureId], with its sheet open
+/// Opens the Map tab centered on feature [featureId], with its sheet open
 /// (S03-10 AC9).
 void _openOnMap(BuildContext context, String propertyId, String featureId) =>
     GoRouter.of(context).go(AppRoutes.mapFeature(propertyId, featureId));

@@ -10,9 +10,9 @@ import 'package:wildlife_plan_tracker/core/domain/map/map_filter.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/symbol_library.dart';
 import 'package:wildlife_plan_tracker/core/map/map_scene.dart';
 
-import 'flutter_map_surface_drawing_test.dart' show Harness, mapCentre, p, plot;
+import 'flutter_map_surface_drawing_test.dart' show Harness, mapCenter, p, plot;
 
-/// A feeder about 70 px north of the centre at zoom 15.
+/// A feeder about 70 px north of the center at zoom 15.
 final feeder = MapFeatureInfo(
   id: 'feeder',
   type: MapFeatureType.feeder,
@@ -21,7 +21,7 @@ final feeder = MapFeatureInfo(
   geometry: PointGeometry(p(30.003, -98.0)),
 );
 
-/// A gate with no activity (O10), about 70 px south of the centre.
+/// A gate with no activity (O10), about 70 px south of the center.
 final gate = MapFeatureInfo(
   id: 'gate',
   type: MapFeatureType.gate,
@@ -43,9 +43,9 @@ Future<Map<String, Offset>> spots(WidgetTester tester) async {
     ),
   );
   await harness.pump(tester);
-  final centre = mapCentre(tester);
+  final center = mapCenter(tester);
   final result = {
-    'plot': centre,
+    'plot': center,
     'feeder': tester.getCenter(find.bySemanticsLabel('Feeder')),
     'gate': tester.getCenter(find.bySemanticsLabel('Gate')),
   };

@@ -93,7 +93,7 @@ References diskReferences() =>
     parseReferences(File('assets/catalog/references.json').readAsStringSync());
 
 /// A [PlanFilePicker] that returns [nextFiles], or else [next] alone (null
-/// means cancelled), and records what each pick asked for.
+/// means canceled), and records what each pick asked for.
 class FakePlanFilePicker implements PlanFilePicker {
   PickedFile? next;
 
@@ -701,7 +701,7 @@ Future<void> tapVisible(WidgetTester tester, Finder finder) async {
   await tester.pumpAndSettle();
 }
 
-/// The text field labelled [label].
+/// The text field labeled [label].
 Finder field(String label) => find.widgetWithText(TextFormField, label);
 
 /// Opens the "File options" menu on the row of the attached file

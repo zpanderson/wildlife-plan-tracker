@@ -183,7 +183,7 @@ void main() {
       expect(
         calls.where((c) => c.method == 'initialize'),
         hasLength(1),
-        reason: 'initialised once',
+        reason: 'initialized once',
       );
     });
 

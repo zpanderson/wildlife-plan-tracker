@@ -123,7 +123,7 @@ void main() {
   });
 
   test("S03-11 AC6: a feature being edited is drawn in its activity's "
-      'colour, selected, with a handle on each point named by its id', () {
+      'color, selected, with a handle on each point named by its id', () {
     final edit = ShapeEdit.area(AreaGeometry.ring(ring));
     final sketch = editSketch(edit, feature: features.first);
     expect(sketch.strokeColor, activityColor(Activity.supplementalFood));

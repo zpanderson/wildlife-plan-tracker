@@ -40,7 +40,7 @@ void main() {
 
   test('QA S01-3 AC9: a malformed bundled catalog surfaces as a FormatException naming the practice', () async {
     // Retry is turned off here so the parse error itself is checked; the
-    // default retry behaviour is D01-1 (below).
+    // default retry behavior is D01-1 (below).
     final container = ProviderContainer(retry: (_, _) => null);
     addTearDown(container.dispose);
 

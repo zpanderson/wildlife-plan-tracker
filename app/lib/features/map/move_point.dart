@@ -52,16 +52,16 @@ class MovePointDialog extends StatelessWidget {
     super.key,
     required this.name,
     required this.to,
-    this.accuracyMetres,
+    this.accuracyMeters,
   });
 
   final String name;
   final GeoPoint to;
-  final double? accuracyMetres;
+  final double? accuracyMeters;
 
   @override
   Widget build(BuildContext context) {
-    final accuracy = accuracyMetres;
+    final accuracy = accuracyMeters;
     final warning = accuracy == null
         ? null
         : moveRoughPositionWarning(accuracy);

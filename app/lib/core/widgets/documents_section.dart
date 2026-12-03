@@ -215,7 +215,7 @@ Future<List<PreparedDocument>> addReceiptPhoto(
     );
     return const [];
   }
-  if (picked.isCancelled) return const [];
+  if (picked.isCanceled) return const [];
   final documents = <PreparedDocument>[];
   final messages = <String>[];
   for (final photo in picked.photos) {

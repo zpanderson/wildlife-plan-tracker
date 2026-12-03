@@ -23,7 +23,7 @@ List<String?> tileTitles(WidgetTester tester, Finder section) => tester
 
 Finder dateField(String label) => find.byKey(ValueKey('date-$label'));
 
-/// The [TextField] inside the form field labelled [label].
+/// The [TextField] inside the form field labeled [label].
 TextField textFieldOf(WidgetTester tester, String label) => tester.widget(
   find.descendant(of: field(label), matching: find.byType(TextField)),
 );

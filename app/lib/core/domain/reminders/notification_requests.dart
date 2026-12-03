@@ -167,13 +167,13 @@ final class NotificationDiff {
 }
 
 /// The changes from [pending] to [planned] (S03-5 AC3):
-/// - a pending id that isn't planned is cancelled;
+/// - a pending id that isn't planned is canceled;
 /// - a planned id that isn't pending is scheduled;
-/// - one whose title, body or payload changed is cancelled and scheduled
+/// - one whose title, body or payload changed is canceled and scheduled
 ///   again;
 /// - an identical one is left alone.
 ///
-/// Only these ids are touched: nothing is cancelled wholesale, so
+/// Only these ids are touched: nothing is canceled wholesale, so
 /// notifications already shown stay (S03-5 notes).
 NotificationDiff diffNotifications({
   required Iterable<PendingNotification> pending,

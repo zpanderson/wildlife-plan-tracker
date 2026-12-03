@@ -5,7 +5,7 @@ import '../data/mappers.dart';
 import '../domain/formatting.dart';
 import '../domain/practice_input.dart';
 
-/// A labelled value of a plan summary: the label in the helper style, the
+/// A labeled value of a plan summary: the label in the helper style, the
 /// value under it. Shared by the wizard's Review (S01-9 AC13) and the Plan
 /// screen (S02-13 AC1).
 class SummaryRow extends StatelessWidget {

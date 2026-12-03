@@ -27,7 +27,7 @@ final class PickedFile {
 /// Widget tests use a fake.
 abstract interface class PlanFilePicker {
   /// The files the user picked, in the picker's order, or null when they
-  /// cancelled.
+  /// canceled.
   ///
   /// The picker offers files with [extensions] (lowercase, without the
   /// dot). Some pickers ignore the filter, so callers check each file's
@@ -50,7 +50,7 @@ class SystemPlanFilePicker implements PlanFilePicker {
     required bool allowMultiple,
   }) async {
     // file_picker 13: pickFiles always allows several files and returns an
-    // empty list when cancelled; pickFile picks one, or null.
+    // empty list when canceled; pickFile picks one, or null.
     final List<PlatformFile> files;
     if (allowMultiple) {
       files = await FilePicker.pickFiles(

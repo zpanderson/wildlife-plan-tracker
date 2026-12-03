@@ -43,7 +43,7 @@ class MapPointRow extends ConsumerStatefulWidget {
 class _MapPointRowState extends ConsumerState<MapPointRow> {
   var _locating = false;
 
-  /// The last position stored from the phone, and its accuracy in metres.
+  /// The last position stored from the phone, and its accuracy in meters.
   GeoPoint? _fixPoint;
   double? _fixAccuracy;
 
@@ -80,7 +80,7 @@ class _MapPointRowState extends ConsumerState<MapPointRow> {
     setState(() {
       _locating = false;
       _fixPoint = point;
-      _fixAccuracy = result.accuracyMetres;
+      _fixAccuracy = result.accuracyMeters;
     });
   }
 
@@ -118,7 +118,7 @@ class _MapPointRowState extends ConsumerState<MapPointRow> {
         point != null &&
         point == _fixPoint &&
         accuracy != null &&
-        accuracy > roughPositionMetres;
+        accuracy > roughPositionMeters;
     final value = switch (reading) {
       PropertyMapPoint(point: final point?) => formatCoordinates(point),
       PropertyMapPoint(reason: _?) => unreadableShapeLabel,

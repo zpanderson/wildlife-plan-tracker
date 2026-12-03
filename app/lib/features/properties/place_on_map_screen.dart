@@ -32,8 +32,8 @@ final _placeOnMapFeaturesProvider = StreamProvider.autoDispose
 const _barButtonHeight = 56.0;
 
 /// "Place on map" at `/properties/<id>/place-on-map` (S03-29 AC20): the
-/// Map tab's map with a cross fixed at its centre. "Save" stores the map's
-/// centre as the property's map point and returns; closing changes
+/// Map tab's map with a cross fixed at its center. "Save" stores the map's
+/// center as the property's map point and returns; closing changes
 /// nothing.
 ///
 /// It starts at the placed point, or where the Map tab starts (`mapStart`,
@@ -76,7 +76,7 @@ class _PlaceOnMapScreenState extends ConsumerState<PlaceOnMapScreen> {
       addressPoint: null,
     ).point;
     if (placed != null) {
-      _controller.move(CentreOn(placed, pointZoom));
+      _controller.move(CenterOn(placed, pointZoom));
       return;
     }
     final reading = propertyMapPoint(
@@ -99,13 +99,13 @@ class _PlaceOnMapScreenState extends ConsumerState<PlaceOnMapScreen> {
   }
 
   Future<void> _save() async {
-    final centre = _controller.centre;
-    if (centre == null || _saving) return;
+    final center = _controller.center;
+    if (center == null || _saving) return;
     setState(() => _saving = true);
     try {
       await ref
           .read(propertyRepositoryProvider)
-          .setMapPoint(widget.propertyId, centre);
+          .setMapPoint(widget.propertyId, center);
     } on Object {
       if (!mounted) return;
       setState(() => _saving = false);
@@ -335,7 +335,7 @@ class _Bar extends StatelessWidget {
                       listenable: controller,
                       builder: (context, _) => FilledButton(
                         style: FilledButton.styleFrom(minimumSize: buttonSize),
-                        // Once the map is on screen, so it has a centre.
+                        // Once the map is on screen, so it has a center.
                         onPressed: controller.view == null || saving
                             ? null
                             : onSave,

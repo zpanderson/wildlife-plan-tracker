@@ -11,20 +11,20 @@ import 'logged_site.dart';
 
 /// Worse than this, a GPS point gets a warning (S03-9 AC2): 100 ft, the
 /// same threshold as "Logged on site" (Q75).
-const roughPositionMetres = onSiteAccuracyMetres;
+const roughPositionMeters = onSiteAccuracyMeters;
 
-/// [metres] in whole feet with the number format: 8 gives "26".
-String accuracyFeet(double metres) =>
-    formatNumber((metres * feetPerMetre).round());
+/// [meters] in whole feet with the number format: 8 gives "26".
+String accuracyFeet(double meters) =>
+    formatNumber((meters * feetPerMeter).round());
 
 /// Section 1's Position accuracy: "Accurate to about 26 ft".
-String accuracyLabel(double metres) =>
-    'Accurate to about ${accuracyFeet(metres)} ft';
+String accuracyLabel(double meters) =>
+    'Accurate to about ${accuracyFeet(meters)} ft';
 
 /// The warning for a GPS point accurate to worse than 100 ft (S03-9 AC2),
 /// or null. It never blocks saving.
-String? roughPositionWarning(double metres) => metres > roughPositionMetres
-    ? 'Your position is only accurate to about ${accuracyFeet(metres)} ft. '
+String? roughPositionWarning(double meters) => meters > roughPositionMeters
+    ? 'Your position is only accurate to about ${accuracyFeet(meters)} ft. '
           'Long-press the map to place the point exactly, or save it here '
           'anyway.'
     : null;

@@ -389,7 +389,7 @@ class BackupService {
     }
   }
 
-  /// Drops a prepared restore the user cancelled: only its staging folder
+  /// Drops a prepared restore the user canceled: only its staging folder
   /// goes (S03-26 AC6).
   Future<void> discard(PreparedRestore prepared) => lock.run(() async {
     _active.remove(p.basename(prepared.staging.path));

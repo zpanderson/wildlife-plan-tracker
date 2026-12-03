@@ -20,7 +20,7 @@ import 'package:wildlife_plan_tracker/core/map/tile_source.dart';
 
 import '../../support/fake_map_surface.dart';
 
-final centre = GeoPoint(30.0, -98.0);
+final center = GeoPoint(30.0, -98.0);
 
 GeoPoint p(double lat, double lng) => GeoPoint(lat, lng);
 
@@ -93,13 +93,13 @@ class Harness {
   );
 
   Future<void> pump(WidgetTester tester, {double zoom = 15}) async {
-    controller.move(CentreOn(centre, zoom));
+    controller.move(CenterOn(center, zoom));
     await tester.pumpWidget(build());
     await tester.pumpAndSettle();
   }
 }
 
-Offset mapCentre(WidgetTester tester) =>
+Offset mapCenter(WidgetTester tester) =>
     tester.getCenter(find.byType(FlutterMap));
 
 void expectNear(GeoPoint actual, GeoPoint expected, {double within = 1e-4}) {
@@ -166,15 +166,15 @@ void main() {
       final harness = Harness();
       await harness.pump(tester);
 
-      await tester.tapAt(mapCentre(tester));
+      await tester.tapAt(mapCenter(tester));
       await tester.pumpAndSettle(const Duration(milliseconds: 300));
       expect(harness.calls.taps, hasLength(1));
-      expectNear(harness.calls.taps.single, centre);
+      expectNear(harness.calls.taps.single, center);
 
-      await tester.longPressAt(mapCentre(tester));
+      await tester.longPressAt(mapCenter(tester));
       await tester.pumpAndSettle();
       expect(harness.calls.longPresses, hasLength(1));
-      expectNear(harness.calls.longPresses.single, centre);
+      expectNear(harness.calls.longPresses.single, center);
       expect(harness.calls.featureTaps, isEmpty);
     });
 
@@ -195,13 +195,13 @@ void main() {
       );
       await harness.pump(tester);
 
-      await tester.tapAt(mapCentre(tester));
+      await tester.tapAt(mapCenter(tester));
       await tester.pumpAndSettle(const Duration(milliseconds: 300));
       expect(harness.calls.featureTaps, ['foodPlot']);
       expect(harness.calls.taps, isEmpty);
 
       // Inside the pasture, outside the food plot.
-      await tester.tapAt(mapCentre(tester) + const Offset(0, 150));
+      await tester.tapAt(mapCenter(tester) + const Offset(0, 150));
       await tester.pumpAndSettle(const Duration(milliseconds: 300));
       expect(harness.calls.featureTaps, ['foodPlot', 'pasture']);
     });
@@ -235,7 +235,7 @@ void main() {
       );
       await harness.pump(tester);
 
-      await tester.tapAt(mapCentre(tester) + const Offset(-100, 0));
+      await tester.tapAt(mapCenter(tester) + const Offset(-100, 0));
       await tester.pumpAndSettle(const Duration(milliseconds: 300));
       expect(harness.calls.featureTaps, ['fence']);
 
@@ -251,13 +251,13 @@ void main() {
     ) async {
       final harness = Harness(
         scene: MapScene(
-          handles: [SceneHandle(featureId: 'plot', index: 2, point: centre)],
+          handles: [SceneHandle(featureId: 'plot', index: 2, point: center)],
         ),
       );
       await harness.pump(tester);
-      final before = harness.controller.centre!;
+      final before = harness.controller.center!;
 
-      final gesture = await tester.startGesture(mapCentre(tester));
+      final gesture = await tester.startGesture(mapCenter(tester));
       // Past the drag slop, then two more moves.
       for (final dx in [20.0, 20.0, 10.0, 10.0]) {
         await gesture.moveBy(Offset(dx, 0));
@@ -268,7 +268,7 @@ void main() {
       final during = harness.calls.vertexDrags.last;
       expect(during.$1, 'plot');
       expect(during.$2, 2);
-      expect(during.$3.longitude, greaterThan(centre.longitude));
+      expect(during.$3.longitude, greaterThan(center.longitude));
       await gesture.moveBy(const Offset(40, 0));
       await tester.pump();
       await gesture.up();
@@ -278,23 +278,23 @@ void main() {
       expect(harness.calls.vertexDrags.length, greaterThanOrEqualTo(2));
       // 100 px east at zoom 15 is about 0.0043° of longitude.
       expect(
-        harness.calls.vertexDrags.last.$3.longitude - centre.longitude,
+        harness.calls.vertexDrags.last.$3.longitude - center.longitude,
         closeTo(100 * 360 / (256 * 32768), 0.0004),
       );
-      expectNear(harness.controller.centre!, before, within: 1e-9);
+      expectNear(harness.controller.center!, before, within: 1e-9);
     });
 
     testWidgets('S03-8 AC3: dragging elsewhere moves the map', (tester) async {
       final harness = Harness();
       await harness.pump(tester);
-      final before = harness.controller.centre!;
+      final before = harness.controller.center!;
       await tester.dragFrom(
-        mapCentre(tester) + const Offset(0, 100),
+        mapCenter(tester) + const Offset(0, 100),
         const Offset(-120, 0),
       );
       await tester.pumpAndSettle();
       expect(
-        harness.controller.centre!.longitude,
+        harness.controller.center!.longitude,
         greaterThan(before.longitude),
       );
     });
@@ -306,7 +306,7 @@ void main() {
           points: [
             ScenePoint(
               featureId: 'feeder',
-              point: centre,
+              point: center,
               type: MapFeatureType.feeder,
               symbol: MapSymbol.feeder,
               picture: defaultPictureOf(MapSymbol.feeder),
@@ -319,7 +319,7 @@ void main() {
         ),
       );
       await harness.pump(tester);
-      final gesture = await tester.startGesture(mapCentre(tester));
+      final gesture = await tester.startGesture(mapCenter(tester));
       for (final dy in [20.0, 20.0, 20.0, 20.0]) {
         await gesture.moveBy(Offset(0, dy));
         await tester.pump();
@@ -331,12 +331,12 @@ void main() {
       expect(harness.calls.markerDragEnds, ['feeder']);
     });
 
-    testWidgets("S03-8 AC3: the controller exposes the camera's centre, zoom "
+    testWidgets("S03-8 AC3: the controller exposes the camera's center, zoom "
         'and visible bounds, and fits bounds', (tester) async {
       final harness = Harness();
       await harness.pump(tester, zoom: 15);
       final controller = harness.controller;
-      expectNear(controller.centre!, centre);
+      expectNear(controller.center!, center);
       expect(controller.zoom, 15);
       final visible = controller.visibleBounds!;
       expect(visible.southWest.latitude, lessThan(30.0));
@@ -350,17 +350,17 @@ void main() {
       );
       controller.move(FitToBounds(target));
       await tester.pumpAndSettle();
-      expectNear(controller.centre!, p(30.11, -98.18), within: 0.001);
+      expectNear(controller.center!, p(30.11, -98.18), within: 0.001);
       final fitted = controller.visibleBounds!;
       // The target is inside the view, with room round it.
       expect(fitted.southWest.longitude, lessThan(-98.20));
       expect(fitted.northEast.longitude, greaterThan(-98.16));
 
       // A target of one point is shown at zoom 17 (AC6).
-      controller.move(FitToBounds(GeoBounds.around([centre])));
+      controller.move(FitToBounds(GeoBounds.around([center])));
       await tester.pumpAndSettle();
       expect(controller.zoom, 17);
-      expectNear(controller.centre!, centre);
+      expectNear(controller.center!, center);
     });
 
     testWidgets('S03-8 AC3: rotation is off, so north is always up', (
@@ -414,13 +414,13 @@ void main() {
 
     harness.tiles.fetch = TileFetch.succeeded;
     // Panning asks for new tiles, which now load.
-    await tester.dragFrom(mapCentre(tester), const Offset(-300, 0));
+    await tester.dragFrom(mapCenter(tester), const Offset(-300, 0));
     await tester.pumpAndSettle();
     expect(harness.calls.recovered, 1);
 
     // Tiles from the store ask nothing of the server: no report.
     harness.tiles.fetch = TileFetch.notTried;
-    await tester.dragFrom(mapCentre(tester), const Offset(-300, 0));
+    await tester.dragFrom(mapCenter(tester), const Offset(-300, 0));
     await tester.pumpAndSettle();
     expect(harness.calls.failed, 1);
     expect(harness.calls.recovered, 1);

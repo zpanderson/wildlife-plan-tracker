@@ -31,13 +31,13 @@ GeoPoint? areaInnerPoint(AreaGeometry area) {
     largestAcres = acres;
   }
   if (largest == null) return null;
-  final centre = centroid(largest);
-  if (centre == null) return null;
-  if (containsPoint(largest, centre)) return centre;
-  final stretch = _widestStretch(largest.parts.single, centre.latitude);
+  final center = centroid(largest);
+  if (center == null) return null;
+  if (containsPoint(largest, center)) return center;
+  final stretch = _widestStretch(largest.parts.single, center.latitude);
   if (stretch == null) return null;
   final (west, east) = stretch;
-  final point = GeoPoint(centre.latitude, (west + east) / 2);
+  final point = GeoPoint(center.latitude, (west + east) / 2);
   return containsPoint(largest, point) ? point : null;
 }
 

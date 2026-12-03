@@ -31,12 +31,12 @@ final uShape = AreaGeometry([
   ]),
 ]);
 
-/// The distance between two points in metres, by S03-6's length rule.
-double metresBetween(GeoPoint a, GeoPoint b) =>
-    a == b ? 0 : lengthMetres(LineGeometry([a, b]));
+/// The distance between two points in meters, by S03-6's length rule.
+double metersBetween(GeoPoint a, GeoPoint b) =>
+    a == b ? 0 : lengthMeters(LineGeometry([a, b]));
 
 Matcher within1m(GeoPoint expected) => predicate<GeoPoint?>(
-  (actual) => actual != null && metresBetween(actual, expected) <= 1,
+  (actual) => actual != null && metersBetween(actual, expected) <= 1,
   'within 1 m of $expected',
 );
 
@@ -67,7 +67,7 @@ void main() {
         PhotoPosition(
           p(30.751024, -98.675413),
           PhotoValueSource.device,
-          accuracyMetres: 8,
+          accuracyMeters: 8,
         ),
       );
       expect(location.source, "From the phone's GPS, accurate to about 26 ft");
@@ -109,16 +109,16 @@ void main() {
     });
 
     test('S03-14 AC11: a line\'s point is halfway along its length, not between its ends', () {
-      // An L: 0.01° east then 0.01° north. East-west metres are shorter at
+      // An L: 0.01° east then 0.01° north. East-west meters are shorter at
       // 30°N, so the half-way point is on the north leg.
       final corner = p(30.00, -97.99);
       final line = LineGeometry([p(30.00, -98.00), corner, p(30.01, -97.99)]);
       final half = featureLocation(line)!;
-      final eastLeg = metresBetween(p(30.00, -98.00), corner);
+      final eastLeg = metersBetween(p(30.00, -98.00), corner);
       expect(half.longitude, -97.99);
       expect(
-        eastLeg + metresBetween(corner, half),
-        closeTo(lengthMetres(line) / 2, 1),
+        eastLeg + metersBetween(corner, half),
+        closeTo(lengthMeters(line) / 2, 1),
       );
     });
 
@@ -233,13 +233,13 @@ void main() {
     });
   });
 
-  group('S03-14 AC11: partSquareMetres', () {
+  group('S03-14 AC11: partSquareMeters', () {
     test(
       'S03-14 AC11: a part\'s size matches areaAcres for one valid part',
       () {
         final acres = areaAcres(rectangle)!;
         expect(
-          partSquareMetres(rectangle.parts.single) / squareMetresPerAcre,
+          partSquareMeters(rectangle.parts.single) / squareMetersPerAcre,
           closeTo(acres, 1e-9),
         );
       },
@@ -253,7 +253,7 @@ void main() {
         p(30.01, -98.00),
       ]);
       expect(areaAcres(AreaGeometry([bowTie])), isNull);
-      expect(partSquareMetres(bowTie), greaterThanOrEqualTo(0));
+      expect(partSquareMeters(bowTie), greaterThanOrEqualTo(0));
     });
   });
 }

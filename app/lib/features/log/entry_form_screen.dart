@@ -966,8 +966,8 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
       ],
       // A new entry's position as found so far (S03-19 AC8).
       loggedAt: saved == null ? _position?.point : loggedPointOf(saved),
-      loggedAccuracyMetres: saved == null
-          ? _position?.accuracyMetres
+      loggedAccuracyMeters: saved == null
+          ? _position?.accuracyMeters
           : saved.loggedAccuracyM,
       boundary: ref
           .watch(propertyBoundaryProvider(widget.propertyId))

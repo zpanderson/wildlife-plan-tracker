@@ -66,7 +66,7 @@ void main() {
   group('S03-10 AC8: "Location on map" when logging', () {
     testWidgets('S03-10 AC8: the field reads "None"; the picker lists the '
         "entry's activity first, then \"Other features\", each sorted by name "
-        'ignoring case, each a checkbox with its icon and colour; deleted '
+        'ignoring case, each a checkbox with its icon and color; deleted '
         'features aren\'t listed', (tester) async {
       final (map, property, practices) = await ranch();
       final f2 = await map.feeder(property.id, 'feeder 2');

@@ -101,7 +101,7 @@ MapScene scene(
 void main() {
   group('S03-8 AC4: buildMapScene', () {
     test('S03-8 AC4: an area is a polygon with a 3 dp outline in its '
-        "activity's colour and a 30% fill of it", () {
+        "activity's color and a 30% fill of it", () {
       final area = scene([foodPlot]).areas.single;
       expect(area.featureId, 'foodPlot');
       expect(area.parts, (foodPlot.geometry! as AreaGeometry).parts);
@@ -113,7 +113,7 @@ void main() {
       expect(area.selected, isFalse);
     });
 
-    test("S03-8 AC4: a line is 4 dp wide, in its activity's colour", () {
+    test("S03-8 AC4: a line is 4 dp wide, in its activity's color", () {
       final line = scene([route]).lines.single;
       expect(line.featureId, 'route');
       expect(line.points, (route.geometry! as LineGeometry).points);
@@ -122,7 +122,7 @@ void main() {
     });
 
     test('S03-8 AC4: a point names its type, never an icon, on a disc of '
-        "its activity's colour, with a black icon", () {
+        "its activity's color, with a black icon", () {
       final point = scene([feeder]).points.single;
       expect(point.featureId, 'feeder');
       expect(point.point, p(30.005, -97.995));
@@ -131,7 +131,7 @@ void main() {
       expect(point.iconColor, 0xFF000000);
     });
 
-    test('S03-8 AC4: a feature with no activity uses the grey (O10)', () {
+    test('S03-8 AC4: a feature with no activity uses the gray (O10)', () {
       final result = scene([gate, fence]);
       expect(result.points.single.color, noActivityColor);
       expect(result.lines.single.color, noActivityColor);

@@ -53,7 +53,7 @@ const saveImageryDroppedLevels =
     "This property is large, so the most detailed imagery won't be saved.";
 
 /// Shown when even the shallowest level is over the limit, so the plan is
-/// empty. No property's boundary is that large (thousands of kilometres
+/// empty. No property's boundary is that large (thousands of kilometers
 /// across), but the rule allows it.
 const saveImageryTooLarge = 'This property is too large to save its imagery.';
 

@@ -110,7 +110,7 @@ void main() {
     f.location.result = const LocationFound(
       latitude: 30.600001,
       longitude: -98.400004,
-      accuracyMetres: 8,
+      accuracyMeters: 8,
     );
     await openDetails(tester, f);
     await tapVisible(tester, locationButton());
@@ -130,7 +130,7 @@ void main() {
     await openDetails(tester, f);
     await tapVisible(tester, placeButton());
     expect(find.byType(PlaceOnMapScreen), findsOneWidget);
-    f.surface.camera!.apply(CentreOn(GeoPoint(30.51234, -98.43219), 15));
+    f.surface.camera!.apply(CenterOn(GeoPoint(30.51234, -98.43219), 15));
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(FilledButton, 'Save'));
     await tester.pumpAndSettle();

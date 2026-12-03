@@ -166,7 +166,7 @@ void main() {
     final planned = await syncAfter.plan();
     expect(planned, isNotEmpty);
     final held = schedulerB.held;
-    // The restored chore's reminders, each once; B's own are cancelled.
+    // The restored chore's reminders, each once; B's own are canceled.
     expect(held.keys.toSet().intersection(ownIds), isEmpty);
     expect(
       held.values.every((n) => '${n.title} ${n.body}'.contains('Home Ranch')),
