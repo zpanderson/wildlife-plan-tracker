@@ -1615,7 +1615,7 @@ is read wrapped in the field and the menu.
 
 ### S04-8 Trap and Erosion structure
 
-Status: Todo
+Status: Ready for QA
 Traces: O28 (new types: Trap, default picture game-icons `box-trap`; Erosion structure, game-icons `dam`), O31 (their pictures are already in S04-6's library), MAP-2 (two point types; worded at the next re-export), D17 (types stored as text, read with a fallback; no migration), D6 (stored names are permanent), D16, D24, D26; design 4.4 ("New types") and section 7 ("S04-8", O31), finding A3
 
 **May slip** to the rest of Sprint 4 without holding v0.3.1.
@@ -1670,7 +1670,56 @@ and preset to the right activity.
 
 **Handoff (developer)**
 
-Not started.
+Built on `sprint-04` at 7ca06c2. Not committed.
+
+What changed:
+
+- **The types.** `core/domain/map/map_feature.dart` adds two point types after Gate and before "Other point", which makes 19 types:
+  - `trap`: "Trap", default name "Trap", Predator control;
+  - `erosionStructure`: "Erosion structure", default name "Erosion structure", Erosion control.
+
+  The stored names are permanent (D6). No migration is needed (D17).
+- **Reading as an older build.** `MapFeatureType.fromName` takes an optional `known` name map, so a test can read as an older build does (AC2). By default it uses every type's name, cached.
+- **The D16 rule.** The rule "keep the stored type name while the user keeps the type it reads as" is now the pure function `typeNameToStore` in the same file. `MapFeatureRepository.update` calls it, with the same behavior as before; the edit is three lines.
+- **The symbols.** `core/domain/map/map_symbol.dart` adds `MapSymbol.trap` and `MapSymbol.erosionStructure`, and `featureSymbol` maps the two types to them.
+  - Their defaults (`game-icons:box-trap`, `game-icons:dam`) come from the library that was already generated.
+  - No picture, path, credit or generated file changed.
+- **Screens.** No screen changed. The form's Type list, the filter sheet's chips and the legend are all built from `MapFeatureType.values`.
+
+New tests:
+
+- `test/core/domain/map/new_types_test.dart` (AC1 to AC3, 8 tests):
+  - the 19 types, the order, labels, names and activities;
+  - `fromName` with `trap` and `erosionStructure` removed from the lookup reads "Other point", and `typeNameToStore` keeps `trap`/`erosionStructure` (and `windmill`) when the type is kept;
+  - the two symbols, their defaults, and a stored `trap` choice now showing.
+- `test/features/map/new_types_test.dart` (AC4, 4 widget tests):
+  - "Trap" presets Predator control and "Trap 1" (a second is "Trap 2"); "Erosion structure" presets Erosion control and "Erosion structure 1";
+  - the Type list draws the box trap and the dam;
+  - the filter chips list both among the points, with their pictures;
+  - the legend lists both, with their pictures.
+
+Existing tests changed (counts and lists, none weakened):
+
+- `map_feature_test` (S03-6 AC8): 17 types become 19, with the two rows added.
+- `add_point_test` (S03-9 AC5): the Type list's 8 labels become 10.
+- `feature_icons_test`: 14 specific types, symbols and pictures become 16.
+- `map_symbol_test`: 14 + 7 + 1 becomes 16 + 7 + 1.
+- `map_filters_round13a_qa_test`: 7 legend point types become 9.
+- `wire_names_test` (S03-21 AC7): `trap` and `erosionStructure` are added to `MapFeatureType`'s stored names.
+- `add_point_test` (S03-9 AC5) and `feature_sheet_test` (S03-10 AC4) now run on a phone-sized screen, 411 x 914 dp. With 10 point types (560 dp of items), the open Type menu no longer fits the test's default 600 dp screen and scrolls, so the far items weren't built and the test couldn't tap them. Phones are taller. Neither test's checks changed.
+- S04-6's library and credit tests pass unchanged.
+
+Results, after the last change:
+
+- `flutter analyze`: No issues found.
+- `flutter test` (full suite): All tests passed, +5552 ~13.
+- `build_runner`: nothing to regenerate.
+
+Deferred, assumed, for QA:
+
+- **AC4's "Map icons" screen** is S04-9's, which isn't in this build. S04-9's list is built from `MapSymbol`, so the two should show under "Points" with no change; if its tests count rows, they change by 2.
+- **AC2 is checked at the domain level.** A real v0.3.0 can't run here, so AC2 is tested through `fromName(..., known:)` and the `typeNameToStore` rule that the repository uses. The existing D16 widget test (S03-10 AC4, `windmill`) still covers the repository path.
+- **AC5 (manual, needs device), a plan for QA's checklist.** On the phone, in light and dark themes, add a Trap and an Erosion structure on the Map. Check the box trap on the red disc and the dam on the orange disc are recognizable at 32 dp, both on the map and in the legend.
 
 ### S04-9 A property's own map icons
 

@@ -160,7 +160,11 @@ class MapFeatureRepository extends StampedRepository {
       final values = MapFeaturesCompanion(
         // The stored name is kept while it reads as the chosen type.
         type: Value(
-          stored.type == fields.type ? row.type : fields.type.name,
+          typeNameToStore(
+            storedName: row.type,
+            readAs: stored.type,
+            saved: fields.type,
+          ),
         ),
         geometry: Value(shape == null ? row.geometry : toGeoJson(shape)),
         name: Value(fields.name),

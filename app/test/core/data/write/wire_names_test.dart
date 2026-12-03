@@ -259,6 +259,9 @@ const storedEnumNames = <String, List<String>>{
     'gameCamera',
     'photoPoint',
     'gate',
+    // S04-8 AC1 (D6, D17).
+    'trap',
+    'erosionStructure',
     'otherPoint',
     'spotlightRoute',
     'fence',

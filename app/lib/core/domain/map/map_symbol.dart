@@ -20,6 +20,8 @@ enum MapSymbol {
   gameCamera,
   photoPoint,
   gate,
+  trap,
+  erosionStructure,
   // Line types.
   spotlightRoute,
   fence,
@@ -54,6 +56,8 @@ MapSymbol featureSymbol(MapFeatureType type, Activity? activity) =>
       MapFeatureType.gameCamera => MapSymbol.gameCamera,
       MapFeatureType.photoPoint => MapSymbol.photoPoint,
       MapFeatureType.gate => MapSymbol.gate,
+      MapFeatureType.trap => MapSymbol.trap,
+      MapFeatureType.erosionStructure => MapSymbol.erosionStructure,
       MapFeatureType.spotlightRoute => MapSymbol.spotlightRoute,
       MapFeatureType.fence => MapSymbol.fence,
       MapFeatureType.road => MapSymbol.road,

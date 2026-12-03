@@ -28,6 +28,17 @@ enum MapFeatureType {
   gameCamera(GeometryKind.point, 'Game camera', 'Camera', Activity.census),
   photoPoint(GeometryKind.point, 'Photo point', 'Photo point', null),
   gate(GeometryKind.point, 'Gate', 'Gate', null),
+
+  /// Trap and Erosion structure (S04-8; design 4.4, O28). Their stored
+  /// names are permanent (D6); a build without them reads each as "Other
+  /// point" and keeps the name (D16, D17).
+  trap(GeometryKind.point, 'Trap', 'Trap', Activity.predatorControl),
+  erosionStructure(
+    GeometryKind.point,
+    'Erosion structure',
+    'Erosion structure',
+    Activity.erosionControl,
+  ),
   otherPoint(GeometryKind.point, 'Other point', 'Point', null),
   spotlightRoute(
     GeometryKind.line,
@@ -78,6 +89,9 @@ enum MapFeatureType {
   /// The activity the form presets, or null for "No activity" (O10, Q100).
   final Activity? suggestedActivity;
 
+  /// Every type by its stored name.
+  static final _byName = values.asNameMap();
+
   /// The "other" type of [kind]: `otherPoint`, `otherLine` or `otherArea`.
   static MapFeatureType otherOf(GeometryKind kind) => switch (kind) {
     GeometryKind.point => otherPoint,
@@ -89,11 +103,28 @@ enum MapFeatureType {
   /// type for a name this version doesn't know (D17). A known name of
   /// another kind also gives the "other" type, so a feature's type always
   /// matches its geometry. Never throws.
-  static MapFeatureType fromName(String name, GeometryKind kind) {
-    final type = values.asNameMap()[name];
+  ///
+  /// [known] is the names this build reads, every type's by default; a
+  /// test hands in fewer to read as an older build does (S04-8 AC2).
+  static MapFeatureType fromName(
+    String name,
+    GeometryKind kind, {
+    Map<String, MapFeatureType>? known,
+  }) {
+    final type = (known ?? _byName)[name];
     return type != null && type.kind == kind ? type : otherOf(kind);
   }
 }
+
+/// The type name to store when a feature stored as [storedName], which
+/// this build reads as [readAs], is saved as [saved] (D16): the stored name
+/// while the user keeps the type it reads as, so a newer build's type
+/// ("trap" under v0.3.0) survives an edit of another field; else [saved]'s.
+String typeNameToStore({
+  required String storedName,
+  required MapFeatureType readAs,
+  required MapFeatureType saved,
+}) => readAs == saved ? storedName : saved.name;
 
 /// A feature as the map's rules see it: what the repository maps a row to
 /// (S03-7). [geometry] is null when this version can't read the stored
