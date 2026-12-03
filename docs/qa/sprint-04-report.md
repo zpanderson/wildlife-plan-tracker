@@ -561,3 +561,186 @@ restore a v0.3.0 backup into it. Record each result.
 | S04-2 | Done | none |
 | S04-4 | Done | none |
 | S04-7 | Failed QA (being fixed) | D04-2 (major) |
+
+## Round 3: D04-1, D04-2, S04-5
+
+On 2026-12-03, in its own git worktree, after `git reset --hard 27a8da5`
+("Merge S04-5 into sprint-04", `sprint-04`'s tip, holding the fixes'
+`a2efda3` and S04-5's `75008d7`).
+
+| Story | Result | Status |
+| --- | --- | --- |
+| S04-1 Address lookup | D04-1 fixed; AC1 to AC7 pass; AC8 passes for the branch push, and its release APK part is proven at the v0.3.1 release run; AC9 waits on the owner | Ready for QA (passed QA except AC8's release part and AC9, pending) |
+| S04-5 The property picker on the Map tab | 6 of 6 pass | Done |
+| S04-7 The feature form's activity list | D04-2 fixed; 6 of 6 pass | Done |
+
+Round 3 found no new defects. D04-1 and D04-2 are closed.
+
+### Results of analyze and test (round 3)
+
+Run from `app/` after `git reset --hard 27a8da5`, `flutter pub get` and
+`dart run build_runner build --delete-conflicting-outputs`, once, at the
+end, with QA's tests in place:
+
+| Check | Result |
+| --- | --- |
+| `git status --porcelain` after codegen | clean (codegen is up to date) |
+| `flutter analyze` | No issues found! |
+| `flutter test` (UTC) | All tests passed: 5490 passed, 13 skipped, 0 failed (20:34). The 13 skips predate Sprint 4; round 1's four D04 skips now run and pass, and QA's 6 new tests run |
+
+QA added 6 tests in one new file,
+`app/test/features/map/property_picker_qa_test.dart` (S04-5 AC2 to AC4).
+No production code was changed. A throwaway probe measured the feature
+form's fields (below) and was deleted.
+
+### D04-1 re-check (S04-1 AC2)
+
+Fixed. `_leadingNumber` now takes the first word as the house number only
+when it matches `^\d+[A-Za-z]?$`, as round 1 suggested, so "1st", "2nd",
+"3rd", "4th" and "21st" stay in the street and "1234" and "1234B" are
+still numbers. Round 1's `QA S04-1 AC2 D04-1: a typed street that starts
+with an ordinal ("1st St") is not a house number` runs without `skip` and
+passes (five ordinals; "1234B" kept); the "today" test that pinned the bug
+is gone, as asked. The developer's own `S04-1 AC2` street tests ("1234",
+"1234B", "1234 county rd 102 llano") still pass in the full run. The note
+for the developer says "(changed for D04-1)", so the story and the code
+agree. AC1 to AC7 stay PASS.
+
+**S04-1 AC8.** `gh run view 47125294908` (push of `99e10c0` to
+`sprint-04`): "Analyze, test and build debug APK" succeeded (43m39s),
+artifact `app-debug-apk`, which holds the plugin (S04-1's packages were in
+that commit). "Build release-signed APK" and "Publish GitHub Release" were
+skipped (0s): they run only from the Release button. So AC8's push part
+passes, and its release APK part is proven by the v0.3.1 release run
+(`gh workflow run ci.yml --ref main -f version=v0.3.1`), which the main
+session watches and records here. **AC9** waits on the owner's phone
+(round 1's checklist). S04-1 has nothing else open.
+
+### D04-2 re-check (S04-7 AC4, AC6)
+
+Fixed. The Activity items have no ellipsis and no line limit,
+`itemHeight` is null and the field isn't dense, with 8 dp of padding
+above and below each item.
+
+- Round 1's three `QA S04-7 AC4 D04-2: …` tests (360 dp 1.0x, 411 dp 1.3x,
+  320 dp 2.0x) run without `skip` and pass; the "today" test is gone.
+- The developer's new `S04-7 AC4 D04-2: at 320 dp and 2.0x text
+  (light/dark) …` checks, in both themes, the closed field and the open
+  menu: the paragraph is the whole label, with no ellipsis and no line
+  limit; it is wider than its box on one line, so it wraps; it lies inside
+  the 320 x 568 screen, and in the field it lies inside the field's frame;
+  choosing it from the menu keeps it. QA read the test and agrees it is
+  stricter than round 1's (it caught the dense field's clipping, which
+  `didExceedMaxLines` misses).
+- S04-7 AC6's tests (the developer's two and QA's two, 320 dp, 2.0x, both
+  themes, `androidTapTargetGuideline` and `textContrastGuideline`) pass on
+  the taller field.
+
+**What else changed on the form.** QA measured each field's frame
+(`InputDecorator`) with Roboto, on an edited "Other point":
+
+| Phone, text, Activity | Type | Name | Activity | Practice |
+| --- | --- | --- | --- | --- |
+| 360 dp, 1.0x, "Supplemental food" | 56 | 56 | 80 | 56 |
+| 360 dp, 1.0x, "No activity" | 56 | 56 | 80 | 56 |
+| 360 dp, 1.0x, Supplemental shelter, marked (2 lines) | 56 | 56 | 96 | 56 |
+| 320 dp, 2.0x, "Supplemental food" | 80 | 80 | 144 | 80 |
+| 320 dp, 2.0x, Supplemental shelter, marked | 80 | 80 | 240 | 80 |
+
+The menu's items are 48 dp for one line and grow with their text (64 dp
+for the marked label at 360 dp 1.0x; 208 at 320 dp 2.0x). No exception, no
+overflow, and the guidelines pass. So nothing breaks, but the Activity
+field is now 24 dp taller than the Type and Practice fields beside it even
+for a one-line label, and 64 dp taller at 2.0x, because the item's 8 dp
+padding and the non-dense padding also apply to the closed field. That is
+cosmetic (observation 1), not a defect: AC4 asks that the marking be read,
+and it is.
+
+### S04-7 The feature form's activity list (round 3)
+
+| AC | Evidence | Result |
+| --- | --- | --- |
+| 1 | Round 1's evidence; the domain code is unchanged by the fix. | PASS |
+| 2 | Round 1's evidence; the full run passes the developer's and QA's AC2 tests on the taller field. | PASS |
+| 3 | Round 1's evidence; unchanged. | PASS |
+| 4 | Round 1's tests, and D04-2's re-check above: the marking reads in full, wrapped, in the closed field and the open menu at 360 dp 1.0x, 411 dp 1.3x and 320 dp 2.0x, both themes. | PASS |
+| 5 | Round 1's evidence; unchanged. | PASS |
+| 6 | The four AC6 tests pass with the wrapping items. | PASS |
+
+### S04-5 The property picker on the Map tab
+
+| AC | Evidence | Result |
+| --- | --- | --- |
+| 1 | The developer's `S04-5 AC1: PropertyTitle is in core/widgets/; Home and the Map tab use it, and Home keeps no copy of its own`, `S04-5 AC1: features/map/ imports nothing from features/home/ or any other feature (D10)` and `S04-5 AC1: Home's title is as before …` (the name, the arrow, 48 dp, the sheet). `test/core/layers_test.dart` passes. QA compared `PropertyTitle` with the deleted `_PropertyTitle`: the same `Semantics(button, onTapHint 'Switch property')`, `InkWell`, 48 dp minimum, 4 dp padding, ellipsis and arrow; the only additions are `enabled` (true on Home) and the dimmed arrow when off. Home's earlier title tests (S01-7 AC8) pass in the full run. | PASS |
+| 2 | The developer's `S04-5 AC2: the title opens "Switch property"; choosing B makes B current, Home shows B, and the camera goes where mapStart says for B` (`lastPropertyId` is B; the camera ends at `CentreOn(B's placed point, propertyZoom)`; choosing A fits A's boundary again). QA: `QA S04-5 AC2: choosing the property that is already current … changes nothing` (no camera move, same scene) and `QA S04-5 AC2, AC4: a feature selected on A, its sheet closed, then B chosen from the Map tab's own title …` (B at `propertyZoom`, then A fitted to its boundary again, nothing selected either time). QA read `showPropertySwitcher`: the sheet is on the root navigator and calls `selectCurrentProperty`. | PASS |
+| 3 | The developer's four `S04-5 AC3: <tool>: the title is disabled and opens no sheet, as the legend button; once the tool ends it is back on` (drawing, shape edit, Move, crosshair; widget and semantics). QA read `_canSwitchProperty`: `!_toolRunning && _moving == null && !_placingAtCentre`. QA: `QA S04-5 AC3: while "Move" runs (light/dark), the disabled title keeps the name readable …` (`textContrastGuideline` passes; the name keeps its color). | PASS |
+| 4 | The developer's ten `S04-5 AC4: <tool> on A, then B made current from <Home's sheet / a link> …` (Move with a dragged point, the crosshair, a selection with its sheet, a drawing with a point, a shape edit with a dragged vertex: B shows with no tool, A too, and A's feeder and fence are unchanged in the database), `… "Move Feeder 4 here?" still open when B becomes current by a link: its "Move" saves nothing …` and `… "Point at my location" waiting for a fix when B becomes current: the fix that comes opens no form`. QA: `QA S04-5 AC4: "Discard this drawing?" still open when B becomes current by a link: "Discard" / "Keep drawing" closes it over Home, saves nothing, and the Map tab shows B with no drawing`. QA read `didUpdateWidget` (every tool's state cleared, then the Map tab's own navigator popped down to its page after the frame), `_confirmMove` (saves only if the same property is current and the same point is moving) and `_addPointAtMyLocation` (no form after a change of property). The developer's decision is reviewed below. | PASS |
+| 5 | The developer's `S04-5 AC5: "Add property" opens the property form` and `S04-5 AC5: with one property, the sheet shows it, checked, and "Add property"`. | PASS |
+| 6 | The developer's two `S04-5 AC6: a 60-character name (light/dark) …` (Roboto, 320 dp, 2.0x: no exception, the paragraph ends in an ellipsis, the title at least 48 dp high and clear of the filter button, both guidelines pass, and the title still opens the sheet). | PASS |
+
+### The developer's decision: dialogs left open over Home after a link switch
+
+**Accepted, no defect.** "Move Feeder 4 here?" and "Discard this
+drawing?" are root dialogs; if a link (a notification's
+`/home?propertyId=B`) makes B current while one is open, it stays over
+Home. QA accepts this because:
+
+- Only a link can do it. Home's sheet can't be reached while the dialog
+  covers the app, and the Map tab's title is off while Move or a drawing
+  runs (AC3). A link needs the user to pull down the notification shade
+  and tap a reminder while the dialog is up.
+- Nothing is saved or drawn whatever is tapped: the developer's test for
+  "Move", and QA's two tests for "Discard" and "Keep drawing" (the guards
+  `identical(_drawing, drawing)`, and the property and point checks in
+  `_confirmMove`).
+- Closing root routes on a property change could close the switcher sheet
+  itself, and moving the dialogs onto the Map tab's navigator would change
+  how they look (they would no longer cover the navigation bar).
+
+What the user sees is a question about A's point over B's Home, which
+closes harmlessly. A tidier fix for later: keep the dialog's own route and
+remove just that one (`Navigator.removeRoute`) when the property changes
+(observation 2).
+
+### Review of the code against CLAUDE.md (round 3)
+
+| Rule | Finding |
+| --- | --- |
+| The domain stays pure | D04-1's change is a regular expression in `core/domain/address_lookup.dart`; no new import. |
+| No feature imports another | `PropertyTitle` is in `core/widgets/`; Home and the Map tab import it from there. The S04-5 AC1 layer test and `layers_test.dart` pass. |
+| Rules advise, validations block | The marking stays wording, wrapped, with no error color and no block (S04-7 AC4 tests save it). |
+| 48 dp targets | The title's 48 dp minimum is kept (AC6 test); the Activity menu's items are at least 48 dp; the guidelines pass at 320 dp and 2.0x. |
+| D25 | One current property: the Map tab's title calls the same sheet and `selectCurrentProperty`, keeps no choice of its own, and a change by any route ends every tool. |
+
+### Defects (round 3)
+
+None. D04-1 and D04-2 are closed.
+
+### Observations (round 3; not defects)
+
+1. **The Activity field is taller than its neighbors** (D04-2's fix). For
+   a one-line label it is 80 dp beside the Type and Practice fields' 56 dp
+   (144 against 80 at 2.0x), because each item's 8 dp padding and the
+   non-dense padding also apply to the closed field. A `selectedItemBuilder`
+   that drops the item's vertical padding would bring the closed field
+   close to the others while the menu's items keep theirs. Cosmetic; for
+   the developer when the form is next touched (S04-6 draws its discs
+   there).
+2. **A root dialog of the last property's can outlive a link switch**
+   (S04-5, accepted above). Removing just that dialog's route on a change
+   of property would close it without touching the switcher sheet.
+   Candidate for the carried-over list.
+3. **"Finding your position…" doesn't turn the title off.** Choosing
+   another property while it shows is allowed, and the fix that comes then
+   opens no form (the developer's guard). That is consistent with AC3's
+   list, which doesn't name it.
+
+### Sprint 4 status after round 3
+
+| Story | Status | Open |
+| --- | --- | --- |
+| S04-1 | Ready for QA (passed QA except AC8's release part and AC9) | AC8's release APK at the v0.3.1 release run; AC9, the owner's check |
+| S04-2 | Done | none |
+| S04-4 | Done | none |
+| S04-5 | Done | none |
+| S04-7 | Done | none |
