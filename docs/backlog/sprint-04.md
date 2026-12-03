@@ -382,7 +382,25 @@ If a state comes back in a form `usStateCode` doesn't know ("state as a
 code: (none)"), or the rural addresses return nothing useful, the developer
 stops and the main session tells the owner before S04-3 starts.
 
-*AC8 and AC9 results:* pending (CI run and the owner's check).
+*AC8 and AC9 results:* AC8 pending (the release run). AC9 in progress:
+the owner's first lookup, received 2026-12-03, is below. The address and
+its point are left out on purpose, because this repository is public;
+the main session keeps them in its conversation, not here.
+
+- Android version: not yet sent (the owner said 13 or later, O30).
+  `isAvailable()`: true.
+- The property's physical address, box **on** ("Within: the Texas box"):
+  a county-road address outside town, typed with a lowercase "rd" and a
+  trailing space after the city. Took 843 ms. 1 place, with every part
+  filled: number, street (the Geocoder spelled out "Road"), city,
+  county ("… County"), state "Texas" (state as a code: "TX"), ZIP,
+  country "US", and a point. Address line 0 used "Rd". The rules
+  (`keepPoints: true`) gave 1 suggestion, with its point.
+- Still to come: a mailing address in town (box off), a county-road
+  address (box on), a PO box (box off), and airplane mode.
+
+So far the state comes back as "Texas", which `usStateCode` knows, and a
+rural address returns a useful place, so nothing stops S04-3 yet.
 
 **QA note (round 1, 2026-12-03, at `99e10c0`):** Failed QA: D04-1
 (minor). AC1, AC3 to AC7 pass; AC2 fails: a typed street that starts with
