@@ -67,6 +67,11 @@ class RecordingLocationService implements LocationService {
     timeouts.add(timeout);
     return result;
   }
+
+  // QA round 14a: S03-19 (merged alongside) added `hasPermission` to the
+  // interface; without it this file didn't compile (observation 290).
+  @override
+  Future<bool> hasPermission() async => result is LocationFound;
 }
 
 void main() {

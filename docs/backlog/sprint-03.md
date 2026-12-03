@@ -7535,7 +7535,7 @@ tile store and S03-12's boundary (build order, section 2).
 
 ### S03-28 Save a property's imagery for use with no signal
 
-Status: Ready for QA (re-check: D03-180)
+Status: Done
 Traces: MAP-11 (satellite imagery for a property can be downloaded for use with no signal; Later in the requirements, brought into Sprint 3 by the owner, O14, Q99), MAP-10 (cached tiles), NFR-2 (only uncached imagery needs a connection), NFR-7 (only tile requests leave the phone, O13); map design 3.3 (M7), D13 and D20; Q102
 
 As a landowner, I want to save my property's imagery while I have Wi-Fi at
@@ -7876,6 +7876,45 @@ tile still shows.
   D03-180 test). No generated code changed.
 - **Verify** from `app/`: `flutter test --plain-name "D03-180"` and
   `flutter test test/core/map/imagery_round13a_qa_test.dart`.
+
+**QA (2026-12-03, round 14b)**
+
+- **Done** at `4588c16`. D03-180 is fixed. AC1 to AC6 pass; AC7 needs a
+  phone (items 91, 92 and 120). No defects.
+- QA's round 13a test now runs and passes. QA checked each step of the
+  write that can fail, injecting the failure at that exact call: the
+  folder, the temporary file (half-written, `ENOSPC`) and the rename
+  each make the tile a failed one, not held, not counted, with no
+  temporary file left; a failure only in setting the file times counts
+  the tile as stored. `bytesSaved` stays at or under the bytes on disk
+  and `sizeBytes()` at every progress report, and equals `sizeBytes()`
+  at the end. `holds` and the trim to a cap count only tiles on disk.
+  Viewing shows such a tile once, doesn't hold it, and asks again next
+  time; a stale tile whose refresh can't be written keeps its old bytes.
+  The map and a save asking at once (both orders) share one request.
+  Saving again with room fetches exactly the tiles that failed. The end
+  message is AC4's, also on Property details with the real store, where
+  the size line mid-save counts only tiles written (1.2 MB, 1.4 MB
+  before the fix).
+- On a real full disk (a 40 kB tmpfs): the fixed store ends `fetched 5,
+  failed 8`, with bytes saved equal to the bytes on disk and AC4's
+  message; the unfixed one said "Imagery saved for offline use" with 13
+  counted. 13 of QA's 23 new tests fail against the unfixed store.
+- **Q150, QA's view (for the analyst):** stop a save at the first tile
+  it can't write, before its next request, with "Saving stopped: this
+  phone is out of storage. Free some space and try again." The store
+  would need to tell a write failure from a failed request. Not needed
+  for v0.3.0 (observation 300, with 255). Observations 301 and 302 are
+  trivial.
+- Tests: `test/core/map/tile_store_round14b_qa_test.dart` (22) and
+  `test/features/properties/save_imagery_round14b_qa_test.dart` (1).
+  Details: `docs/qa/sprint-03-report.md`, round 14b.
+- This worktree also has round 14a's fix to `map_point_test.dart`
+  (observation 290), at the main session's request; without it,
+  `flutter analyze` reports 1 error at `4588c16`. With it and QA's
+  tests: `flutter analyze` no issues; `flutter test` 5,039 passed, 20 skipped
+  in UTC and 5,048 passed, 11 skipped with `TZ=America/Chicago`, none
+  failed (5,059 tests in each).
 
 Photos, receipts and documents (S03-14 to S03-18), which the owner moved into
 this sprint on 2026-11-29. The rules come first, then taking and storing
