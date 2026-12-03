@@ -99,7 +99,7 @@ New texts used by more than one criterion. The stories quote them exactly.
 
 ### S04-1 Address lookup: the rules, the adapter and the check on a phone
 
-Status: Failed QA (D04-1)
+Status: Ready for QA
 Traces: O24 (address lookup while typing, through Android's Geocoder and the `geocoding` package), O29 (`geocoding_android` named directly), O30 (lookups only on Android 13 and later), D23 (an online lookup behind an interface: silent, timed out, never per keystroke, writes nothing), D10; NFR-2 and NFR-7 (the one new online call; worded at the next re-export), NFR-15 (a lookup never blocks); PLN-1 (S03-29's physical address and owners' mailing addresses); design 4.1, finding A2
 
 Plumbing story, ending with a check on the owner's phone. It builds the
@@ -220,7 +220,10 @@ Geocoder's results for the owner's own addresses are worth showing.
   is kept, or a user who typed the address in full could never place the
   property from it.
 - The typed number "at the start of the street" is the first word of the
-  typed street when it starts with a digit ("1234", "1234B").
+  typed street when it is digits with at most one letter after them
+  (`^\d+[A-Za-z]?$`: "1234", "1234B"). An ordinal such as "1st", "2nd" or
+  "4th" is part of the street's name, not a house number. (changed for
+  D04-1)
 - Lookups run only on Android 13 and later (O30, D23); minSdk stays 24.
   Nothing else in the app changes for older phones.
 - AC9's check screen: see Q171. Print what the Geocoder returns exactly;
@@ -381,6 +384,24 @@ pass, and stop on "Android version: unknown"). The check screen can't
 appear in a release build. The four flagged choices are accepted. Once
 D04-1 is fixed, the story stays `Ready for QA` until AC8 and AC9 are in.
 See `docs/qa/sprint-04-report.md`, "Round 1".
+
+**Fixes for QA round 1 (developer, 2026-12-03, on `adb4f40`)**
+
+- **D04-1:** a typed street's first word counts as a house number only
+  when it matches `^\d+[A-Za-z]?$` ("1234", "1234B"). An ordinal ("1st",
+  "2nd", "4th", "21st") is part of the street name, so "1st St Llano" with
+  a place "1st Street" and no number now gives "1st Street". The change is
+  in `_leadingNumber` (`app/lib/core/domain/address_lookup.dart`), with
+  `suggestionsFrom`'s doc comment to match. The note for the developer
+  above says so, marked "(changed for D04-1)".
+- **Tests:** QA's `QA S04-1 AC2 D04-1: …` in
+  `app/test/core/domain/address_lookup_qa_test.dart` now runs and passes; it
+  failed before the fix. QA's `QA S04-1 AC2: today, a typed ordinal street
+  …` is deleted.
+- **Results:** `flutter analyze` reports no issues. The full `flutter test`
+  run passed: 5330 passed, 13 skipped, 0 failed. QA's four D04 skips now
+  run; the 13 skipped are the ones from before this sprint.
+- AC8 and AC9 are still pending.
 
 ### S04-2 Schema v4: the address's point, the icon choices' table, and the map point's new order
 
@@ -1160,7 +1181,7 @@ Not started.
 
 ### S04-7 The feature form's activity list
 
-Status: Failed QA (D04-2)
+Status: Ready for QA
 Traces: O26 (the plan's activities first, then the others behind "Show all activities", and "No activity"; nothing hidden for good), MAP-4 (a feature's activity, or "No activity"), PLN-12 (the plan's activities are those its practices cover), NFR-15 and O18 (an activity outside the plan is advice, never a block); S03-9 AC5; design 4.4, finding A7
 
 As a landowner marking a feeder on the map, I want the form to offer my
@@ -1290,6 +1311,38 @@ choices are accepted: "No activity" last (design 4.4, O26; S03-9 AC5's
 order changes, which the analyst may note) and the changed S03-9 AC5 test
 (order only; the swatch checks stay). See `docs/qa/sprint-04-report.md`,
 "Round 1".
+
+**Fixes for QA round 1 (developer, 2026-12-03, on `adb4f40`)**
+
+- **D04-2:** the Activity field's items now wrap instead of being cut off.
+  The text has no ellipsis, `itemHeight` is null (each item as tall as its
+  text, at least 48 dp) and the field isn't dense, because a dense field
+  fixes its height to one line. So "(not in this year's plan)" is read in
+  full in the closed field and in the open menu. At 320 dp and 2.0x text,
+  "Supplemental shelter (not in this year's plan)" takes 4 lines in the
+  field and 3 in the menu. The wording, the "Texts and labels" row and
+  Save are unchanged, and nothing blocks (NFR-15). File:
+  `app/lib/features/map/feature_form_screen.dart`.
+- **Side effect:** the Activity field is a little taller than before for a
+  one-line label, because it is no longer dense. Labels too long for one
+  line (for example "Supplemental shelter" at 2.0x) now wrap rather than
+  ending in "…".
+- **For the analyst:** AC4 could now say where the marking is read: in the
+  field and in the menu, wrapped.
+- **Tests:**
+  - QA's three `QA S04-7 AC4 D04-2: …` tests (360 dp 1.0x, 411 dp 1.3x,
+    320 dp 2.0x) in `app/test/features/map/feature_activity_list_qa_test.dart`
+    now run and pass. QA's `QA S04-7 AC4: today, the marked label in the
+    field is cut off …` is deleted.
+  - New: `S04-7 AC4 D04-2: at 320 dp and 2.0x text (light/dark) …` in
+    `app/test/features/map/feature_activity_list_test.dart`. In both the
+    closed field and the open menu, it checks the whole label, no
+    ellipsis and no line limit, that the text is wider than its box on one
+    line and so wraps onto several, and that it sits inside the screen and
+    inside the field's frame. It found the dense field's 32 dp clipping,
+    which `didExceedMaxLines` alone doesn't report.
+- **Results:** `flutter analyze` reports no issues. The full `flutter test`
+  run passed: 5330 passed, 13 skipped, 0 failed.
 
 ### S04-8 Trap and Erosion structure
 

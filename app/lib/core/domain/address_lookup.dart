@@ -138,8 +138,9 @@ String? lookupQuery({
 /// - only places in the US (country code `US`) are read;
 /// - street: the place's number and street name; with a name and no number,
 ///   the number the user typed at the start of the street (its first word,
-///   when that starts with a digit) and the name; with no name, the street
-///   as typed;
+///   when that is digits with at most one letter after them, "1234" or
+///   "1234B" but not "1st") and the name; with no name, the street as
+///   typed;
 /// - city: the place's locality, else as typed (never the county);
 /// - state: the place's state as a code ([usStateCode]), else as typed;
 /// - ZIP: the place's postal code when it passes [zipError], else as typed;
@@ -208,12 +209,16 @@ List<AddressSuggestion> suggestionsFrom(
   return suggestions;
 }
 
-/// The first word of [street] when it starts with a digit ("1234",
-/// "1234B"), else null.
+/// A house number: digits with at most one letter after them ("1234",
+/// "1234B"), and not an ordinal such as "1st", "2nd" or "4th" (D04-1).
+final _houseNumber = RegExp(r'^\d+[A-Za-z]?$');
+
+/// The first word of [street] when it is a house number ([_houseNumber]),
+/// else null.
 String? _leadingNumber(String? street) {
   if (street == null) return null;
   final first = street.split(' ').first;
-  return RegExp(r'^\d').hasMatch(first) ? first : null;
+  return _houseNumber.hasMatch(first) ? first : null;
 }
 
 String? _blankToNull(String? text) {

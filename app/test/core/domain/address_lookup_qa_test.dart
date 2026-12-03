@@ -186,16 +186,6 @@ void main() {
       expect(s.address.state, 'NM');
     });
 
-    test('QA S04-1 AC2: today, a typed ordinal street ("1st St") with a '
-        'place that has no number doubles the ordinal (D04-1)', () {
-      // Pins the current behavior that D04-1 reports; delete this test
-      // when D04-1 is fixed (the skipped test below then runs).
-      final s = suggest([
-        us(name: '1st Street', city: 'Llano', zip: '78643'),
-      ], const Address(street: '1st St Llano', state: 'TX')).single;
-      expect(s.address.street, '1st 1st Street');
-    });
-
     test('QA S04-1 AC2 D04-1: a typed street that starts with an ordinal '
         '("1st St") is not a house number', () {
       for (final (typedStreet, name) in [
@@ -218,7 +208,7 @@ void main() {
         ).single.address.street,
         '1234B Main Street',
       );
-    }, skip: 'D04-1');
+    });
   });
 
   group('QA S04-1 AC3: usStateCode edges', () {
