@@ -352,7 +352,8 @@ void main() {
     });
 
     test('QA S04-6 AC2: every MapSymbol name is a library symbol, and the '
-        "library's two symbols S04-8 adds are already there", () {
+        "library's symbols trap and erosionStructure are the ones S04-8 "
+        'adds to MapSymbol', () {
       for (final symbol in MapSymbol.values) {
         expect(symbolSuggestions, contains(symbol.name));
       }
@@ -361,9 +362,15 @@ void main() {
         symbolSuggestions['erosionStructure']!.defaultPicture,
         'game-icons:dam',
       );
+      // Round 4 ran before S04-8 and pinned that MapSymbol lacked them;
+      // S04-8 adds them (round 5).
       expect(
         MapSymbol.values.map((s) => s.name),
-        isNot(anyOf(contains('trap'), contains('erosionStructure'))),
+        containsAll(['trap', 'erosionStructure']),
+      );
+      expect(
+        symbolSuggestions.keys.toSet(),
+        MapSymbol.values.map((s) => s.name).toSet(),
       );
     });
   });
