@@ -328,7 +328,7 @@ CLAUDE.md's stack table.
 5. `usStateCode` also reads "United States Virgin Islands" and "Virgin
    Islands" as VI, and collapses inner spaces.
 6. The check screen shows, after each lookup's raw places and clearly
-   labelled, what `suggestionsFrom` would suggest from them, to help the
+   labeled, what `suggestionsFrom` would suggest from them, to help the
    owner judge whether the results are worth showing. Its "Search within
    Texas (a property's address)" box (on by default) sends
    `texasLookupBounds` and keeps points; off, it is an owner's mailing
@@ -337,7 +337,7 @@ CLAUDE.md's stack table.
    which.
 
 *AC8 (manual, CI):* the main session pushes `sprint-04` and links the CI
-run here: analyse, test, the debug APK ("WPT debug") and the release APK
+run here: analyze, test, the debug APK ("WPT debug") and the release APK
 must build with the plugin merged (its manifest is empty; minSdk 24 is the
 plugin's own).
 
@@ -973,7 +973,7 @@ to look at another ranch.
    when they choose B, then B is current (`selectCurrentProperty`,
    `lastPropertyId`), Home shows B, and the camera goes where S04-4's
    `mapStart` says for B. [widget, with the fake surface]
-3. Given a drawing, a shape edit, "Move" or "Point at the centre of the map"
+3. Given a drawing, a shape edit, "Move" or "Point at the center of the map"
    running, then the Map tab's title is disabled (it doesn't open the
    sheet), as the legend button is. [widget]
 4. Given "Move" running, the crosshair showing or a feature selected on the
@@ -999,7 +999,7 @@ to look at another ranch.
   property (`_fitOnce`), so choosing a property moves the camera with no
   new state (design 4.3).
 - `_PropertyMapState.didUpdateWidget` ends the drawing and the edit on a
-  change of property; add `_moving`, `_movedTo`, `_placingAtCentre` and
+  change of property; add `_moving`, `_movedTo`, `_placingAtCenter` and
   `_selected`, and close an open feature sheet of the old property's. A
   "Move" save already in flight (`_moving?.id` checks) must not save to the
   old feature once the property has changed.
@@ -1026,7 +1026,7 @@ What changed:
     condition as the legend button. I left the legend button's own code
     alone to keep clear of S04-6.
   - `didUpdateWidget`: on a change of property, it now also clears
-    `_moving`, `_movedTo`, `_placingAtCentre` and `_selected`, alongside the
+    `_moving`, `_movedTo`, `_placingAtCenter` and `_selected`, alongside the
     drawing and the edit as before. In a post-frame callback it then pops
     the Map tab's own navigator down to its page. That closes the old
     property's open feature sheet and its "Add to the map" sheet. Their
@@ -1049,7 +1049,7 @@ Tests (`app/test/features/map/property_picker_test.dart`, 24 tests):
   widget test that Home's title looks and works as before.
 - AC2: choosing B from the Map tab's title. B becomes current
   (`lastPropertyId`), Home shows B, and the camera ends at
-  `CentreOn(B's placed point, propertyZoom)`. Choosing A again fits A's
+  `CenterOn(B's placed point, propertyZoom)`. Choosing A again fits A's
   boundary again.
 - AC3: one test each for a drawing, a shape edit, "Move" and the crosshair.
   The title is disabled (both the widget and its semantics), and so is the
@@ -1361,7 +1361,7 @@ still choose any activity for work the plan doesn't cover yet.
 4. Given an edited feature whose stored activity isn't in this year's plan,
    or a type whose preset activity isn't (a Feeder on a plan with no
    supplemental food), then that activity is in the list, selected and
-   labelled "Supplemental food (not in this year's plan)", and Save stores
+   labeled "Supplemental food (not in this year's plan)", and Save stores
    it with no warning dialog. Nothing blocks. [widget]
 5. Given an activity chosen from the list, including one added by "Show
    all activities", then the Practice list offers that activity's
@@ -1379,11 +1379,11 @@ still choose any activity for work the plan doesn't cover yet.
 - Not the Map tab's year filter: that is about logged work, and features
   aren't tied to plan versions (map.md 3.5).
 - The filter sheet's activity chips keep all seven.
-- The marking is wording only, never an error colour or a block.
+- The marking is wording only, never an error color or a block.
 
 **Handoff (developer)**
 
-Built on 2026-12-03, before S04-6, so each row keeps today's colour swatch
+Built on 2026-12-03, before S04-6, so each row keeps today's color swatch
 (build order); S04-6 swaps in the activity discs.
 
 *What changed*
@@ -1401,8 +1401,8 @@ Built on 2026-12-03, before S04-6, so each row keeps today's colour swatch
   then "No activity". "Show all activities" is a `TextButton` under the
   field (48 dp, key `feature-show-all-activities`), shown when a plan
   doesn't cover every activity; tapping it sets a flag for the rest of the
-  form. The current activity outside the plan is labelled with
-  `outsidePlanActivityLabel`; nothing else changes about it (no error colour,
+  form. The current activity outside the plan is labeled with
+  `outsidePlanActivityLabel`; nothing else changes about it (no error color,
   no dialog, Save as before). `FeatureFormTexts.showAllActivities` holds
   the button's text.
 
@@ -1426,7 +1426,7 @@ Built on 2026-12-03, before S04-6, so each row keeps today's colour swatch
 - Changed: `app/test/features/map/add_point_test.dart`, S03-9 AC5's "Activity
   offers 'No activity' ... then the 7 activities". With no plan it now
   expects the seven, then "No activity" (renamed to say S04-7 AC3). The
-  colour checks are unchanged.
+  color checks are unchanged.
 
 *Choices to check (QA, analyst)*
 
