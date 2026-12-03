@@ -20,14 +20,14 @@ stories and the points their criteria pin, as updated for O28's second
 pass and for O31), the owner's decisions O24 to O33 and the architecture
 decisions D22 to D27 (`docs/design/decisions.md`; D26 partly replaces D24),
 and the checked picture library in `docs/design/map-symbol-library.json`
-(115 pictures with their sets, authors and licences, and each symbol's
+(115 pictures with their sets, authors and licenses, and each symbol's
 default and suggestions). The library supersedes
 `docs/design/map-symbol-paths.json` (O31), which no story reads. The
 design's section numbers are quoted as "design 4.1" and so on.
 
 Updated later on 2026-12-03 for O31 to O33 (design 4.6 and section 7's
 changes marked "O31"): S04-2 also creates the icon choices' table, S04-6 is
-rewritten on the library and builds the credits and the "Licences" row,
+rewritten on the library and builds the credits and the "Licenses" row,
 S04-8 only adds its two types and their symbols, and S04-9 is new. S04-1 and
 S04-7 are unchanged.
 
@@ -85,7 +85,7 @@ New texts used by more than one criterion. The stories quote them exactly.
 | About, "Data sources", the game-icons.net credit (S04-6; built by `symbolCredits()` from the library, so S04-8 doesn't change it) | "Map icons by Delapouite, Lorc, Caro Asercion, Sbed and Skoll, game-icons.net, CC BY 3.0" |
 | About, "Data sources", the Material Design Icons credit (S04-6) | "Map icons by Pictogrammers, Material Design Icons, Apache 2.0" |
 | About's row that opens Flutter's licenses page (S04-6, O32; spelling O34, S04-10) | "Licenses" |
-| The licences page's entry for the icons' Apache 2.0 text (S04-6, O32) | "Material Design Icons" |
+| The licenses page's entry for the icons' Apache 2.0 text (S04-6, O32) | "Material Design Icons" |
 | The legend card's button beside "Close legend" (S04-9) | "Change icons" |
 | The icons screen's title, and Property details' row that opens it (S04-9) | "Map icons" |
 | Property details' "Map icons" row, its summary (S04-9) | "App defaults" with nothing changed; otherwise "1 changed", "3 changed" |
@@ -712,7 +712,7 @@ hand with no signal.
    `androidTapTargetGuideline` and `textContrastGuideline`. [widget]
 9. Given the owner's phone with signal: type the property's address in Edit
    property, pick a suggestion, save, and see the row say "From the address
-   (approximate)"; with S04-4 built, the Map tab opens centred there. In
+   (approximate)"; with S04-4 built, the Map tab opens centered there. In
    airplane mode, typing shows nothing, and Save works at once. Recorded in
    the handoff. [manual, Needs device]
 
@@ -757,7 +757,7 @@ scroll from the middle of Texas to find it.
    first that applies is the camera: a readable boundary, fit its bounds;
    visible features with a shape, fit them (one point at zoom 17); with
    every feature hidden by the filters, every feature with a shape; the
-   property's map point (placed or the address's), centre on it at zoom 15
+   property's map point (placed or the address's), center on it at zoom 15
    (`propertyZoom`); nothing, Texas. Cases include a boundary this version
    can't read (falls through) and the filters hiding every feature. [unit]
 2. Given the Map tab and "Place on map" (S03-29 AC20), then both start
@@ -765,7 +765,7 @@ scroll from the middle of Texas to find it.
    point when there is one. `cameraTarget` and `PlaceOnMapScreen._start`'s
    own order are replaced. [widget, with the fake surface]
 3. Given a property with only an address's point, or only a placed point,
-   when the Map tab opens, then the camera centres on it at `propertyZoom`
+   when the Map tab opens, then the camera centers on it at `propertyZoom`
    and the scene has one `SceneProperty` there (`approximate` true for the
    address's point only); a property with a boundary has none. [unit,
    widget]
@@ -1499,7 +1499,7 @@ and preset to the right activity.
    list both types, each with its picture. With S04-9 built, the "Map
    icons" screen lists both under "Points", and either can be changed like
    any other symbol. [widget]
-5. Given the owner's phone, then the trap and the dam are recognisable at
+5. Given the owner's phone, then the trap and the dam are recognizable at
    the map's 32 dp disc in both themes. [manual, Needs device]
 
 **Notes for the developer**
@@ -1526,7 +1526,7 @@ Not started.
 ### S04-9 A property's own map icons
 
 Status: Todo
-Traces: O31 (a picture per symbol and per property, chosen from the library, shared by everyone on the property; ships in v0.3.1), O33 (for USR-4: Owners and Editors may change them; nothing now), D26 (the one rule `pictureFor`; renderers draw what the scene carries), D27 (a row per property and symbol, one field that changes, "Reset to default" writes null), D1, D5 (one write path), D10, D16, D17; MAP-13 (the legend shows the property's own pictures; worded at the next re-export), USR-6 (each row's stamps), NFR-5 (48 dp, labels, more than colour); design 4.6 and section 7 ("S04-9", O31)
+Traces: O31 (a picture per symbol and per property, chosen from the library, shared by everyone on the property; ships in v0.3.1), O33 (for USR-4: Owners and Editors may change them; nothing now), D26 (the one rule `pictureFor`; renderers draw what the scene carries), D27 (a row per property and symbol, one field that changes, "Reset to default" writes null), D1, D5 (one write path), D10, D16, D17; MAP-13 (the legend shows the property's own pictures; worded at the next re-export), USR-6 (each row's stamps), NFR-5 (48 dp, labels, more than color); design 4.6 and section 7 ("S04-9", O31)
 
 **After S04-2** (the `map_symbol_choices` table) **and S04-6** (the library,
 `SymbolChoices` and `MapSymbolIcon`). It comes before S04-8 in the build
@@ -1589,7 +1589,7 @@ of my place, and everyone I share the property with sees the same.
    "Default"), then "All icons" (the rest of the library by label, then as
    Q175 says, none shown twice), then "Reset to default", enabled only when
    the symbol is changed. The current picture is marked with a check, not
-   by colour alone. Tapping a picture saves it and returns to the list,
+   by color alone. Tapping a picture saves it and returns to the list,
    which shows it at once; tapping the default resets; Back changes
    nothing. A write that fails shows "The icon couldn't be saved. Try
    again." and stays on the picker. [widget]
@@ -1642,9 +1642,9 @@ of my place, and everyone I share the property with sees the same.
 - "Changed" means `pictureFor(symbol)` is not the symbol's default. So a
   stored id this build lacks is not "Changed" (AC8), and the summary
   counts the same way.
-- A row's disc: a type's row uses its preset activity's colour (grey with
+- A row's disc: a type's row uses its preset activity's color (gray with
   none), as a new feature of that type looks; an activity's row uses the
-  activity's colour; "No activity" is grey. Lines and areas show their
+  activity's color; "No activity" is gray. Lines and areas show their
   picture on the same disc, as the filter chips and the form's Type list
   show them.
 - The legend's button opens the screen for the property the map shows
@@ -1874,7 +1874,7 @@ after, with O31 (design section 6, questions 3 and 4).
 
 | # | Question | Assumption |
 | --- | --- | --- |
-| O32 | The design's question 3: how does the app carry Material Design Icons' Apache 2.0 licence? | **Answered by the owner on 2026-12-03 (O32):** a "Licences" row in About opens Flutter's licences page, which has an entry "Material Design Icons" holding the Apache 2.0 text, so it reads with no signal; About's "Data sources" also credits both icon sets. Built in S04-6 (AC9, AC10). See Q174 for the page's own title. |
+| O32 | The design's question 3: how does the app carry Material Design Icons' Apache 2.0 license? | **Answered by the owner on 2026-12-03 (O32):** a "Licenses" row in About opens Flutter's licenses page, which has an entry "Material Design Icons" holding the Apache 2.0 text, so it reads with no signal; About's "Data sources" also credits both icon sets. Built in S04-6 (AC9, AC10). See Q174 for the page's own title. |
 | O33 | The design's question 4: once roles exist, who may change a property's map icons? | **Answered by the owner on 2026-12-03 (O33):** the property's Owners and Editors; Viewers see the choices and can't change them. Nothing in v0.3.1: S04-9 has no role check, and USR-4 adds it in `setPicture` and hides the picker for Viewers (out of scope above). |
 | O29 | The design's question 1: may the address lookup's adapter name `geocoding_android` directly? | **Answered by the owner on 2026-12-03 (O29): yes.** S04-1 builds the adapter over `package:geocoding_android/geocoder.dart`, so one request gives each place's parts and point, errors are reported, and the property's search is limited to a box around Texas. The fallback over `Geocoding()` isn't built. |
 | O30 | The design's question 2: address suggestions only on Android 13 and later, since below that the package blocks the app's main thread? | **Answered by the owner on 2026-12-03 (O30): accepted.** The owner's phone is on Android 13 or later. On Android 12 and earlier `isAvailable()` is false and addresses are typed by hand, as in v0.3.0, with no notice. Lookups below 13 are out of scope above. |
@@ -1886,7 +1886,7 @@ after, with O31 (design section 6, questions 3 and 4).
 | Q171 | S04-1 AC9's check needs a build on the owner's phone before S04-3's form exists. How does the owner run it? | A check screen shown only in debug builds (`kDebugMode`), reached from About, in the "WPT debug" APK that CI builds from `sprint-04` on every push and installs beside the release app. It has the four address fields, "Look up", and shows the query, the time taken and every place's parts and point as received. The release APK never shows it. S04-3 removes it, or keeps it debug-only, and says which in its handoff. |
 | Q172 | The property marker (S04-4) needs a picture, which O28 doesn't name. Should an address's point (approximate) look different from a placed one? | Material `home`, black on a white disc with the feature points' outline, 32 dp, the same for both sources; the legend's row is "Property location" either way, and Property details says which source it is. *Rechecked for O31 (2026-12-03): still holds, with one change.* The marker is no longer a `MapSymbol` (`MapSymbol.property` is dropped, D26, design 4.6): its picture is the fixed `propertyMarkerPicture`, a glyph picture outside the library, drawn through `MapSymbolIcon`. It isn't in "Map icons" and users can't change it, so MAP-14's overview looks the same for every property. The owner can still choose another fixed picture at QA: a one-line change to `propertyMarkerPicture`. |
 | Q173 | In lists that show a type with no feature behind it (the filter sheet's type chips and the feature form's Type list), which picture does "Other point", "Other line" or "Other area" show, now that an "Other" feature shows its activity's icon (O28)? | The filter chips show `featureSymbol(type, null)`, the "No activity" pin, for all three. The form's Type list shows each "Other" type with the form's current activity, so it previews what the feature will look like (the pin with "No activity"). *Rechecked for O31: still holds.* Each picture comes from the property's choices (`pictureFor`), so with "No activity" changed, the chips show the changed picture. |
-| Q174 | O32's row is "Licences", as the app writes "centre" and "colour". Flutter's licences page titles itself "Licenses" (its US English text), so the row and the page it opens are spelled differently. Should the page's title follow the app? | **Answered by the owner on 2026-12-03 (O34):** American English everywhere, so the row reads "Licenses", the same as Flutter's page; no override of Flutter's texts is needed. S04-10 makes the change (AC1) if S04-6 built "Licences". |
+| Q174 | O32's row is "Licences", as the app writes "centre" and "colour". Flutter's licenses page titles itself "Licenses" (its US English text), so the row and the page it opens are spelled differently. Should the page's title follow the app? | **Answered by the owner on 2026-12-03 (O34):** American English everywhere, so the row reads "Licenses", the same as Flutter's page; no override of Flutter's texts is needed. S04-10 makes the change (AC1) if S04-6 built "Licences". |
 | Q175 | Many of the library's 115 pictures share a label, sometimes within one set: "Corn", "Road", "Camera", "Fence", "Tractor", "Drop", "Flashlight", "Forest", "Grass" and others (Material Design Icons has two "Road"s). S04-9's picker sorts "All icons" by label and reads each tile's label to screen readers, so tiles with the same label sort and sound alike. How are they told apart? | Sort by label, then by set (Material icons, game-icons.net, Material Design Icons), then by id. A tile whose label other pictures share reads its place among them after the label, in that order: "Road, 1 of 3", "Road, 2 of 3". The same holds in "Suggested". The labels in `map-symbol-library.json` stay as they are; if the owner prefers distinct labels, the file and the generated constants change, with no stored data (ids are what is stored). |
 
 ### For the next requirements re-export
@@ -1918,9 +1918,9 @@ From design section 7 ("Also for the analyst"). The main session updates
    property and symbol.
 7. **USR-4's roles table** (O33), when USR-4 is designed: Owners and
    Editors may change a property's map icons; Viewers can't.
-8. **NFR (licences), if the requirements want it stated** (O31, O32):
+8. **NFR (licenses), if the requirements want it stated** (O31, O32):
    About credits every icon set and author shipped in the app, and a
-   "Licences" row opens the licences of the icon sets and packages the app
+   "Licenses" row opens the licenses of the icon sets and packages the app
    is built from, readable with no signal.
 
 ## Planned so far
@@ -1994,7 +1994,7 @@ into S03-32 instead.
    outside the shell), and the "added" snackbar shows on the Map tab's own
    messenger, unseen. Proposal: when the Map tab isn't showing as the fix
    arrives, drop it, with no form and no message, as if the user had
-   cancelled.
+   canceled.
 3. **"Discard?" prompts on forms** (observations 186 and 121; S03-9, S03-5,
    S01-11). The feature form, like the entry form, drops what was typed on
    Back with no prompt, and a custom chore's notification route
@@ -2030,7 +2030,7 @@ into S03-32 instead.
      of B, B is skipped by the limit, and its copy is reported as "already
      on this entry, so it wasn't added again", though B wasn't added. Count
      only accepted photos as repeats;
-   - observation 194: `partSquareMetres` nets the lobes of a part whose
+   - observation 194: `partSquareMeters` nets the lobes of a part whose
      edges cross, so a symmetric bow-tie counts as about 0 m² and a much
      smaller valid part is chosen as the largest (S03-14 AC11). Summing the
      lobes' absolute areas would rank parts by what the user sees. Such
@@ -2085,7 +2085,7 @@ last notification when the 90 days of scheduled reminders run out.
     measured", D16), and never show a negative acreage.
 12. **A stored tile that isn't an image** (observation 146; S03-8, MAP-1,
     low). The tile store trusts `content-type: image/*`, so a portal page
-    labelled as an image is stored and that tile shows blank for 30 days.
+    labeled as an image is stored and that tile shows blank for 30 days.
     Check the first bytes before storing (JPEG `FF D8 FF`, PNG
     `89 50 4E 47`), or delete a stored tile that fails to decode so it is
     fetched again.
@@ -2115,7 +2115,7 @@ gained observations 215, 216 and 236.
     low). "Feeder 4 added. Your filters hide it." with "Show" shows the
     feature's activity and type again, but with a year set a new feature
     has no entries, so it stays hidden. "Show" also sets "Any year". QA's
-    Q121 test, which pins today's behaviour, changes with it.
+    Q121 test, which pins today's behavior, changes with it.
 16. **"Put your property on the map" only for an empty property** (Q122,
     observation 251; S03-8 AC6, S03-13, low). The card shows only when the
     property has no feature with a readable shape and no boundary. When the
@@ -2193,7 +2193,7 @@ gained observations 215, 216 and 236.
     keys whenever a database arrives from elsewhere, where the device id is
     renewed (S03-22). The architect confirms how before the story is
     written.
-25. **The "Go to my location" dot takes a tap on a point's centre**
+25. **The "Go to my location" dot takes a tap on a point's center**
     (observation 291; S03-8, S03-9, low). The 22 dp dot is drawn on top, so
     after "Go to my location" a tap on the middle of the feeder the user
     stands at is a tap on the map. The dot ignores pointers, so the tap
