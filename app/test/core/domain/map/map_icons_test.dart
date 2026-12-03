@@ -28,6 +28,9 @@ void main() {
           'Game camera',
           'Photo point',
           'Gate',
+          // S04-8's two point types, after Gate.
+          'Trap',
+          'Erosion structure',
           'Spotlight route',
           'Fence',
           'Road',
