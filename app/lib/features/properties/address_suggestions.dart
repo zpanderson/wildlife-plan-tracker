@@ -2,9 +2,11 @@
 // address design 4.1): the pause, one request at a time per address, the
 // notice under the address, and the list under the part of the address the
 // user typed in, scrolled into view (D04-5). Used by the physical address
-// and each owner card. What to ask and how an answer becomes suggestions are the domain's
-// rules (`core/domain/address_lookup.dart`); this file only decides when.
+// and each owner card. What to ask and how an answer becomes suggestions
+// are the domain's rules (`core/domain/address_lookup.dart`); this file
+// only decides when.
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/rendering.dart' show RenderAbstractViewport;
 import 'package:material_ui/material_ui.dart';
@@ -94,6 +96,9 @@ class AddressSuggester extends ChangeNotifier {
   /// last edited when its answer came (D04-5). It stays there while the
   /// user types on, until another answer replaces it.
   AddressPart get shownPart => _shownPart;
+
+  /// The part of the address the user last edited.
+  AddressPart get editedPart => _editedPart;
 
   /// How many times an answer's list has appeared or replaced another, so a
   /// view knows when to bring it into view (D04-5 criterion 4).
@@ -263,7 +268,11 @@ class AddressLookupNotice extends StatelessWidget {
 /// When an answer's list appears here or replaces another, the form
 /// scrolls as little as it takes to show [field] down to the first row;
 /// when that is taller than the room, [field]'s top goes to the room's
-/// top. Nothing else scrolls the form, and focus is left alone.
+/// top. When the list goes here for another reason than a pick or "Hide
+/// suggestions" in it (the pause ended on another query, or an answer
+/// brought none) while the user is editing a part below this one, the
+/// content below stays where it was on screen, so the field typed in
+/// doesn't move (D04-7). Focus and the caret are left alone.
 class AddressSuggestionsSlot extends StatefulWidget {
   const AddressSuggestionsSlot({
     super.key,
@@ -291,6 +300,15 @@ class AddressSuggestionsSlot extends StatefulWidget {
 class _AddressSuggestionsSlotState extends State<AddressSuggestionsSlot> {
   final _firstRow = GlobalKey();
 
+  /// The list with the space under it: the height the slot loses when it
+  /// goes.
+  final _listBox = GlobalKey();
+
+  /// Whether the list showed here when last seen, and whether a pick or a
+  /// hide in this list is closing it now.
+  var _wasShowing = false;
+  var _closingHere = false;
+
   /// The suggester's [AddressSuggester.listsShown] last seen here: a list
   /// that arrives after it is a new one.
   late int _seen;
@@ -299,6 +317,7 @@ class _AddressSuggestionsSlotState extends State<AddressSuggestionsSlot> {
   void initState() {
     super.initState();
     _seen = widget.suggester.listsShown;
+    _wasShowing = _showing;
     widget.suggester.addListener(_changed);
   }
 
@@ -309,6 +328,7 @@ class _AddressSuggestionsSlotState extends State<AddressSuggestionsSlot> {
       old.suggester.removeListener(_changed);
       widget.suggester.addListener(_changed);
       _seen = widget.suggester.listsShown;
+      _wasShowing = _showing;
     }
   }
 
@@ -326,12 +346,36 @@ class _AddressSuggestionsSlotState extends State<AddressSuggestionsSlot> {
   }
 
   void _changed() {
-    final arrived = widget.suggester.listsShown != _seen;
-    _seen = widget.suggester.listsShown;
+    final suggester = widget.suggester;
+    final arrived = suggester.listsShown != _seen;
+    _seen = suggester.listsShown;
+    final showing = _showing;
+    if (_wasShowing &&
+        !showing &&
+        !_closingHere &&
+        suggester.editedPart.index > widget.part.index) {
+      _keepBelowStill();
+    }
+    _wasShowing = showing;
     setState(() {});
     if (arrived && _showing) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _reveal());
     }
+  }
+
+  /// The list is going while the user edits a part below it: moves the
+  /// scroll offset back by the list's height before the next layout, so
+  /// the content below it (the field typed in) stays where it is on screen
+  /// (D04-7).
+  void _keepBelowStill() {
+    final list = _listBox.currentContext?.findRenderObject();
+    final position = Scrollable.maybeOf(context)?.position;
+    if (list is! RenderBox || !list.hasSize || position == null) return;
+    final target = math.max(
+      position.minScrollExtent,
+      position.pixels - list.size.height,
+    );
+    if (target != position.pixels) position.jumpTo(target);
   }
 
   /// Brings the rect from the field's top to the first row's bottom into
@@ -379,6 +423,7 @@ class _AddressSuggestionsSlotState extends State<AddressSuggestionsSlot> {
         widget.field,
         if (_showing)
           Padding(
+            key: _listBox,
             padding: EdgeInsets.only(bottom: widget.spacing),
             child: Card.outlined(
               key: const ValueKey('address-suggestions'),
@@ -402,7 +447,11 @@ class _AddressSuggestionsSlotState extends State<AddressSuggestionsSlot> {
                         IconButton(
                           tooltip: hideSuggestionsTooltip,
                           icon: const Icon(Icons.close),
-                          onPressed: suggester.hide,
+                          onPressed: () {
+                            _closingHere = true;
+                            suggester.hide();
+                            _closingHere = false;
+                          },
                         ),
                       ],
                     ),
@@ -415,7 +464,9 @@ class _AddressSuggestionsSlotState extends State<AddressSuggestionsSlot> {
                       leading: const Icon(Icons.place_outlined),
                       title: Text(suggestion.address.oneLine ?? ''),
                       onTap: () {
+                        _closingHere = true;
                         suggester.pick(suggestion);
+                        _closingHere = false;
                         widget.onPicked?.call();
                       },
                     ),

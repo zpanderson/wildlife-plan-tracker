@@ -146,7 +146,7 @@ void main() {
           isTrue,
           reason: 'after an answer with nothing: ${tester.getRect(field)}',
         );
-      }, skip: true); // D04-7
+      });
     }
 
     testWidgets("QA D04-5 AC4 D04-7: the same for an owner card's City under "
@@ -171,32 +171,6 @@ void main() {
       await tester.pumpAndSettle();
       expect(_list, findsNothing);
       expect(_inRoom(tester, tester.getRect(ownerCity)), isTrue);
-    }, skip: true); // D04-7
-
-    testWidgets('QA D04-5 today (D04-7): with a three-row list under Street '
-        'address, City typed in where the caret scroll leaves it (y 281 to '
-        '337) is moved to y 25 to 81, under the app bar, when the pause ends; '
-        'with no list in the next answer it stays there', (tester) async {
-      final app = await _phone(tester);
-      app.addressLookup
-        ..holding = true
-        ..answer('1234 County Road 102, TX', _three);
-      await openAdd(tester, app);
-      await _streetList(tester, app);
-      final city = textField('City');
-      await _type(tester, city, 'Llano');
-      expect(tester.getRect(city).top, moreOrLessEquals(281, epsilon: 2));
-      await tester.pump(lookupPause);
-      await tester.pumpAndSettle();
-      expect(_list, findsNothing);
-      expect(tester.getRect(city).top, lessThan(_roomTop(tester)));
-      expect(tester.getRect(city).top, moreOrLessEquals(25, epsilon: 2));
-      app.addressLookup.releaseAll();
-      await tester.pumpAndSettle();
-      expect(tester.getRect(city).top, lessThan(_roomTop(tester)));
-      // The caret and focus are where they were.
-      expect(_editable(tester, city).focusNode.hasFocus, isTrue);
-      expect(_editable(tester, city).controller.selection.baseOffset, 5);
     });
   });
 
