@@ -1,10 +1,12 @@
 // Address suggestions in the property form (S04-3, O24, O25, D23; map and
-// address design 4.1): the pause, one request at a time per address, and
-// the list under the address. Used by the physical address and each owner
-// card. What to ask and how an answer becomes suggestions are the domain's
+// address design 4.1): the pause, one request at a time per address, the
+// notice under the address, and the list under the part of the address the
+// user typed in, scrolled into view (D04-5). Used by the physical address
+// and each owner card. What to ask and how an answer becomes suggestions are the domain's
 // rules (`core/domain/address_lookup.dart`); this file only decides when.
 import 'dart:async';
 
+import 'package:flutter/rendering.dart' show RenderAbstractViewport;
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/domain/address_lookup.dart';
@@ -12,6 +14,10 @@ import '../../core/domain/map/geometry.dart' show GeoBounds;
 import '../../core/domain/property_details_input.dart';
 import '../../core/platform/address_lookup.dart';
 import 'property_texts.dart';
+
+/// The part of an address a field belongs to: the list shows under the part
+/// the user last edited (D04-5). State and ZIP share a row, so one part.
+enum AddressPart { street, city, stateZip }
 
 /// The suggestions for one address in a form: its four fields, and the
 /// lookup when this phone has one.
@@ -67,6 +73,11 @@ class AddressSuggester extends ChangeNotifier {
   String? _shownFor;
   AddressSuggestion? _picked;
 
+  /// The part the user last edited, and the part the list showing is under.
+  var _editedPart = AddressPart.stateZip;
+  var _shownPart = AddressPart.stateZip;
+  var _listsShown = 0;
+
   /// The phone's lookup, or null while it isn't available: then nothing is
   /// asked and no notice shows.
   AddressLookup? get lookup => _lookup;
@@ -79,6 +90,15 @@ class AddressSuggester extends ChangeNotifier {
   /// The suggestions showing, at most [maxSuggestions].
   List<AddressSuggestion> get suggestions => _suggestions;
 
+  /// The part of the address the list showing is under: the one the user
+  /// last edited when its answer came (D04-5). It stays there while the
+  /// user types on, until another answer replaces it.
+  AddressPart get shownPart => _shownPart;
+
+  /// How many times an answer's list has appeared or replaced another, so a
+  /// view knows when to bring it into view (D04-5 criterion 4).
+  int get listsShown => _listsShown;
+
   /// The suggestion picked in this edit, if any, for `addressPointOnSave`.
   /// Kept after a hand edit: the rule decides what it means (S04-2).
   PickedAddress? get picked => switch (_picked) {
@@ -86,10 +106,11 @@ class AddressSuggester extends ChangeNotifier {
     null => null,
   };
 
-  /// The user changed the street, city, state or ZIP: the pause starts
-  /// again.
-  void userEdited() {
+  /// The user changed the street, city, state or ZIP ([part]; with none,
+  /// the part last edited): the pause starts again.
+  void userEdited([AddressPart? part]) {
     if (_closed || _lookup == null) return;
+    if (part != null) _editedPart = part;
     _pause?.cancel();
     _pause = Timer(lookupPause, _paused);
   }
@@ -198,25 +219,20 @@ class AddressSuggester extends ChangeNotifier {
     }
     _suggestions = suggestions;
     _shownFor = suggestions.isEmpty ? null : query;
+    if (suggestions.isNotEmpty) {
+      _shownPart = _editedPart;
+      _listsShown++;
+    }
     notifyListeners();
   }
 }
 
-/// Under an address: the notice while the lookup is available (AC7), then
-/// the suggestions, if any, headed "Suggested addresses, from Google",
-/// with "Hide suggestions" (AC4). Shows nothing while the lookup isn't
-/// available.
-class AddressSuggestionsView extends StatelessWidget {
-  const AddressSuggestionsView({
-    super.key,
-    required this.suggester,
-    this.onPicked,
-  });
+/// The notice under an address while the lookup is available (S04-3 AC7):
+/// under the State and ZIP row, wherever the list shows (D04-5).
+class AddressLookupNotice extends StatelessWidget {
+  const AddressLookupNotice({super.key, required this.suggester});
 
   final AddressSuggester suggester;
-
-  /// After a pick has filled the fields.
-  final VoidCallback? onPicked;
 
   @override
   Widget build(BuildContext context) {
@@ -225,65 +241,189 @@ class AddressSuggestionsView extends StatelessWidget {
       builder: (context, _) {
         if (suggester.lookup == null) return const SizedBox.shrink();
         final theme = Theme.of(context);
-        final suggestions = suggester.suggestions;
         return Padding(
           padding: const EdgeInsets.only(bottom: 12),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(
-                addressLookupNotice,
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
-              ),
-              if (suggestions.isNotEmpty) ...[
-                const SizedBox(height: 8),
-                Card.outlined(
-                  key: const ValueKey('address-suggestions'),
-                  margin: EdgeInsets.zero,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Padding(
-                        padding: const EdgeInsets.only(left: 16),
-                        child: Row(
-                          children: [
-                            Expanded(
-                              child: Semantics(
-                                header: true,
-                                child: Text(
-                                  suggestionsHeading,
-                                  style: theme.textTheme.titleSmall,
-                                ),
-                              ),
-                            ),
-                            IconButton(
-                              tooltip: hideSuggestionsTooltip,
-                              icon: const Icon(Icons.close),
-                              onPressed: suggester.hide,
-                            ),
-                          ],
-                        ),
-                      ),
-                      for (final suggestion in suggestions)
-                        ListTile(
-                          minTileHeight: 48,
-                          leading: const Icon(Icons.place_outlined),
-                          title: Text(suggestion.address.oneLine ?? ''),
-                          onTap: () {
-                            suggester.pick(suggestion);
-                            onPicked?.call();
-                          },
-                        ),
-                    ],
-                  ),
-                ),
-              ],
-            ],
+          child: Text(
+            addressLookupNotice,
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
           ),
         );
       },
+    );
+  }
+}
+
+/// A part of an address ([field]: Street, City, or the State and ZIP row)
+/// with the suggestions under it while they are for this [part] (S04-3
+/// AC4, D04-5): headed "Suggested addresses, from Google", with "Hide
+/// suggestions", and a row per suggestion.
+///
+/// When an answer's list appears here or replaces another, the form
+/// scrolls as little as it takes to show [field] down to the first row;
+/// when that is taller than the room, [field]'s top goes to the room's
+/// top. Nothing else scrolls the form, and focus is left alone.
+class AddressSuggestionsSlot extends StatefulWidget {
+  const AddressSuggestionsSlot({
+    super.key,
+    required this.suggester,
+    required this.part,
+    required this.field,
+    this.spacing = 16,
+    this.onPicked,
+  });
+
+  final AddressSuggester suggester;
+  final AddressPart part;
+  final Widget field;
+
+  /// The space under the list, as under the form's fields.
+  final double spacing;
+
+  /// After a pick has filled the fields.
+  final VoidCallback? onPicked;
+
+  @override
+  State<AddressSuggestionsSlot> createState() => _AddressSuggestionsSlotState();
+}
+
+class _AddressSuggestionsSlotState extends State<AddressSuggestionsSlot> {
+  final _firstRow = GlobalKey();
+
+  /// The suggester's [AddressSuggester.listsShown] last seen here: a list
+  /// that arrives after it is a new one.
+  late int _seen;
+
+  @override
+  void initState() {
+    super.initState();
+    _seen = widget.suggester.listsShown;
+    widget.suggester.addListener(_changed);
+  }
+
+  @override
+  void didUpdateWidget(AddressSuggestionsSlot old) {
+    super.didUpdateWidget(old);
+    if (!identical(old.suggester, widget.suggester)) {
+      old.suggester.removeListener(_changed);
+      widget.suggester.addListener(_changed);
+      _seen = widget.suggester.listsShown;
+    }
+  }
+
+  @override
+  void dispose() {
+    widget.suggester.removeListener(_changed);
+    super.dispose();
+  }
+
+  bool get _showing {
+    final suggester = widget.suggester;
+    return suggester.lookup != null &&
+        suggester.suggestions.isNotEmpty &&
+        suggester.shownPart == widget.part;
+  }
+
+  void _changed() {
+    final arrived = widget.suggester.listsShown != _seen;
+    _seen = widget.suggester.listsShown;
+    setState(() {});
+    if (arrived && _showing) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _reveal());
+    }
+  }
+
+  /// Brings the rect from the field's top to the first row's bottom into
+  /// view with the least movement; when it is taller than the room, puts
+  /// the field's top at the room's top (D04-5 criteria 1 to 5).
+  void _reveal() {
+    if (!mounted || !_showing) return;
+    final slot = context.findRenderObject();
+    final row = _firstRow.currentContext?.findRenderObject();
+    if (slot is! RenderBox || row is! RenderBox) return;
+    if (!slot.attached || !row.attached) return;
+    final viewport = RenderAbstractViewport.maybeOf(slot);
+    final position = Scrollable.maybeOf(context)?.position;
+    if (viewport == null || position == null) return;
+    final rowBottom = row
+        .localToGlobal(Offset(0, row.size.height), ancestor: slot)
+        .dy;
+    final rect = Offset.zero & Size(slot.size.width, rowBottom);
+    // The offsets that put the rect's top at the room's top, and its
+    // bottom at the room's bottom.
+    final atTop = viewport.getOffsetToReveal(slot, 0, rect: rect).offset;
+    final atEnd = viewport.getOffsetToReveal(slot, 1, rect: rect).offset;
+    final current = position.pixels;
+    final wanted = atEnd <= atTop ? current.clamp(atEnd, atTop) : atTop;
+    final target = wanted.clamp(
+      position.minScrollExtent,
+      position.maxScrollExtent,
+    );
+    if ((target - current).abs() < 0.5) return;
+    position.animateTo(
+      target,
+      duration: const Duration(milliseconds: 200),
+      curve: Curves.easeOut,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final suggester = widget.suggester;
+    final theme = Theme.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        widget.field,
+        if (_showing)
+          Padding(
+            padding: EdgeInsets.only(bottom: widget.spacing),
+            child: Card.outlined(
+              key: const ValueKey('address-suggestions'),
+              margin: EdgeInsets.zero,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.only(left: 16),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Semantics(
+                            header: true,
+                            child: Text(
+                              suggestionsHeading,
+                              style: theme.textTheme.titleSmall,
+                            ),
+                          ),
+                        ),
+                        IconButton(
+                          tooltip: hideSuggestionsTooltip,
+                          icon: const Icon(Icons.close),
+                          onPressed: suggester.hide,
+                        ),
+                      ],
+                    ),
+                  ),
+                  for (final (index, suggestion)
+                      in suggester.suggestions.indexed)
+                    ListTile(
+                      key: index == 0 ? _firstRow : null,
+                      minTileHeight: 48,
+                      leading: const Icon(Icons.place_outlined),
+                      title: Text(suggestion.address.oneLine ?? ''),
+                      onTap: () {
+                        suggester.pick(suggestion);
+                        widget.onPicked?.call();
+                      },
+                    ),
+                ],
+              ),
+            ),
+          ),
+      ],
     );
   }
 }

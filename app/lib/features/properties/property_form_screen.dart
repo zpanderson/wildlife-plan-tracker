@@ -352,8 +352,8 @@ class _PropertyFormState extends ConsumerState<_PropertyForm> {
     }
   }
 
-  /// The user changed the physical address (S04-3 AC1).
-  void _addressEdited(String _) => _addressSuggester.userEdited();
+  /// The user changed the physical address's [part] (S04-3 AC1, D04-5).
+  void _addressEdited(AddressPart part) => _addressSuggester.userEdited(part);
 
   void _setLocation(PropertyLocation location) {
     final countyChanged = location.countyFips != _location.countyFips;
@@ -476,46 +476,60 @@ class _PropertyFormState extends ConsumerState<_PropertyForm> {
               EcoregionField(location: _location, onChanged: _setLocation),
               const SizedBox(height: 8),
               _heading(whereHeading),
-              _field(
-                _street,
-                streetAddressLabel,
-                validator: streetError,
-                capitalization: TextCapitalization.words,
-                onChanged: _addressEdited,
+              // Suggestions show under the part typed in (D04-5); the notice
+              // stays under the State and ZIP row (S04-3 AC7).
+              AddressSuggestionsSlot(
+                suggester: _addressSuggester,
+                part: AddressPart.street,
+                field: _field(
+                  _street,
+                  streetAddressLabel,
+                  validator: streetError,
+                  capitalization: TextCapitalization.words,
+                  onChanged: (_) => _addressEdited(AddressPart.street),
+                ),
               ),
-              _field(
-                _city,
-                cityLabel,
-                validator: cityError,
-                capitalization: TextCapitalization.words,
-                onChanged: _addressEdited,
+              AddressSuggestionsSlot(
+                suggester: _addressSuggester,
+                part: AddressPart.city,
+                field: _field(
+                  _city,
+                  cityLabel,
+                  validator: cityError,
+                  capitalization: TextCapitalization.words,
+                  onChanged: (_) => _addressEdited(AddressPart.city),
+                ),
               ),
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(
-                    child: _field(
-                      _state,
-                      stateLabel,
-                      validator: stateError,
-                      capitalization: TextCapitalization.characters,
-                      onChanged: _addressEdited,
+              AddressSuggestionsSlot(
+                suggester: _addressSuggester,
+                part: AddressPart.stateZip,
+                field: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: _field(
+                        _state,
+                        stateLabel,
+                        validator: stateError,
+                        capitalization: TextCapitalization.characters,
+                        onChanged: (_) => _addressEdited(AddressPart.stateZip),
+                      ),
                     ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    flex: 2,
-                    child: _field(
-                      _zip,
-                      zipLabel,
-                      validator: zipError,
-                      keyboard: TextInputType.number,
-                      onChanged: _addressEdited,
+                    const SizedBox(width: 12),
+                    Expanded(
+                      flex: 2,
+                      child: _field(
+                        _zip,
+                        zipLabel,
+                        validator: zipError,
+                        keyboard: TextInputType.number,
+                        onChanged: (_) => _addressEdited(AddressPart.stateZip),
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
-              AddressSuggestionsView(suggester: _addressSuggester),
+              AddressLookupNotice(suggester: _addressSuggester),
               _field(
                 _locationText,
                 locationLabel,

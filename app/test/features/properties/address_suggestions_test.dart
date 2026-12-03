@@ -431,16 +431,14 @@ void main() {
       for (final line in [_llanoLine, _buchananLine]) {
         expect(tester.getSize(_row(line)).height, greaterThanOrEqualTo(48));
       }
-      // Under the address: below its ZIP, above Location.
+      // Under the address: under Street address, which was typed in, above
+      // City (changed for D04-5; it was below ZIP, above Location).
       final listRect = tester.getRect(_list);
       expect(
         listRect.top,
-        greaterThan(tester.getRect(textField('ZIP')).bottom),
+        greaterThan(tester.getRect(textField('Street address')).bottom),
       );
-      expect(
-        listRect.bottom,
-        lessThan(tester.getRect(textField('Location')).top),
-      );
+      expect(listRect.bottom, lessThan(tester.getRect(textField('City')).top));
 
       await tapVisible(tester, _row(_buchananLine));
       expect(textIn(tester, 'Street address'), '1234 County Road 102');
@@ -505,12 +503,17 @@ void main() {
       await _enter(tester, 'Name', 'Jane Doe', index: 1);
       await _enter(tester, 'Street or PO box', '500 Main Street');
       await _pausePast(tester);
+      // Under the card's street, which was typed in, above its City
+      // (changed for D04-5; it was below the card's ZIP, above Phone).
       final listRect = tester.getRect(_list);
       expect(
         listRect.top,
-        greaterThan(tester.getRect(textField('ZIP', index: 1)).bottom),
+        greaterThan(tester.getRect(textField('Street or PO box')).bottom),
       );
-      expect(listRect.bottom, lessThan(tester.getRect(textField('Phone')).top));
+      expect(
+        listRect.bottom,
+        lessThan(tester.getRect(textField('City', index: 1)).top),
+      );
 
       await tapVisible(tester, _row('500 Main Street, Austin, TX 78701'));
       expect(textIn(tester, 'Street or PO box'), '500 Main Street');
@@ -883,6 +886,60 @@ void main() {
         expect(tester.takeException(), isNull);
 
         // The close button still works from here.
+        await tapVisible(tester, close);
+        expect(_list, findsNothing);
+      });
+
+      testWidgets('D04-5 AC6: S04-3 AC8 with the list under the State and ZIP '
+          'row, three suggestions at 320 dp with 2.0x text '
+          '(${brightness.name}): nothing overflows, every row and the close '
+          'button can be reached, and the guidelines pass', (tester) async {
+        tester.platformDispatcher.platformBrightnessTestValue = brightness;
+        addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
+        tester.platformDispatcher.textScaleFactorTestValue = 2;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        useScreenSize(tester, width: 320, height: 568);
+        final app = _lookupApp();
+        final property = await app.addProperty('Home Ranch');
+        app.addressLookup.answer('1234 County Road 102, TX 78643', [
+          _llano,
+          _buchanan,
+          _kingsland,
+        ]);
+        await openEdit(tester, app, property);
+        await _enter(tester, 'Street address', '1234 County Road 102');
+        await _pausePast(tester);
+        expect(_list, findsNothing);
+        await _enter(tester, 'ZIP', '78643');
+        await _pausePast(tester);
+        expect(tester.takeException(), isNull);
+        final listRect = tester.getRect(_list);
+        expect(
+          listRect.top,
+          greaterThan(tester.getRect(textField('ZIP')).bottom),
+        );
+        expect(
+          listRect.bottom,
+          lessThan(tester.getRect(find.text(_notice)).top),
+        );
+        expect(
+          find.descendant(of: _list, matching: find.byType(ListTile)),
+          findsNWidgets(3),
+        );
+
+        final close = find.byTooltip(_hide);
+        await tester.ensureVisible(close);
+        await tester.pumpAndSettle();
+        expect(close.hitTestable(), findsOneWidget);
+        await meetsGuidelines(tester, 'the list, from its heading');
+        for (final line in [_llanoLine, _buchananLine, _kingslandLine]) {
+          await tester.ensureVisible(_row(line));
+          await tester.pumpAndSettle();
+          expect(_row(line).hitTestable(), findsOneWidget);
+          expect(tester.getSize(_row(line)).height, greaterThanOrEqualTo(48));
+          await meetsGuidelines(tester, line);
+        }
+        expect(tester.takeException(), isNull);
         await tapVisible(tester, close);
         expect(_list, findsNothing);
       });
