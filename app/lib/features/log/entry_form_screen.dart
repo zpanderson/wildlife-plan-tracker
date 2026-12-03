@@ -639,13 +639,15 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
     }
     // Still being found: "Finding your position…", then saved with it or
     // without it (AC2).
-    LoggedFix? loggedPosition = _position;
     if (position != null) {
       if (!position.isDone) setState(() => _findingPosition = true);
-      loggedPosition = await position.future;
+      await position.future;
       if (!mounted) return;
       if (_findingPosition) setState(() => _findingPosition = false);
     }
+    // Whatever has come by now, even after the 5 seconds ran out while
+    // Save waited for photos (D03-190): the entry is written after it.
+    final loggedPosition = _position;
     final photoChanges = _photos.changes;
     final documentChanges = _documents.changes;
     final router = GoRouter.of(context);
@@ -984,7 +986,7 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
         actions: [
           TextButton(
             onPressed: _saving || _discarding ? null : _save,
-            child: Text(
+            child: _SaveLabel(
               _waitingForPhotos
                   ? savingPhotosLabel
                   : _findingPosition
@@ -1280,6 +1282,32 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
 
   static Widget _gap(Widget child) =>
       Padding(padding: const EdgeInsets.only(bottom: 16), child: child);
+}
+
+/// The app bar's Save label (D03-193): "Save", or while Save waits
+/// "Saving photos…" (S03-16 AC2) or "Finding your position…" (S03-19
+/// AC2). It takes at most [maxWidthFactor] of the screen's width, leaving
+/// room for Back and the title, and a label wider than that shrinks to fit
+/// on one line rather than overflow. The text itself stays, so screen
+/// readers read it in full.
+class _SaveLabel extends StatelessWidget {
+  const _SaveLabel(this.label);
+
+  final String label;
+
+  /// The share of the screen's width the label may take.
+  static const maxWidthFactor = 0.4;
+
+  @override
+  Widget build(BuildContext context) => ConstrainedBox(
+    constraints: BoxConstraints(
+      maxWidth: MediaQuery.sizeOf(context).width * maxWidthFactor,
+    ),
+    child: FittedBox(
+      fit: BoxFit.scaleDown,
+      child: Text(label, maxLines: 1, softWrap: false),
+    ),
+  );
 }
 
 /// Save's wait for the position (S03-19 AC2): done when the request

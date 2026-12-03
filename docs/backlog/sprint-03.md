@@ -9615,7 +9615,7 @@ boundary and S03-6 AC14 and AC15, and S03-20 stands alone.
 
 ### S03-19 Where each entry was logged, and "Logged on site"
 
-Status: Failed QA (D03-190, D03-191, D03-192, D03-193)
+Status: Ready for QA (re-check: D03-190, D03-191, D03-192, D03-193)
 Traces: LOG-14 (the app part: the phone's GPS position and the time saved, and "Logged on site" for entries logged inside the boundary; the report part waits for the reports sprint), LOG-1 (quick add stays within 4 taps), NFR-8 (GPS only while adding an entry), NFR-3, NFR-2; Q67, Q74 to Q76; map design M5 and M10, O9 and O11 (AC6, AC8 and the notes, changed on 2026-11-30)
 
 As a landowner, I want each entry to record where I was when I logged it, so
@@ -9848,6 +9848,90 @@ On a phone
   `app/test/features/log/logged_position_round13b_qa_test.dart` (18, 6
   skipped) and `app/test/core/data/entry_location_round13b_qa_test.dart`
   (2, 1 skipped). Details: `docs/qa/sprint-03-report.md`, round 13b.
+
+**Handoff (developer, 2026-12-02, round 13b's defects)**
+
+- **D03-190 (a late fix while Save waits for photos).** Save still gives
+  the position at most `savePositionWait` (5 s) from the tap, but once
+  the waits are over the entry takes whatever fix has come by then
+  (`_position`), not the wait's answer: a fix that came after the 5 s,
+  while Save was still waiting for photos, is stored, since the entry is
+  written after it. Unchanged: "Finding your position…" shows only while
+  the 5 s still run; one request per new form; the timer is cancelled
+  when the form closes, and a fix that comes after the entry is written,
+  or after the form closed, is ignored (nothing is written later). File:
+  `app/lib/features/log/entry_form_screen.dart` (`_validateAndSave`).
+- **D03-191 (Q130, answered).** `SettingKeys.clearedByRestore` now holds
+  `location.askedForEntries` and `location.permissionAsked` after the
+  reminders' two keys, so the app's restore (`afterRestore` in
+  `app/lib/core/app/backup.dart`, unchanged) clears them and a restored
+  phone's first new entry form asks once. File:
+  `app/lib/core/data/repositories/local_settings_repository.dart`. The
+  two QA tests pinning the list
+  (`app/test/core/app/restore_scheduled_at_round10b_qa_test.dart`,
+  `app/test/core/data/backup_restore_qa_test.dart`) list the two keys,
+  with a comment saying it follows D03-191. Android's own backup (O4,
+  observation 274) is not touched.
+- **D03-192 (the prompt spent unseen).** `PhoneEntryLocation.request`
+  still records `location.askedForEntries` before asking (so the prompt
+  shows at most once even if the app is closed while it is up), but when
+  the answer is "location off", which the adapter gives before it reaches
+  Android's prompt, it removes that record again, unless the adapter has
+  recorded `location.permissionAsked` (the prompt was shown, then
+  location was turned off while the fix was found). So forms opened with
+  location off neither show nor spend the prompt, and the first form with
+  location on shows it once. A refusal still spends it for good. File:
+  `app/lib/core/data/entry_location.dart`.
+- **D03-193 (the labels overflow the app bar).** Save's label (a new
+  private `_SaveLabel` in `entry_form_screen.dart`) takes at most 40% of
+  the screen's width and, when wider, shrinks to fit on one line
+  (`FittedBox`, scale down only), for "Save", "Saving photos…" and
+  "Finding your position…" alike. The text is unchanged, so screen
+  readers read the whole label, and finders such as
+  `find.widgetWithText(TextButton, 'Saving photos…')` still work. "Save"
+  never needs to shrink (checked at 320, 360 and 411 dp with 1.0x, 1.3x
+  and 2.0x text), and Back and part of the title stay beside it.
+  Measured once with Roboto loaded (a one-off probe, not kept): "Finding
+  your position…" shows at full size at 1.0x on 360 and 411 dp, and at
+  89% on 320 dp; with larger text it shrinks to the size of about 0.9x
+  text on 320 dp, 1.0x on 360 dp and 1.15x on 411 dp, so large text gains
+  little while it shows. The title keeps 80 dp or more. The label is up
+  for at most 5 s ("Finding…") or while photos are prepared ("Saving
+  photos…"). Whether that is good enough for NFR-10 is Q160.
+- **QA's skipped tests, unskipped (only `skip:` changed):** in
+  `app/test/features/log/logged_position_round13b_qa_test.dart` D03-190,
+  D03-191 and D03-193 (×4); in
+  `app/test/core/data/entry_location_round13b_qa_test.dart` D03-192.
+  Each passes.
+- **New tests (each defect's tests fail before the fix, except the
+  guards noted):** `app/test/features/log/logged_position_fixes_test.dart`
+  (5 widget: D03-190's fix at 6 s with photos ready at 8 s; photos ready
+  at 8 s with no fix, saved at once without one and nothing written when
+  the fix comes after the form closed (a guard, passes before);
+  D03-193's "Finding your position…" and "Saving photos…" at 320, 360 and
+  411 dp with 1.0x, 1.3x and 2.0x text, inside the app bar beside Back
+  and the title and in the semantics tree; "Save" never shrunk) and
+  `app/test/core/data/entry_location_fixes_test.dart` (6: D03-192 through
+  the real adapter: forms with location off spend nothing, then one
+  prompt; a refusal stays spent when later forms find location off (a
+  guard); the prompt shown and location turned off while the fix is
+  found stays spent (a guard); location off, then the map asks: the
+  entry form never asks; D03-191: the list holds both keys, and a phone
+  restored through the app's own restore wiring from a phone that had
+  asked has neither record and shows the prompt once).
+- **How to verify.** From `app/`: `flutter test
+  test/features/log/logged_position_fixes_test.dart
+  test/core/data/entry_location_fixes_test.dart
+  test/features/log/logged_position_round13b_qa_test.dart
+  test/core/data/entry_location_round13b_qa_test.dart`. On a phone,
+  checklist item 100's D03-192 step (a fresh install with location off,
+  then on), and a look at the app bar while "Finding your position…"
+  shows on a small phone.
+- **Checks.** `flutter analyze`: no issues. `TZ=UTC flutter test`:
+  4,904 passed, 15 skipped; `TZ=America/Chicago flutter test`: 4,913
+  passed, 6 skipped (the zone twins and `SEED_MAP_BACKUP` account for the
+  difference; QA's observation 271 test stays skipped). `dart format` on
+  the changed files only.
 
 ---
 
@@ -11708,9 +11792,10 @@ assumption; changing it is a small change to the screen and its tests.
 | Q120 | S03-28 AC1 asks for USGS's published guidance on bulk or offline tile requests. From the developer's environment only `basemap.nationalmap.gov` answers; the proxy refuses `www.usgs.gov`, `apps.nationalmap.gov`, `nationalmap.gov` and `www.doi.gov`, so USGS's policies pages weren't read (S03-28's handoff lists them). | **Answered by the owner on 2026-12-02 (O23): ship S03-28 as built.** The main session confirmed the service's `exportTilesAllowed: true` and `maxExportTilesCount: 100000`; usgs.gov's policy pages refuse the cloud machine (a CloudFront 403), so the owner may read them later. The developer's notes: Assumption: what could be read (the service's description and item info) says nothing on bulk requests or rates, and the service enables ArcGIS's offline tile export (up to 100,000 tiles), so S03-28 is built with Q102's defaults. Before v0.3.0, someone with access reads `https://www.usgs.gov/information-policies-and-instructions` and `https://apps.nationalmap.gov/services/` (and the others listed). If they discourage bulk or offline requests, the owner decides (O14); the button can be removed with no data change. If they set a rate, the constants change. |
 | Q121 | S03-13 AC5's "Show" "shows its activity and type again". With a year set, a new feature has no entries yet, so the year filter still hides it after "Show". Should "Show" also set "Any year"? | **For the analyst.** Built as written: "Show" changes only the activity (or "No activity") and the type, and keeps the year, so with a year set the feature stays hidden and the bar still counts it. Setting "Any year" too would be one line. |
 | Q122 | S03-8 AC6 shows the card "Put your property on the map" whenever the camera has no target. With filters (S03-13), a property with features but no boundary has no target when the filters hide every feature, so the card invites the user to add what they already have. | **For the analyst.** Built as S03-8 AC6 says: the card shows, with S03-13's bar "Showing 0 of 12 features" and its "Clear" above it, and the camera shows Texas. An alternative: show the card only when the property has no feature and no boundary at all, and otherwise leave the camera where it is. |
-| Q130 | S03-19 AC3 records `location.askedForEntries` in `local_settings`, and the build adds `location.permissionAsked` (any prompt on this phone). Both describe the phone, like `reminders.permissionAsked`, which a restore clears (Q97). Should a restore clear them too? | **For the analyst.** Not cleared today: `SettingKeys.clearedByRestore` is pinned by two QA tests (`restore_scheduled_at_round10b_qa_test.dart`, `backup_restore_qa_test.dart`). The effect is small: after restoring another phone's database, this phone's entry forms may not show Android's prompt once more; the map and the camera still ask, and a permission given there is used. Clearing them is one line plus those two tests. |
+| Q130 | S03-19 AC3 records `location.askedForEntries` in `local_settings`, and the build adds `location.permissionAsked` (any prompt on this phone). Both describe the phone, like `reminders.permissionAsked`, which a restore clears (Q97). Should a restore clear them too? | **Answered on 2026-12-02 by QA round 13b's D03-191 (QA agreed): yes, a restore clears both.** `location.askedForEntries` and `location.permissionAsked` are now in `SettingKeys.clearedByRestore`, beside the reminders' two keys, so a restored phone's first new entry form asks once (S03-19 AC3, AC4). The two QA tests that pin the list (`restore_scheduled_at_round10b_qa_test.dart`, `backup_restore_qa_test.dart`) were updated with it, each with a comment naming D03-191. Android's own backup (O4) bringing the same records is observation 274, for the architect. *(Before: not cleared, since the list was pinned by those two tests.)* |
 | Q131 | S03-19 AC6: an entry with a recorded position on a property whose stored boundary this version can't read (D16: listed, not drawn). Which line? | **For the analyst.** Built as no boundary: "Logged at …. Draw the property boundary on the map to show whether entries were logged on site.", which is wrong when a boundary exists but can't be read. An alternative: "Logged at 30.75102, -98.67541" alone, with no status. |
 | Q132 | D03-172's aside: two picks of the same photo, the second made while the first is still being prepared, both pass S03-14 AC9's repeat check, since a photo's hash is known only once it is prepared. | **For the analyst.** Not fixed. The limit holds (D03-172). Screening again when the second batch arrives would drop the repeat, with AC9's "is already on this entry" message; it is rare (a second pick within seconds, of the same photo). |
+| Q160 | D03-193: Save's labels in the entry form's app bar now shrink to fit (at most 40% of the screen's width, one line). On a phone the longer labels then show at about 0.9x to 1.15x text size whatever the user's text size (measured with Roboto at 320, 360 and 411 dp; full size at 1.0x on 360 dp and wider). Is that enough for NFR-10 (200% text, Next), given the label shows for at most 5 s ("Finding your position…") or while photos are prepared ("Saving photos…")? | **For the analyst.** Assumed enough: nothing overflows, the whole label reaches screen readers, and "Save" itself never shrinks. The alternatives QA named would need QA's tests, which find the label as text inside the Save button, to change: "Save" with a small progress indicator and the label as its tooltip and semantics, or the label in a line under the app bar. |
 
 ### New from building S03-29 batch 2 and S03-32 (developer, 2026-12-02)
 

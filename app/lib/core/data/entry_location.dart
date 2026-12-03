@@ -27,8 +27,9 @@ class NoEntryLocation implements EntryLocation {
 
 /// The phone's position for an entry form (S03-19 AC3): Android's prompt
 /// is shown at most once per install from an entry form
-/// (`location.askedForEntries`, recorded whatever the answer), and never
-/// after the map or the camera has asked (`location.permissionAsked`).
+/// (`location.askedForEntries`, recorded whatever the answer, but not when
+/// location was off so the prompt couldn't show, D03-192), and never after
+/// the map or the camera has asked (`location.permissionAsked`).
 /// Otherwise a position is asked for only while permission is granted, so
 /// one given later, through the map for example, is used.
 class PhoneEntryLocation implements EntryLocation {
@@ -56,6 +57,16 @@ class PhoneEntryLocation implements EntryLocation {
       // Without the prompt, a position only while permission is granted.
       if (!ask && !await location.hasPermission()) return null;
       final result = await location.currentPosition(timeout: locationTimeout);
+      // Location off is answered before Android's prompt, so the prompt
+      // wasn't shown: it isn't spent, and a later form asks (D03-192). If
+      // the prompt was shown after all (location turned off while the fix
+      // was found), `location.permissionAsked` says so, and it stays spent.
+      if (ask &&
+          result is LocationOff &&
+          await settings.getValue(SettingKeys.locationPermissionAsked) !=
+              'true') {
+        await settings.remove(SettingKeys.locationAskedForEntries);
+      }
       return switch (result) {
         LocationFound(
           :final latitude,

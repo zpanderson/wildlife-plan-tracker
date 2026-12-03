@@ -206,7 +206,7 @@ void main() {
       // D03-190: the 5-second wait, started at the tap, ends with no
       // position while Save is still waiting for photos, and that "none"
       // wins over the fix found meanwhile.
-      skip: true,
+      skip: false,
     );
 
     testWidgets(
@@ -619,7 +619,7 @@ void main() {
           expect(error, isNull);
         },
         // D03-193: the label is wider than the app bar's actions can be.
-        skip: true,
+        skip: false,
       );
     }
 
@@ -648,7 +648,7 @@ void main() {
         expect(error, isNull);
       },
       // D03-193: 200% text is NFR-10 (Next); fixed with the label above.
-      skip: true,
+      skip: false,
     );
   });
 
@@ -743,7 +743,7 @@ void main() {
       },
       // D03-191: location.askedForEntries and location.permissionAsked
       // describe the phone but aren't in SettingKeys.clearedByRestore.
-      skip: true,
+      skip: false,
     );
   });
 }
