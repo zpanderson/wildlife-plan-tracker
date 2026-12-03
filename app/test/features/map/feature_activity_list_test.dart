@@ -2,6 +2,7 @@
 // the plan's activities first, then "No activity", with the others behind
 // "Show all activities"; an activity outside the plan that is the form's
 // value is listed and marked, never blocked.
+import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wildlife_plan_tracker/core/domain/activity.dart';
@@ -343,6 +344,93 @@ void main() {
       expect(stored.activity, Activity.supplementalFood);
       expect(stored.practiceKey, isNotNull);
     });
+  });
+
+  group('S04-7 AC4 (D04-2): the marking is read in full', () {
+    for (final brightness in Brightness.values) {
+      testWidgets('S04-7 AC4 D04-2: at 320 dp and 2.0x text '
+          '(${brightness.name}), "Supplemental shelter (not in this year\'s '
+          'plan)" wraps, whole and on screen, in the closed field and in the '
+          'open menu, with no ellipsis', (tester) async {
+        final fonts = materialFonts();
+        if (fonts == null) fail('No material_fonts/Roboto-Regular.ttf');
+        await tester.runAsync(() => loadRoboto(fonts));
+        tester.view.physicalSize = const Size(320, 568) * 3;
+        tester.view.devicePixelRatio = 3;
+        tester.platformDispatcher.textScaleFactorTestValue = 2;
+        tester.platformDispatcher.platformBrightnessTestValue = brightness;
+        addTearDown(tester.view.reset);
+        addTearDown(tester.platformDispatcher.clearAllTestValues);
+
+        final map = PointTestApp();
+        final propertyId = await threeActivityPlan(map);
+        final feature = await map.addPoint(
+          propertyId,
+          'Brush pile',
+          p(30.75, -98.68),
+          type: MapFeatureType.otherPoint,
+          activity: Activity.supplementalShelter,
+        );
+        await editFeature(tester, map, feature.id);
+        const label = "Supplemental shelter (not in this year's plan)";
+        expect(marked(Activity.supplementalShelter), label);
+
+        /// Checks the paragraph [finder] finds is the whole label, wrapped
+        /// with nothing cut off, and inside the 320 x 568 screen.
+        void expectWhole(Finder finder) {
+          final paragraph = tester.renderObject<RenderParagraph>(finder);
+          expect(paragraph.text.toPlainText(), label);
+          expect(paragraph.overflow, isNot(TextOverflow.ellipsis));
+          expect(paragraph.maxLines, isNull);
+          expect(paragraph.didExceedMaxLines, isFalse);
+          // Wider than its box on one line, so it wraps onto more lines
+          // rather than running off the edge.
+          final oneLineWidth = paragraph.getMaxIntrinsicWidth(double.infinity);
+          final oneLineHeight = paragraph.getMinIntrinsicHeight(
+            double.infinity,
+          );
+          expect(oneLineWidth, greaterThan(paragraph.size.width));
+          expect(paragraph.size.height, greaterThan(oneLineHeight * 1.5));
+          final rect = tester.getRect(finder);
+          expect(rect.left, greaterThanOrEqualTo(0));
+          expect(rect.right, lessThanOrEqualTo(320));
+          expect(rect.top, greaterThanOrEqualTo(0));
+          expect(rect.bottom, lessThanOrEqualTo(568));
+        }
+
+        // The closed field: the whole label shows, and the field holds it.
+        await tester.ensureVisible(activityField());
+        await tester.pumpAndSettle();
+        final inField = find.descendant(
+          of: activityField(),
+          matching: find.text(label),
+        );
+        expect(inField, findsOneWidget);
+        expectWhole(inField);
+        final field = tester.getRect(
+          find.descendant(
+            of: activityField(),
+            matching: find.byType(InputDecorator),
+          ),
+        );
+        final text = tester.getRect(inField);
+        expect(text.top, greaterThanOrEqualTo(field.top));
+        expect(text.bottom, lessThanOrEqualTo(field.bottom));
+        expect(tester.takeException(), isNull);
+
+        // The open menu: its item for the label is whole too.
+        await tester.tap(activityField());
+        await tester.pumpAndSettle();
+        final inMenu = find.text(label).last;
+        expect(find.text(label), findsNWidgets(2));
+        expectWhole(inMenu);
+        expect(tester.takeException(), isNull);
+        await tester.tap(inMenu);
+        await tester.pumpAndSettle();
+        expect(selectedText(tester, activityField()), label);
+        expect(tester.takeException(), isNull);
+      });
+    }
   });
 
   group('S04-7 AC6: at 320 dp with 2.0x text', () {

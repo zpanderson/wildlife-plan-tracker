@@ -76,8 +76,8 @@ void main() {
     expect((await map.stored()).single.activity, Activity.predatorControl);
   });
 
-  // D04-2: the marking is cut off by the field's ellipsis on phones up to
-  // 411 dp wide at 1.0x text, and wholly hidden at 2.0x.
+  // D04-2 (fixed): the marking used to be cut off by the field's ellipsis
+  // on phones up to 411 dp wide at 1.0x text, and wholly hidden at 2.0x.
   for (final (width, scale) in [(360.0, 1.0), (411.0, 1.3), (320.0, 2.0)]) {
     testWidgets(
       "QA S04-7 AC4 D04-2: the marking \"(not in this year's plan)\" is read "
@@ -114,38 +114,8 @@ void main() {
             .where((paragraph) => !paragraph.didExceedMaxLines);
         expect(shown, isNotEmpty);
       },
-      skip: true, // D04-2
     );
   }
-
-  testWidgets('QA S04-7 AC4: today, the marked label in the field is cut off '
-      'at 360 dp and 1.0x text (D04-2)', (tester) async {
-    // Pins the behavior D04-2 reports; delete when D04-2 is fixed.
-    final fonts = materialFonts();
-    if (fonts == null) fail('No material_fonts/Roboto-Regular.ttf');
-    await tester.runAsync(() => loadRoboto(fonts));
-    tester.view.physicalSize = const Size(360, 800) * 3;
-    tester.view.devicePixelRatio = 3;
-    addTearDown(tester.view.reset);
-
-    final map = PointTestApp();
-    final propertyId = await threeActivityPlan(map);
-    final feature = await map.addPoint(
-      propertyId,
-      'Brush pile',
-      p(30.75, -98.68),
-      type: MapFeatureType.otherPoint,
-      activity: Activity.supplementalShelter,
-    );
-    await editFeature(tester, map, feature.id);
-    final paragraph = tester.renderObject<RenderParagraph>(
-      find.descendant(
-        of: activityField(),
-        matching: find.text(marked(Activity.supplementalShelter)),
-      ),
-    );
-    expect(paragraph.didExceedMaxLines, isTrue);
-  });
 
   for (final brightness in Brightness.values) {
     testWidgets('QA S04-7 AC6: the longest marked label, "Supplemental '

@@ -512,29 +512,38 @@ class _FeatureFormState extends ConsumerState<_FeatureForm> {
                       key: ValueKey('feature-activity-${_activity?.name}'),
                       initialValue: _activity?.name ?? _none,
                       isExpanded: true,
-                      itemHeight: 56,
+                      // Each item as tall as its text: labels wrap instead
+                      // of being cut off, so "(not in this year's plan)" is
+                      // read in full in the field and the menu (D04-2).
+                      // Items stay at least 48 dp. Not dense: a dense
+                      // field fixes its height to one line of text.
+                      itemHeight: null,
+                      isDense: false,
                       decoration: _decoration(FeatureFormTexts.activity),
                       items: [
                         for (final activity in [...activities, null])
                           DropdownMenuItem(
                             value: activity?.name ?? _none,
-                            child: Row(
-                              children: [
-                                _Swatch(activityColor(activity)),
-                                const SizedBox(width: 12),
-                                Expanded(
-                                  child: Text(switch (activity) {
-                                    null => FeatureFormTexts.noActivity,
-                                    // Wording only, never an error colour
-                                    // or a block (NFR-15, O18).
-                                    _
-                                        when activity ==
-                                            activityChoices.outsidePlan =>
-                                      outsidePlanActivityLabel(activity),
-                                    _ => activity.label,
-                                  }, overflow: TextOverflow.ellipsis),
-                                ),
-                              ],
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 8),
+                              child: Row(
+                                children: [
+                                  _Swatch(activityColor(activity)),
+                                  const SizedBox(width: 12),
+                                  Expanded(
+                                    child: Text(switch (activity) {
+                                      null => FeatureFormTexts.noActivity,
+                                      // Wording only, never an error color
+                                      // or a block (NFR-15, O18).
+                                      _
+                                          when activity ==
+                                              activityChoices.outsidePlan =>
+                                        outsidePlanActivityLabel(activity),
+                                      _ => activity.label,
+                                    }),
+                                  ),
+                                ],
+                              ),
                             ),
                           ),
                       ],
