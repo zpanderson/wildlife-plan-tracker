@@ -226,7 +226,7 @@ class CountyPage {
       );
     }
 
-    final phoneText = _labelled(section, r'Phone');
+    final phoneText = _labeled(section, r'Phone');
     final phone = phoneText == null ? null : normalizePhone(phoneText);
     if (phoneText != null && phoneText.isNotEmpty && phone == null) {
       report.stop('$headingName: phone "$phoneText" is not a 10-digit number.');
@@ -283,7 +283,7 @@ class CountyPage {
   }
 
   /// The text after `<strong>[label]:</strong>` up to the line break.
-  static String? _labelled(String section, String label) {
+  static String? _labeled(String section, String label) {
     final match = RegExp(
       '<strong>\\s*$label:\\s*</strong>(.*?)<br',
       dotAll: true,
