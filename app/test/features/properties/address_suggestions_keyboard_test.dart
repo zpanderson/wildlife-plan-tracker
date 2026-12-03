@@ -463,6 +463,78 @@ void main() {
     });
   });
 
+  group('D04-7: a list going away above the field typed in', () {
+    testWidgets('D04-7: when the pause ends on City and the list under '
+        'Street address goes, City stays exactly where it was on screen, '
+        'with its focus and caret, and after an answer with nothing', (
+      tester,
+    ) async {
+      final app = await _phone(
+        tester,
+        answers: {'1234 County Road 102, TX': _three},
+      );
+      app.addressLookup.holding = true;
+      await openAdd(tester, app);
+      await tester.ensureVisible(street);
+      await tester.pumpAndSettle();
+      await tester.showKeyboard(street);
+      await tester.enterText(street, '1234 County Road 102');
+      await tester.pump(lookupPause);
+      app.addressLookup.releaseAll();
+      await tester.pumpAndSettle();
+      _expectListBetween(tester, street, city);
+
+      await tester.showKeyboard(city);
+      await tester.pumpAndSettle();
+      await tester.enterText(city, 'Llano');
+      await tester.pumpAndSettle();
+      final before = tester.getRect(city);
+      expect(_inRoom(tester, before), isTrue);
+      await tester.pump(lookupPause);
+      await tester.pumpAndSettle();
+      expect(_list, findsNothing);
+      expect(tester.getRect(city).top, moreOrLessEquals(before.top));
+      app.addressLookup.releaseAll();
+      await tester.pumpAndSettle();
+      expect(_list, findsNothing);
+      expect(tester.getRect(city).top, moreOrLessEquals(before.top));
+      expect(_hasFocus(tester, city), isTrue);
+      final editable = tester.widget<EditableText>(
+        find.descendant(of: city, matching: find.byType(EditableText)),
+      );
+      expect(editable.controller.selection.baseOffset, 5);
+    });
+
+    for (final action in ['pick', 'hide']) {
+      testWidgets('D04-7 and D04-5 AC4: a $action in the list under Street '
+          "address while City is being typed in doesn't scroll the form", (
+        tester,
+      ) async {
+        final app = await _phone(
+          tester,
+          answers: {'1234 County Road 102, TX': _three},
+        );
+        await openAdd(tester, app);
+        await _typeAt(tester, street, '1234 County Road 102', _Start.top);
+        await tester.showKeyboard(city);
+        await tester.enterText(city, 'Llan');
+        await tester.pump(const Duration(milliseconds: 300));
+        await tester.pumpAndSettle(const Duration(milliseconds: 50));
+        expect(_list, findsOneWidget);
+        final target = action == 'pick' ? _row(_llanoLine) : _hideButton;
+        await tester.ensureVisible(target);
+        await tester.pump();
+        final offset = _form(tester).pixels;
+        await tester.tap(target);
+        await tester.pump();
+        expect(_list, findsNothing);
+        expect(_form(tester).pixels, offset);
+        await tester.pumpAndSettle();
+        expect(_form(tester).pixels, offset);
+      });
+    }
+  });
+
   group('D04-5 AC5: 2.0x text', () {
     for (final start in _Start.values) {
       testWidgets('D04-5 AC5: at 360 x 640 dp with 2.0x text and the '

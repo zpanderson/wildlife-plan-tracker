@@ -699,7 +699,7 @@ the manual checks above.
 
 ### S04-3 Address suggestions in the property form
 
-Status: Done (AC9 needs the owner's phone; D04-5, from the triage of QA round 8, below: Failed QA on D04-7 in round 8b)
+Status: Done (AC9 needs the owner's phone; D04-5, from the triage of QA round 8, below: Ready for QA, D04-7 fixed)
 Traces: O24 (suggestions after a pause, only with signal; typing by hand always works), O25 (a picked suggestion places the property), D23, D22; NFR-7 and NFR-2 (the notice; worded at the next re-export), NFR-15 (never blocks Save), NFR-5 (48 dp rows, readable in both themes); PLN-1 (S03-29's physical address and owner cards); S03-20 AC2 (About's "Important"); design 4.1 and 4.2
 
 **Starts only after S04-1's AC9 check** and its result has been reported to
@@ -1050,7 +1050,7 @@ changes. QA's 23 tests are in
 **D04-5 The first suggestion is behind the keyboard** (from the analyst's
 triage of QA round 8, 2026-12-03)
 
-Status: Failed QA (D04-7; criterion 7 needs the owner's phone)
+Status: Ready for QA (D04-7 fixed)
 Source: QA round 8's observation 3 and the developer's handoff item 3.
 Severity: moderate. The suggestions work, but a user typing an address
 may never see them, which defeats the feature. QA measured the best
@@ -1303,6 +1303,45 @@ slide into view, "Add owner" stays put). Only the two named tests' place
 checks changed. QA's 10 tests (6 running, 4 skipped for D04-7) are in
 `app/test/features/properties/address_suggestions_keyboard_qa_test.dart`.
 See `docs/qa/sprint-04-report.md`, "Round 8b: D04-5".
+
+*Handoff (developer, D04-7), 2026-12-03, on `6d786e1`:* fixed. Criterion
+7 still needs the owner's phone.
+
+- **Fix** (`app/lib/features/properties/address_suggestions.dart`, only
+  file changed in `lib/`): the suggester exposes `editedPart`.
+  - When a slot's list goes away while the part being edited lies below
+    that slot, the slot moves the scroll offset back by the height the
+    list took (the list and the space under it), clamped at the form's
+    start. That covers the pause ending on another query and an answer
+    bringing none.
+  - The correction is made when the list goes, before the next layout,
+    so the content below it, and the field typed in, stays exactly where
+    it was on screen with no one-frame jump.
+  - A pick or "Hide suggestions" in that list is the user's own action
+    and gets no correction, as QA suggested and as criterion 4 asks ("a
+    pick … doesn't scroll the form"). With the list going, the content
+    below it moves up as before.
+  - Focus, the caret and the text are not touched. What is asked and
+    when is unchanged.
+- **Also:** the header comment's long line (line 5) is wrapped.
+- **QA's tests** (`address_suggestions_keyboard_qa_test.dart`):
+  - The 4 D04-7 tests are unskipped and pass unchanged: City and ZIP at
+    1.0x, City at 1.15x, and the owner card's City.
+  - `QA D04-5 today (D04-7): …`, which pinned the old behavior, is
+    deleted.
+- **New tests** (`address_suggestions_keyboard_test.dart`, group "D04-7"):
+  - `D04-7: when the pause ends on City and the list under Street address
+    goes, City stays exactly where it was on screen, with its focus and
+    caret, and after an answer with nothing`. City's top is the same
+    before and after, to within 1e-10. This test fails without the fix.
+  - `D04-7 and D04-5 AC4: a pick / a hide in the list under Street
+    address while City is being typed in doesn't scroll the form`. These
+    pin the exception above: the offset is unchanged.
+- No other test changed. All D04-5, S04-3 and QA round 8 and 8b tests
+  pass.
+- **Results:** `flutter analyze` reports no issues. Full `flutter test`:
+  5962 passed, 13 skipped (the earlier 13; QA's 4 D04-7 skips are gone),
+  0 failed.
 
 ### S04-4 The map finds the property
 
