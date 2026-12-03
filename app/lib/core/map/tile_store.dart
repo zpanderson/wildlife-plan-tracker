@@ -31,6 +31,11 @@ const tileUserAgent = 'com.wildlifeplantracker.app';
 /// The folder under the app support folder that holds the tiles.
 const tileFolderName = 'map_tiles';
 
+/// A tile as fetched, and whether it was written to the store. A tile that
+/// couldn't be written (a full disk) still shows this time, but isn't held
+/// (D03-180).
+typedef _Fetched = ({TileResult result, bool stored});
+
 /// How stale a tile's "last used" time may get before reading it updates
 /// it, so reads don't write to the disk each time.
 const _touchAfter = Duration(hours: 1);
@@ -45,7 +50,9 @@ const _touchAfter = Duration(hours: 1);
 /// - A tile not stored is fetched; offline it is blank and reported as
 ///   failed (S03-8 AC8).
 /// - A tile is written to a temporary name and then renamed, so a crash
-///   never leaves half a tile.
+///   never leaves half a tile. One that can't be written (a full disk)
+///   still shows this time, isn't held, and is fetched again next time;
+///   a save counts it as failed (D03-180).
 /// - The file's access time records when it was last used, for
 ///   [trimToCap].
 ///
@@ -75,7 +82,7 @@ class TileStore implements TileSource, SavedImagery {
   final Duration timeout;
   final String userAgent;
 
-  final _inFlight = <String, Future<TileResult>>{};
+  final _inFlight = <String, Future<_Fetched>>{};
   final _random = Random();
 
   /// The store's folder (it may not exist yet).
@@ -119,7 +126,7 @@ class TileStore implements TileSource, SavedImagery {
       }
       return TileResult.stored(stored.bytes);
     }
-    return _fetch(layer, z, x, y, file);
+    return (await _fetch(layer, z, x, y, file)).result;
   }
 
   /// The stored tile's bytes and when it was fetched, or null when there is
@@ -158,7 +165,8 @@ class TileStore implements TileSource, SavedImagery {
   /// Fetches tile [z]/[x]/[y] of [layer] and stores it as a viewed tile is
   /// stored: the same file, written to a temporary name and renamed, with
   /// the same request (S03-28 AC3). The bytes stored, 0 when the server has
-  /// no tile there, or null when it failed.
+  /// no tile there, or null when it failed: the request failed, or the tile
+  /// couldn't be written (a full disk), so it isn't held (D03-180).
   Future<int?> fetchAndStore(BaseLayer layer, int z, int x, int y) async {
     final File file;
     try {
@@ -166,8 +174,11 @@ class TileStore implements TileSource, SavedImagery {
     } on Object {
       return null;
     }
-    final result = await _fetch(layer, z, x, y, file);
-    return result.fetch == TileFetch.failed ? null : result.bytes?.length ?? 0;
+    final (:result, :stored) = await _fetch(layer, z, x, y, file);
+    if (result.fetch == TileFetch.failed) return null;
+    final bytes = result.bytes;
+    if (bytes == null) return 0;
+    return stored ? bytes.length : null;
   }
 
   /// Completes when every request under way, background ones included, has
@@ -175,7 +186,7 @@ class TileStore implements TileSource, SavedImagery {
   Future<void> settled() => Future.wait(_inFlight.values.toList());
 
   /// One request per tile at a time.
-  Future<TileResult> _fetch(BaseLayer layer, int z, int x, int y, File file) =>
+  Future<_Fetched> _fetch(BaseLayer layer, int z, int x, int y, File file) =>
       _inFlight[file.path] ??= _download(layer.tileUri(z, x, y), file)
           .whenComplete(() {
             // A block, not `=>`: returning the removed future would make this
@@ -183,7 +194,8 @@ class TileStore implements TileSource, SavedImagery {
             _inFlight.remove(file.path);
           });
 
-  Future<TileResult> _download(Uri uri, File file) async {
+  Future<_Fetched> _download(Uri uri, File file) async {
+    const failed = (result: TileResult.failed(), stored: false);
     final http.Response response;
     try {
       // Only the tile's address and the user agent leave the phone.
@@ -191,12 +203,15 @@ class TileStore implements TileSource, SavedImagery {
           .get(uri, headers: {'User-Agent': userAgent})
           .timeout(timeout);
     } on Object {
-      return const TileResult.failed();
+      return failed;
     }
     if (response.statusCode == HttpStatus.notFound) {
       // The server has no tile here (outside its coverage): blank, but the
-      // server was reached.
-      return const TileResult(null, TileFetch.succeeded);
+      // server was reached. Nothing to store.
+      return (
+        result: const TileResult(null, TileFetch.succeeded),
+        stored: false,
+      );
     }
     final contentType = response.headers['content-type'] ?? '';
     final bytes = response.bodyBytes;
@@ -204,16 +219,19 @@ class TileStore implements TileSource, SavedImagery {
         !contentType.toLowerCase().startsWith('image/') ||
         bytes.isEmpty) {
       // An error page or a captive portal's page is never stored.
-      return const TileResult.failed();
+      return failed;
     }
-    await _write(file, bytes);
-    return TileResult(bytes, TileFetch.succeeded);
+    // The server answered with the tile, so it shows whether or not it can
+    // be written; only a written tile is held (D03-180).
+    final stored = await _write(file, bytes);
+    return (result: TileResult(bytes, TileFetch.succeeded), stored: stored);
   }
 
   /// Writes [bytes] to a temporary name beside [file] and renames it, then
-  /// stamps it as fetched and used now. A failure (a full disk) leaves no
-  /// file: the tile still shows this time.
-  Future<void> _write(File file, Uint8List bytes) async {
+  /// stamps it as fetched and used now. Whether the tile is now in [file]:
+  /// a failure (a full disk) leaves no new file and no temporary one, and
+  /// is false (D03-180).
+  Future<bool> _write(File file, Uint8List bytes) async {
     final temp = File(
       '${file.path}.${_random.nextInt(1 << 32).toRadixString(16)}.tmp',
     );
@@ -221,16 +239,23 @@ class TileStore implements TileSource, SavedImagery {
       await file.parent.create(recursive: true);
       await temp.writeAsBytes(bytes, flush: true);
       await temp.rename(file.path);
-      final now = clock();
-      await file.setLastModified(now);
-      await file.setLastAccessed(now);
     } on FileSystemException {
       try {
         if (await temp.exists()) await temp.delete();
       } on FileSystemException {
         // Removed with the other leftovers by the next trim.
       }
+      return false;
     }
+    try {
+      final now = clock();
+      await file.setLastModified(now);
+      await file.setLastAccessed(now);
+    } on FileSystemException {
+      // The tile is stored; only its age and the least-recently-used order
+      // are off.
+    }
+    return true;
   }
 
   /// Removes leftover temporary files, then the least recently used tiles

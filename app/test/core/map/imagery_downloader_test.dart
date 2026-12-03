@@ -3,14 +3,17 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:path/path.dart' as p;
 import 'package:wildlife_plan_tracker/core/domain/map/geo_point.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/geometry.dart';
+import 'package:wildlife_plan_tracker/core/domain/map/saved_imagery.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/tile_math.dart';
 import 'package:wildlife_plan_tracker/core/map/imagery_downloader.dart';
+import 'package:wildlife_plan_tracker/core/map/imagery_saver.dart';
 import 'package:wildlife_plan_tracker/core/map/tile_source.dart';
 import 'package:wildlife_plan_tracker/core/map/tile_store.dart';
 
@@ -298,6 +301,106 @@ void main() {
       expect(await tiles.holds(layer.id, 16, 14927, 27036), isTrue);
       expect(server.requests, hasLength(1));
       expect(await tiles.holds('../escape', 1, 1, 1), isFalse);
+    });
+  });
+
+  group("S03-28 AC3 (D03-180): tiles the store can't write", () {
+    /// A file where zoom 16's folder goes: writing a zoom-16 tile throws a
+    /// FileSystemException, as on a full disk.
+    File blockZoom16() =>
+        File(p.join(support.path, 'map_tiles', layer.id, '16'))
+          ..createSync(recursive: true);
+
+    /// The bytes of the tiles on disk (the blocker is empty).
+    int bytesOnDisk() {
+      final folder = Directory(p.join(support.path, 'map_tiles'));
+      if (!folder.existsSync()) return 0;
+      return folder
+          .listSync(recursive: true)
+          .whereType<File>()
+          .fold(0, (sum, f) => sum + f.lengthSync());
+    }
+
+    test('S03-28 AC3 (D03-180): progress never counts a tile or a byte '
+        'that is not on disk; at the end the bytes saved are the bytes '
+        'stored', () async {
+      blockZoom16();
+      final server = TileServer();
+      final progress = <ImageryProgress>[];
+      final onDisk = <int>[];
+      final result = await TileStoreDownloader(store(server.client)).save(
+        plan13(),
+        onProgress: (p) {
+          progress.add(p);
+          onDisk.add(bytesOnDisk());
+        },
+      );
+      expect(server.requests, hasLength(13));
+      expect(result.fetched, 4);
+      expect(result.failed, 9);
+      expect(result.bytesSaved, 400);
+      expect(result.stopped, isFalse);
+      for (var i = 0; i < progress.length; i++) {
+        expect(progress[i].bytesSaved, lessThanOrEqualTo(onDisk[i]));
+      }
+      expect(
+        progress.last,
+        const ImageryProgress(done: 13, total: 13, failed: 9, bytesSaved: 400),
+      );
+      expect(await store(server.client).sizeBytes(), result.bytesSaved);
+    });
+
+    test('S03-28 AC3 (D03-180): with room again, saving again fetches only '
+        "the tiles that couldn't be written", () async {
+      final blocker = blockZoom16();
+      final plan = plan13();
+      final first = await TileStoreDownloader(store(TileServer().client))
+          .save(plan);
+      expect(first.failed, 9);
+
+      blocker.deleteSync();
+      final again = TileServer();
+      final second = await TileStoreDownloader(store(again.client)).save(plan);
+      expect(second.alreadyStored, 4);
+      expect(second.fetched, 9);
+      expect(second.failed, 0);
+      expect(second.bytesSaved, 900);
+      expect(again.requests.map((r) => r.url.path).toSet(), {
+        for (final t in plan.tiles.tiles)
+          if (t.z == 16) urlEnd(t),
+      });
+      for (final t in plan.tiles.tiles) {
+        expect(tileFile(t).existsSync(), isTrue);
+      }
+    });
+
+    test('S03-28 AC4 (D03-180): the saver ends a save on a full disk with '
+        "the tiles that couldn't be written as failed, so the end message "
+        "says they couldn't be loaded", () async {
+      blockZoom16();
+      final container = ProviderContainer(
+        overrides: [
+          imageryDownloaderProvider.overrideWithValue(
+            TileStoreDownloader(store(TileServer().client)),
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+      expect(
+        container.read(imagerySaverProvider.notifier).start('home', plan13()),
+        isTrue,
+      );
+      await waitFor(() => container.read(imagerySaverProvider)?.result != null);
+      final saving = container.read(imagerySaverProvider)!;
+      final result = saving.result!;
+      expect(result.failed, 9);
+      expect(result.bytesSaved, 400);
+      expect(saving.progress.bytesSaved, 400);
+      expect(
+        imagerySavedExceptMessage(result.failed),
+        "Imagery saved, except 9 tiles that couldn't be loaded. Try again "
+        'later.',
+      );
     });
   });
 }

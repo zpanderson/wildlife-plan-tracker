@@ -362,4 +362,96 @@ void main() {
       expect(support.existsSync(), isTrue);
     });
   });
+
+  group("D03-180: a tile the store can't write (a full disk)", () {
+    /// A file where zoom [z]'s folder goes, so creating the tile's folder
+    /// throws a FileSystemException, as a write does on a full disk.
+    void blockZoom(int z) =>
+        File(p.join(support.path, 'map_tiles', layer.id, '$z'))
+            .createSync(recursive: true);
+
+    test("S03-28 AC3 (D03-180): fetchAndStore reports a tile it couldn't "
+        'write as failed (null), and it is neither held nor read', () async {
+      blockZoom(16);
+      final server = FakeServer(bytes: tileBytes(3));
+      final tiles = store(server.client);
+      expect(await tiles.fetchAndStore(layer, 16, 5, 6), isNull);
+      expect(server.requests, hasLength(1));
+      expect(await tiles.holds(layer.id, 16, 5, 6), isFalse);
+      expect(await tiles.read(layer.id, 16, 5, 6), isNull);
+      // Zoom 15 isn't blocked: written and counted.
+      expect(await tiles.fetchAndStore(layer, 15, 5, 6), 100);
+      expect(await tiles.holds(layer.id, 15, 5, 6), isTrue);
+    });
+
+    test(
+      "S03-28 AC3 (D03-180): a rename that fails (the tile's name taken by "
+      'a folder) is a failed save too, with no temporary file left',
+      () async {
+        Directory(tileFile(16, 5, 6).path).createSync(recursive: true);
+        final server = FakeServer();
+        final tiles = store(server.client);
+        expect(await tiles.fetchAndStore(layer, 16, 5, 6), isNull);
+        expect(await tiles.holds(layer.id, 16, 5, 6), isFalse);
+        final names = tileFile(
+          16,
+          5,
+          6,
+        ).parent.listSync().map((e) => p.basename(e.path));
+        expect(names, ['6'], reason: 'only the folder in the way');
+      },
+    );
+
+    test("S03-8 AC12 (D03-180): viewing a tile it can't write still shows "
+        'it this time, as fetched; it is not held, and the next view asks '
+        'again', () async {
+      blockZoom(16);
+      final server = FakeServer(bytes: tileBytes(4));
+      final tiles = store(server.client);
+      final first = await tiles.tile(layer, 16, 5, 6);
+      expect(first.bytes, tileBytes(4));
+      expect(first.fetch, TileFetch.succeeded);
+      expect(await tiles.holds(layer.id, 16, 5, 6), isFalse);
+      expect(await tiles.read(layer.id, 16, 5, 6), isNull);
+
+      final second = await tiles.tile(layer, 16, 5, 6);
+      expect(second.bytes, tileBytes(4));
+      expect(second.fetch, TileFetch.succeeded, reason: 'not from the store');
+      expect(server.requests, hasLength(2));
+
+      // Offline, it is blank: nothing was kept.
+      final offline = OfflineClient();
+      final blank = await store(offline.client).tile(layer, 16, 5, 6);
+      expect(blank.bytes, isNull);
+      expect(blank.fetch, TileFetch.failed);
+    });
+
+    test('S03-28 AC3 (D03-180): the map and a save asking for a tile it '
+        "can't write at once: one request, the map shows it, the save "
+        'counts it as failed', () async {
+      blockZoom(16);
+      final server = FakeServer(bytes: tileBytes(5));
+      final tiles = store(server.client);
+      final viewed = tiles.tile(layer, 16, 5, 6);
+      final saved = tiles.fetchAndStore(layer, 16, 5, 6);
+      expect((await viewed).bytes, tileBytes(5));
+      expect(await saved, isNull);
+      expect(server.requests, hasLength(1));
+    });
+
+    test('S03-8 AC13, O13 (D03-180): sizeBytes and the start-up trim count '
+        "only tiles on disk, never one that couldn't be written", () async {
+      blockZoom(16);
+      final server = FakeServer(bytes: tileBytes(1, length: 500));
+      final tiles = store(server.client, maxBytes: 600);
+      await tiles.tile(layer, 16, 1, 1);
+      expect(await tiles.fetchAndStore(layer, 16, 1, 2), isNull);
+      expect(await tiles.fetchAndStore(layer, 15, 1, 1), 500);
+      // The blocker is an empty file; only zoom 15's tile is on disk.
+      expect(await tiles.sizeBytes(), 500);
+      await tiles.trimToCap();
+      expect(await tiles.holds(layer.id, 15, 1, 1), isTrue);
+      expect(await tiles.sizeBytes(), 500);
+    });
+  });
 }
