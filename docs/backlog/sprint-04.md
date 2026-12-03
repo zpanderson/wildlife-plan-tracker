@@ -1723,7 +1723,7 @@ Deferred, assumed, for QA:
 
 ### S04-9 A property's own map icons
 
-Status: Ready for QA
+Status: Done
 Traces: O31 (a picture per symbol and per property, chosen from the library, shared by everyone on the property; ships in v0.3.1), O33 (for USR-4: Owners and Editors may change them; nothing now), D26 (the one rule `pictureFor`; renderers draw what the scene carries), D27 (a row per property and symbol, one field that changes, "Reset to default" writes null), D1, D5 (one write path), D10, D16, D17; MAP-13 (the legend shows the property's own pictures; worded at the next re-export), USR-6 (each row's stamps), NFR-5 (48 dp, labels, more than color); design 4.6 and section 7 ("S04-9", O31)
 
 **After S04-2** (the `map_symbol_choices` table) **and S04-6** (the library,
@@ -2048,6 +2048,30 @@ For QA:
 
 Results (after the last code change): `flutter analyze`: no issues found. Full
 `flutter test`: all tests passed, 5599 passed and 13 skipped.
+
+**QA (round 6, 2026-12-03, on `78fb5e0`)**
+
+Done: AC1 to AC10 pass, with no defects; AC11 needs the owner's phone
+(`docs/qa/sprint-04-report.md`, "Round 6: S04-9", with the device
+checklist). QA added 30 tests in four files:
+
+- `app/test/core/data/map_symbol_choice_repository_qa_test.dart`;
+- `app/test/core/data/backup_map_icons_qa_test.dart`;
+- `app/test/core/map/symbol_choices_parameters_qa_test.dart`, an
+  analyzer scan that no `SymbolChoices` parameter in `lib/` has a default
+  or is optional;
+- `app/test/features/map/map_icons_screen_qa_test.dart`.
+
+The developer's two flags:
+
+- `_unclipTop` keeps the round 9b test's strength.
+- No link in the app reaches `OpensForProperty`'s limit: notifications
+  never open `/map`, and every `/map?propertyId=` link names the current
+  property.
+
+Observation 1 is for the analyst. Tapping the default in the picker,
+for a symbol whose stored id this build lacks, writes null; it could pop
+without writing when the tile is already current.
 
 ### S04-10 American English spelling
 

@@ -898,3 +898,238 @@ feature of each type, an "Other point" for each activity and one with
 | S04-5 | Done | none |
 | S04-6 | Done | AC12, the owner's check (above) |
 | S04-7 | Done | none |
+
+## Round 6: S04-9
+
+On 2026-12-03, in its own git worktree, with Flutter at `/opt/flutter` and
+no Android SDK, after `git reset --hard 78fb5e0` on `sprint-04`: the
+developer's `6d11dd9` ("S04-9: Let a property choose its own map icons"),
+merged after S04-8 as `3efba44`, plus the main session's update of
+`map_icons_test.dart`'s expected rows for S04-8's Trap and Erosion
+structure. The review reads `git show 6d11dd9`.
+
+| Story | Criteria | PASS | FAIL | Needs device | Status |
+| --- | --- | --- | --- | --- | --- |
+| S04-9 A property's own map icons | 11 | 10 | 0 | 1 (AC11) | Done |
+
+Round 6 found no defects. QA added 30 tests in four new files; no
+production code was changed.
+
+### Results of analyze and test (round 6)
+
+Run from `app/` after `git reset --hard 78fb5e0`, `flutter pub get` and
+`dart run build_runner build --delete-conflicting-outputs`, with QA's
+tests in place:
+
+| Check | Result |
+| --- | --- |
+| `git status --porcelain` after codegen | clean apart from QA's four new test files (codegen is up to date) |
+| `flutter analyze` | No issues found! (after QA removed two unused imports from its own new files) |
+| `flutter test` (UTC) | 5655 passed, 13 skipped, 1 failed (18:25 to 18:44). The 13 skips predate Sprint 4. All of S04-9's tests, the developer's and QA's 30, pass. The one failure isn't S04-9's (see below). QA's two files with the removed imports were run again afterwards: 27 passed |
+
+**The one failure comes from S04-8's merge, not S04-9.** Round 4's `QA
+S04-6 AC2: every MapSymbol name is a library symbol, and the library's
+two symbols S04-8 adds are already there`
+(`app/test/features/map/map_symbols_qa_test.dart`, around line 364)
+still expects `MapSymbol` to have no `trap` and no `erosionStructure`.
+S04-8 adds both, as planned, so that last `expect` is out of date. The
+fix is to drop that `expect` or reverse it (`containsAll(['trap',
+'erosionStructure'])`). QA left the file alone because round 5 (S04-8),
+running in parallel, owns that change and would hit the same line. It
+isn't a defect in the app.
+
+QA's tests:
+
+- `app/test/core/data/map_symbol_choice_repository_qa_test.dart` (18):
+  - a soft-deleted row: a reset or the default writes nothing; a picture
+    brings the same row back live, stamped, as one reported change;
+  - 13 more bad ids, each refused with an `ArgumentError`, nothing
+    written or reported, with and without a row: `\n`, `\r\n`, mixed
+    spaces, tab and newline, a no-break space, an em space, a byte order
+    mark, a trailing tab, a trailing space, `Game-Icons:Barrel`,
+    `game-icons:BARREL`, the property marker's `material:home`,
+    `game-icons:` and `:barrel`;
+  - a bad id refused for a missing property too;
+  - a stored id this build lacks is untouched by another property's
+    writes, and replaced by null when the user picks the default;
+  - the id is a UUID v5 of the table, property and symbol, differing by
+    property and by symbol;
+  - another property's writes don't make the stream emit again.
+- `app/test/core/data/backup_map_icons_qa_test.dart` (1): a newer app's
+  picture id, a newer app's symbol and a soft-deleted row restore row for
+  row, read back as stored, count 0 changed, and draw the defaults.
+- `app/test/core/map/symbol_choices_parameters_qa_test.dart` (2): an
+  analyzer scan of `lib/` on resolved code finds no parameter of type
+  `SymbolChoices` with a default value or that is optional.
+  - A probe file in an overlay proves it finds `this.choices = …`,
+    `super.choices = …`, an optional positional, `SymbolChoices? choices`
+    with no default and odd spacing. The developer's text scan would miss
+    the first four.
+  - It also proves it sees the real parameters of `buildMapScene`, the
+    legend, the filter sheet and `movingScenePoint`.
+- `app/test/features/map/map_icons_screen_qa_test.dart` (9):
+  - the edit form's route for B's feature, opened while A is current,
+    draws B's icons (and A's draws A's);
+  - the form's Type list follows a change made while it is open;
+  - the point "Move" drags carries the property's picture;
+  - a symbol this build lacks opens Not found;
+  - a deleted property's list says "This property no longer exists.",
+    and its picker refuses the write and stays;
+  - the current tile's semantics say "Current" and selected, the
+    default's say "Default" and not selected; Road's "Suggested" reads
+    "Road, 1 of 3", "Road, 3 of 3" and "Road, 2 of 3" (Q175 holds in
+    Suggested);
+  - the list and the feeder's picker meet all three guidelines on every
+    screenful at 320 dp and 2.0x in both themes (more than 3 and more
+    than 10 screenfuls; no tile cut by the top);
+  - the developer's `OpensForProperty` flag (below).
+
+### S04-9 A property's own map icons
+
+| AC | Evidence | Result |
+| --- | --- | --- |
+| 1 | The developer's eight `S04-9 AC1: …` tests: the first choice inserts one row with `mapSymbolChoiceId`, the property, the symbol's name and the picture, `created_*` and `updated_*` the actor's; a second choice changes only `picture` and `updated_*`; the stored value again writes, stamps and reports nothing; null keeps the row live with `picture` null; the default's id is stored as null, with and without a row; a reset with no row writes nothing; a reset of a null row writes nothing; a choice after a reset reuses the row. QA read `setPicture`: the default id is mapped to null before any write, every write is `writer.insert` or `writer.update` inside one transaction, and nothing calls `softDelete`. QA's `QA S04-9 AC1: a soft-deleted row: a reset writes nothing; a picture brings the same row back live …`. | PASS |
+| 2 | The developer's six bad-id tests (unknown, `barrel`, empty, spaces, tabs, a leading space), `… a missing property throws a StateError, as PropertyRepository does …`, `… a deleted property throws a StateError and writes nothing, a choice or a reset` and `… each write is reported to the change sink …` (an insert, then updates of `picture` only). QA's 13 more bad ids and the missing-property case above. The id check is `trim().isEmpty`, then `symbolPictures.containsKey`, so anything not exactly a library id is refused. The write-path scans (`write_path_scan_test.dart`, `write_path_analyzer_test.dart`, `write_path_scan_qa_test.dart`) pass in the full run; `map_symbol_choices` is in the registry since S04-2. | PASS |
+| 3 | The developer's five `S04-9 AC3: …` tests (live rows by symbol; null and deleted give none; an unknown id and an unknown symbol kept as stored, their rows untouched by another symbol's change; two live rows, last changed then higher id, and a later null counts as none; other properties' rows never appear; it emits after each change). QA read `_choices`: `deletedAt IS NULL` and the property, ordered by `updatedAt` then `id` ascending, folded so the last wins, nulls dropped after the fold, then `distinct()`. QA's `… another property's change doesn't make this property's stream emit again (distinct)`. | PASS |
+| 4 | The developer's `S04-9 AC4: two databases that change Feeder on one property make the same row id; Feeder and Gate make different ids`. QA's `QA S04-9 AC4: the id is a UUID v5 named by the table, the property and the symbol …` (version and variant bits; it differs by property and by symbol; `p-1f` with `eeder` doesn't collide with `p-1` with `feeder`). | PASS |
+| 5 | The developer's two `S04-9 AC5: on A / B …` tests (the map's discs, the legend, the filter sheet's type and activity chips, the form's Type and Activity lists through the sheet's "Edit", the sheet's badge and the log's location picker), `… a change shows on the map at once …`, `… the new feature form's route and "Place on map" …`, the `SymbolChoices.none` scan of `lib/features/` and the default-parameter text scan. QA grepped `lib/` for every `pictureFor`, `FeatureBadge(`, `MapSymbolIcon(`, `ActivitySwatch(` and `buildMapScene(`: each takes a picture its caller chose or reads the property's choices (`mapViewProvider`; `symbolChoicesOrDefaultsProvider` in the form, the sheet, the location picker and "Place on map"). The only `SymbolChoices.none` left outside the domain is the loading fallback in `map_providers.dart`. `buildMapScene`'s `choices` is `required`; the form has no choices parameter, and both form routes in `app.dart` pass none. QA's analyzer scan, the edit route for B's feature while A is current, a change while the form is open, and the "Move" point. | PASS |
+| 6 | The developer's four `S04-9 AC6: …` tests (the list's keys in group order with "No activity" last, each row's disc activity, picture, label and "Changed"; "Change icons" opens the shown property's list, B then A; the details row after the map point row, "App defaults", "1 changed", "3 changed", then "2 changed" after a reset, one merged button 48 dp or more; the import test). `map_icons_test.dart`'s rows (with S04-8's Trap and Erosion structure after Gate) and discs. QA read `property_details_screen.dart`: `MapIconsRow` comes right after `MapPointRow`. `layers_test.dart` passes. QA's deleted-property list. | PASS |
+| 7 | The developer's five `S04-9 AC7: …` tests: the exact order ("Suggested", the suggestions with the default first and marked "Default" once, "All icons" as `mapIconChoices` gives, every library id once); the check on the barrel and `selected`; the feeder's disc on each tile; a tap saves and pops and the list shows it, from "Suggested" and from "All icons"; tapping the default writes null and keeps the row; "Reset to default" off when unchanged, on and resetting when changed; Back writes nothing; a failing repository shows "The icon couldn't be saved. Try again.", stays and turns the tiles back on. `map_icons_test.dart`'s Q175 order (label, then Material, game-icons, MDI, then id; the three Tractors and Roads in order). QA's spoken-label test ("Current" in the current tile's label, "Default" on the default's) and Not found for an unknown symbol. | PASS |
+| 8 | The developer's `S04-9 AC8: …` unit test (reads as the default, not changed or counted; kept through another symbol's change; replaced when a picture is chosen) and widget test (the map draws the default; the details summary says "App defaults"; the row isn't "Changed"; the picker checks the default and "Reset to default" is off; the stored text is unchanged after Back and replaced by a pick). QA's unit and backup tests above. See observation 1 for what tapping the default does to such a row. | PASS |
+| 9 | The developer's two `S04-9 AC9: …` tests (a backup with choices, a reset row among them, restores row for row and the scene draws them; a schema v3 backup restores with no rows and every default, replacing the phone's choices, and the restored property takes a choice). `backup_service.dart` isn't in the diff: it names no table and `backupFormat` is unchanged. QA's backup test of unknown ids, unknown symbols and a deleted row. | PASS |
+| 10 | The developer's six `S04-9 AC10: …` tests (light and dark, Roboto, 320 dp, 2.0x: every list row and picker tile reached, 48 dp or more, no clipped text, spoken labels starting with Q175's, "Corn, 3 of 3", the selected state; the legend card with both buttons 48 dp; the three guidelines at the top and at the end). Those run the guidelines on two screenfuls only; QA's `QA S04-9 AC10 (light/dark): the list and the feeder's picker meet the three guidelines on every screenful` checks every screenful, moving with `jumpTo` and lining up any tile cut by the top. `map_icons_test.dart`'s `… no two pictures of the library read the same`. | PASS |
+| 11 | On the owner's phone; the developer's plan is in the handoff and the checklist below. On the host, AC5 to AC7 run the same flow with the fake map surface. | Needs device |
+
+### The developer's flagged choices (round 6)
+
+**`_unclipTop` in `property_screens_qa_round9b_test.dart`: accepted; the
+test keeps its strength.** QA ran a copy of the file twice:
+
+- Without the helper, both themes fail as the handoff says: "Add
+  document" (80 dp tall at 2.0x) is measured as a 288 × 12 dp sliver
+  under the app bar.
+- With the helper, instrumented: the 68 dp cut is dragged back exactly,
+  and "Add document" is then measured whole at the top of the view. Every
+  screenful still runs both guidelines, the forward step is still 350 dp
+  and a move back is at most 120 dp, so every row is still seen whole on
+  some screenful.
+
+It has two limits, and neither can make the test pass wrongly
+(observation 3). A move back under the drag's touch slop (about 20 dp)
+does nothing: QA saw a 10 dp request move 0, which left an 80 dp button
+70 dp visible, and that passes honestly. A button cut at the very end of
+the page would loop until the 80-screenful guard fails. QA's own
+every-screenful helper uses `jumpTo` and stops at the end.
+
+**`OpensForProperty` switches only when it first opens: no real link
+reaches it, so no defect.** QA traced every route to the Map tab:
+
+- Notifications never open `/map`. Their routes are
+  `/home?propertyId=…`, `/log/new?propertyId=…`, `/schedule?propertyId=…`
+  and `/properties/<id>` (`chore_reminders.dart`,
+  `window_reminders.dart`, `monthly_plan.dart`, `report_reminders.dart`).
+  So two notification links in a row can't do it.
+- Only these places in `lib/` build a `/map?propertyId=` link, and each
+  names the property that is already current:
+  - the Entry screen's "Location on map" (`_openOnMap` and the "Places on
+    the map" sheet in `entry_screen.dart`): the entry's property, and
+    every list that opens an entry shows the current property's;
+  - the map's own `_focusOnce`, which resets the location to the current
+    property's map once it has focused;
+  - the feature form's close when it can't pop: the new-feature route is
+    itself wrapped in `OpensForProperty`, so its property is current, and
+    the edit form is reached only from the current property's map.
+- No screen can change the current property while an Entry screen is
+  open, and a notification's `go` replaces it.
+
+QA's `QA S04-9: the real map links reuse the Map tab's OpensForProperty
+after a switch and still show the linked property …` drives it. A's
+entry's link opens the Map tab on A (the branch's `OpensForProperty` for
+A). A notification's `/home?propertyId=B` makes B current. B's entry's
+link reuses the same state and shows B, with its sheet and B's icons;
+then back to A the same way. A future link from outside the app straight
+to `/map?propertyId=` (a shared link, F10) would hit it (observation 4).
+
+### Review of the code against CLAUDE.md and the decisions (round 6)
+
+| Rule | Finding |
+| --- | --- |
+| D5, D27: one write path, never delete | Every write is `writer.insert` or `writer.update` in one transaction; no `softDelete`; the default and a reset are the same null write; the write-path scans pass. |
+| D1: a derived id | `mapSymbolChoiceId(propertyId, symbol.name)`, a UUID v5 (QA's AC4 test). No UNIQUE constraint. |
+| D16, D17, D26: strict writing, tolerant reading | `setPicture` takes a `MapSymbol` and a library id; reading keeps unknown ids and symbols as stored, and `pictureFor` falls back to the default. Nothing rewrites a row except the user's pick for that symbol. |
+| D21, D24, D26: renderers draw, never choose | `pictureFor` is called by `buildMapScene`, `movingScenePoint` and the screens that own the choices; `FeatureBadge`, `MapSymbolIcon` and `ActivitySwatch` take a picture. `map_scene.dart` stays pure. |
+| D10: features | `features/map/` and `features/properties/` import nothing from each other; both reach "Map icons" by `AppRoutes.mapIcons`. `layers_test.dart` passes. |
+| D25: the shown property | The legend's "Change icons" pushes `AppRoutes.mapIcons(property.id)` for the property the map shows (the developer's test, B then A). |
+| O33 | No role check, as the notes say. |
+| NFR-5 | 56 dp tiles; a check labeled "Current", not color alone; the summary row is one merged button of 48 dp or more; the reset button is 48 dp. |
+| Offline | No network anywhere in the change. |
+| Packages, secrets | None added; no secrets. |
+| American spelling (O34) | The new code, texts and tests use "color" and "gray". The only British spelling in the diff is the existing `accuracyMetres` parameter, kept in the form's constructor and left to S04-10. |
+| Dead code | None found. `MapIconsTexts.loadFailed` shows on a stream error. |
+
+### Defects (round 6)
+
+None.
+
+### Observations (round 6; not defects)
+
+1. **Tapping the default, for a symbol whose stored id this build
+   lacks, writes null.** The picker shows the default with the check
+   (AC8), so it looks like the current choice. Tapping it calls
+   `setPicture(…, null)`, which replaces the newer phone's id with null.
+   That is a pick, which AC8 and design 4.6 allow ("unchanged until the
+   user picks a picture"; "never rewrites it unless the user chooses
+   again"), so it isn't a defect. Once sync exists, though, a user who
+   only meant to look would reset another phone's choice. For the
+   analyst: tapping the tile that is already current could pop without
+   writing. QA's `… only a pick changes it …` pins today's behavior.
+2. **Bringing back a soft-deleted choice row writes two fields**
+   (`picture` and `deleted_at`). D27 avoids that shape for merges, but no
+   path in the app deletes a choice row today (properties can't be
+   deleted, and a deleted property refuses writes), so it is unreachable.
+   Worth a line in the sync design when D3's cascade is built.
+3. **`_unclipTop` can't move less than the touch slop**, and at the
+   page's end it would loop to the 80-screenful guard. Both fail loudly,
+   not silently. If the helper is reused, `ScrollPosition.jumpTo` with a
+   stop at the end (as in QA's helper) avoids both.
+4. **`OpensForProperty` keeps listening to the property it first opened
+   for.** Once A's link has opened the Map tab's branch, that state
+   listens to A even while the location names B, and A's deletion would
+   send the user Home from wherever they are. The app can't delete a
+   property today. When shared links (F10) or property deletion come,
+   `OpensForProperty` should listen again and select again in
+   `didUpdateWidget`.
+5. **A deleted property's picker shows the pictures, then "The icon
+   couldn't be saved."** Only a stale route can open it (the list itself
+   says "This property no longer exists."), so it's harmless.
+
+### Owner's device checklist for S04-9 AC11 (CI's debug APK from `78fb5e0` or later)
+
+The developer's plan, in light and then dark theme (Settings, Theme):
+
+1. Open a property with a boundary, a feeder and an "Other point" with
+   Predator control. On the Map tab, open the legend, then "Change
+   icons": the list shows every symbol under Points, Lines, Areas and
+   Activities, with "No activity" last.
+2. Tap "Feeder" and pick the barrel. The list shows it with "Changed".
+   Back on the map, the feeder's disc, the legend's Feeder row, the
+   filter sheet's Feeder chip and the feature form's Type list (open the
+   feeder, then "Edit") all show the barrel.
+3. Property details shows "Map icons" with "1 changed". Open it, tap
+   "Feeder", then "Reset to default" (or the propane tank's tile). The
+   propane tank is back everywhere, and the summary reads "App defaults".
+4. Another property still shows the defaults throughout.
+5. With TalkBack, a picker tile reads its label, "Road, 1 of 3" for a
+   shared label in Road's picker, and "selected" or "Current" on the
+   chosen one.
+6. Round 4's item 2: pick "Crosshair" (`game-icons:crosshair`, the
+   second-lightest picture) for a point type and judge it on the map's
+   32 dp disc.
+
+### Sprint 4 status after round 6
+
+| Story | Status | Open |
+| --- | --- | --- |
+| S04-9 | Done | AC11, the owner's check (above) |
+
+Round 5 (S04-8, written in parallel) gives the other stories' status.
