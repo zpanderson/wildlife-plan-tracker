@@ -50,6 +50,13 @@ const legalDescriptionHelper =
 const highFenceLabel = 'High fence';
 const highFenceNoteLabel = 'High fence note';
 
+// Address suggestions (S04-3 AC4, AC7; design 4.1's notice).
+const addressLookupNotice =
+    'With signal, the address you type is sent to Google to suggest '
+    'matches.';
+const suggestionsHeading = 'Suggested addresses, from Google';
+const hideSuggestionsTooltip = 'Hide suggestions';
+
 // Appraisal account numbers (S01-7, S03-29 AC26).
 const accountNumbersHeading = 'Appraisal account numbers';
 const accountNumberLabel = 'Account number';

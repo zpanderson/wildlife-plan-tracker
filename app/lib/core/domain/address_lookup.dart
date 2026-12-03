@@ -110,16 +110,19 @@ final class AddressSuggestion {
 
 /// What to look up for an address as typed, or null when the street isn't
 /// enough yet: fewer than [minLookupLength] user-perceived characters, or
-/// fewer than two words, once trimmed with inner spaces collapsed.
-/// Otherwise the parts that aren't blank, cleaned ([cleanAddress]) and
-/// joined as [Address.oneLine] joins them: "1234 County Road 102, Llano,
-/// TX 78643".
+/// fewer than two words, once trimmed with inner spaces collapsed. Also
+/// null when the street or the city fails the form's own length limit
+/// ([streetError], [cityError]: over 200 or 100 user-perceived
+/// characters), since the form can't save it (S04-3 AC1). Otherwise the
+/// parts that aren't blank, cleaned ([cleanAddress]) and joined as
+/// [Address.oneLine] joins them: "1234 County Road 102, Llano, TX 78643".
 String? lookupQuery({
   required String street,
   String city = '',
   String state = '',
   String zip = '',
 }) {
+  if (streetError(street) != null || cityError(city) != null) return null;
   final cleanStreet = collapseSpaces(street);
   if (characterCount(cleanStreet) < minLookupLength) return null;
   if (cleanStreet.split(' ').length < 2) return null;

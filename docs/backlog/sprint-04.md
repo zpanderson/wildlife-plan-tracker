@@ -691,7 +691,7 @@ the manual checks above.
 
 ### S04-3 Address suggestions in the property form
 
-Status: Todo
+Status: In progress — AC10 after S04-11
 Traces: O24 (suggestions after a pause, only with signal; typing by hand always works), O25 (a picked suggestion places the property), D23, D22; NFR-7 and NFR-2 (the notice; worded at the next re-export), NFR-15 (never blocks Save), NFR-5 (48 dp rows, readable in both themes); PLN-1 (S03-29's physical address and owner cards); S03-20 AC2 (About's "Important"); design 4.1 and 4.2
 
 **Starts only after S04-1's AC9 check** and its result has been reported to
@@ -810,7 +810,177 @@ hand with no signal.
 
 **Handoff (developer)**
 
-Not started.
+Built on 2026-12-03 on `c3968b4`, after O35. AC1 to AC8 and AC11 have
+tests; AC9 is the owner's check on the phone (steps below). **AC10 is not
+built yet**: it changes the Map tab's empty card, which S04-11 is changing
+at the same time (`features/map/map_screen.dart`), so it is added once both
+are merged. Until then the story stays `In progress`.
+
+*What changed*
+
+- **The suggestions** (`app/lib/features/properties/address_suggestions.dart`,
+  new):
+  - `AddressSuggester`, one per address (a `ChangeNotifier` over the
+    address's four controllers). Only `userEdited()`, called from the
+    fields' `onChanged` (the user's own typing), starts the `lookupPause`
+    timer; filling the fields from a pick, or the form's initial values,
+    never does. When the pause ends it asks `lookupQuery`'s query once,
+    with its box (`texasLookupBounds` for the physical address, none for an
+    owner), unless the query is null, is the last one asked, or is the
+    address a pick just filled in.
+  - One request at a time per address: a query due while one runs waits,
+    and is asked when that one returns. An answer shows only while its
+    query is still the fields' current one, and only if no pick, hide or
+    close came after it was asked. Answers go through `suggestionsFrom`
+    with the address as typed (`keepPoints` true for the physical
+    address, false for an owner).
+  - `close()` stops it for good (timer canceled, every later answer
+    ignored); `dispose()` closes it.
+  - `AddressSuggestionsView`: under an address, while the lookup is
+    available, the notice, then the list, if any: a heading "Suggested
+    addresses, from Google" with a close button ("Hide suggestions", 48 dp),
+    and a `ListTile` per suggestion with its one-line address (56 dp, at
+    least 48). A tap fills street, city, state and ZIP and closes the list.
+- **The property form** (`property_form_screen.dart`): asks
+  `addressLookupProvider`'s `isAvailable()` once in `initState` (it sends
+  nothing); with a true answer every address's suggester gets the lookup
+  (new owner cards get it as they're added). The physical address's four
+  fields call the suggester; the list and notice sit under the State and
+  ZIP row, above Location. Save closes every suggester once the form's
+  checks pass, then passes the physical address's pick to
+  `addressPointOnSave` (`picked:`), so Save never waits on a lookup.
+- **Owner cards** (`owner_cards.dart`): each `OwnerDraft` owns a suggester
+  (no box, no points), disposed with the draft. The card's address fields
+  call it; the list and notice sit under the card's State and ZIP, above
+  Phone. A pick checks the card's Name again (its error depends on the
+  address).
+- **Texts:** `addressLookupNotice`, `suggestionsHeading` and
+  `hideSuggestionsTooltip` in `property_texts.dart`; About's new last
+  "Important" paragraph is `addressLookupParagraph` in
+  `core/domain/about_texts.dart` (`importantParagraphs`).
+- **AC1's limits** (`core/domain/address_lookup.dart`): `lookupQuery` gives
+  null when `streetError` or `cityError` refuses the text (over 200 or 100
+  user-perceived characters, counted as the form counts them: trimmed).
+  So the check screen also asks nothing for such an address.
+- **AC11** (`core/platform/address_lookup.dart`): `isAvailable()` keeps the
+  answer of a check that completed (true; or false below Android 13 or
+  with no Geocoder) for the adapter's life, which is the app's run. A check
+  that threw or timed out gives false and isn't kept, so the next call
+  (the next form that opens, or the next `find`) asks again. Calls while a
+  check runs share it.
+- **Q171:** the debug-only address check screen (`/debug/address-lookup`,
+  About's bug icon in debug builds) **stays, debug-only**, unchanged: the
+  owner still uses it for S04-1 AC9's remaining lookups.
+
+*Files*
+
+- New: `app/lib/features/properties/address_suggestions.dart`,
+  `app/test/features/properties/address_suggestions_test.dart`.
+- Changed: `app/lib/features/properties/property_form_screen.dart`,
+  `owner_cards.dart`, `property_texts.dart`;
+  `app/lib/core/domain/address_lookup.dart`, `about_texts.dart`;
+  `app/lib/core/platform/address_lookup.dart`.
+- Tests changed: `app/test/core/platform/geocoder_address_lookup_test.dart`
+  (AC11), `app/test/core/domain/address_lookup_test.dart` (AC1's limits),
+  and S03-20 AC2's tests for the seventh paragraph (AC7):
+  `test/core/domain/about_texts_test.dart`,
+  `test/features/settings/about_screen_test.dart` (its name now says
+  seven) and QA's `about_screen_qa_round10a_test.dart`, which read the
+  imagery paragraph as `.last` and now read it as `[5]`; each still checks
+  the same text.
+
+*Tests* (43 new):
+
+- `address_suggestions_test.dart` (34, the whole app with the fake
+  available): AC1 (one key at a time gives exactly one query, exactly
+  1 s after the last key, with the Texas box; city, state and ZIP each ask;
+  an owner card asks with no box and its Name asks nothing; short streets
+  ask nothing; a street over 200 or a city over 100 asks nothing, at the
+  limits it does), AC2 (Add and Edit, with a stored address and owners'
+  mailing addresses, ask nothing past the pause and check availability
+  once; the last query and a picked address aren't asked again), AC3 (a
+  later query waits; the first answer is ignored; only the current
+  answer shows; an answer arriving before the pause ends is ignored; the
+  property and an owner card run at once), AC4 (heading, rows of at least
+  48 dp under the address that asked, a tap fills and closes, close fills
+  nothing, edits afterwards, an owner's pick fills that card only, a pick
+  clears a ZIP error), AC5 (a pick saves address and `address_point` and
+  Property details says "From the address (approximate)", also from Add
+  property; a hand edit to another ZIP stores no point; a pick then a
+  hand edit to another town stores none; an owner's pick stores the
+  mailing address and no point; `map_point` and the boundary unchanged),
+  AC6 (unavailable, nothing found, failing, never answering, only dropped
+  places: nothing shows, no SnackBar; Save with a request in flight saves
+  at once and the late answer changes nothing; Save or Back during the
+  pause asks nothing), AC7 (the notice under the physical address and
+  each owner card, also a new one, and not when unavailable), AC8 (320 x
+  568 dp, 2.0x text, both themes: no overflow, every row and the close
+  button reached and hit-testable, tap-target and contrast guidelines).
+- `geocoder_address_lookup_test.dart` (8, AC11, through the stand-in
+  Geocoder): true kept; false kept below Android 13 and with no Geocoder;
+  a throw of either check not kept, and the next true then kept; a
+  timeout not kept; calls during a check share it; `find` asks again
+  after a failed check.
+- `address_lookup_test.dart` (1, AC1): `lookupQuery` at and over the
+  limits, in user-perceived characters, spaces around not counted.
+
+*Results:* `flutter analyze` reports no issues. The full `flutter test` run passed: 5705 passed, 13 skipped (the same 13 as before), 0 failed.
+
+*Assumptions and choices to check (QA, analyst)*
+
+1. The suggestions stay showing while the user types on, and go when the
+   pause ends with a different query (or one too short); a new query's
+   answer replaces them. Hidden suggestions stay hidden for the same query.
+2. "The address a picked suggestion just filled in": after a pick, its
+   query counts as the last one asked, so typing away and back to it asks
+   nothing; any other change asks.
+3. The list and the notice sit under the State and ZIP row (the whole
+   address), not under the street field. The notice shows above the list.
+4. AC1's limits are in `lookupQuery` itself (QA round 1's observation 6
+   suggested skipping a field that fails its check); State and ZIP aren't
+   checked, as AC1 asks: a partly typed ZIP is part of the query.
+5. Save closes the suggesters only once the form's checks pass; if a
+   check fails, suggestions go on working while the user fixes it.
+6. The fake's `available` is read by the form through `isAvailable()` once
+   at open, so a test sets it before pumping.
+
+*AC9 (manual, needs the owner's phone): what the owner does*
+
+Use the "WPT debug" APK from CI's run of the commit that brings S04-3
+(artifact `app-debug-apk`; it installs beside the release app, with its
+own data). Use a property with no boundary and no placed point, or the
+Property details row shows those instead (D22's order); a new property
+from "Add property" is simplest.
+
+1. With signal, open Home's menu, "Edit property". Under the ZIP, the line
+   "With signal, the address you type is sent to Google to suggest
+   matches." shows. If it doesn't, stop and say so (the lookup says it
+   isn't available).
+2. Clear Street address and type the property's street (the number and
+   the road are enough; City, State and ZIP may stay as they are), then
+   stop typing. About a second later "Suggested addresses, from Google"
+   shows under the address, with one to three rows.
+3. Tap the right row. Street address, City, State and ZIP fill in and the
+   list closes. Nothing is asked again until you change the address.
+4. Tap "Save". The form closes at once.
+5. Open Home's menu, "Property details". The map point row says "From the
+   address (approximate)".
+6. Open the Map tab: it opens centered on that point (S04-4).
+7. Turn on airplane mode. Open "Edit property", change the street (add a
+   letter), wait 3 seconds: no list and no message show, and the screen
+   doesn't freeze. Tap "Save": it saves at once.
+8. Optional: with signal, "Add owner", type a name and a mailing street,
+   pick a suggestion and save; the owner shows that address in Property
+   details.
+
+Send: whether the notice and the suggestions showed, about how long they
+took, whether the pick filled each field correctly, the row's words, the
+Map tab's center, and what airplane mode did. The developer copies them
+here. The debug check screen (About's bug icon) is still there for S04-1
+AC9's other lookups.
+
+*AC10:* after S04-11 is merged; the main session sends the commit to
+start from.
 
 ### S04-4 The map finds the property
 

@@ -237,8 +237,10 @@ void main() {
     test('QA S03-20 AC2: the imagery paragraph follows the limit it is given; '
         'the screen passes the tile store\'s constant', () {
       expect(maxTileStoreBytes, 500000000);
+      // The imagery paragraph is the sixth: S04-3 AC7 adds the address
+      // lookup's after it.
       expect(
-        importantParagraphs(maxImageryBytes: maxTileStoreBytes).last,
+        importantParagraphs(maxImageryBytes: maxTileStoreBytes)[5],
         'Map imagery you view is kept on this phone, up to 500 MB, until you '
         'clear it in Property details.',
       );
@@ -248,7 +250,7 @@ void main() {
         (2500000, '2.5 MB'),
       ]) {
         expect(
-          importantParagraphs(maxImageryBytes: bytes).last,
+          importantParagraphs(maxImageryBytes: bytes)[5],
           contains('up to $text,'),
         );
       }

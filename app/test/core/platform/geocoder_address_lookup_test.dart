@@ -4,6 +4,8 @@
 // getFromLocationName per lookup, each Address copied as received, and an
 // error, a throw or a callback that never comes giving "unavailable".
 
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:geocoding_android/geocoder.dart' as android;
 // The plugin's test hooks are only in its generated source.
@@ -283,6 +285,140 @@ void main() {
         (result as AddressLookupFound).places.single.streetName,
         'Main St',
       );
+    });
+  });
+
+  group('S04-3 AC11: what isAvailable keeps', () {
+    var sdkChecks = 0;
+    var presenceChecks = 0;
+
+    setUp(() {
+      sdkChecks = 0;
+      presenceChecks = 0;
+      PigeonOverrides.build_getSdkVersion = () async {
+        sdkChecks++;
+        return sdk;
+      };
+      PigeonOverrides.geocoder_isPresent = () async {
+        presenceChecks++;
+        return present;
+      };
+    });
+
+    test('S04-3 AC11: a true answer is kept for the run: later calls ask '
+        'the phone nothing', () async {
+      final lookup = GeocoderAddressLookup();
+      expect(await lookup.isAvailable(), isTrue);
+      present = false;
+      sdk = 30;
+      expect(await lookup.isAvailable(), isTrue);
+      expect(await lookup.isAvailable(), isTrue);
+      expect(sdkChecks, 1);
+      expect(presenceChecks, 1);
+    });
+
+    test('S04-3 AC11: a false answer from a completed check (Android 12 or '
+        'earlier) is kept', () async {
+      sdk = 32;
+      final lookup = GeocoderAddressLookup();
+      expect(await lookup.isAvailable(), isFalse);
+      sdk = 34;
+      expect(await lookup.isAvailable(), isFalse);
+      expect(sdkChecks, 1);
+      expect(presenceChecks, 0);
+    });
+
+    test('S04-3 AC11: a false answer from a completed check (no Geocoder) '
+        'is kept', () async {
+      present = false;
+      final lookup = GeocoderAddressLookup();
+      expect(await lookup.isAvailable(), isFalse);
+      present = true;
+      expect(await lookup.isAvailable(), isFalse);
+      expect(sdkChecks, 1);
+      expect(presenceChecks, 1);
+    });
+
+    test("S04-3 AC11: a check that threw isn't kept: the next call asks "
+        'again, and its true answer is then kept', () async {
+      var failing = true;
+      PigeonOverrides.build_getSdkVersion = () async {
+        sdkChecks++;
+        if (failing) throw StateError('busy');
+        return sdk;
+      };
+      final lookup = GeocoderAddressLookup();
+      expect(await lookup.isAvailable(), isFalse);
+      expect(sdkChecks, 1);
+
+      failing = false;
+      expect(await lookup.isAvailable(), isTrue);
+      expect(sdkChecks, 2);
+      expect(await lookup.isAvailable(), isTrue);
+      expect(sdkChecks, 2);
+    });
+
+    test("S04-3 AC11: a Geocoder check that threw isn't kept", () async {
+      var failing = true;
+      PigeonOverrides.geocoder_isPresent = () async {
+        presenceChecks++;
+        if (failing) throw StateError('busy');
+        return present;
+      };
+      final lookup = GeocoderAddressLookup();
+      expect(await lookup.isAvailable(), isFalse);
+      failing = false;
+      expect(await lookup.isAvailable(), isTrue);
+      expect(presenceChecks, 2);
+    });
+
+    test("S04-3 AC11: a check that timed out isn't kept: the next call asks "
+        'again', () async {
+      var hang = true;
+      PigeonOverrides.build_getSdkVersion = () {
+        sdkChecks++;
+        // A check that never answers while the phone is busy.
+        return hang ? Completer<int>().future : Future.value(sdk);
+      };
+      final lookup = GeocoderAddressLookup(
+        timeout: const Duration(milliseconds: 50),
+      );
+      expect(await lookup.isAvailable(), isFalse);
+      expect(sdkChecks, 1);
+
+      hang = false;
+      expect(await lookup.isAvailable(), isTrue);
+      expect(sdkChecks, 2);
+    });
+
+    test('S04-3 AC11: calls while a check runs share it', () async {
+      final answer = Completer<int>();
+      PigeonOverrides.build_getSdkVersion = () {
+        sdkChecks++;
+        return answer.future;
+      };
+      final lookup = GeocoderAddressLookup();
+      final first = lookup.isAvailable();
+      final second = lookup.isAvailable();
+      answer.complete(34);
+      expect(await first, isTrue);
+      expect(await second, isTrue);
+      expect(sdkChecks, 1);
+    });
+
+    test('S04-3 AC11: after a failed check, find asks again, and reaches '
+        'the Geocoder once the check passes', () async {
+      var failing = true;
+      PigeonOverrides.build_getSdkVersion = () async {
+        if (failing) throw StateError('busy');
+        return sdk;
+      };
+      final lookup = GeocoderAddressLookup();
+      expect(await lookup.find(query), isA<AddressLookupUnavailable>());
+      expect(geocodersMade, 0);
+      failing = false;
+      expect(await lookup.find(query), isA<AddressLookupFound>());
+      expect(geocodersMade, 1);
     });
   });
 }

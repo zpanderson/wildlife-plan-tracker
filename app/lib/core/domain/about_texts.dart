@@ -46,7 +46,15 @@ List<String> importantParagraphs({required int maxImageryBytes}) => [
   'Map imagery you view is kept on this phone, up to '
       '${formatStorageLimit(maxImageryBytes)}, until you clear it in Property '
       'details.',
+  addressLookupParagraph,
 ];
+
+/// "Important"'s last paragraph (S04-3 AC7, design 4.1): what the address
+/// lookup sends.
+const addressLookupParagraph =
+    'When you type an address with signal, it is sent to Google through '
+    "this phone's address lookup, to suggest matching addresses. Nothing "
+    'else is sent.';
 
 /// "Retrieved Nov 30, 2026" (S03-20 AC3).
 String retrievedLabel(DateTime date) => 'Retrieved ${formatDate(date)}';
