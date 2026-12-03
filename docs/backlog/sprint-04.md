@@ -693,7 +693,7 @@ the manual checks above.
 
 ### S04-3 Address suggestions in the property form
 
-Status: Ready for QA
+Status: Done (AC9 needs the owner's phone)
 Traces: O24 (suggestions after a pause, only with signal; typing by hand always works), O25 (a picked suggestion places the property), D23, D22; NFR-7 and NFR-2 (the notice; worded at the next re-export), NFR-15 (never blocks Save), NFR-5 (48 dp rows, readable in both themes); PLN-1 (S03-29's physical address and owner cards); S03-20 AC2 (About's "Important"); design 4.1 and 4.2
 
 **Starts only after S04-1's AC9 check** and its result has been reported to
@@ -1017,6 +1017,26 @@ AC9's other lookups.
   once; it comes back when tiles load again.
 - Results with AC10, on `4e9c1df`: `flutter analyze` reports no issues;
   the full `flutter test` run passed: 5732 passed, 13 skipped, 0 failed.
+
+**QA note (round 8, 2026-12-03, at `291da50`):** Done. AC1 to AC8, AC10
+and AC11 pass; AC9 needs the owner's phone (round 8's device checklist,
+which also checks AC10's sentence on the phone). No defects. Nothing is
+asked by opening a form, by the form's own values or by a pick; one
+request runs at a time per address and stale answers are ignored; Save,
+Back and removing an owner card never wait, and a late answer changes
+nothing and throws nothing; a pick stores `address_point` by
+`addressPointOnSave`, owners get no point, and `map_point` and the
+boundary never change. The developer's choices 1 to 6 are accepted. Seven
+observations for the analyst and the owner, chiefly: the Map tab asks
+`isAvailable()` once per map state, which it keeps across tab switches
+(not "each time it opens"); on a 360 x 640 dp phone the first suggestion
+lands behind the keyboard, since the list sits under State and ZIP; and a
+query that came back "unavailable" isn't asked again until the address
+changes. QA's 23 tests are in
+`app/test/features/properties/address_suggestions_qa_test.dart`,
+`app/test/features/map/empty_card_address_sentence_qa_test.dart` and
+`app/test/core/platform/geocoder_address_lookup_qa_test.dart`. See
+`docs/qa/sprint-04-report.md`, "Round 8: S04-3".
 
 ### S04-4 The map finds the property
 
