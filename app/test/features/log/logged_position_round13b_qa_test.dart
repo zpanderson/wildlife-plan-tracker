@@ -203,10 +203,8 @@ void main() {
               'the entry with the position if it has come"',
         );
       },
-      // D03-190: the 5-second wait, started at the tap, ends with no
-      // position while Save is still waiting for photos, and that "none"
-      // wins over the fix found meanwhile.
-      skip: false,
+      // D03-190 (fixed; re-checked in QA round 14c): after Save's waits the
+      // entry takes whatever fix has come.
     );
 
     testWidgets(
@@ -618,8 +616,8 @@ void main() {
           await tester.pumpAndSettle();
           expect(error, isNull);
         },
-        // D03-193: the label is wider than the app bar's actions can be.
-        skip: false,
+        // D03-193 (fixed; re-checked in QA round 14c): the label shrinks
+        // to fit.
       );
     }
 
@@ -647,8 +645,8 @@ void main() {
         await tester.pumpAndSettle();
         expect(error, isNull);
       },
-      // D03-193: 200% text is NFR-10 (Next); fixed with the label above.
-      skip: false,
+      // D03-193 (fixed; re-checked in QA round 14c). 200% text is NFR-10
+      // (Next); Q160.
     );
   });
 
@@ -741,9 +739,10 @@ void main() {
         );
         expect(fix, isNotNull);
       },
-      // D03-191: location.askedForEntries and location.permissionAsked
-      // describe the phone but aren't in SettingKeys.clearedByRestore.
-      skip: false,
+      // D03-191 (fixed; re-checked in QA round 14c): both records are in
+      // SettingKeys.clearedByRestore. This test runs the list as the app's
+      // restore does; QA round 14c's entry_location_round14c_qa_test.dart
+      // goes through backupServiceProvider itself.
     );
   });
 }

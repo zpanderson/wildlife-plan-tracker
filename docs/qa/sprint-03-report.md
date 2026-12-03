@@ -7819,3 +7819,247 @@ to `location_service.dart`, the `log_entries` table's checks,
 | S03-17 | Done | None. AC8 needs a phone (item 83). |
 | S03-18 | Done | None. AC14 needs a phone (item 84). |
 | S03-19 | Failed QA | D03-190, D03-191, D03-192, D03-193 (minor). AC10 needs a phone (items 100 and 101). |
+
+## Round 14c: D03-190 to D03-193 re-check
+
+Round 14c, on 2026-12-03, in its own git worktree, with Flutter 3.50.1
+(`/opt/flutter`), after `git reset --hard 6ee0561` ("Merge the D03-190 to
+D03-193 fixes for Sprint 3": `sprint-03` with the developer's `0af4c8b`).
+Rounds 14a (D03-160, S03-29 batch 2, S03-32) and 14b (D03-180) ran at the
+same time and aren't checked here. As the coordinator asked, QA applied
+round 14a's fix for its observation 290 (`RecordingLocationService` in
+`app/test/features/properties/map_point_test.dart` gains `hasPermission`,
+which S03-19 added to the interface; without it the file doesn't compile,
+so `flutter analyze` reports an error and its 17 tests fail). That fix is
+round 14a's finding, not this round's. The container restarted during the
+round, so the full runs were made again from the start, one at a time.
+This round's defects would start at D03-220; its observations start at
+310 and its device checklist items at 130.
+
+| Story | Criteria | PASS | FAIL | Needs device | Status |
+| --- | --- | --- | --- | --- | --- |
+| S03-19 Where each entry was logged, and "Logged on site" (re-check: D03-190 to D03-193) | 11 | 10 | 0 | 1 (AC10) | Done |
+
+**S03-19 is Done.** Each of round 13b's four defects is fixed and no new
+defect was found. Round 13b's 7 skipped tests pass, and the developer
+changed only their `skip:` (QA read the diff of `0af4c8b` for the two
+files). The fixes touch three `lib/` files: `entry_form_screen.dart`
+(D03-190, D03-193), `entry_location.dart` (D03-192) and
+`local_settings_repository.dart` (D03-191). Nothing in S03-14 to S03-18
+regressed: their tests, and the tests from rounds 12b and 13b, pass in both runs.
+
+### Results of analyze and test (round 14c)
+
+Run from `app/` after `flutter pub get` and
+`dart run build_runner build --delete-conflicting-outputs`:
+
+| Check | Result |
+| --- | --- |
+| `git status --porcelain` after codegen | only round 14a's `map_point_test.dart` fix (generated code up to date) |
+| `flutter analyze` at `6ee0561` with round 14a's fix | No issues found! (without it: 1 error, round 14a's observation 290) |
+| `flutter analyze`, with QA's tests | No issues found! |
+| `TZ=UTC flutter test`, with QA's tests | 5,057 passed, 13 skipped, 0 failed (about 29 minutes) |
+| `TZ=America/Chicago flutter test`, with QA's tests | 5,066 passed, 4 skipped, 0 failed (about 29 minutes) |
+
+Both runs have the same 5,070 tests. The skips differ between the zones
+only by the zone twins (tests that run only in Central time, or only
+outside it). In both runs, the skips include the seed-map writer
+(`SEED_MAP_BACKUP`) and round 13b's observation 271 test, which stays
+skipped. Every test from rounds 12b, 13b and 14c and from the developer's
+fixes passes in both runs. So do the tests in `map_point_test.dart`, with
+round 14a's fix.
+
+QA added 23 tests in 2 files. All of them pass and none is skipped. Beside
+round 13b's 7 unskipped tests (5 places in the code: D03-190, D03-191,
+D03-192, and D03-193 in two places, one a loop of 3), QA replaced the stale defect comments with "fixed; re-checked
+in QA round 14c" and dropped `skip: false`. Only those comments and that
+argument changed.
+
+| File | Tests | For |
+| --- | --- | --- |
+| `app/test/features/log/logged_position_round14c_qa_test.dart` | 14 | D03-190: photos ready at 3 s ("Saving photos…", then "Finding your position…" only until 5 s, saved without a position, a fix at 6 s writes nothing); no photos and no fix (saved at 5 s, the fix just after writes nothing); a refused write after 8 s of photos, the fix at 10 s, a second Save stores it at once with one request; Back and Discard while a photo is prepared, the fix coming during and after (nothing written); editing an entry logged with and without a position while Save waits 10 s for a photo (no request, never "Finding…", the position unchanged). D03-193: "Finding your position…", "Saving photos…" (the new and the "Edit entry" form) and "Save" at 320, 360 and 411 dp with 1.0x, 1.3x and 2.0x text in both themes: no overflow; the button is on screen and at least 48 by 48 dp; Back is at least 48 dp, at the left; the title sits between them and is at least two glyphs wide; the button's semantics label is the whole label, with its enabled state. Also the form's tap target and contrast guidelines with "Save" at 320 dp 2.0x and 411 dp 1.0x |
+| `app/test/core/data/entry_location_round14c_qa_test.dart` | 9 | Through the app's own providers over a fake geolocator platform (`GeolocatorPlatform.instance`). D03-192: the app closed with the prompt up; refused for good; the map or the camera asking first and refused; the map asking first with location off; the prompt allowed then location turned off before the fix; location turned off while the prompt is up, then refused; permission already given, location off at the first form. D03-191: a restore with `backupServiceProvider` onto a phone with records of its own; a phone restoring its own backup (observation 310) |
+
+QA mutation-checked its new tests in a copy of `app/` in the scratchpad,
+never in the repository's `lib/`:
+
+- with `Text` in place of `_SaveLabel`, all 8 D03-193 tests fail;
+- without D03-192's `remove`, the "map asks first with location off" test
+  fails;
+- without the two keys in `clearedByRestore`, both restore tests fail.
+
+The D03-190 tests added here guard the behaviour around the fix. The fix
+itself is pinned by round 13b's test and the developer's two.
+
+### Re-checks of D03-190 to D03-193
+
+QA read:
+
+- the handoff dated 2026-12-02 ("round 13b's defects");
+- the diff of `0af4c8b`: the three `lib/` files, the developer's two test
+  files, and the edits to five QA test files;
+- `_EntryForm`'s save path as it is now;
+- `afterRestore` in `lib/core/app/backup.dart`, with the screen that calls
+  it (`backup_screen.dart`'s `service.restore`).
+
+- **D03-190 (a late fix while Save waits for photos): closed.** After
+  `await _photos.idle` and `await position.future`, the entry takes
+  `_position`. The request's own `then`, registered in `initState` before
+  the wait's, sets it. There is no `await` between that read and
+  `entries.add`, so a fix can't change the entry once it is being written.
+  - *NFR-8, one request per new form.* `entryLocationProvider` is still read
+    only in `initState` for a new entry (QA's grep of `lib/`). A refused
+    write, a second Save and a 10 s wait for photos keep it at 1, and the
+    edit form asks 0 times.
+  - *"Finding your position…" only during the 5 s.* It shows only while
+    `_PositionWait` hasn't finished. With photos ready at 3 s it shows from
+    3 s to 5 s (seen at 3.0 and 4.7 s, gone at 5.2 s). With photos ready at
+    8 s it never shows (the developer's test), and on the edit form it
+    never shows.
+  - *Nothing written after the entry is saved or the form has closed.* QA
+    tried a fix at 6 s after a save without one, a fix just after the 5 s
+    with no photos, and a fix during and after Discard's wait for photos.
+    Each time there was no entry, or the saved entry's `updatedAt` was
+    unchanged, and nothing was thrown.
+  - *Edits.* QA edited an entry logged with a position and one without,
+    while Save waited 10 s for a photo: "Entry updated", and the three
+    logged columns as they were (AC5; `update` can't write them).
+- **D03-191 (a restore brings back the old phone's records): closed.**
+  - *The list.* `SettingKeys.clearedByRestore` now holds the reminders' two
+    keys, `location.askedForEntries` and `location.permissionAsked`.
+  - *The app's real restore step.* `backupServiceProvider` removes each key
+    in `afterRestore`. `BackupService.restore` runs it after the swap and
+    the reopen, and `BackupScreen` calls that `restore`.
+  - *QA's test.* It restores phone A's backup, with all four phone records
+    set, onto a phone B that had records of its own, through
+    `backupServiceProvider`. None of the four is left, and A's other
+    settings (`lastPropertyId`) are kept. B's first new entry form, through
+    `entryLocationProvider`, shows the prompt once and records both again,
+    and the next form asks nothing. The developer's test does the same for
+    a fresh B.
+  - *The two QA tests that pin the list.* In
+    `restore_scheduled_at_round10b_qa_test.dart` and
+    `backup_restore_qa_test.dart`, the developer listed both keys after
+    the reminders' two, in that order, with a comment naming D03-191. QA
+    agrees with these edits. In `backup_restore_qa_test.dart`, the
+    comment's "the source has neither" holds: the test compares every
+    setting except the device id between the source and the restored
+    phone, so a location record in the source would fail it.
+  - *Left as they are.* A restore onto the same phone can show the prompt
+    a second time (observation 310). Android's own backup (observation
+    274) is untouched.
+- **D03-192 ("location off" spends the prompt): closed.** `request` still
+  records `location.askedForEntries` before asking. It removes the record
+  only when it asked, the answer is `LocationOff`, and
+  `location.permissionAsked` isn't set. QA's cases, through the app's own
+  providers:
+  - *The app closed with the prompt up* can't ask twice. Both records are
+    written before `requestPermission`. After the next start, with
+    location off and then on, no form asks (0 prompts) and the record
+    stays.
+  - *A refusal* keeps the prompt spent through later forms with location
+    off and on: denied (the developer's test) and denied for good (QA's).
+  - *The map or the camera asking first.* All of them ask through
+    `locationServiceProvider`, whose adapter records
+    `location.permissionAsked`. If the user refuses, entry forms never ask,
+    with location on, off or on again. If the user allows, entry forms use
+    the permission (the developer's test). With location off, nothing is
+    recorded, and the first entry form with location on shows the prompt
+    once.
+  - *Location turned off after the prompt has shown*, before the fix or
+    while the prompt is up: the prompt stays spent. With location still
+    off, the next form asks nothing. With it on, the form gets the fix with
+    no prompt.
+  - *Permission already given in Android's settings, location off at the
+    first form:* the record is removed, and no prompt is ever shown, since
+    Android has nothing to ask.
+  - *The app closed between the write and the removal.* When location is
+    off, the record is written and removed a few milliseconds apart. If
+    the app closed in between, the prompt would stay spent unseen, as
+    before the fix. QA accepts that window.
+- **D03-193 (the labels overflow the app bar): closed.** `_SaveLabel`
+  limits the label to 40% of the screen's width and scales it down on one
+  line (`FittedBox`, `BoxFit.scaleDown`). The `Text` keeps the whole
+  string.
+  - *What QA checked.* Each of the three labels, and "Saving photos…" on
+    the "Edit entry" form too, at 320, 360 and 411 dp with 1.0x, 1.3x and
+    2.0x text, in both themes.
+  - *Results.* Nothing overflows. The button lies on screen and is at
+    least 48 by 48 dp. Back (48 dp) is at the left, with the title between
+    them. Screen readers get the button with the whole label and its
+    enabled state: "Save" is enabled, the two wait labels are disabled.
+    "Save" is never scaled.
+  - *Guidelines.* The form passes the tap target and text contrast
+    guidelines with "Save". The two wait labels are on a disabled button,
+    which the guidelines skip.
+  - *QA's probe, in the test font.* Each glyph is 1 em wide, about twice
+    Roboto's average. Whatever the user's text size, "Finding your
+    position…" is drawn at 0.41 of the text size on 320 dp, 0.47 on
+    360 dp and 0.53 on 411 dp; "Saving photos…" at 0.65, 0.73 and 0.83.
+    The title keeps 80 dp on 320 dp, 104 dp on 360 dp and 135 dp on
+    411 dp. These agree with the developer's Roboto figures (about 0.9x
+    to 1.15x text).
+  - *The title.* While a wait label shows, the button grows from 80 dp
+    ("Save" at 1.0x) to about 150 dp, so the title is cut shorter for that
+    time (observation 311).
+
+| # | Criterion | Evidence | Result |
+| --- | --- | --- | --- |
+| 1 | A new form, by any route, asks once with a 30 s timeout; editing never asks | As in round 13b; QA's round 14c refused-write, second-Save and edit-form tests (1 and 0 requests) | PASS |
+| 2 | Stored with the entry; "Finding your position…" and at most 5 more seconds; none after a refusal, location off, a timeout or an error; observation 102; `created_at` | Round 13b's D03-190 test and 4 D03-193 tests, unskipped; `logged_position_fixes_test.dart` (5); QA's 6 D03-190 tests and 8 D03-193 tests (both themes, three widths, three text sizes, three labels, the edit form) | PASS |
+| 3 | The first new form asks once and records `location.askedForEntries`; never again after a refusal; a later permission used; not after the map or camera | Round 13b's D03-191 and D03-192 tests, unskipped; `entry_location_fixes_test.dart` (6); QA's 9 tests through the app's providers and `backupServiceProvider`; observation 310 | PASS |
+| 4 | S01-11 AC5's taps save; the prompt isn't one of LOG-1's taps and shows at most once per install | As in round 13b; QA's "app closed with the prompt up" and refusal tests; observation 310 (a restore onto the same phone) | PASS |
+| 5 to 9 | As in round 13b | Unchanged paths; their tests pass in both runs; QA's edit-form tests (AC5) | PASS |
+| 10 | On a phone | Checklist items 100, 101, 130 and 131 | Needs device |
+| 11 | `lib/` searched: only new entries ask; the request is dropped when the form closes | QA's grep of `lib/` again: `entryLocationProvider` is read only in `_EntryForm.initState` with no saved entry; `currentPosition` is called only by the map, "Place on map", the camera intake and `PhoneEntryLocation`; there is no position stream. Observation 270 stands | PASS |
+
+### Owner's device checklist, added in round 14c
+
+130. **D03-193 on a phone:** on the smallest phone at hand, with Android's
+     font size at its default and at its largest, open a new entry form
+     and tap Save at once. "Finding your position…" shows on one line in
+     the app bar beside Back and part of "Log work", readable. Then add a
+     camera photo and tap Save while it is prepared: "Saving photos…" shows
+     the same way. With TalkBack on, each is read in full as a disabled
+     button.
+131. **D03-191 on a phone:** on phone A, log an entry (allow location) and
+     export a backup. On phone B, freshly installed, restore it and open a
+     new entry form: Android's location prompt shows once, and a second
+     form doesn't show it.
+
+### Observations (round 14c; not defects)
+
+310. **A restore onto the same phone can show the entry form's prompt a
+     second time** (S03-19 AC4, D03-191's fix; for the analyst, low).
+     `clearedByRestore` can't tell another phone's backup from this
+     phone's own. So a phone that refused once and then restores its own
+     backup shows Android's prompt again on its next new form (QA's test
+     pins today's behaviour). AC4 says "at most once per install". The
+     reminders' prompt has worked the same way since Q97. QA suggests
+     accepting it: it takes a restore, Android 11 and later treat a second
+     refusal as "don't ask again", and asking again after a restore is
+     more useful than never asking. Otherwise AC4 could say "once per
+     install, and once more after a restore".
+311. **Q160: shrinking is enough for v0.3.0, but not for NFR-10** (QA's
+     view, for the analyst). For the MVP it is fine: nothing overflows,
+     the label is read in full, and it shows only briefly on a disabled
+     button. But NFR-10 asks for layouts that hold up at 200% text, and
+     this label is drawn at about 0.9x to 1.15x text (Roboto) whatever the
+     user's text size. A user at 2.0x sees the wait in text half the size
+     they chose. While it shows, the button also grows from about 80 to
+     150 dp and the title is cut shorter. When NFR-10 is taken up, QA
+     prefers keeping "Save" and showing the wait as a small progress
+     indicator in the button, with the label as its semantics and tooltip,
+     plus full-size text under the app bar (or a
+     `LinearProgressIndicator` with it). QA's tests that find the label as
+     text in the button would change with it.
+312. **`_PositionWait.future`'s fix is no longer used** (D03-190's fix;
+     trivial). Save now only awaits it and then reads `_position`. Its
+     comment ("The fix, or null when none came in time") could say instead
+     that it only marks the end of the wait.
+
+### Sprint 3 status after round 14c (S03-19 only)
+
+| Story | Status | Open defects |
+| --- | --- | --- |
+| S03-19 | Done | None. AC10 needs a phone (items 100, 101, 130 and 131). Observations 310 to 312 and Q160 are for the analyst. |

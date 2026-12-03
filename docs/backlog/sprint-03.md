@@ -9615,7 +9615,7 @@ boundary and S03-6 AC14 and AC15, and S03-20 stands alone.
 
 ### S03-19 Where each entry was logged, and "Logged on site"
 
-Status: Ready for QA (re-check: D03-190, D03-191, D03-192, D03-193)
+Status: Done
 Traces: LOG-14 (the app part: the phone's GPS position and the time saved, and "Logged on site" for entries logged inside the boundary; the report part waits for the reports sprint), LOG-1 (quick add stays within 4 taps), NFR-8 (GPS only while adding an entry), NFR-3, NFR-2; Q67, Q74 to Q76; map design M5 and M10, O9 and O11 (AC6, AC8 and the notes, changed on 2026-11-30)
 
 As a landowner, I want each entry to record where I was when I logged it, so
@@ -9932,6 +9932,53 @@ On a phone
   passed, 6 skipped (the zone twins and `SEED_MAP_BACKUP` account for the
   difference; QA's observation 271 test stays skipped). `dart format` on
   the changed files only.
+
+**QA (2026-12-03, round 14c)**
+
+- **Done.** D03-190 to D03-193 are closed and no new defect was found.
+  AC1 to AC9 and AC11 pass. AC10 needs a phone (checklist items 100, 101,
+  130 and 131). Round 13b's 7 unskipped tests pass, and only their
+  `skip:` had changed. QA then replaced their stale defect comments.
+- **D03-190:** the entry takes whatever fix has come once Save's waits are
+  over, with no `await` before it is written. Checked:
+  - one request per new form, also after a refused write and a second
+    Save;
+  - none on the edit form, which keeps its logged position;
+  - "Finding your position…" only until 5 s from the tap;
+  - nothing written by a fix that comes after the save, after the 5 s
+    with no photos, or during or after Discard.
+- **D03-191:** a restore through `backupServiceProvider` (the app's real
+  restore step, which `BackupScreen` calls) clears all four phone records
+  and keeps the other settings. The restored phone's first new form then
+  shows the prompt once. The developer's edits to the two QA tests that
+  pin `clearedByRestore` are right. A phone restoring its own backup can
+  see the prompt a second time (observation 310, for the analyst).
+- **D03-192:** checked through the app's providers over a fake platform:
+  - the app closed with the prompt up never asks again;
+  - a refusal (denied, or denied for good) stays spent;
+  - the map or the camera asking first: refused, entry forms never ask;
+    with location off, nothing is spent;
+  - location turned off after the prompt, or while it is up, keeps it
+    spent.
+- **D03-193:** QA checked the three labels, and "Saving photos…" on the
+  edit form too, at 320, 360 and 411 dp with 1.0x, 1.3x and 2.0x text in
+  both themes:
+  - nothing overflows;
+  - the button is at least 48 by 48 dp, with Back (48 dp) and the title
+    beside it;
+  - the whole label reaches screen readers, with the button's enabled
+    state;
+  - "Save" is never scaled, and the form passes the tap target and
+    contrast guidelines.
+- **Q160 (QA's view):** shrinking is enough for v0.3.0, but not for
+  NFR-10 (observation 311). For NFR-10, keep "Save" with a progress
+  indicator and the label as its semantics, and show full-size text under
+  the app bar.
+- QA's tests: `app/test/features/log/logged_position_round14c_qa_test.dart`
+  (14) and `app/test/core/data/entry_location_round14c_qa_test.dart` (9),
+  all passing. As the coordinator asked, QA applied round 14a's
+  `map_point_test.dart` fix (observation 290). Details are in
+  `docs/qa/sprint-03-report.md`, round 14c.
 
 ---
 
@@ -11795,7 +11842,7 @@ assumption; changing it is a small change to the screen and its tests.
 | Q130 | S03-19 AC3 records `location.askedForEntries` in `local_settings`, and the build adds `location.permissionAsked` (any prompt on this phone). Both describe the phone, like `reminders.permissionAsked`, which a restore clears (Q97). Should a restore clear them too? | **Answered on 2026-12-02 by QA round 13b's D03-191 (QA agreed): yes, a restore clears both.** `location.askedForEntries` and `location.permissionAsked` are now in `SettingKeys.clearedByRestore`, beside the reminders' two keys, so a restored phone's first new entry form asks once (S03-19 AC3, AC4). The two QA tests that pin the list (`restore_scheduled_at_round10b_qa_test.dart`, `backup_restore_qa_test.dart`) were updated with it, each with a comment naming D03-191. Android's own backup (O4) bringing the same records is observation 274, for the architect. *(Before: not cleared, since the list was pinned by those two tests.)* |
 | Q131 | S03-19 AC6: an entry with a recorded position on a property whose stored boundary this version can't read (D16: listed, not drawn). Which line? | **For the analyst.** Built as no boundary: "Logged at …. Draw the property boundary on the map to show whether entries were logged on site.", which is wrong when a boundary exists but can't be read. An alternative: "Logged at 30.75102, -98.67541" alone, with no status. |
 | Q132 | D03-172's aside: two picks of the same photo, the second made while the first is still being prepared, both pass S03-14 AC9's repeat check, since a photo's hash is known only once it is prepared. | **For the analyst.** Not fixed. The limit holds (D03-172). Screening again when the second batch arrives would drop the repeat, with AC9's "is already on this entry" message; it is rare (a second pick within seconds, of the same photo). |
-| Q160 | D03-193: Save's labels in the entry form's app bar now shrink to fit (at most 40% of the screen's width, one line). On a phone the longer labels then show at about 0.9x to 1.15x text size whatever the user's text size (measured with Roboto at 320, 360 and 411 dp; full size at 1.0x on 360 dp and wider). Is that enough for NFR-10 (200% text, Next), given the label shows for at most 5 s ("Finding your position…") or while photos are prepared ("Saving photos…")? | **For the analyst.** Assumed enough: nothing overflows, the whole label reaches screen readers, and "Save" itself never shrinks. The alternatives QA named would need QA's tests, which find the label as text inside the Save button, to change: "Save" with a small progress indicator and the label as its tooltip and semantics, or the label in a line under the app bar. |
+| Q160 | D03-193: Save's labels in the entry form's app bar now shrink to fit (at most 40% of the screen's width, one line). On a phone the longer labels then show at about 0.9x to 1.15x text size whatever the user's text size (measured with Roboto at 320, 360 and 411 dp; full size at 1.0x on 360 dp and wider). Is that enough for NFR-10 (200% text, Next), given the label shows for at most 5 s ("Finding your position…") or while photos are prepared ("Saving photos…")? | **For the analyst.** Assumed enough: nothing overflows, the whole label reaches screen readers, and "Save" itself never shrinks. The alternatives QA named would need QA's tests, which find the label as text inside the Save button, to change: "Save" with a small progress indicator and the label as its tooltip and semantics, or the label in a line under the app bar. **QA's view (round 14c, observation 311):** enough for v0.3.0, but not for NFR-10. Nothing overflows at 320 to 411 dp with up to 2.0x text in both themes, the label is read in full, and it shows only briefly on a disabled button. But it is drawn at about 1x text whatever the user's size, and the title is cut shorter while it shows. When NFR-10 is taken up, QA prefers the progress indicator in "Save" with full-size text under the app bar. |
 
 ### New from building S03-29 batch 2 and S03-32 (developer, 2026-12-02)
 
