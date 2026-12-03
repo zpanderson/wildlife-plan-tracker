@@ -2,7 +2,7 @@
 // Practice fields beside it for a one-line label, and grows only by a
 // wrapped label's extra lines, while the open menu's items keep their
 // padding and 48 dp (D04-2).
-import 'package:flutter/rendering.dart' show RenderParagraph;
+import 'package:flutter/rendering.dart' show RenderParagraph, SemanticsNode;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wildlife_plan_tracker/core/domain/activity.dart';
@@ -214,4 +214,110 @@ void main() {
       });
     }
   });
+
+  group('D04-4: the closed field shows the chosen entry only', () {
+    testWidgets('D04-4: at 360 x 640 dp and 2.0x text, the closed field '
+        'holds and reads only the chosen entry; the menu still lists every '
+        'entry; a choice from it shows in the field at its own height', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      await phone(tester, width: 360, height: 640, scale: 2);
+      await editOtherPoint(tester, null);
+      await tester.ensureVisible(activityField());
+      await tester.pumpAndSettle();
+
+      const others = ['Habitat control', 'Supplemental food', 'Census counts'];
+      void expectShowsOnly(String chosen) {
+        final texts = tester
+            .widgetList<Text>(
+              find.descendant(
+                of: activityField(),
+                matching: find.byType(Text, skipOffstage: false),
+                skipOffstage: false,
+              ),
+            )
+            .map((text) => text.data)
+            .where((data) => data != 'Activity');
+        expect(texts, [chosen]);
+        // What a screen reader hears for the field: its label and the
+        // chosen entry, and no other entry.
+        final node = tester.getSemantics(frameOf(activityField()));
+        final heard = [
+          node.label,
+          node.value,
+          for (final child in _descendants(node)) ...[child.label, child.value],
+        ].join(' ');
+        expect(heard, contains(chosen));
+        for (final other in [...others, 'No activity']) {
+          if (other != chosen) expect(heard, isNot(contains(other)));
+        }
+      }
+
+      expectShowsOnly('No activity');
+      final type = frameHeight(tester, typeField);
+      expect(
+        frameHeight(tester, activityField()),
+        moreOrLessEquals(type, epsilon: 2),
+      );
+
+      // The menu: every entry, each at least 48 dp.
+      await tester.tap(activityField());
+      await tester.pumpAndSettle();
+      for (final label in [...others, 'No activity']) {
+        final item = find.ancestor(
+          of: find.text(label).last,
+          matching: find.byType(DropdownMenuItem<String>),
+        );
+        expect(item, findsOneWidget, reason: label);
+        expect(tester.getSize(item).height, greaterThanOrEqualTo(48));
+      }
+
+      // "Supplemental food" wraps at 2.0x: the field grows by its extra
+      // line only.
+      await tester.tap(find.text('Supplemental food').last);
+      await tester.pumpAndSettle();
+      expectShowsOnly('Supplemental food');
+      final food = tester.renderObject<RenderParagraph>(
+        find.descendant(
+          of: activityField(),
+          matching: find.text('Supplemental food'),
+        ),
+      );
+      expect(lineCount(food), 2);
+      expect(
+        frameHeight(tester, activityField()),
+        moreOrLessEquals(
+          type + food.size.height - oneLineHeight(food),
+          epsilon: 2,
+        ),
+      );
+
+      // Back to a one-line entry: as tall as Type again.
+      await tester.tap(activityField());
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Census counts').last);
+      await tester.pumpAndSettle();
+      expectShowsOnly('Census counts');
+      expect(
+        frameHeight(tester, activityField()),
+        moreOrLessEquals(type, epsilon: 2),
+      );
+      expect(tester.takeException(), isNull);
+      semantics.dispose();
+    });
+  });
+}
+
+/// Every node under [node] in the semantics tree.
+Iterable<SemanticsNode> _descendants(SemanticsNode node) sync* {
+  final children = <SemanticsNode>[];
+  node.visitChildren((child) {
+    children.add(child);
+    return true;
+  });
+  for (final child in children) {
+    yield child;
+    yield* _descendants(child);
+  }
 }

@@ -1,9 +1,10 @@
 // QA round 7 (D04-3, S04-7): the closed Activity field's height beyond the
 // developer's two sizes. The closed field is an `IndexedStack` of every
-// entry's row, so it is as tall as the tallest row in the list, not only
-// the chosen one. The marking follows the choice, so a marked label is never
-// in the list beside a short choice; but with larger text another entry
-// wraps, and a one-line choice is then as tall as that entry (D04-4).
+// entry's row, which takes the tallest row's height; so only the chosen
+// entry has a row there and the others are empty (D04-4). The marking
+// follows the choice, so a marked label is never in the list beside a short
+// choice; and with larger text, another entry that wraps no longer makes a
+// one-line choice as tall as it (D04-4).
 import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wildlife_plan_tracker/core/domain/activity.dart';
@@ -142,9 +143,9 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  // D04-4: with larger text, another entry of the list wraps, and the
-  // closed field takes the tallest entry's height, so a one-line choice
-  // sits in a two-line field. Delete `skip` when D04-4 is fixed.
+  // D04-4 (fixed): with larger text, another entry of the list wraps, and
+  // the closed field took the tallest entry's height, so a one-line choice
+  // sat in a two-line field.
   group('QA D04-3 AC1 D04-4: a one-line choice with larger text', () {
     for (final (width, height, scale, plan, activity, label) in [
       (360.0, 640.0, 2.0, true, null, 'No activity'),
@@ -162,29 +163,7 @@ void main() {
           await _editOtherPoint(tester, activity, plan: plan);
           _expectOneLineAsTallAsType(tester, label);
         },
-        skip: true, // D04-4
       );
     }
-  });
-
-  testWidgets('QA D04-3 today (D04-4): at 360 x 640 dp and 2.0x text, "No '
-      'activity" is one line in a field 48 dp taller than Type (128 against '
-      '80), the height of the list\'s two-line "Supplemental food"', (
-    tester,
-  ) async {
-    // Pins the behavior D04-4 reports; delete when D04-4 is fixed.
-    await phone(tester, width: 360, height: 640, scale: 2);
-    await _editOtherPoint(tester, null);
-    expect(
-      await menuLabels(tester, activityField()),
-      contains('Supplemental food'),
-    );
-    expect(lineCount(_inField(tester, 'No activity')), 1);
-    expect(frameHeight(tester, typeField), moreOrLessEquals(80, epsilon: 1));
-    expect(
-      frameHeight(tester, activityField()),
-      moreOrLessEquals(128, epsilon: 1),
-    );
-    expect(tester.takeException(), isNull);
   });
 }

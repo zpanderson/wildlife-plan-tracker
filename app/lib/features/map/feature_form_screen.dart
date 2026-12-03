@@ -566,14 +566,20 @@ class _FeatureFormState extends ConsumerState<_FeatureForm> {
                             ),
                           ),
                       ],
-                      // The closed field shows the same row without the
-                      // menu items' padding and 48 dp minimum, so a
-                      // one-line label is as tall as the Type field's and
-                      // a wrapped one grows only by its extra lines
-                      // (D04-3). The menu's items keep theirs.
+                      // The closed field shows the chosen entry's row
+                      // without the menu items' padding and 48 dp minimum,
+                      // so at any text size a one-line label is as tall as
+                      // the Type field's and a wrapped one grows only by
+                      // its extra lines (D04-3). The other entries are
+                      // empty: the field stacks them all and takes the
+                      // tallest one's height (D04-4). The field's key
+                      // follows `_activity`, so it is the field's value.
+                      // The menu's items keep their padding.
                       selectedItemBuilder: (_) => [
                         for (final activity in activityItems)
-                          activityRow(activity),
+                          activity == _activity
+                              ? activityRow(activity)
+                              : const SizedBox.shrink(),
                       ],
                       onChanged: _setActivity,
                     ),
