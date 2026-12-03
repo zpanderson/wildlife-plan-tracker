@@ -99,7 +99,7 @@ New texts used by more than one criterion. The stories quote them exactly.
 
 ### S04-1 Address lookup: the rules, the adapter and the check on a phone
 
-Status: Ready for QA
+Status: Ready for QA — passed QA except AC8 and AC9, pending
 Traces: O24 (address lookup while typing, through Android's Geocoder and the `geocoding` package), O29 (`geocoding_android` named directly), O30 (lookups only on Android 13 and later), D23 (an online lookup behind an interface: silent, timed out, never per keystroke, writes nothing), D10; NFR-2 and NFR-7 (the one new online call; worded at the next re-export), NFR-15 (a lookup never blocks); PLN-1 (S03-29's physical address and owners' mailing addresses); design 4.1, finding A2
 
 Plumbing story, ending with a check on the owner's phone. It builds the
@@ -402,6 +402,19 @@ See `docs/qa/sprint-04-report.md`, "Round 1".
   run passed: 5330 passed, 13 skipped, 0 failed. QA's four D04 skips now
   run; the 13 skipped are the ones from before this sprint.
 - AC8 and AC9 are still pending.
+
+**QA (round 3, 2026-12-03, on `27a8da5`)**
+
+Passed QA except AC8's release part and AC9, pending
+(`docs/qa/sprint-04-report.md`, "Round 3: D04-1, D04-2, S04-5"). D04-1 is
+fixed: QA's `QA S04-1 AC2 D04-1: …` runs and passes (1st, 2nd, 3rd, 4th
+and 21st stay in the street; "1234B" is still a number), so AC2 passes and
+AC1 to AC7 all pass. AC8: CI run 47125294908 (the push of `99e10c0`)
+passed analyze, tests and the debug APK with the plugin (artifact
+`app-debug-apk`); its release APK and publish jobs were skipped, since they
+run only from the Release button, so the release APK part is proven by the
+v0.3.1 release run, which the main session records. AC9 waits on the
+owner's check (round 1's checklist). Nothing else is open.
 
 ### S04-2 Schema v4: the address's point, the icon choices' table, and the map point's new order
 
@@ -942,7 +955,7 @@ suggestions that only S04-3 brings (observations 1 and 2).
 
 ### S04-5 The property picker on the Map tab
 
-Status: Ready for QA
+Status: Done
 Traces: USR-2 (the property switcher; one current property), D25 (one current property for the whole app; a change of property ends any tool), D10; O26's consequences (the map's picker comes in the same batch); MAP-14 (groundwork: the overview becomes a choice in this picker); S01-7 AC8 (Home's title and sheet); design 4.3, finding A6
 
 As a landowner with several properties, I want to switch property from the
@@ -1082,6 +1095,21 @@ Notes and assumptions:
 - No packages added. No acceptance criteria changed.
 
 Results (after the last code change): `flutter analyze`: no issues found. Full `flutter test`: 5454 passed, 13 skipped, 0 failed.
+
+**QA (round 3, 2026-12-03, on `27a8da5`)**
+
+Done: AC1 to AC6 pass, with no defects (`docs/qa/sprint-04-report.md`,
+"Round 3: D04-1, D04-2, S04-5"). QA added 6 tests in
+`app/test/features/map/property_picker_qa_test.dart` (choosing the current
+property changes nothing; a selection ended by the Map tab's own picker,
+back and forth; "Discard this drawing?" left open over Home by a link
+saves and draws nothing with either button; the disabled title's contrast
+in both themes). The decision to leave "Move Feeder 4 here?" and "Discard
+this drawing?" open over Home after a link switch is accepted: only a link
+can cause it, nothing is saved whatever the user taps, and closing root
+routes blindly could close the switcher sheet. A tidier later fix is to
+remove just that dialog's route on a change of property (round 3,
+observation 2).
 
 ### S04-6 Symbols: the picture library, the rule and the credits
 
@@ -1301,7 +1329,7 @@ Not started.
 
 ### S04-7 The feature form's activity list
 
-Status: Ready for QA
+Status: Done
 Traces: O26 (the plan's activities first, then the others behind "Show all activities", and "No activity"; nothing hidden for good), MAP-4 (a feature's activity, or "No activity"), PLN-12 (the plan's activities are those its practices cover), NFR-15 and O18 (an activity outside the plan is advice, never a block); S03-9 AC5; design 4.4, finding A7
 
 As a landowner marking a feeder on the map, I want the form to offer my
@@ -1463,6 +1491,19 @@ order changes, which the analyst may note) and the changed S03-9 AC5 test
     which `didExceedMaxLines` alone doesn't report.
 - **Results:** `flutter analyze` reports no issues. The full `flutter test`
   run passed: 5330 passed, 13 skipped, 0 failed.
+
+**QA (round 3, 2026-12-03, on `27a8da5`)**
+
+Done: D04-2 is fixed and AC1 to AC6 pass (`docs/qa/sprint-04-report.md`,
+"Round 3: D04-1, D04-2, S04-5"). QA's three D04-2 tests run and pass, and
+the developer's new test checks the wrapped label in the closed field and
+the open menu at 320 dp and 2.0x in both themes. Nothing else on the form
+broke (no overflow; the guidelines pass), but the Activity field is now
+24 dp taller than the Type and Practice fields for a one-line label (80
+against 56 dp at 1.0x), because the items' padding also applies to the
+closed field: cosmetic, observation 1 of round 3, with a suggested
+`selectedItemBuilder`. The analyst may still amend AC4 to say the marking
+is read wrapped in the field and the menu.
 
 ### S04-8 Trap and Erosion structure
 
