@@ -72,7 +72,18 @@ jobs:
           fi
           if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then
             api="repos/$GITHUB_REPOSITORY"
-            existing="$(gh api "$api/git/ref/tags/$RELEASE_TAG" --jq '.object.sha' 2>/dev/null || true)"
+            # A missing tag is a 404, and gh then prints the error's body,
+            # not an empty sha. So only a 404 means "no tag"; any other
+            # error stops the run.
+            if ! existing="$(gh api "$api/git/ref/tags/$RELEASE_TAG" --jq '.object.sha' 2>"$RUNNER_TEMP/tag.err")"; then
+              if grep -q 'HTTP 404' "$RUNNER_TEMP/tag.err"; then
+                existing=""
+              else
+                cat "$RUNNER_TEMP/tag.err" >&2
+                echo "::error::Couldn't read tag $RELEASE_TAG from GitHub. Try again later."
+                exit 1
+              fi
+            fi
             if [ -n "$existing" ] && [ "$existing" != "$GITHUB_SHA" ]; then
               if gh api "$api/releases/tags/$RELEASE_TAG" >/dev/null 2>&1; then
                 echo "::error::$RELEASE_TAG is already published. Release a new version."
@@ -364,7 +375,16 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           api="repos/$GITHUB_REPOSITORY"
-          existing="$(gh api "$api/git/ref/tags/$RELEASE_TAG" --jq '.object.sha' 2>/dev/null || true)"
+          # As in the version check: only a 404 means "no tag".
+          if ! existing="$(gh api "$api/git/ref/tags/$RELEASE_TAG" --jq '.object.sha' 2>"$RUNNER_TEMP/tag.err")"; then
+            if grep -q 'HTTP 404' "$RUNNER_TEMP/tag.err"; then
+              existing=""
+            else
+              cat "$RUNNER_TEMP/tag.err" >&2
+              echo "::error::Couldn't read tag $RELEASE_TAG from GitHub. Try again later."
+              exit 1
+            fi
+          fi
           if [ -z "$existing" ]; then
             gh api "$api/git/refs" -f ref="refs/tags/$RELEASE_TAG" -f sha="$GITHUB_SHA" >/dev/null
             echo "Created tag $RELEASE_TAG at $GITHUB_SHA."
