@@ -10,6 +10,11 @@ They ship as v0.3.1 (O27). It builds on the
 [foundations review](foundations-review.md), the [map design](map.md) and
 [D1 to D21](decisions.md). Line numbers are that commit's.
 
+Section 4.6, decisions D26 and D27, question 3 and story S04-9 were added
+the same day at commit `f01dfb2`, for O31: users may change the map's icons
+per property. Section 4.4, D24 and the proposals for S04-2, S04-6 and S04-8
+were brought into line with it.
+
 Contents:
 
 1. [Verdict](#1-verdict)
@@ -49,6 +54,17 @@ starts, a picker that reuses Home's sheet, and an activity list that reads
 the same plan as the practice list. Trap and Erosion structure are added as
 point types: no migration is needed (D17), and their stored names are chosen
 once (D6).
+
+**O31, added afterwards, fits as well, and adds a third thing that is
+expensive to get wrong: where a property's icon choices are stored.** They
+belong in a small shared table with one row per property and symbol, whose
+one changing field is the picture, null meaning the app's default (4.6). A
+single column holding all the choices would lose one of two phones' changes
+once sync exists, and a deleted row for "Reset to default" could lose a
+later choice. The table joins schema v4, so v0.3.1 still has one migration.
+The 115 pictures become constants generated from the checked library file,
+with permanent ids, and the screens, the legend and the later report all ask
+one pure rule which picture a symbol shows on a property.
 
 One thing could not be checked from here and decides whether address lookup
 is worth shipping: what Android's Geocoder returns for rural Texas addresses.
@@ -497,16 +513,16 @@ renderer maps a symbol to a picture in one place.
 
 | Layer | What | Where |
 | --- | --- | --- |
-| Domain | `enum MapSymbol`: one per specific type, one per activity, `noActivity` and `property`. `featureSymbol(type, activity)`: a specific type gives its own symbol; "Other point", "Other line" and "Other area" give the activity's symbol, or `noActivity`. | `core/domain/map/map_symbol.dart` |
-| Scene | `ScenePoint` carries `symbol` beside `type`, set by `buildMapScene`. | `core/map/map_scene.dart` |
-| Flutter | `symbolPicture(MapSymbol)`: an exhaustive switch giving a Material glyph or a path. `MapSymbolIcon(symbol, size, color)` draws either. | `core/map/feature_icons.dart`, `core/map/map_symbol_icon.dart` |
-| Report (later) | Its own switch over the same enum and the same path data. | With RPT-6 |
+| Domain | `enum MapSymbol`: one per specific type, one per activity and `noActivity`. The property marker is not a symbol (4.6). `featureSymbol(type, activity)`: a specific type gives its own symbol; "Other point", "Other line" and "Other area" give the activity's symbol, or `noActivity`. | `core/domain/map/map_symbol.dart` |
+| Scene | `ScenePoint` carries `symbol` beside `type`, and the `picture` its property shows for it (4.6), set by `buildMapScene`. | `core/map/map_scene.dart` |
+| Flutter | `MapSymbolIcon(picture, size, color)` draws a picture: a Material glyph, found by name in `materialGlyphs`, or a path. Which picture a symbol shows is the domain's rule (4.6), not a switch here. | `core/map/feature_icons.dart`, `core/map/map_symbol_icon.dart` |
+| Report (later) | Draws the scene's pictures, from the same path data. | With RPT-6 |
 
 `MapSymbolIcon` replaces `Icon(featureIcon(type))` in the five places that
 draw one today: the map's discs (`flutter_map_surface.dart:679`),
 `FeatureBadge`, the filter chips, the legend and the form's Type list. O28's
-pictures go into `symbolPicture`. Two symbols may share a picture, so the
-test is that every symbol has a picture, not that they all differ.
+pictures are the library's defaults (4.6). Two symbols may share a picture,
+so the test is that every symbol has a picture, not that they all differ.
 
 **The legend.** An activity's row becomes a disc in its colour with its
 icon, which is exactly what an "Other" point of that activity looks like on
@@ -514,38 +530,39 @@ the map. So "Other point" needs no row of its own, and `MapLegend.pointTypes`
 leaves it out. "No activity" is the grey disc with the pin. The form's
 Activity list and the filter's activity chips use the same disc.
 
-**Pictures from outside Material (game-icons.net).** O28's second pass
-(2026-12-03) took 14 of its 24 pictures from game-icons.net, so this
-mechanism is part of S04-6, not only the trap's story. One small mechanism:
+**Pictures from outside Material (game-icons.net and Material Design
+Icons).** O28's second pass (2026-12-03) took 14 of its 24 pictures from
+game-icons.net, and O31 ships the whole library of 115, of which 93 are
+path pictures. So this mechanism is part of S04-6, not only the trap's
+story. One small mechanism:
 
 - Each path is stored as text, exactly as checked into
-  [map-symbol-paths.json](map-symbol-paths.json) (from the npm package
-  `@iconify-json/game-icons`, the icon only, without the set's background
-  square), in a pure Dart constant with its box size and its credit:
-  `SymbolPath(viewBox: 512, paths: ['m…'], author: 'Delapouite',
-  source: 'game-icons.net', licence: 'CC BY 3.0')`, in
-  `core/map/symbol_paths.dart`. Each symbol has one path string today; the
-  field is a list so a later picture with more than one needs no change. A
-  unit test pins that every string holds nothing but path commands and
-  numbers.
-- On screen, `MapSymbolIcon` turns each string into the symbol's `Path` with
+  [map-symbol-library.json](map-symbol-library.json) (from the npm packages
+  `@iconify-json/game-icons` and `@iconify-json/mdi`, the icon only, without
+  the set's background square), in the generated library constants with its
+  box size and its credit (4.6). That file supersedes
+  `map-symbol-paths.json`. Each picture has one path string today; the field
+  is a list so a later picture with more than one needs no change. A unit
+  test pins that every string holds nothing but path commands and numbers.
+- On screen, `MapSymbolIcon` turns each string into the picture's `Path` with
   `path_parsing`'s `writeSvgPathDataToPath`, parsing each string on its own
   (some start with a relative `m`, which counts from 0,0 only at the start of
-  a parse), once per symbol, and paints it scaled from the 512 box to the
-  icon's size in the icon's colour with the default nonzero fill. About 40
-  lines.
+  a parse), once per picture, and paints it scaled from its box (512 or 24)
+  to the icon's size in the icon's colour with the default nonzero fill.
+  About 40 lines.
 - `path_parsing` is published by flutter.dev, so the package policy allows
   it without asking; it goes into CLAUDE.md's table. The approved `pdf`
   package depends on it already and draws path text with the same function
   (`PdfGraphics.drawShape`), so the report will draw the same text with the
   same parser.
-- About's "Data sources" gets one credit, built from the constants' authors:
-  "Map icons by Delapouite, Caro Asercion and Skoll, game-icons.net,
-  CC BY 3.0". A test pins that every author of a path constant is named.
-- Material's glyphs fill about 20 of their 24 units, and game-icons.net's
-  pictures fill most of their 512 box. One scale constant (start at 0.85)
-  makes them sit like the Material ones; QA judges it on the phone, at the
-  map's 32 dp disc, since these pictures carry more detail than Material's.
+- About's credits are built from the library's own authors and licences,
+  and a test pins that every one is named (4.6).
+- Material's glyphs fill about 20 of their 24 units, and so do Material
+  Design Icons' pictures; game-icons.net's fill most of their 512 box. A
+  scale per set (game-icons.net starts at 0.85, Material Design Icons at
+  1.0) makes them sit like the Material ones; QA judges it on the phone, at
+  the map's 32 dp disc, since these pictures carry more detail than
+  Material's.
 
 No SVG package, no icon font file, and no second mechanism until a picture
 needs more than this.
@@ -559,8 +576,8 @@ switch can use path text for every symbol with no change here.
 
 | Stored name | Label | Default name | Preset activity | Picture (O28) |
 | --- | --- | --- | --- | --- |
-| `trap` | Trap | Trap | Predator control | game-icons `box-trap` |
-| `erosionStructure` | Erosion structure | Erosion structure | Erosion control | game-icons `dam` |
+| `trap` | Trap | Trap | Predator control | game-icons `box-trap` (the default) |
+| `erosionStructure` | Erosion structure | Erosion structure | Erosion control | game-icons `dam` (the default) |
 
 - *Why now.* The starter catalog has six predator control practices and six
   erosion control practices (`assets/catalog/practices.json`: feral hog and
@@ -580,9 +597,9 @@ switch can use path text for every symbol with no change here.
   "Other area", which now show the activity's icon.
 - MAP-2 gains the two types at the next requirements re-export.
 
-This story is last in v0.3.1. The path mechanism it needs is built in
-S04-6, so it adds two types and two pictures and can slip without holding
-the release.
+This story is last in v0.3.1. The path mechanism and both pictures are
+built in S04-6 with the library, so it adds two types and their two symbols
+and can slip without holding the release.
 
 **The feature form's activity list (O26).** A pure function beside
 `featurePracticeChoices`:
@@ -622,25 +639,315 @@ FeatureActivityChoices featureActivityChoices(
 
 | Feature | Effect | Settled by |
 | --- | --- | --- |
-| Sync (SYN-*) | The address and its point merge as one field. `map_point` merges alone. Nothing derived is stored. Lookups are a phone's own action; whether a phone can look up is not data. | D22, the registry group |
+| Sync (SYN-*) | The address and its point merge as one field. `map_point` merges alone. Nothing derived is stored. Lookups are a phone's own action; whether a phone can look up is not data. Icon choices merge per symbol: a row each, with one field that changes. | D22, the registry group, D27 |
 | Plan versions (PLN-*) | The activity list reads the plan as the practice list does. Features stay free of versions. | 4.4 |
 | Photos (PHO-*) | None. | — |
-| Map (MAP-14, MAP-7) | The overview reuses the three-source map point, the marker item and the picker. New types need no migration. | 4.3, D17 |
-| Reports (RPT-6, PWD-885, PWD-888) | The report maps `MapSymbol` to pictures and draws path text with the parser the screens use. The forms ask for no coordinates. | D24 |
+| Map (MAP-14, MAP-7) | The overview reuses the three-source map point, the marker item and the picker. New types and new pictures need no migration. The overview shows property markers, whose picture is fixed, so it never mixes two properties' icon choices. | 4.3, 4.6, D17 |
+| Reports (RPT-6, PWD-885, PWD-888) | The report draws the scene's pictures, which are the property's choices, and reads the same path text with the parser the screens use. The forms ask for no coordinates. | D24, D26 |
 | Reminders (SCH-*) | None. | — |
-| Play Store (NFR-7) | One more thing leaves the phone: typed address text, to Google. The data safety form says so. | 4.1 |
+| Play Store (NFR-7) | One more thing leaves the phone: typed address text, to Google. The data safety form says so. About credits every icon set, and a licences page is recommended (question 3). | 4.1, 4.6 |
+| Roles (USR-4) | Who may change a property's icons is checked at the one write path. Nothing stored depends on the answer. | 4.6, D5 |
 | iOS, later | A second adapter behind `AddressLookup`. | D23 |
+
+### 4.6 Changing the map's icons per property (O31)
+
+Added on 2026-12-03 at `sprint-04` commit `f01dfb2`, for O31: a property's
+members may replace the picture of any symbol with another from the 115 in
+[map-symbol-library.json](map-symbol-library.json), and everyone on the
+property sees the same map once sync exists. It needs one small table in the
+schema v4 that S04-2 already makes, the library as constants, one pure rule
+and one screen, and no new package. Where this section differs from 4.4,
+this section is the design; 4.4 has been brought into line.
+
+**What was checked.**
+
+- *The library file.* 115 pictures: 22 Material glyphs by name, 63 from
+  game-icons.net on a 512 box (Delapouite 44, Lorc 12, Caro Asercion 4,
+  Sbed 2, Skoll 1) and 30 from Material Design Icons on a 24 box. Every id
+  matches `(material|game-icons|mdi):[a-z0-9_-]+`. Its `symbols` lists 24
+  symbols, each with its default first among 1 to 7 suggestions; every
+  picture is suggested somewhere and no id dangles.
+- *The glyph names.* All 22, and `home` for the property marker (Q172), are
+  constants of `Icons` in `material_ui` 1.11.1.
+- *The paths.* All 93 path strings parse with `path_parsing` 1.1.0 in a
+  scratch project outside the repo, in about 30 ms on this machine for the
+  lot. They use curves and arcs, so 4.4's parser is needed as designed.
+  Three (`game-icons:oak`, `game-icons:treehouse`, `game-icons:wildfires`)
+  have bounds up to 2.3% outside their box, by `Path.getBounds`, which may
+  count a curve's control points.
+- *How full each box is* (the larger of width and height over the box, same
+  caveat): game-icons.net 0.85 to 1.01, median 0.93; Material Design Icons
+  0.70 to 1.00, median 0.83, which is how Material's own glyphs sit. So
+  the one scale constant first proposed in 4.4 is a scale per set (below).
+- *The licences.* Material Design Icons' `LICENSE` (Templarian/MaterialDesign,
+  `master`, read 2026-12-03) puts the icons under Apache 2.0, and that
+  repository has no `NOTICE` file at its root. game-icons.net's
+  `license.txt` (game-icons/icons, `master`) gives CC BY 3.0 for every
+  contributor it doesn't mark CC0, and it marks none of the library's five.
+
+**Storage: one row per property and symbol.** A new shared table,
+`map_symbol_choices`, created by the same `_from3To4` step as
+`address_point`:
+
+```dart
+/// core/data/tables/map_symbol_choices.dart
+@TableIndex(name: 'map_symbol_choices_property', columns: {#propertyId})
+class MapSymbolChoices extends Table with CommonColumns {
+  TextColumn get propertyId => text().references(Properties, #id)();
+  TextColumn get symbol => text()();             // MapSymbol.name
+  TextColumn get picture => text().nullable()(); // an id; null: the default
+  // CHECK (length(trim(symbol)) > 0)
+  // CHECK (picture IS NULL OR length(trim(picture)) > 0)
+}
+```
+
+- *The id* is `derivedId(['map_symbol_choices', propertyId, symbol])`, as
+  `mapSymbolChoiceId` beside `practiceCompletionId`
+  (`core/domain/ids.dart:49`). Two phones that change the same symbol make
+  the same row (D1). No UNIQUE constraint (D8).
+- *One field can change:* `picture`. `property_id` and `symbol` are set
+  once. In the registry: shared, `OwnPropertyColumn()` (D14), no merge
+  group, no history (no requirement asks for one; USR-6's stamps are on the
+  row).
+- *"Reset to default" writes null.* It does not soft-delete the row. A value
+  row with two fields that change (`picture` and `deleted_at`) can merge
+  wrongly: phone A resets, phone B then picks a picture, and a field-by-field
+  merge (SYN-4) keeps A's `deleted_at` beside B's `picture`, so B's later
+  choice is lost. With one field, the later write wins whatever the sync
+  design does. `entry_features` and the done marks soft-delete because
+  their existence is all they hold (D19); this row holds a value.
+  `deleted_at` stays for D3, set only if the property's rows are ever
+  deleted together.
+- *The default is never stored.* Choosing the picture that is the symbol's
+  default is the same write as "Reset to default". So there is one way to
+  be at the default, and if a later release changes a default, every
+  property that hadn't chosen follows it.
+- *No list CHECK on either text* (D17): both lists will grow. The two
+  CHECKs above are true whoever writes the row (D8).
+- *The names are permanent* (D6): the table, its three columns, each
+  symbol's name and each picture's id.
+
+Why rows, and not the alternatives:
+
+| Alternative | Why not |
+| --- | --- |
+| A JSON column on `properties` (`{"feeder": "game-icons:barrel"}`) | One column is one merge field: two phones that change different symbols would lose one change. O31 asks for the opposite. |
+| A column per symbol on `properties` | 24 columns now and a migration for every new type; D17 exists to avoid that. |
+| `local_settings`, like the map's filters | Per phone, never synced. O31 says everyone on the property sees the same map. |
+| A soft-deleted row for "Reset" | See above. |
+
+**Schema v4 is defined once.** The table joins S04-2, not S04-9. CI builds a
+debug APK from `sprint-04` on every push and the owner installs it (Q171),
+so a build whose v4 lacked the table would leave a phone at version 4
+without it, and no later step would add it. The step creates the table and
+its index and adds `address_point`; it creates no rows, so there is nothing
+to derive (D9). A v0.3.0 backup restores through the step with no choices,
+which is every symbol at its default.
+
+**Reading is tolerant; writing is strict** (D16).
+
+| Stored | This build does |
+| --- | --- |
+| `picture` is an id in its library | Shows it |
+| `picture` is null | Shows the symbol's default |
+| `picture` is an id it doesn't have (a newer app's picture) | Shows the symbol's default; keeps the text; never rewrites it unless the user chooses again |
+| `symbol` is a name it doesn't have (a newer app's type) | Keeps the row and never reads it |
+| Two live rows for one symbol (this app can't make them) | Uses the one changed last, then the higher id |
+| A write with an id outside the library | The repository throws an `ArgumentError`; the screen only offers the library |
+
+Until sync, nothing can deliver an id this build doesn't know: a backup
+from a newer schema is refused (`core/data/backup_service.dart:315`). The
+fallback costs one line and is what lets a later release add pictures and
+types with no migration.
+
+**The library is generated Dart constants, not an asset read at start.**
+
+| | Generated constants (recommended) | Bundled asset with a parser (D13's way) |
+| --- | --- | --- |
+| Reading it | Synchronous, everywhere | A `FutureProvider`, as `catalogProvider` is (`core/catalog/catalog_provider.dart:13`): every place that draws a symbol, the picker and About would handle "loading" and "failed" |
+| The repository's check that an id exists | A lookup | The loaded library passed into the repository |
+| Material glyphs | A `const` map from name to `Icons.x` either way: icon tree shaking needs constant `IconData` | The same map, plus the asset |
+| Changing it without a release | No | Not for the 22 Material pictures; nothing asks for it |
+| Purity | Strings and numbers in `core/domain/map/` | A parser and a provider |
+
+D13 is for data that changes on its own calendar and can arrive by download
+(CAD-4): counties, practices, the base layer. A picture id is a stored name
+that each build either knows or reads with a fallback, like a feature type
+(D6, D17). So the library is code generated from data:
+
+- *The source* stays [map-symbol-library.json](map-symbol-library.json),
+  the file the owner's choices were checked into.
+- *The generator* is a small script, `app/tool/generate_symbol_library.dart`,
+  that writes `lib/core/domain/map/symbol_library_data.dart`: the pictures
+  by id, and each symbol's default and suggestions by symbol name. The file
+  is committed. It is not named `.g.dart`: `analysis_options.yaml` excludes
+  those from analysis, and this file should be analysed.
+- *A unit test* reads the JSON and fails unless the constants hold exactly
+  its pictures and symbols, so the two can't drift. (S04-6 AC7 already
+  compared constants with a JSON in `docs/design/`.)
+- *A second unit test* holds the list of the 115 ids shipped in v0.3.1 and
+  fails if one is missing from the library. Adding pictures passes; removing
+  or renaming one means editing that list on purpose. An id is never given
+  to another picture (D6).
+- *The types* are hand-written beside it, in
+  `core/domain/map/symbol_library.dart`: a sealed `SymbolPicture` (`id`,
+  `label`, `set`) that is either a glyph (the Material name, as text) or
+  paths (`viewBox`, `paths`, `author`, `licence`). No Flutter import (D10).
+- *The glyphs* are `const materialGlyphs = {'propane_tank':
+  Icons.propane_tank, …}` in `core/map/feature_icons.dart`, with a test
+  that every glyph picture has one.
+- If downloaded icon packs are ever wanted, path pictures can come from a
+  data file through the same `SymbolPicture`, with the constants as D13's
+  bundled fallback. Nothing here blocks it.
+
+**From a choice to a drawn picture.** D24's rule gains one step, in the
+domain, and renderers stop choosing pictures:
+
+| Layer | What | Where |
+| --- | --- | --- |
+| Domain | `featureSymbol(type, activity)` gives the `MapSymbol`, as in 4.4. `MapSymbol` is exactly what can be overridden: one per specific type, one per activity and `noActivity`. | `core/domain/map/map_symbol.dart` |
+| Domain | `SymbolChoices`: one property's stored choices, symbol name to picture id, kept as read. `choices.pictureFor(symbol)` is the one rule: the chosen picture when the library has it, else the symbol's default. `SymbolChoices.none` is every default. | `core/domain/map/symbol_library.dart` |
+| Data | `MapSymbolChoiceRepository.watchChoices(propertyId)` and `setPicture(propertyId, symbol, pictureId)` (null resets). | `core/data/repositories/` |
+| App state | `symbolChoicesProvider(propertyId)`, a stream. | `core/map/map_providers.dart` |
+| Scene | `buildMapScene(…, choices)` sets each `ScenePoint`'s `picture` beside its `symbol`. The scene stays pure (D21). | `core/map/map_scene.dart` |
+| Flutter | `MapSymbolIcon(picture, size, color)` draws a `SymbolPicture` and knows nothing of symbols, properties or providers. | `core/map/map_symbol_icon.dart` |
+| Report (later) | Draws the scene's pictures, and its legend asks `pictureFor`. It reads the same path text with the same parser. | With RPT-6 |
+
+- The `symbolPicture(MapSymbol)` switch that 4.4 first proposed, and that
+  the analyst's S04-6 AC2 names, is not built: the defaults are the
+  library's, and a test pins that every `MapSymbol` has a default and at
+  least that one suggestion.
+- The map's discs draw `point.picture`. The legend and the filter sheet get
+  `choices` in `MapView` (`features/map/map_data.dart:44`), which already
+  gathers the property's streams, so the map draws only once the choices
+  are read. `FeatureBadge` takes a `picture`; the feature form, the feature
+  sheet and the log's location picker
+  (`features/log/map_location_picker.dart:180`) read the provider for their
+  property and draw the default while it loads.
+- **The property marker is not a symbol.** The library has no entry for it,
+  and MAP-14's overview shows several properties' markers at once, so it
+  must look the same for all. `MapSymbol.property` is dropped; the marker
+  and its legend row draw a fixed `propertyMarkerPicture` (Q172's `home`)
+  through `MapSymbolIcon`.
+- *Scale per set.* Material Design Icons' pictures fill their 24 box about
+  as Material's glyphs do (measured above), so they start at scale 1.0.
+  game-icons.net's start at 0.85. QA judges both on the phone. The painter
+  doesn't clip, and the pixel test runs every picture (three reach just
+  past their box).
+- *A build order that works:* S04-6 builds everything in this table except
+  the Data and App state rows, handing `SymbolChoices.none` in from its
+  screens. S04-9 adds those two rows and replaces every `none` in
+  `lib/features/` (a test scans for it).
+
+**The screen.** One screen, "Map icons", for one property
+(`features/map/`, route `AppRoutes.mapIcons(propertyId)`), reached from two
+places by route name, so no feature imports another (D10, as "Place on map"
+is reached from Property details, `features/properties/map_point_row.dart:166`):
+
+| From | What |
+| --- | --- |
+| The legend card | A "Change icons" button beside "Close" (`features/map/legend_card.dart:159`). This is where a user sees a picture they would change. |
+| Property details | A "Map icons" row by the map point and saved imagery (`property_details_screen.dart:160`, `:198`), saying how many are changed. This is where a property's settings are, and where a role check will sit. |
+
+- *The list:* the symbols of the types this build has, grouped Points,
+  Lines, Areas, then the seven activities and "No activity"; each row is
+  the disc as the map draws it, the label, and whether it is changed.
+- *Tapping a row* opens the picker: "Suggested" (the symbol's suggestions,
+  default first and marked "Default"), then "All icons" (the rest of the
+  library, by label), then "Reset to default", enabled when the symbol is
+  changed. Tapping a picture saves it at once and returns to the list, as
+  the filter sheet applies at once; there is nothing to validate and no
+  Save button.
+- Tiles are at least 48 dp, each has its picture's label for screen
+  readers, and the current one is marked by more than colour (NFR-5).
+- With a stored id this build doesn't have, the row shows the default and
+  nothing else. A line saying another phone chose a picture this version
+  lacks can come with sync.
+- Changes show everywhere at once, because every reader watches the table.
+
+**The legend.** Its rules don't change, and it needed none: `MapLegend` is
+built from one property's features, and the card shows that property's map.
+
+- It draws each row through the same `pictureFor`, so it can't disagree
+  with the map.
+- It matters more than before. A picture no longer means the same thing on
+  every property, so the label beside it is what tells a consultant with
+  several clients' tracts (USR-5) what it is. Every place that shows a
+  symbol already shows its label, or opens the feature sheet that does;
+  keep that true.
+- No view mixes two properties' choices. A scene is built for one property
+  with its choices, and MAP-14's overview shows only property markers,
+  whose picture is fixed. If the overview later shows features, each
+  property's scene carries its own pictures and nothing else changes.
+- Two symbols on one property may be given the same picture, as two
+  defaults may already share one (4.4). The legend then shows two rows with
+  one picture and two labels. That is allowed; advice about it is left out
+  (section 8).
+
+**Credits.** Every picture in the build is distributed, chosen or not, so
+the credit is complete from the story that adds the library (S04-6), not
+from S04-9 or S04-8.
+
+- A pure function, `symbolCredits()` in `core/domain/map/`, builds one line
+  per set that has authors, from the pictures' own fields: "Map icons by
+  Delapouite, Lorc, Caro Asercion, Sbed and Skoll, game-icons.net, CC BY
+  3.0" and "Map icons by Pictogrammers, Material Design Icons, Apache 2.0".
+  Authors go by how many pictures they have, then by name, joined as the
+  analyst's S04-6 AC9 has it.
+- Each line has two links, the set's home and the licence's text
+  (`https://creativecommons.org/licenses/by/3.0/`,
+  `https://www.apache.org/licenses/LICENSE-2.0`), held in a small
+  hand-written table by set. About's "Data sources" shows them as its
+  other rows do, with no loading or failed state.
+- A unit test fails unless every set, author and licence in the library is
+  in a line and every such set has both links. So a picture added later
+  can't ship uncredited.
+- *The Apache 2.0 notice* (OWNER QUESTION 3, section 6). There is no
+  `NOTICE` file to reproduce. Apache 2.0 asks that recipients get a copy of
+  the licence, and a link works only with signal. Recommended: register the
+  licence's text for "Material Design Icons" with Flutter's
+  `LicenseRegistry` (a bundled text file of about 11 KB, read only when the
+  page opens), and add a "Licences" row to About that opens Flutter's
+  own licences page (`showLicensePage`, which `material_ui` has). The app
+  has no such page today. That page also lists the licences of the packages
+  the app is built from. No requirement asks for that yet; those licences
+  ask that their notices travel with the app, so a public release will
+  want it.
+
+**Backup and restore.** The rows are in the database file, so a backup
+carries them and a restore brings them back; `backup_service.dart` names no
+table. `backupFormat` stays 1. v0.3.1's backups are schema v4, which v0.3.0
+already refuses.
+
+**The write path** (D5, S03-21). `MapSymbolChoiceRepository` extends
+`StampedRepository` and writes through `RowWriter`: the first choice
+inserts the row with its derived id, later ones update `picture`, and a
+write of the value already stored stamps nothing. `created_by` and
+`updated_by` are the stamp's actor, as on every row (D4). The registry test
+fails until the table and its columns are listed.
+
+**Who may change it, once roles exist** (USR-4, Next). Nothing stored
+depends on the answer: the role check attaches at the one write path (D5),
+and the screen hides its picker for those who may not. Recommended when
+USR-4 is designed: the Owner and Editors, since an Editor may "edit map
+pins" and this changes how the map looks without changing or losing any
+record; Viewers see the choices and can't change them. A wrong picture is
+put right with one tap by anyone who may.
 
 ## 5. Architecture decisions to record
 
-Added to `docs/design/decisions.md` after D21.
+Added to `docs/design/decisions.md` after D21. D26 and D27 were added for
+O31, and D26 partly replaces D24 (decisions.md keeps D24's text and marks
+the part replaced, as its own rule asks).
 
 | # | Decision | Consequences |
 | --- | --- | --- |
 | D22 | A property's map point is worked out by one function and never stored as such: the boundary's inner point, else the placed point (`map_point`), else the address's point (`address_point`), else none. The address's point is stored with the address, in its merge group, and changes only with the address or by "Remove". No source is stored. The phone's position is only a way to place a point. (A1, O25) | The label is always right, a merge can't part a point from its address, and a placed point is never replaced. |
 | D23 | An online lookup sits behind an interface in `core/platform`, never throws, completes within a timeout, and is used only where the platform call doesn't block (Android's Geocoder: Android 13 and later). It is asked after a pause, never per keystroke and never by opening a form. It writes nothing: a result fills a form only when the user picks it. Reading a result is a pure domain function. (A2, O24) | Lookups never block a save, a failure is silent, and the service can change without touching forms. |
-| D24 | Which picture a feature shows is a pure `MapSymbol`, chosen by one domain function from its type and activity. Each renderer maps a symbol to a picture in one place. A picture from outside Material is path text in a pure constant with its credit. This replaces map.md 3.4's "the scene names each point by its type" with "by its symbol"; D21 itself stands. (A4, O28) | Screens, legend and report can't disagree, and a new picture is one line and one credit. |
+| D24 | Which picture a feature shows is a pure `MapSymbol`, chosen by one domain function from its type and activity. Each renderer maps a symbol to a picture in one place. A picture from outside Material is path text in a pure constant with its credit. This replaces map.md 3.4's "the scene names each point by its type" with "by its symbol"; D21 itself stands. (A4, O28) *Partly replaced by D26 (2026-12-03, before anything was built on it): its sentences "Each renderer maps a symbol to a picture in one place" and "A picture from outside Material is path text in a pure constant with its credit" give way to D26's pictures, chosen by one pure function and carried in the scene. The rest stands.* | Screens, legend and report can't disagree, and a new picture is one line and one credit. |
 | D25 | There is one current property for the whole app. Every picker sets it through `selectCurrentProperty`, and no screen keeps a property choice of its own. A change of property ends any tool in progress. The overview of all properties is a view of the Map tab reached from its picker. (A6, USR-2, MAP-14) | Screens can't show different properties, and MAP-14 adds no second way to choose one. |
+| D26 | Which picture a symbol shows on a property is one pure function of the symbol, the property's choices and the app's picture library: the chosen picture when this build has it, else the symbol's default. The scene carries each point's picture; renderers draw pictures and never choose them. The library is pure constants generated from the checked data file, each picture with its set, author and licence, and About's credits are built from it. A picture's id (`<set>:<name>`) and a symbol's name are permanent (D6): an id is never given to another picture, and one this build doesn't have reads as the default and is never rewritten (D16, D17). The property marker is not a symbol and has one fixed picture. (O31, O28) | A property's map looks the same on the screen, in the legend and in the report; a new picture or type needs no migration; no picture ships uncredited. |
+| D27 | A property's icon choices are rows of the shared table `map_symbol_choices` (schema v4): one per property and symbol, with a UUID v5 id from the two (D1), `property_id` and `symbol` set once, and one field that changes, `picture`, where null means the app's default. "Reset to default" writes null and never deletes the row, and the default itself is never stored. A later setting that a property's members share, and that has independent parts, takes the same shape. (O31) | Two phones' changes to different symbols both survive, changes to one symbol merge as one field with the later winning (SYN-4), and a later change of defaults reaches every property that hadn't chosen. |
 
 ## 6. For the owner
 
@@ -648,8 +955,23 @@ Added to `docs/design/decisions.md` after D21.
 | --- | --- | --- |
 | 1 | *Answered: yes (O29).* **Approve `geocoding_android` as a direct dependency?** It is the Android half of the `geocoding` package you approved (O24): the same publisher and repository, and already installed with it. Named directly, the app can use Android's Geocoder as it is. | Yes. One request then gives the address and its point together, errors are reported instead of waiting out a timeout, and the property's search can be limited to Texas. Without it the lookup still works, more slowly and less exactly (4.1). The developer builds whichever is approved when S04-1 starts. |
 | 2 | *Answered: the phone is on 13 or later; accepted (O30).* **Address suggestions only on Android 13 and later. Which Android version is your phone on?** On Android 12 and earlier the package would freeze the app while it waits for the network (A2). | Accept it for v0.3.1 if your phone is on 13 or later. On an older phone the address is typed by hand, as now. If yours is older, tell us: the choices are a "Look up" button that may pause the form briefly, or a little Android code of our own, which the cloud machine can't build or test. |
+| 3 | **OWNER QUESTION. How should the app carry Material Design Icons' Apache 2.0 licence?** O31 asks for its notice. That project has no notice file of its own, so the notice is the credit line and the licence. The licence says whoever receives the icons gets a copy of it. This is my reading of the licence, not legal advice. | Add a "Licences" row to About that opens Flutter's built-in licences page, with an entry for Material Design Icons holding the licence's text (about 11 KB in the app). It works with no signal, and it also lists the licences of the packages the app is built from, which a public release will want although no requirement asks for it yet. The smaller choice is the credit line with a link to apache.org, which needs signal to read. The credit lines with their links are built either way; the developer builds the "Licences" row too unless you say otherwise (4.6). |
+| 4 | **OWNER QUESTION, for later (USR-4), no answer needed for v0.3.1. Who may change a property's icons once people have roles?** | The Owner and Editors. An Editor may already edit map pins, and a change of icon loses nothing and is undone with one tap. Viewers see the choices and can't change them. Nothing stored now depends on the answer (4.6). |
 
 Things to know, with no decision needed unless you disagree:
+
+- **Choosing a symbol's default picture is the same as "Reset to default".**
+  A property that hasn't changed a symbol follows the app: if a later
+  release changes a default, that property's map changes with it. A changed
+  symbol stays as chosen.
+- **The property's own marker (the house) can't be changed.** The view of
+  all properties shows several markers at once, so it has to be the same
+  for every property.
+- **About credits all five game-icons.net authors and Material Design
+  Icons from the first build that holds the library,** whichever pictures a
+  property uses, because every picture is in the app.
+- **Until sync exists, icon choices live on the phone that made them.** A
+  backup carries them to another phone.
 
 - **This is a lookup, not Google's type-ahead.** Android's Geocoder finds an
   address once enough of it is typed, and usually offers one match. It may
@@ -676,6 +998,11 @@ For the analyst. Numbers are suggestions. The order puts the riskiest first:
 S04-1 depends on things outside the repo, and S04-2 changes the schema.
 S04-8 is last so it can slip without holding the release. Tags follow the
 backlog's: `[unit]`, `[widget]`, `[manual]`.
+
+For O31 (4.6), added after the analyst wrote S04-1 to S04-8 from this
+section: S04-9 is new, S04-2 gains a table, S04-6 is built on the library
+and S04-8 loses its pictures. Each change is marked "O31" below. S04-9 comes
+after S04-2 and S04-6, and v0.3.1 ships with it; S04-8 may still slip.
 
 ### S04-1 Address lookup: the rules, the adapter and the check on a phone
 
@@ -723,7 +1050,30 @@ Notes: `geocoding` and, if approved, `geocoding_android` are added with
 
 ### S04-2 Schema v4: the address's point, and the map point's new order
 
-Traces to O25, D22, D9, O15, PLN-1.
+Traces to O25, D22, D9, O15, PLN-1; and, for O31, D27, D1, D8, D14, D17.
+
+**O31: the story also creates `map_symbol_choices`** (4.6), so schema v4 is
+built whole in one story and no build ever has half of it. Suggested title:
+"Schema v4: the address's point, the icon choices' table, and the map
+point's new order". The repository and the screens are S04-9's. Add to the
+criteria below:
+
+- To criterion 1: `map_symbol_choices` in a fresh database and an upgraded
+  one, with the common columns, `property_id` (a foreign key to
+  `properties`), `symbol` (text, required), `picture` (text, nullable), the
+  two CHECKs of 4.6 and the index `map_symbol_choices_property`. `[unit]`
+- To criterion 2: the upgrade creates no row in it. `[unit]`
+- To criterion 3: the registry lists it as shared, with
+  `OwnPropertyColumn()`, `property_id` and `symbol` set once, `picture`
+  shared, no merge group, no history, and a `RowRule` naming its derived
+  id. `[unit]`
+- New: `mapSymbolChoiceId(propertyId, symbol)` is
+  `derivedId(['map_symbol_choices', propertyId, symbol])`, pinned by one
+  written-out example value (the id is a wire format, D1), and differs from
+  `practiceCompletionId` for the same parts. `[unit]`
+- New: the database refuses an empty `symbol` and an empty `picture`,
+  accepts a null `picture`, and accepts a symbol name and a picture id that
+  no build knows (D17: no list CHECK). `[unit]`
 
 Criteria must pin:
 
@@ -830,39 +1180,78 @@ Criteria must pin:
 
 ### S04-6 Symbols: a picture per type and per activity
 
-Traces to O28, MAP-13, D24, D21. Builds 4.4's path mechanism, since most of
-O28's pictures now come from game-icons.net.
+Traces to O28, O31, MAP-13, D24, D26, D21. Builds 4.4's path mechanism and
+4.6's library and rule, with every property at its defaults. After S04-4.
+
+**O31: rewritten.** The pictures are the generated library, not twelve
+constants; `symbolPicture(MapSymbol)` and `core/map/symbol_paths.dart` are
+not built; `MapSymbolIcon` takes a picture; `MapSymbol` has no `property`;
+the credit is complete from this story. Criteria 1, 5, 6 and 8 keep what the
+analyst's S04-6 AC1, AC4, AC5 and AC6 say, with the changes shown.
 
 Criteria must pin:
 
 1. `featureSymbol`: each specific type gives its own symbol whatever the
    activity; each "Other" type gives the activity's symbol, or `noActivity`.
-   `[unit]`
-2. `symbolPicture` has a picture for every symbol, and each is O28's: a
-   Material glyph or a path constant from `map-symbol-paths.json`. The test
-   `feature_icons_test.dart` changes with it. `[unit]`
-3. `ScenePoint.symbol` is set by `buildMapScene`; the scene still has no
-   Flutter type. `[unit]`
-4. The map's discs, `FeatureBadge`, the filter chips, the legend and the
-   form's Type list draw through `MapSymbolIcon`. An "Other point" with
-   Predator control shows the boar on the red disc in all of them.
-   `[widget]`
-5. The legend's activity rows are discs with the activity's icon; "Other
+   `MapSymbol` has one value per specific type, one per activity and
+   `noActivity`, and no `property`. Each value's name is its type's or its
+   activity's stored name, and no two are the same (D6). `[unit]`
+2. The library constants hold exactly what `map-symbol-library.json` holds:
+   115 pictures (id, label, set, and a glyph name or box, paths, author and
+   licence) and each symbol's default and suggestions, default first. Every
+   `MapSymbol` has a default and at least that one suggestion, and every id
+   they name is a picture. The generator is committed, and running it
+   changes nothing. `[unit]`
+3. The 115 ids shipped in v0.3.1 are listed in a test that fails if one is
+   missing from the library; every id matches
+   `(material|game-icons|mdi):[a-z0-9_-]+`. `[unit]`
+4. Every path string holds only path commands and numbers; the box is 512
+   for game-icons.net and 24 for Material Design Icons; author and licence
+   are set. Every glyph picture's name, and the property marker's, is in
+   `materialGlyphs`. `[unit]`
+5. `SymbolChoices.pictureFor`: with no choices, each symbol gives O28's
+   picture (the table in the analyst's notes); a stored id the library has
+   gives that picture; a stored id it doesn't have, and a choice stored for
+   another symbol, give the default; a stored name that is no symbol is
+   kept and ignored; it never throws. `[unit]`
+6. `buildMapScene(…, choices)`: each `ScenePoint` carries `symbol` and
+   `picture`; a choice for Feeder changes the feeder points' picture and no
+   other point's; the scene still has no Flutter type. `[unit]`
+7. The map's discs, `FeatureBadge`, the filter chips, the legend and the
+   form's Type list draw through `MapSymbolIcon(picture)`. An "Other point"
+   with Predator control shows the boar on the red disc in all of them; and
+   each, given choices by hand, shows the chosen picture. The property
+   marker and its legend row draw `propertyMarkerPicture`. `[widget]`
+8. The legend's activity rows are discs with the activity's icon; "Other
    point" has no row of its own; "No activity" is the grey disc with the
-   pin. `[unit]` `[widget]`
-6. The icon colour keeps 4.5:1 on every activity colour (S03-8 AC5's test
-   still passes). `[unit]`
-7. Every path constant: its strings hold only path commands and numbers,
-   its box is 512, and its author, source and licence are set; the authors
-   are those in `map-symbol-paths.json`. `[unit]`
-8. `MapSymbolIcon` paints a path symbol at the size and colour asked, in a
-   golden or a pixel check, and never throws on any constant. `[widget]`
-9. About's "Data sources" credits "Map icons by Delapouite, Caro Asercion
-   and Skoll, game-icons.net, CC BY 3.0", built from the constants. `[widget]`
-10. `path_parsing` is added with `flutter pub add` and recorded in
+   pin. The icon colour keeps 4.5:1 on every activity colour (S03-8 AC5's
+   test still passes). `[unit]` `[widget]`
+9. `MapSymbolIcon` paints each of the 93 path pictures at 24 and 32 dp in
+   the colour asked, inside the icon's box and nothing outside it, without
+   throwing; a glyph picture draws as `Icon` does. The scale is per set:
+   game-icons.net starts at 0.85 and Material Design Icons at 1.0.
+   `[widget]`
+10. `symbolCredits()` gives "Map icons by Delapouite, Lorc, Caro Asercion,
+    Sbed and Skoll, game-icons.net, CC BY 3.0" and "Map icons by
+    Pictogrammers, Material Design Icons, Apache 2.0", each with its set's
+    link and its licence's link. A test fails unless every set, author and
+    licence in the library is in a line. About's "Data sources" shows both
+    lines with their links. `[unit]` `[widget]`
+11. *Question 3; built unless the owner says otherwise.* About has a
+    "Licences" row that opens Flutter's licences page, and that page has an
+    entry "Material Design Icons" holding the Apache 2.0 text. `[widget]`
+12. `path_parsing` is added with `flutter pub add` and recorded in
     CLAUDE.md's table as a flutter.dev package. `[manual]`
-11. On the phone, each picture is recognisable at the map's disc size, and
-    the game-icons.net pictures sit like the Material ones. `[manual]`
+13. On the phone, each default picture is recognisable at the map's disc
+    size in both themes, and the pictures of both path sets sit like the
+    Material ones. `[manual]`
+
+Notes: screens hand in `SymbolChoices.none` in this story; S04-9 replaces
+each one. The symbols `trap` and `erosionStructure` are in the library file
+already and join `MapSymbol` with their types in S04-8, so criterion 2 asks
+that every `MapSymbol` is in the library, not the reverse. The analyst's
+"Texts and labels" row for the credit becomes criterion 10's two lines,
+from this story on.
 
 ### S04-7 The feature form's activity list
 
@@ -883,7 +1272,7 @@ Criteria must pin:
 5. After choosing an activity the Practice list offers that activity's
    practices, as S03-9 AC5 has it. `[widget]`
 
-### S04-8 Trap and Erosion structure, and the box trap's picture
+### S04-8 Trap and Erosion structure
 
 Traces to O28, MAP-2, D17, D6. After S04-6. May slip to the rest of Sprint 4.
 
@@ -894,14 +1283,82 @@ Criteria must pin:
 2. A feature stored as `trap` reads as "Other point" under a build without
    the type, and its stored name is kept when another field is saved (the
    existing D16 test, with this name). `[unit]`
-3. The two types' symbols draw the box trap and the dam through S04-6's
-   path mechanism; their constants pass S04-6 AC7, and Skoll is in About's
-   credit. `[unit]`
+3. *O31: changed.* `MapSymbol` gains `trap` and `erosionStructure`, which
+   `featureSymbol` gives for the two types. Their defaults, the box trap
+   and the dam, are in S04-6's library already, so this story adds no
+   picture and doesn't change About's credit. With S04-9 built, the "Map
+   icons" list shows both. `[unit]`
 4. Choosing "Trap" presets Predator control and names it "Trap 1";
    "Erosion structure" presets Erosion control. The filter sheet and the
    legend list both. `[widget]`
 5. On the phone, the trap and the dam are recognisable at the map's disc
    size. `[manual]`
+
+### S04-9 A property's own map icons
+
+*O31: new.* Traces to O31, MAP-13, D26, D27, D5, D16, D17, USR-6, NFR-5.
+After S04-2 (the table) and S04-6 (the library and the rule). Design 4.6.
+
+Suggested story: as a landowner, I want to choose the picture each kind of
+feature and each activity shows on my property's map, so that the map reads
+the way I think of my place, and everyone I share the property with sees
+the same.
+
+Criteria must pin:
+
+1. `MapSymbolChoiceRepository.setPicture(propertyId, symbol, pictureId)`:
+   the first choice inserts one row with the id `mapSymbolChoiceId` gives,
+   the property, the symbol's name and the picture's id, stamped with the
+   actor; a second choice changes only `picture` and the row's `updated_*`;
+   the value already stored stamps nothing; null sets `picture` to null and
+   keeps the row live; the symbol's default id is stored as null; a reset
+   with no row writes nothing. `[unit]`
+2. Strict writing: an id the library doesn't have throws an
+   `ArgumentError`, and a missing or deleted property throws as
+   `PropertyRepository` does, each writing nothing. Every write goes
+   through `RowWriter` (the write-path scan passes). `[unit]`
+3. Tolerant reading, `watchChoices(propertyId)`: a null `picture` and a
+   soft-deleted row give no choice; an id and a symbol name this build
+   doesn't have come back as stored, and stay exactly as stored after
+   another symbol is changed; with two live rows for one symbol, the one
+   changed last counts, then the higher id; another property's rows never
+   appear; it emits again on a change. `[unit]`
+4. Two phones: two databases that change the same symbol of one property
+   make the same row id, and that change different symbols make different
+   rows. (The merge itself is sync's.) `[unit]`
+5. Every place that draws a symbol follows the property's choices: with
+   Feeder set to the barrel, the map's discs, the legend, the filter chip,
+   the form's Type list, the feature sheet's badge and the log's location
+   picker show the barrel for that property, and another property still
+   shows the default. No file under `lib/features/` passes
+   `SymbolChoices.none` (a scan, like `layers_test.dart`). `[widget]`
+   `[unit]`
+6. The "Map icons" screen lists the symbols of the types this build has,
+   grouped Points, Lines, Areas and Activities with "No activity", each as
+   the map draws it, with its label and whether it is changed. It opens
+   from the legend's "Change icons" and from Property details' "Map icons"
+   row, which says how many are changed. Neither feature imports the other
+   (D10). `[widget]`
+7. The picker: "Suggested" with the default first and marked "Default";
+   "All icons" with the rest of the library by label, none shown twice; the
+   current picture marked by more than colour; tapping a picture saves it
+   and returns to the list; "Reset to default" is enabled only for a
+   changed symbol; tapping the default resets. Tiles are at least 48 dp and
+   carry the picture's label for screen readers. `[widget]`
+8. A stored id this build doesn't have: the row shows the default, is not
+   marked changed and "Reset to default" is off; the stored text stays
+   until the user picks a picture. `[widget]` `[unit]`
+9. A backup made with choices restores them; a v0.3.0 backup restores with
+   none, and every symbol shows its default. `[unit]`
+10. On the phone, changing Feeder to another picture shows on the map, the
+    legend, the filters and the feature form at once, in both themes, and
+    "Reset to default" puts it back. `[manual]`
+
+Texts for the analyst to settle: the screen's title and Property details'
+row ("Map icons"), the legend's button ("Change icons"), the picker's
+headings ("Suggested", "All icons"), the default's mark ("Default"), a
+changed row's mark ("Changed"), the button ("Reset to default") and the
+row's summary ("App defaults", "3 changed").
 
 ### Also for the analyst
 
@@ -911,6 +1368,21 @@ Criteria must pin:
   (two types), MAP-13 (an "Other" feature shows its activity's icon), MAP-14
   (the overview is reached from the Map tab's picker), NFR-2 and NFR-7
   (address suggestions).
+- *O31.* Build order: S04-9 after S04-2 and S04-6. v0.3.1 ships when S04-1
+  to S04-7 and S04-9 are `Done`, with S04-8 if it is `Done` by then.
+- *O31.* S04-6's notes and criteria should name `map-symbol-library.json`
+  wherever they name `map-symbol-paths.json`, which O31 supersedes; the
+  main session can delete the old file once nothing links to it.
+- *O31.* Q172 stands, with the marker's picture held as
+  `propertyMarkerPicture` instead of `MapSymbol.property`. Q173 stands: the
+  chips and the Type list ask the property's choices.
+- *O31.* Questions 3 and 4 of section 6 are open; record them in the sprint
+  file, with question 3's assumption (build the "Licences" row).
+- *O31.* Requirements, at the next re-export: MAP-13 (a property's members
+  can change the picture of each type and each activity; the legend shows
+  the property's own pictures), the data model's list (a map icon choice:
+  property, symbol, picture) and the roles table when USR-4 is designed
+  (question 4).
 - Carried-over item 16 is done by S04-4. Item 25 (the location dot taking
   taps) is the same kind of fix as S04-4's marker and can join it if the
   sprint has room.
@@ -929,6 +1401,11 @@ Left for the rest of Sprint 4, or later, because each is cheap then:
 - More types (a brush pile, a pond, a trough). Each is one name, one picture
   and no migration.
 - An iOS adapter for `AddressLookup`.
+- For the icon choices (4.6): advice when two symbols of a property show
+  the same picture; "Reset all icons"; a search box in the picker; copying
+  one property's choices to another; a line saying another phone chose a
+  picture this version lacks (with sync); icon packs added without a
+  release. None needs a schema change.
 
 Not recommended:
 
@@ -938,8 +1415,17 @@ Not recommended:
   still use it.
 - **A point for owners' mailing addresses.** Nothing would use it.
 - **Placing the property from a town or ZIP match.** See section 6.
-- **`flutter_svg` or an icon font file for one picture.** Path text and
-  `path_parsing` do it in about 40 lines, and the report reads the same text.
+- **`flutter_svg` or an icon font file for the path pictures.** Path text
+  and `path_parsing` do it in about 40 lines, and the report reads the same
+  text.
+- **One JSON column for a property's icon choices, or a deleted row for
+  "Reset to default".** Either loses a change when two phones sync (4.6).
+- **Storing the default's id as a choice.** A later change of defaults
+  would then skip that property for no reason the user chose.
+- **Reading the icon library from an asset at start.** Every place that
+  draws an icon would gain a loading and a failed state (4.6).
+- **A CHECK listing the picture ids or the symbols.** Both lists grow
+  (D17), and an older app must be able to hold a newer one's rows.
 - **Going to the phone's position automatically when the map has nothing to
   show.** It would run GPS and ask for the permission with no request from
   the user (NFR-8).
