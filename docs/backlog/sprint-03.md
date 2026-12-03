@@ -11881,15 +11881,66 @@ screen and its tests.
 
 | # | Question | Assumption |
 | --- | --- | --- |
-| Q140 | S03-29 AC20's "Place on map" shows "S03-8's map". Should it draw the property's features as the Map tab's filters (S03-13) show them, or all of them? | **For the analyst.** All of them, with the boundary: the screen is for finding the property, and a filter set on the Map tab for other work shouldn't hide the landmarks the user steers by. The screen has no filter or legend controls. |
-| Q141 | S03-29 AC21's "Accurate to about 650 ft" after "Use my current location". The point's accuracy isn't stored (`map_point` is a GeoJSON point), so how long does the warning show? | **For the analyst.** While Property details stays open after the fix; once the user leaves and comes back, the row shows the point and "Placed on the map" with no warning. Keeping it would need a stored accuracy (a schema change). |
-| Q142 | S03-32 AC6 lifts the Map tab's overlays over its messages. The feature and boundary sheets show theirs ("Entry saved" after logging from a feature, a failed boundary delete) through the app's messenger, as built in S03-10 and S03-12, so those don't lift the overlays and can cover "Add" for their 4 seconds once the sheet closes. | **For the analyst.** Left as built: AC6 names S03-9 AC3's messages and "Feeder 4 added", which now show in the Map tab's own Scaffold. Routing the sheets' messages there too is a small change if wanted. |
+| Q140 | S03-29 AC20's "Place on map" shows "S03-8's map". Should it draw the property's features as the Map tab's filters (S03-13) show them, or all of them? | **Answered by the analyst on 2026-12-03:** as built (QA agreed, observation 296; QA's test shows a Map tab filter hiding everything changes nothing there). The developer's notes: All of them, with the boundary: the screen is for finding the property, and a filter set on the Map tab for other work shouldn't hide the landmarks the user steers by. The screen has no filter or legend controls. |
+| Q141 | S03-29 AC21's "Accurate to about 650 ft" after "Use my current location". The point's accuracy isn't stored (`map_point` is a GeoJSON point), so how long does the warning show? | **Answered by the analyst on 2026-12-03:** as built (QA agreed, observation 296). The warning is advice about the fix just taken; a stored accuracy isn't worth a schema change for a point only the overview map (MAP-14) uses. Device checklist item 111 checks it on a phone. The developer's notes: While Property details stays open after the fix; once the user leaves and comes back, the row shows the point and "Placed on the map" with no warning. Keeping it would need a stored accuracy (a schema change). |
+| Q142 | S03-32 AC6 lifts the Map tab's overlays over its messages. The feature and boundary sheets show theirs ("Entry saved" after logging from a feature, a failed boundary delete) through the app's messenger, as built in S03-10 and S03-12, so those don't lift the overlays and can cover "Add" for their 4 seconds once the sheet closes. | **Answered by the analyst on 2026-12-03, changed in Sprint 4:** yes, the sheets' messages go through the Map tab's messenger too, so they lift the overlays as S03-32 AC6's do (QA, observation 293), and the drawing and editing bars are checked the same way (observation 214). v0.3.0 keeps it as built: a message can cover "Add" for at most 4 seconds, and nothing is lost. `sprint-04.md`, carried-over item 18. The developer's notes: Left as built: AC6 names S03-9 AC3's messages and "Feeder 4 added", which now show in the Map tab's own Scaffold. Routing the sheets' messages there too is a small change if wanted. |
 
 ### New from fixing D03-180 (developer, 2026-12-02)
 
 | # | Question | Assumption |
 | --- | --- | --- |
-| Q150 | S03-28 AC3 says a failed tile "is skipped and counted, and the rest go on". After D03-180's fix, a tile the store can't write (a full disk) is a failed tile, so on a full phone a save downloads every remaining tile and fails each one, and ends "Imagery saved, except 1,650 tiles that couldn't be loaded. Try again later.": the tiles were loaded, but couldn't be stored, and "Try again later" won't help until there is room. Should a save stop at the first tile it can't write, with a message about storage? | **For the analyst** (with QA's observation 255, which asks the same for a lost connection). Built as AC3 says: no early stop, and AC4's message. A proposal: when a tile can't be written, stop the save before its next request and say "Saving stopped: this phone is out of storage. Free some space and try again." (what was stored stays, and saving again fetches only what is missing, as AC3 says). The store would need to tell a write failure from a request failure (today both are null from `fetchAndStore`). |
+| Q150 | S03-28 AC3 says a failed tile "is skipped and counted, and the rest go on". After D03-180's fix, a tile the store can't write (a full disk) is a failed tile, so on a full phone a save downloads every remaining tile and fails each one, and ends "Imagery saved, except 1,650 tiles that couldn't be loaded. Try again later.": the tiles were loaded, but couldn't be stored, and "Try again later" won't help until there is room. Should a save stop at the first tile it can't write, with a message about storage? | **Answered by the analyst on 2026-12-03, changed in Sprint 4:** yes. When a tile can't be written, the save stops before its next request and says "Saving stopped: imagery couldn't be stored on this phone. Free some space and try again." For QA's observation 255, after 20 failed requests in a row (a named constant) it stops and says "Saving stopped: the connection was lost. Try again later." In both cases what was stored stays, and saving again fetches only what is missing (AC3). The store tells a write failure from a request failure. Not needed before v0.3.0: since D03-180's fix nothing unstored is counted, the end message says tiles are missing, "Stop" ends it, and nothing is lost; the cost is downloads wasted on a full phone, which the dialog's Wi-Fi advice limits. `sprint-04.md`, carried-over item 19. QA's view comes with round 14b. The developer's notes: Built as AC3 says: no early stop, and AC4's message. A proposal: when a tile can't be written, stop the save before its next request and say "Saving stopped: this phone is out of storage. Free some space and try again." (what was stored stays, and saving again fetches only what is missing, as AC3 says). The store would need to tell a write failure from a request failure (today both are null from `fetchAndStore`). |
+
+### Observations triaged by the analyst (2026-12-03)
+
+QA's observations from rounds 13a, 13b and 14a (`docs/qa/sprint-03-report.md`)
+with no decision yet, and earlier ones the handoffs still left "for the
+analyst". Observations 231 and 275 (backups and files of a type this version
+doesn't know) are the architect's and aren't triaged here. "Item" means
+`sprint-04.md`, "Carried over from Sprint 3".
+
+| Observation | Decision | Where it went |
+| --- | --- | --- |
+| 250 | Sprint 4: "Show" also sets "Any year" (Q121) | Item 15 |
+| 251 | Sprint 4: the card only for a property with nothing on the map (Q122) | Item 16 |
+| 252 | No action: acceptable, as QA judged; one tap closes the legend | Device checklist item 90 |
+| 253 | Agreed with the developers' choices. About's "Map imagery you view is kept" reads "view or save" | Item 21 |
+| 254 | Sprint 4: the sheet of a feature the filters hide says so, with "Show" | Item 20 |
+| 255 | Sprint 4, with Q150: stop after 20 failed requests in a row, and show that "Stop" was taken | Item 19 |
+| 256 | Sprint 4, housekeeping: the test's label names Q121 | Item 28 |
+| 270 | No action: one fix per new form and never a stream, as NFR-8 asks; geolocator can't cancel a request, and a shorter limit than 30 s would lose fixes from a cold GPS. Revisit only if item 101 shows the indicator staying on | Device checklist item 101 |
+| 271 | Sprint 4: photos still being prepared count per feature, whichever sheet started them | Item 22 |
+| 272 | Sprint 4, with 235: say why Back waits while Save runs | Item 23 |
+| 273 | Sprint 4: the line for an unreadable boundary (Q131) | Item 17 |
+| 274 | Sprint 4, after the architect chooses how: Android's own backup brings the "already asked" records | Item 24 |
+| 276 | Sprint 4, housekeeping: the location provider moves to `core/data` | Item 28 |
+| 277 | No action: Q132 answered as built | — |
+| 278 | No action: QA agrees with the developer's choices | — |
+| 290 | No action for the analyst: fixed in a test. For the main session: run `flutter analyze` after each merge | — |
+| 291 | Sprint 4: the "Go to my location" dot lets taps through | Item 25 |
+| 292 | No action now: harmless. For the screen-reader pass when NFR-10 (Next) is planned | — |
+| 293 | Sprint 4: the sheets' messages through the Map tab's messenger (Q142) | Item 18 |
+| 294 | Sprint 4: a preset keeps days chosen under either "Repeats" kind | Item 26 |
+| 295 | No action: wording only. S03-32 AC1's flag means "no reminder because the practice isn't in today's plan"; it rightly ignores the window and the chore's own day, as AC1's definition says | — |
+| 296 | No action: Q140 and Q141 answered as built | — |
+| 297 | No action: QA agrees with the developer's choices | — |
+| 100 (round 7) | No action now: only another writer can store such a value. Trim tabs and line breaks in those CHECKs when a later schema change rebuilds the tables | — |
+| 105 (round 7) | "Ready for v1.0": the start-up gate's story lists both cases (an entry date in another format, a document naming a missing entry) | Section 3.1, item 2, when its story is written |
+| 108 (round 7) | No action: the hashes come at the next start | — |
+| 109 (round 7) | No action: settled by S03-10 AC1 (changed on 2026-11-30) and S03-10's handling of unknown values (observation 143) | — |
+| 211, 212 (round 12a) | No action: a drop on the same 6-decimal position, and a rectangle across 180°, which no Texas property meets | — |
+| 213, 217 (round 12a) | Sprint 4: the full shape check once when a drag ends, and the form's size worked out once | Item 27 |
+| 214 (round 12a) | Sprint 4, with Q142: messages over the drawing and editing bars | Item 18 |
+| 215 (round 12a) | Sprint 4: "Edit shape" asks before Cancel or Back drops moves, under item 3's one rule for forms | Item 3 |
+| 216 (round 12a), 236 (round 12b) | Sprint 4: failed writes that show nothing, with item 7 | Item 7 |
+| 218, 219 (round 12a) | No action: QA accepted both (219 is device checklist item 68) | — |
+| 220 (round 12a) | No action: QA agrees, except choice 7 (observation 215) | — |
+| 221 (round 12a), 237, 238 (round 12b) | Sprint 4, housekeeping | Item 28 |
+| 232 (round 12b) | No action unless device checklist item 81 shows it; then a Sprint 4 item | — |
+| 233 (round 12b) | Raised to the main session before v0.3.0: the discard dialog says a camera photo is in the gallery when its copy failed, just before deleting the only copy | The analyst's report of 2026-12-03 |
+| 234 (round 12b) | No action: nothing is lost; item 84 records the names | — |
+| 235 (round 12b) | Sprint 4, with 272: what is typed while Save waits is lost without a word | Item 23 |
+| 239 (round 12b) | No action in code: agreed. S03-18 AC11's text follows `watchPropertyDocuments` at its next change | — |
 
 ## 5. For the next requirements re-export
 

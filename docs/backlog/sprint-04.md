@@ -77,7 +77,10 @@ into S03-32 instead.
    way. The plan wizard (S02-13 AC12), drawing (S03-11 AC4) and new photos
    (S03-16 AC5) already ask. The analyst writes one rule for every form when
    the sprint is planned; the notification route then pushes, or asks
-   first.
+   first. Added on 2026-12-03 (observation 215; S03-11 AC6): "Edit shape"'s
+   Cancel and Back put the shape back without asking, after any number of
+   moves; under the same rule they ask when the shape has changed, as a
+   drawing with points asks "Discard this drawing?".
 4. **The new-feature route's `accuracy`** (observation 187; S03-9,
    trivial). `double.tryParse` accepts `NaN`, `Infinity` and negatives from
    a hand-made link, which would show "Accurate to about NaN ft". Only the
@@ -113,6 +116,12 @@ into S03-32 instead.
    `ArgumentError` or `StateError`, so a refusal there shows nothing. Catch
    them too and show the "couldn't be saved" message. Not reachable on one
    phone today; it matters once changes from another phone can arrive.
+   Added on 2026-12-03: "Delete boundary" catches only `Exception`, so
+   `clearBoundary`'s `StateError` would escape (observation 216; S03-12);
+   and the Entry screen's and Property details' document kind and "Remove"
+   call `setKind` and `softDelete` without awaiting or catching, so a
+   failed write shows nothing (observation 236; S03-18). Each shows a
+   message, as the photo viewer's `photoChangeFailedMessage` does.
 
 Added on 2026-12-01 by the analyst's second triage (observations 82, 84,
 142, 144 and 146). Same rule: none is met on one phone in normal use today.
@@ -164,6 +173,132 @@ last notification when the 90 days of scheduled reminders run out.
     90 days. No network and no new package. It stays until background
     rescheduling (workmanager) arrives with sync.
 
+Added on 2026-12-03 by the analyst's third triage: the answers to Q119,
+Q121, Q122, Q131, Q142 and Q150, and QA observations from rounds 12a to 14a
+(`sprint-03.md`, section 4, "Observations triaged by the analyst
+(2026-12-03)"). Same rule: none is wrong or loses data for a user on one
+phone in normal use, so none holds up v0.3.0. Items 3 and 7 above also
+gained observations 215, 216 and 236.
+
+14. **"Add my position"'s warning while drawing** (Q119, observation 210;
+    S03-11 AC1, MAP-3, trivial). Beyond 100 ft, drawing reuses S03-9 AC2's
+    warning, which ends "…or save it here anyway.", though nothing is saved
+    while drawing. Drawing gets its own: "Your position is only accurate to
+    about 160 ft. Tap the map or use "Add point" to place this point
+    exactly, or keep it." It never blocks.
+15. **"Show" also sets "Any year"** (Q121, observation 250; S03-13 AC5,
+    low). "Feeder 4 added. Your filters hide it." with "Show" shows the
+    feature's activity and type again, but with a year set a new feature
+    has no entries, so it stays hidden. "Show" also sets "Any year". QA's
+    Q121 test, which pins today's behaviour, changes with it.
+16. **"Put your property on the map" only for an empty property** (Q122,
+    observation 251; S03-8 AC6, S03-13, low). The card shows only when the
+    property has no feature with a readable shape and no boundary. When the
+    filters hide every feature, there is no card, the camera goes where it
+    would with nothing hidden, and the bar's "Showing 0 of 12 features"
+    with "Clear" (and the legend's "Nothing to show…") explain the empty
+    map. QA's Q122 test changes with it.
+17. **The Entry screen's line for a boundary this version can't read**
+    (Q131, observation 273; S03-19 AC6, LOG-14, D16, trivial). It shows the
+    no-boundary line, "… Draw the property boundary on the map …", though a
+    boundary exists. With a stored boundary this version can't read, the
+    line is "Logged at 30.75102, -98.67541" alone, with no status and no
+    chip. Only a newer version or another phone can store such a boundary.
+18. **The map's other messages lift the overlays** (Q142, observations 293
+    and 214; S03-10, S03-11, S03-12, S03-32 AC6, low). The feature and
+    boundary sheets show their messages ("Entry saved" after logging from a
+    feature, a failed boundary delete) through the app's messenger, so once
+    the sheet closes they cover "Add" for up to 4 seconds; and "Food plot 1
+    added" and other messages lie over the drawing and editing bars'
+    "Cancel" and "Finish" or "Save". Route the sheets' messages through the
+    Map tab's messenger (give the sheets it, or have them return the
+    message for `_showMessage`), and lift the tool bars over messages as
+    S03-32 AC6 lifts the other overlays. QA's device checklist item 112
+    has the Q142 check.
+19. **Saving imagery stops when it can't go on** (Q150, observation 255;
+    S03-28 AC3 and AC4, MAP-11, low). Today a save on a full phone, or with
+    a lost or hanging connection, tries every remaining tile, and a hanging
+    one takes the store's 20 s per tile, 2 at a time. Then:
+    - when a tile can't be written, the save stops before its next
+      request: "Saving stopped: imagery couldn't be stored on this phone.
+      Free some space and try again." The store tells a write failure from
+      a request failure (today both are null from `fetchAndStore`);
+    - after 20 failed requests in a row (a named constant; a 404 isn't a
+      failure), it stops: "Saving stopped: the connection was lost. Try
+      again later.";
+    - after "Stop", the section reads "Stopping…" with "Stop" disabled
+      until the open requests end.
+    What was stored stays, and saving again fetches only what is missing
+    (AC3).
+20. **A hidden feature opened from an entry** (observation 254; S03-13,
+    S03-10 AC9, low). An entry's "Location on map" opens the feature's
+    sheet even when the filters hide it, over an empty spot. The sheet
+    then adds "Your filters hide this feature." with "Show", which works as
+    item 15's "Show" does.
+21. **About's imagery sentence** (observation 253; S03-20 AC2, S03-28,
+    trivial). "Map imagery you view is kept on this phone, up to 500 MB, …"
+    reads "Map imagery you view or save is kept on this phone, up to
+    500 MB, …". S03-20 AC2's exact text and its test change with it.
+22. **Photos being prepared for a feature whose sheet was closed**
+    (observation 271; S03-17 AC2, PHO-1, low). The count of photos still
+    being prepared belongs to the sheet, so a sheet closed and opened again
+    near the 20-photo limit offers more. The feature stays at 20, but the
+    first sheet's refused photos are deleted with no message, since their
+    sheet is gone (their originals stay in the gallery). Keep the count by
+    feature id (for example in `FeatureService`), so the reopened sheet
+    offers only what is left. QA's skipped test states the wanted message.
+23. **The entry form while Save waits** (observations 272 and 235; S03-16
+    AC2, S03-19 AC2, LOG-1, low). Save can wait about 35 s (S03-15 AC7's
+    30 s for a camera photo, then up to 5 s for the position). Meanwhile
+    Back does nothing and says nothing (D03-170's fix), and a field changed
+    during the wait isn't saved, since the values are read before it, with
+    nothing said. Decided by the analyst: while Save waits, the form's
+    fields can't be changed, and Back shows "Saving… The form closes when
+    the entry is saved."
+24. **Android's own backup brings the phone's "already asked" records**
+    (observation 274; S03-22, S03-5, S03-19, O4, D4, low). A database
+    restored by Android's backup on a new phone keeps
+    `reminders.permissionAsked`, `location.askedForEntries` and
+    `location.permissionAsked`, since `SettingKeys.clearedByRestore` is
+    cleared only by the app's own restore. That phone then never shows the
+    notification prompt (the Reminders screen's "Try again", Q32, is the
+    way out) or the entry form's location prompt. Proposal: clear the same
+    keys whenever a database arrives from elsewhere, where the device id is
+    renewed (S03-22). The architect confirms how before the story is
+    written.
+25. **The "Go to my location" dot takes a tap on a point's centre**
+    (observation 291; S03-8, S03-9, low). The 22 dp dot is drawn on top, so
+    after "Go to my location" a tap on the middle of the feeder the user
+    stands at is a tap on the map. The dot ignores pointers, so the tap
+    reaches the point.
+26. **A chore's preset and days chosen under the other "Repeats"**
+    (observation 294; S03-32 AC9, SCH-6, low). A practice's preset applies
+    when no day is chosen under the kind shown, so a saved "Every Saturday"
+    chore switched to Monthly, then given a Weekly practice, becomes Weekly
+    on Monday. The preset applies only when no day is chosen under either
+    kind.
+27. **Shape checks while editing, and the form's size** (observations 213
+    and 217; S03-11 AC2 and AC6, MAP-3, MAP-6, low). While a handle moves,
+    only its two edges are checked, so once another handle moves the bar
+    drops an earlier crossing message and shows a net acreage that Save
+    will refuse. Run S03-6 AC4's full check once when a drag ends, so the
+    message and "Can't be measured" stay until the crossing is fixed. And
+    the feature form's "Size" runs `areaProblem` at each rebuild (each
+    keystroke; about 32 ms at 2,000 points on the host): work it out once
+    per shape. QA's device checklist item 65 records any lag.
+28. **Housekeeping** (trivial; no user meets these):
+    - observation 256: `map_legend_test.dart`'s "S03-13 AC5: the year is
+      kept (Q120)" means Q121;
+    - observation 221: a note beside `flutter_map` in `pubspec.yaml`,
+      "re-check `FlutterMapSurface._remount` on upgrade";
+    - observation 237: `FormPhotoList.addPrepared` and
+      `PhotoRepository.existingOn` have no caller in `lib/`;
+    - observation 238: `stored_files_qa_test.dart`'s test name adds "and
+      documents deleted more than 30 days ago";
+    - observation 276: `core/platform/location_service.dart`'s provider
+      moves to `core/data`, so the platform folder imports no data code
+      (D10).
+
 Not carried over: observation 196 (the start-up sweep and a photo type this
 version doesn't know) went to the developer; observations 188, 190, 197 to
 200 needed only wording or nothing (QA agreed, or closed them). From the
@@ -171,3 +306,8 @@ second triage: observations 126 and 148 went into S03-32 (AC9, AC10);
 80, 86, 102 and 129 (points 4 and 5) needed only wording in `sprint-03.md`;
 87, 127, 147 and 149 to 152 needed nothing; 129 point 6 is the owner's
 question Q116 (`sprint-03.md`, section 4), answered as O22 (item 13).
+From the third triage (2026-12-03): the observations marked "No action" in
+`sprint-03.md`'s table; 231 and 275 are the architect's; 233 (the discard
+dialog's gallery sentence when the gallery copy failed) went to the main
+session as a possible change before v0.3.0, and becomes an item here if it
+waits.
