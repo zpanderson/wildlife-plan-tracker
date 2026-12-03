@@ -1804,9 +1804,19 @@ Don't send addresses or coordinates in the report back; say "right" or
    shows. If not, stop and say so.
 4. Tap Street address and type the property's street (number and road),
    then stop typing. About a second later "Suggested addresses, from
-   Google" shows under State and ZIP. Note whether you could see the
-   first suggestion with the keyboard up, or had to scroll or close the
-   keyboard (observation 3). Note about how long it took.
+   Google" shows **directly under Street address** (updated for D04-5 in
+   round 8b; on `291da50` it showed under State and ZIP). With the
+   keyboard still up, the first suggestion should show whole without
+   scrolling or closing the keyboard; the screen may move by itself a
+   little to show it. Note whether it did, whether the screen moved, and
+   about how long the list took (D04-5 criterion 7). If you ran this step
+   on `291da50` before, that note is the "before".
+4a. (Round 8b, D04-7.) With that list showing, don't pick: tap City, type
+   the town and stop typing. Note whether City jumped up under the top
+   bar when the list under Street address went away, and whether it came
+   back on its own about a second later (with a new list under City) or
+   only when you typed again. Then put City back as it was, tap Street
+   address and go on with step 5 once its list shows again.
 5. Tap "Hide suggestions" (the X): the list closes and no field changes.
    Wait 3 seconds: it stays closed. Add a space at the end of the street
    and stop: it stays closed (the same address).
@@ -1834,7 +1844,7 @@ Don't send addresses or coordinates in the report back; say "right" or
 
 Send: the table above, which steps passed, the times, the row's words in
 step 8, where the Map tab opened, what airplane mode did, and the notes
-for steps 1, 2 and 4.
+for steps 1, 2, 4 and 4a.
 
 ### Sprint 4 status after round 8
 
@@ -1844,3 +1854,185 @@ for steps 1, 2 and 4.
 
 The other stories are as after round 7. D04-3 (D04-4) is being fixed in
 parallel and isn't covered here.
+
+## Round 8b: D04-5
+
+On 2026-12-03, in its own git worktree, with Flutter at `/opt/flutter` and
+no Android SDK, after `git reset --hard 9296c59` ("Merge D04-5 into
+sprint-04": S04-10's spelling sweep, then the developer's `d2e488e` for
+D04-5). The review reads `git show d2e488e`.
+
+| Item | Criteria | PASS | FAIL | Needs device | Status |
+| --- | --- | --- | --- | --- | --- |
+| D04-5 The first suggestion is behind the keyboard (S04-3) | 7 | 5 | 1 (criterion 4: D04-7) | 1 (criterion 7) | Failed QA (D04-7) |
+
+Round 8b found one defect, D04-7 (minor): a list that goes away above the
+field the user is typing in moves that field up under the app bar. The
+fix itself works: the first suggestion now shows above a 280 dp keyboard
+from both starting places, at 1.0x and at 1.15x text. QA added 10 tests in
+one new file (6 run, 4 skipped for D04-7); no production code was changed.
+S04-3's own criteria still hold (its status is unchanged).
+
+### Results of analyze and test (round 8b)
+
+Run from `app/` after `git reset --hard 9296c59`, `flutter pub get` and
+`dart run build_runner build --delete-conflicting-outputs`, once, at the
+end, with QA's tests in place:
+
+| Check | Result |
+| --- | --- |
+| `git status --porcelain` after codegen | clean before QA's file (codegen is up to date) |
+| `flutter analyze` | No issues found! |
+| `flutter test` (UTC) | All tests passed: 5953 passed, 17 skipped, 0 failed (17:41). That is the developer's 5947 and QA's 6 running tests; the 17 skips are the 13 earlier ones and QA's 4 for D04-7 |
+
+QA's new file: `app/test/features/properties/address_suggestions_keyboard_qa_test.dart`,
+10 tests, 6 running and 4 skipped for D04-7. The 4 fail with
+`--run-skipped --plain-name D04-7` (City at y 25 to 81, ZIP at y 25 to 81,
+City at 1.15x at y -2.7 to 57.3, and the owner card's City, each against a
+room of y 56 to 360). Throwaway probes measured the fields and lists with
+the keyboard and the end-of-form clamp; they ran in a test file that was
+deleted afterwards.
+
+QA's tests place the field where the phone's own caret scroll leaves it
+(the field tapped, then typed in), where the developer's tests scroll the
+form to an exact start after typing (their choice 5). Both are useful: the
+caret scroll leaves a field low at about y 281 to 337, which is how D04-7
+showed up.
+
+### D04-5 The first suggestion is behind the keyboard
+
+| Criterion | Evidence | Result |
+| --- | --- | --- |
+| 1 | The developer's two `D04-5 AC1: at 360 x 640 dp, 1.0x text and a 280 dp keyboard, typing in Street address (top/low) …` (list between Street address and City, three rows; the field, the heading with "Hide suggestions" and the whole first row within y 56 to 360; focus kept; the notice still under ZIP), `D04-5 AC1 at 1.15x (top/low)` and `D04-5 AC1 in the dark theme (low)`. QA measured the same layout independently. Street address placed by `ensureVisible` at y 60 to 116 gives a list at y 132 to 372, the heading at about 132 to 180 and the first row at 180 to 244, all above y 360 with no scroll. That is the developer's 56/128/176 shifted by the 4 dp of a different start. In round 8, the first row was at y 400 to 472. QA: `QA D04-5 AC4: the reveal leaves focus, the caret and the text as they were …` (Street address low: the form scrolls, and the first row ends in the room). | PASS |
+| 2 | The developer's six `D04-5 AC2: typing in City / State / ZIP (top/low) …` and `D04-5 AC2: a list under Street address stays there while the user types in City; the next answer's list shows under City and none is left under Street address`. QA: `QA D04-5 AC2: from a three-row list under Street address to City's own answer, with City where the caret scroll leaves it: City, the heading and the first row end in view, one list only`. | PASS |
+| 3 | The developer's two `D04-5 AC3: typing in an owner card's street (top/low) …` (no box). QA: `QA D04-5 AC3: typing in an owner card's City …` and `… ZIP …` (under the card's City and above its State, or under the State and ZIP row and above Phone; field, heading and first row in view; focus kept). The cards in these tests are added after the lookup is known (the case the developer fixed, choice 3). | PASS |
+| 4 | The developer's `D04-5 AC4` tests: the offset is unchanged when the rect is already visible; from the low start the first row's bottom ends at y 360; a pick, "Hide suggestions", an empty answer and an answer that takes a list away leave the offset unchanged; a ZIP answer replacing a Street list scrolls just enough. QA read `_reveal`: least movement (the current offset clamped between the offsets that put the rect's top at the room's top and its bottom at the room's bottom), or the field's top at the room's top when the rect is taller; it runs only when `listsShown` changes and the slot is showing. QA: `QA D04-5 AC4: the reveal leaves focus, the caret and the text as they were; typing on during its 200 ms animation throws nothing and the field stays in view`. **But "the field the user typed in is never scrolled out of view" fails when a list goes away above that field.** With a three-row list under Street address, the user taps City (the caret scroll leaves it at y 281 to 337) and types. When the pause ends, the old list goes (City's query differs) and City moves up by the list's height to y 25 to 81, with 31 of its 56 dp under the app bar. At 1.15x it moves to y -2.7 to 57.3, entirely under the app bar. It stays there while the next answer is on its way (about a second on the owner's phone, S04-1 AC9), and for good if that answer brings no list, until the next key. The same happens for ZIP and for an owner card's City. D04-7. | FAIL (D04-7) |
+| 5 | The developer's two `D04-5 AC5: at 360 x 640 dp with 2.0x text and the keyboard (top/low) …` (Street address whole with its top at the room's top, the heading's top above y 360, focus kept, each row reached by scrolling and hit-testable in the room). QA read the rule in `_reveal`: when the rect is taller than the room, it goes to `atTop`. | PASS |
+| 6 | The developer's two new `D04-5 AC6: S04-3 AC8 with the list under the State and ZIP row …` (light and dark), and S04-3's own AC8 tests (unchanged, now with the list under Street address). The full suite passes, including every S04-3 test, QA's round 8 tests (unchanged: `userEdited()` with no part still works), S04-3 AC7's notice test, and S04-10's spelling guard. Diff check: in `address_suggestions_test.dart` only the two named tests' place checks changed. Under the physical address, "below ZIP, above Location" became "below Street address, above City". On the owner card, "below the card's ZIP, above Phone" became "below Street or PO box, above the card's City". Each still pins the list between two fields; nothing else in those tests or any other test changed. | PASS |
+| 7 | The owner's phone: round 8's checklist, step 4 (updated) and new step 4a. | Needs device |
+
+**Measured** (360 x 640 dp, Roboto, 280 dp keyboard, so the room is y 56 to
+360; QA's probes, placement by the caret scroll unless noted):
+
+| Case | Field typed in | After the pause | After an answer with no list |
+| --- | --- | --- | --- |
+| 1.0x, Street address (placed by `ensureVisible`), its list arrives | 60 to 116 | list 132 to 372, first row 180 to 244 | n/a |
+| 1.0x, then City typed under that three-row list | 281 to 337 | 25 to 81 (list gone) | 25 to 81 |
+| 1.0x, then ZIP typed under that list | 281 to 337 | 25 to 81 | 25 to 81 |
+| 1.15x, then City typed under that list | 277 to 337 | -3 to 57 | -3 to 57 |
+
+When the next answer does bring a list for City, the reveal brings City,
+the heading and the first row into view (QA's AC2 test), so with signal
+and a useful answer the jump lasts as long as the lookup takes.
+
+**Focus and the caret.** Untouched. `_reveal` only animates the scroll
+position; focus, the selection and the text are the same before, during
+and after the reveal, and typing on in the middle of the 200 ms animation
+throws nothing and leaves the field and the first row in view (QA's AC4
+test). The probes found the City field's caret where the user left it
+after the list above it went away.
+
+**The list moving between fields while the user types on.** As the
+criteria say, a list stays where it is while a pause runs, goes when the
+pause ends on another query, and the next answer's list shows under the
+field then edited. The step in between (the list going away above the
+field) is D04-7.
+
+### The developer's choices (D04-5)
+
+1. **Under the State and ZIP row, the list comes first and the notice
+   after it.** Agreed. The notice is still under the row (S04-3 AC7's test
+   is unchanged), "directly under" means the same for all three parts, and
+   the rect to reveal is shorter.
+2. **The list after the field's own bottom space, with the same space
+   under it.** Agreed; it reads as part of the field above it.
+3. **The card added after the lookup was known.** Confirmed fixed:
+   `_seen` is read in `initState`, and QA's owner card tests (cards added
+   after the form opened) and the developer's AC3 (low) show the list
+   revealed.
+4. **Flutter clamping the offset when a list goes away near the form's
+   end.** A user wouldn't notice anything wrong. QA's `QA D04-5
+   (developer's choice 4): …` test covers it. With two owner cards, the
+   list under the last card's State and ZIP row, the form scrolled to its
+   end and the last row picked, the offset clamps. The fields above the
+   list slide down into view (the card's ZIP from above the room to
+   y 52 to 108), and "Add owner" stays exactly where it was. It reads as
+   the list collapsing. "Hide suggestions" can't be tapped there, since
+   it is scrolled off the top.
+5. **The tests set the start after typing.** Reasonable for pinning the
+   criteria's two starts; QA's tests add the caret scroll's own place.
+
+### Review of the code (round 8b)
+
+| Rule | Finding |
+| --- | --- |
+| No feature imports another (D10) | `address_suggestions.dart` adds `package:flutter/rendering.dart` (`RenderAbstractViewport`) only; `layers_test.dart` passes. |
+| Nothing about when or what to ask changed (D23) | `userEdited` only records the part; `_paused`, `_askIfDue` and `_ask` are unchanged. S04-3 AC1 to AC3 tests and QA's round 8 tests pass unchanged. |
+| 48 dp targets, both themes | Rows and "Hide suggestions" unchanged; guidelines pass with the list under Street address and under the State and ZIP row (criterion 6). |
+| Listeners and disposal | The slot adds its listener in `initState`, moves it in `didUpdateWidget` (owner cards that move up), and removes it in `dispose`; `_reveal` checks `mounted`, `attached` and that the list still shows. |
+| American spelling (O34, S04-10's guard) | The guard test passes; QA's new file and this section use American spelling. |
+| Small things | The file's header comment has one line over 80 characters ("… and each owner card. What to ask and how an answer becomes suggestions are the domain's"); cosmetic. |
+
+### Defects (round 8b)
+
+**D04-7** (D04-5, S04-3). Severity: minor. A list going away above the
+field the user is typing in moves that field up under the app bar.
+
+- Steps: QA's four skipped `QA D04-5 AC4 D04-7: …` tests in
+  `app/test/features/properties/address_suggestions_keyboard_qa_test.dart`,
+  run with `--run-skipped --plain-name D04-7`. Or by hand: a 360 x 640 dp
+  phone, the keyboard up; type a street with three suggestions and don't
+  pick; tap City (the phone scrolls it to just above the keyboard) and
+  type the town; stop typing.
+- Expected (D04-5 criterion 4): "The field the user typed in is never
+  scrolled out of view": City stays between the app bar and the keyboard
+  when the list under Street address goes, while the next answer is on its
+  way, and after an answer with no list.
+- Actual: City moves from y 281 to 337 up to y 25 to 81 (31 dp under the
+  app bar) as soon as the pause ends, and at 1.15x text to y -3 to 57
+  (wholly under it). It comes back only when an answer brings a list for
+  City (after the lookup's time, about a second on the owner's phone) or
+  when the user types again; with an answer that brings nothing, it stays
+  hidden. The same for ZIP, and for an owner card's City under a list on
+  the card's street.
+- Cause: at the pause's end `_paused` clears the list for the old query,
+  so the content above the field shrinks by the list's height (about
+  256 dp with three rows at 1.0x) at an unchanged scroll offset. No scroll
+  is made, but the field leaves the view all the same. Before D04-5 the
+  list sat below all four fields, so a list going away never moved the
+  field typed in.
+- Suggested fix (not tried by QA): when a slot's list goes away while the
+  part being edited lies below that slot (the suggester's last edited part
+  comes after the slot's part, or the focused field is below it), keep the
+  content below still: after that frame, move the offset back by the
+  height the slot lost, clamped. A pick or "Hide suggestions" in the
+  slot itself isn't this case, so criterion 4's "a pick … doesn't scroll"
+  still holds. Then remove `skip` from QA's four D04-7 tests and delete
+  `QA D04-5 today (D04-7): …`.
+
+### Observations (round 8b; not defects)
+
+1. **The low start depends on the phone.** The developer's "low" start
+   (the field's bottom at the keyboard's top) and the caret scroll's own
+   place (bottom about 23 dp higher, from `scrollPadding`) both reveal
+   well; the owner's check (criterion 7) is the real answer for their
+   phone and keyboard height.
+2. **At 2.0x text the rows are reached by scrolling**, as criterion 5
+   allows; the heading's top shows above the keyboard so the user sees
+   that suggestions came.
+
+### Owner's device checklist
+
+Round 8's checklist above is updated: step 4 now expects the list
+directly under Street address with the first suggestion in view and the
+keyboard up (D04-5 criterion 7), and step 4a records D04-7 on the phone.
+Use a "WPT debug" APK built from `9296c59` or later.
+
+### Sprint 4 status after round 8b
+
+| Item | Status | Open |
+| --- | --- | --- |
+| D04-5 (S04-3) | Failed QA | D04-7 (minor); criterion 7, the owner's check |
+| S04-3 | Done | AC9, the owner's check; D04-5 above |
+
+S04-10 is being verified by another QA in parallel and isn't covered here.

@@ -699,7 +699,7 @@ the manual checks above.
 
 ### S04-3 Address suggestions in the property form
 
-Status: Done (AC9 needs the owner's phone; D04-5, from the triage of QA round 8, below: Ready for QA)
+Status: Done (AC9 needs the owner's phone; D04-5, from the triage of QA round 8, below: Failed QA on D04-7 in round 8b)
 Traces: O24 (suggestions after a pause, only with signal; typing by hand always works), O25 (a picked suggestion places the property), D23, D22; NFR-7 and NFR-2 (the notice; worded at the next re-export), NFR-15 (never blocks Save), NFR-5 (48 dp rows, readable in both themes); PLN-1 (S03-29's physical address and owner cards); S03-20 AC2 (About's "Important"); design 4.1 and 4.2
 
 **Starts only after S04-1's AC9 check** and its result has been reported to
@@ -1050,7 +1050,7 @@ changes. QA's 23 tests are in
 **D04-5 The first suggestion is behind the keyboard** (from the analyst's
 triage of QA round 8, 2026-12-03)
 
-Status: Ready for QA (criterion 7 needs the owner's phone)
+Status: Failed QA (D04-7; criterion 7 needs the owner's phone)
 Source: QA round 8's observation 3 and the developer's handoff item 3.
 Severity: moderate. The suggestions work, but a user typing an address
 may never see them, which defeats the feature. QA measured the best
@@ -1285,6 +1285,24 @@ stop typing. The first suggestion shows under Street address with the
 keyboard up, without scrolling or closing the keyboard. Send the phone's
 display size and font size (Settings, Display), and whether the screen
 moved by itself when the list came.
+
+*QA note (round 8b, 2026-12-03, at `9296c59`):* Failed QA: D04-7 (minor).
+Criteria 1, 2, 3, 5 and 6 pass; criterion 7 needs the owner's phone
+(round 8's checklist, step 4, updated, and a new step 4a). QA's own
+measurements agree with the handoff: the first row is now above a 280 dp
+keyboard from both starts, at 1.0x and 1.15x text, and focus and the caret
+are never touched. Criterion 4 fails in one case the tests didn't reach.
+With a list under Street address, the user types in City or ZIP (where
+the phone's caret scroll leaves it, y 281 to 337). When the pause ends,
+the old list goes and the field moves up under the app bar (y 25 to 81;
+at 1.15x y -3 to 57, wholly hidden). It stays there until an answer
+brings a list for it, or until the next key if the answer brings none.
+The same happens on an owner card. The suggested fix is in the report.
+Choices 1 to 5 are accepted; choice 4's clamp is benign (the fields above
+slide into view, "Add owner" stays put). Only the two named tests' place
+checks changed. QA's 10 tests (6 running, 4 skipped for D04-7) are in
+`app/test/features/properties/address_suggestions_keyboard_qa_test.dart`.
+See `docs/qa/sprint-04-report.md`, "Round 8b: D04-5".
 
 ### S04-4 The map finds the property
 
