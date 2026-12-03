@@ -1,0 +1,151 @@
+/// Whether an entry was logged on site (S03-6 AC15; LOG-14, Q75, O11).
+library;
+
+import 'feature_form.dart' show accuracyFeet;
+import 'geo_point.dart';
+import 'geometry.dart';
+
+/// Where an entry was logged, against the property boundary. Worked out
+/// from today's boundary each time it is shown, never stored (Q75, D7).
+enum LoggedSiteStatus {
+  /// No position was recorded.
+  notRecorded,
+
+  /// A position, but the property has no boundary.
+  noBoundary,
+
+  /// Inside the boundary and accurate to [onSiteAccuracyMetres] or better.
+  onSite,
+
+  /// Inside the boundary but less accurate, or with no accuracy.
+  tooRough,
+
+  /// Outside the boundary, whatever the accuracy.
+  outside,
+}
+
+/// The worst accuracy that still counts as on site: 100 ft (Q75).
+const onSiteAccuracyMetres = 30.48;
+
+/// The status of a logged [position] with its [accuracyMetres] against
+/// [boundary], an area that may have several parts (S03-6 AC15). Inside
+/// means [containsPoint]: any part, not a hole, an edge counting as inside.
+LoggedSiteStatus loggedSiteStatus(
+  GeoPoint? position,
+  double? accuracyMetres,
+  AreaGeometry? boundary,
+) {
+  if (position == null) return LoggedSiteStatus.notRecorded;
+  if (boundary == null) return LoggedSiteStatus.noBoundary;
+  if (!containsPoint(boundary, position)) return LoggedSiteStatus.outside;
+  return accuracyMetres != null &&
+          accuracyMetres >= 0 &&
+          accuracyMetres <= onSiteAccuracyMetres
+      ? LoggedSiteStatus.onSite
+      : LoggedSiteStatus.tooRough;
+}
+
+/// Where the phone was when a new entry was first saved (LOG-14, S03-19):
+/// the fix as the phone reported it (WGS84, never rounded or converted)
+/// with its accuracy in metres. The three are stored together or not at
+/// all (S03-7 AC10, M10).
+final class LoggedFix {
+  const LoggedFix._(this.latitude, this.longitude, this.accuracyMetres);
+
+  /// The fix, or null when it can't be one (S03-19 AC2, observation 102,
+  /// as S03-9 reads a fix): a latitude outside −90 to 90 or a longitude
+  /// outside −180 to 180, NaN or infinite; or an accuracy that is missing,
+  /// NaN, infinite or below 0. An accuracy is never made up.
+  static LoggedFix? tryCreate(
+    double? latitude,
+    double? longitude,
+    double? accuracyMetres,
+  ) {
+    if (latitude == null || longitude == null || accuracyMetres == null) {
+      return null;
+    }
+    if (!_inRange(latitude, 90) || !_inRange(longitude, 180)) return null;
+    if (!accuracyMetres.isFinite || accuracyMetres < 0) return null;
+    return LoggedFix._(latitude, longitude, accuracyMetres);
+  }
+
+  final double latitude;
+  final double longitude;
+  final double accuracyMetres;
+
+  /// The position as the map shows it (6 decimal places, M4).
+  GeoPoint get point => GeoPoint(latitude, longitude);
+
+  static bool _inRange(double value, double limit) =>
+      value.isFinite && value >= -limit && value <= limit;
+
+  @override
+  bool operator ==(Object other) =>
+      other is LoggedFix &&
+      other.latitude == latitude &&
+      other.longitude == longitude &&
+      other.accuracyMetres == accuracyMetres;
+
+  @override
+  int get hashCode => Object.hash(latitude, longitude, accuracyMetres);
+
+  @override
+  String toString() => 'LoggedFix($latitude, $longitude, ±$accuracyMetres m)';
+}
+
+/// How long Save waits, at most, for a position still being found before
+/// saving the entry without one (S03-19 AC2, Q74).
+const savePositionWait = Duration(seconds: 5);
+
+/// What Save reads while it waits for the position (S03-19 AC2).
+const findingPositionLabel = 'Finding your position…';
+
+/// Whether an entry form may show Android's location prompt (S03-19 AC3):
+/// only when no entry form has asked before ([askedForEntries]) and
+/// nothing else on the phone has either ([askedElsewhere]: the map or the
+/// camera). Otherwise it asks for a position only while permission is
+/// granted.
+bool entryMayAskForLocation({
+  required bool askedForEntries,
+  required bool askedElsewhere,
+}) => !askedForEntries && !askedElsewhere;
+
+/// Section 1's "Logged on site" chip (S03-19 AC6).
+const loggedOnSiteChip = 'Logged on site';
+
+/// Section 1's "Logged on site" line (S03-19 AC6) for an entry logged at
+/// [position] with [accuracyMetres], whose [status] is worked out from
+/// today's boundary (Q75):
+/// - on site: "Logged at 30.75102, -98.67541, accurate to about 26 ft";
+/// - too rough: "Logged at …, accurate to about 650 ft. That's too rough
+///   to show it was on site.";
+/// - outside: "Logged outside the property boundary, at …";
+/// - no boundary: "Logged at …. Draw the property boundary on the map to
+///   show whether entries were logged on site.";
+/// - not recorded (no [position]): "Where it was logged wasn't recorded".
+String loggedSiteLine(
+  LoggedSiteStatus status, {
+  GeoPoint? position,
+  double? accuracyMetres,
+}) {
+  if (position == null || status == LoggedSiteStatus.notRecorded) {
+    return loggedNotRecordedLine;
+  }
+  final at = formatCoordinates(position);
+  final accurate = accuracyMetres == null
+      ? ''
+      : ', accurate to about ${accuracyFeet(accuracyMetres)} ft';
+  return switch (status) {
+    LoggedSiteStatus.notRecorded => loggedNotRecordedLine,
+    LoggedSiteStatus.onSite => 'Logged at $at$accurate',
+    LoggedSiteStatus.tooRough =>
+      "Logged at $at$accurate. That's too rough to show it was on site.",
+    LoggedSiteStatus.outside => 'Logged outside the property boundary, at $at',
+    LoggedSiteStatus.noBoundary =>
+      'Logged at $at. Draw the property boundary on the map to show whether '
+          'entries were logged on site.',
+  };
+}
+
+/// Section 1's line for an entry with no logged position (S03-19 AC2, AC6).
+const loggedNotRecordedLine = "Where it was logged wasn't recorded";

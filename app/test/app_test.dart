@@ -31,7 +31,7 @@ int selectedTab(WidgetTester tester) =>
 
 void main() {
   testWidgets(
-    'S01-1 AC4: NavigationBar shows Home, Entries and Properties with Home selected',
+    'S01-1 AC4 (changed by S03-8 AC1): NavigationBar shows Home, Entries, Map and Properties with Home selected',
     (tester) async {
       await pumpApp(tester);
 
@@ -40,7 +40,7 @@ void main() {
           .cast<NavigationDestination>()
           .map((d) => d.label)
           .toList();
-      expect(labels, ['Home', 'Entries', 'Properties']);
+      expect(labels, ['Home', 'Entries', 'Map', 'Properties']);
       expect(bar.selectedIndex, 0);
       expect(appBarTitle('Home'), findsOneWidget);
     },
@@ -74,7 +74,8 @@ void main() {
       await tester.pumpAndSettle();
       expect(appBarTitle('Properties'), findsOneWidget);
       expect(appBarTitle('Entries'), findsNothing);
-      expect(selectedTab(tester), 2);
+      // The fourth tab since S03-8 AC1 added Map before it.
+      expect(selectedTab(tester), 3);
 
       await tester.tap(navTab('Home'));
       await tester.pumpAndSettle();

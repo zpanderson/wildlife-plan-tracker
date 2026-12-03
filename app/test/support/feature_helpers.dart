@@ -1,0 +1,189 @@
+// S03-10: the app with the map's fakes, map features of each kind, rows
+// written below the repositories (an unknown type, a shape this version
+// can't read, a crossing area), and links between entries and features.
+import 'dart:async';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:wildlife_plan_tracker/app.dart';
+import 'package:wildlife_plan_tracker/core/data/database.dart';
+import 'package:wildlife_plan_tracker/core/data/repositories/entry_feature_repository.dart';
+import 'package:wildlife_plan_tracker/core/data/repositories/map_feature_repository.dart';
+import 'package:wildlife_plan_tracker/core/domain/activity.dart';
+import 'package:wildlife_plan_tracker/core/domain/map/geo_point.dart';
+import 'package:wildlife_plan_tracker/core/domain/map/geojson.dart';
+import 'package:wildlife_plan_tracker/core/domain/map/geometry.dart';
+import 'package:wildlife_plan_tracker/core/domain/map/map_feature.dart';
+
+import 'fake_map_surface.dart';
+import 'test_app.dart';
+
+GeoPoint gp(double lat, double lng) => GeoPoint(lat, lng);
+
+/// S03-6 AC5's rectangle: 264.3 acres.
+final rectangle = AreaGeometry([
+  AreaPart([
+    gp(30.00, -98.00),
+    gp(30.00, -97.99),
+    gp(30.01, -97.99),
+    gp(30.01, -98.00),
+  ]),
+]);
+
+/// S03-6 AC16's route: 5,111.06 m, "3.18 miles".
+final route = LineGeometry([
+  gp(30.00, -98.00),
+  gp(30.02, -98.00),
+  gp(30.02, -97.97),
+]);
+
+/// S03-6 AC4's bow-tie, written as a stored area (its edges cross).
+const bowTieGeoJson =
+    '{"type":"Polygon","coordinates":[[[-98,30],[-97.99,30.01],'
+    '[-98,30.01],[-97.99,30],[-98,30]]]}';
+
+/// A shape this version can't read (D16).
+const collectionGeoJson = '{"type":"GeometryCollection","geometries":[]}';
+
+/// The app with the map's fakes, for S03-10's screens.
+class FeatureTestApp {
+  FeatureTestApp({DateTime? now}) : app = TestApp(now: now);
+
+  final TestApp app;
+  final tiles = FakeTileSource();
+  final surface = FakeMapSurface();
+  final location = FakeLocationService();
+
+  late final features = MapFeatureRepository(
+    app.db,
+    clock: app.clock,
+    currentUserId: () async => 'local:test-user',
+  );
+  late final links = EntryFeatureRepository(
+    app.db,
+    clock: app.clock,
+    currentUserId: () async => 'local:test-user',
+  );
+
+  AppDatabase get db => app.db;
+
+  Future<void> pump(WidgetTester tester) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          ...app.overrides,
+          ...mapOverrides(tiles: tiles, surface: surface, location: location),
+        ],
+        child: const WildlifePlanTrackerApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+  }
+
+  Future<Property> property(String name) async {
+    final property = await app.addProperty(name);
+    await app.setLastProperty(property.id);
+    return property;
+  }
+
+  Future<StoredMapFeature> add(
+    String propertyId,
+    String name,
+    Geometry geometry, {
+    MapFeatureType? type,
+    Activity? activity,
+    String? practiceKey,
+    String? notes,
+  }) => features.add(
+    propertyId,
+    MapFeatureFields(
+      type:
+          type ??
+          switch (geometry.kind) {
+            GeometryKind.point => MapFeatureType.feeder,
+            GeometryKind.line => MapFeatureType.spotlightRoute,
+            GeometryKind.area => MapFeatureType.foodPlot,
+          },
+      name: name,
+      geometry: toGeoJson(geometry),
+      activity: activity,
+      practiceKey: activity == null ? null : practiceKey,
+      notes: notes,
+    ),
+  );
+
+  /// A feeder point under Supplemental food.
+  Future<StoredMapFeature> feeder(
+    String propertyId,
+    String name, {
+    GeoPoint? at,
+    String? practiceKey,
+    String? notes,
+  }) => add(
+    propertyId,
+    name,
+    PointGeometry(at ?? gp(30.75102, -98.67541)),
+    activity: Activity.supplementalFood,
+    practiceKey: practiceKey,
+    notes: notes,
+  );
+
+  /// A row written by SQL, as another phone or a newer version could
+  /// leave it.
+  Future<void> raw(
+    String id,
+    String propertyId, {
+    required String type,
+    required String geometry,
+    required String name,
+    String? activity,
+  }) => db.customStatement(
+    'INSERT INTO map_features (id, created_at, created_by, updated_at, '
+    'updated_by, property_id, type, geometry, name, activity) '
+    'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+    [
+      id,
+      '2026-03-14T10:00:00.000Z',
+      'other-user',
+      '2026-03-14T10:00:00.000Z',
+      'other-user',
+      propertyId,
+      type,
+      geometry,
+      name,
+      activity,
+    ],
+  );
+
+  /// The stored row of feature [id].
+  Future<MapFeature> row(String id) =>
+      (db.select(db.mapFeatures)..where((f) => f.id.equals(id))).getSingle();
+
+  /// Entry [entryId]'s live links, as feature ids.
+  Future<Set<String>> linked(String entryId) async =>
+      (await links.featureIdsFor(entryId)).toSet();
+}
+
+Finder navTab(String label) =>
+    find.descendant(of: find.byType(NavigationBar), matching: find.text(label));
+
+Future<void> openMapTab(WidgetTester tester) async {
+  await tester.tap(navTab('Map'));
+  await tester.pumpAndSettle();
+}
+
+/// Opens [location] with the app's router.
+Future<void> goTo(WidgetTester tester, String location) async {
+  GoRouter.of(tester.element(find.byType(Navigator).first)).go(location);
+  await tester.pumpAndSettle();
+}
+
+/// Pushes [location] with the app's router.
+Future<void> pushTo(WidgetTester tester, String location) async {
+  unawaited(
+    GoRouter.of(tester.element(find.byType(Navigator).first)).push(location),
+  );
+  await tester.pumpAndSettle();
+}

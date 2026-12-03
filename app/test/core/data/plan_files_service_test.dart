@@ -8,13 +8,13 @@ import 'package:drift/drift.dart' hide isNull, isNotNull;
 import 'package:drift/native.dart' show SqliteException;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wildlife_plan_tracker/core/data/database.dart';
-import 'package:wildlife_plan_tracker/core/data/document_store.dart';
-import 'package:wildlife_plan_tracker/core/data/plan_file_picker.dart';
 import 'package:wildlife_plan_tracker/core/data/plan_import_service.dart';
 import 'package:wildlife_plan_tracker/core/domain/document_kind.dart';
+import 'package:wildlife_plan_tracker/core/platform/file_store.dart';
+import 'package:wildlife_plan_tracker/core/platform/plan_file_picker.dart';
 
 import '../../support/test_app.dart'
-    show AttachDocument, FakeDocumentStore, pickedFile;
+    show AttachDocument, FakeFileStore, pickedFile;
 import 'data_test_helpers.dart';
 
 const _tooMany =
@@ -35,38 +35,28 @@ PickedFile unsized(String name, {required int chunks, Uint8List? chunk}) {
 }
 
 /// A store whose copies of the files named in [failOn] fail.
-class FailingStore extends FakeDocumentStore {
+class FailingStore extends FakeFileStore {
   FailingStore(this.failOn);
 
   final Set<String> failOn;
 
   @override
-  Future<StoredFile> save({
-    required PickedFile file,
-    required String propertyId,
-    required String documentId,
-    required String extension,
-  }) {
+  Future<int> save(FileKey key, PickedFile file) {
     if (failOn.contains(file.name)) {
       return Future.error(const FileSystemException('disk full'));
     }
-    return super.save(
-      file: file,
-      propertyId: propertyId,
-      documentId: documentId,
-      extension: extension,
-    );
+    return super.save(key, file);
   }
 }
 
 void main() {
   late TestData data;
-  late FakeDocumentStore store;
+  late FakeFileStore store;
   late PlanImportService service;
   late Property property;
   late PlanVersion draft;
 
-  PlanImportService serviceWith(DocumentStore store) => PlanImportService(
+  PlanImportService serviceWith(FileStore store) => PlanImportService(
     db: data.db,
     plans: data.plans,
     properties: data.properties,
@@ -77,7 +67,7 @@ void main() {
 
   setUp(() async {
     data = TestData();
-    store = FakeDocumentStore();
+    store = FakeFileStore();
     service = serviceWith(store);
     property = await data.property();
     draft = (await service.openDraft(property.id))!;
@@ -408,7 +398,7 @@ void main() {
     test('S02-10 AC5: on a real store, a file larger than the picker said is stopped past 50 MB and leaves no partial copy', () async {
       final root = await Directory.systemTemp.createTemp('plan_files_limit');
       addTearDown(() => root.delete(recursive: true));
-      final real = serviceWith(LocalDocumentStore(() async => root));
+      final real = serviceWith(LocalFileStore(() async => root));
       await expectLater(
         real.attachFiles(draft.id, [
           PickedFile(

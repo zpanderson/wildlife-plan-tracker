@@ -7,14 +7,15 @@ import 'dart:io';
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wildlife_plan_tracker/core/data/database.dart';
-import 'package:wildlife_plan_tracker/core/data/document_store.dart';
-import 'package:wildlife_plan_tracker/core/data/plan_file_picker.dart';
+import 'package:wildlife_plan_tracker/core/data/mappers.dart';
 import 'package:wildlife_plan_tracker/core/data/plan_import_service.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/plan_repository.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/property_repository.dart';
 import 'package:wildlife_plan_tracker/core/domain/activity.dart';
 import 'package:wildlife_plan_tracker/core/domain/plan_rules.dart';
 import 'package:wildlife_plan_tracker/core/domain/practice_unit.dart';
+import 'package:wildlife_plan_tracker/core/platform/file_store.dart';
+import 'package:wildlife_plan_tracker/core/platform/plan_file_picker.dart';
 
 import '../../support/test_app.dart' show AttachDocument;
 import 'data_test_helpers.dart';
@@ -35,14 +36,14 @@ PickedFile picked(String name, List<int> bytes) => PickedFile(
 void main() {
   late TestData data;
   late Directory root;
-  late LocalDocumentStore store;
+  late LocalFileStore store;
   late PlanImportService service;
   late Property property;
 
   setUp(() async {
     data = TestData();
     root = await Directory.systemTemp.createTemp('qa_import_service');
-    store = LocalDocumentStore(() async => root);
+    store = LocalFileStore(() async => root);
     service = PlanImportService(
       db: data.db,
       plans: data.plans,
@@ -51,12 +52,10 @@ void main() {
       planDocuments: data.planDocuments,
       store: store,
     );
-    property = await data.properties.create(
-      const PropertyFields(
-        name: 'Home Ranch',
-        accountNumbers: ['A-1'],
-        owners: ['Pat'],
-      ),
+    property = await data.propertyWith(
+      const PropertyFields(name: 'Home Ranch'),
+      accountNumbers: ['A-1'],
+      ownerNames: ['Pat'],
     );
   });
   tearDown(() async {
@@ -71,8 +70,7 @@ void main() {
       row.data,
   ];
 
-  Future<File> copyOf(Document document) async =>
-      File(await store.absolutePath(document.localPath));
+  Future<File> copyOf(Document document) async => store.open(document.fileKey!);
 
   /// Every file under the store's root, relative to it.
   List<String> filesOnDisk() => [

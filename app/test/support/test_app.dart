@@ -1,10 +1,14 @@
 // Shared setup for widget tests that pump the app or its screens: an
 // in-memory database, a fixed clock, the catalog read from disk, and fakes
-// for the file picker, document store, document opener, network check and
-// URL launcher.
+// for the file picker, file store, device id store, document opener,
+// network check, URL launcher, and the backup's service, share sheet and
+// picker.
 import 'dart:async';
+import 'dart:convert' show jsonEncode, utf8;
 import 'dart:io';
+import 'dart:math' show max;
 
+import 'package:crypto/crypto.dart' show sha256;
 import 'package:drift/drift.dart' show DatabaseConnection, Value;
 import 'package:drift/native.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -13,6 +17,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart' show LaunchMode;
 import 'package:wildlife_plan_tracker/app.dart';
+import 'package:wildlife_plan_tracker/core/app/backup.dart';
+import 'package:wildlife_plan_tracker/core/app/notifications.dart';
 import 'package:wildlife_plan_tracker/core/catalog/catalog.dart';
 import 'package:wildlife_plan_tracker/core/catalog/catalog_provider.dart';
 import 'package:wildlife_plan_tracker/core/catalog/county_directory.dart';
@@ -22,13 +28,13 @@ import 'package:wildlife_plan_tracker/core/catalog/ecoregion_data_provider.dart'
 import 'package:wildlife_plan_tracker/core/catalog/references.dart';
 import 'package:wildlife_plan_tracker/core/catalog/references_provider.dart';
 import 'package:wildlife_plan_tracker/core/data/database.dart';
-import 'package:wildlife_plan_tracker/core/data/document_opener.dart';
-import 'package:wildlife_plan_tracker/core/data/document_store.dart';
-import 'package:wildlife_plan_tracker/core/data/link_opener.dart';
-import 'package:wildlife_plan_tracker/core/data/network_check.dart';
-import 'package:wildlife_plan_tracker/core/data/plan_file_picker.dart';
+import 'package:wildlife_plan_tracker/core/data/entry_location.dart';
 import 'package:wildlife_plan_tracker/core/data/plan_import_service.dart';
+import 'package:wildlife_plan_tracker/core/data/property_service.dart';
+import 'package:wildlife_plan_tracker/core/data/repositories/appraisal_account_repository.dart';
+import 'package:wildlife_plan_tracker/core/data/repositories/property_owner_repository.dart';
 import 'package:wildlife_plan_tracker/core/data/providers.dart';
+import 'package:wildlife_plan_tracker/core/data/repositories/change_recorder.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/completion_repository.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/document_repository.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/local_settings_repository.dart';
@@ -36,10 +42,23 @@ import 'package:wildlife_plan_tracker/core/data/repositories/log_entry_repositor
 import 'package:wildlife_plan_tracker/core/data/repositories/plan_document_repository.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/plan_repository.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/property_repository.dart';
+import 'package:wildlife_plan_tracker/core/data/write/row_writer.dart';
+import 'package:wildlife_plan_tracker/core/data/write/stamp.dart';
 import 'package:wildlife_plan_tracker/core/domain/activity.dart';
 import 'package:wildlife_plan_tracker/core/domain/practice_unit.dart';
+import 'package:wildlife_plan_tracker/core/platform/device_id_store.dart';
+import 'package:wildlife_plan_tracker/core/platform/document_opener.dart';
+import 'package:wildlife_plan_tracker/core/platform/file_store.dart';
+import 'package:wildlife_plan_tracker/core/platform/link_opener.dart';
+import 'package:wildlife_plan_tracker/core/platform/network_check.dart';
+import 'package:wildlife_plan_tracker/core/platform/plan_file_picker.dart';
 
+import 'backup_fakes.dart';
 import 'fixture_ecoregions.dart';
+import 'notification_fakes.dart';
+
+export 'backup_fakes.dart';
+export 'notification_fakes.dart';
 
 /// An in-memory database for a widget test, closed when the test ends.
 ///
@@ -103,39 +122,92 @@ PickedFile pickedFile(String name, {int size = 2400000}) => PickedFile(
   openRead: () => Stream.value(List.filled(4, 0)),
 );
 
-/// A [DocumentStore] that remembers which copies exist, without files. A
-/// copy's size is the one the picker gave; when it gave none, the file is
-/// read to count its bytes.
-class FakeDocumentStore implements DocumentStore {
-  /// Copies that exist, by local path, with their size.
+/// A [FileStore] that remembers which copies exist, by path, without files.
+/// A copy's size is the one the picker gave; when it gave none, the file is
+/// read to count its bytes. [sweep] sees each copy as modified at
+/// [modified] (default: when it was saved, by [clock]).
+class FakeFileStore implements FileStore {
+  FakeFileStore({DateTime Function()? clock})
+    : clock = clock ?? (() => DateTime.utc(2026, 11, 28, 15));
+
+  /// Copies that exist, by path under the app's folder, with their size.
   final files = <String, int>{};
   final deleted = <String>[];
+
+  /// When each copy was last modified, by path.
+  final modified = <String, DateTime>{};
+  final DateTime Function() clock;
 
   static const root = '/app-docs';
 
   @override
-  Future<StoredFile> save({
-    required PickedFile file,
-    required String propertyId,
-    required String documentId,
-    required String extension,
-  }) async {
-    final localPath = 'documents/$propertyId/$documentId.$extension';
+  Future<int> save(FileKey key, PickedFile file) async {
     final size =
         file.sizeBytes ??
         await file.openRead().fold<int>(0, (n, chunk) => n + chunk.length);
-    files[localPath] = size;
-    return StoredFile(localPath: localPath, sizeBytes: size);
+    files[key.relativePath] = size;
+    modified[key.relativePath] = clock();
+    return size;
   }
 
   @override
-  Future<void> delete(String localPath) async {
-    files.remove(localPath);
-    deleted.add(localPath);
+  Future<File> open(FileKey key) async => File('$root/${key.relativePath}');
+
+  @override
+  Future<bool> exists(FileKey key) async => files.containsKey(key.relativePath);
+
+  @override
+  Future<void> delete(FileKey key) async {
+    files.remove(key.relativePath);
+    deleted.add(key.relativePath);
+  }
+
+  /// A stand-in content hash (S03-7 AC13): the copies have no bytes here,
+  /// so it is the SHA-256 of the path, the same for the same copy.
+  @override
+  Future<String?> sha256Of(FileKey key) async =>
+      files.containsKey(key.relativePath)
+      ? sha256.convert(utf8.encode(key.relativePath)).toString()
+      : null;
+
+  @override
+  Future<List<String>> sweep(
+    bool Function(StoredFileEntry file) removes,
+  ) async {
+    final swept = [
+      for (final path in files.keys)
+        if (removes((relativePath: path, modified: modified[path] ?? clock())))
+          path,
+    ];
+    for (final path in swept) {
+      files.remove(path);
+      deleted.add(path);
+    }
+    return swept;
+  }
+}
+
+/// A [DeviceIdStore] in memory: [id] is the file's content, null when
+/// there is no file. Reads and writes fail with [error] when it is set.
+class FakeDeviceIdStore implements DeviceIdStore {
+  FakeDeviceIdStore([this.id]);
+
+  String? id;
+  var writes = 0;
+  Object? error;
+
+  @override
+  Future<String?> read() async {
+    if (error case final e?) throw e;
+    return id;
   }
 
   @override
-  Future<String> absolutePath(String localPath) async => '$root/$localPath';
+  Future<void> write(String deviceId) async {
+    if (error case final e?) throw e;
+    writes++;
+    id = deviceId;
+  }
 }
 
 /// A [DocumentOpener] that records calls and returns [result].
@@ -155,9 +227,15 @@ class FakeNetworkCheck implements NetworkCheck {
   var online = true;
   final checked = <Uri>[];
 
+  /// When set, each check waits for it and answers what it completes with
+  /// (a slow check, S03-32 AC10).
+  Completer<bool>? answerLater;
+
   @override
   Future<bool> isOnline(Uri url) async {
     checked.add(url);
+    final later = answerLater;
+    if (later != null) return later.future;
     return online;
   }
 }
@@ -225,8 +303,21 @@ class TestApp {
   DateTime now;
   final AppDatabase db;
   final picker = FakePlanFilePicker();
-  final store = FakeDocumentStore();
+  late final store = FakeFileStore(clock: clock);
+  final deviceIds = FakeDeviceIdStore();
   final opener = FakeDocumentOpener();
+
+  /// Export and restore, the share sheet and the backup picker (S03-26).
+  final backup = FakeBackupService();
+  final shareSheet = FakeShareSheet();
+  final backupPicker = FakeBackupFilePicker();
+
+  /// The phone's notifications (S03-5).
+  final notifications = FakeNotificationScheduler();
+
+  /// Where a new entry's form finds the phone (S03-19): nothing, at once,
+  /// unless a test sets it before pumping.
+  EntryLocation entryLocation = const NoEntryLocation();
 
   DateTime clock() => now;
 
@@ -240,6 +331,22 @@ class TestApp {
     currentUserId: _user,
   );
   late final plans = PlanRepository(db, clock: clock, currentUserId: _user);
+  late final owners = PropertyOwnerRepository(
+    db,
+    clock: clock,
+    currentUserId: _user,
+  );
+  late final accounts = AppraisalAccountRepository(
+    db,
+    clock: clock,
+    currentUserId: _user,
+  );
+  late final propertyService = PropertyService(
+    db: db,
+    properties: properties,
+    ownerRepository: owners,
+    accountRepository: accounts,
+  );
   late final documents = DocumentRepository(
     db,
     clock: clock,
@@ -274,8 +381,14 @@ class TestApp {
     databaseProvider.overrideWithValue(db),
     clockProvider.overrideWithValue(clock),
     planFilePickerProvider.overrideWithValue(picker),
-    documentStoreProvider.overrideWithValue(store),
+    fileStoreProvider.overrideWithValue(store),
+    deviceIdStoreProvider.overrideWithValue(deviceIds),
     documentOpenerProvider.overrideWithValue(opener),
+    backupServiceProvider.overrideWithValue(backup),
+    shareSheetProvider.overrideWithValue(shareSheet),
+    backupFilePickerProvider.overrideWithValue(backupPicker),
+    notificationSchedulerProvider.overrideWithValue(notifications),
+    entryLocationProvider.overrideWithValue(entryLocation),
     catalogProvider.overrideWith((ref) => (catalog ?? diskCatalog)()),
     countyDirectoryProvider.overrideWith(
       (ref) => (countyDirectory ?? _diskDirectory)(),
@@ -301,14 +414,17 @@ class TestApp {
     await tester.pumpAndSettle();
   }
 
-  /// A property with [name] (and other fields), stored directly.
+  /// A property with [name] (and other fields), stored directly, with
+  /// [owners] and [accountNumbers] as rows (S03-29).
   Future<Property> addProperty(
     String name, {
     String? county,
     double? totalAcres,
     double? wildlifeAcres,
     String? ecoregion,
-  }) => properties.create(
+    List<String> owners = const [],
+    List<String> accountNumbers = const [],
+  }) => seedProperty(
     PropertyFields(
       name: name,
       county: county,
@@ -316,7 +432,150 @@ class TestApp {
       wildlifeAcres: wildlifeAcres,
       ecoregion: ecoregion,
     ),
+    owners: owners,
+    accountNumbers: accountNumbers,
   );
+
+  /// The write path below the repositories (S03-21).
+  late final writer = RowWriter(db, sink: ChangeRecorder(db));
+
+  Future<Stamp> _stamp() async => (at: stampTime(now), by: await _user());
+
+  /// A property with [fields] as stored data, written below the
+  /// repository's checks (S03-21 AC4), e.g. a Sprint 1 property that breaks
+  /// a later rule, or a name longer than the form allows. [owners] become
+  /// owner rows and [accountNumbers] account rows in the property's
+  /// `countyFips`, as S03-7's upgrade makes them, also below the checks
+  /// ([seedOwners], [seedAccounts]); the derived `owners` and
+  /// `account_numbers` follow (S03-29).
+  Future<Property> seedProperty(
+    PropertyFields fields, {
+    List<String> owners = const [],
+    List<String> accountNumbers = const [],
+  }) async {
+    final property = await writer.insert(
+      db.properties,
+      PropertiesCompanion(
+        name: Value(fields.name),
+        county: Value(fields.county),
+        countyFips: Value(fields.countyFips),
+        appraisalDistrict: Value(fields.appraisalDistrict),
+        appraisalDistrictWebsite: Value(fields.appraisalDistrictWebsite),
+        appraisalDistrictPhone: Value(fields.appraisalDistrictPhone),
+        appraisalDistrictAddress: Value(fields.appraisalDistrictAddress),
+        totalAcres: Value(fields.totalAcres),
+        wildlifeAcres: Value(fields.wildlifeAcres),
+        ecoregion: Value(fields.ecoregion),
+        ecoregionKey: Value(fields.ecoregionKey),
+        reportRequired: Value(fields.reportRequired),
+        reportDueMonth: Value(fields.reportDue?.month),
+        reportDueDay: Value(fields.reportDue?.day),
+        additionalCounties: Value(jsonEncode(fields.additionalCounties)),
+        locationDescription: Value(fields.locationDescription),
+        legalDescription: Value(fields.legalDescription),
+        highFence: Value(fields.highFence),
+        highFenceNote: Value(fields.highFenceNote),
+        addressStreet: Value(fields.addressStreet),
+        addressCity: Value(fields.addressCity),
+        addressState: Value(fields.addressState),
+        addressZip: Value(fields.addressZip),
+      ),
+      await _stamp(),
+    );
+    await seedOwners(property.id, [
+      for (final name in owners) OwnerFields(name: name),
+    ]);
+    await seedAccounts(property.id, [
+      for (final number in accountNumbers)
+        AccountFields(number: number, countyFips: fields.countyFips),
+    ]);
+    return (await properties.getById(property.id))!;
+  }
+
+  /// Adds [owners] after property [propertyId]'s live owners, written below
+  /// the repository's checks (S03-21 AC4), and derives `owners` again.
+  Future<List<PropertyOwner>> seedOwners(
+    String propertyId,
+    List<OwnerFields> owners,
+  ) async {
+    final start = (await this.owners.getForProperty(propertyId)).length;
+    final rows = [
+      for (final (i, owner) in owners.indexed)
+        await writer.insert(
+          db.propertyOwners,
+          PropertyOwnersCompanion(
+            propertyId: Value(propertyId),
+            position: Value(start + i + 1),
+            name: Value(owner.name),
+            mailingStreet: Value(owner.mailingStreet),
+            mailingCity: Value(owner.mailingCity),
+            mailingState: Value(owner.mailingState),
+            mailingZip: Value(owner.mailingZip),
+            phone: Value(owner.phone),
+          ),
+          await _stamp(),
+        ),
+    ];
+    await this.owners.deriveOwners(propertyId);
+    return rows;
+  }
+
+  /// Adds [accounts] after property [propertyId]'s live accounts, written
+  /// below the repository's checks (S03-21 AC4), and derives
+  /// `account_numbers` again.
+  Future<List<AppraisalAccount>> seedAccounts(
+    String propertyId,
+    List<AccountFields> accounts,
+  ) async {
+    final start = (await this.accounts.getForProperty(propertyId)).length;
+    final rows = [
+      for (final (i, account) in accounts.indexed)
+        await writer.insert(
+          db.appraisalAccounts,
+          AppraisalAccountsCompanion(
+            propertyId: Value(propertyId),
+            position: Value(start + i + 1),
+            accountNumber: Value(account.number),
+            countyFips: Value(account.countyFips),
+          ),
+          await _stamp(),
+        ),
+    ];
+    await this.accounts.deriveAccountNumbers(propertyId);
+    return rows;
+  }
+
+  /// A practice with [fields] at the end of draft [versionId], written below
+  /// the repository's checks (S03-21 AC4), e.g. a location longer than the
+  /// editor allows.
+  Future<PlannedPractice> seedPractice(
+    String versionId,
+    PracticeFields fields,
+  ) async {
+    final orders = [
+      for (final p in await plans.getPractices(versionId)) p.sortOrder,
+    ];
+    return writer.insert(
+      db.plannedPractices,
+      PlannedPracticesCompanion(
+        planVersionId: Value(versionId),
+        practiceKey: Value(newId()),
+        activity: Value(fields.activity),
+        catalogKey: Value(fields.catalogKey),
+        description: Value(fields.description),
+        targetAmount: Value(fields.targetAmount),
+        unit: Value(fields.unit),
+        location: Value(fields.location),
+        years: Value(fields.years),
+        windowStartMonth: Value(fields.window.startMonth),
+        windowEndMonth: Value(fields.window.endMonth),
+        frequencyKind: Value(fields.frequency.kind),
+        frequencyCount: Value(fields.frequency.count),
+        sortOrder: Value(orders.isEmpty ? 0 : orders.reduce(max) + 1),
+      ),
+      await _stamp(),
+    );
+  }
 
   /// The property's import draft as stored, or null.
   ///

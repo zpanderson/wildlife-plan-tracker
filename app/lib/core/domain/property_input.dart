@@ -2,8 +2,8 @@
 /// (S01-8).
 library;
 
-import '../catalog/ecoregion_data.dart';
 import 'advice.dart';
+import 'ecoregion.dart';
 import 'formatting.dart';
 import 'number_input.dart';
 import 'text_input.dart';
@@ -48,6 +48,118 @@ String? accountNumberError(String text, {List<String> earlier = const []}) {
   }
   return null;
 }
+
+/// The property's counties, for its appraisal accounts (S03-29 AC23, O17):
+/// the County's FIPS code when set ([countyFips]), then [additionalCounties]
+/// in order, leaving out a repeat or one equal to the County's (read
+/// tolerantly, D16).
+List<String> accountCounties({
+  required String? countyFips,
+  required List<String> additionalCounties,
+}) {
+  final seen = <String>{};
+  return [
+    if (countyFips != null && seen.add(countyFips)) countyFips,
+    for (final code in additionalCounties)
+      if (seen.add(code)) code,
+  ];
+}
+
+/// The county an account row shows and is saved in (section 1's account
+/// rows): its own [rowCounty] when it has one; otherwise the County
+/// ([countyFips]) when there is one (the preset), or the property's one
+/// county when [counties] has exactly one; otherwise none. A row's own
+/// county is never replaced.
+String? accountRowCounty(
+  String? rowCounty, {
+  required String? countyFips,
+  required List<String> counties,
+}) =>
+    rowCounty ?? countyFips ?? (counties.length == 1 ? counties.single : null);
+
+/// Whether an account row in [county] shows its "County" dropdown: when the
+/// property has two or more [counties], or the row's county isn't one of
+/// them.
+bool showsAccountCounty(String? county, {required List<String> counties}) =>
+    counties.length >= 2 || (county != null && !counties.contains(county));
+
+/// A county as named for an account: [countyName] ("Burnet County") when
+/// the directory has it, else "County 48999".
+String accountCountyName(String countyFips, String? countyName) =>
+    countyName ?? 'County $countyFips';
+
+/// An account with its county, as section 1 shows it: "R12345 · Llano
+/// County", "R12345 · County 48999" for a code the directory doesn't have
+/// ([countyName] null), or "R12345" with no county.
+String accountLabel(String number, {String? countyFips, String? countyName}) =>
+    countyFips == null
+    ? number
+    : '$number · ${accountCountyName(countyFips, countyName)}';
+
+/// The first two sentences of the no-county advice (S03-29 AC23).
+const _noCountyText =
+    'This account has no county. Each account should name one of this '
+    "property's counties, for its appraisal district's forms.";
+
+/// The advice for an account whose county isn't one of the property's
+/// [counties], or that has none while the property has some (S03-29 AC23,
+/// O18, Q110): a caution Recommendation with no link, in the form's words
+/// when [inForm], else Property details'. [countyName] names [countyFips]
+/// ("Burnet County"); null for a code the directory doesn't have, which is
+/// named "County 48999" and can't be added back. Null when [countyFips] is
+/// one of [counties], or both are empty. Advice only: no save checks it
+/// (NFR-15, D11).
+Advice? accountCountyAdvice(
+  String? countyFips, {
+  required List<String> counties,
+  String? countyName,
+  required bool inForm,
+}) {
+  if (countyFips == null) {
+    if (counties.isEmpty) return null;
+    final last = inForm ? 'Choose one.' : 'Edit the property to choose one.';
+    return Advice.recommendation('$_noCountyText $last');
+  }
+  if (counties.contains(countyFips)) return null;
+  final name = accountCountyName(countyFips, countyName);
+  final known = countyName != null;
+  final String last;
+  if (inForm) {
+    last = known
+        ? 'Choose another county, remove the account, or add $name back '
+              'under Additional counties.'
+        : 'Choose another county, or remove the account.';
+  } else {
+    last = known
+        ? 'Edit the property to choose another county, remove the account, '
+              'or add $name back.'
+        : 'Edit the property to choose another county, or remove the '
+              'account.';
+  }
+  return Advice.recommendation(
+    "$name isn't one of this property's counties. Each account should name "
+    "one of them, for its appraisal district's forms. $last",
+  );
+}
+
+/// An account row: its number and its county's FIPS code, or null.
+typedef AccountRow = ({String number, String? countyFips});
+
+/// The error for an account row's number (S03-29 AC23): S02-7's
+/// [accountNumberError], unchanged, given only the [earlier] rows in the
+/// same county. Rows with no county count as one county of their own
+/// (Q111).
+String? accountRowError(
+  String number, {
+  String? countyFips,
+  List<AccountRow> earlier = const [],
+}) => accountNumberError(
+  number,
+  earlier: [
+    for (final row in earlier)
+      if (row.countyFips == countyFips) row.number,
+  ],
+);
 
 /// The error text for an owner row, or null when it is valid or blank
 /// (blank rows are dropped). [earlier] are the rows above it.
@@ -108,6 +220,19 @@ const totalAcresRequiredMessage = 'Enter the total acres';
       totalAcres: totalAcres,
       wildlifeAcres: wildlifeAcres,
     ),
+  );
+}
+
+/// The advice on the wizard's Property step for a stored value, in a field
+/// the step doesn't show, that breaks a blocking rule (S03-31 AC10, O18): a
+/// caution Recommendation with no link: [label], a colon, [message] as a
+/// sentence, then "This step keeps it as it is. Fix it in Edit property.",
+/// e.g. "Name: Use 100 characters or fewer. This step keeps it as it is.
+/// Fix it in Edit property." The step saves without it.
+Advice storedValueAdvice(String label, String message) {
+  final sentence = message.endsWith('.') ? message : '$message.';
+  return Advice.recommendation(
+    '$label: $sentence This step keeps it as it is. Fix it in Edit property.',
   );
 }
 

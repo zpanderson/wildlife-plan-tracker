@@ -12,14 +12,14 @@ import 'package:material_ui/material_ui.dart';
 import 'package:wildlife_plan_tracker/app.dart';
 import 'package:wildlife_plan_tracker/core/catalog/catalog_provider.dart';
 import 'package:wildlife_plan_tracker/core/data/database.dart';
-import 'package:wildlife_plan_tracker/core/data/document_opener.dart';
-import 'package:wildlife_plan_tracker/core/data/document_store.dart';
-import 'package:wildlife_plan_tracker/core/data/plan_file_picker.dart';
 import 'package:wildlife_plan_tracker/core/data/providers.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/plan_repository.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/property_repository.dart';
 import 'package:wildlife_plan_tracker/core/domain/activity.dart';
 import 'package:wildlife_plan_tracker/core/domain/practice_unit.dart';
+import 'package:wildlife_plan_tracker/core/platform/document_opener.dart';
+import 'package:wildlife_plan_tracker/core/platform/file_store.dart';
+import 'package:wildlife_plan_tracker/core/platform/plan_file_picker.dart';
 
 import '../../support/test_app.dart';
 
@@ -82,24 +82,20 @@ Future<PlanVersion> seedCompleteDraft(
 }
 
 /// The app's overrides with another [store].
-List<Override> overridesWith(TestApp app, {required DocumentStore store}) => [
+List<Override> overridesWith(TestApp app, {required FileStore store}) => [
   databaseProvider.overrideWithValue(app.db),
   clockProvider.overrideWithValue(app.clock),
   planFilePickerProvider.overrideWithValue(app.picker),
-  documentStoreProvider.overrideWithValue(store),
+  fileStoreProvider.overrideWithValue(store),
   documentOpenerProvider.overrideWithValue(app.opener),
   catalogProvider.overrideWith((ref) => diskCatalog()),
 ];
 
 /// A store whose copies always fail, as when the phone is out of space.
-class FailingDocumentStore extends FakeDocumentStore {
+class FailingDocumentStore extends FakeFileStore {
   @override
-  Future<StoredFile> save({
-    required PickedFile file,
-    required String propertyId,
-    required String documentId,
-    required String extension,
-  }) async => throw const FileSystemFailure();
+  Future<int> save(FileKey key, PickedFile file) async =>
+      throw const FileSystemFailure();
 }
 
 final class FileSystemFailure implements Exception {

@@ -203,11 +203,15 @@ void main() {
   });
 
   group('S02-22 AC4: practices.json version 3', () {
-    final v3 = _json('practices.json');
+    // Version 3 as it was bundled; S03-32 AC3's version 4 changes only its
+    // `source`.
+    final v3Text = File('test/core/catalog/fixtures/practices_v3.json')
+        .readAsStringSync();
+    final v3 = jsonDecode(v3Text) as Map<String, Object?>;
     final v2 = jsonDecode(
       File('test/core/catalog/fixtures/practices_v2.json').readAsStringSync(),
     ) as Map<String, Object?>;
-    final catalog = parseCatalog(_text('practices.json'));
+    final catalog = parseCatalog(v3Text);
 
     Map<String, Object?> practice(Map<String, Object?> json, String key) =>
         (json['practices']! as List<Object?>)

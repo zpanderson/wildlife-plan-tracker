@@ -1,9 +1,9 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../core/data/providers.dart';
+import '../../core/app/today.dart';
+import '../../core/app/year_providers.dart';
 import '../../core/domain/agenda.dart';
 import '../../core/domain/schedule.dart';
-import '../plan/year_providers.dart';
 
 /// A property and a month: the key of [agendaMonthProvider].
 typedef PropertyMonth = ({String propertyId, int year, int month});
@@ -23,7 +23,7 @@ final agendaMonthProvider = Provider.autoDispose
 /// today's year and the property's saved plans (S02-23 AC9).
 final overduePracticesProvider = Provider.autoDispose
     .family<AsyncValue<List<OverduePractice>>, String>((ref, propertyId) {
-      final today = localToday(ref.watch(clockProvider));
+      final today = ref.watch(todayProvider);
       final dashboard = ref.watch(
         yearDashboardProvider((propertyId: propertyId, year: today.year)),
       );

@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wildlife_plan_tracker/core/data/database.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/plan_repository.dart';
+import 'package:wildlife_plan_tracker/core/data/repositories/property_owner_repository.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/property_repository.dart';
 import 'package:wildlife_plan_tracker/core/domain/activity.dart';
 import 'package:wildlife_plan_tracker/core/domain/frequency.dart';
@@ -78,13 +79,14 @@ Future<SavedPlan> appWithSavedPlan({
   DateTime? now,
 }) async {
   final app = TestApp(now: now);
-  final property = await app.properties.create(
-    PropertyFields(
+  // The owner is a row of its own since S03-29.
+  final property = await app.propertyService.save(
+    fields: const PropertyFields(
       name: 'Home Ranch',
-      owners: const ['Jane Doe'],
       totalAcres: 1250,
       wildlifeAcres: 800,
     ),
+    owners: const [OwnerFields(name: 'Jane Doe')],
   );
   await app.setLastProperty(property.id);
   final fields = practices ?? [burning(), spotlightCounts()];

@@ -2,7 +2,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../app_routes.dart';
+import '../../core/app/app_routes.dart';
+import '../../core/app/current_property.dart';
+import '../../core/catalog/county_directory.dart';
+import '../../core/catalog/county_directory_provider.dart';
 import '../../core/catalog/ecoregion_data_provider.dart';
 import '../../core/catalog/property_location.dart';
 import '../../core/data/database.dart';
@@ -11,18 +14,27 @@ import '../../core/data/providers.dart';
 import '../../core/data/repositories/property_repository.dart';
 import '../../core/data/watch_providers.dart';
 import '../../core/domain/formatting.dart';
+import '../../core/domain/high_fence.dart';
+import '../../core/domain/month_day.dart';
 import '../../core/domain/number_input.dart';
+import '../../core/domain/property_details_input.dart';
 import '../../core/domain/property_input.dart';
-import '../../core/domain/text_input.dart';
-import 'acreage_notice.dart';
-import 'county_field.dart';
-import '../forms/form_validation.dart';
-import 'current_property.dart';
-import 'district_section.dart';
-import 'ecoregion_field.dart';
+import '../../core/domain/report_requirement.dart';
+import '../../core/widgets/acreage_notice.dart';
+import '../../core/widgets/advice_view.dart';
+import '../../core/widgets/county_field.dart';
+import '../../core/widgets/district_section.dart';
+import '../../core/widgets/ecoregion_field.dart';
+import '../../core/widgets/form_validation.dart';
+import 'account_rows.dart';
+import 'additional_counties_field.dart';
+import 'annual_report_fields.dart';
+import 'owner_cards.dart';
+import 'property_texts.dart';
 
 /// "Add property" (no [propertyId]) or "Edit property" (S01-7 AC2–AC5,
-/// AC9). A full-screen route outside the shell.
+/// AC9; S03-1 AC1 to AC3; S03-29 AC8 to AC12, AC14, AC26). A full-screen
+/// route outside the shell.
 class PropertyFormScreen extends ConsumerWidget {
   const PropertyFormScreen({super.key, this.propertyId});
 
@@ -32,17 +44,30 @@ class PropertyFormScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final id = propertyId;
-    if (id == null) return const _PropertyForm(initial: null);
+    if (id == null) {
+      return const _PropertyForm(initial: null, owners: [], accounts: []);
+    }
     final property = ref.watch(propertyProvider(id));
-    return switch (property) {
-      AsyncValue(hasValue: true, value: final Property found) => _PropertyForm(
-        key: ValueKey(found.id),
-        initial: found,
-      ),
-      AsyncValue(hasValue: true) => const _MissingProperty(),
-      AsyncValue(:final error?) => _MissingProperty(error: error),
+    final owners = ref.watch(propertyOwnersProvider(id));
+    final accounts = ref.watch(appraisalAccountsProvider(id));
+    final error = property.error ?? owners.error ?? accounts.error;
+    if (property case AsyncValue(hasValue: true, value: null)) {
+      return const _MissingProperty();
+    }
+    if (error != null && !property.hasValue) {
+      return _MissingProperty(error: error);
+    }
+    return switch ((property.value, owners.value, accounts.value)) {
+      (final Property found, final ownerRows?, final accountRows?) =>
+        _PropertyForm(
+          key: ValueKey(found.id),
+          initial: found,
+          owners: ownerRows,
+          accounts: accountRows,
+        ),
+      _ when error != null => _MissingProperty(error: error),
       _ => Scaffold(
-        appBar: AppBar(title: const Text('Edit property')),
+        appBar: AppBar(title: const Text(editPropertyTitle)),
         body: const Center(child: CircularProgressIndicator()),
       ),
     };
@@ -57,14 +82,12 @@ class _MissingProperty extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Edit property')),
+      appBar: AppBar(title: const Text(editPropertyTitle)),
       body: Center(
         child: Padding(
           padding: const EdgeInsets.all(24),
           child: Text(
-            error == null
-                ? 'This property no longer exists.'
-                : "This property couldn't be loaded.",
+            error == null ? propertyMissingMessage : propertyLoadFailedMessage,
             textAlign: TextAlign.center,
           ),
         ),
@@ -73,40 +96,17 @@ class _MissingProperty extends StatelessWidget {
   }
 }
 
-/// A growable list of text rows, such as account numbers or owners.
-class _TextRows {
-  _TextRows(Iterable<String> values) {
-    values.forEach(add);
-  }
-
-  final List<({int key, TextEditingController controller})> rows = [];
-  int _nextKey = 0;
-
-  void add([String text = '']) => rows.add((
-    key: _nextKey++,
-    controller: TextEditingController(text: text),
-  ));
-
-  void removeAt(int index) => rows.removeAt(index).controller.dispose();
-
-  List<String> get values => cleanEntries(rows.map((r) => r.controller.text));
-
-  /// The text of the rows above row [index].
-  List<String> textsBefore(int index) => [
-    for (final row in rows.take(index)) row.controller.text,
-  ];
-
-  void dispose() {
-    for (final row in rows) {
-      row.controller.dispose();
-    }
-  }
-}
-
 class _PropertyForm extends ConsumerStatefulWidget {
-  const _PropertyForm({super.key, required this.initial});
+  const _PropertyForm({
+    super.key,
+    required this.initial,
+    required this.owners,
+    required this.accounts,
+  });
 
   final Property? initial;
+  final List<PropertyOwner> owners;
+  final List<AppraisalAccount> accounts;
 
   @override
   ConsumerState<_PropertyForm> createState() => _PropertyFormState();
@@ -114,6 +114,9 @@ class _PropertyForm extends ConsumerStatefulWidget {
 
 class _PropertyFormState extends ConsumerState<_PropertyForm> {
   final _formKey = GlobalKey<FormState>();
+  late final _stored = widget.initial == null
+      ? null
+      : PropertyFields.of(widget.initial!);
   late final _name = TextEditingController(text: widget.initial?.name);
 
   /// County, district and ecoregion (S02-6).
@@ -127,10 +130,44 @@ class _PropertyFormState extends ConsumerState<_PropertyForm> {
   late final _wildlifeAcres = TextEditingController(
     text: _numberText(widget.initial?.wildlifeAcres),
   );
-  late final _accountNumbers = _TextRows(
-    widget.initial?.accountNumbers ?? const [],
+
+  /// The annual report (S03-1).
+  late var _reportRequired =
+      _stored?.reportRequired ?? ReportRequirement.unknown;
+  late int? _dueMonth = _stored?.reportDue?.month;
+  late int? _dueDay = _stored?.reportDue?.day;
+
+  /// Additional counties as shown: no repeat, not the County (D16).
+  late var _additionalCounties = shownAdditionalCounties(
+    _stored?.additionalCounties ?? const [],
+    _stored?.countyFips,
   );
-  late final _owners = _TextRows(widget.initial?.owners ?? const []);
+
+  /// The physical address; State is prefilled "TX" with no address
+  /// (S03-29 AC8).
+  late final _street = TextEditingController(text: _stored?.addressStreet);
+  late final _city = TextEditingController(text: _stored?.addressCity);
+  late final _state = TextEditingController(
+    text: _hasAddress ? _stored?.addressState : defaultAddressState,
+  );
+  late final _zip = TextEditingController(text: _stored?.addressZip);
+  late final _locationText = TextEditingController(
+    text: _stored?.locationDescription,
+  );
+  late final _legal = TextEditingController(text: _stored?.legalDescription);
+  late HighFence? _highFence = _stored?.highFence;
+  late final _highFenceNote = TextEditingController(
+    text: _stored?.highFenceNote,
+  );
+
+  late final _owners = [for (final o in widget.owners) OwnerDraft.of(o)];
+
+  /// The accounts, a stored account with no county preset to the County
+  /// when there is one (section 1).
+  late final _accounts = [
+    for (final account in widget.accounts)
+      AccountDraft.of(account)..county ??= _location.countyFips,
+  ];
 
   /// Total and wildlife acres, each checked again when the other changes
   /// (S02-7 AC6, S02-8).
@@ -138,18 +175,50 @@ class _PropertyFormState extends ConsumerState<_PropertyForm> {
   final _wildlifeKey = GlobalKey<FormFieldState<String>>();
   var _saving = false;
 
+  bool get _hasAddress {
+    final stored = _stored;
+    return stored != null &&
+        (stored.addressStreet != null ||
+            stored.addressCity != null ||
+            stored.addressState != null ||
+            stored.addressZip != null);
+  }
+
   static String _numberText(double? value) =>
       value == null ? '' : formatNumber(value);
 
   bool get _isEdit => widget.initial != null;
 
+  AccountCounties get _accountCounties => (
+    countyFips: _location.countyFips,
+    counties: accountCounties(
+      countyFips: _location.countyFips,
+      additionalCounties: _additionalCounties,
+    ),
+  );
+
   @override
   void dispose() {
-    for (final controller in [_name, _totalAcres, _wildlifeAcres]) {
+    for (final controller in [
+      _name,
+      _totalAcres,
+      _wildlifeAcres,
+      _street,
+      _city,
+      _state,
+      _zip,
+      _locationText,
+      _legal,
+      _highFenceNote,
+    ]) {
       controller.dispose();
     }
-    _accountNumbers.dispose();
-    _owners.dispose();
+    for (final owner in _owners) {
+      owner.dispose();
+    }
+    for (final account in _accounts) {
+      account.dispose();
+    }
     super.dispose();
   }
 
@@ -159,51 +228,98 @@ class _PropertyFormState extends ConsumerState<_PropertyForm> {
     if (!await validateAndReveal(_formKey.currentState!)) return;
     if (!mounted) return;
     _saving = true;
-    // Start from the saved property, so fields this form doesn't show (such
-    // as the report fields) are kept.
-    final initialProperty = widget.initial;
-    final fields =
-        (initialProperty == null
-                ? const PropertyFields(name: '')
-                : PropertyFields.of(initialProperty))
-            .copyWith(
-              name: _name.text.trim(),
-              county: _location.county,
-              countyFips: _location.countyFips,
-              appraisalDistrict: _location.district,
-              appraisalDistrictWebsite: _location.districtWebsite,
-              appraisalDistrictPhone: _location.districtPhone,
-              appraisalDistrictAddress: _location.districtAddress,
-              totalAcres: readPositiveNumber(_totalAcres.text).value,
-              wildlifeAcres: readPositiveNumber(_wildlifeAcres.text).value,
-              ecoregion: _location.ecoregion,
-              ecoregionKey: _location.ecoregionKey,
-              accountNumbers: [
-                for (final number in _accountNumbers.values)
-                  cleanAccountNumber(number),
-              ],
-              owners: [
-                for (final owner in _owners.values) collapseSpaces(owner),
-              ],
-            );
+    final address = cleanAddress(
+      street: _street.text,
+      city: _city.text,
+      state: _state.text,
+      zip: _zip.text,
+    );
+    final (month, day) = (_dueMonth, _dueDay);
+    // Start from the saved property, so fields this form doesn't show are
+    // kept.
+    final fields = (_stored ?? const PropertyFields(name: '')).copyWith(
+      name: _name.text.trim(),
+      county: _location.county,
+      countyFips: _location.countyFips,
+      appraisalDistrict: _location.district,
+      appraisalDistrictWebsite: _location.districtWebsite,
+      appraisalDistrictPhone: _location.districtPhone,
+      appraisalDistrictAddress: _location.districtAddress,
+      totalAcres: readPositiveNumber(_totalAcres.text).value,
+      wildlifeAcres: readPositiveNumber(_wildlifeAcres.text).value,
+      ecoregion: _location.ecoregion,
+      ecoregionKey: _location.ecoregionKey,
+      reportRequired: _reportRequired,
+      reportDue: month != null && day != null ? MonthDay(month, day) : null,
+      additionalCounties: _additionalCounties,
+      addressStreet: address.street,
+      addressCity: address.city,
+      addressState: address.state,
+      addressZip: address.zip,
+      locationDescription: cleanMultiline(_locationText.text),
+      legalDescription: cleanMultiline(_legal.text),
+      highFence: _highFence,
+      highFenceNote: cleanMultiline(_highFenceNote.text),
+    );
+    final counties = _accountCounties;
     final router = GoRouter.of(context);
-    final repository = ref.read(propertyRepositoryProvider);
     try {
-      final initial = widget.initial;
-      if (initial == null) {
-        final property = await repository.create(fields);
+      final property = await ref
+          .read(propertyServiceProvider)
+          .save(
+            propertyId: widget.initial?.id,
+            fields: fields,
+            owners: [for (final owner in _owners) ?owner.toFields()],
+            accounts: [
+              for (final account in _accounts)
+                ?accountFieldsOf(account, counties),
+            ],
+          );
+      if (!_isEdit) {
         await selectCurrentProperty(ref, property.id);
+        router.go(AppRoutes.home);
+      } else if (router.canPop()) {
+        // Back to where Edit was opened: Home or Property details (S03-1
+        // AC6).
+        router.pop();
       } else {
-        await repository.update(initial.id, fields);
+        router.go(AppRoutes.home);
       }
     } finally {
       _saving = false;
     }
-    router.go(AppRoutes.home);
   }
 
-  void _setLocation(PropertyLocation location) =>
-      setState(() => _location = location);
+  void _setLocation(PropertyLocation location) {
+    final countyChanged = location.countyFips != _location.countyFips;
+    setState(() {
+      _location = location;
+      // The County leaves Additional counties (S03-29 AC11).
+      _additionalCounties = withoutCounty(
+        _additionalCounties,
+        location.countyFips,
+      );
+    });
+    if (countyChanged) _recheckAccounts();
+  }
+
+  void _setAdditionalCounties(List<String> counties) {
+    setState(() => _additionalCounties = counties);
+    _recheckAccounts();
+  }
+
+  /// Checks the account rows the user has changed again once this frame is
+  /// built: repeats are per county, so a row's error follows another row's
+  /// number or county, the County and Additional counties (S03-29's notes).
+  /// Rows the user hasn't touched stay quiet until Save (S02-7 AC5).
+  void _recheckAccounts() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      for (final account in _accounts) {
+        if (account.touched) account.numberKey.currentState?.validate();
+      }
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -212,11 +328,13 @@ class _PropertyFormState extends ConsumerState<_PropertyForm> {
       _ecoregionMatched = true;
       _location = _location.matchEcoregionText(ecoregions);
     }
-    final title = _isEdit ? 'Edit property' : 'Add property';
+    final directory = ref.watch(countyDirectoryProvider).value;
+    final title = _isEdit ? editPropertyTitle : addPropertyTitle;
+    final fenceAdvice = highFenceAdvice(_highFence, _highFenceNote.text);
     return Scaffold(
       appBar: AppBar(
         title: Text(title),
-        actions: [TextButton(onPressed: _save, child: const Text('Save'))],
+        actions: [TextButton(onPressed: _save, child: const Text(saveLabel))],
       ),
       // Each field checks itself as the user types (S02-7 AC5); a
       // form-level mode would check every field once any one changed.
@@ -229,15 +347,39 @@ class _PropertyFormState extends ConsumerState<_PropertyForm> {
             children: [
               _field(
                 _name,
-                'Name',
+                nameLabel,
                 validator: propertyNameError,
                 capitalization: TextCapitalization.words,
               ),
               CountyField(location: _location, onChanged: _setLocation),
               DistrictSection(location: _location),
+              AdditionalCountiesField(
+                counties: _additionalCounties,
+                countyFips: _location.countyFips,
+                onAdd: (county) => _setAdditionalCounties([
+                  ..._additionalCounties,
+                  county.fips,
+                ]),
+                onRemove: (fips) => _setAdditionalCounties([
+                  for (final code in _additionalCounties)
+                    if (code != fips) code,
+                ]),
+              ),
+              AnnualReportFields(
+                required: _reportRequired,
+                month: _dueMonth,
+                day: _dueDay,
+                suggestion: _suggestedDue(directory),
+                onRequiredChanged: (value) =>
+                    setState(() => _reportRequired = value),
+                onDueChanged: (month, day) => setState(() {
+                  _dueMonth = month;
+                  _dueDay = day;
+                }),
+              ),
               _field(
                 _totalAcres,
-                'Total acres',
+                totalAcresLabel,
                 fieldKey: _totalKey,
                 validator: (text) => acreageErrors(
                   totalAcres: text,
@@ -248,7 +390,7 @@ class _PropertyFormState extends ConsumerState<_PropertyForm> {
               ),
               _field(
                 _wildlifeAcres,
-                'Wildlife acres',
+                wildlifeAcresLabel,
                 fieldKey: _wildlifeKey,
                 validator: (text) => acreageErrors(
                   totalAcres: _totalAcres.text,
@@ -268,25 +410,125 @@ class _PropertyFormState extends ConsumerState<_PropertyForm> {
               ),
               EcoregionField(location: _location, onChanged: _setLocation),
               const SizedBox(height: 8),
-              _rowsSection(
-                rows: _accountNumbers,
-                heading: 'Appraisal account numbers',
-                rowLabel: 'Account number',
-                addLabel: 'Add account number',
-                removeTooltip: 'Remove account number',
-                validator: (text, earlier) =>
-                    accountNumberError(text, earlier: earlier),
+              _heading(whereHeading),
+              _field(
+                _street,
+                streetAddressLabel,
+                validator: streetError,
+                capitalization: TextCapitalization.words,
+              ),
+              _field(
+                _city,
+                cityLabel,
+                validator: cityError,
+                capitalization: TextCapitalization.words,
+              ),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: _field(
+                      _state,
+                      stateLabel,
+                      validator: stateError,
+                      capitalization: TextCapitalization.characters,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    flex: 2,
+                    child: _field(
+                      _zip,
+                      zipLabel,
+                      validator: zipError,
+                      keyboard: TextInputType.number,
+                    ),
+                  ),
+                ],
+              ),
+              _field(
+                _locationText,
+                locationLabel,
+                validator: locationDescriptionError,
+                multiline: true,
+                helper: const Text(locationHelper, maxLines: 4),
+              ),
+              _field(
+                _legal,
+                legalDescriptionLabel,
+                validator: legalDescriptionError,
+                multiline: true,
+                helper: const Text(legalDescriptionHelper, maxLines: 3),
+              ),
+              _heading(highFenceLabel),
+              Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: SegmentedButton<HighFence>(
+                  key: const ValueKey('high-fence'),
+                  segments: [
+                    for (final value in HighFence.values)
+                      ButtonSegment(value: value, label: Text(value.label)),
+                  ],
+                  selected: {?_highFence},
+                  emptySelectionAllowed: true,
+                  showSelectedIcon: false,
+                  // Tapping the chosen one clears it (S03-29 AC8).
+                  onSelectionChanged: (selected) => setState(
+                    () =>
+                        _highFence = selected.isEmpty ? null : selected.single,
+                  ),
+                ),
+              ),
+              _field(
+                _highFenceNote,
+                highFenceNoteLabel,
+                validator: highFenceNoteError,
+                multiline: true,
+                helper: fenceAdvice == null
+                    ? null
+                    : AdviceView(
+                        fenceAdvice,
+                        textKey: const ValueKey('high-fence-advice'),
+                      ),
+                onChanged: (_) => setState(() {}),
               ),
               const SizedBox(height: 8),
-              _rowsSection(
-                rows: _owners,
-                heading: 'Owners',
-                rowLabel: 'Owner',
-                addLabel: 'Add owner',
-                removeTooltip: 'Remove owner',
-                capitalization: TextCapitalization.words,
-                validator: (text, earlier) =>
-                    ownerError(text, earlier: earlier),
+              AccountRows(
+                accounts: _accounts,
+                property: _accountCounties,
+                directory: directory,
+                onAdd: () => setState(
+                  // A new row is preset to the County (section 1).
+                  () =>
+                      _accounts.add(AccountDraft(county: _location.countyFips)),
+                ),
+                onRemove: (index) {
+                  setState(() => _accounts.removeAt(index).dispose());
+                  _recheckAccounts();
+                },
+                onCountyChanged: (index, county) {
+                  setState(
+                    () => _accounts[index]
+                      ..county = county
+                      ..touched = true,
+                  );
+                  _recheckAccounts();
+                },
+                onNumberChanged: (index) {
+                  setState(() => _accounts[index].touched = true);
+                  _recheckAccounts();
+                },
+              ),
+              const SizedBox(height: 8),
+              OwnerCards(
+                owners: _owners,
+                onAdd: () => setState(() => _owners.add(OwnerDraft())),
+                onRemove: (index) =>
+                    setState(() => _owners.removeAt(index).dispose()),
+                onMoveUp: (index) => setState(
+                  () => _owners.insert(index - 1, _owners.removeAt(index)),
+                ),
+                onChanged: () => setState(() {}),
               ),
             ],
           ),
@@ -295,11 +537,29 @@ class _PropertyFormState extends ConsumerState<_PropertyForm> {
     );
   }
 
+  /// The county list's suggested due date for the County, if any (S03-1
+  /// AC3).
+  MonthDay? _suggestedDue(CountyDirectory? directory) {
+    final fips = _location.countyFips;
+    if (fips == null || directory == null) return null;
+    return directory.byFips(fips)?.suggestedReportDue;
+  }
+
+  Widget _heading(String text) => Padding(
+    padding: const EdgeInsets.only(bottom: 12),
+    child: Semantics(
+      header: true,
+      child: Text(text, style: Theme.of(context).textTheme.titleSmall),
+    ),
+  );
+
   Widget _field(
     TextEditingController controller,
     String label, {
     String? Function(String text)? validator,
     bool number = false,
+    bool multiline = false,
+    TextInputType? keyboard,
     TextCapitalization capitalization = TextCapitalization.none,
     GlobalKey<FormFieldState<String>>? fieldKey,
     ValueChanged<String>? onChanged,
@@ -319,65 +579,21 @@ class _PropertyFormState extends ConsumerState<_PropertyForm> {
           helper: helper,
         ),
         validator: validator == null ? null : (text) => validator(text ?? ''),
-        keyboardType: number
-            ? const TextInputType.numberWithOptions(decimal: true)
-            : TextInputType.text,
-        textCapitalization: capitalization,
-        textInputAction: TextInputAction.next,
+        keyboardType: multiline
+            ? TextInputType.multiline
+            : keyboard ??
+                  (number
+                      ? const TextInputType.numberWithOptions(decimal: true)
+                      : TextInputType.text),
+        minLines: multiline ? 2 : null,
+        maxLines: multiline ? null : 1,
+        textCapitalization: multiline
+            ? TextCapitalization.sentences
+            : capitalization,
+        textInputAction: multiline
+            ? TextInputAction.newline
+            : TextInputAction.next,
       ),
-    );
-  }
-
-  Widget _rowsSection({
-    required _TextRows rows,
-    required String heading,
-    required String rowLabel,
-    required String addLabel,
-    required String removeTooltip,
-    required String? Function(String text, List<String> earlier) validator,
-    TextCapitalization capitalization = TextCapitalization.none,
-  }) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(heading, style: Theme.of(context).textTheme.titleMedium),
-        const SizedBox(height: 8),
-        for (final (index, row) in rows.rows.indexed)
-          Padding(
-            key: ValueKey('$heading-${row.key}'),
-            padding: const EdgeInsets.only(bottom: 8),
-            child: Row(
-              children: [
-                Expanded(
-                  child: TextFormField(
-                    autovalidateMode: AutovalidateMode.onUserInteraction,
-                    controller: row.controller,
-                    decoration: InputDecoration(
-                      labelText: rowLabel,
-                      border: const OutlineInputBorder(),
-                      errorMaxLines: 3,
-                    ),
-                    textCapitalization: capitalization,
-                    // Rows below may now repeat this one, or no longer do.
-                    onChanged: (_) => setState(() {}),
-                    validator: (text) =>
-                        validator(text ?? '', rows.textsBefore(index)),
-                  ),
-                ),
-                IconButton(
-                  tooltip: removeTooltip,
-                  icon: const Icon(Icons.remove_circle_outline),
-                  onPressed: () => setState(() => rows.removeAt(index)),
-                ),
-              ],
-            ),
-          ),
-        TextButton.icon(
-          onPressed: () => setState(rows.add),
-          icon: const Icon(Icons.add),
-          label: Text(addLabel),
-        ),
-      ],
     );
   }
 }

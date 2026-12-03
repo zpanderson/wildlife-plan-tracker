@@ -132,6 +132,31 @@ Every practice also gets `tpwdRef` and one to three `references`.
 
 Version 3 also adds `"format": 1` to the file, which is not a data change.
 
+## Changes in version 4
+
+Version 4 (2026-12-02, S03-32 AC3) changes only `source`, which About
+shows as the catalog's row (S03-20): it now names TPWD's documents with
+their addresses and "retrieved 2026-11-30", and nothing meant for the
+team. No practice changes, `format` stays 1, and no key is added or
+removed (D13).
+
+## Notes kept out of practices.json
+
+Version 3's `source` also said the following, which isn't for the About
+screen. It is kept here:
+
+- It is a starter catalog following TPWD's seven activities, checked on
+  2026-11-30 against TPWD's Comprehensive Wildlife Management Planning
+  Guidelines for each ecoregion, Appendix A of the Edwards Plateau and Cross
+  Timbers & Prairies edition, and form PWD-885 (the documents above).
+- Each practice's `tpwdRef` and `references` give its section.
+- The review is this file, `docs/catalog/practices-review.md`.
+- Check again against TPWD yearly (S02-3 AC4), with the method at the top
+  of this file.
+- Warm-season food plots' window, Apr–May, follows TPWD's Appendix N ("Most
+  plantings should be made after April 15th"), by the owner's decision of
+  2026-11-30 (Q34, S02-22 AC4; "Changes in version 3").
+
 ## Differences from the requirements' seasonal calendar
 
 The owner decided each of these on 2026-11-30 (Q34), as the last column

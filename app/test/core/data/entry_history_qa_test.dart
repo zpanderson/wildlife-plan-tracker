@@ -20,6 +20,9 @@ void main() {
 
   setUp(() async {
     data = TestData();
+    // S03-21 AC4: an entry can't be dated after the clock's today, so the
+    // clock starts after this file's dates (up to 2026-12-31).
+    data.stamps.now = DateTime.utc(2027, 1, 15, 10, 30, 15, 123);
     property = await data.property();
   });
   tearDown(() => data.close());
@@ -57,6 +60,39 @@ void main() {
     )..where((c) => c.changedRowId.equals(rowId))).get())
       c.field: (c.oldValue, c.newValue),
   };
+
+  /// [f]'s columns, as the write path takes them.
+  LogEntriesCompanion columnsOf(EntryFields f) => LogEntriesCompanion(
+    practiceKey: Value(f.practiceKey),
+    activity: Value(f.activity),
+    startDate: Value(f.startDate),
+    endDate: Value(f.endDate),
+    amount: Value(f.amount),
+    unit: Value(f.unit),
+    description: Value(f.description),
+    hours: Value(f.hours),
+    costCents: Value(f.costCents),
+    performedBy: Value(f.performedBy),
+    notes: Value(f.notes),
+  );
+
+  // S03-21 AC4: LogEntryRepository refuses values the forms refuse (a zero
+  // or negative amount, zero hours). The tests that store such values to
+  // check how `changes` encodes them, or that an equal update writes
+  // nothing, write through the write path below the repository instead,
+  // which now does the comparing and recording (S03-21 AC2, AC3).
+
+  /// Stores an entry with [f]'s values through the write path.
+  Future<LogEntry> writeEntry(EntryFields f) => data.writer.insert(
+    data.db.logEntries,
+    columnsOf(f).copyWith(propertyId: Value(f.propertyId)),
+    data.stamps.stamp,
+  );
+
+  /// Writes [f]'s values over entry [id] through the write path.
+  Future<LogEntry> rewriteEntry(String id, EntryFields f) async => (await data
+      .writer
+      .update(data.db.logEntries, id, columnsOf(f), data.stamps.stamp))!;
 
   /// A trigger that makes every insert into `changes` fail, so a write that
   /// isn't in the same transaction as its history would show.
@@ -120,8 +156,8 @@ void main() {
     data.stamps.user = 'user-2';
 
     // Unplanned work now: practice key and amount cleared, a description,
-    // another activity and unit, a range.
-    await data.entries.update(
+    // another activity and unit, a range. (Zero hours: the write path.)
+    await rewriteEntry(
       added.id,
       fields(
         practiceKey: null,
@@ -176,14 +212,14 @@ void main() {
       'Peña \u{1F98C}',
       'y' * 5000,
     ].join('\n');
-    final added = await data.entries.add(fields(amount: 0));
+    final added = await writeEntry(fields(amount: 0));
     for (final (amount, text) in [
       (-2.5, notes),
       (15.0, notes),
       (0.1 + 0.2, 'short'),
     ]) {
       data.stamps.advance(const Duration(minutes: 1));
-      await data.entries.update(added.id, fields(amount: amount, notes: text));
+      await rewriteEntry(added.id, fields(amount: amount, notes: text));
     }
 
     final rows = await (data.db.select(
@@ -320,6 +356,18 @@ void main() {
         fields(start: DateTime.utc(2025, 12, 20)),
       );
       data.stamps.advance(const Duration(minutes: 1));
+      // S03-21 AC4: LogEntryRepository.update now refuses this range with an
+      // ArgumentError before writing; the write path below it still meets
+      // the CHECK, the database's backstop (D8).
+      await expectLater(
+        data.writer.update(
+          data.db.logEntries,
+          entry.id,
+          LogEntriesCompanion(endDate: Value(DateTime.utc(2026, 1, 5))),
+          data.stamps.stamp,
+        ),
+        throwsA(isA<SqliteException>()),
+      );
       await expectLater(
         data.entries.update(
           entry.id,
@@ -328,7 +376,7 @@ void main() {
             end: DateTime.utc(2026, 1, 5),
           ),
         ),
-        throwsA(isA<SqliteException>()),
+        throwsArgumentError,
       );
       expect(await data.rawCount('changes'), 0);
       expect(
@@ -339,7 +387,7 @@ void main() {
   });
 
   test('QA S02-5 AC7: an update equal to the stored row, field for field, writes nothing, even after the clock and user change', () async {
-    final added = await data.entries.add(
+    final added = await writeEntry(
       fields(
         practiceKey: null,
         activity: Activity.census,
@@ -356,7 +404,7 @@ void main() {
     data.stamps.advance(const Duration(days: 30));
     data.stamps.user = 'user-2';
 
-    final result = await data.entries.update(
+    final result = await rewriteEntry(
       added.id,
       fields(
         practiceKey: null,

@@ -72,10 +72,12 @@ void main() {
   });
 
   group('QA S02-19 AC12: what still blocks a plan', () {
-    test('QA S02-19 AC12: checkDraftComplete and checkPlanYears agree: a '
+    // S03-21 (observation 6a-2): checkDraftComplete is gone; activateDraft
+    // and saveEdit both call checkPlanYears, so this tests the one check.
+    test('QA S02-19 AC12: checkPlanYears, the check of both plan writers: a '
         'start year is enough; no start year, or an end year before it, '
         'throws and names only that problem', () {
-      for (final check in [checkDraftComplete, checkPlanYears]) {
+      for (final check in [checkPlanYears]) {
         check(startYear: 2026, endYear: null);
         check(startYear: 2026, endYear: 2026);
         expect(
@@ -241,6 +243,7 @@ void main() {
       expect(plans.forYear(2026, today), isNull);
       final rows = entryRows(
         year: 2026,
+        localTime: (t) => t.toLocal(),
         plan: plans.forYear(2026, today),
         plans: plans,
         entries: [

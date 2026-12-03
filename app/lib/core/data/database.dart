@@ -1,8 +1,12 @@
+import 'dart:convert';
+
 import 'package:drift/drift.dart';
 
 import '../domain/activity.dart';
 import '../domain/document_kind.dart';
 import '../domain/frequency.dart';
+import '../domain/high_fence.dart';
+import '../domain/ids.dart';
 import '../domain/plan_rules.dart';
 import '../domain/practice_unit.dart';
 import '../domain/reminder_rule.dart';
@@ -10,15 +14,21 @@ import '../domain/report_requirement.dart';
 import 'converters.dart';
 import 'database.steps.dart';
 import 'repositories/stamped_repository.dart' show newId;
+import 'tables/appraisal_accounts.dart';
 import 'tables/changes.dart';
 import 'tables/documents.dart';
+import 'tables/entry_features.dart';
+import 'tables/file_states.dart';
 import 'tables/local_settings.dart';
 import 'tables/log_entries.dart';
+import 'tables/map_features.dart';
+import 'tables/photos.dart';
 import 'tables/plan_documents.dart';
 import 'tables/plan_versions.dart';
 import 'tables/planned_practices.dart';
 import 'tables/practice_completions.dart';
 import 'tables/properties.dart';
+import 'tables/property_owners.dart';
 import 'tables/reminders.dart';
 
 part 'database.g.dart';
@@ -37,6 +47,12 @@ part 'database.g.dart';
     PlanDocuments,
     Changes,
     Reminders,
+    MapFeatures,
+    EntryFeatures,
+    Photos,
+    FileStates,
+    PropertyOwners,
+    AppraisalAccounts,
   ],
 )
 class AppDatabase extends _$AppDatabase {
@@ -45,7 +61,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase(super.executor);
 
   @override
-  int get schemaVersion => 2;
+  int get schemaVersion => 3;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -55,6 +71,146 @@ class AppDatabase extends _$AppDatabase {
       await customStatement('PRAGMA foreign_keys = ON');
     },
   );
+
+  /// The database's size in bytes, as its pages count it (S03-26 AC3).
+  Future<int> sizeInBytes() async {
+    final count = await customSelect('PRAGMA page_count').getSingle();
+    final size = await customSelect('PRAGMA page_size').getSingle();
+    return (count.data.values.first as int) * (size.data.values.first as int);
+  }
+
+  /// Writes a consistent copy of the whole database to the new file at
+  /// [path] with `VACUUM INTO` (S03-26 AC3, AC6). It writes no table here;
+  /// outside a transaction only.
+  Future<void> vacuumInto(String path) =>
+      customStatement('VACUUM INTO ?', [path]);
+
+  /// Checks the database file at [path] without opening it as the app's
+  /// (S03-26 AC5): attached for a moment, it runs `PRAGMA integrity_check`
+  /// and reads its `user_version`, writing nothing. A file that isn't a
+  /// database fails the check.
+  Future<({bool intact, int schemaVersion})> inspectFile(String path) async {
+    const name = 'backup_check';
+    await customStatement('ATTACH DATABASE ? AS $name', [path]);
+    try {
+      final check = await customSelect('PRAGMA $name.integrity_check').get();
+      final intact =
+          check.length == 1 && check.single.data.values.single == 'ok';
+      final version = await customSelect('PRAGMA $name.user_version')
+          .getSingle();
+      return (intact: intact, schemaVersion: version.data.values.first as int);
+    } finally {
+      await customStatement('DETACH DATABASE $name');
+    }
+  }
+
+  /// A description of this database's schema, one sorted line per thing,
+  /// for comparing a restored database with a fresh one (S03-26, D03-52):
+  /// - every table, index, view and trigger SQLite keeps in
+  ///   `sqlite_master`, whatever its name, except SQLite's own objects,
+  ///   matched by type and exact name ([_isSqliteInternal], D03-71);
+  /// - every column of every table, with its type, NOT NULL, default,
+  ///   primary key position and whether it is hidden or generated;
+  /// - every foreign key, and every index's columns, uniqueness and origin
+  ///   (an index SQLite makes for a UNIQUE or PRIMARY KEY constraint goes
+  ///   by its origin, not its name).
+  ///
+  /// Names come from the file, so they are passed to the pragma functions
+  /// as parameters, never put in the SQL. Reads only.
+  Future<List<String>> schemaShape() async {
+    final lines = <String>[];
+    final objects = await customSelect(
+      'SELECT type, name, tbl_name, sql FROM sqlite_master',
+    ).get();
+    final tables = <String>[];
+    for (final row in objects) {
+      final type = row.read<String>('type');
+      final name = row.read<String>('name');
+      if (_isSqliteInternal(type, name, row.readNullable<String>('sql'))) {
+        continue;
+      }
+      lines.add('$type $name on ${row.read<String>('tbl_name')}');
+      if (type == 'table') tables.add(name);
+    }
+    for (final table in tables) {
+      for (final column in await customSelect(
+        'SELECT * FROM pragma_table_xinfo(?)',
+        variables: [Variable<String>(table)],
+      ).get()) {
+        final c = column.data;
+        lines.add(
+          'column $table.${c['name']} type=${c['type']} '
+          'notnull=${c['notnull']} default=${c['dflt_value']} pk=${c['pk']} '
+          'hidden=${c['hidden']}',
+        );
+      }
+      for (final key in await customSelect(
+        'SELECT * FROM pragma_foreign_key_list(?)',
+        variables: [Variable<String>(table)],
+      ).get()) {
+        final k = key.data;
+        lines.add(
+          'foreign key $table.${k['from']} -> ${k['table']}.${k['to']} '
+          'id=${k['id']} seq=${k['seq']} on update ${k['on_update']} '
+          'on delete ${k['on_delete']} match ${k['match']}',
+        );
+      }
+      for (final index in await customSelect(
+        'SELECT * FROM pragma_index_list(?)',
+        variables: [Variable<String>(table)],
+      ).get()) {
+        final i = index.data;
+        final name = i['name']! as String;
+        final columns = await customSelect(
+          'SELECT name FROM pragma_index_info(?) ORDER BY seqno',
+          variables: [Variable<String>(name)],
+        ).get();
+        lines.add(
+          'index on $table '
+          '${i['origin'] == 'c' ? name : 'origin=${i['origin']}'} '
+          'unique=${i['unique']} partial=${i['partial']} '
+          '(${columns.map((c) => c.data['name']).join(', ')})',
+        );
+      }
+    }
+    return lines..sort();
+  }
+
+  /// Whether the `sqlite_master` row ([type], [name], [sql]) is one of
+  /// SQLite's own objects, which [schemaShape] leaves out (D03-71). Only
+  /// these, by type and exact name; anything else whose name starts with
+  /// `sqlite_` (SQLite won't create one, but loads one written with
+  /// `PRAGMA writable_schema`) counts like any other object, so a trigger
+  /// or view a fresh database doesn't have is always an extra:
+  /// - `sqlite_sequence` (AUTOINCREMENT) and `sqlite_stat1` to
+  ///   `sqlite_stat4` (`ANALYZE`, `PRAGMA optimize`), as tables;
+  /// - `sqlite_autoindex_…` indexes with no SQL, which SQLite makes for a
+  ///   UNIQUE or PRIMARY KEY constraint (a fresh database has one per such
+  ///   constraint). Their names follow the table's history, so each is
+  ///   compared by its origin with its table's indexes instead.
+  static bool _isSqliteInternal(String type, String name, String? sql) =>
+      switch (type) {
+        'table' => const {
+          'sqlite_sequence',
+          'sqlite_stat1',
+          'sqlite_stat2',
+          'sqlite_stat3',
+          'sqlite_stat4',
+        }.contains(name),
+        'index' => name.startsWith('sqlite_autoindex_') && sql == null,
+        _ => false,
+      };
+
+  /// How many rows break a foreign key (`PRAGMA foreign_key_check`), as the
+  /// upgrade checks before it commits (D02-3). Reads only.
+  Future<int> foreignKeyProblems() async =>
+      (await customSelect('PRAGMA foreign_key_check').get()).length;
+
+  /// The `user_version` the file holds. Reads only.
+  Future<int> storedSchemaVersion() async {
+    final row = await customSelect('PRAGMA user_version').getSingle();
+    return row.data.values.first as int;
+  }
 
   /// Upgrades in one transaction, so a failed or interrupted upgrade leaves
   /// the old file exactly as it was, and the next start tries again (NFR-4,
@@ -71,7 +227,7 @@ class AppDatabase extends _$AppDatabase {
   Future<void> _upgrade(Migrator m, int from, int to) async {
     await customStatement('PRAGMA foreign_keys = OFF');
     await transaction(() async {
-      await stepByStep(from1To2: _from1To2)(m, from, to);
+      await stepByStep(from1To2: _from1To2, from2To3: _from2To3)(m, from, to);
       final problems = await customSelect('PRAGMA foreign_key_check').get();
       if (problems.isNotEmpty) {
         throw StateError(
@@ -141,5 +297,160 @@ class AppDatabase extends _$AppDatabase {
         newColumns: [versions.preparedByOwner, versions.basedOnVersionId],
       ),
     );
+  }
+
+  /// Version 3 (S03-7): the map's tables (`map_features`, `entry_features`),
+  /// `photos` and the local `file_states`, the property's owners
+  /// (`property_owners`, O16) and appraisal accounts (`appraisal_accounts`,
+  /// O17), the new property and entry columns, `documents.content_hash` and
+  /// its foreign key to `log_entries`, and the device, order and property of
+  /// each change (F1).
+  ///
+  /// D9 as O15 leaves it: the step uses only [schema]'s objects and SQL,
+  /// does no file or network work, and derives the ids of the rows it makes
+  /// ([derivedId], table name first), so it makes the same rows on every
+  /// phone. Documents' content hashes are filled after the database opens
+  /// (`ContentHashBackfill`, AC13), not here.
+  Future<void> _from2To3(Migrator m, Schema3 schema) async {
+    await m.createTable(schema.mapFeatures);
+    await m.createIndex(schema.mapFeaturesProperty);
+    await m.createTable(schema.entryFeatures);
+    await m.createIndex(schema.entryFeaturesEntry);
+    await m.createIndex(schema.entryFeaturesFeature);
+    await m.createTable(schema.photos);
+    await m.createIndex(schema.photosEntryPosition);
+    await m.createIndex(schema.photosFeaturePosition);
+    await m.createIndex(schema.photosProperty);
+    await m.createTable(schema.fileStates);
+    await m.createTable(schema.propertyOwners);
+    await m.createIndex(schema.propertyOwnersProperty);
+    await m.createTable(schema.appraisalAccounts);
+    await m.createIndex(schema.appraisalAccountsProperty);
+
+    // Rebuilt, so the new columns' CHECKs apply; every existing value is
+    // copied unchanged, and `additional_counties` takes its default `[]`.
+    final properties = schema.properties;
+    await m.alterTable(
+      TableMigration(
+        properties,
+        newColumns: [
+          properties.boundary,
+          properties.locationDescription,
+          properties.legalDescription,
+          properties.additionalCounties,
+          properties.highFence,
+          properties.highFenceNote,
+          properties.addressStreet,
+          properties.addressCity,
+          properties.addressState,
+          properties.addressZip,
+          properties.mapPoint,
+        ],
+      ),
+    );
+    // Rebuilt for the logged position and the date format CHECKs (F8).
+    final entries = schema.logEntries;
+    await m.alterTable(
+      TableMigration(
+        entries,
+        newColumns: [
+          entries.loggedLatitude,
+          entries.loggedLongitude,
+          entries.loggedAccuracyM,
+        ],
+      ),
+    );
+    // Rebuilt for the foreign key on `log_entry_id`, and `content_hash`.
+    final documents = schema.documents;
+    await m.alterTable(
+      TableMigration(documents, newColumns: [documents.contentHash]),
+    );
+    // Nullable, with no CHECK: added in place. Old rows keep nulls.
+    final changes = schema.changes;
+    await m.addColumn(changes, changes.deviceId);
+    await m.addColumn(changes, changes.seq);
+    await m.addColumn(changes, changes.propertyId);
+    await m.createIndex(schema.changesDeviceSeq);
+
+    await _ownersAndAccountsFromLists();
+  }
+
+  /// One `property_owners` row per name in each property's `owners`, and
+  /// one `appraisal_accounts` row per number in its `account_numbers`, in
+  /// the property's county (AC19, AC22). Blank items are skipped and the
+  /// rest take positions 1 to n. Each row's id is derived from the
+  /// property id and the position, and it takes the property's stamps and
+  /// deletion (D1, D3, D9). A list that isn't a JSON list of strings gives
+  /// no rows for that property, and the upgrade goes on. Values are copied
+  /// as stored, unchecked.
+  Future<void> _ownersAndAccountsFromLists() async {
+    final rows = await customSelect(
+      'SELECT id, created_at, created_by, updated_at, updated_by, '
+      'deleted_at, owners, account_numbers, county_fips FROM properties '
+      'ORDER BY id',
+    ).get();
+    for (final row in rows) {
+      final property = row.data;
+      final id = property['id']! as String;
+      final stamps = [
+        property['created_at'],
+        property['created_by'],
+        property['updated_at'],
+        property['updated_by'],
+        property['deleted_at'],
+      ];
+      for (final (i, name) in _listItems(property['owners']).indexed) {
+        final position = i + 1;
+        await customStatement(
+          'INSERT INTO property_owners (id, created_at, created_by, '
+          'updated_at, updated_by, deleted_at, property_id, position, name) '
+          'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+          [
+            derivedId(['property_owners', id, '$position']),
+            ...stamps,
+            id,
+            position,
+            name,
+          ],
+        );
+      }
+      for (final (i, number)
+          in _listItems(property['account_numbers']).indexed) {
+        final position = i + 1;
+        await customStatement(
+          'INSERT INTO appraisal_accounts (id, created_at, created_by, '
+          'updated_at, updated_by, deleted_at, property_id, position, '
+          'account_number, county_fips) '
+          'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+          [
+            derivedId(['appraisal_accounts', id, '$position']),
+            ...stamps,
+            id,
+            position,
+            number,
+            property['county_fips'],
+          ],
+        );
+      }
+    }
+  }
+
+  /// The non-blank strings of [stored], a JSON list of strings, in order;
+  /// none when it is anything else.
+  static List<String> _listItems(Object? stored) {
+    if (stored is! String) return const [];
+    final Object? list;
+    try {
+      list = jsonDecode(stored);
+    } on FormatException {
+      return const [];
+    }
+    if (list is! List<Object?> || list.any((item) => item is! String)) {
+      return const [];
+    }
+    return [
+      for (final item in list.cast<String>())
+        if (item.trim().isNotEmpty) item,
+    ];
   }
 }

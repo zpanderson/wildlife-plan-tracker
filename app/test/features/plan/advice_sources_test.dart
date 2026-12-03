@@ -19,9 +19,9 @@ import 'package:wildlife_plan_tracker/core/domain/practice_input.dart';
 import 'package:wildlife_plan_tracker/core/domain/practice_unit.dart';
 import 'package:wildlife_plan_tracker/core/domain/property_input.dart';
 import 'package:wildlife_plan_tracker/core/domain/timing_window.dart';
-import 'package:wildlife_plan_tracker/features/plan/advice_view.dart';
-import 'package:wildlife_plan_tracker/features/plan/coverage_banner.dart';
-import 'package:wildlife_plan_tracker/features/plan/notice_banner.dart';
+import 'package:wildlife_plan_tracker/core/widgets/advice_view.dart';
+import 'package:wildlife_plan_tracker/core/widgets/coverage_banner.dart';
+import 'package:wildlife_plan_tracker/core/widgets/notice_banner.dart';
 
 import '../../support/home_helpers.dart';
 import '../../support/test_app.dart';

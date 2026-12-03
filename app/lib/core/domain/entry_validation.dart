@@ -272,6 +272,11 @@ String? entryCostError(String text) {
   return null;
 }
 
+/// A cost in whole cents as the text "Cost" would hold: "1250.50" for
+/// 125050, "" for null, and "-0.01" (refused) for -1.
+String costText(int? cents) =>
+    cents == null ? '' : (cents / 100).toStringAsFixed(2);
+
 /// The error for "Performed by", or null. Empty is valid.
 String? performedByError(String text) =>
     maxLengthError(text, maxPerformedByLength);

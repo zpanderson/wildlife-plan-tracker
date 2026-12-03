@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android's Auto Backup on Android 11 and earlier (android:fullBackupContent).
+     O4 and S03-22: back up only the database, so a backup always fits
+     Google's 25 MB and a restore brings back every row.
+
+     The database is drift_flutter's default file in the folder that
+     path_provider's getApplicationDocumentsDirectory() gives, app_flutter/
+     under the app's data folder (domain "root"). Its rollback journal goes
+     with it, so a copy taken while a transaction was open restores
+     consistent. The database doesn't use WAL.
+
+     Once an include is listed, nothing else is backed up. Left out on
+     purpose: the device id file (app_flutter/device_id), documents/,
+     photos/ and S03-7's pre-upgrade copy (wildlife_plan_tracker.v2.bak).
+     Attached files then show as missing after a restore, which the app
+     already handles.
+
+     No exclude is listed: lint fails a release build on an exclude outside
+     an include. Keep this file and data_extraction_rules.xml the same;
+     test/android_backup_rules_test.dart checks both. -->
+<full-backup-content>
+    <include domain="root" path="app_flutter/wildlife_plan_tracker.sqlite" />
+    <include domain="root" path="app_flutter/wildlife_plan_tracker.sqlite-journal" />
+</full-backup-content>

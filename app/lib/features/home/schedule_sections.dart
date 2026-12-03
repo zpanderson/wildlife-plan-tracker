@@ -2,12 +2,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../app_routes.dart';
+import '../../core/app/app_routes.dart';
+import '../../core/app/year_providers.dart';
 import '../../core/domain/agenda.dart';
 import '../../core/domain/schedule.dart';
-import '../log/entries_screen.dart';
-import '../plan/year_providers.dart';
-import '../schedule/schedule_widgets.dart';
+import '../../core/widgets/entry_tile.dart';
+import '../../core/widgets/schedule_widgets.dart';
 
 /// Home's "Recent entries" heading (S02-18 AC11).
 const recentEntriesTitle = 'Recent entries';

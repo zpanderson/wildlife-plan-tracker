@@ -3,30 +3,60 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:url_launcher/url_launcher.dart' show launchUrl;
 
+import '../platform/device_id_store.dart';
+import '../platform/document_opener.dart';
+import '../platform/file_store.dart';
+import '../platform/link_opener.dart';
+import '../platform/network_check.dart';
+import '../platform/plan_file_picker.dart';
+import 'content_hash_backfill.dart';
 import 'database.dart';
-import 'document_opener.dart';
-import 'document_store.dart';
-import 'link_opener.dart';
-import 'network_check.dart';
-import 'plan_file_picker.dart';
+import 'device_identity.dart';
+import 'entry_service.dart';
+import 'feature_service.dart';
+import 'file_sweep.dart';
+import 'map_filter_store.dart';
 import 'plan_import_service.dart';
+import 'property_service.dart';
+import 'repositories/appraisal_account_repository.dart';
 import 'repositories/completion_repository.dart';
 import 'repositories/document_repository.dart';
+import 'repositories/entry_feature_repository.dart';
 import 'repositories/local_settings_repository.dart';
 import 'repositories/log_entry_repository.dart';
+import 'repositories/map_feature_repository.dart';
+import 'repositories/photo_repository.dart';
 import 'repositories/plan_document_repository.dart';
 import 'repositories/plan_repository.dart';
+import 'repositories/property_owner_repository.dart';
 import 'repositories/property_repository.dart';
 import 'repositories/reminder_repository.dart';
 import 'repositories/stamped_repository.dart';
+import 'store_lock.dart';
 
 /// File name of the app's SQLite database.
 const databaseName = 'wildlife_plan_tracker';
 
+/// Opens the app's database the way the app always does: drift_flutter's
+/// connection, and [AppDatabase]'s migration, which upgrades an older file
+/// when it is first used. With [path], the same open on another file: a
+/// restore opens and upgrades the backup's database this way before it
+/// replaces anything (S03-26, D03-52), and the start checks a finished
+/// restore opens.
+AppDatabase openAppDatabase({String? path}) => AppDatabase(
+  path == null
+      // The app's own file, in the app's folder (S03-22 AC3's rules name it).
+      ? driftDatabase(name: databaseName)
+      : driftDatabase(
+          name: databaseName,
+          native: DriftNativeOptions(databasePath: () async => path),
+        ),
+);
+
 /// The app's database. Tests override it with
 /// `AppDatabase(NativeDatabase.memory())`.
 final databaseProvider = Provider<AppDatabase>((ref) {
-  final db = AppDatabase(driftDatabase(name: databaseName));
+  final db = openAppDatabase();
   ref.onDispose(db.close);
   return db;
 });
@@ -50,11 +80,63 @@ final currentUserIdProvider = Provider<CurrentUserId>(
   (ref) => ref.watch(localSettingsRepositoryProvider).currentUserId,
 );
 
+/// The file that keeps this phone's device id, in the app's folder, left
+/// out of Android's backup (S03-22). Tests override it with a fake.
+final deviceIdStoreProvider = Provider<DeviceIdStore>(
+  (ref) => FileDeviceIdStore(getApplicationDocumentsDirectory),
+);
+
+/// This phone's device id (S03-22, D4), worked out once per start: kept
+/// when the file and `local_settings` match, renewed when they don't. It is
+/// not the actor id ([currentUserIdProvider]). The app reads it right after
+/// the first frame (`AppStartUp`).
+///
+/// A failure is never retried in this start (D03-2): Riverpod 3 would
+/// otherwise retry an `Exception` such as a `FileSystemException` with
+/// back-off for minutes, keeping `.future` pending and renewing the id each
+/// time. It is worked out again on the next start.
+final deviceIdProvider = FutureProvider<String>(
+  (ref) => DeviceIdentity(
+    store: ref.watch(deviceIdStoreProvider),
+    settings: ref.watch(localSettingsRepositoryProvider),
+  ).ensure(),
+  retry: (_, _) => null,
+);
+
 final propertyRepositoryProvider = Provider<PropertyRepository>(
   (ref) => PropertyRepository(
     ref.watch(databaseProvider),
     clock: ref.watch(clockProvider),
     currentUserId: ref.watch(currentUserIdProvider),
+  ),
+);
+
+/// A property's owners (S03-29 AC4).
+final propertyOwnerRepositoryProvider = Provider<PropertyOwnerRepository>(
+  (ref) => PropertyOwnerRepository(
+    ref.watch(databaseProvider),
+    clock: ref.watch(clockProvider),
+    currentUserId: ref.watch(currentUserIdProvider),
+  ),
+);
+
+/// A property's appraisal accounts (S03-29 AC24).
+final appraisalAccountRepositoryProvider = Provider<AppraisalAccountRepository>(
+  (ref) => AppraisalAccountRepository(
+    ref.watch(databaseProvider),
+    clock: ref.watch(clockProvider),
+    currentUserId: ref.watch(currentUserIdProvider),
+  ),
+);
+
+/// Saves a property with its owners and accounts in one transaction
+/// (S03-29 AC5, AC25).
+final propertyServiceProvider = Provider<PropertyService>(
+  (ref) => PropertyService(
+    db: ref.watch(databaseProvider),
+    properties: ref.watch(propertyRepositoryProvider),
+    ownerRepository: ref.watch(propertyOwnerRepositoryProvider),
+    accountRepository: ref.watch(appraisalAccountRepositoryProvider),
   ),
 );
 
@@ -108,10 +190,88 @@ final completionRepositoryProvider = Provider<CompletionRepository>(
   ),
 );
 
-/// Copies of attached files, in the app documents folder. Widget tests
-/// override it with a fake.
-final documentStoreProvider = Provider<DocumentStore>(
-  (ref) => LocalDocumentStore(getApplicationDocumentsDirectory),
+/// The one store for the app's files, in the app documents folder (S03-23).
+/// Widget tests override it with a fake.
+final fileStoreProvider = Provider<FileStore>(
+  (ref) => LocalFileStore(getApplicationDocumentsDirectory),
+);
+
+/// One at a time: the start-up sweep, and a backup's export, unpacking and
+/// swap (S03-26).
+final storeLockProvider = Provider<StoreLock>((ref) => StoreLock());
+
+/// The start-up sweep of stored files (S03-23 AC3).
+final fileSweepProvider = Provider<FileSweep>(
+  (ref) => FileSweep(
+    store: ref.watch(fileStoreProvider),
+    documents: ref.watch(documentRepositoryProvider),
+    planDocuments: ref.watch(planDocumentRepositoryProvider),
+    clock: ref.watch(clockProvider),
+    lock: ref.watch(storeLockProvider),
+  ),
+);
+
+/// The pass that gives documents saved before S03-7 their content hash
+/// (AC13), run after the first frame.
+final contentHashBackfillProvider = Provider<ContentHashBackfill>(
+  (ref) => ContentHashBackfill(
+    store: ref.watch(fileStoreProvider),
+    documents: ref.watch(documentRepositoryProvider),
+    lock: ref.watch(storeLockProvider),
+  ),
+);
+
+/// The map's features (S03-7).
+final mapFeatureRepositoryProvider = Provider<MapFeatureRepository>(
+  (ref) => MapFeatureRepository(
+    ref.watch(databaseProvider),
+    clock: ref.watch(clockProvider),
+    currentUserId: ref.watch(currentUserIdProvider),
+  ),
+);
+
+/// The links between entries and map features (S03-7).
+final entryFeatureRepositoryProvider = Provider<EntryFeatureRepository>(
+  (ref) => EntryFeatureRepository(
+    ref.watch(databaseProvider),
+    clock: ref.watch(clockProvider),
+    currentUserId: ref.watch(currentUserIdProvider),
+  ),
+);
+
+/// The photos on entries and map features (S03-15 AC8).
+final photoRepositoryProvider = Provider<PhotoRepository>(
+  (ref) => PhotoRepository(
+    ref.watch(databaseProvider),
+    clock: ref.watch(clockProvider),
+    currentUserId: ref.watch(currentUserIdProvider),
+  ),
+);
+
+/// Saves an entry with the map features it names (S03-10 AC8) and its
+/// photos (S03-16), and deletes and restores it with them.
+final entryServiceProvider = Provider<EntryService>(
+  (ref) => EntryService(
+    db: ref.watch(databaseProvider),
+    entries: ref.watch(logEntryRepositoryProvider),
+    entryFeatures: ref.watch(entryFeatureRepositoryProvider),
+    photos: ref.watch(photoRepositoryProvider),
+    documents: ref.watch(documentRepositoryProvider),
+  ),
+);
+
+/// Deletes a map feature with its photos, and adds photos to it (S03-17).
+final featureServiceProvider = Provider<FeatureService>(
+  (ref) => FeatureService(
+    db: ref.watch(databaseProvider),
+    features: ref.watch(mapFeatureRepositoryProvider),
+    photos: ref.watch(photoRepositoryProvider),
+  ),
+);
+
+/// The map's filters, per property, on this phone (S03-7 AC7).
+final mapFilterStoreProvider = Provider<MapFilterStore>(
+  (ref) => MapFilterStore(ref.watch(localSettingsRepositoryProvider)),
 );
 
 /// The system picker for plan documents. Widget tests override it.
@@ -148,6 +308,6 @@ final planImportServiceProvider = Provider<PlanImportService>(
     properties: ref.watch(propertyRepositoryProvider),
     documents: ref.watch(documentRepositoryProvider),
     planDocuments: ref.watch(planDocumentRepositoryProvider),
-    store: ref.watch(documentStoreProvider),
+    store: ref.watch(fileStoreProvider),
   ),
 );

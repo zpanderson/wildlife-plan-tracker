@@ -1,0 +1,236 @@
+import '../domain/activity.dart';
+import '../domain/agenda.dart';
+import 'import_steps.dart';
+
+/// Router locations. Screens outside the shell (forms, the import wizard)
+/// are opened with `context.push` so the tab underneath keeps its stack.
+abstract final class AppRoutes {
+  /// The four shell tabs (S03-8 AC1).
+  static const home = '/home';
+  static const entries = '/entries';
+  static const map = '/map';
+  static const properties = '/properties';
+
+  /// The Map tab for [propertyId], which becomes the current property
+  /// (S03-8, F10).
+  static String mapOf(String propertyId) =>
+      Uri(path: map, queryParameters: {'propertyId': propertyId}).toString();
+
+  /// The query parameter naming a map feature: the Map tab's feature to
+  /// centre on with its sheet open, or the one the log form preselects
+  /// under "Location on map" (S03-10).
+  static const featureIdParam = 'featureId';
+  static const mapFeatureIdParam = 'mapFeatureId';
+
+  /// The Map tab for [propertyId], centred on feature [featureId] with its
+  /// sheet open (S03-10 AC9). Opening it makes the property current first
+  /// (F10).
+  static String mapFeature(String propertyId, String featureId) => Uri(
+    path: map,
+    queryParameters: {'propertyId': propertyId, featureIdParam: featureId},
+  ).toString();
+
+  /// The feature form for the stored feature [featureId] (S03-10 AC4).
+  static String editMapFeature(String featureId) =>
+      '/map-features/$featureId/edit';
+
+  /// The feature form for a new feature of [propertyId] (S03-9 AC5),
+  /// outside the shell. [geometry] is the shape as GeoJSON text (D15);
+  /// [accuracyMetres] is a GPS point's accuracy. Opening it makes the
+  /// property current first (F10).
+  static String newMapFeature(
+    String propertyId, {
+    required String geometry,
+    double? accuracyMetres,
+  }) => Uri(
+    path: newMapFeaturePath,
+    queryParameters: {
+      'propertyId': propertyId,
+      'geometry': geometry,
+      'accuracy': ?accuracyMetres?.toString(),
+    },
+  ).toString();
+
+  /// The path of [newMapFeature].
+  static const newMapFeaturePath = '/map-features/new';
+
+  /// The photo viewer at feature [featureId]'s saved photo [photoId]
+  /// (S03-17 AC3), outside the shell.
+  static String featurePhoto(String featureId, String photoId) =>
+      '/map-features/$featureId/photos/$photoId';
+
+  /// The photo viewer at entry [entryId]'s saved photo [photoId] (S03-16
+  /// AC6), outside the shell.
+  static String entryPhoto(String entryId, String photoId) =>
+      '/log/$entryId/photos/$photoId';
+
+  /// The photo viewer over a form's photos, passed as the route's `extra`
+  /// (a `FormPhotoList`), at photo [photoId] (S03-16 AC6, AC9).
+  static String formPhoto(String photoId) => Uri(
+    path: formPhotoPath,
+    queryParameters: {'photoId': photoId},
+  ).toString();
+
+  /// The path of [formPhoto].
+  static const formPhotoPath = '/photo-viewer';
+
+  /// "Backup and restore" (S03-26), outside the shell; it works with no
+  /// property.
+  static const backup = '/settings/backup';
+
+  /// "About" (S03-20), outside the shell; it works with no property.
+  static const about = '/about';
+
+  /// "Reminders" (S03-4), outside the shell; the settings are this phone's,
+  /// for every property.
+  static const reminders = '/settings/reminders';
+
+  /// "Repeating chores" of [propertyId] (S03-4 AC6).
+  static String chores(String propertyId) => '/properties/$propertyId/chores';
+
+  /// The chore editor for a new chore of [propertyId] (S03-4 AC7).
+  static String newChore(String propertyId) => '${chores(propertyId)}/new';
+
+  /// The chore editor for the chore [choreId] of [propertyId] (S03-4 AC9).
+  static String editChore(String propertyId, String choreId) =>
+      '${chores(propertyId)}/$choreId';
+
+  /// The "Add property" form (S01-7).
+  static const newProperty = '/properties/new';
+
+  /// "Property details" (S03-1 AC4).
+  static String propertyDetails(String propertyId) => '/properties/$propertyId';
+
+  /// The "Edit property" form (S01-7).
+  static String editProperty(String propertyId) =>
+      '/properties/$propertyId/edit';
+
+  /// "Place on map": the property's map point under a cross (S03-29
+  /// AC20).
+  static String placeOnMap(String propertyId) =>
+      '/properties/$propertyId/place-on-map';
+
+  /// The guided plan import (S01-8, S01-9).
+  static String importPlan(String propertyId) =>
+      '/properties/$propertyId/import';
+
+  /// The Plan screen (S02-13).
+  static String plan(String propertyId) => '/properties/$propertyId/plan';
+
+  /// The "Edit plan" wizard (S02-13).
+  static String editPlan(String propertyId) => '${plan(propertyId)}/edit';
+
+  /// The wizard of [mode]: the guided import or "Edit plan".
+  static String wizard(String propertyId, WizardMode mode) => switch (mode) {
+    WizardMode.importPlan => importPlan(propertyId),
+    WizardMode.editPlan => editPlan(propertyId),
+  };
+
+  /// The catalog practices of [activity], to add to the wizard's draft.
+  static String importCatalog(
+    String propertyId,
+    Activity activity, {
+    WizardMode mode = WizardMode.importPlan,
+  }) => Uri(
+    path: '${wizard(propertyId, mode)}/catalog',
+    queryParameters: {'activity': activity.name},
+  ).toString();
+
+  /// The practice editor for a new practice under [activity], prefilled
+  /// from the catalog entry [catalogKey] when given.
+  static String newPractice(
+    String propertyId,
+    Activity activity, {
+    String? catalogKey,
+    WizardMode mode = WizardMode.importPlan,
+  }) => Uri(
+    path: '${wizard(propertyId, mode)}/practices/new',
+    queryParameters: {'activity': activity.name, 'catalogKey': ?catalogKey},
+  ).toString();
+
+  /// The practice editor for the draft practice [practiceId].
+  static String editPractice(
+    String propertyId,
+    String practiceId, {
+    WizardMode mode = WizardMode.importPlan,
+  }) => '${wizard(propertyId, mode)}/practices/$practiceId';
+
+  /// "Pick a practice", the first step of "Log work" (S01-11).
+  static const logPick = '/log/pick';
+
+  /// "Pick a practice" for work at map feature [mapFeatureId]: the form it
+  /// leads to has "Location on map" set to it (S03-10 AC7).
+  static String logPickAt(String? mapFeatureId) => Uri(
+    path: logPick,
+    queryParameters: {mapFeatureIdParam: ?mapFeatureId},
+  ).toString();
+
+  /// The activities to log unplanned work under (S01-11 AC11).
+  static const logUnplanned = '/log/unplanned';
+
+  /// [logUnplanned] for work at map feature [mapFeatureId] (S03-10 AC7).
+  static String logUnplannedAt(String? mapFeatureId) => Uri(
+    path: logUnplanned,
+    queryParameters: {mapFeatureIdParam: ?mapFeatureId},
+  ).toString();
+
+  /// The "Log work" form for the planned practice [practiceKey]. With
+  /// [dateToday], the form is for today's year and its date is today,
+  /// whatever year Home shows (S02-18 AC3, Q13).
+  ///
+  /// With [propertyId] (a route opened from outside the app, such as a
+  /// chore notification's), the form is that property's, and opening it
+  /// makes the property current (S03-24 AC4). Without it, the form is the
+  /// current property's.
+  ///
+  /// With [mapFeatureId], "Location on map" starts with that feature
+  /// (S03-10 AC7).
+  static String logPractice(
+    String practiceKey, {
+    bool dateToday = false,
+    String? propertyId,
+    String? mapFeatureId,
+  }) => Uri(
+    path: '/log/new',
+    queryParameters: {
+      'propertyId': ?propertyId,
+      'practiceKey': practiceKey,
+      if (dateToday) 'date': logDateToday,
+      mapFeatureIdParam: ?mapFeatureId,
+    },
+  ).toString();
+
+  /// The `date` query parameter of [logPractice] with `dateToday`.
+  static const logDateToday = 'today';
+
+  /// The Agenda (S02-18): the current property's current month and the
+  /// next.
+  static const schedule = '/schedule';
+
+  /// The Agenda for [propertyId], from [month] (S02-18 AC6; the monthly
+  /// notification's route, S03-3).
+  static String agenda(String propertyId, CalendarMonth month) => Uri(
+    path: schedule,
+    queryParameters: {
+      'propertyId': propertyId,
+      'month': agendaMonthParam(month),
+    },
+  ).toString();
+
+  /// The Entry screen of the log entry [entryId] (S02-14).
+  static String entry(String entryId) => '/log/$entryId';
+
+  /// The "Edit entry" form of the log entry [entryId] (S02-14).
+  static String editEntry(String entryId) => '/log/$entryId/edit';
+
+  /// The "Log work" form for unplanned work under [activity], with
+  /// "Location on map" set to [mapFeatureId] when given (S03-10 AC7).
+  static String logUnplannedWork(Activity activity, {String? mapFeatureId}) =>
+      Uri(
+        path: '/log/new',
+        queryParameters: {
+          'activity': activity.name,
+          mapFeatureIdParam: ?mapFeatureId,
+        },
+      ).toString();
+}

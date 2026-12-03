@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:drift/drift.dart' show Variable;
+import 'package:drift/drift.dart' show Value, Variable;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wildlife_plan_tracker/core/data/database.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/local_settings_repository.dart';
@@ -31,11 +31,17 @@ void main() {
         activity: Activity.habitatControl,
         startDate: start,
         notes: notes,
+        // S03-21 AC4: unplanned work says what was done.
+        description: 'Unplanned work',
       ),
     );
   }
 
   group('watchForYear (AC12)', () {
+    // S03-21 AC4: an entry can't be dated after the clock's today, so the
+    // clock is after this group's dates (up to 2027-01-01).
+    setUp(() => data.stamps.now = DateTime.utc(2027, 1, 15, 10, 30, 15, 123));
+
     test('QA S01-6 AC12: soft-deleting an entry makes the stream emit without '
         'it', () async {
       final a = (await data.property('A')).id;
@@ -151,8 +157,14 @@ void main() {
       final long = 'Very Long Ranch ' * 625;
       expect(long.length, 10000);
       final names = [long, 'Rancho Ñandú', 'Café Creek 🦌', '李家牧场'];
+      // S03-21 AC4: PropertyRepository refuses a name over 100 characters,
+      // so the names are stored through the write path below it.
       for (final name in names) {
-        await data.properties.create(PropertyFields(name: name));
+        await data.writer.insert(
+          data.db.properties,
+          PropertiesCompanion(name: Value(name)),
+          data.stamps.stamp,
+        );
       }
       final read = {for (final p in await data.properties.getAll()) p.name};
       expect(read, names.toSet());
@@ -177,12 +189,16 @@ void main() {
         'strings round-trip', () async {
       const accounts = ['R-1, R-2', 'say "hi"', '', r'back\slash'];
       const owners = ['José Ñandú', '李', 'O\'Brien'];
-      final created = await data.properties.create(
-        const PropertyFields(
-          name: 'Lists Ranch',
-          accountNumbers: accounts,
-          owners: owners,
+      // S03-21 AC4: PropertyRepository refuses these account numbers (Q44's
+      // characters), so they are stored through the write path below it.
+      final created = await data.writer.insert(
+        data.db.properties,
+        const PropertiesCompanion(
+          name: Value('Lists Ranch'),
+          accountNumbers: Value(accounts),
+          owners: Value(owners),
         ),
+        data.stamps.stamp,
       );
       final read = (await data.properties.getById(created.id))!;
       expect(read.accountNumbers, accounts);

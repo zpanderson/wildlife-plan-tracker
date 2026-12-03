@@ -1,0 +1,195 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../core/app/app_routes.dart';
+import '../../core/data/database.dart';
+import '../../core/data/providers.dart';
+import '../../core/domain/map/feature_form.dart';
+import '../../core/domain/map/geo_point.dart';
+import '../../core/domain/map/geometry.dart';
+import '../../core/domain/map/inner_point.dart';
+import '../../core/platform/location_service.dart';
+import '../../core/widgets/form_validation.dart';
+import 'property_texts.dart';
+
+/// Property details' "Place on map" row (S03-29 AC19, AC21): the
+/// property's map point and where it came from.
+///
+/// - With a boundary: its inner point, "From the property boundary", and
+///   no buttons (it is worked out, never stored).
+/// - With a placed point: it, "Placed on the map", and "Place on map",
+///   "Use my current location" and "Remove".
+/// - With neither: "Not placed", "Place on map" and "Use my current
+///   location".
+///
+/// A position from the phone less accurate than 100 ft is stored anyway,
+/// and the row adds "Accurate to about 650 ft" as a warning while it shows
+/// that point (the accuracy isn't stored).
+class MapPointRow extends ConsumerStatefulWidget {
+  const MapPointRow({super.key, required this.property});
+
+  final Property property;
+
+  @override
+  ConsumerState<MapPointRow> createState() => _MapPointRowState();
+}
+
+class _MapPointRowState extends ConsumerState<MapPointRow> {
+  var _locating = false;
+
+  /// The last position stored from the phone, and its accuracy in metres.
+  GeoPoint? _fixPoint;
+  double? _fixAccuracy;
+
+  String get _propertyId => widget.property.id;
+
+  void _showMessage(String message) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  Future<void> _useMyLocation() async {
+    if (_locating) return;
+    setState(() => _locating = true);
+    final result = await ref.read(locationServiceProvider).currentPosition();
+    if (!mounted) return;
+    if (result is! LocationFound) {
+      setState(() => _locating = false);
+      _showMessage(locationFailedMessage);
+      return;
+    }
+    final point = GeoPoint(result.latitude, result.longitude);
+    try {
+      await ref
+          .read(propertyRepositoryProvider)
+          .setMapPoint(_propertyId, point);
+    } on Object {
+      if (!mounted) return;
+      setState(() => _locating = false);
+      _showMessage(mapPointSaveFailedMessage);
+      return;
+    }
+    if (!mounted) return;
+    setState(() {
+      _locating = false;
+      _fixPoint = point;
+      _fixAccuracy = result.accuracyMetres;
+    });
+  }
+
+  Future<void> _remove() async {
+    try {
+      await ref.read(propertyRepositoryProvider).clearMapPoint(_propertyId);
+    } on Object {
+      if (mounted) _showMessage(mapPointSaveFailedMessage);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final reading = propertyMapPoint(
+      boundary: widget.property.boundary,
+      mapPoint: widget.property.mapPoint,
+    );
+    final point = reading.point;
+    final fromBoundary = reading.source == MapPointSource.boundary;
+    final stored = widget.property.mapPoint != null;
+    final accuracy = _fixAccuracy;
+    final roughFix =
+        !fromBoundary &&
+        point != null &&
+        point == _fixPoint &&
+        accuracy != null &&
+        accuracy > roughPositionMetres;
+    final value = switch (reading) {
+      PropertyMapPoint(point: final point?) => formatCoordinates(point),
+      PropertyMapPoint(reason: _?) => unreadableShapeLabel,
+      _ => notPlacedLabel,
+    };
+    final source = switch (reading.source) {
+      MapPointSource.boundary => fromBoundaryLabel,
+      MapPointSource.placed => placedOnMapLabel,
+      null => null,
+    };
+    return Padding(
+      key: const ValueKey('map-point-row'),
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          MergeSemantics(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  placeOnMapLabel,
+                  style: theme.textTheme.labelMedium?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+                Text(
+                  value,
+                  key: const ValueKey('map-point-value'),
+                  style: theme.textTheme.bodyLarge,
+                ),
+                if (source != null)
+                  Text(
+                    source,
+                    key: const ValueKey('map-point-source'),
+                    style: theme.textTheme.bodyMedium,
+                  ),
+              ],
+            ),
+          ),
+          if (roughFix)
+            FieldWarning(
+              accuracyLabel(accuracy),
+              key: const ValueKey('map-point-accuracy'),
+            ),
+          if (!fromBoundary)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  OutlinedButton(
+                    key: const ValueKey('place-on-map-button'),
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size(48, 48),
+                    ),
+                    onPressed: _locating
+                        ? null
+                        : () => context.push(AppRoutes.placeOnMap(_propertyId)),
+                    child: const Text(placeOnMapLabel),
+                  ),
+                  OutlinedButton(
+                    key: const ValueKey('use-my-location-button'),
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size(48, 48),
+                    ),
+                    onPressed: _locating ? null : _useMyLocation,
+                    child: Text(
+                      _locating ? findingPositionLabel : useMyLocationLabel,
+                    ),
+                  ),
+                  if (stored)
+                    TextButton(
+                      key: const ValueKey('remove-map-point-button'),
+                      style: TextButton.styleFrom(
+                        minimumSize: const Size(48, 48),
+                      ),
+                      onPressed: _locating ? null : _remove,
+                      child: const Text(removeMapPointLabel),
+                    ),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}

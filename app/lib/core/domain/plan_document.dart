@@ -218,7 +218,19 @@ String planFileKindLabel(PlanFileKind kind) => switch (kind) {
 String planFileSubtitle(PlanFileKind kind, int sizeBytes) =>
     '${planFileKindLabel(kind)} · ${formatFileSize(sizeBytes)}';
 
-/// An attached file's name and kind, for [planDocumentLabel].
+/// An attached file's title in the lists and the "Plan document" label: its
+/// name, then " (deleted)" when its document row is deleted (S03-31 AC5,
+/// AC6; Q110's "(deleted)" form for links to deleted records).
+String planFileTitle(String fileName, {required bool deleted}) =>
+    deleted ? '$fileName (deleted)' : fileName;
+
+/// Shown instead of opening a file whose document row is deleted, even when
+/// its copy is still on the phone (S03-31 AC5).
+const deletedPlanFileMessage =
+    "This file was deleted, so it's no longer available.";
+
+/// An attached file's title ([planFileTitle]) and kind, for
+/// [planDocumentLabel].
 typedef PlanFileSummary = ({String fileName, PlanFileKind kind});
 
 /// The "Plan document" summary on Review and the Plan screen (shared

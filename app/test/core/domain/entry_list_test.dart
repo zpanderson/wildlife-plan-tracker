@@ -77,6 +77,7 @@ void main() {
       );
       final rows = entryRows(
         year: 2026,
+        localTime: (t) => t.toLocal(),
         plan: plan,
         plans: plans,
         entries: [planned, unplanned],
@@ -104,6 +105,7 @@ void main() {
         'an unknown key is unplanned', () {
       final rows = entryRows(
         year: 2026,
+        localTime: (t) => t.toLocal(),
         plan: plan,
         plans: plans,
         entries: [
@@ -127,6 +129,7 @@ void main() {
       ]);
       final noPlan = entryRows(
         year: 2026,
+        localTime: (t) => t.toLocal(),
         plan: null,
         plans: null,
         entries: [
@@ -151,6 +154,7 @@ void main() {
       );
       final late2025 = entryRows(
         year: 2025,
+        localTime: (t) => t.toLocal(),
         plan: null,
         plans: plans,
         entries: [
@@ -161,6 +165,7 @@ void main() {
       expect(late2025.map((r) => r.isLate), [true, false]);
       final onTime = entryRows(
         year: 2026,
+        localTime: (t) => t.toLocal(),
         plan: plan,
         plans: plans,
         entries: [saved(DateTime.utc(2026, 1, 2), DateTime(2026, 1, 5, 9))],
@@ -173,6 +178,7 @@ void main() {
         'out', () {
       final rows = entryRows(
         year: 2026,
+        localTime: (t) => t.toLocal(),
         plan: plan,
         plans: plans,
         entries: [

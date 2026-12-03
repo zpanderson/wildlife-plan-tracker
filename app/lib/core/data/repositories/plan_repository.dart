@@ -2,8 +2,10 @@ import 'package:drift/drift.dart';
 
 import '../../domain/activity.dart';
 import '../../domain/frequency.dart';
+import '../../domain/number_input.dart';
 import '../../domain/plan_edit_rules.dart';
 import '../../domain/plan_rules.dart';
+import '../../domain/practice_input.dart';
 import '../../domain/practice_unit.dart';
 import '../../domain/text_input.dart';
 import '../../domain/timing_window.dart';
@@ -43,6 +45,42 @@ final class PracticeFields {
   final List<int> years;
   final TimingWindow window;
   final Frequency frequency;
+
+  /// Runs the blocking rules of S02-7's table for a practice (NFR-15,
+  /// D11): the description, the target amount and the area or location.
+  /// The window, the frequency and its count are checked by [TimingWindow]
+  /// and [Frequency]. Advice (the catalog's default window, a target over
+  /// the total acres, years outside the plan's) is never checked here.
+  ///
+  /// With [changed] (an update, S03-31 AC9: the columns whose value
+  /// differs from the stored row, `RowWriter.changedColumns`), only the
+  /// rules that read a changed column run; with none, every rule runs.
+  ///
+  /// Throws an [ArgumentError] naming the first failure, with the form's
+  /// message.
+  void validate({Set<String>? changed}) {
+    void check(String field, Object? value, String? message) {
+      if (message == null) return;
+      if (changed != null && !changed.contains(ruleColumns[field])) return;
+      throw ArgumentError.value(value, field, message);
+    }
+
+    check('description', description, practiceDescriptionError(description));
+    check(
+      'targetAmount',
+      targetAmount,
+      targetAmountError(numberText(targetAmount)),
+    );
+    check('location', location, locationError(location ?? ''));
+  }
+
+  /// The `planned_practices` column each checked field's rules read
+  /// (S03-31 AC9).
+  static const ruleColumns = {
+    'description': 'description',
+    'targetAmount': 'target_amount',
+    'location': 'location',
+  };
 }
 
 /// What [PlanRepository.saveEdit] did (S02-12).
@@ -50,7 +88,7 @@ final class PlanEditResult {
   const PlanEditResult({
     required this.version,
     required this.inPlace,
-    this.releasedPaths = const [],
+    this.releasedFiles = const [],
   });
 
   /// The saved version: the edited one when [inPlace], else the new one.
@@ -60,10 +98,17 @@ final class PlanEditResult {
   /// version) rather than as a new version.
   final bool inPlace;
 
-  /// The local paths of the copies of files that no version or draft links
-  /// any more, which were soft-deleted. The caller deletes the copies after
-  /// the commit (`PlanImportService.saveEdit` does).
-  final List<String> releasedPaths;
+  /// The files that no version or draft links any more, which were
+  /// soft-deleted, as they were before. The caller deletes their copies
+  /// after the commit (`PlanImportService.saveEdit` does).
+  final List<Document> releasedFiles;
+
+  /// Where [releasedFiles]' copies are, as the file store builds the paths
+  /// from their ids (S03-23); a file it can't name is left out.
+  List<String> get releasedPaths => [
+    for (final document in releasedFiles)
+      if (document.fileKey case final key?) key.relativePath,
+  ];
 
   @override
   String toString() =>
@@ -73,17 +118,23 @@ final class PlanEditResult {
 /// Plan versions and their practices: the import draft, saving it as a
 /// plan, editing a saved plan, and reading versions for the year rules.
 class PlanRepository extends StampedRepository {
-  PlanRepository(super.db, {required super.clock, required super.currentUserId})
-    : _files = PlanDocumentRepository(
-        db,
-        clock: clock,
-        currentUserId: currentUserId,
-      ),
-      _entries = LogEntryRepository(
-        db,
-        clock: clock,
-        currentUserId: currentUserId,
-      );
+  PlanRepository(
+    super.db, {
+    required super.clock,
+    required super.currentUserId,
+    super.changeSink,
+  }) : _files = PlanDocumentRepository(
+         db,
+         clock: clock,
+         currentUserId: currentUserId,
+         changeSink: changeSink,
+       ),
+       _entries = LogEntryRepository(
+         db,
+         clock: clock,
+         currentUserId: currentUserId,
+         changeSink: changeSink,
+       );
 
   /// The versions' file links, which edits copy and replace (S02-12).
   final PlanDocumentRepository _files;
@@ -124,21 +175,16 @@ class PlanRepository extends StampedRepository {
               db.planVersions.deletedAt.isNull(),
         );
       final last = await query.map((row) => row.read(highest)).getSingle();
-      return db
-          .into(db.planVersions)
-          .insertReturning(
-            PlanVersionsCompanion.insert(
-              id: newId(),
-              createdAt: s.at,
-              createdBy: s.by,
-              updatedAt: s.at,
-              updatedBy: s.by,
-              propertyId: propertyId,
-              versionNumber: (last ?? 0) + 1,
-              status: PlanVersionStatus.draft,
-              importStep: const Value(1),
-            ),
-          );
+      return writer.insert(
+        db.planVersions,
+        PlanVersionsCompanion(
+          propertyId: Value(propertyId),
+          versionNumber: Value((last ?? 0) + 1),
+          status: const Value(PlanVersionStatus.draft),
+          importStep: const Value(1),
+        ),
+        s,
+      );
     });
   }
 
@@ -207,39 +253,29 @@ class PlanRepository extends StampedRepository {
       if (base == null) {
         throw StateError('Property $propertyId has no active plan to edit');
       }
-      final draft = await db
-          .into(db.planVersions)
-          .insertReturning(
-            PlanVersionsCompanion.insert(
-              id: newId(),
-              createdAt: s.at,
-              createdBy: s.by,
-              updatedAt: s.at,
-              updatedBy: s.by,
-              propertyId: propertyId,
-              versionNumber: await _nextVersionNumber(propertyId),
-              status: PlanVersionStatus.draft,
-              startYear: Value(base.startYear),
-              endYear: Value(base.endYear),
-              targetSpecies: Value(base.targetSpecies),
-              preparer: Value(base.preparer),
-              preparedByOwner: Value(base.preparedByOwner),
-              activities: Value(base.activities),
-              basedOnVersionId: Value(base.id),
-              importStep: const Value(1),
-            ),
-          );
+      final draft = await writer.insert(
+        db.planVersions,
+        PlanVersionsCompanion(
+          propertyId: Value(propertyId),
+          versionNumber: Value(await _nextVersionNumber(propertyId)),
+          status: const Value(PlanVersionStatus.draft),
+          startYear: Value(base.startYear),
+          endYear: Value(base.endYear),
+          targetSpecies: Value(base.targetSpecies),
+          preparer: Value(base.preparer),
+          preparedByOwner: Value(base.preparedByOwner),
+          activities: Value(base.activities),
+          basedOnVersionId: Value(base.id),
+          importStep: const Value(1),
+        ),
+        s,
+      );
       for (final practice in await getPractices(base.id)) {
-        await db
-            .into(db.plannedPractices)
-            .insert(
-              _practiceRow(
-                practice,
-                id: newId(),
-                versionId: draft.id,
-                stamp: s,
-              ),
-            );
+        await writer.insert(
+          db.plannedPractices,
+          _practiceRow(practice, versionId: draft.id),
+          s,
+        );
       }
       final links = await _files.linksFor(base.id);
       if (links.isNotEmpty) {
@@ -267,45 +303,28 @@ class PlanRepository extends StampedRepository {
   /// sort order.
   static PlannedPracticesCompanion _practiceRow(
     PlannedPractice practice, {
-    required String id,
     required String versionId,
-    required Stamp stamp,
-  }) => PlannedPracticesCompanion.insert(
-    id: id,
-    createdAt: stamp.at,
-    createdBy: stamp.by,
-    updatedAt: stamp.at,
-    updatedBy: stamp.by,
-    planVersionId: versionId,
-    practiceKey: practice.practiceKey,
-    activity: practice.activity,
-    catalogKey: Value(practice.catalogKey),
-    description: practice.description,
-    targetAmount: Value(practice.targetAmount),
-    unit: practice.unit,
-    location: Value(practice.location),
-    years: Value(practice.years),
-    windowStartMonth: practice.windowStartMonth,
-    windowEndMonth: practice.windowEndMonth,
-    frequencyKind: practice.frequencyKind,
-    frequencyCount: Value(practice.frequencyCount),
-    sortOrder: practice.sortOrder,
+  }) => _practiceFields(practice).copyWith(
+    planVersionId: Value(versionId),
+    practiceKey: Value(practice.practiceKey),
   );
 
-  /// Whether [a] and [b] have the same editable fields and sort order.
-  static bool _samePractice(PlannedPractice a, PlannedPractice b) =>
-      a.activity == b.activity &&
-      a.catalogKey == b.catalogKey &&
-      a.description == b.description &&
-      a.targetAmount == b.targetAmount &&
-      a.unit == b.unit &&
-      a.location == b.location &&
-      a.years.join(',') == b.years.join(',') &&
-      a.windowStartMonth == b.windowStartMonth &&
-      a.windowEndMonth == b.windowEndMonth &&
-      a.frequencyKind == b.frequencyKind &&
-      a.frequencyCount == b.frequencyCount &&
-      a.sortOrder == b.sortOrder;
+  /// [practice]'s editable fields and sort order.
+  static PlannedPracticesCompanion _practiceFields(PlannedPractice practice) =>
+      PlannedPracticesCompanion(
+        activity: Value(practice.activity),
+        catalogKey: Value(practice.catalogKey),
+        description: Value(practice.description),
+        targetAmount: Value(practice.targetAmount),
+        unit: Value(practice.unit),
+        location: Value(practice.location),
+        years: Value(practice.years),
+        windowStartMonth: Value(practice.windowStartMonth),
+        windowEndMonth: Value(practice.windowEndMonth),
+        frequencyKind: Value(practice.frequencyKind),
+        frequencyCount: Value(practice.frequencyCount),
+        sortOrder: Value(practice.sortOrder),
+      );
 
   /// Whether work is logged under version [versionId] (PLN-7, Q25): an
   /// entry that isn't deleted, planned or unplanned, whose
@@ -381,8 +400,8 @@ class PlanRepository extends StampedRepository {
   ///   soft-deleted. Sort orders follow the draft;
   /// - the version links the draft's files, in the draft's order;
   /// - the draft, its practices and its links are soft-deleted, and so is
-  ///   each file no version or draft links any more. Its copy's path is in
-  ///   [PlanEditResult.releasedPaths], to delete after the commit;
+  ///   each file no version or draft links any more. It is in
+  ///   [PlanEditResult.releasedFiles], to delete its copy after the commit;
   /// - [effectiveFrom] and [changeNote] are ignored.
   ///
   /// With work logged, it is saved as a **new version** (AC7): the old
@@ -436,7 +455,7 @@ class PlanRepository extends StampedRepository {
       return PlanEditResult(
         version: (await getVersion(result.version.id))!,
         inPlace: result.inPlace,
-        releasedPaths: result.releasedPaths,
+        releasedFiles: result.releasedFiles,
       );
     });
   }
@@ -464,9 +483,9 @@ class PlanRepository extends StampedRepository {
           row.effectiveTo == place.effectiveTo) {
         continue;
       }
-      await (db.update(
+      await writer.setDerived(
         db.planVersions,
-      )..where((v) => v.id.equals(place.id))).write(
+        place.id,
         PlanVersionsCompanion(
           versionNumber: Value(place.versionNumber),
           status: Value(place.status),
@@ -481,24 +500,22 @@ class PlanRepository extends StampedRepository {
     PlanVersion base,
     Stamp s,
   ) async {
-    final saved =
-        await (db.update(
-          db.planVersions,
-        )..where((v) => v.id.equals(base.id))).writeReturning(
-          PlanVersionsCompanion(
-            updatedAt: Value(s.at),
-            updatedBy: Value(s.by),
-            startYear: Value(draft.startYear),
-            endYear: Value(draft.endYear),
-            targetSpecies: Value(draft.targetSpecies),
-            preparer: Value(draft.preparer),
-            preparedByOwner: Value(draft.preparedByOwner),
-            activities: Value(draft.activities),
-            effectiveFrom: base.versionNumber == 1
-                ? Value(DateTime.utc(draft.startYear!))
-                : const Value.absent(),
-          ),
-        );
+    final saved = await writer.update(
+      db.planVersions,
+      base.id,
+      PlanVersionsCompanion(
+        startYear: Value(draft.startYear),
+        endYear: Value(draft.endYear),
+        targetSpecies: Value(draft.targetSpecies),
+        preparer: Value(draft.preparer),
+        preparedByOwner: Value(draft.preparedByOwner),
+        activities: Value(draft.activities),
+        effectiveFrom: base.versionNumber == 1
+            ? Value(DateTime.utc(draft.startYear!))
+            : const Value.absent(),
+      ),
+      s,
+    );
 
     final basePractices = {
       for (final p in await getPractices(base.id)) p.practiceKey: p,
@@ -508,45 +525,24 @@ class PlanRepository extends StampedRepository {
     for (final practice in draftPractices) {
       final kept = basePractices[practice.practiceKey];
       if (kept == null) {
-        await db
-            .into(db.plannedPractices)
-            .insert(
-              _practiceRow(practice, id: newId(), versionId: base.id, stamp: s),
-            );
-      } else if (!_samePractice(kept, practice)) {
-        await (db.update(
+        await writer.insert(
           db.plannedPractices,
-        )..where((p) => p.id.equals(kept.id))).write(
-          PlannedPracticesCompanion(
-            updatedAt: Value(s.at),
-            updatedBy: Value(s.by),
-            activity: Value(practice.activity),
-            catalogKey: Value(practice.catalogKey),
-            description: Value(practice.description),
-            targetAmount: Value(practice.targetAmount),
-            unit: Value(practice.unit),
-            location: Value(practice.location),
-            years: Value(practice.years),
-            windowStartMonth: Value(practice.windowStartMonth),
-            windowEndMonth: Value(practice.windowEndMonth),
-            frequencyKind: Value(practice.frequencyKind),
-            frequencyCount: Value(practice.frequencyCount),
-            sortOrder: Value(practice.sortOrder),
-          ),
+          _practiceRow(practice, versionId: base.id),
+          s,
+        );
+      } else {
+        // Written only when a field or the sort order differs.
+        await writer.update(
+          db.plannedPractices,
+          kept.id,
+          _practiceFields(practice),
+          s,
         );
       }
     }
     for (final dropped in basePractices.values) {
       if (draftKeys.contains(dropped.practiceKey)) continue;
-      await (db.update(
-        db.plannedPractices,
-      )..where((p) => p.id.equals(dropped.id))).write(
-        PlannedPracticesCompanion(
-          updatedAt: Value(s.at),
-          updatedBy: Value(s.by),
-          deletedAt: Value(s.at),
-        ),
-      );
+      await writer.softDelete(db.plannedPractices, dropped.id, s);
     }
 
     final draftFiles = [
@@ -555,15 +551,15 @@ class PlanRepository extends StampedRepository {
     final removed = await _files.replaceLinks(base.id, draftFiles);
     await discardDraft(draft.id);
     await _files.unlinkAll(draft.id);
-    final released = <String>[];
+    final released = <Document>[];
     for (final documentId in removed) {
-      final path = await _files.releaseIfUnlinked(documentId);
-      if (path != null) released.add(path);
+      final document = await _files.release(documentId);
+      if (document != null) released.add(document);
     }
     return PlanEditResult(
-      version: saved.single,
+      version: saved!,
       inPlace: true,
-      releasedPaths: released,
+      releasedFiles: released,
     );
   }
 
@@ -578,45 +574,44 @@ class PlanRepository extends StampedRepository {
     // The base version's status and effective_to come from [planTimeline]
     // ([_applyTimeline]), so it isn't written or stamped here (D7). The
     // draft leaves draft status; the timeline gives its number and status.
-    final saved =
-        await (db.update(
-          db.planVersions,
-        )..where((v) => v.id.equals(draft.id))).writeReturning(
-          PlanVersionsCompanion(
-            updatedAt: Value(s.at),
-            updatedBy: Value(s.by),
-            status: const Value(PlanVersionStatus.active),
-            effectiveFrom: Value(effectiveFrom),
-            changeNote: Value(changeNote),
-            importStep: const Value(null),
-          ),
-        );
-    return PlanEditResult(version: saved.single, inPlace: false);
+    final saved = await writer.update(
+      db.planVersions,
+      draft.id,
+      PlanVersionsCompanion(
+        status: const Value(PlanVersionStatus.active),
+        effectiveFrom: Value(effectiveFrom),
+        changeNote: Value(changeNote),
+        importStep: const Value(null),
+      ),
+      s,
+    );
+    return PlanEditResult(version: saved!, inPlace: false);
   }
 
   /// Discards the edit draft [draftId] (S02-12 AC14), in one transaction:
   /// the draft, its practices and its file links are soft-deleted, and so
   /// is each file attached during the edit that no other version links.
   /// The version it is based on, and its files, don't change. Returns the
-  /// local paths of the released files' copies, to delete after the commit
+  /// released files, whose copies are deleted after the commit
   /// (`PlanImportService.discardEdit` does).
   ///
   /// Throws a [StateError] when [draftId] isn't an "Edit plan" draft.
-  Future<List<String>> discardEdit(String draftId) => db.transaction(() async {
-    final draft = await getVersion(draftId);
-    if (draft == null ||
-        draft.status != PlanVersionStatus.draft ||
-        draft.basedOnVersionId == null) {
-      throw StateError('No plan edit draft $draftId');
-    }
-    await discardDraft(draftId);
-    final released = <String>[];
-    for (final documentId in await _files.unlinkAll(draftId)) {
-      final path = await _files.releaseIfUnlinked(documentId);
-      if (path != null) released.add(path);
-    }
-    return released;
-  });
+  Future<List<Document>> discardEdit(String draftId) =>
+      db.transaction(() async {
+        final draft = await getVersion(draftId);
+        if (draft == null ||
+            draft.status != PlanVersionStatus.draft ||
+            draft.basedOnVersionId == null) {
+          throw StateError('No plan edit draft $draftId');
+        }
+        await discardDraft(draftId);
+        final released = <Document>[];
+        for (final documentId in await _files.unlinkAll(draftId)) {
+          final document = await _files.release(documentId);
+          if (document != null) released.add(document);
+        }
+        return released;
+      });
 
   /// The version [id], or null when there is none or it is deleted.
   Future<PlanVersion?> getVersion(String id) => _version(id).getSingleOrNull();
@@ -681,18 +676,13 @@ class PlanRepository extends StampedRepository {
       );
     }
     final s = await stamp();
-    final rows =
-        await (db.update(db.planVersions)..where(
-              (v) =>
-                  v.id.equals(versionId) &
-                  v.status.equalsValue(PlanVersionStatus.draft) &
-                  v.deletedAt.isNull(),
-            ))
-            .writeReturning(
-              changes.copyWith(updatedAt: Value(s.at), updatedBy: Value(s.by)),
-            );
-    if (rows.isEmpty) throw StateError('No draft $versionId');
-    return rows.single;
+    return db.transaction(() async {
+      final draft = await getVersion(versionId);
+      if (draft == null || draft.status != PlanVersionStatus.draft) {
+        throw StateError('No draft $versionId');
+      }
+      return (await writer.update(db.planVersions, versionId, changes, s))!;
+    });
   }
 
   /// The draft [versionId]. Throws a [StateError] when it is not a draft
@@ -720,14 +710,33 @@ class PlanRepository extends StampedRepository {
     return practice;
   }
 
+  /// The columns [fields] sets on a practice.
+  static PlannedPracticesCompanion _values(PracticeFields fields) =>
+      PlannedPracticesCompanion(
+        activity: Value(fields.activity),
+        catalogKey: Value(fields.catalogKey),
+        description: Value(fields.description),
+        targetAmount: Value(fields.targetAmount),
+        unit: Value(fields.unit),
+        location: Value(fields.location),
+        years: Value(fields.years),
+        windowStartMonth: Value(fields.window.startMonth),
+        windowEndMonth: Value(fields.window.endMonth),
+        frequencyKind: Value(fields.frequency.kind),
+        frequencyCount: Value(fields.frequency.count),
+      );
+
   /// Adds a practice at the end of the draft [versionId] with a new
   /// `practiceKey` (PLN-8), a UUID v4 that differs from the row id.
   ///
-  /// Throws a [StateError] when [versionId] is not a draft (D01-2).
+  /// Throws an [ArgumentError] when [fields] breaks a blocking rule
+  /// ([PracticeFields.validate]), and a [StateError] when [versionId] is not
+  /// a draft (D01-2). Nothing is written then.
   Future<PlannedPractice> addPractice(
     String versionId,
     PracticeFields fields,
   ) async {
+    fields.validate();
     final s = await stamp();
     return db.transaction(() async {
       await _requireDraft(versionId);
@@ -739,39 +748,27 @@ class PlanRepository extends StampedRepository {
               db.plannedPractices.deletedAt.isNull(),
         );
       final last = await query.map((row) => row.read(highest)).getSingle();
-      return db
-          .into(db.plannedPractices)
-          .insertReturning(
-            PlannedPracticesCompanion.insert(
-              id: newId(),
-              createdAt: s.at,
-              createdBy: s.by,
-              updatedAt: s.at,
-              updatedBy: s.by,
-              planVersionId: versionId,
-              practiceKey: newId(),
-              activity: fields.activity,
-              catalogKey: Value(fields.catalogKey),
-              description: fields.description,
-              targetAmount: Value(fields.targetAmount),
-              unit: fields.unit,
-              location: Value(fields.location),
-              years: Value(fields.years),
-              windowStartMonth: fields.window.startMonth,
-              windowEndMonth: fields.window.endMonth,
-              frequencyKind: fields.frequency.kind,
-              frequencyCount: Value(fields.frequency.count),
-              sortOrder: (last ?? -1) + 1,
-            ),
-          );
+      return writer.insert(
+        db.plannedPractices,
+        _values(fields).copyWith(
+          planVersionId: Value(versionId),
+          practiceKey: Value(newId()),
+          sortOrder: Value((last ?? -1) + 1),
+        ),
+        s,
+      );
     });
   }
 
   /// Replaces the fields of draft practice [practiceId] and returns it. Its
   /// `practiceKey`, version and place in the plan stay the same.
   ///
-  /// Throws a [StateError] when there is no such practice or its version is
-  /// not a draft (D01-2).
+  /// Only the blocking rules that read a field whose value differs from the
+  /// stored row run (S03-31 AC9, [PracticeFields.validate]).
+  ///
+  /// Throws an [ArgumentError] when a changed field breaks a blocking rule,
+  /// and a [StateError] when there is no such practice or its version is
+  /// not a draft (D01-2). Nothing is written then.
   Future<PlannedPractice> updatePractice(
     String practiceId,
     PracticeFields fields,
@@ -779,27 +776,20 @@ class PlanRepository extends StampedRepository {
     final s = await stamp();
     return db.transaction(() async {
       await _requireDraftPractice(practiceId);
-      final rows =
-          await (db.update(db.plannedPractices)
-                ..where((p) => p.id.equals(practiceId) & p.deletedAt.isNull()))
-              .writeReturning(
-                PlannedPracticesCompanion(
-                  updatedAt: Value(s.at),
-                  updatedBy: Value(s.by),
-                  activity: Value(fields.activity),
-                  catalogKey: Value(fields.catalogKey),
-                  description: Value(fields.description),
-                  targetAmount: Value(fields.targetAmount),
-                  unit: Value(fields.unit),
-                  location: Value(fields.location),
-                  years: Value(fields.years),
-                  windowStartMonth: Value(fields.window.startMonth),
-                  windowEndMonth: Value(fields.window.endMonth),
-                  frequencyKind: Value(fields.frequency.kind),
-                  frequencyCount: Value(fields.frequency.count),
-                ),
-              );
-      return rows.single;
+      final values = _values(fields);
+      final changed = await writer.changedColumns(
+        db.plannedPractices,
+        practiceId,
+        values,
+      );
+      fields.validate(changed: changed!);
+      final updated = await writer.update(
+        db.plannedPractices,
+        practiceId,
+        values,
+        s,
+      );
+      return updated!;
     });
   }
 
@@ -811,15 +801,7 @@ class PlanRepository extends StampedRepository {
     final s = await stamp();
     await db.transaction(() async {
       await _requireDraftPractice(practiceId);
-      await (db.update(
-        db.plannedPractices,
-      )..where((p) => p.id.equals(practiceId))).write(
-        PlannedPracticesCompanion(
-          updatedAt: Value(s.at),
-          updatedBy: Value(s.by),
-          deletedAt: Value(s.at),
-        ),
-      );
+      await writer.softDelete(db.plannedPractices, practiceId, s);
     });
   }
 
@@ -831,19 +813,18 @@ class PlanRepository extends StampedRepository {
     final s = await stamp();
     return db.transaction(() async {
       await _requireDraft(versionId);
-      return (db.update(db.plannedPractices)..where(
-            (p) =>
-                p.planVersionId.equals(versionId) &
-                p.activity.equalsValue(activity) &
-                p.deletedAt.isNull(),
-          ))
-          .write(
-            PlannedPracticesCompanion(
-              updatedAt: Value(s.at),
-              updatedBy: Value(s.by),
-              deletedAt: Value(s.at),
-            ),
-          );
+      final practices =
+          await (db.select(db.plannedPractices)..where(
+                (p) =>
+                    p.planVersionId.equals(versionId) &
+                    p.activity.equalsValue(activity) &
+                    p.deletedAt.isNull(),
+              ))
+              .get();
+      for (final practice in practices) {
+        await writer.softDelete(db.plannedPractices, practice.id, s);
+      }
+      return practices.length;
     });
   }
 
@@ -908,24 +889,10 @@ class PlanRepository extends StampedRepository {
       if (draft == null || draft.status != PlanVersionStatus.draft) {
         throw StateError('No draft $versionId');
       }
-      final deleted = PlannedPracticesCompanion(
-        updatedAt: Value(s.at),
-        updatedBy: Value(s.by),
-        deletedAt: Value(s.at),
-      );
-      await (db.update(db.plannedPractices)..where(
-            (p) => p.planVersionId.equals(versionId) & p.deletedAt.isNull(),
-          ))
-          .write(deleted);
-      await (db.update(
-        db.planVersions,
-      )..where((v) => v.id.equals(versionId))).write(
-        PlanVersionsCompanion(
-          updatedAt: Value(s.at),
-          updatedBy: Value(s.by),
-          deletedAt: Value(s.at),
-        ),
-      );
+      for (final practice in await getPractices(versionId)) {
+        await writer.softDelete(db.plannedPractices, practice.id, s);
+      }
+      await writer.softDelete(db.planVersions, versionId, s);
       return draft;
     });
   }
@@ -935,7 +902,7 @@ class PlanRepository extends StampedRepository {
   /// no end, and no import step. Practices and their keys are unchanged.
   ///
   /// Throws a [PlanValidationException] when the draft is not complete (see
-  /// [checkDraftComplete]) and a [StateError] when it is not a draft or the
+  /// [checkPlanYears]) and a [StateError] when it is not a draft or the
   /// property already has an active plan (replacing a plan is Sprint 2).
   /// Nothing changes when it throws.
   Future<PlanVersion> activateDraft(String versionId) async {
@@ -945,7 +912,7 @@ class PlanRepository extends StampedRepository {
       if (draft == null || draft.status != PlanVersionStatus.draft) {
         throw StateError('No draft $versionId');
       }
-      checkDraftComplete(startYear: draft.startYear, endYear: draft.endYear);
+      checkPlanYears(startYear: draft.startYear, endYear: draft.endYear);
       final active =
           await (db.select(db.planVersions)..where(
                 (v) =>
@@ -957,21 +924,19 @@ class PlanRepository extends StampedRepository {
       if (active.isNotEmpty) {
         throw StateError('Property ${draft.propertyId} already has a plan');
       }
-      final rows =
-          await (db.update(
-            db.planVersions,
-          )..where((v) => v.id.equals(versionId))).writeReturning(
-            PlanVersionsCompanion(
-              status: const Value(PlanVersionStatus.active),
-              effectiveFrom: Value(DateTime.utc(draft.startYear!)),
-              importStep: const Value(null),
-              updatedAt: Value(s.at),
-              updatedBy: Value(s.by),
-            ),
-          );
+      await writer.update(
+        db.planVersions,
+        versionId,
+        PlanVersionsCompanion(
+          status: const Value(PlanVersionStatus.active),
+          effectiveFrom: Value(DateTime.utc(draft.startYear!)),
+          importStep: const Value(null),
+        ),
+        s,
+      );
       // Version number, status and effective_to (S02-12 AC7, D7).
       await _applyTimeline(draft.propertyId);
-      return (await getVersion(rows.single.id))!;
+      return (await getVersion(versionId))!;
     });
   }
 }

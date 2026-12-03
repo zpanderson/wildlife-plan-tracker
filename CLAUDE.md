@@ -53,9 +53,12 @@ Agents do not commit. The main session does:
   worktree, and its tests and report are merged back.
 - When every story is `Done`, the main session bumps the app version in
   `app/pubspec.yaml`, writes the release notes in `docs/releases/v0.N.0.md`
-  and merges the branch to `main`. The owner then releases it with the
-  Release button (Actions, CI, Run workflow on `main` with the version) or by
-  pushing the `v0.N.0` tag; this cloud session's git proxy can't push tags.
+  and merges the branch to `main`. The main session then starts the Release
+  button run itself (`gh workflow run ci.yml --ref main -f version=v0.N.0`;
+  the owner authorized this on 2026-11-30), watches it and reports the
+  result. The owner can also release with the button (Actions, CI, Run
+  workflow on `main`) or by pushing the `v0.N.0` tag; this cloud session's git
+  proxy can't push tags.
   CI checks the version, builds and signs the APK, and publishes a GitHub
   Release with the APK attached and those notes as its description
   (`docs/releasing.md`).
@@ -79,11 +82,15 @@ Agents do not commit. The main session does:
 | IDs | uuid |
 | Dates and formatting | intl |
 | Text length (user-perceived characters) | characters (dart.dev) |
+| Checksums (backup manifest, S03-26) | crypto (dart.dev) |
+| Write-path scan in tests (dev only, D03-50) | analyzer (tools.dart.dev) |
+| Map tile requests (S03-8's tile store) | http (dart.dev) |
+| Fake photo picker in tests (dev only, S03-15) | image_picker_platform_interface (flutter.dev) |
 | Attach and open plan documents | file_picker, open_filex, path_provider, path |
 | Open links and phone numbers | url_launcher |
 | Reminders | flutter_local_notifications + timezone |
 | Map (Sprint 3) | flutter_map + latlong2, showing USGS National Map imagery (public domain; no API key). Tile source set in one place. |
-| Photos (Sprint 3) | image_picker; flutter_image_compress (display copies), exif (date and GPS) and gal (copies of camera photos in the gallery), approved by the owner on 2026-11-29 provided each is still actively maintained when added (if not, ask the owner) |
+| Photos (Sprint 3) | image_picker; flutter_image_compress (display copies), native_exif (date and GPS, O21; it replaced exif) and gal (copies of camera photos in the gallery), approved by the owner on 2026-11-29 provided each is still actively maintained when added (if not, ask the owner). image_picker, flutter_image_compress and gal were added in S03-15. exif was not, because it has had no release since 2023-10; the owner chose native_exif instead (O21, 2026-12-01) |
 | Backup and restore (Sprint 3) | archive (writing and reading the zip) and share_plus (the share sheet), approved by the owner on 2026-11-30 provided each is still actively maintained when added (if not, ask the owner) |
 | Later sprints | geolocator, image_picker, pdf, printing, google_sign_in, googleapis, workmanager, pdfrx, google_mlkit_text_recognition |
 
@@ -104,14 +111,23 @@ app/                         Flutter project (package: wildlife_plan_tracker)
   assets/catalog/            practices.json, species.json (starter catalog, data not code)
   lib/
     main.dart, app.dart      entry point, router, theme
-    core/domain/             pure Dart: models and rules (no Flutter imports)
+    core/app/                app-wide state: route names, current property,
+                             todayProvider, selected year, plan and dashboard
+                             providers, screen notices
+    core/widgets/            widgets used by more than one feature
+    core/domain/             pure Dart: models and rules (no Flutter or Drift
+                             imports, nothing from outside core/domain/, no
+                             clock or time zone reads)
     core/data/               Drift database, tables, repositories
     core/catalog/            catalog loading
     core/map/                map rules and the MapSurface seam (map.md, D21);
                              flutter_map types stay in core/map/surface/
-    core/platform/           platform adapters behind interfaces (D10)
+    core/platform/           platform adapters behind interfaces (D10): files,
+                             links, documents, network, device id
     features/<feature>/      screens and widgets: home, properties, plan,
-                             import, log, schedule, settings
+                             import, log, schedule, settings. A feature
+                             imports core/ and itself, never another feature
+                             (D10; test/core/layers_test.dart)
   test/                      mirrors lib/
 docs/                        requirements, backlog, QA reports
 .github/workflows/           CI: analyze, test, build APK
@@ -129,6 +145,12 @@ docs/                        requirements, backlog, QA reports
 - Every table row has: `id` (UUID), `createdAt`, `createdBy`, `updatedAt`,
   `updatedBy`, `deletedAt` (soft delete, for sync).
 - Months are 1–12. Dates are stored in UTC; shown in local time.
+- Compatibility (owner, 2026-11-30, O15): before v1.0, keep upgrades simple: a
+  release upgrades the previous release's database through drift's
+  make-migrations steps, and heavier migration safety work isn't needed. From
+  v1.0, every release is backwards compatible: it opens and upgrades any
+  earlier v1.x database, backup and data file without losing data. Design
+  everything now so that this stays possible (`docs/design/decisions.md`).
 - The seven activities are a fixed enum: habitatControl, erosionControl,
   predatorControl, supplementalWater, supplementalFood, supplementalShelter,
   census.
@@ -142,8 +164,11 @@ docs/                        requirements, backlog, QA reports
   (or "Recommendation" with a reason) and never stop a save. Data
   validations block: numbers and their ranges, lengths, required fields,
   an end before its start, wildlife acres over total acres, future entry
-  dates, and date ranges crossing Dec 31. When a case is unclear, flag it
-  to the owner rather than guessing.
+  dates, and date ranges crossing Dec 31. A mismatch between related records
+  (for example an account whose county is no longer on the property) is
+  advice that highlights it, never a block, because the app itself may have
+  caused it (O18). When a case is unclear, flag it to the owner rather than
+  guessing.
 
 ## Commands
 

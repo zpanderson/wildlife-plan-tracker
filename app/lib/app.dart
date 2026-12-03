@@ -2,13 +2,19 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'app_routes.dart';
+import 'core/app/app_routes.dart';
+import 'core/app/import_steps.dart';
+import 'core/app/notifications.dart';
+import 'core/app/property_route.dart';
+import 'core/app/today.dart';
 import 'core/data/providers.dart';
+import 'core/data/repositories/local_settings_repository.dart';
 import 'core/domain/activity.dart';
 import 'core/domain/agenda.dart';
+import 'core/domain/map/geojson.dart';
+import 'core/widgets/photo_list.dart';
 import 'features/home/home_screen.dart';
 import 'features/import/catalog_picker_screen.dart';
-import 'features/import/import_steps.dart';
 import 'features/import/import_wizard_screen.dart';
 import 'features/import/practice_editor_screen.dart';
 import 'features/log/entries_screen.dart';
@@ -16,12 +22,22 @@ import 'features/log/entry_form_screen.dart';
 import 'features/log/entry_screen.dart';
 import 'features/log/pick_practice_screen.dart';
 import 'features/log/unplanned_activity_screen.dart';
+import 'features/map/feature_form_screen.dart';
+import 'features/map/map_screen.dart';
+import 'features/photos/photo_viewer_screen.dart';
 import 'features/plan/plan_screen.dart';
+import 'features/properties/place_on_map_screen.dart';
 import 'features/properties/properties_screen.dart';
+import 'features/properties/property_details_screen.dart';
 import 'features/properties/property_form_screen.dart';
 import 'features/schedule/agenda_screen.dart';
+import 'features/schedule/chore_editor.dart';
+import 'features/schedule/chores_screen.dart';
+import 'features/settings/about_screen.dart';
+import 'features/settings/backup_screen.dart';
+import 'features/settings/reminders_screen.dart';
 
-export 'app_routes.dart';
+export 'core/app/app_routes.dart';
 
 /// App name, used as the window title (Q15: placeholder until the owner picks one).
 const appTitle = 'Wildlife Plan Tracker';
@@ -50,15 +66,22 @@ typedef ImportGuard = Future<bool> Function(String propertyId);
 /// Whether the property exists and isn't deleted (S02-18 AC6).
 typedef PropertyGuard = Future<bool> Function(String propertyId);
 
+/// Makes the property current when it exists and isn't deleted (S03-5
+/// AC8).
+typedef PropertySelector = Future<void> Function(String propertyId);
+
 /// Builds the app's router: a shell with one navigation stack per tab.
 ///
 /// [canImport] guards the import routes: a property that already has a
 /// plan goes to Home instead, before the wizard opens. [propertyExists]
-/// guards the Agenda's `propertyId`: an unknown or deleted property goes to
-/// Home before the Agenda opens.
+/// guards the `propertyId` of the routes opened from outside the app (the
+/// Agenda and the log form): an unknown or deleted property goes to Home
+/// before the screen opens. [selectProperty] makes the `propertyId` of
+/// Home's route (a custom chore's notification, S03-5 AC8) current.
 GoRouter buildRouter({
   ImportGuard? canImport,
   PropertyGuard? propertyExists,
+  PropertySelector? selectProperty,
   String initialLocation = AppRoutes.home,
 }) => GoRouter(
   initialLocation: initialLocation,
@@ -70,8 +93,18 @@ GoRouter buildRouter({
       branches: [
         StatefulShellBranch(
           routes: [
+            // `/home?propertyId=<id>` (a custom chore's notification,
+            // S03-5 AC8) makes that property current, if it exists, and
+            // opens Home. Done in the redirect, so the same route opened
+            // again, after the user switched property, selects it again.
             GoRoute(
               path: AppRoutes.home,
+              redirect: (_, state) async {
+                final propertyId = state.uri.queryParameters[propertyIdParam];
+                if (propertyId == null) return null;
+                await selectProperty?.call(propertyId);
+                return AppRoutes.home;
+              },
               builder: (_, _) => const HomeScreen(),
             ),
           ],
@@ -81,6 +114,29 @@ GoRouter buildRouter({
             GoRoute(
               path: AppRoutes.entries,
               builder: (_, _) => const EntriesScreen(),
+            ),
+          ],
+        ),
+        // The Map tab (S03-8). Its branch is built only when first opened
+        // (NFR-3). With `propertyId`, opening it makes that property
+        // current first (F10).
+        StatefulShellBranch(
+          routes: [
+            GoRoute(
+              path: AppRoutes.map,
+              redirect: (_, state) => _guardProperty(state, propertyExists),
+              // With `featureId`, the tab centres on that feature with its
+              // sheet open (S03-10 AC9).
+              builder: (_, state) {
+                final propertyId = state.uri.queryParameters[propertyIdParam];
+                final screen = MapScreen(
+                  focusPropertyId: propertyId,
+                  focusFeatureId:
+                      state.uri.queryParameters[AppRoutes.featureIdParam],
+                );
+                if (propertyId == null) return screen;
+                return OpensForProperty(propertyId: propertyId, child: screen);
+              },
             ),
           ],
         ),
@@ -95,14 +151,82 @@ GoRouter buildRouter({
       ],
     ),
     // Full-screen routes outside the shell, opened with `context.push`.
+    // The feature form for a new feature (S03-9): its property is made
+    // current first (F10); a shape that can't be read shows a message.
+    GoRoute(
+      path: AppRoutes.newMapFeaturePath,
+      redirect: (_, state) => _guardProperty(state, propertyExists),
+      builder: (_, state) {
+        final query = state.uri.queryParameters;
+        final propertyId = query[propertyIdParam];
+        final geometry = readGeometry(query['geometry'] ?? '').geometry;
+        if (propertyId == null || geometry == null) {
+          return const NotFoundScreen();
+        }
+        return OpensForProperty(
+          propertyId: propertyId,
+          child: FeatureFormScreen.add(
+            propertyId: propertyId,
+            geometry: geometry,
+            accuracyMetres: double.tryParse(query['accuracy'] ?? ''),
+          ),
+        );
+      },
+    ),
+    // The feature form for a stored feature (S03-10 AC4).
+    GoRoute(
+      path: '/map-features/:featureId/edit',
+      builder: (_, state) =>
+          FeatureFormScreen.edit(featureId: state.pathParameters['featureId']!),
+    ),
+    GoRoute(path: AppRoutes.backup, builder: (_, _) => const BackupScreen()),
+    GoRoute(path: AppRoutes.about, builder: (_, _) => const AboutScreen()),
+    GoRoute(
+      path: AppRoutes.reminders,
+      builder: (_, _) => const RemindersScreen(),
+    ),
     GoRoute(
       path: AppRoutes.newProperty,
       builder: (_, _) => const PropertyFormScreen(),
+    ),
+    // "Property details" (S03-1 AC4), after `/properties/new`.
+    GoRoute(
+      path: '/properties/:propertyId',
+      builder: (_, state) => PropertyDetailsScreen(
+        propertyId: state.pathParameters['propertyId']!,
+      ),
     ),
     GoRoute(
       path: '/properties/:propertyId/edit',
       builder: (_, state) =>
           PropertyFormScreen(propertyId: state.pathParameters['propertyId']),
+    ),
+    // "Place on map" (S03-29 AC20).
+    GoRoute(
+      path: '/properties/:propertyId/place-on-map',
+      builder: (_, state) =>
+          PlaceOnMapScreen(propertyId: state.pathParameters['propertyId']!),
+    ),
+    // "Repeating chores" and the chore editor (S03-4 AC6 to AC9).
+    GoRoute(
+      path: '/properties/:propertyId/chores',
+      builder: (_, state) =>
+          ChoresScreen(propertyId: state.pathParameters['propertyId']!),
+      routes: [
+        GoRoute(
+          path: 'new',
+          builder: (_, state) => ChoreEditorScreen(
+            propertyId: state.pathParameters['propertyId']!,
+          ),
+        ),
+        GoRoute(
+          path: ':choreId',
+          builder: (_, state) => ChoreEditorScreen(
+            propertyId: state.pathParameters['propertyId']!,
+            choreId: state.pathParameters['choreId'],
+          ),
+        ),
+      ],
     ),
     GoRoute(
       path: '/properties/:propertyId/import',
@@ -134,32 +258,45 @@ GoRouter buildRouter({
       ],
     ),
     // "Log work" (S01-11), opened with `context.push` from Home or Entries.
+    // With `mapFeatureId` ("Log work here", S03-10 AC7), the form they
+    // lead to starts with that feature under "Location on map".
     GoRoute(
       path: AppRoutes.logPick,
-      builder: (_, _) => const PickPracticeScreen(),
+      builder: (_, state) => PickPracticeScreen(
+        mapFeatureId: state.uri.queryParameters[AppRoutes.mapFeatureIdParam],
+      ),
     ),
     GoRoute(
       path: AppRoutes.logUnplanned,
-      builder: (_, _) => const UnplannedActivityScreen(),
+      builder: (_, state) => UnplannedActivityScreen(
+        mapFeatureId: state.uri.queryParameters[AppRoutes.mapFeatureIdParam],
+      ),
     ),
+    // With `propertyId` (a notification's route), the form is that
+    // property's and opening it makes the property current; an unknown or
+    // deleted property goes to Home (S03-24 AC4).
     GoRoute(
       path: '/log/new',
-      builder: (_, state) => EntryFormScreen(
-        practiceKey: state.uri.queryParameters['practiceKey'],
-        activity: _activityParam(state),
-        dateToday: state.uri.queryParameters['date'] == AppRoutes.logDateToday,
-      ),
+      redirect: (_, state) => _guardProperty(state, propertyExists),
+      builder: (_, state) {
+        final propertyId = state.uri.queryParameters[propertyIdParam];
+        final form = EntryFormScreen(
+          propertyId: propertyId,
+          practiceKey: state.uri.queryParameters['practiceKey'],
+          activity: _activityParam(state),
+          dateToday:
+              state.uri.queryParameters['date'] == AppRoutes.logDateToday,
+          mapFeatureId: state.uri.queryParameters[AppRoutes.mapFeatureIdParam],
+        );
+        if (propertyId == null) return form;
+        return OpensForProperty(propertyId: propertyId, child: form);
+      },
     ),
     // The Agenda (S02-18), opened from Home's "See all in agenda" or, with
     // a property and month, by Sprint 3's monthly notification.
     GoRoute(
       path: AppRoutes.schedule,
-      redirect: (_, state) async {
-        final guard = propertyExists;
-        final propertyId = state.uri.queryParameters['propertyId'];
-        if (guard == null || propertyId == null) return null;
-        return await guard(propertyId) ? null : AppRoutes.home;
-      },
+      redirect: (_, state) => _guardProperty(state, propertyExists),
       builder: (_, state) => AgendaScreen(
         propertyId: state.uri.queryParameters['propertyId'],
         month: parseAgendaMonth(state.uri.queryParameters['month']),
@@ -175,6 +312,32 @@ GoRouter buildRouter({
       path: '/log/:entryId/edit',
       builder: (_, state) =>
           EditEntryScreen(entryId: state.pathParameters['entryId']!),
+    ),
+    // The photo viewer (S03-16 AC6, S03-17 AC3): an entry's or a feature's
+    // saved photos, or a form's photos passed as `extra`.
+    GoRoute(
+      path: '/log/:entryId/photos/:photoId',
+      builder: (_, state) => PhotoViewerScreen.entry(
+        entryId: state.pathParameters['entryId']!,
+        initialId: state.pathParameters['photoId']!,
+      ),
+    ),
+    GoRoute(
+      path: '/map-features/:featureId/photos/:photoId',
+      builder: (_, state) => PhotoViewerScreen.feature(
+        featureId: state.pathParameters['featureId']!,
+        initialId: state.pathParameters['photoId']!,
+      ),
+    ),
+    GoRoute(
+      path: AppRoutes.formPhotoPath,
+      builder: (_, state) => switch (state.extra) {
+        final FormPhotoList list => PhotoViewerScreen.form(
+          list: list,
+          initialId: state.uri.queryParameters['photoId'] ?? '',
+        ),
+        _ => const NotFoundScreen(),
+      },
     ),
   ],
   errorBuilder: (_, _) => const NotFoundScreen(),
@@ -212,6 +375,18 @@ List<RouteBase> _wizardRoutes(WizardMode mode) => [
   ),
 ];
 
+/// Home when the route's `propertyId` names a property [guard] doesn't
+/// know (unknown or deleted), else null: the route opens. A route without
+/// `propertyId` always opens.
+Future<String?> _guardProperty(
+  GoRouterState state,
+  PropertyGuard? guard,
+) async {
+  final propertyId = state.uri.queryParameters[propertyIdParam];
+  if (guard == null || propertyId == null) return null;
+  return await guard(propertyId) ? null : AppRoutes.home;
+}
+
 /// The `activity` query parameter, or null when it is missing or unknown.
 Activity? _activityParam(GoRouterState state) =>
     Activity.values.asNameMap()[state.uri.queryParameters['activity']];
@@ -223,6 +398,19 @@ final routerProvider = Provider<GoRouter>((ref) {
         ref.read(planImportServiceProvider).canImport(propertyId),
     propertyExists: (propertyId) async =>
         await ref.read(propertyRepositoryProvider).getById(propertyId) != null,
+    selectProperty: (propertyId) async {
+      try {
+        if (await ref.read(propertyRepositoryProvider).getById(propertyId) ==
+            null) {
+          return;
+        }
+        await ref
+            .read(localSettingsRepositoryProvider)
+            .setValue(SettingKeys.lastPropertyId, propertyId);
+      } on Exception {
+        // Home opens for the current property.
+      }
+    },
   );
   ref.onDispose(router.dispose);
   return router;
@@ -233,17 +421,26 @@ class WildlifePlanTrackerApp extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    return MaterialApp.router(
-      title: appTitle,
-      theme: lightTheme,
-      darkTheme: darkTheme,
-      themeMode: ThemeMode.system,
-      routerConfig: ref.watch(routerProvider),
+    final router = ref.watch(routerProvider);
+    // "Today" moves on at midnight and on resume (S03-24 AC2). A tapped
+    // notification opens its route (S03-5 AC8).
+    return TodayUpdater(
+      child: NotificationTaps(
+        router: router,
+        child: MaterialApp.router(
+          title: appTitle,
+          theme: lightTheme,
+          darkTheme: darkTheme,
+          themeMode: ThemeMode.system,
+          routerConfig: router,
+        ),
+      ),
     );
   }
 }
 
-/// Bottom navigation around the three tabs. Each tab keeps its own stack.
+/// Bottom navigation around the four tabs (S03-8 AC1). Each tab keeps its
+/// own stack.
 class AppShell extends StatelessWidget {
   const AppShell({super.key, required this.navigationShell});
 
@@ -270,6 +467,11 @@ class AppShell extends StatelessWidget {
             icon: Icon(Icons.event_note_outlined),
             selectedIcon: Icon(Icons.event_note),
             label: 'Entries',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.map_outlined),
+            selectedIcon: Icon(Icons.map),
+            label: 'Map',
           ),
           NavigationDestination(
             icon: Icon(Icons.landscape_outlined),

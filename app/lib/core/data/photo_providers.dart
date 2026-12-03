@@ -1,0 +1,128 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../domain/map/boundary.dart';
+import '../domain/map/geo_point.dart';
+import '../domain/photos/photo_item.dart';
+import '../domain/photos/photo_location.dart';
+import '../platform/display_copy_maker.dart';
+import '../platform/exif_reader.dart';
+import '../platform/gallery_saver.dart';
+import '../platform/image_size_reader.dart';
+import '../platform/location_service.dart';
+import 'database.dart';
+import 'photo_intake.dart';
+import 'providers.dart';
+import 'repositories/map_feature_repository.dart';
+import 'repositories/photo_repository.dart';
+
+export 'providers.dart' show photoRepositoryProvider;
+
+/// Stores and reads picked photos (S03-15 AC5). One for the app's life,
+/// so gallery names are never handed out twice.
+final photoIntakeProvider = Provider<PhotoIntake>(
+  (ref) => PhotoIntake(
+    store: ref.watch(fileStoreProvider),
+    exif: ref.watch(exifReaderProvider),
+    sizes: ref.watch(imageSizeReaderProvider),
+    displayCopies: ref.watch(displayCopyMakerProvider),
+    gallery: ref.watch(gallerySaverProvider),
+    location: ref.watch(locationServiceProvider),
+    clock: ref.watch(clockProvider),
+  ),
+);
+
+/// A property's photos on this phone (S03-15 AC9, AC11).
+final photoStorageProvider = StreamProvider.autoDispose
+    .family<PhotoStorage, String>(
+      (ref, propertyId) =>
+          ref.watch(photoRepositoryProvider).watchPhotoStorage(propertyId),
+    );
+
+/// An entry's saved photos, by position (S03-16 AC12).
+final entryPhotosProvider = StreamProvider.autoDispose
+    .family<List<PhotoItem>, String>(
+      (ref, entryId) =>
+          ref.watch(photoRepositoryProvider).watchItemsForEntry(entryId),
+      retry: (_, _) => null,
+    );
+
+final _entryRowProvider = StreamProvider.autoDispose.family<LogEntry?, String>(
+  (ref, entryId) => ref.watch(logEntryRepositoryProvider).watchEntry(entryId),
+  retry: (_, _) => null,
+);
+
+final _entryFeaturesProvider = StreamProvider.autoDispose
+    .family<List<StoredMapFeature>, String>(
+      (ref, entryId) => ref
+          .watch(entryFeatureRepositoryProvider)
+          .watchFeaturesForEntry(entryId),
+      retry: (_, _) => null,
+    );
+
+final propertyBoundaryProvider = StreamProvider.autoDispose
+    .family<BoundaryReading, String>(
+      (ref, propertyId) =>
+          ref.watch(propertyRepositoryProvider).watchBoundary(propertyId),
+      retry: (_, _) => null,
+    );
+
+/// Feature [featureId], deleted or not, as it changes.
+final photoFeatureProvider = StreamProvider.autoDispose
+    .family<StoredMapFeature?, String>(
+      (ref, featureId) =>
+          ref.watch(mapFeatureRepositoryProvider).watchFeature(featureId),
+      retry: (_, _) => null,
+    );
+
+/// [feature] as a photo's fallback: its name and shape.
+PhotoLocationFeature photoFeatureOf(StoredMapFeature feature) =>
+    (name: feature.info.name, geometry: feature.info.geometry);
+
+/// What a saved entry's photos fall back to (S03-16 AC11): its one linked
+/// feature, and where it was logged; [noPhotoPlace] while loading.
+final entryPhotoPlaceProvider = Provider.autoDispose.family<PhotoPlace, String>(
+  (ref, entryId) {
+    final entry = ref.watch(_entryRowProvider(entryId)).value;
+    final linked = ref.watch(_entryFeaturesProvider(entryId)).value;
+    if (entry == null || linked == null) return noPhotoPlace;
+    final boundary = ref
+        .watch(propertyBoundaryProvider(entry.propertyId))
+        .value;
+    return entryPhotoPlace(
+      linked: [for (final feature in linked) photoFeatureOf(feature)],
+      loggedAt: loggedPointOf(entry),
+      loggedAccuracyMetres: entry.loggedAccuracyM,
+      boundary: boundary?.area,
+    );
+  },
+);
+
+/// What a feature's photos fall back to (S03-17 AC4): the feature itself,
+/// as it is now.
+final featurePhotoPlaceProvider = Provider.autoDispose
+    .family<PhotoPlace, String>((ref, featureId) {
+      final feature = ref.watch(photoFeatureProvider(featureId)).value;
+      return feature == null
+          ? noPhotoPlace
+          : (feature: photoFeatureOf(feature), logged: null);
+    });
+
+/// Where [entry] was logged (LOG-14), or null.
+GeoPoint? loggedPointOf(LogEntry entry) {
+  final latitude = entry.loggedLatitude;
+  final longitude = entry.loggedLongitude;
+  if (latitude == null || longitude == null) return null;
+  try {
+    return GeoPoint(latitude, longitude);
+  } on ArgumentError {
+    return null;
+  }
+}
+
+/// A map feature's saved photos, by position (S03-17 AC1).
+final featurePhotosProvider = StreamProvider.autoDispose
+    .family<List<PhotoItem>, String>(
+      (ref, featureId) =>
+          ref.watch(photoRepositoryProvider).watchItemsForFeature(featureId),
+      retry: (_, _) => null,
+    );

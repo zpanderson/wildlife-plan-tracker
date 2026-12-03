@@ -574,6 +574,7 @@ void main() {
     test('S02-16 AC8: the Entries list marks K1\'s entries "Retired", not unplanned or outside the plan\'s years', () {
       final rows = entryRows(
         year: 2026,
+        localTime: (t) => t.toLocal(),
         plan: plans.forYear(2026, d(2026, 11, 29)),
         plans: plans,
         entries: entries,

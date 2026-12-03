@@ -1,0 +1,106 @@
+/// The texts of the property form and Property details (S01-7, S03-1,
+/// S03-29), in one place so screens and tests use the same words.
+library;
+
+import '../../core/app/property_labels.dart';
+
+export '../../core/app/property_labels.dart';
+
+// The form.
+const addPropertyTitle = 'Add property';
+const editPropertyTitle = editPropertyLabel;
+const saveLabel = 'Save';
+const nameLabel = 'Name';
+const totalAcresLabel = 'Total acres';
+const wildlifeAcresLabel = 'Wildlife acres';
+
+// Additional counties (S03-29 AC8).
+const additionalCountiesLabel = 'Additional counties';
+const addCountyLabel = 'Add county';
+const additionalCountiesHelper =
+    'Other counties this property is in, besides the county above.';
+const countyListFailedMessage = "The county list couldn't be loaded.";
+
+/// The tooltip of an additional county's remove button: "Remove Burnet
+/// County".
+String removeCountyTooltip(String countyName) => 'Remove $countyName';
+
+// Annual report (S03-1 AC1 to AC3).
+const annualReportHeading = 'Annual report';
+const reportRequiredLabel = 'Report required';
+const dueDateLabel = 'Due date';
+const dueMonthLabel = 'Month';
+const dueDayLabel = 'Day';
+const clearDueDateLabel = 'Clear';
+const useSuggestionLabel = 'Use';
+
+// Where the property is (S03-29 AC8).
+const whereHeading = 'Where the property is';
+const streetAddressLabel = 'Street address';
+const cityLabel = 'City';
+const stateLabel = 'State';
+const zipLabel = 'ZIP';
+const locationLabel = 'Location';
+const locationHelper =
+    'Distance and direction from the nearest town, with highway or road '
+    'numbers. A 911 or gate address can go here too.';
+const legalDescriptionLabel = 'Legal description';
+const legalDescriptionHelper =
+    "As on your appraisal district's records or your deed.";
+const highFenceLabel = 'High fence';
+const highFenceNoteLabel = 'High fence note';
+
+// Appraisal account numbers (S01-7, S03-29 AC26).
+const accountNumbersHeading = 'Appraisal account numbers';
+const accountNumberLabel = 'Account number';
+const accountCountyLabel = 'County';
+const addAccountNumberLabel = 'Add account number';
+const removeAccountNumberTooltip = 'Remove account number';
+
+/// A county on an account row that isn't one of the property's: "Burnet
+/// County (not on this property)".
+String notOnPropertyLabel(String countyName) =>
+    '$countyName (not on this property)';
+
+// Owners (S03-29 AC8, AC10).
+const ownersHeading = 'Owners';
+const ownerNameLabel = 'Name';
+const ownerStreetLabel = 'Street or PO box';
+const phoneLabel = 'Phone';
+const removeOwnerLabel = 'Remove owner';
+const moveUpLabel = 'Move up';
+const addOwnerLabel = 'Add owner';
+
+// Property details (S03-1 AC4 to AC6, S03-29 AC13, AC27).
+const editLabel = 'Edit';
+const notSetLabel = 'Not set';
+const noneLabel = 'None';
+const countyLabelText = 'County';
+const ecoregionLabelText = 'Ecoregion';
+const physicalAddressLabel = 'Physical address';
+const appraisalDistrictHeading = 'Appraisal district';
+const districtNameLabel = 'Name';
+const districtWebsiteLabel = 'Website';
+const districtPhoneLabel = 'Phone';
+const districtAddressLabel = 'Address';
+const noMailingAddressLabel = 'No mailing address';
+const noPhoneLabel = 'No phone';
+const noOwnersLabel = 'No owners listed. Add them in Edit property.';
+const propertyMissingMessage = 'This property no longer exists.';
+const propertyLoadFailedMessage = "This property couldn't be loaded.";
+
+// The map point (S03-29 AC19 to AC21).
+const placeOnMapLabel = 'Place on map';
+const useMyLocationLabel = 'Use my current location';
+const removeMapPointLabel = 'Remove';
+const notPlacedLabel = 'Not placed';
+const fromBoundaryLabel = 'From the property boundary';
+const placedOnMapLabel = 'Placed on the map';
+const findingPositionLabel = 'Finding your position…';
+const locationFailedMessage = "Couldn't get your location.";
+const mapPointSaveFailedMessage = "Couldn't save the point. Try again.";
+
+// "Place on map" (S03-29 AC20).
+const placeOnMapTitle = 'Place on map';
+const placeOnMapHint = 'Move the map to put the cross on your property';
+const cancelLabel = 'Cancel';

@@ -2,7 +2,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../app_routes.dart';
+import '../../core/app/app_routes.dart';
+import '../../core/app/import_steps.dart';
+import '../../core/app/screen_notice.dart';
+import '../../core/app/today.dart';
 import '../../core/data/database.dart';
 import '../../core/data/mappers.dart';
 import '../../core/data/providers.dart';
@@ -16,14 +19,11 @@ import '../../core/domain/plan_labels.dart';
 import '../../core/domain/plan_rules.dart';
 import '../../core/domain/practice_input.dart';
 import '../../core/domain/property_input.dart';
-import '../notices/screen_notice.dart';
-import '../plan/advice_view.dart';
-import '../plan/coverage_banner.dart';
-import '../plan/discard_edit.dart';
-import '../plan/new_version_dialog.dart';
-import '../plan/plan_summary.dart';
-import '../plan/year_providers.dart';
-import 'import_steps.dart';
+import '../../core/widgets/advice_view.dart';
+import '../../core/widgets/coverage_banner.dart';
+import '../../core/widgets/discard_edit.dart';
+import '../../core/widgets/plan_summary.dart';
+import 'new_version_dialog.dart';
 import 'wizard_layout.dart';
 
 /// Shown for an optional field that is empty.
@@ -117,7 +117,8 @@ class _ReviewStepState extends ConsumerState<ReviewStep> {
         ]),
         baseVersionNumber: base.versionNumber,
         previousEffectiveFrom: base.effectiveFrom!,
-        today: localToday(ref.read(clockProvider)),
+        startYear: draft.startYear,
+        today: ref.read(todayProvider),
       );
       if (values == null) return;
       (:effectiveFrom, :changeNote) = values;

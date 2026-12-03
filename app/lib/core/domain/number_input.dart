@@ -106,6 +106,12 @@ PositiveNumberInput readPositiveNumber(
   return PositiveNumberInput._(number.value, null);
 }
 
+/// [value] as the text a number field would hold, so a stored or passed
+/// number is checked by the same rules as typed text (D11): "12.5" for
+/// 12.5, "" for null. A value that can't be typed (negative, not finite, or
+/// in exponent form) gives text the field's rules refuse.
+String numberText(num? value) => value == null ? '' : value.toString();
+
 /// Whether [value] is finite and at most [max].
 bool isWithinMax(double value, double max) => value.isFinite && value <= max;
 

@@ -4080,3 +4080,24 @@ debug key's. Details under S02-20 in the sprint file.
 Test results at the end of round 10 (`d040398` with QA's tests):
 `flutter analyze` no issues; `flutter test` 1847 passed and 2 skipped (S02-21's two) in UTC, and
 1849 passed with `TZ=America/Chicago`.
+
+## v0.2.0 release (main session, 2026-12-01)
+
+The owner's Release button run, re-run by the main session with the owner's
+authorization (run 46544253981 on `main` at `7179ff5`), published
+https://github.com/zpanderson/wildlife-plan-tracker/releases/tag/v0.2.0 with
+`wildlife-plan-tracker-v0.2.0.apk` (63.8 MB).
+
+- **D02-90: verified fixed.** The "Verify the APK's signature" step read the
+  release certificate's SHA-256 (`4d0fc4e3…6ca672`), which differs from the
+  debug key's (`0197c59b…5e450e`), and the badging check passed.
+- **S02-20 AC2 and AC6: PASS.** The tag job built and signed the release APK
+  with the owner's key from the four secrets and published it with
+  `docs/releases/v0.2.0.md`. The button moved the unreleased `v0.2.0` tag from
+  `2aee019` to `7179ff5`, as asked.
+- Two earlier attempts of the owner's run failed before signing, in the sqlite3
+  package's download of its prebuilt library from GitHub ("618 jwt:expired").
+  Both APK builds now retry once after 30 seconds (`7179ff5`).
+- Still on the owner's device checklist: AC7 (uninstall v0.1.0, install
+  v0.2.0, release-mode checks) and AC9's two icons on one phone.
+

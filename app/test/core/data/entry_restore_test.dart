@@ -16,6 +16,9 @@ void main() {
 
   setUp(() async {
     data = TestData();
+    // S03-21 AC4: an entry can't be dated after the clock's today, so the
+    // clock starts after this file's dates (up to 2026-08-15).
+    data.stamps.now = DateTime.utc(2026, 9, 15, 10, 30, 15, 123);
     property = await data.property();
   });
   tearDown(() => data.close());

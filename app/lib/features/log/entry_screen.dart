@@ -2,49 +2,28 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../app_routes.dart';
+import '../../core/app/app_routes.dart';
 import '../../core/data/database.dart';
+import '../../core/data/document_providers.dart';
+import '../../core/data/photo_providers.dart';
 import '../../core/data/providers.dart';
-import '../../core/data/repositories/log_entry_repository.dart';
+import '../../core/data/repositories/map_feature_repository.dart';
 import '../../core/domain/entry_detail.dart';
+import '../../core/domain/map/feature_details.dart';
+import '../../core/domain/map/logged_site.dart';
+import '../../core/domain/photos/photo_item.dart';
+import '../../core/domain/attachments.dart';
+import '../../core/domain/photos/photo_messages.dart';
+import '../../core/domain/photos/photo_screening.dart';
 import '../../core/domain/retired_practices.dart';
-import '../plan/status_pill.dart';
+import '../../core/widgets/documents_section.dart';
+import '../../core/widgets/entry_texts.dart';
+import '../../core/widgets/photo_list.dart' show photoViewerDeletedLast;
+import '../../core/widgets/photo_section.dart';
+import '../../core/widgets/status_pill.dart';
 import 'entry_providers.dart';
-import 'entry_texts.dart';
-
-/// Opens the Entry screen of [entryId] (S02-14 AC1) from Entries, or from
-/// Home's "Recent entries" (S02-18). When the entry is deleted there, it
-/// shows "Entry deleted" with "Undo" in this screen's [ScaffoldMessenger]
-/// (AC10).
-Future<void> openEntry(
-  BuildContext context,
-  WidgetRef ref,
-  String entryId,
-) async {
-  final messenger = ScaffoldMessenger.of(context);
-  final entries = ref.read(logEntryRepositoryProvider);
-  final result = await context.push<Object?>(AppRoutes.entry(entryId));
-  if (result is! EntryDeletion) return;
-  messenger.showSnackBar(
-    SnackBar(
-      content: const Text(EntryTexts.deleted),
-      // Gone after the usual time, like "Entry saved".
-      persist: false,
-      action: SnackBarAction(
-        label: EntryTexts.undo,
-        onPressed: () async {
-          try {
-            await entries.restore(result);
-          } on Exception {
-            messenger.showSnackBar(
-              const SnackBar(content: Text(EntryTexts.notRestored)),
-            );
-          }
-        },
-      ),
-    ),
-  );
-}
+import 'logged_site_line.dart';
+import 'map_location_picker.dart';
 
 /// The Entry screen at `/log/<id>` (S02-14 AC1, AC2, AC10, AC12): the
 /// entry's date, practice, activity, chips and fields, who logged and last
@@ -75,13 +54,65 @@ class _EntryScreenState extends ConsumerState<EntryScreen> {
     );
   }
 
+  /// "Receipts and documents" (S03-18 AC5), or null with none. A kind or a
+  /// removal is saved at once here.
+  Widget? _documents(LogEntry entry) {
+    final items = ref.watch(entryDocumentsProvider(entry.id)).value;
+    if (items == null || items.isEmpty) return null;
+    final documents = ref.read(documentRepositoryProvider);
+    return Padding(
+      padding: const EdgeInsets.only(top: 8, bottom: 8),
+      child: DocumentsSection(
+        title: receiptsSectionTitle,
+        items: items,
+        removeTarget: PhotoTarget.entry.thisLabel,
+        onOpen: (item) => openDocumentItem(
+          context,
+          ref,
+          item,
+          messenger: _messengerKey.currentState,
+        ),
+        onKindChanged: (item, kind) => documents.setKind(item.id, kind),
+        onRemove: (item) => documents.softDelete(item.id),
+      ),
+    );
+  }
+
+  /// Opens the viewer at [item], in its saved mode (S03-16 AC6, AC9).
+  Future<void> _openPhoto(String entryId, PhotoItem item) async {
+    final result = await context.push<Object?>(
+      AppRoutes.entryPhoto(entryId, item.id),
+    );
+    if (result == photoViewerDeletedLast) {
+      _messengerKey.currentState?.showSnackBar(
+        const SnackBar(content: Text(photoDeletedMessage)),
+      );
+    }
+  }
+
   Future<void> _delete(LogEntry entry) async {
     if (_deleting) return;
+    // S03-16 AC13: its photos go with it.
+    final photos = ref.read(entryPhotosProvider(entry.id)).value ?? const [];
+    // S03-18 AC7: and its receipts and documents.
+    final files = ref.read(entryDocumentsProvider(entry.id)).value ?? const [];
+    final withIt = deletedWithText(
+      photos.length,
+      files: files.length,
+      anyInGallery:
+          photos.any((photo) => photo.hasGalleryCopy) ||
+          files.any((file) => file.hasGalleryCopy),
+    );
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         title: const Text(EntryTexts.deleteTitle),
-        content: Text(EntryTexts.deleteMessage(entry.startDate.year)),
+        content: Text(
+          [
+            EntryTexts.deleteMessage(entry.startDate.year),
+            if (withIt.isNotEmpty) withIt,
+          ].join(' '),
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(false),
@@ -99,7 +130,7 @@ class _EntryScreenState extends ConsumerState<EntryScreen> {
     final router = GoRouter.of(context);
     try {
       final deletion = await ref
-          .read(logEntryRepositoryProvider)
+          .read(entryServiceProvider)
           .softDelete(entry.id);
       if (!mounted) return;
       if (router.canPop()) {
@@ -126,7 +157,28 @@ class _EntryScreenState extends ConsumerState<EntryScreen> {
     final List<Widget> actions;
     if (shown != null) {
       final entry = shown.entry;
-      body = _EntryDetails(detail: shown.detail);
+      final photos = ref.watch(entryPhotosProvider(entry.id)).value;
+      body = _EntryDetails(
+        detail: shown.detail,
+        // S03-19 AC6, AC7: from the boundary as it is now.
+        loggedSite: watchLoggedSite(ref, entry),
+        location: _LocationOnMap(
+          propertyId: entry.propertyId,
+          features:
+              ref.watch(entryLinkedFeaturesProvider(entry.id)).value ??
+              const [],
+        ),
+        // S03-18 AC5: not shown with none.
+        documents: _documents(entry),
+        // S03-16 AC12: not shown with no photos.
+        photos: photos == null || photos.isEmpty
+            ? null
+            : PhotoSection(
+                padding: const EdgeInsets.only(top: 8, bottom: 8),
+                items: photos,
+                onOpen: (item) => _openPhoto(entry.id, item),
+              ),
+      );
       actions = [
         IconButton(
           tooltip: EntryTexts.editTooltip,
@@ -213,9 +265,27 @@ class _Centered extends StatelessWidget {
 }
 
 class _EntryDetails extends StatelessWidget {
-  const _EntryDetails({required this.detail});
+  const _EntryDetails({
+    required this.detail,
+    required this.location,
+    this.loggedSite,
+    this.photos,
+    this.documents,
+  });
 
   final EntryDetail detail;
+
+  /// Where it was logged (S03-19 AC6); null while the boundary loads.
+  final LoggedSite? loggedSite;
+
+  /// "Location on map" (S03-10 AC9); it shows nothing with no features.
+  final Widget location;
+
+  /// "Photos" (S03-16 AC12), or null with none.
+  final Widget? photos;
+
+  /// "Receipts and documents" (S03-18 AC5), or null with none.
+  final Widget? documents;
 
   @override
   Widget build(BuildContext context) {
@@ -224,6 +294,8 @@ class _EntryDetails extends StatelessWidget {
       color: theme.colorScheme.onSurfaceVariant,
     );
     final changed = detail.changedText;
+    final site = loggedSite;
+    final onSite = site?.status == LoggedSiteStatus.onSite;
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
@@ -246,7 +318,8 @@ class _EntryDetails extends StatelessWidget {
         if (detail.isUnplanned ||
             detail.isOutsidePlanYears ||
             detail.isRetired ||
-            detail.isLate)
+            detail.isLate ||
+            onSite)
           Padding(
             key: const ValueKey('entry-chips'),
             padding: const EdgeInsets.only(top: 8),
@@ -272,6 +345,13 @@ class _EntryDetails extends StatelessWidget {
                     label: EntryTexts.lateChip,
                     tone: PillTone.caution,
                   ),
+                // S03-19 AC6: beside "Unplanned" and "Late".
+                if (onSite)
+                  const StatusPill(
+                    key: ValueKey('logged-on-site'),
+                    label: loggedOnSiteChip,
+                    tone: PillTone.done,
+                  ),
               ],
             ),
           ),
@@ -282,12 +362,17 @@ class _EntryDetails extends StatelessWidget {
         ?_field('performed-by', EntryTexts.performedBy, detail.performedBy),
         ?_field('notes', EntryTexts.notes, detail.notes),
         ?_field('version', EntryTexts.planVersion, detail.versionText),
+        location,
+        ?photos,
+        ?documents,
         const Divider(height: 32),
         Text(
           detail.loggedText,
           key: const ValueKey('entry-logged'),
           style: secondary,
         ),
+        // S03-19 AC6: under "Logged by You on …".
+        if (site != null) LoggedSiteLine(site),
         if (changed != null)
           Padding(
             padding: const EdgeInsets.only(top: 4),
@@ -334,6 +419,124 @@ class _Field extends StatelessWidget {
           ),
           Text(value, style: theme.textTheme.bodyLarge),
         ],
+      ),
+    );
+  }
+}
+
+/// The Entry screen's "Location on map" (S03-10 AC9): "Location on map:
+/// Feeder 4", which opens the Map tab centred on the feature with its sheet
+/// open; "… Feeder 4 (deleted)", which opens nothing; or, with several,
+/// "… Feeder 1, Feeder 2 and 4 more", which opens "Places on the map".
+class _LocationOnMap extends StatelessWidget {
+  const _LocationOnMap({required this.propertyId, required this.features});
+
+  final String propertyId;
+  final List<StoredMapFeature> features;
+
+  @override
+  Widget build(BuildContext context) {
+    final linked = [for (final f in features) linkedFeatureOf(f)];
+    final text = linkedFeaturesText(linked);
+    if (text == null) return const SizedBox.shrink();
+    final VoidCallback? onTap = switch (linked) {
+      [LinkedFeature(deleted: true)] => null,
+      [final one] => () => _openOnMap(context, propertyId, one.id),
+      _ => () => _showPlaces(context, propertyId, linked),
+    };
+    final theme = Theme.of(context);
+    return InkWell(
+      key: const ValueKey('entry-location-on-map'),
+      onTap: onTap,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 48),
+        child: Row(
+          children: [
+            Icon(
+              Icons.place_outlined,
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 12),
+                child: Text(
+                  LocationOnMapTexts.line(text),
+                  style: theme.textTheme.bodyLarge,
+                ),
+              ),
+            ),
+            if (onTap != null) const Icon(Icons.chevron_right),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Opens the Map tab centred on feature [featureId], with its sheet open
+/// (S03-10 AC9).
+void _openOnMap(BuildContext context, String propertyId, String featureId) =>
+    GoRouter.of(context).go(AppRoutes.mapFeature(propertyId, featureId));
+
+/// "Places on the map" (S03-10 AC9): each feature by name; a deleted one
+/// with "(deleted)", not tappable.
+Future<void> _showPlaces(
+  BuildContext context,
+  String propertyId,
+  List<LinkedFeature> features,
+) async {
+  final router = GoRouter.of(context);
+  final featureId = await showModalBottomSheet<String>(
+    context: context,
+    showDragHandle: true,
+    isScrollControlled: true,
+    builder: (context) => _PlacesSheet(features: sortLinkedFeatures(features)),
+  );
+  if (featureId != null) {
+    router.go(AppRoutes.mapFeature(propertyId, featureId));
+  }
+}
+
+class _PlacesSheet extends StatelessWidget {
+  const _PlacesSheet({required this.features});
+
+  final List<LinkedFeature> features;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return SafeArea(
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+          maxHeight: MediaQuery.sizeOf(context).height * 0.8,
+        ),
+        child: ListView(
+          shrinkWrap: true,
+          padding: const EdgeInsets.only(bottom: 16),
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
+              child: Text(
+                LocationOnMapTexts.placesTitle,
+                style: theme.textTheme.titleLarge,
+              ),
+            ),
+            for (final feature in features)
+              ListTile(
+                key: ValueKey('place-${feature.id}'),
+                minTileHeight: 56,
+                leading: const Icon(Icons.place_outlined),
+                title: Text(feature.label),
+                trailing: feature.deleted
+                    ? null
+                    : const Icon(Icons.chevron_right),
+                onTap: feature.deleted
+                    ? null
+                    : () => Navigator.of(context).pop(feature.id),
+              ),
+          ],
+        ),
       ),
     );
   }

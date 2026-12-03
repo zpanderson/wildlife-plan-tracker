@@ -1,6 +1,8 @@
 import 'package:drift/drift.dart';
 
 import '../../domain/reminder_rule.dart';
+import '../../domain/reminders/chore_form.dart';
+import '../../domain/text_input.dart';
 import '../database.dart';
 import 'stamped_repository.dart';
 
@@ -39,15 +41,33 @@ final class ReminderFields {
   final int timeOfDay;
   final bool enabled;
 
-  /// Throws an [ArgumentError] unless these fields make a valid reminder.
-  void check() {
-    if ((practiceKey == null || practiceKey!.trim().isEmpty) &&
+  /// Throws an [ArgumentError] unless these fields make a valid reminder
+  /// (S02-5 AC9; NFR-15, D11). [ReminderRepository] calls it before it
+  /// writes.
+  ///
+  /// With [changed] (an update, S03-31 AC9: the columns whose value
+  /// differs from the stored row, `RowWriter.changedColumns`), only the
+  /// rules that read a changed column run ([ruleColumns]); with none, every
+  /// rule runs.
+  void validate({Set<String>? changed}) {
+    bool runs(List<String> columns) =>
+        changed == null || columns.any(changed.contains);
+    if (runs(ruleColumns.subject) &&
+        (practiceKey == null || practiceKey!.trim().isEmpty) &&
         (title == null || title!.trim().isEmpty)) {
       throw ArgumentError('A reminder needs a practice key or a title');
     }
-    if (timeOfDay < 0 || timeOfDay > lastMinuteOfDay) {
+    // The editor's Name rule (S03-4 AC8), run here too (D11).
+    final name = title;
+    if (runs(ruleColumns.subject) && name != null) {
+      final tooLong = maxLengthError(name, maxChoreNameLength);
+      if (tooLong != null) throw ArgumentError.value(name, 'title', tooLong);
+    }
+    if (runs(ruleColumns.time) &&
+        (timeOfDay < 0 || timeOfDay > lastMinuteOfDay)) {
       throw RangeError.range(timeOfDay, 0, lastMinuteOfDay, 'timeOfDay');
     }
+    if (!runs(ruleColumns.rule)) return;
     switch (ruleKind) {
       case ReminderRuleKind.weekly:
         if (weekdays.isEmpty) {
@@ -74,6 +94,15 @@ final class ReminderFields {
         }
     }
   }
+
+  /// The `reminders` columns each group of [validate]'s rules reads (S03-31
+  /// AC9): what it is for, its time, and its rule (the kind with its
+  /// weekdays or day of the month).
+  static const ruleColumns = (
+    subject: ['practice_key', 'title'],
+    time: ['time_of_day'],
+    rule: ['rule_kind', 'weekdays', 'day_of_month'],
+  );
 }
 
 /// Chore reminders (SCH-6, SCH-8). Used from Sprint 3.
@@ -82,42 +111,34 @@ class ReminderRepository extends StampedRepository {
     super.db, {
     required super.clock,
     required super.currentUserId,
+    super.changeSink,
   });
 
   /// Stores a new reminder and returns it. Throws an [ArgumentError] for
   /// invalid [fields] before anything is written.
   Future<Reminder> add(ReminderFields fields) async {
-    fields.check();
+    fields.validate();
     final s = await stamp();
-    return db
-        .into(db.reminders)
-        .insertReturning(
-          RemindersCompanion.insert(
-            id: newId(),
-            createdAt: s.at,
-            createdBy: s.by,
-            updatedAt: s.at,
-            updatedBy: s.by,
-            propertyId: fields.propertyId,
-            ownerId: fields.ownerId ?? s.by,
-            practiceKey: Value(fields.practiceKey),
-            title: Value(fields.title),
-            ruleKind: fields.ruleKind,
-            weekdays: Value([...fields.weekdays]..sort()),
-            dayOfMonth: Value(fields.dayOfMonth),
-            timeOfDay: fields.timeOfDay,
-            enabled: Value(fields.enabled),
-          ),
-        );
+    return writer.insert(
+      db.reminders,
+      _values(
+        fields,
+        ownerId: fields.ownerId ?? s.by,
+      ).copyWith(propertyId: Value(fields.propertyId)),
+      s,
+    );
   }
 
   /// Replaces the fields of reminder [id] and returns it. Its property
   /// can't change, and a null `ownerId` keeps the owner.
   ///
-  /// Throws an [ArgumentError] for invalid [fields] or another property, and
-  /// a [StateError] when there is no such reminder; nothing is written then.
+  /// Only the rules that read a field whose value differs from the stored
+  /// row run (S03-31 AC9, [ReminderFields.validate]).
+  ///
+  /// Throws an [ArgumentError] when a changed field is invalid or [fields]
+  /// names another property, and a [StateError] when there is no such
+  /// reminder; nothing is written then.
   Future<Reminder> update(String id, ReminderFields fields) async {
-    fields.check();
     final s = await stamp();
     return db.transaction(() async {
       final row = await _live(id).getSingleOrNull();
@@ -129,40 +150,35 @@ class ReminderRepository extends StampedRepository {
           "is not the reminder's property",
         );
       }
-      final rows =
-          await (db.update(
-            db.reminders,
-          )..where((r) => r.id.equals(id))).writeReturning(
-            RemindersCompanion(
-              updatedAt: Value(s.at),
-              updatedBy: Value(s.by),
-              ownerId: Value(fields.ownerId ?? row.ownerId),
-              practiceKey: Value(fields.practiceKey),
-              title: Value(fields.title),
-              ruleKind: Value(fields.ruleKind),
-              weekdays: Value([...fields.weekdays]..sort()),
-              dayOfMonth: Value(fields.dayOfMonth),
-              timeOfDay: Value(fields.timeOfDay),
-              enabled: Value(fields.enabled),
-            ),
-          );
-      return rows.single;
+      final values = _values(fields, ownerId: fields.ownerId ?? row.ownerId);
+      final changed = await writer.changedColumns(db.reminders, id, values);
+      fields.validate(changed: changed!);
+      final updated = await writer.update(db.reminders, id, values, s);
+      return updated!;
     });
   }
 
   /// Marks reminder [id] deleted. The row stays, for sync.
   Future<void> softDelete(String id) async {
     final s = await stamp();
-    await (db.update(
-      db.reminders,
-    )..where((r) => r.id.equals(id) & r.deletedAt.isNull())).write(
-      RemindersCompanion(
-        updatedAt: Value(s.at),
-        updatedBy: Value(s.by),
-        deletedAt: Value(s.at),
-      ),
-    );
+    await writer.softDelete(db.reminders, id, s);
   }
+
+  /// The columns [fields] sets, with the owner [ownerId]. Weekdays are
+  /// stored in order.
+  static RemindersCompanion _values(
+    ReminderFields fields, {
+    required String ownerId,
+  }) => RemindersCompanion(
+    ownerId: Value(ownerId),
+    practiceKey: Value(fields.practiceKey),
+    title: Value(fields.title),
+    ruleKind: Value(fields.ruleKind),
+    weekdays: Value([...fields.weekdays]..sort()),
+    dayOfMonth: Value(fields.dayOfMonth),
+    timeOfDay: Value(fields.timeOfDay),
+    enabled: Value(fields.enabled),
+  );
 
   SimpleSelectStatement<$RemindersTable, Reminder> _live(String id) =>
       db.select(db.reminders)
@@ -171,16 +187,24 @@ class ReminderRepository extends StampedRepository {
   /// [ownerId]'s reminders for the property that aren't deleted, oldest
   /// `createdAt` first.
   Stream<List<Reminder>> watchForProperty(String propertyId, String ownerId) =>
-      (db.select(db.reminders)
-            ..where(
-              (r) =>
-                  r.propertyId.equals(propertyId) &
-                  r.ownerId.equals(ownerId) &
-                  r.deletedAt.isNull(),
-            )
-            ..orderBy([
-              (r) => OrderingTerm.asc(r.createdAt),
-              (r) => OrderingTerm.asc(r.id),
-            ]))
-          .watch();
+      _forProperty(propertyId, ownerId).watch();
+
+  /// [watchForProperty]'s rows, read once (S03-5's reminder sync).
+  Future<List<Reminder>> getForProperty(String propertyId, String ownerId) =>
+      _forProperty(propertyId, ownerId).get();
+
+  SimpleSelectStatement<$RemindersTable, Reminder> _forProperty(
+    String propertyId,
+    String ownerId,
+  ) => db.select(db.reminders)
+    ..where(
+      (r) =>
+          r.propertyId.equals(propertyId) &
+          r.ownerId.equals(ownerId) &
+          r.deletedAt.isNull(),
+    )
+    ..orderBy([
+      (r) => OrderingTerm.asc(r.createdAt),
+      (r) => OrderingTerm.asc(r.id),
+    ]);
 }

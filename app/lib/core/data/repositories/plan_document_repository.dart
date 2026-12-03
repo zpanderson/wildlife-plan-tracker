@@ -1,19 +1,21 @@
 import 'package:drift/drift.dart';
 
+import '../../domain/document_kind.dart';
 import '../database.dart';
 import 'stamped_repository.dart';
 
 /// The attached files of each plan version (PLN-3, IMP-1): documents and
 /// page photos in one ordered list (Q41), kept at positions 1 to n.
 ///
-/// The files themselves are the document store's job. A document's copy is
+/// The files themselves are the file store's job. A document's copy is
 /// deleted only when no version or draft links it any more: see
-/// [releaseIfUnlinked].
+/// [release].
 class PlanDocumentRepository extends StampedRepository {
   PlanDocumentRepository(
     super.db, {
     required super.clock,
     required super.currentUserId,
+    super.changeSink,
   });
 
   Selectable<Document> _documents(String versionId) {
@@ -21,11 +23,7 @@ class PlanDocumentRepository extends StampedRepository {
     final d = db.documents;
     final query =
         db.select(d).join([innerJoin(l, l.documentId.equalsExp(d.id))])
-          ..where(
-            l.planVersionId.equals(versionId) &
-                l.deletedAt.isNull() &
-                d.deletedAt.isNull(),
-          )
+          ..where(l.planVersionId.equals(versionId) & l.deletedAt.isNull())
           ..orderBy([
             OrderingTerm.asc(l.position),
             OrderingTerm.asc(l.createdAt),
@@ -35,7 +33,9 @@ class PlanDocumentRepository extends StampedRepository {
   }
 
   /// The files linked to version [versionId], by position. Deleted links
-  /// and deleted documents are left out.
+  /// are left out. A live link to a document whose row is deleted is kept,
+  /// with the document's `deletedAt` set, so the lists show it as "B.pdf
+  /// (deleted)" (S03-31 AC2, Q110).
   Future<List<Document>> documentsFor(String versionId) =>
       _documents(versionId).get();
 
@@ -59,9 +59,13 @@ class PlanDocumentRepository extends StampedRepository {
   /// Links [documentIds] to version [versionId], in that order, after its
   /// last file. Returns the version's links.
   ///
-  /// Throws an [ArgumentError] when a document is missing or deleted,
-  /// belongs to another property, is already linked to the version, or is
-  /// listed twice; nothing is written then.
+  /// A document whose row is deleted is linked like a live one, and its row
+  /// isn't written (S03-31 AC1, Q110): "Edit plan" copies a saved version's
+  /// links, whatever became of their documents.
+  ///
+  /// Throws an [ArgumentError] when a document has no row, belongs to
+  /// another property (deleted or not), is already linked to the version,
+  /// or is listed twice; nothing is written then.
   Future<List<PlanDocument>> link(
     String versionId,
     List<String> documentIds,
@@ -72,11 +76,9 @@ class PlanDocumentRepository extends StampedRepository {
       final existing = await linksFor(versionId);
       final linked = {for (final l in existing) l.documentId};
       for (final documentId in documentIds) {
-        final document =
-            await (db.select(
-                  db.documents,
-                )..where((d) => d.id.equals(documentId) & d.deletedAt.isNull()))
-                .getSingleOrNull();
+        final document = await (db.select(
+          db.documents,
+        )..where((d) => d.id.equals(documentId))).getSingleOrNull();
         if (document == null) {
           throw ArgumentError.value(documentId, 'documentIds', 'no document');
         }
@@ -95,20 +97,15 @@ class PlanDocumentRepository extends StampedRepository {
       var position = existing.length;
       for (final documentId in documentIds) {
         position++;
-        await db
-            .into(db.planDocuments)
-            .insert(
-              PlanDocumentsCompanion.insert(
-                id: newId(),
-                createdAt: s.at,
-                createdBy: s.by,
-                updatedAt: s.at,
-                updatedBy: s.by,
-                planVersionId: versionId,
-                documentId: documentId,
-                position: position,
-              ),
-            );
+        await writer.insert(
+          db.planDocuments,
+          PlanDocumentsCompanion(
+            planVersionId: Value(versionId),
+            documentId: Value(documentId),
+            position: Value(position),
+          ),
+          s,
+        );
       }
       return linksFor(versionId);
     });
@@ -116,7 +113,7 @@ class PlanDocumentRepository extends StampedRepository {
 
   /// Removes document [documentId] from version [versionId]'s list (the
   /// link is soft-deleted) and closes the gap. The document itself stays:
-  /// call [releaseIfUnlinked] afterwards. Does nothing when it isn't
+  /// call [release] afterwards. Does nothing when it isn't
   /// linked.
   Future<void> unlink(String versionId, String documentId) async {
     final s = await stamp();
@@ -125,15 +122,7 @@ class PlanDocumentRepository extends StampedRepository {
       final removed = links.where((l) => l.documentId == documentId).toList();
       if (removed.isEmpty) return;
       for (final link in removed) {
-        await (db.update(
-          db.planDocuments,
-        )..where((l) => l.id.equals(link.id))).write(
-          PlanDocumentsCompanion(
-            updatedAt: Value(s.at),
-            updatedBy: Value(s.by),
-            deletedAt: Value(s.at),
-          ),
-        );
+        await writer.softDelete(db.planDocuments, link.id, s);
       }
       await _renumber([
         for (final link in links)
@@ -148,16 +137,9 @@ class PlanDocumentRepository extends StampedRepository {
     final s = await stamp();
     return db.transaction(() async {
       final links = await linksFor(versionId);
-      await (db.update(db.planDocuments)..where(
-            (l) => l.planVersionId.equals(versionId) & l.deletedAt.isNull(),
-          ))
-          .write(
-            PlanDocumentsCompanion(
-              updatedAt: Value(s.at),
-              updatedBy: Value(s.by),
-              deletedAt: Value(s.at),
-            ),
-          );
+      for (final link in links) {
+        await writer.softDelete(db.planDocuments, link.id, s);
+      }
       return [for (final link in links) link.documentId];
     });
   }
@@ -189,7 +171,7 @@ class PlanDocumentRepository extends StampedRepository {
   /// (S02-12): links to documents it keeps are renumbered, documents it
   /// didn't link are linked, and the others are removed (their links
   /// soft-deleted). Returns the ids of the documents removed, for
-  /// [releaseIfUnlinked].
+  /// [release].
   ///
   /// Throws an [ArgumentError] as [link] does, or when a document is listed
   /// twice; nothing is written then.
@@ -208,15 +190,7 @@ class PlanDocumentRepository extends StampedRepository {
       final removed = <String>[];
       for (final l in existing) {
         if (kept.contains(l.documentId)) continue;
-        await (db.update(
-          db.planDocuments,
-        )..where((row) => row.id.equals(l.id))).write(
-          PlanDocumentsCompanion(
-            updatedAt: Value(s.at),
-            updatedBy: Value(s.by),
-            deletedAt: Value(s.at),
-          ),
-        );
+        await writer.softDelete(db.planDocuments, l.id, s);
         removed.add(l.documentId);
       }
       final added = [
@@ -237,23 +211,22 @@ class PlanDocumentRepository extends StampedRepository {
   Future<void> _renumber(List<PlanDocument> links, Stamp s) async {
     for (var i = 0; i < links.length; i++) {
       if (links[i].position == i + 1) continue;
-      await (db.update(
+      await writer.update(
         db.planDocuments,
-      )..where((l) => l.id.equals(links[i].id))).write(
-        PlanDocumentsCompanion(
-          position: Value(i + 1),
-          updatedAt: Value(s.at),
-          updatedBy: Value(s.by),
-        ),
+        links[i].id,
+        PlanDocumentsCompanion(position: Value(i + 1)),
+        s,
       );
     }
   }
 
   /// Soft-deletes document [documentId] when no version or draft that isn't
-  /// deleted links it any more, and returns its local path, so the caller
-  /// can delete the file after the transaction commits. Returns null, and
-  /// changes nothing, while any link remains or when it is already deleted.
-  Future<String?> releaseIfUnlinked(String documentId) async {
+  /// deleted links it any more, and returns its row as it was before, so
+  /// the caller can delete its copy after the transaction commits, at the
+  /// path the file store builds from the row's ids (S03-23, D12; its stored
+  /// `local_path` is never read). Returns null, and changes nothing, while
+  /// any link remains or when it is already deleted.
+  Future<Document?> release(String documentId) async {
     final s = await stamp();
     return db.transaction(() async {
       final document =
@@ -261,6 +234,9 @@ class PlanDocumentRepository extends StampedRepository {
                 ..where((d) => d.id.equals(documentId) & d.deletedAt.isNull()))
               .getSingleOrNull();
       if (document == null) return null;
+      // Only a plan file is ever released: never a receipt or a property
+      // document (S03-18 AC11).
+      if (document.kind != DocumentKind.planSource) return null;
       final l = db.planDocuments;
       final v = db.planVersions;
       final count = l.id.count();
@@ -276,17 +252,23 @@ class PlanDocumentRepository extends StampedRepository {
             );
       final links = await query.map((row) => row.read(count)!).getSingle();
       if (links > 0) return null;
-      await (db.update(
-        db.documents,
-      )..where((d) => d.id.equals(documentId))).write(
-        DocumentsCompanion(
-          updatedAt: Value(s.at),
-          updatedBy: Value(s.by),
-          deletedAt: Value(s.at),
-        ),
-      );
-      return document.localPath;
+      await writer.softDelete(db.documents, documentId, s);
+      return document;
     });
+  }
+
+  /// The ids of the documents that a version or draft that isn't deleted
+  /// links (S03-23's sweep).
+  Future<Set<String>> linkedDocumentIds() async {
+    final l = db.planDocuments;
+    final v = db.planVersions;
+    final query =
+        db.selectOnly(l, distinct: true).join([
+            innerJoin(v, v.id.equalsExp(l.planVersionId), useColumns: false),
+          ])
+          ..addColumns([l.documentId])
+          ..where(l.deletedAt.isNull() & v.deletedAt.isNull());
+    return {for (final row in await query.get()) row.read(l.documentId)!};
   }
 
   Future<PlanVersion> _version(String versionId) async {

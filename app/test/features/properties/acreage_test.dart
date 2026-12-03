@@ -58,7 +58,9 @@ Future<(TestApp, Property)> openEditForm(
   PropertyFields fields,
 ) async {
   final app = TestApp();
-  final property = await app.properties.create(fields);
+  // S03-21 AC4: stored below the repository's checks, as a property saved
+  // before a rule existed may be.
+  final property = await app.seedProperty(fields);
   await app.setLastProperty(property.id);
   await app.pump(tester);
   await tester.tap(find.byTooltip('Show menu'));
@@ -74,7 +76,9 @@ Future<(TestApp, Property)> openStep(
   PropertyFields fields,
 ) async {
   final app = TestApp();
-  final property = await app.properties.create(fields);
+  // S03-21 AC4: stored below the repository's checks, as a property saved
+  // before a rule existed may be.
+  final property = await app.seedProperty(fields);
   await app.setLastProperty(property.id);
   final draft = await app.plans.getOrCreateDraft(property.id);
   await app.plans.updateDraft(

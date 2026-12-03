@@ -177,7 +177,7 @@ List<AgendaItem> agendaForMonth({
           AgendaItem._(
             month: month,
             practice: practice,
-            progress: _progressFor(practice, year, progress),
+            progress: practiceProgressIn(practice, year, progress),
             tag: agendaTag(practice.window, month),
           ),
   ];
@@ -212,7 +212,7 @@ List<OverduePractice> overduePractices({
     if (!practice.appliesInYear(year, plan: version)) continue;
     final endedOn = windowEndInYear(practice.window, year);
     if (!endedOn.isBefore(day)) continue;
-    final itsProgress = _progressFor(practice, year, progress);
+    final itsProgress = practiceProgressIn(practice, year, progress);
     if (itsProgress.status == PracticeStatus.done) continue;
     overdue.add((
       index,
@@ -251,9 +251,12 @@ List<AgendaItem> scheduledThisMonth({
     if (item.status != PracticeStatus.done) item,
 ];
 
-/// [practice]'s progress for [year] from [progress], or, when it has none,
-/// its progress with nothing logged.
-PracticeProgress _progressFor(
+/// [practice]'s progress for [year] from [progress] (keyed by practice
+/// key), or, when it has none, its progress with nothing logged: Not
+/// started. The reminder rules (S03-2, S03-3) use it too.
+///
+/// Throws an [ArgumentError] when the progress found is for another year.
+PracticeProgress practiceProgressIn(
   PlannedPracticeInfo practice,
   int year,
   Map<String, PracticeProgress> progress,

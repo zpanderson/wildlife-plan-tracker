@@ -1,16 +1,17 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/app/today.dart';
+import '../../core/app/year_providers.dart';
 import '../../core/data/providers.dart';
 import '../../core/domain/agenda.dart';
 import '../../core/domain/coverage.dart';
 import '../../core/domain/dashboard.dart';
 import '../../core/domain/entry_rules.dart';
 import '../../core/domain/formatting.dart';
-import '../plan/advice_view.dart';
-import '../plan/coverage_banner.dart';
-import '../plan/status_pill.dart';
-import '../plan/year_providers.dart';
+import '../../core/widgets/advice_view.dart';
+import '../../core/widgets/coverage_banner.dart';
+import '../../core/widgets/status_pill.dart';
 import 'practice_row.dart';
 import 'retired_section.dart';
 import 'schedule_sections.dart';
@@ -54,7 +55,7 @@ class PlanDashboard extends ConsumerWidget {
     final onTrack = threeOfSeven.onTrackAdvice;
     // This month's work and what is overdue, for the current year only
     // (S02-18 AC8–AC10).
-    final today = localToday(ref.watch(clockProvider));
+    final today = ref.watch(todayProvider);
     final isCurrentYear = year == today.year;
     return ListView(
       // Room below the last row for the "Log work" button.

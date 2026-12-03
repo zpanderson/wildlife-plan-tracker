@@ -1,11 +1,14 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/app/today.dart';
+import '../../core/app/year_providers.dart';
 import '../../core/data/database.dart';
 import '../../core/data/mappers.dart';
 import '../../core/data/providers.dart';
+import '../../core/data/repositories/map_feature_repository.dart';
 import '../../core/data/watch_providers.dart';
 import '../../core/domain/entry_detail.dart';
-import '../plan/year_providers.dart';
+import '../../core/domain/map/feature_details.dart';
 
 /// The log entry with this id; null when there is none or it is deleted
 /// (S02-14 AC12). Emits again whenever it changes.
@@ -60,9 +63,37 @@ final entryViewProvider = Provider.autoDispose
         detail: entryDetail(
           entryRecordOf(row),
           plans: plans.requireValue,
-          today: localToday(ref.read(clockProvider)),
+          today: ref.watch(todayProvider),
           currentUserId: user.requireValue,
           localTime: (time) => time.toLocal(),
         ),
       ));
     });
+
+/// Every map feature of the property with this id, deleted ones included,
+/// so the entry form can name a deleted feature an entry is linked to
+/// (S03-10 AC8).
+final propertyMapFeaturesProvider = StreamProvider.autoDispose
+    .family<List<StoredMapFeature>, String>(
+      (ref, propertyId) => ref
+          .watch(mapFeatureRepositoryProvider)
+          .watchForProperty(propertyId, includeDeleted: true),
+      retry: noRetry,
+    );
+
+/// The map features the entry with this id is linked to, deleted ones
+/// included (S03-10 AC8, AC9).
+final entryLinkedFeaturesProvider = StreamProvider.autoDispose
+    .family<List<StoredMapFeature>, String>(
+      (ref, entryId) => ref
+          .watch(entryFeatureRepositoryProvider)
+          .watchFeaturesForEntry(entryId),
+      retry: noRetry,
+    );
+
+/// [feature] as an entry names it: "Feeder 4", or "Feeder 4 (deleted)".
+LinkedFeature linkedFeatureOf(StoredMapFeature feature) => LinkedFeature(
+  id: feature.id,
+  name: feature.info.name,
+  deleted: feature.deletedAt != null,
+);

@@ -4,7 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wildlife_plan_tracker/core/data/database.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/plan_repository.dart';
-import 'package:wildlife_plan_tracker/core/data/repositories/property_repository.dart';
+import 'package:wildlife_plan_tracker/core/data/repositories/property_owner_repository.dart';
 import 'package:wildlife_plan_tracker/core/domain/activity.dart';
 import 'package:wildlife_plan_tracker/core/domain/practice_unit.dart';
 
@@ -27,8 +27,10 @@ Future<(TestApp, Property, PlanVersion)> appWithDraft(
 }) async {
   useTallScreen(tester);
   final app = TestApp();
-  final property = await app.properties.create(
-    PropertyFields(name: 'Home Ranch', owners: owners, totalAcres: 1250),
+  final property = await app.addProperty(
+    'Home Ranch',
+    totalAcres: 1250,
+    owners: owners,
   );
   await app.setLastProperty(property.id);
   final draft = await app.plans.getOrCreateDraft(property.id);
@@ -185,10 +187,13 @@ void main() {
       );
 
       // The owners change (as Edit property saves them): Review follows.
-      await app.properties.update(
-        property.id,
-        PropertyFields.of(property).copyWith(owners: ['Jane Doe', 'John Doe']),
-      );
+      await app.owners.setOwners(property.id, [
+        ...[
+          for (final row in await app.owners.getForProperty(property.id))
+            OwnerFields.of(row),
+        ],
+        const OwnerFields(name: 'John Doe'),
+      ]);
       await tester.pumpAndSettle();
       expect(
         find.descendant(

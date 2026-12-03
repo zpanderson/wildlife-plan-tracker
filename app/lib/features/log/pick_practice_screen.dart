@@ -2,13 +2,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../app_routes.dart';
+import '../../core/app/app_routes.dart';
+import '../../core/app/current_property.dart';
+import '../../core/app/year_providers.dart';
 import '../../core/data/watch_providers.dart';
 import '../../core/domain/dashboard.dart';
 import '../../core/domain/entry_list.dart';
 import '../../core/domain/plan_rules.dart';
-import '../plan/year_providers.dart';
-import '../properties/current_property.dart';
 
 /// Opens [location] (the next step of "Log work") and, when it saved an
 /// entry, closes this screen too, reporting the save to the screen below.
@@ -20,8 +20,13 @@ Future<void> openLogStep(BuildContext context, String location) async {
 /// "Pick a practice" (S01-11 AC2): "Recent", then the practices that apply
 /// in the shown year by activity, then "Unplanned work". Picking a
 /// practice opens the "Log work" form for it.
+///
+/// With [mapFeatureId] ("Log work here", S03-10 AC7), the form it leads to
+/// has "Location on map" set to that feature.
 class PickPracticeScreen extends ConsumerWidget {
-  const PickPracticeScreen({super.key});
+  const PickPracticeScreen({super.key, this.mapFeatureId});
+
+  final String? mapFeatureId;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -53,12 +58,14 @@ class PickPracticeScreen extends ConsumerWidget {
               key: const ValueKey('pick-recent'),
               title: 'Recent',
               practices: recent,
+              mapFeatureId: mapFeatureId,
             ),
           for (final group in groupByActivity(practices, (p) => p.activity))
             _Section(
               key: ValueKey('pick-${group.activity.name}'),
               title: group.activity.label,
               practices: group.items,
+              mapFeatureId: mapFeatureId,
             ),
           const Divider(),
           ListTile(
@@ -67,7 +74,12 @@ class PickPracticeScreen extends ConsumerWidget {
             title: const Text('Unplanned work'),
             subtitle: const Text("Work that isn't in your plan"),
             trailing: const Icon(Icons.chevron_right),
-            onTap: () => openLogStep(context, AppRoutes.logUnplanned),
+            onTap: () => openLogStep(
+              context,
+              mapFeatureId == null
+                  ? AppRoutes.logUnplanned
+                  : AppRoutes.logUnplannedAt(mapFeatureId),
+            ),
           ),
         ],
       ),
@@ -76,10 +88,16 @@ class PickPracticeScreen extends ConsumerWidget {
 }
 
 class _Section extends StatelessWidget {
-  const _Section({super.key, required this.title, required this.practices});
+  const _Section({
+    super.key,
+    required this.title,
+    required this.practices,
+    this.mapFeatureId,
+  });
 
   final String title;
   final List<PlannedPracticeInfo> practices;
+  final String? mapFeatureId;
 
   @override
   Widget build(BuildContext context) {
@@ -106,7 +124,10 @@ class _Section extends StatelessWidget {
             trailing: const Icon(Icons.chevron_right),
             onTap: () => openLogStep(
               context,
-              AppRoutes.logPractice(practice.practiceKey),
+              AppRoutes.logPractice(
+                practice.practiceKey,
+                mapFeatureId: mapFeatureId,
+              ),
             ),
           ),
       ],

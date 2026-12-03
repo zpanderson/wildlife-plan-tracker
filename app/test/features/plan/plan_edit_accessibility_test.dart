@@ -69,6 +69,9 @@ void main() {
         await tester.pumpAndSettle();
 
         await tapVisible(tester, find.byTooltip('Close'));
+        // Nothing in the plan changed, so S03-30 AC2 asks first; "Keep
+        // draft" closes as before (S03-30 AC3).
+        await tapVisible(tester, find.widgetWithText(TextButton, 'Keep draft'));
         expect(find.text('Unsaved plan changes'), findsOneWidget);
         await expectGuidelines(tester, 'Plan screen with unsaved changes');
       },

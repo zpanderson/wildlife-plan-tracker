@@ -60,6 +60,22 @@ final class PropertyPlans {
     );
   }
 
+  /// The version in effect on the calendar date [day] (PLN-9) and its
+  /// practices that apply in [day]'s year (PLN-6), in plan order, or null
+  /// when no saved version is in effect on it. The reminders read the plan
+  /// this way on each reminder's date (S03-2 AC9, S03-3 AC4), and a chore's
+  /// "Not in the current plan" reads it on today (S03-32 AC1).
+  ({PlanVersionInfo version, List<PlannedPracticeInfo> practices})? planOn(
+    DateTime day,
+  ) {
+    final version = versionInEffectOn(versions, day);
+    if (version == null) return null;
+    return (
+      version: version,
+      practices: practicesForYear(version, practicesOf(version.id), day.year),
+    );
+  }
+
   /// The practices retired in [year] on [today] (S02-16): dropped by a
   /// version that took effect during the year.
   List<RetiredPractice> retiredIn(int year, DateTime today) => retiredPractices(

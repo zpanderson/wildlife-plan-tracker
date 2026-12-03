@@ -62,23 +62,3 @@ List<Widget> stepActions({
   const Spacer(),
   FilledButton(onPressed: onPrimary, child: Text(primary)),
 ];
-
-/// An error line under a step's content, e.g. "Tick at least one activity
-/// to continue."
-class StepError extends StatelessWidget {
-  const StepError(this.message, {super.key});
-
-  final String message;
-
-  @override
-  Widget build(BuildContext context) {
-    final color = Theme.of(context).colorScheme.error;
-    return Padding(
-      padding: const EdgeInsets.only(top: 16),
-      child: Semantics(
-        liveRegion: true,
-        child: Text(message, style: TextStyle(color: color)),
-      ),
-    );
-  }
-}

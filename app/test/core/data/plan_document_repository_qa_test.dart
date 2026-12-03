@@ -8,7 +8,7 @@ import 'package:wildlife_plan_tracker/core/data/plan_import_service.dart';
 import 'package:wildlife_plan_tracker/core/domain/document_kind.dart';
 
 import '../../support/test_app.dart'
-    show AttachDocument, FakeDocumentStore, pickedFile;
+    show AttachDocument, FakeFileStore, pickedFile;
 import 'data_test_helpers.dart';
 
 void main() {
@@ -183,22 +183,22 @@ void main() {
     },
   );
 
+  // Changed by S03-31 AC1 (Q110): a deleted document of the version's
+  // property is linked like a live one; a deleted version is still refused.
   test(
-    'QA S02-5 AC11: link refuses a deleted version and a deleted document',
+    'QA S02-5 AC11, S03-31 AC1: link refuses a deleted version, and links a deleted document',
     () async {
       final a = await file('a.pdf');
       final deleted = await file('deleted.pdf');
       await data.documents.softDelete(deleted.id);
-      await expectLater(
-        data.planDocuments.link(draft.id, [deleted.id]),
-        throwsArgumentError,
-      );
+      await data.planDocuments.link(draft.id, [deleted.id]);
+      expect(await data.rawCount('plan_documents'), 1);
       await data.plans.discardDraft(draft.id);
       await expectLater(
         data.planDocuments.link(draft.id, [a.id]),
         throwsStateError,
       );
-      expect(await data.rawCount('plan_documents'), 0);
+      expect(await data.rawCount('plan_documents'), 1);
     },
   );
 
@@ -229,7 +229,9 @@ void main() {
     expect(await data.rawCount('documents', 'deleted_at IS NOT NULL'), 0);
   });
 
-  test('QA S02-5 AC11: watchDocumentsFor leaves out a file once its document is deleted, and emits for unlink', () async {
+  // Changed by S03-31 AC2 (Q110): a file whose document is deleted stays
+  // in the list, with its deletedAt set.
+  test('QA S02-5 AC11, S03-31 AC2: watchDocumentsFor emits when a file\'s document is deleted, keeping it, and emits for unlink', () async {
     final a = await file('a.pdf');
     final b = await file('b.jpg');
     await data.planDocuments.link(draft.id, [a.id, b.id]);
@@ -239,20 +241,32 @@ void main() {
         .listen((docs) => emitted.add([for (final d in docs) d.fileName]));
     addTearDown(subscription.cancel);
     await pumpEventQueue();
+    final before = emitted.length;
     await data.documents.softDelete(a.id);
     await pumpEventQueue();
-    expect(emitted.last, ['b.jpg']);
+    expect(emitted.length, greaterThan(before));
+    expect(emitted.last, ['a.pdf', 'b.jpg']);
+    expect(
+      [
+        for (final d in await data.planDocuments.documentsFor(draft.id))
+          d.deletedAt != null,
+      ],
+      [true, false],
+    );
     await data.planDocuments.unlink(draft.id, b.id);
+    await pumpEventQueue();
+    expect(emitted.last, ['a.pdf']);
+    await data.planDocuments.unlink(draft.id, a.id);
     await pumpEventQueue();
     expect(emitted.last, isEmpty);
   });
 
   group('QA S02-5 AC12: the Sprint 1 import flow on plan_documents', () {
-    late FakeDocumentStore store;
+    late FakeFileStore store;
     late PlanImportService service;
 
     setUp(() {
-      store = FakeDocumentStore();
+      store = FakeFileStore();
       service = PlanImportService(
         db: data.db,
         plans: data.plans,

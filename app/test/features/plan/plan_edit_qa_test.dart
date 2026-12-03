@@ -591,7 +591,7 @@ void main() {
         await tapVisible(tester, find.widgetWithText(TextButton, 'Open'));
         expect(
           plan.app.opener.calls.single.path,
-          '${FakeDocumentStore.root}/${saved.localPath}',
+          '${FakeFileStore.root}/${saved.localPath}',
         );
       },
     );
@@ -802,6 +802,9 @@ void main() {
         await tester.pumpAndSettle();
         expect(appBarText('Edit plan'), findsOneWidget);
         await tapVisible(tester, find.byTooltip('Close'));
+        // Nothing in the plan changed, so S03-30 AC2 asks first; "Keep
+        // draft" closes as before (S03-30 AC3).
+        await tapVisible(tester, find.widgetWithText(TextButton, 'Keep draft'));
         expect(find.byType(PlanScreen), findsOneWidget);
         expect(appBarText('Plan'), findsOneWidget);
         expect(find.text('Unsaved plan changes'), findsOneWidget);
@@ -810,6 +813,7 @@ void main() {
         expect(find.text('Step 1 of 5: Plan document'), findsOneWidget);
         await tester.binding.handlePopRoute();
         await tester.pumpAndSettle();
+        await tapVisible(tester, find.widgetWithText(TextButton, 'Keep draft'));
         expect(appBarText('Plan'), findsOneWidget);
         expect(find.text('Unsaved plan changes'), findsOneWidget);
       },

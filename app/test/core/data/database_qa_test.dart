@@ -71,6 +71,18 @@ void main() {
         'report_required',
         'report_due_month',
         'report_due_day',
+        // Schema 3 (S03-7 AC1, AC18).
+        'boundary',
+        'location_description',
+        'legal_description',
+        'additional_counties',
+        'high_fence',
+        'high_fence_note',
+        'address_street',
+        'address_city',
+        'address_state',
+        'address_zip',
+        'map_point',
       ],
       'documents': [
         'property_id',
@@ -81,6 +93,7 @@ void main() {
         'mime_type',
         'size_bytes',
         'drive_file_id',
+        'content_hash', // Schema 3 (S03-7 AC1).
       ],
       'plan_versions': [
         'property_id',
@@ -128,11 +141,25 @@ void main() {
         'cost_cents',
         'performed_by',
         'notes',
+        // Schema 3 (S03-7 AC1).
+        'logged_latitude',
+        'logged_longitude',
+        'logged_accuracy_m',
       ],
       'practice_completions': ['property_id', 'practice_key', 'year'],
       'local_settings': ['key', 'value'],
       'plan_documents': ['plan_version_id', 'document_id', 'position'],
-      'changes': ['table_name', 'row_id', 'field', 'old_value', 'new_value'],
+      'changes': [
+        'table_name',
+        'row_id',
+        'field',
+        'old_value',
+        'new_value',
+        // Schema 3 (S03-7 AC11).
+        'device_id',
+        'seq',
+        'property_id',
+      ],
       'reminders': [
         'property_id',
         'owner_id',
@@ -210,7 +237,11 @@ void main() {
 
       expect(await keysOf('properties'), isEmpty);
       expect(await keysOf('local_settings'), isEmpty);
-      expect(await keysOf('documents'), {'property_id->properties.id'});
+      expect(await keysOf('documents'), {
+        'property_id->properties.id',
+        // Schema 3 (S03-7 AC1).
+        'log_entry_id->log_entries.id',
+      });
       expect(await keysOf('plan_versions'), {
         'property_id->properties.id',
         'based_on_version_id->plan_versions.id',
@@ -257,10 +288,13 @@ void main() {
       );
       await expectLater(
         data.entries.add(
+          // S03-21 AC4: valid fields (dated before the clock's today, and
+          // saying what was done), so only the missing property fails.
           EntryFields(
             propertyId: 'missing',
             activity: Activity.census,
-            startDate: DateTime.utc(2026, 5, 1),
+            startDate: DateTime.utc(2026, 3, 1),
+            description: 'Spotlight count',
           ),
         ),
         throwsForeignKeyFailure,
@@ -417,12 +451,16 @@ void main() {
     test(
       'QA S01-6 AC7: a local midnight date keeps its calendar date',
       () async {
+        // S03-21 AC4: the clock is after the entry's date, and unplanned
+        // work says what was done.
+        data.stamps.now = DateTime.utc(2027, 1, 15, 12);
         final property = await data.property();
         final saved = await data.entries.add(
           EntryFields(
             propertyId: property.id,
             activity: Activity.census,
             startDate: DateTime(2026, 12, 31),
+            description: 'Spotlight count',
           ),
         );
         expect(saved.startDate, DateTime.utc(2026, 12, 31));
@@ -436,6 +474,9 @@ void main() {
 
     test('QA S01-6 AC7: entries on Jan 1 and Dec 31 belong to their own year '
         'in getForYear', () async {
+      // S03-21 AC4: the clock is after the entries' dates, and unplanned
+      // work says what was done.
+      data.stamps.now = DateTime.utc(2027, 1, 15, 12);
       final property = await data.property();
       Future<LogEntry> add(DateTime day) {
         data.stamps.advance(const Duration(seconds: 1));
@@ -444,6 +485,7 @@ void main() {
             propertyId: property.id,
             activity: Activity.census,
             startDate: day,
+            description: 'Spotlight count',
           ),
         );
       }
@@ -541,13 +583,17 @@ void main() {
           final p = await data.properties.create(
             const PropertyFields(name: 'Tx Ranch'),
           );
-          await data.entries.add(
-            EntryFields(
-              propertyId: p.id,
-              activity: Activity.habitatControl,
-              startDate: DateTime.utc(2026, 12, 30),
-              endDate: DateTime.utc(2027, 1, 2),
+          // S03-21 AC4: LogEntryRepository refuses this range before the
+          // database; the write path below it still meets the CHECK.
+          await data.writer.insert(
+            data.db.logEntries,
+            LogEntriesCompanion(
+              propertyId: Value(p.id),
+              activity: const Value(Activity.habitatControl),
+              startDate: Value(DateTime.utc(2026, 12, 30)),
+              endDate: Value(DateTime.utc(2027, 1, 2)),
             ),
+            data.stamps.stamp,
           );
         }),
         throwsCheckFailure,

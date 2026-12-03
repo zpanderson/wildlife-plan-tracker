@@ -2,12 +2,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../app_routes.dart';
+import '../../core/app/app_routes.dart';
+import '../../core/app/backup.dart' show backupAndRestoreLabel;
+import '../../core/app/current_property.dart';
 import '../../core/data/database.dart';
 import '../../core/data/watch_providers.dart';
+import '../../core/domain/about_texts.dart' show aboutLabel;
 import '../../core/domain/property_input.dart';
-import 'add_property_prompt.dart';
-import 'current_property.dart';
+import '../../core/widgets/add_property_prompt.dart';
 
 /// Properties tab: every property by name; tapping one makes it current and
 /// opens Home (S01-7 AC1, AC6, AC7).
@@ -19,7 +21,23 @@ class PropertiesScreen extends ConsumerWidget {
     final properties = ref.watch(propertiesProvider);
     final list = properties.value;
     return Scaffold(
-      appBar: AppBar(title: const Text('Properties')),
+      appBar: AppBar(
+        title: const Text('Properties'),
+        actions: [
+          PopupMenuButton<String>(
+            onSelected: (route) => context.push(route),
+            itemBuilder: (_) => const [
+              // S03-26 AC2.
+              PopupMenuItem(
+                value: AppRoutes.backup,
+                child: Text(backupAndRestoreLabel),
+              ),
+              // S03-20 AC1.
+              PopupMenuItem(value: AppRoutes.about, child: Text(aboutLabel)),
+            ],
+          ),
+        ],
+      ),
       floatingActionButton: list == null || list.isEmpty
           ? null
           : FloatingActionButton.extended(

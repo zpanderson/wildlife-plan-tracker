@@ -1,5 +1,6 @@
 import 'package:drift/drift.dart';
 
+import '../../domain/settings_store.dart';
 import '../database.dart';
 import 'stamped_repository.dart';
 
@@ -10,10 +11,57 @@ abstract final class SettingKeys {
 
   /// The property Home opened last (S01-7).
   static const lastPropertyId = 'lastPropertyId';
+
+  /// This phone's device id, a copy of the one in the device id file
+  /// (S03-22, D4). It isn't the actor id: see `DeviceIdentity`.
+  static const deviceId = 'deviceId';
+
+  /// The last number this phone gave a `changes` row (`changes.seq`, F1,
+  /// S03-7 AC11): read and raised by `ChangeRecorder` in the transaction
+  /// that records the change.
+  static const changesSeq = 'changes.seq';
+
+  /// The prefix of the map's filters, kept per property
+  /// (`map.filters.<propertyId>`, S03-7 AC7). See `MapFilterStore`.
+  static const mapFiltersPrefix = 'map.filters.';
+
+  /// Whether this phone has asked for the notification permission, "true"
+  /// once it has (S03-5 AC9). It describes the phone, so a restore clears
+  /// it.
+  static const remindersPermissionAsked = 'reminders.permissionAsked';
+
+  /// Whether an entry form has asked for the location permission, "true"
+  /// once it has, whatever the answer (S03-19 AC3): entry forms ask at most
+  /// once per install. It describes the phone, so a restore clears it
+  /// (D03-191).
+  static const locationAskedForEntries = 'location.askedForEntries';
+
+  /// Whether this phone has asked for Android's location prompt, "true"
+  /// once anything has (the map, the camera or an entry form), so entry
+  /// forms don't ask after the map or the camera has (S03-19 AC3). It
+  /// describes the phone, so a restore clears it (D03-191).
+  static const locationPermissionAsked = 'location.permissionAsked';
+
+  /// The instant each reminder was scheduled for on this phone, kept by
+  /// `ReminderSync` (D03-100). It describes the phone's own scheduled
+  /// notifications, not the data, so a restore clears it, and the restored
+  /// reminders are scheduled afresh on this phone.
+  static const remindersScheduledAt = 'reminders.scheduledAt';
+
+  /// The settings that describe a phone rather than its data, removed after
+  /// a restore brings in another phone's database (S03-26 AC6, Q97). The
+  /// device id is renewed instead. The location prompt's records follow
+  /// D03-191 (Q130): the restored phone's entry forms ask afresh.
+  static const clearedByRestore = <String>[
+    remindersPermissionAsked,
+    remindersScheduledAt,
+    locationAskedForEntries,
+    locationPermissionAsked,
+  ];
 }
 
 /// Device-local settings, never synced.
-class LocalSettingsRepository {
+class LocalSettingsRepository implements SettingsStore {
   LocalSettingsRepository(this._db, {required this._clock});
 
   final AppDatabase _db;
@@ -68,6 +116,7 @@ class LocalSettingsRepository {
         ..where((s) => s.key.equals(key) & s.deletedAt.isNull());
 
   /// The value stored under [key], or null when unset or removed.
+  @override
   Future<String?> getValue(String key) async =>
       (await _active(key).getSingleOrNull())?.value;
 
@@ -76,35 +125,43 @@ class LocalSettingsRepository {
       _active(key).watchSingleOrNull().map((row) => row?.value);
 
   /// Stores [value] under [key], replacing any earlier or removed value.
-  Future<void> setValue(String key, String value) async {
+  Future<void> setValue(String key, String value) => setValues({key: value});
+
+  /// Stores each of [values] under its key, replacing any earlier or
+  /// removed value, in one transaction (S03-4: the reminder settings).
+  @override
+  Future<void> setValues(Map<String, String> values) async {
+    if (values.isEmpty) return;
     final by = await currentUserId();
     final now = stampTime(_clock());
     await _db.transaction(() async {
-      final updated =
-          await (_db.update(
-            _db.localSettings,
-          )..where((s) => s.key.equals(key))).write(
-            LocalSettingsCompanion(
-              value: Value(value),
-              updatedAt: Value(now),
-              updatedBy: Value(by),
-              deletedAt: const Value(null),
-            ),
-          );
-      if (updated == 0) {
-        await _db
-            .into(_db.localSettings)
-            .insert(
-              LocalSettingsCompanion.insert(
-                id: newId(),
-                createdAt: now,
-                createdBy: by,
-                updatedAt: now,
-                updatedBy: by,
-                key: key,
-                value: value,
+      for (final MapEntry(:key, :value) in values.entries) {
+        final updated =
+            await (_db.update(
+              _db.localSettings,
+            )..where((s) => s.key.equals(key))).write(
+              LocalSettingsCompanion(
+                value: Value(value),
+                updatedAt: Value(now),
+                updatedBy: Value(by),
+                deletedAt: const Value(null),
               ),
             );
+        if (updated == 0) {
+          await _db
+              .into(_db.localSettings)
+              .insert(
+                LocalSettingsCompanion.insert(
+                  id: newId(),
+                  createdAt: now,
+                  createdBy: by,
+                  updatedAt: now,
+                  updatedBy: by,
+                  key: key,
+                  value: value,
+                ),
+              );
+        }
       }
     });
   }

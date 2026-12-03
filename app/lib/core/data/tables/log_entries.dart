@@ -54,10 +54,28 @@ class LogEntries extends Table with CommonColumns {
   TextColumn get performedBy => text().nullable()();
   TextColumn get notes => text().nullable()();
 
+  /// Where the phone was when the entry was first saved (LOG-14, S03-19),
+  /// as the phone reports it (WGS84), never rounded: all three or none, set
+  /// once. When it was logged is `created_at` (Q74).
+  RealColumn get loggedLatitude =>
+      real().nullable().check(loggedLatitude.isBetweenValues(-90, 90))();
+  RealColumn get loggedLongitude =>
+      real().nullable().check(loggedLongitude.isBetweenValues(-180, 180))();
+  RealColumn get loggedAccuracyM => real()
+      .named('logged_accuracy_m')
+      .nullable()
+      .check(loggedAccuracyM.isBiggerOrEqualValue(0))();
+
   /// A range ends on or after its start and stays within one year (Q4).
+  /// Both dates are `YYYY-MM-DD` (F8, D8), and the logged position is all
+  /// three columns or none.
   @override
   List<String> get customConstraints => [
     'CHECK (end_date >= start_date)',
     'CHECK (substr(end_date, 1, 4) = substr(start_date, 1, 4))',
+    "CHECK (start_date GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]')",
+    "CHECK (end_date GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]')",
+    'CHECK ((logged_latitude IS NULL) = (logged_longitude IS NULL) AND '
+        '(logged_latitude IS NULL) = (logged_accuracy_m IS NULL))',
   ];
 }

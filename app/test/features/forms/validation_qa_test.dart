@@ -20,7 +20,7 @@ import 'package:wildlife_plan_tracker/core/data/repositories/property_repository
 import 'package:wildlife_plan_tracker/core/domain/activity.dart';
 import 'package:wildlife_plan_tracker/core/domain/frequency.dart';
 import 'package:wildlife_plan_tracker/core/domain/practice_unit.dart';
-import 'package:wildlife_plan_tracker/features/forms/form_validation.dart';
+import 'package:wildlife_plan_tracker/core/widgets/form_validation.dart';
 
 import '../../support/home_helpers.dart';
 import '../../support/test_app.dart';
@@ -151,10 +151,19 @@ Future<TestApp> openAddProperty(WidgetTester tester) async {
 
 Future<(TestApp, Property)> openEditProperty(
   WidgetTester tester,
-  PropertyFields fields,
-) async {
+  PropertyFields fields, {
+  List<String> owners = const [],
+  List<String> accountNumbers = const [],
+}) async {
   final app = TestApp();
-  final property = await app.properties.create(fields);
+  // S03-21 AC4: stored below the repository's checks, as a property saved
+  // before a rule existed may be. Owners and accounts are rows since
+  // S03-29.
+  final property = await app.seedProperty(
+    fields,
+    owners: owners,
+    accountNumbers: accountNumbers,
+  );
   await app.setLastProperty(property.id);
   await app.pump(tester);
   await tester.tap(find.byTooltip('Show menu'));
@@ -173,7 +182,9 @@ Future<(TestApp, Property)> openPropertyStep(
   PlanVersionsCompanion draft = const PlanVersionsCompanion(),
 }) async {
   final app = TestApp();
-  final property = await app.properties.create(fields);
+  // S03-21 AC4: stored below the repository's checks, as a property saved
+  // before a rule existed may be.
+  final property = await app.seedProperty(fields);
   await app.setLastProperty(property.id);
   final created = await app.plans.getOrCreateDraft(property.id);
   await app.plans.updateDraft(
@@ -354,17 +365,17 @@ void main() {
         for (var i = 0; i < 2; i++) {
           await tapVisible(tester, find.text('Add owner'));
         }
-        await typeInto(tester, 'Owner', 'Jane Doe');
+        await typeInto(tester, 'Name', 'Jane Doe', index: 1);
         for (final (bad, message) in [
           ('o' * 101, m100),
           ('jane doe', mOwnerRepeat),
           ('  JANE   DOE ', mOwnerRepeat),
         ]) {
-          await typeInto(tester, 'Owner', bad, index: 1);
-          expect(errorOf(tester, 'Owner', index: 1), message);
+          await typeInto(tester, 'Name', bad, index: 2);
+          expect(errorOf(tester, 'Name', index: 2), message);
         }
-        await typeInto(tester, 'Owner', 'o' * 100, index: 1);
-        expect(errorOf(tester, 'Owner', index: 1), isNull);
+        await typeInto(tester, 'Name', 'o' * 100, index: 2);
+        expect(errorOf(tester, 'Name', index: 2), isNull);
         // A blank row in each list is dropped on save.
         await tapVisible(tester, find.text('Add owner'));
         await tapVisible(tester, find.text('Add account number'));
@@ -666,23 +677,19 @@ void main() {
         useScreen(tester, width: 400, height: 700);
         final (app, property) = await openEditProperty(
           tester,
-          PropertyFields(
-            name: 'N' * 101,
-            totalAcres: 800,
-            wildlifeAcres: 900,
-            accountNumbers: const ['R12345#', 'R12345'],
-            owners: const ['Jane Doe', 'jane doe'],
-          ),
+          PropertyFields(name: 'N' * 101, totalAcres: 800, wildlifeAcres: 900),
+          accountNumbers: const ['R12345#', 'R12345'],
+          owners: const ['Jane Doe', 'jane doe'],
         );
         expect(appBarText('Edit property'), findsOneWidget);
         for (final label in ['Name', 'Total acres', 'Wildlife acres']) {
           expect(errorOf(tester, label), isNull, reason: label);
         }
         expect(errorOf(tester, 'Account number'), isNull);
-        expect(errorOf(tester, 'Owner', index: 1), isNull);
+        expect(errorOf(tester, 'Name', index: 2), isNull);
 
         // Editing an unrelated field doesn't wake the others.
-        await typeInto(tester, 'Owner', 'Jane Doe ');
+        await typeInto(tester, 'Name', 'Jane Doe ', index: 1);
         expect(errorOf(tester, 'Name'), isNull);
         expect(errorOf(tester, 'Account number'), isNull);
 
@@ -691,8 +698,8 @@ void main() {
         expect(errorOf(tester, 'Name'), m100);
         expect(errorOf(tester, 'Wildlife acres'), mWildlife);
         expect(errorOf(tester, 'Account number'), mAccountChars);
-        expect(errorOf(tester, 'Owner', index: 1), mOwnerRepeat);
-        expectOnScreen(tester, field('Name'), 700);
+        expect(errorOf(tester, 'Name', index: 2), mOwnerRepeat);
+        expectOnScreen(tester, field('Name').first, 700);
         expect(hasFocus(tester, 'Name'), isTrue);
         expect(tester.widget<TextButton>(saveButton()).onPressed, isNotNull);
         final stored = (await app.properties.getById(property.id))!;
@@ -899,11 +906,11 @@ void main() {
         expect(errorOf(tester, 'Name'), isNull);
         await typeInto(tester, 'Name', 'Élan Ranch $family');
         await tapVisible(tester, find.text('Add owner'));
-        await typeInto(tester, 'Owner', family * 100);
-        expect(errorOf(tester, 'Owner'), isNull);
+        await typeInto(tester, 'Name', family * 100, index: 1);
+        expect(errorOf(tester, 'Name', index: 1), isNull);
         await tapVisible(tester, find.text('Add owner'));
-        await typeInto(tester, 'Owner', 'Élan Doe', index: 1);
-        expect(errorOf(tester, 'Owner', index: 1), isNull);
+        await typeInto(tester, 'Name', 'Élan Doe', index: 2);
+        expect(errorOf(tester, 'Name', index: 2), isNull);
         await tapVisible(tester, saveButton());
         final saved = (await app.properties.getAll()).single;
         expect(saved.name, 'Élan Ranch $family');
@@ -1114,11 +1121,9 @@ void main() {
 
         await openEditProperty(
           tester,
-          const PropertyFields(
-            name: 'Home Ranch',
-            accountNumbers: ['R12345#'],
-            owners: ['Jane Doe', 'jane doe'],
-          ),
+          const PropertyFields(name: 'Home Ranch'),
+          accountNumbers: const ['R12345#'],
+          owners: const ['Jane Doe', 'jane doe'],
         );
         await typeInto(tester, 'Name', '');
         await typeInto(tester, 'Total acres', '1.005');

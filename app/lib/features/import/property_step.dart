@@ -1,22 +1,46 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/app/today.dart';
 import '../../core/catalog/ecoregion_data_provider.dart';
 import '../../core/data/database.dart';
 import '../../core/data/mappers.dart';
 import '../../core/data/plan_import_service.dart';
 import '../../core/data/providers.dart';
+import '../../core/data/repositories/property_repository.dart';
 import '../../core/domain/formatting.dart';
 import '../../core/domain/number_input.dart';
 import '../../core/domain/plan_input.dart';
 import '../../core/domain/property_input.dart';
 import '../../core/domain/text_input.dart';
-import '../properties/acreage_notice.dart';
-import '../properties/county_field.dart';
-import '../properties/district_section.dart';
-import '../forms/form_validation.dart';
-import '../properties/ecoregion_field.dart';
+import '../../core/widgets/acreage_notice.dart';
+import '../../core/widgets/advice_view.dart';
+import '../../core/widgets/county_field.dart';
+import '../../core/widgets/district_section.dart';
+import '../../core/widgets/ecoregion_field.dart';
+import '../../core/widgets/form_validation.dart';
 import 'wizard_layout.dart';
+
+/// Shown when saving the step fails (S03-31 AC13).
+const propertyStepSaveFailedMessage = "This step couldn't be saved. Try again.";
+
+/// The [PropertyFields] fields the step doesn't show as fields: the name
+/// (only as the heading), and S03-29's additional counties, physical
+/// address, Location, Legal description and High fence note. A stored
+/// value of theirs that breaks a rule is shown as advice and kept (S03-31
+/// AC10, AC11; S03-29 AC3). Owners and account numbers are no longer
+/// property fields (S03-29 AC3), so the step shows nothing for them.
+const propertyStepHiddenFields = {
+  'name',
+  'additionalCounties',
+  'addressStreet',
+  'addressCity',
+  'addressState',
+  'addressZip',
+  'locationDescription',
+  'legalDescription',
+  'highFenceNote',
+};
 
 /// Step 2: the property's location and acreage and the plan's years,
 /// target species and preparer (S01-8 AC14–AC16).
@@ -92,7 +116,7 @@ class _PropertyStepState extends ConsumerState<PropertyStep> {
     super.dispose();
   }
 
-  DateTime get _today => ref.read(clockProvider)().toLocal();
+  DateTime get _today => ref.read(todayProvider);
 
   /// The start year when it is valid, for checking the end year.
   int? get _validStartYear =>
@@ -106,6 +130,7 @@ class _PropertyStepState extends ConsumerState<PropertyStep> {
     if (!await validateAndReveal(_formKey.currentState!)) return;
     if (!mounted) return;
     setState(() => _saving = true);
+    final messenger = ScaffoldMessenger.of(context);
     try {
       await ref
           .read(planImportServiceProvider)
@@ -130,6 +155,12 @@ class _PropertyStepState extends ConsumerState<PropertyStep> {
             ),
           );
       widget.onNext();
+    } catch (_) {
+      // Next never stops with no message (S03-31 AC13); the step keeps
+      // what was typed and Next can be tapped again.
+      messenger.showSnackBar(
+        const SnackBar(content: Text(propertyStepSaveFailedMessage)),
+      );
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -149,6 +180,14 @@ class _PropertyStepState extends ConsumerState<PropertyStep> {
         content: [
           Text(widget.property.name, style: headingStyle),
           const SizedBox(height: 16),
+          for (final problem in _storedProblems) ...[
+            AdviceView(
+              storedValueAdvice(problem.label, problem.message),
+              key: ValueKey('stored-value-${problem.field}'),
+              placement: AdvicePlacement.banner,
+            ),
+            const SizedBox(height: 16),
+          ],
           CountyField(
             location: _location,
             onChanged: (value) => setState(() => _location = value),
@@ -250,6 +289,14 @@ class _PropertyStepState extends ConsumerState<PropertyStep> {
       ),
     );
   }
+
+  /// The property's stored values that break a blocking rule, in fields the
+  /// step doesn't show (S03-31 AC11). The step saves without them, and the
+  /// property keeps them.
+  List<PropertyProblem> get _storedProblems => [
+    for (final problem in PropertyFields.of(widget.property).problems())
+      if (propertyStepHiddenFields.contains(problem.field)) problem,
+  ];
 
   /// "Prepared by" as the property's owners, read-only (S02-9 AC2).
   Widget _ownersAsPreparer() {

@@ -4,12 +4,12 @@
 // untrusted file names.
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wildlife_plan_tracker/core/data/database.dart';
-import 'package:wildlife_plan_tracker/core/data/document_store.dart';
-import 'package:wildlife_plan_tracker/core/data/plan_file_picker.dart';
 import 'package:wildlife_plan_tracker/core/data/plan_import_service.dart';
 import 'package:wildlife_plan_tracker/core/domain/plan_document.dart';
+import 'package:wildlife_plan_tracker/core/platform/file_store.dart';
+import 'package:wildlife_plan_tracker/core/platform/plan_file_picker.dart';
 
-import '../../support/test_app.dart' show FakeDocumentStore, pickedFile;
+import '../../support/test_app.dart' show FakeFileStore, pickedFile;
 import 'data_test_helpers.dart';
 
 const _tooMany =
@@ -21,28 +21,18 @@ const _tooBig =
 
 /// A store whose copies measure [measured] bytes for the named files,
 /// whatever the picker said (a picker that under-reports a size).
-class MeasuringStore extends FakeDocumentStore {
+class MeasuringStore extends FakeFileStore {
   MeasuringStore(this.measured);
 
   final Map<String, int> measured;
 
   @override
-  Future<StoredFile> save({
-    required PickedFile file,
-    required String propertyId,
-    required String documentId,
-    required String extension,
-  }) async {
-    final stored = await super.save(
-      file: file,
-      propertyId: propertyId,
-      documentId: documentId,
-      extension: extension,
-    );
+  Future<int> save(FileKey key, PickedFile file) async {
+    final stored = await super.save(key, file);
     final size = measured[file.name];
     if (size == null) return stored;
-    files[stored.localPath] = size;
-    return StoredFile(localPath: stored.localPath, sizeBytes: size);
+    files[key.relativePath] = size;
+    return size;
   }
 }
 
@@ -52,12 +42,12 @@ Matcher _refusedWith(String message) => throwsA(
 
 void main() {
   late TestData data;
-  late FakeDocumentStore store;
+  late FakeFileStore store;
   late PlanImportService service;
   late Property property;
   late PlanVersion draft;
 
-  PlanImportService serviceWith(DocumentStore store) => PlanImportService(
+  PlanImportService serviceWith(FileStore store) => PlanImportService(
     db: data.db,
     plans: data.plans,
     properties: data.properties,
@@ -66,14 +56,14 @@ void main() {
     store: store,
   );
 
-  Future<void> useStore(FakeDocumentStore s) async {
+  Future<void> useStore(FakeFileStore s) async {
     store = s;
     service = serviceWith(s);
   }
 
   setUp(() async {
     data = TestData();
-    await useStore(FakeDocumentStore());
+    await useStore(FakeFileStore());
     property = await data.property();
     draft = (await service.openDraft(property.id))!;
   });

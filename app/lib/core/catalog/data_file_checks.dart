@@ -4,10 +4,9 @@
 // and validate their output.
 import 'dart:convert';
 
-/// The data file format this app reads (D13). `format` changes only when a
-/// file's structure changes in a way this app can't read; `version` is the
-/// data's revision.
-const supportedDataFormat = 1;
+import '../domain/data_format.dart';
+
+export '../domain/data_format.dart';
 
 /// The top-level `format` of the data file named [file] (such as
 /// `practices.json`), decoded into [decoded] (D13, S02-22 AC2).

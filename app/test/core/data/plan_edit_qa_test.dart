@@ -168,6 +168,9 @@ void main() {
       'QA S02-12 AC8: the effective date and the day before, deleted '
       'entries, another property and entries before any plan; twice',
       () async {
+        // S03-21 AC4: an entry can't be dated after the clock's today, and
+        // this test logs on 2026-12-31.
+        data.stamps.now = localNoon(2027, 1, 5);
         final v1 = await data.activePlan(property.id, startYear: 2026);
         final dayBefore = await logOn(DateTime.utc(2026, 6, 30));
         final onDate = await logOn(DateTime.utc(2026, 7, 1));

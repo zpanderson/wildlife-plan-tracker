@@ -302,6 +302,7 @@ void main() {
 
     EntryRow rowFor(DateTime start, DateTime createdAtLocal) => entryRows(
       year: start.year,
+      localTime: (t) => t.toLocal(),
       plan: plan,
       plans: null,
       entries: [
@@ -334,6 +335,7 @@ void main() {
       () {
         final row = entryRows(
           year: 2025,
+          localTime: (t) => t.toLocal(),
           plan: plan,
           plans: null,
           entries: [

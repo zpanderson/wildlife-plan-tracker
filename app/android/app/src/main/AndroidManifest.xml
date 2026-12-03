@@ -11,10 +11,44 @@
          this permission from the debug manifest; release builds need it
          here. -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Reminders (S03-5): showing notifications (asked for on Android 13
+         and later), and scheduling them again after the phone restarts.
+         They are inexact alarms, so no exact-alarm permission is declared
+         (Q30): a reminder may come a few minutes late. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- Points at the phone's position and "Go to my location" (S03-9,
+         geolocator): one fix at a time while the app is open, asked for
+         the first time a position is needed. With both declared, the user
+         may allow precise or approximate. No background location
+         (NFR-8): ACCESS_BACKGROUND_LOCATION and FOREGROUND_SERVICE_LOCATION
+         are not declared. -->
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <!-- Camera photos are also saved to the gallery album "Wildlife Plan
+         Tracker" (S03-15 AC15, Q69) through gal. gal 3.0.1 writes album
+         files by path up to Android 10 (API 29), which needs storage
+         access, asked when the first camera photo is saved; from Android 11
+         it uses MediaStore and asks nothing. Its Android setup asks for
+         maxSdkVersion 29 and requestLegacyExternalStorage (below). No
+         CAMERA permission: image_picker uses the camera app through an
+         intent and needs none unless the manifest declares it. No
+         ACCESS_MEDIA_LOCATION (Q66). -->
+    <uses-permission
+        android:name="android.permission.WRITE_EXTERNAL_STORAGE"
+        android:maxSdkVersion="29" />
+    <!-- Android's backup keeps only the database (O4, S03-22): the rules
+         are in res/xml. fullBackupContent applies on Android 11 and
+         earlier, dataExtractionRules on 12 and later. -->
     <application
         android:label="${appLabel}"
         android:name="${applicationName}"
-        android:icon="@mipmap/ic_launcher">
+        android:icon="@mipmap/ic_launcher"
+        android:allowBackup="true"
+        android:fullBackupContent="@xml/backup_rules"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:requestLegacyExternalStorage="true"
+        tools:targetApi="31">
         <activity
             android:name=".MainActivity"
             android:exported="true"
@@ -37,6 +71,22 @@
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
         </activity>
+        <!-- flutter_local_notifications (S03-5): shows the scheduled
+             reminders, and schedules them again after a restart or an
+             app update. -->
+        <receiver
+            android:exported="false"
+            android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationReceiver" />
+        <receiver
+            android:exported="false"
+            android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationBootReceiver">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.intent.action.QUICKBOOT_POWERON" />
+                <action android:name="com.htc.intent.action.QUICKBOOT_POWERON" />
+            </intent-filter>
+        </receiver>
         <!-- Don't delete the meta-data below.
              This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->
         <meta-data

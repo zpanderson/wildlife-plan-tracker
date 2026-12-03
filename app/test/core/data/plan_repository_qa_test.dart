@@ -321,6 +321,9 @@ void main() {
       'QA S01-6 (PLN-8, PLN-9): with v1 and v2, entries record the version '
       'of their date and v1 work carries over to v2 by practiceKey',
       () async {
+        // S03-21 AC4: the clock is after the entries' dates (up to
+        // 2026-07-01); the year views below use 2026-09-01 as today.
+        data.stamps.now = DateTime.utc(2026, 9, 1, 10, 30);
         // v1, saved through the repository: brush (60 → later 100) and
         // spotlight counts.
         final v1 = await data.plans.getOrCreateDraft(propertyId);
@@ -483,11 +486,15 @@ void main() {
         'WHERE id = ?',
         [plan.id],
       );
+      // S03-21 AC4: the clock is after the entry's date, and unplanned work
+      // says what was done.
+      data.stamps.now = DateTime.utc(2026, 4, 15, 10, 30);
       final entry = await data.entries.add(
         EntryFields(
           propertyId: propertyId,
           activity: Activity.habitatControl,
           startDate: DateTime.utc(2026, 4, 1),
+          description: 'Unplanned work',
         ),
       );
       expect(entry.planVersionId, isNull);
