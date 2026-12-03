@@ -171,7 +171,7 @@ the single path exists has to be reopened, and its tests with it.
    sync engine gets its "uploaded up to here" cursor (SYN-6, NFR-4).
 
 **Cost.** Now: one plumbing story over about 35 write statements (once
-S02-12 lands), with behaviour unchanged, so existing tests are the safety
+S02-12 lands), with behavior unchanged, so existing tests are the safety
 net. After Sprint 3: the same over roughly twice the code, plus the photo and
 map repositories' tests, plus re-checking those stories. After the census and
 reports sprints: a refactor of the whole data layer, which is what the owner
@@ -316,7 +316,7 @@ and lists order by position, then creation time, then id.
    built now, so this is the cheap moment.
 
 **Cost.** Now: a small change to a story in progress and to two tests. After
-S02-14 ships: a visible behaviour change and a data fix for entries already
+S02-14 ships: a visible behavior change and a data fix for entries already
 wrongly marked as changed. After sync: wrong versions on entries with no way
 to tell which are wrong.
 
@@ -552,7 +552,7 @@ there by tapping through the app. A chore notification for property B, tapped
 while property A is current, must not open A's log form.
 
 **Recommendation.** One mechanical commit at the start of Sprint 3 (S03-24),
-with no behaviour change:
+with no behavior change:
 
 - `lib/core/app/` for app-wide state: current property, today, selected
   year, the plan and dashboard providers;
@@ -1028,7 +1028,7 @@ F5, F9; plumbing).
    live row, older than a day, is deleted, and nothing else is. [unit]
 
 **S03-24 Shared state and adapters move to `core/`** (F10, F11; no
-behaviour change).
+behavior change).
 
 1. Given the moves listed in F10, then every test passes unchanged, and a
    new test fails if a file under `features/<a>/` imports

@@ -160,6 +160,9 @@ docs/                        requirements, backlog, QA reports
   signed with the owner's private release key, held only in GitHub Actions
   secrets; the committed debug key signs debug builds only.
 - Large touch targets (at least 48 dp), light and dark themes.
+- American English spelling everywhere: app text, identifiers, comments,
+  tests and docs (color, center, meters, canceled, gray, license, -ize;
+  owner, 2026-12-03, O34). Stored names never change (D6).
 - Rules advise; validations block (NFR-15, a guiding principle set by the
   owner). Compliance rules and guidance show as advice with their source
   (or "Recommendation" with a reason) and never stop a save. Data
