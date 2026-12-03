@@ -7,6 +7,7 @@ import '../../core/domain/map/inner_point.dart';
 import '../../core/domain/map/map_feature.dart';
 import '../../core/domain/map/map_filter.dart';
 import '../../core/domain/map/map_legend.dart';
+import '../../core/domain/map/symbol_library.dart';
 import '../../core/map/map_providers.dart';
 import '../../core/map/map_scene.dart';
 
@@ -41,7 +42,8 @@ final entryYearsByFeatureProvider = StreamProvider.autoDispose
 
 /// What the map shows for a property: the scene, and where the camera
 /// starts ([mapStart], S04-4 AC1); with the filter, how many features it
-/// shows, and its legend (S03-13).
+/// shows, and its legend (S03-13); and the property's icon choices, which
+/// the legend and the filter sheet draw with (S04-6 AC6).
 final class MapView {
   MapView({
     required this.scene,
@@ -50,6 +52,7 @@ final class MapView {
     MapFilter? filter,
     this.counts = const FeatureCounts(shown: 0, total: 0),
     MapLegend? legend,
+    required this.choices,
   }) : filter = filter ?? MapFilter.none(),
        legend = legend ?? MapLegend();
 
@@ -76,6 +79,10 @@ final class MapView {
   /// The legend of what is on show (S03-13 AC6).
   final MapLegend legend;
 
+  /// The property's icon choices, as the scene's points were drawn with
+  /// (S04-6 AC6).
+  final SymbolChoices choices;
+
   /// This view with [scene] in place of its own: the shape being drawn or
   /// edited, or the point being moved, drawn over it.
   MapView withScene(MapScene scene) => MapView(
@@ -85,6 +92,7 @@ final class MapView {
     filter: filter,
     counts: counts,
     legend: legend,
+    choices: choices,
   );
 }
 
@@ -162,6 +170,8 @@ final mapViewProvider = Provider.autoDispose
             approximate: mapPoint.source == MapPointSource.address,
           ),
       ];
+      // Every default until S04-9 reads the property's choices.
+      const choices = SymbolChoices.none;
       final scene = buildMapScene(
         features.requireValue,
         area,
@@ -169,6 +179,7 @@ final mapViewProvider = Provider.autoDispose
         key.selection,
         entryYearsByFeature: years.requireValue,
         properties: markers,
+        choices: choices,
       );
       final visible = visibleFeatures(
         features.requireValue,
@@ -192,6 +203,7 @@ final mapViewProvider = Provider.autoDispose
             hasBoundary: area != null,
             hasPropertyLocation: markers.isNotEmpty,
           ),
+          choices: choices,
         ),
       );
     });

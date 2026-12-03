@@ -12,6 +12,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:wildlife_plan_tracker/app.dart' show WildlifePlanTrackerApp;
 import 'package:wildlife_plan_tracker/core/catalog/ecoregion_data.dart';
 import 'package:wildlife_plan_tracker/core/domain/about_texts.dart';
+import 'package:wildlife_plan_tracker/core/domain/map/symbol_credits.dart';
 import 'package:wildlife_plan_tracker/core/map/map_providers.dart';
 import 'package:wildlife_plan_tracker/core/map/tile_store.dart';
 import 'package:wildlife_plan_tracker/core/platform/link_opener.dart';
@@ -46,6 +47,11 @@ List<String> _bundledLinks() {
     'https://tpwd.texas.gov/publications/pwdforms/media/pwd_885_w7000_open_space_agric_valuation_wildlife_mgmt_plan.pdf',
     layer['attributionUrl']! as String,
     layer['source']! as String,
+    // S04-6 AC9: the map icons' credits, from the bundled library.
+    for (final credit in symbolCredits()) ...[
+      credit.home!.toString(),
+      credit.licenseLink!.toString(),
+    ],
   ];
 }
 
@@ -109,7 +115,7 @@ void main() {
       await _openAbout(tester);
 
       final links = _bundledLinks();
-      expect(links, hasLength(14));
+      expect(links, hasLength(18));
       final shown = [
         for (final b in tester.widgetList<TextButton>(
           find.descendant(
@@ -189,7 +195,7 @@ void main() {
           await tester.pumpAndSettle();
           expect(tester.takeException(), isNull, reason: url);
         }
-        expect(opener.opened, hasLength(14));
+        expect(opener.opened, hasLength(18));
         // The last paragraph of "Important" and the imagery credit were
         // passed on the way down.
         expect(tester.takeException(), isNull);

@@ -1,22 +1,20 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../domain/map/activity_colors.dart';
+import '../domain/map/symbol_library.dart';
 import 'map_scene.dart';
-
-/// The property marker's picture (Q172): Material `home`, the same for a
-/// placed point and the address's. A stand-in until S04-6 draws the marker
-/// with the fixed `propertyMarkerPicture` through `MapSymbolIcon` (D26); it
-/// is not a map symbol, and users can't change it.
-const propertyMarkerIcon = Icons.home;
+import 'map_symbol_icon.dart';
 
 /// "Property location": the marker's legend row and its screen reader
 /// label (S04-4 AC4).
 const propertyLocationLabel = 'Property location';
 
-/// The property marker (S04-4 AC3, Q172): [propertyMarkerIcon] in black on
-/// a white disc with the feature points' outline, [size] dp across. The
-/// map draws it at 32 dp and the legend at its swatch's size. It takes no
-/// taps: the map under it hears them (AC4).
+/// The property marker (S04-4 AC3, Q172): [propertyMarkerPicture] (Material
+/// `home`) in black on a white disc with the feature points' outline,
+/// [size] dp across, drawn through [MapSymbolIcon] (S04-6 AC6). It is not a
+/// map symbol, and users can't change it (D26). The map draws it at 32 dp
+/// and the legend at its swatch's size. It takes no taps: the map under it
+/// hears them (AC4).
 class PropertyMarker extends StatelessWidget {
   const PropertyMarker({super.key, this.size = pointDiscDiameter});
 
@@ -35,10 +33,12 @@ class PropertyMarker extends StatelessWidget {
         width: pointOutlineWidth,
       ),
     ),
-    child: Icon(
-      propertyMarkerIcon,
-      size: size * 0.625,
-      color: const Color(pointIconColor),
+    child: Center(
+      child: MapSymbolIcon(
+        propertyMarkerPicture,
+        size: size * 0.625,
+        color: const Color(pointIconColor),
+      ),
     ),
   );
 }

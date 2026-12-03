@@ -18,6 +18,10 @@ const importantHeading = 'Important';
 /// The section listing the bundled data's sources (S03-20 AC3).
 const dataSourcesHeading = 'Data sources';
 
+/// The row after "Data sources" that opens Flutter's licenses page (S04-6
+/// AC10, O32, O34).
+const licensesLabel = 'Licenses';
+
 final _wholeMegabytes = NumberFormat('#,##0.#', 'en_US');
 
 /// A storage limit in megabytes with no needless decimal: 500,000,000

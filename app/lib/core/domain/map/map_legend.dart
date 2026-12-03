@@ -7,7 +7,8 @@ import 'map_feature.dart';
 
 /// The legend of the features on show: each activity with a visible
 /// feature, in the activities' order; "No activity" when a visible feature
-/// has none (O10); each point type on show, in the types' order; the
+/// has none (O10); each point type on show but "Other point", in the
+/// types' order (S04-6 AC7); the
 /// property boundary when there is one; and the property's marker,
 /// "Property location", while it shows (S04-4 AC4).
 final class MapLegend {
@@ -38,7 +39,12 @@ final class MapLegend {
       } else {
         activities.add(activity);
       }
-      if (feature.kind == GeometryKind.point) pointTypes.add(feature.type);
+      // An "Other point" shows its activity's picture, which the activity's
+      // row already shows, so it has no row of its own (S04-6 AC7).
+      if (feature.kind == GeometryKind.point &&
+          feature.type != MapFeatureType.otherPoint) {
+        pointTypes.add(feature.type);
+      }
     }
     return MapLegend(
       activities: [

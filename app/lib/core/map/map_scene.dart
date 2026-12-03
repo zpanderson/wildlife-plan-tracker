@@ -9,6 +9,8 @@ import '../domain/map/geo_point.dart';
 import '../domain/map/geometry.dart';
 import '../domain/map/map_feature.dart';
 import '../domain/map/map_filter.dart';
+import '../domain/map/map_symbol.dart';
+import '../domain/map/symbol_library.dart';
 
 /// An area's outline width, in dp.
 const areaOutlineWidth = 3.0;
@@ -93,14 +95,17 @@ final class SceneLine {
   String toString() => 'SceneLine($featureId)';
 }
 
-/// A point to draw: a disc of [color] showing [type]'s icon in
-/// [iconColor]. The scene names the type, never an icon; the surface picks
-/// the icon (`feature_icons.dart`).
+/// A point to draw: a disc of [color] showing [picture] in [iconColor].
+/// The scene names the point's [symbol] beside its [type], and carries the
+/// picture its property shows for it (S04-6 AC5; D24, D26): the surface
+/// draws that picture and never chooses one.
 final class ScenePoint {
   const ScenePoint({
     required this.featureId,
     required this.point,
     required this.type,
+    required this.symbol,
+    required this.picture,
     required this.color,
     required this.outlineColor,
     required this.outlineWidth,
@@ -112,6 +117,12 @@ final class ScenePoint {
   final String featureId;
   final GeoPoint point;
   final MapFeatureType type;
+
+  /// `featureSymbol(type, activity)`.
+  final MapSymbol symbol;
+
+  /// `choices.pictureFor(symbol)` for the point's property.
+  final SymbolPicture picture;
   final int color;
   final int iconColor;
   final int outlineColor;
@@ -366,7 +377,8 @@ final class MapScene {
 /// - areas in their activity's colour, a 3 dp outline and a 30% fill,
 ///   largest first, so a small area inside a large one is on top;
 /// - lines 4 dp wide in their activity's colour;
-/// - points named by type, on a disc of their activity's colour;
+/// - points named by type and symbol, on a disc of their activity's
+///   colour, each with the picture [choices] give its symbol (S04-6 AC5);
 /// - grey for a feature with no activity (O10);
 /// - [boundary] as a white dashed outline with no fill, under everything;
 /// - no feature the filter hides, and none with no shape (S03-6 AC11,
@@ -381,6 +393,7 @@ MapScene buildMapScene(
   String? selection, {
   Map<String, Set<int>> entryYearsByFeature = const {},
   List<SceneProperty> properties = const [],
+  SymbolChoices choices = SymbolChoices.none,
 }) {
   final shown = visibleFeatures(features, filter, entryYearsByFeature);
   final areas = <(double, SceneArea)>[];
@@ -422,10 +435,13 @@ MapScene buildMapScene(
           lines.add(scene);
         }
       case final PointGeometry point:
+        final symbol = featureSymbol(feature.type, feature.activity);
         final scene = ScenePoint(
           featureId: feature.id,
           point: point.point,
           type: feature.type,
+          symbol: symbol,
+          picture: choices.pictureFor(symbol),
           color: color,
           outlineColor: selected
               ? selectedPointOutlineColor

@@ -11,7 +11,9 @@ import '../../core/domain/map/feature_details.dart' show noActivityLabel;
 import '../../core/domain/map/geometry.dart';
 import '../../core/domain/map/map_feature.dart';
 import '../../core/domain/map/map_filter.dart';
-import '../../core/map/feature_icons.dart';
+import '../../core/domain/map/map_symbol.dart';
+import '../../core/domain/map/symbol_library.dart';
+import '../../core/map/map_symbol_icon.dart';
 import 'legend_card.dart';
 
 /// The map filters' texts (S03-13 AC1, AC2, AC5).
@@ -51,19 +53,24 @@ String _kindHeading(GeometryKind kind) => switch (kind) {
 };
 
 /// Shows the "Filters" sheet for property [propertyId], starting from
-/// [filter] (S03-13 AC1). Each change is saved for the property on this
-/// phone at once, so the map behind the sheet follows it.
+/// [filter] (S03-13 AC1), with the property's icon [choices] (S04-6 AC6).
+/// Each change is saved for the property on this phone at once, so the map
+/// behind the sheet follows it.
 Future<void> showMapFiltersSheet(
   BuildContext context, {
   required String propertyId,
   required MapFilter filter,
+  required SymbolChoices choices,
 }) => showModalBottomSheet<void>(
   context: context,
   showDragHandle: true,
   isScrollControlled: true,
   useSafeArea: true,
-  builder: (context) =>
-      MapFiltersSheet(propertyId: propertyId, initial: filter),
+  builder: (context) => MapFiltersSheet(
+    propertyId: propertyId,
+    initial: filter,
+    choices: choices,
+  ),
 );
 
 /// The sheet's content: activities, feature types by kind, the year, and
@@ -73,10 +80,14 @@ class MapFiltersSheet extends ConsumerStatefulWidget {
     super.key,
     required this.propertyId,
     required this.initial,
+    required this.choices,
   });
 
   final String propertyId;
   final MapFilter initial;
+
+  /// The property's icon choices, for the chips' pictures (S04-6 AC6).
+  final SymbolChoices choices;
 
   @override
   ConsumerState<MapFiltersSheet> createState() => _MapFiltersSheetState();
@@ -153,7 +164,11 @@ class _MapFiltersSheetState extends ConsumerState<MapFiltersSheet> {
     Widget activityChip(Activity? activity) => FilterChip(
       key: ValueKey('filter-activity-${activity?.name ?? 'none'}'),
       label: label(
-        ActivitySwatch(activity: activity),
+        ActivitySwatch(
+          activity: activity,
+          picture: widget.choices.pictureFor(activitySymbol(activity)),
+          size: 24,
+        ),
         activity?.label ?? noActivityLabel,
       ),
       selected: filter.showsActivity(activity),
@@ -161,7 +176,15 @@ class _MapFiltersSheetState extends ConsumerState<MapFiltersSheet> {
     );
     Widget typeChip(MapFeatureType type) => FilterChip(
       key: ValueKey('filter-type-${type.name}'),
-      label: label(Icon(featureIcon(type), size: 18), type.label),
+      // An "Other" type shows the "No activity" picture here: no feature
+      // is behind a chip (Q173).
+      label: label(
+        MapSymbolIcon(
+          widget.choices.pictureFor(featureSymbol(type, null)),
+          size: 18,
+        ),
+        type.label,
+      ),
       selected: filter.showsType(type),
       onSelected: (shown) => _set(filter.withType(type, shown: shown)),
     );

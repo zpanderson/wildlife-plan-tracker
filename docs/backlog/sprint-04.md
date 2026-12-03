@@ -1113,7 +1113,7 @@ observation 2).
 
 ### S04-6 Symbols: the picture library, the rule and the credits
 
-Status: Todo
+Status: Ready for QA
 Traces: O28 (the default pictures, second pass of 2026-12-03), O31 (the 115-picture library each symbol can later be changed to; every shipped picture credited), O32 (the "Licences" row and the Apache 2.0 text), D24 (`MapSymbol`, one domain rule from type and activity; partly replaced by D26), D26 (a symbol's picture is one pure function of the symbol, the property's choices and the library; the scene carries it; renderers never choose; permanent ids and names), D21, D6, D16, D17; MAP-2 (types with their own icons), MAP-13 (an "Other" feature shows its activity's icon; worded at the next re-export), NFR-5 (contrast); S03-8 AC5, S03-13 AC6, S03-20 AC3; design 4.4 and 4.6, finding A4
 
 As a landowner looking at the map, I want each icon to look like the thing
@@ -1325,7 +1325,101 @@ has one fixed picture (D26, Q172).
 
 **Handoff (developer)**
 
-Not started.
+Built on `sprint-04` at d341256. Not committed.
+
+What changed:
+
+- **Symbols and the rule.** `core/domain/map/map_symbol.dart` holds `MapSymbol` (22 values), `featureSymbol(type, activity)` and `activitySymbol(activity)`. `core/domain/map/symbol_library.dart` holds the sealed `SymbolPicture` (`GlyphPicture`, `PathPicture` with `viewBox`, `paths`, `author`, `license`), `SymbolSuggestions`, `SymbolChoices` (`none`, `pictureFor`, compared by value), `defaultPictureOf` and `propertyMarkerPicture` (Material `home`, outside the library).
+- **The library is generated.** `app/tool/generate_symbol_library.dart` writes `core/domain/map/symbol_library_data.dart` from `docs/design/map-symbol-library.json`: 115 pictures and 24 symbols, in the JSON's order, including S04-8's `trap` and `erosionStructure`. The file carries `// dart format off`, so the formatter leaves it alone. To regenerate, run `dart run tool/generate_symbol_library.dart` from `app/`. Running it again gives the same file (md5 3c298f9d…).
+- **The JSON's keys.** The JSON's renamed keys (`license`, `activityColor`) are followed, so the field is `PathPicture.license`.
+- **Credits.** `core/domain/map/symbol_credits.dart` holds `symbolCredits()`, `joinNames()` and the links table for each set.
+- **Drawing.** `core/map/map_symbol_icon.dart` holds:
+  - `MapSymbolIcon(picture, size, color, semanticLabel)`. A glyph draws as `Icon`. A path is parsed one string at a time with `path_parsing`, cached by id, and scaled from its box, times its set's scale, centered, with no clip.
+  - The scales: `gameIconsScale = 0.85` and `materialDesignIconsScale = 1.0`.
+  - `SymbolDisc`, which `FeatureBadge` now uses.
+- **`feature_icons.dart`** now holds only `materialGlyphs`: the 22 glyphs plus `home`, as constant `IconData`. `featureIcon` is gone.
+- **The scene.** `ScenePoint` gains `symbol` and `picture`, and `buildMapScene(..., choices)` defaults to `SymbolChoices.none`.
+- **Every renderer now draws the picture it is given:**
+  - the surface's `_PointDisc`;
+  - `FeatureBadge(picture:, activity:)`;
+  - the filter sheet (`choices` is required);
+  - `MapLegendCard` (`choices` is required);
+  - the feature form's Type and Activity lists;
+  - `PropertyMarker`, which draws `propertyMarkerPicture` (S04-4's `propertyMarkerIcon` is gone).
+- **The legend.** `ActivitySwatch` now draws the activity's picture on its disc, used by the legend, the chips and the form. `MapLegend.pointTypes` leaves out "Other point" (AC7).
+- **`SymbolChoices.none` is handed in at:**
+  - `features/map/map_data.dart` (carried on `MapView.choices` to the filter sheet, the legend and `movingScenePoint`);
+  - `features/properties/place_on_map_screen.dart`;
+  - `features/map/feature_sheet.dart`;
+  - `features/log/map_location_picker.dart`;
+  - `FeatureFormScreen`'s new optional `symbolChoices` parameter (default `SymbolChoices.none`), so a test can hand choices in by hand (AC6).
+
+  S04-9 replaces each of these.
+- **About.** "Data sources" ends with the two credit rows. Each is a `_SourceRow` with its two links and no date. They are built from the library, so there is no loading or failed state.
+- **The "Licenses" row.** It is spelled the American way (O34), and `licensesLabel` is in `about_texts.dart`. It is 48 dp high, comes after Data sources, and opens `showLicensePage` with the app's name and version.
+- **License registration.** `core/app/app_licenses.dart` holds `registerAppLicenses()` and `appLicenses()`:
+  - `registerAppLicenses()` is idempotent. `main()` calls it, and so does the row before it opens the page, which is how widget tests reach it.
+  - The text is read lazily from `assets/licenses/material-design-icons-apache-2.0.txt` (the asset folder is declared in `pubspec.yaml`).
+  - That file was fetched directly from https://www.apache.org/licenses/LICENSE-2.0.txt, unchanged: 11358 bytes, md5 3b83ef96387f14655fc854ddc3c6bd57.
+- **Package.** `path_parsing` 1.1.0 was added with `flutter pub add` (verified publisher flutter.dev) and recorded in CLAUDE.md's stack table (AC11).
+
+New tests (49), named `S04-6 ACn: ...`:
+
+- `test/core/domain/map/map_symbol_test.dart` (AC1).
+- `test/core/domain/map/symbol_library_test.dart` (AC2 to AC4). It checks:
+  - JSON against constants, field by field;
+  - the 115 ids shipped in v0.3.1;
+  - generator output against the committed file;
+  - path text, boxes, authors and licenses;
+  - O28's defaults table;
+  - `pictureFor`'s fallbacks and that it never throws.
+- `test/core/domain/map/symbol_credits_test.dart` (AC9): `joinNames` with 1, 2, 3 and 5 names, the exact two lines, coverage and links, and ordering.
+- `test/core/map/map_scene_symbols_test.dart` (AC5): the barrel changes only the feeders, and the scene and library files import no Flutter.
+- `test/core/map/map_symbol_icon_test.dart` (AC8):
+  - A pixel check of all 93 path pictures at 24 and 32 dp, through `toImage` with a 12 dp margin. Nothing is painted outside the box, solid pixels are the icon's color, and each covers at least 4% of its box.
+  - A glyph draws as `Icon`.
+  - The scale constants.
+  - I checked the pixel test catches a picture drawn too large: with game-icons' scale at 1.05, it fails on `game-icons:nest-birds`.
+- `test/features/map/map_symbols_test.dart` (AC6, AC7). For each renderer: the real flutter_map surface, `FeatureBadge`, the filter sheet, the legend, and the form's Type and Activity lists. It checks:
+  - the boar on the red disc;
+  - the barrel when choices are handed in by hand;
+  - Q173's pin for "Other" types;
+  - `propertyMarkerPicture` on the marker and its legend row;
+  - the same activity discs in the legend, the chips and the form;
+  - no "Other point" legend row;
+  - contrast of at least 4.5:1.
+- `test/features/settings/about_symbols_test.dart` (AC9 and AC10 on About):
+  - the credits end Data sources, and their links open;
+  - the credits still show when every data file fails;
+  - the Licenses row's height and position;
+  - the page lists "Material Design Icons" once;
+  - the entry's text equals the bundled file.
+
+Existing tests changed by this story (none weakened):
+
+- `feature_icons_test.dart`: S03-8 AC5's "17 distinct icons" becomes "14 specific types, 14 symbols and 14 default pictures". The "Other" types now show their activity's picture (MAP-13).
+- ScenePoint constructors in three surface tests gain `symbol` and `picture`.
+- `FeatureBadge.type` checks become `.picture` checks in `feature_sheet_test` and `map_location_test`.
+- In `map_filters_test` and `map_filters_round13a_qa_test`:
+  - `find.byIcon(featureIcon(...))` becomes `findDefaultPicture(...)` (in `test/support/symbol_finders.dart`);
+  - the legend no longer has an otherPoint row (AC7), and the test now checks the windmill's picture on its activity's row.
+- S03-20 AC3's About lists (`about_screen_test`, `about_screen_qa_round10a_test`) now expect the two credit rows, their 4 links and the "Licenses" row at the end. The QA test's bundled links go from 14 to 18, so its 2.0x text and accessibility pass covers the new links too.
+
+Results, after the last change:
+
+- `flutter analyze`: No issues found.
+- `flutter test` (full suite): All tests passed, +5477 ~17 (17 skipped, as before).
+- `build_runner`: nothing to regenerate.
+
+Deferred, assumed, for QA:
+
+- **AC6, the form's Type list.** It draws the bare picture (no disc), as the Type list did before, so "the boar on the red disc" there shows as the boar. The red disc with the boar shows in the form's Activity list.
+- **AC11 (manual), recorded here.** `path_parsing` was added with `flutter pub add path_parsing` (^1.1.0, lock 1.1.0). Its publisher on pub.dev is flutter.dev. It is recorded in CLAUDE.md's stack table.
+- **AC12 (manual, needs device): plan for QA's device checklist.**
+  - On the phone, light and dark theme, open the Map with one feature of each type, and an "Other point" for each activity and for none.
+  - Check each default picture is recognizable on the 32 dp disc, and that game-icons and MDI pictures sit like the Material glyphs.
+  - If a set looks too large or small, adjust `gameIconsScale` or `materialDesignIconsScale` in `core/map/map_symbol_icon.dart` (AC8's pixel test guards the box).
+  - From the pixel test, the lightest pictures are `game-icons:road` (a default; about 7% of its box) and `game-icons:crosshair` (about 8%). Check Road first.
 
 ### S04-7 The feature form's activity list
 

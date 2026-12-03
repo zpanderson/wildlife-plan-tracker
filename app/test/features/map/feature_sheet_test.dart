@@ -9,6 +9,8 @@ import 'package:wildlife_plan_tracker/core/domain/activity.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/activity_colors.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/geometry.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/map_feature.dart';
+import 'package:wildlife_plan_tracker/core/domain/map/map_symbol.dart';
+import 'package:wildlife_plan_tracker/core/domain/map/symbol_library.dart';
 import 'package:wildlife_plan_tracker/core/map/feature_badge.dart';
 import 'package:wildlife_plan_tracker/core/map/map_surface.dart';
 import 'package:wildlife_plan_tracker/core/platform/location_service.dart';
@@ -138,7 +140,8 @@ void main() {
         inSheet(find.byType(FeatureBadge)),
       );
       expect(badge.activity, Activity.supplementalFood);
-      expect(badge.type, MapFeatureType.feeder);
+      // S04-6 AC6: the badge draws the picture of the feature's symbol.
+      expect(badge.picture, defaultPictureOf(MapSymbol.feeder));
       expect(inSheet(find.text('Fill feeders')), findsOneWidget);
       expect(inSheet(find.text('Not in the current plan')), findsNothing);
       expect(inSheet(find.text('By the windmill')), findsOneWidget);

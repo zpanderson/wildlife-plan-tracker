@@ -5,6 +5,8 @@ import '../../core/data/repositories/map_feature_repository.dart';
 import '../../core/domain/activity.dart';
 import '../../core/domain/map/feature_details.dart';
 import '../../core/domain/map/map_feature.dart';
+import '../../core/domain/map/map_symbol.dart';
+import '../../core/domain/map/symbol_library.dart';
 import '../../core/map/feature_badge.dart';
 import 'entry_providers.dart';
 
@@ -178,7 +180,10 @@ class _MapLocationPickerScreenState
           value: _chosen.contains(feature.id),
           onChanged: (checked) => _toggle(feature.id, checked),
           secondary: FeatureBadge(
-            type: feature.type,
+            // Every default until S04-9 reads the property's choices.
+            picture: SymbolChoices.none.pictureFor(
+              featureSymbol(feature.type, feature.activity),
+            ),
             activity: feature.activity,
           ),
           title: Text(featureNameWithState(feature.name, deleted: deleted)),

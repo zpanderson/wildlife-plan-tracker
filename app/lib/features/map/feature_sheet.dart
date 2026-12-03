@@ -16,6 +16,8 @@ import '../../core/domain/map/drawing.dart';
 import '../../core/domain/map/feature_details.dart';
 import '../../core/domain/map/geometry.dart';
 import '../../core/domain/map/map_feature.dart';
+import '../../core/domain/map/map_symbol.dart';
+import '../../core/domain/map/symbol_library.dart';
 import '../../core/domain/photos/photo_item.dart';
 import '../../core/domain/photos/photo_messages.dart';
 import '../../core/domain/photos/photo_screening.dart';
@@ -424,7 +426,13 @@ class _Details extends StatelessWidget {
         children: [
           Row(
             children: [
-              FeatureBadge(type: feature.type, activity: feature.activity),
+              FeatureBadge(
+                // Every default until S04-9 reads the property's choices.
+                picture: SymbolChoices.none.pictureFor(
+                  featureSymbol(feature.type, feature.activity),
+                ),
+                activity: feature.activity,
+              ),
               const SizedBox(width: 16),
               Expanded(
                 child: Column(
