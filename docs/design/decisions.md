@@ -49,9 +49,8 @@ owner answered the two points in that document's section 6: the adapter may
 name `geocoding_android` (O29), and D23's limit to Android 13 and later is
 accepted (O30). D26 and D27 were added the same day for O31 (that document's
 section 4.6), and D26 partly replaces D24 before any story was built on
-it. Two points in section 6 are open for the owner: how the app carries
-Material Design Icons' Apache 2.0 licence (question 3), and, for USR-4
-later, who may change a property's icons (question 4).
+it. The owner agreed to D26 partly replacing D24 and answered section 6's
+questions 3 and 4 (O32, O33).
 
 | # | Decision | Consequences |
 | --- | --- | --- |
@@ -98,4 +97,6 @@ later, who may change a property's icons (question 4).
 | O29 | May the address lookup's adapter name `geocoding_android` directly (the architect's question 1, map-and-address design section 6)? (owner, 2026-12-03) | Yes. It is the Android half of the approved `geocoding` package (same publisher, baseflow.com, and already installed with it at 5.1.0). | One request gives the address parts and the point together, errors are reported instead of hanging, and the search can be limited to a box around Texas (design 4.1). Recorded in CLAUDE.md's stack table. |
 | O30 | Address suggestions only on Android 13 and later, since below that the package blocks the app's main thread (D23; the architect's question 2)? (owner, 2026-12-03) | Accepted: the owner's phone is on Android 13 or later. On older phones the address is typed by hand, as in v0.3.0. | Lookup below Android 13 stays in the rest of Sprint 4's "later" list (design section 8). |
 | O31 | Can users change the map icons? The owner asked to keep every icon weighed for O28 and let users override the defaults (2026-12-03). | Yes. An override is per symbol (each specific type and each activity's own icon) and per property, shared with everyone on the property once sync exists, so all its members see the same map. The choices are the icons page's candidates: 115 pictures from Material icons, game-icons.net and Material Design Icons, in [map-symbol-library.json](map-symbol-library.json), each with a permanent id. O28's choices are the defaults. It ships in v0.3.1. | A synced per-property setting, designed by the architect (storage, merging two phones' changes, permanent picture ids, who may change it once roles exist, backups). The legend, filters, feature form and the report follow the property's choices. Every shipped picture is distributed, so About credits each game-icons.net author in the library (Delapouite, Lorc, Caro Asercion, Sbed, Skoll) and carries Material Design Icons' Apache 2.0 notice. map-symbol-library.json supersedes map-symbol-paths.json. |
+| O32 | How does the app carry Material Design Icons' Apache 2.0 licence (the architect's question 3, map-and-address design section 6)? (owner, 2026-12-03) | A "Licences" row in About opens Flutter's licences page, which holds an entry with the Apache 2.0 text, so it reads with no signal; About's data sources also credit the icon sets. | S04-6's credit criteria build the row and the entry. |
+| O33 | Once roles exist, who may change a property's map icons (the architect's question 4)? (owner, 2026-12-03) | The property's Owners and Editors. Viewers see the choices and can't change them. | For USR-4: the role check attaches at the one write path (D5), and the Map icons screen hides its picker for Viewers. Nothing stored depends on it. |
 
