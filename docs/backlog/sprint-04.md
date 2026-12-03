@@ -1506,7 +1506,7 @@ choices required or read them inside.
 
 ### S04-7 The feature form's activity list
 
-Status: Done (D04-3, from the triage before release, is open below: fixed before S04-10)
+Status: Done (D04-3, from the triage before release, is open below: Failed QA on D04-4 in round 7; fixed before S04-10)
 Traces: O26 (the plan's activities first, then the others behind "Show all activities", and "No activity"; nothing hidden for good), MAP-4 (a feature's activity, or "No activity"), PLN-12 (the plan's activities are those its practices cover), NFR-15 and O18 (an activity outside the plan is advice, never a block); S03-9 AC5; design 4.4, finding A7
 
 As a landowner marking a feeder on the map, I want the form to offer my
@@ -1690,7 +1690,7 @@ is read wrapped in the field and the menu.
 **D04-3 The Activity field is taller than the fields beside it** (from
 the analyst's triage before release, 2026-12-03)
 
-Status: Ready for QA
+Status: Failed QA (D04-4, minor)
 Source: QA round 3's observation 1 and round 4's observation 4, a side
 effect of D04-2's fix. Severity: minor (cosmetic). Every new feature
 passes through this form, so a user of v0.3.1 sees it each time: the
@@ -1778,6 +1778,32 @@ handoff.
   still a two-line field (about 128 dp by the same arithmetic, down from
   QA's 144; not measured, and not in the criteria).
 - **Results:** see S04-11's handoff (one batch, one run).
+
+*QA note (round 7, 2026-12-03, at `da5c3a5`)*
+
+Failed QA: D04-4 (minor, cosmetic). Criteria 2, 3 and 4 pass, and
+criterion 1 passes as written at 360 x 640 dp and 1.0x text (the
+developer's two tests, and QA's for a marked choice changed to
+"Supplemental food", with and without "Show all activities", and for
+every entry with no plan). It fails criterion 1's intent with larger
+text: the closed field takes the height of the tallest entry in the list,
+so once another entry wraps, a one-line choice sits in a two-line field.
+At 2.0x text on 360 x 640 and 393 x 851 dp phones, "No activity" or
+"Census counts" is 128 dp beside the Type field's 80 (round 3 measured
+144). It also happens at 2.0x on 411 dp with no plan, at 1.5x on 320 dp
+(104 against 68), and at 1.3x on 320 dp with no plan (94 against 63).
+Every size from 1.0x to 1.5x on 360 and 393 dp is within 2 dp. Criterion
+1 names one size and doesn't exclude the others, and the code's comment
+promises the same height at any size, so QA raises it rather than accept
+it. The case the developer flagged, a short choice beside a marked label,
+can't happen: the marking follows the choice, so it goes when another
+activity is chosen. Suggested fix (not tried by QA): `selectedItemBuilder`
+builds the chosen entry's row and an empty box for the others. QA's five
+skipped `QA D04-3 AC1 D04-4: …` tests in
+`app/test/features/map/activity_field_height_qa_test.dart` should then
+run and pass; delete the `QA D04-3 today (D04-4): …` test. If the analyst
+limits criterion 1 to 1.0x text instead, D04-3 passes as it is. See
+`docs/qa/sprint-04-report.md`, "Round 7: D04-3, S04-11".
 
 ### S04-8 Trap and Erosion structure
 
@@ -2258,7 +2284,7 @@ without writing when the tile is already current.
 
 ### S04-11 The empty map card with no signal
 
-Status: Ready for QA
+Status: Done (AC4 needs the owner's phone)
 Traces: S03-8 AC6 and S04-4 AC5 and AC7 (the card; this story replaces AC5's address sentence), D03-111 ("Add a point" whole at large text), O24 and O25 (suggestions place a property; only S04-3 brings them), NFR-5; QA round 2's observations 1 and 2 (from the analyst's triage before release, 2026-12-03)
 
 **After S04-4; before S04-3 and S04-10.** Ranches often have no signal. On
@@ -2395,6 +2421,20 @@ checklist; it answers round 2's checklist item 7.
 *Results (D04-3 and S04-11 together):* `flutter analyze`: no issues.
 Full `flutter test`: all tests passed, 5678 passed, 13 skipped, 0
 failed.
+
+**QA note (round 7, 2026-12-03, at `da5c3a5`):** Done. AC1 to AC3 pass;
+AC4 needs the owner's phone (round 7's device checklist, which answers
+round 2's item 7). The address sentence and `emptyMapAddressMessage` are
+gone and no other text changed (QA read the diff); each button is 48 dp
+and the tap-target and contrast guidelines also pass at 360 x 640 dp and
+1.0x text. QA measured the margin offline at 360 x 640 dp: 10 dp spare at
+1.0x text and none at 1.1x, where the card still fits with no scroll. At
+Android's next text size, 1.15x, the card scrolls 29 dp, anchored at "Add
+a point", with the title above the fold. On a 393 x 851 dp phone the card
+fits offline at every size from 1.0x (221 dp spare) to 2.0x (19 dp).
+These are observations, not defects: AC2 is for 1.0x text. QA's 19 tests
+are in `app/test/features/map/empty_card_layout_qa_test.dart`. See
+`docs/qa/sprint-04-report.md`, "Round 7: D04-3, S04-11".
 
 ### S04-10 American English spelling
 
