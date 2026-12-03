@@ -337,6 +337,8 @@ CLAUDE.md's stack table.
    kept for the adapter's life), so the Geocoder is never reached below
    Android 13 or with no plugin. With no plugin, this is what makes AC5
    hold without the plugin's unawaited constructor calls failing a test.
+   (Changed by S04-3 AC11: only a check that completed is kept now; one
+   that threw or timed out isn't, so the next call asks again.)
 5. `usStateCode` also reads "United States Virgin Islands" and "Virgin
    Islands" as VI, and collapses inner spaces.
 6. The check screen shows, after each lookup's raw places and clearly
@@ -691,7 +693,7 @@ the manual checks above.
 
 ### S04-3 Address suggestions in the property form
 
-Status: In progress — AC10 after S04-11
+Status: Ready for QA
 Traces: O24 (suggestions after a pause, only with signal; typing by hand always works), O25 (a picked suggestion places the property), D23, D22; NFR-7 and NFR-2 (the notice; worded at the next re-export), NFR-15 (never blocks Save), NFR-5 (48 dp rows, readable in both themes); PLN-1 (S03-29's physical address and owner cards); S03-20 AC2 (About's "Important"); design 4.1 and 4.2
 
 **Starts only after S04-1's AC9 check** and its result has been reported to
@@ -811,10 +813,9 @@ hand with no signal.
 **Handoff (developer)**
 
 Built on 2026-12-03 on `c3968b4`, after O35. AC1 to AC8 and AC11 have
-tests; AC9 is the owner's check on the phone (steps below). **AC10 is not
-built yet**: it changes the Map tab's empty card, which S04-11 is changing
-at the same time (`features/map/map_screen.dart`), so it is added once both
-are merged. Until then the story stays `In progress`.
+tests; AC9 is the owner's check on the phone (steps below). AC10 was added
+afterwards on `4e9c1df`, once S04-11 was merged (its own section, "AC10",
+at the end of this handoff).
 
 *What changed*
 
@@ -979,8 +980,43 @@ Map tab's center, and what airplane mode did. The developer copies them
 here. The debug check screen (About's bug icon) is still there for S04-1
 AC9's other lookups.
 
-*AC10:* after S04-11 is merged; the main session sends the commit to
-start from.
+*AC10 (added 2026-12-03 on `4e9c1df`, after S04-11's merge)*
+
+- `app/lib/features/map/map_screen.dart`: `emptyMapAddressSentence` ("Or
+  type its address in Edit property and pick a suggestion.") beside
+  `emptyMapMessage`. `_PropertyMapState` asks `addressLookupProvider`'s
+  `isAvailable()` once in `initState` (it sends nothing) and passes
+  `lookupAvailable` to `_MapBody`; `_EmptyMapCard` shows the sentence,
+  after the first one with a 4 dp gap, only when the lookup is available
+  and `offline` (the banner's own condition, `_offline || _tilesFailing`)
+  is false. Nothing else in the card changes. `features/map` imports
+  `core/platform/address_lookup.dart`, not `features/properties` (D10).
+- Measured (real surface, Roboto, 360 x 640 dp, 1.0x, both themes, online
+  with the lookup available): the card is **292 dp** with its 4 dp margins
+  (S04-11's 248 plus the sentence's two lines and gap), in 386 dp of room,
+  so 94 dp to spare and no scroll. Offline the sentence doesn't show, so
+  S04-11's 248 dp in 258 dp is unchanged.
+- Tests: `app/test/features/map/empty_card_address_sentence_test.dart`
+  (new, 11; `empty_card_layout_test.dart` is unchanged): the sentence
+  word for word; with the lookup available and no banner, the card's
+  texts in order (title, first sentence, the new one, the three buttons),
+  all whole at 360 x 640 dp and 1.0x with no scroll and the card at most
+  300 dp, `isAvailable` asked once and nothing looked up (both themes);
+  with the lookup available and the banner, no sentence and S04-11 AC2
+  still holds (both themes); with the lookup unavailable, online or
+  offline, no sentence; at 320 x 568 dp and 2.0x with the sentence (both
+  themes), S04-4 AC7: no exception, "Add a point" whole, the other two
+  buttons and the sentence whole after one scroll, a drag back to the
+  title, "Place on map" opens its screen; and the tap-target and contrast
+  guidelines on the fake surface, at the card's end, at the sentence and
+  at the title.
+- For QA: the Map tab asks `isAvailable()` each time its map state is
+  made (opening the tab); on the phone the adapter keeps a completed
+  answer, so that asks the phone nothing after the first time. The banner
+  showing later (the network check, failing tiles) hides the sentence at
+  once; it comes back when tiles load again.
+- Results with AC10, on `4e9c1df`: `flutter analyze` reports no issues;
+  the full `flutter test` run passed: 5732 passed, 13 skipped, 0 failed.
 
 ### S04-4 The map finds the property
 
