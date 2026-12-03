@@ -402,6 +402,12 @@ void main() {
     testWidgets('S03-10 AC4: the form opens with the saved values, offers '
         'only types of the same kind, and Save updates the feature and the '
         'map', (tester) async {
+      // A phone's height (411 x 914 dp): with S04-8's 10 point types, the
+      // test's default 600 dp screen scrolls the open Type menu, so the
+      // last types aren't built.
+      tester.view.physicalSize = const Size(1080, 2400);
+      tester.view.devicePixelRatio = 2.625;
+      addTearDown(tester.view.reset);
       final (map, property, practices) = await ranch();
       final feeder = await map.feeder(
         property.id,

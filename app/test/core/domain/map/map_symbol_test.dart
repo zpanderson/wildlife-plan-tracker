@@ -50,7 +50,8 @@ void main() {
         for (final activity in Activity.values) activity.name,
         'noActivity',
       ];
-      expect(expected, hasLength(14 + 7 + 1));
+      // 16 specific types since S04-8 added Trap and Erosion structure.
+      expect(expected, hasLength(16 + 7 + 1));
       final names = [for (final symbol in MapSymbol.values) symbol.name];
       expect(names, unorderedEquals(expected));
       expect(names.toSet(), hasLength(names.length));

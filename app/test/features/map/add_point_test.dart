@@ -528,10 +528,17 @@ void main() {
   });
 
   group('S03-9 AC5: the feature form', () {
-    testWidgets('S03-9 AC5: "Type" lists the 8 point types; the name follows '
+    testWidgets('S03-9 AC5, S04-8 AC1: "Type" lists the 10 point types; the '
+        'name follows '
         'the type until edited; Activity is preset from the type', (
       tester,
     ) async {
+      // A phone's height (411 x 914 dp): with S04-8's 10 point types, the
+      // test's default 600 dp screen scrolls the open menu, so the items
+      // far from the chosen one aren't built.
+      tester.view.physicalSize = const Size(1080, 2400);
+      tester.view.devicePixelRatio = 2.625;
+      addTearDown(tester.view.reset);
       final map = PointTestApp();
       final property = await map.property('Rocking R');
       await map.addPoint(property.id, 'Feeder 1', p(30.75, -98.68));
@@ -549,6 +556,8 @@ void main() {
         'Game camera',
         'Photo point',
         'Gate',
+        'Trap',
+        'Erosion structure',
         'Other point',
       ]);
       expect(tester.widget<TextFormField>(nameField).controller!.text, '');

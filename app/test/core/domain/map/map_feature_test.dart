@@ -18,7 +18,11 @@ final area = AreaGeometry.ring([
 
 void main() {
   group('S03-6 AC8: MapFeatureType', () {
-    test('S03-6 AC8: the 17 types of section 1\'s table, with kind, label, default name and suggested activity', () {
+    // S04-8 AC1 added Trap and Erosion structure before "Other point":
+    // 19 types.
+    test('S03-6 AC8, S04-8 AC1: the 19 types of section 1\'s table and '
+        "design 4.4's new types, with kind, label, default name and "
+        'suggested activity', () {
       const point = GeometryKind.point;
       const line = GeometryKind.line;
       const area = GeometryKind.area;
@@ -61,6 +65,18 @@ void main() {
               null,
             ),
             MapFeatureType.gate: (point, 'Gate', 'Gate', null),
+            MapFeatureType.trap: (
+              point,
+              'Trap',
+              'Trap',
+              Activity.predatorControl,
+            ),
+            MapFeatureType.erosionStructure: (
+              point,
+              'Erosion structure',
+              'Erosion structure',
+              Activity.erosionControl,
+            ),
             MapFeatureType.otherPoint: (point, 'Other point', 'Point', null),
             MapFeatureType.spotlightRoute: (
               line,
@@ -97,7 +113,7 @@ void main() {
             ),
             MapFeatureType.otherArea: (area, 'Other area', 'Area', null),
           };
-      expect(MapFeatureType.values, hasLength(17));
+      expect(MapFeatureType.values, hasLength(19));
       expect(MapFeatureType.values, expected.keys.toList());
       for (final type in MapFeatureType.values) {
         expect(
