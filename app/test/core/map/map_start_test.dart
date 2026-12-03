@@ -127,7 +127,7 @@ void main() {
         mapPoint: mapPoint,
       );
       expect(one, MapStartFeaturePoint(p(30.005, -97.995)));
-      expect(startMove(one), CentreOn(p(30.005, -97.995), pointZoom));
+      expect(startMove(one), CenterOn(p(30.005, -97.995), pointZoom));
       expect(pointZoom, 17);
     });
 
@@ -181,7 +181,7 @@ void main() {
           mapPoint: mapPoint,
         );
         expect(start, MapStartPropertyPoint(mapPoint));
-        expect(startMove(start), CentreOn(mapPoint, propertyZoom));
+        expect(startMove(start), CenterOn(mapPoint, propertyZoom));
       }
       expect(propertyZoom, 15);
     });
@@ -198,7 +198,7 @@ void main() {
           mapPoint: null,
         );
         expect(start, const MapStartTexas());
-        expect(startMove(start), CentreOn(texasCentre, texasZoom));
+        expect(startMove(start), CenterOn(texasCenter, texasZoom));
       }
     });
 

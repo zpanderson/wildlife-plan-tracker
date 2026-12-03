@@ -31,7 +31,7 @@ final class PreparedPhoto {
     this.takenAtSource,
     this.location,
     this.locationSource,
-    this.locationAccuracyMetres,
+    this.locationAccuracyMeters,
     this.galleryCopy,
   });
 
@@ -70,7 +70,7 @@ final class PreparedPhoto {
   /// the phone.
   final GeoPoint? location;
   final PhotoValueSource? locationSource;
-  final double? locationAccuracyMetres;
+  final double? locationAccuracyMeters;
 
   /// For a camera photo, whether its gallery copy was saved; null for a
   /// gallery photo.

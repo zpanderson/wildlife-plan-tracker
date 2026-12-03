@@ -2733,7 +2733,7 @@ are in `app/test/features/map/empty_card_layout_qa_test.dart`. See
 
 ### S04-10 American English spelling
 
-Status: Todo
+Status: Ready for QA
 Traces: O34 (American English everywhere: the app's text, code identifiers, comments, tests and CI; answers Q174: About's row reads "Licenses"), D6 (stored names are a wire format and never change); CLAUDE.md's Conventions ("American English spelling everywhere")
 
 **Last in v0.3.1, and alone.** Built after S04-9 and every other v0.3.1
@@ -2907,7 +2907,90 @@ that its words are spelled the way I spell them ("the center of the map",
 
 **Handoff (developer)**
 
-Not started.
+Built on `914032d` (sprint-04 with S04-1 to S04-9, S04-11, D04-3, D04-4 and
+their QA merged), alone.
+
+- **Test counts (AC7).** Before the story (`914032d`): `+5915 ~13: All
+  other tests passed!`. After: `+5923 ~13: All other tests passed!` (5915 + 8 = 5923 passed; the same 13 skipped). The difference is the
+  guard's 8 tests; no test was removed, skipped or merged.
+- **Guard (AC5).** New `app/test/core/american_spelling_test.dart`, written
+  first; its failure list was the to-do list. It reads every UTF-8 text
+  file under `lib/`, `test/`, `assets/catalog/` and `../.github/` (files
+  with a NUL byte or that aren't UTF-8 are not text), splits each line
+  into letter runs and their camelCase parts (snake_case and kebab-case
+  split at `_` and `-`), and fails on each part in its word list, in any
+  case, as `file:line: word`. The word list is the notes' list, one line
+  per American word, plus the -ise stems expanded with -e, -es, -ed, -ing,
+  -er, -ers, -ation and -ations. It skips only the lines between its
+  `// spelling-guard: word list start` and `... end` markers, in its own
+  file only. The allow-list tokens and the self-check's planted text are
+  written with a `~` that the test removes in memory, so they aren't
+  skipped and don't trip the scan. 8 tests: the scan (with the stale
+  allow-list check), the word list's forms, and six self-checks (a
+  planted string, identifiers in camelCase, SCREAMING_SNAKE_CASE and
+  kebab-case, a comment with its file, line and word, American words
+  passing, an allow-listed token passing while the same word elsewhere
+  fails and an unused entry staying unused, and the word-list skip
+  applying to the guard's file only). Checked by hand that it fails on
+  real text: putting "labelled" back in `ci.yml` line 165 failed it with
+  `../.github/workflows/ci.yml:165: labelled`.
+- **Hits fixed:** 391 in 51 files under `lib/`, 719 in 86 files under
+  `test/`, 2 in `.github/workflows/ci.yml` (the two "labeled" error
+  messages), 1 comment in `app/android/app/build.gradle.kts`; 139 files,
+  988 lines changed, each line one-for-one. None in `assets/catalog/`.
+  By word (counting each name part): centre, centres or centred 578,
+  metre(s) or kilometres 350, cancelled or cancelling 71, colour(s) or
+  coloured 63, grey 16 (2 more kept on the allow-listed line), labelled 14, neighbour(s) or neighbouring 13, and one or
+  two each of behaviour, initialise(d/s), recognising, honoured and spelt.
+- **Identifiers renamed (AC2):** about 45 compound names, for example
+  `accuracyMetres`, `locationAccuracyMetres`, `loggedAccuracyMetres`,
+  `onSiteAccuracyMetres`, `lengthMetres`, `radiusMetres`, `metresPerMile`,
+  `squareMetresPerAcre`, `metresBetween`, `feetPerMetre`, `pointAtCentre`,
+  `mapCentre`, `texasCentre`, `CentreOn` (the camera move class),
+  `isCancelled`, `_placingAtCentre`, `onPlaceAtCentre`, and the test
+  helpers `expectCentreClear`, `keepCentreClear`, `idleCentre`,
+  `tapCentre`; plus the one-word names `centre` (the map controller's
+  getter, parameters, record fields and locals), `metres`, `colour(s)`
+  and `PhotoSourceResult.cancelled`; and the widget key
+  `add-point-at-centre`, now `add-point-at-center`. How: a case-keeping
+  rewrite of whole words and name parts from a fixed British-to-American
+  table, after checking that no string literal holding one of these words
+  is stored (only user texts, `toString`s and that widget key were), and
+  that no new name clashes with one already in scope (the only existing
+  `center`s are qualified, such as `TextAlign.center` and
+  `Rect.fromCenter(center: ...)`, or the GeoJSON key `"center"`, which
+  was already American). `flutter analyze` then reports no issues.
+- **User texts (AC1):** "Point at the center of the map", "Tap the
+  center, then a point on its edge.", "Tap a point on the circle's edge,
+  away from its center.", and the tests that find them. About's row was
+  already "Licenses" (S04-6 built it after O34), so nothing changed there.
+- **Stored names (AC4): none British found.** Checked `core/data/tables/`,
+  `drift_schemas/` (no hit), every string literal in `lib/` holding a word
+  from the list, the route's query parameters (`accuracy` unchanged), the
+  symbol library's JSON (`docs/design/map-symbol-library.json`: no
+  British id or label) and `assets/`. `app/drift_schemas/`, the
+  `*.g.dart` files and `schemaVersion` are unchanged: `build_runner`
+  after the renames leaves `git status` showing no generated file.
+- **Allow-list (one entry):**
+  `test/features/map/map_filters_round13a_qa_test.dart`, the token
+  `'grey': Colors.grey`, as a third-party API name. **QA please look:**
+  the notes say the map key `'grey'` is ours and becomes `'gray'`, but
+  the test builds the names it searches `lib/` for from that key
+  (`Colors.$name[500]`, `Colors.$name,` and so on). As `'gray'` it would
+  search for `Colors.gray`, which Flutter doesn't have, so it could no
+  longer catch a `Colors.grey` in `lib/`: the test would be weakened.
+  So the key keeps Flutter's spelling and is allow-listed with
+  `Colors.grey`.
+- **ci.yml pin (AC3):** no test pins either "labelled" message
+  (`release_signing_qa_test.dart` pins the "WPT debug" label and the
+  application id, not the error text), so no test changed for them; the
+  guard now covers `ci.yml`.
+- **Not changed:** `docs/` (the main session's sweep), file names (none
+  British), Flutter's and packages' texts. Only the new guard was run
+  through `dart format`; no other file was reformatted.
+- **Analyze and generated code (AC6):** `flutter analyze`: no issues.
+  `dart run build_runner build --delete-conflicting-outputs`: no
+  generated file changes.
 
 ### Observations triaged before release
 

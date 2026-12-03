@@ -1,7 +1,7 @@
 // S03-21 AC2, D03-50: the write-path scan of lib/ on the analyzer's
 // resolved code, beside the text scan in write_path_scan_test.dart. It
 // finds drift's write APIs by what each name resolves to, not by how the
-// call is spelt, so a table in a variable or a parameter, type arguments,
+// call is spelled, so a table in a variable or a parameter, type arguments,
 // a tear-off, a comment inside the call, a cascade, SQL split over
 // adjacent strings, SQL built by interpolation and a call on `dynamic` are
 // all seen (QA's D03-50 and observation 50).

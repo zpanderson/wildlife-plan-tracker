@@ -73,7 +73,7 @@ Future<void> tapMap(
 Finder get drawingBar => find.byKey(const ValueKey('drawing-bar'));
 Finder get editBar => find.byKey(const ValueKey('shape-edit-bar'));
 
-/// The bar's button labelled [label].
+/// The bar's button labeled [label].
 Finder barButton(String label) => find.ancestor(
   of: find.descendant(
     of: find.byWidgetPredicate(
@@ -249,11 +249,11 @@ void main() {
     });
 
     testWidgets('S03-11 AC1: "Add point" (56 dp) adds a point at the '
-        "crosshair, the camera's centre", (tester) async {
+        "crosshair, the camera's center", (tester) async {
       final map = await mapWithProperty(tester);
       await startDrawing(tester, 'Area');
       expect(tester.getSize(barButton('Add point')).height, 56);
-      map.surface.camera!.centre = gp(30.012345, -97.987654);
+      map.surface.camera!.center = gp(30.012345, -97.987654);
       await tapBar(tester, 'Add point');
       expect(map.surface.scene.handles.single.point, gp(30.012345, -97.987654));
     });
@@ -265,7 +265,7 @@ void main() {
         const LocationFound(
           latitude: 30.751024,
           longitude: -98.675413,
-          accuracyMetres: 8,
+          accuracyMeters: 8,
         ),
       );
       final property = await map.property('Rocking R');
@@ -289,7 +289,7 @@ void main() {
         const LocationFound(
           latitude: 30.751024,
           longitude: -98.675413,
-          accuracyMetres: 48.77,
+          accuracyMeters: 48.77,
         ),
       );
       final property = await map.property('Rocking R');
@@ -653,7 +653,7 @@ void main() {
       expect(map.surface.scene.handles, hasLength(1));
     });
 
-    testWidgets('S03-11 AC5: Circle: the prompt, then the centre and an edge '
+    testWidgets('S03-11 AC5: Circle: the prompt, then the center and an edge '
         "point make S03-6 AC7's 64-point polygon, saved as an ordinary area", (
       tester,
     ) async {
@@ -663,7 +663,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(
         barText(tester, 'drawing-prompt'),
-        'Tap the centre, then a point on its edge.',
+        'Tap the center, then a point on its edge.',
       );
       await tapMap(tester, map, [gp(30.0, -98.0), gp(30.000902, -98.0)]);
       expect(map.surface.scene.sketch!.points, hasLength(64));
@@ -687,7 +687,7 @@ void main() {
       await tapMap(tester, map, [gp(30.0, -98.0), gp(30.000005, -98.0)]);
       expect(
         barText(tester, 'drawing-error'),
-        "Tap a point on the circle's edge, away from its centre.",
+        "Tap a point on the circle's edge, away from its center.",
       );
     });
 
@@ -717,7 +717,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(
         barText(tester, 'drawing-prompt'),
-        'Tap the centre, then a point on its edge.',
+        'Tap the center, then a point on its edge.',
       );
       expect(map.surface.scene.handles, isEmpty);
     });
@@ -1094,7 +1094,7 @@ void main() {
 
   group('S03-11 AC7: saved lines and areas', () {
     testWidgets("S03-11 AC7: saved lines and areas show in their activity's "
-        'colour (grey with none), and tapping one opens its sheet', (
+        'color (gray with none), and tapping one opens its sheet', (
       tester,
     ) async {
       late String area;
@@ -1151,7 +1151,7 @@ void main() {
         map.location.result = const LocationFound(
           latitude: 30.0,
           longitude: -98.0,
-          accuracyMetres: 48.77,
+          accuracyMeters: 48.77,
         );
         await startDrawing(tester, 'Area');
         await tapBar(tester, 'Add my position');

@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
-/// A crosshair at the centre of the space it is given: put it over the map,
-/// outside the surface, so it marks the camera's centre (S03-9 AC4; S03-11's
+/// A crosshair at the center of the space it is given: put it over the map,
+/// outside the surface, so it marks the camera's center (S03-9 AC4; S03-11's
 /// "Add point"). It takes no touches, so the map pans under it.
 ///
 /// It lives in `core/map/` so a map in another feature can use it (D10):
@@ -24,20 +24,20 @@ class MapCrosshair extends StatelessWidget {
 }
 
 /// White lines on a black outline, so the crosshair shows on light and dark
-/// imagery, with a gap at the centre so the spot itself stays visible.
+/// imagery, with a gap at the center so the spot itself stays visible.
 class _CrosshairPainter extends CustomPainter {
   const _CrosshairPainter();
 
   @override
   void paint(Canvas canvas, Size size) {
-    final centre = size.center(Offset.zero);
+    final center = size.center(Offset.zero);
     final half = size.shortestSide / 2;
     const gap = 6.0;
     final segments = [
-      (centre.translate(-half, 0), centre.translate(-gap, 0)),
-      (centre.translate(gap, 0), centre.translate(half, 0)),
-      (centre.translate(0, -half), centre.translate(0, -gap)),
-      (centre.translate(0, gap), centre.translate(0, half)),
+      (center.translate(-half, 0), center.translate(-gap, 0)),
+      (center.translate(gap, 0), center.translate(half, 0)),
+      (center.translate(0, -half), center.translate(0, -gap)),
+      (center.translate(0, gap), center.translate(0, half)),
     ];
     final outline = Paint()
       ..color = const Color(0xFF000000)

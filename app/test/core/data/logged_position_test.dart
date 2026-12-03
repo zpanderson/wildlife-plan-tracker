@@ -27,7 +27,7 @@ class PromptingLocation implements LocationService {
   LocationResult result = const LocationFound(
     latitude: 30.7510241234,
     longitude: -98.6754139876,
-    accuracyMetres: 7.9,
+    accuracyMeters: 7.9,
   );
   var prompts = 0;
   final timeouts = <Duration>[];
@@ -255,14 +255,14 @@ void main() {
         const LocationFound(
           latitude: 30.75,
           longitude: -98.67,
-          accuracyMetres: double.nan,
+          accuracyMeters: double.nan,
         ),
         const LocationFound(
           latitude: 30.75,
           longitude: -98.67,
-          accuracyMetres: -1,
+          accuracyMeters: -1,
         ),
-        const LocationFound(latitude: 91, longitude: -98.67, accuracyMetres: 8),
+        const LocationFound(latitude: 91, longitude: -98.67, accuracyMeters: 8),
       ]) {
         location.result = result;
         expect(await entryLocation.request(), isNull, reason: '$result');

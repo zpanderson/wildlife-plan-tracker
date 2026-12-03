@@ -1,6 +1,6 @@
 // S03-13: the filter changes the sheet makes (AC1, AC5), the "Showing 8 of
 // 12 features" counts (AC2), the legend's rows (AC6), and the activity
-// colours used only from `activityColor` (AC7).
+// colors used only from `activityColor` (AC7).
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -235,16 +235,16 @@ void main() {
     });
   });
 
-  group('S03-13 AC7: one source for activity colours', () {
+  group('S03-13 AC7: one source for activity colors', () {
     test('S03-13 AC7: no file in lib/ but activity_colors.dart writes an '
-        "activity's colour, or the grey for none, as a number", () {
-      final colours = {
+        "activity's color, or the gray for none, as a number", () {
+      final colors = {
         for (final activity in [...Activity.values, null])
           activityColor(activity),
       };
       final literals = {
-        for (final colour in colours)
-          colour.toRadixString(16).toUpperCase().padLeft(8, '0'),
+        for (final color in colors)
+          color.toRadixString(16).toUpperCase().padLeft(8, '0'),
       };
       final offenders = <String>[];
       for (final file in Directory('lib').listSync(recursive: true)) {
@@ -256,7 +256,7 @@ void main() {
           if (text.contains('0X$literal')) {
             offenders.add('${file.path} $literal');
           }
-          // The same colour without its alpha, as `Color(0x…)` or `#…`.
+          // The same color without its alpha, as `Color(0x…)` or `#…`.
           final rgb = literal.substring(2);
           if (text.contains('#$rgb') ||
               RegExp('0X[0-9A-F]{2}$rgb\\b').hasMatch(text)) {

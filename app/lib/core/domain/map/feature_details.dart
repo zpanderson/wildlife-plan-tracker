@@ -120,7 +120,7 @@ FeatureMeasure featureMeasure(MapFeatureInfo feature) =>
       null => const FeatureMeasure(unreadableShapeLabel),
       PointGeometry(:final point) => FeatureMeasure(formatCoordinates(point)),
       final LineGeometry line => FeatureMeasure(
-        lengthLabel(lengthMetres(line)),
+        lengthLabel(lengthMeters(line)),
       ),
       final AreaGeometry area => switch (areaProblem(area)) {
         final problem? => FeatureMeasure(cantBeMeasuredLabel, problem: problem),
@@ -230,8 +230,8 @@ String moveFeatureTitle(String name) => 'Move $name here?';
 /// 160 ft. Drag the point to place it exactly, or move it here anyway."
 /// S03-9 AC2's wording asks for a long-press, which does nothing while a
 /// point is moved, and says "save" where the button says "Move".
-String? moveRoughPositionWarning(double metres) => metres > roughPositionMetres
-    ? 'Your position is only accurate to about ${accuracyFeet(metres)} ft. '
+String? moveRoughPositionWarning(double meters) => meters > roughPositionMeters
+    ? 'Your position is only accurate to about ${accuracyFeet(meters)} ft. '
           'Drag the point to place it exactly, or move it here anyway.'
     : null;
 

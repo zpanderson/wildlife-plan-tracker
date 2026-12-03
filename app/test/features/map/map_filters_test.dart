@@ -1,7 +1,7 @@
 // S03-13: the "Filters" sheet (AC1), the bar over the map (AC2), the year
 // filter read from the links (AC3), filters per property (AC4), hidden
 // features and the new feature's snackbar (AC5), the legend (AC6), the
-// colours (AC7) and the guidelines (AC8). With the fake surface.
+// colors (AC7) and the guidelines (AC8). With the fake surface.
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wildlife_plan_tracker/core/app/app_routes.dart';
@@ -169,7 +169,7 @@ hilltop({bool plan = true}) async {
 
 void main() {
   group('S03-13 AC1: the "Filters" sheet', () {
-    testWidgets('S03-13 AC1: activities with their colours then "No '
+    testWidgets('S03-13 AC1: activities with their colors then "No '
         'activity", types under Points, Lines and Areas with their icons, '
         'the years, the helper and "Show everything"; all selected', (
       tester,
@@ -554,7 +554,7 @@ void main() {
       await map.pump(tester);
       await openMapTab(tester);
       // Fitted to the feeder alone, as one point.
-      expect(map.surface.camera!.moves, [CentreOn(gp(30.75, -98.68), 17)]);
+      expect(map.surface.camera!.moves, [CenterOn(gp(30.75, -98.68), 17)]);
       expect(drawn(map), {feeder.info.id});
 
       // Not in the scene, so the surface has nothing of it to tap: it
@@ -633,8 +633,8 @@ void main() {
   });
 
   group('S03-13 AC6: the legend', () {
-    testWidgets('S03-13 AC6: each activity on show with its colour, "No '
-        'activity" in grey, each point type on show with its icon, and '
+    testWidgets('S03-13 AC6: each activity on show with its color, "No '
+        'activity" in gray, each point type on show with its icon, and '
         '"Property boundary" with a dashed line; "Close legend" closes it', (
       tester,
     ) async {
@@ -737,9 +737,9 @@ void main() {
     });
   });
 
-  group('S03-13 AC7: the colours', () {
+  group('S03-13 AC7: the colors', () {
     testWidgets('S03-13 AC7: the chips and the legend take each activity\'s '
-        'colour, and the grey for none, from activityColor, as the map '
+        'color, and the gray for none, from activityColor, as the map '
         'does', (tester) async {
       final (map, _, _, _) = await hilltop();
       await map.pump(tester);

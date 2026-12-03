@@ -3,7 +3,7 @@
 // and dark, in each mode (the empty card, a feature, finding a position, the
 // crosshair bar), every control on the Map tab is at least 48 x 48 dp, whole
 // on screen (not clipped by a scroll view), above the navigation bar and
-// reachable by a tap at its centre; the tap-target guideline passes; and the
+// reachable by a tap at its center; the tap-target guideline passes; and the
 // credit is whole, unclipped, at its capped size, and covered by nothing.
 // The camera is kept while the crosshair bar comes and goes. The real
 // surface draws the map with a fake tile source (no network) and Roboto.
@@ -23,7 +23,7 @@ import 'add_point_test.dart' show addFab, openSheet;
 import 'map_overlays_layout_test.dart'
     show Mode, overlaps, pumpMap, useLargeText, visibleRect;
 
-/// Whether a tap at [finder]'s centre reaches it (nothing drawn over it
+/// Whether a tap at [finder]'s center reaches it (nothing drawn over it
 /// takes the tap first, and it isn't outside its parent's hit area).
 bool reachable(WidgetTester tester, Finder finder) {
   final target = tester.renderObject(finder);
@@ -212,8 +212,8 @@ void main() {
     for (final scale in [1.0, 2.0]) {
       testWidgets(
         'QA S03-9 AC4 (D03-111): at ${scale}x on a ${phone.width.toInt()} dp '
-        'phone, the camera (centre and zoom) is kept when the crosshair bar '
-        'comes and goes, and "Place point" uses the centre the map shows',
+        'phone, the camera (center and zoom) is kept when the crosshair bar '
+        'comes and goes, and "Place point" uses the center the map shows',
         (tester) async {
           await useLargeText(tester, phone: phone, scale: scale);
           await pumpMap(tester, Mode.feature);
@@ -221,25 +221,25 @@ void main() {
 
           // The user pans and zooms in first. (Drags start at the map's
           // top right, clear of the banner: see D03-140.)
-          final start = controller.centre;
+          final start = controller.center;
           await panMap(tester, const Offset(-60, 40));
-          expect(controller.centre, isNot(start));
+          expect(controller.center, isNot(start));
           await tester.tap(find.byTooltip('Zoom in'));
           await tester.pumpAndSettle();
-          final centre = controller.centre!;
+          final center = controller.center!;
           final zoom = controller.zoom!;
           final mapBefore = tester.getRect(find.byType(MapSurface));
 
           // The bar comes: the map is shorter, the camera the same.
           await openSheet(tester);
-          await tester.ensureVisible(find.text(AddSheetTexts.pointAtCentre));
+          await tester.ensureVisible(find.text(AddSheetTexts.pointAtCenter));
           await tester.pumpAndSettle();
-          await tester.tap(find.text(AddSheetTexts.pointAtCentre));
+          await tester.tap(find.text(AddSheetTexts.pointAtCenter));
           await tester.pumpAndSettle();
           final mapWithBar = tester.getRect(find.byType(MapSurface));
           expect(mapWithBar.height, lessThan(mapBefore.height));
           expect(controllerOf(tester), same(controller));
-          expect(controller.centre, centre);
+          expect(controller.center, center);
           expect(controller.zoom, closeTo(zoom, 1e-9));
           expect(
             tester.getCenter(find.byKey(const ValueKey('map-crosshair'))),
@@ -252,19 +252,19 @@ void main() {
           );
           await tester.pumpAndSettle();
           expect(tester.getRect(find.byType(MapSurface)), mapBefore);
-          expect(controller.centre, centre);
+          expect(controller.center, center);
           expect(controller.zoom, closeTo(zoom, 1e-9));
 
           // Again, and pan under the crosshair: "Place point" takes the
-          // camera's centre at that moment.
+          // camera's center at that moment.
           await openSheet(tester);
-          await tester.ensureVisible(find.text(AddSheetTexts.pointAtCentre));
+          await tester.ensureVisible(find.text(AddSheetTexts.pointAtCenter));
           await tester.pumpAndSettle();
-          await tester.tap(find.text(AddSheetTexts.pointAtCentre));
+          await tester.tap(find.text(AddSheetTexts.pointAtCenter));
           await tester.pumpAndSettle();
           await panMap(tester, const Offset(30, -20));
-          final placed = controller.centre!;
-          expect(placed, isNot(centre));
+          final placed = controller.center!;
+          expect(placed, isNot(center));
           final zoomPlaced = controller.zoom!;
           final placeButton = find.widgetWithText(
             FilledButton,
@@ -281,7 +281,7 @@ void main() {
           await tester.pumpAndSettle();
           expect(find.byType(CrosshairBar), findsNothing);
           expect(tester.getRect(find.byType(MapSurface)), mapBefore);
-          expect(controller.centre, placed);
+          expect(controller.center, placed);
           expect(controller.zoom, closeTo(zoomPlaced, 1e-9));
           expect(tester.takeException(), isNull);
         },

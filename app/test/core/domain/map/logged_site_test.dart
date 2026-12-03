@@ -49,7 +49,7 @@ void main() {
         loggedSiteStatus(inside, 30.49, rectangle),
         LoggedSiteStatus.tooRough,
       );
-      expect(onSiteAccuracyMetres, 30.48);
+      expect(onSiteAccuracyMeters, 30.48);
     });
 
     test('S03-6 AC15: inside with no accuracy is tooRough', () {

@@ -5,7 +5,7 @@ import 'package:file_picker/file_picker.dart';
 /// Lets the user pick a backup zip to restore (S03-26 AC5). Widget tests use
 /// a fake.
 abstract interface class BackupFilePicker {
-  /// The picked file, or null when the user cancelled. On Android the
+  /// The picked file, or null when the user canceled. On Android the
   /// picker hands over a copy in the app's cache, which the restore reads
   /// as untrusted input.
   Future<File?> pickBackup();

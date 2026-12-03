@@ -15,7 +15,7 @@ import 'package:wildlife_plan_tracker/core/map/map_scene.dart';
 import 'package:wildlife_plan_tracker/core/map/property_marker.dart';
 
 import 'flutter_map_surface_test.dart'
-    show Harness, centre, expectNear, mapCentre;
+    show Harness, center, expectNear, mapCenter;
 
 GeoPoint p(double lat, double lng) => GeoPoint(lat, lng);
 
@@ -23,7 +23,7 @@ GeoPoint p(double lat, double lng) => GeoPoint(lat, lng);
 final marker = SceneProperty(
   propertyId: 'home',
   name: 'Home Ranch',
-  point: centre,
+  point: center,
   approximate: true,
 );
 
@@ -41,7 +41,7 @@ final feeder = MapFeatureInfo(
   type: MapFeatureType.feeder,
   name: 'Feeder 1',
   activity: Activity.supplementalFood,
-  geometry: PointGeometry(centre),
+  geometry: PointGeometry(center),
 );
 
 MapScene sceneWith(List<MapFeatureInfo> features) => buildMapScene(
@@ -69,7 +69,7 @@ void main() {
       final drawn = find.byType(PropertyMarker);
       expect(drawn, findsOneWidget);
       expect(
-        (tester.getCenter(drawn) - mapCentre(tester)).distance,
+        (tester.getCenter(drawn) - mapCenter(tester)).distance,
         lessThan(1),
       );
 
@@ -101,12 +101,12 @@ void main() {
 
       await tapAndWait(tester, at);
       expect(harness.calls.taps, hasLength(1));
-      expectNear(harness.calls.taps.single, centre);
+      expectNear(harness.calls.taps.single, center);
 
       await tester.longPressAt(at);
       await tester.pumpAndSettle();
       expect(harness.calls.longPresses, hasLength(1));
-      expectNear(harness.calls.longPresses.single, centre);
+      expectNear(harness.calls.longPresses.single, center);
       expect(harness.calls.featureTaps, isEmpty);
 
       // Nothing under the marker listens: it is wrapped in IgnorePointer.
@@ -158,13 +158,13 @@ void main() {
           MapFilter.none(),
           null,
           choices: SymbolChoices.none,
-        ).withMyLocation(centre),
+        ).withMyLocation(center),
       );
       await harness.pump(tester);
       final dot = find.byKey(const ValueKey('my-location'));
       expect(dot, findsOneWidget);
       final at = tester.getCenter(dot);
-      expect((at - mapCentre(tester)).distance, lessThan(1));
+      expect((at - mapCenter(tester)).distance, lessThan(1));
 
       await tapAndWait(tester, at);
       expect(harness.calls.featureTaps, ['feeder']);
@@ -176,14 +176,14 @@ void main() {
 
     testWidgets('S04-4 AC8: a tap on the dot with nothing under it reaches '
         'the map', (tester) async {
-      final harness = Harness(scene: MapScene.empty.withMyLocation(centre));
+      final harness = Harness(scene: MapScene.empty.withMyLocation(center));
       await harness.pump(tester);
       await tapAndWait(
         tester,
         tester.getCenter(find.byKey(const ValueKey('my-location'))),
       );
       expect(harness.calls.taps, hasLength(1));
-      expectNear(harness.calls.taps.single, centre);
+      expectNear(harness.calls.taps.single, center);
     });
   });
 }

@@ -186,7 +186,7 @@ void main() {
         expect(photo.takenAtSource, PhotoValueSource.exif);
         expect(photo.location, GeoPoint(30.751024, -98.675413));
         expect(photo.locationSource, PhotoValueSource.exif);
-        expect(photo.locationAccuracyMetres, isNull);
+        expect(photo.locationAccuracyMeters, isNull);
         expect(photo.orientation, 6);
       },
     );
@@ -462,7 +462,7 @@ void main() {
       location.result = const LocationFound(
         latitude: 30.75,
         longitude: -98.67,
-        accuracyMetres: 8,
+        accuracyMeters: 8,
       );
       final result = await fromCamera([
         picked.photo('IMG_0001.jpg', jpegBytes()),
@@ -471,7 +471,7 @@ void main() {
       expect(location.timeouts, [const Duration(seconds: 30)]);
       expect(photo.location, GeoPoint(30.75, -98.67));
       expect(photo.locationSource, PhotoValueSource.device);
-      expect(photo.locationAccuracyMetres, 8);
+      expect(photo.locationAccuracyMeters, 8);
       expect(result.locationOff, isFalse);
     });
 
@@ -529,7 +529,7 @@ void main() {
       location.result = const LocationFound(
         latitude: 30.75,
         longitude: -98.67,
-        accuracyMetres: 8,
+        accuracyMeters: 8,
       );
       final result = await fromGallery([
         picked.photo('IMG_0001.jpg', jpegBytes()),

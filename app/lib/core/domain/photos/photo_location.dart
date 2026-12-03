@@ -12,13 +12,13 @@ import 'photo_metadata.dart';
 /// A photo's own position: from its EXIF, or the phone's GPS when it was
 /// taken in the app, with that fix's accuracy.
 final class PhotoPosition {
-  const PhotoPosition(this.point, this.source, {this.accuracyMetres});
+  const PhotoPosition(this.point, this.source, {this.accuracyMeters});
 
   final GeoPoint point;
   final PhotoValueSource source;
 
   /// Only from the phone (`device`).
-  final double? accuracyMetres;
+  final double? accuracyMeters;
 }
 
 /// A map feature a photo can take its location from: its name and its
@@ -75,7 +75,7 @@ const PhotoPlace noPhotoPlace = (feature: null, logged: null);
 PhotoPlace entryPhotoPlace({
   required List<PhotoLocationFeature> linked,
   GeoPoint? loggedAt,
-  double? loggedAccuracyMetres,
+  double? loggedAccuracyMeters,
   AreaGeometry? boundary,
 }) => (
   feature: entryPhotoFeature(linked),
@@ -83,7 +83,7 @@ PhotoPlace entryPhotoPlace({
       ? null
       : (
           position: loggedAt,
-          status: loggedSiteStatus(loggedAt, loggedAccuracyMetres, boundary),
+          status: loggedSiteStatus(loggedAt, loggedAccuracyMeters, boundary),
         ),
 );
 
@@ -116,10 +116,10 @@ PhotoLocation photoLocation(
       switch (photo.source) {
         PhotoValueSource.exif => 'From the photo',
         PhotoValueSource.device =>
-          photo.accuracyMetres == null
+          photo.accuracyMeters == null
               ? "From the phone's GPS"
               : "From the phone's GPS, accurate to about "
-                    '${accuracyFeet(photo.accuracyMetres!)} ft',
+                    '${accuracyFeet(photo.accuracyMeters!)} ft',
       },
     );
   }
@@ -145,7 +145,7 @@ PhotoLocation photoLocation(
 }
 
 /// The one position that stands for [geometry]: a point's position, the
-/// point halfway along a line's length (by [lengthMetres]), and an area's
+/// point halfway along a line's length (by [lengthMeters]), and an area's
 /// centroid, or its first point when the centroid falls outside it. An
 /// area of several parts uses its largest part (M3).
 GeoPoint? featureLocation(Geometry geometry) => switch (geometry) {
@@ -155,12 +155,12 @@ GeoPoint? featureLocation(Geometry geometry) => switch (geometry) {
 };
 
 GeoPoint _halfwayAlong(LineGeometry line) {
-  final half = lengthMetres(line) / 2;
+  final half = lengthMeters(line) / 2;
   var walked = 0.0;
   for (var i = 1; i < line.points.length; i++) {
     final a = line.points[i - 1];
     final b = line.points[i];
-    final segment = lengthMetres(LineGeometry([a, b]));
+    final segment = lengthMeters(LineGeometry([a, b]));
     if (segment > 0 && walked + segment >= half) {
       final t = (half - walked) / segment;
       return GeoPoint(
@@ -175,9 +175,9 @@ GeoPoint _halfwayAlong(LineGeometry line) {
 
 AreaPart _largest(List<AreaPart> parts) {
   var largest = parts.first;
-  var largestSize = partSquareMetres(largest);
+  var largestSize = partSquareMeters(largest);
   for (final part in parts.skip(1)) {
-    final size = partSquareMetres(part);
+    final size = partSquareMeters(part);
     if (size > largestSize) {
       largest = part;
       largestSize = size;
@@ -188,7 +188,7 @@ AreaPart _largest(List<AreaPart> parts) {
 
 GeoPoint _partLocation(AreaPart part) {
   final area = AreaGeometry([part]);
-  final centre = centroid(area);
-  if (centre != null && containsPoint(area, centre)) return centre;
+  final center = centroid(area);
+  if (center != null && containsPoint(area, center)) return center;
   return part.outer.first;
 }

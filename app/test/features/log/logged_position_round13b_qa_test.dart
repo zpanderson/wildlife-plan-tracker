@@ -125,7 +125,7 @@ Future<void> _scrollToLine(WidgetTester tester) async {
 Future<List<LogEntry>> _entries(PhotoTestApp photos) =>
     photos.db.select(photos.db.logEntries).get();
 
-/// An entry logged at [latitude], [longitude] with [accuracy] metres.
+/// An entry logged at [latitude], [longitude] with [accuracy] meters.
 Future<LogEntry> _logged(
   PhotoTestApp photos,
   String propertyId, {
@@ -662,18 +662,18 @@ void main() {
           'true',
         );
         for (final result in const <LocationResult>[
-          LocationFound(latitude: 90.0001, longitude: -98, accuracyMetres: 5),
-          LocationFound(latitude: 30, longitude: -180.5, accuracyMetres: 5),
+          LocationFound(latitude: 90.0001, longitude: -98, accuracyMeters: 5),
+          LocationFound(latitude: 30, longitude: -180.5, accuracyMeters: 5),
           LocationFound(
             latitude: double.nan,
             longitude: -98,
-            accuracyMetres: 5,
+            accuracyMeters: 5,
           ),
-          LocationFound(latitude: 30, longitude: -98, accuracyMetres: -1),
+          LocationFound(latitude: 30, longitude: -98, accuracyMeters: -1),
           LocationFound(
             latitude: 30,
             longitude: -98,
-            accuracyMetres: double.infinity,
+            accuracyMeters: double.infinity,
           ),
           LocationPermissionDeniedForever(),
         ]) {
@@ -691,7 +691,7 @@ void main() {
             const LocationFound(
               latitude: -90,
               longitude: 180,
-              accuracyMetres: 0,
+              accuracyMeters: 0,
             ),
           ),
           settings: app.settings,
@@ -767,7 +767,7 @@ class _NeverAsked implements LocationService {
     return const LocationFound(
       latitude: 30.005,
       longitude: -97.995,
-      accuracyMetres: 8,
+      accuracyMeters: 8,
     );
   }
 }

@@ -1,6 +1,6 @@
 // S03-32 AC5, AC7, AC8 and AC10 on the Map tab, with the fake surface: a
-// point saved out of view is brought to the centre; Back and a long-press
-// while the crosshair of "Point at the centre of the map" shows; the offline
+// point saved out of view is brought to the center; Back and a long-press
+// while the crosshair of "Point at the center of the map" shows; the offline
 // banner after a late network check. AC6's "Add" tappable while a location
 // message shows is here too; its layout is in map_overlays_layout_test.dart.
 import 'dart:async';
@@ -47,7 +47,7 @@ Future<PointTestApp> pumpRanch(WidgetTester tester) async {
 
 Future<void> startPlacing(WidgetTester tester) async {
   await openSheet(tester);
-  await tester.tap(find.text(AddSheetTexts.pointAtCentre));
+  await tester.tap(find.text(AddSheetTexts.pointAtCenter));
   await tester.pumpAndSettle();
   expect(crosshair, findsOneWidget);
   expect(find.byType(CrosshairBar), findsOneWidget);
@@ -90,7 +90,7 @@ void expectAboveSnackBar(WidgetTester tester) {
 void main() {
   group('S03-32 AC5: a saved point outside the view', () {
     testWidgets('S03-32 AC5: "Point at my location" saved outside the '
-        'visible area moves the camera so the point is at the centre, '
+        'visible area moves the camera so the point is at the center, '
         'keeping the zoom, and "Feeder 2 added" shows', (tester) async {
       final map = await pumpRanch(tester);
       final camera = map.surface.camera!;
@@ -105,15 +105,15 @@ void main() {
         LocationFound(
           latitude: far.latitude,
           longitude: far.longitude,
-          accuracyMetres: 5,
+          accuracyMeters: 5,
         ),
       );
       await choose(tester, typeField, 'Feeder');
       await save(tester);
       expect(snack('Feeder 2 added'), findsOneWidget);
-      expect(camera.centre, far);
+      expect(camera.center, far);
       expect(camera.zoom, zoom);
-      expect(camera.moves.last, CentreOn(far, zoom));
+      expect(camera.moves.last, CenterOn(far, zoom));
     });
 
     testWidgets('S03-32 AC5: a point saved inside the visible area (a '
@@ -131,15 +131,15 @@ void main() {
 
       // A long-press.
       var moves = camera.moves.length;
-      final centre = camera.centre;
+      final center = camera.center;
       map.surface.longPress(inView);
       await tester.pumpAndSettle();
       await saveFeeder();
       expect(snack('Feeder 2 added'), findsOneWidget);
       expect(camera.moves, hasLength(moves));
-      expect(camera.centre, centre);
+      expect(camera.center, center);
 
-      // "Place point", at the centre.
+      // "Place point", at the center.
       await tester.pump(const Duration(seconds: 5));
       await tester.pumpAndSettle();
       await startPlacing(tester);
@@ -149,7 +149,7 @@ void main() {
       await tester.pumpAndSettle();
       await saveFeeder();
       expect(camera.moves, hasLength(moves));
-      expect(camera.centre, centre);
+      expect(camera.center, center);
 
       // A fix in view.
       await tester.pump(const Duration(seconds: 5));
@@ -162,12 +162,12 @@ void main() {
         LocationFound(
           latitude: inView.latitude,
           longitude: inView.longitude,
-          accuracyMetres: 5,
+          accuracyMeters: 5,
         ),
       );
       await saveFeeder();
       expect(camera.moves, hasLength(moves));
-      expect(camera.centre, centre);
+      expect(camera.center, center);
     });
 
     testWidgets('S03-32 AC5: leaving the form unsaved moves nothing', (
@@ -183,7 +183,7 @@ void main() {
         const LocationFound(
           latitude: 30.8,
           longitude: -98.6,
-          accuracyMetres: 5,
+          accuracyMeters: 5,
         ),
       );
       expect(find.byType(FeatureFormScreen), findsOneWidget);
@@ -201,7 +201,7 @@ void main() {
       await pointAtMyLocation(tester);
       await answer(tester, map, const LocationTimedOut());
       expect(snack(locationTimeoutMessage), findsOneWidget);
-      // Still showing: tap "Add" at its centre, where the user would.
+      // Still showing: tap "Add" at its center, where the user would.
       await tester.tap(addFab);
       await tester.pumpAndSettle();
       expect(find.byType(AddToMapSheet), findsOneWidget);
@@ -273,7 +273,7 @@ void main() {
       await startPlacing(tester);
       expect(innerPopScope(tester).canPop, isFalse);
       // The user pans the map.
-      camera.apply(CentreOn(p(30.751, -98.681), 16));
+      camera.apply(CenterOn(p(30.751, -98.681), 16));
       await tester.pumpAndSettle();
       final moves = camera.moves.length;
       final stored = (await map.stored()).length;
@@ -287,7 +287,7 @@ void main() {
       expect(find.byType(MapScreen), findsOneWidget);
       expect(addFab, findsOneWidget);
       expect(camera.moves, hasLength(moves));
-      expect(camera.centre, p(30.751, -98.681));
+      expect(camera.center, p(30.751, -98.681));
       expect(await map.stored(), hasLength(stored));
     });
 

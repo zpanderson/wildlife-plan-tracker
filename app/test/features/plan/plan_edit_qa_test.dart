@@ -26,7 +26,7 @@ Finder dialogButton(String label) => find.descendant(
   matching: find.widgetWithText(TextButton, label),
 );
 
-/// The message [text] shown under the field labelled [label].
+/// The message [text] shown under the field labeled [label].
 Finder messageUnder(String label, String text) =>
     find.descendant(of: field(label), matching: find.text(text));
 
@@ -297,7 +297,7 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
-        // Cancelling the picker keeps the default.
+        // Canceling the picker keeps the default.
         expect(fieldText(tester, 'Takes effect'), 'Nov 28, 2026');
       },
     );

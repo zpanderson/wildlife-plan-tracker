@@ -1,7 +1,7 @@
 /// What each table and column is, for the write path and for sync (S03-21,
 /// D5, D6, D7, D8, D14; foundations review F1, F3, F4, F5).
 ///
-/// This is data, not behaviour: [RowWriter] reads it to stamp, compare and
+/// This is data, not behavior: [RowWriter] reads it to stamp, compare and
 /// report writes, and the sync pass will read it to know what to send, how
 /// to find a row's property, and which columns merge as one. Names here are
 /// SQL names, which are a wire format (D6): they are never renamed.

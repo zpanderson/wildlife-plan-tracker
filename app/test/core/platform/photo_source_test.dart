@@ -83,7 +83,7 @@ void main() {
     test('S03-15 AC2: returns none when the user backs out', () async {
       final result = await source.takePhoto();
       expect(result.photos, isEmpty);
-      expect(result.isCancelled, isTrue);
+      expect(result.isCanceled, isTrue);
     });
 
     test(
@@ -119,8 +119,8 @@ void main() {
     });
 
     test('S03-15 AC2: returns none when the user backs out, and asks nothing for a limit under 1', () async {
-      expect((await source.pickPhotos(20)).isCancelled, isTrue);
-      expect((await source.pickPhotos(0)).isCancelled, isTrue);
+      expect((await source.pickPhotos(20)).isCanceled, isTrue);
+      expect((await source.pickPhotos(0)).isCanceled, isTrue);
       expect(platform.multiOptions, hasLength(1));
     });
   });

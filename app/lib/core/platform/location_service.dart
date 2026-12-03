@@ -15,17 +15,17 @@ sealed class LocationResult {
 }
 
 /// A position: latitude and longitude in degrees, and its accuracy in
-/// metres.
+/// meters.
 final class LocationFound extends LocationResult {
   const LocationFound({
     required this.latitude,
     required this.longitude,
-    required this.accuracyMetres,
+    required this.accuracyMeters,
   });
 
   final double latitude;
   final double longitude;
-  final double accuracyMetres;
+  final double accuracyMeters;
 }
 
 /// The user refused location access (it can be asked again).
@@ -151,7 +151,7 @@ class GeolocatorLocationService implements LocationService {
       return LocationFound(
         latitude: latitude,
         longitude: longitude,
-        accuracyMetres: accuracy,
+        accuracyMeters: accuracy,
       );
     } on TimeoutException {
       return const LocationTimedOut();

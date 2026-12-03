@@ -90,9 +90,9 @@ class ReminderSync {
   /// isn't known. So after a change of time zone, noticed at the next start
   /// or resume, exactly the reminders whose instant moved are scheduled
   /// again (D03-100). Scheduling an id again replaces it: nothing is
-  /// cancelled for that, and never all at once.
+  /// canceled for that, and never all at once.
   ///
-  /// Each notification is cancelled or scheduled on its own: one the
+  /// Each notification is canceled or scheduled on its own: one the
   /// phone refuses (its time passed while this ran) doesn't stop the rest,
   /// and the next run tries again.
   Future<void> run() async {
@@ -142,7 +142,7 @@ class ReminderSync {
         complete = false;
       }
     }
-    // An id no longer planned has been cancelled or has fired.
+    // An id no longer planned has been canceled or has fired.
     held.removeWhere((id, _) => !at.containsKey(id));
     _instants = held;
     if (!_sameInstants(held, known)) await _writeInstants(held);

@@ -5,7 +5,7 @@ import '../../core/domain/photos/photo_messages.dart';
 
 /// The "Caption" dialog (S03-16 AC7): S03-14 AC12's rule is checked as the
 /// user types, and Save is off while it fails. Returns the caption as
-/// saved (trimmed, or null for none) in a record, or null when cancelled.
+/// saved (trimmed, or null for none) in a record, or null when canceled.
 Future<({String? caption})?> showCaptionDialog(
   BuildContext context, {
   String? initial,

@@ -365,7 +365,7 @@ void main() {
       },
     );
 
-    test('S03-2 AC10: a shorter horizon is honoured', () {
+    test('S03-2 AC10: a shorter horizon is honored', () {
       final result = plan(at(2026, 11, 29, 10), [
         hilltop(practices: [burn]),
       ], horizonDays: 2);

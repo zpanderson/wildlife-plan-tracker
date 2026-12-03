@@ -11,7 +11,7 @@ import 'package:wildlife_plan_tracker/core/domain/map/symbol_library.dart';
 import 'package:wildlife_plan_tracker/core/map/map_scene.dart';
 
 import 'flutter_map_surface_drawing_test.dart'
-    show Harness, boundary, mapCentre, p, plot, westEdge;
+    show Harness, boundary, mapCenter, p, plot, westEdge;
 
 final fence = MapFeatureInfo(
   id: 'fence',
@@ -48,7 +48,7 @@ Future<void> doubleTapAt(WidgetTester tester, Offset at) async {
 Offset feederAt(WidgetTester tester) =>
     tester.getCenter(find.bySemanticsLabel('Feeder'));
 
-/// The fence is about 54 px north of the centre at zoom 15.
+/// The fence is about 54 px north of the center at zoom 15.
 const fenceOffset = Offset(-60, -54);
 
 void main() {
@@ -66,7 +66,7 @@ void main() {
       'nothing', (tester) async {
     final harness = harnessWith([plot, fence, feeder]);
     await harness.pump(tester);
-    await doubleTapAt(tester, mapCentre(tester) + fenceOffset);
+    await doubleTapAt(tester, mapCenter(tester) + fenceOffset);
     expect(harness.controller.zoom, 16);
     expect(harness.calls.featureTaps, isEmpty);
     expect(harness.calls.boundaryTaps, 0);
@@ -76,10 +76,10 @@ void main() {
       'names nothing', (tester) async {
     final harness = harnessWith([plot, fence, feeder]);
     await harness.pump(tester);
-    await doubleTapAt(tester, mapCentre(tester));
+    await doubleTapAt(tester, mapCenter(tester));
     expect(harness.controller.zoom, 16);
     await harness.pump(tester);
-    await doubleTapAt(tester, mapCentre(tester) + westEdge);
+    await doubleTapAt(tester, mapCenter(tester) + westEdge);
     expect(harness.controller.zoom, 16);
     expect(harness.calls.featureTaps, isEmpty);
     expect(harness.calls.boundaryTaps, 0);
@@ -106,13 +106,13 @@ void main() {
 
     await tapAndWait(feederAt(tester));
     expect(harness.calls.featureTaps, ['feeder']);
-    await tapAndWait(mapCentre(tester) + fenceOffset);
+    await tapAndWait(mapCenter(tester) + fenceOffset);
     expect(harness.calls.featureTaps, ['feeder', 'fence']);
-    await tapAndWait(mapCentre(tester) + const Offset(-10, 10));
+    await tapAndWait(mapCenter(tester) + const Offset(-10, 10));
     expect(harness.calls.featureTaps, ['feeder', 'fence', 'plot']);
-    await tapAndWait(mapCentre(tester) + westEdge);
+    await tapAndWait(mapCenter(tester) + westEdge);
     expect(harness.calls.boundaryTaps, 1);
-    await tapAndWait(mapCentre(tester) + const Offset(60, 60));
+    await tapAndWait(mapCenter(tester) + const Offset(60, 60));
     expect(harness.calls.taps, hasLength(1));
     expect(harness.calls.featureTaps, hasLength(3));
     expect(harness.calls.boundaryTaps, 1);
@@ -125,7 +125,7 @@ void main() {
     await harness.pump(tester);
     await tester.tapAt(feederAt(tester));
     await tester.pump(const Duration(milliseconds: 80));
-    await tester.tapAt(mapCentre(tester) + westEdge);
+    await tester.tapAt(mapCenter(tester) + westEdge);
     await tester.pumpAndSettle(const Duration(milliseconds: 300));
     expect(harness.calls.featureTaps, ['feeder']);
     expect(harness.calls.boundaryTaps, 1);

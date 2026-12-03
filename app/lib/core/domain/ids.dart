@@ -11,7 +11,7 @@ import 'package:uuid/uuid.dart';
 ///
 /// Everything here is part of D1's wire format: the namespace, the name
 /// format and the parts each table uses must never change, or a phone would
-/// stop recognising rows made by another one (or by its own earlier
+/// stop recognizing rows made by another one (or by its own earlier
 /// version).
 
 /// The app's namespace for UUID v5 ids. Written once (S03-25) and never

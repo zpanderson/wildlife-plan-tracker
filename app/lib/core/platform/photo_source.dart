@@ -50,12 +50,12 @@ final class PhotoSourceResult {
     : photos = const [];
 
   /// None and no failure: the user backed out.
-  static const cancelled = PhotoSourceResult.picked([]);
+  static const canceled = PhotoSourceResult.picked([]);
 
   final List<PickedPhoto> photos;
   final PhotoSourceFailure? failure;
 
-  bool get isCancelled => failure == null && photos.isEmpty;
+  bool get isCanceled => failure == null && photos.isEmpty;
 }
 
 /// Takes a photo with the camera or picks photos from the gallery (PHO-1,
@@ -90,7 +90,7 @@ class ImagePickerPhotoSource implements PhotoSource {
 
   @override
   Future<PhotoSourceResult> pickPhotos(int limit) async {
-    if (limit < 1) return PhotoSourceResult.cancelled;
+    if (limit < 1) return PhotoSourceResult.canceled;
     // image_picker 1.2.4 turns a limit of 1 into a single gallery pick
     // itself (its options need at least 2).
     return _run(() => _picker.pickMultiImage(limit: limit));

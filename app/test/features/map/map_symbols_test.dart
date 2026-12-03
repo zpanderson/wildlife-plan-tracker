@@ -24,7 +24,7 @@ import 'package:wildlife_plan_tracker/features/map/filters_sheet.dart';
 import 'package:wildlife_plan_tracker/features/map/legend_card.dart';
 import 'package:wildlife_plan_tracker/features/map/map_screen.dart';
 
-import '../../core/map/flutter_map_surface_test.dart' show Harness, centre;
+import '../../core/map/flutter_map_surface_test.dart' show Harness, center;
 import '../../support/symbol_finders.dart';
 import '../../support/test_app.dart';
 import 'add_point_test.dart' show PointTestApp, activityField, openMap;
@@ -185,7 +185,7 @@ void main() {
         SceneProperty(
           propertyId: 'home',
           name: 'Home Ranch',
-          point: centre,
+          point: center,
           approximate: false,
         ),
       ],

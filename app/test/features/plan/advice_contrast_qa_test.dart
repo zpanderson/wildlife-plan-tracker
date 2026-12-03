@@ -1,8 +1,8 @@
 // QA round 10 (S02-23 AC6, the developer's contrast reading): the actual
-// foreground and background colours of an advice's "Based on" link, worked
+// foreground and background colors of an advice's "Based on" link, worked
 // out from the app's theme in light and dark, and their contrast ratio by
 // the WCAG 2.x formula. `textContrastGuideline` reads pixels from a
-// screenshot; this reads the colours the widgets are given.
+// screenshot; this reads the colors the widgets are given.
 import 'dart:math' as math;
 
 import 'package:flutter_test/flutter_test.dart';
@@ -70,7 +70,7 @@ void main() {
     }
   }
 
-  // The colours the link is actually painted in on the Plan screen, read
+  // The colors the link is actually painted in on the Plan screen, read
   // from the widget tree (not the screenshot).
   for (final brightness in Brightness.values) {
     testWidgets(

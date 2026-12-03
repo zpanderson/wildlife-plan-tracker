@@ -4,7 +4,7 @@ import 'package:material_ui/material_ui.dart';
 abstract final class AddSheetTexts {
   static const title = 'Add to the map';
   static const pointAtMyLocation = 'Point at my location';
-  static const pointAtCentre = 'Point at the centre of the map';
+  static const pointAtCenter = 'Point at the center of the map';
   static const longPressTip = 'Or long-press the map to place a point there.';
   static const line = 'Line';
   static const area = 'Area';
@@ -14,7 +14,7 @@ abstract final class AddSheetTexts {
 
 /// What the user chose in the "Add to the map" sheet: a point (S03-9), a
 /// line or an area (S03-11), or the property boundary (S03-12).
-enum AddToMapChoice { pointAtMyLocation, pointAtCentre, line, area, boundary }
+enum AddToMapChoice { pointAtMyLocation, pointAtCenter, line, area, boundary }
 
 /// Shows the "Add to the map" sheet (S03-9 AC1) and returns the choice, or
 /// null when it was closed without one. With [hasBoundary], the boundary's
@@ -64,11 +64,11 @@ class AddToMapSheet extends StatelessWidget {
               onTap: () => choose(AddToMapChoice.pointAtMyLocation),
             ),
             ListTile(
-              key: const ValueKey('add-point-at-centre'),
+              key: const ValueKey('add-point-at-center'),
               minTileHeight: 56,
               leading: const Icon(Icons.filter_center_focus),
-              title: const Text(AddSheetTexts.pointAtCentre),
-              onTap: () => choose(AddToMapChoice.pointAtCentre),
+              title: const Text(AddSheetTexts.pointAtCenter),
+              onTap: () => choose(AddToMapChoice.pointAtCenter),
             ),
             Padding(
               padding: const EdgeInsets.fromLTRB(24, 8, 24, 0),

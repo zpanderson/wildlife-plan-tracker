@@ -61,12 +61,12 @@ void main() {
     await f.app.setLastProperty(a.id);
     await f.pump(tester);
     await openMapTab(tester);
-    expect(f.surface.camera!.moves.last, CentreOn(_addressPoint, propertyZoom));
+    expect(f.surface.camera!.moves.last, CenterOn(_addressPoint, propertyZoom));
     expect(f.surface.scene.properties.single.approximate, isTrue);
 
     await f.app.setLastProperty(b.id);
     await tester.pumpAndSettle();
-    expect(f.surface.camera!.moves.last, CentreOn(_placed, propertyZoom));
+    expect(f.surface.camera!.moves.last, CenterOn(_placed, propertyZoom));
     expect(f.surface.scene.properties, [
       SceneProperty(
         propertyId: b.id,
@@ -79,13 +79,13 @@ void main() {
 
     await f.app.setLastProperty(c.id);
     await tester.pumpAndSettle();
-    expect(f.surface.camera!.moves.last, CentreOn(texasCentre, texasZoom));
+    expect(f.surface.camera!.moves.last, CenterOn(texasCenter, texasZoom));
     expect(f.surface.scene.properties, isEmpty);
     expect(_card, findsOneWidget);
 
     await f.app.setLastProperty(a.id);
     await tester.pumpAndSettle();
-    expect(f.surface.camera!.moves.last, CentreOn(_addressPoint, propertyZoom));
+    expect(f.surface.camera!.moves.last, CenterOn(_addressPoint, propertyZoom));
     expect(f.surface.scene.properties.single.propertyId, a.id);
     expect(tester.takeException(), isNull);
   });
@@ -128,7 +128,7 @@ void main() {
     );
     await f.pump(tester);
     await openMapTab(tester);
-    expect(f.surface.camera!.moves, [CentreOn(texasCentre, texasZoom)]);
+    expect(f.surface.camera!.moves, [CenterOn(texasCenter, texasZoom)]);
     expect(f.surface.scene.properties, isEmpty);
     expect(_card, findsOneWidget);
     expect(
@@ -153,7 +153,7 @@ void main() {
     await f.pump(tester);
     await pushTo(tester, '/properties/${property.id}/place-on-map');
     expect(find.byType(PlaceOnMapScreen), findsOneWidget);
-    expect(f.surface.camera!.moves.first, CentreOn(texasCentre, texasZoom));
+    expect(f.surface.camera!.moves.first, CenterOn(texasCenter, texasZoom));
   });
 
   testWidgets('QA S04-4 AC4: the legend lists "Property location" after the '

@@ -132,7 +132,7 @@ GoRouter buildRouter({
             GoRoute(
               path: AppRoutes.map,
               redirect: (_, state) => _guardProperty(state, propertyExists),
-              // With `featureId`, the tab centres on that feature with its
+              // With `featureId`, the tab centers on that feature with its
               // sheet open (S03-10 AC9).
               builder: (_, state) {
                 final propertyId = state.uri.queryParameters[propertyIdParam];
@@ -175,7 +175,7 @@ GoRouter buildRouter({
           child: FeatureFormScreen.add(
             propertyId: propertyId,
             geometry: geometry,
-            accuracyMetres: double.tryParse(query['accuracy'] ?? ''),
+            accuracyMeters: double.tryParse(query['accuracy'] ?? ''),
           ),
         );
       },

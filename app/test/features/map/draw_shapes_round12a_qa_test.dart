@@ -109,24 +109,24 @@ void main() {
   });
 
   testWidgets('QA S03-11 AC5 (D03-110): a circle reaching past 180° or past '
-      'a pole shows its message in the bar, keeps its centre, leaves Finish '
+      'a pole shows its message in the bar, keeps its center, leaves Finish '
       'off, and nothing throws', (tester) async {
     final map = await mapWithProperty(tester);
     await startDrawing(tester, 'Area');
     await tester.tap(segment('Circle'));
     await tester.pumpAndSettle();
-    for (final (centre, edge) in [
+    for (final (center, edge) in [
       (gp(30.0, 179.995), gp(30.0, 179.98)),
       (gp(89.999, -98.0), gp(89.995, -98.0)),
     ]) {
-      await tapMap(tester, map, [centre, edge]);
+      await tapMap(tester, map, [center, edge]);
       expect(tester.takeException(), isNull);
       expect(
         barText(tester, 'drawing-error'),
         "The circle can't reach past 180° longitude or a pole. Draw a "
         'smaller circle.',
       );
-      expect(map.surface.scene.handles.map((h) => h.point), [centre]);
+      expect(map.surface.scene.handles.map((h) => h.point), [center]);
       expect(enabled(tester, barButton('Finish')), isFalse);
       await tapBar(tester, 'Undo');
       expect(map.surface.scene.handles, isEmpty);

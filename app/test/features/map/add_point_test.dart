@@ -225,7 +225,7 @@ void main() {
       expect(find.byType(AddToMapSheet), findsOneWidget);
       expect(find.text('Add to the map'), findsOneWidget);
       expect(find.text('Point at my location'), findsOneWidget);
-      expect(find.text('Point at the centre of the map'), findsOneWidget);
+      expect(find.text('Point at the center of the map'), findsOneWidget);
       expect(
         find.text('Or long-press the map to place a point there.'),
         findsOneWidget,
@@ -234,7 +234,7 @@ void main() {
       expect(
         tester.getTopLeft(find.text('Point at my location')).dy,
         lessThan(
-          tester.getTopLeft(find.text('Point at the centre of the map')).dy,
+          tester.getTopLeft(find.text('Point at the center of the map')).dy,
         ),
       );
       expect(map.location.calls, 0);
@@ -254,7 +254,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(AddToMapSheet), findsOneWidget);
       expect(find.text('Point at my location'), findsOneWidget);
-      expect(find.text('Point at the centre of the map'), findsOneWidget);
+      expect(find.text('Point at the center of the map'), findsOneWidget);
     });
   });
 
@@ -289,7 +289,7 @@ void main() {
         const LocationFound(
           latitude: 30.751024,
           longitude: -98.675413,
-          accuracyMetres: 8,
+          accuracyMeters: 8,
         ),
       );
       expect(map.location.calls, 1);
@@ -314,7 +314,7 @@ void main() {
         const LocationFound(
           latitude: 30.751024,
           longitude: -98.675413,
-          accuracyMetres: 48.77,
+          accuracyMeters: 48.77,
         ),
       );
       expect(find.text('Accurate to about 160 ft'), findsOneWidget);
@@ -351,7 +351,7 @@ void main() {
         const LocationFound(
           latitude: 30.75,
           longitude: -98.68,
-          accuracyMetres: 30.48,
+          accuracyMeters: 30.48,
         ),
       );
       expect(find.text('Accurate to about 100 ft'), findsOneWidget);
@@ -430,7 +430,7 @@ void main() {
     });
   });
 
-  group('S03-9 AC4: long-press, and the point at the centre of the map', () {
+  group('S03-9 AC4: long-press, and the point at the center of the map', () {
     testWidgets('S03-9 AC4: a long-press opens the form for a point there, '
         'with its coordinates and no accuracy line', (tester) async {
       final map = PointTestApp();
@@ -454,9 +454,9 @@ void main() {
       );
     });
 
-    testWidgets('S03-9 AC4: "Point at the centre of the map" closes the sheet '
-        'and shows the crosshair at the map\'s centre, the bar and its 56 dp '
-        'buttons; "Place point" opens the form at the camera\'s centre', (
+    testWidgets('S03-9 AC4: "Point at the center of the map" closes the sheet '
+        'and shows the crosshair at the map\'s center, the bar and its 56 dp '
+        'buttons; "Place point" opens the form at the camera\'s center', (
       tester,
     ) async {
       final map = PointTestApp();
@@ -466,7 +466,7 @@ void main() {
       await openMap(tester);
 
       await openSheet(tester);
-      await tester.tap(find.text(AddSheetTexts.pointAtCentre));
+      await tester.tap(find.text(AddSheetTexts.pointAtCenter));
       await tester.pumpAndSettle();
       expect(find.byType(AddToMapSheet), findsNothing);
 
@@ -487,13 +487,13 @@ void main() {
       // "Add" waits while the crosshair shows.
       expect(addFab, findsNothing);
 
-      // The user pans the map: the camera's centre moves.
-      map.surface.camera!.centre = p(30.7512314, -98.6754321);
+      // The user pans the map: the camera's center moves.
+      map.surface.camera!.center = p(30.7512314, -98.6754321);
       await tester.tap(place);
       await tester.pumpAndSettle();
       expect(crosshair, findsNothing);
       expect(find.byType(FeatureFormScreen), findsOneWidget);
-      // The camera's centre, rounded by GeoPoint (S03-6 AC1).
+      // The camera's center, rounded by GeoPoint (S03-6 AC1).
       expect(find.text('30.75123, -98.67543'), findsOneWidget);
       expect(find.textContaining('Accurate to about'), findsNothing);
 
@@ -515,7 +515,7 @@ void main() {
       await openMap(tester);
 
       await openSheet(tester);
-      await tester.tap(find.text(AddSheetTexts.pointAtCentre));
+      await tester.tap(find.text(AddSheetTexts.pointAtCenter));
       await tester.pumpAndSettle();
       await tester.tap(find.widgetWithText(OutlinedButton, 'Cancel'));
       await tester.pumpAndSettle();
@@ -598,7 +598,7 @@ void main() {
     // S04-7 (O26) moved "No activity" after the activities: with no plan,
     // the 7 activities, then "No activity".
     testWidgets('S03-9 AC5, S04-7 AC3: with no plan, Activity offers the 7 '
-        'activities in their colours, then "No activity" with a grey '
+        'activities in their colors, then "No activity" with a gray '
         'swatch', (tester) async {
       final map = PointTestApp();
       await map.property('Rocking R');
@@ -827,7 +827,7 @@ void main() {
 
   group('S03-9 AC6: saving', () {
     testWidgets('S03-9 AC6: Save stores the feature, it appears on the map '
-        'with its icon on its activity\'s colour, and the snackbar says '
+        'with its icon on its activity\'s color, and the snackbar says '
         '"Feeder 4 added"', (tester) async {
       final map = PointTestApp();
       final property = await map.property('Rocking R');
@@ -867,7 +867,7 @@ void main() {
       expect(point.color, activityColor(Activity.supplementalFood));
     });
 
-    testWidgets('S03-9 AC6 (O10): a feature with no activity is grey on the '
+    testWidgets('S03-9 AC6 (O10): a feature with no activity is gray on the '
         'map', (tester) async {
       final map = PointTestApp();
       final property = await map.property('Rocking R');
@@ -957,7 +957,7 @@ void main() {
           const LocationFound(
             latitude: 30.751024,
             longitude: -98.675413,
-            accuracyMetres: 48.77,
+            accuracyMeters: 48.77,
           ),
         );
         await choose(tester, typeField, 'Feeder');
@@ -1056,7 +1056,7 @@ void main() {
         await expectLater(tester, meetsGuideline(textContrastGuideline));
 
         await openSheet(tester);
-        await tester.tap(find.text(AddSheetTexts.pointAtCentre));
+        await tester.tap(find.text(AddSheetTexts.pointAtCenter));
         await tester.pumpAndSettle();
         expect(find.byType(CrosshairBar), findsOneWidget);
         await expectLater(tester, meetsGuideline(androidTapTargetGuideline));

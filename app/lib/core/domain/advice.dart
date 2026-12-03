@@ -1,5 +1,5 @@
 /// Advice the app gives instead of blocking (NFR-15, S02-19): compliance
-/// guidance and plausibility checks, each with its source or labelled
+/// guidance and plausibility checks, each with its source or labeled
 /// "Recommendation". Pure Dart, so the rules in `core/domain/` return advice
 /// rather than bare strings.
 library;

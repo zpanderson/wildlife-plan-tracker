@@ -18,12 +18,12 @@ abstract final class AppRoutes {
       Uri(path: map, queryParameters: {'propertyId': propertyId}).toString();
 
   /// The query parameter naming a map feature: the Map tab's feature to
-  /// centre on with its sheet open, or the one the log form preselects
+  /// center on with its sheet open, or the one the log form preselects
   /// under "Location on map" (S03-10).
   static const featureIdParam = 'featureId';
   static const mapFeatureIdParam = 'mapFeatureId';
 
-  /// The Map tab for [propertyId], centred on feature [featureId] with its
+  /// The Map tab for [propertyId], centered on feature [featureId] with its
   /// sheet open (S03-10 AC9). Opening it makes the property current first
   /// (F10).
   static String mapFeature(String propertyId, String featureId) => Uri(
@@ -37,18 +37,18 @@ abstract final class AppRoutes {
 
   /// The feature form for a new feature of [propertyId] (S03-9 AC5),
   /// outside the shell. [geometry] is the shape as GeoJSON text (D15);
-  /// [accuracyMetres] is a GPS point's accuracy. Opening it makes the
+  /// [accuracyMeters] is a GPS point's accuracy. Opening it makes the
   /// property current first (F10).
   static String newMapFeature(
     String propertyId, {
     required String geometry,
-    double? accuracyMetres,
+    double? accuracyMeters,
   }) => Uri(
     path: newMapFeaturePath,
     queryParameters: {
       'propertyId': propertyId,
       'geometry': geometry,
-      'accuracy': ?accuracyMetres?.toString(),
+      'accuracy': ?accuracyMeters?.toString(),
     },
   ).toString();
 

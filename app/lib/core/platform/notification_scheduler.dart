@@ -102,7 +102,7 @@ class LocalNotificationScheduler implements NotificationScheduler {
         AndroidFlutterLocalNotificationsPlugin
       >();
 
-  /// Initialises the plugin once; a failure is tried again on the next
+  /// Initializes the plugin once; a failure is tried again on the next
   /// call.
   Future<void> _init() => _ready ??= _initialize().catchError((Object e) {
     _ready = null;

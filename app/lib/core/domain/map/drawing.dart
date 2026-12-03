@@ -31,7 +31,7 @@ enum DrawingTarget {
 }
 
 /// How an area's points are made (S03-11 AC5, Q50): each tap a vertex, two
-/// opposite corners, or a centre and a point on the edge.
+/// opposite corners, or a center and a point on the edge.
 enum DrawingTool {
   points('Points'),
   rectangle('Rectangle'),
@@ -53,10 +53,10 @@ const drawBoundaryPrompt = 'Tap the map to outline your property';
 const drawRectanglePrompt = 'Tap one corner, then the opposite corner.';
 
 /// The bar's prompt with the circle tool (S03-11 AC5).
-const drawCirclePrompt = 'Tap the centre, then a point on its edge.';
+const drawCirclePrompt = 'Tap the center, then a point on its edge.';
 
 /// A shape being drawn: the [target], the [tool], the [points] added so far
-/// (vertices with the points tool; the two corners, or the centre and the
+/// (vertices with the points tool; the two corners, or the center and the
 /// edge point, with the others), and the [error] Finish or a tool last gave,
 /// shown in the bar until the next change.
 final class Drawing {
@@ -98,7 +98,7 @@ final class Drawing {
   /// position". The same spot twice in a row adds one point (S03-6 AC3).
   ///
   /// With the rectangle or circle tool, the first point is a corner or the
-  /// centre, and the second makes the shape. A second point the tool refuses
+  /// center, and the second makes the shape. A second point the tool refuses
   /// ("Tap two opposite corners of the rectangle.") is left out, with the
   /// message as [error]. Once the shape is made, a further point replaces
   /// the second, so the shape can be tried again.
@@ -146,11 +146,11 @@ final class Drawing {
 
   /// The line's length as it grows (S03-6 AC16): null for an area or below
   /// 2 points.
-  double? get metres {
+  double? get meters {
     if (target.closed) return null;
     final line = cleanLinePoints(points);
     if (line.length < 2) return null;
-    return lengthMetres(LineGeometry(line));
+    return lengthMeters(LineGeometry(line));
   }
 
   /// Finish (S03-11 AC2): S03-6 AC3 for a line and AC4 for an area, the
@@ -305,7 +305,7 @@ final class ShapeEdit {
       : unvalidatedAcres(AreaGeometry.ring(points));
 
   /// The length as the points move; null for an area.
-  double? get metres => closed ? null : lengthMetres(LineGeometry(points));
+  double? get meters => closed ? null : lengthMeters(LineGeometry(points));
 
   /// Save (S03-11 AC6): the full S03-6 AC3 or AC4. On a failure, the edit
   /// goes on with the message as its [error].

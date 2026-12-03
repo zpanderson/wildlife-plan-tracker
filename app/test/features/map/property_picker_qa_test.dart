@@ -56,7 +56,7 @@ void main() {
 
     await chooseProperty(tester, 'Bar B');
     expect(appBarText('Bar B'), findsOneWidget);
-    expect(f.surface.camera!.moves.last, CentreOn(placedB, propertyZoom));
+    expect(f.surface.camera!.moves.last, CenterOn(placedB, propertyZoom));
     expectNoTool(tester, f);
 
     await chooseProperty(tester, 'Home Ranch');

@@ -321,7 +321,7 @@ void main() {
       expect(snackText(galleryDeniedMessage), findsOneWidget);
     });
 
-    testWidgets('S03-15 AC4: cancelled says nothing', (tester) async {
+    testWidgets('S03-15 AC4: canceled says nothing', (tester) async {
       final harness = Harness();
       await harness.pump(tester);
       await harness.choose(tester, 'Take photo');

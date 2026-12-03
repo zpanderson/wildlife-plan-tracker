@@ -86,19 +86,19 @@ class FeatureFormScreen extends ConsumerWidget {
     super.key,
     required String this.propertyId,
     required Geometry this.geometry,
-    this.accuracyMetres,
+    this.accuracyMeters,
   }) : featureId = null;
 
   const FeatureFormScreen.edit({super.key, required String this.featureId})
     : propertyId = null,
       geometry = null,
-      accuracyMetres = null;
+      accuracyMeters = null;
 
   final String? propertyId;
   final Geometry? geometry;
 
-  /// A GPS point's accuracy, in metres; null for a point placed on the map.
-  final double? accuracyMetres;
+  /// A GPS point's accuracy, in meters; null for a point placed on the map.
+  final double? accuracyMeters;
 
   final String? featureId;
 
@@ -113,7 +113,7 @@ class FeatureFormScreen extends ConsumerWidget {
         build: (plans, names) => _FeatureForm(
           propertyId: propertyId!,
           geometry: geometry!,
-          accuracyMetres: accuracyMetres,
+          accuracyMeters: accuracyMeters,
           plans: plans,
           existingNames: names,
         ),
@@ -205,7 +205,7 @@ class _FeatureForm extends ConsumerStatefulWidget {
     required this.geometry,
     required this.plans,
     required this.existingNames,
-    this.accuracyMetres,
+    this.accuracyMeters,
     this.initial,
   });
 
@@ -214,7 +214,7 @@ class _FeatureForm extends ConsumerStatefulWidget {
   /// The shape; null for a stored shape this version can't read (D16),
   /// which an edit keeps as it is.
   final Geometry? geometry;
-  final double? accuracyMetres;
+  final double? accuracyMeters;
   final PropertyPlans plans;
 
   /// The property's feature names, for the default name (S03-6 AC9).
@@ -669,10 +669,10 @@ class _FeatureFormState extends ConsumerState<_FeatureForm> {
               if (widget.geometry case PointGeometry(:final point))
                 _PointLocation(
                   point: point,
-                  accuracyMetres: _isNew ? widget.accuracyMetres : null,
+                  accuracyMeters: _isNew ? widget.accuracyMeters : null,
                 ),
               if (widget.geometry case final LineGeometry line)
-                _ShapeSize(lengthLabel(lengthMetres(line))),
+                _ShapeSize(lengthLabel(lengthMeters(line))),
               if (widget.geometry case final AreaGeometry area)
                 _ShapeSize(acresLabel(areaAcres(area))),
             ],
@@ -695,15 +695,15 @@ class _FeatureFormState extends ConsumerState<_FeatureForm> {
 /// A point's coordinates and, for a GPS point, its accuracy and the
 /// warning beyond 100 ft (AC2, AC5).
 class _PointLocation extends StatelessWidget {
-  const _PointLocation({required this.point, required this.accuracyMetres});
+  const _PointLocation({required this.point, required this.accuracyMeters});
 
   final GeoPoint point;
-  final double? accuracyMetres;
+  final double? accuracyMeters;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final accuracy = accuracyMetres;
+    final accuracy = accuracyMeters;
     final warning = accuracy == null ? null : roughPositionWarning(accuracy);
     return Column(
       key: const ValueKey('feature-location'),

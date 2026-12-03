@@ -13,7 +13,7 @@ import 'map_scene.dart';
 import 'surface/flutter_map_surface.dart';
 
 /// Where the map shows with nothing to fit: Texas (S03-8 AC6).
-final texasCentre = GeoPoint(31.0, -99.9);
+final texasCenter = GeoPoint(31.0, -99.9);
 
 /// The zoom that shows Texas.
 const texasZoom = 6.0;
@@ -53,22 +53,22 @@ final class FitToBounds extends CameraMove {
   String toString() => 'FitToBounds($bounds, $padding)';
 }
 
-/// Centre the map on [centre] at [zoom].
-final class CentreOn extends CameraMove {
-  const CentreOn(this.centre, this.zoom);
+/// Center the map on [center] at [zoom].
+final class CenterOn extends CameraMove {
+  const CenterOn(this.center, this.zoom);
 
-  final GeoPoint centre;
+  final GeoPoint center;
   final double zoom;
 
   @override
   bool operator ==(Object other) =>
-      other is CentreOn && other.centre == centre && other.zoom == zoom;
+      other is CenterOn && other.center == center && other.zoom == zoom;
 
   @override
-  int get hashCode => Object.hash(centre, zoom);
+  int get hashCode => Object.hash(center, zoom);
 
   @override
-  String toString() => 'CentreOn($centre, $zoom)';
+  String toString() => 'CenterOn($center, $zoom)';
 }
 
 /// The camera move for [start] (S04-4 AC1, AC2): fit bounds with
@@ -76,15 +76,15 @@ final class CentreOn extends CameraMove {
 /// point at [propertyZoom], or Texas.
 CameraMove startMove(MapStart start) => switch (start) {
   MapStartFit(:final bounds) => FitToBounds(bounds),
-  MapStartFeaturePoint(:final point) => CentreOn(point, pointZoom),
-  MapStartPropertyPoint(:final point) => CentreOn(point, propertyZoom),
-  MapStartTexas() => CentreOn(texasCentre, texasZoom),
+  MapStartFeaturePoint(:final point) => CenterOn(point, pointZoom),
+  MapStartPropertyPoint(:final point) => CenterOn(point, propertyZoom),
+  MapStartTexas() => CenterOn(texasCenter, texasZoom),
 };
 
 /// The camera of a surface on screen: what it shows, and how to move it.
 /// Rotation is off, so north is always up.
 abstract interface class MapCameraView {
-  GeoPoint get centre;
+  GeoPoint get center;
   double get zoom;
 
   /// The area on screen.
@@ -97,8 +97,8 @@ abstract interface class MapCameraView {
 }
 
 /// A screen's handle on its surface's camera: fit bounds, move to a point,
-/// zoom in and out, and read the centre, zoom and visible bounds (for
-/// S03-9's "Point at the centre of the map" and S03-11's crosshair).
+/// zoom in and out, and read the center, zoom and visible bounds (for
+/// S03-9's "Point at the center of the map" and S03-11's crosshair).
 ///
 /// A move asked for before the surface is on screen is applied when it
 /// attaches. Listeners hear every camera change.
@@ -139,7 +139,7 @@ class MapSurfaceController extends ChangeNotifier {
     }
   }
 
-  GeoPoint? get centre => _view?.centre;
+  GeoPoint? get center => _view?.center;
   double? get zoom => _view?.zoom;
   GeoBounds? get visibleBounds => _view?.visibleBounds;
 
@@ -167,7 +167,7 @@ class MapSurfaceController extends ChangeNotifier {
     final view = _view;
     if (view == null) return;
     final zoom = (view.zoom + delta).clamp(view.minZoom, view.maxZoom);
-    view.apply(CentreOn(view.centre, zoom.toDouble()));
+    view.apply(CenterOn(view.center, zoom.toDouble()));
   }
 }
 

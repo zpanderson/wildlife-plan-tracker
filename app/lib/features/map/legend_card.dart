@@ -25,7 +25,7 @@ abstract final class LegendTexts {
   static const changeIcons = 'Change icons';
 }
 
-/// A disc of [activity]'s colour, grey for none (O10), from `activityColor`
+/// A disc of [activity]'s color, gray for none (O10), from `activityColor`
 /// only (S03-13 AC7), with [picture] in black: what an "Other" feature of
 /// that activity looks like on the map (S04-6 AC7). For the filter chips,
 /// the legend and the feature form's Activity list. The caller gives the
@@ -45,7 +45,7 @@ class ActivitySwatch extends StatelessWidget {
   final SymbolPicture picture;
   final double size;
 
-  /// The colour drawn: always `activityColor(activity)`.
+  /// The color drawn: always `activityColor(activity)`.
   Color get color => Color(activityColor(activity));
 
   @override
