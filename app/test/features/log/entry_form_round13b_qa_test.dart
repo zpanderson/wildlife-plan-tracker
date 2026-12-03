@@ -529,11 +529,15 @@ void main() {
         await tester.pageBack();
         await _frames(tester);
         expect(_dialogTexts(), contains('Discard 3 new photos and 1 file?'));
+        // S03-33: the camera photo is still being prepared, so its gallery
+        // copy isn't known yet and counts as not saved (AC1's sentence for
+        // 1).
         expect(
           find.descendant(
             of: find.byType(AlertDialog),
             matching: find.textContaining(
-              "Photos you took are still in the phone's gallery.",
+              "1 photo you took isn't saved in the phone's gallery, so "
+              'Discard deletes it.',
             ),
           ),
           findsOneWidget,
