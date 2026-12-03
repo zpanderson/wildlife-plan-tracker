@@ -9,6 +9,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/app/app_routes.dart';
 
 import '../../core/app/current_property.dart';
+import '../../core/app/property_labels.dart' show placeOnMapLabel;
 import '../../core/data/database.dart';
 import '../../core/data/providers.dart';
 import '../../core/domain/map/boundary.dart';
@@ -44,10 +45,15 @@ const offlineBannerText =
     'areas stay blank until you reconnect. Your map features and GPS still '
     'work.';
 
-/// The card shown with nothing to fit (S03-8 AC6).
+/// The card shown with nothing to fit (S03-8 AC6, S04-4 AC5).
 const emptyMapTitle = 'Put your property on the map';
 const emptyMapMessage =
     'Draw your boundary or add a point, and the map will show it here.';
+
+/// The card's sentence about the address (S04-4 AC5).
+const emptyMapAddressMessage =
+    "Or add the property's address in Edit property and pick a suggestion: "
+    'the map will go there.';
 
 /// The card's button that opens "Add to the map" (S03-9 AC1).
 const addPointLabel = 'Add a point';
@@ -135,6 +141,11 @@ class _PropertyMapState extends ConsumerState<_PropertyMap> {
   /// The property the camera last fitted, so it fits again only when the
   /// tab opens or the current property changes (S03-8 AC6).
   String? _fittedPropertyId;
+
+  /// The property's map point (placed or the address's) when the camera
+  /// last looked at it, so the camera moves when it is set, moved or
+  /// removed (S04-4 AC6).
+  GeoPoint? _seenPropertyPoint;
 
   /// The network check said the tile server can't be reached.
   var _offline = false;
@@ -755,22 +766,30 @@ class _PropertyMapState extends ConsumerState<_PropertyMap> {
     });
   }
 
-  /// Fits the camera to [target] once per property (S03-8 AC6).
-  void _fitOnce(String propertyId, GeoBounds? target) {
-    if (_fittedPropertyId == propertyId) return;
+  /// Moves the camera to where [view] starts once per property (S03-8 AC6,
+  /// S04-4 AC1), and again when the property's map point is set, moved or
+  /// removed while it has no boundary and no feature with a shape (S04-4
+  /// AC6). Adding, moving or deleting a feature never moves it.
+  void _fitOnce(String propertyId, MapView view) {
+    final point = view.propertyPoint;
+    if (_fittedPropertyId == propertyId) {
+      if (point == _seenPropertyPoint) return;
+      _seenPropertyPoint = point;
+      if (view.start is MapStartPropertyPoint || view.start is MapStartTexas) {
+        _fitTo(view.start);
+      }
+      return;
+    }
     _fittedPropertyId = propertyId;
+    _seenPropertyPoint = point;
     _myLocation = null;
-    _fitTo(target);
+    _fitTo(view.start);
   }
 
-  /// Fits the camera to [target]: Texas with none, zoom 17 for one point
-  /// (S03-8 AC6).
-  void _fitTo(GeoBounds? target) {
-    final move = switch (target) {
-      null => CentreOn(texasCentre, texasZoom),
-      final bounds when bounds.isPoint => CentreOn(bounds.southWest, pointZoom),
-      final bounds => FitToBounds(bounds),
-    };
+  /// Moves the camera to [start] (S04-4 AC1): the bounds, one point at
+  /// zoom 17, the property's map point at zoom 15, or Texas.
+  void _fitTo(MapStart start) {
+    final move = startMove(start);
     if (_controller.view == null) {
       // Before the surface is on screen: it starts there.
       _controller.move(move);
@@ -1008,14 +1027,14 @@ class _PropertyMapState extends ConsumerState<_PropertyMap> {
       body = const Center(child: CircularProgressIndicator());
     } else {
       final mapView = view.requireValue;
-      _fitOnce(property.id, mapView.target);
+      _fitOnce(property.id, mapView);
       if (_focus != null) {
         _focusOnce(ref.read(mapFeaturesProvider(property.id)).value ?? []);
       }
       if (_refitWithoutBoundary && mapView.scene.boundary.isEmpty) {
         // The boundary is gone: the camera fits the features (S03-12 AC7).
         _refitWithoutBoundary = false;
-        _fitTo(mapView.target);
+        _fitTo(mapView.start);
       }
       final moving = _moving;
       final drawing = _drawing;
@@ -1051,6 +1070,8 @@ class _PropertyMapState extends ConsumerState<_PropertyMap> {
         onLongPress: _onLongPress,
         onAddPoint: _openAddSheet,
         onDrawBoundary: () => _startDrawing(DrawingTarget.boundary),
+        onPlaceOnMap: () =>
+            context.push(AppRoutes.placeOnMap(widget.property.id)),
         onPlaceAtCentre: _placeAtCentre,
         showAdd: idle,
         onCancelPlacing: _cancelPlacing,
@@ -1185,6 +1206,7 @@ class _MapBody extends StatelessWidget {
     this.doubleTapZoom = true,
     this.onTap,
     this.onDrawBoundary,
+    this.onPlaceOnMap,
     this.onFeatureTap,
     this.onBoundaryTap,
     this.onMarkerDrag,
@@ -1241,6 +1263,9 @@ class _MapBody extends StatelessWidget {
 
   /// The card's "Draw boundary" (S03-12 AC1).
   final VoidCallback? onDrawBoundary;
+
+  /// The card's "Place on map" (S04-4 AC5).
+  final VoidCallback? onPlaceOnMap;
 
   /// A feature was tapped (S03-10 AC1); the moved point is dragged (AC5).
   final ValueChanged<String>? onFeatureTap;
@@ -1349,10 +1374,11 @@ class _MapBody extends StatelessWidget {
                             legend: view.legend,
                             onClose: onCloseLegend ?? () {},
                           )
-                        : !findingPosition && view.target == null
+                        : !findingPosition && view.isEmpty
                         ? _EmptyMapCard(
                             onAddPoint: busy ? null : onAddPoint,
                             onDrawBoundary: busy ? null : onDrawBoundary,
+                            onPlaceOnMap: busy ? null : onPlaceOnMap,
                           )
                         : null,
                     buttons: _MapButtons(
@@ -1837,15 +1863,24 @@ class _OfflineBanner extends StatelessWidget {
 }
 
 /// "Put your property on the map" (S03-8 AC6), with "Add a point" (S03-9
-/// AC1) and "Draw boundary" (S03-12 AC1).
+/// AC1), "Draw boundary" (S03-12 AC1) and "Place on map" (S04-4 AC5). It
+/// shows only for a property with no boundary, no feature with a shape and
+/// no map point (`MapView.isEmpty`).
 class _EmptyMapCard extends StatelessWidget {
-  const _EmptyMapCard({required this.onAddPoint, required this.onDrawBoundary});
+  const _EmptyMapCard({
+    required this.onAddPoint,
+    required this.onDrawBoundary,
+    required this.onPlaceOnMap,
+  });
 
   /// Opens "Add to the map"; null while a position request runs.
   final VoidCallback? onAddPoint;
 
   /// Starts drawing the boundary; null while a position request runs.
   final VoidCallback? onDrawBoundary;
+
+  /// Opens "Place on map"; null while a position request runs.
+  final VoidCallback? onPlaceOnMap;
 
   @override
   Widget build(BuildContext context) {
@@ -1860,10 +1895,12 @@ class _EmptyMapCard extends StatelessWidget {
             Text(emptyMapTitle, style: theme.textTheme.titleMedium),
             const SizedBox(height: 4),
             Text(emptyMapMessage, style: theme.textTheme.bodyMedium),
+            const SizedBox(height: 4),
+            Text(emptyMapAddressMessage, style: theme.textTheme.bodyMedium),
             const SizedBox(height: 8),
             // "Add a point" last: when large text makes the card scroll, it
-            // is anchored at its end, so this one is always whole and
-            // "Draw boundary" at most a scroll away (D03-111).
+            // is anchored at its end, so this one is always whole and the
+            // others at most a scroll away (D03-111).
             Wrap(
               spacing: 8,
               runSpacing: 8,
@@ -1872,6 +1909,11 @@ class _EmptyMapCard extends StatelessWidget {
                   onPressed: onDrawBoundary,
                   icon: const Icon(Icons.fence),
                   label: const Text(drawBoundaryLabel),
+                ),
+                FilledButton.tonalIcon(
+                  onPressed: onPlaceOnMap,
+                  icon: const Icon(Icons.push_pin),
+                  label: const Text(placeOnMapLabel),
                 ),
                 FilledButton.tonalIcon(
                   onPressed: onAddPoint,

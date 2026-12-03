@@ -18,6 +18,7 @@ import 'package:wildlife_plan_tracker/core/data/write/stamp.dart';
 import 'package:wildlife_plan_tracker/core/data/write/table_registry.dart';
 import 'package:wildlife_plan_tracker/core/domain/activity.dart';
 import 'package:wildlife_plan_tracker/core/domain/document_kind.dart';
+import 'package:wildlife_plan_tracker/core/domain/ids.dart';
 import 'package:wildlife_plan_tracker/core/domain/plan_rules.dart';
 import 'package:wildlife_plan_tracker/core/domain/practice_unit.dart';
 import 'package:wildlife_plan_tracker/core/domain/reminder_rule.dart';
@@ -608,6 +609,17 @@ void main() {
         ),
         stamp,
       );
+      // S04-2: the schema 4 shared table.
+      await data.writer.insert(
+        data.db.mapSymbolChoices,
+        MapSymbolChoicesCompanion(
+          id: Value(mapSymbolChoiceId(property.id, 'feeder')),
+          propertyId: Value(property.id),
+          symbol: const Value('feeder'),
+          picture: const Value('game-icons:water-tank'),
+        ),
+        stamp,
+      );
       await ReminderRepository(
         data.db,
         clock: data.stamps.clock,
@@ -633,8 +645,9 @@ void main() {
             table,
       ];
       // 8 tables in schema 2; S03-7 adds map_features, entry_features,
-      // photos, property_owners and appraisal_accounts.
-      expect(tables, hasLength(13));
+      // photos, property_owners and appraisal_accounts; S04-2
+      // map_symbol_choices.
+      expect(tables, hasLength(14));
       for (final table in tables) {
         final rows = await data.db.select(table).get();
         expect(rows, isNotEmpty, reason: table.actualTableName);

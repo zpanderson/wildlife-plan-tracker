@@ -1,8 +1,8 @@
-/// A property's map point (S03-29 AC16, AC17; O16's addition of
-/// 2026-11-30): a point inside its boundary when it has one, otherwise the
-/// point placed on the map or from the phone's position. The point from the
-/// boundary is worked out when shown and never stored (D7, D18). The
-/// address is never geocoded (offline first).
+/// A property's map point (S03-29 AC16, AC17; S04-2 AC4; O16, O25, D22):
+/// a point inside its boundary when it has one, otherwise the point placed
+/// on the map or from the phone's position, otherwise the point of a
+/// picked address suggestion. The point from the boundary is worked out
+/// when shown and never stored (D7, D18); no source is stored (D22).
 library;
 
 import 'boundary.dart';
@@ -84,6 +84,10 @@ enum MapPointSource {
 
   /// Placed on the map or from the phone's position ("Placed on the map").
   placed,
+
+  /// The point of a picked address suggestion, stored with the address
+  /// ("From the address (approximate)", S04-2, O25).
+  address,
 }
 
 /// A property's map point, read tolerantly (S03-29 AC17, D16).
@@ -96,6 +100,10 @@ final class PropertyMapPoint {
 
   const PropertyMapPoint.placed(GeoPoint this.point)
     : source = MapPointSource.placed,
+      reason = null;
+
+  const PropertyMapPoint.fromAddress(GeoPoint this.point)
+    : source = MapPointSource.address,
       reason = null;
 
   /// A stored point this version can't read, and why (for logs).
@@ -126,31 +134,59 @@ final class PropertyMapPoint {
   String toString() => 'PropertyMapPoint($point, $source, $reason)';
 }
 
-/// A property's map point from its stored texts, `properties.boundary` and
-/// `properties.map_point` (S03-29 AC17):
+/// A property's map point from its stored texts, `properties.boundary`,
+/// `properties.map_point` and `properties.address_point` (S03-29 AC17,
+/// S04-2 AC4, D22). The first that applies:
 /// - a readable boundary with an inner point ([areaInnerPoint]) gives that
-///   point, from the boundary, whether or not a point was placed;
-/// - otherwise a readable placed `Point` gives it, as placed;
-/// - otherwise none. A boundary that can't be read, or has no inner point,
-///   falls through to the placed point; a placed point that can't be read
-///   gives no point and a reason. Nothing is rewritten.
+///   point, from the boundary, whatever points are stored;
+/// - otherwise a stored placed point: readable, it is the point, as
+///   placed; unreadable, no point and a reason. It never falls through to
+///   the address's point, which would in effect replace the point the user
+///   placed;
+/// - otherwise a stored address's point: readable, it is the point, from
+///   the address; unreadable, no point and a reason;
+/// - otherwise none.
 ///
-/// Never throws (D16). One property's texts in, so the overview map of all
-/// properties (MAP-14) can call it per property.
+/// A boundary that can't be read, or has no inner point, falls through.
+/// Nothing is rewritten. Never throws (D16). One property's texts in, so
+/// the overview map of all properties (MAP-14) can call it per property.
 PropertyMapPoint propertyMapPoint({
   required String? boundary,
   required String? mapPoint,
+  required String? addressPoint,
 }) {
   final area = readBoundary(boundary).area;
   final inner = area == null ? null : areaInnerPoint(area);
   if (inner != null) return PropertyMapPoint.fromBoundary(inner);
-  if (mapPoint == null) return const PropertyMapPoint.none();
-  final reading = readGeometry(mapPoint);
+  if (mapPoint != null) {
+    final read = readPointText(mapPoint);
+    final point = read.point;
+    return point == null
+        ? PropertyMapPoint.unreadable(read.reason!)
+        : PropertyMapPoint.placed(point);
+  }
+  if (addressPoint != null) {
+    final read = readPointText(addressPoint);
+    final point = read.point;
+    return point == null
+        ? PropertyMapPoint.unreadable(read.reason!)
+        : PropertyMapPoint.fromAddress(point);
+  }
+  return const PropertyMapPoint.none();
+}
+
+/// A stored GeoJSON `Point` ([text]) read tolerantly (D16): the point, or
+/// no point and why. Never throws.
+({GeoPoint? point, String? reason}) readPointText(String text) {
+  final reading = readGeometry(text);
   return switch (reading.geometry) {
-    PointGeometry(:final point) => PropertyMapPoint.placed(point),
-    null => PropertyMapPoint.unreadable(reading.reason!),
-    final Geometry other => PropertyMapPoint.unreadable(
-      'A map point must be a point, not a ${other.kind.label.toLowerCase()}',
+    PointGeometry(:final point) => (point: point, reason: null),
+    null => (point: null, reason: reading.reason!),
+    final Geometry other => (
+      point: null,
+      reason:
+          'A map point must be a point, not a '
+          '${other.kind.label.toLowerCase()}',
     ),
   };
 }

@@ -395,7 +395,7 @@ void main() {
         'createdAt is UTC', () async {
       final manifest = _manifestOf(backup);
       expect(manifest['format'], 1);
-      expect(manifest['schemaVersion'], 3); // S03-7: schema 3.
+      expect(manifest['schemaVersion'], 4); // S04-2: schema 4.
       expect(manifest['createdAt'], '2026-03-14T20:42:00.000Z');
       final files = (manifest['files']! as List).cast<Map<String, Object?>>();
       expect(files.first['path'], databaseEntryName);
@@ -656,7 +656,7 @@ void main() {
       final version = await phone.db
           .customSelect('PRAGMA user_version')
           .getSingle();
-      expect(version.data.values.single, 3); // S03-7: on to schema 3.
+      expect(version.data.values.single, 4); // S04-2: on to schema 4.
       final rows = await phone.rows();
       expect(rows['properties']!.single['name'], 'Old Ranch');
       expect(rows['log_entries'], hasLength(2));
@@ -749,7 +749,7 @@ void main() {
       await empty.close();
       final zip = _backupOf(p.join(tmp.path, 'empty.zip'), [
         (databaseEntryName, file.readAsBytesSync()),
-      ], schemaVersion: 3); // S03-7: the app's schema is 3.
+      ], schemaVersion: 4); // S04-2: the app's schema is 4.
       final service = phone.service(
         afterRestore: () async => _identity(phone).renew(),
       );

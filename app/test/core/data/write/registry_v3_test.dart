@@ -154,8 +154,9 @@ void main() {
       'address_state',
       'address_zip',
     };
+    // S04-2 AC3: the address's point merges with the address (D22).
     for (final c in address) {
-      expect(properties.groupOf(c), address, reason: c);
+      expect(properties.groupOf(c), {...address, 'address_point'}, reason: c);
     }
     expect(properties.groupOf('high_fence'), {'high_fence', 'high_fence_note'});
     expect(properties.groupOf('high_fence_note'), {

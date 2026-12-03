@@ -30,6 +30,8 @@ const tables = [
   'file_states',
   'property_owners',
   'appraisal_accounts',
+  // Schema 4 (S04-2 AC1).
+  'map_symbol_choices',
 ];
 
 const commonColumns = [
@@ -57,10 +59,11 @@ void main() {
 
   group('schema', () {
     // S02-5 AC1 replaces S01-6 AC1's version 1 and adds three tables;
-    // S03-7 AC1 makes it version 3 with six more.
+    // S03-7 AC1 makes it version 3 with six more; S04-2 AC1 version 4
+    // with one more.
     test(
-      'S01-6 AC1, S02-5 AC1, S03-7 AC1: the sixteen tables exist and '
-      'schemaVersion is 3',
+      'S01-6 AC1, S02-5 AC1, S03-7 AC1, S04-2 AC1: the seventeen tables '
+      'exist and schemaVersion is 4',
       () async {
         final rows = await data.db
             .customSelect(
@@ -69,11 +72,11 @@ void main() {
             )
             .get();
         expect(rows.map((r) => r.read<String>('name')).toSet(), tables.toSet());
-        expect(data.db.schemaVersion, 3);
+        expect(data.db.schemaVersion, 4);
         final version = await data.db
             .customSelect('PRAGMA user_version')
             .getSingle();
-        expect(version.read<int>('user_version'), 3);
+        expect(version.read<int>('user_version'), 4);
       },
     );
 

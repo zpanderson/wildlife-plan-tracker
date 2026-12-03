@@ -83,6 +83,7 @@ void main() {
         'address_state',
         'address_zip',
         'map_point',
+        'address_point', // Schema 4 (S04-2 AC1).
       ],
       'documents': [
         'property_id',

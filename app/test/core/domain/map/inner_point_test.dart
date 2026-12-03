@@ -115,6 +115,7 @@ void main() {
         final result = propertyMapPoint(
           boundary: boundaryText,
           mapPoint: placed,
+          addressPoint: null,
         );
         expect(result.point, p(30.005, -97.995));
         expect(result.source, MapPointSource.boundary);
@@ -125,14 +126,22 @@ void main() {
     test(
       'S03-29 AC17: with no boundary, a readable placed point, as placed',
       () {
-        final result = propertyMapPoint(boundary: null, mapPoint: placedText);
+        final result = propertyMapPoint(
+          boundary: null,
+          mapPoint: placedText,
+          addressPoint: null,
+        );
         expect(result, PropertyMapPoint.placed(p(30.75102, -98.67541)));
         expect(result.source, MapPointSource.placed);
       },
     );
 
     test('S03-29 AC17: neither gives no point and no reason', () {
-      final result = propertyMapPoint(boundary: null, mapPoint: null);
+      final result = propertyMapPoint(
+        boundary: null,
+        mapPoint: null,
+        addressPoint: null,
+      );
       expect(result.point, isNull);
       expect(result.source, isNull);
       expect(result.reason, isNull);
@@ -148,6 +157,7 @@ void main() {
         final result = propertyMapPoint(
           boundary: unreadable,
           mapPoint: placedText,
+          addressPoint: null,
         );
         expect(result.source, MapPointSource.placed, reason: unreadable);
         expect(result.point, p(30.75102, -98.67541));
@@ -160,10 +170,21 @@ void main() {
         AreaGeometry.ring([p(30, -98), p(30.001, -98), p(30.002, -98)]),
       );
       expect(
-        propertyMapPoint(boundary: line, mapPoint: placedText).source,
+        propertyMapPoint(
+          boundary: line,
+          mapPoint: placedText,
+          addressPoint: null,
+        ).source,
         MapPointSource.placed,
       );
-      expect(propertyMapPoint(boundary: line, mapPoint: null).point, isNull);
+      expect(
+        propertyMapPoint(
+          boundary: line,
+          mapPoint: null,
+          addressPoint: null,
+        ).point,
+        isNull,
+      );
     });
 
     test("S03-29 AC17: a placed point that can't be read gives no point and "
@@ -174,7 +195,11 @@ void main() {
         toGeoJson(AreaGeometry.ring(rectangle)),
       ]) {
         final copy = String.fromCharCodes(unreadable.codeUnits);
-        final result = propertyMapPoint(boundary: null, mapPoint: unreadable);
+        final result = propertyMapPoint(
+          boundary: null,
+          mapPoint: unreadable,
+          addressPoint: null,
+        );
         expect(result.point, isNull, reason: unreadable);
         expect(result.source, isNull);
         expect(result.reason, isNotEmpty);

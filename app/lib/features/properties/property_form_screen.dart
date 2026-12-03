@@ -235,9 +235,23 @@ class _PropertyFormState extends ConsumerState<_PropertyForm> {
       zip: _zip.text,
     );
     final (month, day) = (_dueMonth, _dueDay);
+    final stored = _stored;
+    // The address's point goes with the address (S04-2 AC5): kept while the
+    // address stays in its place, none once it moves or is cleared. S04-3
+    // passes the suggestion picked in this edit.
+    final addressPoint = addressPointOnSave(
+      stored: Address(
+        street: stored?.addressStreet,
+        city: stored?.addressCity,
+        state: stored?.addressState,
+        zip: stored?.addressZip,
+      ),
+      storedPoint: stored?.addressPoint,
+      saved: address,
+    );
     // Start from the saved property, so fields this form doesn't show are
     // kept.
-    final fields = (_stored ?? const PropertyFields(name: '')).copyWith(
+    final fields = (stored ?? const PropertyFields(name: '')).copyWith(
       name: _name.text.trim(),
       county: _location.county,
       countyFips: _location.countyFips,
@@ -256,6 +270,7 @@ class _PropertyFormState extends ConsumerState<_PropertyForm> {
       addressCity: address.city,
       addressState: address.state,
       addressZip: address.zip,
+      addressPoint: addressPoint,
       locationDescription: cleanMultiline(_locationText.text),
       legalDescription: cleanMultiline(_legal.text),
       highFence: _highFence,

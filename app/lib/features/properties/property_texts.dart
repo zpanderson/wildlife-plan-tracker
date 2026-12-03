@@ -89,13 +89,15 @@ const noOwnersLabel = 'No owners listed. Add them in Edit property.';
 const propertyMissingMessage = 'This property no longer exists.';
 const propertyLoadFailedMessage = "This property couldn't be loaded.";
 
-// The map point (S03-29 AC19 to AC21).
-const placeOnMapLabel = 'Place on map';
+// The map point (S03-29 AC19 to AC21; S04-2 AC7). "Place on map" is
+// `placeOnMapLabel`, in `core/app/property_labels.dart`, since the Map
+// tab's empty card has it too (S04-4).
 const useMyLocationLabel = 'Use my current location';
 const removeMapPointLabel = 'Remove';
 const notPlacedLabel = 'Not placed';
 const fromBoundaryLabel = 'From the property boundary';
 const placedOnMapLabel = 'Placed on the map';
+const fromAddressLabel = 'From the address (approximate)';
 const findingPositionLabel = 'Finding your position…';
 const locationFailedMessage = "Couldn't get your location.";
 const mapPointSaveFailedMessage = "Couldn't save the point. Try again.";

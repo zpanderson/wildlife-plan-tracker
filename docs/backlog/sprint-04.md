@@ -229,7 +229,7 @@ Not started.
 
 ### S04-2 Schema v4: the address's point, the icon choices' table, and the map point's new order
 
-Status: Todo
+Status: Ready for QA
 Traces: O25 (a picked address places a property with no boundary and no placed point), D22 (the map point worked out, never stored; the address's point stored with the address), D9 (one schema change per sprint), O15 (make-migrations steps before v1.0), D6, D8, D15, D16; PLN-1 (the property's map point; worded at the next re-export); S03-29 AC17 to AC21; design 4.2, finding A1. For O31 (the icon choices' table): D27 (a row per property and symbol, one field that changes), D1 (a derived id), D8, D14, D17 (no list CHECK); design 4.6, "Storage" and "Schema v4 is defined once"
 
 As a landowner whose property has no boundary yet, I want the address I
@@ -372,7 +372,84 @@ a v4 without the table would never gain it).
 
 **Handoff (developer)**
 
-Not started.
+What changed:
+- Schema 4, in one step (`_from3To4` in `core/data/database.dart`). It
+  creates `map_symbol_choices` and its index, then rebuilds `properties`
+  with `TableMigration(newColumns: [properties.addressPoint])`, as
+  `_from2To3` did. It runs inside the one upgrade transaction, with the
+  foreign key check before commit.
+  - The table is in `core/data/tables/map_symbol_choices.dart`, with both
+    CHECKs, no UNIQUE (D8) and no list CHECK (D17).
+  - The v4 dump, `database.steps.dart` (`Schema4`, `from3To4`) and
+    `test/drift/app_database/generated/schema_v4.dart` were made with
+    `build_runner` and `dart run drift_dev make-migrations`.
+- The registry (`core/data/write/table_registry.dart`):
+  - `address_point` is shared and in the address's merge group;
+  - `map_symbol_choices` has `OwnPropertyColumn()`, `property_id` and
+    `symbol` set once, `picture` shared, and a `RowRule` naming
+    `mapSymbolChoiceId`.
+- `mapSymbolChoiceId` is in `core/domain/ids.dart`. Its pinned values were
+  worked out with Python's `uuid.uuid5`, as S03-25's were.
+- The map point's order (`core/domain/map/inner_point.dart`):
+  `propertyMapPoint(boundary:, mapPoint:, addressPoint:)`,
+  `MapPointSource.address` and `PropertyMapPoint.fromAddress`. A new
+  public `readPointText` is shared with the repository.
+- The address rules, pure, in `core/domain/property_details_input.dart`:
+  - `sameLocality` and `addressPointOnSave`;
+  - `PickedAddress`, a record `({Address address, GeoPoint? point})`.
+    S04-3 maps S04-1's suggestion into it.
+- `core/data/repositories/property_repository.dart`:
+  - `PropertyFields.addressPoint` (`GeoPoint?`), written in D15's form and
+    read tolerantly;
+  - `validate` refuses a point with no address part, with the message
+    "A point from the address needs an address";
+  - `update` leaves a stored text it can't read as it is while the four
+    address parts are unchanged, and never rewrites a readable text it
+    keeps;
+  - `clearAddressPoint` goes through `_writeColumn`, like
+    `clearMapPoint`.
+- Screens:
+  - The map point row (`features/properties/map_point_row.dart`) shows
+    "From the address (approximate)" (`fromAddressLabel` in
+    `property_texts.dart`). "Remove" removes the placed point when there
+    is one, otherwise the address's.
+  - The property form's Save already calls `addressPointOnSave` with no
+    pick, so an edit that leaves the locality keeps the point and one that
+    changes it drops it. S04-3 passes the pick.
+  - The import wizard keeps the point: `addressPoint` is added to
+    `propertyStepHiddenFields`.
+- The out-of-date comments in `properties.dart` (O16) and
+  `inner_point.dart` are updated.
+
+Tests (52 new):
+- `test/drift/app_database/migration_v3_to_v4_test.dart` (7: AC1, AC2, D9)
+- `test/core/data/schema_v4_test.dart` (7: AC3, AC9)
+- `test/core/domain/address_point_test.dart` (18: AC4, AC5)
+- `test/core/data/property_address_point_test.dart` (11: AC6)
+- `test/features/properties/address_point_row_test.dart` (6: AC7)
+- `test/core/domain/ids_test.dart` (3 new: AC8)
+
+Existing tests updated for version 4, as S03-7 did for version 3:
+- the schema version and `user_version` pins in the migration, backup,
+  schema and database tests (a "newer" backup is now 5);
+- the table list (17 tables);
+- `wire_names_test`, `table_registry_test`, `registry_v3_test` and
+  `row_writer_test`, for the new names;
+- the `propertyMapPoint` calls in `inner_point_test` and
+  `inner_point_round14a_qa_test` gained `addressPoint: null`.
+
+No test was weakened.
+
+Notes for QA:
+- AC9: SQLite's `trim()` strips spaces only. A symbol or picture made only
+  of tabs passes the CHECK as the story writes it, so the tests use spaces.
+- `placeOnMapLabel` moved to `core/app/property_labels.dart` for S04-4.
+  `property_texts.dart` still reaches it through that file.
+- Manual checks: no criterion is tagged `[manual]`. Until S04-3 fills
+  `address_point` from a suggestion, nothing on a phone sets it. On a
+  phone, check that:
+  - a v0.3.0 install upgrades and every property reads as before;
+  - "Place on map" and "Remove" on Property details still work.
 
 ### S04-3 Address suggestions in the property form
 
@@ -472,7 +549,7 @@ Not started.
 
 ### S04-4 The map finds the property
 
-Status: Todo
+Status: Ready for QA
 Traces: O25 (the address's point), O17 and MAP-14 (groundwork: the property marker as a scene item, D25), D22, D21; S03-8 AC6 (where the map starts and the empty card), S03-29 AC20 ("Place on map"); carried-over item 16 (Q122, observation 251); optionally carried-over item 25 (observation 291); NFR-5; design 4.3, finding A5
 
 As a landowner opening the Map tab for a property I haven't drawn yet, I
@@ -558,7 +635,99 @@ scroll from the middle of Texas to find it.
 
 **Handoff (developer)**
 
-Not started.
+What changed:
+- `core/domain/map/map_filter.dart`: `mapStart(boundary:, features:,
+  visible:, mapPoint:)` returns a sealed `MapStart`:
+  - `MapStartFit`, `MapStartFeaturePoint`, `MapStartPropertyPoint` or
+    `MapStartTexas`;
+  - with every feature hidden, it falls back to every feature with a
+    shape (item 16).
+  `cameraTarget` stays as its helper (bounds only). No screen calls it
+  for the camera any more.
+- `core/map/map_surface.dart`: `propertyZoom = 15` and
+  `startMove(MapStart)`, the one place a start becomes a camera move.
+- `core/map/map_scene.dart`: `SceneProperty` (`propertyId`, `name`,
+  `point`, `approximate`) and `MapScene.properties`, a list. Every scene
+  copy keeps it.
+- The marker, `core/map/property_marker.dart`:
+  - `PropertyMarker` is a white disc with a black outline and a house
+    icon.
+  - It is a stand-in until S04-6: `propertyMarkerIcon = Icons.home`
+    stands where S04-6's fixed `propertyMarkerPicture` will go (Q172),
+    and S04-6 replaces it with `MapSymbolIcon`.
+  - The real surface draws it in its own `MarkerLayer`, between the lines
+    and the points, inside `IgnorePointer`, with the semantics label
+    "Property location, <name>".
+- `features/map/map_data.dart`:
+  - `mapPropertyPointProvider` reads the property's name and map point
+    through `propertyMapPoint`.
+  - `MapView` now has `start`, `propertyPoint` and `isEmpty` (which
+    replaced `target`).
+  - There is a marker only for a placed or address point with no readable
+    boundary.
+  - The legend gets `hasPropertyLocation`. `MapLegend.propertyLocation`
+    and the "Property location" row are in `legend_card.dart`.
+- `features/map/map_screen.dart`:
+  - `_fitOnce` still fits once per property. It also moves when the
+    property's map point is set, moved or removed and the start is the
+    map point or Texas (AC6).
+  - `_refitWithoutBoundary` uses the start.
+  - The empty card shows when the start is Texas. It has "Draw boundary",
+    "Place on map" and "Add a point" (still last), and the address
+    sentence (`emptyMapAddressMessage`).
+  - "Place on map" pushes `AppRoutes.placeOnMap`. Its label now lives in
+    `core/app/property_labels.dart` (D10).
+- `features/properties/place_on_map_screen.dart`: a placed point starts
+  there at zoom 17, as in S03-29 AC20. Otherwise the screen starts at
+  `startMove(mapStart(...))`, with the address's point as the map point.
+  The old `_start` order is gone.
+- AC8 (item 25) is built: the my-location dot is wrapped in
+  `IgnorePointer` (key `my-location`). Item 25 can leave the carried-over
+  list once QA passes it.
+- QA's Q122 test (`map_filters_round13a_qa_test.dart`) now expects no
+  card, and the camera fitted to every feature, as AC5 says. A comment
+  there says why.
+- In `map_overlays_layout_test.dart`, S03-8 AC6's 320 dp, 2.0x test now
+  drags 2000 instead of 600 to scroll back to the card's title. The card
+  is taller now, with the third button and the sentence. What it checks is
+  unchanged.
+
+Tests (45 new, 1 changed):
+- `test/core/map/map_start_test.dart` (9: AC1, and the pure parts of AC3
+  and AC4)
+- `test/features/map/map_finds_property_test.dart` (26, fake surface: AC2,
+  AC3, AC4's long-press and legend, AC5, AC6)
+- `test/core/map/property_marker_surface_test.dart` (6, real surface: AC4's
+  layer order, taps and long-press through the marker, the semantics label;
+  AC8). The AC8 test fails with the `IgnorePointer` removed.
+- `test/features/map/empty_card_layout_test.dart` (4: AC7 in both themes).
+  - The layout runs on the real surface with Roboto.
+  - The tap-target and contrast guidelines run on the fake surface, since
+    the real one merges the credit into the map's node (observation 147).
+
+Notes and assumptions:
+- AC7: at 2.0x on 320 dp the address sentence is taller than the card's
+  room. It can be scrolled to, and the card scrolls back to its title.
+  "Add a point" is always whole, and the other two buttons are whole after
+  one scroll.
+- AC6: when a boundary is added, the marker goes and the camera stays.
+  When the boundary is deleted, the camera goes where `mapStart` says (now
+  possibly the map point).
+
+Manual checks (for QA on a phone, with CI's debug APK):
+1. On a property with no boundary and no features, use "Place on map" from
+   the Map tab's card and Save. The map is at the point at about a mile
+   across, the house marker shows, and the legend lists "Property
+   location".
+2. Long-press on the marker: the new point form opens there. Tap it: the
+   map behaves as for a tap beside it.
+3. Draw a boundary: the marker goes. Delete it: the map goes back to the
+   marker.
+4. "Go to my location" over a point feature: tap the blue dot, and the
+   point's sheet opens.
+5. With large text (Settings, Display size and text, largest) on a narrow
+   phone, the card's "Add a point" is whole, and the other buttons and the
+   sentence scroll into view.
 
 ### S04-5 The property picker on the Map tab
 

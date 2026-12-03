@@ -48,3 +48,10 @@ String derivedIdName(List<String> parts) =>
 /// practice key and the year in decimal (e.g. `2026`).
 String practiceCompletionId(String propertyId, String practiceKey, int year) =>
     derivedId(['practice_completions', propertyId, practiceKey, '$year']);
+
+/// The id of property [propertyId]'s icon choice for the map symbol
+/// [symbol] (S04-2, D27): [derivedId] of `map_symbol_choices`, the property
+/// id and the symbol's name (e.g. `feeder`). Two phones that change the
+/// same symbol make the same row (D1).
+String mapSymbolChoiceId(String propertyId, String symbol) =>
+    derivedId(['map_symbol_choices', propertyId, symbol]);

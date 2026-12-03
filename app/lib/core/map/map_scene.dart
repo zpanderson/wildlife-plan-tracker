@@ -125,6 +125,44 @@ final class ScenePoint {
   String toString() => 'ScenePoint($featureId, ${type.name})';
 }
 
+/// A property's own marker (S04-4 AC3; MAP-14, D25): where its map point
+/// is when it comes from a placed point or the address, drawn above lines
+/// and below feature points. It takes no taps in v0.3.1. A list in the
+/// scene, since MAP-14's overview holds one per property.
+final class SceneProperty {
+  const SceneProperty({
+    required this.propertyId,
+    required this.name,
+    required this.point,
+    required this.approximate,
+  });
+
+  final String propertyId;
+  final String name;
+  final GeoPoint point;
+
+  /// Whether [point] is the address's (approximate), not a placed one.
+  final bool approximate;
+
+  @override
+  bool operator ==(Object other) =>
+      other is SceneProperty &&
+      other.propertyId == propertyId &&
+      other.name == name &&
+      other.point == point &&
+      other.approximate == approximate;
+
+  @override
+  int get hashCode => Object.hash(propertyId, name, point, approximate);
+
+  @override
+  String toString() =>
+      'SceneProperty($propertyId, $point, approximate: $approximate)';
+}
+
+/// The property marker's disc: white, so it is no activity's color.
+const propertyMarkerColor = 0xFFFFFFFF;
+
 /// A vertex handle of the shape being edited (S03-11): a 20 dp dot in a
 /// 48 dp target that the surface lets the user drag.
 final class SceneHandle {
@@ -181,12 +219,13 @@ const sketchStrokeColor = 0xFFFFFFFF;
 const sketchFillColor = 0x33FFFFFF;
 
 /// Everything a map draws, bottom to top: [boundary], [areas], [lines],
-/// [points], [sketch], [handles], and then [myLocation].
+/// [properties], [points], [sketch], [handles], and then [myLocation].
 final class MapScene {
   MapScene({
     List<SceneArea> boundary = const [],
     List<SceneArea> areas = const [],
     List<SceneLine> lines = const [],
+    List<SceneProperty> properties = const [],
     List<ScenePoint> points = const [],
     List<SceneHandle> handles = const [],
     this.sketch,
@@ -194,6 +233,7 @@ final class MapScene {
   }) : boundary = List.unmodifiable(boundary),
        areas = List.unmodifiable(areas),
        lines = List.unmodifiable(lines),
+       properties = List.unmodifiable(properties),
        points = List.unmodifiable(points),
        handles = List.unmodifiable(handles);
 
@@ -203,6 +243,7 @@ final class MapScene {
     required this.boundary,
     required this.areas,
     required this.lines,
+    required this.properties,
     required this.points,
     required this.handles,
     required this.sketch,
@@ -220,6 +261,10 @@ final class MapScene {
 
   /// Feature lines; the selected one last.
   final List<SceneLine> lines;
+
+  /// The property's marker, when its map point is placed or the address's
+  /// (S04-4 AC3); none when it comes from the boundary.
+  final List<SceneProperty> properties;
 
   /// Feature points; the selected one last.
   final List<ScenePoint> points;
@@ -239,6 +284,7 @@ final class MapScene {
     boundary: boundary,
     areas: areas,
     lines: lines,
+    properties: properties,
     points: points,
     handles: handles,
     sketch: sketch,
@@ -252,6 +298,7 @@ final class MapScene {
     boundary: boundary,
     areas: areas,
     lines: lines,
+    properties: properties,
     points: [
       for (final p in points)
         if (p.featureId != point.featureId) p,
@@ -278,6 +325,7 @@ final class MapScene {
       boundary: withoutBoundary ? const [] : boundary,
       areas: drop(areas, (a) => a.featureId),
       lines: drop(lines, (l) => l.featureId),
+      properties: properties,
       points: drop(points, (p) => p.featureId),
       handles: handles,
       sketch: sketch,
@@ -293,6 +341,7 @@ final class MapScene {
         boundary: boundary,
         areas: areas,
         lines: lines,
+        properties: properties,
         points: points,
         handles: List.unmodifiable(handles),
         sketch: sketch,
@@ -322,13 +371,16 @@ final class MapScene {
 /// - [boundary] as a white dashed outline with no fill, under everything;
 /// - no feature the filter hides, and none with no shape (S03-6 AC11,
 ///   AC2), using [entryYearsByFeature] for the year filter;
-/// - the feature [selection] last in its list, with a wider outline.
+/// - the feature [selection] last in its list, with a wider outline;
+/// - the property's marker, [properties] (S04-4 AC3), above lines and
+///   below points; the filters never hide it.
 MapScene buildMapScene(
   Iterable<MapFeatureInfo> features,
   AreaGeometry? boundary,
   MapFilter filter,
   String? selection, {
   Map<String, Set<int>> entryYearsByFeature = const {},
+  List<SceneProperty> properties = const [],
 }) {
   final shown = visibleFeatures(features, filter, entryYearsByFeature);
   final areas = <(double, SceneArea)>[];
@@ -413,6 +465,7 @@ MapScene buildMapScene(
     ],
     areas: [for (final (_, _, area) in ordered) area, ?selectedArea],
     lines: [...lines, ?selectedLine],
+    properties: properties,
     points: [...points, ?selectedPoint],
   );
 }
