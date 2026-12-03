@@ -1715,7 +1715,7 @@ choices required or read them inside.
 
 ### S04-7 The feature form's activity list
 
-Status: Done (D04-3, from the triage before release, is open below: Failed QA on D04-4 in round 7; fixed before S04-10)
+Status: Done (D04-3, from the triage before release, below: Done in QA round 7b with D04-4's fix)
 Traces: O26 (the plan's activities first, then the others behind "Show all activities", and "No activity"; nothing hidden for good), MAP-4 (a feature's activity, or "No activity"), PLN-12 (the plan's activities are those its practices cover), NFR-15 and O18 (an activity outside the plan is advice, never a block); S03-9 AC5; design 4.4, finding A7
 
 As a landowner marking a feeder on the map, I want the form to offer my
@@ -1899,7 +1899,7 @@ is read wrapped in the field and the menu.
 **D04-3 The Activity field is taller than the fields beside it** (from
 the analyst's triage before release, 2026-12-03)
 
-Status: Ready for QA (D04-4 fixed)
+Status: Done (D04-4 fixed; QA round 7b)
 Source: QA round 3's observation 1 and round 4's observation 4, a side
 effect of D04-2's fix. Severity: minor (cosmetic). Every new feature
 passes through this form, so a user of v0.3.1 sees it each time: the
@@ -2058,6 +2058,27 @@ limits criterion 1 to 1.0x text instead, D04-3 passes as it is. See
     unchanged.
 - **Results:** `flutter analyze`: no issues. Full `flutter test`: all
   tests passed, 5760 passed, 13 skipped, 0 failed.
+
+*QA note (round 7b, 2026-12-03, at `3ebb18e`)*
+
+Done: D04-4 is fixed and criteria 1 to 4 pass, including criterion 1's
+intent at larger text. QA's five `QA D04-3 AC1 D04-4: …` tests run
+unskipped and pass; only the file's header and the group's comment
+changed, and `QA D04-3 today (D04-4)` is gone. QA added 121 tests in
+`app/test/features/map/activity_field_closed_qa_test.dart`:
+- At round 7's 13 sizes and text scales, for every activity, "No
+  activity" and a marked label, the closed field holds that entry only
+  and is Type's height plus the label's lines after the first, within
+  2 dp.
+- A screen reader hears the chosen entry, and only it, and hears the new
+  one after each change.
+- No stale entry: after a saved activity outside the plan, after "Show
+  all activities" (an outside choice shown marked), after choosing the
+  same entry again, after types that preset the activity (marked when
+  outside the plan), and at 2.0x after a wrapped choice.
+
+D04-2's and S04-7 AC6's tests are unchanged and pass in the full run.
+See `docs/qa/sprint-04-report.md`, "Round 7b: D04-3 with D04-4's fix".
 
 ### S04-8 Trap and Erosion structure
 
