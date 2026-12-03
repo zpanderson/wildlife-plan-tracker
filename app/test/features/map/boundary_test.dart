@@ -13,6 +13,7 @@ import 'package:wildlife_plan_tracker/core/domain/map/geojson.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/geometry.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/map_feature.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/map_filter.dart';
+import 'package:wildlife_plan_tracker/core/domain/map/symbol_library.dart';
 import 'package:wildlife_plan_tracker/core/map/map_scene.dart';
 import 'package:wildlife_plan_tracker/core/map/map_surface.dart';
 import 'package:wildlife_plan_tracker/features/map/add_sheet.dart';
@@ -791,6 +792,7 @@ void main() {
         hiddenTypes: MapFeatureType.values,
       ),
       null,
+      choices: SymbolChoices.none,
     );
     expect(scene.points, isEmpty);
     expect(scene.boundary.single.parts.single.outer, rectangleTaps);

@@ -393,7 +393,7 @@ MapScene buildMapScene(
   String? selection, {
   Map<String, Set<int>> entryYearsByFeature = const {},
   List<SceneProperty> properties = const [],
-  SymbolChoices choices = SymbolChoices.none,
+  required SymbolChoices choices,
 }) {
   final shown = visibleFeatures(features, filter, entryYearsByFeature);
   final areas = <(double, SceneArea)>[];

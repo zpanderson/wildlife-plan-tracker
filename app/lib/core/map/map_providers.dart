@@ -6,6 +6,7 @@ import 'package:path_provider/path_provider.dart';
 import '../data/providers.dart';
 import '../data/watch_providers.dart';
 import '../domain/map/boundary.dart';
+import '../domain/map/symbol_library.dart';
 import 'base_layer.dart';
 import 'tile_source.dart';
 import 'tile_store.dart';
@@ -55,3 +56,24 @@ final mapBoundaryProvider = StreamProvider.autoDispose
 final savedImageryProvider = Provider<SavedImagery>(
   (ref) => ref.watch(tileStoreProvider),
 );
+
+/// Property [propertyId]'s own map icons (S04-9, O31; design 4.6), read
+/// from the database and emitted again on each change. The map waits for
+/// them (`MapView`); other screens read [symbolChoicesOrDefaultsProvider].
+final symbolChoicesProvider = StreamProvider.autoDispose
+    .family<SymbolChoices, String>(
+      (ref, propertyId) =>
+          ref.watch(mapSymbolChoiceRepositoryProvider).watchChoices(propertyId),
+      retry: noRetry,
+    );
+
+/// [symbolChoicesProvider]'s choices, or every default while they load or
+/// if they can't be read: the feature form, the feature sheet, the log's
+/// location picker and "Place on map" draw with it and wait for nothing
+/// (S04-9 notes).
+final symbolChoicesOrDefaultsProvider = Provider.autoDispose
+    .family<SymbolChoices, String>(
+      (ref, propertyId) =>
+          ref.watch(symbolChoicesProvider(propertyId)).value ??
+          SymbolChoices.none,
+    );

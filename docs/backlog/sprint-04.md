@@ -1723,7 +1723,7 @@ Deferred, assumed, for QA:
 
 ### S04-9 A property's own map icons
 
-Status: Todo
+Status: Ready for QA
 Traces: O31 (a picture per symbol and per property, chosen from the library, shared by everyone on the property; ships in v0.3.1), O33 (for USR-4: Owners and Editors may change them; nothing now), D26 (the one rule `pictureFor`; renderers draw what the scene carries), D27 (a row per property and symbol, one field that changes, "Reset to default" writes null), D1, D5 (one write path), D10, D16, D17; MAP-13 (the legend shows the property's own pictures; worded at the next re-export), USR-6 (each row's stamps), NFR-5 (48 dp, labels, more than color); design 4.6 and section 7 ("S04-9", O31)
 
 **After S04-2** (the `map_symbol_choices` table) **and S04-6** (the library,
@@ -1858,7 +1858,196 @@ of my place, and everyone I share the property with sees the same.
 
 **Handoff (developer)**
 
-Not started.
+Built on `sprint-04` at 7ca06c2. Not committed. No packages added, no
+schema change (S04-2's table is used as it is), and `build_runner` has
+nothing to regenerate.
+
+What changed:
+
+- **Repository.** `core/data/repositories/map_symbol_choice_repository.dart`
+  holds `MapSymbolChoiceRepository extends StampedRepository`.
+  - `setPicture(propertyId, MapSymbol, pictureId)` writes only through
+    `RowWriter`.
+    - The first choice inserts the row with `mapSymbolChoiceId`; later
+      ones update `picture`.
+    - The default's id is stored as null, the same write as a reset. A
+      reset never soft-deletes, and a reset with no row writes nothing.
+  - **Strict writing.** A blank id (checked with Dart's `trim()`, as QA
+    suggested, since SQLite's CHECK lets tabs through) or an id outside
+    the library throws an `ArgumentError`. A missing or deleted property
+    throws a `StateError`, as `PropertyRepository` does. Nothing is
+    written then.
+  - `setPicture` takes a `MapSymbol`, so a symbol this build lacks can't
+    be written.
+  - `watchChoices` / `getChoices` read the live rows, oldest change
+    first, then by id. A later row of a symbol wins, null pictures are
+    dropped, and the stream is `distinct()`.
+    - Dropping nulls answers QA round 4's second note: a property whose
+      only rows are resets reads as `SymbolChoices.none`, equal by value,
+      so nothing rebuilds for it.
+- **Providers.**
+  - `mapSymbolChoiceRepositoryProvider` is in `core/data/providers.dart`.
+  - `symbolChoicesProvider` (a stream family by property) is in
+    `core/map/map_providers.dart`.
+  - Beside it, `symbolChoicesOrDefaultsProvider` gives every default
+    while the choices load, for the screens that wait for nothing.
+- **Domain.**
+  - `SymbolChoices.isChanged(symbol)` (`pictureFor` isn't the default)
+    and `changedCount`.
+  - The new `core/domain/map/map_icons.dart` (pure) holds:
+    - the list's rows: `mapIconRows`, `MapIconGroup` and each row's disc
+      activity;
+    - the picker's pictures: `mapIconChoices`, with the default first and
+      none twice;
+    - Q175's order, `comparePictures` (label, then Material, game-icons,
+      MDI, then id);
+    - `spokenPictureLabel`, which reads "Road, 1 of 3".
+- **Every place S04-6 handed `SymbolChoices.none` now reads the
+  property's choices:**
+  - `MapView` (`map_data.dart`) waits for them with the property's other
+    streams, so the discs, the legend, the filter sheet and
+    `movingScenePoint` follow them.
+  - The feature sheet's badge, the log's location picker and "Place on
+    map" read `symbolChoicesOrDefaultsProvider`.
+  - The feature form drops S04-6's `symbolChoices` parameter and reads the
+    provider itself, so both form routes (`/map-features/new` and
+    `/map-features/<id>/edit`) follow the property.
+- **QA round 4's first note.** `buildMapScene`'s `choices` is now
+  `required`, so no caller gets the defaults without naming them. The 24
+  test calls that relied on the default now name `SymbolChoices.none`; no
+  assertion changed. A scan test pins that nothing under `lib/core` or
+  `lib/features` takes `SymbolChoices` with a default value or as an
+  optional `this.symbolChoices`, and that the form reads the provider. A
+  widget test opens the new-feature route and "Place on map" for both
+  properties.
+- **Screen.** `features/map/map_icons_screen.dart` holds `MapIconsScreen`
+  and `MapIconPickerScreen`.
+  - The routes are `AppRoutes.mapIcons(propertyId)` and
+    `AppRoutes.mapIconPicker(propertyId, symbol)`, at
+    `/properties/<id>/map-icons/<symbol>`. A symbol this build doesn't
+    have opens Not found.
+  - Each list row is a `FeatureBadge` (the disc as described in the
+    notes) with the label, "Changed" as a subtitle when changed, and a
+    chevron.
+  - The picker is a list of 56 dp `ListTile`s, each picture on the
+    symbol's disc:
+    - "Suggested" comes first, the default marked "Default"; then "All
+      icons"; then the "Reset to default" button.
+    - The current tile is `selected` and has a check with the semantics
+      label "Current".
+    - The title's `semanticsLabel` is Q175's spoken label.
+  - A tap saves and pops. The default's tile writes null. A failed write
+    shows "The icon couldn't be saved. Try again.", turns the tiles back
+    on and stays.
+  - I chose labeled rows over a grid of bare pictures so labels show and
+    nothing overflows at 2.0x on 320 dp.
+- **Legend.** `MapLegendCard` takes an optional `onChangeIcons`, and
+  "Change icons" sits beside "Close legend" in an `OverflowBar` (stacked
+  when there's no room). The map passes it with the shown property (D25).
+- **Property details.** `features/properties/map_icons_row.dart` is
+  `MapIconsRow`, placed right after `MapPointRow`. It reads "Map icons" with
+  "App defaults" or "N changed" (`changedCount`), as one merged button for
+  screen readers, and opens the route. Neither feature imports the other.
+
+Tests (new files, named `S04-9 ACn: ...`):
+
+- `test/core/data/map_symbol_choice_repository_test.dart` (AC1 to AC4,
+  AC8). It covers:
+  - insert, update, no-op, reset, default-as-null, and a reset with no
+    row;
+  - the bad ids: tabs, spaces, empty, unknown, a leading space;
+  - missing and deleted properties;
+  - the sink's changes;
+  - tolerant reading, last-changed then higher id, isolation between
+    properties, and emits;
+  - two databases;
+  - an unknown id left as stored.
+- `test/core/domain/map/map_icons_test.dart` (AC6 to AC8, AC10 labels):
+  - rows, groups, discs;
+  - suggested and all, Q175 order;
+  - "Road, 1 of 3", "Corn, 3 of 3", and no two pictures read alike;
+  - `isChanged` and `changedCount`;
+  - purity.
+- `test/core/data/backup_map_icons_test.dart` (AC9):
+  - a backup with choices restores row for row and the scene draws them;
+  - a schema v3 (v0.3.0) backup restores with no rows and every default,
+    replacing the phone's own choices.
+- `test/features/map/map_icons_screen_test.dart` (AC5 to AC8, AC10):
+  - **AC5:**
+    - on A and on B, the discs, the legend, the filter's type and
+      activity chips, the form's Type and Activity lists, the sheet's
+      badge and the location picker;
+    - a change shows on the map at once;
+    - the `SymbolChoices.none` scan and the default-parameter scan;
+    - the new-feature route and "Place on map".
+  - **AC6:**
+    - the list's order, pictures, discs and "Changed";
+    - "Change icons" opens the shown property's list;
+    - the details row's summaries, position, semantics and height;
+    - map and properties import nothing from each other.
+  - **AC7:** order, "Default", the check, a save, an "All icons" pick,
+    reset by default and by button, Back, and a failed write.
+  - **AC8:** default shown, not changed, not counted, Reset off, text kept
+    until a pick.
+  - **AC10:** at 320 dp and 2.0x in both themes, the list, the picker
+    (every row and tile reached, at least 48 dp, no clipped text, spoken
+    labels and selected state) and the legend card all pass the three
+    guidelines.
+    - Before the end-of-list checks, the test lines a row edge up with
+      the app bar, so contrast isn't measured on a row half under it.
+
+Existing tests changed (none weakened):
+
+- `map_symbols_test.dart`: `_editOtherPoint` now stores the choices
+  through the repository instead of passing the removed form parameter,
+  so the test title drops "by hand". Its assertions are unchanged.
+- 13 test files name `choices: SymbolChoices.none` in their
+  `buildMapScene` calls (above).
+- `property_screens_qa_round9b_test.dart` (S03-29 AC15, QA's):
+  - The new "Map icons" row moved Property details' layout. One of its
+    fixed 350 dp drags then left "Add document" mostly under the app bar,
+    12 dp showing, and the tap-target guideline measured that sliver.
+    I added `_unclipTop`: after each drag, if a button 120 dp or shorter
+    is cut by the top of the scroll view, the view moves back just
+    enough to show it.
+  - Every screenful is still checked with the same guidelines. QA may
+    prefer another fix.
+
+For QA:
+
+- **An existing limitation, found while testing; not changed.**
+  `OpensForProperty` makes its property current only in `initState`.
+  Going from `/map?propertyId=B` straight to `/map?propertyId=A`, with
+  the Map tab already open on such a route, keeps B. The S04-9 test
+  switches through `/home?propertyId=A` instead. It may deserve a defect
+  if a link can do this in practice.
+- Two notification links in a row, or a feature link while the Map tab
+  is open on another property's link, could hit it.
+- "Reset to default" sits after "All icons", as the criteria order it.
+  The default's tile at the top of "Suggested" does the same and is
+  always in the first view.
+- O33: no role check, as the notes say.
+
+**AC11 (manual, needs device): plan for QA's device checklist.**
+
+1. Install the CI debug APK from `sprint-04`, open a property with a
+   boundary, a feeder and an "Other point" with Predator control.
+2. Map tab, light theme: open the legend, then "Change icons". The list
+   shows every symbol under Points, Lines, Areas and Activities.
+3. Tap "Feeder" and pick the barrel. The list shows it with "Changed".
+   Back to the map: the feeder's disc, the legend's Feeder row, the
+   filter sheet's Feeder chip, and the feature form's Type list (open
+   the feeder, then "Edit") all show the barrel.
+4. Repeat steps 2 and 3 in dark theme.
+5. Property details shows "Map icons: 1 changed". Open it, tap "Feeder",
+   then "Reset to default" (or the default's tile). The propane tank is
+   back everywhere, and the summary reads "App defaults".
+6. Another property still shows the defaults throughout.
+7. With TalkBack, a picker tile reads its label, "Road, 1 of 3" for
+   shared labels, and "selected" or "Current" on the chosen one.
+
+Results (after the last code change): `flutter analyze`: no issues found. Full
+`flutter test`: all tests passed, 5599 passed and 13 skipped.
 
 ### S04-10 American English spelling
 

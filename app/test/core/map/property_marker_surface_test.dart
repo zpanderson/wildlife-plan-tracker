@@ -10,6 +10,7 @@ import 'package:wildlife_plan_tracker/core/domain/map/geo_point.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/geometry.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/map_feature.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/map_filter.dart';
+import 'package:wildlife_plan_tracker/core/domain/map/symbol_library.dart';
 import 'package:wildlife_plan_tracker/core/map/map_scene.dart';
 import 'package:wildlife_plan_tracker/core/map/property_marker.dart';
 
@@ -43,8 +44,14 @@ final feeder = MapFeatureInfo(
   geometry: PointGeometry(centre),
 );
 
-MapScene sceneWith(List<MapFeatureInfo> features) =>
-    buildMapScene(features, null, MapFilter.none(), null, properties: [marker]);
+MapScene sceneWith(List<MapFeatureInfo> features) => buildMapScene(
+  features,
+  null,
+  MapFilter.none(),
+  null,
+  properties: [marker],
+  choices: SymbolChoices.none,
+);
 
 /// A single tap, then the double-tap wait.
 Future<void> tapAndWait(WidgetTester tester, Offset at) async {
@@ -150,6 +157,7 @@ void main() {
           null,
           MapFilter.none(),
           null,
+          choices: SymbolChoices.none,
         ).withMyLocation(centre),
       );
       await harness.pump(tester);

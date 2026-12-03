@@ -10,6 +10,7 @@ import 'package:wildlife_plan_tracker/core/domain/map/geometry.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/map_feature.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/map_filter.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/map_legend.dart';
+import 'package:wildlife_plan_tracker/core/domain/map/symbol_library.dart';
 import 'package:wildlife_plan_tracker/core/map/map_scene.dart';
 import 'package:wildlife_plan_tracker/core/map/map_surface.dart';
 
@@ -224,11 +225,18 @@ void main() {
         MapFilter(hiddenTypes: [MapFeatureType.feeder]),
         null,
         properties: [marker],
+        choices: SymbolChoices.none,
       );
       expect(scene.properties, [marker]);
       expect(scene.points, isEmpty);
       expect(
-        buildMapScene([feeder], null, MapFilter.none(), null).properties,
+        buildMapScene(
+          [feeder],
+          null,
+          MapFilter.none(),
+          null,
+          choices: SymbolChoices.none,
+        ).properties,
         isEmpty,
       );
       // Kept through the scene's copies.

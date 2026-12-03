@@ -127,8 +127,8 @@ final mapPropertyPointProvider = StreamProvider.autoDispose
     );
 
 /// The property's [MapView]. The scene is built again only when the
-/// features, boundary, map point, filter, entry years or selection change
-/// (map design 3.7).
+/// features, boundary, map point, filter, entry years, icon choices or
+/// selection change (map design 3.7, S04-9).
 final mapViewProvider = Provider.autoDispose
     .family<AsyncValue<MapView>, MapViewKey>((ref, key) {
       final features = ref.watch(mapFeaturesProvider(key.propertyId));
@@ -136,7 +136,16 @@ final mapViewProvider = Provider.autoDispose
       final property = ref.watch(mapPropertyPointProvider(key.propertyId));
       final filter = ref.watch(mapFilterProvider(key.propertyId));
       final years = ref.watch(entryYearsByFeatureProvider(key.propertyId));
-      for (final value in [features, boundary, property, filter, years]) {
+      // The property's own icons (S04-9): the map draws once they are read.
+      final symbols = ref.watch(symbolChoicesProvider(key.propertyId));
+      for (final value in [
+        features,
+        boundary,
+        property,
+        filter,
+        years,
+        symbols,
+      ]) {
         if (value case AsyncError(:final error, :final stackTrace)) {
           return AsyncError(error, stackTrace);
         }
@@ -145,7 +154,8 @@ final mapViewProvider = Provider.autoDispose
           !boundary.hasValue ||
           !property.hasValue ||
           !filter.hasValue ||
-          !years.hasValue) {
+          !years.hasValue ||
+          !symbols.hasValue) {
         return const AsyncLoading();
       }
       final area = boundary.requireValue.area;
@@ -170,8 +180,7 @@ final mapViewProvider = Provider.autoDispose
             approximate: mapPoint.source == MapPointSource.address,
           ),
       ];
-      // Every default until S04-9 reads the property's choices.
-      const choices = SymbolChoices.none;
+      final choices = symbols.requireValue;
       final scene = buildMapScene(
         features.requireValue,
         area,

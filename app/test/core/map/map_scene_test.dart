@@ -5,6 +5,7 @@ import 'package:wildlife_plan_tracker/core/domain/map/geo_point.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/geometry.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/map_feature.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/map_filter.dart';
+import 'package:wildlife_plan_tracker/core/domain/map/symbol_library.dart';
 import 'package:wildlife_plan_tracker/core/map/map_scene.dart';
 
 GeoPoint p(double lat, double lng) => GeoPoint(lat, lng);
@@ -94,6 +95,7 @@ MapScene scene(
   filter ?? MapFilter.none(),
   selection,
   entryYearsByFeature: years,
+  choices: SymbolChoices.none,
 );
 
 void main() {

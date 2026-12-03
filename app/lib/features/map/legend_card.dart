@@ -20,6 +20,9 @@ abstract final class LegendTexts {
   static const propertyLocation = propertyLocationLabel;
   static const empty = 'Nothing to show. Change your filters to see features.';
   static const close = 'Close legend';
+
+  /// Opens "Map icons" for the property the map shows (S04-9 AC6).
+  static const changeIcons = 'Change icons';
 }
 
 /// A disc of [activity]'s colour, grey for none (O10), from `activityColor`
@@ -118,6 +121,7 @@ class MapLegendCard extends StatelessWidget {
     required this.legend,
     required this.choices,
     required this.onClose,
+    this.onChangeIcons,
   });
 
   final MapLegend legend;
@@ -125,6 +129,9 @@ class MapLegendCard extends StatelessWidget {
   /// The property's icon choices (S04-6 AC6).
   final SymbolChoices choices;
   final VoidCallback onClose;
+
+  /// "Change icons", beside "Close legend"; no button when null.
+  final VoidCallback? onChangeIcons;
 
   @override
   Widget build(BuildContext context) {
@@ -204,12 +211,23 @@ class MapLegendCard extends StatelessWidget {
                 LegendTexts.propertyLocation,
                 key: const ValueKey('legend-property-location'),
               ),
-            Align(
-              alignment: AlignmentDirectional.centerEnd,
-              child: TextButton(
-                onPressed: onClose,
-                child: const Text(LegendTexts.close),
-              ),
+            // "Change icons" beside "Close legend"; above it when larger
+            // text leaves no room for both (S04-9 AC10).
+            OverflowBar(
+              alignment: MainAxisAlignment.end,
+              overflowAlignment: OverflowBarAlignment.end,
+              spacing: 8,
+              children: [
+                if (onChangeIcons case final onChangeIcons?)
+                  TextButton(
+                    onPressed: onChangeIcons,
+                    child: const Text(LegendTexts.changeIcons),
+                  ),
+                TextButton(
+                  onPressed: onClose,
+                  child: const Text(LegendTexts.close),
+                ),
+              ],
             ),
           ],
         ),

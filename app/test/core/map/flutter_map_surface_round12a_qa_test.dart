@@ -3,6 +3,7 @@
 // tap over a feature or the boundary's outline (D03-160).
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/map_filter.dart';
+import 'package:wildlife_plan_tracker/core/domain/map/symbol_library.dart';
 import 'package:wildlife_plan_tracker/core/map/map_scene.dart';
 import 'package:wildlife_plan_tracker/core/map/surface/flutter_map_surface.dart';
 
@@ -48,7 +49,13 @@ void main() {
     tester,
   ) async {
     final harness = Harness(
-      scene: buildMapScene([plot], boundary, MapFilter.none(), null),
+      scene: buildMapScene(
+        [plot],
+        boundary,
+        MapFilter.none(),
+        null,
+        choices: SymbolChoices.none,
+      ),
     )..doubleTap = true;
     await harness.pump(tester);
     await doubleTap(tester, mapCentre(tester) + const Offset(60, 60));
@@ -63,7 +70,13 @@ void main() {
     "doesn't open its sheet twice",
     (tester) async {
       final harness = Harness(
-        scene: buildMapScene([plot], boundary, MapFilter.none(), null),
+        scene: buildMapScene(
+          [plot],
+          boundary,
+          MapFilter.none(),
+          null,
+          choices: SymbolChoices.none,
+        ),
       )..doubleTap = true;
       await harness.pump(tester);
       await doubleTap(tester, mapCentre(tester));
