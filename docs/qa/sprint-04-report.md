@@ -1243,3 +1243,228 @@ The developer's plan, in light and then dark theme (Settings, Theme):
 | S04-9 | Done | AC11, the owner's check (above) |
 
 Round 5 (S04-8, written in parallel) gives the other stories' status.
+
+## Round 7: D04-3, S04-11
+
+On 2026-12-03, in its own git worktree, with Flutter at `/opt/flutter` and
+no Android SDK, after `git reset --hard da5c3a5` ("Merge D04-3 and S04-11
+into sprint-04", the merge of the developer's `6692763`). The review reads
+`git diff c3968b4 da5c3a5`, which is exactly `6692763`'s seven files.
+
+| Item | Criteria | PASS | FAIL | Needs device | Status |
+| --- | --- | --- | --- | --- | --- |
+| D04-3 The Activity field is taller than the fields beside it (S04-7) | 4 | 3 | 1 (AC1's intent, D04-4) | 0 | Failed QA (D04-4) |
+| S04-11 The empty map card with no signal | 4 | 3 | 0 | 1 (AC4) | Done |
+
+Round 7 found one defect, D04-4 (minor, cosmetic). QA added 39 tests in
+two new files; no production code was changed.
+
+### Results of analyze and test (round 7)
+
+Run from `app/` after `git reset --hard da5c3a5`, `flutter pub get` and
+`dart run build_runner build --delete-conflicting-outputs`, once, at the
+end, with QA's tests in place:
+
+| Check | Result |
+| --- | --- |
+| `git status --porcelain` after codegen | clean before QA's files (codegen is up to date) |
+| `flutter analyze` | No issues found! |
+| `flutter test` (UTC) | All tests passed: 5712 passed, 18 skipped, 0 failed (21:22). The 18 skips are the 13 earlier ones and QA's 5 for D04-4; QA's other 34 new tests run and pass |
+
+QA's new files:
+
+- `app/test/features/map/activity_field_height_qa_test.dart`: 20 tests,
+  15 passing and 5 skipped for D04-4. The 5 fail when run with
+  `--run-skipped` (128 against 80 dp, 104 against 68, 94 against 63).
+- `app/test/features/map/empty_card_layout_qa_test.dart`: 19 tests
+  (S04-11 AC2 at more sizes, the card's spare room, the 1.15x scroll, and
+  the 48 dp targets and guidelines at 360 x 640 dp).
+
+Throwaway probes measured the Activity field at 13 sizes and text scales
+(89 cases) and the card's room at 10 sizes, online and offline.
+They ran in test files that were deleted afterwards.
+
+### D04-3 The Activity field is taller than the fields beside it
+
+| AC | Evidence | Result |
+| --- | --- | --- |
+| 1 | As written (360 x 640 dp, 1.0x), it passes. The developer's two `D04-3 AC1: with "Supplemental food" / "No activity", the closed Activity field is as tall as the Type and Practice fields, within 2 dp` (56 = 56 = 56). QA: `QA D04-3 AC1: a marked "Supplemental shelter" changed to "Supplemental food" from the plan / after "Show all activities" leaves no marked label in the list, and the closed field is as tall as Type …` (56 against 56); `QA D04-3 AC1: with no plan, "No activity" / "Census counts" / "Supplemental shelter" at 360 x 640 dp and 1.0x text is as tall as Type …` (all eight entries listed); `QA D04-3 AC1: at 360 x 640 dp and 1.1x / 1.3x / 1.5x, and 393 x 851 dp and 1.5x, "No activity" is as tall as Type …` (with a plan and with none). It fails the intent with larger text: a one-line choice is 48 dp taller than Type at 2.0x text on 360, 393 and 411 dp phones (D04-4; QA's five skipped tests). | FAIL (D04-4) |
+| 2 | The developer's four `D04-3 AC2: at 360.0 / 320.0 dp and 1.0x / 2.0x text (light/dark), "Supplemental shelter (not in this year's plan)" is whole inside the field …` (80 = 56 + 24; 224 = 80 + 144). D04-2's tests are unchanged by the diff and pass in the full run: `S04-7 AC4 D04-2: at 320 dp and 2.0x text (light/dark) …` and QA's three `QA S04-7 AC4 D04-2: …` (360 dp 1.0x, 411 dp 1.3x, 320 dp 2.0x). QA: `QA D04-3 AC2: an unmarked label that wraps ("Supplemental food", 2 lines at 320 dp and 2.0x text) makes the field taller than Type by its extra line only` (128 = 80 + 48). | PASS |
+| 3 | The developer's two `D04-3 AC3: at 360.0 / 320.0 dp …, every menu item is at least 48 dp, with 8 dp of padding above and below its label, and the marked one wraps` (and the closed field holds no `DropdownMenuItem`). D04-2's menu checks are unchanged and pass. QA read the diff: the items keep `Padding(vertical: 8)` around the same row, and `itemHeight: null`, `isDense: false` are kept. | PASS |
+| 4 | S04-7 AC6's tests are unchanged by the diff and pass in the full run: the developer's two and QA's two in `feature_activity_list_test.dart` and `feature_activity_list_qa_test.dart` (320 dp, 2.0x, light and dark, no overflow, both guidelines, before and after "Show all activities"). `add_point_test.dart`, `map_symbols_test.dart` and `map_symbols_qa_test.dart` also pass. | PASS |
+
+**The closed field's height with a short choice and a marked label in the
+list.** QA measured what the developer flagged (each field's
+`InputDecorator`, Roboto, an "Other point" on a plan covering Habitat
+control, Supplemental food and Census counts):
+
+| Phone, text | Case | Type | Activity |
+| --- | --- | --- | --- |
+| 360 x 640, 1.0x | marked "Supplemental shelter" chosen | 56 | 80 (2 lines; AC2) |
+| 360 x 640, 1.0x | then "Supplemental food" chosen, from the plan or after "Show all activities" | 56 | 56 |
+| 320 x 568, 2.0x | marked "Supplemental shelter" chosen | 80 | 224 (4 lines; AC2) |
+| 320 x 568, 2.0x | then "Supplemental food" chosen (2 lines at 2.0x) | 80 | 128 (one extra line; AC2's rule) |
+
+A short choice beside a marked label can't happen. `featureActivityChoices`
+marks only the chosen activity (`outsidePlan` is `selected` when the plan
+doesn't cover it), and the form passes the current choice. So once
+"Supplemental food" is chosen, "Supplemental shelter" either leaves the
+list or, after "Show all activities", comes back unmarked on one line.
+The developer's arithmetic was right, though, and it reaches further than
+the flag says. The closed field is an `IndexedStack` of every entry's row
+(material_ui 1.11.1, `dropdown.dart`), which takes its tallest child's
+height. So whenever any entry wraps, a one-line choice is as tall as that
+entry:
+
+| Phone, text | Plan | One-line choice | Type | Activity |
+| --- | --- | --- | --- | --- |
+| 360 x 640, 1.0x to 1.5x | either | "No activity", "Census counts", "Habitat control" | 56 to 68 | the same, within 0.4 dp |
+| 393 x 851, 1.0x and 1.5x | either | the same | 56, 68 | the same |
+| 360 x 640, 2.0x | either | the same | 80 | 128 |
+| 393 x 851, 2.0x | either | the same | 80 | 128 |
+| 411 x 891, 2.0x | none (all seven listed) | "No activity", "Census counts" | 80 | 128 |
+| 411 x 891, 2.0x | the three-activity plan | the same | 80 | 80 |
+| 320 x 568, 1.5x | either | the same | 68 | 104 |
+| 320 x 568, 1.3x | none | the same | 63 | 94 |
+
+Ordinary phones at the largest text are a case users meet, and criterion
+1 doesn't exclude them: it names one size to measure, and the code's own
+comment says a one-line label "is as tall as the Type field's". So QA
+raises D04-4 rather than accept it. It is much smaller than before (48 dp
+at 2.0x, was 64), and only cosmetic.
+
+### S04-11 The empty map card with no signal
+
+| AC | Evidence | Result |
+| --- | --- | --- |
+| 1 | The developer's `S04-4 AC5, S04-11 AC1: with nothing, the card has its title, its sentence, then "Draw boundary", "Place on map" and "Add a point", "Add a point" last, and no sentence about the address` (the card's `Text`s are exactly those five, in order; nothing containing "address" or "suggestion"). The `S04-4 AC7, S04-11 AC3` tests also expect exactly five texts in the card. A search finds `emptyMapAddressMessage` and the old sentence nowhere in `lib/` or `test/`. S04-3's AC10 sentence isn't added. | PASS |
+| 2 | The developer's four `S04-11 AC2: at 360 x 640 dp and 1.0x text, offline, with the banner / with no banner (light/dark), the card's title and its three buttons are whole on screen with no scroll` (real surface, Roboto; the scroll's extent is 0). QA measured the card offline: 248 dp in 258 dp of room, 10 dp to spare, as the handoff says. QA: `QA S04-11 AC2: at 393.0 x 851.0 dp and 1.0x / 1.1x, and 360.0 x 640.0 dp and 1.1x, offline and online (light/dark), the card's title, sentence and three buttons are whole on screen with no scroll` (12); `QA S04-11 (observation): offline at 360 x 640 dp and 1.0x / 1.1x text, the card has 10.0 / 0.0 dp to spare`; `QA S04-11 AC2: at 360 x 640 dp and 1.0x text, offline / with no banner (light/dark), each card button is 48 dp tall and the Map tab passes the tap-target and contrast guidelines` (4; the buttons' rects don't overlap). | PASS |
+| 3 | The developer's eight `S04-4 AC7, S04-11 AC3` tests in `empty_card_layout_test.dart` (320 x 568 dp, 2.0x, offline and online, light and dark: no exception, "Add a point" whole, the other two whole after a scroll, the sentence reached, the drag back to the title, "Place on map" opens its screen; the tap-target and contrast guidelines at the card's end and its top). S03-8 AC6's 320 dp 2.0x test in `map_overlays_layout_test.dart` passes. The diff changes only its comment, and `pumpMap`'s new `online` defaults to false, so every earlier caller runs as before. QA: `QA S04-11 (observation): offline at 360 x 640 dp with Android's "Large" text (1.15x), the card scrolls, anchored at its end …` (S04-4 AC7's behavior where it now scrolls). | PASS |
+| 4 | The owner's phone in airplane mode: the checklist below. | Needs device |
+
+**The 10 dp spare.** Offline (with the banner), measured on the real
+surface with Roboto. The room is the most height the card's scroll view
+may take (`_CardsColumn`'s `cardMax`); the card includes its 4 dp margins.
+
+| Phone, text | Room offline | Card | Spare | Scroll |
+| --- | --- | --- | --- | --- |
+| 360 x 640, 1.0x | 258 | 248 | 10 | none |
+| 360 x 640, 1.1x | 254 | 254 | 0 | none |
+| 360 x 640, 1.15x (Android's "Large") | 252 | 281 | -29 | the title above the fold, "Add a point" whole |
+| 360 x 640, 1.3x | 248 | 324 | -76 | the title and part of the sentence above the fold |
+| 393 x 851, 1.0x | 469 | 248 | 221 | none |
+| 393 x 851, 1.1x | 465 | 254 | 211 | none |
+| 393 x 851, 1.3x | 459 | 293 | 166 | none |
+| 393 x 851, 1.5x | 459 | 346 | 113 | none |
+| 393 x 851, 2.0x | 459 | 440 | 19 | none |
+
+Online, the room is 128 dp more, and the card fits at 360 x 640 up to
+1.3x (52 dp spare). On a 360 x 640 phone, the margin runs out between
+1.1x and 1.15x text. On the next common size, 393 x 851, the card fits
+offline at every text size up to 2.0x. AC2 is for 1.0x text, so this is
+an observation (1), not a defect.
+
+**No other text changed, and every target is kept.** In `map_screen.dart`
+the diff removes `emptyMapAddressMessage`, its `Text` and the 8 dp gap
+after it, sets the card's padding to 16 dp across and 12 dp down, and
+drops the `Wrap`'s `runSpacing: 8`. The title, sentence and button
+labels, the offline banner's text, and the buttons' kind and order are
+unchanged. In `feature_form_screen.dart` the Activity row moves into one
+local `activityRow`, with the same swatch, gap and `switch` over the same
+texts. Each card button measures 48 dp tall at 360 x 640 and 393 x 851,
+online and offline (the padded tap target around a 40 dp body). The
+tap-target guideline passes at 360 x 640 and 1.0x (QA) and at 320 x 568
+and 2.0x (the developer).
+
+### Review of the code against CLAUDE.md and the decisions (round 7)
+
+| Rule | Finding |
+| --- | --- |
+| No feature imports another (D10) | No import changed in either file. |
+| Rules advise, validations block | The marking stays wording only (the same `switch`); Save is untouched. |
+| 48 dp targets | Kept: the card's buttons (above), the Activity menu's items (D04-3 AC3) and "Show all activities" (unchanged). |
+| Offline first, no secrets | Nothing new reads the network; no key, id or URL added. |
+| American spelling (O34) | The added lines in code, tests and docs have no British spellings (QA searched the diff). |
+| Dead code | `emptyMapAddressMessage` is removed with its only use. Nothing else is left behind. |
+| Comments | The Activity field's comment ("a one-line label is as tall as the Type field's") is true only while every entry fits one line (D04-4). |
+
+### Defects (round 7)
+
+**D04-4** (D04-3, S04-7). Severity: minor (cosmetic). With larger text, a
+one-line Activity choice is as tall as the list's tallest entry.
+
+- Steps: QA's `QA D04-3 AC1 D04-4: …` tests in
+  `app/test/features/map/activity_field_height_qa_test.dart`, run with
+  `--run-skipped`. Or by hand: a 360 x 640 dp phone at 2.0x text with
+  Roboto; a property whose plan covers Habitat control, Supplemental food
+  and Census counts; open an "Other point" with "No activity" and choose
+  "Edit".
+- Expected (D04-3 criterion 1's intent): the closed Activity field, showing
+  "No activity" on one line, is as tall as the Type field (80 dp), within
+  2 dp.
+- Actual: 128 dp. The field is as tall as "Supplemental food", which wraps
+  to two lines at 2.0x. The same happens with "Census counts" or "Habitat
+  control" on 360 and 393 dp at 2.0x, on 411 dp at 2.0x with no plan, on
+  320 dp at 1.5x (104 against 68), and at 1.3x with no plan (94 against
+  63).
+- Cause: `DropdownButton` stacks every `selectedItemBuilder` entry in an
+  `IndexedStack`, which takes the tallest one's height.
+- Suggested fix (not tried by QA): have `selectedItemBuilder` build
+  `activityRow` for the chosen entry only, and an empty box
+  (`SizedBox.shrink()`) for the others, keeping the list as long as the
+  items. Then remove `skip` from QA's five tests and delete `QA D04-3 today
+  (D04-4): …`. D04-3's other tests should pass unchanged. If the analyst
+  instead limits criterion 1 to 1.0x text, D04-3 passes as it is, and the
+  `today` test becomes the pin.
+
+### Observations (round 7; not defects)
+
+1. **S04-11's card is just in at 360 x 640 offline.** It has 10 dp to
+   spare at 1.0x text, none at 1.1x, and scrolls by 29 dp at 1.15x,
+   Android's "Large" setting, which is one step up from the default.
+   There it opens as before S04-11, anchored at "Add a point", with the
+   title a scroll away. 393 x 851 phones have room at every text size. The
+   device check (AC4) is the real answer for the owner's phone. If it
+   scrolls there, the next saving is the card's 12 dp vertical padding or
+   the title's size, not a text.
+2. **S04-4 AC5 in the sprint file still quotes the old sentence.** S04-11's
+   Traces say it replaces that sentence, and the tests follow S04-11. A
+   reader of S04-4 alone would expect it, so the analyst may add "(replaced
+   by S04-11 AC1)" there.
+3. **The case the developer flagged can't happen.** A marked label is
+   always the chosen one (above). The marking and its height go together.
+
+### Owner's device checklist for S04-11 AC4 (CI's debug APK from `da5c3a5` or later)
+
+Install the debug APK ("WPT debug", artifact `app-debug-apk`). Record each
+result. This answers round 2's checklist item 7.
+
+1. Write down the phone's model, its display size and its font size
+   (Settings, Display, "Font size" or "Font size and style"; "Display
+   size").
+2. Add a property ("Add property", a name only, no address), or use one
+   with no boundary, no features and no map point.
+3. Turn on airplane mode, with Wi-Fi and mobile data off.
+4. Open the Map tab on that property. The offline banner shows.
+   **AC4:** "Put your property on the map", "Draw your boundary or add a
+   point, and the map will show it here.", "Draw boundary", "Place on map"
+   and "Add a point" all show without scrolling the card, and there is no
+   sentence about the address. If not, note what is hidden.
+5. Switch to the dark theme (Settings, Theme) and look again.
+6. Turn airplane mode off and look again (no banner; the card should fit
+   easily).
+7. Optional: set the font one step larger and look again offline. If the
+   card scrolls, "Add a point" should be whole and the title a scroll
+   away (observation 1).
+8. Optional, for D04-3: at your usual font size, add an "Other point" and
+   compare the Activity field's height with the Type field's above it.
+
+### Sprint 4 status after round 7
+
+| Item | Status | Open |
+| --- | --- | --- |
+| D04-3 (S04-7) | Failed QA | D04-4 (minor) |
+| S04-11 | Done | AC4, the owner's check (above) |
+
+The other stories are as after rounds 5 and 6. S04-3 is being built in
+parallel and isn't covered here.
