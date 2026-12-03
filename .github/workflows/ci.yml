@@ -101,7 +101,10 @@ jobs:
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '17'
+          # 21, not 17: from S03-15's image_picker, the release build's lint
+          # (lintVitalAnalyzeRelease) calls List.removeLast(), a Java 21 API,
+          # and crashes on 17. The app still targets Java 17.
+          java-version: '21'
 
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
@@ -239,7 +242,10 @@ jobs:
         uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4.9.1
         with:
           distribution: temurin
-          java-version: '17'
+          # 21, not 17: from S03-15's image_picker, the release build's lint
+          # (lintVitalAnalyzeRelease) calls List.removeLast(), a Java 21 API,
+          # and crashes on 17. The app still targets Java 17.
+          java-version: '21'
 
       # As in the build job, but nothing is restored from the Actions cache
       # into the job that holds the signing key.
