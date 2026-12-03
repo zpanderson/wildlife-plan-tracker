@@ -1899,7 +1899,7 @@ is read wrapped in the field and the menu.
 **D04-3 The Activity field is taller than the fields beside it** (from
 the analyst's triage before release, 2026-12-03)
 
-Status: Failed QA (D04-4, minor)
+Status: Ready for QA (D04-4 fixed)
 Source: QA round 3's observation 1 and round 4's observation 4, a side
 effect of D04-2's fix. Severity: minor (cosmetic). Every new feature
 passes through this form, so a user of v0.3.1 sees it each time: the
@@ -2013,6 +2013,51 @@ skipped `QA D04-3 AC1 D04-4: …` tests in
 run and pass; delete the `QA D04-3 today (D04-4): …` test. If the analyst
 limits criterion 1 to 1.0x text instead, D04-3 passes as it is. See
 `docs/qa/sprint-04-report.md`, "Round 7: D04-3, S04-11".
+
+*Fix for QA round 7 (developer, 2026-12-03, on `bc28c1d`)*
+
+- **D04-4:** the Activity field's `selectedItemBuilder` now builds
+  `activityRow` for the chosen entry only and `SizedBox.shrink()` for
+  every other entry. The list stays as long as the items, as the dropdown
+  requires. The closed field stacks all of them and takes the tallest
+  one's height, so now only the chosen row counts. The chosen entry is
+  `_activity`: the field's key follows it (`feature-activity-<name>`), so
+  it is always the field's value. The menu's items, `itemHeight: null`,
+  `isDense: false` and D04-2's wrapping are unchanged. The code's comment
+  now says "at any text size" and gives the reason (D04-4). File:
+  `app/lib/features/map/feature_form_screen.dart`. No text, order or
+  behavior changed.
+- **Semantics and the menu:** the closed field held and read every
+  entry's row before, though only the chosen one was on stage. Now it
+  holds only the chosen row's texts. Its semantics node and the nodes
+  under it name the chosen entry and no other one. The open menu lists
+  every entry, each at least 48 dp, built from `items` as before.
+- **Tests:**
+  - QA's five `QA D04-3 AC1 D04-4: …` tests in
+    `app/test/features/map/activity_field_height_qa_test.dart` run
+    without `skip` and pass, unchanged:
+    - 360 x 640 dp, 2.0x;
+    - 393 x 851 dp, 2.0x, no plan;
+    - 411 x 891 dp, 2.0x, no plan;
+    - 320 x 568 dp, 1.5x;
+    - 320 x 568 dp, 1.3x, no plan.
+    `QA D04-3 today (D04-4): …` is deleted. Only comments changed in the
+    file's header and the group's note, so they describe the fix.
+  - New, in `app/test/features/map/activity_field_height_test.dart`:
+    `D04-4: at 360 x 640 dp and 2.0x text, the closed field holds and
+    reads only the chosen entry; the menu still lists every entry; a
+    choice from it shows in the field at its own height`. It checks:
+    - with "No activity" chosen, the field's only entry text and what its
+      semantics read; its height equals Type's (within 2 dp);
+    - the open menu lists all four entries, each at least 48 dp;
+    - choosing "Supplemental food" (two lines at 2.0x) shows it alone,
+      with the field taller than Type by its second line only;
+    - choosing "Census counts" brings the field back to Type's height.
+  - These six tests all fail on `bc28c1d` without the fix.
+  - D04-3's other tests, D04-2's tests and S04-7 AC6's tests pass
+    unchanged.
+- **Results:** `flutter analyze`: no issues. Full `flutter test`: all
+  tests passed, 5760 passed, 13 skipped, 0 failed.
 
 ### S04-8 Trap and Erosion structure
 
