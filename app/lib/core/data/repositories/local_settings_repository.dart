@@ -32,12 +32,14 @@ abstract final class SettingKeys {
 
   /// Whether an entry form has asked for the location permission, "true"
   /// once it has, whatever the answer (S03-19 AC3): entry forms ask at most
-  /// once per install.
+  /// once per install. It describes the phone, so a restore clears it
+  /// (D03-191).
   static const locationAskedForEntries = 'location.askedForEntries';
 
   /// Whether this phone has asked for Android's location prompt, "true"
   /// once anything has (the map, the camera or an entry form), so entry
-  /// forms don't ask after the map or the camera has (S03-19 AC3).
+  /// forms don't ask after the map or the camera has (S03-19 AC3). It
+  /// describes the phone, so a restore clears it (D03-191).
   static const locationPermissionAsked = 'location.permissionAsked';
 
   /// The instant each reminder was scheduled for on this phone, kept by
@@ -48,10 +50,13 @@ abstract final class SettingKeys {
 
   /// The settings that describe a phone rather than its data, removed after
   /// a restore brings in another phone's database (S03-26 AC6, Q97). The
-  /// device id is renewed instead.
+  /// device id is renewed instead. The location prompt's records follow
+  /// D03-191 (Q130): the restored phone's entry forms ask afresh.
   static const clearedByRestore = <String>[
     remindersPermissionAsked,
     remindersScheduledAt,
+    locationAskedForEntries,
+    locationPermissionAsked,
   ];
 }
 
