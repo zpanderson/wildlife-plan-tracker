@@ -40,6 +40,11 @@ from rounds 1 to 6 ("Observations triaged before release", below): D04-3
 v0.3.1 before S04-10; S04-3 gains AC10 and AC11 and a limit in AC1; the
 deferred items join the out of scope table.
 
+Updated again on 2026-12-03 by the analyst's triage of QA round 8's
+observations on S04-3 (rows marked "(round 8)" in "Observations triaged
+before release"): D04-5 (the first suggestion behind the keyboard) is
+fixed in v0.3.1, after S04-10; two items join the out of scope table.
+
 ### Goal
 
 Typing a property's or an owner's address offers matching addresses from
@@ -66,12 +71,13 @@ new online call, a failed lookup is silent, and it never delays Save.
 | S04-8 Trap and Erosion structure | S04-6 | Last, so it can slip to the rest of Sprint 4 without holding v0.3.1. Before or after S04-9: either order works. |
 | D04-3 The Activity field's height (S04-7) | S04-7 | From the triage before release. Touches only the feature form (`feature_form_screen.dart`). |
 | S04-11 The empty map card with no signal | S04-4 | From the triage before release. Touches only the Map tab's card; before S04-3, which brings a shorter address sentence back. D04-3 and S04-11 touch different files and can be one batch. |
-| S04-10 American English spelling | Every other v0.3.1 story and fix merged: S04-1 to S04-9 (S04-3 unless the owner decides it isn't built), D04-3 and S04-11 | Last in v0.3.1, and alone, with no story in parallel: it renames spellings in about 150 files the other stories touch, so it runs once they are merged and no merge conflicts arise. A story built after it starts from its commit. |
+| S04-10 American English spelling | Every other v0.3.1 story and fix merged: S04-1 to S04-9 (S04-3 unless the owner decides it isn't built), D04-3 and S04-11 | Last of v0.3.1's stories, and alone, with no story in parallel: it renames spellings in about 150 files the other stories touch, so it runs once they are merged and no merge conflicts arise. A story built after it starts from its commit. |
+| D04-5 The first suggestion behind the keyboard (S04-3) | S04-10 | From the triage of QA round 8 (below). Starts from S04-10's commit, so S04-10's guard (AC5) holds it to American spelling. Touches the suggestions' place and the form's scrolling: `address_suggestions.dart`, `property_form_screen.dart`, `owner_cards.dart` and their tests. The last fix in v0.3.1. |
 
 While the owner's check (S04-1 AC9) is pending, the developer goes on with
 S04-2, S04-4 to S04-7 and S04-9, then D04-3 and S04-11; S04-3 waits. v0.3.1
-ships when S04-1 to S04-7, S04-9, S04-11 and S04-10 are `Done` and D04-3
-is fixed, with S04-8 if it is `Done` by then (O31
+ships when S04-1 to S04-7, S04-9, S04-11 and S04-10 are `Done`, D04-3
+is fixed and D04-5 is `Done` (after S04-10), with S04-8 if it is `Done` by then (O31
 ships in v0.3.1); S04-8 may slip. If the check finds the results aren't good enough, the owner
 decides whether S04-3 is built (design 6, "Things to know").
 
@@ -693,7 +699,7 @@ the manual checks above.
 
 ### S04-3 Address suggestions in the property form
 
-Status: Done (AC9 needs the owner's phone)
+Status: Done (AC9 needs the owner's phone; D04-5, from the triage of QA round 8, below: Todo)
 Traces: O24 (suggestions after a pause, only with signal; typing by hand always works), O25 (a picked suggestion places the property), D23, D22; NFR-7 and NFR-2 (the notice; worded at the next re-export), NFR-15 (never blocks Save), NFR-5 (48 dp rows, readable in both themes); PLN-1 (S03-29's physical address and owner cards); S03-20 AC2 (About's "Important"); design 4.1 and 4.2
 
 **Starts only after S04-1's AC9 check** and its result has been reported to
@@ -730,7 +736,10 @@ hand with no signal.
    the current one, and "1234 County Road 102, TX" is asked; only that
    answer's suggestions show. The physical address and an owner card each
    have their own request. [widget]
-4. Given suggestions, then they show under the address that asked, headed
+4. Given suggestions, then they show under the address that asked
+   (changed for D04-5: directly under the field or row of that address
+   the user last edited, Street address, City, or the State and ZIP row,
+   and scrolled into view as D04-5 says), headed
    "Suggested addresses, from Google", one row each with its one-line
    address; each row is at least 48 dp. Tapping one fills street, city,
    state and ZIP with the suggestion's parts and closes the list; the close
@@ -1037,6 +1046,117 @@ changes. QA's 23 tests are in
 `app/test/features/map/empty_card_address_sentence_qa_test.dart` and
 `app/test/core/platform/geocoder_address_lookup_qa_test.dart`. See
 `docs/qa/sprint-04-report.md`, "Round 8: S04-3".
+
+**D04-5 The first suggestion is behind the keyboard** (from the analyst's
+triage of QA round 8, 2026-12-03)
+
+Status: Todo
+Source: QA round 8's observation 3 and the developer's handoff item 3.
+Severity: moderate. The suggestions work, but a user typing an address
+may never see them, which defeats the feature. QA measured the best
+case: at 360 x 640 dp, 1.0x text, with a 280 dp keyboard (visible to
+y 360) and Street address just under the app bar (y 60 to 116), the first
+row is at y 400 to 472, under the keyboard. The list sits under the State
+and ZIP row, about 410 dp from the street field's top to the first row's
+bottom, in about 300 dp of room, so no scroll can show both. By the same
+arithmetic the usual case is worse on any phone: a field tapped low on the
+screen is scrolled by the phone to just above the keyboard, and the list,
+two fields below it, starts under the keyboard even on a 393 x 851 dp
+phone. So the fix doesn't wait for the owner's phone check: it moves the
+list under the field being typed in and scrolls it into view.
+
+1. Given the property form at 360 x 640 dp and 1.0x text (Roboto), a
+   280 dp keyboard (the view's bottom inset), the lookup available and
+   three suggestions for the query, when the user types in Street address
+   and the pause ends, then the list shows directly under Street address,
+   above City, and Street address (the whole field), the heading
+   "Suggested addresses, from Google" with "Hide suggestions", and the
+   whole first suggestion row all lie between the app bar's bottom and the
+   keyboard's top (y 360). This holds from two starting places: Street
+   address just under the app bar, and Street address with its bottom at
+   the keyboard's top (where the phone leaves a field it scrolls into
+   view). Street address keeps its focus. [widget]
+2. Given the same, when the user types in City instead, then the list
+   shows directly under City, above the State and ZIP row; when the user
+   types in State or ZIP, it shows under the State and ZIP row (today's
+   place). In each case the field typed in, the heading and the whole
+   first row are visible as in criterion 1, from both starting places.
+   Given a list showing under Street address, when the user types in City
+   and the next answer comes, then that answer's list shows under City and
+   none is left under Street address (one list per address). Until an
+   answer replaces it, a list stays where it is while the user types on
+   (S04-3 handoff item 1). [widget]
+3. Given an owner card's mailing address at the same size, keyboard and
+   text, when the user types in the card's street and the pause ends, then
+   the list shows directly under that card's street field, and that field,
+   the heading and the whole first row are visible as in criterion 1.
+   [widget]
+4. Given suggestions arriving, then the form scrolls only when an answer's
+   list appears or replaces another, and only as far as needed: with the
+   field, the heading and the first row already visible, the scroll offset
+   doesn't change. A pick, "Hide suggestions", and an answer with no
+   suggestions don't scroll the form. The field the user typed in is never
+   scrolled out of view. [widget]
+5. Given 360 x 640 dp with 2.0x text and the same keyboard, where the
+   field, the heading and the first row can't all fit, when an answer
+   comes for Street address, then Street address stays wholly visible and
+   the heading's top is above the keyboard's top, so the user sees that
+   suggestions came; the rows are reached by scrolling. [widget]
+6. Unchanged: S04-3 AC8 at 320 dp with 2.0x text in both themes, with the
+   list under Street address and with it under the State and ZIP row
+   (nothing overflows, every row and the close button can be reached, and
+   the form passes `androidTapTargetGuideline` and
+   `textContrastGuideline`). The notice ("With signal, the address you
+   type is sent to Google to suggest matches.") stays under the State and
+   ZIP row and the card's State and ZIP (S04-3 AC7). What is asked and
+   when (S04-3 AC1 to AC3), what a pick fills and saves (AC4, AC5), and
+   AC6, AC7, AC10 and AC11 don't change: their tests pass, except that a
+   test pinning the list under ZIP is changed to the new place, and each
+   such change is named in the handoff. [widget]
+7. Given the owner's phone with a build that has D04-5, with signal, Edit
+   property, Street address tapped and the street typed (round 8's
+   checklist, step 4), then the first suggestion shows under Street
+   address with the keyboard up, without scrolling or closing the
+   keyboard. The record gives the phone's display size and font size. If
+   the owner has already run step 4 on `291da50`, that note is the
+   "before". [manual, Needs device]
+
+*Notes for the developer:*
+
+- **Where the list goes:** the part of the address the user last edited
+  (Street address, City, or State and ZIP, which share a row) when the
+  answer is shown. `AddressSuggester.userEdited()` can take that part from
+  each field's `onChanged`; the suggester keeps the part with the answer it
+  shows, and the form places one `AddressSuggestionsView`'s list in that
+  slot. Split the notice from the list, so the notice stays under the
+  State and ZIP row. Nothing about when to ask changes (D23).
+- **Scrolling:** after the frame that shows a new list, bring the rect
+  from the typed field's top to the first row's bottom into view with the
+  least movement (`showOnScreen` or `Scrollable.ensureVisible` with
+  `ScrollPositionAlignmentPolicy.keepVisibleAtEnd`); when that rect is
+  taller than the room, put the field's top at the top of the room instead
+  (criterion 5). Don't move focus or the caret. The form is one
+  `SingleChildScrollView`; an owner card's fields are inside it.
+- **Tests:** a 280 dp keyboard is
+  `tester.view.viewInsets = FakeViewPadding(bottom: 280 * dpr)` (the
+  Scaffold resizes its body). "Visible" is the widget's rect within the
+  app bar's bottom and y 360. QA's round 8 probe numbers are the "before".
+  Place Street address low by scrolling the form until its bottom is at
+  y 360 before typing.
+- **Measure and record** in the handoff, at 360 x 640 dp with the
+  keyboard: the street field, heading and first row's y at 1.0x and at
+  1.15x (Android's "Large"), from both starting places. Criterion 1 is
+  pinned at 1.0x only; if 1.15x also fits, say so.
+- **Files:** `app/lib/features/properties/address_suggestions.dart`,
+  `property_form_screen.dart`, `owner_cards.dart`;
+  `app/test/features/properties/address_suggestions_test.dart` and QA's
+  `address_suggestions_qa_test.dart` where they pin the list's place.
+  No text, query, stored value or package changes. American spelling
+  (S04-10's guard).
+
+*Handoff (developer)*
+
+Not started.
 
 ### S04-4 The map finds the property
 
@@ -2741,8 +2861,8 @@ story is merged to `sprint-04` (S04-3 too, unless the owner decides it
 isn't built; S04-8 if it ships in v0.3.1), with no other story in progress
 while it runs. It touches about 150 files that the other stories also
 touch, so running it alone avoids merge conflicts. A story built after it
-(S04-8 if it slips) starts from its commit, and AC5's guard holds that
-story to the same spelling.
+(D04-5, from the triage of QA round 8, and S04-8 if it slips) starts from
+its commit, and AC5's guard holds that story to the same spelling.
 
 As a landowner in Texas, I want the app to read in American English, so
 that its words are spelled the way I spell them ("the center of the map",
@@ -2918,6 +3038,11 @@ what a user of v0.3.1 would notice or what would be expensive later.
 Fixes are done before S04-10 (build order). No item needs the owner's
 call.
 
+Round 8 (S04-3) was triaged by the analyst later on 2026-12-03, by the
+same rule; its rows are marked "(round 8)", and "R8.3" is round 8's
+observation 3. Its one fix, D04-5, is built after S04-10, from its commit.
+No round 8 item needs the owner's call.
+
 | Item (source) | Decision | Reason |
 | --- | --- | --- |
 | R3.1, R4.4: the feature form's Activity field is 24 dp taller than the Type and Practice fields (D04-2's side effect) | **Fix: D04-3** (S04-7) | Every new feature goes through this form; a `selectedItemBuilder` and matching padding are a small change, guarded by D04-2's tests. |
@@ -2949,6 +3074,13 @@ call.
 | S04-9's flag: "Reset to default" sits after "All icons" | Accept | AC7's order; the default's tile at the top of "Suggested" does the same. |
 | R1.9, R2.5, round 4 and 6's spelling notes | Accept | S04-10. |
 | R2.4, R4.1, R4.3, R5.1 | Closed | Done in S04-9 (the blank-id check, required choices, nulls dropped) and checked in round 6 (Trap and Erosion structure in "Map icons"). |
+| R8.3 and S04-3's handoff item 3 (round 8): at 360 x 640 dp with a 280 dp keyboard the first suggestion is behind the keyboard, even with Street address at the top, since the list sits under the State and ZIP row | **Fix: D04-5** (S04-3), after S04-10 | Unseen suggestions defeat v0.3.1's main feature, and not only on small phones: a field the phone scrolls to just above the keyboard leaves the list under it on any size. Moving the list under the field typed in and scrolling it into view is a layout change with no new rule, cheaper now than in a later release; the owner's phone check can't stand for every phone and font size. |
+| R8.1 (round 8): the Map tab asks `isAvailable()` once per map state, kept across tab switches, not each time it opens | Accept | It is what S04-3's note asks for; a failed first check only leaves the card's sentence out (the safe side), and each form asks again (AC11). Only the handoff's wording said more. |
+| R8.2 (round 8): with no signal, the card's sentence shows until the network check brings the banner | Accept | Brief and harmless, and the banner itself arrives the same way; the owner's checklist (step 2) records it. |
+| R8.4 (round 8): a query that came back "unavailable" isn't asked again for the same text once signal returns | Later | Rare (the form stays open while the signal comes back), any change to the address asks again, and a retry needs a rule that can't loop (out of scope table). |
+| R8.5 (round 8): online, the card with the sentence scrolls at 1.3x on 360 x 640 dp and at 1.0x on 320 x 568 dp | Accept | AC10's size holds with 94 dp spare and up to Android's "Large" text; past that the card scrolls anchored at "Add a point" (D03-111), and offline, with no sentence, S04-11's fit is unchanged. |
+| R8.6 (round 8): a timed-out availability check runs on in the background | Accept | Its late answer is dropped (QA's AC11 test), and it is a local call that sends nothing. |
+| R8.7 (round 8): State and ZIP have no length limit in the query | Later | No user meets it: the text is the user's own address, under the notice that says it is sent. Leaving out a State over 2 or a ZIP over 10 characters is one rule in `lookupQuery` for when the lookup is next changed (out of scope table). |
 
 ### Out of scope for v0.3.1
 
@@ -2976,6 +3108,8 @@ to add later.
 | How a soft-deleted icon choice comes back, which writes `picture` and `deleted_at` together today (triage R6.2) | SYN-4 | The architect's sync design pass ("Planned so far", item 3), with D3's cascade |
 | The empty card's condition written out, not "the start is Texas" (`MapView.isEmpty`, triage R2.7) | MAP-14 | With MAP-14's overview |
 | Housekeeping: `LookupCheckTexts.entry` unused, `FeatureActivityChoices.isOutsidePlan` used only by tests and easily misread, `debug_checks.dart`'s comment (triage R1.4) | — | The rest of Sprint 4; no user meets them |
+| Asking again, once signal returns, for an address whose lookup came back "unavailable", with a rule that can't loop (triage R8.4) | O24, D23 | The rest of Sprint 4, or sooner if the owner meets it |
+| `lookupQuery` leaving out a State over 2 or a ZIP over 10 characters, so nothing is sent that the form can't save (triage R8.7) | NFR-7 | The rest of Sprint 4, with the lookup's next change |
 | Not recommended by the design, and not planned: a stored source for the map point; a CHECK tying `address_point` to the address columns; a point for owners' mailing addresses; placing a property from a town or ZIP match; `flutter_svg` or an icon font file; going to the phone's position automatically when the map is empty (NFR-8); looking a stored address up in the background (D23); one JSON column for a property's icon choices, or a soft-deleted row for "Reset to default"; storing the default's id as a choice; reading the icon library from an asset at start; a CHECK listing the picture ids or the symbols | — | — |
 
 ### Open questions for v0.3.1
