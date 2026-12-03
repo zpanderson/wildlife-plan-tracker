@@ -26,6 +26,7 @@ import '../../core/map/map_scene.dart';
 import '../../core/map/map_surface.dart';
 import '../../core/platform/location_service.dart';
 import '../../core/widgets/add_property_prompt.dart';
+import '../../core/widgets/property_title.dart';
 import 'add_sheet.dart';
 import 'boundary_sheet.dart';
 import 'crosshair.dart';
@@ -239,11 +240,29 @@ class _PropertyMapState extends ConsumerState<_PropertyMap> {
     final focus = widget.focusFeatureId;
     if (focus != null && focus != oldWidget.focusFeatureId) _focus = focus;
     if (widget.property.id != oldWidget.property.id) {
-      // Another property is current: what was drawn belongs to the last.
+      // Another property is current, by any route: every tool belonged to
+      // the last one, so each ends and nothing is saved to it (D25, A6,
+      // S04-5 AC4).
       _endDrawing();
       _endEdit();
+      _moving = null;
+      _movedTo = null;
+      _placingAtCentre = false;
+      _selected = null;
+      // An open feature sheet, the "Add to the map" sheet or a dialog of
+      // the last property's closes; its caller then sees no result.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        Navigator.of(context).popUntil((route) => route.settings is Page);
+      });
     }
   }
+
+  /// Whether the Map tab's title may open "Switch property": not while a
+  /// drawing, a shape edit, "Move" or the crosshair runs (S04-5 AC3), as
+  /// the legend button.
+  bool get _canSwitchProperty =>
+      !_toolRunning && _moving == null && !_placingAtCentre;
 
   /// Centres on the route's feature and opens its sheet, once the
   /// features are loaded (S03-10 AC9). A feature that isn't one of this
@@ -699,6 +718,7 @@ class _PropertyMapState extends ConsumerState<_PropertyMap> {
   Future<void> _confirmMove(GeoPoint to, {double? accuracyMetres}) async {
     final feature = _moving;
     if (feature == null) return;
+    final propertyId = widget.property.id;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => MovePointDialog(
@@ -707,7 +727,14 @@ class _PropertyMapState extends ConsumerState<_PropertyMap> {
         accuracyMetres: accuracyMetres,
       ),
     );
-    if (!mounted || _moving?.id != feature.id) return;
+    // Another property became current while the dialog was open: the move
+    // ended with it, and nothing is saved to the last one's point (S04-5
+    // AC4).
+    if (!mounted ||
+        _moving?.id != feature.id ||
+        widget.property.id != propertyId) {
+      return;
+    }
     if (confirmed != true) {
       setState(() => _movedTo = null);
       return;
@@ -867,6 +894,7 @@ class _PropertyMapState extends ConsumerState<_PropertyMap> {
   /// One fix, with a 30-second timeout, then the form at it (S03-9 AC2).
   Future<void> _addPointAtMyLocation() async {
     if (_busy) return;
+    final propertyId = widget.property.id;
     setState(() => _findingPosition = true);
     final LocationResult result;
     try {
@@ -876,7 +904,9 @@ class _PropertyMapState extends ConsumerState<_PropertyMap> {
     } finally {
       if (mounted) setState(() => _findingPosition = false);
     }
-    if (!mounted) return;
+    // Another property became current while the phone looked: the point
+    // was for the last one, so no form opens (S04-5 AC4).
+    if (!mounted || widget.property.id != propertyId) return;
     if (result case LocationFound(
       :final latitude,
       :final longitude,
@@ -1125,7 +1155,11 @@ class _PropertyMapState extends ConsumerState<_PropertyMap> {
         key: _messengerKey,
         child: Scaffold(
           appBar: AppBar(
-            title: Text(property.name),
+            // The property picker (S04-5, D25).
+            title: PropertyTitle(
+              name: property.name,
+              enabled: _canSwitchProperty,
+            ),
             actions: [
               if (view.hasValue && layers.hasValue) ...[
                 IconButton(

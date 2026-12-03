@@ -942,7 +942,7 @@ suggestions that only S04-3 brings (observations 1 and 2).
 
 ### S04-5 The property picker on the Map tab
 
-Status: Todo
+Status: Ready for QA
 Traces: USR-2 (the property switcher; one current property), D25 (one current property for the whole app; a change of property ends any tool), D10; O26's consequences (the map's picker comes in the same batch); MAP-14 (groundwork: the overview becomes a choice in this picker); S01-7 AC8 (Home's title and sheet); design 4.3, finding A6
 
 As a landowner with several properties, I want to switch property from the
@@ -996,7 +996,92 @@ to look at another ranch.
 
 **Handoff (developer)**
 
-Not started.
+What changed:
+
+- `core/widgets/property_title.dart` (new): `PropertyTitle(name:, enabled:)`
+  is Home's old `_PropertyTitle` (the name with an ellipsis, the dropdown
+  arrow, a 48 dp minimum height, a "Switch property" tap hint), plus an
+  `enabled` flag. When it's off, the title doesn't open the sheet, its
+  semantics say it is disabled, the arrow is dimmed, and the name keeps its
+  color so it stays readable. `features/home/home_screen.dart` uses it with
+  the default `enabled: true` and no longer has its own copy.
+  `property_switcher_sheet.dart` was already in `core/widgets/` (S01-7), so
+  only the title had to move.
+- `features/map/map_screen.dart`:
+  - The app bar title is `PropertyTitle`. It's enabled only when no
+    drawing, shape edit, "Move" or crosshair is running, which is the same
+    condition as the legend button. I left the legend button's own code
+    alone to keep clear of S04-6.
+  - `didUpdateWidget`: on a change of property, it now also clears
+    `_moving`, `_movedTo`, `_placingAtCentre` and `_selected`, alongside the
+    drawing and the edit as before. In a post-frame callback it then pops
+    the Map tab's own navigator down to its page. That closes the old
+    property's open feature sheet and its "Add to the map" sheet. Their
+    callers get no result, and `_openFeature`'s `mounted` and `null` checks
+    already cover that. It deliberately leaves the root navigator alone:
+    "Switch property" lives there and pops itself.
+  - `_confirmMove` records the property before "Move Feeder 4 here?" opens.
+    After the dialog closes, it saves only if the same property is current
+    and the same point is still being moved.
+  - `_addPointAtMyLocation` records the property before asking for a fix. A
+    fix that comes back after a change of property opens no form. This is a
+    small extra beyond the ACs, in the same spirit as AC4: without it, the
+    form for A's point would open over B.
+
+Tests (`app/test/features/map/property_picker_test.dart`, 24 tests):
+
+- AC1: a source check that the title is in `core/widgets/`, that Home and
+  the Map tab both use it, and that Home has no copy. A layer check that
+  `features/map/` imports no other feature and nothing from `home/`. A
+  widget test that Home's title looks and works as before.
+- AC2: choosing B from the Map tab's title. B becomes current
+  (`lastPropertyId`), Home shows B, and the camera ends at
+  `CentreOn(B's placed point, propertyZoom)`. Choosing A again fits A's
+  boundary again.
+- AC3: one test each for a drawing, a shape edit, "Move" and the crosshair.
+  The title is disabled (both the widget and its semantics), and so is the
+  legend button. Tapping the title opens nothing. After the tool's
+  "Cancel", the title is enabled again.
+- AC4: each tool (Move with a dragged point, the crosshair, a selection
+  with its sheet open, a drawing with a point, a shape edit with a dragged
+  vertex) is started on A, then B is made current. There are two routes
+  for each: Home's "Switch property", and the link `/home?propertyId=B`.
+  Back on the Map tab, B shows with no bar, no crosshair, no sheet, nothing
+  selected, draggable or sketched, and the title is enabled. Switching back
+  to A shows no tool either, and A's feeder and fence geometry are
+  unchanged in the database. There is also "Move Feeder 4 here?" left open
+  across a link switch (its "Move" saves nothing), and "Point at my
+  location" with the fix arriving after the switch (no form, nothing
+  saved).
+  - I checked that the tests pin the fix. With the new `didUpdateWidget`
+    lines removed, the six Move, crosshair and selection tests and the
+    dialog test fail. With the my-location guard removed, its test fails.
+- AC5: "Add property" from the Map tab's sheet opens the property form.
+  With one property, the sheet has two rows: the property, checked, and
+  "Add property".
+- AC6: a 60-character name at 320 dp with 2.0x text, with Roboto loaded, in
+  light and dark. There's no exception, the paragraph ends in an ellipsis,
+  the title is at least 48 dp high and clear of the filter button, the app
+  passes `androidTapTargetGuideline` and `textContrastGuideline`, and the
+  title still opens the sheet.
+
+How to verify by hand: open the Map tab, tap the title, and choose another
+property; the map moves there. Start "Move" on a point, go to Home, switch
+property, and come back: no tool is running.
+
+Notes and assumptions:
+
+- "Move Feeder 4 here?" and "Discard this drawing?" are dialogs on the
+  root navigator, as before. A switch by link while one of them is open
+  leaves it showing over Home. Whatever the user taps, nothing is saved,
+  and the guards above make sure of that. Closing root dialogs
+  automatically could also pop the switcher sheet itself, so I didn't. If
+  QA or the owner wants these dialogs closed too, they would have to move
+  onto the Map tab's navigator, which is a visible change: they would no
+  longer cover the navigation bar.
+- No packages added. No acceptance criteria changed.
+
+Results (after the last code change): `flutter analyze`: no issues found. Full `flutter test`: 5454 passed, 13 skipped, 0 failed.
 
 ### S04-6 Symbols: the picture library, the rule and the credits
 
