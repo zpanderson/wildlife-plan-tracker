@@ -437,6 +437,29 @@ class _FeatureFormState extends ConsumerState<_FeatureForm> {
       ...activityChoices.listed,
       if (showAll) ...activityChoices.others,
     ];
+    // The Activity list's entries, "No activity" last, and the row each
+    // shows: its swatch and its label, wrapped, never cut off (D04-2).
+    final activityItems = [...activities, null];
+    Widget activityRow(Activity? activity) => Row(
+      children: [
+        ActivitySwatch(
+          activity: activity,
+          picture: symbolChoices.pictureFor(activitySymbol(activity)),
+          size: 24,
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Text(switch (activity) {
+            null => FeatureFormTexts.noActivity,
+            // Wording only, never an error color or a block (NFR-15,
+            // O18).
+            _ when activity == activityChoices.outsidePlan =>
+              outsidePlanActivityLabel(activity),
+            _ => activity.label,
+          }),
+        ),
+      ],
+    );
     final advice = _activity == null
         ? null
         : featurePracticeAdvice(
@@ -534,37 +557,23 @@ class _FeatureFormState extends ConsumerState<_FeatureForm> {
                       isDense: false,
                       decoration: _decoration(FeatureFormTexts.activity),
                       items: [
-                        for (final activity in [...activities, null])
+                        for (final activity in activityItems)
                           DropdownMenuItem(
                             value: activity?.name ?? _none,
                             child: Padding(
                               padding: const EdgeInsets.symmetric(vertical: 8),
-                              child: Row(
-                                children: [
-                                  ActivitySwatch(
-                                    activity: activity,
-                                    picture: symbolChoices.pictureFor(
-                                      activitySymbol(activity),
-                                    ),
-                                    size: 24,
-                                  ),
-                                  const SizedBox(width: 12),
-                                  Expanded(
-                                    child: Text(switch (activity) {
-                                      null => FeatureFormTexts.noActivity,
-                                      // Wording only, never an error color
-                                      // or a block (NFR-15, O18).
-                                      _
-                                          when activity ==
-                                              activityChoices.outsidePlan =>
-                                        outsidePlanActivityLabel(activity),
-                                      _ => activity.label,
-                                    }),
-                                  ),
-                                ],
-                              ),
+                              child: activityRow(activity),
                             ),
                           ),
+                      ],
+                      // The closed field shows the same row without the
+                      // menu items' padding and 48 dp minimum, so a
+                      // one-line label is as tall as the Type field's and
+                      // a wrapped one grows only by its extra lines
+                      // (D04-3). The menu's items keep theirs.
+                      selectedItemBuilder: (_) => [
+                        for (final activity in activityItems)
+                          activityRow(activity),
                       ],
                       onChanged: _setActivity,
                     ),

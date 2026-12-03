@@ -260,9 +260,11 @@ void main() {
   });
 
   group('S04-4 AC5: the empty card', () {
-    testWidgets('S04-4 AC5: with nothing, the card has "Draw boundary", '
-        '"Place on map" and "Add a point", "Add a point" last, and the '
-        'sentence about the address', (tester) async {
+    // S04-11 AC1 replaced S04-4 AC5's address sentence: the card has none.
+    testWidgets('S04-4 AC5, S04-11 AC1: with nothing, the card has its '
+        'title, its sentence, then "Draw boundary", "Place on map" and "Add a '
+        'point", "Add a point" last, and no sentence about the '
+        'address', (tester) async {
       await openMapWith(tester);
       expect(card, findsOneWidget);
       expect(cardButtons(tester), [
@@ -271,15 +273,19 @@ void main() {
         'Add a point',
       ]);
       expect(
-        inCard(
-          find.text(
-            "Or add the property's address in Edit property and pick a "
-            'suggestion: the map will go there.',
-          ),
-        ),
-        findsOneWidget,
+        tester
+            .widgetList<Text>(inCard(find.byType(Text)))
+            .map((text) => text.data),
+        [
+          'Put your property on the map',
+          'Draw your boundary or add a point, and the map will show it here.',
+          'Draw boundary',
+          'Place on map',
+          'Add a point',
+        ],
       );
-      expect(inCard(find.text(emptyMapMessage)), findsOneWidget);
+      expect(inCard(find.textContaining('address')), findsNothing);
+      expect(inCard(find.textContaining('suggestion')), findsNothing);
     });
 
     testWidgets('S04-4 AC5: "Place on map" opens '

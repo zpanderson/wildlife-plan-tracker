@@ -1690,7 +1690,7 @@ is read wrapped in the field and the menu.
 **D04-3 The Activity field is taller than the fields beside it** (from
 the analyst's triage before release, 2026-12-03)
 
-Status: Todo
+Status: Ready for QA
 Source: QA round 3's observation 1 and round 4's observation 4, a side
 effect of D04-2's fix. Severity: minor (cosmetic). Every new feature
 passes through this form, so a user of v0.3.1 sees it each time: the
@@ -1727,6 +1727,57 @@ Round 3's field measure (each field's `InputDecorator` height) is the
 model for the tests. No text, order or behavior changes. If criterion 1
 can't be met without breaking criterion 2, stop and say so in the
 handoff.
+
+*Handoff (developer, 2026-12-03, on `29d9947`)*
+
+- **What changed:** the Activity field has a `selectedItemBuilder` that
+  builds the closed field's row without the menu items' 8 dp vertical
+  padding and without `DropdownMenuItem`'s 48 dp minimum: the same
+  swatch (24 dp) and `Expanded` label, no ellipsis, no line limit.
+  `itemHeight` stays null and the field stays not dense (D04-2). The menu's
+  items are unchanged (8 dp padding, at least 48 dp, wrapped). The row is
+  built by one local function, `activityRow`, used by both the items and
+  the closed field, so the two can't drift apart. No `contentPadding`
+  change was needed: the field's frame is the same 56 dp as the Type
+  field's once the item's padding and minimum are gone (the "other 8 dp"
+  in the note was `DropdownMenuItem`'s 48 dp minimum, not the
+  decoration). No text, order or behavior changed. File:
+  `app/lib/features/map/feature_form_screen.dart`.
+- **Measured** (each field's `InputDecorator`, Roboto, an edited "Other
+  point" on a plan covering three activities):
+
+  | Phone, text, Activity | Type | Practice | Activity before | Activity now |
+  | --- | --- | --- | --- | --- |
+  | 360 dp, 1.0x, "Supplemental food" | 56 | 56 | 80 | 56 |
+  | 360 dp, 1.0x, "No activity" | 56 | 56 | 80 | 56 |
+  | 360 dp, 1.0x, marked shelter (2 lines of 24) | 56 | | 96 | 80 (56 + 24) |
+  | 320 dp, 2.0x, marked shelter (4 lines of 48) | 80 | | 240 | 224 (80 + 144) |
+
+- **Tests:** `app/test/features/map/activity_field_height_test.dart` (8
+  new): AC1 ("Supplemental food" and "No activity" at 360 x 640 dp, 1.0x:
+  the Activity frame within 2 dp of the Type and Practice frames); AC2
+  (the marked label at 360 dp 1.0x and 320 dp 2.0x, light and dark: the
+  whole label, no ellipsis or line limit, more than one line, inside the
+  frame and the screen, and the frame taller than the Type field's by no
+  more than the label's height past its first line, plus 2 dp); AC3 (the
+  open menu at 360 dp 1.0x and 320 dp 2.0x: every item in view at least
+  48 dp with its 8 dp vertical `Padding`, the marked item wrapped with 8 dp
+  above and below its text, and no `DropdownMenuItem` left in the closed
+  field). All 8 fail on `29d9947` without the fix (80 against 56; 96
+  against at most 82; 240 against at most 226; the closed field held a
+  menu item). AC2 and AC3's "unchanged" parts and AC4 are D04-2's and
+  S04-7 AC6's tests, which pass unchanged:
+  `feature_activity_list_test.dart`, `feature_activity_list_qa_test.dart`,
+  and `add_point_test.dart`, `map_symbols_test.dart` and
+  `map_symbols_qa_test.dart` (which read the items, not the closed field).
+- **For QA:** the closed field is an `IndexedStack` of every entry's row,
+  so it is as tall as the tallest row in the list, not only the chosen
+  one. At 1.0x on 360 dp every unmarked label fits one line, and the marked
+  label is the only one marked, so the criteria hold. At 2.0x on 320 dp
+  the unmarked labels wrap to two lines, so a one-line choice there is
+  still a two-line field (about 128 dp by the same arithmetic, down from
+  QA's 144; not measured, and not in the criteria).
+- **Results:** see S04-11's handoff (one batch, one run).
 
 ### S04-8 Trap and Erosion structure
 
@@ -2207,7 +2258,7 @@ without writing when the tile is already current.
 
 ### S04-11 The empty map card with no signal
 
-Status: Todo
+Status: Ready for QA
 Traces: S03-8 AC6 and S04-4 AC5 and AC7 (the card; this story replaces AC5's address sentence), D03-111 ("Add a point" whole at large text), O24 and O25 (suggestions place a property; only S04-3 brings them), NFR-5; QA round 2's observations 1 and 2 (from the analyst's triage before release, 2026-12-03)
 
 **After S04-4; before S04-3 and S04-10.** Ranches often have no signal. On
@@ -2266,9 +2317,84 @@ only what the app can do, so that I know what to do without scrolling.
   lookup is available and the banner isn't showing, so AC2's offline case
   holds with S04-3 too.
 
-**Handoff (developer)**
+**Handoff (developer, 2026-12-03, on `29d9947`; with D04-3 in one batch)**
 
-Not started.
+*What changed* (`app/lib/features/map/map_screen.dart`, `_EmptyMapCard`):
+
+- AC1: the address sentence and `emptyMapAddressMessage` are gone. The
+  card reads "Put your property on the map", "Draw your boundary or add a
+  point, and the map will show it here.", then "Draw boundary", "Place on
+  map" and "Add a point" ("Add a point" last, the scroll still anchored at
+  the card's end, D03-111). No other text changed; S04-3's AC10 sentence
+  isn't added.
+- AC2: the card is tighter. Vertical padding 12 dp (was 16; horizontal
+  stays 16, so the texts wrap as before), 4 dp between the sentence and
+  the buttons (was 8), and the `Wrap`'s `runSpacing` 0 (was 8). Each
+  button keeps its padded 48 dp tap target, whose 4 dp above and below
+  the 40 dp body still leave 8 dp between the button bodies and between
+  the sentence and the first button.
+
+*Measured* (real surface, Roboto, 360 x 640 dp, 1.0x text, both themes;
+the card's height includes its 4 dp margins):
+
+| | Card | Room for the card | Spare | Scroll |
+| --- | --- | --- | --- | --- |
+| Before (QA round 2) | 340 | 258 offline | -82 | title out of view |
+| Sentence removed only | 276 | 258 offline | -18 | title out of view |
+| Now, offline (banner) | 248 | 258 | 10 | none |
+| Now, online (no banner) | 248 | 386 | 138 | none |
+
+Offline, the cards' column runs from y 64 to 450 (386 dp): the status
+column (the banner) gets the 130 dp the card leaves, an 8 dp gap, then the
+card from y 202 to 450. The card's room offline is the column less the
+status cards' 120 dp minimum and the gap (`_CardsColumn`), whatever the
+banner's length. Each button keeps a 48 dp target; the three sit on their
+own rows at 360 dp.
+
+*Tests:*
+
+- `app/test/features/map/empty_card_layout_test.dart` (rewritten; 12
+  tests, was 4):
+  - `S04-11 AC2` (4, new): 360 x 640 dp, 1.0x, offline with the banner
+    and online with none, light and dark, on the real surface: the
+    title, the sentence, the three buttons and the whole card are on
+    screen and unclipped, and the card's scroll has no extent. The
+    offline cases fail before the tightening (the title clipped by 18 dp).
+  - `S04-4 AC7, S04-11 AC3` (4): S04-4 AC7's layout test now runs offline
+    (as before) and online, both themes: no exception, "Add a point"
+    whole, the other two whole after one scroll, the card's sentence
+    reached, the drag back to the title, and "Place on map" opening its
+    screen. It also checks the card holds exactly five texts (no address
+    sentence).
+  - `S04-4 AC7, S04-11 AC3` guidelines (4): the tap-target and contrast
+    guidelines on the fake surface, now online and offline (the banner
+    showing), both themes, at the card's end and scrolled to its title.
+- `app/test/features/map/map_finds_property_test.dart`: S04-4 AC5's card
+  test (renamed `S04-4 AC5, S04-11 AC1: ...`) now expects the card's texts
+  in order (title, sentence, the three buttons) and nothing about an
+  address or a suggestion, in place of the old sentence.
+- `app/test/features/map/map_overlays_layout_test.dart`: `pumpMap` takes
+  an optional `online` (default false, so every existing caller is
+  unchanged), for AC2 and AC3's cases with no banner. S03-8 AC6's 320 dp
+  2.0x test passes unchanged; its comment now says S04-11 removed the
+  sentence (the drag of 2000 stays).
+
+*Manual:* AC4 (the owner's phone in airplane mode) is for QA's device
+checklist; it answers round 2's checklist item 7.
+
+*For QA:*
+
+- At 320 x 568 dp and 2.0x the card still scrolls, as S04-4 AC7 allows
+  (S03-8 AC6's test still expects the title above the fold there).
+- The spare is 10 dp at 360 x 640 and 1.0x. A shorter screen, a phone
+  whose font runs wider than Roboto, or a slightly larger text size (1.1x
+  and up was not measured) can still make the card scroll, anchored at
+  "Add a point" as before. AC4's device check is the real answer for the
+  owner's phone.
+
+*Results (D04-3 and S04-11 together):* `flutter analyze`: no issues.
+Full `flutter test`: all tests passed, 5678 passed, 13 skipped, 0
+failed.
 
 ### S04-10 American English spelling
 

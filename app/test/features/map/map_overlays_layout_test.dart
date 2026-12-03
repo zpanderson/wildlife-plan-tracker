@@ -96,11 +96,15 @@ Future<void> useLargeText(
   addTearDown(tester.platformDispatcher.clearAllTestValues);
 }
 
-/// The Map tab, offline, with the real surface and a location service that
-/// waits for the test.
-Future<void> pumpMap(WidgetTester tester, Mode mode) async {
+/// The Map tab, offline (or [online], with no banner), with the real surface
+/// and a location service that waits for the test.
+Future<void> pumpMap(
+  WidgetTester tester,
+  Mode mode, {
+  bool online = false,
+}) async {
   final map = MapTestApp(realSurface: true);
-  map.app.network.online = false;
+  map.app.network.online = online;
   final property = await map.property('Rocking R');
   if (mode == Mode.feature || mode == Mode.placing || mode == Mode.legend) {
     await map.addArea(property.id, 'Plot', [
@@ -543,8 +547,9 @@ void main() {
         find.ancestor(of: title, matching: find.byType(Scrollable)).first,
       );
       expect(tester.getRect(title).top, lessThan(viewport.top));
-      // S04-4 AC5 made the card taller (a third button and the address
-      // sentence), so the scroll back to the title is longer than 600.
+      // S04-4 AC5 made the card taller (a third button and, until S04-11
+      // removed it, the address sentence), so the scroll back to the title
+      // can be longer than 600.
       await tester.dragFrom(viewport.center, const Offset(0, 2000));
       await tester.pumpAndSettle();
       expect(tester.getRect(title).top, greaterThanOrEqualTo(viewport.top));
