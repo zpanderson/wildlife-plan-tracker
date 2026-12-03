@@ -1689,7 +1689,7 @@ has one fixed picture (D26, Q172).
 2. Given the generated library (`core/domain/map/symbol_library_data.dart`)
    and `docs/design/map-symbol-library.json`, then:
    - the constants hold exactly the JSON's 115 pictures (id, label, set,
-     and either the glyph's name or the box, paths, author and licence) and
+     and either the glyph's name or the box, paths, author and license) and
      each of its symbols' default and suggestions, default first;
    - every `MapSymbol` has a default and at least that one suggestion, and
      every id a symbol names is a picture in the library;
@@ -1701,7 +1701,7 @@ has one fixed picture (D26, Q172).
    [unit]
 3. Given each path picture, then every string holds only SVG path commands
    and numbers; the box is 512 for game-icons.net and 24 for Material
-   Design Icons; its author and licence are set. Every glyph picture's
+   Design Icons; its author and license are set. Every glyph picture's
    name, and `propertyMarkerPicture`'s (`home`), is a key of
    `materialGlyphs` in `core/map/feature_icons.dart`. [unit]
 4. Given `SymbolChoices.pictureFor(symbol)`, then with `SymbolChoices.none`
@@ -1728,15 +1728,15 @@ has one fixed picture (D26, Q172).
    - S04-4's property marker and its legend row draw
      `propertyMarkerPicture`.
    [widget]
-7. Given the legend, then each activity's row is a disc in its colour with
+7. Given the legend, then each activity's row is a disc in its color with
    the activity's picture (what an "Other" feature of that activity looks
    like); "Other point" has no row of its own (`MapLegend.pointTypes`
-   leaves it out); "No activity" is the grey disc with the pin. The form's
+   leaves it out); "No activity" is the gray disc with the pin. The form's
    Activity list and the filter sheet's activity chips show the same discs.
-   The icon colour keeps a contrast of at least 4.5:1 on each activity
-   colour and the grey (S03-8 AC5's test still passes). [unit, widget]
+   The icon color keeps a contrast of at least 4.5:1 on each activity
+   color and the gray (S03-8 AC5's test still passes). [unit, widget]
 8. Given `MapSymbolIcon` with each of the 93 path pictures, at 24 and 32 dp
-   in a colour, then it paints that colour inside the icon's box and
+   in a color, then it paints that color inside the icon's box and
    nothing outside it (a pixel check on the host), without throwing; a
    glyph picture draws as `Icon` does. The scale is a constant per set:
    game-icons.net starts at 0.85, Material Design Icons at 1.0. [widget]
@@ -1747,18 +1747,18 @@ has one fixed picture (D26, Q172).
    2.0"; authors once each, most pictures first, ties by name, joined as
    "A", "A and B" or "A, B and C" (a unit test of the joining rule has one,
    two, three and five authors). A test fails unless every set, author and
-   licence in the library is in a line and every such set has a home link
-   and a licence link. About's "Data sources" ends with both lines, each
+   license in the library is in a line and every such set has a home link
+   and a license link. About's "Data sources" ends with both lines, each
    with its two links, with no loading or failed state. [unit, widget]
 10. Given About, then it has a "Licences" row, at least 48 dp high, after
-    "Data sources", that opens Flutter's licences page
+    "Data sources", that opens Flutter's licenses page
     (`showLicensePage`); that page has an entry "Material Design Icons"
     whose text is the Apache License 2.0, read from a file bundled with
     the app, so it opens with no signal. [widget]
 11. Given `path_parsing`, then it is added with `flutter pub add`, is
     published by flutter.dev, and is recorded in CLAUDE.md's stack table
     and the handoff. [manual]
-12. Given the owner's phone, then each default picture is recognisable at
+12. Given the owner's phone, then each default picture is recognizable at
     the map's 32 dp disc in both themes, and the pictures of both path
     sets sit like the Material ones (each set's scale is adjusted if not).
     Recorded in the handoff and QA's device checklist. [manual, Needs
@@ -1801,7 +1801,7 @@ has one fixed picture (D26, Q172).
 - Files (design 4.6, "The library is generated Dart constants"):
   - `core/domain/map/symbol_library.dart`, hand-written and pure: a sealed
     `SymbolPicture` (`id`, `label`, `set`) that is a glyph (the Material
-    name, as text) or paths (`viewBox`, `paths`, `author`, `licence`);
+    name, as text) or paths (`viewBox`, `paths`, `author`, `license`);
     `SymbolChoices` (one property's stored choices, symbol name to picture
     id, kept as read; `SymbolChoices.none`; `pictureFor`);
     `propertyMarkerPicture`; `symbolCredits()` (or beside it in
@@ -1810,7 +1810,7 @@ has one fixed picture (D26, Q172).
     `app/tool/generate_symbol_library.dart` from
     `docs/design/map-symbol-library.json` and committed. Not named
     `.g.dart`, since `analysis_options.yaml` excludes those from analysis
-    and this file should be analysed. The pure-domain test covers both
+    and this file should be analyzed. The pure-domain test covers both
     files.
   - `core/map/feature_icons.dart`: `const materialGlyphs = {'propane_tank':
     Icons.propane_tank, …}` (constant `IconData`, so icon tree shaking
@@ -1827,8 +1827,8 @@ has one fixed picture (D26, Q172).
   `Path` once (cache it by id), parsing each string on its own with
   `writeSvgPathDataToPath` (some start with a relative `m`, which counts
   from 0,0 only at the start of a parse), and paints it scaled from its box
-  (512 or 24) to the icon's size, times its set's scale, centred, in the
-  icon's colour with the default nonzero fill. The painter doesn't clip:
+  (512 or 24) to the icon's size, times its set's scale, centered, in the
+  icon's color with the default nonzero fill. The painter doesn't clip:
   three pictures (`game-icons:oak`, `game-icons:treehouse`,
   `game-icons:wildfires`) reach up to 2.3% past their box by
   `Path.getBounds`, which may count control points, so AC8's pixel test
@@ -1842,18 +1842,18 @@ has one fixed picture (D26, Q172).
   join `MapSymbol` with their types in S04-8. So AC2 asks that every
   `MapSymbol` is in the library, not the reverse, and the generator writes
   every symbol of the file.
-- Credits (design 4.6, "Credits"): the set's home and licence links are a
+- Credits (design 4.6, "Credits"): the set's home and license links are a
   small hand-written table by set: game-icons.net, `https://game-icons.net/`
   and `https://creativecommons.org/licenses/by/3.0/`; Material Design Icons,
   `https://pictogrammers.com/library/mdi/` and
   `https://www.apache.org/licenses/LICENSE-2.0`. The Material glyphs' set
   ("Material icons (in Flutter)") has no authors in the library and gets
-  no line; Flutter's own licence entries cover it. The rows look like
+  no line; Flutter's own license entries cover it. The rows look like
   About's other source rows (`_SourceRow`), with no "Retrieved" date.
-- The "Licences" row (O32): register the licence's text with
+- The "Licences" row (O32): register the license's text with
   `LicenseRegistry.addLicense` once, as a `LicenseEntryWithLineBreaks`
   named "Material Design Icons", reading a bundled text file (about 11 KB,
-  for example `assets/licences/material-design-icons-apache-2.0.txt`) only
+  for example `assets/licenses/material-design-icons-apache-2.0.txt`) only
   when the page asks for it. The text is the Apache License 2.0 as
   published at `https://www.apache.org/licenses/LICENSE-2.0.txt`,
   unchanged; if the cloud machine can't fetch it, copy the identical text
@@ -1861,7 +1861,7 @@ has one fixed picture (D26, Q172).
   the handoff. Register it where both `main.dart` and the test app's setup
   reach it, so registering twice can't happen. `showLicensePage` takes the
   app's name and version from `about_texts.dart` and `app_version.dart`.
-  The page also lists the packages' own licences, which Flutter collects.
+  The page also lists the packages' own licenses, which Flutter collects.
 - The scene names each point by its symbol and carries its picture (D24,
   D26); D21 stands. The report (RPT-6) will draw the scene's pictures,
   reading the same path text with the same parser (`pdf` depends on
