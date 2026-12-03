@@ -1097,6 +1097,14 @@ list under the field being typed in and scrolls it into view.
    doesn't change. A pick, "Hide suggestions", and an answer with no
    suggestions don't scroll the form. The field the user typed in is never
    scrolled out of view. [widget]
+
+   *Clarified by the main session on 2026-12-03, for D04-8 (QA round
+   8c):* where the two sentences conflict, the second wins. "Don't scroll
+   the form" means the form doesn't scroll toward the list. When a list
+   above the part being edited goes away, for any reason (a new query, an
+   empty answer, a pick or "Hide suggestions"), the part being edited stays
+   where it was on screen (D04-7's correction), so it never ends under the
+   app bar.
 5. Given 360 x 640 dp with 2.0x text and the same keyboard, where the
    field, the heading and the first row can't all fit, when an answer
    comes for Street address, then Street address stays wholly visible and
