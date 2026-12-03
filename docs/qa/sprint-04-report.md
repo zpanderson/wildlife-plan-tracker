@@ -898,3 +898,112 @@ feature of each type, an "Other point" for each activity and one with
 | S04-5 | Done | none |
 | S04-6 | Done | AC12, the owner's check (above) |
 | S04-7 | Done | none |
+
+## Round 5: S04-8
+
+On 2026-12-03, in its own git worktree, after `git reset --hard 952170d`
+("Merge S04-8 into sprint-04", the developer's `bae47ea` on top of round
+4's `c2b0dae`; no conflict).
+
+| Story | Result | Status |
+| --- | --- | --- |
+| S04-8 Trap and Erosion structure | AC1 to AC4 pass (AC4's "Map icons" part waits for S04-9); AC5 needs the owner's phone | Done |
+
+Round 5 found no defects.
+
+### Results of analyze and test (round 5)
+
+Run from `app/` after `git reset --hard 952170d`, `flutter pub get` and
+`dart run build_runner build --delete-conflicting-outputs`, once, at the
+end, with QA's tests in place:
+
+| Check | Result |
+| --- | --- |
+| `git status --porcelain` after codegen | clean (codegen is up to date) |
+| `flutter analyze` | No issues found! |
+| `flutter test` (UTC) | 5573 passed, 13 skipped, 1 failed (23:01). The one failure was QA's own round 4 test `QA S04-6 AC2: every MapSymbol name is a library symbol, and the library's two symbols S04-8 adds are already there`, which pinned that `MapSymbol` lacked `trap` and `erosionStructure` before S04-8. QA updated it to expect both and that the library's symbols are exactly `MapSymbol`'s; its file then passed on its own (16 of 16). Every other test passed; the 13 skips predate Sprint 4 |
+
+QA added 6 tests in two new files: `app/test/core/data/map_feature_new_types_qa_test.dart`
+(AC1, AC2 at the repository) and `app/test/features/map/new_types_qa_test.dart`
+(AC3, AC4 on small phones and on the map). QA also updated one of its own round 4 tests (below). No production code was changed.
+
+### S04-8 Trap and Erosion structure
+
+| AC | Evidence | Result |
+| --- | --- | --- |
+| 1 | The developer's `S04-8 AC1: 19 types; Trap and Erosion structure are points, after Gate and before "Other point", with their labels, default names and activities`, and the counts changed in `map_feature_test` (S03-6 AC8, 17 to 19), `add_point_test` (S03-9 AC5, 8 to 10 labels), `feature_icons_test`, `map_symbol_test` and `map_filters_round13a_qa_test`. QA read `map_feature.dart`: the two values match design 4.4's table (stored name, label, default name, preset activity). QA's `QA S04-8 AC1: a Trap and an Erosion structure are stored as "trap" and "erosionStructure", and read back as themselves` reads the `type` column by SQL. | PASS |
+| 2 | The developer's three `S04-8 AC2: …` tests: this build reads both names as themselves on a point and as the kind's "other" type on a line or area; with both names removed from the lookup (`fromName(…, known:)`, as v0.3.0 reads), each reads as "Other point"; `typeNameToStore` keeps `trap`, `erosionStructure` and `windmill` while the type it reads as is kept, and stores the new type's name when it changes. QA read the repository's diff: `update` now calls `typeNameToStore(storedName: row.type, readAs: stored.type, saved: fields.type)`, which is `readAs == saved ? storedName : saved.name`, the same expression it replaced. The existing D16 test `S03-10 AC4: renaming a feature whose type this version doesn't know … never rewrites them` (`windmill`, through the form and the repository) passes in the full run. QA added the repository path with these names: `QA S04-8 AC2: renaming a "trap" kept as Trap stores "trap"; choosing "Other point" stores "otherPoint"` and `QA S04-8 AC2: a "trap" or "erosionStructure" row this build reads as something else (on a polygon, "Other area") keeps its stored name when another field is saved …`. | PASS |
+| 3 | The developer's `S04-8 AC3: MapSymbol has trap and erosionStructure, which featureSymbol gives for the two types whatever the activity`, `… their defaults are the box trap and the dam` and `… a choice stored for "trap" before this story, kept and ignored then, now shows`. `git show --stat bae47ea` lists no change to `symbol_library_data.dart`, `symbol_library_test.dart`, `symbol_credits_test.dart` or the About tests, and all of them pass, so the library and About's credits are unchanged (Skoll, the box trap's author, has been credited since S04-6). QA's `QA S04-8 AC3, AC4: stored traps and erosion structures reach the map with their symbols, pictures and colors …` (the box trap on red, the dam on orange, a trap with no activity keeps the box trap on gray). | PASS |
+| 4 | The developer's four `S04-8 AC4: …` widget tests ("Trap" presets Predator control and "Trap 1", a second is "Trap 2"; "Erosion structure" presets Erosion control and "Erosion structure 1"; the Type list draws both pictures; the filter chips list both among the points, after Gate and before "Other point", with their pictures; the legend lists both with their pictures). QA's `QA S04-8 AC4: on a 360 x 640 dp phone at 1.0x text / on a 320 x 568 dp phone at 2.0x text, the open Type menu scrolls to "Other point", "Erosion structure" and "Trap", and each can be chosen` (presets checked again) and the map test above, where a stored filter hiding "Trap" hides only the traps. The "Map icons" screen (S04-9) isn't in this build: that part of AC4 is checked in S04-9's round, where its row counts rise by 2. | PASS (Map icons part with S04-9) |
+| 5 | The trap and the dam at the map's 32 dp disc in both themes can only be judged on a phone. Checklist below. | Needs device |
+
+### The two tests moved to a 411 x 914 dp screen
+
+**Accepted.** `add_point_test`'s `S03-9 AC5 …` and `feature_sheet_test`'s
+`S03-10 AC4: the form opens with the saved values …` now set the view to
+1080 x 2400 px at 2.625, which is 411 x 914 dp, a common phone. With 10
+point types the open Type menu is about 560 dp of items, more than the
+test's default 800 x 600 screen shows, so it scrolls and the items far
+from the chosen one aren't built; tapping by text then fails. QA saw the
+same thing: QA's first small-phone test failed at 320 x 568 because
+"Trap" wasn't built until the menu was scrolled. Neither moved test's
+checks changed (the diff only adds the view size and, in S03-9 AC5, the
+two labels). The menu scrolling is the normal dropdown behavior, not a
+defect, and QA's two small-phone tests show the far items are reached by
+scrolling and chosen with their presets, at 1.0x and 2.0x text.
+
+### Review of the code against CLAUDE.md and the decisions (round 5)
+
+| Rule | Finding |
+| --- | --- |
+| D6: permanent names | `trap` and `erosionStructure` are added to `wire_names_test`'s stored names for `MapFeatureType` (S03-21 AC7), which fails if one is renamed or removed; `MapSymbol` uses the same two names (S04-6's AC1 test). Nothing stores an index: the type column is text, and the filter stores names. |
+| D16, D17 | No migration and no CHECK on the type column. `fromName` still never throws; `mappers.dart` reads an unknown name as the kind's "other" type. The D16 rule is unchanged (above). |
+| Domain stays pure | `typeNameToStore` and the `known` parameter are in `core/domain/map/map_feature.dart`, with no new import. |
+| No screen changed | The Type list, the chips and the legend are built from `MapFeatureType.values`; no switch elsewhere names the point types (QA searched `lib/`). |
+| Secrets, network | None. |
+| American spelling | The new code and tests use it. |
+
+### Defects (round 5)
+
+None.
+
+### Observations (round 5; not defects)
+
+1. **S04-9's "Map icons" list grows by 2** ("Trap" and "Erosion
+   structure" under "Points"), since it is built from `MapSymbol`. Its
+   tests that count rows change, and QA checks S04-8 AC4's last sentence
+   in S04-9's round.
+2. **MAP-2's wording** gains the two types at the next requirements
+   re-export (design 4.4).
+3. **An older build drops a hidden "trap" from a stored filter.** v0.3.0's
+   `MapFilter.fromJson` skips names it doesn't know, so after a downgrade
+   the filter shows the traps (read as "Other point") and rewrites the
+   list without `trap` when the user next changes it. It's a setting on
+   that phone, and downgrades aren't supported before v1.0 (O15), so
+   nothing to do now.
+
+### Owner's device checklist for S04-8 AC5 (CI's debug APK from `952170d` or later)
+
+In light and then dark theme:
+
+1. On the Map, long-press, choose "Trap": the activity is Predator control
+   and the name "Trap 1". Save. The box trap on the red 32 dp disc is
+   recognizable as a trap.
+2. Add an "Erosion structure": Erosion control, "Erosion structure 1".
+   The dam on the orange disc is recognizable.
+3. Open the Type menu on the phone: it scrolls to "Trap", "Erosion
+   structure" and "Other point" smoothly.
+4. Open the legend: "Trap" and "Erosion structure" have rows with their
+   pictures. Open Filters: both chips are among the points.
+
+### Sprint 4 status after round 5
+
+| Story | Status | Open |
+| --- | --- | --- |
+| S04-1 | Ready for QA (passed QA except AC8's release part and AC9) | AC8's release APK at the v0.3.1 release run; AC9, the owner's check |
+| S04-2 | Done | none |
+| S04-4 | Done | none |
+| S04-5 | Done | none |
+| S04-6 | Done | AC12, the owner's check |
+| S04-7 | Done | none |
+| S04-8 | Done | AC5, the owner's check; AC4's "Map icons" part in S04-9's round |

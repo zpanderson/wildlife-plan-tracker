@@ -1615,7 +1615,7 @@ is read wrapped in the field and the menu.
 
 ### S04-8 Trap and Erosion structure
 
-Status: Ready for QA
+Status: Done
 Traces: O28 (new types: Trap, default picture game-icons `box-trap`; Erosion structure, game-icons `dam`), O31 (their pictures are already in S04-6's library), MAP-2 (two point types; worded at the next re-export), D17 (types stored as text, read with a fallback; no migration), D6 (stored names are permanent), D16, D24, D26; design 4.4 ("New types") and section 7 ("S04-8", O31), finding A3
 
 **May slip** to the rest of Sprint 4 without holding v0.3.1.
@@ -1720,6 +1720,23 @@ Deferred, assumed, for QA:
 - **AC4's "Map icons" screen** is S04-9's, which isn't in this build. S04-9's list is built from `MapSymbol`, so the two should show under "Points" with no change; if its tests count rows, they change by 2.
 - **AC2 is checked at the domain level.** A real v0.3.0 can't run here, so AC2 is tested through `fromName(..., known:)` and the `typeNameToStore` rule that the repository uses. The existing D16 widget test (S03-10 AC4, `windmill`) still covers the repository path.
 - **AC5 (manual, needs device), a plan for QA's checklist.** On the phone, in light and dark themes, add a Trap and an Erosion structure on the Map. Check the box trap on the red disc and the dam on the orange disc are recognizable at 32 dp, both on the map and in the legend.
+
+**QA (round 5, 2026-12-03, on `952170d`)**
+
+Done: AC1 to AC4 pass, with no defects; AC5 needs the owner's phone, and
+AC4's "Map icons" sentence is checked in S04-9's round, where that list's
+row counts rise by 2 (`docs/qa/sprint-04-report.md`, "Round 5: S04-8",
+with the device checklist). The stored names `trap` and
+`erosionStructure` are pinned in `wire_names_test` (D6); the repository's
+D16 rule is unchanged, now through `typeNameToStore`. Moving `add_point_test`'s
+S03-9 AC5 and `feature_sheet_test`'s S03-10 AC4 to 411 x 914 dp is
+accepted: the open Type menu scrolls on the default 600 dp screen, which
+is normal dropdown behavior, and nothing they check changed. QA added 6
+tests in `app/test/core/data/map_feature_new_types_qa_test.dart` (stored
+names by SQL; a renamed "trap" keeps its name, on a point and as "Other
+area") and `app/test/features/map/new_types_qa_test.dart` (the Type menu
+scrolled and chosen at 360 x 640 1.0x and 320 x 568 2.0x; the two types on
+the map with their pictures and colors, and a "Trap" filter).
 
 ### S04-9 A property's own map icons
 
