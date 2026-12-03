@@ -95,7 +95,7 @@ New texts used by more than one criterion. The stories quote them exactly.
 
 ### S04-1 Address lookup: the rules, the adapter and the check on a phone
 
-Status: Ready for QA
+Status: Failed QA (D04-1)
 Traces: O24 (address lookup while typing, through Android's Geocoder and the `geocoding` package), O29 (`geocoding_android` named directly), O30 (lookups only on Android 13 and later), D23 (an online lookup behind an interface: silent, timed out, never per keystroke, writes nothing), D10; NFR-2 and NFR-7 (the one new online call; worded at the next re-export), NFR-15 (a lookup never blocks); PLN-1 (S03-29's physical address and owners' mailing addresses); design 4.1, finding A2
 
 Plumbing story, ending with a check on the owner's phone. It builds the
@@ -364,6 +364,19 @@ code: (none)"), or the rural addresses return nothing useful, the developer
 stops and the main session tells the owner before S04-3 starts.
 
 *AC8 and AC9 results:* pending (CI run and the owner's check).
+
+**QA note (round 1, 2026-12-03, at `99e10c0`):** Failed QA: D04-1
+(minor). AC1, AC3 to AC7 pass; AC2 fails: a typed street that starts with
+an ordinal ("1st St") is read as a house number, so a place with "1st
+Street" and no number gives "1st 1st Street" (the note's "starts with a
+digit" rule; suggested fix `^\d+[A-Za-z]?$`, and the analyst amends the
+note). AC8 (CI run 47125294908) is pending the main session's link and AC9
+the owner's check; the owner's steps are complete, with three additions in
+QA's checklist (where the APK is, "0 places" in airplane mode is also a
+pass, and stop on "Android version: unknown"). The check screen can't
+appear in a release build. The four flagged choices are accepted. Once
+D04-1 is fixed, the story stays `Ready for QA` until AC8 and AC9 are in.
+See `docs/qa/sprint-04-report.md`, "Round 1".
 
 ### S04-2 Schema v4: the address's point, the icon choices' table, and the map point's new order
 
@@ -974,7 +987,7 @@ Not started.
 
 ### S04-7 The feature form's activity list
 
-Status: Ready for QA
+Status: Failed QA (D04-2)
 Traces: O26 (the plan's activities first, then the others behind "Show all activities", and "No activity"; nothing hidden for good), MAP-4 (a feature's activity, or "No activity"), PLN-12 (the plan's activities are those its practices cover), NFR-15 and O18 (an activity outside the plan is advice, never a block); S03-9 AC5; design 4.4, finding A7
 
 As a landowner marking a feeder on the map, I want the form to offer my
@@ -1091,6 +1104,19 @@ Built on 2026-12-03, before S04-6, so each row keeps today's colour swatch
 
 No `[manual]` criteria. QA may want to see the button and a marked
 activity on the phone.
+
+**QA note (round 1, 2026-12-03, at `99e10c0`):** Failed QA: D04-2
+(major). AC1, AC2, AC3, AC5 and AC6 pass; AC4 fails: the marked label has
+`TextOverflow.ellipsis` on one line, so "(not in this year's plan)" is cut
+off in the field and the menu at 320 and 360 dp at any text size, and
+mostly at 411 dp ("Supplemental shelter (not in t…" at 360 dp 1.0x,
+"Supplemental sh…" at 2.0x). The fix (wrap the marked item, or show the
+marking as helper text under the field) is for the analyst and developer
+to choose; AC4 should then say where the marking is read. The flagged
+choices are accepted: "No activity" last (design 4.4, O26; S03-9 AC5's
+order changes, which the analyst may note) and the changed S03-9 AC5 test
+(order only; the swatch checks stay). See `docs/qa/sprint-04-report.md`,
+"Round 1".
 
 ### S04-8 Trap and Erosion structure
 
