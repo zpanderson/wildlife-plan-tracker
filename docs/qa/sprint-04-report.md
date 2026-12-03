@@ -1468,3 +1468,121 @@ result. This answers round 2's checklist item 7.
 
 The other stories are as after rounds 5 and 6. S04-3 is being built in
 parallel and isn't covered here.
+
+## Round 7b: D04-3 with D04-4's fix
+
+On 2026-12-03, in its own git worktree, after `git reset --hard 3ebb18e`
+("Merge D04-4 into sprint-04", the developer's `05b36fe`, on `sprint-04`
+with QA round 7 and S04-3 AC10 merged). The review reads `git show
+05b36fe`. S04-3 is verified by another QA in parallel and isn't covered
+here.
+
+| Item | Criteria | PASS | FAIL | Needs device | Status |
+| --- | --- | --- | --- | --- | --- |
+| D04-3 The Activity field is taller than the fields beside it (S04-7) | 4 | 4 | 0 | 0 | Done |
+
+D04-4 is closed. Round 7b found no new defects. QA added 121 tests in one
+new file; no production code was changed.
+
+### Results of analyze and test (round 7b)
+
+Run from `app/` after `git reset --hard 3ebb18e`, `flutter pub get` and
+`dart run build_runner build --delete-conflicting-outputs`, once, at the
+end, with QA's tests in place:
+
+| Check | Result |
+| --- | --- |
+| `git status --porcelain` after codegen | clean (codegen is up to date) |
+| `flutter analyze` | No issues found! |
+| `flutter test` (UTC) | All tests passed: 5892 passed, 13 skipped, 0 failed (23:03). The 13 skips predate Sprint 4; QA's five D04-4 tests run and pass |
+
+QA's new file: `app/test/features/map/activity_field_closed_qa_test.dart`
+has 121 tests:
+- 117 at the sizes round 7 measured;
+- 4 for semantics and stale entries.
+
+### The fix
+
+`selectedItemBuilder` builds `activityRow` for the entry equal to
+`_activity` and `SizedBox.shrink()` for the others, so the list keeps the
+items' length (the dropdown asserts it). The closed field's `IndexedStack`
+now takes the chosen row's height. The items, `itemHeight: null`,
+`isDense: false` and D04-2's wrapping are unchanged, and no text changed.
+
+**The chosen entry and the field's value always agree.**
+- The field's key is `feature-activity-${_activity?.name}`, and its
+  `initialValue` is `_activity`.
+- Every write of `_activity` goes through `_changeActivity` inside a
+  `setState`. That happens from `_setActivity` (the menu, which returns
+  early when nothing changes) or from `_setType` (a type's preset).
+- So any change to `_activity` makes a new field, whose value is
+  `_activity`. The field's value can't change without `_activity`, since
+  `onChanged` is `_setActivity`.
+- The list always holds `_activity`: `listed` includes the chosen
+  activity when it is outside the plan.
+
+The tests below confirm this.
+
+**QA's round 7 file.** `git show 05b36fe` changes
+`activity_field_height_qa_test.dart` in three places only:
+- the header comment, which now describes the fix;
+- the D04-4 group's comment, now "(fixed)";
+- `skip: true` removed from the five `QA D04-3 AC1 D04-4: …` tests, and
+  the `QA D04-3 today (D04-4)` test deleted.
+
+The cases (sizes, plans, choices) and `_expectOneLineAsTallAsType` are
+unchanged, and all 19 tests in the file pass.
+
+### D04-3 (round 7b)
+
+| AC | Evidence | Result |
+| --- | --- | --- |
+| 1 | The developer's two `D04-3 AC1` tests. QA's round 7 tests, including the five `QA D04-3 AC1 D04-4: …` tests, now unskipped: 360 x 640 at 2.0x, 393 x 851 at 2.0x, 411 x 891 at 2.0x, and 320 x 568 at 1.5x and 1.3x. All are within 2 dp of Type. QA's 117 `QA D04-3 (round 7b): at <size> and <scale>x text, "<label>" makes the closed field as tall as Type plus its lines after the first, within 2 dp`. They cover round 7's 13 sizes and text scales (320 x 568 at 1.0, 1.3, 1.5 and 2.0x; 360 x 640 at 1.0, 1.1, 1.3, 1.5 and 2.0x; 393 x 851 at 1.0, 1.5 and 2.0x; 411 x 891 at 2.0x). At each size they check the seven activities and "No activity" with no plan (all eight listed), and a marked "Supplemental shelter" on the three-activity plan. Each time, the closed field holds exactly the chosen label, and its height is Type's plus the label's lines after the first. So a one-line choice is as tall as Type at every size. | PASS |
+| 2 | The developer's four `D04-3 AC2` tests, D04-2's tests (unchanged since round 7, passing in the full run) and QA's `QA D04-3 AC2: an unmarked label that wraps …`. The marked label is also among the 117 above, at every size. | PASS |
+| 3 | The developer's two `D04-3 AC3` tests (every menu item at least 48 dp, with its 8 dp padding, the marked one wrapped). The developer's new `D04-4: at 360 x 640 dp and 2.0x text, the closed field holds and reads only the chosen entry; the menu still lists every entry; …` (every entry in the menu, each at least 48 dp). | PASS |
+| 4 | S04-7 AC6's four tests and D04-2's tests are unchanged since round 7 (`git diff bc28c1d 3ebb18e` touches no other activity test file) and pass in the full run. So do `add_point_test.dart`, `map_symbols_test.dart` and `map_symbols_qa_test.dart`. | PASS |
+
+**Screen readers.** The developer's D04-4 test checks what the closed
+field's semantics node and the nodes under it read, at 360 x 640 dp and
+2.0x: "No activity", then "Supplemental food", then "Census counts", each
+alone. QA's tests read the same nodes after more kinds of change:
+- `QA D04-3 (round 7b): a saved activity outside the plan, then a planned one, then the outside one after "Show all activities", then another: …`.
+  The steps are marked "Supplemental shelter", "Supplemental food", then
+  "Show all activities" (the field is unchanged), marked "Supplemental
+  shelter" again, "Census counts" and "No activity". After each change
+  the field holds that entry's text only, and a screen reader hears it and
+  no other entry. The previous entry is never heard.
+- `QA D04-3 (round 7b): after "Show all activities", an activity outside the plan is shown marked, alone, and choosing the one already chosen keeps it`.
+- `QA D04-3 (round 7b): a type that presets the activity updates the field, marked when outside the plan, until the user picks one`.
+  On a new point the field shows "No activity". Trap gives marked
+  "Predator control", Feeder gives "Supplemental food", and Gate gives
+  "No activity". After the user picks "Census counts", choosing Trap
+  leaves the field on "Census counts".
+- `QA D04-3 (round 7b): at 320 x 568 dp and 2.0x text, a wrapped choice then a one-line one: …`.
+  Marked "Supplemental shelter" (four lines) is followed by "No activity"
+  (one line). The field shrinks back to Type's height and reads only "No
+  activity".
+
+**No stale entry.** None of the cases above leaves an old entry in the
+closed field or in what it reads. The field rebuilds with its key on every
+change of `_activity`, and choosing the current entry again changes
+nothing.
+
+### Review of the code (round 7b)
+
+| Rule | Finding |
+| --- | --- |
+| Rules advise, validations block | The marking is unchanged wording; Save is untouched. |
+| 48 dp targets | The menu's items are unchanged (AC3 tests); the closed field is still at least Type's height. |
+| American spelling (O34) | The added comment and test text use American spelling. |
+| Comments | The field's comment now matches the behavior ("at any text size", and why the other entries are empty). |
+| Dead code, secrets, network | None added. |
+
+### Sprint 4 status after round 7b
+
+| Item | Status | Open |
+| --- | --- | --- |
+| D04-3 (S04-7) | Done | none |
+| S04-11 | Done (round 7) | AC4, the owner's check (round 7's checklist) |
+
+S04-3 is verified in parallel and isn't covered here.
