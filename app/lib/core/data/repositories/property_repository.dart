@@ -5,6 +5,7 @@ import '../../domain/map/boundary.dart';
 import '../../domain/map/geo_point.dart';
 import '../../domain/map/geojson.dart';
 import '../../domain/map/geometry.dart';
+import '../../domain/map/inner_point.dart';
 import '../../domain/month_day.dart';
 import '../../domain/number_input.dart';
 import '../../domain/property_details_input.dart';
@@ -14,7 +15,8 @@ import '../database.dart';
 import 'stamped_repository.dart';
 
 /// The fields a user edits on a property (PLN-1, without the boundary and
-/// the map point). Owners and appraisal accounts are rows of their own,
+/// the placed map point; with the address's point, which is saved with the
+/// address, S04-2). Owners and appraisal accounts are rows of their own,
 /// written by `PropertyOwnerRepository.setOwners` and
 /// `AppraisalAccountRepository.setAccounts` (S03-29 AC3, AC4, AC24).
 final class PropertyFields {
@@ -41,12 +43,15 @@ final class PropertyFields {
     this.addressCity,
     this.addressState,
     this.addressZip,
+    this.addressPoint,
   });
 
   /// The editable fields of [property], e.g. to change some of them. The
   /// fields a screen doesn't show are copied as stored, so saving them
-  /// back changes nothing (S03-29 AC3). Additional counties are read
-  /// tolerantly ([readAdditionalCounties], D16).
+  /// back changes nothing (S03-29 AC3). Additional counties and the
+  /// address's point are read tolerantly ([readAdditionalCounties],
+  /// [readPointText], D16): one that can't be read is none here, and
+  /// [PropertyRepository.update] leaves its stored text alone.
   factory PropertyFields.of(Property property) => PropertyFields(
     name: property.name,
     county: property.county,
@@ -73,6 +78,10 @@ final class PropertyFields {
     addressCity: property.addressCity,
     addressState: property.addressState,
     addressZip: property.addressZip,
+    addressPoint: switch (property.addressPoint) {
+      final text? => readPointText(text).point,
+      null => null,
+    },
   );
 
   final String name;
@@ -115,6 +124,13 @@ final class PropertyFields {
   final String? addressState;
   final String? addressZip;
 
+  /// The address's point (S04-2, O25, D22): where a picked address
+  /// suggestion put the property, saved with the address in D15's written
+  /// form. Worked out on Save by `addressPointOnSave`. A point needs an
+  /// address ([validate]). It never changes the placed point or the
+  /// boundary.
+  final GeoPoint? addressPoint;
+
   /// A copy with the given fields replaced. Pass null to clear a nullable
   /// field; leave it out to keep it.
   PropertyFields copyWith({
@@ -140,6 +156,7 @@ final class PropertyFields {
     Object? addressCity = _keep,
     Object? addressState = _keep,
     Object? addressZip = _keep,
+    Object? addressPoint = _keep,
   }) {
     T pick<T>(Object? value, T current) =>
         identical(value, _keep) ? current : value as T;
@@ -175,6 +192,7 @@ final class PropertyFields {
       addressCity: pick(addressCity, this.addressCity),
       addressState: pick(addressState, this.addressState),
       addressZip: pick(addressZip, this.addressZip),
+      addressPoint: pick(addressPoint, this.addressPoint),
     );
   }
 
@@ -188,7 +206,8 @@ final class PropertyFields {
   /// and formats of the physical address, Location, Legal description and
   /// High fence note (S03-29 AC1). The minimum acreage note and the high
   /// fence advice are advice and are never checked here. The report due
-  /// date is checked by [MonthDay].
+  /// date is checked by [MonthDay]. An address's point needs an address
+  /// (S04-2 AC6).
   ///
   /// With no [stored], every rule runs (`create`). For an update (S03-31
   /// AC8), [stored] is the stored row's fields and [changed] the columns
@@ -290,6 +309,20 @@ final class PropertyFields {
       stateError,
     );
     text('addressZip', 'ZIP', PropertyColumns.addressZip, addressZip, zipError);
+    if (addressPoint != null && runs(PropertyColumns.addressAndPoint)) {
+      final hasAddress = [
+        addressStreet,
+        addressCity,
+        addressState,
+        addressZip,
+      ].any((part) => part != null && part.trim().isNotEmpty);
+      check(
+        'addressPoint',
+        'Physical address',
+        addressPoint,
+        hasAddress ? null : addressPointWithoutAddressMessage,
+      );
+    }
     text(
       'locationDescription',
       'Location',
@@ -364,6 +397,7 @@ abstract final class PropertyColumns {
   static const addressCity = 'address_city';
   static const addressState = 'address_state';
   static const addressZip = 'address_zip';
+  static const addressPoint = 'address_point';
   static const locationDescription = 'location_description';
   static const legalDescription = 'legal_description';
   static const highFenceNote = 'high_fence_note';
@@ -373,7 +407,23 @@ abstract final class PropertyColumns {
 
   /// "An additional county isn't the County" reads both (S03-29 AC3).
   static const additionalCountiesAndCounty = [additionalCounties, countyFips];
+
+  /// "An address's point needs an address" reads the point and the four
+  /// parts (S04-2 AC6).
+  static const addressAndPoint = [
+    addressStreet,
+    addressCity,
+    addressState,
+    addressZip,
+    addressPoint,
+  ];
 }
+
+/// The error for an address's point stored with no address (S04-2 AC6).
+/// The form can't make one: `addressPointOnSave` gives none for a cleared
+/// address.
+const addressPointWithoutAddressMessage =
+    'A point from the address needs an address';
 
 /// Properties: create, edit, list.
 class PropertyRepository extends StampedRepository {
@@ -416,7 +466,11 @@ class PropertyRepository extends StampedRepository {
         readAdditionalCounties(row.additionalCounties),
         fields.additionalCounties,
       );
-      final values = _values(fields, withCounties: !keepCounties);
+      final values = _values(
+        fields,
+        withCounties: !keepCounties,
+        withAddressPoint: !_keepsAddressPoint(row, fields),
+      );
       final changed = await writer.changedColumns(db.properties, id, values);
       fields.validate(stored: PropertyFields.of(row), changed: changed!);
       return (await writer.update(db.properties, id, values, s))!;
@@ -487,6 +541,15 @@ class PropertyRepository extends StampedRepository {
     const PropertiesCompanion(mapPoint: Value(null)),
   );
 
+  /// Removes property [propertyId]'s address's point (sets it to null) and
+  /// returns the property, which is stamped (S04-2 AC6, AC7: "Remove"). The
+  /// address, the placed point and the boundary are kept. Throws a
+  /// [StateError] when there is no such property.
+  Future<Property> clearAddressPoint(String propertyId) => _writeColumn(
+    propertyId,
+    const PropertiesCompanion(addressPoint: Value(null)),
+  );
+
   Future<Property> _writeColumn(
     String propertyId,
     PropertiesCompanion values,
@@ -510,12 +573,32 @@ class PropertyRepository extends StampedRepository {
   Stream<BoundaryReading> watchBoundary(String propertyId) =>
       watchById(propertyId).map((property) => readBoundary(property?.boundary));
 
+  /// Whether [update] leaves [row]'s stored `address_point` as it is for
+  /// [fields] (S04-2 AC6, D16): when [fields] holds the point it reads as,
+  /// so a readable text in another form is never rewritten; and when the
+  /// stored text can't be read, [fields] holds none and the four address
+  /// parts are unchanged, so a newer app's point stays with its address.
+  static bool _keepsAddressPoint(Property row, PropertyFields fields) {
+    final text = row.addressPoint;
+    if (text == null) return fields.addressPoint == null;
+    final stored = readPointText(text).point;
+    if (stored != null) return stored == fields.addressPoint;
+    return fields.addressPoint == null &&
+        row.addressStreet == fields.addressStreet &&
+        row.addressCity == fields.addressCity &&
+        row.addressState == fields.addressState &&
+        row.addressZip == fields.addressZip;
+  }
+
   /// The columns [fields] sets. `owners` and `account_numbers` aren't among
   /// them: they are derived from the owner and account rows (S03-29 AC6,
-  /// AC24). With [withCounties] false, `additional_counties` is left out.
+  /// AC24). With [withCounties] false, `additional_counties` is left out;
+  /// with [withAddressPoint] false, `address_point`. The placed point and
+  /// the boundary are never among them.
   static PropertiesCompanion _values(
     PropertyFields fields, {
     bool withCounties = true,
+    bool withAddressPoint = true,
   }) => PropertiesCompanion(
     name: Value(fields.name),
     county: Value(fields.county),
@@ -542,6 +625,12 @@ class PropertyRepository extends StampedRepository {
     addressCity: Value(fields.addressCity),
     addressState: Value(fields.addressState),
     addressZip: Value(fields.addressZip),
+    addressPoint: withAddressPoint
+        ? Value(switch (fields.addressPoint) {
+            final point? => toGeoJson(PointGeometry(point)),
+            null => null,
+          })
+        : const Value.absent(),
   );
 
   static bool _sameList(List<String> a, List<String> b) {

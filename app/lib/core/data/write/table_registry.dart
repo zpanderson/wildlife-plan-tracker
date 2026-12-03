@@ -224,7 +224,7 @@ const stampColumns = {'updated_at', 'updated_by'};
 /// The columns [RowWriter] sets when it makes a row.
 const creationColumns = {'id', 'created_at', 'created_by'};
 
-/// The registry of today's schema (version 3). A test fails when a table or
+/// The registry of today's schema (version 4). A test fails when a table or
 /// column in the Drift schema is missing from it, so a schema change updates
 /// it in the same story.
 final tableRegistry = TableRegistry(const [
@@ -267,6 +267,8 @@ final tableRegistry = TableRegistry(const [
       'address_state': ColumnRole.shared,
       'address_zip': ColumnRole.shared,
       'map_point': ColumnRole.shared,
+      // S04-2 (O25, D22): the address's point, stored with the address.
+      'address_point': ColumnRole.shared,
     },
     // The boundary's earlier text is kept (M10): one slip in "Edit shape"
     // replaces minutes of drawing.
@@ -284,7 +286,15 @@ final tableRegistry = TableRegistry(const [
       {'ecoregion', 'ecoregion_key'},
       {'total_acres', 'wildlife_acres'},
       // O16: an address merges whole, and so does the fence with its note.
-      {'address_street', 'address_city', 'address_state', 'address_zip'},
+      // The address's point merges with it, so a merge can't leave a point
+      // beside an address it didn't come from (D22).
+      {
+        'address_street',
+        'address_city',
+        'address_state',
+        'address_zip',
+        'address_point',
+      },
       {'high_fence', 'high_fence_note'},
     ],
   ),
@@ -619,6 +629,29 @@ final tableRegistry = TableRegistry(const [
     groups: [
       // An account is a number in one county's district (O17).
       {'account_number', 'county_fips'},
+    ],
+  ),
+  // S04-2 (O31, D27): a property's map icon choices. One row per property
+  // and symbol; `picture` is the one field that changes (null for the
+  // default), so the later write wins whatever the sync design does.
+  TableSpec(
+    name: 'map_symbol_choices',
+    scope: TableScope.shared,
+    property: OwnPropertyColumn(),
+    columns: {
+      ..._sharedCommon,
+      'property_id': ColumnRole.setOnce,
+      'symbol': ColumnRole.setOnce,
+      'picture': ColumnRole.shared,
+    },
+    rules: [
+      RowRule(
+        columns: {'id', 'property_id', 'symbol'},
+        rule:
+            'the id is derivedId([map_symbol_choices, property_id, symbol]) '
+            '(mapSymbolChoiceId), so there is one row per property and '
+            'symbol',
+      ),
     ],
   ),
 ]);

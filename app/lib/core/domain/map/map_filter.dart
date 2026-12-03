@@ -4,6 +4,7 @@ library;
 import 'dart:convert';
 
 import '../activity.dart';
+import 'geo_point.dart';
 import 'geometry.dart';
 import 'map_feature.dart';
 
@@ -199,10 +200,11 @@ List<MapFeatureInfo> visibleFeatures(
   ];
 }
 
-/// Where the map's camera goes (S03-6 AC13): the boundary's bounds over all
-/// its parts when there is a boundary, otherwise the bounds of
-/// [visibleFeatures] that have a shape, otherwise null. One point gives
-/// bounds of zero size, which the map shows at a fixed zoom.
+/// The bounds of the boundary or of features (S03-6 AC13): the boundary's
+/// bounds over all its parts when there is a boundary, otherwise the bounds
+/// of [visibleFeatures] that have a shape, otherwise null. One point gives
+/// bounds of zero size, which the map shows at a fixed zoom. The screens
+/// start where [mapStart] says, which builds on this.
 GeoBounds? cameraTarget(
   AreaGeometry? boundary,
   Iterable<MapFeatureInfo> visibleFeatures,
@@ -212,6 +214,106 @@ GeoBounds? cameraTarget(
     for (final feature in visibleFeatures) ...?feature.geometry?.allPoints,
   ];
   return points.isEmpty ? null : GeoBounds.around(points);
+}
+
+/// Where a map starts (S04-4 AC1): see [mapStart].
+sealed class MapStart {
+  const MapStart();
+}
+
+/// Fit [bounds]: the boundary's, or several features'.
+final class MapStartFit extends MapStart {
+  const MapStartFit(this.bounds);
+
+  final GeoBounds bounds;
+
+  @override
+  bool operator ==(Object other) =>
+      other is MapStartFit && other.bounds == bounds;
+
+  @override
+  int get hashCode => bounds.hashCode;
+
+  @override
+  String toString() => 'MapStartFit($bounds)';
+}
+
+/// Center on one feature's [point], at the zoom for one point (17).
+final class MapStartFeaturePoint extends MapStart {
+  const MapStartFeaturePoint(this.point);
+
+  final GeoPoint point;
+
+  @override
+  bool operator ==(Object other) =>
+      other is MapStartFeaturePoint && other.point == point;
+
+  @override
+  int get hashCode => point.hashCode;
+
+  @override
+  String toString() => 'MapStartFeaturePoint($point)';
+}
+
+/// Center on the property's map [point] (placed, or the address's), at the
+/// zoom for a property (15), which shows about a mile across.
+final class MapStartPropertyPoint extends MapStart {
+  const MapStartPropertyPoint(this.point);
+
+  final GeoPoint point;
+
+  @override
+  bool operator ==(Object other) =>
+      other is MapStartPropertyPoint && other.point == point;
+
+  @override
+  int get hashCode => point.hashCode;
+
+  @override
+  String toString() => 'MapStartPropertyPoint($point)';
+}
+
+/// Nothing to show: Texas.
+final class MapStartTexas extends MapStart {
+  const MapStartTexas();
+
+  @override
+  bool operator ==(Object other) => other is MapStartTexas;
+
+  @override
+  int get hashCode => 0;
+
+  @override
+  String toString() => 'MapStartTexas()';
+}
+
+/// Where the Map tab and "Place on map" start (S04-4 AC1; map and address
+/// design 4.3). The first that applies:
+/// - a readable [boundary]: fit its bounds (a boundary this version can't
+///   read is passed as null, and falls through);
+/// - [visible] features with a shape: fit them, one point centered at the
+///   zoom for one point; when the filters hide every feature, every one of
+///   [features] with a shape instead, so the camera goes where it would
+///   with nothing hidden (carried-over item 16, Q122);
+/// - the property's [mapPoint] (placed, or the address's; null when it
+///   comes from the boundary or there is none): center on it at the zoom
+///   for a property;
+/// - nothing: Texas.
+MapStart mapStart({
+  required AreaGeometry? boundary,
+  required Iterable<MapFeatureInfo> features,
+  required Iterable<MapFeatureInfo> visible,
+  required GeoPoint? mapPoint,
+}) {
+  final target =
+      cameraTarget(boundary, visible) ?? cameraTarget(null, features);
+  if (target != null) {
+    return target.isPoint
+        ? MapStartFeaturePoint(target.southWest)
+        : MapStartFit(target);
+  }
+  if (mapPoint != null) return MapStartPropertyPoint(mapPoint);
+  return const MapStartTexas();
 }
 
 /// How many of a property's features the map draws, and how many it could:

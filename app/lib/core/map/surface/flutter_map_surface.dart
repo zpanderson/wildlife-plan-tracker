@@ -19,6 +19,7 @@ import '../map_credit.dart';
 import '../map_providers.dart';
 import '../map_scene.dart';
 import '../map_surface.dart';
+import '../property_marker.dart';
 import '../tile_source.dart';
 
 /// A vertex handle's touch target and its dot, in dp (map design 3.4).
@@ -32,8 +33,9 @@ const pointTargetSize = 48.0;
 const myLocationDotSize = 22.0;
 
 /// Draws a [MapSurface] with flutter_map's own layers: the base layer's
-/// tiles from the [TileSource], the boundary, areas, lines, points, vertex
-/// handles and the "my location" dot, and the layer's attribution.
+/// tiles from the [TileSource], the boundary, areas, lines, the property's
+/// marker, points, vertex handles and the "my location" dot, and the
+/// layer's attribution.
 /// Rotation is off.
 class FlutterMapSurface extends ConsumerStatefulWidget {
   const FlutterMapSurface({super.key, required this.surface});
@@ -250,14 +252,17 @@ class _FlutterMapSurfaceState extends ConsumerState<FlutterMapSurface> {
                 ),
             ],
           ),
+        // The dot takes no taps, so a tap on a point under it reaches the
+        // point (S04-4 AC8, carried-over item 25).
         if (scene.myLocation case final location?)
           MarkerLayer(
             markers: [
               Marker(
+                key: const ValueKey('my-location'),
                 point: _toLatLng(location),
                 width: myLocationDotSize,
                 height: myLocationDotSize,
-                child: const _MyLocationDot(),
+                child: const IgnorePointer(child: _MyLocationDot()),
               ),
             ],
           ),
@@ -326,6 +331,7 @@ class _FlutterMapSurfaceState extends ConsumerState<FlutterMapSurface> {
       scene.boundary,
       scene.areas,
       scene.lines,
+      scene.properties,
       scene.points,
       surface.onFeatureTap != null,
       surface.onBoundaryTap != null,
@@ -379,6 +385,26 @@ class _FlutterMapSurfaceState extends ConsumerState<FlutterMapSurface> {
                 color: Color(line.color),
                 strokeWidth: line.width,
                 hitValue: line.featureId,
+              ),
+          ],
+        ),
+      // The property's marker, above lines and below points (S04-4 AC4).
+      // It takes no taps: a tap or long-press on it reaches the map.
+      if (scene.properties.isNotEmpty)
+        MarkerLayer(
+          markers: [
+            for (final property in scene.properties)
+              Marker(
+                key: ValueKey('property-${property.propertyId}'),
+                point: _toLatLng(property.point),
+                width: pointDiscDiameter,
+                height: pointDiscDiameter,
+                child: IgnorePointer(
+                  child: Semantics(
+                    label: '$propertyLocationLabel, ${property.name}',
+                    child: const PropertyMarker(),
+                  ),
+                ),
               ),
           ],
         ),

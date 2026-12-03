@@ -280,8 +280,14 @@ void main() {
           },
           {'ecoregion', 'ecoregion_key'},
           {'total_acres', 'wildlife_acres'},
-          // S03-7 AC20.
-          {'address_street', 'address_city', 'address_state', 'address_zip'},
+          // S03-7 AC20; S04-2 AC3 adds the address's point (D22).
+          {
+            'address_street',
+            'address_city',
+            'address_state',
+            'address_zip',
+            'address_point',
+          },
           {'high_fence', 'high_fence_note'},
         ],
         'plan_versions': [
@@ -353,4 +359,6 @@ const _setOnceSinceS037 = <String, Set<String>>{
   'documents': {'content_hash'},
   'photos': {'origin', 'content_hash'},
   'entry_features': {'log_entry_id', 'map_feature_id'},
+  // S04-2 AC3 (D27): only `picture` changes.
+  'map_symbol_choices': {'symbol'},
 };

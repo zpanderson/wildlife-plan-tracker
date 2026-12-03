@@ -5,6 +5,7 @@ import '../../core/domain/map/activity_colors.dart';
 import '../../core/domain/map/feature_details.dart' show noActivityLabel;
 import '../../core/domain/map/map_legend.dart';
 import '../../core/map/feature_icons.dart';
+import '../../core/map/property_marker.dart';
 
 /// The legend's texts (S03-13 AC6).
 abstract final class LegendTexts {
@@ -12,6 +13,9 @@ abstract final class LegendTexts {
   static const action = 'Legend';
   static const title = 'Legend';
   static const boundary = 'Property boundary';
+
+  /// The property marker's row (S04-4 AC4).
+  static const propertyLocation = propertyLocationLabel;
   static const empty = 'Nothing to show. Change your filters to see features.';
   static const close = 'Close legend';
 }
@@ -82,8 +86,9 @@ class _DashedLinePainter extends CustomPainter {
 
 /// The legend over the map (S03-13 AC6): each activity on show with its
 /// colour, "No activity" in grey, each point type on show with its icon,
-/// and the property boundary with a dashed line; or a note when nothing is
-/// on show. "Close legend" is its last row, so when larger text makes the
+/// the property boundary with a dashed line, and "Property location" with
+/// the marker while it shows (S04-4 AC4); or a note when nothing is on
+/// show. "Close legend" is its last row, so when larger text makes the
 /// card scroll from its bottom, the button stays in view.
 class MapLegendCard extends StatelessWidget {
   const MapLegendCard({super.key, required this.legend, required this.onClose});
@@ -153,6 +158,12 @@ class MapLegendCard extends StatelessWidget {
                 const BoundarySwatch(),
                 LegendTexts.boundary,
                 key: const ValueKey('legend-boundary'),
+              ),
+            if (legend.propertyLocation)
+              row(
+                const PropertyMarker(size: 28),
+                LegendTexts.propertyLocation,
+                key: const ValueKey('legend-property-location'),
               ),
             Align(
               alignment: AlignmentDirectional.centerEnd,

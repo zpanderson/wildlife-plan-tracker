@@ -15,6 +15,7 @@ import 'package:wildlife_plan_tracker/core/domain/map/geometry.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/map_feature.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/map_filter.dart';
 import 'package:wildlife_plan_tracker/core/map/feature_icons.dart';
+import 'package:wildlife_plan_tracker/core/map/map_surface.dart';
 import 'package:wildlife_plan_tracker/features/map/add_sheet.dart';
 import 'package:wildlife_plan_tracker/features/map/filters_sheet.dart';
 import 'package:wildlife_plan_tracker/features/map/legend_card.dart';
@@ -287,19 +288,30 @@ void main() {
   });
 
   group('QA S03-13 (Q122): everything hidden, no boundary', () {
-    testWidgets('QA S03-13 AC2 (Q122): the bar "Showing 0 of 12 features" '
-        'and S03-8\'s card "Put your property on the map" show together', (
+    // S04-4 AC5 (carried-over item 16) changed this test: with every
+    // feature hidden there is no card, and the camera goes where it would
+    // with nothing hidden. As built in Sprint 3 the card showed.
+    testWidgets('QA S03-13 AC2 (Q122), S04-4 AC5: the bar "Showing 0 of 12 '
+        'features" shows with no "Put your property on the map" card, and '
+        'the camera fits every feature, as with nothing hidden', (
       tester,
     ) async {
-      final (map, property, _, _) = await hilltop();
+      final (map, property, features, _) = await hilltop();
       await MapFilterStore(map.app.settings)
           .save(property.id, MapFilter(year: 2024));
       await map.pump(tester);
       await openMapTab(tester);
       expect(barText(tester), 'Showing 0 of 12 features');
-      expect(find.text(emptyMapTitle), findsOneWidget);
-      // With a boundary the camera has a target and the card goes; the
-      // legend then lists the boundary alone, not "Nothing to show".
+      expect(drawn(map), isEmpty);
+      expect(find.text(emptyMapTitle), findsNothing);
+      expect(
+        map.surface.camera!.moves.first,
+        FitToBounds(
+          cameraTarget(null, [for (final f in features.values) f.info])!,
+        ),
+      );
+      // With a boundary there is still no card; the legend then lists the
+      // boundary alone, not "Nothing to show".
       await map.app.properties.setBoundary(property.id, rectangle);
       await tester.pumpAndSettle();
       expect(find.text(emptyMapTitle), findsNothing);

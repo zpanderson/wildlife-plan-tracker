@@ -13,14 +13,19 @@ import '../../core/platform/location_service.dart';
 import '../../core/widgets/form_validation.dart';
 import 'property_texts.dart';
 
-/// Property details' "Place on map" row (S03-29 AC19, AC21): the
-/// property's map point and where it came from.
+/// Property details' "Place on map" row (S03-29 AC19, AC21; S04-2 AC7):
+/// the property's map point and where it came from (`propertyMapPoint`).
 ///
 /// - With a boundary: its inner point, "From the property boundary", and
-///   no buttons (it is worked out, never stored).
+///   no buttons (it is worked out, never stored), whatever points are
+///   stored.
 /// - With a placed point: it, "Placed on the map", and "Place on map",
-///   "Use my current location" and "Remove".
-/// - With neither: "Not placed", "Place on map" and "Use my current
+///   "Use my current location" and "Remove", which removes the placed
+///   point; an address's point stored under it then shows.
+/// - With only an address's point: it, "From the address (approximate)",
+///   and the same three buttons; "Remove" clears the address's point and
+///   keeps the address.
+/// - With none: "Not placed", "Place on map" and "Use my current
 ///   location".
 ///
 /// A position from the phone less accurate than 100 ft is stored anyway,
@@ -79,9 +84,16 @@ class _MapPointRowState extends ConsumerState<MapPointRow> {
     });
   }
 
+  /// "Remove": the placed point when one is stored, else the address's
+  /// point (the address is kept).
   Future<void> _remove() async {
+    final repository = ref.read(propertyRepositoryProvider);
     try {
-      await ref.read(propertyRepositoryProvider).clearMapPoint(_propertyId);
+      if (widget.property.mapPoint != null) {
+        await repository.clearMapPoint(_propertyId);
+      } else {
+        await repository.clearAddressPoint(_propertyId);
+      }
     } on Object {
       if (mounted) _showMessage(mapPointSaveFailedMessage);
     }
@@ -93,10 +105,13 @@ class _MapPointRowState extends ConsumerState<MapPointRow> {
     final reading = propertyMapPoint(
       boundary: widget.property.boundary,
       mapPoint: widget.property.mapPoint,
+      addressPoint: widget.property.addressPoint,
     );
     final point = reading.point;
     final fromBoundary = reading.source == MapPointSource.boundary;
-    final stored = widget.property.mapPoint != null;
+    final stored =
+        widget.property.mapPoint != null ||
+        widget.property.addressPoint != null;
     final accuracy = _fixAccuracy;
     final roughFix =
         !fromBoundary &&
@@ -112,6 +127,7 @@ class _MapPointRowState extends ConsumerState<MapPointRow> {
     final source = switch (reading.source) {
       MapPointSource.boundary => fromBoundaryLabel,
       MapPointSource.placed => placedOnMapLabel,
+      MapPointSource.address => fromAddressLabel,
       null => null,
     };
     return Padding(

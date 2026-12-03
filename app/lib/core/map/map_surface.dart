@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../domain/map/geo_point.dart';
 import '../domain/map/geometry.dart';
+import '../domain/map/map_filter.dart';
 import 'base_layer.dart';
 import 'map_scene.dart';
 import 'surface/flutter_map_surface.dart';
@@ -19,6 +20,10 @@ const texasZoom = 6.0;
 
 /// The zoom for one point, and for "Go to my location" (S03-8 AC6, AC9).
 const pointZoom = 17.0;
+
+/// The zoom for a property's map point (S04-4 AC1): about a mile across on
+/// a phone, as suits a point that stands for a whole property.
+const propertyZoom = 15.0;
 
 /// The padding round fitted bounds, in dp (S03-8 AC6).
 const fitPadding = 48.0;
@@ -65,6 +70,16 @@ final class CentreOn extends CameraMove {
   @override
   String toString() => 'CentreOn($centre, $zoom)';
 }
+
+/// The camera move for [start] (S04-4 AC1, AC2): fit bounds with
+/// [fitPadding], one feature's point at [pointZoom], the property's map
+/// point at [propertyZoom], or Texas.
+CameraMove startMove(MapStart start) => switch (start) {
+  MapStartFit(:final bounds) => FitToBounds(bounds),
+  MapStartFeaturePoint(:final point) => CentreOn(point, pointZoom),
+  MapStartPropertyPoint(:final point) => CentreOn(point, propertyZoom),
+  MapStartTexas() => CentreOn(texasCentre, texasZoom),
+};
 
 /// The camera of a surface on screen: what it shows, and how to move it.
 /// Rotation is off, so north is always up.

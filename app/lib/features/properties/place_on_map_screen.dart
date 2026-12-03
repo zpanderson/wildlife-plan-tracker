@@ -36,9 +36,10 @@ const _barButtonHeight = 56.0;
 /// centre as the property's map point and returns; closing changes
 /// nothing.
 ///
-/// It starts at the placed point, or where the Map tab starts (S03-8
-/// AC6): the boundary, or the property's features, or Texas. Every
-/// feature is drawn, whatever the Map tab's filter (Q140).
+/// It starts at the placed point, or where the Map tab starts (`mapStart`,
+/// S04-4 AC2): the boundary, or the property's features, or the address's
+/// point, or Texas. Every feature is drawn, whatever the Map tab's filter
+/// (Q140).
 class PlaceOnMapScreen extends ConsumerStatefulWidget {
   const PlaceOnMapScreen({super.key, required this.propertyId});
 
@@ -67,18 +68,34 @@ class _PlaceOnMapScreenState extends ConsumerState<PlaceOnMapScreen> {
   ) {
     if (_started) return;
     _started = true;
+    // The placed point first, whatever else there is, so it can be
+    // adjusted; at the zoom for one point, as before (S03-29 AC20).
     final placed = propertyMapPoint(
       boundary: null,
       mapPoint: property.mapPoint,
+      addressPoint: null,
     ).point;
-    final target = placed == null
-        ? cameraTarget(boundary, features)
-        : GeoBounds(southWest: placed, northEast: placed);
-    _controller.move(switch (target) {
-      null => CentreOn(texasCentre, texasZoom),
-      final bounds when bounds.isPoint => CentreOn(bounds.southWest, pointZoom),
-      final bounds => FitToBounds(bounds),
-    });
+    if (placed != null) {
+      _controller.move(CentreOn(placed, pointZoom));
+      return;
+    }
+    final reading = propertyMapPoint(
+      boundary: property.boundary,
+      mapPoint: property.mapPoint,
+      addressPoint: property.addressPoint,
+    );
+    _controller.move(
+      startMove(
+        mapStart(
+          boundary: boundary,
+          features: features,
+          visible: features,
+          mapPoint: reading.source == MapPointSource.address
+              ? reading.point
+              : null,
+        ),
+      ),
+    );
   }
 
   Future<void> _save() async {

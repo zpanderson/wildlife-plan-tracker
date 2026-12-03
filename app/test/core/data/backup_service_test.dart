@@ -366,7 +366,7 @@ void main() {
         editBackup(
           backup,
           at('newer-manifest.zip'),
-          manifest: (m) => {...m, 'schemaVersion': 4}, // S03-7: app is 3.
+          manifest: (m) => {...m, 'schemaVersion': 5}, // S04-2: app is 4.
         ),
         BackupProblem.newerVersion,
       );
@@ -378,7 +378,7 @@ void main() {
           edit: (e) {
             final i = e.indexWhere((x) => x.$1 == databaseEntryName);
             final bytes = Uint8List.fromList(e[i].$2);
-            bytes.setRange(60, 64, [0, 0, 0, 4]); // S03-7: app is 3.
+            bytes.setRange(60, 64, [0, 0, 0, 5]); // S04-2: app is 4.
             e[i] = (databaseEntryName, bytes);
           },
           rehash: true,

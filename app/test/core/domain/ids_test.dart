@@ -74,4 +74,55 @@ void main() {
       }, hasLength(4));
     });
   });
+
+  group('S04-2 AC8: an icon choice id (D1 wire format)', () {
+    // Worked out with Python's uuid.uuid5 over the netstring name, as the
+    // values above were. Don't update them; restore the format.
+    const propertyId = '8a2c1f4e-3b7d-4e9a-9c1f-2d6e8b4a7c30';
+
+    test('S04-2 AC8: mapSymbolChoiceId is derivedId of map_symbol_choices, '
+        'the property id and the symbol, pinned by a written-out value', () {
+      final id = mapSymbolChoiceId(propertyId, 'feeder');
+      expect(id, '3bafef99-97e5-5c95-b0d4-b05d38c62e8a');
+      expect(id, derivedId(['map_symbol_choices', propertyId, 'feeder']));
+      expect(id, matches(_uuidV5));
+      expect(
+        mapSymbolChoiceId('p', 'k'),
+        '89aac47d-e6b0-52bb-9810-d0e124ee5837',
+      );
+    });
+
+    test('S04-2 AC8: the same two parts give the same id on every call; '
+        'each part changes it', () {
+      expect(
+        mapSymbolChoiceId(propertyId, 'feeder'),
+        mapSymbolChoiceId(propertyId, 'feeder'),
+      );
+      expect({
+        mapSymbolChoiceId(propertyId, 'feeder'),
+        mapSymbolChoiceId(propertyId, 'waterSource'),
+        mapSymbolChoiceId('other', 'feeder'),
+      }, hasLength(3));
+    });
+
+    test('S04-2 AC8: it differs from practiceCompletionId for the same '
+        'parts', () {
+      expect(
+        mapSymbolChoiceId('p', 'k'),
+        isNot(derivedId(['practice_completions', 'p', 'k'])),
+      );
+      expect(
+        derivedId(['practice_completions', 'p', 'k']),
+        '1699c288-9dba-57d6-a42f-395580e1a451',
+      );
+      expect(
+        mapSymbolChoiceId(propertyId, '2026'),
+        isNot(practiceCompletionId(propertyId, '2026', 2026)),
+      );
+      expect(
+        mapSymbolChoiceId('p', 'k'),
+        isNot(practiceCompletionId('p', 'k', 2026)),
+      );
+    });
+  });
 }

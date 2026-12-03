@@ -83,7 +83,9 @@ class Properties extends Table with CommonColumns {
   )();
   TextColumn get highFenceNote => text().nullable()();
 
-  /// The physical address, for the user; never looked up online (O16).
+  /// The physical address, for the user. Since O24 it may be looked up
+  /// online while it is typed (S04-3); what is stored is what the user
+  /// saved.
   TextColumn get addressStreet => text().nullable()();
   TextColumn get addressCity => text().nullable()();
   TextColumn get addressState => text().nullable()();
@@ -93,6 +95,13 @@ class Properties extends Table with CommonColumns {
   /// `Point` in D15's written form. Only the placed point: a point from the
   /// boundary is worked out when shown (S03-29, D18).
   TextColumn get mapPoint => text().nullable()();
+
+  /// The point of the physical address, from a picked address suggestion
+  /// (O25, D22; schema 4), a GeoJSON `Point` in D15's written form. Stored
+  /// with the address, in its merge group, and changed only with it or by
+  /// "Remove". Shown only when there is no boundary and no placed point
+  /// (`propertyMapPoint`).
+  TextColumn get addressPoint => text().nullable()();
 
   @override
   List<String> get customConstraints => [
@@ -106,5 +115,6 @@ class Properties extends Table with CommonColumns {
         'ELSE 31 END))',
     'CHECK (boundary IS NULL OR json_valid(boundary))',
     'CHECK (map_point IS NULL OR json_valid(map_point))',
+    'CHECK (address_point IS NULL OR json_valid(address_point))',
   ];
 }

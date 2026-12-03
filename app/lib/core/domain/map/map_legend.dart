@@ -7,22 +7,26 @@ import 'map_feature.dart';
 
 /// The legend of the features on show: each activity with a visible
 /// feature, in the activities' order; "No activity" when a visible feature
-/// has none (O10); each point type on show, in the types' order; and the
-/// property boundary when there is one.
+/// has none (O10); each point type on show, in the types' order; the
+/// property boundary when there is one; and the property's marker,
+/// "Property location", while it shows (S04-4 AC4).
 final class MapLegend {
   MapLegend({
     Iterable<Activity> activities = const [],
     this.noActivity = false,
     Iterable<MapFeatureType> pointTypes = const [],
     this.boundary = false,
+    this.propertyLocation = false,
   }) : activities = List.unmodifiable(activities),
        pointTypes = List.unmodifiable(pointTypes);
 
   /// The legend of [visibleFeatures] (`visibleFeatures` of S03-6 AC11),
-  /// with the boundary when [hasBoundary].
+  /// with the boundary when [hasBoundary] and the property's marker when
+  /// [hasPropertyLocation].
   factory MapLegend.of(
     Iterable<MapFeatureInfo> visibleFeatures, {
     required bool hasBoundary,
+    bool hasPropertyLocation = false,
   }) {
     final activities = <Activity>{};
     final pointTypes = <MapFeatureType>{};
@@ -47,6 +51,7 @@ final class MapLegend {
           if (pointTypes.contains(type)) type,
       ],
       boundary: hasBoundary,
+      propertyLocation: hasPropertyLocation,
     );
   }
 
@@ -59,15 +64,23 @@ final class MapLegend {
   /// Whether the property has a boundary.
   final bool boundary;
 
-  /// Whether nothing is on show: no feature and no boundary.
+  /// Whether the property's marker shows (S04-4 AC4).
+  final bool propertyLocation;
+
+  /// Whether nothing is on show: no feature, no boundary and no marker.
   bool get isEmpty =>
-      activities.isEmpty && !noActivity && pointTypes.isEmpty && !boundary;
+      activities.isEmpty &&
+      !noActivity &&
+      pointTypes.isEmpty &&
+      !boundary &&
+      !propertyLocation;
 
   @override
   bool operator ==(Object other) =>
       other is MapLegend &&
       other.noActivity == noActivity &&
       other.boundary == boundary &&
+      other.propertyLocation == propertyLocation &&
       _sameList(other.activities, activities) &&
       _sameList(other.pointTypes, pointTypes);
 
@@ -75,6 +88,7 @@ final class MapLegend {
   int get hashCode => Object.hash(
     noActivity,
     boundary,
+    propertyLocation,
     Object.hashAll(activities),
     Object.hashAll(pointTypes),
   );
@@ -82,7 +96,8 @@ final class MapLegend {
   @override
   String toString() =>
       'MapLegend(${activities.map((a) => a.name)}, noActivity: $noActivity, '
-      '${pointTypes.map((t) => t.name)}, boundary: $boundary)';
+      '${pointTypes.map((t) => t.name)}, boundary: $boundary, '
+      'propertyLocation: $propertyLocation)';
 }
 
 bool _sameList<T>(List<T> a, List<T> b) {

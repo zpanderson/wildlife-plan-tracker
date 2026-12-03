@@ -125,7 +125,11 @@ void main() {
     ]) {
       test('QA S03-29 AC17: a placed point that is $name gives no point and '
           'a reason, with no boundary', () {
-        final reading = propertyMapPoint(boundary: null, mapPoint: text);
+        final reading = propertyMapPoint(
+          boundary: null,
+          mapPoint: text,
+          addressPoint: null,
+        );
         expect(reading.point, isNull);
         expect(reading.source, isNull);
         expect(reading.reason, isNotNull);
@@ -136,6 +140,7 @@ void main() {
         final reading = propertyMapPoint(
           boundary: boundaryText,
           mapPoint: text,
+          addressPoint: null,
         );
         expect(reading, PropertyMapPoint.fromBoundary(p(30.005, -97.995)));
       });
@@ -151,7 +156,11 @@ void main() {
         '{}',
       ]) {
         expect(
-          propertyMapPoint(boundary: boundary, mapPoint: placed),
+          propertyMapPoint(
+            boundary: boundary,
+            mapPoint: placed,
+            addressPoint: null,
+          ),
           PropertyMapPoint.placed(p(30.75102, -98.67541)),
           reason: boundary,
         );
@@ -163,6 +172,7 @@ void main() {
       final reading = propertyMapPoint(
         boundary: null,
         mapPoint: '{"type":"Point","coordinates":[-98.5,30.5,250]}',
+        addressPoint: null,
       );
       expect(reading.point != null || reading.reason != null, isTrue);
     });

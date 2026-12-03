@@ -2,7 +2,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/data/providers.dart';
 import '../../core/data/watch_providers.dart';
-import '../../core/domain/map/geometry.dart';
+import '../../core/domain/map/geo_point.dart';
+import '../../core/domain/map/inner_point.dart';
 import '../../core/domain/map/map_feature.dart';
 import '../../core/domain/map/map_filter.dart';
 import '../../core/domain/map/map_legend.dart';
@@ -38,13 +39,14 @@ final entryYearsByFeatureProvider = StreamProvider.autoDispose
       retry: noRetry,
     );
 
-/// What the map shows for a property: the scene, and where the camera goes
-/// (S03-6 AC13), or null when there's nothing to fit; with the filter, how
-/// many features it shows, and its legend (S03-13).
+/// What the map shows for a property: the scene, and where the camera
+/// starts ([mapStart], S04-4 AC1); with the filter, how many features it
+/// shows, and its legend (S03-13).
 final class MapView {
   MapView({
     required this.scene,
-    required this.target,
+    required this.start,
+    this.propertyPoint,
     MapFilter? filter,
     this.counts = const FeatureCounts(shown: 0, total: 0),
     MapLegend? legend,
@@ -52,7 +54,18 @@ final class MapView {
        legend = legend ?? MapLegend();
 
   final MapScene scene;
-  final GeoBounds? target;
+
+  /// Where the camera starts (S04-4 AC1).
+  final MapStart start;
+
+  /// The property's map point when it is placed or the address's; null
+  /// when it comes from the boundary, or there is none (S04-4 AC6).
+  final GeoPoint? propertyPoint;
+
+  /// Whether the property has nothing to show, so the empty card shows
+  /// (S04-4 AC5): no readable boundary, no feature with a readable shape
+  /// (shown or hidden by the filters) and no map point.
+  bool get isEmpty => start is MapStartTexas;
 
   /// The property's filter on this phone (S03-7 AC7).
   final MapFilter filter;
@@ -67,7 +80,8 @@ final class MapView {
   /// edited, or the point being moved, drawn over it.
   MapView withScene(MapScene scene) => MapView(
     scene: scene,
-    target: target,
+    start: start,
+    propertyPoint: propertyPoint,
     filter: filter,
     counts: counts,
     legend: legend,
@@ -77,33 +91,84 @@ final class MapView {
 /// A property and the selected feature: the key of [mapViewProvider].
 typedef MapViewKey = ({String propertyId, String? selection});
 
+/// The property's name and map point (S04-4 AC3): the marker's, from
+/// `propertyMapPoint`. Emitted again only when one of them changes.
+typedef MapPropertyPoint = ({String name, PropertyMapPoint point});
+
+/// [MapPropertyPoint] of property [propertyId]; none for a property that
+/// is gone.
+final mapPropertyPointProvider = StreamProvider.autoDispose
+    .family<MapPropertyPoint, String>(
+      (ref, propertyId) => ref
+          .watch(propertyRepositoryProvider)
+          .watchById(propertyId)
+          .map(
+            (property) => (
+              name: property?.name ?? '',
+              point: property == null
+                  ? const PropertyMapPoint.none()
+                  : propertyMapPoint(
+                      boundary: property.boundary,
+                      mapPoint: property.mapPoint,
+                      addressPoint: property.addressPoint,
+                    ),
+            ),
+          )
+          .distinct(),
+      retry: noRetry,
+    );
+
 /// The property's [MapView]. The scene is built again only when the
-/// features, boundary, filter, entry years or selection change (map design
-/// 3.7).
+/// features, boundary, map point, filter, entry years or selection change
+/// (map design 3.7).
 final mapViewProvider = Provider.autoDispose
     .family<AsyncValue<MapView>, MapViewKey>((ref, key) {
       final features = ref.watch(mapFeaturesProvider(key.propertyId));
       final boundary = ref.watch(mapBoundaryProvider(key.propertyId));
+      final property = ref.watch(mapPropertyPointProvider(key.propertyId));
       final filter = ref.watch(mapFilterProvider(key.propertyId));
       final years = ref.watch(entryYearsByFeatureProvider(key.propertyId));
-      for (final value in [features, boundary, filter, years]) {
+      for (final value in [features, boundary, property, filter, years]) {
         if (value case AsyncError(:final error, :final stackTrace)) {
           return AsyncError(error, stackTrace);
         }
       }
       if (!features.hasValue ||
           !boundary.hasValue ||
+          !property.hasValue ||
           !filter.hasValue ||
           !years.hasValue) {
         return const AsyncLoading();
       }
       final area = boundary.requireValue.area;
+      final (:name, point: mapPoint) = property.requireValue;
+      // The marker shows a placed point or the address's; with a readable
+      // boundary its outline shows the property instead (S04-4 AC3).
+      final propertyPoint = switch (mapPoint) {
+        PropertyMapPoint(
+          :final point?,
+          source: MapPointSource.placed || MapPointSource.address,
+        )
+            when area == null =>
+          point,
+        _ => null,
+      };
+      final markers = [
+        if (propertyPoint != null)
+          SceneProperty(
+            propertyId: key.propertyId,
+            name: name,
+            point: propertyPoint,
+            approximate: mapPoint.source == MapPointSource.address,
+          ),
+      ];
       final scene = buildMapScene(
         features.requireValue,
         area,
         filter.requireValue,
         key.selection,
         entryYearsByFeature: years.requireValue,
+        properties: markers,
       );
       final visible = visibleFeatures(
         features.requireValue,
@@ -113,10 +178,20 @@ final mapViewProvider = Provider.autoDispose
       return AsyncData(
         MapView(
           scene: scene,
-          target: cameraTarget(area, visible),
+          start: mapStart(
+            boundary: area,
+            features: features.requireValue,
+            visible: visible,
+            mapPoint: propertyPoint,
+          ),
+          propertyPoint: propertyPoint,
           filter: filter.requireValue,
           counts: FeatureCounts.of(features.requireValue, visible),
-          legend: MapLegend.of(visible, hasBoundary: area != null),
+          legend: MapLegend.of(
+            visible,
+            hasBoundary: area != null,
+            hasPropertyLocation: markers.isNotEmpty,
+          ),
         ),
       );
     });

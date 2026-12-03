@@ -543,7 +543,9 @@ void main() {
         find.ancestor(of: title, matching: find.byType(Scrollable)).first,
       );
       expect(tester.getRect(title).top, lessThan(viewport.top));
-      await tester.dragFrom(viewport.center, const Offset(0, 600));
+      // S04-4 AC5 made the card taller (a third button and the address
+      // sentence), so the scroll back to the title is longer than 600.
+      await tester.dragFrom(viewport.center, const Offset(0, 2000));
       await tester.pumpAndSettle();
       expect(tester.getRect(title).top, greaterThanOrEqualTo(viewport.top));
     },
