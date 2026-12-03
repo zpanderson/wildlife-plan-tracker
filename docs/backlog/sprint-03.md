@@ -11719,7 +11719,7 @@ this note. No schema change, no package.
 
 ### S03-33 The discard dialog only says photos are in the gallery when they are
 
-Status: Ready for QA
+Status: Done
 Traces: QA observation 233 (round 12b), raised by the analyst's triage of 2026-12-03 and taken before v0.3.0 by the main session; PHO-1 (taking photos in the app), LOG-2 (an entry's photos and receipt photo), PHO-5 (receipts on an entry), PHO-3 (the original kept on the phone); Q69 and Q73 (camera photos also saved to the gallery); S03-15 AC15 to AC17, S03-16 AC5, S03-18 AC8
 
 As a landowner, I want the app to tell me the truth about which photos are
@@ -11887,6 +11887,40 @@ saved, as AC1 says, so the dialog may say "Discard deletes it" for a photo
 whose gallery copy is then saved while Discard waits for it; its gallery
 copy stays. The text is worked out when the dialog opens and doesn't
 change while it shows.
+
+**QA (2026-12-03, round 14d)**
+
+- **Done.** AC1 to AC5 pass and no defect was found
+  (`docs/qa/sprint-03-report.md`, "Round 14d: S03-33"). Device checklist
+  item 140 is for a phone with Android 7 to 10.
+- **The real states.** QA's chain tests drive the real `PhotoIntake` and
+  `AttachmentService` with a fake gallery saver answering `saved`,
+  `refused` and `failed`, through `FormPhotoList` and `FormDocumentList`
+  to the sentence. Gallery-picked photos, gallery receipt photos and files
+  never count; a camera placeholder counts until its copy is known; items
+  removed from the form and an edited entry's saved items don't count.
+- **The developer's claim holds.** With the four `lib/` files put back in
+  a scratch copy, AC2's four not-saved cases and both AC4 tests fail, and
+  the "all saved", "none" and AC3 tests pass. Three mutations of the fix
+  are each caught.
+- **AC3.** QA's grep of `lib/` finds every "copy stays" text behind
+  `hasGalleryCopy` (`saved` only); QA added Property details' "Remove"
+  for a camera document photo, failed and saved.
+- **AC4.** QA added the longest dialog ("Discard 3 new photos and 4
+  files?" with the sentence for 3) at 320 dp with 2.0x text in both
+  themes, with both buttons on screen and at least 48 dp.
+- **AC5.** The two changed tests changed only the sentence, with a comment
+  naming S03-33; the three unchanged files rightly keep the old one.
+- **Q170.** QA agrees: acceptable. One correction: a camera photo can take
+  up to 30 s to prepare, because its gallery copy waits for the position
+  (observation 321). Observations 320 (a receipt still being attached
+  isn't in the dialog) and 322 (wording) are for the analyst.
+- **Tests.** QA added 21 tests in
+  `app/test/core/widgets/discard_gallery_chain_round14d_qa_test.dart` and
+  `app/test/features/log/entry_form_discard_gallery_round14d_qa_test.dart`.
+  `flutter analyze`: no issues. `flutter test`: UTC 5,177 passed and 13
+  skipped; `TZ=America/Chicago` 5,186 passed and 4 skipped; none failed
+  (5,190 tests in each).
 
 ---
 

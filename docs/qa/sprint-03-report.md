@@ -8496,3 +8496,237 @@ QA read:
 | Story | Status | Open defects |
 | --- | --- | --- |
 | S03-19 | Done | None. AC10 needs a phone (items 100, 101, 130 and 131). Observations 310 to 312 and Q160 are for the analyst. |
+
+## Round 14d: S03-33
+
+Round 14d, on 2026-12-03, in its own git worktree, with Flutter 3.50.1
+(`/opt/flutter`), after `git reset --hard 97c0268` ("Merge S03-33 for
+Sprint 3": `sprint-03` with every Sprint 3 QA round so far and the
+developer's `7ff4e0a`). This round's defects start at D03-230, its
+observations at 320 and its device checklist items at 140.
+
+| Story | Criteria | PASS | FAIL | Needs device | Status |
+| --- | --- | --- | --- | --- | --- |
+| S03-33 The discard dialog only says photos are in the gallery when they are | 5 | 5 | 0 | 0 (item 140 for a phone) | Done |
+
+**S03-33 is Done.** No defect was found. The fix touches four `lib/`
+files: `photo_messages.dart`, `photo_list.dart`, `document_list.dart` and
+`entry_form_screen.dart`. QA read the diff `4347884..97c0268`, which
+changes no other `lib/` file. The sentence is exact. It now depends only
+on the real gallery-copy states of the form's new camera items. The
+developer's claim that the tests catch the bug holds (below). Nothing in
+S03-14 to S03-18 regressed: their tests, and QA's from rounds 11a, 12b and
+13b, pass in both runs.
+
+### Results of analyze and test (round 14d)
+
+Run from `app/` after `flutter pub get` and
+`dart run build_runner build --delete-conflicting-outputs`:
+
+| Check | Result |
+| --- | --- |
+| `git status --porcelain` after codegen | empty (generated code up to date) |
+| `flutter analyze`, with QA's tests | No issues found! |
+| `TZ=UTC flutter test`, with QA's tests | 5,177 passed, 13 skipped, 0 failed (about 15 minutes) |
+| `TZ=America/Chicago flutter test`, with QA's tests | 5,186 passed, 4 skipped, 0 failed (about 15 minutes) |
+
+Both runs have the same 5,190 tests. That is the developer's 5,123 at
+`7ff4e0a` (based on `6d504d5`, without rounds 14b and 14c), plus those two
+rounds' tests, which the merge brought in, and QA's 21. As in round 14c,
+the skips differ between the zones only by the zone twins. QA's and the
+developer's S03-33 tests skip nothing and pass in both runs. So do every
+test of S03-14 to S03-18 and QA's from rounds 11a, 12b and 13b. Logs are in
+the shared scratchpad under `qa14d/`.
+
+QA added 21 tests in 2 files. All of them pass and none is skipped. No
+production code was changed.
+
+| File | Tests | For |
+| --- | --- | --- |
+| `app/test/core/widgets/discard_gallery_chain_round14d_qa_test.dart` | 11 | AC1 from the real states. The real `PhotoIntake` and `AttachmentService`, on real files, with `FakeGallerySaver` answering `saved`, `refused` or `failed`, feed a `FormPhotoList` and a `FormDocumentList`; the sentence is built as `_confirmLeave` builds it. Covered: a camera photo saved, refused and failed; camera receipts refused, failed and saved; gallery-picked photos, a gallery-picked receipt photo and a PDF never count (and nothing is saved to the gallery), alone or beside camera items; 2 camera photos and 3 camera receipts mixed (3 not saved, one count); the singular for 1 and the plural for 2, 3 and 4; a camera photo or receipt removed from the form stops counting; a camera placeholder counts as not saved until its copy is known, a gallery placeholder never; a camera photo that fails to prepare leaves no count; an edited entry's saved photos never count |
+| `app/test/features/log/entry_form_discard_gallery_round14d_qa_test.dart` | 10 | AC2 on the form: a gallery photo, camera photos saved and failed, a gallery receipt photo, two failed camera receipts and a PDF ("Discard 3 new photos and 4 files?" with the sentence for 3, the whole text exact; Discard deletes 3 photos and 4 files); the same with every camera copy saved (the old sentence); a gallery receipt photo alone (no sentence); a failed camera photo deleted in the viewer before Back (the viewer's dialog has no "copy stays", then the old sentence). "Edit entry" with a saved camera photo and receipt whose copies failed: a new saved camera photo gives the old sentence, a new gallery photo none. AC3 on Property details: a camera document photo's "Remove", failed (no gallery sentence) and saved ("The copy in the phone's gallery stays."). AC4: that longest dialog at 320 dp with 2.0x text in both themes: no exception; the content not cut (`didExceedMaxLines` false); the dialog within the screen; "Keep editing" and "Discard" each scrolled into view, on screen and at least 48 dp high; both guidelines; "Keep editing" keeps the form and Discard closes it |
+
+**The developer's claim, checked.** In a copy of `app/` in the scratchpad
+(never the worktree's `lib/`), QA put the four `lib/` files back to
+`4347884`. That is the merge's first parent, with the same four files as
+`6d504d5`. QA then ran the new and changed tests:
+
+- `entry_form_discard_gallery_test.dart`: 6 of 13 fail. These are exactly
+  AC2's four not-saved cases (one failed; three with two refused; a saved
+  photo and a failed receipt; one being prepared) and both AC4 tests.
+  AC2's "every copy saved" and "only gallery-picked photos and a file" and
+  all five AC3 tests pass, as the handoff says.
+- `feature_gallery_copy_test.dart`: both pass (AC3 needed no fix).
+- `discard_gallery_text_test.dart` doesn't compile (no
+  `discardGalleryText`), so its 7 tests fail.
+- The two changed tests (the D03-173 tests in
+  `entry_form_photo_fixes_test.dart` and round 13b's file) each fail on the
+  old sentence. The other tests in their files pass.
+- QA's widget file: the 4 tests with a copy not saved fail. The 6 others
+  (all saved, gallery-picked only, the edit form, Property details) pass.
+  QA's chain file doesn't compile.
+
+QA also mutated the fixed files in the scratch copy, one at a time. Each
+time it ran five files: QA's two, the developer's widget and unit tests,
+and round 13b's.
+
+- Gallery placeholders counted as camera ones: QA's placeholder test and
+  round 13b's D03-173 test fail.
+- Every new document counted (picked files and gallery receipt photos as
+  "not known"): 8 tests fail, among them the developer's "only
+  gallery-picked photos and a file" and 6 of QA's.
+- A copy not known yet counted as saved: 5 tests fail (the developer's
+  unit and widget "not known yet" tests, two of QA's, round 13b's).
+
+### Checks of S03-33's criteria
+
+- **AC1, the real states.** `GalleryCopyState` has only `saved` and
+  `failed`; "not known yet" is null.
+  - *Photos.* `PhotoIntake.prepare` sets a camera photo's copy from the
+    saver's answer: `saved` to `saved`, `refused` and `failed` to `failed`.
+    S03-15 AC16's unit tests and QA's chain tests pin this. A gallery
+    photo's copy is null, and `newCameraGalleryCopies` skips it by
+    `origin`, so its null never counts. A camera placeholder adds a null
+    (D03-173); a gallery placeholder adds nothing.
+  - *Receipts.* `AttachmentService.attachPhoto` sets `saved` or `failed`
+    for a camera receipt, and nothing for a gallery photo or a file. The
+    list's `?document.galleryCopy` keeps only the ones that are set. A
+    receipt that is still being attached isn't on the form yet
+    (observation 320).
+  - *The sentence.* `discardGalleryText` counts the items not `saved`.
+    With none, it returns `photosYouTookStayText`, unchanged. With any, it
+    gives only AC1's sentence for 1 or for n, through `photoCountLabel`
+    (so "1,200 photos" too). QA compared the strings character by
+    character with AC1: straight apostrophes, "isn't … deletes it." for 1,
+    and "aren't … deletes them." from 2.
+  - *Only new items.* `newPhotos` and `_prepared` hold only items added on
+    the form. A photo or receipt deleted from the form leaves them, and an
+    entry's saved items never count (QA's edit-form tests).
+- **AC2.** The developer's six cases pass, and so do QA's four mixed cases
+  and two edit-form cases. "Keep editing" and Discard are unchanged:
+  `_confirmLeave`'s diff touches only the text. Discard while a photo is
+  prepared (D03-173), and Back while Save runs (D03-170), are pinned by
+  `entry_form_photo_fixes_test.dart` and round 13b's tests, which pass.
+- **AC3.** QA grepped `lib/` for every text that claims a gallery copy:
+  - `galleryCopiesStayText` ("The copy in the phone's gallery stays.",
+    "Copies in the phone's gallery stay.") is used in three places. The
+    viewer's "Delete this photo?" uses `item.hasGalleryCopy`.
+    `DocumentsSection`'s "Remove" uses `item.hasGalleryCopy`; that section
+    serves the entry form, the Entry screen and Property details.
+    `deletedWithText` takes `anyInGallery`: the Entry screen sets it from
+    `photos.any(hasGalleryCopy) || files.any(hasGalleryCopy)`, a feature's
+    sheet from `photos.any(hasGalleryCopy)`.
+  - `PhotoItem.hasGalleryCopy` is `origin == camera && galleryCopy ==
+    saved`. `DocumentItem.hasGalleryCopy` is `galleryCopy == 'saved'` from
+    the repository, and `== GalleryCopyState.saved` on the form
+    (`documentItemOf`). So each dialog says a copy stays only for `saved`.
+  - `photoOriginLine` says "Also in the phone's gallery" only for camera
+    and `saved`, and "Not in the phone's gallery" for `failed`.
+  - `photosOnPhoneText` ("Photos you take in the app are also saved to the
+    phone's gallery") is a general statement. `notInGalleryText` follows
+    it and counts the camera photos whose copy isn't saved (S03-15 AC11,
+    out of scope as the story says).
+  - No other `lib/` text says the gallery holds a copy. The developer's
+    AC3 tests (5 on the entry, 2 on a feature) and QA's two on Property
+    details pass.
+- **AC4.** The developer's two tests (the sentence for 2) pass. So do QA's
+  two, with the longest title, the sentence for 3 and both buttons. The
+  dialog is `scrollable: true`, and its content is a plain `Text` with no
+  `maxLines`.
+- **AC5.** QA read the diff of the two changed files. In each, only the
+  expected sentence changed (to the sentence for 1), with a comment naming
+  S03-33. No other assertion, setup or name changed. Both tests have a
+  camera photo still being prepared when Back is pressed, so its copy
+  isn't known yet and AC1's sentence for 1 is right. Round 13b's test also
+  has a prepared gallery photo and a gallery photo being prepared, which
+  rightly don't count. The three unchanged files rightly keep the old
+  sentence:
+  - `photo_item_test.dart` pins the constant `photosYouTookStayText`,
+    which stays as the sentence for "every copy saved".
+  - `entry_photos_test.dart`'s S03-16 AC5 test takes one camera photo,
+    which the scripted intake's default (`preparedPhoto`) makes `saved`,
+    and picks one gallery photo: one camera copy, saved.
+  - `entry_documents_test.dart`'s S03-18 AC8 test takes one camera
+    receipt, `saved` by `FakeAttachmentService.cameraGalleryCopy`'s
+    default, and picks a gallery photo and a PDF, which don't count.
+
+  QA's grep finds no other test that pins the old sentence.
+
+| # | Criterion | Evidence | Result |
+| --- | --- | --- | --- |
+| 1 | The gallery sentence from the camera items' copies: every one saved, the old sentence; any not saved, the sentence for 1 or n counting only those, a copy not known yet not saved; none from the camera, none; receipts in one count | `discard_gallery_text_test.dart` (7); QA's chain tests (11), with the real intake and attachment service answering `refused`, `failed` and `saved`; reading `newCameraGalleryCopies` and `discardGalleryText`; the old-`lib/` run and three mutations | PASS |
+| 2 | On the form with a fake camera and gallery saver: the six cases; "Keep editing" and Discard as before | `entry_form_discard_gallery_test.dart` AC2 (6); QA's widget tests (4 mixed, 2 on "Edit entry"); the D03-170 and D03-173 tests in `entry_form_photo_fixes_test.dart` and round 13b's file pass | PASS |
+| 3 | The other dialogs say a copy stays only when an item has a `saved` copy; a test pins each with only failed copies | QA's grep of `lib/` (above); `entry_form_discard_gallery_test.dart` AC3 (5), `feature_gallery_copy_test.dart` (2), QA's Property details tests (2) | PASS |
+| 4 | The longer sentence at 320 dp with 2.0x text in both themes: no overflow, "Discard" reachable, the guidelines | `entry_form_discard_gallery_test.dart` AC4 (2); QA's AC4 tests (2), with the longest title and both buttons | PASS |
+| 5 | The tests that pinned the old sentence: those with a copy not saved updated with a comment naming S03-33, the others unchanged | QA's reading of the diff of the two changed files and of the three unchanged ones (above) | PASS |
+
+### Q170 (QA's view, for the analyst)
+
+QA agrees with the analyst's answer: the cautious wording is acceptable,
+and neither Discard nor the dialog should wait. The overstatement is
+harmless. Discard already waits for photos being prepared (`await
+_photos.idle`) before it deletes the app's files, and a gallery copy saved
+in the meantime stays. So a photo that the dialog said Discard deletes can
+survive in the gallery, but never the other way round.
+
+One correction to the answer's reason: preparing a camera photo can take
+up to 30 s, not "seconds". A camera photo with no EXIF position waits for
+the phone's position (`locationTimeout`, S03-15 AC7) before its gallery
+copy is saved. The "not known yet" window is as long as that wait
+(observation 321). That doesn't change the answer, since the text stays on
+the safe side. If it is ever worth refining, the dialog could rebuild its
+text as the form's photos change (a `ListenableBuilder` on the form's
+photo list). The sentence would then change to the old one if the copy is
+saved while the dialog shows, as it already does on the next Back after
+"Keep editing" (the developer's test).
+
+### Owner's device checklist, added in round 14d
+
+140. **S03-33 on a phone with Android 7 to 10:** turn storage access off
+     for Wildlife Plan Tracker. On a new entry, take a photo with "Add
+     photos" and a receipt with "Add receipt photo". The "wasn't saved to
+     the phone's gallery" message shows once. Press Back: "Discard 1 new
+     photo and 1 file?" with "They haven't been saved with the entry. 2
+     photos you took aren't saved in the phone's gallery, so Discard
+     deletes them.", and at the largest font size every button can be
+     reached. Tap "Keep editing", turn storage access on, take one more
+     photo, and remove the first photo and the receipt from the form. Back
+     then shows "Photos you took are still in the phone's gallery.", and
+     after Discard that photo is in the gallery's "Wildlife Plan Tracker"
+     album.
+
+### Observations (round 14d; not defects)
+
+320. **A receipt still being attached isn't in the discard dialog**
+     (S03-18 AC8, the receipt side of D03-173; for the analyst, low; from
+     reading the code). After "Add receipt photo", the photo is copied and
+     its gallery copy saved before it joins the form: `_addReceiptPhoto`
+     awaits `addReceiptPhoto`, with no placeholder and nothing in
+     `_canLeave`. If Back is pressed in that time (normally under a
+     second), the receipt isn't counted, in the title or the gallery
+     sentence. With nothing else new, the form closes without asking.
+     When the attach finishes, the `!mounted` branch discards the app's
+     copy, so if its gallery copy failed, the only copy is gone without a
+     word. S03-33 didn't change this. A placeholder, or `_canLeave`
+     waiting for the attach as it does for photos being prepared, would
+     close it.
+321. **A camera photo's gallery copy waits for the position** (S03-15
+     AC7, AC15; for the analyst, low). `PhotoIntake.prepare` asks for the
+     phone's position (up to 30 s) before it saves the gallery copy, so
+     "as soon as the camera returns" can be 30 s later. In that time the
+     discard dialog says the photo isn't saved in the gallery (Q170, as
+     AC1 says), and if the app is closed in that time, no gallery copy is
+     ever made. Saving the gallery copy before asking for the position
+     would shorten both.
+322. **"1 file" in the title and "1 photo you took" in the sentence**
+     (S03-33 AC1; trivial). With a saved camera photo and a camera receipt
+     whose copy failed, the dialog says "Discard 1 new photo and 1 file?"
+     and then "1 photo you took isn't saved…", which means the receipt.
+     AC1 counts receipt photos with photos on purpose, and it reads
+     clearly enough. QA notes it only in case the wording is revisited.
+
+### Sprint 3 status after round 14d (S03-33 only)
+
+| Story | Status | Open defects |
+| --- | --- | --- |
+| S03-33 | Done | None. Device checklist item 140 is for a phone. Observations 320 to 322 and QA's view on Q170 are for the analyst. |
