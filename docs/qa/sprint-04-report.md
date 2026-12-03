@@ -329,3 +329,235 @@ apps" for the browser or Files app. Record each value.
 | --- | --- | --- |
 | S04-1 | Failed QA | D04-1 (minor); AC8 (CI) and AC9 (owner's check) pending |
 | S04-7 | Failed QA | D04-2 (major) |
+
+## Round 2: S04-2, S04-4
+
+On 2026-12-03, in its own git worktree, with Flutter at `/opt/flutter` and
+no Android SDK, after `git reset --hard d341256` ("Merge S04-2 and S04-4
+into sprint-04", the merge of the developer's `96ba27f`, "S04-2, S04-4: Add
+schema v4 and open the map on the property") on `sprint-04`. The
+developer's commit was built on `8e18d34`, before S04-1 and S04-7 were
+merged. The review below reads `git diff adb4f40 d341256`, the change the
+merge brings to `sprint-04`, and the suite ran on the merge.
+
+| Story | Criteria | PASS | FAIL | Pending | Status |
+| --- | --- | --- | --- | --- | --- |
+| S04-2 Schema v4: the address's point, the icon choices' table, and the map point's new order | 9 | 9 | 0 | 0 | Done |
+| S04-4 The map finds the property | 8 | 8 | 0 | 0 | Done |
+
+Round 2 found no defects. The developer's flags and QA's observations
+follow; observations 1 to 3 are for the analyst, the architect and the
+owner.
+
+### Results of analyze and test (round 2)
+
+Run from `app/` after `git reset --hard d341256`, `flutter pub get` and
+`dart run build_runner build --delete-conflicting-outputs`, once, at the
+end, with QA's tests in place:
+
+| Check | Result |
+| --- | --- |
+| `git status --porcelain` after codegen | clean before QA's files (codegen is up to date) |
+| `flutter analyze` | No issues found! |
+| `flutter test` (UTC) | All tests passed: 5456 passed, 17 skipped, 0 failed (33:18). The 17 skips are the earlier ones, round 1's 4 for D04-1 and D04-2 among them; QA's 30 new tests all run |
+
+QA added 30 tests in five new files. No production code, Android file or
+fixture was changed. Throwaway probes (the v3 schema's `CREATE`
+statements; the empty card's room and rows at six sizes and text scales,
+online and offline) ran in test files that were deleted afterwards.
+
+- `app/test/drift/app_database/migration_v3_to_v4_qa_test.dart`: 7 tests
+  (S04-2 AC1, AC2, AC9).
+- `app/test/core/data/schema_v4_qa_test.dart`: 1 test (S04-2 AC9, the
+  developer's `trim()` flag).
+- `app/test/core/domain/address_point_qa_test.dart`: 11 tests (S04-2 AC4,
+  AC5).
+- `app/test/features/properties/address_point_form_qa_test.dart`: 6 tests
+  (S04-2 AC5, AC6 through "Edit property").
+- `app/test/features/map/map_finds_property_qa_test.dart`: 5 tests (S04-4
+  AC2 to AC6).
+
+### S04-2 Schema v4: the address's point, the icon choices' table, and the map point's new order
+
+| AC | Evidence | Result |
+| --- | --- | --- |
+| 1 | The developer's `S04-2 AC1: a fresh database is version 4, …` and `… a database upgraded from version 3 has the same version 4 schema as a fresh one …` (`address_point` TEXT, nullable, no default, its CHECK; `map_symbol_choices`' nine columns and NOT NULLs, the one foreign key `property_id->properties.id`, both CHECKs, no UNIQUE, the index on `property_id`; equal `schemaShape`), `… the committed make-migrations files cover version 4 …` (`GeneratedHelper.versions` is `[1, 2, 3, 4]`; the v4 dump exists), `S04-2 AC1, D9: the step runs inside the one upgrade transaction …` (a leftover `tmp_for_copy_properties` makes the rebuild fail after `map_symbol_choices` is created: the file stays version 3, unchanged, without the table, and the next start upgrades) and `S04-2 AC1, D9: the foreign key check runs before the commit …` (two starts, both refused, version 3 kept). drift's generated `simple database migrations` (`migration_test.dart`) migrate and validate from 1, 2 and 3 to 4. D9's interruption tests (`migration_recheck_qa_test.dart`: a version 1 file stopped at each statement of the whole upgrade, on the same and on a background isolate) now run through the 3 to 4 step (9 tolerated statements, was 7). QA read `_upgrade` and `_from3To4`: foreign keys off, one `transaction`, `stepByStep(from1To2, from2To3, from3To4)`, `PRAGMA foreign_key_check` inside it with a `StateError` before the commit; the step creates the table and its index, then runs `TableMigration(properties, newColumns: [properties.addressPoint])`, and creates no rows. QA: `QA S04-2 AC1: every version 3 index survives the rebuild of properties …` (the 12 v3 indexes plus `map_symbol_choices_property`; no trigger), `… on an upgraded file, the rebuilt properties table still refuses what version 3 refused, and refuses an address_point that is not JSON …` (`county_fips`, `map_point`, `''` and `not json` refused; a Point and NULL accepted; the other tables' foreign keys to `properties` still enforced), `QA S04-2 AC1, AC9: on an upgraded file, map_symbol_choices refuses …`, and `QA S04-2 AC1: the committed version 4 dump is today's schema …` (the dump, a fresh database and an upgraded one have the same `CREATE` statements, spaces and quotes aside). | PASS |
+| 2 | The developer's `S04-2 AC2: every row and value of a version 3 database …` (five properties: a boundary with a placed point and an address, a placed point only, an address only, a deleted one, a boundary in another written form; a feature, an owner, an account, a setting) and `S04-2 AC2: a version 3 backup (v0.3.0) restores on this version through the same step …`. QA: `QA S04-2 AC2: every value of every one of the sixteen version 3 tables, quoted (type included), reads the same in version 4 …` (a row in every table, linked as the app links them; every `properties` column filled; a deleted property with an odd map point; Dec 31, a December to February window, `9007199254740991`, a whole number in a REAL column, 5000-character unicode notes, an unknown feature type; `address_point` NULL, `map_symbol_choices` empty, `foreign_key_check` empty), `… an empty version 3 database (no rows at all) upgrades …`, and `QA S04-2 AC2: it restores on this version through the same step …` (a v0.3.0 backup holding that sixteen-table database: version 4, the same `schemaShape` as a fresh database, every value as it was, no icon choices). | PASS |
+| 3 | The developer's three `S04-2 AC3` tests in `schema_v4_test.dart` (the merge group of five, `address_point` shared with no history, `map_point` and `boundary` in no group; `map_symbol_choices` shared, not append-only, `OwnPropertyColumn('property_id')`, `property_id` and `symbol` set once, `picture` the one shared field besides the stamps and `deleted_at`, no group, no history, one `RowRule` over `id`, `property_id` and `symbol` naming `derivedId([map_symbol_choices, property_id, symbol])` and `mapSymbolChoiceId`; every table and column listed). The updated `table_registry_test`, `wire_names_test`, `registry_v3_test` and `row_writer_test` pass. QA read the registry against D27 and D16 (the code review below). | PASS |
+| 4 | The developer's eight `S04-2 AC4` tests (a readable boundary wins over every combination of points; placed before the address's; the address's point with its source; none; three unreadable boundaries fall through; four unreadable placed texts give a reason and never the address's; four unreadable address texts give a reason; no throw over 8 x 8 x 8 texts). QA: `QA S04-2 AC4: a placed text that is blank, JSON null, an empty object …` (`''`, spaces, `null`, `{}`, `[]` and `"Point"` never fall through; a point with an extra member reads as placed), `… a boundary with no area (an empty polygon) falls through …` and `… an address's point stored in another written form … is still read`. QA read `propertyMapPoint`: the order is D22's. | PASS |
+| 5 | The developer's 12 `S04-2 AC5` tests (`sameLocality`: the same ZIP, ZIP+4, another ZIP, the ZIP deciding over the cities, city and state ignoring case, a ZIP on one side only, a missing city; `addressPointOnSave`: each row of design 4.2's table, the street-only edit, ZIP+4, another ZIP, city and state with no ZIP, a pick then a hand edit to another town, a new address with no pick). QA: `QA S04-2 AC5: spaces round a ZIP, a city or a state do not count`, `… a ZIP that is not 5 digits counts as none …`, `… with no ZIP, a state on one side only is not the same place …`, `… it is symmetric …` (81 pairs), `… a pick with a point over no stored address, then only the ZIP removed …`, `… a pick with no point, then a hand edit to another town: none`, `… a street-only address keeps no point …` and `… the saved address unchanged keeps the stored point …`. Through the form (the developer's tests call the rule directly): `QA S04-2 AC5: an edit to the street only, in the form, keeps the address's point as stored`, `… ZIP+4 added to the same ZIP in the form keeps the point; another 5-digit ZIP drops it` and `… clearing the four address parts in the form drops the point …`. Observation 3. | PASS |
+| 6 | The developer's 11 `S04-2 AC6` tests (D15's one form on create and update, and null; a point with no address an `ArgumentError` with nothing written, any one part enough; an unreadable text read as none and kept while the four parts are unchanged, cleared when a part changes; a readable text in another form never rewritten; the import wizard's property step keeps the point and an unreadable text; `clearAddressPoint` through `RowWriter`, stamped, the address kept; an unknown property a `StateError`; `map_point` and `boundary` never changed). QA, through "Edit property": `QA S04-2 AC6: an edit away from the address (the name) keeps a point this version can't read, as stored` and `QA S04-2 AC6: Saves that keep and then drop the address's point leave the placed point and the boundary exactly as stored`. | PASS |
+| 7 | The developer's six `S04-2 AC7` widget tests in `address_point_row_test.dart` (only an address's point: the point, "From the address (approximate)" and the three buttons; "Remove" keeps the address and the row says "Not placed"; "Use my current location" and "Place on map" each store a placed point, "Placed on the map", with the address's point kept; with both, "Remove" removes the placed one and the row shows the address's; with a boundary, "From the property boundary" and no buttons, whatever is stored). QA read `_remove`: `clearMapPoint` when `map_point` is stored, else `clearAddressPoint`. | PASS |
+| 8 | The developer's three `S04-2 AC8` tests. QA worked the pinned values out again with Python's `uuid.uuid5` over the netstring name and got the same ids: `3bafef99-97e5-5c95-b0d4-b05d38c62e8a` (the test's property id and `feeder`), `89aac47d-e6b0-52bb-9810-d0e124ee5837` (`p`, `k`) and `1699c288-9dba-57d6-a42f-395580e1a451` (`practice_completions`, `p`, `k`). | PASS |
+| 9 | The developer's four `S04-2 AC9` tests (`''`, one and three spaces refused for `symbol` and `picture`, raw and through the write path; a null picture accepted; `someNewType` and `game-icons:not-yet` accepted; the foreign key). QA: the same on an upgraded file (AC1's QA test), and `QA S04-2 AC9 (today): a symbol or picture of only tabs, newlines or a no-break space passes the CHECK as the story writes it …` (the developer's flag 1). | PASS |
+
+### S04-4 The map finds the property
+
+| AC | Evidence | Result |
+| --- | --- | --- |
+| 1 | The developer's seven `S04-4 AC1` tests in `map_start_test.dart` (a readable boundary over every combination of features and points; unreadable boundaries fall through; visible features fitted, one point at zoom 17; every feature hidden by the filters fits every feature with a shape; the map point, placed or the address's, at `propertyZoom` (15); Texas; `startMove` for each `MapStart`). QA read `mapStart`: `cameraTarget(boundary, visible) ?? cameraTarget(null, features)`, then the map point, then Texas; the screens pass the boundary as read (an unreadable one is null). | PASS |
+| 2 | The developer's `S04-4 AC2` tests in `map_finds_property_test.dart`: the Map tab (features with a shape before the map point; an unreadable boundary falls through to the map point; Texas) and "Place on map" (the address's point at 15; a placed point, with an address's, at the placed point at zoom 17; features, then a boundary, before the address's point). QA: `QA S04-4 AC2 (S04-2 AC4): "Place on map" with a placed point this version can't read and an address's point starts at Texas …`. Grep: `cameraTarget` is called only inside `mapStart`; `_start` in `place_on_map_screen.dart` and the Map tab both move with `startMove(mapStart(...))`. | PASS |
+| 3 | The developer's `S04-4 AC3` widget tests (only an address's point: centered at 15, one `SceneProperty`, approximate; only a placed point: not approximate; both: the placed one; a boundary: no marker, fitted) and `S04-4 AC3: buildMapScene carries the property markers, whatever the filter hides`. QA: `QA S04-4 AC6, AC3: when the current property changes …` (the marker is the current property's, approximate only for the address's point) and `QA S04-4 AC3, AC5 (S04-2 AC4): a placed point this version can't read is not replaced by the address's …` (no marker, Texas, nothing rewritten). | PASS |
+| 4 | Real surface (`property_marker_surface_test.dart`): `S04-4 AC4: it is drawn at its point, above lines and below feature points` (the layer order), `… it takes no taps: a tap and a long-press on it reach the map, at its point`, `… a tap on it over a line or a point reaches the line or the point` and `… a screen reader hears "Property location" and the property's name`. Fake surface: `S04-4 AC4: a long-press on the marker reaches the map: the new point form opens there` and `… the legend lists "Property location" while the marker shows, and not with a boundary`; pure: `S04-4 AC4: "Property location" is listed while the marker shows`. QA: `QA S04-4 AC4: the legend lists "Property location" after the features' rows …`. QA read the surface: the marker has its own `MarkerLayer` between the lines' layer and the points', with its child in `IgnorePointer`. | PASS |
+| 5 | The developer's `S04-4 AC5` tests (the three buttons in order, "Add a point" last, and the sentence; "Place on map" opens `/properties/<id>/place-on-map`; a feature with an unreadable shape leaves the card; no card with an address's point, a placed point, a boundary or a feature; the card goes when a point is set and comes back when it is removed) and the changed Q122 test (`QA S03-13 AC2 (Q122), S04-4 AC5: … no "Put your property on the map" card, and the camera fits every feature …`). QA: `QA S04-4 AC6, AC5: with every feature hidden by the filters, a map point set or removed never moves the camera …, and no card shows`. | PASS |
+| 6 | The developer's five `S04-4 AC6` tests (set, moved and removed with nothing else: each move where `mapStart` says, five in all, and none for a rename; "Place on map" saved from the card; with a feature or a boundary, no move; features added, moved and deleted, no move, the card going and coming back with the camera still; the boundary deleted moves to the map point). S03-8 AC6's property-change test still passes. QA: `QA S04-4 AC6, AC3: when the current property changes, the camera goes where mapStart says for the new one …` (an address's point, a placed point, Texas, and back) and the filters-hidden test above. QA read `_fitOnce` (the developer's flag 5). | PASS |
+| 7 | The developer's `S04-4 AC7` tests in `empty_card_layout_test.dart`, light and dark: at 320 x 568 and 2.0x with Roboto on the real surface, no exception, "Add a point" whole, "Draw boundary" and "Place on map" whole after one scroll, the sentence reachable, the card scrolls back to its title, and "Place on map" opens its screen; `androidTapTargetGuideline` and `textContrastGuideline` pass at 320 dp and 2.0x, at the card's end and at its top (fake surface). QA measured the card at six sizes (the developer's flag 2). | PASS |
+| 8 | Built. `S04-4 AC8: a tap on the dot over a point reaches the point, as a tap beside the dot does; the dot takes no taps` and `… a tap on the dot with nothing under it reaches the map` (real surface). QA read the surface: the dot's `Marker` (key `my-location`) holds `IgnorePointer(child: _MyLocationDot())` in its own top layer. Without it the dot's decorated box would claim the hit and stop the `Stack` before the points' layer, which is why the test fails without it, as the handoff says. Carried-over item 25 can leave the list. | PASS |
+
+### The developer's flagged choices (round 2)
+
+1. **SQLite's `trim()` lets a tabs-only value pass the CHECK.** Confirmed:
+   `length(trim(x))` strips spaces only, so a symbol or picture of tabs,
+   newlines or a no-break space passes (QA's `(today)` test). That is the
+   CHECK the story and design 4.6 write, and the same as `map_features`'
+   `type` and `name` CHECKs since S03-7, which the test pins beside it. No
+   defect: CHECKs are a backstop (D8), the app writes symbol names from an
+   enum and picture ids from the library, and design 4.6 has S04-9's
+   repository throw an `ArgumentError` for an id outside the library.
+   Changing the CHECK would need a table rebuild in a later schema, so
+   S04-9's repository should also refuse a blank symbol by Dart's `trim()`
+   (observation 4).
+2. **S04-4 AC7: at 2.0x on 320 dp the address sentence scrolls.**
+   Acceptable as AC7 is written: it asks that "Add a point" be whole and
+   "the others", the other buttons, be at most a scroll away; the sentence
+   isn't among them, and it can be scrolled to. QA measured the card's
+   scroll room and what is cut off as it opens (scrolled to its end), with
+   Roboto on the real surface:
+
+   | Phone, text | Online: room; cut off | Offline (banner): room; cut off |
+   | --- | --- | --- |
+   | 360 x 640, 1.0x | 340 dp; nothing | 258 dp; the title, most of the first sentence |
+   | 360 x 640, 1.3x | 376 dp; the title | 248 dp; the title, the first sentence, part of the address sentence |
+   | 320 x 568, 1.3x | 282 dp; the title, the first sentence, part of the address sentence | 154 dp; those and part of "Draw boundary" |
+   | 320 x 568, 2.0x | 282 dp; the title, the first sentence, most of the address sentence (320 dp tall) | 154 dp; those, "Draw boundary" and part of "Place on map" |
+   | 360 x 780, 2.0x | 516 dp; the title, part of the first sentence | 388 dp; those and part of the address sentence |
+   | 411 x 891, 2.0x | 627 dp; nothing | 499 dp; the title, part of the first sentence |
+
+   On a 360 dp phone each of the three buttons takes its own row. The
+   address sentence alone (320 dp at 2.0x on 320 dp) is taller than the
+   room, so it is read by scrolling through it. More worth knowing: with no
+   signal, on an ordinary 360 x 640 phone at 1.0x text, the card now opens
+   with its title out of view (observation 1).
+3. **"Place on map"'s label moved to `core/app/property_labels.dart`.**
+   Agreed; it is what the story's note asks (D10). `features/map/` imports
+   only `core/app/property_labels.dart` (`show placeOnMapLabel`), and
+   `property_texts.dart` re-exports that file, so the properties feature
+   keeps its one texts import. `test/core/layers_test.dart` passes.
+4. **The S03-8 AC6 test's drag changed from 600 to 2000.** Acceptable. The
+   test still first expects the title above the viewport, then drags down
+   and expects it back in view; a longer drag stops at the scroll's start,
+   so it can't pass by overshooting. 600 no longer reaches the top because
+   the card is about 410 dp taller at 2.0x on 320 dp (the 320 dp sentence,
+   its gap and a third button's row; about 120 dp at 1.0x on 360 dp).
+5. **The camera moving when the map point changes.** Correct, by reading
+   `_fitOnce` and by the tests. Once per property it moves to the start;
+   after that it moves only when `MapView.propertyPoint` (the placed or the
+   address's point; null with a readable boundary) differs from the last
+   one seen, and only when the start is then the map point or Texas. So
+   with a boundary, or any feature with a shape (shown or hidden), it
+   stays. Adding a boundary hides the marker and leaves the camera, as the
+   handoff says. Two small points, neither a defect: deleting the boundary
+   through its sheet on a property with a map point and no features moves
+   the camera twice to the same place (`_fitOnce` for the new map point,
+   then `_refitWithoutBoundary`), which can't be seen; and a map point
+   changed while the Map tab isn't showing moves the camera when the tab
+   shows again, which is what AC6's "Place on map saved from Property
+   details" asks.
+
+### Review of the code against CLAUDE.md (round 2)
+
+| Rule | Finding |
+| --- | --- |
+| The domain stays pure | `inner_point.dart`, `map_filter.dart`, `property_details_input.dart` and `ids.dart` import only domain files (`map/geo_point.dart`, `geometry.dart`, `boundary.dart`, `geojson.dart`); no clock, time zone, Flutter or Drift. `sameLocality` and `addressPointOnSave` take everything as arguments. The domain checks and `layers_test.dart` pass. |
+| No feature imports another | `features/map/` gains `core/app/property_labels.dart`, `core/map/property_marker.dart` and `core/domain/map/inner_point.dart`; `features/properties/` gains nothing from `features/map/`. `layers_test.dart` passes. D21: `property_marker.dart` is a plain widget; flutter_map's `Marker` and `MarkerLayer` stay in `core/map/surface/`. |
+| Rules advise, validations block | "A point from the address needs an address" is a data validation (a required relation) in `validate`, so every writer meets it; the form can't produce it. Nothing new blocks a save on a rule: the address's point is worked out on Save and never refuses it. The marker and the camera are display only. |
+| 48 dp targets | The card's new "Place on map" is a `FilledButton.tonalIcon` with Material's padded tap target; `androidTapTargetGuideline` passes in both themes at 320 dp and 2.0x. The marker and the location dot take no taps, so they need no target. Property details' row is unchanged (S03-29's tests). |
+| Offline first, no secrets | Nothing new reads the network: the address's point is stored, and the camera, marker and card read the local database. No key or id was added. |
+| Wire names (D6) | `address_point`, `map_symbol_choices`, `property_id`, `symbol`, `picture` and the derived id's first part are as the story names them; `wire_names_test` is updated for them. |
+| D27 | One row per property and symbol by the UUID v5 id (no UNIQUE, D8); `property_id` and `symbol` set once; `picture` the one field that changes, nullable; no list CHECK (D17); `OwnPropertyColumn` (D14); no repository or provider yet, as the story says. |
+| D16 and D22 | `address_point` is shared, in the address's merge group, with no history. It is written in D15's one form, read with `readPointText` (never throws), and an unreadable text is never rewritten while the address stays (AC6 tests). `propertyMapPoint`'s order is D22's, no source is stored, and an unreadable placed point never falls through. |
+| D9 | One schema change, one step, in the one transaction with the foreign key check; the interruption tests run through it; the step creates no rows, so nothing needs a derived id. |
+
+### Defects (round 2)
+
+None.
+
+### Observations (round 2; not defects)
+
+1. **The empty card's title is out of view offline at ordinary sizes**
+   (S04-4 AC5, AC7). With the offline banner, at 360 x 640 and 1.0x text,
+   the card opens scrolled to its end and "Put your property on the map"
+   is above its fold. The card is 340 dp tall there and its room 258 dp;
+   without the sentence and the third button's row (about 120 dp) it would
+   fit. Ranches often have no signal. AC7 doesn't ask for the title and
+   the card scrolls, so this isn't a defect. For the analyst and the
+   owner: a shorter sentence, the sentence only while lookup is available
+   (it speaks of suggestions, which need signal), or a card that keeps its
+   title in view.
+2. **The sentence promises suggestions that S04-3 brings.** "Or add the
+   property's address in Edit property and pick a suggestion" is true only
+   once S04-3 is built. v0.3.1 ships with S04-3, so it is fine there; if
+   the owner's AC9 check means S04-3 isn't built, the sentence must change
+   too. CI's debug APKs from `sprint-04` show it before then.
+3. **The address rule compares each Save with the stored address only**
+   (S04-2 AC5, as designed). Two Saves that each count as "the same place"
+   can move the address to another town and keep the point: change City
+   from Llano to Mason keeping ZIP 78643 (the ZIP decides: kept), then
+   clear the ZIP (Mason against the stored Mason: kept). Pinned by `QA
+   S04-2 AC5 (observation): …` in `address_point_form_qa_test.dart`. It
+   needs a mistyped City or ZIP to start with, and "Remove" clears the
+   point, so it matches design 4.2's table; noted for the architect in case
+   the rule is revisited. A related corner, also as designed and pinned by
+   the developer: a pick with a point followed by a hand edit back to the
+   stored address drops the stored point.
+4. **For S04-9:** its repository should refuse a symbol or picture that is
+   blank by Dart's `trim()` (tabs, newlines), since the CHECK (flag 1)
+   only refuses spaces.
+5. **British names.** `CentreOn`, `texasCentre`, `_placeAtCentre` and some
+   comments ("centre") remain, and the S04-4 handoff says "centre" once;
+   the new code otherwise uses "center". S04-10 sweeps them.
+6. **The handoffs don't record `flutter analyze` and `flutter test`
+   results** (as in round 1). QA's run above shows both pass on the merge.
+7. **`MapView.isEmpty` is "the start is Texas".** Correct today: the start
+   is Texas only with no readable boundary, no feature with a shape and no
+   map point. If a later start (MAP-14's overview) can be Texas for
+   another reason, the card's condition should be written out instead.
+
+### Owner's device checklist for S04-2 and S04-4 (CI's debug APK from `d341256` or later)
+
+Neither story has a `[manual]` criterion; these are the developer's manual
+checks, which only a phone shows. Install the debug APK ("WPT debug",
+artifact `app-debug-apk`) over a debug install that holds v0.3.0 data, or
+restore a v0.3.0 backup into it. Record each result.
+
+1. Upgrade: every property, entry, feature, photo and plan reads as before,
+   and Property details' map point row says what it said (no property has
+   an address's point yet).
+2. Property details on a property with no boundary: "Place on map", move,
+   Save: "Placed on the map". "Remove": "Not placed".
+3. Map tab on a property with no boundary and no features: the card shows
+   "Draw boundary", "Place on map" and "Add a point". Use "Place on map"
+   and Save: back on the Map tab, the map is at the point at about a mile
+   across, the house marker shows, the card is gone, and the legend lists
+   "Property location".
+4. Long-press on the marker: the new point form opens there. Tap it: the
+   map behaves as for a tap beside it (no sheet).
+5. Draw a boundary: the marker goes and the camera stays. Delete it: the
+   map goes back to the marker.
+6. "Go to my location" near a point feature: tap the blue dot where it
+   covers the point, and the point's sheet opens.
+7. With the phone's largest text on a narrow phone, the card's "Add a
+   point" is whole, and the other buttons and the sentence scroll into
+   view. In airplane mode at normal text size, record whether the card's
+   title shows without scrolling (observation 1).
+8. Switch property from Home's sheet, then open the Map tab: it opens on
+   the new property (its boundary, features, point, or Texas).
+
+### Sprint 4 status after round 2
+
+| Story | Status | Open defects |
+| --- | --- | --- |
+| S04-1 | Failed QA (being fixed) | D04-1 (minor); AC8 (CI) and AC9 (owner's check) pending |
+| S04-2 | Done | none |
+| S04-4 | Done | none |
+| S04-7 | Failed QA (being fixed) | D04-2 (major) |
