@@ -1018,7 +1018,10 @@ scroll from the middle of Texas to find it.
    no map point. It has "Draw boundary", "Place on map" and "Add a point",
    with "Add a point" last (D03-111), and the sentence "Or add the
    property's address in Edit property and pick a suggestion: the map will
-   go there." "Place on map" opens `/properties/<id>/place-on-map`. With
+   go there." *(Replaced on 2026-12-03 by S04-11, which removes this
+   sentence, and S04-3 AC10, which shows a shorter one only while the
+   lookup is available and there is signal.)* "Place on map" opens
+   `/properties/<id>/place-on-map`. With
    every feature hidden by the filters there is no card, and the camera
    goes where it would with nothing hidden; QA's Q122 test
    (`map_filters_round13a_qa_test.dart`) changes with it. [widget]
