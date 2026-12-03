@@ -95,7 +95,7 @@ New texts used by more than one criterion. The stories quote them exactly.
 
 ### S04-1 Address lookup: the rules, the adapter and the check on a phone
 
-Status: Todo
+Status: Ready for QA
 Traces: O24 (address lookup while typing, through Android's Geocoder and the `geocoding` package), O29 (`geocoding_android` named directly), O30 (lookups only on Android 13 and later), D23 (an online lookup behind an interface: silent, timed out, never per keystroke, writes nothing), D10; NFR-2 and NFR-7 (the one new online call; worded at the next re-export), NFR-15 (a lookup never blocks); PLN-1 (S03-29's physical address and owners' mailing addresses); design 4.1, finding A2
 
 Plumbing story, ending with a check on the owner's phone. It builds the
@@ -225,7 +225,145 @@ Geocoder's results for the owner's own addresses are worth showing.
 
 **Handoff (developer)**
 
-Not started.
+Built on 2026-12-03. AC1 to AC7 have tests; AC8 and AC9 can't run here
+(no Android SDK, no phone) and are planned below. No screen uses the
+lookup yet: S04-3 does, after AC9.
+
+*What changed*
+
+- **Rules** (`app/lib/core/domain/address_lookup.dart`, pure): the
+  constants (`lookupPause` 1 s, `lookupTimeout` 6 s, `minLookupLength` 6,
+  `maxSuggestions` 3, `lookupResultsAsked` 5, `texasLookupBounds` 25.8 to
+  36.6 N, 106.7 to 93.5 W), `LookupPlace`, `AddressSuggestion` (an
+  `Address` and an optional `GeoPoint`), `lookupQuery`, `suggestionsFrom`,
+  `usStateNames` and `usStateCode`.
+- **Adapter** (`app/lib/core/platform/address_lookup.dart`, the only file
+  in `lib/` that imports `package:geocoding_android`; nothing imports
+  `package:geocoding` itself): `AddressLookup`, `AddressLookupResult`
+  (`AddressLookupFound`, `AddressLookupUnavailable`),
+  `GeocoderAddressLookup` and `addressLookupProvider`, as design 4.1 has
+  them. Also `androidSdkVersionProvider` (`Build.getSdkVersion()`, null on
+  any error), read only by the check screen.
+- **Fake** (`app/test/support/address_lookup_fakes.dart`):
+  `FakeAddressLookup` with `answer`/`fail` per query, `requests` (query and
+  `within`), `available`, `holding` with `release(query)` and `releaseAll()`,
+  and `availabilityChecks`. `TestApp` exports it, and its overrides make the
+  lookup unavailable (`app.addressLookup`), the Android version unknown
+  (`app.androidSdkVersion`) and the debug checks off (`app.debugChecks`).
+- **Check screen** (Q171): `app/lib/features/settings/address_lookup_check_screen.dart`,
+  route `AppRoutes.addressLookupCheck` (`/debug/address-lookup`), reached
+  from a bug icon in About's app bar (tooltip "Address lookup check (debug
+  builds only)", 48 dp). The switch is `debugChecksProvider`
+  (`app/lib/core/app/debug_checks.dart`), which is `kDebugMode`, a constant:
+  the router adds the route and About the button only when it is true, so a
+  release build has neither. `buildRouter`'s `debugChecks` defaults to
+  false. The button is in the app bar, not in About's list, so About's own
+  text stays the release build's: S03-20's About tests pump `AboutScreen`
+  in a debug test run without overrides and read the list's text in order.
+- Also touched: `app/lib/app.dart` (the route under the switch),
+  `app/lib/core/app/app_routes.dart`, `app/lib/features/settings/about_screen.dart`,
+  `app/test/support/test_app.dart`, `app/pubspec.yaml`, `app/pubspec.lock`,
+  `CLAUDE.md` (the versions in the "Address lookup" row).
+
+*Packages* (owner-approved, O24 and O29; `flutter pub add geocoding
+geocoding_android`): **geocoding 5.0.1** and **geocoding_android 5.1.0**,
+the versions the design read. Transitive: geocoding_platform_interface
+5.0.0 and geocoding_darwin 1.0.3 (the iOS half, unused). Recorded in
+CLAUDE.md's stack table.
+
+*Tests* (98 new):
+
+- `app/test/core/domain/address_lookup_test.dart` (56): AC1's table
+  (including "12 Elm", "CR 10", "CountyRoad102", a blank city and ZIP, a
+  blank State, collapsed spaces, grapheme counting), every row of AC2 with a
+  case each, AC3 for every code and all 56 names, and the constants.
+- `app/test/core/platform/address_lookup_test.dart` (13): AC4 (the import
+  pin over `lib/`, with a check that it fails; where each name lives; the
+  domain file passes the domain's checks, which scan `lib/core/domain/`
+  recursively and so cover it), AC5 (the real adapter with no plugin:
+  `isAvailable()` false and `find` unavailable within 2 s, no throw, with
+  and without the box) and AC6 (the fake, and `TestApp`'s defaults).
+- `app/test/core/platform/geocoder_address_lookup_test.dart` (11): the
+  adapter over a stand-in Geocoder through the plugin's own test hooks
+  (`PigeonOverrides`): API 33 and later only (API 32 never reaches the
+  Geocoder), no Geocoder, errors while asking, one call asking for 5 places
+  with the box passed through, each `Address` copied as received (latitude
+  and longitude only when `hasLatitude`/`hasLongitude`), `onError`, a
+  throw, a callback that never comes, and a late second answer ignored.
+- `app/test/android_address_lookup_setup_test.dart` (5): AC7: both
+  packages are direct dependencies; the manifest's permissions are exactly
+  v0.3.0's; `<queries>` holds only text processing and the two browser
+  intents; the plugin's own manifest is empty; minSdk is 24.
+- `app/test/features/settings/address_lookup_check_test.dart` (13): the
+  check screen in a debug build, and AC9's "never in a release build": with
+  the switch off, About has no button and the route shows "Page not
+  found"; `buildRouter()` has no such route by default; the switch is
+  `kDebugMode` and only `app.dart` and About name the route.
+
+*Assumptions and choices to check (QA, analyst)*
+
+1. `LookupPlace` has two fields beyond design 4.1's: `county`
+   (`getSubAdminArea`) and `addressLine` (`getAddressLine(0)`). No rule
+   reads them (a test pins that the county never becomes the City); they
+   are there so AC9's check shows what rural and PO box results look like.
+   The adapter still holds no rule.
+2. `suggestionsFrom` drops a suggestion that would fail any of the form's
+   four checks, not only an over-long street or city: a typed State or ZIP
+   the form refuses, with nothing from the place to replace it ("Tejas",
+   "7864"), drops it, so AC2's last point ("every suggestion passes") always
+   holds.
+3. `lookupQuery` builds the query through `cleanAddress`, so the State is in
+   capitals and a 9-digit ZIP gets its hyphen ("tx" gives "TX").
+4. `GeocoderAddressLookup.find` asks `isAvailable()` first (the answer is
+   kept for the adapter's life), so the Geocoder is never reached below
+   Android 13 or with no plugin. With no plugin, this is what makes AC5
+   hold without the plugin's unawaited constructor calls failing a test.
+5. `usStateCode` also reads "United States Virgin Islands" and "Virgin
+   Islands" as VI, and collapses inner spaces.
+6. The check screen shows, after each lookup's raw places and clearly
+   labelled, what `suggestionsFrom` would suggest from them, to help the
+   owner judge whether the results are worth showing. Its "Search within
+   Texas (a property's address)" box (on by default) sends
+   `texasLookupBounds` and keeps points; off, it is an owner's mailing
+   address (no box, no points). "Copy all" (top right) copies everything.
+7. Q171: S04-3 removes the check screen or keeps it debug-only, and says
+   which.
+
+*AC8 (manual, CI):* the main session pushes `sprint-04` and links the CI
+run here: analyse, test, the debug APK ("WPT debug") and the release APK
+must build with the plugin merged (its manifest is empty; minSdk 24 is the
+plugin's own).
+
+*AC9 (manual, needs the owner's phone): what the owner does*
+
+1. Install "WPT debug" from this branch's CI run. It installs beside the
+   release app and has its own data.
+2. Open it, then Home's menu (top right), "About". Tap the bug icon at
+   the top right of About ("Address lookup check (debug builds only)").
+3. At the top, note "Android version" and "isAvailable()". If it says
+   `isAvailable(): false` on Android 13 or later, stop and send that.
+4. With signal, for each address below type Street address, City, State
+   (TX is filled in) and ZIP, set the box, and tap "Look up". A card shows
+   the query, how long it took, and each place exactly as received.
+   - The property's physical address: box **on**.
+   - A mailing address in town: box **off**.
+   - A county-road address: box **on**.
+   - A PO box: box **off**.
+5. Turn on airplane mode and look up the property's address again (box on).
+   Expected: "Result: unavailable", the screen doesn't freeze and shows no
+   error, and "Took" is at most about 6 seconds.
+6. Tap "Copy all" (top right) and paste the text into a message for the
+   main session. The developer copies it here: the Android version,
+   `isAvailable()`, each query, its time and places, the airplane mode
+   result, and whether the state came back as "TX", "Texas" or something
+   else (each place's "state (getAdminArea)" line, with "state as a code"
+   beside it).
+
+If a state comes back in a form `usStateCode` doesn't know ("state as a
+code: (none)"), or the rural addresses return nothing useful, the developer
+stops and the main session tells the owner before S04-3 starts.
+
+*AC8 and AC9 results:* pending (CI run and the owner's check).
 
 ### S04-2 Schema v4: the address's point, the icon choices' table, and the map point's new order
 
@@ -836,7 +974,7 @@ Not started.
 
 ### S04-7 The feature form's activity list
 
-Status: Todo
+Status: Ready for QA
 Traces: O26 (the plan's activities first, then the others behind "Show all activities", and "No activity"; nothing hidden for good), MAP-4 (a feature's activity, or "No activity"), PLN-12 (the plan's activities are those its practices cover), NFR-15 and O18 (an activity outside the plan is advice, never a block); S03-9 AC5; design 4.4, finding A7
 
 As a landowner marking a feeder on the map, I want the form to offer my
@@ -890,7 +1028,69 @@ still choose any activity for work the plan doesn't cover yet.
 
 **Handoff (developer)**
 
-Not started.
+Built on 2026-12-03, before S04-6, so each row keeps today's colour swatch
+(build order); S04-6 swaps in the activity discs.
+
+*What changed*
+
+- `app/lib/core/domain/map/feature_form.dart`: `FeatureActivityChoices`
+  (`planned`, `others`, `hasPlan`, plus `outsidePlan`, the selected
+  activity when it isn't in the plan; `listed`, the plan's with that one in
+  the activities' order; `offersShowAll`; `isOutsidePlan`),
+  `featureActivityChoices(plans, today, selected:)`, which reads
+  `plans.forYear(today.year, today)` exactly as `featurePracticeChoices`
+  does, and `outsidePlanActivityLabel` ("Supplemental food (not in this
+  year's plan)").
+- `app/lib/features/map/feature_form_screen.dart`: the Activity list shows
+  `listed`, then (with no plan, or after "Show all activities") `others`,
+  then "No activity". "Show all activities" is a `TextButton` under the
+  field (48 dp, key `feature-show-all-activities`), shown when a plan
+  doesn't cover every activity; tapping it sets a flag for the rest of the
+  form. The current activity outside the plan is labelled with
+  `outsidePlanActivityLabel`; nothing else changes about it (no error colour,
+  no dialog, Save as before). `FeatureFormTexts.showAllActivities` holds
+  the button's text.
+
+*Tests* (23 new, 1 changed):
+
+- `app/test/core/domain/map/feature_activity_choices_test.dart` (12): AC1's
+  cases (three activities; all seven; no plan in effect, including a draft
+  and a plan whose years ended; no practice this year; a version taking
+  effect later this year, before and after; a selected activity outside the
+  plan; no selection), and that the plan is the one
+  `featurePracticeChoices` reads.
+- `app/test/features/map/feature_activity_list_test.dart` (11): AC2 (the
+  list, the button's size and place, what it adds and that it stays for the
+  rest of the form), AC3 (no plan, no practice this year, all seven), AC4
+  (an edited feature's stored activity and a Feeder's preset, both marked,
+  selected and saved with no dialog and no error text), AC5 (a planned
+  activity's practices, and one added by "Show all activities"), AC6 (320
+  dp, 2.0x text, Roboto, light and dark: no overflow, the menu opens, the
+  button is whole and 48 dp, and both guidelines pass before and after
+  "Show all activities").
+- Changed: `app/test/features/map/add_point_test.dart`, S03-9 AC5's "Activity
+  offers 'No activity' ... then the 7 activities". With no plan it now
+  expects the seven, then "No activity" (renamed to say S04-7 AC3). The
+  colour checks are unchanged.
+
+*Choices to check (QA, analyst)*
+
+1. "No activity" is last in every case, including with no plan (AC3 says
+   "all seven and 'No activity'" without an order). Before, it was first.
+   The list now has the same order with or without a plan.
+2. After "Show all activities", the four others come after the plan's and
+   before "No activity" ("after the plan's", AC2).
+3. Only the current activity is marked "(not in this year's plan)" (design
+   4.4: "the current value"). The others "Show all activities" adds aren't
+   marked until one is chosen, which keeps the list short at 2.0x text.
+4. If the user moves from an activity outside the plan to a planned one, the
+   outside one goes back behind "Show all activities", unless it was already
+   tapped.
+5. As AC5 has it, an activity added by "Show all activities" has no
+   practices in this year's plan, so its Practice list is "None" only.
+
+No `[manual]` criteria. QA may want to see the button and a marked
+activity on the phone.
 
 ### S04-8 Trap and Erosion structure
 

@@ -91,7 +91,7 @@ Agents do not commit. The main session does:
 | Reminders | flutter_local_notifications + timezone |
 | Map (Sprint 3) | flutter_map + latlong2, showing USGS National Map imagery (public domain; no API key). Tile source set in one place. |
 | Photos (Sprint 3) | image_picker; flutter_image_compress (display copies), native_exif (date and GPS, O21; it replaced exif) and gal (copies of camera photos in the gallery), approved by the owner on 2026-11-29 provided each is still actively maintained when added (if not, ask the owner). image_picker, flutter_image_compress and gal were added in S03-15. exif was not, because it has had no release since 2023-10; the owner chose native_exif instead (O21, 2026-12-01) |
-| Address lookup (Sprint 4, O24, O29) | geocoding and its Android half geocoding_android, named directly (Baseflow, Android's Geocoder), approved by the owner on 2026-12-03 |
+| Address lookup (Sprint 4, O24, O29) | geocoding and its Android half geocoding_android, named directly (Baseflow, Android's Geocoder), approved by the owner on 2026-12-03. Added in S04-1: geocoding 5.0.1, geocoding_android 5.1.0 (with geocoding_platform_interface 5.0.0). Only `core/platform/address_lookup.dart` imports them |
 | Backup and restore (Sprint 3) | archive (writing and reading the zip) and share_plus (the share sheet), approved by the owner on 2026-11-30 provided each is still actively maintained when added (if not, ask the owner) |
 | Later sprints | geolocator, image_picker, pdf, printing, google_sign_in, googleapis, workmanager, pdfrx, google_mlkit_text_recognition |
 

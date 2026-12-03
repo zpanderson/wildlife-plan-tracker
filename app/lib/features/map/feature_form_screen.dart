@@ -43,6 +43,10 @@ abstract final class FeatureFormTexts {
   /// The Activity choice for a feature with none (O10).
   static const noActivity = 'No activity';
 
+  /// The button under Activity that adds the activities outside this
+  /// year's plan (S04-7 AC2, O26).
+  static const showAllActivities = 'Show all activities';
+
   /// The Practice choice for no practice.
   static const noPractice = 'None';
 
@@ -234,6 +238,10 @@ class _FeatureFormState extends ConsumerState<_FeatureForm> {
   /// (AC5). An edited feature's are the user's own.
   late bool _nameEdited;
   late bool _activityEdited;
+
+  /// Set by "Show all activities": the Activity list offers every activity
+  /// for the rest of this form (S04-7 AC2).
+  var _showAllActivities = false;
   var _saving = false;
 
   /// Set once the feature is saved: the form is closing, and Save stays
@@ -409,6 +417,19 @@ class _FeatureFormState extends ConsumerState<_FeatureForm> {
     ];
     final choices = _choices(_activity);
     final stored = _storedOutsideChoices(choices);
+    // The plan's activities first, then the others behind "Show all
+    // activities", then "No activity" (S04-7, O26). The current activity
+    // is always listed, so the dropdown holds its value.
+    final activityChoices = featureActivityChoices(
+      widget.plans,
+      ref.watch(todayProvider),
+      selected: _activity,
+    );
+    final showAll = _showAllActivities || !activityChoices.hasPlan;
+    final activities = [
+      ...activityChoices.listed,
+      if (showAll) ...activityChoices.others,
+    ];
     final advice = _activity == null
         ? null
         : featurePracticeAdvice(
@@ -482,33 +503,58 @@ class _FeatureFormState extends ConsumerState<_FeatureForm> {
                 ),
               ),
               _gap(
-                DropdownButtonFormField<String>(
-                  // A new key when the type presets the activity, so the
-                  // field shows it.
-                  key: ValueKey('feature-activity-${_activity?.name}'),
-                  initialValue: _activity?.name ?? _none,
-                  isExpanded: true,
-                  itemHeight: 56,
-                  decoration: _decoration(FeatureFormTexts.activity),
-                  items: [
-                    for (final activity in [null, ...Activity.values])
-                      DropdownMenuItem(
-                        value: activity?.name ?? _none,
-                        child: Row(
-                          children: [
-                            _Swatch(activityColor(activity)),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: Text(
-                                activity?.label ?? FeatureFormTexts.noActivity,
-                                overflow: TextOverflow.ellipsis,
-                              ),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    DropdownButtonFormField<String>(
+                      // A new key when the type presets the activity, so the
+                      // field shows it.
+                      key: ValueKey('feature-activity-${_activity?.name}'),
+                      initialValue: _activity?.name ?? _none,
+                      isExpanded: true,
+                      itemHeight: 56,
+                      decoration: _decoration(FeatureFormTexts.activity),
+                      items: [
+                        for (final activity in [...activities, null])
+                          DropdownMenuItem(
+                            value: activity?.name ?? _none,
+                            child: Row(
+                              children: [
+                                _Swatch(activityColor(activity)),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: Text(switch (activity) {
+                                    null => FeatureFormTexts.noActivity,
+                                    // Wording only, never an error colour
+                                    // or a block (NFR-15, O18).
+                                    _
+                                        when activity ==
+                                            activityChoices.outsidePlan =>
+                                      outsidePlanActivityLabel(activity),
+                                    _ => activity.label,
+                                  }, overflow: TextOverflow.ellipsis),
+                                ),
+                              ],
                             ),
-                          ],
+                          ),
+                      ],
+                      onChanged: _setActivity,
+                    ),
+                    if (activityChoices.offersShowAll && !_showAllActivities)
+                      Align(
+                        alignment: AlignmentDirectional.centerStart,
+                        child: TextButton(
+                          key: const ValueKey('feature-show-all-activities'),
+                          onPressed: () =>
+                              setState(() => _showAllActivities = true),
+                          style: TextButton.styleFrom(
+                            minimumSize: const Size(48, 48),
+                            tapTargetSize: MaterialTapTargetSize.padded,
+                          ),
+                          child: const Text(FeatureFormTexts.showAllActivities),
                         ),
                       ),
                   ],
-                  onChanged: _setActivity,
                 ),
               ),
               _gap(

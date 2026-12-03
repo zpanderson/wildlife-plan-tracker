@@ -81,6 +81,10 @@ abstract final class AppRoutes {
   /// "About" (S03-20), outside the shell; it works with no property.
   static const about = '/about';
 
+  /// The address lookup check (S04-1 AC9, Q171): debug builds only
+  /// (`debugChecksProvider`), reached from About.
+  static const addressLookupCheck = '/debug/address-lookup';
+
   /// "Reminders" (S03-4), outside the shell; the settings are this phone's,
   /// for every property.
   static const reminders = '/settings/reminders';

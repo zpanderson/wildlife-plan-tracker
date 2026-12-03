@@ -1,6 +1,9 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/app/app_routes.dart';
+import '../../core/app/debug_checks.dart';
 import '../../core/app_version.dart';
 import '../../core/catalog/catalog_provider.dart';
 import '../../core/catalog/county_directory_provider.dart';
@@ -23,7 +26,20 @@ class AboutScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final textTheme = Theme.of(context).textTheme;
     return Scaffold(
-      appBar: AppBar(title: const Text(aboutLabel)),
+      appBar: AppBar(
+        title: const Text(aboutLabel),
+        actions: [
+          // Debug builds only (S04-1 AC9, Q171): never in a release build.
+          // In the app bar, so About's own text is the release build's.
+          if (ref.watch(debugChecksProvider))
+            IconButton(
+              key: const ValueKey('about-address-lookup-check'),
+              tooltip: addressLookupCheckLabel,
+              icon: const Icon(Icons.bug_report_outlined),
+              onPressed: () => context.push(AppRoutes.addressLookupCheck),
+            ),
+        ],
+      ),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
         children: [
@@ -118,6 +134,10 @@ class AboutScreen extends ConsumerWidget {
     _ => const [_LoadingRow()],
   };
 }
+
+/// The tooltip of About's app bar button that opens the address lookup
+/// check (S04-1 AC9), in debug builds only.
+const addressLookupCheckLabel = 'Address lookup check (debug builds only)';
 
 class _Heading extends StatelessWidget {
   const _Heading(this.text);

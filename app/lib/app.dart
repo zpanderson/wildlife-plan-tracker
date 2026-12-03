@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'core/app/app_routes.dart';
+import 'core/app/debug_checks.dart';
 import 'core/app/import_steps.dart';
 import 'core/app/notifications.dart';
 import 'core/app/property_route.dart';
@@ -34,6 +35,7 @@ import 'features/schedule/agenda_screen.dart';
 import 'features/schedule/chore_editor.dart';
 import 'features/schedule/chores_screen.dart';
 import 'features/settings/about_screen.dart';
+import 'features/settings/address_lookup_check_screen.dart';
 import 'features/settings/backup_screen.dart';
 import 'features/settings/reminders_screen.dart';
 
@@ -78,11 +80,14 @@ typedef PropertySelector = Future<void> Function(String propertyId);
 /// Agenda and the log form): an unknown or deleted property goes to Home
 /// before the screen opens. [selectProperty] makes the `propertyId` of
 /// Home's route (a custom chore's notification, S03-5 AC8) current.
+/// [debugChecks] adds the developer's check routes (S04-1 AC9): only debug
+/// builds pass true (`debugChecksProvider`).
 GoRouter buildRouter({
   ImportGuard? canImport,
   PropertyGuard? propertyExists,
   PropertySelector? selectProperty,
   String initialLocation = AppRoutes.home,
+  bool debugChecks = false,
 }) => GoRouter(
   initialLocation: initialLocation,
   routes: [
@@ -181,6 +186,12 @@ GoRouter buildRouter({
     ),
     GoRoute(path: AppRoutes.backup, builder: (_, _) => const BackupScreen()),
     GoRoute(path: AppRoutes.about, builder: (_, _) => const AboutScreen()),
+    // Debug builds only (S04-1 AC9, Q171): a release build has no route.
+    if (debugChecks)
+      GoRoute(
+        path: AppRoutes.addressLookupCheck,
+        builder: (_, _) => const AddressLookupCheckScreen(),
+      ),
     GoRoute(
       path: AppRoutes.reminders,
       builder: (_, _) => const RemindersScreen(),
@@ -394,6 +405,7 @@ Activity? _activityParam(GoRouterState state) =>
 /// The app's router. Each [ProviderScope] gets its own, so tests start fresh.
 final routerProvider = Provider<GoRouter>((ref) {
   final router = buildRouter(
+    debugChecks: ref.read(debugChecksProvider),
     canImport: (propertyId) =>
         ref.read(planImportServiceProvider).canImport(propertyId),
     propertyExists: (propertyId) async =>
