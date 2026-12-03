@@ -120,6 +120,13 @@ void main() {
         expect(step, isNot(contains("--jq '.object.sha' 2>/dev/null")));
         expect(step, isNot(contains('|| true')));
       }
+      // v0.3.0's release build: lint for release builds needs Java 21 (it
+      // crashed on 17 in image_picker's sources). Both builds use 21.
+      for (final job in ['build', 'release-build']) {
+        final java = _steps(_job(workflow, job))
+            .firstWhere((s) => s.startsWith('Set up Java'));
+        expect(java, contains("java-version: '21'"), reason: job);
+      }
       // The typed version is never pasted into a script.
       for (final job in ['build', 'release-build', 'release']) {
         for (final step in _steps(_job(workflow, job))) {
