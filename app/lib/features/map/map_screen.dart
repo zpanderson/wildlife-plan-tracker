@@ -47,15 +47,12 @@ const offlineBannerText =
     'areas stay blank until you reconnect. Your map features and GPS still '
     'work.';
 
-/// The card shown with nothing to fit (S03-8 AC6, S04-4 AC5).
+/// The card shown with nothing to fit (S03-8 AC6, S04-4 AC5). It has no
+/// sentence about the address: S04-11 removed S04-4's, which promised
+/// suggestions only S04-3 brings.
 const emptyMapTitle = 'Put your property on the map';
 const emptyMapMessage =
     'Draw your boundary or add a point, and the map will show it here.';
-
-/// The card's sentence about the address (S04-4 AC5).
-const emptyMapAddressMessage =
-    "Or add the property's address in Edit property and pick a suggestion: "
-    'the map will go there.';
 
 /// The card's button that opens "Add to the map" (S03-9 AC1).
 const addPointLabel = 'Add a point';
@@ -1932,9 +1929,14 @@ class _EmptyMapCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    // Kept tight, so offline on a 360 x 640 dp phone at 1.0x text the card
+    // fits under the offline banner with its title in view (S04-11 AC2).
+    // Each button's padded 48 dp tap target already keeps 4 dp above and
+    // below its 40 dp body, so the gaps between the texts and the buttons,
+    // and between the buttons' rows, still read as 8 dp.
     return Card(
       child: Padding(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -1943,14 +1945,11 @@ class _EmptyMapCard extends StatelessWidget {
             const SizedBox(height: 4),
             Text(emptyMapMessage, style: theme.textTheme.bodyMedium),
             const SizedBox(height: 4),
-            Text(emptyMapAddressMessage, style: theme.textTheme.bodyMedium),
-            const SizedBox(height: 8),
             // "Add a point" last: when large text makes the card scroll, it
             // is anchored at its end, so this one is always whole and the
             // others at most a scroll away (D03-111).
             Wrap(
               spacing: 8,
-              runSpacing: 8,
               children: [
                 FilledButton.tonalIcon(
                   onPressed: onDrawBoundary,
