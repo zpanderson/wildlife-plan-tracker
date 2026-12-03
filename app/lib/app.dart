@@ -13,6 +13,7 @@ import 'core/data/repositories/local_settings_repository.dart';
 import 'core/domain/activity.dart';
 import 'core/domain/agenda.dart';
 import 'core/domain/map/geojson.dart';
+import 'core/domain/map/map_symbol.dart';
 import 'core/widgets/photo_list.dart';
 import 'features/home/home_screen.dart';
 import 'features/import/catalog_picker_screen.dart';
@@ -24,6 +25,7 @@ import 'features/log/entry_screen.dart';
 import 'features/log/pick_practice_screen.dart';
 import 'features/log/unplanned_activity_screen.dart';
 import 'features/map/feature_form_screen.dart';
+import 'features/map/map_icons_screen.dart';
 import 'features/map/map_screen.dart';
 import 'features/photos/photo_viewer_screen.dart';
 import 'features/plan/plan_screen.dart';
@@ -217,6 +219,27 @@ GoRouter buildRouter({
       path: '/properties/:propertyId/place-on-map',
       builder: (_, state) =>
           PlaceOnMapScreen(propertyId: state.pathParameters['propertyId']!),
+    ),
+    // "Map icons" and its picker (S04-9 AC6, AC7). A symbol this build
+    // doesn't have opens nothing.
+    GoRoute(
+      path: '/properties/:propertyId/map-icons',
+      builder: (_, state) =>
+          MapIconsScreen(propertyId: state.pathParameters['propertyId']!),
+      routes: [
+        GoRoute(
+          path: ':symbol',
+          builder: (_, state) {
+            final symbol = MapSymbol.values
+                .asNameMap()[state.pathParameters['symbol']];
+            if (symbol == null) return const NotFoundScreen();
+            return MapIconPickerScreen(
+              propertyId: state.pathParameters['propertyId']!,
+              symbol: symbol,
+            );
+          },
+        ),
+      ],
     ),
     // "Repeating chores" and the chore editor (S03-4 AC6 to AC9).
     GoRoute(

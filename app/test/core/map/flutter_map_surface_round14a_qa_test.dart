@@ -151,8 +151,13 @@ class Harness {
 Offset mapCentre(WidgetTester tester) =>
     tester.getCenter(find.byType(FlutterMap));
 
-MapScene stackScene() =>
-    buildMapScene([pasture, fence, feeder], boundary, MapFilter.none(), null);
+MapScene stackScene() => buildMapScene(
+  [pasture, fence, feeder],
+  boundary,
+  MapFilter.none(),
+  null,
+  choices: SymbolChoices.none,
+);
 
 /// A single tap, then the double-tap wait.
 Future<void> tapAndWait(WidgetTester tester, Offset at) async {
@@ -206,6 +211,7 @@ void main() {
         boundary,
         MapFilter.none(),
         'pasture',
+        choices: SymbolChoices.none,
       ),
     );
     await harness.pump(tester);

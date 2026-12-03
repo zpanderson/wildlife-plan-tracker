@@ -5,6 +5,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:wildlife_plan_tracker/core/data/repositories/map_symbol_choice_repository.dart';
 import 'package:wildlife_plan_tracker/core/domain/activity.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/activity_colors.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/geo_point.dart';
@@ -73,9 +74,7 @@ Map<Object?, ActivitySwatch> _itemSwatches(WidgetTester tester, Finder field) {
   );
   return {
     for (final item in button.items!)
-      item.value: _row(item.child).children
-          .whereType<ActivitySwatch>()
-          .single,
+      item.value: _row(item.child).children.whereType<ActivitySwatch>().single,
   };
 }
 
@@ -126,13 +125,22 @@ Future<void> _pumpSheet(WidgetTester tester, SymbolChoices choices) async {
 Finder _chip(String key) => find.byKey(ValueKey(key));
 
 /// Opens the form of a stored "Other point" with Predator control, with
-/// [choices], over the map.
+/// [choices] stored as the property's (S04-9: the form reads them), over
+/// the map.
 Future<void> _editOtherPoint(
   WidgetTester tester, {
   SymbolChoices choices = SymbolChoices.none,
 }) async {
   final map = PointTestApp();
   final property = await map.property('Rocking R');
+  final symbols = MapSymbolChoiceRepository(
+    map.app.db,
+    clock: map.app.clock,
+    currentUserId: () async => 'local:test-user',
+  );
+  for (final MapEntry(:key, :value) in choices.pictures.entries) {
+    await symbols.setPicture(property.id, MapSymbol.values.byName(key), value);
+  }
   final trap = await map.addPoint(
     property.id,
     'Hog trap',
@@ -144,8 +152,7 @@ Future<void> _editOtherPoint(
   await openMap(tester);
   Navigator.of(tester.element(find.byType(MapScreen))).push(
     MaterialPageRoute<String>(
-      builder: (_) =>
-          FeatureFormScreen.edit(featureId: trap.id, symbolChoices: choices),
+      builder: (_) => FeatureFormScreen.edit(featureId: trap.id),
     ),
   );
   await tester.pumpAndSettle();
@@ -425,7 +432,7 @@ void main() {
       expect(swatches['predatorControl']!.color, _red);
     });
 
-    testWidgets('S04-6 AC6: given choices by hand, Feeder in the Type list '
+    testWidgets('S04-6 AC6: given choices, Feeder in the Type list '
         'shows the barrel and nothing else changes', (tester) async {
       await _editOtherPoint(tester, choices: _barrelChoices);
       final types = _itemPictures(tester, _typeField);

@@ -10,6 +10,7 @@ import 'package:wildlife_plan_tracker/core/domain/map/geo_point.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/geometry.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/map_feature.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/map_filter.dart';
+import 'package:wildlife_plan_tracker/core/domain/map/symbol_library.dart';
 import 'package:wildlife_plan_tracker/core/map/map_providers.dart';
 import 'package:wildlife_plan_tracker/core/map/map_scene.dart';
 import 'package:wildlife_plan_tracker/core/map/map_surface.dart';
@@ -123,7 +124,13 @@ void main() {
   testWidgets('S03-11 AC1: while drawing (no feature taps), a tap on an area '
       'is a tap on the map, with its coordinates', (tester) async {
     final harness = Harness(
-      scene: buildMapScene([plot], null, MapFilter.none(), null),
+      scene: buildMapScene(
+        [plot],
+        null,
+        MapFilter.none(),
+        null,
+        choices: SymbolChoices.none,
+      ),
       featureTaps: false,
       boundaryTaps: false,
     );
@@ -153,7 +160,13 @@ void main() {
       ),
     ];
     final harness = Harness(
-      scene: buildMapScene(features, null, MapFilter.none(), null),
+      scene: buildMapScene(
+        features,
+        null,
+        MapFilter.none(),
+        null,
+        choices: SymbolChoices.none,
+      ),
       featureTaps: false,
       boundaryTaps: false,
     );
@@ -213,7 +226,13 @@ void main() {
     tester,
   ) async {
     final harness = Harness(
-      scene: buildMapScene(const [], boundary, MapFilter.none(), null),
+      scene: buildMapScene(
+        const [],
+        boundary,
+        MapFilter.none(),
+        null,
+        choices: SymbolChoices.none,
+      ),
     );
     await harness.pump(tester);
     await tapAt(tester, westEdge);
@@ -238,7 +257,13 @@ void main() {
       geometry: AreaGeometry.ring(box(29.999, 30.001, -98.006, -98.004)),
     );
     final harness = Harness(
-      scene: buildMapScene([edgePlot], boundary, MapFilter.none(), null),
+      scene: buildMapScene(
+        [edgePlot],
+        boundary,
+        MapFilter.none(),
+        null,
+        choices: SymbolChoices.none,
+      ),
     );
     await harness.pump(tester);
     await tapAt(tester, westEdge);
@@ -249,7 +274,13 @@ void main() {
   testWidgets('S03-12 AC6: while a tool runs (no boundary taps), the outline '
       'takes no taps', (tester) async {
     final harness = Harness(
-      scene: buildMapScene(const [], boundary, MapFilter.none(), null),
+      scene: buildMapScene(
+        const [],
+        boundary,
+        MapFilter.none(),
+        null,
+        choices: SymbolChoices.none,
+      ),
       boundaryTaps: false,
       featureTaps: false,
     );
@@ -262,7 +293,13 @@ void main() {
   testWidgets('S03-11 AC6 (map design 3.7): while only the shape being '
       'edited and its handles change, the layers under it are the same '
       'widgets, so they aren\'t projected again', (tester) async {
-    final base = buildMapScene([plot], boundary, MapFilter.none(), null);
+    final base = buildMapScene(
+      [plot],
+      boundary,
+      MapFilter.none(),
+      null,
+      choices: SymbolChoices.none,
+    );
     SceneSketch sketch(GeoPoint corner) => SceneSketch(
       points: [corner, p(30.002, -97.998), p(30.002, -98.002)],
       closed: true,

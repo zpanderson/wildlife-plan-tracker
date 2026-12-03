@@ -185,7 +185,13 @@ void main() {
         area('foodPlot', box(29.999, 30.001, -98.001, -97.999)),
       ];
       final harness = Harness(
-        scene: buildMapScene(features, null, MapFilter.none(), null),
+        scene: buildMapScene(
+          features,
+          null,
+          MapFilter.none(),
+          null,
+          choices: SymbolChoices.none,
+        ),
       );
       await harness.pump(tester);
 
@@ -219,7 +225,13 @@ void main() {
         ),
       ];
       final harness = Harness(
-        scene: buildMapScene(features, null, MapFilter.none(), null),
+        scene: buildMapScene(
+          features,
+          null,
+          MapFilter.none(),
+          null,
+          choices: SymbolChoices.none,
+        ),
       );
       await harness.pump(tester);
 

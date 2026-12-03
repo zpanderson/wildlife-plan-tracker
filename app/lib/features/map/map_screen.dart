@@ -1087,6 +1087,8 @@ class _PropertyMapState extends ConsumerState<_PropertyMap> {
             : mapView.withScene(scene),
         legendOpen: _legendOpen,
         onCloseLegend: () => setState(() => _legendOpen = false),
+        // The property the map shows (D25, S04-9 AC6).
+        onChangeIcons: () => context.push(AppRoutes.mapIcons(property.id)),
         onClearFilters: () => _saveFilter(property.id, MapFilter.none()),
         controller: _controller,
         myLocation: _myLocation,
@@ -1240,6 +1242,7 @@ class _MapBody extends StatelessWidget {
     required this.onCancelPlacing,
     this.legendOpen = false,
     this.onCloseLegend,
+    this.onChangeIcons,
     this.onClearFilters,
     this.showCrosshair = false,
     this.doubleTapZoom = true,
@@ -1279,6 +1282,9 @@ class _MapBody extends StatelessWidget {
 
   /// The legend's "Close legend".
   final VoidCallback? onCloseLegend;
+
+  /// The legend's "Change icons" (S04-9 AC6).
+  final VoidCallback? onChangeIcons;
 
   /// The filter bar's "Clear" (S03-13 AC2).
   final VoidCallback? onClearFilters;
@@ -1413,6 +1419,7 @@ class _MapBody extends StatelessWidget {
                             legend: view.legend,
                             choices: view.choices,
                             onClose: onCloseLegend ?? () {},
+                            onChangeIcons: onChangeIcons,
                           )
                         : !findingPosition && view.isEmpty
                         ? _EmptyMapCard(

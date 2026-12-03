@@ -1,5 +1,6 @@
 import '../domain/activity.dart';
 import '../domain/agenda.dart';
+import '../domain/map/map_symbol.dart';
 import 'import_steps.dart';
 
 /// Router locations. Screens outside the shell (forms, the import wizard)
@@ -113,6 +114,15 @@ abstract final class AppRoutes {
   /// AC20).
   static String placeOnMap(String propertyId) =>
       '/properties/$propertyId/place-on-map';
+
+  /// "Map icons": property [propertyId]'s own map icons (S04-9 AC6),
+  /// reached from the legend and from Property details.
+  static String mapIcons(String propertyId) =>
+      '/properties/$propertyId/map-icons';
+
+  /// The picker "Icon for Feeder" of [symbol] on [propertyId] (S04-9 AC7).
+  static String mapIconPicker(String propertyId, MapSymbol symbol) =>
+      '${mapIcons(propertyId)}/${symbol.name}';
 
   /// The guided plan import (S01-8, S01-9).
   static String importPlan(String propertyId) =>

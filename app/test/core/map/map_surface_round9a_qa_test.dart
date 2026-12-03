@@ -145,6 +145,7 @@ void main() {
           null,
           MapFilter.none(),
           null,
+          choices: SymbolChoices.none,
         ),
       );
       await harness.pump(tester);

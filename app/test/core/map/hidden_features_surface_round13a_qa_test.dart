@@ -7,6 +7,7 @@ import 'package:wildlife_plan_tracker/core/domain/activity.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/geometry.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/map_feature.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/map_filter.dart';
+import 'package:wildlife_plan_tracker/core/domain/map/symbol_library.dart';
 import 'package:wildlife_plan_tracker/core/map/map_scene.dart';
 
 import 'flutter_map_surface_drawing_test.dart' show Harness, mapCentre, p, plot;
@@ -33,7 +34,13 @@ final features = [plot, feeder, gate];
 /// Where each feature is tapped, found with nothing hidden.
 Future<Map<String, Offset>> spots(WidgetTester tester) async {
   final harness = Harness(
-    scene: buildMapScene(features, null, MapFilter.none(), null),
+    scene: buildMapScene(
+      features,
+      null,
+      MapFilter.none(),
+      null,
+      choices: SymbolChoices.none,
+    ),
   );
   await harness.pump(tester);
   final centre = mapCentre(tester);
@@ -83,6 +90,7 @@ void main() {
             'gate': {2026},
             'feeder': {2025},
           },
+          choices: SymbolChoices.none,
         ),
       );
       await harness.pump(tester);

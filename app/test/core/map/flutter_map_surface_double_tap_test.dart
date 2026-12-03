@@ -7,6 +7,7 @@ import 'package:wildlife_plan_tracker/core/domain/activity.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/geometry.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/map_feature.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/map_filter.dart';
+import 'package:wildlife_plan_tracker/core/domain/map/symbol_library.dart';
 import 'package:wildlife_plan_tracker/core/map/map_scene.dart';
 
 import 'flutter_map_surface_drawing_test.dart'
@@ -27,9 +28,15 @@ final feeder = MapFeatureInfo(
   geometry: PointGeometry(p(30.0, -97.9975)),
 );
 
-Harness harnessWith(List<MapFeatureInfo> features) =>
-    Harness(scene: buildMapScene(features, boundary, MapFilter.none(), null))
-      ..doubleTap = true;
+Harness harnessWith(List<MapFeatureInfo> features) => Harness(
+  scene: buildMapScene(
+    features,
+    boundary,
+    MapFilter.none(),
+    null,
+    choices: SymbolChoices.none,
+  ),
+)..doubleTap = true;
 
 Future<void> doubleTapAt(WidgetTester tester, Offset at) async {
   await tester.tapAt(at);

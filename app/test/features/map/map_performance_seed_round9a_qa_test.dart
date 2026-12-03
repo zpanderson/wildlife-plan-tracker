@@ -8,6 +8,7 @@ import 'package:wildlife_plan_tracker/core/data/repositories/map_feature_reposit
 import 'package:wildlife_plan_tracker/core/domain/map/boundary.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/geometry.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/map_filter.dart';
+import 'package:wildlife_plan_tracker/core/domain/map/symbol_library.dart';
 import 'package:wildlife_plan_tracker/core/map/map_scene.dart';
 
 import '../../core/data/backup_support.dart';
@@ -55,7 +56,13 @@ void main() {
     expect(areaAcres(boundary), greaterThan(1700));
 
     final watch = Stopwatch()..start();
-    final scene = buildMapScene(infos, boundary, MapFilter.none(), null);
+    final scene = buildMapScene(
+      infos,
+      boundary,
+      MapFilter.none(),
+      null,
+      choices: SymbolChoices.none,
+    );
     watch.stop();
     expect(scene.points, hasLength(100));
     expect(scene.lines, hasLength(100));

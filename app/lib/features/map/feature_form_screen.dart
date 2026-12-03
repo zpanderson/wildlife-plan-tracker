@@ -15,8 +15,8 @@ import '../../core/domain/map/geojson.dart';
 import '../../core/domain/map/geometry.dart';
 import '../../core/domain/map/map_feature.dart';
 import '../../core/domain/map/map_symbol.dart';
-import '../../core/domain/map/symbol_library.dart';
 import '../../core/domain/plan_rules.dart';
+import '../../core/map/map_providers.dart';
 import '../../core/map/map_symbol_icon.dart';
 import '../../core/widgets/advice_view.dart';
 import '../../core/widgets/form_validation.dart';
@@ -87,16 +87,12 @@ class FeatureFormScreen extends ConsumerWidget {
     required String this.propertyId,
     required Geometry this.geometry,
     this.accuracyMetres,
-    this.symbolChoices = SymbolChoices.none,
   }) : featureId = null;
 
-  const FeatureFormScreen.edit({
-    super.key,
-    required String this.featureId,
-    this.symbolChoices = SymbolChoices.none,
-  }) : propertyId = null,
-       geometry = null,
-       accuracyMetres = null;
+  const FeatureFormScreen.edit({super.key, required String this.featureId})
+    : propertyId = null,
+      geometry = null,
+      accuracyMetres = null;
 
   final String? propertyId;
   final Geometry? geometry;
@@ -105,10 +101,6 @@ class FeatureFormScreen extends ConsumerWidget {
   final double? accuracyMetres;
 
   final String? featureId;
-
-  /// The property's icon choices, which the Type and Activity lists draw:
-  /// every default until S04-9 reads them (S04-6 AC6).
-  final SymbolChoices symbolChoices;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -124,7 +116,6 @@ class FeatureFormScreen extends ConsumerWidget {
           accuracyMetres: accuracyMetres,
           plans: plans,
           existingNames: names,
-          symbolChoices: symbolChoices,
         ),
       );
     }
@@ -153,7 +144,6 @@ class FeatureFormScreen extends ConsumerWidget {
         plans: plans,
         existingNames: names,
         initial: feature,
-        symbolChoices: symbolChoices,
       ),
     );
   }
@@ -217,7 +207,6 @@ class _FeatureForm extends ConsumerStatefulWidget {
     required this.existingNames,
     this.accuracyMetres,
     this.initial,
-    required this.symbolChoices,
   });
 
   final String propertyId;
@@ -233,8 +222,6 @@ class _FeatureForm extends ConsumerStatefulWidget {
 
   /// The feature being edited; null for a new one.
   final StoredMapFeature? initial;
-
-  final SymbolChoices symbolChoices;
 
   @override
   ConsumerState<_FeatureForm> createState() => _FeatureFormState();
@@ -432,6 +419,11 @@ class _FeatureFormState extends ConsumerState<_FeatureForm> {
     ];
     final choices = _choices(_activity);
     final stored = _storedOutsideChoices(choices);
+    // The property's own icons, which the Type and Activity lists draw
+    // (S04-9); the defaults while they load.
+    final symbolChoices = ref.watch(
+      symbolChoicesOrDefaultsProvider(widget.propertyId),
+    );
     // The plan's activities first, then the others behind "Show all
     // activities", then "No activity" (S04-7, O26). The current activity
     // is always listed, so the dropdown holds its value.
@@ -493,7 +485,7 @@ class _FeatureFormState extends ConsumerState<_FeatureForm> {
                             // Each type as a feature of it with the
                             // form's activity would look (S04-6 AC6, Q173).
                             MapSymbolIcon(
-                              widget.symbolChoices.pictureFor(
+                              symbolChoices.pictureFor(
                                 featureSymbol(type, _activity),
                               ),
                             ),
@@ -551,7 +543,7 @@ class _FeatureFormState extends ConsumerState<_FeatureForm> {
                                 children: [
                                   ActivitySwatch(
                                     activity: activity,
-                                    picture: widget.symbolChoices.pictureFor(
+                                    picture: symbolChoices.pictureFor(
                                       activitySymbol(activity),
                                     ),
                                     size: 24,

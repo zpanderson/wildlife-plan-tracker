@@ -115,8 +115,8 @@ final class SymbolChoices {
 
   const SymbolChoices._none() : pictures = const {};
 
-  /// No choices: every symbol shows its default. Screens hand this in
-  /// until S04-9 reads each property's choices.
+  /// No choices: every symbol shows its default. What a property with no
+  /// rows reads as, and what screens draw while its choices load (S04-9).
   static const none = SymbolChoices._none();
 
   /// The stored picture id by symbol name; null means the default.
@@ -129,6 +129,16 @@ final class SymbolChoices {
     if (chosen != null) return chosen;
     return defaultPictureOf(symbol);
   }
+
+  /// Whether [symbol] shows another picture than its default on this
+  /// property (S04-9): [pictureFor] is not the default. A stored id the
+  /// library doesn't have shows the default, so it isn't changed (AC8).
+  bool isChanged(MapSymbol symbol) =>
+      pictureFor(symbol).id != defaultPictureOf(symbol).id;
+
+  /// How many of this build's symbols are changed ([isChanged]): Property
+  /// details' "Map icons" summary (S04-9 AC6, AC8).
+  int get changedCount => MapSymbol.values.where(isChanged).length;
 
   @override
   bool operator ==(Object other) {

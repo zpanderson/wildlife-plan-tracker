@@ -10,7 +10,6 @@ import '../../core/domain/map/geometry.dart';
 import '../../core/domain/map/inner_point.dart';
 import '../../core/domain/map/map_feature.dart';
 import '../../core/domain/map/map_filter.dart';
-import '../../core/domain/map/symbol_library.dart';
 import '../../core/map/base_layer.dart';
 import '../../core/map/map_credit.dart';
 import '../../core/map/map_crosshair.dart';
@@ -143,7 +142,10 @@ class _PlaceOnMapScreenState extends ConsumerState<PlaceOnMapScreen> {
           boundary,
           MapFilter.none(),
           null,
-          choices: SymbolChoices.none,
+          // The property's own icons (S04-9); the defaults while they load.
+          choices: ref.watch(
+            symbolChoicesOrDefaultsProvider(widget.propertyId),
+          ),
         ),
         controller: _controller,
         saving: _saving,
