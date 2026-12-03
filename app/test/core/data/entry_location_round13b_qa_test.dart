@@ -89,6 +89,6 @@ void main() {
     // D03-192: location.askedForEntries is recorded before the request,
     // but the adapter answers "location off" before it reaches the
     // prompt, so the one prompt is spent without being shown.
-    skip: true,
+    skip: false,
   );
 }

@@ -479,10 +479,13 @@ void main() {
       // Q97: the only other settings that describe a phone are S03-5's
       // reminders.permissionAsked and, since D03-100's fix, ReminderSync's
       // reminders.scheduledAt (the instants this phone scheduled), neither of
-      // which the source has.
+      // which the source has. The location prompt's two records (S03-19
+      // AC3) were added following D03-191 (Q130); the source has neither.
       expect(SettingKeys.clearedByRestore, [
         SettingKeys.remindersPermissionAsked,
         SettingKeys.remindersScheduledAt,
+        SettingKeys.locationAskedForEntries,
+        SettingKeys.locationPermissionAsked,
       ]);
       expect(
         sourceSettings.containsKey(SettingKeys.remindersScheduledAt),

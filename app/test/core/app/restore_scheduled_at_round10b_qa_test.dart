@@ -95,9 +95,13 @@ void main() {
       "reminders.scheduledAt, and the new database's first run rebuilds it "
       "from this phone's instants: the restored reminders once each, none of "
       "the old phone's ids or this phone's earlier ones", () async {
+    // The location prompt's two records were added following D03-191
+    // (Q130): like the reminders' prompt, they describe the phone.
     expect(SettingKeys.clearedByRestore, [
       SettingKeys.remindersPermissionAsked,
       SettingKeys.remindersScheduledAt,
+      SettingKeys.locationAskedForEntries,
+      SettingKeys.locationPermissionAsked,
     ]);
     expect(ReminderSync.scheduledAtKey, 'reminders.scheduledAt');
 
