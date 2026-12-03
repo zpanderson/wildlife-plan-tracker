@@ -1468,3 +1468,261 @@ result. This answers round 2's checklist item 7.
 
 The other stories are as after rounds 5 and 6. S04-3 is being built in
 parallel and isn't covered here.
+
+## Round 8: S04-3
+
+On 2026-12-03, in its own git worktree, with Flutter at `/opt/flutter` and
+no Android SDK, after `git reset --hard 291da50` ("Merge S04-3 AC10 into
+sprint-04"): `d4b0cf3` (AC1 to AC9 and AC11) and `339fea6` (AC10). The
+review reads those two commits' diffs; the rest of `c3968b4..291da50` is
+round 7's D04-3 and S04-11.
+
+| Story | Criteria | PASS | FAIL | Needs device | Status |
+| --- | --- | --- | --- | --- | --- |
+| S04-3 Address suggestions in the property form | 11 | 10 | 0 | 1 (AC9) | Done |
+
+Round 8 found no defects (the next ID stays D04-5). QA added 23 tests in
+three new files; no production code was changed. Observations 1, 3, 4
+and 7 are for the analyst; 2 and 3 are also in the owner's device
+checklist.
+
+### Results of analyze and test (round 8)
+
+Run from `app/` after `git reset --hard 291da50`, `flutter pub get` and
+`dart run build_runner build --delete-conflicting-outputs`, once, at the
+end, with QA's tests in place:
+
+| Check | Result |
+| --- | --- |
+| `git status --porcelain` after codegen | clean before QA's files (codegen is up to date) |
+| `flutter analyze` | No issues found! |
+| `flutter test` (UTC) | All tests passed: 5789 passed, 18 skipped, 0 failed (22:16). That is the developer's 5732, round 7's 34 running QA tests (merged after the developer's run) and QA's 23 new ones; the 18 skips are the 13 earlier ones and round 7's 5 for D04-4 |
+
+QA's new files:
+
+- `app/test/features/properties/address_suggestions_qa_test.dart`: 18
+  tests (AC2 to AC6 through the form, and the suggester on its own).
+- `app/test/features/map/empty_card_address_sentence_qa_test.dart`: 3
+  tests (AC10 with the banner coming and going; observations 1 and 2).
+- `app/test/core/platform/geocoder_address_lookup_qa_test.dart`: 2 tests
+  (AC11: shared failed checks, a late answer after a timeout).
+
+Throwaway probes measured the empty card online with the sentence at eight
+sizes and text scales, and where the suggestions land with a 280 dp
+keyboard up at 360 x 640 dp. They ran in test files that were deleted
+afterwards.
+
+### S04-3 Address suggestions in the property form
+
+| AC | Evidence | Result |
+| --- | --- | --- |
+| 1 | The developer's `S04-3 AC1: typing "1234 County Road 102" one key at a time …` (20 keys 300 ms apart: nothing at 999 ms after the last, exactly one query at 1000 ms, with `texasLookupBounds`, still one 5 s later), `… a change to the city, the state or the ZIP each asks again after its pause`, `… an owner card's mailing address asks the same way, with no box` (and its Name asks nothing), `… a street too short for lookupQuery asks nothing`, `… a street over 200 or a city over 100 user-perceived characters asks nothing; at the limits it asks`, and the domain's `S04-3 AC1: a street over 200 or a city over 100 …` (accents and a family emoji counted as the user sees them; spaces around not counted). QA read the code: only the fields' `onChanged` (the user's typing) calls `userEdited()`; `pick` sets the controllers directly, which doesn't call `onChanged`; `lookupQuery` now returns null first when `streetError` or `cityError` refuses the text. QA: `QA S04-3 AC2: in Edit property, edits to fields other than the addresses (Name, Total acres, Location, an owner's Name and Phone) ask nothing`. | PASS |
+| 2 | The developer's `S04-3 AC2: opening Add property asks nothing; isAvailable is asked once`, `… opening Edit property with a stored physical address and owners with mailing addresses asks nothing` (3 s and settled), `… a query equal to the last one asked is not asked again` (away and back within the pause; spaces only) and `… the address a picked suggestion just filled in is not asked, even once retyped`. QA: `QA S04-3 AC2: a pick made while a pause runs (the user typed on, then tapped a row) cancels it: nothing more is asked`. Grep: nothing in `features/properties/` sets an address controller except `pick`. | PASS |
+| 3 | The developer's `S04-3 AC3: a later query waits for the one running; the first one's places are ignored, and only the current answer's suggestions show` (AC3's own case, held by the fake), `… an answer that comes back after the user typed on, before the pause ends, is ignored; the pause then asks`, `… the physical address and an owner card each have their own request` (both held at once). QA: `QA S04-3 AC3: while one request runs, two more changes ask only the latest once it returns, never the one in between` and `… typed away and back to the query running, its answer shows (it is current again) and nothing more is asked`. QA read `_askIfDue` and `_ask`: `_asking` guards one request per suggester; an answer is shown only when its round (bumped by pick, hide and close) and its query are still current; after an answer the next due query is asked only if no pause is running. | PASS |
+| 4 | The developer's `S04-3 AC4: suggestions show under the physical address, headed, one 48 dp row each; a tap fills street, city, state and ZIP and closes the list; the fields can be edited afterwards`, `… "Hide suggestions" closes the list with nothing filled; it is 48 dp`, `… an owner card's suggestions show under that card's address, and a tap fills the card's fields only`, `… a pick clears the fields' errors`. QA: `QA S04-3 AC4: the list stays while the user types on, and goes when the pause ends on a street too short to ask`, `… a new query replaces the list with its own answer; one with no suggestions leaves no list`, `… hidden suggestions stay hidden when typed away and back within the pause; another change asks and shows its own`. Read: rows are `ListTile(minTileHeight: 48)`, measured at least 48 dp, the heading is a `Semantics(header: true)`. | PASS |
+| 5 | The developer's six `S04-3 AC5` tests (a pick saves the address and `address_point` and Property details says "From the address (approximate)", from Edit and from Add; a hand edit to another ZIP over a stored address and point stores none; a pick then a hand edit to another town stores none; an owner's pick stores the mailing address and no point anywhere; with a placed point and a boundary, `map_point` and `boundary` unchanged). QA: `QA S04-3 AC5: a pick, then a hand edit to the street only (same ZIP), keeps the pick's point`, `… a pick in the stored ZIP replaces the stored point with the pick's`, `… a town-only pick (no point) back into the stored address's ZIP keeps the stored point`, `… an owner's pick stores the mailing address and leaves the physical address's stored point as it is` (asked with no box), `QA S04-3 AC5 (D22): a pick on a property with a placed point stores the address point, keeps map_point, and Property details still says "Placed on the map"`. Read `_save`: `addressPointOnSave(stored:, storedPoint:, saved:, picked: _addressSuggester.picked)`; only the physical address's suggester is passed, and owner suggesters have `keepPoints: false`. | PASS |
+| 6 | The developer's `S04-3 AC6` tests (unavailable; returning nothing, failing, never answering, only dropped places: no list, no SnackBar, fields work; Save with a request in flight saves at once, the late answer changes nothing, `updatedAt` unchanged; Save during the pause and Back during the pause ask nothing). QA: `QA S04-3 AC6: Back with a request in flight, then the answer: no exception, nothing saved, nothing more asked` (the physical address and an owner card both held), `… an owner card removed with a request in flight, then the answer: no exception; the physical address still gets suggestions`, `QA S04-3 AC6 (handoff item 5): a Save the form's checks refuse leaves the suggestions working; a pick then saves with its point`, and on the suggester alone: `… disposed with a request in flight, the answer notifies no one and nothing throws`, `… after close, edits, picks, hides and a new lookup do nothing, and a pick made before close is still given to Save`, `… a lookup whose find throws (against its contract) shows nothing, and the next change is still asked`. Read: `_save` closes every suggester right after the form's checks and never awaits the lookup; `_ask` returns before touching the controllers or notifying once `_closed`. | PASS |
+| 7 | The developer's `S04-3 AC7: with the lookup available, the notice shows under the physical address and under each owner card's address` (between ZIP and Location, and between each card's ZIP and Phone; a new card too) and `… with the lookup unavailable, the notice doesn't show`. About: `S03-20 AC2, S04-3 AC7: … exactly the seven "Important" paragraphs` (the new last paragraph word for word, through the screen) and `about_texts_test.dart`. | PASS |
+| 8 | The developer's two `S04-3 AC8: three suggestions at 320 dp with 2.0x text (light/dark)` tests: no exception, three rows, the close button and every row reached and hit-testable, each row at least 48 dp, `androidTapTargetGuideline` and `textContrastGuideline` at the heading and at each row, and the close button works from there. | PASS |
+| 9 | Needs the owner's phone with signal and in airplane mode: the checklist below, which also covers AC10 on the phone. | Needs device |
+| 10 | The developer's 11 tests in `empty_card_address_sentence_test.dart`: the sentence word for word; available and no banner (both themes): the card's texts in order (title, first sentence, the new one, three buttons), all whole at 360 x 640 dp and 1.0x with no scroll, `isAvailable` asked once, nothing looked up; available with the banner (both themes): no sentence and S04-11 AC2 holds; unavailable, online or offline: no sentence; 320 x 568 dp at 2.0x with the sentence (both themes): S04-4 AC7 (no exception, "Add a point" whole, the rest after one scroll, the drag back to the title, "Place on map" opens its screen) and both guidelines at the end, the sentence and the title. QA: `QA S04-3 AC10: online with the lookup available, tiles that fail later bring the banner and take the sentence away; tiles that load again bring it back`. QA's probe matches the developer's measure: online at 360 x 640 and 1.0x the card is 292 dp in 386 dp of room (94 dp spare; table below). Read: the card's flag is `lookupAvailable && !offline`, where `offline` is the banner's own condition (`_offline || _tilesFailing`). | PASS |
+| 11 | The developer's eight `S04-3 AC11` tests (true kept; false kept below Android 13 and with no Geocoder; a throw of either check not kept and the next true then kept; a timeout not kept; calls during a check share it; `find` asks again after a failed check). QA: `QA S04-3 AC11: calls made while a check runs share it even when it throws: each gets false, the phone is asked once, and the next call asks again` and `… calls made while a check times out share it; a late true answer from the timed-out check is not kept, and the next call asks again`. Read: `_known` is set only on the success path of `_checkAvailable`; `_checking` is cleared in `whenComplete`. | PASS |
+
+**The card online with the sentence** (real surface, Roboto, lookup
+available, no banner; the card includes its 4 dp margins):
+
+| Phone, text | Room | Card | Spare |
+| --- | --- | --- | --- |
+| 360 x 640, 1.0x | 386 | 292 | 94 |
+| 360 x 640, 1.1x | 382 | 302 | 80 |
+| 360 x 640, 1.15x (Android's "Large") | 380 | 331 | 49 |
+| 360 x 640, 1.3x | 376 | 406 | -30 (scrolls, anchored at "Add a point") |
+| 393 x 851, 1.0x | 597 | 292 | 305 |
+| 393 x 851, 1.5x | 587 | 440 | 147 |
+| 393 x 851, 2.0x | 587 | 564 | 23 |
+| 320 x 568, 1.0x | 314 | 336 | -22 (scrolls) |
+
+The room is enough for AC10 (360 x 640 at 1.0x) and up to Android's
+"Large" text; offline the sentence never shows, so S04-11's 248 dp in
+258 dp is unchanged.
+
+### No surprise network use (D23, NFR-7)
+
+| Question | Finding |
+| --- | --- |
+| Does opening a form, or the form setting its values, ask? | No. Only `onChanged` calls `userEdited()`; initial values come from the controllers' constructors and `pick` sets `.text`, neither of which calls `onChanged`. The form asks `isAvailable()` once in `initState`, which sends nothing. AC2's tests and QA's AC2 tests. |
+| Does a pick trigger a new ask? | No. `pick` cancels the pause, and its query counts as the last one asked. QA's pick-during-a-pause test. |
+| One request at a time, stale answers ignored? | Yes, per address (AC3 tests, QA's three-query and away-and-back tests). The physical address and each owner card have their own suggester. |
+| Anything asked beyond the length limits? | No. `lookupQuery` refuses a street over 200 or a city over 100 user-perceived characters, so neither the form nor the debug check screen sends one. State and ZIP aren't checked (handoff item 4), as AC1 asks: a State or ZIP the form would refuse on Save, however long, is still part of the query (observation 7). |
+| Which network calls are new? | Only `AddressLookup.find`, through the phone's Geocoder; the Map tab only asks `isAvailable()`. No key, client id or URL was added. |
+
+### The developer's open choices (handoff items 1 to 6)
+
+1. **Suggestions stay while the user types on.** Agreed. They go when the
+   pause ends on a different query or one too short, and a new answer
+   replaces them (QA's AC4 tests). A user who keeps typing can still tap
+   an older row, which then fills the fields as shown: that is a tap the
+   user chose, and the row says exactly what it fills.
+2. **Hidden stays hidden for the same query; a pick counts as the last
+   query.** Agreed: both follow AC2's "isn't asked again", and they keep
+   the phone quiet while the user tidies an address by hand. Any real
+   change asks again (QA's hide test). The same rule means a query that
+   came back "unavailable" (no signal) isn't asked again until the user
+   changes the address (observation 4).
+3. **The list under the State and ZIP row.** Meets AC4 ("under the address
+   that asked"). In the truck, on a 360 x 640 dp phone with a 280 dp
+   keyboard up, the first row lands behind the keyboard even with the
+   street field at the top of the screen (observation 3). Taller phones
+   are fine. Not a defect; the device check records it.
+4. **AC1's limits in `lookupQuery`.** Agreed; the check screen follows
+   the same rule.
+5. **Save closes the suggesters only once the checks pass.** Agreed:
+   while the user fixes an error the suggestions keep working, and a pick
+   then saves its point (QA's test). If the save itself throws after the
+   checks (a database error), the suggesters stay closed for the rest of
+   that edit; harmless, and no criterion covers it.
+6. **The fake's `available` read once at open.** Fine; the phone's adapter
+   keeps a completed answer anyway (AC11).
+
+### Review of the code against CLAUDE.md and the decisions (round 8)
+
+| Rule | Finding |
+| --- | --- |
+| No feature imports another (D10) | `features/map/map_screen.dart` gains `core/platform/address_lookup.dart` only; `features/properties/` gains its own `address_suggestions.dart` and `core/` files. Grep finds no import between `features/map` and `features/properties`; `layers_test.dart` passes. |
+| Only the adapter imports the plugin | Unchanged: `core/platform/address_lookup.dart` (S04-1 AC4's pin passes). |
+| The debug check screen (Q171) | Unchanged and still debug-only: `app.dart` and `about_screen.dart` weren't touched; S04-1 AC9's "never in a release build" tests pass. |
+| Rules advise, validations block (NFR-15) | A lookup never blocks: no `await` on it in Save; failures show nothing; a pick only fills fields the user can edit. |
+| Offline first, no secrets | The one online call is behind `AddressLookup`; the notice and About say what is sent. No key, id or URL added. |
+| 48 dp targets, both themes | Rows (`minTileHeight: 48`, measured at least 48 dp), "Hide suggestions" (48 dp `IconButton`), guidelines at 320 dp and 2.0x in both themes (AC8). |
+| American spelling (O34) | QA searched both commits' added lines: none British. |
+| Tests weakened? | No. `about_texts_test.dart`, `about_screen_test.dart` and QA's `about_screen_qa_round10a_test.dart` read the imagery paragraph as `[5]` instead of `.last` and still compare the same full text; the paragraph lists now expect seven paragraphs word for word. `geocoder_address_lookup_test.dart` and `address_lookup_test.dart` only gained tests. |
+| Disposal | The form disposes its suggester before the controllers; each `OwnerDraft` disposes its suggester first. `close()` is idempotent, and an answer after `dispose` returns before reading a controller or notifying (QA's suggester tests). |
+| Dead code | None found. `_lookup` in the form is used for new owner cards. |
+
+### Defects (round 8)
+
+None. The next defect ID is D04-5.
+
+### Observations (round 8; not defects)
+
+1. **The Map tab asks `isAvailable()` once per map state, not each time it
+   opens.** The tab's state lives in the shell's indexed stack, so it is
+   made the first time the Map tab opens and kept across tab switches
+   (QA's `QA S04-3 AC10 (observation 1)` pins it). The story's note asks
+   for exactly this ("asks ... once"); only the handoff's "each time its
+   map state is made (opening the tab)" reads as more. Effect: if that one check threw or timed out
+   (AC11), the card shows no sentence while the tab keeps its state,
+   usually the app's run. That is the safe side, and the form asks again
+   each time it opens.
+2. **The sentence shows until the network check answers.** With no
+   signal, the card first shows the sentence, then the banner comes and
+   the sentence goes, as the banner itself appears late today (QA's `QA
+   S04-3 AC10 (observation 2)`). Brief and harmless; the device check
+   records it.
+3. **Suggestions can land behind the keyboard on small phones.** Measured
+   at 360 x 640 dp, 1.0x text, with a 280 dp keyboard (visible to y 360):
+   with the street field just under the app bar (y 60 to 116) the notice
+   ends near y 320, the heading starts at y 332 and the first row is at
+   y 400 to 472, under the keyboard. On 393 x 851 dp phones the first row
+   is above a keyboard of that size. AC4 asks for the list "under the
+   address that asked", which this meets. If the owner's check shows it,
+   the analyst could put the list under the field being edited, or scroll
+   the first row into view when suggestions arrive.
+4. **A query that came back "unavailable" isn't asked again for the same
+   text.** Typing an address with no signal and then driving into signal
+   shows nothing until the user changes the address (AC2's rule, applied
+   to every query asked). Changing it back to the old query would not
+   loop, but simply not recording an unavailable query as asked would
+   make the suggester ask again at once after each answer; a fix needs
+   care. Low value in practice; noted for the analyst.
+5. **Online, the card with the sentence scrolls at 1.3x text on 360 x 640
+   dp** (30 dp) **and on 320 x 568 dp at 1.0x** (22 dp), anchored at "Add a
+   point" (D03-111). AC10 asks for 1.0x on 360 x 640, which holds with
+   94 dp to spare.
+6. **A timed-out availability check runs on in the background.** Its late
+   answer is dropped (QA's AC11 test), but it can still ask the phone for
+   the Geocoder once; that is a local call and sends nothing.
+7. **State and ZIP have no limit in the query.** Neither field has a
+   `maxLength`, and `lookupQuery` checks only the street and the city
+   (AC1, handoff item 4). A pasted or mistyped State or ZIP that the form
+   would refuse on Save ("Texas", "786431", or a long paste) is still
+   sent as typed. If the analyst wants nothing sent beyond what the form
+   can save, `lookupQuery` could leave out a State over 2 or a ZIP over
+   10 characters, keeping a partly typed ZIP, which helps the lookup. The
+   text is the user's own address either way, and the notice says it is
+   sent.
+
+### Owner's device checklist for S04-3 AC9 (and AC10), on "WPT debug" from `291da50` or later
+
+Install the debug APK ("WPT debug", artifact `app-debug-apk`, a zip holding
+`app-debug.apk`; it installs beside the release app with its own data).
+Don't send addresses or coordinates in the report back; say "right" or
+"wrong" for each part and the town only if needed.
+
+| Record | Value |
+| --- | --- |
+| Phone model, Android version | |
+| Display size and font size (Settings, Display) | |
+| Commit the APK was built from | `291da50` or later |
+| Date | |
+
+*Map card (AC10), before any address is picked*
+
+1. With signal, "Add property", a name only, Save. Open the Map tab. The
+   card shows "Put your property on the map", its first sentence, then
+   "Or type its address in Edit property and pick a suggestion.", then
+   "Draw boundary", "Place on map" and "Add a point", with no scrolling.
+   If the sentence is missing, note it and go on (observation 1: it is
+   asked once per app run; close the app fully and reopen to retry).
+2. Turn on airplane mode, close the app fully and reopen it, open the Map
+   tab. The offline banner shows and the card has no address sentence.
+   Note whether the sentence flashed before the banner came
+   (observation 2). Turn airplane mode off.
+
+*The property form (AC9)*
+
+3. With signal, Home's menu, "Edit property". Under the ZIP, "With
+   signal, the address you type is sent to Google to suggest matches."
+   shows. If not, stop and say so.
+4. Tap Street address and type the property's street (number and road),
+   then stop typing. About a second later "Suggested addresses, from
+   Google" shows under State and ZIP. Note whether you could see the
+   first suggestion with the keyboard up, or had to scroll or close the
+   keyboard (observation 3). Note about how long it took.
+5. Tap "Hide suggestions" (the X): the list closes and no field changes.
+   Wait 3 seconds: it stays closed. Add a space at the end of the street
+   and stop: it stays closed (the same address).
+6. Delete the street's last character, wait 2 seconds, type it back and
+   stop: the list shows again. Tap the right row. Street address, City,
+   State and ZIP fill in and the list closes. Note whether each part was
+   right.
+7. Tap "Save". The form closes at once.
+8. Home's menu, "Property details". The map point row says "From the
+   address (approximate)".
+9. Open the Map tab. It opens centered on that point with the property
+   marker, and the empty card is gone.
+10. Turn on airplane mode. "Edit property", add a letter to the street,
+    wait 3 seconds: no list and no message, and the screen doesn't freeze.
+    Tap "Save": it saves at once. Turn airplane mode off.
+
+*Optional*
+
+11. With signal, "Edit property", "Add owner", a name and a mailing street
+    with a small typo in the city; pick the suggestion and Save. Property
+    details shows the owner's corrected address, and the map point row
+    still says what it said in step 8.
+12. In About, "Important" ends with the paragraph about the address
+    lookup.
+
+Send: the table above, which steps passed, the times, the row's words in
+step 8, where the Map tab opened, what airplane mode did, and the notes
+for steps 1, 2 and 4.
+
+### Sprint 4 status after round 8
+
+| Item | Status | Open |
+| --- | --- | --- |
+| S04-3 | Done | AC9, the owner's check (above) |
+
+The other stories are as after round 7. D04-3 (D04-4) is being fixed in
+parallel and isn't covered here.
