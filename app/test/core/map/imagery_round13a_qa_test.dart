@@ -296,9 +296,9 @@ void main() {
           reason: 'the 9 zoom-16 tiles were not stored',
         );
       },
-      // D03-180: TileStore._write swallows the FileSystemException, and
-      // fetchAndStore reports the tile's bytes as saved: the save says
-      // "Imagery saved for offline use" with nothing written.
+      // D03-180 (fixed in 669acc5, re-checked in round 14b): before the
+      // fix, TileStore._write swallowed the FileSystemException and
+      // fetchAndStore reported the tile's bytes as saved.
       skip: false,
     );
   });
