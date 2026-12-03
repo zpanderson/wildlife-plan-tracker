@@ -7819,3 +7819,225 @@ to `location_service.dart`, the `log_entries` table's checks,
 | S03-17 | Done | None. AC8 needs a phone (item 83). |
 | S03-18 | Done | None. AC14 needs a phone (item 84). |
 | S03-19 | Failed QA | D03-190, D03-191, D03-192, D03-193 (minor). AC10 needs a phone (items 100 and 101). |
+
+## Round 14a: D03-160 re-check, S03-29 batch 2 and S03-32
+
+Round 14a, on 2026-12-02, in its own git worktree, with Flutter 3.50.1
+(`/opt/flutter`), after `git reset --hard 2a568b7` (`sprint-03` with
+D03-160, S03-29 batch 2 and S03-32 merged in, "Merge D03-160, S03-29 batch
+2 and S03-32 for Sprint 3"). The three items were started by one developer
+(stopped by the usage limit) and finished by a second, whose handoffs in
+`docs/backlog/sprint-03.md` were read as their report; the code was judged
+on its merits. A developer is fixing D03-180 (S03-28's tile store) and
+another D03-190 to D03-193 (S03-19); neither is checked here. This round's
+defects start at D03-200, its observations at 290 and its device checklist
+items at 110.
+
+| Story | Criteria | PASS | FAIL | Needs device | Status |
+| --- | --- | --- | --- | --- | --- |
+| S03-8 Map tab (re-check: D03-160) | 16 | 14 | 0 | 2 (AC11's imagery, AC16) | Done |
+| S03-29 Property and owner details, batch 2 (AC16 to AC22, the map point) | 7 (27 with batch 1) | 6 (26) | 0 | 1 (AC22) | Done |
+| S03-32 Sprint 3 follow-ups | 11 | 10 | 0 | 1 (AC11) | Done |
+
+**No defects.** D03-160 is fixed on the real surface: a double tap zooms
+on a point, a line, an area and the boundary's outline, and on stacks of
+them, and names nothing; a single tap names the top-most thing after the
+double-tap wait; S03-10's Move still drags, S03-11's drawing still adds a
+point at once on a feature, a screen reader can still open a point, and
+S03-11's remount workaround holds with features on the map. S03-29's map
+point stays inside concave, holed and multi-part boundaries, follows the
+boundary's later changes without touching the stored point, never reads
+the address, warns about a rough fix without blocking, and blocks nothing
+far from the property. S03-32's chore flag agrees with S03-3 AC4's
+reminders on every day across three versions and four year ends, and the
+Map tab's real messages (all four of S03-9 AC3's, and "… Your filters hide
+it." with "Show") lift "Add", the map's buttons and the empty map's card at
+2.0x on a 320 × 568 phone.
+
+**One merge problem, fixed in a test (observation 290):** at `2a568b7`,
+`flutter analyze` reported an error and
+`test/features/properties/map_point_test.dart` (17 tests) failed to load:
+its `RecordingLocationService` didn't implement `hasPermission`, which
+S03-19 (merged in `938a514`) added to `LocationService` while S03-29 batch
+2 was being built. The developer's results came from before that merge.
+QA added the method to the test's fake (test code only); the file's 17
+tests then pass.
+
+### Results of analyze and test (round 14a)
+
+Run from `app/` after `flutter pub get` and
+`dart run build_runner build --delete-conflicting-outputs`:
+
+| Check | Result |
+| --- | --- |
+| `git status --porcelain` after codegen | clean (generated code up to date) |
+| `flutter analyze` at `2a568b7` | 1 issue (error): `map_point_test.dart:57`, missing `LocationService.hasPermission` (observation 290) |
+| `flutter analyze`, with QA's fix and QA's tests | No issues found! |
+| `TZ=UTC flutter test`, `2a568b7` with QA's one-method fix, before QA's new files | 5,007 passed, 21 skipped, 0 failed |
+| `TZ=UTC flutter test`, with QA's tests | 5,061 passed, 21 skipped, 0 failed |
+| QA's five new files and `map_point_test.dart`, `TZ=UTC` | 71 passed, 0 skipped, 0 failed (QA's 54 and the file's 17) |
+| `TZ=America/Chicago flutter test`, with QA's tests | 5,070 passed, 12 skipped, 0 failed |
+
+Both full runs have all 5,082 tests: the first run's 5,028 and QA's 54.
+None of QA's new tests is skipped. The skips are earlier rounds' skipped
+QA tests for open defects and observations (round 13b's for D03-190 to
+D03-193 among them), the zone twins that run only in Central time (8 in
+UTC) or only in UTC (1 in Central time), and the seed-map writer
+(`SEED_MAP_BACKUP`), as in earlier rounds. The UTC runs
+were made in a copy of the checkout and the Central-time run in the
+worktree, never two in one checkout; each took 30 to 41 minutes.
+
+QA added 54 tests in 5 files, none skipped, and one method to a test fake:
+
+| File | Tests | For |
+| --- | --- | --- |
+| `app/test/core/map/flutter_map_surface_round14a_qa_test.dart` | 12 | D03-160 on the real surface: a feeder on a fence across a pasture that crosses the boundary's west edge; a single tap picks the point, then the line, then the area over the outline, the outline alone and the area alone; a selected area (drawn last) still loses to the line and point; a double tap on each of those five spots zooms one level and nothing fires after the wait; a single tap fires once, after the wait; S03-10's Move: the point drags (positions, end, map still) and a single and a double tap on the draggable point work; while drawing, a tap on each spot adds a point within one frame and two quick taps are two points; a screen reader's tap opens the point, which is a button, and while drawing it can't open a sheet; the remount workaround twice, with features; a tap beside the "Go to my location" dot still opens the point under it |
+| `app/test/core/domain/map/inner_point_round14a_qa_test.dart` | 23 | S03-29 AC16: an L shape and a chevron whose centroid is outside or on the notch (the centroid line through two vertices); two parts, the larger a U shape (the point in its west arm); a larger part whose edges cross passed over; two equal parts (the first, every time); the U shape's ring started at each vertex; an 11 m strip. AC17: seven unreadable placed texts (empty, not JSON, `null`, out of range, one coordinate, text coordinates, a line), each with and without a boundary; boundaries that are a point, a line, empty or `{}`; a point with an altitude |
+| `app/test/features/properties/map_point_round14a_qa_test.dart` | 10 | S03-29 AC19 to AC21: Q140 (the Map tab hiding food, census, feeders and asking for 2020; "Place on map" draws all three and fits them, with no filter controls); a rough fix, then a U-shaped boundary drawn, changed and deleted; an unreadable boundary with a placed point (Remove works, the boundary kept); 30.48 m (no warning) and 30.49 m ("Accurate to about 100 ft"); a fix with 9 decimals stored rounded, with its warning; a physical address and no point ("Not placed", no position asked); a point in Oregon and one in Sydney saved with no block or advice (O18); the boundary row and an unreadable point's row at 2.0x on 320 × 568 in both themes |
+| `app/test/core/domain/reminders/chore_followups_round14a_qa_test.dart` | 2 | S03-32 AC1: every day from 2025-12-25 to 2029-01-10 (1,113 days, 4,452 checks), three versions changing on 2027-06-01 and 2028-02-15, practices limited to 2026 or 2028, plan years ending in 2028 and a practice no version has: the flag is exactly "no reminder from S03-3 AC4 on that day"; the edges of each version and year |
+| `app/test/features/map/map_followups_round14a_qa_test.dart` | 7 | S03-32 AC6 with real messages at 2.0x on 320 × 568 (Roboto): "Go to my location" refused, refused for good, off and timed out; the empty map's card with a message; "Feeder 2 added. Your filters hide it." with "Show"; Q142 as built ("Entry saved" from the feature sheet shows in the app's Scaffold and overlaps "Add" once the sheet closes) |
+| `app/test/features/properties/map_point_test.dart` (the developer's) | 0 new | `RecordingLocationService.hasPermission`, so the file compiles (observation 290) |
+
+### D03-160 re-check (S03-8)
+
+| Check | Evidence | Result |
+| --- | --- | --- |
+| A double tap zooms on a point, a line, an area and the outline | The developer's `D03-160: a double tap on a point / a line / an area or the boundary's outline …` (`flutter_map_surface_double_tap_test.dart`); QA's round 12a test, now unskipped (only `skip:` changed, `git diff 938a514 2a568b7`); QA's `QA S03-8 (D03-160): a double tap on each spot of the stack zooms one level and names nothing` (five spots, and nothing fires after the wait) | PASS |
+| A single tap opens the top-most after about 250 ms | The developer's `… names each after the double-tap wait (250 ms)` (nothing at 100 ms); QA's `… a single tap fires once, after the wait, never twice` (nothing at 150 ms, the feeder at 300 ms, still once after 1 s) | PASS |
+| Overlapping features pick the right one | QA's `QA S03-8 AC3 S03-12 AC6 (D03-160): overlapping features pick the top-most …`: point over line over area over outline → the point; line over area → the line; area over outline → the area (S03-12 AC6: "where no feature takes the tap"); outline alone → the boundary; area alone → the area. A selected area, drawn last, still loses to the line and the point (`_hitAt` asks the point tag, then the line, area and outline notifiers, in that order). S03-8 AC3's small area inside a large one still passes | PASS |
+| Dragging a point (S03-10's Move) still works | S03-8 AC3's `a draggable point reports its position while dragged` (passes); QA's `QA S03-10 (D03-160): dragging the point reports its positions and its end, names nothing and leaves the map where it was`, and `a single tap on the draggable point names it after the wait, and a double tap zooms`; S03-10's Move tests in the full run | PASS |
+| Drawing (S03-11) still adds points on taps | S03-11 AC1's surface tests (pass); QA's `QA S03-11 AC1 (D03-160): … a tap on each spot of the stack adds a point at once, with no wait` (each within one 16 ms frame) and `two quick taps on a feature while drawing are two points and no zoom` | PASS |
+| Screen readers can still open a point | The developer's `a screen reader's tap on a point still names it`; QA's `QA S03-8 (D03-160): a screen reader's tap opens a point … and the point is a button`; while drawing, the point has no tap of its own (its label merges into the map's node, as before: observation 292) | PASS |
+| S03-11's remount workaround still holds | QA's round 12a workaround test (passes); QA's `QA S03-11 AC1 (workaround, D03-160): after drawing turns double-tap zoom off and on again, with features on the map …`, twice, with the surface's state kept | PASS |
+| Code review | `flutter_map_surface.dart` only: the layers' `GestureDetector`s and the point's tap recognizer are gone; `onTap` is set when any of the three callbacks is; `_hitAt` hit-tests the map's render box again and reads the `MetaData` tag and the three notifiers (each cleared first, so a stale hit can't leak); points keep their drag recognizer and gain a semantics `onTap`. No flutter_map type outside `core/map/surface/` (D21); no network; nothing dead | PASS |
+
+S03-8 is **Done**: AC1 to AC10 and AC12 to AC15 pass as in round 10b, with
+D03-160 fixed; AC11's imagery and AC16 need a phone (items 30 to 36 and
+110).
+
+### S03-29 batch 2: the property's map point (AC16 to AC22)
+
+| AC | Evidence | Result |
+| --- | --- | --- |
+| AC16 `areaInnerPoint` | The developer's 8 `S03-29 AC16` tests (the rectangle's centroid; the U shape at (30.00442, −97.9985); the tie either way round; several parts; the hole at (30.005, −97.998); the same point every time; null for S03-6 AC4's line and bow-tie; a C shape). QA's 7: an L shape, a chevron whose centroid is its notch vertex (the centroid line runs through two vertices; the half-open rule counts each once), two parts with the larger a U shape, a larger part that can't be measured passed over, equal parts (the first), the ring started at every vertex, an 11 m strip. Each point is inside by `containsPoint` and rounded to 6 places | PASS |
+| AC17 `propertyMapPoint` | The developer's 6 `S03-29 AC17` tests; QA's 16: seven unreadable placed texts give no point and a reason and never throw, and are ignored when the boundary gives the point; a boundary that is a point, a line, empty or `{}` falls through; an altitude is read or listed. The boundary's point is worked out when shown (`MapPointRow.build`, `PlaceOnMapScreen`) and never stored | PASS |
+| AC18 `setMapPoint`, `clearMapPoint` | The developer's 6 `S03-29 AC18` tests (D15's written form, stamped, the range limits before writing, null, the boundary and the point leave each other alone, the same point again changes nothing, an unknown property). Read: both go through `_writeColumn`, `RowWriter.update` in a transaction, as `setBoundary` does; `map_point` is `ColumnRole.shared` in the registry (D5) | PASS |
+| AC19 the row | The developer's 5 `S03-29 AC19` tests; QA's: a U-shaped boundary drawn after a rough fix (the row reads 30.00442, −97.99850, "From the property boundary", no buttons and no warning; the stored point untouched), the boundary edited (the new inner point) and deleted (the placed point and its buttons back); an unreadable boundary with a placed point (placed, with buttons) | PASS |
+| AC20 "Place on map" | The developer's 5 `S03-29 AC20` tests (the route, the cross at the centre, the hint, the start at the placed point at zoom 17 or the Map tab's start, Save, and Cancel, the back arrow and system Back changing nothing). QA's Q140 test: with the Map tab hiding every feature, all three are drawn and the camera fits them; no filter controls | PASS |
+| AC21 "Use my current location" | The developer's 7 `S03-29 AC21` tests (one fix, 30 s, stored; 650 ft warning; refused, refused for good, off, timed out). QA's: 30.48 m gives no warning and 30.49 m gives "Accurate to about 100 ft" (S03-9's 100 ft line); 9 decimals stored rounded with the warning still shown (`GeoPoint` compares rounded values); the warning goes when the boundary takes over (Q141) | PASS |
+| AC22 on a phone | Item 111 | Needs device |
+| NFR-5: large text at 320 dp, both themes | The developer's 8 tests in `map_point_a11y_test.dart` (the row with a placed point and its warning, and "Place on map", at 320 × 568 with 2.0x, both themes, 48 dp targets, the cross clear of "+", "−" and the bar); QA's for the boundary row and the unreadable row with a long property name, both themes | PASS |
+| O16: the address is never geocoded | QA's `QA S03-29 (O16)`: a full physical address and no point reads "Not placed" and asks for no position. No geocoding package in `pubspec.yaml`, and nothing reads the address in `inner_point.dart`, `map_point_row.dart` or `place_on_map_screen.dart` | PASS |
+| O18: mismatches never block | QA's `QA S03-29 AC20 AC21 (O18)`: a fix in Oregon and a centre in Sydney are stored, with no advice. Only a coordinate's own range blocks (`GeoPoint`); there is no mismatch to show (the boundary's point always wins over a placed one) | PASS |
+
+S03-29 is **Done**: batch 1 passed in round 9b, and batch 2 passes, with
+AC22 on a phone (item 111).
+
+### S03-32 Sprint 3 follow-ups
+
+| AC | Evidence | Result |
+| --- | --- | --- |
+| AC1 chores and the plan in effect today | The developer's 8 `S03-32 AC1` tests (2026-11-29 and 2027-01-01; a practice limited to other years; no version in effect; a custom chore; six days against S03-3 AC4's reminders; "For" lists the active version; `planOn` shared). Read: `PropertyPlans.planOn` is the one function; `PropertyScheduleInput.planOn` and `choreSubject` both call it, so they can't disagree. QA's day-by-day test: 4,452 checks over 1,113 days, three versions, two mid-year changes, limited practices, plan years ending, in UTC and Central time: the flag equals "no reminder on that day" every day (observation 295 on the wording) | PASS |
+| AC2 "Repeating chores" and the editor | The developer's 5 `S03-32 AC2` tests (both dates, the rows, "For" with the chore's practice listed last or in its place, selected, the advice when out of today's plan, Save keeping each practice, a new chore picking a later practice; both guidelines at 320 × 568, 2.0x, both themes) | PASS |
+| AC3 `practices.json` version 4 | QA's own check: `git diff 938a514 2a568b7 -- app/assets/catalog/practices.json` changes three lines (`version` 3 → 4, `updated` 2026-11-30 → 2026-12-02, `source`); `test/core/catalog/fixtures/practices_v3.json` is byte-identical to `938a514`'s bundled file. The developer's 5 `S03-32 AC3` tests (the exact text on one line, nothing for the team, field by field against v3, `sourceRetrievedOn` and the 3 links, the dropped sentences in `practices-review.md`); `catalog_qa_test.dart`'s "only the four top-level fields" passes | PASS |
+| AC4 About's row | The developer's 6 `S03-32 AC4` tests (the row's name, "Retrieved Nov 30, 2026" and 3 links through `openLink`; only that row differs from version 3; S03-20 AC5's guidelines and 320 × 568 scrolling in both themes) | PASS |
+| AC5 a point saved out of view | The developer's 3 `S03-32 AC5` tests (centred at the same zoom with "Feeder 2 added"; a long-press, "Place point" and a fix in view move nothing; an unsaved form moves nothing); `add_point_round10b_qa_test.dart`'s probe updated as the notes ask. `GeoBounds.contains` includes the edges | PASS |
+| AC6 messages lift the overlays | The developer's 24 layout cases and 4 flow tests. QA's 7 with the screen's real messages at 2.0x on 320 × 568: each of S03-9 AC3's four results from "Go to my location" shows in the Map tab's own Scaffold with "Add", "Zoom in", "Zoom out" and "Go to my location" above it, and "Add" opens its sheet while it shows; the empty map's "Add a point" stays whole above it and works; "… Your filters hide it." with "Show" lifts the same and "Show" works. Read: `_showMessage` uses the Map tab's messenger (`_messengerKey`), and every message of the screen goes through it. The sheets' messages don't (Q142, observation 293) | PASS |
+| AC7 Back with the crosshair | The developer's 2 `S03-32 AC7` tests (Back as Cancel, the camera kept, nothing saved, the app on the Map tab; without the crosshair the `PopScope` can pop) | PASS |
+| AC8 a long-press with the crosshair | The developer's 2 `S03-32 AC8` tests (Save and Back from the form; no crosshair after) | PASS |
+| AC9 presets don't overwrite chosen days | The developer's 2 unit and 5 widget `S03-32 AC9` tests (Wed and Fri kept; a saved Saturday chore keeps Weekly, Saturday, 7:00 AM; a saved monthly day 15; no day chosen gives the preset; a day chosen and cleared). Read: `_pickFor` never sets the time (observation 294 on a switch of "Repeats") | PASS |
+| AC10 the banner after tiles load | The developer's 3 `S03-32 AC10` tests (a late "offline" after a tile shows no banner; really offline the banner stays and goes with the next tile; failures after tiles still show it). Read: only tiles from the network report `succeeded` (stored tiles are `notTried`), so a phone offline over saved imagery still gets the banner | PASS |
+| AC11 on a phone | Item 112 (replaces item 49) | Needs device |
+
+S03-32 is **Done**.
+
+### Owner's device checklist, added for D03-160, S03-29 and S03-32
+
+110. **D03-160 (replaces item 69):** on the Map tab, double tap a feeder,
+     a fence, a food plot and the boundary's dashed outline: each zooms
+     one level and no sheet flashes. A single tap on each opens its sheet
+     about a quarter second later. With a feeder on a fence inside a food
+     plot, a tap on the feeder opens the feeder. Start "Move" on a point,
+     drag it, then double tap it: it zooms. With TalkBack on, a double tap
+     on a point opens its sheet.
+111. **S03-29 AC22**, in airplane mode: "Use my current location" stores
+     a point (indoors, note the accuracy warning, then leave and come
+     back: no warning, as Q141 says); "Place on map" works over saved
+     imagery and Save stores the centre; draw the boundary: the row reads
+     "From the property boundary" with a point inside it (on a concave
+     property, check it is on the land); delete it: the placed point is
+     back. At Android's largest font size, the row's buttons and "Place
+     on map"'s Cancel and Save can be tapped.
+112. **S03-32 AC11** (replaces item 49), as the criterion lists: Back and
+     a long-press with the crosshair; "Add" during the timeout message at
+     the largest font size; "Point at my location" from another corner;
+     the banner on a weak signal (record what was seen and the signal
+     bars). Also (Q142): log work from a feature's sheet on a small
+     phone, close the sheet at once, and note whether "Entry saved" covers
+     "Add".
+
+### Observations (round 14a; not defects)
+
+290. **The merge of S03-19 broke `map_point_test.dart`** (for the main
+     session and the developer; process). S03-19 added
+     `LocationService.hasPermission` in `938a514`; S03-29 batch 2's test
+     fake, written before that merge, didn't implement it, so at
+     `2a568b7` `flutter analyze` reported an error and the file's 17
+     tests didn't load. The handoff's counts were taken before the merge.
+     QA added `hasPermission` to the fake. Running `flutter analyze` after
+     each merge would catch this.
+291. **The "Go to my location" dot takes a tap on a point's centre**
+     (S03-8, S03-9; low, as before D03-160). The 22 dp dot is drawn on
+     top, so standing at a feeder after "Go to my location", a tap on the
+     feeder's middle is a tap on the map (nothing happens on the idle Map
+     tab); a tap on the rest of its 48 dp target opens it (QA's test).
+     Letting the dot ignore pointers (`IgnorePointer`) would pass the tap
+     through.
+292. **While drawing, a point's label merges into the map's node**
+     (S03-11, NFR-5; trivial, as before D03-160). With no tap of its own,
+     TalkBack reads the point's type with the credit as one node, whose
+     tap is the map's (it adds a point at the map's centre). Harmless;
+     noted for the accessibility pass.
+293. **Q142: QA's view.** QA's test confirms that "Entry saved" from the
+     feature sheet (like the sheets' other messages) shows in the app's
+     Scaffold and overlaps "Add" for the rest of its 4 seconds once the
+     sheet closes. AC6 names only the screen's own messages, so S03-32
+     passes. QA would route them through the Map tab's messenger too (the
+     sheets could be given it, or return the message for `_showMessage`),
+     as a small Sprint 4 follow-up, with item 112's check.
+294. **A preset can replace days hidden under the other "Repeats"**
+     (S03-32 AC9; for the analyst, low). `presetApplies` reads only the
+     kind shown, as AC9 says. So a saved "Every Saturday" chore switched
+     to Monthly (no day picked there), then given a Weekly practice,
+     becomes Weekly on Monday: the hidden Saturday is replaced. The user
+     sees it before Save. If that's unwanted, AC9 could say "no day
+     chosen under either kind".
+295. **AC1's "exactly when S03-3 AC4 gives it no reminder on today's
+     date"** holds for practices in season (for the analyst, wording). A
+     chore reminder also needs today's month in the practice's window and
+     the chore's own day; the flag rightly ignores both, as AC1's
+     definition says. QA's day-by-day test uses year-round practices.
+296. **Q140 and Q141: QA agrees with the developer.** Q140: all
+     features, with the boundary and no filter controls, is right for
+     finding the property; QA's test shows a Map tab filter hiding
+     everything changes nothing there. Q141: showing the warning only
+     while Property details stays open is enough; a stored accuracy isn't
+     worth a schema change for a point only the overview map uses.
+297. **The developer's choices** (QA's view). D03-160 through
+     flutter_map's `onTap` and a second hit test, with the 250 ms wait on
+     a single tap: agree (it matches a tap on imagery). AC6's
+     `_SnackBarProbe` reading `ScaffoldPrelayoutGeometry.snackBarSize`
+     through an empty floating action button: agree, it uses public API;
+     the `GlobalKey` messenger fix: agree. AC10 by ignoring a late
+     "offline" after a network tile: agree. A fix that arrives after the
+     user has left Property details is dropped without a message
+     (`if (!mounted) return`), as S03-9's map does (observation 185):
+     agree.
+
+### Sprint 3 status after round 14a
+
+| Story | Status | Open defects |
+| --- | --- | --- |
+| S03-8 | Done | None. AC11's imagery and AC16 need a phone (items 30 to 36, 110). |
+| S03-29 | Done | None. AC22 needs a phone (item 111). |
+| S03-32 | Done | None. AC11 needs a phone (item 112). |
