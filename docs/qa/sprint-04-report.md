@@ -1811,12 +1811,17 @@ Don't send addresses or coordinates in the report back; say "right" or
    little to show it. Note whether it did, whether the screen moved, and
    about how long the list took (D04-5 criterion 7). If you ran this step
    on `291da50` before, that note is the "before".
-4a. (Round 8b, D04-7.) With that list showing, don't pick: tap City, type
-   the town and stop typing. Note whether City jumped up under the top
-   bar when the list under Street address went away, and whether it came
-   back on its own about a second later (with a new list under City) or
-   only when you typed again. Then put City back as it was, tap Street
-   address and go on with step 5 once its list shows again.
+4a. (Round 8b, D04-7; updated in round 8c.) With that list showing, don't
+   pick: tap City, type the town and stop typing. Expected with D04-7's
+   fix (`b231ca2` or later): when the list under Street address goes, City
+   stays where it is on screen, and Street address comes back into view
+   above it. Note whether City moved at all. Then put City back as it
+   was, tap Street address and go on once its list shows again.
+4b. (Round 8c, D04-8.) With the list under Street address showing again,
+   tap City and type part of the town, then tap the right suggestion.
+   Note whether City and Street address are still on screen afterwards,
+   or had moved up under the top bar. Then go on with step 5 (type the
+   street again to bring a list back if needed).
 5. Tap "Hide suggestions" (the X): the list closes and no field changes.
    Wait 3 seconds: it stays closed. Add a space at the end of the street
    and stop: it stays closed (the same address).
@@ -1844,7 +1849,7 @@ Don't send addresses or coordinates in the report back; say "right" or
 
 Send: the table above, which steps passed, the times, the row's words in
 step 8, where the Map tab opened, what airplane mode did, and the notes
-for steps 1, 2, 4 and 4a.
+for steps 1, 2, 4, 4a and 4b.
 
 ### Sprint 4 status after round 8
 
@@ -2150,3 +2155,161 @@ Use a "WPT debug" APK built from `9296c59` or later.
 | S04-3 | Done | AC9, the owner's check; D04-5 above |
 
 S04-10 is being verified by another QA in parallel and isn't covered here.
+
+## Round 8c: D04-5 with D04-7's fix
+
+On 2026-12-03, in its own git worktree, with Flutter at `/opt/flutter` and
+no Android SDK, after `git reset --hard b231ca2` ("Merge D04-7 into
+sprint-04", the developer's `e43dff6`). The review reads `git show
+e43dff6`. In `lib/` it changes only `address_suggestions.dart`.
+
+| Item | Criteria | PASS | FAIL | Needs device | Status |
+| --- | --- | --- | --- | --- | --- |
+| D04-7 (D04-5 criterion 4: a list going away above the field typed in) | 1 | 1 | 0 | 0 | Fixed |
+| D04-5 The first suggestion is behind the keyboard (S04-3) | 7 | 5 | 1 (criterion 4: D04-8) | 1 (criterion 7) | Failed QA (D04-8) |
+
+D04-7 is fixed: when the pause ends on another query, the field typed in
+stays exactly where it was on every frame. That holds at 1.0x and 1.15x
+text, for City and ZIP and for an owner card's City, with focus and the
+caret untouched. One case of criterion 4 is left, and it is new as a
+defect: a pick or "Hide suggestions" in the list above the field typed in
+still moves that field under the app bar. QA's round 8b suggestion
+excluded pick and hide from the correction (to keep "a pick … doesn't
+scroll the form"), and the developer followed it, so the case came from
+QA's own advice. It is raised as D04-8 (minor), with a choice for the
+analyst between two of criterion 4's sentences.
+
+### Results of analyze and test (round 8c)
+
+Run from `app/` after `git reset --hard b231ca2`, `flutter pub get` and
+`dart run build_runner build --delete-conflicting-outputs`, once, at the
+end, with QA's tests in place:
+
+| Check | Result |
+| --- | --- |
+| `git status --porcelain` after codegen | clean before QA's changes (codegen is up to date) |
+| `flutter analyze` | No issues found! |
+| `flutter test` (UTC) | All tests passed: 5968 passed, 16 skipped, 0 failed (16:21). That is the developer's 5962 and QA's 6 new running tests; the 16 skips are the 13 earlier ones and QA's 3 for D04-8 |
+
+QA added 9 tests to `app/test/features/properties/address_suggestions_keyboard_qa_test.dart`,
+in the group "QA D04-7 (round 8c): the fix": 6 run and 3 are skipped for
+D04-8. The 3 fail with `--run-skipped --plain-name D04-8`: City at y 25 to
+81 after a pick at 1.0x, at y -2.7 to 57.3 after a pick at 1.15x, and at
+y 25 to 81 after a hide at 1.0x, each against a room of y 56 to 360. A
+throwaway probe measured where the Street address field sits with the form
+at its top, and pick and hide from the caret scroll's place; it was
+deleted afterwards.
+
+### D04-7 re-check
+
+| Check | Evidence | Result |
+| --- | --- | --- |
+| Round 8b's cases | QA's four `QA D04-5 AC4 D04-7: …` tests, unskipped by the developer and otherwise unchanged, now pass: City and ZIP at 1.0x, City at 1.15x, and an owner card's City. Each holds while the answer is on its way and after an answer with nothing. QA added ZIP and the owner card's City at 1.15x in the frame test below. | PASS |
+| No one-frame jump | `QA D04-7: at 1.0x / 1.15x text, City / ZIP / an owner card's City stays exactly where it was on every frame …` (four tests). They pump 16 ms frames through the frame the pause ends in and 20 frames after it, then the answer's frame and the settle. The field's top is the same on every frame. Read: `_keepBelowStill` calls `jumpTo` in the suggester's listener, before `setState` removes the list, so the next layout applies both together. | PASS |
+| Focus and the caret | The same four tests set the caret mid-text (offset 2) before the pause ends. Focus and the caret are unchanged after the list goes and after the answer. The developer's `D04-7: when the pause ends on City …` checks focus and the caret at the end. `_keepBelowStill` only moves the scroll position. | PASS |
+| What the correction moves | `QA D04-7: the correction is the list with its space: …`. The content above the list moves down by exactly the list and the space under it, so Street address comes back into view just above City. | PASS |
+| The clamp at the form's top | It can't be reached in the property form. With the form at its top, Street address starts at y 804 at 360 x 640 dp and at y 788 at 393 x 851 and 411 x 914 dp (1.0x, 280 dp keyboard). For City to be on screen below a list, the offset must be at least City's place in the form (876 dp plus the list) less the room's bottom (360 dp), which is more than the list's height. Owner cards sit further down. If a clamp ever applied (a tall phone with no keyboard), it would only leave the field up to that many dp higher, still on screen. No test can make it happen, so none pins it. | PASS (unreachable) |
+| Nothing else changed | The diff in `lib/` is `editedPart`, the slot's `_listBox` key, `_wasShowing` and `_closingHere` flags, `_keepBelowStill`, and the two `onPressed`/`onTap` wrappers. When and what is asked is unchanged. In the tests, QA's four D04-7 tests lost only `skip`, QA's "today" test is deleted, and three tests were added; no other test changed. The full suite passes: S04-3's tests, D04-5's 22 keyboard tests and QA's rounds 8 and 8b tests. | PASS |
+| Small things | Line 5's long comment is wrapped (no line over 80 characters in the file). | PASS |
+
+### D04-5 (round 8c)
+
+| Criterion | Result |
+| --- | --- |
+| 1, 2, 3, 5, 6 | PASS, as in round 8b; their tests pass unchanged. |
+| 4 | FAIL (D04-8). The pause ending on another query and an answer with nothing now keep the field still (D04-7 above). A pick or "Hide suggestions" in the list above the field being typed in still moves it out of view. |
+| 7 | Needs device (round 8's checklist, steps 4 and 4a; 4a now expects City to stay put). |
+
+### Pick or hide in the list above the field typed in
+
+Does a user meet it? Yes, in the same flow as D04-7. A street brings three
+suggestions; the user doesn't pick and taps City, which the phone's caret
+scroll puts at y 281 to 337. The list stays while they type (S04-3 handoff
+item 1), directly above City, from y 25 to 265 at 1.0x (y -3 to 261 at
+1.15x). Its heading and "Hide suggestions" are partly (1.0x) or wholly
+(1.15x) under the app bar, and its rows are on screen. If the user now
+sees the right row and taps it, or taps the visible part of "Hide
+suggestions", the list goes with no correction. City then lands where the
+list's top was: y 25 to 81 at 1.0x, 31 dp under the app bar, and y -3 to
+57 at 1.15x, wholly under it. The list's top was itself under the app bar,
+so "the field lands where the list was" isn't on screen. Street address,
+just above, is hidden too.
+
+- After a pick the address is filled in, but the user can't see Street or
+  City to check it without scrolling. Focus stays in City.
+- After a hide the user is mid-word in a field they can't see, until the
+  next key's caret scroll brings it back (to y 60 to 116).
+- At 1.15x "Hide suggestions" can't be tapped from there (it is under the
+  app bar; in QA's probe a tap there hit the app bar's title and the form
+  scrolled to its top).
+
+### The developer's choices (D04-7)
+
+1. **The correction is made in the suggester's listener, before the next
+   layout.** Agreed: it is what gives no one-frame jump (QA's frame
+   tests).
+2. **Clamped at the form's top.** Harmless, and unreachable here (above).
+3. **No correction for a pick or "Hide suggestions".** It keeps the scroll
+   offset unchanged, as criterion 4's "a pick … doesn't scroll the form"
+   reads and as QA suggested in round 8b. Measured from where the caret
+   scroll leaves City, though, it breaks the same criterion's "the field
+   the user typed in is never scrolled out of view": D04-8.
+
+### Review of the code (round 8c)
+
+| Rule | Finding |
+| --- | --- |
+| D10, D23 | No import changes beyond `dart:math`; what is asked and when is unchanged. |
+| Listeners | `_wasShowing` is set in `initState` and `didUpdateWidget`; `_closingHere` is set and cleared around the synchronous `hide()` and `pick()` calls, so it can't leak into a later change. |
+| American spelling (O34) | The guard test passes; QA's new tests use American spelling. |
+
+### Defects (round 8c)
+
+**D04-8** (D04-5, S04-3). Severity: minor. A pick or "Hide suggestions"
+in the list above the field being typed in moves that field under the app
+bar.
+
+- Steps: QA's three skipped `QA D04-7 D04-8: …` tests in
+  `app/test/features/properties/address_suggestions_keyboard_qa_test.dart`,
+  run with `--run-skipped --plain-name D04-8`. Or by hand: at 360 x 640 dp
+  with the keyboard up, type a street with three suggestions, don't pick,
+  tap City and type part of the town, then tap a suggestion (or the
+  visible part of "Hide suggestions").
+- Expected (D04-5 criterion 4): the field typed in is never scrolled out
+  of view.
+- Actual: City goes from y 281 to 337 to y 25 to 81 (31 dp under the app
+  bar) at 1.0x, and to y -3 to 57 (wholly under it) after a pick at 1.15x.
+  After a pick it stays there; after a hide, until the next key. QA's
+  `QA D04-7 today (D04-8): …` pins it.
+- Cause: `_closingHere` skips the D04-7 correction for a pick or a hide in
+  that list. That is what QA suggested in round 8b, to keep criterion 4's
+  "a pick … doesn't scroll the form".
+- For the analyst: criterion 4's two sentences conflict here. (a) The
+  suggested fix: apply the same correction to a pick or hide when the part
+  being edited lies below the list (drop the `_closingHere` exception in
+  that case). The field typed in then stays still, and Street address
+  comes back into view just above it, so after a pick the user sees the
+  whole filled address. "A pick doesn't scroll the form" would then be
+  read as "doesn't move the field the user is looking at"; the developer's
+  two `D04-7 and D04-5 AC4: a pick / a hide … doesn't scroll the form`
+  tests would check that City doesn't move, and a pick or hide in the
+  list under the part being edited (the usual case) would still leave the
+  offset unchanged. Then remove `skip` from QA's three D04-8 tests and
+  delete `QA D04-7 today (D04-8): …`. (b) Or accept it: the pick
+  completes the address and a hide is undone by the next key. Then
+  criterion 4 should say the pick and hide case is an exception, and the
+  `today` test becomes the pin.
+
+### Owner's device checklist
+
+Round 8's checklist above is updated: step 4a now expects City to stay
+where it is when the list under Street address goes (D04-7), and a new
+step 4b records D04-8. Use a "WPT debug" APK built from `b231ca2` or
+later.
+
+### Sprint 4 status after round 8c
+
+| Item | Status | Open |
+| --- | --- | --- |
+| D04-5 (S04-3) | Failed QA | D04-8 (minor; the analyst's choice of (a) or (b)); criterion 7, the owner's check |
+| S04-3 | Done | AC9, the owner's check; D04-5 above |
