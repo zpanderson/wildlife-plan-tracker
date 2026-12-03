@@ -34,6 +34,12 @@ S04-7 are unchanged.
 Updated again on 2026-12-03 for O34 (American English spelling): S04-10
 is new. It runs last in v0.3.1, alone, and Q174 is answered.
 
+Updated again on 2026-12-03 by the analyst's triage of QA's observations
+from rounds 1 to 6 ("Observations triaged before release", below): D04-3
+(S04-7's Activity field) and S04-11 (the empty map card) are fixed in
+v0.3.1 before S04-10; S04-3 gains AC10 and AC11 and a limit in AC1; the
+deferred items join the out of scope table.
+
 ### Goal
 
 Typing a property's or an owner's address offers matching addresses from
@@ -51,18 +57,21 @@ new online call, a failed lookup is silent, and it never delays Save.
 | --- | --- | --- |
 | S04-1 Address lookup: rules, adapter, check on a phone | — | The riskiest: it depends on what Android's Geocoder returns, which only the owner's phone shows. Its AC9 is the gate before S04-3. |
 | S04-2 Schema v4: the address's point and the icon choices' table | — | Sprint 4's one schema change (D9), built whole in one story so no build has half of it. |
-| S04-3 Address suggestions in the property form | S04-1's AC9 check, S04-2 | Built only once the owner's check says the results are worth showing. |
+| S04-3 Address suggestions in the property form | S04-1's AC9 check, S04-2, S04-11 | Built only once the owner's check says the results are worth showing. Its AC10 adds the empty map card's address sentence back to the card S04-11 leaves. |
 | S04-4 The map finds the property | S04-2 | Reads the address's point. Does carried-over item 16. |
 | S04-5 The property picker on the Map tab | S04-4 | The camera moves by S04-4's rule. |
 | S04-6 Symbols: the picture library, the rule and the credits | S04-4 | Draws S04-4's property marker with the fixed `propertyMarkerPicture`. Every screen gets every symbol's default (`SymbolChoices.none`). |
 | S04-7 The feature form's activity list | — | Independent. Its discs come from S04-6 when that is built first; otherwise the form keeps today's swatch until S04-6. |
 | S04-9 A property's own map icons | S04-2, S04-6 | Needs S04-2's table and S04-6's library and rule; replaces every `SymbolChoices.none` in the screens. |
 | S04-8 Trap and Erosion structure | S04-6 | Last, so it can slip to the rest of Sprint 4 without holding v0.3.1. Before or after S04-9: either order works. |
-| S04-10 American English spelling | Every other v0.3.1 story merged (S04-8 too if it ships in v0.3.1) | Last in v0.3.1, and alone, with no story in parallel: it renames spellings in about 150 files the other stories touch, so it runs once they are merged and no merge conflicts arise. A story built after it starts from its commit. |
+| D04-3 The Activity field's height (S04-7) | S04-7 | From the triage before release. Touches only the feature form (`feature_form_screen.dart`). |
+| S04-11 The empty map card with no signal | S04-4 | From the triage before release. Touches only the Map tab's card; before S04-3, which brings a shorter address sentence back. D04-3 and S04-11 touch different files and can be one batch. |
+| S04-10 American English spelling | Every other v0.3.1 story and fix merged: S04-1 to S04-9 (S04-3 unless the owner decides it isn't built), D04-3 and S04-11 | Last in v0.3.1, and alone, with no story in parallel: it renames spellings in about 150 files the other stories touch, so it runs once they are merged and no merge conflicts arise. A story built after it starts from its commit. |
 
 While the owner's check (S04-1 AC9) is pending, the developer goes on with
-S04-2, S04-4 to S04-7 and S04-9; S04-3 waits. v0.3.1 ships when S04-1 to
-S04-7, S04-9 and S04-10 are `Done`, with S04-8 if it is `Done` by then (O31
+S04-2, S04-4 to S04-7 and S04-9, then D04-3 and S04-11; S04-3 waits. v0.3.1
+ships when S04-1 to S04-7, S04-9, S04-11 and S04-10 are `Done` and D04-3
+is fixed, with S04-8 if it is `Done` by then (O31
 ships in v0.3.1); S04-8 may slip. If the check finds the results aren't good enough, the owner
 decides whether S04-3 is built (design 6, "Things to know").
 
@@ -78,7 +87,7 @@ New texts used by more than one criterion. The stories quote them exactly.
 | The suggestions' close button's tooltip (S04-3) | "Hide suggestions" |
 | About, "Important", a new last paragraph (S04-3) | "When you type an address with signal, it is sent to Google through this phone's address lookup, to suggest matching addresses. Nothing else is sent." |
 | The empty map card's new button (S04-4) | "Place on map" |
-| The empty map card's new sentence (S04-4) | "Or add the property's address in Edit property and pick a suggestion: the map will go there." |
+| The empty map card's address sentence, only while lookup is available and the map shows no offline banner (S04-3 AC10; S04-11 removes S04-4's longer sentence) | "Or type its address in Edit property and pick a suggestion." |
 | The legend's row for the property marker (S04-4) | "Property location" |
 | The feature form's button (S04-7) | "Show all activities" |
 | An activity outside this year's plan in the feature form (S04-7) | "Supplemental food (not in this year's plan)" |
@@ -144,7 +153,10 @@ Geocoder's results for the owner's own addresses are worth showing.
      over 200 or city over 100 characters;
    - at most 3 (`maxSuggestions`), in the lookup's order;
    - every suggestion's address is `cleanAddress`'s output and passes
-     `streetError`, `cityError`, `stateError` and `zipError`.
+     `streetError`, `cityError`, `stateError` and `zipError`; so a
+     suggestion whose State or ZIP would still fail (typed so, with nothing
+     from the place to replace it) is dropped (worded by the triage before
+     release, QA round 1's flag 3; the code already does this).
    [unit]
 3. Given `usStateCode(text)`, then every code in `usStateCodes` in any case
    gives itself in capitals; the name of each of the 50 states, the
@@ -680,8 +692,10 @@ hand with no signal.
    lookup is asked `lookupQuery`'s query once, with `texasLookupBounds`;
    for an owner card's mailing address, the same with no box. Typing
    "1234 County Road 102" one key at a time and pausing records exactly one
-   query. A street too short for `lookupQuery` asks nothing. [widget, with
-   `FakeAddressLookup`]
+   query. A street too short for `lookupQuery` asks nothing, and neither
+   does a street over 200 or a city over 100 user-perceived characters (the
+   form's own limits; added by the triage, QA round 1's observation 6).
+   [widget, with `FakeAddressLookup`]
 2. Given Add property, or Edit property for a property with a stored
    physical address and owners with mailing addresses, when the form opens
    and the test pumps past `lookupPause`, then nothing is asked. A query
@@ -728,9 +742,32 @@ hand with no signal.
    (approximate)"; with S04-4 built, the Map tab opens centered there. In
    airplane mode, typing shows nothing, and Save works at once. Recorded in
    the handoff. [manual, Needs device]
+10. Given the Map tab's empty card as S04-11 leaves it, with the lookup
+    available and no offline banner showing, then a sentence follows the
+    card's first one: "Or type its address in Edit property and pick a
+    suggestion."; with the lookup unavailable, or with the offline banner
+    showing, the card has no such sentence. With it, at 360 x 640 dp and
+    1.0x text, the card's title and its three buttons still show whole with
+    no scroll (S04-11 AC2), and S04-4 AC7 still holds at 320 dp and 2.0x
+    text in both themes. (Added by the triage, QA round 2's observations 1
+    and 2: the card speaks of suggestions only where they can work.)
+    [widget, with `FakeAddressLookup`]
+11. Given `GeocoderAddressLookup.isAvailable()`, then a true answer is kept
+    for the app's run, and so is a false one from a check that completed
+    (Android 12 or earlier, no Geocoder); a check that threw or timed out
+    isn't kept, so the next call (the next form that opens) asks again.
+    (Added by the triage, QA round 1's observation 1: a passing failure of
+    the first check would otherwise turn suggestions off until the app
+    restarts.) [unit, through the stand-in Geocoder of
+    `geocoder_address_lookup_test.dart`]
 
 **Notes for the developer**
 
+- Triage additions (AC1's limits, AC10, AC11): the card's sentence lives
+  in `features/map/map_screen.dart` beside `emptyMapMessage`; the Map tab
+  asks `addressLookupProvider`'s `isAvailable()` once and hides the
+  sentence while `_offline` is set. AC11 changes
+  `core/platform/address_lookup.dart`'s `_available ??=`.
 - Files: `features/properties/address_suggestions.dart` (the pause, one
   request at a time per address, the list), used by
   `property_form_screen.dart` and `owner_cards.dart`. The lookup comes from
@@ -953,6 +990,13 @@ owner: offline, on a 360 x 640 phone at normal text size, the empty card
 now opens with its title scrolled out of view, and its sentence speaks of
 suggestions that only S04-3 brings (observations 1 and 2).
 
+**Triage before release (analyst, 2026-12-03):** observations 1 and 2
+become S04-11, which removes AC5's address sentence from the card and
+keeps the title and the three buttons in view offline at 360 x 640 dp;
+S04-3's AC10 brings a shorter sentence back only where suggestions can
+work. AC5's sentence and AC7's note about it are replaced by S04-11's
+criteria.
+
 ### S04-5 The property picker on the Map tab
 
 Status: Done
@@ -1110,6 +1154,11 @@ can cause it, nothing is saved whatever the user taps, and closing root
 routes blindly could close the switcher sheet. A tidier later fix is to
 remove just that dialog's route on a change of property (round 3,
 observation 2).
+
+**Triage before release (analyst, 2026-12-03):** the decision is
+confirmed for v0.3.1. The tidier fix joins carried-over item 3's rule for
+forms and notification routes in the rest of Sprint 4 (out of scope
+table).
 
 ### S04-6 Symbols: the picture library, the rule and the credits
 
@@ -1437,7 +1486,7 @@ choices required or read them inside.
 
 ### S04-7 The feature form's activity list
 
-Status: Done
+Status: Done (D04-3, from the triage before release, is open below: fixed before S04-10)
 Traces: O26 (the plan's activities first, then the others behind "Show all activities", and "No activity"; nothing hidden for good), MAP-4 (a feature's activity, or "No activity"), PLN-12 (the plan's activities are those its practices cover), NFR-15 and O18 (an activity outside the plan is advice, never a block); S03-9 AC5; design 4.4, finding A7
 
 As a landowner marking a feeder on the map, I want the form to offer my
@@ -1470,7 +1519,9 @@ still choose any activity for work the plan doesn't cover yet.
    or a type whose preset activity isn't (a Feeder on a plan with no
    supplemental food), then that activity is in the list, selected and
    labeled "Supplemental food (not in this year's plan)", and Save stores
-   it with no warning dialog. Nothing blocks. [widget]
+   it with no warning dialog. Nothing blocks. The marking is read in full,
+   wrapped, in the closed field and in the open menu (worded by the
+   triage before release, after D04-2). [widget]
 5. Given an activity chosen from the list, including one added by "Show
    all activities", then the Practice list offers that activity's
    practices, as S03-9 AC5 has it. [widget]
@@ -1488,6 +1539,9 @@ still choose any activity for work the plan doesn't cover yet.
   aren't tied to plan versions (map.md 3.5).
 - The filter sheet's activity chips keep all seven.
 - The marking is wording only, never an error color or a block.
+- "No activity" is last in every case, with or without a plan, which
+  changes S03-9 AC5's order (it was first). Noted by the triage before
+  release (QA round 1's flag 1).
 
 **Handoff (developer)**
 
@@ -1612,6 +1666,47 @@ against 56 dp at 1.0x), because the items' padding also applies to the
 closed field: cosmetic, observation 1 of round 3, with a suggested
 `selectedItemBuilder`. The analyst may still amend AC4 to say the marking
 is read wrapped in the field and the menu.
+
+**D04-3 The Activity field is taller than the fields beside it** (from
+the analyst's triage before release, 2026-12-03)
+
+Status: Todo
+Source: QA round 3's observation 1 and round 4's observation 4, a side
+effect of D04-2's fix. Severity: minor (cosmetic). Every new feature
+passes through this form, so a user of v0.3.1 sees it each time: the
+Activity field is 80 dp beside the Type and Practice fields' 56 dp at
+1.0x text, for a one-line label.
+
+1. Given the feature form at 360 x 640 dp and 1.0x text with Roboto, with
+   an activity whose label fits on one line ("Supplemental food", "No
+   activity"), then the closed Activity field's frame (`InputDecorator`)
+   is as tall as the Type field's and the Practice field's, within 2 dp.
+   [widget]
+2. Given the marked label "Supplemental shelter (not in this year's
+   plan)" at 360 dp and 1.0x text, and at 320 dp and 2.0x text, in both
+   themes, then it is still read in full, wrapped, inside the closed
+   field's frame, with no ellipsis and no line limit (D04-2's tests pass
+   unchanged), and the field is taller than the Type field by no more than
+   the label's lines after the first (within 2 dp). [widget]
+3. Given the open Activity menu, then its items are as before: at least
+   48 dp, wrapped, with their padding (D04-2's menu checks pass
+   unchanged). [widget]
+4. Given the form at 320 dp with 2.0x text in both themes, then nothing
+   overflows and it passes `androidTapTargetGuideline` and
+   `textContrastGuideline` (S04-7 AC6's tests pass unchanged). [widget]
+
+*Notes for the developer:* QA's suggestion is a `selectedItemBuilder` that
+builds the closed field's item without the menu items' 8 dp vertical
+padding (the same swatch and `Expanded` text, no ellipsis), keeping
+`itemHeight: null`. By QA's measure that brings 80 dp to about 64; the
+other 8 dp is the non-dense decoration's padding, which the Activity
+field's `contentPadding` can match to the Type field's (the Type field
+is dense with `itemHeight: 56`; a dense Activity field clipped wrapped
+labels, D04-2). File: `app/lib/features/map/feature_form_screen.dart`.
+Round 3's field measure (each field's `InputDecorator` height) is the
+model for the tests. No text, order or behavior changes. If criterion 1
+can't be met without breaking criterion 2, stop and say so in the
+handoff.
 
 ### S04-8 Trap and Erosion structure
 
@@ -2090,6 +2185,71 @@ Observation 1 is for the analyst. Tapping the default in the picker,
 for a symbol whose stored id this build lacks, writes null; it could pop
 without writing when the tile is already current.
 
+### S04-11 The empty map card with no signal
+
+Status: Todo
+Traces: S03-8 AC6 and S04-4 AC5 and AC7 (the card; this story replaces AC5's address sentence), D03-111 ("Add a point" whole at large text), O24 and O25 (suggestions place a property; only S04-3 brings them), NFR-5; QA round 2's observations 1 and 2 (from the analyst's triage before release, 2026-12-03)
+
+**After S04-4; before S04-3 and S04-10.** Ranches often have no signal. On
+an ordinary 360 x 640 dp phone at normal text size, with the offline
+banner showing, the card S04-4 made opens with its title scrolled out of
+view (QA measured 340 dp of card in 258 dp of room), and its sentence
+promises address suggestions that only S04-3 brings, and only on Android
+13 and later with signal.
+
+As a landowner opening the map for a new property with no signal, I want
+the card to show its title and its three buttons at once and to promise
+only what the app can do, so that I know what to do without scrolling.
+
+**Acceptance criteria**
+
+1. Given the empty card (S04-4 AC5: no boundary, no feature with a
+   readable shape, no map point), then it has the title "Put your property
+   on the map", the sentence "Draw your boundary or add a point, and the
+   map will show it here.", and "Draw boundary", "Place on map" and "Add a
+   point" in that order, and no sentence about the address.
+   `emptyMapAddressMessage` is gone, and the tests that found it change
+   (`empty_card_layout_test.dart`; S04-4 AC5's tests in
+   `map_finds_property_test.dart` if any reads it). If S04-3 is built, its
+   AC10 adds a shorter address sentence where suggestions can work; if the
+   owner decides it isn't built, this is the card v0.3.1 ships. [widget]
+2. Given a 360 x 640 dp screen at 1.0x text with Roboto, in both themes,
+   with the offline banner showing, when the Map tab opens on a property
+   with nothing to show, then the card's title and all three buttons are
+   whole on screen, with no scroll. The same holds with no banner. [widget,
+   on the real surface, as S04-4 AC7's layout test]
+3. Given 320 x 568 dp at 2.0x text, with and without the offline banner,
+   in both themes, then S04-4 AC7 still holds: nothing overflows, "Add a
+   point" is whole, the other buttons are at most a scroll away, the card
+   scrolls back to its title, and it passes `androidTapTargetGuideline`
+   and `textContrastGuideline`; S03-8 AC6's layout test in
+   `map_overlays_layout_test.dart` still passes. [widget]
+4. Given the owner's phone in airplane mode at its usual text size, on a
+   property with nothing on the map, then the card shows its title and its
+   three buttons without scrolling. Recorded in QA's device checklist; it
+   answers round 2's checklist item 7. [manual, Needs device]
+
+**Notes for the developer**
+
+- File: `app/lib/features/map/map_screen.dart` (`_EmptyMapCard` and the
+  texts above it).
+- QA's measure (round 2, flag 2): offline at 360 x 640 dp and 1.0x text
+  the room is 258 dp and the card 340 dp; the sentence and its gap are
+  about 70 dp of that, so removing it leaves about 270 dp, still a little
+  over. Tighten the card too, for example the `Wrap`'s `runSpacing` (the
+  buttons' padded 48 dp tap targets already keep 8 dp between their 40 dp
+  bodies) or the card's padding, and leave a few dp to spare. Each button
+  keeps its 48 dp target, and the scroll stays anchored at the card's end
+  (D03-111). No text other than the address sentence changes. If AC2
+  can't be met without changing a text, stop and say so in the handoff.
+- S04-3 AC10, built after this story, shows its sentence only while the
+  lookup is available and the banner isn't showing, so AC2's offline case
+  holds with S04-3 too.
+
+**Handoff (developer)**
+
+Not started.
+
 ### S04-10 American English spelling
 
 Status: Todo
@@ -2268,6 +2428,47 @@ that its words are spelled the way I spell them ("the center of the map",
 
 Not started.
 
+### Observations triaged before release
+
+By the analyst on 2026-12-03, from `docs/qa/sprint-04-report.md` rounds 1
+to 6 (each round's "Observations" and flagged choices) and the stories'
+handoffs. "R2.1" is round 2's observation 1. The rule: fix in v0.3.1 only
+what a user of v0.3.1 would notice or what would be expensive later.
+Fixes are done before S04-10 (build order). No item needs the owner's
+call.
+
+| Item (source) | Decision | Reason |
+| --- | --- | --- |
+| R3.1, R4.4: the feature form's Activity field is 24 dp taller than the Type and Practice fields (D04-2's side effect) | **Fix: D04-3** (S04-7) | Every new feature goes through this form; a `selectedItemBuilder` and matching padding are a small change, guarded by D04-2's tests. |
+| R2.1: offline on a 360 x 640 dp phone at 1.0x, the empty map card opens with its title out of view | **Fix: S04-11** | Ranches often have no signal, and this is the first thing the Map tab shows for a new property; v0.3.0's card fit. |
+| R2.2: the card's sentence promises suggestions that only S04-3 brings | **Fix: S04-11** removes it; S04-3 AC10 brings back "Or type its address in Edit property and pick a suggestion." only while the lookup is available and the map shows no offline banner | Without S04-3 nothing sets an address's point, so the sentence would be false. If S04-3 isn't built, the card reads "Put your property on the map", "Draw your boundary or add a point, and the map will show it here.", then "Draw boundary", "Place on map" and "Add a point" (S04-11 AC1), and no other story changes it. |
+| R1.1: `isAvailable()` is kept for the app's run, a failed first check included | **Fix in S04-3** (AC11) | S04-3 is the first screen to ask; a passing failure would turn suggestions off silently until a restart. A few lines. Without S04-3 only the debug check screen asks. |
+| R1.6: `lookupQuery` doesn't cap the street's length | **Fix in S04-3** (AC1's limits) | No query for an address the form refuses to save. Nothing asks before S04-3. |
+| R2.3: the address-point rule compares each Save with the stored address only, so it isn't transitive | Accept | As designed (design 4.2, `addressPointOnSave`): it takes a mistyped City or ZIP and two Saves, the point stays labeled approximate, and "Remove" clears it. QA's test pins it; for the architect if the rule is revisited. |
+| R3.2, S04-5's flag: "Move" and "Discard" dialogs stay over Home after a link switches property | Accept (confirmed); the tidier fix later | Only a reminder tapped from the shade while the dialog is open does it, and nothing is saved whichever button is tapped. Removing just that dialog's route goes with carried-over item 3 (out of scope table). |
+| R4.2: Road (`game-icons:road`) is the smallest picture in the filter chips | Accept, pending S04-6 AC12 | The owner's device check looks at Road first (round 4's checklist, item 1). If it reads poorly, the owner names another default or the set's scale changes: a library data change, no schema. Any property can already change it (S04-9). |
+| R6.4, S04-9's flag: `OpensForProperty` selects its property only when it first opens, and keeps listening to it | Later | QA traced every link in the app: none reaches it. It matters when a link from outside the app opens `/map?propertyId=`, or properties can be deleted (out of scope table). |
+| R5.2: MAP-2's wording gains Trap and Erosion structure | Accept | Already item 2 of "For the next requirements re-export". |
+| R5.3: a downgrade to v0.3.0 drops "trap" from a saved map filter | Accept | Downgrades aren't supported before v1.0 (O15); it is one phone's setting, and no stored data is lost. |
+| R6.1: tapping the picker's current tile, when the stored id is one this build lacks, writes null | Later, with sync | Such an id comes only from a newer build or another phone, which v0.3.1 can't receive (a newer backup is refused). Before sync, tapping the current tile closes the picker with no write (out of scope table). |
+| R6.2: bringing a soft-deleted icon choice back writes `picture` and `deleted_at` together | Later: the sync design pass | Unreachable today (nothing deletes a choice row); a line for D3's cascade (out of scope table). |
+| R6.3: `_unclipTop` (a test helper) can't move less than the touch slop and could loop at a page's end | Accept | Both fail loudly, never pass wrongly. Reuse QA's `jumpTo` helper if it's needed again. |
+| R6.5: a deleted property's picker shows the pictures, then "The icon couldn't be saved." | Accept | Only a stale route opens it, and the list says "This property no longer exists."; properties can't be deleted today. |
+| R2.7: `MapView.isEmpty` means "the start is Texas" | Later, with MAP-14 | Correct today; MAP-14's overview may add another reason for Texas (out of scope table). |
+| R1.4: small dead code and wording (`LookupCheckTexts.entry`, `FeatureActivityChoices.isOutsidePlan`, `debug_checks.dart`'s comment) | Later | Housekeeping no user meets (out of scope table); S04-3 settles the check screen's texts if it removes it (Q171). |
+| R1.5: the check screen's code ships in the release APK, unreachable | Accept for v0.3.1 | No route or button reaches it in a release build. S04-3 removes it or keeps it debug-only (Q171); if S04-3 isn't built it stays unreachable. |
+| R1.2: a lookup that times out keeps its listener | Accept | One small object per lookup that never answers; it is what lets a late answer be ignored. |
+| R1.3: a test imports the plugin's `src/` | Accept | The lock pins 5.1.0; an upgrade breaks it loudly. |
+| R1.7, R2.6: handoffs without analyze and test results | Accept | QA's runs show both pass; the later handoffs record them (Definition of done). |
+| R1.8: S04-7's choice 4 (an outside activity goes back behind "Show all activities") | Accept | Design 4.4 ("the current value"); QA agreed. |
+| Round 1's flags 1 and 3, D04-2: S03-9 AC5's order, `suggestionsFrom`'s drops, where the marking is read | Accept; wording only | Noted in S04-7's notes and AC4 and in S04-1 AC2. No code changes. |
+| R3.3: "Finding your position…" doesn't turn the Map tab's title off | Accept | The fix that arrives after a switch opens no form (S04-5's guard). |
+| Round 2's flag 5: deleting the boundary can move the camera twice to the same place | Accept | Not visible. |
+| S04-6's flag: the form's Type list draws the bare picture, no disc | Accept | QA accepted it (round 4); the disc shows in the Activity list beside it. |
+| S04-9's flag: "Reset to default" sits after "All icons" | Accept | AC7's order; the default's tile at the top of "Suggested" does the same. |
+| R1.9, R2.5, round 4 and 6's spelling notes | Accept | S04-10. |
+| R2.4, R4.1, R4.3, R5.1 | Closed | Done in S04-9 (the blank-id check, required choices, nulls dropped) and checked in round 6 (Trap and Erosion structure in "Map icons"). |
+
 ### Out of scope for v0.3.1
 
 From design section 8, and what a reader might expect here. Each is cheap
@@ -2288,6 +2489,12 @@ to add later.
 | The report (RPT-6) drawing the property's own pictures and legend | RPT-6 | With the report; it reads the scene's pictures and `pictureFor` (D26) |
 | An iOS adapter for `AddressLookup` | NFR-12 | Later (D23) |
 | The other carried-over items (1 to 15, 17 to 24 and 26 to 28; item 25 unless S04-4 AC8 is built) | see the list below | The rest of Sprint 4 |
+| A root dialog of the last property's ("Move Feeder 4 here?", "Discard this drawing?") closed when a link changes property, by removing just that route (triage R3.2) | USR-2, D25 | The rest of Sprint 4, with carried-over item 3's rule for forms and notification routes |
+| `OpensForProperty` selecting and listening again when its link names another property (triage R6.4) | USR-2, D25 | When a link from outside the app opens `/map?propertyId=`, or properties can be deleted; no link in the app reaches it today |
+| Tapping the picker's current tile closes it with no write, so a choice this build lacks isn't reset by a look (triage R6.1) | MAP-13, SYN-4 | With sync, before another phone's choices can arrive |
+| How a soft-deleted icon choice comes back, which writes `picture` and `deleted_at` together today (triage R6.2) | SYN-4 | The architect's sync design pass ("Planned so far", item 3), with D3's cascade |
+| The empty card's condition written out, not "the start is Texas" (`MapView.isEmpty`, triage R2.7) | MAP-14 | With MAP-14's overview |
+| Housekeeping: `LookupCheckTexts.entry` unused, `FeatureActivityChoices.isOutsidePlan` used only by tests and easily misread, `debug_checks.dart`'s comment (triage R1.4) | — | The rest of Sprint 4; no user meets them |
 | Not recommended by the design, and not planned: a stored source for the map point; a CHECK tying `address_point` to the address columns; a point for owners' mailing addresses; placing a property from a town or ZIP match; `flutter_svg` or an icon font file; going to the phone's position automatically when the map is empty (NFR-8); looking a stored address up in the background (D23); one JSON column for a property's icon choices, or a soft-deleted row for "Reset to default"; storing the default's id as a choice; reading the icon library from an asset at start; a CHECK listing the picture ids or the symbols | — | — |
 
 ### Open questions for v0.3.1
