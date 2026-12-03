@@ -2981,7 +2981,7 @@ are in `app/test/features/map/empty_card_layout_qa_test.dart`. See
 
 ### S04-10 American English spelling
 
-Status: Ready for QA
+Status: Done
 Traces: O34 (American English everywhere: the app's text, code identifiers, comments, tests and CI; answers Q174: About's row reads "Licenses"), D6 (stored names are a wire format and never change); CLAUDE.md's Conventions ("American English spelling everywhere")
 
 **Last in v0.3.1, and alone.** Built after S04-9 and every other v0.3.1
@@ -3239,6 +3239,27 @@ their QA merged), alone.
 - **Analyze and generated code (AC6):** `flutter analyze`: no issues.
   `dart run build_runner build --delete-conflicting-outputs`: no
   generated file changes.
+
+**QA note (round 9, 2026-12-03, at `93bda97`):** Done. AC1 to AC7 pass and
+there are no defects (`docs/qa/sprint-04-report.md`, "Round 9: S04-10").
+A line-by-line check found that each of the 988 changed lines in the 139
+files is exactly its old line made American, with no line added or
+removed. No stored name changed: `drift_schemas/`, the `*.g.dart` files,
+the tables and `assets/` are untouched, and the route parameter stays
+`accuracy`. QA compared the JSON test reports before (`914032d`) and after
+the story by name: every old test is still there with the same run or
+skip, and the only new ones are the guard's 8. QA planted British text in
+`lib/`, `test/`, `assets/catalog/`, `ci.yml` and the guard itself, and the
+guard caught each one. A stale allow-list entry fails. The `'grey':
+Colors.grey` allow-list entry is right: with the key `'gray'`, the S03-13
+AC7 test missed a planted `Colors.grey[500]`. That entry replaces the note
+saying the key becomes `'gray'`. QA added 3 tests in
+`app/test/core/american_spelling_qa_test.dart`. `flutter analyze` reports
+no issues, and `flutter test` passes 5926 with 13 skipped. Observations
+for the analyst: `tool/counties/build_counties.dart` keeps the identifier
+`_labelled`, outside the guard's roots, and the guard doesn't scan
+`tool/`, `app/tool/` or `app/android/`. British stems inside longer
+lower-case words (such as "greyscale") pass, as AC5 allows.
 
 ### Observations triaged before release
 

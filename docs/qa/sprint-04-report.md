@@ -1844,3 +1844,117 @@ for steps 1, 2 and 4.
 
 The other stories are as after round 7. D04-3 (D04-4) is being fixed in
 parallel and isn't covered here.
+
+## Round 9: S04-10
+
+On 2026-12-03, in its own git worktree, with Flutter at `/opt/flutter` and
+no Android SDK, after `git reset --hard 93bda97` ("Merge S04-10 into
+sprint-04", the merge of the developer's `dcca126`). The review reads
+`git diff 914032d dcca126`. The commit before the story is `914032d`;
+`cbbff8b`, between them, changes only docs.
+
+| Story | Criteria | PASS | FAIL | Needs device | Status |
+| --- | --- | --- | --- | --- | --- |
+| S04-10 American English spelling | 7 | 7 | 0 | 0 | Done |
+
+Round 9 found no defects. The next ID stays D04-6, because D04-5 is the
+developer's fix to the address suggestions, running in parallel. QA added
+3 tests in one new file and changed no production code. Observations 1 and
+2 are for the analyst.
+
+### Results of analyze and test (round 9)
+
+Run from `app/` after `git reset --hard 93bda97`, `flutter pub get` and
+`dart run build_runner build --delete-conflicting-outputs`, once, at the
+end, with QA's tests in place:
+
+| Check | Result |
+| --- | --- |
+| `git status --porcelain` after codegen | Clean before QA's file was added, so codegen is up to date and no `*.g.dart` changed |
+| `flutter analyze` | No issues found! |
+| `flutter test --reporter json` (UTC) | All tests passed: 5926 passed, 13 skipped, 0 failed. That is the developer's 5923 (5915 before the story plus the guard's 8) plus QA's 3 new tests |
+| `flutter test --reporter json` on `914032d` (before the story), for AC7 | 5902 passed, 13 skipped and 13 errors. The errors came only from QA's copy of the tree: it was exported with `git archive 914032d app .github`, which leaves out `docs/` and `tool/`, and those 13 tests read files there (`release_signing_qa_test.dart`, the catalog review tests and `ecoregion_data_qa_test.dart`). 5902 + 13 matches the developer's 5915 |
+
+QA's new file is `app/test/core/american_spelling_qa_test.dart`, with 3
+tests: one for AC3 (the CI and Gradle texts) and two for AC4 (the route's
+`accuracy` parameter and the names in the schema dumps).
+
+### S04-10 American English spelling
+
+| AC | Evidence | Result |
+| --- | --- | --- |
+| 1 | The guard's scan (`S04-10 AC5: no file under lib/, test/, assets/catalog/ or ../.github/ has a British spelling, ...`) passes over all of `lib/`, which holds every user-visible text: labels, hints, tooltips, semantics labels, messages, notification texts, and share and backup texts. QA also searched every text file outside `docs/` for British stems inside longer words (such as "centreline" or "greyscale"), which the guard's whole-word match can't see. It found none in `lib/`. Tests find the American texts: `S03-9 AC1: the FAB "Add" opens "Add to the map" ...` (`find.text('Point at the center of the map')`), `S03-11 AC5: Circle: "Tap the center, then a point on its edge."; ...` and `S03-11 AC5: an edge point under 1 m from the center gives "Tap a point on the circle's edge, away from its center."`. About's row is checked by `S04-6 AC10: a "Licenses" row at least 48 dp high, ...` and by the row list in `about_screen_test.dart` (`'Licenses'`). `about_screen.dart` already read "Licenses" before the story, because S04-6 was built after O34. | PASS |
+| 2 | The guard passes over `lib/` and `test/`, and its self-checks show that it splits camelCase, SCREAMING_SNAKE_CASE and kebab-case names. QA read the diff: `accuracyMeters`, `metersPerMile`, `pointAtCenter` (both the `AddSheetTexts` constant and the `AddToMapChoice` value), `lengthMeters`, `isCanceled`, `PhotoSourceResult.canceled`, `CenterOn`, the controller's `center`, the test helpers, and the key `add-point-at-center`, which `add_point_round10b_qa_test.dart` uses. Third-party names kept their own spelling: `Colors.grey` is allow-listed (see below), and no other British third-party name is used. | PASS |
+| 3 | Every changed comment, doc comment, test name and group name is its old line made American (see the line check under AC7). In `ci.yml`, lines 165 and 321 read "labeled WPT debug" and "labeled Wildlife Plan Tracker"; in `build.gradle.kts`, line 82 reads `labeled "WPT debug"`. No test pinned either message before (`release_signing_qa_test.dart` pins the label and the application ID), so QA added `QA S04-10 AC3: ci.yml's debug and release APK checks say "labeled", and the Gradle file's debug comment too`. Every test name keeps its story and criterion ID (see the name comparison under AC7). | PASS |
+| 4 | `git diff --stat 914032d dcca126 -- app/drift_schemas app/lib/core/data/tables app/assets` and the same for every `*.g.dart` are empty. So the schema dumps are unchanged byte for byte, and `schemaVersion` stays 4 because `app_database.dart` wasn't touched. The migration, backup and restore tests pass, and their only changed lines are spelling in names and comments. QA read every changed line in `lib/` that holds a string literal. They are user texts, two `toString`s (`LoggedFix` and `CenterOn`, neither stored nor parsed) and the widget key `add-point-at-center`. The route's query parameter stays `accuracy` (`app_routes.dart` line 51, read back in `app.dart` line 178), and the stored columns are still `logged_accuracy_m` and `location_accuracy_m`. `AddToMapChoice` is never stored: nothing uses its `.name`, `byName` or `values`. `backup_service.dart`, `reminder_sync.dart`, `notification_requests.dart`, `notification_scheduler.dart` and `table_registry.dart` changed only in comments, so no manifest key, setting key, channel ID, payload, or file or folder name changed. No test fixture changed, and `test/core/catalog/fixtures/*.json` contain no British word. No stored name is British, as the handoff says. QA added `QA S04-10 AC4: a GPS point's accuracy still travels in the new feature route's "accuracy" query parameter ...` and `QA S04-10 AC4: the schema dumps keep the accuracy columns (logged_accuracy_m, location_accuracy_m), and no stored table or column name took a renamed word`, which covers schema v1 to v4. | PASS |
+| 5 | QA read and ran the guard's 8 tests and planted British text of its own (all reverted; `git status` clean afterwards): "Licence colours" in a `lib/` comment; `qaPlantACCURACY_METRES` in `lib/`; `'map-centre-key'` with "initialise; Analyse; spelt" in a `test/` file; "neighbour" in a new `.txt` file under `test/`; "Neighbour" in a name in `assets/catalog/practices.json`; "behaviour" in a `ci.yml` comment; "centred" on the guard's own first line; and "behaviour" between copies of the word-list markers in a `lib/` file. The guard reported each one as `file:line: word` (12 hits). The markers skipped nothing outside the guard's own file, and "cancellation analyst otherwise advise hour" on the same lines passed. A file that isn't UTF-8 was skipped, as designed. Stale entry: QA changed line 453 of `map_filters_round13a_qa_test.dart` so the allow-listed token matched nothing, and the guard failed with "allow-list entries matching nothing". The one entry has a file, the exact token and a reason. The word list matches the list in the notes, with every -ise stem expanded. | PASS |
+| 6 | QA's runs above: `flutter analyze` reports no issues, `build_runner` left every generated file unchanged, and `flutter test` passes. The developer's runs are in the handoff. | PASS |
+| 7 | **Spelling only:** a script compared each of the 139 changed files (every changed file except the new guard and the sprint file). It paired old and new lines (`difflib`, without autojunk) and changed each old line's British forms to American, keeping case: centre, metre, colour, cancelled, grey, labelled, neighbour, behaviour, honour, initialis, recognis, licence and spelt, with their inflections. Every file keeps its line count, and each of the 988 changed lines is exactly its old line made American. No line was added, removed or otherwise changed, so no logic, layout, route, stored value or expectation changed. QA also checked that no renamed name could capture another: none of the new American names existed in the tree before the story, and the old files had no unqualified `center` in scope (the existing ones were qualified, such as `TextAlign.center`, or were the GeoJSON key `"center"`). **Count:** QA compared the two JSON reports (`914032d` before the story and QA's run after it) by file and test name, with the old names made American. Every old test is in the new run with the same kind of outcome (run or skipped), and the 13 skipped tests are the same 13. The only new tests are the guard's 8 and QA's 3. No test was removed, skipped or merged. | PASS |
+
+### The allow-list entry for `'grey': Colors.grey` (handoff)
+
+QA agrees with the developer: keeping the key and allow-listing it is
+right, and the notes' "becomes `'gray'`" shouldn't be followed. The key
+isn't a word of ours. It is the name of Flutter's constant, and the test
+builds the texts it searches `lib/` for from it (`Colors.$name[$shade]`,
+`Colors.$name.shade$shade`, `Colors.$name,` and so on). QA checked both
+keys with `// QA plant: Colors.grey[500]` planted in `legend_card.dart`
+(reverted afterwards):
+
+| Key | `QA S03-13 AC7: no file in lib/ but activity_colors.dart names a Material color equal to ...` |
+| --- | --- |
+| `'grey'` (as committed) | Fails: `lib/features/map/legend_card.dart: Colors.grey[500]` |
+| `'gray'` (as the notes say) | Passes: the test no longer sees `Colors.grey` |
+
+Any reshaped test that is just as strong must still contain the text
+`Colors.grey`, or split it to get past the guard, which is worse. So the
+allow-list entry, which names this one line and gives its reason, is the
+honest form. The guard would still flag a `Colors.grey` added to `lib/`,
+because the entry covers only this test file. For the analyst: this entry
+replaces the note in S04-10 that says "The map key `'grey'` beside it is
+ours and becomes `'gray'`".
+
+### Review of the code against CLAUDE.md and the decisions (round 9)
+
+| Rule | Finding |
+| --- | --- |
+| Stored names never change (D6) | None changed (AC4 above). |
+| No production change beyond spelling | 988 lines, each changed one for one (AC7). |
+| No secrets, no network | None added. The guard reads only local files. |
+| Generated code up to date | `build_runner` leaves no change. |
+| Dead code | None. Every helper in the guard is used; `_Allowed.toString` names the entry when the stale check fails. |
+| Formatting | Only the guard was formatted. Lines that got shorter elsewhere (for example "cancelled" to "canceled") weren't reformatted, which is fine because CI has no `dart format` check. |
+
+### Defects (round 9)
+
+None. The next defect ID is D04-6.
+
+### Observations (round 9; not defects)
+
+1. **British text outside the guard's roots.** The repository's `tool/`
+   folder is outside S04-10's `lib/`, `test/`, `assets/catalog/` and
+   `.github/`. In it, `tool/counties/build_counties.dart` has a private
+   function `_labelled` (lines 229 and 286), which kept its spelling and
+   which the guard can't see. O34 asks for American identifiers
+   everywhere. The guard doesn't scan `app/tool/`, `app/android/` or the
+   repository's `tool/`, so British text could come back there. Today,
+   `_labelled` is the only British word in any text file outside `docs/`,
+   `.git/`, `.claude/` and the allow-listed line (QA's search). For the
+   analyst: rename `_labelled` (one line) and add `../tool/`, `tool/` and
+   `android/` to the guard's roots. Binary files are already skipped.
+2. **The guard matches whole words and name parts only.** As AC5 asks, a
+   British stem inside a longer lower-case word passes: "centreline",
+   "greyscale", "millimetre", "centimetre", "colourless", "behavioural".
+   None of these is in the scanned roots today. If they matter, each one
+   is a line in the word list.
+3. **The handoff's figures match QA's.** QA counted the same 139 files,
+   988 changed lines and 8 guard tests.
+
+### Sprint 4 status after round 9
+
+| Item | Status | Open |
+| --- | --- | --- |
+| S04-10 | Done | Nothing |
+
+The other stories are as after round 8. D04-5 is being fixed in parallel
+and isn't covered here.
