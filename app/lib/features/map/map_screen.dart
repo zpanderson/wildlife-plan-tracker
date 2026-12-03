@@ -25,6 +25,7 @@ import '../../core/map/map_credit.dart';
 import '../../core/map/map_providers.dart';
 import '../../core/map/map_scene.dart';
 import '../../core/map/map_surface.dart';
+import '../../core/platform/address_lookup.dart';
 import '../../core/platform/location_service.dart';
 import '../../core/widgets/add_property_prompt.dart';
 import '../../core/widgets/property_title.dart';
@@ -47,12 +48,17 @@ const offlineBannerText =
     'areas stay blank until you reconnect. Your map features and GPS still '
     'work.';
 
-/// The card shown with nothing to fit (S03-8 AC6, S04-4 AC5). It has no
-/// sentence about the address: S04-11 removed S04-4's, which promised
-/// suggestions only S04-3 brings.
+/// The card shown with nothing to fit (S03-8 AC6, S04-4 AC5). S04-11
+/// removed S04-4's longer address sentence; S04-3 AC10 brings back
+/// [emptyMapAddressSentence], only where suggestions can work.
 const emptyMapTitle = 'Put your property on the map';
 const emptyMapMessage =
     'Draw your boundary or add a point, and the map will show it here.';
+
+/// The card's sentence after [emptyMapMessage], only while the address
+/// lookup is available and the offline banner isn't showing (S04-3 AC10).
+const emptyMapAddressSentence =
+    'Or type its address in Edit property and pick a suggestion.';
 
 /// The card's button that opens "Add to the map" (S03-9 AC1).
 const addPointLabel = 'Add a point';
@@ -149,6 +155,10 @@ class _PropertyMapState extends ConsumerState<_PropertyMap> {
   /// The network check said the tile server can't be reached.
   var _offline = false;
 
+  /// The phone's address lookup said it is available, so the empty card
+  /// may speak of suggestions (S04-3 AC10).
+  var _lookupAvailable = false;
+
   /// The surface said tiles failed to load.
   var _tilesFailing = false;
 
@@ -230,6 +240,18 @@ class _PropertyMapState extends ConsumerState<_PropertyMap> {
     super.initState();
     _focus = widget.focusFeatureId;
     unawaited(_checkNetwork());
+    unawaited(_checkAddressLookup());
+  }
+
+  /// Asks once whether the phone's address lookup is available (S04-3
+  /// AC10). It sends nothing.
+  Future<void> _checkAddressLookup() async {
+    try {
+      final available = await ref.read(addressLookupProvider).isAvailable();
+      if (mounted && available) setState(() => _lookupAvailable = true);
+    } on Object {
+      // No sentence.
+    }
   }
 
   @override
@@ -1090,6 +1112,7 @@ class _PropertyMapState extends ConsumerState<_PropertyMap> {
         controller: _controller,
         myLocation: _myLocation,
         offline: _offline || _tilesFailing,
+        lookupAvailable: _lookupAvailable,
         snackBarHeight: _snackBarHeight,
         locating: _locating,
         busy: _busy,
@@ -1224,6 +1247,7 @@ class _MapBody extends StatelessWidget {
     required this.controller,
     required this.myLocation,
     required this.offline,
+    required this.lookupAvailable,
     required this.snackBarHeight,
     required this.locating,
     required this.busy,
@@ -1260,6 +1284,9 @@ class _MapBody extends StatelessWidget {
   final MapSurfaceController controller;
   final GeoPoint? myLocation;
   final bool offline;
+
+  /// Whether the phone's address lookup is available (S04-3 AC10).
+  final bool lookupAvailable;
 
   /// The height of the snack bar showing at the body's bottom, or 0 (S03-32
   /// AC6).
@@ -1420,6 +1447,8 @@ class _MapBody extends StatelessWidget {
                           )
                         : !findingPosition && view.isEmpty
                         ? _EmptyMapCard(
+                            // Suggestions need the lookup and signal.
+                            addressSentence: lookupAvailable && !offline,
                             onAddPoint: busy ? null : onAddPoint,
                             onDrawBoundary: busy ? null : onDrawBoundary,
                             onPlaceOnMap: busy ? null : onPlaceOnMap,
@@ -1912,10 +1941,16 @@ class _OfflineBanner extends StatelessWidget {
 /// no map point (`MapView.isEmpty`).
 class _EmptyMapCard extends StatelessWidget {
   const _EmptyMapCard({
+    required this.addressSentence,
     required this.onAddPoint,
     required this.onDrawBoundary,
     required this.onPlaceOnMap,
   });
+
+  /// Whether [emptyMapAddressSentence] follows the first sentence: only
+  /// while the lookup is available and the offline banner isn't showing
+  /// (S04-3 AC10).
+  final bool addressSentence;
 
   /// Opens "Add to the map"; null while a position request runs.
   final VoidCallback? onAddPoint;
@@ -1944,6 +1979,10 @@ class _EmptyMapCard extends StatelessWidget {
             Text(emptyMapTitle, style: theme.textTheme.titleMedium),
             const SizedBox(height: 4),
             Text(emptyMapMessage, style: theme.textTheme.bodyMedium),
+            if (addressSentence) ...[
+              const SizedBox(height: 4),
+              Text(emptyMapAddressSentence, style: theme.textTheme.bodyMedium),
+            ],
             const SizedBox(height: 4),
             // "Add a point" last: when large text makes the card scroll, it
             // is anchored at its end, so this one is always whole and the
