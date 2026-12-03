@@ -695,7 +695,9 @@ Status: Todo
 Traces: O24 (suggestions after a pause, only with signal; typing by hand always works), O25 (a picked suggestion places the property), D23, D22; NFR-7 and NFR-2 (the notice; worded at the next re-export), NFR-15 (never blocks Save), NFR-5 (48 dp rows, readable in both themes); PLN-1 (S03-29's physical address and owner cards); S03-20 AC2 (About's "Important"); design 4.1 and 4.2
 
 **Starts only after S04-1's AC9 check** and its result has been reported to
-the owner, and after S04-2.
+the owner, and after S04-2. *The owner decided on 2026-12-03 (O35) to build
+it after AC9's first lookup, which was good (S04-1's AC9 results); the
+other lookups are recorded as they come and don't hold it.*
 
 As a landowner typing my ranch's address in the truck, I want the app to
 offer the full address once I've typed enough, so that I can fill the form
