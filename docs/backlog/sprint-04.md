@@ -4741,6 +4741,17 @@ normal use.
 5. Given preparation ending (saved, failed or discarded), then the count
    for that feature goes down, so it never leaks. [unit]
 
+*Clarified by the main session on 2026-12-04, for the developer's
+reading 1:* AC4's two sentences can't both hold. Once the reopened sheet
+offers only what is left, the user can't pick the 2 photos that the
+message says "weren't added". The first sentence governs: the reopened
+sheet shows the photos still being prepared and offers nothing more when
+they fill the feature. QA's test for observation 271 is rewritten to
+check that, and nothing is refused. The message "A map feature can have
+up to 20 photos, so 2 weren't added." still shows where a refusal can
+happen: another writer fills the feature while the closed sheet's photos
+are being prepared. For the owner to confirm (away log).
+
 **Notes for the developer**
 
 - **Files:** `app/lib/core/domain/photos/photo_location.dart` (the
