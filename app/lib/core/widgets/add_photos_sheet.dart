@@ -143,6 +143,12 @@ String photoSourceMessage(PhotoSourceFailure failure) => switch (failure) {
 /// shows, and returns messages to show first: S03-17 saves them there and
 /// says "2 photos added". Both are called even when the caller's widget
 /// has gone meanwhile, so they must not use its `ref` or `context`.
+///
+/// [onMessage] shows the flow's snackbar text, every message of it (a
+/// refused camera or gallery, [onPrepared]'s, the intake's and the
+/// once-only ones): the feature sheet passes the Map tab's messenger
+/// (S04-32 AC1, D04-10). Without it, they show in the messenger nearest
+/// [context], as the entry form's do.
 Future<List<PreparedPhoto>> addPhotos(
   BuildContext context,
   WidgetRef ref, {
@@ -150,6 +156,7 @@ Future<List<PreparedPhoto>> addPhotos(
   PhotoNotices? notices,
   void Function(int count, PhotoOrigin origin)? onPicked,
   Future<List<String>> Function(List<PreparedPhoto> photos)? onPrepared,
+  ValueChanged<String>? onMessage,
 }) async {
   // Photos still being prepared from an earlier pick count too (D03-172).
   final remaining = target.remaining;
@@ -170,9 +177,10 @@ Future<List<PreparedPhoto>> addPhotos(
     }
     return const [];
   }
-  final messenger = ScaffoldMessenger.of(context);
+  // Read before the awaits below, as a messenger is.
+  final show = onMessage ?? _snackBarIn(ScaffoldMessenger.of(context));
   if (picked.failure case final failure?) {
-    _show(messenger, [photoSourceMessage(failure)]);
+    _show(show, [photoSourceMessage(failure)]);
     return const [];
   }
   if (picked.isCanceled) return const [];
@@ -185,7 +193,7 @@ Future<List<PreparedPhoto>> addPhotos(
   final first = onPrepared == null
       ? const <String>[]
       : await onPrepared(result.photos);
-  _show(messenger, [
+  _show(show, [
     ...first,
     ...result.messages,
     ...(notices ?? PhotoNotices()).take(result, target.kind),
@@ -193,7 +201,12 @@ Future<List<PreparedPhoto>> addPhotos(
   return result.photos;
 }
 
-void _show(ScaffoldMessengerState messenger, List<String> messages) {
+/// Shows a message as a snackbar in [messenger].
+ValueChanged<String> _snackBarIn(ScaffoldMessengerState messenger) =>
+    (message) => messenger.showSnackBar(SnackBar(content: Text(message)));
+
+/// Shows [messages] as one message, one per line, through [show].
+void _show(ValueChanged<String> show, List<String> messages) {
   if (messages.isEmpty) return;
-  messenger.showSnackBar(SnackBar(content: Text(messages.join('\n'))));
+  show(messages.join('\n'));
 }
