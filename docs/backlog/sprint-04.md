@@ -4901,7 +4901,7 @@ the map.
 
 ### S04-19 "Discard changes?": the guard, the entry form and a tapped reminder
 
-Status: Ready for QA
+Status: Done
 Traces: D31 (accepted, O36); carried-over item 3 (observations 186 and 121), triage R3.2; LOG-1 (the entry form), SCH-6 and SCH-8 (a chore's notification), S03-5 AC8 (`openNotificationRoute`), S03-16 AC5 and S03-18 AC8 (the photo and file prompts), S04-5 (the root dialogs); NFR-15 (a prompt never blocks a save); overview design 5.1
 
 As a landowner typing an entry when a chore reminder comes in, I want the
@@ -5262,6 +5262,30 @@ leaves the tree unchanged. Only the changed files were formatted.
 
 Nothing changed for observations 58, 60, 61 or 62. Observation 58 goes to
 S04-25.
+
+**QA (round 18, 2026-12-04, on `dd65339`)**
+
+Done. D04-12 is fixed (`docs/qa/sprint-04-v0.4.0-report.md`, "Round 18:
+S04-19 retest (D04-12), S04-41 and S04-42"); all seven criteria pass. The
+defect's steps now end on Creek Place's Home with Creek Place current,
+nothing saved and the new photo's files deleted once: round 16's skipped
+D04-12 test runs and passes, and the two "(today)" tests now expect the
+same. The `kept` addition reads right: the waiting mark (`_replacing`)
+is cleared on "Keep editing" (the button, system back on the dialog),
+on "Discard" (`_discardToBeReplaced`), on disposal, and when a form under
+it keeps its changes (`kept`); Back after "Keep editing" asks again; a
+second reminder after "Keep editing" asks on its own and "Discard" goes to
+B; a reminder for a property deleted since replaces the form with the
+current property's Home and leaves nothing waiting; with two changed
+forms, the lower one's Back afterwards asks and closes as usual. The
+reverse order (a reminder first, then Back) is as the developer says.
+Observation 59's fix holds for the developer's cases, and on an edit
+saved as a range, picking the saved end date again after "Date range" off
+and on is no change, so Back closes with no dialog and the row is
+unchanged. Observations 58, 60, 61 and 62 are unchanged (58 goes to
+S04-25). Observation 70 (trivial, by reading) is for the developer. QA
+added 5 tests in
+`app/test/features/log/entry_form_discard_round18_qa_test.dart`.
 
 ### S04-20 The last notification before reminders run out
 
@@ -8826,7 +8850,7 @@ State, for owner cards only.
 
 ### S04-41 The last notification counts only what can still bring a reminder
 
-Status: Ready for QA
+Status: Done
 Traces: O40 (the owner's answer to Q183), O22, SCH-4, SCH-5, SCH-6, SCH-7, SCH-8, PLN-6 (a plan's years), PLN-9 (the version in effect), S04-20 AC2 (changed); v0.4.0 observations 6 and 7
 
 Added on 2026-12-04 from the owner's answer O40.
@@ -9040,9 +9064,28 @@ unchanged. I didn't touch `core/app/`, `features/` or the map.
   `app/test/core/domain/reminders/schedule_ends_round2_qa_test.dart`, and
   this note.
 
+**QA (round 18, 2026-12-04, on `dd65339`)**
+
+Done (`docs/qa/sprint-04-v0.4.0-report.md`, "Round 18: S04-19 retest
+(D04-12), S04-41 and S04-42"); all six criteria pass, no defect.
+`PropertyPlans.hasPracticesFrom(today)` equals `planOn` read day by day on
+600 more seeded plans, each read on up to 5 days (year ends, Feb 29, a
+version's first and last day and the day after as today, equal version
+numbers, versions in any order, Dec-Feb windows, practices with years
+outside the plan's) and on each day as a local time at 23:59. The developer's
+readings hold: a 2026-only plan counts on Dec 31, 2026 at 23:59 (local or
+UTC) and not at 00:00 on Jan 1, 2027; with chore reminders on, a practice
+chore whose practice no longer applies still counts, as AC2's "as today"
+says, though it brings no reminder, so the last notification is planned
+alone (observation 68). On a plan's last day the last notification is
+planned alone too, as AC1 pins (observation 69). The four changed tests
+keep every other check. Observations 68 and 69 are trivial, for the
+analyst. QA added 6 tests in
+`app/test/core/domain/reminders/schedule_ends_round18_qa_test.dart`.
+
 ### S04-42 Saving imagery stops after a minute with no answer
 
-Status: Ready for QA
+Status: Done
 Traces: MAP-11, O41 (the owner's answer to Q184), O14, O23, S04-24 (a time limit beside AC2's count), S03-28 AC3; v0.4.0 observation 19
 
 Added on 2026-12-04 from the owner's answer O41.
@@ -9259,6 +9302,28 @@ the 5,000-tile limit and the zooms too (O23).
 5. Turn the second phone's mobile data back on. Tap "Save imagery for
    offline use", then "Save": the count starts at the tiles already saved
    and ends "Imagery saved for offline use".
+
+**QA (round 18, 2026-12-04, on `dd65339`)**
+
+Done, with AC8 Needs device (`docs/qa/sprint-04-v0.4.0-report.md`,
+"Round 18: S04-19 retest (D04-12), S04-41 and S04-42"); AC1 to AC7 pass,
+no defect. AC8 needs the owner's phone and two networks; the report has
+the numbered steps. The timer starts just before the first request (not
+during the "already stored?" check), restarts on each stored tile or 404
+only, and is canceled in a `finally` once the workers end: QA's fake-time
+tests add an error thrown by the store (the other worker goes on until
+the limit, then no timer is left), "Stop" during the check (no request,
+no timer), and a second save with the same downloader (its own 60 s). The
+developer's readings hold: the timer decides "the first one reached"; at
+the same instant the limit wins over an answer and over a timeout, as its
+timer was started first; when the limit comes while the plan's last
+request is open, the save ends with the connection reason when it
+answers, the late tile is kept, and earlier requests have failed, so the
+message is right. `tile_store.dart`, `tileRequestTimeout` (20 s) and the
+map's view are untouched; QA's changed arithmetic test (60 s + 20 s = 80
+s, 6 requests failing before the limit) is right and keeps the 200 s
+arithmetic. QA added 7 tests in
+`app/test/core/map/imagery_save_silence_round18_qa_test.dart`.
 
 ### S04-43 Every form's last controls stay above Android's navigation bar
 
