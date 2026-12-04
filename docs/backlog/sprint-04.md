@@ -3704,7 +3704,7 @@ after the other in one column.
 | 2 | S04-13 The surface draws and reports property markers | S04-19 "Discard changes?": the guard, the entry form and a tapped reminder | The surface files (`core/map/map_surface.dart`, `core/map/surface/`, `core/map/property_marker.dart`, the fake) against the guard, `core/app/form_guards.dart`, `core/app/notifications.dart` and the entry form (after S04-43). |
 | 3 | S04-14 "All properties": entering and leaving the overview | S04-41 The last notification counts only what can still bring a reminder; then S04-42 Saving imagery stops after a minute with no answer (one batch) | The selector, `app.dart`, the switcher sheet, `PropertyTitle` and `MapScreen` against `core/domain/reminders/schedule_ends.dart`, then `core/map/imagery_downloader.dart` and `core/domain/map/tile_math.dart` (S04-12, which may add to `tile_math.dart`, is merged by then). |
 | 4 | S04-15 The overview map | S04-22 "Discard changes?" on the other forms | The overview and the overlays moved out of `map_screen.dart` against the property form, owner cards, feature form, chore editor and practice editor. |
-| 5 | S04-16 Properties that aren't on the map | S04-25 The entry form while Save waits | The source texts' move (`property_texts.dart`, `map_point_row.dart`, Property details) and `overview_map.dart` against `entry_form_screen.dart` (S04-19 is merged). |
+| 5 | S04-16 Properties that aren't on the map | S04-25 The entry form while Save waits | The source texts' move (`property_texts.dart`, `map_point_row.dart`, Property details), `overview_map.dart`, `overview_sheet.dart` and the selector (`core/app/current_property.dart`, S04-16 AC9) against `entry_form_screen.dart` and the guard's registration (`core/widgets/discard_guard.dart`, S04-25 AC6) (S04-19 is merged). |
 | 6 | S04-18 The marker's sheet on its own map (optional), then S04-33 Editing a shape | S04-40 An owner card keeps a State typed on its own; then S04-44 An owner's mailing address can be the property's (one batch) | `map_screen.dart`, `features/map/drawing/` and the feature form's Size against `core/domain/property_details_input.dart`, `owner_cards.dart`, `property_form_screen.dart` and `property_texts.dart`. S04-22 (owner cards' guard) and S04-16 (`property_texts.dart`'s move) are merged. S04-33 needs S04-22 and S04-28. |
 | 7 | S04-34 Failed writes show a message | S04-17 The outline of Texas, once its criteria are amended for county lines (O37) | S04-34 runs after every other story that touches the entry form, the map, the import wizard and Property details. S04-17 touches `overview_map.dart`, a new asset, `pubspec.yaml` and About's data sources, none of which S04-34 changes. |
 | 8 | S04-35 Housekeeping, alone, last | — | It renames and moves code many stories touch (the location provider, dead code, `pubspec.yaml`), so it runs once they are merged. |
@@ -3723,7 +3723,10 @@ after the other in one column.
   dialog isn't on the guard's list, so the stories after it that add one
   (S04-15's marker sheet, S04-16's "Not on the map" sheet, S04-19's and
   S04-33's dialogs, S04-44's box on the property form) add a line to that
-  list. That is part of each story, not a reason to reorder.
+  list. That is part of each story, not a reason to reorder. Each new
+  row's `shows` names something only the full surface has (a field or a
+  button), not only the screen's type, which also matches the screen's
+  empty or error state (v0.4.0 observation 50).
 - **S04-19's dialog and S04-25's message** are built after S04-43, so the
   guard checks them as they arrive.
 
@@ -3808,6 +3811,8 @@ New texts used by these stories. The stories quote them exactly.
 | An owner card's box, under Name (S04-44; wording for the owner, Q187) | "Mailing address is the property's address" |
 | Under that box while the property's physical address is empty (S04-44) | "Type the property's address above first." |
 | A feature's sheet when the save of two or more photos fails (S04-34 AC8, added on 2026-12-04 from v0.4.0 observation 46; one photo keeps "The photo couldn't be added. Try again.") | "The photos couldn't be added. Try again." |
+| The screen reader's label for the check on "Switch property"'s "All properties" row while the overview shows (S04-14; the developer's text, recorded on 2026-12-04 from v0.4.0 observation 67) | "Shown on the map" |
+| The screen reader's label for a row's button in a marker's sheet and in "Not on the map", with the property's name (S04-16 AC8, added on 2026-12-04 from v0.4.0 observation 74; the visible text stays "Open map" or "Place on map") | "Open map, Bar B", "Place on map, Bar B" |
 
 ### S04-12 The overview's rules and scene
 
@@ -5009,7 +5014,7 @@ trivial. AC12's phone steps are in the report. QA added 22 tests in
 ### S04-16 Properties that aren't on the map
 
 Status: Todo
-Traces: MAP-14, S03-29 AC20 ("Place on map"), D10, D16, D22; overview design 4.4, finding V4; S04-2 AC4, S04-12 AC1 and v0.4.0 observation 48 (AC3 and AC5, changed on 2026-12-04)
+Traces: MAP-14, S03-29 AC20 ("Place on map"), D10, D16, D22; overview design 4.4, finding V4; S04-2 AC4, S04-12 AC1 and v0.4.0 observation 48 (AC3 and AC5, changed on 2026-12-04); S04-15 AC4 and overview design 4.3 (AC7, changed), NFR-10's direction (AC8), D28 and S04-14 AC1 (AC9), from v0.4.0 observations 73, 74, 64 and 71, added on 2026-12-04; Q190
 
 As a landowner who hasn't placed every ranch yet, I want the overview to
 tell me which properties are missing and let me place each one, so that the
@@ -5063,6 +5068,48 @@ overview shows all of them.
    was added on 2026-12-04 from v0.4.0 observation 48.) [unit]
 6. Given no placed property, then the overview shows Texas (S04-12 AC4)
    with the card. [widget]
+7. Given a marker's sheet (S04-15) or the "Not on the map" sheet (AC3),
+   then each row shows its property's name in full, on as many lines as
+   it needs, with no ellipsis. At 360 x 640 dp with Roboto, a name of 100
+   characters (the limit) shows whole at 1.0x, 1.3x and 2.0x text, the
+   row's button can still be reached and tapped, nothing overflows, and
+   the sheet passes `androidTapTargetGuideline`. This replaces S04-15
+   AC4's "on two lines at most" (and overview design 4.3's), which can't
+   hold beside "in full": on 360 dp two lines hold about 50 characters at
+   1.0x, 29 at 1.3x and 16 at 2.0x. Changed with it, each with a dated
+   note naming v0.4.0 observation 73: S04-15's check that the long name
+   has `maxLines` 2 and an ellipsis (`overview_map_test.dart`), and QA's
+   three `QA S04-15 AC4 (observation 73, as built): …` tests
+   (`overview_map_round19_qa_test.dart`), which now expect no name cut
+   (`didExceedMaxLines` false) at each size. Added on 2026-12-04 from
+   v0.4.0 observation 73; the owner confirms it (Q190). [widget]
+8. Given a screen reader on either sheet, then each row's button is read
+   with its property's name: "Open map, Bar B" in a marker's sheet and
+   "Place on map, Bar B" in "Not on the map". Each is still one button
+   whose tap does what the visible button does, its visible text is
+   unchanged ("Open map", "Place on map"), and the sheets pass
+   `labeledTapTargetGuideline`. QA's `QA S04-15 (reading 7, observation
+   74, as built): …` test changes to expect "Open map, Home Ranch", with
+   a dated note. Added on 2026-12-04 from v0.4.0 observation 74 (NFR-10's
+   direction). [widget]
+9. Given `currentPropertySelectorProvider` rebuilt while `select(id)` runs
+   (its settings provider changes when a restore reopens the database;
+   QA's tests invalidate it), then `select` neither throws because of the
+   rebuild nor waits for good:
+   - rebuilt while the write waits: when the write returns, `select` ends
+     the overview and returns, with no exception;
+   - rebuilt while it waits for the read-back: it ends the overview and
+     returns once the old selector is disposed, without waiting for the
+     chosen id to be read.
+
+   A write that fails still throws before any wait and leaves the overview
+   on, and the read-back's other exits (QA round 19's list, observation
+   72's included) are unchanged. QA's `QA S04-14 AC1 (observation 64, as
+   built): …` (`map_overview_round17_qa_test.dart`) and `QA S04-15
+   (observation 71, as built): …` (`overview_map_round19_qa_test.dart`)
+   change to expect this, each with a dated note. With the end on
+   disposal removed, the changed observation 71 test fails. Added on
+   2026-12-04 from v0.4.0 observations 64 and 71. [unit]
 
 **Notes for the developer**
 
@@ -5086,6 +5133,22 @@ overview shows all of them.
   know, as S04-12's AC1 tests write one) reads "Not placed", and one
   with an unreadable placed point reads "Shape can't be shown in this
   version".
+- (Added on 2026-12-04 for AC7 to AC9, v0.4.0 observations 73, 74, 64
+  and 71.) **Files:** `app/lib/features/map/overview_sheet.dart`
+  (`_PropertyRow`: drop `maxLines: 2` and the ellipsis; give the button
+  its label, for example from a new `OverviewTexts.openMapFor(name)`), the
+  "Not on the map" sheet's row the same way, and
+  `app/lib/core/app/current_property.dart` (AC9).
+- AC7: the name keeps its style; only the line limit goes. If the owner
+  answers Q190 with two lines, both sheets take `maxLines: 2` back, and
+  AC7's tests change with them.
+- AC9, as QA suggests: read `mapOverviewProvider.notifier` once, before
+  the write, so ending the overview doesn't go through a disposed `ref`
+  (the overview's flag doesn't depend on the database, so its notifier
+  outlives the selector's rebuild); end a pending read-back in the
+  selector provider's `ref.onDispose`, and skip the wait when the
+  provider is already disposed as the write returns. D28 holds: the write
+  comes first, and the overview ends explicitly.
 
 ### S04-17 The outline of Texas
 
@@ -5150,7 +5213,7 @@ outline of Texas under the markers, so that I can tell where each ranch is.
 ### S04-18 The property marker's sheet on its own map (optional)
 
 Status: Todo — optional; may slip to a later sprint at no cost
-Traces: MAP-14, S03-29 AC20, S04-4 AC4, D29 (accepted, O36); map-and-address design 4.3; overview design 8
+Traces: MAP-14, S03-29 AC20, S04-4 AC4, D29 (accepted, O36); map-and-address design 4.3; overview design 8; v0.4.0 observation 57 (AC3, added on 2026-12-04)
 
 As a landowner, I want to tap the house marker on my property's map and see
 where its point came from, with "Place on map", so that I can move it from
@@ -5166,6 +5229,12 @@ the map.
    map and opens the new point form there. [widget]
 2. Given a drawing, a shape edit, "Move" or the crosshair running, then the
    marker takes no taps, and a tap reaches the tool as today. [widget]
+3. Given a property's own map with its marker and no tool running, on the
+   real surface, then a screen reader reads the marker as a button of its
+   own, "Property location, Home Ranch", apart from the map's credit, and
+   its tap action opens AC1's sheet. While a tool runs (AC2), the marker
+   is read as in v0.3.1, together with the credit. Added on 2026-12-04
+   from v0.4.0 observation 57. [widget]
 
 **Notes for the developer**
 
@@ -5173,6 +5242,10 @@ the map.
   `onPropertyTap` only while no tool runs). It uses S04-13's callback and
   S04-16's texts in `core/`.
 - If it slips, S04-4 AC4 stands as it is.
+- (Added on 2026-12-04 for AC3, v0.4.0 observation 57.) S04-13's surface
+  already makes the marker its own button, labeled "Property location,
+  Home Ranch", whenever `onPropertyTap` is passed; AC3 checks it on the
+  property map. If S04-18 slips, observation 57 slips with it.
 
 ### S04-19 "Discard changes?": the guard, the entry form and a tapped reminder
 
@@ -6260,7 +6333,7 @@ and `app/test/features/properties/save_imagery_round5_qa_test.dart`.
 ### S04-25 The entry form while Save waits
 
 Status: Todo
-Traces: LOG-1, LOG-14, S03-15 AC7, S03-16 AC2, S03-19 AC2, D03-170, D31 (accepted, O36); carried-over item 23 (observations 272 and 235)
+Traces: LOG-1, LOG-14, S03-15 AC7, S03-16 AC2, S03-19 AC2, D03-170, D31 (accepted, O36); carried-over item 23 (observations 272 and 235); S04-19 AC4 (widened) and v0.4.0 observation 58 (AC6, added on 2026-12-04)
 
 As a landowner saving an entry with a camera photo, I want the form to show
 that it is saving and not take changes I can't save, so that what I see is
@@ -6287,6 +6360,20 @@ what gets saved.
    [widget]
 5. Given a saved entry, then it holds exactly the values shown when Save
    was tapped. [widget]
+6. Given a new entry with nothing changed (it is valid: the amount is
+   optional), when the user taps Save and Save waits for the position
+   ("Finding your position…", up to 5 s), then the form is registered with
+   `formGuardsProvider` from the tap until the save ends, whether or not
+   it has a change. When a notification's Home route (`/home?propertyId=B`)
+   is tapped during the wait, then "Saving… The form closes when the entry
+   is saved." shows (AC3's message), no dialog shows, the tap is dropped
+   and the current property doesn't change. When the wait ends, the entry
+   is saved once, with the position if it came, and the form closes as
+   today (AC4). Back during the wait shows the same message (AC2). After
+   a save that fails, the form is registered again only while it has a
+   change. This widens S04-19 AC4 ("only while it has a change") to
+   "while it has a change or Save waits", for every guarded form. Added on
+   2026-12-04 from v0.4.0 observation 58. [widget]
 
 **Notes for the developer**
 
@@ -6294,7 +6381,19 @@ what gets saved.
   It needs S04-19 (the guard and the registry).
 - The registry (S04-19) answers "saving" for this form while Save waits.
   `openNotificationRoute` then shows the message and drops the tap, with no
-  dialog.
+  dialog. *(Changed on 2026-12-04 from v0.4.0 observation 58.)* For that,
+  the guard must also register the form while Save waits, changed or not
+  (AC6): `DiscardGuard._check` registers only while the inputs differ from
+  the snapshot, so an unchanged form is never asked, and passing `onBusy`
+  alone isn't enough. One way: register while `_changed || widget.busy`
+  (and not `leaving`); the guard rebuilds when `busy` changes, so `_check`
+  runs then. Every guarded form that passes `busy` gets the same rule;
+  name in the handoff any S04-22 test that changes with it.
+- QA's `QA S04-19 AC5 (round 16 observation 58, as built): …` test in
+  `app/test/features/log/entry_form_discard_round16_qa_test.dart` pins the
+  lost entry. It changes to expect AC6, with a dated note naming
+  observation 58. A probe: with the registration while `busy` removed,
+  AC6's test fails.
 - Update QA's tests that pin Back being refused silently (D03-170) for
   the message, and name them in the handoff.
 
@@ -7943,7 +8042,7 @@ sync, another phone's change can make a write refuse.
 ### S04-35 Housekeeping
 
 Status: Todo
-Traces: D10 (observation 276); carried-over item 28 (observations 256, 221, 237, 238 and 276), triage R1.4 and R2.7; v0.4.0 observations 9, 17 and 31 (added on 2026-12-04); v0.4.0 observations 47 and 43 (AC9) and the main session's request to format the code (AC10 and AC11), added on 2026-12-04
+Traces: D10 (observation 276); carried-over item 28 (observations 256, 221, 237, 238 and 276), triage R1.4 and R2.7; v0.4.0 observations 9, 17 and 31 (added on 2026-12-04); v0.4.0 observations 47 and 43 (AC9) and the main session's request to format the code (AC10 and AC11), added on 2026-12-04; v0.4.0 observations 75 (AC3), 56 (AC9) and 51 (AC12, S04-43 AC5), added on 2026-12-04
 
 Plumbing story, last and alone. No user meets any of these, except AC7's
 channel description, which shows only in Android's notification settings
@@ -7971,7 +8070,12 @@ for the app.
    `PhotoRepository.existingOn` (observation 237),
    `LookupCheckTexts.entry` and `FeatureActivityChoices.isOutsidePlan`
    (R1.4) are gone. Tests that used `isOutsidePlan` use what the app uses
-   (`outsidePlan`), and `flutter analyze` reports no issues. [unit]
+   (`outsidePlan`), and `flutter analyze` reports no issues. Gone too:
+   `OverviewData.fitKey` (`app/lib/features/map/overview_data.dart`) and
+   `texasFit` in `app/test/features/map/map_overview_test.dart`, unless a
+   story merged before S04-35 has started to use one (say so in the
+   handoff). The last sentence was added on 2026-12-04 from v0.4.0
+   observation 75. [unit]
 4. Given `debug_checks.dart`, then its comment names About's app bar icon,
    not "Developer checks" (R1.4). [manual: read in review]
 5. Given the location service's provider, then it lives in `core/data/`,
@@ -8004,7 +8108,15 @@ for the app.
      test `QA observation 45 (today): …` drops "(today)", since the name
      already says "(since S04-39)";
    - `app/test/features/map/show_hidden_feature_round6_qa_test.dart`: its
-     86-character line 4 is rewrapped (observation 43).
+     86-character line 4 is rewrapped (observation 43);
+   - `app/lib/core/map/map_surface.dart`: the `MapSurface` class comment's
+     line "a point or a vertex handle's position while it is dragged and
+     when the drag ends, and when", and
+     `app/lib/core/map/surface/flutter_map_surface.dart`: the
+     `FlutterMapSurface` comment's line "lines, property markers, points,
+     vertex handles and the "my location" dot, and the", are rewrapped to
+     80 columns with their words unchanged (added on 2026-12-04 from
+     v0.4.0 observation 56). In these two files only comments change.
 
    In the two test files only comments and that one test name change:
    no expectation, finder or setup. Added on 2026-12-04 from v0.4.0
@@ -8031,6 +8143,17 @@ for the app.
     helper run on a temporary folder with one badly formatted file fails
     and names it, and passes once that file is formatted. Added on
     2026-12-04 at the main session's request. [unit]
+12. Given S04-43's scan (`app/test/support/surface_scan.dart`, S04-43
+    AC5), then it also finds `showGeneralDialog`, `showAdaptiveDialog`,
+    `showCupertinoModalPopup` and `showBottomSheet` calls, the calls and
+    routes it already finds when made through an import prefix (for
+    example `m.showDialog`), and the router's `errorBuilder` (the
+    not-found page). Each surface it finds must be on S04-43's guard list,
+    as today. A probe per kind: a temporary source with one such call that
+    isn't on the list makes the scan fail and name it. A route pushed
+    through a variable not named for the navigator stays outside the scan
+    (finding it needs type resolution), and the scan's comment says so.
+    Added on 2026-12-04 from v0.4.0 observation 51. [unit]
 
 **Notes for the developer**
 
@@ -8069,6 +8192,13 @@ for the app.
   a push, and it is a change to `.github/workflows/ci.yml`, which needs
   the owner. If the owner ever prefers a step, the test's command moves
   there and the test goes.
+- (Added on 2026-12-04 for AC12, v0.4.0 observation 51.) None of the new
+  kinds is used in `lib/` today, so the wider scan should find nothing new
+  but the not-found page, which sits in a `SafeArea` and which QA's round
+  14 test already checks; give it a row on the guard list if it has none.
+  Match a call by its method name whatever its target, so `m.showDialog`
+  and `showDialog` are alike. Test-only: no file under `lib/` changes for
+  AC12.
 
 ### S04-36 Photos saved after their feature is deleted go with it
 
@@ -10019,7 +10149,10 @@ What a reader might expect here, and where it goes instead.
 Each has the assumption the developer uses until the owner answers.
 Numbering continues from v0.3.1's (Q175). Q176 to Q180 are the architect's
 questions 1 to 5 (overview design 7), and their assumptions are the
-architect's recommendations. Every one is chosen to be reversible with no
+architect's recommendations. Q188 and Q189 are the county questions in
+`docs/design/map-overview.md`, waiting for the owner; Q190 and Q191 come
+from the triage of observations 50 to 75. Every one of Q176 to Q180 is
+chosen to be reversible with no
 data change.
 
 | # | Question | Assumption |
@@ -10036,6 +10169,8 @@ data change.
 | Q185 | (owner away) CLAUDE.md's stack row for `analyzer` reads "Write-path scan in tests (dev only, D03-50)", but the package is now used by four test scans: the write-path scan, S04-37's scan of `accuracyFeet`'s callers and QA's scans (v0.4.0 observation 37). May the row say so? | **Open, for the owner; nothing waits on it.** Every use is dev-only, `lib/` doesn't import it, and CLAUDE.md's package policy lets the team add `tools.dart.dev` packages without asking, so nothing is built differently. CLAUDE.md is the owner's file, so the team leaves the row as it is. **Recommended (owner away; recommended, not built):** yes: the row's first column reads "Source scans in tests (dev only; D03-50, S04-37)". **Owner, 2026-12-04 (O42): yes; CLAUDE.md updated by the main session.** |
 | Q186 | (owner, 2026-12-04) "Can we improve the suggestion to pop up quicker instead of having you type the whole address line and only suggest once you click off it?" | **Answered with the owner on 2026-12-04: as designed, no story.** Suggestions are asked after a pause in typing (`lookupPause`, 1 s), never per keystroke (D23, S04-3), once the street has at least 6 characters and two words (`minLookupLength`). Android's lookup matches whole addresses: it finds the place only once the street name is complete, so with a two-word street name the list comes when the address is complete. The owner: "I get that now." Suggestions as the user types, like Google Maps, would need Google's Places service with an API key and billing, which isn't planned (O24; out of scope table). If the list is ever hidden by the keyboard while the street field has focus, that is a defect against D04-5, whose phone check (criterion 7) is still open; nothing here shows it, so no question is raised for it. |
 | Q187 | (2026-12-04) S04-44's box on an owner card: the owner suggested "I live at that property". An owner card can be another person (a co-owner who lives elsewhere, a trust's trustee), and the box is about the mailing address. Which wording? | **Recommended, and the assumption meanwhile:** "Mailing address is the property's address". It reads right for any owner and says what is copied. Changing it is one text in `property_texts.dart`. |
+| Q190 | (2026-12-04, v0.4.0 observation 73) The overview's marker sheet shows each property's name "in full, on two lines at most" (S04-15 AC4, overview design 4.3), but a name can have up to 100 characters. On a 360 dp phone, two lines beside "Open map" hold about 50 characters at the normal text size, 29 at 1.3x and 16 at the largest (2.0x), and longer names are cut with "…": at 2.0x, "Rancho Las Golondrinas" is cut. Should the sheet show the whole name on more lines, or keep two lines? | **Recommended, and the assumption meanwhile: the whole name, on as many lines as it needs**, in the marker's sheet and in "Not on the map" (S04-16 AC7). The sheets scroll already, most ranch names are short, and the sheet is where a name the marker shortened is read whole (design 4.3). Other ways: keep two lines and show the full name when it is tapped (hidden, and one more tap); or, at large text sizes, put "Open map" under the texts so the name has the row's full width (about twice the characters per line), which can be added to the first if rows at 2.0x look too tall at S04-15 AC12's phone check (step 8). Going back to two lines is one line in each sheet and its tests. |
+| Q191 | (2026-12-04, v0.4.0 observation 68) With chore reminders on, any enabled chore keeps the last notification ("Your reminders stop after today") coming (S04-41 AC2: "as today"). A chore for a practice comes only on days its practice is in the plan in effect and in season, so on a phone whose plan has ended and whose only chore is for one of its practices, the last notification still comes every 90 days though no reminder can. Should such a chore count only while its practice can still bring a reminder? | **Assumption meanwhile: as built** (S04-41 AC2; QA's round 18 "as built" test pins it). **Recommended:** yes, in line with O40 ("count only what can still bring a reminder"): a practice chore counts only while its practice is in the plan in effect on today or a later day (S04-41 AC1's reading, for that one practice); a custom chore counts as today. It narrows the rule beyond O40's two answers, so it is the owner's call. If yes, a small new story changes one condition in `remindersCouldCome` (`schedule_ends.dart`, which no story still `Todo` touches) and QA's test, with nothing stored; it can join v0.4.0 in Developer 2's column. |
 
 ### Observations triaged during v0.4.0 (owner away)
 
@@ -10097,6 +10232,23 @@ observation, S04-35 gained AC10 and AC11: the files under `app/lib` and
 `app/test` that `dart format` would change (about 42) are formatted in
 one commit with no other change, and a test keeps them formatted.
 
+Observations 50 to 75 (rounds 14 to 19) were triaged by the analyst on
+2026-12-04 by the same rule. Only stories still `Todo` take criteria;
+S04-22, being built, is left as it is, and Done stories are changed only
+through a `Todo` story's criterion (S04-16 AC7 for S04-15 AC4, S04-25 AC6
+for S04-19 AC4).
+
+- **Fix in v0.4.0 (new stories), 0.**
+- **Added to an existing story, 9:** 58 (S04-25 AC6), 73, 74, 64 and 71
+  (S04-16 AC7, AC8 and AC9), 57 (S04-18 AC3), and 75, 56 and 51 (S04-35
+  AC3, AC9 and AC12). 73 is built as recommended, and the owner confirms
+  it (Q190).
+- **Later sprint, 0.**
+- **Owner question, 1:** 68 (Q191).
+- **No change, 16:** 50, 52, 53, 54, 55, 59, 60, 61, 62, 63, 65, 66, 67,
+  69, 70 and 72. With them, 50 adds a line to "Build order"'s note on
+  S04-43's guard, and 67 a row to "Texts and labels".
+
 | # | What it is | Disposition | Reason |
 | --- | --- | --- | --- |
 | 1 | A position fix that comes while a sheet or dialog is over the map is dropped with no word (S04-30 reading 4) | No change | It meets S04-30's definition of "showing". Nothing is lost that one more tap doesn't redo, and it is safer than the old behavior (a form over the sheet, or a point added under "Discard this drawing?"). |
@@ -10148,6 +10300,32 @@ one commit with no other change, and a test keeps them formatted.
 | 47 | Two comment leftovers: a 127-character line in `addPhotos`'s doc comment (`add_photos_sheet.dart`), and round 11's QA file's opening lines and one test name describing the sheet before S04-39 | **Add to S04-35** (AC9) | Housekeeping with no behavior. S04-35 runs last and alone, after every other change to those files. Observation 43's long line joins it, since `dart format` (AC10) doesn't wrap comments. |
 | 48 | S04-12 AC1 lists "a stored point or boundary this version can't read" as a reason, which can't hold with one `propertyMapPoint` call: an unreadable boundary falls through (D22, S04-2 AC4), so alone it is "Not placed" | **Add to S04-12 and S04-16** (S04-12 AC1's words; S04-16 AC3 and AC5 changed) | QA's recommendation: AC1 says "a stored point", as overview design 4.4 does, and the code QA passed stays. Extending `propertyMapPoint` instead would change what Property details shows (S04-2 AC4) and need the owner, for a case only a newer version's boundary reaches, and "Place on map" already works for it. S04-16 AC3 made the same assumption, so before it is built it now says which text goes with which reason, and AC5 checks that "Place on map" leaves such a boundary as stored. |
 | 49 | S04-12 groups by 96 by 56 dp boxes centered on the anchors, which holds for the drawn markers only if each fits its box with the disc's center on the point | **Add to S04-13** (AC8) | S04-13 AC1 pins the disc's center and an ellipsized label, but not the box, nor larger text sizes. The main session passed the point to the developer building S04-13 on 2026-12-04; AC8 records it. A named offset for the drawn box is optional (S04-13's notes) until a rule needs it, such as the proposed county names (D33, not accepted). |
+| 50 | S04-43's guard row "Edit plan: a new practice" reached only "These plan changes are no longer open.", and its `shows` still matched (QA fixed the row; test only) | No change | Nothing in the app was missed: the new practice form is the practice editor's `_PracticeForm`, which the guard checked. For the rows still to come (S04-16, S04-33, S04-44), "Build order"'s note on S04-43's guard now says a row's `shows` names something only the full surface has. |
+| 51 | S04-43's scan misses `showGeneralDialog`, `showAdaptiveDialog`, `showCupertinoModalPopup`, `showBottomSheet`, calls through an import prefix, a route pushed through a variable and the router's `errorBuilder` | **Add to S04-35** (AC12) | None is used in `lib/` today, but S04-35 is the sprint's last story, so the gap closes before a later sprint uses one. Test only. A route pushed through any variable needs type resolution and stays out, as the scan's comment will say. |
+| 52 | A dropdown's menu keeps 48 dp from the screen's bottom edge, not from the navigation bar | No change | Flutter's own behavior. With 3-button navigation's 48 dp bar the menu ends at the bar's top (QA's tests), with gestures it is clear, and under a taller bar the menu scrolls, so its last row can be reached. |
+| 53 | The guard hit-tests only the lowest control on the top route; drift's "created the database class multiple times" warning in two tests | No change | The position check is what catches the bar, and it is sound; QA's file adds a hit test of every control, and all pass. The warning is noise. |
+| 54 | At 200% text the overview's marker label shows at 130% | No change | As designed (S04-12's box, as the map's credit, D03-111); the screen reader reads the full name, and the sheet shows it. S04-15 AC12's phone check (step 8) records it and tunes the box or the cap if names are hard to read. |
+| 55 | The fake camera puts every fit at zoom 15 (or the cap), not at the fit's zoom | No change | Test only. S04-15's tests set the fake camera's zoom wherever markers depend on it (QA round 19, AC3), and the real surface is checked on the phone (S04-15 AC12). |
+| 56 | Two doc comments in `map_surface.dart` and `flutter_map_surface.dart` run past 80 columns | **Add to S04-35** (AC9) | Housekeeping beside AC9's other comment lines; `dart format` (AC10) doesn't wrap comments. |
+| 57 | The property map's own marker is read together with the map's credit | **Add to S04-18** (AC3) | Unchanged from v0.3.1. S04-18 gives the marker its tap, which makes it a button of its own (S04-13); AC3 checks that a screen reader then reads it alone. If S04-18 slips, this slips with it. |
+| 58 | An unchanged new entry's Save, waiting up to 5 s for the position, is lost to a tapped reminder: the form isn't registered, so the Home route replaces it with no message (major) | **Add to S04-25** (AC6; its note changed) | An entry the user saved isn't saved, and nothing says so. S04-25 AC3 already wants the message and the tap dropped while Save waits, but S04-19 AC4 registers a form only while it has a change, so the registry never asks an unchanged one. AC6 registers the form while Save waits, changed or not, and reuses AC3's message, "Saving… The form closes when the entry is saved." |
+| 59 | "Date range" off kept a hidden end date as a change | No change | Fixed with D04-12 (S04-19's fix, 2026-12-04): `_inputs()` lists the end date only while "Date range" is on; QA round 18 passed it. |
+| 60 | A form opened with `go` alone on the stack: unchanged system back leaves the app; "Discard" after a change goes Home | No change | As before S04-19. No app path opens the form that way (a launch payload pushes it over Home); only a hand-made link does. |
+| 61 | Sheets and menus on a tab's own navigator stay after a tapped reminder | No change | What stays acts on what the user sees: the Map tab closes a feature's sheet when the property changes, and Home's menu acts on B. S04-19 AC6 is about the root navigator's dialogs, which could save to the wrong property. If the owner ever wants nothing left over, `closeRootPopups` can also pop the branch's popups. |
+| 62 | A second changed form's question doesn't say which form it is about | No change | It needs two changed forms open at once and a tapped reminder, and nothing is dropped unless every form answers "Discard" (QA's test). |
+| 63 | Choosing a property from the overview could show the old property's map for a few frames | No change | Fixed in S04-15: the overview ends once the choice is read back (QA round 19). S04-15 AC12's phone check (step 6) confirms it on a phone. |
+| 64 | A selector rebuilt during its write throws after the write and leaves the overview on | **Add to S04-16** (AC9, with 71) | One fix closes both, as QA suggests: read the overview's notifier before the write, and end the wait when the selector is disposed. |
+| 65 | The developer's S04-14 AC1 scan sees `SettingKeys.lastPropertyId` only when written that way | No change | QA's scan of every identifier `lastPropertyId` closes it and passes. |
+| 66 | A restore leaves the overview on | No change | A restore isn't a selection (D28), and the overview then shows the restored properties, which is right. If the owner wants a restore to start afresh, the restore can end it. |
+| 67 | "Shown on the map", the screen reader's label for the check on "All properties", is the developer's own text | No change (the text is added to "Texts and labels") | It reads well, and S04-14 AC3's test pins it. |
+| 68 | With chore reminders on, a practice chore whose practice no longer applies still plans "Your reminders stop after today" | **Owner question Q191** | It meets S04-41 AC2 ("an enabled chore counts, as today"), but such a chore brings no reminder, which goes against O40's aim. Counting less than O40's two answers say is the owner's rule; recommended yes. |
+| 69 | On a plan's last days, the last notification is planned alone | No change | S04-41 AC1 pins it (a 2026-only plan counts on Dec 31, 2026): the rule may say yes when nothing comes, and any run from Jan 1 cancels it. |
+| 70 | A lower form whose question throws would leave the top form's Back waiting | No change | No form's question can throw: each only shows a dialog, and S04-22's and S04-33's use the same `askDiscardChanges`. The story that first adds a question that can throw wraps the registry's loop and calls `kept`. |
+| 71 | A selector rebuilt while it waits for the read-back never returns: the switcher sheet stays open, a saved new property doesn't go Home, and the overview stays on (minor) | **Add to S04-16** (AC9) | Only a selection racing a restore meets it, but a caller then waits for good. S04-16 is the next MAP-14 story in the column that built the selector's read-back (S04-14, S04-15), and it runs well before S04-35, which is for what no user meets. |
+| 72 | Two choices before either is read back end the overview on the first | No change | It needs two choices within about one read (40 ms); the end state is right, and the frames shown are those of a property the user chose. |
+| 73 | The marker's sheet cuts names after two lines: on 360 dp, about 50 characters at 1.0x, 29 at 1.3x and 16 at 2.0x | **Add to S04-16** (AC7); **owner question Q190** to confirm | S04-15 AC4 asks for "in full" and "two lines at most", which can't both hold for names up to 100 characters, and the sheet is where a name the marker shortened is read (design 4.3). The whole name on as many lines as it needs is one line per sheet, and the sheets scroll already. S04-16's new sheet has names too, so both change together. |
+| 74 | A screen reader hears each row's button as "Open map" alone | **Add to S04-16** (AC8) | Cheap and NFR-10's direction: one label per row, "Open map, Bar B". S04-16's "Not on the map" sheet has the same kind of row ("Place on map"), so both are done together. |
+| 75 | Two unused names: `OverviewData.fitKey` and `texasFit` in a test | **Add to S04-35** (AC3) | Dead code, with S04-35's others. S04-35 runs last, so a story that starts using either before then keeps it. |
 
 ### For the next requirements re-export (v0.4.0)
 
