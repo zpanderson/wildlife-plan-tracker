@@ -678,12 +678,14 @@ void main() {
         expect(() => featureLocation(AreaGeometry([part])), returnsNormally);
         expect(featureLocation(AreaGeometry([part])), isNotNull);
       }
-      // A symmetric bow-tie's shoelace area is about zero (its two lobes
-      // cancel), so a much smaller valid part is chosen over it
-      // (observation 194).
-      expect(partSquareMeters(bowTie), lessThan(1000));
+      // Updated on 2026-12-04 by S04-28 AC3 (observation 194): this test
+      // recorded a symmetric bow-tie measuring about zero, its lobes
+      // canceling, so the much smaller valid part was chosen. Its lobes'
+      // absolute areas are now summed (half the 0.01° square, about
+      // 534,760 m²), so the bow-tie is the largest part.
+      expect(partSquareMeters(bowTie), closeTo(534760, 100));
       final location = featureLocation(AreaGeometry([bowTie, small]))!;
-      expect(containsPoint(AreaGeometry([small]), location), isTrue);
+      expect(containsPoint(AreaGeometry([small]), location), isFalse);
     });
 
     test('QA S03-14 AC11: the full order: own position, then the feature, '

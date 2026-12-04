@@ -209,32 +209,35 @@ void main() {
       );
     });
 
-    test('S03-6 AC4: a point lying on an edge that isn\'t its neighbor touches it', () {
-      // D lies on the edge A–B: two triangles meeting at a point.
-      expect(
-        validateArea([
-          p(30.00, -98.00),
-          p(30.00, -97.99),
-          p(30.01, -97.99),
-          p(30.00, -97.995),
-          p(30.01, -98.00),
-        ]),
-        "The area's edges cross. Move a point so they don't.",
-      );
-      // A vertex of the U's notch touching the far side.
-      expect(
-        validateArea([
-          p(30.000, -98.000),
-          p(30.000, -97.990),
-          p(30.010, -97.990),
-          p(30.010, -97.993),
-          p(30.000, -97.995),
-          p(30.010, -97.997),
-          p(30.010, -98.000),
-        ]),
-        "The area's edges cross. Move a point so they don't.",
-      );
-    });
+    test(
+      'S03-6 AC4: a point lying on an edge that isn\'t its neighbor touches it',
+      () {
+        // D lies on the edge A–B: two triangles meeting at a point.
+        expect(
+          validateArea([
+            p(30.00, -98.00),
+            p(30.00, -97.99),
+            p(30.01, -97.99),
+            p(30.00, -97.995),
+            p(30.01, -98.00),
+          ]),
+          "The area's edges cross. Move a point so they don't.",
+        );
+        // A vertex of the U's notch touching the far side.
+        expect(
+          validateArea([
+            p(30.000, -98.000),
+            p(30.000, -97.990),
+            p(30.010, -97.990),
+            p(30.010, -97.993),
+            p(30.000, -97.995),
+            p(30.010, -97.997),
+            p(30.010, -98.000),
+          ]),
+          "The area's edges cross. Move a point so they don't.",
+        );
+      },
+    );
 
     test(
       'S03-6 AC4: neighboring edges that fold back over each other touch',
@@ -336,15 +339,20 @@ void main() {
       );
     });
 
+    // Updated on 2026-12-04 by S04-28 AC1 (observation 142): areaProblem
+    // no longer checks the limit; areaPointCountProblem, used where shapes
+    // are written, counts every ring as this test did.
     test('S03-6 AC4: a stored area counts all its rings toward the 2,000-point limit (M4: per shape)', () {
       final half = manyPoints(1200);
       final shifted = [
         for (final point in half) p(point.latitude, point.longitude + 0.1),
       ];
+      final area = AreaGeometry([AreaPart(half), AreaPart(shifted)]);
       expect(
-        areaProblem(AreaGeometry([AreaPart(half), AreaPart(shifted)])),
+        areaPointCountProblem(area),
         'A shape can have up to 2,000 points. This one has 2,400.',
       );
+      expect(areaProblem(area), isNull);
     });
 
     test('S03-6 AC4: repeated points in a stored ring are not a problem', () {
@@ -672,17 +680,20 @@ void main() {
       );
     });
 
-    test('S03-6 AC14: a hole around the middle moves nothing when centered', () {
-      final center = centroid(
-        AreaGeometry([
-          AreaPart(rectangle, holes: [hole]),
-        ]),
-      )!;
-      expect(
-        lengthMeters(LineGeometry([center, p(30.005, -97.995)])),
-        lessThan(1),
-      );
-    });
+    test(
+      'S03-6 AC14: a hole around the middle moves nothing when centered',
+      () {
+        final center = centroid(
+          AreaGeometry([
+            AreaPart(rectangle, holes: [hole]),
+          ]),
+        )!;
+        expect(
+          lengthMeters(LineGeometry([center, p(30.005, -97.995)])),
+          lessThan(1),
+        );
+      },
+    );
 
     test('S03-6 AC14: an area with no size has no centroid', () {
       expect(

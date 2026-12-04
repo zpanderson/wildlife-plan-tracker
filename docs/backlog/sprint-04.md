@@ -4634,7 +4634,7 @@ vanishes on Save.
 
 ### S04-28 Shape rules: the point limit, negative acreage and crossed parts
 
-Status: Todo
+Status: Ready for QA
 Traces: MAP-3, MAP-6, MAP-7 (groundwork), D16, D18, O12, S03-6 AC4 and AC5, S03-14 AC11; carried-over items 10 (observation 142), 11 in part (observation 144) and 6's observation 194
 
 Plumbing story. These shapes come only from imports, other phones or a
@@ -4676,6 +4676,94 @@ later version, so no user meets them on one phone today.
   their absolute areas on the ellipsoid (D18).
 - Not in this story: "a hole must be inside its part" and "parts can't
   overlap" as shape problems. They wait for MAP-7's sprint (out of scope).
+
+**Handoff (developer)**
+
+Built on 2026-12-04, while the owner is away. AC1 to AC3 have unit tests.
+No stored GeoJSON, schema or package changes, and no screen code changed:
+the screens already read `areaAcres` and `featureMeasure`.
+
+*What changed*
+
+- `app/lib/core/domain/map/geometry.dart`:
+  - `areaProblem` keeps only the shape checks (fewer than 3 points, in a
+    line, edges that cross), ring by ring as before (AC1).
+  - New `areaPointCountProblem(AreaGeometry)`: the limit message when all
+    rings together have more than `maxShapePoints` points (repeated points
+    dropped), else null. That is the old count, moved out of `areaProblem`.
+  - `areaAcres` is null when any part's net area (its outer ring less its
+    holes) is zero or less (AC2). Every acreage shown goes through it:
+    the feature sheet (`featureMeasure`), the boundary sheets (Finish and
+    the stored boundary, with their acres offer), the feature form's Size,
+    and the map point's inner point.
+  - `partSquareMeters` sums the absolute areas of each ring's lobes (AC3).
+    Each crossing (and a vertex the ring passes through twice) is inserted
+    into both its edges. The ring is walked, and each time it returns to
+    a point already on the walk, that loop is cut off. Lobes are measured
+    in the same local WGS84 plane as before (D18). A simple ring is one
+    loop, so it measures exactly as before.
+- Keeping the limit where shapes are made:
+  - `map_feature_repository.dart` (`_checkShape`) and
+    `property_repository.dart` (`setBoundary`) check
+    `areaPointCountProblem(shape) ?? areaProblem(shape)`, so they refuse
+    exactly what they refused before, in the same order.
+  - In `drawing.dart`, `ShapeEdit.area` starts with the same check, so
+    "Edit shape" on a stored area over the limit shows the message as
+    before. Its Save and a drawing's Finish already used `validateArea` and
+    `validateLine`, which keep the limit.
+- `docs/backlog/sprint-03.md`: a dated note under S03-6 AC5 covering AC4
+  and AC5 (the limit's move, the net-area null and the lobes).
+
+*Tests*
+
+- New `app/test/core/domain/map/shape_rules_test.dart` (16 tests):
+  - AC1: an area of 2,100 points gets no problem and is measured, while
+    `validateArea` refuses it; `areaPointCountProblem` counts every ring;
+    the shape checks stay; the limit still blocks in `validateLine`,
+    Finish (line and area) and "Edit shape".
+  - AC2: a hole outside its part, larger than it, or the same as it; one
+    bad part among good ones; no acres offer. Each shows "Can't be
+    measured", and so does the feature sheet's measure. 100 m² still
+    shows "<0.1 acres", and a hole inside is taken off as before.
+  - AC3: a 200 m bow-tie measures about 2 ha; it is chosen over a 0.5 ha
+    part in either order (`featureLocation`); it still shows "Can't be
+    measured" with the crossing advice; an off-center bow-tie's two lobes;
+    a ring through one point twice; a {5/2} star; and simple parts
+    (rectangle, circle, L, with a hole) equal `areaAcres` to 1e-6 m².
+- New `app/test/core/data/shape_limit_test.dart`: the feature repository
+  (add and update) and `setBoundary` still refuse 2,001 points with the
+  same message, and accept 2,000.
+- With the old `lib/`, 8 of the new domain tests fail. The rest pin what
+  was already true.
+- Three earlier tests pinned the behavior this story changes. Each was
+  updated with a dated note:
+  - `geometry_test.dart`: the 2,400-point count is now
+    `areaPointCountProblem`'s, and `areaProblem` gives none.
+  - `map_domain_round9a_qa_test.dart`: the hole outside its ring now gives
+    null and "Can't be measured", not a negative acreage shown as "<0.1
+    acres". That test was "recorded, not asserted as right".
+  - `photo_rules_round11a_qa_test.dart`: the symmetric bow-tie now measures
+    about 534,760 m², so it is chosen over the small part (observation
+    194).
+
+*Readings (the owner was away)*
+
+- **The repositories keep the limit.** The criteria name `validateArea`,
+  `validateLine` and the drawing tools. The repositories' writes only
+  ever receive shapes from those tools today. Keeping the limit there
+  means nothing that used to be refused gets written. Sync or MAP-7's
+  import, when they come, can choose differently.
+- **"Zero or less" is exact.** A part with any net area left (a hole
+  nearly filling it) is measured and may show "<0.1 acres", as a real
+  small area does. AC2 adds no advice message, so the feature sheet shows
+  "Can't be measured" with no reason under it. "A hole must be inside its
+  part", with its own message, waits for MAP-7's sprint as the notes say.
+- **Property details shows no boundary acreage in this version** (only
+  the typed Total and Wildlife acres), so AC2 changes nothing there.
+- Holes are also measured by their lobes in `partSquareMeters`, so a
+  crossed hole takes off what it looks like. Edges that overlap along a
+  stretch (parallel) aren't split; their loops count as they come. Both
+  only affect ranking.
 
 ### S04-29 Four small fixes users could see
 

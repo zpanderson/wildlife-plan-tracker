@@ -4471,6 +4471,14 @@ Lines and areas
    One acre is 4,046.8564224 m², on the WGS84 ellipsoid (a = 6,378,137 m,
    f = 1/298.257223563). (Values replaced on 2026-11-30, M6, D18: the sphere
    read 0.11% high at 30°N.) [unit]
+
+   **Note on AC4 and AC5 (2026-12-04, S04-28):** `areaProblem` no longer
+   checks the point limit; `validateArea` does, as do `validateLine`, the
+   drawing tools and the repositories' writes (`areaPointCountProblem`). A
+   stored area over the limit, from a later version, is measured. Also,
+   `areaAcres` gives null ("Can't be measured") when a part's holes leave
+   it a net area of zero or less, and `partSquareMeters` sums the lobes of
+   a part whose edges cross (S03-14 AC11's ranking only).
 6. Given `rectangleFromCorners(a, b)`, then it returns 4 points: a, (a's
    latitude, b's longitude), b, (b's latitude, a's longitude). The sides run
    north–south and east–west. Two corners with the same latitude or the same
