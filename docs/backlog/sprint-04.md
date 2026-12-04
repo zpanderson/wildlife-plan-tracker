@@ -4587,7 +4587,7 @@ that Back never loses what I typed.
 
 ### S04-23 The tile store tells its failures apart, and refuses tiles that aren't images
 
-Status: Todo
+Status: Ready for QA
 Traces: MAP-10, MAP-11, D20, S03-8, S03-28; carried-over item 12 (observation 146), groundwork for item 19; overview design 5.4
 
 Plumbing story. It is built in one batch with S04-24, and first in that
@@ -4624,9 +4624,92 @@ batch.
 - Check the first bytes in `_download`, the function the map's view and
   the saver share, so both get the check.
 
+**Handoff (developer)**
+
+Built on 2026-12-04 on `d167bfb`, while the owner is away, in one batch
+with S04-24 (built first). Nothing here follows D28 to D31. No schema,
+stored data, package or tile source change. I didn't touch `features/map/`.
+
+*What changed*
+
+- `app/lib/core/domain/map/tile_math.dart`: `isTileImage(bytes)`, pure
+  Dart: true when the bytes start with JPEG's `FF D8 FF` or PNG's
+  `89 50 4E 47` (AC2, AC3). Also S04-24's `maxFailedInARow`.
+- `app/lib/core/map/tile_store.dart`:
+  - AC1: the sealed `TileSaveResult`, with `TileStored(size)`,
+    `TileNoneThere()`, `TileRequestFailed()` and `TileWriteFailed()`
+    (each with `==`). `fetchAndStore` returns it instead of `int?`.
+  - AC2: `_download`, which the map's view and the saver share, refuses a
+    200 answer whose body isn't an image. It is a failed request, and
+    nothing is written.
+  - AC3: `_readStored` (the map's view) and `read()` (the report's reader)
+    delete a stored file that isn't an image. The view then fetches the
+    tile as if it were missing, and `read()` gives null.
+- `app/lib/core/map/imagery_downloader.dart`: the loop switches on the
+  result. Stored and none there count as fetched, with the bytes, as
+  before (AC1). S04-24 adds the stop.
+
+*Tests*
+
+- New `app/test/core/domain/map/tile_image_test.dart`, 3 unit tests:
+  JPEG and PNG starts, then pages, GIF, WebP, empty, cut-short and
+  off-by-one bytes.
+- New `app/test/core/map/tile_store_results_test.dart`, 42 unit tests:
+  - AC1: each result (a JPEG, a PNG, 404, no connection, a timeout,
+    6 other statuses, a page, a write failure). The four results are told
+    apart. The downloader counts as before.
+  - AC2: 5 bodies that aren't images × 3 image content types. Each is
+    nothing stored, request failed, blank in the view, asked again on
+    each view, and stored once the server sends a tile. A stale tile
+    refreshed with a page keeps the stored tile.
+  - AC3: 5 legacy bodies are deleted and fetched again. Offline, the
+    tile is deleted and blank. `read()` deletes it with no request. A
+    stored JPEG and PNG read as before. A save after the view deleted it
+    fetches the tile.
+  - AC4: stored shows; none there, a failed request and a page are
+    blank. The D03-180 case: a write failure isn't `TileStored`, and the
+    view still shows that tile this once.
+- Updated, each with a dated note (2026-12-04, S04-23 AC1):
+  `tile_store_test.dart`, `tile_store_round14b_qa_test.dart`,
+  `imagery_round13a_qa_test.dart` and `imagery_downloader_test.dart`.
+  `isNull` became `const TileWriteFailed()`, and a size became
+  `TileStored(size)`. The round-14b check `isNotNull` (always true now)
+  became the exact `TileStored` size. D03-180's tests otherwise pass
+  unchanged (AC4).
+- With the first-bytes check and the delete-on-read put back to the old
+  code, the new tests fail. A changed API fails at compile time.
+
+*Readings I took*
+
+- **AC2, "whatever its content-type":** the old check stays. An answer
+  must be labeled `image/…` *and* start with JPEG's or PNG's bytes. So a
+  real JPEG served with no content type is still refused, as QA round
+  13a's test asserts. To accept it, drop the content type condition in
+  `_download`.
+- **AC2, PNG:** checked on the 4 bytes the criterion gives, not PNG's
+  full 8-byte signature.
+- **AC3, "when it is read":** the map's view and `read()` delete such a
+  file. `holds()` (the save's "already stored?") still only checks that
+  the file exists and isn't empty. It doesn't read every tile, and
+  doesn't change the access time the size cap uses. So a save skips a
+  legacy non-image until the map reads it; after that, the next save
+  fetches it. Empty files are unchanged (not held, and replaced when
+  written).
+- **AC4, "every other result is blank":** I took "as before" to govern.
+  A tile whose write failed still shows this once, as D03-180 decided and
+  its tests assert. None there and a failed request are blank.
+- A tile with no valid file name (a layer id the parser would refuse)
+  makes no request and is "request failed".
+
+*For QA*
+
+- `tile_store_test.dart` and `tile_store_round14b_qa_test.dart` were
+  also reformatted by `dart format`. Outside the edits above, that is
+  whitespace only.
+
 ### S04-24 Saving imagery stops when it can't go on
 
-Status: Todo
+Status: Ready for QA
 Traces: MAP-11, O14, O23, S03-28 AC3 and AC4; carried-over item 19 (Q150, observation 255); overview design 5.4
 
 As a landowner saving a property's imagery before a trip, I want the save
@@ -4667,6 +4750,153 @@ so that I'm not left waiting on a save that can't finish.
   fast.
 - Nothing stored changes, and the 5,000-tile limit and the zooms are
   unchanged (O23).
+
+**Handoff (developer)**
+
+Built on 2026-12-04, in one batch after S04-23. No schema, stored data or
+package change. The 5,000-tile limit, the zooms and the 2 requests at once
+are unchanged (O23).
+
+*What changed*
+
+- `app/lib/core/domain/map/tile_math.dart`: `maxFailedInARow = 20`,
+  beside the save's other limits.
+- `app/lib/core/domain/map/saved_imagery.dart`: the texts
+  `stoppingImageryLabel` ("Stopping…"), `imageryStoppedStorageMessage`
+  and `imageryStoppedConnectionMessage`, as in "Texts and labels".
+- `app/lib/core/map/imagery_downloader.dart`:
+  - AC5: `enum ImagerySaveStop { user, storage, connection }`.
+    `ImagerySaveResult.stopReason` (null when the save went through the
+    whole plan) replaces the `stopped` field. `stopped` is now a getter
+    derived from it, not a stored boolean.
+  - AC1: a `TileWriteFailed` ends the save with the storage reason.
+  - AC2: `TileRequestFailed` adds to a count kept in the order results
+    arrive. Stored and none there reset it. At `maxFailedInARow`, the
+    save ends with the connection reason.
+  - Either way, workers start no further request, and the save returns
+    when the open ones end.
+- `app/lib/core/map/imagery_saver.dart`: `ImagerySaving.stopping`.
+  `stop()` sets it at once, and progress keeps it until the save ends
+  (AC3). The fallback for a downloader that throws gives the user reason
+  or none.
+- `app/lib/core/map/saved_imagery_section.dart`:
+  - AC3: while stopping, the line reads "Stopping…" and "Stop" is
+    disabled.
+  - AC1, AC2: a save stopped by storage or the connection puts its
+    message on a line under "Save imagery for offline use". There is no
+    snackbar. The line stays until a save starts again or the screen
+    closes.
+  - A user's stop shows nothing, as before.
+
+*Tests*
+
+- New `app/test/core/map/imagery_stop_test.dart`, 15 unit tests. They
+  use the real store and downloader with a server that holds each request
+  until the test answers it, so the order requests finish is fixed:
+  - AC1: no request after the first failed write, then the storage
+    reason. Stored tiles before it are kept and counted.
+  - AC2:
+    - 20 failures in a row: no further request, then the connection
+      reason, and the open tile is still stored.
+    - 19 failures, a 404 and 19 more: no stop. The same with a stored
+      tile in place of the 404.
+    - Counting in the order requests finish: the oldest request
+      answered after 20 newer failures doesn't reset the count. Answered
+      after 19, it does.
+    - With every request failing at once, it stops after 20 or 21.
+  - AC4: for each reason, the 3 stored tiles stay, and saving again asks
+    only for the 27 missing.
+  - AC5: the three reasons; none for a whole save; the user's reason for
+    "Stop", kept when a write fails after it.
+  - AC3: the saver's `stopping` flag.
+- New `app/test/core/domain/map/tile_image_test.dart`: `maxFailedInARow`
+  is 20.
+- New `app/test/features/properties/save_imagery_stop_test.dart`, 11
+  widget tests with S03-28's fakes:
+  - AC1, AC2: each message after the open requests end. There is no
+    snackbar, and the section can save again. The message goes when a
+    save starts.
+  - AC1: the message shows when Property details opens after the save
+    stopped. Another property's section doesn't show it.
+  - AC3: "Stopping…" with "Stop" disabled, through a progress report;
+    then as after a stop before. "Stopping…" is still shown after
+    leaving and reopening the screen.
+  - Tap-target and contrast guidelines, both themes, stopping and
+    stopped. The message fits at 320 dp with 2.0x text.
+- `app/test/features/properties/save_imagery_test.dart`: the fake's
+  `finish` takes an optional `reason` and builds `stopReason` (dated
+  note).
+- Updated, each with a dated note (2026-12-04, S04-24 AC1). These
+  asserted that a full-disk save went on through every tile, which AC1
+  replaces:
+  - `imagery_downloader_test.dart`: the zoom-16 blocker and the saver
+    on a full disk.
+  - `imagery_round13a_qa_test.dart`: the zoom-16 blocker.
+  - `tile_store_round14b_qa_test.dart`: the disk filling after 5 tiles,
+    saving again, each write step failing for zoom 16, the saver, and
+    holds and the cap.
+  - `save_imagery_round14b_qa_test.dart`: the widget test now ends on
+    the storage message, with no request after the failure. Its gate
+    moved from the 14th request to the 12th, so the size line is still
+    checked part-way.
+- Where the real store and downloader run with 2 workers, it depends on
+  timing whether the other worker's request is still open when the first
+  write fails. Those updated tests accept 1 or 2 failed tiles
+  (`inInclusiveRange(1, 2)`). Their other counts follow from that number.
+  The new held-server tests pin exact counts.
+- With the two stop calls and the section's "Stopping…" and message put
+  back to the old behavior, 44 of the new tests fail.
+
+*Readings I took*
+
+- **Which reason wins:** if "Stop" was tapped before a failed write or the
+  20th failure, the reason is the user's, because it was asked first.
+  After it, the storage or connection reason stands.
+- **"Stopping…" only after the user's "Stop"**, as "Texts and labels"
+  says. After an automatic stop, the line keeps "Saving imagery: n of m"
+  while the other open request ends (at most 20 s), then shows the
+  message.
+- **Where the message shows:** on a line in the section ("the section
+  reads"), not as a snackbar. It stays until a save starts or Property
+  details closes. A save that stops while the screen is closed shows it
+  when the screen opens, once, as S03-28 AC5's message does.
+- **The last tile:** if the write that fails, or the 20th failure, is the
+  plan's last tile, the reason is still given. The section says why
+  rather than "Imagery saved, except N tiles…".
+- A failed write is counted as failed. It neither adds to nor resets the
+  count of failures in a row, since it ends the save anyway.
+- A user's stop gives the user reason only when tiles were left
+  (`done < total`), as before.
+- `maxFailedInARow` lives in `tile_math.dart` with the other save limits,
+  not in `imagery_downloader.dart`.
+
+*Phone steps for AC6 [manual, Needs device]*
+
+1. On Wi-Fi, open a property with a drawn boundary large enough for a
+   few hundred tiles (or first clear saved imagery in Property details).
+2. In Property details, "Saved imagery", tap "Save imagery for offline
+   use", then "Save". Wait until the line reads "Saving imagery: 30 of …"
+   or more.
+3. Turn on airplane mode. Start a timer.
+4. Expect, within about a minute: the line goes, and the section reads
+   "Saving stopped: the connection was lost. Try again later." There is
+   no snackbar, and "Save imagery for offline use" is enabled. Record the
+   time.
+5. Turn airplane mode off. When the signal is back, tap "Save imagery
+   for offline use" and "Save". Expect the message to go and the count to
+   start at the tiles already saved. It ends with "Imagery saved for
+   offline use".
+6. Optional: on a phone with little free space, a save should end with
+   "Saving stopped: imagery couldn't be stored on this phone. Free some
+   space and try again."
+
+*For QA*
+
+- With airplane mode, requests fail at once, so the stop is quick. On
+  Wi-Fi with no internet behind it (requests hang), each request takes
+  the 20 s timeout, 2 at a time. 20 failures then take about 200 s, more
+  than "about a minute". AC6 names airplane mode, so it is met, but the
+  owner may want a shorter timeout for saves or a lower limit.
 
 ### S04-25 The entry form while Save waits
 

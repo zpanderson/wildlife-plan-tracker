@@ -64,7 +64,9 @@ class FakeDownloader implements ImageryDownloader {
         ),
       );
 
-  void finish({int failed = 0, bool stopped = false}) {
+  /// Ends the save. [stopped] is the user's "Stop"; [reason] any other
+  /// stop (S04-24: since 2026-12-04 the result carries a stop reason).
+  void finish({int failed = 0, bool stopped = false, ImagerySaveStop? reason}) {
     final total = plans.last.tileCount;
     _pending!.complete(
       ImagerySaveResult(
@@ -73,7 +75,7 @@ class FakeDownloader implements ImageryDownloader {
         fetched: total - failed,
         failed: failed,
         bytesSaved: 0,
-        stopped: stopped,
+        stopReason: reason ?? (stopped ? ImagerySaveStop.user : null),
       ),
     );
   }

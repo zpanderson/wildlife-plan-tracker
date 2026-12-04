@@ -23,12 +23,8 @@ final layer = BaseLayer(
 );
 
 /// A tile's bytes: a JPEG's first bytes, then [marker] repeated.
-Uint8List tileBytes(int marker, {int length = 100}) => Uint8List.fromList([
-  0xFF,
-  0xD8,
-  0xFF,
-  ...List.filled(length - 3, marker),
-]);
+Uint8List tileBytes(int marker, {int length = 100}) =>
+    Uint8List.fromList([0xFF, 0xD8, 0xFF, ...List.filled(length - 3, marker)]);
 
 /// A server that answers each request with [bytes] and [headers], and
 /// records the requests.
@@ -61,6 +57,9 @@ class OfflineClient {
   });
 }
 
+// 2026-12-04, S04-23 AC1: fetchAndStore returns a TileSaveResult instead
+// of `int?`: where these tests expected null for a tile that couldn't be
+// written they now expect TileWriteFailed, and a size is TileStored(size).
 void main() {
   late Directory support;
   var now = DateTime.utc(2026, 12, 1, 15);
@@ -107,9 +106,7 @@ void main() {
         expect(first.fetch, TileFetch.succeeded);
 
         final offline = OfflineClient();
-        final again = await store(
-          offline.client,
-        ).tile(layer, 16, 14803, 26880);
+        final again = await store(offline.client).tile(layer, 16, 14803, 26880);
         expect(again.bytes, tileBytes(7));
         expect(again.fetch, TileFetch.notTried);
         expect(offline.requests, 0, reason: 'a fresh tile asks nothing');
@@ -159,14 +156,16 @@ void main() {
   });
 
   group('S03-8 AC12: a tile never fetched', () {
-    test('S03-8 AC12: offline, it is blank and reports the failure (AC8)',
-        () async {
-      final offline = OfflineClient();
-      final result = await store(offline.client).tile(layer, 16, 1, 2);
-      expect(result.bytes, isNull);
-      expect(result.fetch, TileFetch.failed);
-      expect(tileFile(16, 1, 2).existsSync(), isFalse);
-    });
+    test(
+      'S03-8 AC12: offline, it is blank and reports the failure (AC8)',
+      () async {
+        final offline = OfflineClient();
+        final result = await store(offline.client).tile(layer, 16, 1, 2);
+        expect(result.bytes, isNull);
+        expect(result.fetch, TileFetch.failed);
+        expect(tileFile(16, 1, 2).existsSync(), isFalse);
+      },
+    );
 
     test('S03-8 AC12: a server error or a page that is not an image is a '
         'failure and is never stored', () async {
@@ -185,7 +184,10 @@ void main() {
 
     test('S03-8 AC12: a 404 (no imagery there) is blank but the server was '
         'reached', () async {
-      final server = FakeServer(status: 404, headers: {'content-type': 'text/html'});
+      final server = FakeServer(
+        status: 404,
+        headers: {'content-type': 'text/html'},
+      );
       final result = await store(server.client).tile(layer, 17, 1, 2);
       expect(result.bytes, isNull);
       expect(result.fetch, TileFetch.succeeded);
@@ -206,8 +208,10 @@ void main() {
         (await tiles.fileFor('usgs_imagery_only', 16, 14803, 26880)).path,
         file.path,
       );
-      expect(await tiles.read('usgs_imagery_only', 16, 14803, 26880),
-          tileBytes(3));
+      expect(
+        await tiles.read('usgs_imagery_only', 16, 14803, 26880),
+        tileBytes(3),
+      );
       expect(await tiles.read('usgs_imagery_only', 16, 0, 0), isNull);
     });
 
@@ -228,9 +232,11 @@ void main() {
       final server = FakeServer(bytes: tileBytes(4));
       final result = await store(server.client).tile(layer, 16, 5, 6);
       expect(result.bytes, tileBytes(4));
-      final names = tileFile(16, 5, 6).parent
-          .listSync()
-          .map((e) => p.basename(e.path));
+      final names = tileFile(
+        16,
+        5,
+        6,
+      ).parent.listSync().map((e) => p.basename(e.path));
       expect(names.where((n) => n.endsWith('.tmp')), isEmpty);
     });
 
@@ -294,12 +300,14 @@ void main() {
       expect(await tiles.sizeBytes(), 3000);
     });
 
-    test('S03-8 AC12: trimming an empty or missing store does nothing',
-        () async {
-      final tiles = store(OfflineClient().client, maxBytes: 1);
-      await tiles.trimToCap();
-      expect(await tiles.sizeBytes(), 0);
-    });
+    test(
+      'S03-8 AC12: trimming an empty or missing store does nothing',
+      () async {
+        final tiles = store(OfflineClient().client, maxBytes: 1);
+        await tiles.trimToCap();
+        expect(await tiles.sizeBytes(), 0);
+      },
+    );
   });
 
   group('S03-8 AC12: requests', () {
@@ -316,9 +324,7 @@ void main() {
       expect(request.url.query, isEmpty);
       expect(request.headers['user-agent'], 'com.wildlifeplantracker.app');
       expect(tileUserAgent, 'com.wildlifeplantracker.app');
-      expect(request.headers.keys.map((k) => k.toLowerCase()), [
-        'user-agent',
-      ]);
+      expect(request.headers.keys.map((k) => k.toLowerCase()), ['user-agent']);
     });
 
     test('S03-8 AC12: one request per tile at a time', () async {
@@ -357,7 +363,10 @@ void main() {
 
       await tiles.clear();
       expect(await tiles.sizeBytes(), 0);
-      expect(Directory(p.join(support.path, 'map_tiles')).existsSync(), isFalse);
+      expect(
+        Directory(p.join(support.path, 'map_tiles')).existsSync(),
+        isFalse,
+      );
       // Other files in the support folder are left alone.
       expect(support.existsSync(), isTrue);
     });
@@ -371,16 +380,19 @@ void main() {
             .createSync(recursive: true);
 
     test("S03-28 AC3 (D03-180): fetchAndStore reports a tile it couldn't "
-        'write as failed (null), and it is neither held nor read', () async {
+        'write as failed (TileWriteFailed since S04-23), and it is neither held nor read', () async {
       blockZoom(16);
       final server = FakeServer(bytes: tileBytes(3));
       final tiles = store(server.client);
-      expect(await tiles.fetchAndStore(layer, 16, 5, 6), isNull);
+      expect(
+        await tiles.fetchAndStore(layer, 16, 5, 6),
+        const TileWriteFailed(),
+      );
       expect(server.requests, hasLength(1));
       expect(await tiles.holds(layer.id, 16, 5, 6), isFalse);
       expect(await tiles.read(layer.id, 16, 5, 6), isNull);
       // Zoom 15 isn't blocked: written and counted.
-      expect(await tiles.fetchAndStore(layer, 15, 5, 6), 100);
+      expect(await tiles.fetchAndStore(layer, 15, 5, 6), const TileStored(100));
       expect(await tiles.holds(layer.id, 15, 5, 6), isTrue);
     });
 
@@ -391,7 +403,10 @@ void main() {
         Directory(tileFile(16, 5, 6).path).createSync(recursive: true);
         final server = FakeServer();
         final tiles = store(server.client);
-        expect(await tiles.fetchAndStore(layer, 16, 5, 6), isNull);
+        expect(
+          await tiles.fetchAndStore(layer, 16, 5, 6),
+          const TileWriteFailed(),
+        );
         expect(await tiles.holds(layer.id, 16, 5, 6), isFalse);
         final names = tileFile(
           16,
@@ -435,7 +450,7 @@ void main() {
       final viewed = tiles.tile(layer, 16, 5, 6);
       final saved = tiles.fetchAndStore(layer, 16, 5, 6);
       expect((await viewed).bytes, tileBytes(5));
-      expect(await saved, isNull);
+      expect(await saved, const TileWriteFailed());
       expect(server.requests, hasLength(1));
     });
 
@@ -445,8 +460,11 @@ void main() {
       final server = FakeServer(bytes: tileBytes(1, length: 500));
       final tiles = store(server.client, maxBytes: 600);
       await tiles.tile(layer, 16, 1, 1);
-      expect(await tiles.fetchAndStore(layer, 16, 1, 2), isNull);
-      expect(await tiles.fetchAndStore(layer, 15, 1, 1), 500);
+      expect(
+        await tiles.fetchAndStore(layer, 16, 1, 2),
+        const TileWriteFailed(),
+      );
+      expect(await tiles.fetchAndStore(layer, 15, 1, 1), const TileStored(500));
       // The blocker is an empty file; only zoom 15's tile is on disk.
       expect(await tiles.sizeBytes(), 500);
       await tiles.trimToCap();
