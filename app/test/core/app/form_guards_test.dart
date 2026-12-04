@@ -116,5 +116,45 @@ void main() {
         expect(log, ['ask c', 'ask a', 'discard c', 'discard a']);
       },
     );
+
+    test(
+      'Observation 70 (S04-22): when a lower form\'s question throws, the '
+      'error reaches the caller, every form asked so far (that one too) is '
+      'told it was kept, so none stays waiting, and nothing is dropped',
+      () async {
+        final guards = FormGuards();
+        final log = <String>[];
+        final (a, b, c) = (Object(), Object(), Object());
+        guards
+          ..register(a, guard('a', log))
+          ..register(
+            b,
+            FormGuard(
+              ask: () async {
+                log.add('ask b');
+                throw StateError('no dialog');
+              },
+              discard: () async => log.add('discard b'),
+              kept: () => log.add('kept b'),
+            ),
+          )
+          ..register(c, guard('c', log));
+        await expectLater(guards.mayReplaceStack(), throwsStateError);
+        expect(log, ['ask c', 'ask b', 'kept c', 'kept b']);
+        expect(guards.count, 3, reason: 'each still has its changes');
+
+        // A question that throws synchronously is handled the same way.
+        log.clear();
+        guards.register(
+          b,
+          FormGuard(
+            ask: () => throw StateError('no dialog'),
+            kept: () => log.add('kept b'),
+          ),
+        );
+        await expectLater(guards.mayReplaceStack(), throwsStateError);
+        expect(log, ['ask c', 'kept c', 'kept b']);
+      },
+    );
   });
 }

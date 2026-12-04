@@ -10,6 +10,7 @@ import 'package:wildlife_plan_tracker/core/data/database.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/property_repository.dart';
 import 'package:wildlife_plan_tracker/core/widgets/county_picker_screen.dart';
 
+import '../../support/discard_helpers.dart';
 import '../../support/fixture_ecoregions.dart';
 import '../../support/location_helpers.dart';
 import '../../support/test_app.dart';
@@ -528,6 +529,9 @@ void main() {
           await tester.pumpAndSettle();
           await tester.binding.handlePopRoute();
           await tester.pumpAndSettle();
+          // Changed on 2026-12-04 (S04-22 AC1, AC5): the form has a change
+          // (Travis County), so Back now asks "Discard changes?" first.
+          await discardChanges(tester);
 
           final draft = await app.plans.getOrCreateDraft(property.id);
           await app.plans.updateDraft(

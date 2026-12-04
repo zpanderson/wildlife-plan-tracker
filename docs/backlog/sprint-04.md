@@ -5917,7 +5917,7 @@ with nothing canceled. QA added 4 tests in
 
 ### S04-22 "Discard changes?" on the other forms
 
-Status: Todo
+Status: Ready for QA
 Traces: D31 (accepted, O36); carried-over item 3 (observation 186); PLN-1 (the property form and owner cards), MAP-4 (the feature form), SCH-6 (the chore editor), IMP-2 and IMP-4 (the practice editor); NFR-15; overview design 5.1
 
 As a landowner, I want every form to ask before it drops my changes, so
@@ -5971,6 +5971,167 @@ that Back never loses what I typed.
   property's address" comes later (S04-44), and S04-44 adds it to this
   form's snapshot. AC1 covers the inputs the form has when this story is
   built.
+
+**Handoff (developer)**
+
+Built on 2026-12-04 on `8449b5f`. AC1 to AC7 have tests; none is
+`[manual]`. No new package, text, dialog, schema or stored format change;
+nothing is kept as a draft (D31). I didn't touch `map_screen.dart`,
+`overview_map.dart`, the map surface or `property_texts.dart`.
+
+*What changed*
+
+Each form's `Scaffold` is wrapped in S04-19's `DiscardGuard(inputs:,
+listenable:, leaving: _closing)`, with one `_inputs()` per form listing
+what Save writes, texts as typed. `_closing` is set (with `setState`) once
+Save has written, so the saved form isn't registered while it closes.
+
+- `app/lib/features/properties/property_form_screen.dart` (AC1):
+  `_inputs()` lists the name, the location (county, district, ecoregion),
+  additional counties (in order, as saved), "Report required", the due
+  month and day, both acres, the four address texts, the address's point
+  as Save would write it (`_addressPoint`, now shared with `_save`), the
+  location and legal descriptions, the high fence and its note, the
+  accounts as `(id, number, county)` and the owner cards. It listens to
+  every text controller, each account's number, each owner card's fields
+  and the physical address's suggester (a pick sets the point after the
+  texts). Two additions:
+  - *The ecoregion match.* The form matches a stored ecoregion text to the
+    list when the list loads (S02-6 AC9), which can be after the snapshot.
+    The location as matched while still unchanged counts as the location
+    opened (`_openedLocation`, `_matchedOpened`), so a Sprint 1 property
+    opens with no change. The form still opens while the list loads (QA's
+    D02-4 test pins that).
+  - *"Discard" stops the address lookups* (`discard: _stopLookups`), as
+    Save does. Before, Back closed the form at once; now the dialog and
+    the page's closing can outlast the 1 s pause, and S04-3 AC6's test
+    ("leaving the form during the pause asks nothing") saw a lookup go out
+    after "Discard". With this, nothing is asked once "Discard" is chosen,
+    from Back or from a notification.
+- `app/lib/features/properties/owner_cards.dart`: `OwnerDraft.texts` (its
+  six controllers; `dispose` uses it) and `OwnerDraft.inputs()`: the
+  card's id and its six fields as typed, or null for a card Save drops.
+- `app/lib/features/map/feature_form_screen.dart` (AC2): type, name,
+  activity, practice (only with an activity, as Save writes none without
+  one) and notes.
+- `app/lib/features/schedule/chore_editor.dart` (AC3): "For", the name
+  (only under "Something else"), "Repeats", the days (only while weekly),
+  the day of the month (only while monthly) and the time. "Delete chore"
+  sets `_closing` too, so it leaves with no second question.
+- `app/lib/features/import/practice_editor_screen.dart` (AC4): description,
+  target, unit, location, both window months, frequency, "Times a year"
+  (only with "Set number of times"), "Every plan year" and the years (only
+  with it off). "Delete practice" sets `_closing` too. The wizard's
+  screens and prompts are untouched.
+- **Beyond the story, from QA observation 70:**
+  `app/lib/core/app/form_guards.dart`'s `mayReplaceStack()` now has a
+  `try`/`catch` around the asking loop. When a question throws, every form
+  asked so far (the one that threw too) is told `kept`, so a Back waiting
+  on the shared question goes on, and the error is rethrown (the
+  notification's navigation is dropped, as for "Keep editing").
+
+*How S04-44 extends the property form's snapshot*
+
+Add the box's value to `OwnerDraft.inputs()` in `owner_cards.dart` (one
+more entry in its list). Nothing else in the snapshot changes. If the box
+isn't a text controller, the property form must rebuild when it changes
+(the cards' `onChanged` already calls `setState`). If, with the box on,
+Save writes the property's address instead of the card's fields, list
+what Save writes there, as observation 59 asks: for example the box and
+`null` for the hidden fields while it is on. A card with only the box
+ticked: decide whether `toFields()` drops it, since `inputs()` follows it.
+
+*Tests* (all new tests are named `S04-22 ACn: …`)
+
+- New `app/test/features/properties/property_form_discard_test.dart`
+  (43): AC1 (Add with only "TX" and a filled Edit open unchanged, both
+  ways back; a Sprint 1 ecoregion text matched before and after the form
+  opened; 18 inputs on Add and 9 on Edit each a change, with "Discard"
+  leaving every table as it was; a picked suggestion; a pick with the same
+  texts and another point), AC5, AC6 (a Home notification over the changed
+  form: "Keep editing", then "Discard" to Creek Place) and AC7 (a refused
+  write, Save on Edit and Add never asking).
+- New `app/test/features/map/feature_form_discard_test.dart` (15),
+  `app/test/features/schedule/chore_editor_discard_test.dart` (22) and
+  `app/test/features/import/practice_editor_discard_test.dart` (25): AC2
+  to AC5 and AC7 for each form, new and edit, both ways back. The practice
+  editor's tests run in the import and the edit wizard and check that
+  "Discard this plan import?", "Discard this edit?" and "Discard your plan
+  changes?" still show as before.
+- New `app/test/support/form_discard_helpers.dart`: both backs,
+  `formGuardsOf`, `databaseRows` (every row of every table, to show
+  "Discard" wrote nothing), `refuseWrites` (a SQLite trigger that fails
+  inserts and updates of one table), `keepEditing`, `tapCatchingErrors`.
+- Observation 70: a unit test in `app/test/core/app/form_guards_test.dart`
+  (a lower question throwing, async and sync) and a widget test in
+  `app/test/core/widgets/discard_guard_test.dart` (Back shares the dialog,
+  the form under it throws, and Back still closes the form). Both fail with
+  the `catch` taken out.
+- With the ecoregion addition taken out, the "matched after the form
+  opened" test fails; without `_stopLookups`, S04-3 AC6's test does.
+
+*Tests updated* (the new prompt, as AC1 to AC3 and AC5 intend; each with
+a dated comment, nothing removed): six tests changed a form and pressed
+Back to leave it; each now discards through the dialog
+(`discardChanges` or `pageBackDiscarding`, which also check it shows):
+`s03_1_qa_round9b_test.dart` (QA S03-1 AC6), `location_pickers_test.dart`
+(S02-6 AC11, both themes), `address_suggestions_test.dart` and
+`address_suggestions_qa_test.dart` (S04-3 AC6), `chores_screen_test.dart`
+(S03-4 AC11, both themes) and `add_point_test.dart` (S03-9 AC6, "closing
+the form without saving adds nothing", after choosing a type).
+`s03_1_qa_round9b_test.dart` was also reformatted by `dart format` (two
+hunks, whitespace only).
+
+*Readings taken*
+
+- **AC1, owner cards and accounts "added":** a card or account row added
+  and left blank (the card's prefilled "TX" alone) isn't a change, because
+  Save drops it (S03-29 AC10) and nothing is lost, as observation 59 asks.
+  Once anything is typed in it, it is a change; cleared again, it isn't.
+- **AC1, "the address's point":** the snapshot holds the point Save would
+  write (`addressPointOnSave`), not the suggester's state. So a picked
+  suggestion is a change when it changes the fields or the point; typing
+  the fields back to the opened values is no change.
+- **AC3, "whether it is on":** the editor has no on/off input; the switch
+  is on "Repeating chores" and saves at once, and the editor's Save keeps
+  the stored value. Nothing on the editor can change it, so it isn't in
+  `_inputs()`. A test checks an "off" chore opens unchanged and stays off
+  after "Discard".
+- **Hidden inputs** (observation 59): the chore's name outside "Something
+  else", days while monthly and the day while weekly; the practice
+  editor's "Times a year" with another frequency and years with "Every
+  plan year" on; the feature's practice with no activity. None counts, as
+  Save doesn't write it.
+- **"Delete" with changes** (chore and practice editors): no "Discard
+  changes?" after "Delete this chore?" or "Delete this practice?". The
+  user chose to delete.
+- **AC7, Save failing:** the feature form shows "The feature couldn't be
+  saved." as before. The property form, the chore editor and the practice
+  editor don't catch a failed write (as before; QA's observation 164 test
+  pins it for the property form): the form stays open with its values and
+  no message, the error reaches the zone, and Back asks. Adding a message
+  needs text, which this story doesn't add.
+
+*Checks*
+
+`flutter analyze`: no issues. Full `flutter test` in three folder groups
+(two at once, then the third): 7,495 passed, 12 skipped, 0 failed (about
+53 minutes of test time, 32 minutes on the clock). 107 tests are new. In
+the first run of the map group, `add_point_test.dart`'s S03-9 AC6 test
+failed on the new prompt; I changed it (above) and ran the file and then
+the whole map folder again: they pass.
+`build_runner` leaves the tree unchanged. Only the changed files were
+formatted (the five `lib` files changed and the new and changed tests).
+
+*What QA might look at*
+
+- The property form's ecoregion addition and `_stopLookups` above.
+- The feature form opened from the map (a drawn shape, then Back): only
+  `feature_form_screen.dart` changed, and the tests open it by its routes,
+  so S04-15's map changes don't touch them.
+- `Listenable.merge` is built in each build of the property form (its
+  rows change), so the guard swaps its listener on each rebuild. Cheap,
+  and removing a listener from a disposed controller is allowed.
 
 ### S04-23 The tile store tells its failures apart, and refuses tiles that aren't images
 

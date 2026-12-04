@@ -13,6 +13,7 @@ import 'package:wildlife_plan_tracker/core/domain/timing_window.dart';
 import 'package:wildlife_plan_tracker/features/schedule/chore_editor.dart';
 import 'package:wildlife_plan_tracker/features/schedule/chores_screen.dart';
 
+import '../../support/discard_helpers.dart';
 import '../../support/plan_edit_helpers.dart';
 import '../../support/reminder_helpers.dart';
 import '../../support/test_app.dart';
@@ -668,8 +669,9 @@ void main() {
         await tester.pumpAndSettle();
         await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
         await expectLater(tester, meetsGuideline(textContrastGuideline));
-        await tester.pageBack();
-        await tester.pumpAndSettle();
+        // Changed on 2026-12-04 (S04-22 AC3, AC5): the editor has a change
+        // (Monthly), so Back now asks "Discard changes?"; "Discard" leaves.
+        await pageBackDiscarding(tester);
 
         await tester.tap(find.text('Old chore'));
         await tester.pumpAndSettle();

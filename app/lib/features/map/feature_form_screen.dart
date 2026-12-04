@@ -19,6 +19,7 @@ import '../../core/domain/plan_rules.dart';
 import '../../core/map/map_providers.dart';
 import '../../core/map/map_symbol_icon.dart';
 import '../../core/widgets/advice_view.dart';
+import '../../core/widgets/discard_guard.dart';
 import '../../core/widgets/form_validation.dart';
 import '../../core/widgets/system_bar.dart';
 import 'legend_card.dart' show ActivitySwatch;
@@ -394,9 +395,23 @@ class _FeatureFormState extends ConsumerState<_FeatureForm> {
       );
       return;
     }
-    _closing = true;
-    if (mounted) _close(result);
+    if (!mounted) return;
+    // Saved: the form is closing, so Back no longer asks and the form isn't
+    // registered (S04-22).
+    setState(() => _closing = true);
+    _close(result);
   }
+
+  /// The form's raw inputs for "Discard changes?" (D31, S04-22 AC2): what
+  /// Save writes, each text as typed. The practice counts only with an
+  /// activity, as Save writes none without one.
+  List<Object?> _inputs() => [
+    _type,
+    _name.text,
+    _activity,
+    _activity == null ? null : _practiceKey,
+    _notes.text,
+  ];
 
   /// Back to the map with [result] (a [NewFeatureSaved], or an edit's
   /// name): to the screen under the form, or the property's map when the
@@ -470,213 +485,223 @@ class _FeatureFormState extends ConsumerState<_FeatureForm> {
             description: stored?.description ?? unknownFeaturePracticeTitle,
           );
     final scheme = Theme.of(context).colorScheme;
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(
-          _isNew
-              ? FeatureFormTexts.newTitle(_kind)
-              : FeatureFormTexts.editTitle,
-        ),
-        actions: [
-          TextButton(
-            onPressed: _saving ? null : _save,
-            child: const Text(FeatureFormTexts.save),
+    // Back asks before it drops a change (D31, S04-22 AC2).
+    return DiscardGuard(
+      inputs: _inputs,
+      listenable: Listenable.merge([_name, _notes]),
+      leaving: _closing,
+      child: Scaffold(
+        appBar: AppBar(
+          title: Text(
+            _isNew
+                ? FeatureFormTexts.newTitle(_kind)
+                : FeatureFormTexts.editTitle,
           ),
-        ],
-      ),
-      body: Form(
-        key: _formKey,
-        // A column, not a lazy list, so every field is built and checked.
-        child: SingleChildScrollView(
-          padding: padAboveSystemBar(context, const EdgeInsets.all(16)),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              _gap(
-                DropdownButtonFormField<MapFeatureType>(
-                  key: const ValueKey('feature-type'),
-                  autovalidateMode: AutovalidateMode.onUserInteraction,
-                  initialValue: _type,
-                  isExpanded: true,
-                  itemHeight: 56,
-                  decoration: _decoration(FeatureFormTexts.type),
-                  items: [
-                    for (final type in types)
-                      DropdownMenuItem(
-                        value: type,
-                        child: Row(
-                          children: [
-                            // Each type as a feature of it with the
-                            // form's activity would look (S04-6 AC6, Q173).
-                            MapSymbolIcon(
-                              symbolChoices.pictureFor(
-                                featureSymbol(type, _activity),
+          actions: [
+            TextButton(
+              onPressed: _saving ? null : _save,
+              child: const Text(FeatureFormTexts.save),
+            ),
+          ],
+        ),
+        body: Form(
+          key: _formKey,
+          // A column, not a lazy list, so every field is built and checked.
+          child: SingleChildScrollView(
+            padding: padAboveSystemBar(context, const EdgeInsets.all(16)),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _gap(
+                  DropdownButtonFormField<MapFeatureType>(
+                    key: const ValueKey('feature-type'),
+                    autovalidateMode: AutovalidateMode.onUserInteraction,
+                    initialValue: _type,
+                    isExpanded: true,
+                    itemHeight: 56,
+                    decoration: _decoration(FeatureFormTexts.type),
+                    items: [
+                      for (final type in types)
+                        DropdownMenuItem(
+                          value: type,
+                          child: Row(
+                            children: [
+                              // Each type as a feature of it with the
+                              // form's activity would look (S04-6 AC6, Q173).
+                              MapSymbolIcon(
+                                symbolChoices.pictureFor(
+                                  featureSymbol(type, _activity),
+                                ),
                               ),
-                            ),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: Text(
-                                type.label,
-                                overflow: TextOverflow.ellipsis,
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Text(
+                                  type.label,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
                               ),
-                            ),
-                          ],
-                        ),
-                      ),
-                  ],
-                  validator: (_) => _errors().type,
-                  onChanged: _setType,
-                ),
-              ),
-              _gap(
-                TextFormField(
-                  key: _nameKey,
-                  autovalidateMode: AutovalidateMode.onUserInteraction,
-                  controller: _name,
-                  decoration: _decoration(FeatureFormTexts.name),
-                  textCapitalization: TextCapitalization.sentences,
-                  validator: (_) => _errors().name,
-                  onChanged: (_) => _nameEdited = true,
-                ),
-              ),
-              _gap(
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    DropdownButtonFormField<String>(
-                      // A new key when the type presets the activity, so the
-                      // field shows it.
-                      key: ValueKey('feature-activity-${_activity?.name}'),
-                      initialValue: _activity?.name ?? _none,
-                      isExpanded: true,
-                      // Each item as tall as its text: labels wrap instead
-                      // of being cut off, so "(not in this year's plan)" is
-                      // read in full in the field and the menu (D04-2).
-                      // Items stay at least 48 dp. Not dense: a dense
-                      // field fixes its height to one line of text.
-                      itemHeight: null,
-                      isDense: false,
-                      decoration: _decoration(FeatureFormTexts.activity),
-                      items: [
-                        for (final activity in activityItems)
-                          DropdownMenuItem(
-                            value: activity?.name ?? _none,
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(vertical: 8),
-                              child: activityRow(activity),
-                            ),
+                            ],
                           ),
-                      ],
-                      // The closed field shows the chosen entry's row
-                      // without the menu items' padding and 48 dp minimum,
-                      // so at any text size a one-line label is as tall as
-                      // the Type field's and a wrapped one grows only by
-                      // its extra lines (D04-3). The other entries are
-                      // empty: the field stacks them all and takes the
-                      // tallest one's height (D04-4). The field's key
-                      // follows `_activity`, so it is the field's value.
-                      // The menu's items keep their padding.
-                      selectedItemBuilder: (_) => [
-                        for (final activity in activityItems)
-                          activity == _activity
-                              ? activityRow(activity)
-                              : const SizedBox.shrink(),
-                      ],
-                      onChanged: _setActivity,
-                    ),
-                    if (activityChoices.offersShowAll && !_showAllActivities)
-                      Align(
-                        alignment: AlignmentDirectional.centerStart,
-                        child: TextButton(
-                          key: const ValueKey('feature-show-all-activities'),
-                          onPressed: () =>
-                              setState(() => _showAllActivities = true),
-                          style: TextButton.styleFrom(
-                            minimumSize: const Size(48, 48),
-                            tapTargetSize: MaterialTapTargetSize.padded,
-                          ),
-                          child: const Text(FeatureFormTexts.showAllActivities),
                         ),
-                      ),
-                  ],
-                ),
-              ),
-              _gap(
-                DropdownButtonFormField<String>(
-                  // A new key when the activity changes, as its choices do.
-                  key: ValueKey('feature-practice-${_activity?.name}'),
-                  autovalidateMode: AutovalidateMode.onUserInteraction,
-                  initialValue: _practiceKey ?? _none,
-                  isExpanded: true,
-                  decoration: _decoration(FeatureFormTexts.practice).copyWith(
-                    enabledBorder: advice == null
-                        ? null
-                        : OutlineInputBorder(
-                            borderSide: BorderSide(
-                              color: scheme.tertiary,
-                              width: 2,
-                            ),
-                          ),
-                    helper: advice == null
-                        ? null
-                        : AdviceView(
-                            advice,
-                            key: const ValueKey('feature-practice-advice'),
-                          ),
-                  ),
-                  items: [
-                    const DropdownMenuItem(
-                      value: _none,
-                      child: Text(FeatureFormTexts.noPractice),
-                    ),
-                    for (final practice in choices)
-                      DropdownMenuItem(
-                        value: practice.practiceKey,
-                        child: Text(
-                          practice.description,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                    // The feature's practice that left the plan, last (O18).
-                    if (stored != null)
-                      DropdownMenuItem(
-                        value: stored.key,
-                        child: Text(
-                          stored.description,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                  ],
-                  validator: (_) => _errors().practice,
-                  onChanged: (value) => setState(
-                    () => _practiceKey = value == null || value == _none
-                        ? null
-                        : value,
+                    ],
+                    validator: (_) => _errors().type,
+                    onChanged: _setType,
                   ),
                 ),
-              ),
-              _gap(
-                TextFormField(
-                  key: const ValueKey('feature-notes'),
-                  autovalidateMode: AutovalidateMode.onUserInteraction,
-                  controller: _notes,
-                  decoration: _decoration(FeatureFormTexts.notes),
-                  minLines: 2,
-                  maxLines: 6,
-                  textCapitalization: TextCapitalization.sentences,
-                  validator: (_) => _errors().notes,
+                _gap(
+                  TextFormField(
+                    key: _nameKey,
+                    autovalidateMode: AutovalidateMode.onUserInteraction,
+                    controller: _name,
+                    decoration: _decoration(FeatureFormTexts.name),
+                    textCapitalization: TextCapitalization.sentences,
+                    validator: (_) => _errors().name,
+                    onChanged: (_) => _nameEdited = true,
+                  ),
                 ),
-              ),
-              if (widget.geometry case PointGeometry(:final point))
-                _PointLocation(
-                  point: point,
-                  accuracyMeters: _isNew ? widget.accuracyMeters : null,
+                _gap(
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      DropdownButtonFormField<String>(
+                        // A new key when the type presets the activity, so the
+                        // field shows it.
+                        key: ValueKey('feature-activity-${_activity?.name}'),
+                        initialValue: _activity?.name ?? _none,
+                        isExpanded: true,
+                        // Each item as tall as its text: labels wrap instead
+                        // of being cut off, so "(not in this year's plan)" is
+                        // read in full in the field and the menu (D04-2).
+                        // Items stay at least 48 dp. Not dense: a dense
+                        // field fixes its height to one line of text.
+                        itemHeight: null,
+                        isDense: false,
+                        decoration: _decoration(FeatureFormTexts.activity),
+                        items: [
+                          for (final activity in activityItems)
+                            DropdownMenuItem(
+                              value: activity?.name ?? _none,
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 8,
+                                ),
+                                child: activityRow(activity),
+                              ),
+                            ),
+                        ],
+                        // The closed field shows the chosen entry's row
+                        // without the menu items' padding and 48 dp minimum,
+                        // so at any text size a one-line label is as tall as
+                        // the Type field's and a wrapped one grows only by
+                        // its extra lines (D04-3). The other entries are
+                        // empty: the field stacks them all and takes the
+                        // tallest one's height (D04-4). The field's key
+                        // follows `_activity`, so it is the field's value.
+                        // The menu's items keep their padding.
+                        selectedItemBuilder: (_) => [
+                          for (final activity in activityItems)
+                            activity == _activity
+                                ? activityRow(activity)
+                                : const SizedBox.shrink(),
+                        ],
+                        onChanged: _setActivity,
+                      ),
+                      if (activityChoices.offersShowAll && !_showAllActivities)
+                        Align(
+                          alignment: AlignmentDirectional.centerStart,
+                          child: TextButton(
+                            key: const ValueKey('feature-show-all-activities'),
+                            onPressed: () =>
+                                setState(() => _showAllActivities = true),
+                            style: TextButton.styleFrom(
+                              minimumSize: const Size(48, 48),
+                              tapTargetSize: MaterialTapTargetSize.padded,
+                            ),
+                            child: const Text(
+                              FeatureFormTexts.showAllActivities,
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
                 ),
-              if (widget.geometry case final LineGeometry line)
-                _ShapeSize(lengthLabel(lengthMeters(line))),
-              if (widget.geometry case final AreaGeometry area)
-                _ShapeSize(acresLabel(areaAcres(area))),
-            ],
+                _gap(
+                  DropdownButtonFormField<String>(
+                    // A new key when the activity changes, as its choices do.
+                    key: ValueKey('feature-practice-${_activity?.name}'),
+                    autovalidateMode: AutovalidateMode.onUserInteraction,
+                    initialValue: _practiceKey ?? _none,
+                    isExpanded: true,
+                    decoration: _decoration(FeatureFormTexts.practice).copyWith(
+                      enabledBorder: advice == null
+                          ? null
+                          : OutlineInputBorder(
+                              borderSide: BorderSide(
+                                color: scheme.tertiary,
+                                width: 2,
+                              ),
+                            ),
+                      helper: advice == null
+                          ? null
+                          : AdviceView(
+                              advice,
+                              key: const ValueKey('feature-practice-advice'),
+                            ),
+                    ),
+                    items: [
+                      const DropdownMenuItem(
+                        value: _none,
+                        child: Text(FeatureFormTexts.noPractice),
+                      ),
+                      for (final practice in choices)
+                        DropdownMenuItem(
+                          value: practice.practiceKey,
+                          child: Text(
+                            practice.description,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      // The feature's practice that left the plan, last (O18).
+                      if (stored != null)
+                        DropdownMenuItem(
+                          value: stored.key,
+                          child: Text(
+                            stored.description,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                    ],
+                    validator: (_) => _errors().practice,
+                    onChanged: (value) => setState(
+                      () => _practiceKey = value == null || value == _none
+                          ? null
+                          : value,
+                    ),
+                  ),
+                ),
+                _gap(
+                  TextFormField(
+                    key: const ValueKey('feature-notes'),
+                    autovalidateMode: AutovalidateMode.onUserInteraction,
+                    controller: _notes,
+                    decoration: _decoration(FeatureFormTexts.notes),
+                    minLines: 2,
+                    maxLines: 6,
+                    textCapitalization: TextCapitalization.sentences,
+                    validator: (_) => _errors().notes,
+                  ),
+                ),
+                if (widget.geometry case PointGeometry(:final point))
+                  _PointLocation(
+                    point: point,
+                    accuracyMeters: _isNew ? widget.accuracyMeters : null,
+                  ),
+                if (widget.geometry case final LineGeometry line)
+                  _ShapeSize(lengthLabel(lengthMeters(line))),
+                if (widget.geometry case final AreaGeometry area)
+                  _ShapeSize(acresLabel(areaAcres(area))),
+              ],
+            ),
           ),
         ),
       ),

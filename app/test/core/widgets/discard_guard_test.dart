@@ -441,6 +441,32 @@ void main() {
       expect(saved, isEmpty);
       harness.guards.unregister(under);
     });
+
+    testWidgets('Observation 70 (S04-22): Back and the registry share one '
+        'dialog; when the question of a form under this one throws, Back '
+        "doesn't stay waiting: it goes on and closes the form", (tester) async {
+      final harness = _Harness();
+      await harness.pump(tester);
+      // A form under this one, registered first, whose question throws.
+      final under = Object();
+      harness.guards.register(
+        under,
+        FormGuard(ask: () async => throw StateError('no dialog')),
+      );
+      await tester.enterText(nameField, 'Feeder 5');
+      await tester.pump();
+      await systemBack(tester);
+      final answer = harness.guards.mayReplaceStack();
+      final failed = expectLater(answer, throwsStateError);
+      await tester.pumpAndSettle();
+      await tester.tap(dialogButton('Discard'));
+      await tester.pumpAndSettle();
+      await failed;
+      expect(formOpen, findsNothing);
+      expect(find.text('Start'), findsOneWidget);
+      expect(saved, isEmpty);
+      harness.guards.unregister(under);
+    });
   });
 
   group('S04-19 AC7: the dialog at 320 dp with 2.0x text', () {
