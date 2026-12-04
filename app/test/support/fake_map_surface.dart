@@ -50,12 +50,13 @@ class FakeCameraView implements MapCameraView {
       case CenterOn(:final center, :final zoom):
         this.center = center;
         this.zoom = zoom;
-      case FitToBounds(:final bounds):
+      case FitToBounds(:final bounds, maxZoom: final deepest):
         center = GeoPoint(
           (bounds.southWest.latitude + bounds.northEast.latitude) / 2,
           (bounds.southWest.longitude + bounds.northEast.longitude) / 2,
         );
-        zoom = 15;
+        // No deeper than the fit's deepest zoom (S04-13 AC6).
+        zoom = deepest == null || deepest > 15 ? 15 : deepest;
     }
     onChanged?.call();
   }
@@ -86,6 +87,26 @@ class FakeMapSurface {
   void tap(GeoPoint point) => surface.onTap!(point);
   void longPress(GeoPoint point) => surface.onLongPress!(point);
   void tapFeature(String id) => surface.onFeatureTap!(id);
+
+  /// A tap on the property marker whose anchor is [id] (S04-13 AC7): it
+  /// calls `onPropertyTap` with [id], as the real surface does for a tap
+  /// anywhere in the marker's box. As on the real surface, only a drawn
+  /// marker can be tapped: [id] must be a `SceneProperty.propertyId` in the
+  /// scene (a marker's anchor, not another member), and the surface must
+  /// have `onPropertyTap`.
+  void tapProperty(String id) {
+    final onPropertyTap = surface.onPropertyTap;
+    if (onPropertyTap == null) {
+      throw StateError('tapProperty($id): the surface has no onPropertyTap');
+    }
+    if (!scene.properties.any((property) => property.propertyId == id)) {
+      throw StateError(
+        'tapProperty($id): no marker in the scene has $id as its anchor '
+        '(markers: ${scene.properties.map((p) => p.propertyId).join(', ')})',
+      );
+    }
+    onPropertyTap(id);
+  }
 
   /// Drags a draggable point to [point], then lets go (S03-10 AC5).
   void dragMarker(String id, GeoPoint point) =>

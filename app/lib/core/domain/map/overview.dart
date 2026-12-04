@@ -22,6 +22,13 @@ const overviewMarkerWidth = 96.0;
 /// nearer than this in y (and than [overviewMarkerWidth] in x) share one.
 const overviewMarkerHeight = 56.0;
 
+/// How far below the box centered on its point a marker's box is drawn,
+/// in dp (S04-13 AC8): the disc's center is on the point and the label
+/// hangs below it, so the drawn box is the grouping's box moved down by
+/// half the box's height less half the 32 dp disc. Every marker is moved
+/// the same way, so boxes the grouping keeps apart stay apart as drawn.
+const overviewMarkerBoxOffset = 12.0;
+
 /// The padding round the overview's fit, in dp, so no marker's box is cut
 /// by an edge (overview design 4.5).
 const overviewFitPadding = 72.0;

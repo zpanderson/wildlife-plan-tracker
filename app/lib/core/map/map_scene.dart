@@ -233,6 +233,14 @@ final class SceneReferenceLine {
   String toString() => 'SceneReferenceLine($id, ${rings.length} rings)';
 }
 
+/// A reference line's color, ARGB with its opacity: white at 60% (S04-13
+/// AC5). The one place its color and opacity are set (D32 proposes opaque
+/// lines, 0xFFFFFFFF).
+const referenceLineColor = 0x99FFFFFF;
+
+/// A reference line's width, in dp (S04-13 AC5).
+const referenceLineWidth = 1.5;
+
 /// The property marker's disc: white, so it is no activity's color.
 const propertyMarkerColor = 0xFFFFFFFF;
 
