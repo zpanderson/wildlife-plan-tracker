@@ -80,7 +80,8 @@ class DrawingBar extends StatelessWidget {
       prompt: drawing.prompt,
       measure: measure,
       accuracy: accuracy == null ? null : accuracyLabel(accuracy),
-      warning: accuracy == null ? null : roughPositionWarning(accuracy),
+      // Drawing's own wording: nothing is saved here (S04-30 AC4).
+      warning: accuracy == null ? null : drawingRoughPositionWarning(accuracy),
       error: drawing.error,
       tools: drawing.target.closed
           ? SegmentedButton<DrawingTool>(

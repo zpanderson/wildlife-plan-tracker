@@ -12,6 +12,7 @@ import 'core/data/providers.dart';
 import 'core/data/repositories/local_settings_repository.dart';
 import 'core/domain/activity.dart';
 import 'core/domain/agenda.dart';
+import 'core/domain/map/feature_form.dart' show readAccuracyMeters;
 import 'core/domain/map/geojson.dart';
 import 'core/domain/map/map_symbol.dart';
 import 'core/widgets/photo_list.dart';
@@ -175,7 +176,9 @@ GoRouter buildRouter({
           child: FeatureFormScreen.add(
             propertyId: propertyId,
             geometry: geometry,
-            accuracyMeters: double.tryParse(query['accuracy'] ?? ''),
+            // A value from a hand-made link that isn't a finite number of
+            // 0 or more counts as no accuracy (S04-30 AC3).
+            accuracyMeters: readAccuracyMeters(query['accuracy']),
           ),
         );
       },
