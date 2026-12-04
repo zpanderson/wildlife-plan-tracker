@@ -28,13 +28,17 @@ class MapFilterStore {
   Future<void> save(String propertyId, MapFilter filter) =>
       _settings.setValue(keyFor(propertyId), filter.toJson());
 
-  /// "Show" (S03-13 AC5, S04-31): property [propertyId]'s saved filter with
-  /// [feature] on show again ([MapFilter.showing]), saved and returned.
+  /// "Show" (S03-13 AC5, S04-31, S04-38): property [propertyId]'s saved
+  /// filter with [feature] on show again ([MapFilter.showing], given
+  /// [entryYearsByFeature], the years of work read at the tap), saved and
+  /// returned.
   Future<MapFilter> showFeature(
     String propertyId,
-    MapFeatureInfo feature,
-  ) async {
-    final filter = (await load(propertyId)).showing(feature);
+    MapFeatureInfo feature, {
+    Map<String, Set<int>> entryYearsByFeature = const {},
+  }) async {
+    final filter = (await load(propertyId))
+        .showing(feature, entryYearsByFeature: entryYearsByFeature);
     await save(propertyId, filter);
     return filter;
   }
