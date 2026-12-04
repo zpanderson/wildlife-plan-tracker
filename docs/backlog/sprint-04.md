@@ -4618,7 +4618,7 @@ formatted with `dart format`.
 
 ### S04-15 The overview map
 
-Status: Todo
+Status: Ready for QA
 Traces: MAP-14, O17, D20, D21, D29 (accepted, O36), NFR-2, NFR-5, NFR-8; overview design 4.1 to 4.3, 4.5 and 4.6, finding V5; Q176 (O36)
 
 As a landowner, I want to see every property I manage on one map with its
@@ -4704,6 +4704,252 @@ and switch to it without going through lists.
   open. No cache unless a phone shows otherwise (overview design 4.7).
 - The label width (96 dp) and height (56 dp) are S04-12's constants. AC12
   may tune them; a change is S04-12's constants plus their tests.
+
+**Handoff (developer, 2026-12-04)**
+
+The overview map, on `447cce4` (S04-12, S04-13, S04-14, S04-19 and S04-43
+merged). No schema, stored name or value, `local_settings` key, backup
+content, route, package, asset or county line (O37) changes. Nothing about
+the overview is stored. One new sheet, on S04-43's guard list.
+
+*V5 first (AC1; it can be its own commit: the four new overlay files and
+the `map_screen.dart` move, with no change in behavior).* Moved out of
+`map_screen.dart`, renamed public, code unchanged:
+
+- New `app/lib/features/map/map_overlays.dart`: `MapOverlays` (was
+  `_MapOverlays`, with `_CardsColumn`, `_Scrolling` and the three layout
+  constants) and `MapSnackBarProbe` (was `_SnackBarProbe`).
+- New `app/lib/features/map/map_buttons.dart`: `MapButtons` ("+" and "−",
+  then a `last` button the map passes) and `mapButtonStyle()` (48 dp).
+  The property map passes "Go to my location", built exactly as before;
+  the overview passes "Show all properties".
+- New `app/lib/features/map/offline_banner.dart`: `OfflineBanner(text:)`.
+  `offlineBannerText` stays in `map_screen.dart` (tests import it there).
+- New `app/lib/features/map/network_watch.dart`: `mixin MapNetworkWatch`
+  on `ConsumerState`, with `checkNetwork()`, `onTilesFailed()`,
+  `onTilesRecovered()` and `mapOffline` (was `_checkNetwork`,
+  `_onTilesFailed`, `_onTilesRecovered` and three fields of
+  `_PropertyMapState`), so both maps decide alike with `setState` as
+  before.
+- `map_screen.dart` mixes it in and uses the four files; no test file
+  changed for it. The map and `core/map` suites (1,676 tests) passed
+  straight after the move, before the overview was built.
+
+*The overview (S04-15 proper)*
+
+- `app/lib/features/map/overview_map.dart`: `OverviewMap` now draws the
+  markers. `overviewOfflineBannerText` (AC8). `overviewGroupingZoom(zoom)`
+  rounds down to a half level; the state listens to the camera and
+  regroups (`groupOverviewMarkers`) only when that level changes (AC3).
+  No marker is drawn before the camera has a zoom (one frame), so nothing
+  is grouped for a zoom it isn't at. The scene is cached and rebuilt only
+  when the data, the level or the selection changes. The camera fits by
+  `overviewStart` when the data first arrives, again when the placed
+  points change (compared by property id and point, so a rename or new
+  acres never fits; AC7), and on "Show all properties". A marker's tap
+  opens the sheet with the marker drawn selected (`buildOverviewScene`'s
+  `selection`, the overview's own state); "Zoom in" fits the group's live
+  points through `overviewStart` (no deeper than `propertyZoom`); "Open
+  map" calls `selectCurrentProperty` after the sheet has closed (AC5).
+  The overlays are `MapOverlays` with the banner as its only status card
+  (S04-16's card goes there), `MapButtons` with "Show all properties"
+  (`Icons.zoom_out_map`), no bottom card and no action; its own
+  `ScaffoldMessenger` and `MapSnackBarProbe`, as the property map. The
+  surface gets `onPropertyTap` and the tile callbacks only: no `onTap`,
+  long-press, feature or boundary callbacks, and nothing asks for a
+  position (AC9).
+- New `app/lib/features/map/overview_data.dart`: `OverviewData.of(rows)`
+  (S04-12's `placeOverviewProperties` over `propertiesProvider`'s rows,
+  plus each row by id, `placedById` and `subtitle` through
+  `propertySubtitle`) and `overviewDataProvider`, an `autoDispose`
+  provider, so it is worked out once per change of the properties table
+  and only while the overview (or its sheet) watches it.
+- New `app/lib/features/map/overview_sheet.dart`:
+  `showOverviewMarkerSheet` (the Map tab's navigator, `useSafeArea`,
+  scroll controlled), `OverviewMarkerSheet` and `OverviewTexts` ("Open
+  map", "Zoom in", "Show all properties", "3 properties here"). Each row:
+  the name (two lines at most, ellipsized), `propertySubtitle`, the
+  source's text and "Open map". With two or more rows, the title and,
+  unless every point is the same, "Zoom in" beside it at the top, so it
+  never scrolls away. The rows are read by id from `overviewDataProvider`
+  (AC10); the sheet closes when no row is left or when
+  `mapOverviewProvider` turns off.
+- `app/lib/core/app/current_property.dart` (S04-14's file, for QA
+  observation 63 at the main session's request): `CurrentPropertySelector`
+  gains an optional `readBack`, and `select` now writes, waits for it, then
+  ends the overview. The app's provider passes one that completes when
+  `lastPropertyIdProvider` reads the chosen id (or reads another id than
+  it did when asked, or fails), so the overview ends only once the current
+  property is the chosen one (reading 2). A write that fails still throws
+  before anything ends. `map_screen.dart` changes only for V5.
+- `app/lib/core/app/property_labels.dart`: the three source texts ("From
+  the property boundary", "Placed on the map", "From the address
+  (approximate)") moved here from `features/properties/property_texts.dart`,
+  with `mapPointSourceLabel(MapPointSource)`, because `features/map/` may
+  not import `features/properties/` (D10, finding V4).
+  `property_texts.dart` already re-exports this file, so Property details
+  and its tests are unchanged. "Not placed" stays for S04-16, which moves
+  it (S04-16 AC1).
+
+*Tests*
+
+- New `app/test/features/map/overview_map_test.dart` (33): AC1 (2: a
+  source test that the private classes and the network check left
+  `map_screen.dart`, the new files declare them, and both maps use each;
+  a widget test that both maps lay out with `MapOverlays`/`MapButtons`
+  and show their own banner text when tiles fail, and it goes when they
+  load), AC2 (3: three sources placed, one not, the camera's one move is
+  `overviewStart`'s, the scene equals `buildOverviewScene(groupOverviewMarkers(…, 9))`,
+  the three group at zoom 5; one placed property gets Texas stretched to
+  hold a point in Oklahoma; no marker before the camera's zoom), AC3 (2:
+  two properties 3.5° apart are one marker at 5.0 to 5.4999 with the scene
+  the same object, though grouping at 5.45 would split them, and two at
+  5.5 and 5.9; "+" and "−" regroup), AC4 (2: the sheet's name, "Llano
+  County · 1,250 acres", "From the property boundary", "Open map", no
+  title or "Zoom in"; the marker selected and last; every table the same
+  after the tap and after closing; each source's text in a group of
+  three, a long name on at most two lines, rows in the marker's order),
+  AC5 (5: "Open map" on Bar B and on Home Ranch, already current, each
+  through S04-14's `expectPropertyMap`, Home showing it; with
+  `lastPropertyId` fed late through a stream the test controls, choosing
+  Bar B by "Open map" and by "Switch property" over the overview keeps
+  the overview, flag on, until the id is read back, and no property map
+  is built on the way; entering again and back afterward), AC6 (3: "3 properties here",
+  "Zoom in" 48 dp, its fit and the sheet closed; two at one point, no
+  "Zoom in"; 50 rows scroll and rows 1, 18, 34 and 50 each scroll fully
+  into view, take a hit test, and the last one's "Open map" lands), AC7
+  (2: placed, moved, removed, added (a property added with no point
+  doesn't fit), and a boundary moved, each one more move equal to
+  `overviewStart`'s; a rename and new acres don't move the camera; "Show
+  all properties" fits, twice), AC8 (2: no network and tiles failing: the
+  overview's text, markers, sheet and "Open map"), AC9 (1), AC10 (8: the
+  sheet closes for Home's sheet with B and with A, the Properties tab, a
+  `/home?propertyId=` route, a new property saved; back closes only the
+  sheet; a rename changes the row, removals leave rows and the title goes
+  at one row, the last removal closes the sheet; a removed point leaves
+  its row), reading 1 (1), AC11 (2: real surface, Roboto, 360 x 640 dp,
+  1.3x text, offline, light and dark: the banner and the three buttons
+  above the credit and apart, the credit above the shell's bar, then the
+  marker tapped on screen and its sheet passes both guidelines).
+- Mutation checks by hand: with the sheet's listen on
+  `mapOverviewProvider` off, the AC10 tests that end the overview from
+  another tab (Home's sheet with B and with A, a route, a new property)
+  fail; with the read-back off,
+  the two late-stream AC5 tests and QA's reading-5 test fail (the Map tab
+  shows Home Ranch's map while `lastPropertyId` still reads A).
+- `app/test/features/map/map_overview_round17_qa_test.dart` (QA round 17,
+  on `sprint-04` at `263e5bc`, not on this batch's base `447cce4`): copied
+  into this worktree so it runs here, with one test changed. "(developer's
+  reading 5)" pinned the flash as built (Home Ranch's map first, no
+  overview frame); it now pins the fix: the overview first, then Bar B,
+  never Home Ranch, no Home Ranch scene drawn, ending on Bar B with
+  `mapStart`'s one move. Its name says so. Every other test in the file is
+  unchanged and passes, "a write that fails leaves the overview on" and
+  observation 64's included. **For the main session:** the file is an
+  addition on both sides, so the merge takes this worktree's version.
+- `app/test/features/map/map_overview_test.dart` (S04-14 AC3's test):
+  its lines that pinned the start S04-15 fills ("an empty scene, the
+  camera on Texas", no `onPropertyTap`) now expect what S04-15 draws: the
+  camera's one move is `overviewStart` of the two placed properties, two
+  markers "Bar B" and "Home Ranch", `onPropertyTap` set, still no
+  long-press and no boundary, area, line or point. Nothing else in the
+  file changed.
+- `app/test/support/system_bar_surfaces.dart`: one row, "A marker's sheet
+  on the overview (two properties at one marker)", key
+  `sheet features/map/overview_sheet.dart showOverviewMarkerSheet`; it
+  places both guard properties a few meters apart, enters the overview
+  and taps the marker.
+
+*Readings where the story was unclear*
+
+1. **S04-14 reading 2 (one property left):** the overview stays until the
+   user leaves it, with one marker in the Texas view (design 4.5's "1"
+   row). D28 and design 4.1 end it only by a choice, back or a feature's
+   route, and no S04-15 criterion ends it, so nothing new ends it. The
+   title still opens "Switch property", whose check is then on the
+   current property (S04-14's reading), and back leaves. A test pins it.
+2. **S04-14 reading 5 and QA observation 63 (the old map for a few
+   frames): avoided, for every way of choosing.** As QA suggested,
+   `select` ends the overview once `lastPropertyIdProvider` has read the
+   new id back, not as soon as the write returns, so `MapScreen` goes
+   from the overview straight to the chosen property's map ("Open map",
+   "Switch property" over the overview, and the others alike). The wait
+   reads through `lastPropertyIdProvider` (no new read of the key, so
+   S04-14 AC1's scans pass) and can't hang: it ends on the chosen id, on
+   any other id than it first read (a later choice came first), or on an
+   error; choosing the property already current ends at once, since the
+   first read is that id. The order "write, then end" is unchanged.
+   Callers that await `select` (the switcher sheet's `pop`, the
+   Properties tab's `go(home)`, the router's `/home?propertyId=`, the
+   entry form and the property form) now continue after the read-back,
+   about 40 ms later on a phone; the full suite passes with it. (An
+   earlier version of this story kept the overview on screen in
+   `MapScreen` for "Open map" only; it was replaced by this.)
+3. **AC10 "removed":** a row leaves when its property is deleted *or*
+   leaves the map (its point removed): the sheet lists the marker's
+   properties on the map, and S04-16's list is where unplaced ones go.
+   With one row left the title and "Zoom in" go (a single's sheet has
+   none, design 4.3).
+4. **AC7 "added":** the camera fits when the set of placed points
+   changes (design 4.5), so a property added with no point doesn't move
+   it; it fits when the property gets one. A removed property with no
+   point doesn't move it either.
+5. **AC5 for the property already current:** the read-back completes at
+   once (the stored id is already the chosen one), the flag ends, and the
+   property map is built fresh with `mapStart`'s move only, as S04-14 AC4
+   expects.
+6. **"Zoom in" and the map's "+" tooltip** are both "Zoom in"; the sheet
+   is modal, so a screen reader meets only one at a time.
+7. **The sheet's "Open map" buttons** read "Open map" alone; each sits in
+   its row beside the name. If the owner wants the screen reader to say
+   "Open map, Hilltop Ranch", that is a semantics label for later.
+
+*For QA*
+
+- The read-back in `select` (reading 2) is a change to S04-14's selector;
+  worth a look at its exits: the id read back, a later choice read first,
+  an error, and a provider rebuilt while it waits (observation 64's test:
+  it still throws after the write and the overview stays on).
+- The fake camera's zoom after a fit is 15 (QA observation 55); the
+  regrouping tests set the zoom themselves.
+- `system_bar_surfaces.dart` and `qa_s04_43_system_bar_test.dart` pass
+  with the new row (the sheet is in the Map tab's navigator, above the
+  shell's bar).
+
+*AC12 [manual, Needs device]: not done.* Phone check steps for the owner
+(or QA), on a build with this story:
+
+1. Have two properties with points far apart (for example one placed in
+   Llano County and one with a boundary near Kerrville), and a third
+   within a few miles of one of them.
+2. Map tab, tap the title, choose "All properties". The names read
+   clearly on the imagery; check with signal and then in airplane mode
+   (the gray background): white text on the dark pill.
+3. Two nearby properties show as one marker "2 properties". Pinch in:
+   it splits into two named markers. Pinch out: they join again.
+4. Tap a marker: the sheet shows its name, county and acres, where the
+   point comes from, and "Open map"; the marker is outlined. Tap "Open
+   map": the Map tab goes from the overview straight to that property's
+   map, with no frame of the previous property's map (reading 2; also try
+   choosing a property from the title's "Switch property" on the
+   overview), and Home shows it.
+5. Airplane mode: open the overview again. The banner ends "Your
+   properties still show."; markers, names, sheets, "Zoom in" and "Open
+   map" all work.
+6. Set the phone's font size to the largest (200%): the marker's label
+   stays at 130% (QA observation 54, `propertyLabelMaxTextScale`), and
+   the sheet's rows show names in full on up to two lines.
+7. Record the phone, its Android version, and the label width that reads
+   best (`overviewMarkerWidth`, 96 dp today): if names are cut too
+   short, a wider box (S04-12's constant and its tests) is the change.
+
+*Results* (on `447cce4` plus this change, with QA round 17's file
+copied in): `build_runner` leaves the tree clean; `flutter analyze` no
+issues; `flutter test` 7,338 passed, 12 skipped, none failed (three runs
+in a row: the top-level files, `test/drift` and `test/features/map`
+1,778; `test/core` 4,091; the other feature folders 1,469; about 40
+minutes in all). An earlier full pass, before the selector's read-back,
+also passed. Changed files formatted with `dart format`.
 
 ### S04-16 Properties that aren't on the map
 

@@ -2,6 +2,8 @@
 /// Home's overflow menu (S01-7, S03-1 AC4).
 library;
 
+import '../domain/map/inner_point.dart';
+
 /// "Property details": Home's menu item and the screen (S03-1 AC4).
 const propertyDetailsLabel = 'Property details';
 
@@ -12,3 +14,17 @@ const editPropertyLabel = 'Edit property';
 /// the empty map card's (S04-4 AC5), which both open
 /// `AppRoutes.placeOnMap`.
 const placeOnMapLabel = 'Place on map';
+
+/// Where a property's map point comes from (S03-29 AC19, S04-2 AC7):
+/// Property details' map point row and the overview's marker sheet (S04-15
+/// AC4) say it alike.
+const fromBoundaryLabel = 'From the property boundary';
+const placedOnMapLabel = 'Placed on the map';
+const fromAddressLabel = 'From the address (approximate)';
+
+/// The text for a map point from [source].
+String mapPointSourceLabel(MapPointSource source) => switch (source) {
+  MapPointSource.boundary => fromBoundaryLabel,
+  MapPointSource.placed => placedOnMapLabel,
+  MapPointSource.address => fromAddressLabel,
+};

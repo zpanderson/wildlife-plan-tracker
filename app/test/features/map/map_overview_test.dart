@@ -24,6 +24,7 @@ import 'package:wildlife_plan_tracker/core/widgets/property_title.dart';
 import 'package:wildlife_plan_tracker/features/map/feature_form_screen.dart';
 import 'package:wildlife_plan_tracker/features/map/feature_sheet.dart';
 import 'package:wildlife_plan_tracker/features/map/map_screen.dart';
+import 'package:wildlife_plan_tracker/features/map/overview_data.dart';
 import 'package:wildlife_plan_tracker/features/map/overview_map.dart';
 
 import '../../core/app/current_property_selector_test.dart' show snapshot;
@@ -261,16 +262,24 @@ void main() {
       expect(filtersButton, findsNothing);
       expect(legendButton, findsNothing);
       expect(find.byTooltip('Filters'), findsNothing);
-      // The start S04-15 fills: an empty scene, the camera on Texas.
+      // S04-14 built an empty scene on Texas here; S04-15 fills it: a
+      // camera of its own, fitted to the placed properties by
+      // overviewStart, a marker for each, and marker taps.
       expect(f.surface.camera, isNot(same(mapCamera)));
-      expect(f.surface.camera!.moves, [texasFit]);
+      final placed = OverviewData.of(await f.app.properties.getAll()).placed;
+      expect(f.surface.camera!.moves, [
+        overviewCameraMove(overviewStart([for (final p in placed) p.point])),
+      ]);
       final scene = f.surface.scene;
-      expect(scene.properties, isEmpty);
+      expect(
+        [for (final p in scene.properties) p.label],
+        ['Bar B', 'Home Ranch'],
+      );
       expect(scene.boundary, isEmpty);
       expect(scene.areas, isEmpty);
       expect(scene.lines, isEmpty);
       expect(scene.points, isEmpty);
-      expect(f.surface.surface.onPropertyTap, isNull);
+      expect(f.surface.surface.onPropertyTap, isNotNull);
       expect(f.surface.surface.onLongPress, isNull);
 
       // Opened again: one check, on "All properties".

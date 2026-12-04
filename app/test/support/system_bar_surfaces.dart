@@ -59,6 +59,7 @@ import 'package:wildlife_plan_tracker/features/map/feature_sheet.dart';
 import 'package:wildlife_plan_tracker/features/map/filters_sheet.dart';
 import 'package:wildlife_plan_tracker/features/map/map_icons_screen.dart';
 import 'package:wildlife_plan_tracker/features/map/map_screen.dart';
+import 'package:wildlife_plan_tracker/features/map/overview_sheet.dart';
 import 'package:wildlife_plan_tracker/features/photos/photo_viewer_screen.dart';
 import 'package:wildlife_plan_tracker/features/plan/plan_screen.dart';
 import 'package:wildlife_plan_tracker/features/properties/place_on_map_screen.dart';
@@ -807,6 +808,26 @@ final barSurfaces = <BarSurface>[
     open: (tester, w) async {
       await _openMap(tester, w);
       await tester.tap(find.byTooltip(MapFilterTexts.action));
+      await tester.pumpAndSettle();
+    },
+  ),
+  BarSurface(
+    "A marker's sheet on the overview (two properties at one marker)",
+    'sheet features/map/overview_sheet.dart showOverviewMarkerSheet',
+    shows: find.byType(OverviewMarkerSheet),
+    open: (tester, w) async {
+      // Both properties a few meters apart: one marker, two rows and
+      // "Zoom in" (S04-15 AC6).
+      await w.app.properties.setMapPoint(w.property.id, gp(30.7500, -98.6700));
+      await w.app.properties.setMapPoint(w.other.id, gp(30.7501, -98.6701));
+      await _openMap(tester, w);
+      await tester.tap(find.byType(PropertyTitle).first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('switcher-all-properties')));
+      await tester.pumpAndSettle();
+      w.map.surface.tapProperty(
+        w.map.surface.scene.properties.single.propertyId,
+      );
       await tester.pumpAndSettle();
     },
   ),
