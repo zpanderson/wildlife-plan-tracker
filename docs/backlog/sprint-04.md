@@ -4941,7 +4941,7 @@ what gets saved.
 
 ### S04-26 Photos: small rule gaps, and photos being prepared for a closed sheet
 
-Status: Ready for QA
+Status: Done (QA round 4 of v0.4.0; the owner's phone check is optional)
 Traces: PHO-1, PHO-2, S03-14 (assumption 4), S03-15, S03-17 AC2; carried-over items 6 (observations 191, 192 and 193) and 22 (observation 271)
 
 Plumbing story: four small rule fixes. No user meets these on one phone in
@@ -5140,6 +5140,36 @@ D31. No schema, stored data, package or text change. I didn't touch
   3. Close the sheet at once and open it again. It shows 2 placeholders,
      and "Add photos" says "A map feature can have up to 20 photos."
   4. When they finish, the feature has 20.
+
+**QA (round 4, 2026-12-04, on `13d53e2`)**
+
+Done (`docs/qa/sprint-04-v0.4.0-report.md`, "Round 4: S04-26"). AC1 to
+AC5 pass; no defect. QA accepts the rewrite of its round 13b test for
+observation 271: it checks the clarified AC4 (the reopened sheet shows the
+2 being prepared, is full, opens no gallery, and the closed sheet's 2 are
+saved with nothing refused) and keeps the old checks (never more than 20,
+nothing thrown). "A map feature can have up to 20 photos, so 2 weren't
+added." still shows where a refusal can happen: the developer's test and
+QA's, with the reopened sheet open, where another writer fills the
+feature meanwhile. QA agrees with the readings: AC1's −12:00 to +14:00
+overrides S03-14's assumption 4 ("−12:01" to "−14:00" ignored, "−00:00"
+as UTC), and no other reader of an EXIF offset exists; a brand with a byte
+over `0x7F` matches no brand while a readable HEIC or HEIF brand still
+counts (D16), which meets AC2's aim that no masked byte becomes a brand;
+the count is kept by feature id, in memory only (no table changes, so no
+backup carries it; D6). QA's probes: every offset minute from −14:59 to
++14:59; `ftyp` sizes 0, 1, 2 to 15, 64-bit sizes of 4 GB or more and
+under 16, and cut data; copies of A, copies across the limit and copies of
+a live photo; sheets closed and reopened three times; other features and
+properties; canceled, refused and failed picks; an intake that throws;
+`end()` called many times; a save failing with any error. QA added 46
+tests, all running, in `app/test/core/domain/photos/photo_rule_gaps_round4_qa_test.dart`,
+`app/test/core/widgets/photo_repeats_round4_qa_test.dart`,
+`app/test/core/data/feature_photos_preparing_round4_qa_test.dart` and
+`app/test/features/map/feature_photos_preparing_round4_qa_test.dart`.
+Observation 15, for the analyst: photos still being prepared when their
+feature is deleted are stored as live rows on the deleted feature (S03-17's
+save doesn't check `deleted_at`); the count itself goes to 0.
 
 ### S04-27 The address form: an owner card's State, asking again, the query's limits and the focused field
 

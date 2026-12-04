@@ -620,3 +620,237 @@ Numbered on from round 2.
 
 - S04-30: **Done.** AC1 to AC4 pass; D04-9 is fixed.
 - S04-20, S04-21, S04-28: Done (round 2), unchanged.
+
+## Round 4: S04-26
+
+On 2026-12-04, in its own git worktree, with Flutter at `/opt/flutter` and
+no Android SDK, after `git reset --hard 13d53e2` ("Merge QA round 3
+(S04-30) into sprint-04", which follows `d167bfb`, "Clarify S04-26 AC4:
+the reopened sheet offers only what is left", and `9ddb642`, "Merge S04-26
+into sprint-04"; the developer's commit is `d9c44cf`). The owner was away;
+developers were building S04-32 (the map's messages) and S04-23/S04-24
+(the imagery tile store) alongside, in other worktrees. QA touched none of
+their files.
+
+| Story | Criteria | PASS | FAIL | Pending | Status |
+| --- | --- | --- | --- | --- | --- |
+| S04-26 Photos: small rule gaps, and photos being prepared for a closed sheet | 5 | 5 | 0 | 0 (the owner's phone check is optional) | Done |
+
+### Results of analyze and test (round 4)
+
+Run from `app/` after `git reset --hard 13d53e2`, `flutter pub get` and
+`dart run build_runner build --delete-conflicting-outputs`, once, at the
+end, with QA's tests in place:
+
+| Check | Result |
+| --- | --- |
+| `git status --porcelain` after codegen | empty (codegen is up to date); then only QA's four new test files |
+| `flutter analyze` | No issues found! |
+| `flutter test` (UTC) | All tests passed: 6271 passed, 12 skipped, 0 failed (19:41, on a machine shared with the developers' runs). Without QA's round 4 tests that is 6225 passed. The skips are 1 fewer than round 3's 13: QA's round 13b test for observation 271 now runs. The spelling guard (`american_spelling_test.dart`, `american_spelling_qa_test.dart`) passed again after the report and the sprint file were written (11 passed) |
+
+QA added 46 tests, all running (none skipped: no defect), in four new
+files. No production code, fixture or existing test was changed.
+
+- `app/test/core/domain/photos/photo_rule_gaps_round4_qa_test.dart`: 23
+  unit tests (AC1, AC2, AC3).
+- `app/test/core/widgets/photo_repeats_round4_qa_test.dart`: 4 widget
+  tests with the real `PhotoIntake` on real files (AC3).
+- `app/test/core/data/feature_photos_preparing_round4_qa_test.dart`: 9
+  tests on `FeatureService` and a database (AC4, AC5, the count in memory
+  only).
+- `app/test/features/map/feature_photos_preparing_round4_qa_test.dart`:
+  10 widget tests through the Map tab and the feature sheet (AC4, AC5).
+
+### What the story changed
+
+`git diff 06e040b 13d53e2 -- app/lib`: five files; no schema, stored
+format, package, text or route change.
+
+- `photo_metadata.dart`: `_parseOffset` builds the signed offset and
+  checks it against −12:00 and +14:00 (minutes over 59 are still
+  malformed).
+- `photo_type.dart`: `_ascii` gives null for a byte over `0x7F`;
+  `_isoBrandType` reads a size of 1 (a 64-bit size, brands from byte 16)
+  and a size of 0 (to the end of the data).
+- `photo_screening.dart`: one pass in pick order; a candidate that passes
+  the type, size and repeat checks is accepted while there is room and is
+  over the limit otherwise, and only accepted hashes join the repeat set.
+- `feature_service.dart`: `startPreparing`, `photosPreparing`,
+  `featuresPreparingPhotos`, `photosPreparingChanged`, and
+  `PhotoPreparation`, whose `end()` counts once; `addPhotos(…,
+  preparation:)` ends it in a `finally`.
+- `feature_sheet.dart`: the sheet's own `_preparing` field is gone. It
+  reads the service's count, redraws on its feature's changes, passes the
+  count as `reserved`, starts a preparation in `onPicked`, and ends it in
+  `onPrepared`'s `finally` and in a `finally` around the whole pick.
+
+The tests changed: the developer's four new files and QA's round 13b test
+(below). S03-14's and S03-15's tests are unchanged
+(`git diff --stat 06e040b 9ddb642 -- app/test`).
+
+### S04-26 Photos: small rule gaps, and photos being prepared for a closed sheet
+
+| AC | Evidence | Result |
+| --- | --- | --- |
+| 1 | The developer's `S04-26 AC1: …` tests in `photo_rule_gaps_test.dart` ("+14:00" and "−12:00" read; "+14:01", "+14:59", "−12:01", "−14:59" ignored; "+13:45", "−11:59", "−00:00" read). QA read `_parseOffset`: the sign is applied before the range check, against `Duration(hours: -12)` and `Duration(hours: 14)`, both inclusive. QA: `QA S04-26 AC1: every minute from -14:59 to +14:59 is read exactly when it is from -12:00 to +14:00, as an instant that subtracts it` (all 1,799 values, on Dec 31 at 23:30); `"-12:01" to "-14:00", read before, are ignored`; `"-00:00" and "+00:00" read as UTC instants, with the wall-clock value`; "−12:00" moves the instant across the year end; the same range for the digitized date's offset; minutes over 59 and hours of 99 are ignored, never thrown. S03-14's tests (`photo_metadata_test.dart`, `photo_rules_round11a_qa_test.dart`) pass unchanged. | PASS |
+| 2 | The developer's `S04-26 AC2: …` tests (the masked `E6 F4 F9 F0` name; high-byte major and compatible brands; size 1 with brands, a 4 GB size, the size bounding the brands, fewer than 20 bytes; size 0). QA: a 32-bit size of 2 to 15 reads the major brand and only it; size 1 never reads as a 1-byte box (HEIC, HEIF and AVIF by compatible brand, with HEIC winning over AVIF as for a 32-bit size); a 64-bit size whose high word isn't 0 (`1:0`, `1:FFFFFFFF`, `FFFFFFFF:FFFFFFFF`, `7FFFFFFF:0`) and `0:FFFFFFFF` run to the end of the bytes read; a 64-bit size of 0, 1, 8, 15, 16, 20 or 23 reads the major brand and no compatible one; size 1 cut to 12 to 19 bytes gives null, 20 bytes the major brand, 28 bytes a compatible one; size 0 reads to byte 32 and no further, and cut data as far as it goes; a high-byte brand matches nothing while a readable HEIC or HEIF brand in the same box counts; a high byte in the minor version changes nothing; `ftyp` with any one byte over `0x7F` is no box; JPEG and PNG unchanged. None throws. | PASS |
+| 3 | The developer's four `S04-26 AC3: …` unit tests and two widget tests with the real intake (`photo_repeats_over_limit_test.dart`: A, B and a copy of B on an entry with 19 gives "An entry can have up to 20 photos, so 2 weren't added." and no "already on"). QA, unit: copies of A with room for one; copies across the limit (room for two, A, B, C, a copy of C, a copy of A: the copy of C is over the limit, the copy of A a repeat); a copy of a live photo is a repeat even with no room, and a copy of a deleted one is accepted once; the skipped list's order (the checks' skips in pick order, then those over the limit in pick order, with a non-photo, one of 50 MB + 1 byte, and one of exactly 50 MB that is only over the limit); room for all; `reserved` over the limit, negative, and a limit of 0; an empty pick. QA, widget, real files behind "Add photos": copies of A ("2 photos are already on this entry, so they weren't added again.", every picked file deleted); copies across the limit on a map feature (A and B added; "A copy.jpg is already on this map feature, so it wasn't added again. A map feature can have up to 20 photos, so 2 weren't added."); a copy of a live photo takes no room (room for one: the copy is "already on", New is added, New 2 is over the limit); B, a copy of B and a copy of a live photo. | PASS |
+| 4 | QA's round 13b test for observation 271, as rewritten (below), passes. The developer's widget tests in `feature_photos_preparing_test.dart` (16 saved and 2 being prepared: the reopened sheet shows 2 placeholders and opens the gallery with a limit of 2; 18 saved: the reopened sheet is full; another writer fills the feature while the closed sheet's photos are prepared: "A map feature can have up to 20 photos, so 2 weren't added.", 2 files discarded, the feature at 20) and unit tests (counted per feature, changes announced). QA: three sheets each closed while preparing (12 saved; picks of 2, 3 and 3 offered 8, 6 and 3, with `reserved` 0, 2 and 5; the fourth sheet shows 8 placeholders and says the feature is full, and both rows are disabled: tapping "Take photo" opens no camera; then all 20 are saved, nothing refused); Feeder 4's photos being prepared never show on, or take room from, Blind 1's sheet; another writer fills the feature while the *reopened* sheet shows the closed sheet's 2: they are refused with the message, their placeholders go, and "2 photos added" doesn't show; features of two properties are counted apart, by feature id. | PASS |
+| 5 | The developer's `S04-26 AC5: …` unit tests (ending once, saved, refused, failed with the feature gone, an empty pick, a negative count, many picks in any order) and widget tests (a save with the sheet open frees the places; nothing prepared removes the placeholders). QA, unit: `end()` called three times counts once and announces one change, and a second pick on the feature keeps its count; a pick of 0 announces nothing; a save failing with an `Exception`, a `StateError` or an `UnsupportedError` (one the sheet rethrows) still ends the preparation, and the error reaches the caller; a feature deleted while its photos are prepared keeps its count until the save ends it. QA, widget: a canceled gallery, a refused gallery, a failed gallery and the "Add photos" sheet closed without a choice count nothing, and the next pick has all the room; **the intake itself throwing** (caught in a zone around the tap, since it escapes unhandled as before): the count goes to 0, the placeholders go, nothing is stored, and for a sheet closed meanwhile the reopened sheet gets its room back; a feature deleted while its photos are prepared ends at 0. | PASS |
+
+#### QA's rewritten round 13b test (observation 271)
+
+`QA S03-17 AC2 (D03-172), S04-26 AC4: with 18 photos, 2 being prepared and
+the sheet closed and opened again: the reopened sheet shows the 2 and
+offers no more, never more than 20, nothing refused or thrown`
+(`app/test/features/log/entry_form_round13b_qa_test.dart`). **QA accepts
+the rewrite: it checks the clarified criterion and isn't weaker than it
+needs to be.**
+
+- The clarification says the first sentence governs: the reopened sheet
+  shows the photos still being prepared and offers nothing more when they
+  fill the feature, and nothing is refused. The test checks each part:
+  the reopened sheet's placeholders `preparing-0` and `preparing-1` and no
+  third; "A map feature can have up to 20 photos." on "Add photos"; the
+  gallery opened once, for the first sheet (`galleryLimits` is `[2]`), and
+  the intake called once; then the feature at exactly 20, no file
+  discarded, "2 photos added", no "weren't added", and no exception.
+- What the old version tested and can no longer happen (the reopened
+  sheet's 2 more refused) is replaced by the stronger check that they
+  can't be picked at all. The old version's other checks (never more than
+  20, nothing thrown) are kept.
+- It doesn't check the rows' `enabled` flags directly; `galleryLimits`
+  staying `[2]` after the tap on "Choose from gallery" shows the row did
+  nothing. QA's round 4 test checks both rows' flags, and that "Take
+  photo" opens no camera.
+- **The message still shows where a refusal can happen.** "A map feature
+  can have up to 20 photos, so 2 weren't added." is checked by the
+  developer's test (another writer fills the feature after the sheet is
+  closed, with no sheet open) and by QA's round 4 test with the reopened
+  sheet open: the refused photos are the closed sheet's, their
+  placeholders go from the reopened sheet, and the message shows over it.
+
+#### The readings checked (S04-26)
+
+1. **AC4's first sentence governs (the main session's clarification).**
+   Agree, as above. The refusal path keeps its message, which is what
+   observation 271 asked for.
+2. **AC1's range overrides S03-14's assumption 4.** Agree: AC1 and
+   observation 191 both name −12:00 to +14:00, so "−12:01" to "−14:00"
+   are now ignored, and "−00:00" reads as UTC (as "+00:00" does). The
+   dated note is under S03-14's assumptions in `sprint-03.md`. **No other
+   reader of the offset uses ±14:00**: QA searched `lib/` for
+   `OffsetTime`, `offsetTime`, `14:00`, `hours: 14` and `> 14`. Only
+   `_parseOffset` reads one; `exif_reader.dart` passes the tag's text
+   through (`exifValuesOf`) and checks nothing; the reminders' offsets
+   (`wall_clock_instant.dart`, `notification_scheduler.dart`) are the
+   phone's own, not EXIF's. S03-14's `S03-14 AC8: huge numbers never
+   throw` uses "−14:00", now ignored, so that test now takes the
+   wall-clock path; it still passes (observation 17).
+3. **AC2: a high-byte brand matches no brand, rather than making the box
+   unknown.** Agree; it meets "a byte over `0x7F` in its brand gives null
+   (the type isn't known), never a brand read through a mask". The
+   criterion's point (observation 192) is that a masked byte must never
+   *become* a brand: `E6 F4 F9 F0` is not `ftyp`, and a high-bit `heic`
+   is not HEIC. With the developer's reading that holds for every brand,
+   and a box whose brands all have such bytes gives null, which is the
+   criterion's case. A box with one garbled brand and a readable HEIC or
+   HEIF brand is still read by the readable one, as D16 ("read
+   tolerantly") asks; refusing it would turn away a photo the phone can
+   open, and no real writer puts a non-ASCII brand there. A 32-bit size
+   of 2 to 15, and a 64-bit size under 16, keep the major brand (the old
+   tolerant reading); "neither is read as a box under 16 bytes" is about
+   sizes 0 and 1, and holds.
+4. **AC3: only accepted photos count as repeats; the skipped list keeps
+   its order.** Agree. QA's mixes all give the message AC3 asks for, and
+   a copy of a live photo is still "already on" and takes no room.
+5. **AC5's "discarded" and "failed".** Agree with the developer's
+   readings. QA added the cases they leave open: an intake that throws (a
+   widget test is possible by catching the error in a zone around the
+   tap; the count does go to 0), a pick that ends before the intake
+   (canceled, refused, failed, the sheet closed), and `end()` called many
+   times.
+6. **The count is kept by feature id, in memory only.** Agree. Feature
+   ids are UUIDs, so counting by feature id alone is counting across
+   properties (QA's two-property test). The count isn't cleared when a
+   feature is deleted, and needn't be: the pick's save then ends it
+   (QA's tests; what happens to those photos is observation 15). Nothing
+   writes the count: `FeatureService` keeps it in a map and a broadcast
+   stream, and QA's test finds every table's row count unchanged while
+   preparations start and end, so no backup (a copy of the database file)
+   can carry it, and no stored name is added or changed (D6). A new
+   `FeatureService` (a restart, or the database reopened by a restore,
+   which rebuilds `featureServiceProvider`) starts with nothing counted.
+
+### Review of the code against CLAUDE.md and the decisions (round 4)
+
+| Rule | Finding |
+| --- | --- |
+| The domain stays pure | `photo_metadata.dart`, `photo_type.dart` and `photo_screening.dart` import domain files only and read no clock. `layers_test.dart` passes in the full run. |
+| No feature imports another | `feature_sheet.dart` adds `core/data/feature_service.dart`, a core file. |
+| Rules advise, validations block (NFR-15) | Unchanged: the 20-photo limit and the repeats stay data validations on a pick; a refusal is said, never thrown. |
+| Stored names never change (D6) | No schema, column, setting key, backup content or stored value changed; the count is in memory only (QA's test). |
+| Offline, secrets, packages | Nothing needs the network; no secret; no package (`dart:async` only). |
+| American spelling (O34) | The new comments and tests ("canceled") pass the spelling guard in the full run. |
+| Dead code | None. The sheet's old `_preparing` field and `picked` counter are gone. `featuresPreparingPhotos` is used only by tests: a small accessor, harmless. |
+| Life cycle | The sheet subscribes in `initState`, cancels in `dispose`, and compares each change's id with `widget.featureId`. The service's `StreamController` is never closed (observation 18). |
+
+### Defects (round 4)
+
+None.
+
+### Observations (round 4; not defects)
+
+Numbered on from round 3.
+
+15. **Photos saved to a feature deleted while they were being prepared**
+    (S03-17, before S04-26; for the analyst; low). Pick 2 photos on a
+    feature's sheet, then tap Delete on the same sheet (or close it and
+    delete the feature) before they finish: the feature and its photos
+    are deleted, then the 2 are stored as live rows on the deleted
+    feature, and "2 photos added" shows. `PhotoRepository.addAll` finds
+    the feature's row and doesn't check `deleted_at`. The count of photos
+    being prepared does go to 0, so S04-26 is met. The rows show nowhere
+    (the feature is gone), but they and their files stay, and a backup
+    carries them. QA's tests `QA S04-26 AC5: a feature deleted while its
+    photos are being prepared: …` (one unit, one widget) record today's
+    behavior. A fix is small: `addAll` refuses a deleted target, and the
+    sheet reports it as a failure (with its own message: today the sheet
+    reads every `ArgumentError`, "No such target" included, as the
+    limit). The delete dialog's "deletes its N photos" also counts only
+    the saved photos, not those being prepared.
+16. **A copy of a photo that was accepted but couldn't be prepared**
+    (S03-14 AC9; trivial). Screening runs before preparing, so when A is
+    accepted and then fails (for example, its display copy can't be made),
+    a copy of A in the same pick has already been called "already on this
+    entry", and neither is added. The message also has "A.jpg couldn't be
+    added.", so the user can tell. It needs two files with the same
+    content and a failure on the first; not worth a change now.
+17. **S03-14 AC8's "huge numbers" test now takes the wall-clock path**
+    (trivial). Its offset "−14:00" is out of range since AC1, so the test
+    no longer turns year 9999 into an instant. It still passes, and it is
+    S03-14's (left unchanged, as the story asks). Year 9999 with "−12:00"
+    gives year 10000, which `DateTime` holds, so nothing would throw; a
+    test could pin it if the analyst wants.
+18. **`FeatureService`'s change stream is never closed** (trivial). The
+    provider is rebuilt only when a restore reopens the database; the old
+    service's controller is then left for the garbage collector, and a
+    sheet still listening holds the old service until it closes. No leak
+    a user can notice.
+
+### The owner's phone steps (round 4)
+
+All optional; every criterion is verified by tests.
+
+- **AC4** (the developer's steps): open a map feature with 18 photos, tap
+  "Add photos" and pick 2 large photos, then close the sheet at once and
+  open it again. It shows 2 placeholders, and "Add photos" says "A map
+  feature can have up to 20 photos." with both rows grayed out. When they
+  finish, the feature has 20 and "2 photos added" shows.
+- **AC1 to AC3:** none. Such offsets, boxes and copies can't be made on
+  purpose with the phone's camera; the tests cover them.
+
+### Sprint 4 (v0.4.0) status after round 4
+
+- S04-26: **Done.** AC1 to AC5 pass; no defect.
+- S04-20, S04-21, S04-28, S04-30: Done (rounds 2 and 3), unchanged.
