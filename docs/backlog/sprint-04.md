@@ -4735,6 +4735,12 @@ Traces: MAP-3, MAP-10, NFR-8, S03-9 AC2 (choice 3), S03-11 AC1, S04-5; carried-o
    finite number of 0 or more (`NaN`, `Infinity`, `-Infinity`, a negative
    number, or text) counts as no accuracy, as a fix with none does (S03-9's
    choice 3). Nothing shows "NaN ft". [unit]
+
+   *Clarified by the main session on 2026-12-04, for D04-9 (QA round 1):*
+   a value over 100,000 meters (100 km) also counts as no accuracy. No
+   phone reports one, and larger values make the feet overflow (1e308
+   throws; 1e300 shows a 19-digit number). The limit is a named constant
+   beside `readAccuracyMeters`; 100,000 itself is kept.
 4. Given a drawing, when "Add my position" finds a fix less accurate than
    100 ft, then the warning reads "Your position is only accurate to about
    160 ft. Tap the map or use "Add point" to place this point exactly, or
