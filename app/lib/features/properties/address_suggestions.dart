@@ -268,11 +268,11 @@ class AddressLookupNotice extends StatelessWidget {
 /// When an answer's list appears here or replaces another, the form
 /// scrolls as little as it takes to show [field] down to the first row;
 /// when that is taller than the room, [field]'s top goes to the room's
-/// top. When the list goes here for another reason than a pick or "Hide
-/// suggestions" in it (the pause ended on another query, or an answer
-/// brought none) while the user is editing a part below this one, the
-/// content below stays where it was on screen, so the field typed in
-/// doesn't move (D04-7). Focus and the caret are left alone.
+/// top. When the list goes here, for any reason (the pause ended on
+/// another query, an answer brought none, a pick or "Hide suggestions"),
+/// while the user is editing a part below this one, the content below
+/// stays where it was on screen, so the field typed in doesn't move (D04-7,
+/// D04-8). Focus and the caret are left alone.
 class AddressSuggestionsSlot extends StatefulWidget {
   const AddressSuggestionsSlot({
     super.key,
@@ -304,10 +304,8 @@ class _AddressSuggestionsSlotState extends State<AddressSuggestionsSlot> {
   /// goes.
   final _listBox = GlobalKey();
 
-  /// Whether the list showed here when last seen, and whether a pick or a
-  /// hide in this list is closing it now.
+  /// Whether the list showed here when last seen.
   var _wasShowing = false;
-  var _closingHere = false;
 
   /// The suggester's [AddressSuggester.listsShown] last seen here: a list
   /// that arrives after it is a new one.
@@ -352,7 +350,6 @@ class _AddressSuggestionsSlotState extends State<AddressSuggestionsSlot> {
     final showing = _showing;
     if (_wasShowing &&
         !showing &&
-        !_closingHere &&
         suggester.editedPart.index > widget.part.index) {
       _keepBelowStill();
     }
@@ -366,7 +363,7 @@ class _AddressSuggestionsSlotState extends State<AddressSuggestionsSlot> {
   /// The list is going while the user edits a part below it: moves the
   /// scroll offset back by the list's height before the next layout, so
   /// the content below it (the field typed in) stays where it is on screen
-  /// (D04-7).
+  /// (D04-7, D04-8).
   void _keepBelowStill() {
     final list = _listBox.currentContext?.findRenderObject();
     final position = Scrollable.maybeOf(context)?.position;
@@ -447,11 +444,7 @@ class _AddressSuggestionsSlotState extends State<AddressSuggestionsSlot> {
                         IconButton(
                           tooltip: hideSuggestionsTooltip,
                           icon: const Icon(Icons.close),
-                          onPressed: () {
-                            _closingHere = true;
-                            suggester.hide();
-                            _closingHere = false;
-                          },
+                          onPressed: suggester.hide,
                         ),
                       ],
                     ),
@@ -464,9 +457,7 @@ class _AddressSuggestionsSlotState extends State<AddressSuggestionsSlot> {
                       leading: const Icon(Icons.place_outlined),
                       title: Text(suggestion.address.oneLine ?? ''),
                       onTap: () {
-                        _closingHere = true;
                         suggester.pick(suggestion);
-                        _closingHere = false;
                         widget.onPicked?.call();
                       },
                     ),

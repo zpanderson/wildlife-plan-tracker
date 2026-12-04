@@ -506,31 +506,48 @@ void main() {
     });
 
     for (final action in ['pick', 'hide']) {
-      testWidgets('D04-7 and D04-5 AC4: a $action in the list under Street '
-          "address while City is being typed in doesn't scroll the form", (
-        tester,
-      ) async {
+      testWidgets('D04-8 and D04-5 AC4: a $action in the list under Street '
+          'address while City is being typed in leaves City where it was on '
+          'screen, with its focus and caret, and Street address back in '
+          'view above it', (tester) async {
         final app = await _phone(
           tester,
           answers: {'1234 County Road 102, TX': _three},
         );
         await openAdd(tester, app);
         await _typeAt(tester, street, '1234 County Road 102', _Start.top);
+        // City tapped and typed in: the caret scroll leaves it above the
+        // keyboard, with the list above it partly under the app bar.
         await tester.showKeyboard(city);
+        await tester.pumpAndSettle(const Duration(milliseconds: 50));
         await tester.enterText(city, 'Llan');
         await tester.pump(const Duration(milliseconds: 300));
         await tester.pumpAndSettle(const Duration(milliseconds: 50));
         expect(_list, findsOneWidget);
+        final before = tester.getRect(city);
+        expect(_inRoom(tester, before), isTrue);
         final target = action == 'pick' ? _row(_llanoLine) : _hideButton;
-        await tester.ensureVisible(target);
-        await tester.pump();
-        final offset = _form(tester).pixels;
-        await tester.tap(target);
+        // Tapped where it shows below the app bar, as the user would.
+        final rect = tester.getRect(target);
+        expect(rect.bottom, greaterThan(_roomTop(tester) + 8));
+        await tester.tapAt(Offset(rect.center.dx, rect.bottom - 8));
         await tester.pump();
         expect(_list, findsNothing);
-        expect(_form(tester).pixels, offset);
+        expect(tester.getRect(city).top, moreOrLessEquals(before.top));
         await tester.pumpAndSettle();
-        expect(_form(tester).pixels, offset);
+        expect(tester.getRect(city).top, moreOrLessEquals(before.top));
+        expect(_hasFocus(tester, city), isTrue);
+        expect(_inRoom(tester, tester.getRect(street)), isTrue);
+        expect(textIn(tester, 'Street address'), '1234 County Road 102');
+        final editable = tester.widget<EditableText>(
+          find.descendant(of: city, matching: find.byType(EditableText)),
+        );
+        if (action == 'pick') {
+          expect(editable.controller.text, 'Llano');
+        } else {
+          expect(editable.controller.text, 'Llan');
+          expect(editable.controller.selection.baseOffset, 4);
+        }
       });
     }
   });
