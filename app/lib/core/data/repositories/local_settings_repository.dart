@@ -52,6 +52,8 @@ abstract final class SettingKeys {
   /// a restore brings in another phone's database (S03-26 AC6, Q97). The
   /// device id is renewed instead. The location prompt's records follow
   /// D03-191 (Q130): the restored phone's entry forms ask afresh.
+  /// `DeviceIdentity.renew` removes them, so a database Android's own
+  /// backup brings loses them too (S04-21).
   static const clearedByRestore = <String>[
     remindersPermissionAsked,
     remindersScheduledAt,

@@ -85,7 +85,11 @@ void main() {
           reason: '${a.key} before ${b.key}',
         );
       }
-      expect({for (final n in result) n.kind}, ReminderKind.values.toSet());
+      // Every kind but the last notification, which S04-20 adds after the
+      // cap (withScheduleEnds).
+      expect({
+        for (final n in result) n.kind,
+      }, ReminderKind.values.toSet()..remove(ReminderKind.scheduleEnds));
       expect({for (final n in result) n.key}, hasLength(result.length));
       // Dec 1: P1's and P2's windows open and their monthly notifications
       // come at the same 08:00, ordered by key.
