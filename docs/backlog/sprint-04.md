@@ -3,14 +3,18 @@
 Started by the analyst on 2026-11-30 from the owner's decision O17
 (`docs/design/decisions.md`). Sprint 4 builds on Sprint 3 (`sprint-03.md`).
 
-**Partly planned.** Updated on 2026-12-03: v0.3.1's stories, S04-1 to S04-10,
-are planned in the next section ("v0.3.1: map and address fixes"), with
-their goal, out of scope list and open questions. The owner asked for these
-fixes after trying v0.3.0, and they ship first, as v0.3.1 from `sprint-04`
-(O27). **The rest of Sprint 4 isn't planned yet:** the sections after
-v0.3.1's only collect what is already decided for it. Its stories, goal, out
-of scope list and open questions come when it is planned, after v0.3.1 and
-the architect's sync design pass (O6). Sprint 4 still ends with v0.4.0.
+**Planned.** Updated on 2026-12-04: v0.3.1's stories, S04-1 to S04-11 (with
+D04-3 and D04-5), are in the next section ("v0.3.1: map and address fixes").
+The owner asked for these fixes after trying v0.3.0. v0.3.1 is built, and
+its release runs from `main` (O27). **The rest of Sprint 4 is now being
+planned** in "v0.4.0: the rest of Sprint 4", after v0.3.1's section. It
+covers MAP-14's overview (S04-12 to S04-18, from the architect's
+`docs/design/map-overview.md`), the items carried over from Sprint 3, and
+the items v0.3.1 left for the rest of Sprint 4 (S04-19 to S04-35). The owner
+is away while it is planned, so its open questions (Q176 to Q181) each carry
+an assumption marked "(owner away; assumption in use)". The Drive sharing
+spike and the architect's sync design pass are not part of Sprint 4 (see
+"Planned so far"). Sprint 4 ends with v0.4.0.
 
 ## v0.3.1: map and address fixes
 
@@ -3549,6 +3553,1436 @@ From design section 7 ("Also for the analyst"). The main session updates
    "Licenses" row opens the licenses of the icon sets and packages the app
    is built from, readable with no signal.
 
+## v0.4.0: the rest of Sprint 4
+
+Written by the analyst on 2026-12-04, while the owner is away (about 10
+hours, with no one to answer questions). Sources:
+
+- the architect's map overview design (`docs/design/map-overview.md`,
+  quoted as "overview design 4.1" and so on). Its section 8 proposes
+  S04-12 to S04-18 and the points their criteria pin. Its section 5
+  settles carried-over items 3, 13 and 24 and gives notes on the others;
+- the proposed decisions D28 to D31 (`docs/design/decisions.md`);
+- "Carried over from Sprint 3" (items 1 to 28, below);
+- the rows v0.3.1 left for the rest of Sprint 4: its out of scope table and
+  the "Later" rows of "Observations triaged before release";
+- QA round 8d's observation R8d.1 (`docs/qa/sprint-04-report.md`).
+
+D28 to D31 are proposed, not accepted yet. On the main session's
+instruction, the stories build on them, as v0.3.1's built on D22 to D27.
+None of them stores anything, so if the owner changes one, only code
+changes: no migration and no data (Q181).
+
+### Goal
+
+The Map tab's property picker offers "All properties", a map of every
+property at its map point. Each marker has its name, markers that would
+overlap become one with a count, and each property opens its own map. The
+properties not yet on the map are listed with "Place on map". It works with
+no signal, over an outline of Texas. Alongside it, the app stops dropping
+work silently: a form asks before it discards changes, and so does a tapped
+reminder over a changed form. Reminders warn before they run out, and saving
+imagery stops when it can't go on. The small fixes carried over from
+Sprint 3 are done. Nothing in it needs a network, a schema change or a new
+package.
+
+### What this plan covers
+
+Each carried-over item and each item v0.3.1 deferred, with where it goes.
+
+| Item | Where |
+| --- | --- |
+| 1 An error while closing "Edit plan" | S04-34 |
+| 2 A position found after leaving the Map tab | S04-30 |
+| 3 "Discard?" prompts on forms (observations 186, 121, 215) | S04-19 (the guard, the entry form, a tapped reminder), S04-22 (the other forms), S04-33 ("Edit shape"). Settled by D31 (overview design 5.1) |
+| 4 The new-feature route's `accuracy` | S04-30 |
+| 5 An owner card with only its State changed | S04-27 |
+| 6 S03-14's small rule gaps | S04-26 (observations 191 to 193), S04-28 (observation 194) |
+| 7 Refusals behind `on Exception` (observations 195, 216, 236) | S04-34 |
+| 8 "Remove B.pdf?" for a deleted plan file | S04-29 |
+| 9 The import wizard once its property is deleted | **Not this sprint:** only sync can delete a property under an open wizard. It goes with the sync design pass (overview design 5.6) |
+| 10 The point limit in `areaProblem` | S04-28 |
+| 11 Holes and parts checked against each other | S04-28 for "never show a negative acreage". The two new shape problems move to the sprint that builds MAP-7 (Next), where such shapes first arrive (overview design 5.6) |
+| 12 A stored tile that isn't an image | S04-23 |
+| 13 A last notification when scheduled reminders run out | S04-20 (overview design 5.2, Q180) |
+| 14 "Add my position"'s warning while drawing | S04-30 |
+| 15 "Show" also sets "Any year" | S04-31 |
+| 16 "Put your property on the map" only for an empty property | **No longer applies:** done by S04-4 AC5 (v0.3.1; QA round 2) |
+| 17 The Entry screen's line for a boundary this version can't read | S04-29 |
+| 18 The map's other messages lift the overlays | S04-32 |
+| 19 Saving imagery stops when it can't go on | S04-24, built on S04-23's results (overview design 5.4: no decision needed) |
+| 20 A hidden feature opened from an entry | S04-31 |
+| 21 About's imagery sentence | S04-29 |
+| 22 Photos being prepared for a feature whose sheet was closed | S04-26 |
+| 23 The entry form while Save waits | S04-25 |
+| 24 Android's own backup brings the phone's "already asked" records | S04-21 (overview design 5.3 confirms the fix) |
+| 25 The "Go to my location" dot takes a tap on a point's center | **No longer applies:** done by S04-4 AC8 (v0.3.1; QA round 2 passed it) |
+| 26 A chore's preset and days chosen under the other "Repeats" | S04-29 |
+| 27 Shape checks while editing, and the form's size | S04-33 |
+| 28 Housekeeping | S04-35 |
+| v0.3.1: MAP-14's overview and what tapping a property marker does | S04-12 to S04-15; S04-18 (optional) for the marker on a property's own map |
+| v0.3.1: properties with no map point; low-zoom imagery with no signal | S04-16; the outline of Texas instead of imagery (S04-17, D30, Q178) |
+| Triage R3.2: a root dialog left over Home after a link changes property | S04-19 (D31: the Home route closes the old screen's dialogs) |
+| Triage R1.4: small dead code and wording | S04-35 |
+| Triage R2.7: `MapView.isEmpty` means "the start is Texas" | S04-35. MAP-14 doesn't need it: the overview has its own view (overview design 5.6) |
+| Triage R8.4: asking again for an "unavailable" address | S04-27 (overview design 5.5's rule) |
+| Triage R8.7: State and ZIP limits in the query | S04-27 |
+| QA round 8d, R8d.1: the correction keys on the part last edited | S04-27 |
+| Triage R6.4: `OpensForProperty` selecting again | **Not this sprint:** no link in the app reaches it, and the overview doesn't depend on it (overview design 4.1) |
+| Triage R6.1 and R6.2: icon choices from another phone | **Not this sprint:** with sync |
+
+### Build order
+
+At most two developers. MAP-14 comes first because it is the sprint's
+headline, in the architect's order: the rules and the scene, then the surface
+and "All properties" in parallel, then the overview map, then the properties
+that aren't on the map. Beside it, the second developer takes the riskiest
+of the other items first: the "Discard changes?" guard, which touches every
+form and the notification route, then reminders and restore. Stories that
+touch the same files never run at the same time. In particular, every story
+that changes `features/map/map_screen.dart` runs in the first developer's
+column, one after another.
+
+| Step | Developer 1 | Developer 2 | Why this pairing is safe |
+| --- | --- | --- | --- |
+| 1 | S04-12 The overview's rules and scene | S04-19 "Discard changes?": the guard, the entry form and a tapped reminder | Pure map code (`core/domain/map/overview.dart`, `core/map/map_scene.dart`) against the form guard, `core/app/notifications.dart` and the entry form. |
+| 2 | S04-13 The surface draws and reports property markers | S04-14 "All properties": entering and leaving the overview | The surface files (`core/map/map_surface.dart`, `core/map/surface/`, the fake) against the selector, the switcher sheet, `app.dart` and `MapScreen`. Both need S04-12. |
+| 3 | S04-15 The overview map | S04-20 The last notification; then S04-21 What a restored phone forgets (one batch) | The overview, plus the overlays moved out of `map_screen.dart`, against the reminder rules, `ReminderSync`, `DeviceIdentity` and `backup.dart`. |
+| 4 | S04-16 Properties that aren't on the map | S04-22 "Discard changes?" on the other forms | The source texts' move (`property_texts.dart`, `map_point_row.dart`, Property details) against the property form, owner cards, feature form, chore editor and practice editor. S04-22 adds no text to `property_texts.dart`. |
+| 5 | S04-18 The marker's sheet on its own map (optional), then S04-30 The map's position | S04-26 Photos: rule gaps and photos being prepared | `map_screen.dart` against the photo rules, `FeatureService` and the feature sheet. |
+| 6 | S04-31 "Show" brings a hidden feature back | S04-28 Shape rules | The filters and the feature sheet (after S04-26) against `core/domain/map/geometry.dart` and the drawing rules. |
+| 7 | S04-32 The map's messages and the tool bars | S04-23 The tile store's results; then S04-24 Saving imagery stops (one batch) | The map's overlays and sheets against the tile store, the downloader, the saver and the saved imagery section. |
+| 8 | S04-33 Editing a shape | S04-25 The entry form while Save waits | S04-33 needs S04-22 (the feature form's guard) and S04-28 (the shape rules). S04-25 needs S04-19. |
+| 9 | S04-34 Failed writes show a message | S04-29 Four small fixes users could see | S04-34 runs after every other story that touches the entry form, the map, the import wizard and Property details. S04-29 touches the plan files dialog, the Entry screen's line, About's texts and the chore form. |
+| 10 | S04-17 The outline of Texas, once the file has arrived (Q179) | S04-27 The address form's fixes | The overview, a new asset and About's data sources against the owner cards and the address suggestions. |
+| 11 | S04-35 Housekeeping, alone, last | — | It renames and moves code many stories touch (the location provider, dead code, `pubspec.yaml`), so it runs once they are merged. |
+
+- **S04-17** needs S04-12, S04-13 and S04-16, and the owner's file
+  (Q179). If the file comes early, it takes the first free step in
+  Developer 1's column after S04-16. It never runs beside S04-29 (both
+  change About's texts) or S04-35 (`pubspec.yaml`). If the file hasn't
+  come when everything else is `Done`, v0.4.0 ships without the outline,
+  and nothing else changes.
+- **S04-18** is optional. It can slip to a later sprint at no cost.
+- **One batch:** S04-20 and S04-21 are small and touch different files.
+  S04-23 and S04-24 change the same flow, so S04-23 is built first in
+  their batch (overview design 5.4).
+
+**While the owner is away (main session, 2026-12-04).** D28 to D31 are
+proposed, and `decisions.md` says no story follows them until the owner
+accepts them (Q181). So until the owner answers, only the stories that
+don't follow them are built: S04-12 to S04-19, S04-22 and S04-33 wait, and
+so do S04-25 (it needs S04-19), S04-34 (it runs after the stories that
+touch the same screens) and S04-35 (last). The order meanwhile, keeping
+the pairing rules above:
+
+| Step | Developer 1 | Developer 2 |
+| --- | --- | --- |
+| A | S04-30 The map's position | S04-20 The last notification, then S04-21 What a restored phone forgets |
+| B | S04-28 Shape rules | S04-26 Photos: rule gaps and photos being prepared |
+| C | S04-31 "Show" brings a hidden feature back (after S04-26) | S04-23, then S04-24 (one batch) |
+| D | S04-32 The map's messages and the tool bars | S04-29 Four small fixes users could see |
+| E | — | S04-27 The address form's fixes |
+
+When the owner accepts D28 to D31, the table above resumes with MAP-14
+and the "Discard changes?" stories; the overlays S04-32 touches are then
+moved by S04-15 as written.
+
+v0.4.0 ships when S04-12 to S04-16 and S04-19 to S04-35 are `Done`. S04-17
+ships if the file has arrived and the story is `Done`, and S04-18 if it is
+`Done`. The owner's phone checks still open from v0.3.1 (S04-1 AC8 and
+AC9, S04-3 AC9, D04-5 criterion 7, S04-11 AC4) are recorded when the owner
+sends them. They aren't stories here.
+
+### Texts and labels
+
+New texts used by these stories. The stories quote them exactly.
+
+| Where | Text |
+| --- | --- |
+| The Map tab's "Switch property" sheet, first row (two or more properties), and the Map tab's title while the overview shows (S04-14) | "All properties" |
+| A marker for several properties, under its count (S04-12, S04-13) | "3 properties" |
+| That marker's sheet, its title (S04-15) | "3 properties here" |
+| A row's button in a marker's sheet (S04-15) | "Open map" |
+| A group's sheet, its button (S04-15) | "Zoom in" |
+| The overview's fit button, its tooltip (S04-15) | "Show all properties" |
+| The overview's card for properties with no map point, with "Show" (S04-16) | "1 property isn't on the map", "2 properties aren't on the map" |
+| That card's sheet, its title (S04-16) | "Not on the map" |
+| The overview's offline banner (S04-15) | "You're offline. Imagery you've viewed or saved still shows, and other areas stay blank until you reconnect. Your properties still show." |
+| About, "Data sources", for the outline (S04-17) | "State outline: U.S. Census Bureau cartographic boundary files" |
+| Where a point comes from, in the overview's sheets (S04-15, S04-16, S04-18; existing texts, moved to `core/` by S04-16) | "From the property boundary", "Placed on the map", "From the address (approximate)", "Not placed", "Shape can't be shown in this version" |
+| A form with changes, on Back or a tapped reminder (S04-19, S04-22): title, text, buttons | "Discard changes?", "What you changed here won't be saved.", "Keep editing", "Discard" |
+| "Edit shape" with changes, on Cancel or Back (S04-33): title, buttons | "Discard changes to this shape?", "Keep editing", "Discard" |
+| The last notification (S04-20): title, then text (the text is O22's) | "Your reminders stop after today", "Open Wildlife Plan Tracker to keep your reminders coming." |
+| Saving imagery stopped by a write failure (S04-24) | "Saving stopped: imagery couldn't be stored on this phone. Free some space and try again." |
+| Saving imagery stopped by failed requests (S04-24) | "Saving stopped: the connection was lost. Try again later." |
+| The saved imagery section after "Stop", until the open requests end (S04-24) | "Stopping…" |
+| The entry form's Back while Save waits (S04-25) | "Saving… The form closes when the entry is saved." |
+| "Add my position" while drawing, beyond 100 ft (S04-30) | "Your position is only accurate to about 160 ft. Tap the map or use "Add point" to place this point exactly, or keep it." |
+| A feature's sheet when the filters hide it, with "Show" (S04-31) | "Your filters hide this feature." |
+| About's imagery sentence (S04-29) | "Map imagery you view or save is kept on this phone, up to 500 MB, until you clear it in Property details." |
+| The Remove dialog for a plan file whose document is deleted (S04-29) | "Remove B.pdf (deleted)?" |
+
+### S04-12 The overview's rules and scene
+
+Status: Todo
+Traces: MAP-14 (O17; reaches `docs/requirements.md` at the next re-export), D21, D22, D26, D29 (proposed); overview design 4.2, 4.4 and 4.5, finding V3
+
+Plumbing story: pure Dart, with no screen. It makes every rule the overview
+draws from, so S04-13 to S04-16 only show what it decides.
+
+**Acceptance criteria**
+
+1. Given a list of properties, in name order as `propertiesProvider` gives
+   them, when the overview's placement splits them, then each property that
+   `propertyMapPoint` gives a point (from any source: the boundary's inner
+   point, a placed point, or the address's point) is placed at that point.
+   Each other property is "not on the map", with its reason: no point, or a
+   stored point or boundary this version can't read. Each property goes
+   through `propertyMapPoint` once, and nothing reads the columns a second
+   way. The order is kept. [unit]
+2. Given placed properties and a zoom, when `groupOverviewMarkers` runs,
+   then it follows overview design 4.2. Positions are Web Mercator world
+   coordinates in dp at that zoom (256 dp tiles, `tile_math.dart`'s
+   formulas without the floor). In list order, a property joins the first
+   marker whose anchor is nearer than `overviewMarkerWidth` (96 dp) in x
+   and nearer than `overviewMarkerHeight` (56 dp) in y. Otherwise it starts
+   a marker and is that marker's anchor. These cases are pinned:
+   - two properties at one point give one marker of 2;
+   - two far apart give two markers;
+   - in a chain A, B, C, where B is near A and C is near B but not near A,
+     A and B share a marker and C has its own, and the two markers' boxes
+     don't overlap;
+   - the same list in the same order gives the same markers;
+   - a deeper zoom splits a group;
+   - 50 properties in one county at zoom 5 give one marker of 50.
+   [unit]
+3. Given a seeded random set of 200 points across Texas, at zooms 5, 7, 9
+   and 11, then no two markers' boxes (96 by 56 dp, centered on their
+   anchors) overlap, and every property is in exactly one marker. [unit]
+4. Given placed points, then `overviewStart` gives each row of overview
+   design 4.5's table:
+   - with no point, a fit of `texasBounds`;
+   - with one point, a fit of `texasBounds` stretched to hold it. A point
+     outside Texas (for example in Oklahoma) is inside the fit;
+   - with two or more points, a fit of their bounds with
+     `overviewFitPadding` (72 dp), going no deeper than `propertyZoom`
+     (15);
+   - with two or more all at one point, the camera centered on it at
+     `propertyZoom`.
+   [unit]
+5. Given markers, a selected property id (or none) and reference lines,
+   when `buildOverviewScene` builds the scene, then it holds:
+   - one `SceneProperty` per marker, with the anchor's id as `propertyId`,
+     every member's id in `memberIds` (the anchor first), and its `label`:
+     the property's name for one, "3 properties" for several;
+   - `selected` set on the marker whose members include the selected id,
+     and that marker drawn last;
+   - the reference lines in `reference`;
+   - no boundary, feature, point, sketch or position.
+   [unit]
+6. Given the property's own map, then `SceneProperty`'s new fields
+   (`memberIds` defaults to the one `propertyId`, `label` to null and
+   `selected` to false) and `MapScene.reference` (empty) leave the scene
+   v0.3.1 built unchanged: the existing scene tests pass as they are. Each
+   method that copies a scene (`withMyLocation`, `hiding`, `withSketch`,
+   `withMovingPoint`, and any other) keeps `reference`. [unit]
+7. Given `core/domain/`, then it stays pure: the existing imports test
+   passes, and `texasBounds` and the marker and fit constants live in
+   `core/domain/map/`. [unit]
+
+**Notes for the developer**
+
+- **Files:** new `app/lib/core/domain/map/overview.dart`, with the
+  placement, `groupOverviewMarkers`, `overviewStart`, `texasBounds`,
+  `overviewMarkerWidth`, `overviewMarkerHeight` and `overviewFitPadding`.
+  Changed: `app/lib/core/map/map_scene.dart` (`SceneProperty`'s fields,
+  `MapScene.reference`, `buildOverviewScene`). New tests in
+  `app/test/core/domain/map/overview_test.dart` and
+  `app/test/core/map/overview_scene_test.dart`.
+- `overviewStart` returns a pure value: bounds, padding and deepest zoom,
+  or a point and a zoom. The overview screen (S04-15) turns it into a
+  `CameraMove`, as the property map does with `mapStart`. The camera move
+  that takes a deepest zoom is S04-13's.
+- `texasBounds`: about 25.84 to 36.50°N and 106.65 to 93.51°W (overview
+  design 2). Round it outward. S04-17 AC5 checks that it holds the outline.
+- A reference line is a list of rings of `GeoPoint`s with an id. Keep its
+  type in `core/map/map_scene.dart`, beside the other scene items.
+- Grouping is O(n × markers). Fifty properties is nothing; no index is
+  needed.
+- Nothing is stored. No schema, `local_settings` or backup change.
+
+### S04-13 The surface draws and reports property markers
+
+Status: Todo
+Traces: MAP-14, D21, D26, D29 (proposed), NFR-5; S04-4 AC4 (the marker takes no taps today); overview design 4.2, finding V3
+
+Plumbing story: the renderer draws S04-12's markers and reports a tap on
+one, on the real surface with blank tiles and on the fake.
+
+**Acceptance criteria**
+
+1. Given a `SceneProperty` with a label, then the surface draws the fixed
+   house picture (`propertyMarkerPicture`, D26) on its white disc, 32 dp,
+   with the label under it. The label is one line, ellipsized, white on a
+   dark pill. For several members, the disc shows the count instead of the
+   house. The disc's center is on the point, checked at zoom 8 and at
+   zoom 12. With no label, as on the property's own map, the marker is
+   drawn as in v0.3.1. [widget, real surface with blank tiles]
+2. Given `onPropertyTap`, when the user taps anywhere in a marker's box
+   (`overviewMarkerWidth` by `overviewMarkerHeight`), then the surface
+   reports the anchor's id. A double tap on it zooms and reports nothing,
+   and a long-press on it reaches the map. Without `onPropertyTap`, a tap
+   on the marker reaches the map, as S04-4 AC4 says, and that test passes
+   unchanged. [widget]
+3. Given a labeled marker, then its touch target is at least 48 dp each
+   way, and a screen reader hears a button named with its label ("Hilltop
+   Ranch", or "3 properties") whose action is the tap. [widget]
+4. Given a selected marker, then it is drawn on top of the others, with the
+   wider outline the selected feature points use. [widget]
+5. Given `reference` lines, then they are drawn above the tiles and under
+   every other layer, 1.5 dp wide in white at about 60% opacity (named
+   constants), and they take no taps: a tap on one reaches the map. [widget]
+6. Given `FitToBounds` with a deepest zoom, then the camera never goes
+   deeper than it; without one, a fit behaves as today. [widget]
+7. Given the label's pill in both themes, then the marker passes
+   `textContrastGuideline`. Only `core/map/surface/` imports the map
+   package (the existing test). `FakeMapSurface` has `tapProperty(id)`,
+   which calls `onPropertyTap` as the real surface does. [unit]
+
+**Notes for the developer**
+
+- **Files:** `app/lib/core/map/map_surface.dart` (`onPropertyTap`, the
+  deepest zoom on `FitToBounds`), `app/lib/core/map/surface/flutter_map_surface.dart`,
+  `app/lib/core/map/property_marker.dart`,
+  `app/test/support/fake_map_surface.dart`. Test on the real surface as
+  `app/test/core/map/property_marker_surface_test.dart` does.
+- The marker is drawn under `IgnorePointer` today
+  (`flutter_map_surface.dart`, about lines 393 to 409). With
+  `onPropertyTap`, find the tap in `_hitAt` by a tag, as a point's is, so
+  a double tap still zooms (overview design 4.2). Keep `IgnorePointer`
+  when there is no callback.
+- `Marker.alignment` in flutter_map 8.3.2 sets where the box sits around
+  the point. The architect read it but didn't run it (overview design 2),
+  so pin the disc's center with a test.
+- The renderer never groups, never makes a label and never chooses a
+  picture (D29). It draws what the scene says.
+
+### S04-14 "All properties": entering and leaving the overview
+
+Status: Todo
+Traces: MAP-14, USR-2, D25, D28 (proposed); overview design 4.1, findings V1 and V2
+
+As a landowner with several ranches, I want to choose "All properties" from
+the Map tab's property picker, so that I can see all of them at once and go
+back to one ranch whenever I pick it.
+
+**Acceptance criteria**
+
+1. Given `lib/`, then `SettingKeys.lastPropertyId` is written in one file
+   only, by one function. That function writes the id and then ends the
+   overview. Every way of choosing a property goes through it: the
+   switcher sheet, the Properties tab, a new property saved, the entry
+   form's save, the Agenda's route, `OpensForProperty`, and the router's
+   `/home?propertyId=`. A test scans `lib/` for writes of the key. [unit]
+2. Given two or more properties, when the user opens "Switch property"
+   from the Map tab's title, then "All properties" is its first row. With
+   one property it isn't there. Home's sheet never has it. [widget]
+3. Given the Map tab with property A, when the user chooses "All
+   properties", then the overview shows:
+   - the title reads "All properties", with the same arrow (`PropertyTitle`,
+     always enabled);
+   - opened again, the sheet's one check is on "All properties";
+   - "Filters" and the legend button are gone.
+
+   Home still shows A, and `lastPropertyId` is unchanged. Going to Home and
+   back to the Map tab still shows the overview. [widget]
+4. Given the overview, then each of these ends it, and the Map tab then
+   shows the current property where `mapStart` says, as when the tab first
+   opens:
+   - choosing a property in the Map tab's sheet, A included;
+   - choosing one in Home's sheet, A included;
+   - tapping one on the Properties tab;
+   - a `/home?propertyId=` route (a tapped reminder);
+   - saving a new property;
+   - system back on the Map tab.
+   [widget]
+5. Given the overview, when the user opens an entry's "Location on map",
+   then the feature's sheet opens on its property's map. This also holds
+   when the Map branch has opened a link before (triage R6.4's trace).
+   [widget]
+6. Given the overview showing, when the app restarts, then the Map tab
+   shows the last-used property. Nothing about the overview is stored: a
+   test reads `local_settings` and the database before and after entering
+   it. [unit, widget]
+7. Given no property, then the Map tab shows "Add a property to get
+   started", whatever the flag says. [widget]
+8. Given a drawing, a shape edit, "Move" or the crosshair running, then the
+   Map tab's title can't be opened (S04-5 AC3 unchanged), so the overview
+   can't be entered. [widget]
+
+**Notes for the developer**
+
+- **Files:** new `app/lib/core/app/map_overview.dart` (the flag: a
+  `NotifierProvider<…, bool>`, for the app's run, never stored);
+  `app/lib/core/app/current_property.dart` (the one selector, for example
+  a small class behind a provider that a `WidgetRef` and a `Ref` can both
+  read); `app/lib/app.dart` (the router's `selectProperty`, about line
+  436, calls the selector after its existence check);
+  `app/lib/core/widgets/property_switcher_sheet.dart` (the row, only when
+  the caller asks for it); `app/lib/core/widgets/property_title.dart`;
+  `app/lib/features/map/map_screen.dart` (`MapScreen` builds the overview
+  when the flag is on and a property exists); new
+  `app/lib/features/map/overview_map.dart`.
+- The selector writes `lastPropertyId` first, then turns the flag off. It
+  turns the flag off explicitly, never by watching for a change of id,
+  because choosing the property that is already current changes no
+  provider (overview design 4.1).
+- Today's callers of `selectCurrentProperty` (`property_switcher_sheet.dart`,
+  `properties_screen.dart`, `property_form_screen.dart`,
+  `entry_form_screen.dart`, `agenda_screen.dart`, `property_route.dart`)
+  keep calling it. Only what it does changes.
+- A Map route that names a feature (`featureId`) turns the flag off in
+  `MapScreen` itself, because `OpensForProperty` selects only when it first
+  opens (R6.4).
+- **The overview's body in this story** is the start that S04-15 fills: an
+  empty scene with no markers, at `overviewStart` with no points (Texas),
+  and the app bar. It is a separate widget in its own file, not a mode of
+  `_PropertyMapState`, so no tool can run in it, and coming back builds a
+  fresh property map that fits by `_fitOnce`.
+- System back: a `PopScope` on the overview ends it. It doesn't leave the
+  Map tab.
+
+### S04-15 The overview map
+
+Status: Todo
+Traces: MAP-14, O17, D20, D21, D29 (proposed), NFR-2, NFR-5, NFR-8; overview design 4.1 to 4.3, 4.5 and 4.6, finding V5; Q176
+
+As a landowner, I want to see every property I manage on one map with its
+name, and open any of them from there, so that I can find a ranch quickly
+and switch to it without going through lists.
+
+**Acceptance criteria**
+
+1. Given the property map, then its overlay layout, zoom buttons, offline
+   banner and network check (`_MapOverlays`, `_MapButtons`,
+   `_OfflineBanner`, `_SnackBarProbe`, `_checkNetwork` and its tile
+   callbacks) are in files of their own in `features/map/`, used by both
+   maps. The property map's existing tests pass unchanged; only their
+   imports may change. [widget]
+2. Given properties with map points, when the overview opens, then it
+   shows one marker per placed property or group, from S04-12, and the
+   camera fits by `overviewStart`. [widget, fake surface]
+3. Given the overview, when the camera's zoom changes, then markers are
+   grouped again only when the zoom rounded down to a half level changes.
+   A pinch within one half level doesn't regroup. [widget]
+4. Given a marker, when the user taps it, then its sheet opens, and the
+   marker is drawn selected while the sheet is open. Each of its
+   properties has one row:
+   - the name in full, on two lines at most;
+   - the county and acres (`propertySubtitle`, as on the Properties tab);
+   - where the point comes from: "From the property boundary", "Placed on
+     the map" or "From the address (approximate)";
+   - "Open map".
+
+   The tap changes nothing: the current property is the same, and nothing
+   is saved (Q176). [widget]
+5. Given a marker's sheet, when the user taps "Open map" on a row, then
+   that property becomes current (Home shows it), the overview ends, and
+   the Map tab shows its map where `mapStart` says. This holds for the
+   property that was already current too. [widget]
+6. Given a marker for several properties, then its sheet's title is "3
+   properties here", and "Zoom in" fits those properties no deeper than
+   `propertyZoom` and closes the sheet. When they all share one point,
+   there is no "Zoom in". A sheet of 50 rows scrolls, and every row's
+   "Open map" can be reached. [widget]
+7. Given the overview, then the camera fits again when a property is
+   placed, moved, removed or added, and when the user taps "Show all
+   properties". Renaming a property or changing its acres doesn't move
+   the camera. [widget]
+8. Given tiles failing or no network, then the banner reads "You're
+   offline. Imagery you've viewed or saved still shows, and other areas
+   stay blank until you reconnect. Your properties still show.", and the
+   markers, sheets and "Open map" all work. [widget]
+9. Given the overview, then it has "+", "−" and "Show all properties", and
+   no "Add" button, long-press, crosshair, "Go to my location" or filter
+   bar. It asks for no position (NFR-8). [widget]
+10. Given a marker's sheet open, when the overview ends by any route (S04-14
+    AC4), then the sheet closes. When a property in the sheet is renamed,
+    its row changes; when it is removed, its row goes, and the sheet closes
+    if it has no rows left. [widget]
+11. Given 360 x 640 dp and 1.3x text, in both themes, then nothing overlaps
+    the credit or the buttons (the overlay layout's existing rules), and the
+    sheet passes `androidTapTargetGuideline` and `textContrastGuideline`.
+    [widget]
+12. Given the owner's phone (or QA's) with two properties, then: the names
+    read on imagery and on the blank background; a group splits when the
+    user zooms in; "Open map" lands on the property; in airplane mode the
+    markers, names and sheets still work. Record the label width that reads
+    best (`overviewMarkerWidth`). [manual, Needs device]
+
+**Notes for the developer**
+
+- **Files:** `app/lib/features/map/overview_map.dart` (from S04-14), new
+  `app/lib/features/map/overview_data.dart` (the list from
+  `propertiesProvider` through `propertyMapPoint`), new overlay files in
+  `app/lib/features/map/` (for example `map_overlays.dart`,
+  `offline_banner.dart`, `network_watch.dart`), and
+  `app/lib/features/map/map_screen.dart` (the overlays moved out, with no
+  change in behavior).
+- Do V5's move first, in its own commit inside the batch, so QA can check
+  "no change in behavior" on its own.
+- The sheet reads its rows by id from the live list, so a rename or a
+  removal shows at once (overview design 4.3).
+- The selection is the overview widget's own state. Nothing about it is
+  stored.
+- Cost: the list parses each boundary for its inner point. It is rebuilt
+  once per change of the properties table, and only while the overview is
+  open. No cache unless a phone shows otherwise (overview design 4.7).
+- The label width (96 dp) and height (56 dp) are S04-12's constants. AC12
+  may tune them; a change is S04-12's constants plus their tests.
+
+### S04-16 Properties that aren't on the map
+
+Status: Todo
+Traces: MAP-14, S03-29 AC20 ("Place on map"), D10, D16, D22; overview design 4.4, finding V4
+
+As a landowner who hasn't placed every ranch yet, I want the overview to
+tell me which properties are missing and let me place each one, so that the
+overview shows all of them.
+
+**Acceptance criteria**
+
+1. Given the map point's source texts and "Not placed", then they live in
+   `core/` (beside `MapPointSource`, or in `core/app/property_labels.dart`).
+   Property details and the overview both read them from there, and the
+   layers test passes: `features/map/` imports nothing from
+   `features/properties/`. [unit]
+2. Given the overview with one property not on the map, then a card at the
+   top left reads "1 property isn't on the map" with "Show". With two, it
+   reads "2 properties aren't on the map". With every property placed,
+   there is no card. With the offline banner showing too, the card and the
+   banner don't overlap. [widget]
+3. Given the card, when the user taps "Show", then a sheet titled "Not on
+   the map" lists each such property with its name, "Not placed" or "Shape
+   can't be shown in this version", and "Place on map". "Place on map"
+   opens the existing route, `AppRoutes.placeOnMap(propertyId)`, for that
+   property, and the current property doesn't change. [widget]
+4. Given "Place on map" from the sheet, when the user saves a point, then
+   the overview shows again, the property has a marker and has left the
+   list, the sheet closes if the list is empty, and the camera fits again
+   (S04-15 AC7). Canceling changes nothing. [widget]
+5. Given a property whose stored point or boundary this version can't read,
+   then opening the overview, its card or its sheet never rewrites it (D16):
+   the row is byte for byte the same afterwards. [unit]
+6. Given no placed property, then the overview shows Texas (S04-12 AC4)
+   with the card. [widget]
+
+**Notes for the developer**
+
+- **Files:** `app/lib/features/properties/property_texts.dart` (the four
+  labels leave it), `app/lib/features/properties/map_point_row.dart`,
+  `app/lib/features/properties/property_details_screen.dart`,
+  `app/lib/core/app/property_labels.dart` or `core/domain/map/inner_point.dart`,
+  and `app/lib/features/map/overview_map.dart`.
+- `placeOnMapLabel` already moved to `core/app/property_labels.dart`
+  (S04-4). Moving the source texts is the same move.
+- The card sits where the filter bar and the offline banner go on the
+  property map, through S04-15's overlay layout.
+- "Place on map" is the same write as Property details' (`setMapPoint`,
+  through the one write path, D5), so a role check can attach there later
+  (overview design 4.8).
+
+### S04-17 The outline of Texas
+
+Status: Todo — the data is in hand (Q179, 2026-12-04); like the other MAP-14 stories it waits for the owner to accept D28 to D31 (Q181); may slip without holding v0.4.0
+Traces: MAP-14, D13, D20, D30 (proposed), NFR-2, NFR-3, NFR-7 (About's credits); overview design 4.6; Q177, Q179
+
+As a landowner looking at the overview with no signal, I want to see the
+outline of Texas under the markers, so that I can tell where each ranch is.
+
+**Acceptance criteria**
+
+1. Given `assets/map/reference_lines.json`, then it has `format`, `version`
+   and one line, `texas`, with its name, `source`, `retrieved` date and
+   license (public domain), and its rings as longitude and latitude pairs
+   to 4 decimal places. The file is under 20 KB and under 1,000 points.
+   The handoff records the real size and point count. [unit]
+2. Given the parser, then it is strict, as `parseBaseLayers` is: an
+   unknown `format`, a missing key, a coordinate out of range, an id that
+   repeats, or more than 2,000 points in all is an error. A valid file
+   parses to the scene's reference lines. [unit]
+3. Given the overview, with and without signal, then the outline is drawn
+   under the markers (S04-13 AC5). It is loaded when the overview first
+   opens, never at the app's start. [widget]
+4. Given the file can't be read (a parse error, or the asset missing in a
+   test), then the overview shows without it and fits as before, and
+   nothing waits for the file. [widget]
+5. Given `texasBounds` (S04-12), then it holds every point of the outline.
+   [unit]
+6. Given About, then "Data sources" has the line "State outline:
+   Natural Earth (public domain)". [widget]
+
+**Notes for the developer**
+
+- **The data** (Q179, answered by the main session on 2026-12-04): Texas
+  is already cut out, from Natural Earth's 1:50m states and provinces
+  (public domain), in `docs/design/data/texas-outline-natural-earth-50m.json`:
+  459 points in 6 rings (the mainland and five barrier islands), about
+  9 KB, rounded to 4 decimal places, with its source, commit and license.
+  The census.gov file isn't reachable from the cloud machine. Generate the
+  asset from that file with a script in `app/tool/` (as
+  `generate_symbol_library.dart` is), so it can be made again. No new
+  package.
+- **Files:** new `app/assets/map/reference_lines.json`, declared in
+  `app/pubspec.yaml`; a parser in `app/lib/core/map/` (for example
+  `reference_lines.dart`), as `base_layer.dart` is; a provider that loads
+  it once; `app/lib/features/map/overview_map.dart`; About's data sources
+  (`app/lib/core/domain/about_texts.dart`).
+- No county lines (Q177). The format takes a second entry later, keyed by
+  the FIPS codes `counties.json` already has, with no change to the
+  parser or the scene.
+
+### S04-18 The property marker's sheet on its own map (optional)
+
+Status: Todo — optional; may slip to a later sprint at no cost
+Traces: MAP-14, S03-29 AC20, S04-4 AC4, D29 (proposed); map-and-address design 4.3; overview design 8
+
+As a landowner, I want to tap the house marker on my property's map and see
+where its point came from, with "Place on map", so that I can move it from
+the map.
+
+**Acceptance criteria**
+
+1. Given a property's own map with its marker (no boundary), when the user
+   taps the marker, then a sheet opens with the property's name, where the
+   point came from ("Placed on the map" or "From the address
+   (approximate)"), and "Place on map", which opens that route. S04-4 AC4
+   changes for the tap only: a long-press on the marker still reaches the
+   map and opens the new point form there. [widget]
+2. Given a drawing, a shape edit, "Move" or the crosshair running, then the
+   marker takes no taps, and a tap reaches the tool as today. [widget]
+
+**Notes for the developer**
+
+- **Files:** `app/lib/features/map/map_screen.dart` (passes
+  `onPropertyTap` only while no tool runs). It uses S04-13's callback and
+  S04-16's texts in `core/`.
+- If it slips, S04-4 AC4 stands as it is.
+
+### S04-19 "Discard changes?": the guard, the entry form and a tapped reminder
+
+Status: Todo
+Traces: D31 (proposed); carried-over item 3 (observations 186 and 121), triage R3.2; LOG-1 (the entry form), SCH-6 and SCH-8 (a chore's notification), S03-5 AC8 (`openNotificationRoute`), S03-16 AC5 and S03-18 AC8 (the photo and file prompts), S04-5 (the root dialogs); NFR-15 (a prompt never blocks a save); overview design 5.1
+
+As a landowner typing an entry when a chore reminder comes in, I want the
+app to ask before it throws away what I typed, so that I don't lose an
+entry by tapping a notification or Back.
+
+**Acceptance criteria**
+
+1. Given a form's snapshot of its raw inputs (each text field's text and
+   each selection), taken when the form opens, then "changed" means the
+   inputs now differ from it. Typing a letter and deleting it is no change,
+   and neither is choosing another value and choosing the first one again.
+   Text is compared as typed, not trimmed. [unit]
+2. Given the guard widget in `core/widgets/`, wrapping a form:
+   - with no change, the app bar's back and system back close the form at
+     once, with no dialog;
+   - with a change, both show "Discard changes?", with the text "What you
+     changed here won't be saved." and the buttons "Keep editing" and
+     "Discard";
+   - "Keep editing", system back on the dialog and a tap outside it leave
+     the form open with every value as it was;
+   - "Discard" closes the form, and nothing is written.
+
+   Save never asks. [widget]
+3. Given the entry form, new or editing an entry, then it uses the guard.
+   For an edit, the snapshot is taken once the entry has loaded. When new
+   photos or files were added, the existing prompt shows instead ("Discard
+   3 new photos?", S03-16 AC5 and S03-18 AC8, unchanged), whether or not
+   other fields changed, so the user sees one dialog at most. Opening the
+   form and pressing Back with nothing changed shows no dialog. [widget]
+4. Given a guarded form, then it is registered in a provider in
+   `core/app/` only while it has a change. Once it closes, saves or has no
+   change, it isn't. [unit]
+5. Given the entry form with a change, when a notification whose route is
+   Home's (`/home?propertyId=B`) is tapped, then "Discard changes?" shows
+   over the form before anything moves:
+   - "Discard" goes on as today, to Home with B current;
+   - "Keep editing" drops the tap: the form stays with its values, the
+     current property doesn't change, and nothing is saved.
+
+   Without a change, the tap goes on at once, as today. A notification
+   whose route is pushed (an Agenda) doesn't ask, since it opens over the
+   form and keeps it (observation 61). [widget]
+6. Given "Move Feeder 4 here?" or "Discard this drawing?" open on the root
+   navigator over the Map tab (triage R3.2), when a notification's Home
+   route is tapped, then every dialog and sheet on the root navigator
+   closes before the route is opened, and Home shows B. Nothing is saved
+   (S04-5's guards). [widget]
+7. Given the dialog at 320 dp with 2.0x text, in both themes, then nothing
+   overflows, and it passes `androidTapTargetGuideline` and
+   `textContrastGuideline`. [widget]
+
+**Notes for the developer**
+
+- **Files:** new `app/lib/core/widgets/discard_guard.dart` (the guard:
+  `PopScope` with the one dialog, for the app bar's back and system back
+  alike); new `app/lib/core/app/form_guards.dart` (the registry);
+  `app/lib/core/app/notifications.dart` (`openNotificationRoute`, about
+  line 195: ask the registry before `router.go`, then close the root
+  navigator's popup routes); `app/lib/features/log/entry_form_screen.dart`.
+  The texts go in a `core/` texts file. Reuse `keepEditingLabel` and
+  `discardLabel` (`core/domain/photos/photo_messages.dart`) or move them
+  beside the new texts.
+- **The snapshot** is one function per form returning a record or a list
+  of its raw inputs. It can't compare the `…Fields` objects: none has
+  value equality, and a form holding invalid text can't build one
+  (overview design 5.1).
+- **Closing the old screen's dialogs:** pop the root navigator while its
+  top route is a `PopupRoute` (dialogs and modal sheets), after the guard
+  has answered. A form that is a page goes with `go`.
+- The prompts that already exist keep their words: the plan wizard's
+  (S02-13 AC12, S03-30), the drawing's "Discard this drawing?" (S03-11
+  AC4) and the photo and file prompts. Move one behind the guard only if
+  that changes nothing a user sees.
+- Nothing is kept as a draft, and nothing is stored (D31).
+- While Save waits, the entry form's Back is refused today (D03-170).
+  S04-25 adds its message. Don't change that path here, except that the
+  guard doesn't ask while Save waits.
+- A property deleted under an open form (`OpensForProperty._goHome`)
+  doesn't ask: there is nothing to keep.
+
+### S04-20 The last notification before reminders run out
+
+Status: Todo
+Traces: O22 (the owner's answer to Q116), SCH-4, SCH-5, SCH-6, SCH-7, SCH-8, S03-2, S03-5; carried-over item 13; overview design 5.2; Q180
+
+As a landowner who hasn't opened the app for three months, I want a
+notification before my reminders stop, so that I open the app and keep
+getting them.
+
+**Acceptance criteria**
+
+1. Given a plan of notifications under the cap, then the last notification
+   fires on `horizonEnd(now, 90)` at the reminder time
+   (`ReminderSettings.time`). Given more than 399 other notifications,
+   then the others are capped at 399, and it fires on the day of the last
+   one kept, at the reminder time. In both cases the total is at most 400
+   (`maxScheduledNotifications`). If that instant isn't after `now`, it
+   fires on the next day at the reminder time, so it is never in the past.
+   [unit]
+2. Given the phone's reminder settings and what `ReminderSync.plan` loads,
+   then it is planned only when a reminder could ever come. That is when
+   any of these holds:
+   - a window reminder kind is on and some property has a plan with
+     practices;
+   - the monthly notification is on and some property has a plan with
+     practices, an enabled chore or a report due date;
+   - report reminders are on and some property has a report due date;
+   - chore reminders are on and some enabled chore exists.
+
+   "Only the monthly plan notification" turns the other kinds off, as it
+   does today. The rule holds when nothing falls inside the 90 days (Q180):
+   with reminders on and the next window five months away, it is planned on
+   the 90th day. With every kind off, or with no plan, chore or due date, it
+   isn't planned, and one pending from an earlier run is canceled. The rule
+   is a pure function. [unit]
+3. Given it is planned, then:
+   - its kind is a new `ReminderKind`, `scheduleEnds` (the name is
+     permanent, D6), with one fixed key, so every run plans the same id;
+   - a later run moves it and never adds a second;
+   - it names no property, opens `/home`, and goes to the channel the
+     window reminders use, so muting that channel mutes it;
+   - its title is "Your reminders stop after today" and its text "Open
+     Wildlife Plan Tracker to keep your reminders coming.".
+   [unit]
+4. Given the app opened from it (a tap), then the reminders are scheduled
+   again for the next 90 days, as on any open, and the last notification
+   moves to the new horizon's end. [widget, with the fake scheduler]
+5. Given a later plan without the kind (as when background rescheduling
+   arrives with sync), then `diffNotifications` cancels the pending one
+   with no extra step. [unit]
+
+**Notes for the developer**
+
+- **Files:** `app/lib/core/domain/reminders/planned_notification.dart`
+  (the kind; `propertyId` is required today, so allow none, and check
+  every reader of it, such as keys, payloads and the Reminders screen);
+  `app/lib/core/domain/reminders/notification_requests.dart` (the cap: 399
+  others and this one); a new pure file for the rule, for example
+  `app/lib/core/domain/reminders/schedule_ends.dart`;
+  `app/lib/core/data/reminder_sync.dart`.
+- Dates are wall-clock values built from calendar fields (the library
+  comment in `planned_notification.dart`), so a daylight-saving change
+  can't shift the day.
+- No network, no new package and no background work (O22). Workmanager
+  comes with sync and then replaces this notification.
+
+### S04-21 What a restored phone forgets
+
+Status: Todo
+Traces: O4, D4, S03-22 (the device id renewed when a database arrives from another phone), S03-5 (the notification prompt), S03-19 (the entry form's location prompt); carried-over item 24 (observation 274); overview design 5.3
+
+Plumbing story. A database restored by Android's own backup on a new phone
+forgets the old phone's "already asked" records, as the app's own restore
+already does.
+
+**Acceptance criteria**
+
+1. Given `DeviceIdentity.renew`, then it clears every key in
+   `SettingKeys.clearedByRestore` (`reminders.permissionAsked`,
+   `location.askedForEntries`, `location.permissionAsked`) before it
+   stores the new id. `core/app/backup.dart`'s own loop over those keys is
+   gone, and the app's own restore still clears them: its tests pass. [unit]
+2. Given a database that arrived by Android's backup (the device id file
+   missing, or holding another id), when the app starts and `ensure` runs,
+   then the three keys are gone. The next Home with an active plan asks
+   for notification permission again, and the entry form asks for
+   location again, by the next start at the latest. [unit, widget]
+3. Given a crash between clearing the keys and storing the id, then the
+   next start clears them and renews again. Clearing twice is harmless. A
+   first start on a fresh install clears nothing. [unit]
+4. Given local settings outside `clearedByRestore` (for example
+   `lastPropertyId` and the map filters), then a renewal keeps them. [unit]
+
+**Notes for the developer**
+
+- **Files:** `app/lib/core/data/device_identity.dart` (`renew`, about line
+  42; `ensure`, about line 29), `app/lib/core/app/backup.dart` (about line
+  65), and their tests.
+- The notification prompt may come one start late if Home asks before
+  `ensure` finishes, which is why AC2 says "by the next start" (overview
+  design 5.3).
+- This changes no stored format and no backup content.
+
+### S04-22 "Discard changes?" on the other forms
+
+Status: Todo
+Traces: D31 (proposed); carried-over item 3 (observation 186); PLN-1 (the property form and owner cards), MAP-4 (the feature form), SCH-6 (the chore editor), IMP-2 and IMP-4 (the practice editor); NFR-15; overview design 5.1
+
+As a landowner, I want every form to ask before it drops my changes, so
+that Back never loses what I typed.
+
+**Acceptance criteria**
+
+1. Given the property form, Add or Edit, then it uses S04-19's guard. Its
+   snapshot covers every field: the owner cards (added, removed or
+   edited), accounts, additional counties, the physical address and the
+   address's point. A picked address suggestion that changed the fields is
+   a change. Add property opened and closed with only its prefilled values
+   ("TX") shows no dialog. [widget]
+2. Given the feature form, new or editing a feature, then it uses the
+   guard, and its snapshot covers every input: name, type, activity,
+   practice and notes. [widget]
+3. Given the chore editor, new or editing a chore, then it uses the guard,
+   and its snapshot covers every input: name, "Repeats", days, time,
+   practice and whether it is on. [widget]
+4. Given the practice editor in the import wizard, then it uses the guard
+   for its own fields. The wizard's own prompts ("Discard this plan
+   import?", "Discard your plan changes?", "Discard this edit?") are
+   unchanged. [widget]
+5. Given each of the four forms, then:
+   - typing and deleting the same text shows no dialog;
+   - with a change, the app bar's back and system back both ask;
+   - "Keep editing" keeps every value;
+   - "Discard" closes the form, and the database is unchanged.
+   [widget]
+6. Given the property form with a change, when a notification's Home route
+   is tapped, then it asks first, as S04-19 AC5 says. One test for this
+   story's forms is enough, since they register through the same guard.
+   [widget]
+7. Given any of the four forms, when Save fails, then the form stays open
+   with its values and still asks on Back. Save itself never asks.
+   [widget]
+
+**Notes for the developer**
+
+- **Files:** `app/lib/features/properties/property_form_screen.dart`,
+  `owner_cards.dart`, `app/lib/features/map/feature_form_screen.dart`,
+  `app/lib/features/schedule/chore_editor.dart`,
+  `app/lib/features/import/practice_editor_screen.dart`, and their tests.
+- Add no text to `property_texts.dart`. S04-16 moves texts out of it in
+  the same step.
+- An owner card's fields and the address suggester's state change while
+  the user types. The snapshot reads only the raw inputs, not the
+  suggestions shown.
+- "Edit shape" is S04-33's, with its own title.
+
+### S04-23 The tile store tells its failures apart, and refuses tiles that aren't images
+
+Status: Todo
+Traces: MAP-10, MAP-11, D20, S03-8, S03-28; carried-over item 12 (observation 146), groundwork for item 19; overview design 5.4
+
+Plumbing story. It is built in one batch with S04-24, and first in that
+batch.
+
+**Acceptance criteria**
+
+1. Given `fetchAndStore`, then it returns a sealed result instead of
+   `int?`:
+   - stored, with the size;
+   - none there (a 404, or no tile at that place);
+   - request failed (no connection, a timeout, another status, or a body
+     that isn't an image);
+   - write failed (the file couldn't be written).
+
+   `TileStoreDownloader` counts saved tiles as before. [unit]
+2. Given a 200 answer whose body doesn't start with JPEG's `FF D8 FF` or
+   PNG's `89 50 4E 47`, whatever its `content-type`, then nothing is
+   stored, the result is "request failed", and the next view fetches it
+   again. [unit]
+3. Given a tile stored before this version whose first bytes are neither
+   JPEG's nor PNG's, when it is read, then it is deleted and fetched again
+   as if it were missing. [unit]
+4. Given the map's view, then it shows each result as before: a stored
+   tile shows, and every other result is blank. D03-180's test (a write
+   failure isn't reported as saved) passes. [unit]
+
+**Notes for the developer**
+
+- **Files:** `app/lib/core/map/tile_store.dart` (`fetchAndStore`, about
+  line 170; `_download`, about line 197),
+  `app/lib/core/map/imagery_downloader.dart` (its one caller), and their
+  tests.
+- Check the first bytes in `_download`, the function the map's view and
+  the saver share, so both get the check.
+
+### S04-24 Saving imagery stops when it can't go on
+
+Status: Todo
+Traces: MAP-11, O14, O23, S03-28 AC3 and AC4; carried-over item 19 (Q150, observation 255); overview design 5.4
+
+As a landowner saving a property's imagery before a trip, I want the save
+to stop and tell me why when the phone is full or the connection is gone,
+so that I'm not left waiting on a save that can't finish.
+
+**Acceptance criteria**
+
+1. Given a save, when a tile can't be written (S04-23's "write failed"),
+   then the save starts no further request. When the open requests end,
+   the section reads "Saving stopped: imagery couldn't be stored on this
+   phone. Free some space and try again." [unit, widget]
+2. Given a save, after 20 failed requests in a row (`maxFailedInARow`, a
+   named constant), counted in the order requests finish, then it stops in
+   the same way and reads "Saving stopped: the connection was lost. Try
+   again later." Any answer, a stored tile or a 404, resets the count. A
+   test with 19 failures, a 404 and 19 more doesn't stop. [unit, widget]
+3. Given a save, when the user taps "Stop", then the section reads
+   "Stopping…" with "Stop" disabled until the open requests end. It then
+   reads as after a stop today. [widget]
+4. Given a stopped save (for any reason), then what was stored stays, and
+   saving again fetches only what is missing (S03-28 AC3, unchanged).
+   [unit]
+5. Given `ImagerySaveResult`, then it carries one stop reason (the user,
+   storage or the connection) instead of more booleans. [unit]
+6. Given the owner's or QA's phone saving a property's imagery, when
+   airplane mode is turned on, then the save stops with the connection
+   message within about a minute, and the section can save again once
+   signal returns. [manual, Needs device]
+
+**Notes for the developer**
+
+- **Files:** `app/lib/core/map/imagery_downloader.dart` (`ImagerySaveResult`,
+  `StopSignal`, the loop), `app/lib/core/map/imagery_saver.dart`,
+  `app/lib/core/map/saved_imagery_section.dart`, and their tests.
+- Requests run 2 at a time with the store's 20 s timeout. A hanging
+  connection takes at most 20 s per request, and an offline phone fails
+  fast.
+- Nothing stored changes, and the 5,000-tile limit and the zooms are
+  unchanged (O23).
+
+### S04-25 The entry form while Save waits
+
+Status: Todo
+Traces: LOG-1, LOG-14, S03-15 AC7, S03-16 AC2, S03-19 AC2, D03-170, D31 (proposed); carried-over item 23 (observations 272 and 235)
+
+As a landowner saving an entry with a camera photo, I want the form to show
+that it is saving and not take changes I can't save, so that what I see is
+what gets saved.
+
+**Acceptance criteria**
+
+1. Given Save tapped while a camera photo is prepared (up to 30 s) or the
+   position is found (up to 5 s), then until the save ends, the form's
+   fields, chips, pickers and buttons can't be changed, and Save shows
+   that it is working. [widget]
+2. Given Save waiting, when the user presses Back (the app bar's or
+   system back), then a message shows: "Saving… The form closes when the
+   entry is saved." The form doesn't close, and "Discard changes?" doesn't
+   show. [widget]
+3. Given Save waiting, when a notification's Home route is tapped, then the
+   same message shows and the tap is dropped. The form isn't left, and the
+   chore still shows on Home afterwards. [widget]
+4. Given the save ending, then:
+   - if it saved, the form closes as today;
+   - if it failed, the fields can be changed again with their values, the
+     form shows "The entry couldn't be saved.", and Back asks as S04-19
+     says.
+   [widget]
+5. Given a saved entry, then it holds exactly the values shown when Save
+   was tapped. [widget]
+
+**Notes for the developer**
+
+- **Files:** `app/lib/features/log/entry_form_screen.dart` and its tests.
+  It needs S04-19 (the guard and the registry).
+- The registry (S04-19) answers "saving" for this form while Save waits.
+  `openNotificationRoute` then shows the message and drops the tap, with no
+  dialog.
+- Update QA's tests that pin Back being refused silently (D03-170) for
+  the message, and name them in the handoff.
+
+### S04-26 Photos: small rule gaps, and photos being prepared for a closed sheet
+
+Status: Todo
+Traces: PHO-1, PHO-2, S03-14 (assumption 4), S03-15, S03-17 AC2; carried-over items 6 (observations 191, 192 and 193) and 22 (observation 271)
+
+Plumbing story: four small rule fixes. No user meets these on one phone in
+normal use.
+
+**Acceptance criteria**
+
+1. Given an EXIF time offset, then the whole offset is checked against
+   −12:00 to +14:00. "+14:00" and "−12:00" are read, while "+14:01",
+   "+14:59", "−12:01" and "−14:59" are ignored, as S03-14's assumption 4
+   says. [unit]
+2. Given a file's `ftyp` box, then a byte over `0x7F` in its brand gives
+   null (the type isn't known), never a brand read through a mask. A box of
+   size 1 reads its 64-bit size, and a box of size 0 runs to the end of the
+   data. Neither is read as a box under 16 bytes. [unit]
+3. Given room for one photo and a pick of A, B and a copy of B, then A is
+   added, and the limit's message counts B and its copy as over the limit.
+   No message says the copy is "already on this entry". Only photos that
+   were accepted count as repeats. [widget]
+4. Given a feature's sheet with photos still being prepared, when the
+   sheet is closed and opened again, then the count of photos being
+   prepared is kept by feature id, so the reopened sheet offers only what
+   is left. QA's skipped test for observation 271
+   (`app/test/features/log/entry_form_round13b_qa_test.dart`) is unskipped
+   and passes: the feature stays at 20, and "A map feature can have up to
+   20 photos, so 2 weren't added." shows. [widget]
+5. Given preparation ending (saved, failed or discarded), then the count
+   for that feature goes down, so it never leaks. [unit]
+
+**Notes for the developer**
+
+- **Files:** `app/lib/core/domain/photos/photo_location.dart` (the
+  offset), `app/lib/core/domain/photos/photo_type.dart` (`_ascii` and the
+  box size), the photo intake or `core/widgets/photo_list.dart` (repeats),
+  `app/lib/core/data/feature_service.dart` and
+  `app/lib/features/map/feature_sheet.dart` (the count by feature id).
+- Run S03-14's and S03-15's tests unchanged. Only QA's skipped test is
+  unskipped.
+
+### S04-27 The address form: an owner card's State, asking again, the query's limits and the focused field
+
+Status: Todo
+Traces: PLN-1, O24, D23, NFR-7, NFR-15, S03-29 AC2, S04-3 AC1 and AC2, D04-5 criterion 4 (as clarified for D04-8); carried-over item 5 (observation 161), triage R8.4 and R8.7, QA round 8d's R8d.1; overview design 5.5
+
+As a landowner typing an owner's out-of-state address, I want the form to
+keep what I typed and ask for what is missing, so that nothing I enter
+vanishes on Save.
+
+**Acceptance criteria**
+
+1. Given a new owner card, when the only change is State "CO", then the
+   card counts as having a value: it shows "Enter the owner's name", and
+   Save is blocked until a name is typed or the card is removed (a data
+   validation, NFR-15). A State is a value when, trimmed, it is neither
+   empty nor "TX" (in any case). A card with only the prefilled "TX", or an
+   empty State, is dropped on Save as today (S03-29 AC2). [unit, widget]
+2. Given an address whose last lookup came back "unavailable", then that
+   answer isn't remembered for its query:
+   - when the user returns to an address field (focus) without changing
+     it, the query is asked once more after `lookupPause`;
+   - when the user's typing ends on the same text, the query is asked once
+     more as well.
+
+   A query that got suggestions, or no match, isn't asked again by
+   returning to the field (S04-3 AC2, unchanged). With the fake lookup
+   turning available after "unavailable" and no user action, no request is
+   made: lookups are never started by a timer or by the network returning.
+   [widget, with `FakeAddressLookup`]
+3. Given `lookupQuery`, then a State over 2 or a ZIP over 10
+   user-perceived characters gives no query, as a street over 200 or a
+   city over 100 does (S04-3 AC1): nothing is sent that the form can't
+   save. [unit]
+4. Given a list under Street address, "Llan" typed in City, then the form
+   dragged down and Street address tapped (focus) before the pause ends
+   (QA's R8d.1 probe), when the list goes (at the pause's end, or on a
+   pick), then Street address stays where it was on screen with its focus.
+   The correction of D04-7 and D04-8 applies only when the focused field,
+   if any, is below the list too. With City focused, D04-7's and D04-8's
+   tests pass unchanged. [widget]
+5. Given S04-3, D04-5, D04-7 and D04-8's tests, then they pass unchanged,
+   except any test that pins re-asking after "unavailable", which changes
+   for AC2 and is named in the handoff. [widget]
+
+**Notes for the developer**
+
+- **Files:** `app/lib/features/properties/owner_cards.dart` and the owner
+  input rule in `app/lib/core/domain/` (AC1);
+  `app/lib/features/properties/address_suggestions.dart` (AC2 and AC4,
+  `_keepBelowStill`); `app/lib/core/domain/address_lookup.dart` (AC3).
+- AC2's rule is overview design 5.5's: each request has one user action
+  behind it, so it can't loop.
+- AC3 matches AC1 of S04-3: no query at all, rather than a query without
+  that part. A State or ZIP over its limit already shows the form's own
+  error.
+
+### S04-28 Shape rules: the point limit, negative acreage and crossed parts
+
+Status: Todo
+Traces: MAP-3, MAP-6, MAP-7 (groundwork), D16, D18, O12, S03-6 AC4 and AC5, S03-14 AC11; carried-over items 10 (observation 142), 11 in part (observation 144) and 6's observation 194
+
+Plumbing story. These shapes come only from imports, other phones or a
+later version, so no user meets them on one phone today.
+
+**Acceptance criteria**
+
+1. Given `areaProblem`, then it keeps only the shape checks (fewer than 3
+   points, all in a line, edges that cross). An area with more points than
+   today's limit has no problem and is measured. The limit still blocks
+   where shapes are made: `validateArea`, `validateLine` and the drawing
+   tools (S03-11). A test pins both: such an area gets no problem from
+   `areaProblem` and an error from `validateArea`. [unit]
+2. Given an area whose holes make a part's net area zero or less (a hole
+   outside its part, or larger than it), then the shape is "Can't be
+   measured" (D16) everywhere an acreage shows: Property details, the
+   boundary sheet, a feature's sheet and the feature form's Size. It never
+   shows a negative acreage or "<0.1 acres". A real area under 0.1 acres
+   still shows "<0.1 acres". [unit]
+3. Given a part whose edges cross, then `partSquareMeters` sums the
+   absolute areas of its lobes. A symmetric bow-tie of two lobes of about
+   1 ha each measures about 2 ha, not 0, so S03-14 AC11's "largest part"
+   chooses it over a valid part of 0.5 ha. Simple parts measure as before,
+   and the existing tests pass. Such a part still shows "Can't be
+   measured" (D16); the lobes only rank parts. [unit]
+
+**Notes for the developer**
+
+- **Files:** `app/lib/core/domain/map/geometry.dart` (`areaProblem`,
+  `partSquareMeters`), `app/lib/core/domain/map/drawing.dart`,
+  `app/lib/core/domain/map/feature_details.dart`, and their callers in
+  `app/lib/core/data/repositories/map_feature_repository.dart` and
+  `property_repository.dart` if they rely on `areaProblem` for the limit.
+- S03-6 AC4 and AC5 allowed either reading of the limit. Add a dated note
+  under them in `docs/backlog/sprint-03.md` ("2026-12-xx, S04-28:
+  `areaProblem` no longer checks the point limit; `validateArea` does"),
+  and record it in the handoff.
+- Lobes: split the ring at its crossing points into simple loops, and sum
+  their absolute areas on the ellipsoid (D18).
+- Not in this story: "a hole must be inside its part" and "parts can't
+  overlap" as shape problems. They wait for MAP-7's sprint (out of scope).
+
+### S04-29 Four small fixes users could see
+
+Status: Todo
+Traces: PLN-3 (item 8), LOG-14 and D16 (item 17), NFR-7 and S03-20 AC2 (item 21), SCH-6 and S03-32 AC9 (item 26); carried-over items 8 (observation 82), 17 (Q131, observation 273), 21 (observation 253) and 26 (observation 294)
+
+**Acceptance criteria**
+
+1. Given a plan file whose document is deleted (shown "B.pdf (deleted)" in
+   step 1's list and its File options), when the user taps Remove, then
+   the dialog's title is "Remove B.pdf (deleted)?", the same name the list
+   shows. A file that isn't deleted keeps "Remove B.pdf?". [widget]
+2. Given an entry with a position on a property whose stored boundary this
+   version can't read, then the Entry screen's line is "Logged at
+   30.75102, -98.67541" alone, with no status and no chip. With no
+   boundary, or with a readable one, the line is as today. [unit, widget]
+3. Given About, then its imagery sentence reads "Map imagery you view or
+   save is kept on this phone, up to 500 MB, until you clear it in
+   Property details." S03-20 AC2's exact text and its test change with it.
+   [widget]
+4. Given a saved "Every Saturday" chore switched to Monthly, when the user
+   picks a practice whose preset is Weekly, then the preset doesn't apply,
+   because a day is chosen under Weekly. "Repeats" stays Monthly, and
+   Saturday is kept under Weekly. A practice's preset applies only when no
+   day is chosen under either kind. [unit, widget]
+
+**Notes for the developer**
+
+- **Files:** `app/lib/features/import/attach_step.dart` (the Remove
+  dialog's title, about line 110), `app/lib/core/domain/map/logged_site.dart`
+  and `app/lib/features/log/logged_site_line.dart`,
+  `app/lib/core/domain/about_texts.dart` (about line 46),
+  `app/lib/core/domain/reminders/chore_form.dart` or
+  `app/lib/features/schedule/chore_editor.dart`.
+- Don't build it beside S04-17 (both change `about_texts.dart`).
+
+### S04-30 The map's position: leaving the tab, a hand-made link and the drawing warning
+
+Status: Todo
+Traces: MAP-3, MAP-10, NFR-8, S03-9 AC2 (choice 3), S03-11 AC1, S04-5; carried-over items 2 (observation 185), 4 (observation 187) and 14 (Q119, observation 210)
+
+**Acceptance criteria**
+
+1. Given "Finding your position…" on the Map tab, when the user switches
+   tab before the fix comes, then the fix opens no form and shows no
+   message, as if the user had canceled. Nothing is saved, and back on the
+   Map tab no "Finding" state remains. The same holds when the overview
+   (S04-14) or a pushed screen shows instead of the property's map when the
+   fix comes. [widget]
+2. Given the Map tab showing the property's map when the fix comes, then
+   the form opens as today (S03-9). [widget]
+3. Given the new-feature route's `accuracy`, then a value that isn't a
+   finite number of 0 or more (`NaN`, `Infinity`, `-Infinity`, a negative
+   number, or text) counts as no accuracy, as a fix with none does (S03-9's
+   choice 3). Nothing shows "NaN ft". [unit]
+4. Given a drawing, when "Add my position" finds a fix less accurate than
+   100 ft, then the warning reads "Your position is only accurate to about
+   160 ft. Tap the map or use "Add point" to place this point exactly, or
+   keep it." It never blocks: the point is added. Adding a feature (S03-9
+   AC2) keeps its own text. [widget]
+
+**Notes for the developer**
+
+- **Files:** `app/lib/features/map/map_screen.dart` (the fix's arrival;
+  S04-5 already drops a fix after a change of property), the route's
+  parsing in `app/lib/app.dart` or `app/lib/core/app/app_routes.dart`,
+  and the drawing's texts (`app/lib/features/map/drawing/drawing_bar.dart`).
+- "Showing" means that the Map tab is the shell's current branch, the
+  property map (not the overview) is built, and no route is pushed over
+  it.
+
+### S04-31 "Show" brings a hidden feature back
+
+Status: Todo
+Traces: MAP-9, S03-13 AC5, S03-10 AC9; carried-over items 15 (Q121, observation 250) and 20 (observation 254)
+
+As a landowner with filters set, I want "Show" to really show the feature I
+just added or opened, so that I can see it on the map.
+
+**Acceptance criteria**
+
+1. Given a year filter set, when a new feature is added and "Feeder 4
+   added. Your filters hide it." shows, then "Show" shows the feature's
+   activity and type again and sets "Any year". The feature then shows on
+   the map. QA's Q121 test changes with it and is named in the handoff.
+   [widget]
+2. Given no year filter set, then "Show" does as today. [widget]
+3. Given an entry's "Location on map" for a feature the filters hide, then
+   the feature's sheet opens with "Your filters hide this feature." and
+   "Show". "Show" works as in AC1: the feature shows on the map, and it
+   stays selected with its sheet open. A feature the filters don't hide
+   has no such line. [widget]
+4. Given "Show", then the property's saved filters (MAP-9) are the changed
+   ones. [unit]
+
+**Notes for the developer**
+
+- **Files:** `app/lib/features/map/map_screen.dart` (`_announceAdded`,
+  about line 1015), `app/lib/features/map/feature_sheet.dart`,
+  `app/lib/features/map/filters_sheet.dart` (texts),
+  `app/lib/core/domain/map/map_filter.dart`.
+- It runs after S04-26, which also changes `feature_sheet.dart`.
+
+### S04-32 The map's messages and the tool bars
+
+Status: Todo
+Traces: MAP-3, MAP-5, MAP-6, NFR-5, S03-10, S03-11, S03-12, S03-32 AC6; carried-over item 18 (Q142, observations 293 and 214)
+
+**Acceptance criteria**
+
+1. Given a message from the feature sheet ("Entry saved" after logging
+   from a feature) or from the boundary sheet (a failed delete), then it
+   shows on the Map tab's own messenger, and the overlays lift over it as
+   S03-32 AC6 says. "Add" stays whole and can be tapped while it shows.
+   [widget]
+2. Given a drawing or a shape edit, when a message shows ("Food plot 1
+   added", or any other), then the bar's "Cancel" and "Finish" (or "Save")
+   lift over it and can be tapped. This holds at 360 x 640 dp with 1.0x
+   text and at 320 dp with 2.0x text. [widget]
+3. Given the overlay tests of S03-32 AC6, D03-111 and D03-140, then they
+   pass unchanged. [widget]
+4. Given QA's device checklist item 112 (the Q142 check), then it is run
+   on a phone and recorded. [manual, Needs device]
+
+**Notes for the developer**
+
+- **Files:** `app/lib/features/map/map_screen.dart`,
+  `app/lib/features/map/feature_sheet.dart`,
+  `app/lib/features/map/boundary_sheet.dart`, the overlay files S04-15
+  makes, and `app/lib/features/map/drawing/drawing_bar.dart`.
+- Give the sheets the Map tab's messenger, or have them return the message
+  for `_showMessage`. Either works; say which in the handoff.
+
+### S04-33 Editing a shape: checks when a drag ends, the form's Size and "Discard?"
+
+Status: Todo
+Traces: MAP-3, MAP-6, S03-6 AC4, S03-11 AC2 and AC6, D31 (proposed); carried-over items 27 (observations 213 and 217) and 3 (observation 215)
+
+**Acceptance criteria**
+
+1. Given "Edit shape", while a handle moves, then its two edges are
+   checked as today. When the drag ends, S03-6 AC4's full check runs once.
+   A crossing found anywhere keeps its message and "Can't be measured"
+   until it is fixed. The bar never shows a net acreage that Save would
+   refuse. [widget]
+2. Given the feature form for an area or a line, then its "Size" is worked
+   out once per shape, not at each rebuild: typing in Name doesn't run the
+   shape checks again. A test counts the checks through a seam. [widget]
+3. Given "Edit shape" with the shape unchanged (no move, or moves that put
+   every point back), when the user taps Cancel or Back, then the edit
+   ends without asking. With the shape changed, "Discard changes to this
+   shape?" shows with "Keep editing" and "Discard". "Discard" puts the
+   shape back, and "Keep editing" stays in the edit with the moves.
+   [widget]
+4. Given "Edit shape" with a change, when a notification's Home route is
+   tapped, then it asks first, as S04-19 AC5 says. "Keep editing" stays in
+   the edit. [widget]
+5. Given QA's device checklist item 65 (typing in the form of an area with
+   2,000 points), then no lag is felt, and it is recorded. [manual, Needs
+   device]
+
+**Notes for the developer**
+
+- **Files:** `app/lib/features/map/map_screen.dart` (the edit and its
+  Cancel and Back), `app/lib/features/map/drawing/` (the bar and the
+  texts), `app/lib/features/map/feature_form_screen.dart` (Size).
+- It needs S04-22 (the feature form's guard) and S04-28 (`areaProblem`'s
+  shape checks).
+- The edit's "changed" compares the shape's points with those when the
+  edit began, as S04-19's snapshot does for a form. It registers with
+  S04-19's registry while changed.
+
+### S04-34 Failed writes show a message
+
+Status: Todo
+Traces: PLN-7 (item 1), MAP-5, MAP-6, LOG-1, PHO-5 (item 7), D11, NFR-15; carried-over items 1 (observation 170) and 7 (observations 195, 216 and 236)
+
+Plumbing story. A refused or failed write shows a message instead of
+nothing. Before sync, only a broken database reaches these paths; with
+sync, another phone's change can make a write refuse.
+
+**Acceptance criteria**
+
+1. Given "Edit plan" closing, when `isEditUnchanged` or `discardEdit`
+   throws, then the wizard closes to the Plan screen as with a changed
+   draft: the draft stays, and the Plan screen's card offers to continue
+   it. No error goes unhandled. [widget]
+2. Given the Move save on the map, when `setGeometry` refuses with an
+   `ArgumentError` or a `StateError`, then "The point couldn't be moved."
+   shows, as for an `Exception`. [widget]
+3. Given the entry form's Save, when `setFeatures` refuses with an
+   `ArgumentError` or a `StateError`, then "The entry couldn't be saved."
+   shows, and the form stays open with its values. [widget]
+4. Given "Delete boundary", when `clearBoundary` refuses with a
+   `StateError`, then "The boundary couldn't be deleted." shows. [widget]
+5. Given the Entry screen's and Property details' document kind and
+   "Remove", then `setKind` and `softDelete` are awaited. A failure shows
+   "The change couldn't be saved." (`photoChangeFailedMessage`), and the
+   list shows what is stored. [widget]
+
+**Notes for the developer**
+
+- **Files:** `app/lib/features/import/import_wizard_screen.dart`
+  (`_closeEdit`, about line 110), `app/lib/features/map/map_screen.dart`
+  and `move_point.dart`, `app/lib/features/map/boundary_sheet.dart`,
+  `app/lib/features/log/entry_form_screen.dart`,
+  `app/lib/features/log/entry_screen.dart`,
+  `app/lib/features/properties/property_documents_section.dart`.
+- Catch `ArgumentError` and `StateError` beside `Exception`, not every
+  `Error`: other errors are bugs and should still surface in tests.
+- Use fake repositories that throw, as QA's existing failure tests do.
+
+### S04-35 Housekeeping
+
+Status: Todo
+Traces: D10 (observation 276); carried-over item 28 (observations 256, 221, 237, 238 and 276), triage R1.4 and R2.7
+
+Plumbing story, last and alone. No user meets any of these.
+
+**Acceptance criteria**
+
+1. Given the tests, then `map_legend_test.dart`'s "S03-13 AC5: the year
+   is kept (Q120)" says Q121 (observation 256), and
+   `stored_files_qa_test.dart`'s test name adds "and documents deleted
+   more than 30 days ago" (observation 238). [unit]
+2. Given `app/pubspec.yaml`, then a comment beside `flutter_map` reads
+   "re-check `FlutterMapSurface._remount` on upgrade" (observation 221).
+   [manual: read in review]
+3. Given `lib/`, then `FormPhotoList.addPrepared`,
+   `PhotoRepository.existingOn` (observation 237),
+   `LookupCheckTexts.entry` and `FeatureActivityChoices.isOutsidePlan`
+   (R1.4) are gone. Tests that used `isOutsidePlan` use what the app uses
+   (`outsidePlan`), and `flutter analyze` reports no issues. [unit]
+4. Given `debug_checks.dart`, then its comment names About's app bar icon,
+   not "Developer checks" (R1.4). [manual: read in review]
+5. Given the location service's provider, then it lives in `core/data/`,
+   and the layers test checks that `core/platform/` imports nothing from
+   `core/data/` (observation 276, D10). [unit]
+6. Given the property map's empty card, then its condition is written out:
+   no boundary, no feature with a readable shape and no map point (S04-4
+   AC5), not "the start is Texas" (`MapView.isEmpty`, R2.7). The card
+   tests of S04-4, S04-11 and S04-3 AC10 pass unchanged. [widget]
+
+**Notes for the developer**
+
+- **Files:** many and small; see each criterion. It starts from the
+  commit with every other story merged, so no rename conflicts with
+  them.
+- The debug-only address check screen stays (Q171): the owner still uses
+  it for S04-1 AC9's other lookups.
+
+### Out of scope for v0.4.0
+
+What a reader might expect here, and where it goes instead.
+
+| Item | Requirement IDs | When |
+| --- | --- | --- |
+| The Drive sharing spike (S03-27), the sync design pass, sign-in, Drive sync, members, roles and invites | USR-3 to USR-7, SYN-2 to SYN-11 | After the owner's Google Cloud setup (Q96) and the architect's sync design pass (O6, "Planned so far") |
+| The import wizard once its property is deleted (carried-over item 9) | IMP-1, SYN-4 | With sync |
+| Tapping the picker's current tile with no write; a soft-deleted icon choice coming back (triage R6.1, R6.2) | MAP-13, SYN-4 | With sync |
+| `OpensForProperty` selecting again for a second link (triage R6.4) | USR-2, D25 | When a link from outside the app opens `/map?propertyId=`, or properties can be deleted |
+| "A hole must be inside its part" and "parts can't overlap" as shape problems (carried-over item 11) | MAP-7 | The sprint that builds MAP-7's import (Next); S04-28 does "never a negative acreage" now |
+| Changes arriving from another phone under an open form; drafts of a form | SYN-4 | The sync design pass; D31 keeps no drafts |
+| Background rescheduling of reminders (workmanager), which replaces the last notification | SCH-8, NFR-8 | With sync (O22) |
+| County lines on the overview (Q177) | MAP-14 | Later; a data change (D30) |
+| Saving the wide view's imagery for use with no signal (Q178) | MAP-11, MAP-14 | Later; the tile store and the planner already take any bounds |
+| Drawing each property's boundary on the overview; marking the current property among the markers; a second way in (such as "Show on map" on the Properties tab); starting "Place on map" where the overview's camera is | MAP-14 | Later, when asked (overview design 9) |
+| The property map's empty start fitting `texasBounds` instead of `texasZoom` (finding V6) | MAP-1 | Later; one line |
+| Not recommended, and not planned: "All properties" as a null current property or a stored setting; switching property on a marker's tap; a clustering package; grouping or labels inside the flutter_map layer; imagery tiles in the APK; a per-property marker picture or color; a hand-drawn outline of Texas; a background job for the last notification | — | — (overview design 9) |
+| Removing the debug-only address check screen | — | Once the owner's S04-1 AC9 lookups are recorded (Q171) |
+| Everything in v0.3.1's out of scope table marked "Later" or "With the Play Store pass": framing the map point by acres; suggestions on Android 12 and earlier; a switch to turn suggestions off; "Go to my location" on "Place on map"; more types; roles for icons; the icon choices' extras; an iOS adapter | see that table | As that table says |
+
+### Open questions for v0.4.0
+
+Each has the assumption the developer uses until the owner answers.
+Numbering continues from v0.3.1's (Q175). Q176 to Q180 are the architect's
+questions 1 to 5 (overview design 7), and their assumptions are the
+architect's recommendations. Every one is chosen to be reversible with no
+data change.
+
+| # | Question | Assumption |
+| --- | --- | --- |
+| Q176 | (owner away; assumption in use) On the overview, does tapping a property's marker show a small sheet first (name, county and acres, where the point came from, "Open map"), or switch to that property at once? | **A sheet first** (S04-15 AC4, D29). There is one current property for the whole app (D25), so a mis-tap would otherwise change the property Home and "Log work" use. It costs one more tap, and it is also how properties under one marker are told apart. If the owner prefers switching at once for a single property, only the tap handler changes. |
+| Q177 | (owner away; assumption in use) County lines on the overview, as well as the outline of Texas? | **The outline only** for v0.4.0 (S04-17). County lines without names say little, and names need label placement. The data file takes them later, with no change to the parser or the scene. |
+| Q178 | (owner away; assumption in use) Imagery for the overview's wide view with no signal: save nothing extra, or add "Save imagery" for the overview? | **Nothing extra** (D30). With no signal the overview shows markers and names over the outline, and a wide view opened once with signal still shows. Saving the state's box (about 500 tiles) can be added later on the same tile store. |
+| Q179 | Can the owner download the Census Bureau's states file at 1:20,000,000 (`cb_2023_us_state_20m.zip`, public domain) and send it to the main session? The cloud machine is refused by census.gov, as it was by usgs.gov (O23). | **Answered by the main session on 2026-12-04, no download needed:** Texas comes from Natural Earth's 1:50m states and provinces (public domain), read from its public GitHub repository (`nvkelso/natural-earth-vector`), and is saved in `docs/design/data/texas-outline-natural-earth-50m.json` (459 points, about 9 KB). About credits Natural Earth (S04-17 AC6). The owner may still prefer the Census file; swapping it is a data change only. |
+| Q180 | (owner away; assumption in use) Is the last notification (O22) sent when nothing is scheduled inside the 90 days, for example with reminders on and the next window five months away? | **Yes, on the 90th day,** because that is when a silent stop would lose a reminder. It isn't sent when no reminder could ever come: every reminder off, or no plan, chore or report due date (S04-20 AC2). |
+| Q181 | (owner away; assumption in use) May stories build on the proposed decisions D28 to D31 before the owner accepts them? `docs/design/decisions.md` says that no story follows them until they are accepted; the main session asked for the stories to build on them, as v0.3.1's did on D22 to D27. | **Yes, built as proposed.** None of them stores anything, so a change by the owner is a code change with no migration or data loss. If the owner rejects D28 or D29, S04-12 to S04-16 change; if D31, S04-19, S04-22 and S04-33 change. The main session updates `decisions.md`'s sentence when the owner answers. |
+
+### For the next requirements re-export (v0.4.0)
+
+From overview design 8 ("Also for the analyst"). The main session updates
+`docs/requirements.md` from this list; the wording is a suggestion. Item 4
+of v0.3.1's list above is replaced by item 1 here.
+
+1. **MAP-14 (MVP):** "An overview map shows all of the user's properties,
+   each at its map point. It is reached from the Map tab's property picker.
+   Properties close together show as one marker with a count. Properties
+   with no map point are listed, each with 'Place on map'. It works with no
+   signal, over an outline of Texas."
+2. **SCH-4 or SCH-8:** "When reminders are scheduled on the phone, one last
+   notification on the last day they cover asks the user to open the app
+   to keep them coming (O22)."
+3. **NFR-14 or a new NFR, if the requirements want it stated (D31):** "A
+   form asks before it discards changes, on Back and when a notification
+   would leave it."
+
 ## Planned so far
 
 1. **MAP-14: an overview map of all properties** (O17, the answer to Q109;
@@ -3599,6 +5033,10 @@ properties" as the first row of the Map tab picker's sheet (design 4.3).
 What a marker does when tapped, the list of properties with no map point
 and the overview's fit are still for the rest of Sprint 4.
 
+Updated on 2026-12-04: planned as S04-12 to S04-18 in "v0.4.0: the rest of
+Sprint 4", from the architect's `docs/design/map-overview.md` (D28 to D30,
+proposed; Q176 to Q179).
+
 ## Carried over from Sprint 3
 
 Added by the analyst on 2026-12-01 from the triage of Sprint 3's open QA
@@ -3607,6 +5045,11 @@ observations (`docs/qa/sprint-03-report.md`; `sprint-03.md`, the update of
 phone in normal use today, so it didn't hold up v0.3.0. Each becomes a
 story, or joins one, when Sprint 4 is planned. What a user would meet went
 into S03-32 instead.
+
+Updated on 2026-12-04: "What this plan covers", in "v0.4.0: the rest of
+Sprint 4", gives each item's story. Items 16 and 25 were done in v0.3.1.
+Item 9 waits for sync, and item 11's two new shape problems wait for
+MAP-7's sprint.
 
 1. **An error while closing "Edit plan"** (observation 170; S03-30, PLN-7).
    `_closeEdit` runs unawaited, with `try`/`finally` and no `catch`. If
