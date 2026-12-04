@@ -173,7 +173,7 @@ void main() {
   group('S03-7 AC1: a new database', () {
     test('S03-7 AC1: schemaVersion is 3, map_features and entry_features have '
         'their columns, and entry_features is indexed on both ids', () async {
-      expect(db.schemaVersion, 3);
+      expect(db.schemaVersion, 4); // S04-2: the latest version is 4.
       expect((await columnsOf('map_features')).keys.toSet(), {
         ..._common,
         'property_id',

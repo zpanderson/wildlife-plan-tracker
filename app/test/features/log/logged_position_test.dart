@@ -32,7 +32,7 @@ class PhoneLocation implements LocationService {
   LocationResult result = const LocationFound(
     latitude: 30.0051234,
     longitude: -97.9951234,
-    accuracyMetres: 8,
+    accuracyMeters: 8,
   );
   Completer<void>? hold;
   var prompts = 0;
@@ -99,7 +99,7 @@ Finder get _onSiteChip => find.byKey(const ValueKey('logged-on-site'));
 String _lineText(WidgetTester tester) => tester.widget<Text>(_siteLine).data!;
 
 /// An entry of [propertyId] logged at [latitude], [longitude] with
-/// [accuracy] metres, or with no position.
+/// [accuracy] meters, or with no position.
 Future<LogEntry> _logged(
   TestApp app,
   String propertyId, {
@@ -290,7 +290,7 @@ void main() {
           ..result = const LocationFound(
             latitude: 30.005,
             longitude: -97.995,
-            accuracyMetres: double.nan,
+            accuracyMeters: double.nan,
           );
         final (app, _, _) = await _ranch(location);
         await app.pump(tester);

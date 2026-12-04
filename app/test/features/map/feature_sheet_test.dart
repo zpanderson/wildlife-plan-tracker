@@ -9,6 +9,8 @@ import 'package:wildlife_plan_tracker/core/domain/activity.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/activity_colors.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/geometry.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/map_feature.dart';
+import 'package:wildlife_plan_tracker/core/domain/map/map_symbol.dart';
+import 'package:wildlife_plan_tracker/core/domain/map/symbol_library.dart';
 import 'package:wildlife_plan_tracker/core/map/feature_badge.dart';
 import 'package:wildlife_plan_tracker/core/map/map_surface.dart';
 import 'package:wildlife_plan_tracker/core/platform/location_service.dart';
@@ -117,7 +119,7 @@ Future<void> dropBurning(
 void main() {
   group('S03-10 AC1: the sheet', () {
     testWidgets('S03-10 AC1: a point shows its name, "<type> · <activity>" '
-        "with the activity's colour, its practice, notes and coordinates, and "
+        "with the activity's color, its practice, notes and coordinates, and "
         'the four buttons', (tester) async {
       final (map, property, practices) = await ranch();
       final feeder = await map.feeder(
@@ -138,7 +140,8 @@ void main() {
         inSheet(find.byType(FeatureBadge)),
       );
       expect(badge.activity, Activity.supplementalFood);
-      expect(badge.type, MapFeatureType.feeder);
+      // S04-6 AC6: the badge draws the picture of the feature's symbol.
+      expect(badge.picture, defaultPictureOf(MapSymbol.feeder));
       expect(inSheet(find.text('Fill feeders')), findsOneWidget);
       expect(inSheet(find.text('Not in the current plan')), findsNothing);
       expect(inSheet(find.text('By the windmill')), findsOneWidget);
@@ -155,7 +158,7 @@ void main() {
       expect(map.surface.scene.points.single.selected, isFalse);
     });
 
-    testWidgets('S03-10 AC1: no activity is "· No activity" in grey, and no '
+    testWidgets('S03-10 AC1: no activity is "· No activity" in gray, and no '
         'practice is "No practice" (O10)', (tester) async {
       final (map, property, _) = await ranch();
       final gate = await map.add(
@@ -399,6 +402,12 @@ void main() {
     testWidgets('S03-10 AC4: the form opens with the saved values, offers '
         'only types of the same kind, and Save updates the feature and the '
         'map', (tester) async {
+      // A phone's height (411 x 914 dp): with S04-8's 10 point types, the
+      // test's default 600 dp screen scrolls the open Type menu, so the
+      // last types aren't built.
+      tester.view.physicalSize = const Size(1080, 2400);
+      tester.view.devicePixelRatio = 2.625;
+      addTearDown(tester.view.reset);
       final (map, property, practices) = await ranch();
       final feeder = await map.feeder(
         property.id,
@@ -673,7 +682,7 @@ void main() {
       map.location.result = const LocationFound(
         latitude: 30.751024,
         longitude: -98.675413,
-        accuracyMetres: 8,
+        accuracyMeters: 8,
       );
       await map.pump(tester);
       await openMapTab(tester);
@@ -707,7 +716,7 @@ void main() {
       map.location.result = const LocationFound(
         latitude: 30.751024,
         longitude: -98.675413,
-        accuracyMetres: 48.77,
+        accuracyMeters: 48.77,
       );
       await map.pump(tester);
       await openMapTab(tester);
@@ -919,7 +928,7 @@ void main() {
 
   group('S03-10 AC9: opening the map from an entry', () {
     testWidgets('S03-10 AC9: "Location on map: Feeder 4" opens the Map tab '
-        'centred on the feature, with its sheet open', (tester) async {
+        'centered on the feature, with its sheet open', (tester) async {
       final (map, property, practices) = await ranch();
       final feeder = await map.feeder(
         property.id,
@@ -943,9 +952,9 @@ void main() {
       expect(inSheet(find.text('Feeder 4')), findsOneWidget);
       expect(
         map.surface.camera!.moves.last,
-        CentreOn(gp(30.76, -98.66), pointZoom),
+        CenterOn(gp(30.76, -98.66), pointZoom),
       );
-      expect(map.surface.camera!.centre, gp(30.76, -98.66));
+      expect(map.surface.camera!.center, gp(30.76, -98.66));
 
       // Closed, then asked for again from the entry: it opens again.
       Navigator.of(tester.element(sheet)).pop();
@@ -1051,7 +1060,7 @@ void main() {
       expect(inSheet(find.text('Feeder 5')), findsOneWidget);
       expect(
         map.surface.camera!.moves.last,
-        CentreOn(gp(30.75, -98.60), pointZoom),
+        CenterOn(gp(30.75, -98.60), pointZoom),
       );
     });
 

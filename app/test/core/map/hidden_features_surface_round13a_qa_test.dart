@@ -7,11 +7,12 @@ import 'package:wildlife_plan_tracker/core/domain/activity.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/geometry.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/map_feature.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/map_filter.dart';
+import 'package:wildlife_plan_tracker/core/domain/map/symbol_library.dart';
 import 'package:wildlife_plan_tracker/core/map/map_scene.dart';
 
-import 'flutter_map_surface_drawing_test.dart' show Harness, mapCentre, p, plot;
+import 'flutter_map_surface_drawing_test.dart' show Harness, mapCenter, p, plot;
 
-/// A feeder about 70 px north of the centre at zoom 15.
+/// A feeder about 70 px north of the center at zoom 15.
 final feeder = MapFeatureInfo(
   id: 'feeder',
   type: MapFeatureType.feeder,
@@ -20,7 +21,7 @@ final feeder = MapFeatureInfo(
   geometry: PointGeometry(p(30.003, -98.0)),
 );
 
-/// A gate with no activity (O10), about 70 px south of the centre.
+/// A gate with no activity (O10), about 70 px south of the center.
 final gate = MapFeatureInfo(
   id: 'gate',
   type: MapFeatureType.gate,
@@ -33,12 +34,18 @@ final features = [plot, feeder, gate];
 /// Where each feature is tapped, found with nothing hidden.
 Future<Map<String, Offset>> spots(WidgetTester tester) async {
   final harness = Harness(
-    scene: buildMapScene(features, null, MapFilter.none(), null),
+    scene: buildMapScene(
+      features,
+      null,
+      MapFilter.none(),
+      null,
+      choices: SymbolChoices.none,
+    ),
   );
   await harness.pump(tester);
-  final centre = mapCentre(tester);
+  final center = mapCenter(tester);
   final result = {
-    'plot': centre,
+    'plot': center,
     'feeder': tester.getCenter(find.bySemanticsLabel('Feeder')),
     'gate': tester.getCenter(find.bySemanticsLabel('Gate')),
   };
@@ -83,6 +90,7 @@ void main() {
             'gate': {2026},
             'feeder': {2025},
           },
+          choices: SymbolChoices.none,
         ),
       );
       await harness.pump(tester);

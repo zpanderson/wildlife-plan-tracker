@@ -47,14 +47,14 @@ class DrawingBar extends StatelessWidget {
     required this.onAddPoint,
     required this.onAddMyPosition,
     required this.onTool,
-    this.accuracyMetres,
+    this.accuracyMeters,
     this.locating = false,
   });
 
   final Drawing drawing;
 
-  /// The accuracy of the last point added from a GPS fix, in metres.
-  final double? accuracyMetres;
+  /// The accuracy of the last point added from a GPS fix, in meters.
+  final double? accuracyMeters;
 
   /// A position is being found: "Add my position" waits.
   final bool locating;
@@ -71,10 +71,10 @@ class DrawingBar extends StatelessWidget {
     final drawing = this.drawing;
     final measure = switch (drawing.target.closed) {
       true when drawing.shape.length >= 3 => acresLabel(drawing.acres),
-      false when drawing.metres != null => lengthLabel(drawing.metres!),
+      false when drawing.meters != null => lengthLabel(drawing.meters!),
       _ => null,
     };
-    final accuracy = accuracyMetres;
+    final accuracy = accuracyMeters;
     return _Bar(
       key: const ValueKey('drawing-bar'),
       prompt: drawing.prompt,
@@ -159,7 +159,7 @@ class ShapeEditBar extends StatelessWidget {
       prompt: DrawingTexts.editPrompt,
       measure: edit.closed
           ? acresLabel(edit.acres)
-          : lengthLabel(edit.metres ?? 0),
+          : lengthLabel(edit.meters ?? 0),
       error: edit.error,
       actions: [
         Tooltip(
@@ -298,7 +298,7 @@ class _Bar extends StatelessWidget {
 }
 
 /// The bar's error: a data validation that blocks Finish or Save (O12),
-/// in the theme's error colours.
+/// in the theme's error colors.
 class _ErrorLine extends StatelessWidget {
   const _ErrorLine(this.message);
 

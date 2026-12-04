@@ -4,7 +4,10 @@ import '../../core/domain/activity.dart';
 import '../../core/domain/map/activity_colors.dart';
 import '../../core/domain/map/feature_details.dart' show noActivityLabel;
 import '../../core/domain/map/map_legend.dart';
-import '../../core/map/feature_icons.dart';
+import '../../core/domain/map/map_symbol.dart';
+import '../../core/domain/map/symbol_library.dart';
+import '../../core/map/map_symbol_icon.dart';
+import '../../core/map/property_marker.dart';
 
 /// The legend's texts (S03-13 AC6).
 abstract final class LegendTexts {
@@ -12,20 +15,37 @@ abstract final class LegendTexts {
   static const action = 'Legend';
   static const title = 'Legend';
   static const boundary = 'Property boundary';
+
+  /// The property marker's row (S04-4 AC4).
+  static const propertyLocation = propertyLocationLabel;
   static const empty = 'Nothing to show. Change your filters to see features.';
   static const close = 'Close legend';
+
+  /// Opens "Map icons" for the property the map shows (S04-9 AC6).
+  static const changeIcons = 'Change icons';
 }
 
-/// A disc of [activity]'s colour, grey for none (O10), from `activityColor`
-/// only (S03-13 AC7), for the filter chips and the legend.
+/// A disc of [activity]'s color, gray for none (O10), from `activityColor`
+/// only (S03-13 AC7), with [picture] in black: what an "Other" feature of
+/// that activity looks like on the map (S04-6 AC7). For the filter chips,
+/// the legend and the feature form's Activity list. The caller gives the
+/// picture (`choices.pictureFor(activitySymbol(activity))`).
 class ActivitySwatch extends StatelessWidget {
-  const ActivitySwatch({super.key, required this.activity, this.size = 16});
+  const ActivitySwatch({
+    super.key,
+    required this.activity,
+    required this.picture,
+    this.size = 28,
+  });
 
   /// The activity, or null for "No activity".
   final Activity? activity;
+
+  /// The activity's picture on this property.
+  final SymbolPicture picture;
   final double size;
 
-  /// The colour drawn: always `activityColor(activity)`.
+  /// The color drawn: always `activityColor(activity)`.
   Color get color => Color(activityColor(activity));
 
   @override
@@ -36,6 +56,13 @@ class ActivitySwatch extends StatelessWidget {
       color: color,
       shape: BoxShape.circle,
       border: Border.all(color: const Color(pointIconColor)),
+    ),
+    child: Center(
+      child: MapSymbolIcon(
+        picture,
+        size: size * 0.625,
+        color: const Color(pointIconColor),
+      ),
     ),
   );
 }
@@ -81,15 +108,30 @@ class _DashedLinePainter extends CustomPainter {
 }
 
 /// The legend over the map (S03-13 AC6): each activity on show with its
-/// colour, "No activity" in grey, each point type on show with its icon,
-/// and the property boundary with a dashed line; or a note when nothing is
-/// on show. "Close legend" is its last row, so when larger text makes the
+/// color and picture, "No activity" in gray with its picture, each point
+/// type on show but "Other point" with its picture (S04-6 AC7), every
+/// picture from [choices],
+/// the property boundary with a dashed line, and "Property location" with
+/// the marker while it shows (S04-4 AC4); or a note when nothing is on
+/// show. "Close legend" is its last row, so when larger text makes the
 /// card scroll from its bottom, the button stays in view.
 class MapLegendCard extends StatelessWidget {
-  const MapLegendCard({super.key, required this.legend, required this.onClose});
+  const MapLegendCard({
+    super.key,
+    required this.legend,
+    required this.choices,
+    required this.onClose,
+    this.onChangeIcons,
+  });
 
   final MapLegend legend;
+
+  /// The property's icon choices (S04-6 AC6).
+  final SymbolChoices choices;
   final VoidCallback onClose;
+
+  /// "Change icons", beside "Close legend"; no button when null.
+  final VoidCallback? onChangeIcons;
 
   @override
   Widget build(BuildContext context) {
@@ -132,19 +174,28 @@ class MapLegendCard extends StatelessWidget {
               ),
             for (final activity in legend.activities)
               row(
-                ActivitySwatch(activity: activity),
+                ActivitySwatch(
+                  activity: activity,
+                  picture: choices.pictureFor(activitySymbol(activity)),
+                ),
                 activity.label,
                 key: ValueKey('legend-activity-${activity.name}'),
               ),
             if (legend.noActivity)
               row(
-                const ActivitySwatch(activity: null),
+                ActivitySwatch(
+                  activity: null,
+                  picture: choices.pictureFor(MapSymbol.noActivity),
+                ),
                 noActivityLabel,
                 key: const ValueKey('legend-no-activity'),
               ),
             for (final type in legend.pointTypes)
               row(
-                Icon(featureIcon(type), color: colors.onSurface),
+                MapSymbolIcon(
+                  choices.pictureFor(featureSymbol(type, null)),
+                  color: colors.onSurface,
+                ),
                 type.label,
                 key: ValueKey('legend-type-${type.name}'),
               ),
@@ -154,12 +205,29 @@ class MapLegendCard extends StatelessWidget {
                 LegendTexts.boundary,
                 key: const ValueKey('legend-boundary'),
               ),
-            Align(
-              alignment: AlignmentDirectional.centerEnd,
-              child: TextButton(
-                onPressed: onClose,
-                child: const Text(LegendTexts.close),
+            if (legend.propertyLocation)
+              row(
+                const PropertyMarker(size: 28),
+                LegendTexts.propertyLocation,
+                key: const ValueKey('legend-property-location'),
               ),
+            // "Change icons" beside "Close legend"; above it when larger
+            // text leaves no room for both (S04-9 AC10).
+            OverflowBar(
+              alignment: MainAxisAlignment.end,
+              overflowAlignment: OverflowBarAlignment.end,
+              spacing: 8,
+              children: [
+                if (onChangeIcons case final onChangeIcons?)
+                  TextButton(
+                    onPressed: onChangeIcons,
+                    child: const Text(LegendTexts.changeIcons),
+                  ),
+                TextButton(
+                  onPressed: onClose,
+                  child: const Text(LegendTexts.close),
+                ),
+              ],
             ),
           ],
         ),

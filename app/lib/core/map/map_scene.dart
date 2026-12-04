@@ -1,5 +1,5 @@
 // What a map draws (S03-8 AC4; M9, D21): the boundary and the features'
-// points, lines and areas, with colours as ARGB numbers and widths in dp.
+// points, lines and areas, with colors as ARGB numbers and widths in dp.
 // Pure Dart with no Flutter or map-package type, so the screens draw it
 // through `MapSurface` and the report can draw the same scene.
 import 'dart:math' as math;
@@ -9,6 +9,8 @@ import '../domain/map/geo_point.dart';
 import '../domain/map/geometry.dart';
 import '../domain/map/map_feature.dart';
 import '../domain/map/map_filter.dart';
+import '../domain/map/map_symbol.dart';
+import '../domain/map/symbol_library.dart';
 
 /// An area's outline width, in dp.
 const areaOutlineWidth = 3.0;
@@ -16,7 +18,7 @@ const areaOutlineWidth = 3.0;
 /// The selected area's outline width, in dp.
 const selectedAreaOutlineWidth = 6.0;
 
-/// An area's fill: its activity's colour at this opacity.
+/// An area's fill: its activity's color at this opacity.
 const areaFillOpacity = 0.3;
 
 /// A line's width, in dp.
@@ -93,14 +95,17 @@ final class SceneLine {
   String toString() => 'SceneLine($featureId)';
 }
 
-/// A point to draw: a disc of [color] showing [type]'s icon in
-/// [iconColor]. The scene names the type, never an icon; the surface picks
-/// the icon (`feature_icons.dart`).
+/// A point to draw: a disc of [color] showing [picture] in [iconColor].
+/// The scene names the point's [symbol] beside its [type], and carries the
+/// picture its property shows for it (S04-6 AC5; D24, D26): the surface
+/// draws that picture and never chooses one.
 final class ScenePoint {
   const ScenePoint({
     required this.featureId,
     required this.point,
     required this.type,
+    required this.symbol,
+    required this.picture,
     required this.color,
     required this.outlineColor,
     required this.outlineWidth,
@@ -112,6 +117,12 @@ final class ScenePoint {
   final String featureId;
   final GeoPoint point;
   final MapFeatureType type;
+
+  /// `featureSymbol(type, activity)`.
+  final MapSymbol symbol;
+
+  /// `choices.pictureFor(symbol)` for the point's property.
+  final SymbolPicture picture;
   final int color;
   final int iconColor;
   final int outlineColor;
@@ -124,6 +135,44 @@ final class ScenePoint {
   @override
   String toString() => 'ScenePoint($featureId, ${type.name})';
 }
+
+/// A property's own marker (S04-4 AC3; MAP-14, D25): where its map point
+/// is when it comes from a placed point or the address, drawn above lines
+/// and below feature points. It takes no taps in v0.3.1. A list in the
+/// scene, since MAP-14's overview holds one per property.
+final class SceneProperty {
+  const SceneProperty({
+    required this.propertyId,
+    required this.name,
+    required this.point,
+    required this.approximate,
+  });
+
+  final String propertyId;
+  final String name;
+  final GeoPoint point;
+
+  /// Whether [point] is the address's (approximate), not a placed one.
+  final bool approximate;
+
+  @override
+  bool operator ==(Object other) =>
+      other is SceneProperty &&
+      other.propertyId == propertyId &&
+      other.name == name &&
+      other.point == point &&
+      other.approximate == approximate;
+
+  @override
+  int get hashCode => Object.hash(propertyId, name, point, approximate);
+
+  @override
+  String toString() =>
+      'SceneProperty($propertyId, $point, approximate: $approximate)';
+}
+
+/// The property marker's disc: white, so it is no activity's color.
+const propertyMarkerColor = 0xFFFFFFFF;
 
 /// A vertex handle of the shape being edited (S03-11): a 20 dp dot in a
 /// 48 dp target that the surface lets the user drag.
@@ -174,19 +223,20 @@ final class SceneSketch {
 }
 
 /// A new line or area's outline while it is drawn: white, which shows on
-/// imagery and is no activity's colour (section 1).
+/// imagery and is no activity's color (section 1).
 const sketchStrokeColor = 0xFFFFFFFF;
 
 /// A new area's fill while it is drawn.
 const sketchFillColor = 0x33FFFFFF;
 
 /// Everything a map draws, bottom to top: [boundary], [areas], [lines],
-/// [points], [sketch], [handles], and then [myLocation].
+/// [properties], [points], [sketch], [handles], and then [myLocation].
 final class MapScene {
   MapScene({
     List<SceneArea> boundary = const [],
     List<SceneArea> areas = const [],
     List<SceneLine> lines = const [],
+    List<SceneProperty> properties = const [],
     List<ScenePoint> points = const [],
     List<SceneHandle> handles = const [],
     this.sketch,
@@ -194,6 +244,7 @@ final class MapScene {
   }) : boundary = List.unmodifiable(boundary),
        areas = List.unmodifiable(areas),
        lines = List.unmodifiable(lines),
+       properties = List.unmodifiable(properties),
        points = List.unmodifiable(points),
        handles = List.unmodifiable(handles);
 
@@ -203,6 +254,7 @@ final class MapScene {
     required this.boundary,
     required this.areas,
     required this.lines,
+    required this.properties,
     required this.points,
     required this.handles,
     required this.sketch,
@@ -220,6 +272,10 @@ final class MapScene {
 
   /// Feature lines; the selected one last.
   final List<SceneLine> lines;
+
+  /// The property's marker, when its map point is placed or the address's
+  /// (S04-4 AC3); none when it comes from the boundary.
+  final List<SceneProperty> properties;
 
   /// Feature points; the selected one last.
   final List<ScenePoint> points;
@@ -239,6 +295,7 @@ final class MapScene {
     boundary: boundary,
     areas: areas,
     lines: lines,
+    properties: properties,
     points: points,
     handles: handles,
     sketch: sketch,
@@ -252,6 +309,7 @@ final class MapScene {
     boundary: boundary,
     areas: areas,
     lines: lines,
+    properties: properties,
     points: [
       for (final p in points)
         if (p.featureId != point.featureId) p,
@@ -278,6 +336,7 @@ final class MapScene {
       boundary: withoutBoundary ? const [] : boundary,
       areas: drop(areas, (a) => a.featureId),
       lines: drop(lines, (l) => l.featureId),
+      properties: properties,
       points: drop(points, (p) => p.featureId),
       handles: handles,
       sketch: sketch,
@@ -293,6 +352,7 @@ final class MapScene {
         boundary: boundary,
         areas: areas,
         lines: lines,
+        properties: properties,
         points: points,
         handles: List.unmodifiable(handles),
         sketch: sketch,
@@ -314,21 +374,26 @@ final class MapScene {
 }
 
 /// The scene for [features] under [filter] (S03-8 AC4):
-/// - areas in their activity's colour, a 3 dp outline and a 30% fill,
+/// - areas in their activity's color, a 3 dp outline and a 30% fill,
 ///   largest first, so a small area inside a large one is on top;
-/// - lines 4 dp wide in their activity's colour;
-/// - points named by type, on a disc of their activity's colour;
-/// - grey for a feature with no activity (O10);
+/// - lines 4 dp wide in their activity's color;
+/// - points named by type and symbol, on a disc of their activity's
+///   color, each with the picture [choices] give its symbol (S04-6 AC5);
+/// - gray for a feature with no activity (O10);
 /// - [boundary] as a white dashed outline with no fill, under everything;
 /// - no feature the filter hides, and none with no shape (S03-6 AC11,
 ///   AC2), using [entryYearsByFeature] for the year filter;
-/// - the feature [selection] last in its list, with a wider outline.
+/// - the feature [selection] last in its list, with a wider outline;
+/// - the property's marker, [properties] (S04-4 AC3), above lines and
+///   below points; the filters never hide it.
 MapScene buildMapScene(
   Iterable<MapFeatureInfo> features,
   AreaGeometry? boundary,
   MapFilter filter,
   String? selection, {
   Map<String, Set<int>> entryYearsByFeature = const {},
+  List<SceneProperty> properties = const [],
+  required SymbolChoices choices,
 }) {
   final shown = visibleFeatures(features, filter, entryYearsByFeature);
   final areas = <(double, SceneArea)>[];
@@ -370,10 +435,13 @@ MapScene buildMapScene(
           lines.add(scene);
         }
       case final PointGeometry point:
+        final symbol = featureSymbol(feature.type, feature.activity);
         final scene = ScenePoint(
           featureId: feature.id,
           point: point.point,
           type: feature.type,
+          symbol: symbol,
+          picture: choices.pictureFor(symbol),
           color: color,
           outlineColor: selected
               ? selectedPointOutlineColor
@@ -413,6 +481,7 @@ MapScene buildMapScene(
     ],
     areas: [for (final (_, _, area) in ordered) area, ?selectedArea],
     lines: [...lines, ?selectedLine],
+    properties: properties,
     points: [...points, ?selectedPoint],
   );
 }

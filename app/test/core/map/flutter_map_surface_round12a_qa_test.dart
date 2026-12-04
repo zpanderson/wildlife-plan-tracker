@@ -3,11 +3,12 @@
 // tap over a feature or the boundary's outline (D03-160).
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/map_filter.dart';
+import 'package:wildlife_plan_tracker/core/domain/map/symbol_library.dart';
 import 'package:wildlife_plan_tracker/core/map/map_scene.dart';
 import 'package:wildlife_plan_tracker/core/map/surface/flutter_map_surface.dart';
 
 import 'flutter_map_surface_drawing_test.dart'
-    show Harness, boundary, mapCentre, plot, westEdge;
+    show Harness, boundary, mapCenter, plot, westEdge;
 
 Future<void> doubleTap(WidgetTester tester, Offset at) async {
   await tester.tapAt(at);
@@ -30,14 +31,14 @@ void main() {
       final zoom = harness.controller.zoom!;
       // While off, a double tap is two taps and no zoom.
       final taps = harness.calls.taps.length;
-      await doubleTap(tester, mapCentre(tester));
+      await doubleTap(tester, mapCenter(tester));
       expect(harness.controller.zoom, zoom);
       expect(harness.calls.taps.length, taps + 2);
       harness.doubleTap = true;
       await harness.rebuild(tester, MapScene.empty);
       await tester.pumpAndSettle();
       expect(harness.controller.zoom, zoom);
-      await doubleTap(tester, mapCentre(tester));
+      await doubleTap(tester, mapCenter(tester));
       expect(harness.controller.zoom, zoom + 1, reason: 'round $round');
     }
     expect(tester.state(find.byType(FlutterMapSurface)), same(state));
@@ -48,10 +49,16 @@ void main() {
     tester,
   ) async {
     final harness = Harness(
-      scene: buildMapScene([plot], boundary, MapFilter.none(), null),
+      scene: buildMapScene(
+        [plot],
+        boundary,
+        MapFilter.none(),
+        null,
+        choices: SymbolChoices.none,
+      ),
     )..doubleTap = true;
     await harness.pump(tester);
-    await doubleTap(tester, mapCentre(tester) + const Offset(60, 60));
+    await doubleTap(tester, mapCenter(tester) + const Offset(60, 60));
     expect(harness.controller.zoom, 16);
     expect(harness.calls.featureTaps, isEmpty);
     expect(harness.calls.boundaryTaps, 0);
@@ -63,14 +70,20 @@ void main() {
     "doesn't open its sheet twice",
     (tester) async {
       final harness = Harness(
-        scene: buildMapScene([plot], boundary, MapFilter.none(), null),
+        scene: buildMapScene(
+          [plot],
+          boundary,
+          MapFilter.none(),
+          null,
+          choices: SymbolChoices.none,
+        ),
       )..doubleTap = true;
       await harness.pump(tester);
-      await doubleTap(tester, mapCentre(tester));
+      await doubleTap(tester, mapCenter(tester));
       expect(harness.controller.zoom, 16, reason: 'on the food plot');
       expect(harness.calls.featureTaps.length, lessThan(2));
       await harness.pump(tester);
-      await doubleTap(tester, mapCentre(tester) + westEdge);
+      await doubleTap(tester, mapCenter(tester) + westEdge);
       expect(harness.controller.zoom, 16, reason: "on the boundary's outline");
       expect(harness.calls.boundaryTaps, lessThan(2));
     },

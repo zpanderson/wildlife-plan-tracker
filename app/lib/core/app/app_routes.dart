@@ -1,5 +1,6 @@
 import '../domain/activity.dart';
 import '../domain/agenda.dart';
+import '../domain/map/map_symbol.dart';
 import 'import_steps.dart';
 
 /// Router locations. Screens outside the shell (forms, the import wizard)
@@ -17,12 +18,12 @@ abstract final class AppRoutes {
       Uri(path: map, queryParameters: {'propertyId': propertyId}).toString();
 
   /// The query parameter naming a map feature: the Map tab's feature to
-  /// centre on with its sheet open, or the one the log form preselects
+  /// center on with its sheet open, or the one the log form preselects
   /// under "Location on map" (S03-10).
   static const featureIdParam = 'featureId';
   static const mapFeatureIdParam = 'mapFeatureId';
 
-  /// The Map tab for [propertyId], centred on feature [featureId] with its
+  /// The Map tab for [propertyId], centered on feature [featureId] with its
   /// sheet open (S03-10 AC9). Opening it makes the property current first
   /// (F10).
   static String mapFeature(String propertyId, String featureId) => Uri(
@@ -36,18 +37,18 @@ abstract final class AppRoutes {
 
   /// The feature form for a new feature of [propertyId] (S03-9 AC5),
   /// outside the shell. [geometry] is the shape as GeoJSON text (D15);
-  /// [accuracyMetres] is a GPS point's accuracy. Opening it makes the
+  /// [accuracyMeters] is a GPS point's accuracy. Opening it makes the
   /// property current first (F10).
   static String newMapFeature(
     String propertyId, {
     required String geometry,
-    double? accuracyMetres,
+    double? accuracyMeters,
   }) => Uri(
     path: newMapFeaturePath,
     queryParameters: {
       'propertyId': propertyId,
       'geometry': geometry,
-      'accuracy': ?accuracyMetres?.toString(),
+      'accuracy': ?accuracyMeters?.toString(),
     },
   ).toString();
 
@@ -81,6 +82,10 @@ abstract final class AppRoutes {
   /// "About" (S03-20), outside the shell; it works with no property.
   static const about = '/about';
 
+  /// The address lookup check (S04-1 AC9, Q171): debug builds only
+  /// (`debugChecksProvider`), reached from About.
+  static const addressLookupCheck = '/debug/address-lookup';
+
   /// "Reminders" (S03-4), outside the shell; the settings are this phone's,
   /// for every property.
   static const reminders = '/settings/reminders';
@@ -109,6 +114,15 @@ abstract final class AppRoutes {
   /// AC20).
   static String placeOnMap(String propertyId) =>
       '/properties/$propertyId/place-on-map';
+
+  /// "Map icons": property [propertyId]'s own map icons (S04-9 AC6),
+  /// reached from the legend and from Property details.
+  static String mapIcons(String propertyId) =>
+      '/properties/$propertyId/map-icons';
+
+  /// The picker "Icon for Feeder" of [symbol] on [propertyId] (S04-9 AC7).
+  static String mapIconPicker(String propertyId, MapSymbol symbol) =>
+      '${mapIcons(propertyId)}/${symbol.name}';
 
   /// The guided plan import (S01-8, S01-9).
   static String importPlan(String propertyId) =>

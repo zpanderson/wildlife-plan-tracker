@@ -61,18 +61,18 @@ void main() {
       expect(triangle.acres, closeTo(132.142, 0.01));
       final four = drawn(DrawingTarget.area, rectangle);
       expect(acresLabel(four.acres), '264.3 acres');
-      expect(four.metres, isNull);
+      expect(four.meters, isNull);
     });
 
     test("S03-11 AC1: a line's length shows as it grows (S03-6 AC16), and "
         'nothing below 2 points', () {
-      expect(drawn(DrawingTarget.line, [rectangle.first]).metres, isNull);
+      expect(drawn(DrawingTarget.line, [rectangle.first]).meters, isNull);
       final route = drawn(DrawingTarget.line, [
         p(30.00, -98.00),
         p(30.02, -98.00),
         p(30.02, -97.97),
       ]);
-      expect(lengthLabel(route.metres!), '3.18 miles');
+      expect(lengthLabel(route.meters!), '3.18 miles');
       expect(route.acres, isNull);
     });
 
@@ -277,28 +277,28 @@ void main() {
       expect(refused.error, 'Tap two opposite corners of the rectangle.');
     });
 
-    test('S03-11 AC5: Circle: "Tap the centre, then a point on its edge."; '
+    test('S03-11 AC5: Circle: "Tap the center, then a point on its edge."; '
         "the second tap makes S03-6 AC7's 64-point polygon", () {
       var drawing = Drawing(DrawingTarget.area).withTool(DrawingTool.circle);
-      expect(drawing.prompt, 'Tap the centre, then a point on its edge.');
-      final centre = p(30.0, -98.0);
+      expect(drawing.prompt, 'Tap the center, then a point on its edge.');
+      final center = p(30.0, -98.0);
       // About 100 m north.
-      drawing = drawing.add(centre).add(p(30.000902, -98.0));
+      drawing = drawing.add(center).add(p(30.000902, -98.0));
       expect(drawing.shape, hasLength(64));
       expect(drawing.acres, closeTo(7.75, 0.05));
       final geometry = drawing.finish().geometry! as AreaGeometry;
       expect(geometry.parts.single.outer, hasLength(64));
     });
 
-    test('S03-11 AC5: an edge point under 1 m from the centre gives "Tap a '
-        'point on the circle\'s edge, away from its centre."', () {
+    test('S03-11 AC5: an edge point under 1 m from the center gives "Tap a '
+        'point on the circle\'s edge, away from its center."', () {
       final drawing = Drawing(DrawingTarget.area)
           .withTool(DrawingTool.circle)
           .add(p(30.0, -98.0))
           .add(p(30.000005, -98.0));
       expect(
         drawing.error,
-        "Tap a point on the circle's edge, away from its centre.",
+        "Tap a point on the circle's edge, away from its center.",
       );
       expect(drawing.points, [p(30.0, -98.0)]);
     });
@@ -385,9 +385,9 @@ void main() {
       var edit = ShapeEdit.line(
         LineGeometry([p(30.00, -98.00), p(30.01, -98.00)]),
       );
-      expect(edit.metres, closeTo(1108.53, 0.2));
+      expect(edit.meters, closeTo(1108.53, 0.2));
       edit = edit.drag(1, p(30.02, -98.00), start: true);
-      expect(edit.metres, closeTo(2217.05, 0.4));
+      expect(edit.meters, closeTo(2217.05, 0.4));
       expect(edit.acres, isNull);
     });
 
@@ -513,7 +513,7 @@ void main() {
       expect(movedVertexCrosses(rectangle.take(2).toList(), 0), isFalse);
     });
 
-    test('S03-11 AC6: a point folded back over its neighbour counts as '
+    test('S03-11 AC6: a point folded back over its neighbor counts as '
         'crossing', () {
       final folded = [...rectangle]..[1] = p(30.00, -98.005);
       expect(movedVertexCrosses(folded, 1), isTrue);

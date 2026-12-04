@@ -231,7 +231,7 @@ class PhotoRepository extends StampedRepository {
               locationAccuracyM: Value(
                 _hasLocation(photo) &&
                         photo.locationSource == PhotoValueSource.device
-                    ? photo.locationAccuracyMetres
+                    ? photo.locationAccuracyMeters
                     : null,
               ),
               caption: Value(cleanCaption(captions[photo.id])),

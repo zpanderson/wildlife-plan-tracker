@@ -1,8 +1,8 @@
 // Shared setup for widget tests that pump the app or its screens: an
 // in-memory database, a fixed clock, the catalog read from disk, and fakes
 // for the file picker, file store, device id store, document opener,
-// network check, URL launcher, and the backup's service, share sheet and
-// picker.
+// network check, URL launcher, the backup's service, share sheet and
+// picker, and the address lookup (unavailable, S04-1 AC6).
 import 'dart:async';
 import 'dart:convert' show jsonEncode, utf8;
 import 'dart:io';
@@ -18,6 +18,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart' show LaunchMode;
 import 'package:wildlife_plan_tracker/app.dart';
 import 'package:wildlife_plan_tracker/core/app/backup.dart';
+import 'package:wildlife_plan_tracker/core/app/debug_checks.dart';
 import 'package:wildlife_plan_tracker/core/app/notifications.dart';
 import 'package:wildlife_plan_tracker/core/catalog/catalog.dart';
 import 'package:wildlife_plan_tracker/core/catalog/catalog_provider.dart';
@@ -46,6 +47,7 @@ import 'package:wildlife_plan_tracker/core/data/write/row_writer.dart';
 import 'package:wildlife_plan_tracker/core/data/write/stamp.dart';
 import 'package:wildlife_plan_tracker/core/domain/activity.dart';
 import 'package:wildlife_plan_tracker/core/domain/practice_unit.dart';
+import 'package:wildlife_plan_tracker/core/platform/address_lookup.dart';
 import 'package:wildlife_plan_tracker/core/platform/device_id_store.dart';
 import 'package:wildlife_plan_tracker/core/platform/document_opener.dart';
 import 'package:wildlife_plan_tracker/core/platform/file_store.dart';
@@ -53,10 +55,12 @@ import 'package:wildlife_plan_tracker/core/platform/link_opener.dart';
 import 'package:wildlife_plan_tracker/core/platform/network_check.dart';
 import 'package:wildlife_plan_tracker/core/platform/plan_file_picker.dart';
 
+import 'address_lookup_fakes.dart';
 import 'backup_fakes.dart';
 import 'fixture_ecoregions.dart';
 import 'notification_fakes.dart';
 
+export 'address_lookup_fakes.dart';
 export 'backup_fakes.dart';
 export 'notification_fakes.dart';
 
@@ -89,7 +93,7 @@ References diskReferences() =>
     parseReferences(File('assets/catalog/references.json').readAsStringSync());
 
 /// A [PlanFilePicker] that returns [nextFiles], or else [next] alone (null
-/// means cancelled), and records what each pick asked for.
+/// means canceled), and records what each pick asked for.
 class FakePlanFilePicker implements PlanFilePicker {
   PickedFile? next;
 
@@ -315,6 +319,18 @@ class TestApp {
   /// The phone's notifications (S03-5).
   final notifications = FakeNotificationScheduler();
 
+  /// The phone's address lookup (S04-1 AC6): unavailable unless a test
+  /// makes it available, so no test reaches the plugin.
+  final addressLookup = FakeAddressLookup(available: false);
+
+  /// Whether the developer's checks show (`debugChecksProvider`, S04-1
+  /// AC9): false, as in a release build, unless a test sets it.
+  bool debugChecks = false;
+
+  /// The phone's Android API level as the check screen reads it
+  /// (`androidSdkVersionProvider`): unknown unless a test sets it.
+  int? androidSdkVersion;
+
   /// Where a new entry's form finds the phone (S03-19): nothing, at once,
   /// unless a test sets it before pumping.
   EntryLocation entryLocation = const NoEntryLocation();
@@ -388,6 +404,9 @@ class TestApp {
     shareSheetProvider.overrideWithValue(shareSheet),
     backupFilePickerProvider.overrideWithValue(backupPicker),
     notificationSchedulerProvider.overrideWithValue(notifications),
+    addressLookupProvider.overrideWithValue(addressLookup),
+    androidSdkVersionProvider.overrideWith((ref) async => androidSdkVersion),
+    debugChecksProvider.overrideWithValue(debugChecks),
     entryLocationProvider.overrideWithValue(entryLocation),
     catalogProvider.overrideWith((ref) => (catalog ?? diskCatalog)()),
     countyDirectoryProvider.overrideWith(
@@ -682,7 +701,7 @@ Future<void> tapVisible(WidgetTester tester, Finder finder) async {
   await tester.pumpAndSettle();
 }
 
-/// The text field labelled [label].
+/// The text field labeled [label].
 Finder field(String label) => find.widgetWithText(TextFormField, label);
 
 /// Opens the "File options" menu on the row of the attached file

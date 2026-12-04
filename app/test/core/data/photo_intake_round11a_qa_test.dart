@@ -226,7 +226,7 @@ void main() {
       location.result = const LocationFound(
         latitude: 30.1,
         longitude: -98.1,
-        accuracyMetres: 5,
+        accuracyMeters: 5,
       );
       final result = await fromGallery([
         for (var i = 0; i < 5; i++)
@@ -273,7 +273,7 @@ void main() {
       location.result = const LocationFound(
         latitude: 91,
         longitude: -98.1,
-        accuracyMetres: 5,
+        accuracyMeters: 5,
       );
       final result = await fromCamera([
         picked.photo('c.jpg', jpegBytes(seed: 23)),
@@ -507,12 +507,12 @@ void main() {
     location.result = const LocationFound(
       latitude: 30.1,
       longitude: -98.1,
-      accuracyMetres: 12.5,
+      accuracyMeters: 12.5,
     );
     final result = await fromCamera([
       picked.photo('c.jpg', jpegBytes(seed: 60)),
     ]);
     expect(result.photos.single.location, GeoPoint(30.1, -98.1));
-    expect(result.photos.single.locationAccuracyMetres, 12.5);
+    expect(result.photos.single.locationAccuracyMeters, 12.5);
   });
 }

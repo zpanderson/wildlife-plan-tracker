@@ -162,8 +162,8 @@ class FakePhotoLocation implements LocationService {
 /// A [PhotoSource] that answers [camera] and [gallery], and records the
 /// limits asked for.
 class FakePhotoSource implements PhotoSource {
-  PhotoSourceResult camera = PhotoSourceResult.cancelled;
-  PhotoSourceResult gallery = PhotoSourceResult.cancelled;
+  PhotoSourceResult camera = PhotoSourceResult.canceled;
+  PhotoSourceResult gallery = PhotoSourceResult.canceled;
   var cameraCalls = 0;
   final galleryLimits = <int>[];
 

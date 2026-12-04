@@ -182,7 +182,7 @@ void main() {
 
   group('S03-29 AC20: "Place on map"', () {
     testWidgets('S03-29 AC20: opens /properties/<id>/place-on-map with the '
-        'map, a cross at its centre and the hint; with nothing placed it '
+        'map, a cross at its center and the hint; with nothing placed it '
         'starts where the Map tab starts (Texas)', (tester) async {
       final (f, property) = await setUpApp(tester);
       await openDetails(tester, f);
@@ -204,7 +204,7 @@ void main() {
         tester.getCenter(cross),
         tester.getCenter(find.byKey(const ValueKey('fake-map-surface'))),
       );
-      expect(f.surface.camera!.moves.first, CentreOn(texasCentre, texasZoom));
+      expect(f.surface.camera!.moves.first, CenterOn(texasCenter, texasZoom));
     });
 
     testWidgets('S03-29 AC20: it starts at the placed point, at zoom 17', (
@@ -214,7 +214,7 @@ void main() {
       await f.app.properties.setMapPoint(property.id, placed);
       await openDetails(tester, f);
       await tapVisible(tester, placeButton());
-      expect(f.surface.camera!.moves.first, CentreOn(placed, pointZoom));
+      expect(f.surface.camera!.moves.first, CenterOn(placed, pointZoom));
     });
 
     testWidgets('S03-29 AC20: with features and no point, it starts where '
@@ -232,13 +232,13 @@ void main() {
       expect(f.surface.surface.onTap, isNull);
     });
 
-    testWidgets('S03-29 AC20: "Save" stores the map\'s centre and returns to '
+    testWidgets('S03-29 AC20: "Save" stores the map\'s center and returns to '
         'Property details, which shows "Placed on the map"', (tester) async {
       final (f, property) = await setUpApp(tester);
       await openDetails(tester, f);
       await tapVisible(tester, placeButton());
       // The user pans the map.
-      f.surface.camera!.apply(CentreOn(GeoPoint(30.51234, -98.43219), 15));
+      f.surface.camera!.apply(CenterOn(GeoPoint(30.51234, -98.43219), 15));
       await tester.pumpAndSettle();
       await tester.tap(find.widgetWithText(FilledButton, 'Save'));
       await tester.pumpAndSettle();
@@ -268,7 +268,7 @@ void main() {
       ];
       for (final close in closes) {
         await tapVisible(tester, placeButton());
-        f.surface.camera!.apply(CentreOn(GeoPoint(30.1, -98.1), 15));
+        f.surface.camera!.apply(CenterOn(GeoPoint(30.1, -98.1), 15));
         await tester.pumpAndSettle();
         await close();
         await tester.pumpAndSettle();
@@ -288,7 +288,7 @@ void main() {
       f.location.result = const LocationFound(
         latitude: 30.600001,
         longitude: -98.400004,
-        accuracyMetres: 8,
+        accuracyMeters: 8,
       );
       await openDetails(tester, f);
       await tapVisible(tester, locationButton());
@@ -310,7 +310,7 @@ void main() {
       final f = FeatureTestApp();
       await f.property('Home Ranch');
       final recording = RecordingLocationService(
-        const LocationFound(latitude: 30, longitude: -98, accuracyMetres: 5),
+        const LocationFound(latitude: 30, longitude: -98, accuracyMeters: 5),
       );
       await tester.pumpWidget(
         ProviderScope(
@@ -334,7 +334,7 @@ void main() {
       f.location.result = const LocationFound(
         latitude: 30.6,
         longitude: -98.4,
-        accuracyMetres: 198.12,
+        accuracyMeters: 198.12,
       );
       await openDetails(tester, f);
       await tapVisible(tester, locationButton());

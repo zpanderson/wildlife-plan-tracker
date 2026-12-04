@@ -37,6 +37,8 @@ const propertyStepHiddenFields = {
   'addressCity',
   'addressState',
   'addressZip',
+  // S04-2: the address's point, kept with the address.
+  'addressPoint',
   'locationDescription',
   'legalDescription',
   'highFenceNote',

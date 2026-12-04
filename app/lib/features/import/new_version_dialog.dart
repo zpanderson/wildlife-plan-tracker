@@ -14,7 +14,7 @@ typedef NewVersionValues = ({DateTime effectiveFrom, String changeNote});
 /// version [baseVersionNumber], which took effect on
 /// [previousEffectiveFrom]. [startYear] is the draft's first plan year,
 /// for S03-30's advice. [today] is the local date. Returns the values once
-/// both are valid, or null when cancelled.
+/// both are valid, or null when canceled.
 Future<NewVersionValues?> showNewVersionDialog(
   BuildContext context, {
   required int versionNumber,

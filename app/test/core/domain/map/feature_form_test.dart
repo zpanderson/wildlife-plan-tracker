@@ -29,7 +29,7 @@ void main() {
     test('S03-9 AC2: no warning at 100 ft (30.48 m) or better', () {
       expect(roughPositionWarning(5), isNull);
       expect(roughPositionWarning(30.48), isNull);
-      expect(roughPositionMetres, 30.48);
+      expect(roughPositionMeters, 30.48);
     });
 
     test('S03-9 AC2: worse than 100 ft gives the warning with the feet', () {

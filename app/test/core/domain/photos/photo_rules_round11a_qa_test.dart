@@ -4,7 +4,7 @@
 // reference, out-of-range values, offsets and offset-less dates across the
 // year end), the 2,048-px copy at its edges, the limits and their
 // messages, and the location fallbacks with several parts and crossing
-// edges (O9, AC11, `partSquareMetres`).
+// edges (O9, AC11, `partSquareMeters`).
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/geo_point.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/geometry.dart';
@@ -79,8 +79,8 @@ ExifValues gps({
 ExifValues date(String? original, [String? offset]) =>
     ExifValues(dateTimeOriginal: original, offsetTimeOriginal: offset);
 
-double metresBetween(GeoPoint a, GeoPoint b) =>
-    a == b ? 0 : lengthMetres(LineGeometry([a, b]));
+double metersBetween(GeoPoint a, GeoPoint b) =>
+    a == b ? 0 : lengthMeters(LineGeometry([a, b]));
 
 List<GeoPoint> box(double south, double north, double west, double east) => [
   p(south, west),
@@ -609,7 +609,7 @@ void main() {
     test('QA S03-14 AC11: the largest part wins whichever order the parts '
         'come in', () {
       final location = featureLocation(AreaGeometry([small, big]))!;
-      expect(metresBetween(location, p(30.005, -97.995)), lessThan(1));
+      expect(metersBetween(location, p(30.005, -97.995)), lessThan(1));
     });
 
     test('QA S03-14 AC11: a hole is taken off a part before comparing: a '
@@ -619,9 +619,9 @@ void main() {
         holes: [box(30.0005, 30.0095, -97.9995, -97.9905)],
       );
       final solid = AreaPart(box(30.02, 30.025, -98.00, -97.995));
-      expect(partSquareMetres(ring), lessThan(partSquareMetres(solid)));
+      expect(partSquareMeters(ring), lessThan(partSquareMeters(solid)));
       final location = featureLocation(AreaGeometry([ring, solid]))!;
-      expect(metresBetween(location, p(30.0225, -97.9975)), lessThan(1));
+      expect(metersBetween(location, p(30.0225, -97.9975)), lessThan(1));
     });
 
     test('QA S03-14 AC11: a centroid in a hole falls back to the part\'s '
@@ -649,7 +649,7 @@ void main() {
       expect(featureLocation(AreaGeometry([tiny, u])), p(30.000, -98.000));
     });
 
-    test('QA S03-14 AC11: partSquareMetres with crossing edges never throws '
+    test('QA S03-14 AC11: partSquareMeters with crossing edges never throws '
         'and is finite; a stored bow-tie beside a valid part gives a '
         'location inside one of them', () {
       final bowTie = AreaPart([
@@ -672,7 +672,7 @@ void main() {
         p(30.005, -98.01),
       ]);
       for (final part in [bowTie, lopsided, spiky]) {
-        final size = partSquareMetres(part);
+        final size = partSquareMeters(part);
         expect(size.isFinite, isTrue);
         expect(size, greaterThanOrEqualTo(0));
         expect(() => featureLocation(AreaGeometry([part])), returnsNormally);
@@ -681,7 +681,7 @@ void main() {
       // A symmetric bow-tie's shoelace area is about zero (its two lobes
       // cancel), so a much smaller valid part is chosen over it
       // (observation 194).
-      expect(partSquareMetres(bowTie), lessThan(1000));
+      expect(partSquareMeters(bowTie), lessThan(1000));
       final location = featureLocation(AreaGeometry([bowTie, small]))!;
       expect(containsPoint(AreaGeometry([small]), location), isTrue);
     });
@@ -696,7 +696,7 @@ void main() {
       final own = PhotoPosition(
         p(30.1, -98.1),
         PhotoValueSource.device,
-        accuracyMetres: 8,
+        accuracyMeters: 8,
       );
       expect(
         photoLocation(

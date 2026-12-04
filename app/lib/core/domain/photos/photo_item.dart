@@ -64,7 +64,7 @@ final class PhotoItem {
           : PhotoPosition(
               location,
               source,
-              accuracyMetres: photo.locationAccuracyMetres,
+              accuracyMeters: photo.locationAccuracyMeters,
             ),
       galleryCopy: photo.galleryCopy,
       contentHash: photo.contentHash,
@@ -194,7 +194,7 @@ PhotoPosition? photoPositionOf(
     return PhotoPosition(
       GeoPoint(latitude, longitude),
       source,
-      accuracyMetres: accuracy,
+      accuracyMeters: accuracy,
     );
   } on ArgumentError {
     return null;

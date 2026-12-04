@@ -90,7 +90,7 @@ void main() {
   group('S03-5 D03-100: a change of time zone', () {
     test('S03-5 D03-100: a Monday 8:00 AM chore scheduled in '
         'America/Chicago is scheduled again at 8:00 AM Mountain time after '
-        'a move to America/Denver; nothing is cancelled', () async {
+        'a move to America/Denver; nothing is canceled', () async {
       _moveTo('America/Chicago');
       final phone = _Phone(wallNow: DateTime.utc(2026, 11, 29, 10));
       addTearDown(phone.app.db.close);
@@ -103,7 +103,7 @@ void main() {
       _moveTo('America/Denver');
       phone.scheduler.clearCalls();
       await phone.sync.run();
-      expect(phone.scheduler.cancelled, isEmpty);
+      expect(phone.scheduler.canceled, isEmpty);
       expect(phone.scheduler.calls, isNot(contains('cancelAll')));
       expect(
         phone.scheduler.scheduled.map((n) => n.id).toSet(),
@@ -145,7 +145,7 @@ void main() {
       _moveTo('America/Denver');
       phone.scheduler.clearCalls();
       await phone.start().run();
-      expect(phone.scheduler.cancelled, isEmpty);
+      expect(phone.scheduler.canceled, isEmpty);
       expect(
         phone.scheduler.scheduled.map((n) => n.id).toSet(),
         ids.values.toSet(),
@@ -175,7 +175,7 @@ void main() {
       _moveTo('America/Phoenix');
       phone.scheduler.clearCalls();
       await phone.sync.run();
-      expect(phone.scheduler.cancelled, isEmpty);
+      expect(phone.scheduler.canceled, isEmpty);
       // Denver's daylight saving starts on 2027-03-14; before it, both
       // zones are UTC-7.
       expect(phone.scheduler.scheduled.map((n) => n.id).toSet(), {
@@ -228,7 +228,7 @@ void main() {
         _moveTo('America/Denver');
         phone.scheduler.clearCalls();
         await phone.sync.run();
-        expect(phone.scheduler.cancelled, isEmpty);
+        expect(phone.scheduler.canceled, isEmpty);
         expect(phone.instantOn(date), mountain, reason: date);
         final local = tz.TZDateTime.from(mountain, tz.local);
         expect(local.timeZoneName, 'MDT', reason: date);
@@ -242,7 +242,7 @@ void main() {
 
     test('S03-5 D03-100: reminders the phone holds with no instant '
         'remembered (the previous release) or an unreadable one are '
-        'scheduled again once, never cancelled', () async {
+        'scheduled again once, never canceled', () async {
       _moveTo('America/Chicago');
       final phone = _Phone(wallNow: DateTime.utc(2026, 11, 29, 10));
       addTearDown(phone.app.db.close);
@@ -261,7 +261,7 @@ void main() {
         }
         phone.scheduler.clearCalls();
         await phone.start().run();
-        expect(phone.scheduler.cancelled, isEmpty, reason: '$stored');
+        expect(phone.scheduler.canceled, isEmpty, reason: '$stored');
         expect(
           phone.scheduler.scheduled.map((n) => n.id).toSet(),
           ids,

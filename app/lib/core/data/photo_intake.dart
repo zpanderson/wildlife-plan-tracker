@@ -266,12 +266,12 @@ class PhotoIntake {
         case LocationFound(
           :final latitude,
           :final longitude,
-          :final accuracyMetres,
+          :final accuracyMeters,
         ):
           try {
             location = GeoPoint(latitude, longitude);
             locationSource = PhotoValueSource.device;
-            accuracy = accuracyMetres;
+            accuracy = accuracyMeters;
           } on ArgumentError {
             location = null;
           }
@@ -337,7 +337,7 @@ class PhotoIntake {
         takenAtSource: takenAtSource,
         location: location,
         locationSource: location == null ? null : locationSource,
-        locationAccuracyMetres: location == null ? null : accuracy,
+        locationAccuracyMeters: location == null ? null : accuracy,
         galleryCopy: switch (galleryResult) {
           null => null,
           GallerySaveResult.saved => GalleryCopyState.saved,

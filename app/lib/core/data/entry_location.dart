@@ -71,9 +71,9 @@ class PhoneEntryLocation implements EntryLocation {
         LocationFound(
           :final latitude,
           :final longitude,
-          :final accuracyMetres,
+          :final accuracyMeters,
         ) =>
-          LoggedFix.tryCreate(latitude, longitude, accuracyMetres),
+          LoggedFix.tryCreate(latitude, longitude, accuracyMeters),
         _ => null,
       };
     } on Object {

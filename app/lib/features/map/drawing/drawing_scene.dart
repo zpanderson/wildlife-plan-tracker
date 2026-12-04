@@ -22,14 +22,14 @@ SceneSketch drawingSketch(Drawing drawing) {
 }
 
 /// A handle on each point added so far (S03-11 AC1): the vertices, or the
-/// rectangle's corners and the circle's centre and edge point.
+/// rectangle's corners and the circle's center and edge point.
 List<SceneHandle> drawingHandles(Drawing drawing) => [
   for (final (i, point) in drawing.points.indexed)
     SceneHandle(featureId: sketchId, index: i, point: point),
 ];
 
 /// The shape whose points are moved (S03-11 AC6): [feature]'s, in its
-/// activity's colour and drawn selected; or, with no feature, the
+/// activity's color and drawn selected; or, with no feature, the
 /// boundary's white dashed outline (S03-12 AC6).
 SceneSketch editSketch(ShapeEdit edit, {MapFeatureInfo? feature}) {
   if (feature == null) {

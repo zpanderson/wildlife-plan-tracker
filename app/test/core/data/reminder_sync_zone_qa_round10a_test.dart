@@ -1,6 +1,6 @@
 // QA round 10a, S03-5 D03-100 re-check: a change of the phone's time zone
 // reschedules exactly the reminders whose instant moved, once each, with
-// nothing cancelled or dropped: while the app runs (resume, through
+// nothing canceled or dropped: while the app runs (resume, through
 // AppStartUp), after a new start (through the providers), across
 // daylight-saving edges in March and November, and back to the original
 // zone. The phone's zone is the `timezone` package's location, which the
@@ -163,7 +163,7 @@ void main() {
   group('QA S03-5 D03-100 (round 10a)', () {
     testWidgets('QA S03-5 D03-100: a zone change while the app runs is caught '
         'on resume through AppStartUp: every reminder moves once, nothing is '
-        'cancelled, and the local_settings write that follows makes no call', (
+        'canceled, and the local_settings write that follows makes no call', (
       tester,
     ) async {
       _moveTo('America/Chicago');
@@ -199,7 +199,7 @@ void main() {
         tester.binding.handleAppLifecycleStateChanged(state);
       }
       await tester.pump(const Duration(milliseconds: 100));
-      expect(app.notifications.cancelled, isEmpty);
+      expect(app.notifications.canceled, isEmpty);
       final ids = app.notifications.scheduled.map((n) => n.id).toList();
       expect(ids.toSet(), hasLength(ids.length), reason: 'once each');
       expect(ids.toSet(), heldBefore, reason: 'every one moved an hour');
@@ -250,7 +250,7 @@ void main() {
       app.notifications.clearCalls();
       container = ProviderContainer(overrides: app.overrides);
       await container.read(reminderSyncProvider).run();
-      expect(app.notifications.cancelled, isEmpty);
+      expect(app.notifications.canceled, isEmpty);
       expect(
         app.notifications.scheduled.map((n) => n.id).toList()..sort(),
         before.keys.toList()..sort(),
@@ -286,7 +286,7 @@ void main() {
       _moveTo('America/Chicago');
       phone.scheduler.clearCalls();
       await phone.sync.run();
-      expect(phone.scheduler.cancelled, isEmpty);
+      expect(phone.scheduler.canceled, isEmpty);
       expect(phone.scheduledOnce('Chicago'), ids.values.toSet());
       expect(phone.instantOn('2027-03-13'), DateTime.utc(2027, 3, 13, 14));
       expect(phone.instantOn('2027-03-14'), DateTime.utc(2027, 3, 14, 13));
@@ -296,7 +296,7 @@ void main() {
       _moveTo('America/Phoenix');
       phone.scheduler.clearCalls();
       await phone.sync.run();
-      expect(phone.scheduler.cancelled, isEmpty);
+      expect(phone.scheduler.canceled, isEmpty);
       expect(phone.scheduledOnce('back'), ids.values.toSet());
       expect(phone.scheduler.instants, first);
       await phone.expectConsistent('back');
@@ -326,7 +326,7 @@ void main() {
           _moveTo(zone);
           phone.scheduler.clearCalls();
           await phone.sync.run();
-          expect(phone.scheduler.cancelled, isEmpty, reason: zone);
+          expect(phone.scheduler.canceled, isEmpty, reason: zone);
           expect(phone.scheduledOnce(zone), early, reason: zone);
           await phone.expectConsistent(zone);
         }
@@ -363,7 +363,7 @@ void main() {
           }
           phone.scheduler.clearCalls();
           await phone.sync.run();
-          expect(phone.scheduler.cancelled, isEmpty, reason: '$from');
+          expect(phone.scheduler.canceled, isEmpty, reason: '$from');
           final scheduled = phone.scheduledOnce('$from');
           expect(
             scheduled.intersection(heldBefore),
@@ -402,7 +402,7 @@ void main() {
       _moveTo('America/Chicago');
       phone.scheduler.clearCalls();
       await phone.sync.run();
-      expect(phone.scheduler.cancelled, isEmpty);
+      expect(phone.scheduler.canceled, isEmpty);
       expect(phone.scheduledOnce('back'), first.keys.toSet());
       expect(phone.scheduler.instants, first);
       expect(
@@ -417,7 +417,7 @@ void main() {
     test(
       'QA S03-5 D03-100: a zone change with a change of the chore\'s time '
       'in the same run schedules each id once; with the chore deleted, its '
-      'ids are cancelled and not scheduled, and the stored instants empty',
+      'ids are canceled and not scheduled, and the stored instants empty',
       () async {
         _moveTo('America/Chicago');
         final phone = _Phone(wallNow: DateTime.utc(2026, 11, 29, 10));
@@ -433,11 +433,11 @@ void main() {
         );
         phone.scheduler.clearCalls();
         await phone.sync.run();
-        // AC3: the payload's fireAt changed, so each is cancelled and
+        // AC3: the payload's fireAt changed, so each is canceled and
         // scheduled again, once (not a second time as "moved").
-        final cancelled = phone.scheduler.cancelled.toList();
-        expect(cancelled.toSet(), ids);
-        expect(cancelled, hasLength(ids.length));
+        final canceled = phone.scheduler.canceled.toList();
+        expect(canceled.toSet(), ids);
+        expect(canceled, hasLength(ids.length));
         expect(phone.scheduledOnce('time'), ids);
         final calls = phone.scheduler.calls;
         for (final id in ids) {
@@ -461,7 +461,7 @@ void main() {
         phone.scheduler.clearCalls();
         await phone.sync.run();
         expect(phone.scheduler.scheduled, isEmpty);
-        expect(phone.scheduler.cancelled.toSet(), ids);
+        expect(phone.scheduler.canceled.toSet(), ids);
         expect(phone.scheduler.held, isEmpty);
         expect(await phone.stored(), isEmpty);
       },
@@ -499,7 +499,7 @@ void main() {
 
       phone.scheduler.clearCalls();
       await phone.sync.run();
-      expect(phone.scheduler.cancelled, isEmpty);
+      expect(phone.scheduler.canceled, isEmpty);
       expect(phone.scheduledOnce('retry'), {refused});
       await phone.expectConsistent('retry');
 

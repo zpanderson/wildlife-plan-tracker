@@ -117,7 +117,7 @@ WGS84, longitude then latitude, as the phone's GPS gives them and as GeoJSON
   shape gives the same text. Without this, D5's "write nothing when nothing
   differs" and the merge would see changes that aren't there.
 - *Datum:* none is converted. USGS imagery is referenced to NAD83, which
-  differs from WGS84 by about a metre or two in Texas (from memory, not
+  differs from WGS84 by about a meter or two in Texas (from memory, not
   verified). That is well inside the 100 ft the app already treats as a good
   fix.
 - *Limit:* 2,000 points per shape, a blocking validation with a named constant
@@ -269,7 +269,7 @@ stayed within 0.002% at 124 acres, 0.007% at 2,000 acres and 0.02% at 12,000
 acres. What remains is how an edge between two far corners is defined, not
 the Earth's shape.
 
-- Add `lengthMetres(line)`. A fence or a route should show its length, and
+- Add `lengthMeters(line)`. A fence or a route should show its length, and
   CEN-3 needs it.
 - Results are worked out when shown and never stored (D7). Total acres
   changes only when the user taps "Use" (S03-12).
@@ -343,7 +343,7 @@ Alternatives that lost:
 | Alternative | Why it lost |
 | --- | --- |
 | flutter_map's built-in cache with `overrideFreshAge` | Fails cases D and E above, on headers we couldn't check. Its files are keyed by a hash of the URL in a format of its own, so the report and a downloader would depend on it. |
-| `flutter_map_tile_caching` 10.1.1 | Its licence is GPL v3. It adds ObjectBox's native libraries. 10.1.1, the newest version that resolves here, is dated 2025-02-03 and needs latlong2 0.9.x, so adding it moves latlong2 back from 0.10.1. Needs owner approval. |
+| `flutter_map_tile_caching` 10.1.1 | Its license is GPL v3. It adds ObjectBox's native libraries. 10.1.1, the newest version that resolves here, is dated 2025-02-03 and needs latlong2 0.9.x, so adding it moves latlong2 back from 0.10.1. Needs owner approval. |
 | `flutter_map_cache` 2.1.2 | Brings dio and four more packages, most needing approval, to do what about 150 lines do. |
 
 **Pre-downloading (MAP-11, Later).** Not in Sprint 3. With the store it is a
@@ -402,7 +402,7 @@ call.
 
 | Action | How | Why |
 | --- | --- | --- |
-| Add a point feature | "Point at my location" (one GPS fix), a long-press, or "Point at the centre of the map" | A long-press is unreliable in gloves, and a finger hides the spot |
+| Add a point feature | "Point at my location" (one GPS fix), a long-press, or "Point at the center of the map" | A long-press is unreliable in gloves, and a finger hides the spot |
 | Add a vertex | Tap the map; or pan the map under a fixed crosshair and press "Add point" (56 dp); or "Add my position" (one GPS fix) | The crosshair is exact and one-thumbed. GPS vertices let a shape be walked with no imagery at all, which offline-first needs |
 | Move a vertex | Drag its handle: a 20 dp dot in a 48 dp target. The shape and its acreage follow | S03-11 AC6 |
 | Undo, Finish, Cancel | As S03-11 | — |
@@ -428,10 +428,10 @@ Three changes:
   allows `package:flutter_map` and `package:latlong2` under
   `core/map/surface/` only.
 - It reports a vertex's position while it is dragged, not only at the end,
-  and it exposes the camera's centre, zoom and visible bounds for the
+  and it exposes the camera's center, zoom and visible bounds for the
   crosshair.
 - The scene names each point by its type, never by an icon, and gives
-  colours as numbers and widths in dp, so the report can draw the same scene
+  colors as numbers and widths in dp, so the report can draw the same scene
   (3.6). Areas are ordered largest first, so a food plot inside a pasture is
   on top and can be tapped.
 
@@ -458,7 +458,7 @@ it switches the current property first (F10).
 | The report's map image (RPT-6, Next) | Drawn by the report builder itself: tiles read from the tile store and placed on the page, and the scene's shapes drawn as PDF vectors. No live map widget and no screenshot, which would need the screen, would wait on tile loads, and couldn't run off the main isolate. Offline, it uses what is stored and says when imagery is missing (RPT-1). The Web Mercator arithmetic it needs is about 40 lines of pure Dart, written then. | M7's store by zoom, x and y; a scene with no Flutter types |
 | KML, KMZ and GeoJSON import (MAP-7, Next) | The tolerant reader, then the same validations as the form (D11), through the write path (D5), treating the file as untrusted (F7). A shape over 2,000 points is simplified, with advice. KML needs an XML parser: `xml` isn't on CLAUDE.md's approved row, so ask the owner when MAP-7 is scheduled. | M3, M4 |
 | A readable map file in Drive (SYN-8, Next) | A GeoJSON file built from the rows by a pure function | M4 |
-| Spotlight routes and stations (CEN-3, CEN-2) | A route is a `spotlightRoute` feature, and a survey points to it by id. Its length is derived. Visible acres is entered on the survey. New station types are new names in the open list. A route recorded by GPS is simplified before it is stored. | M2, `lengthMetres` |
+| Spotlight routes and stations (CEN-3, CEN-2) | A route is a `spotlightRoute` feature, and a survey points to it by id. Its length is derived. Visible acres is entered on the survey. New station types are new names in the open list. A route recorded by GPS is simplified before it is stored. | M2, `lengthMeters` |
 | A pin or drawn area on an entry (LOG-2, Later) | A nullable `log_entries.location` in the same format, drawn with the same tools | M3, M4, the seam in `core/map/` |
 | Photo points with a bearing (PHO-8, Next) | A nullable column on `map_features` | Additive |
 | Sync and the Drive spike (O6) | The table in M10. The tile store, filters and camera never sync. The spike needs nothing from the map. | M1, M2, M4, M10 |
@@ -520,7 +520,7 @@ Proposed for `docs/design/decisions.md`, after D14.
 | --- | --- | --- |
 | O8 | Look at the USGS imagery on your phone, at your property, before the map screens (S03-8 to S03-13) are built? The requirements' phase 0 lists "satellite map with pins and areas on a phone", and it isn't recorded as done. It takes about half a day: a throwaway screen, the real tiles, a few seeded shapes. | Yes, now, alongside the Drive spike (O6). It answers what couldn't be checked here: whether the imagery is sharp enough to place a bird house or outline a one-acre plot, whether it has labels, how fast it loads, and whether it still shows in airplane mode. S03-6 and S03-7 don't wait for it. If it isn't sharp enough, a second imagery source is your decision, and the base layer file takes it without other changes. |
 | O9 | Can one log entry name several map features ("Filled feeders 1 to 6")? | Yes. Store links so that it can (M1). Sprint 3 keeps all 27 stories (Q98), so its picker chooses one unless you want several now. Choosing several is then a later screen change with no data change. |
-| O10 | Must a gate, a road or a fence belong to one of the 7 activities (Q52)? | No. Allow "No activity" for any feature, shown in grey with its own filter chip. Either way the column allows it, so your answer changes only the form. |
+| O10 | Must a gate, a road or a fence belong to one of the 7 activities (Q52)? | No. Allow "No activity" for any feature, shown in gray with its own filter chip. Either way the column allows it, so your answer changes only the form. |
 | O11 | Is your property one tract, or several that don't touch? | The storage and the "Logged on site" rule handle several from the start (M5). Tell us if yours has more than one, and Sprint 3 gets "Add another tract". Otherwise that button waits. |
 | O12 | An area whose edges cross: block saving, or warn? NFR-15 doesn't list shapes. | Block it in the drawing tools, as a data validation: such a shape has no single acreage or inside. Never block when reading one that arrived from an import or another phone; show it with a note (M11). |
 | O13 | Imagery viewed is kept on the phone until you clear it, up to 500 MB. Loading imagery tells USGS's server roughly where the property is. Nothing else is sent. | Accept both, and say the second on the About screen. |
@@ -571,13 +571,13 @@ Q52's required activity in the form (O10) and a one-part boundary tool (O11).
    off. An area that fails AC4 gives no acreage. One acre is 4,046.8564224
    m², on the WGS84 ellipsoid (a = 6,378,137 m, f = 1/298.257223563)."
    Section 1's label example becomes "264.3 acres".
-6. **New AC.** "Given `lengthMetres(line)`, then a line from (30.00, −98.00)
+6. **New AC.** "Given `lengthMeters(line)`, then a line from (30.00, −98.00)
    to (30.01, −98.00) is 1,108.53 m; to (30.00, −97.99) is 964.86 m; and the
    route (30.00, −98.00), (30.02, −98.00), (30.02, −97.97) is 5,111.06 m
    (3.18 miles); each within 0.02%. [unit]" Add a "Length" row to the shared
    labels: whole feet under 1,000 ft ("850 ft"), otherwise miles with two
    decimals ("3.18 miles").
-7. **AC7.** The radius is `lengthMetres` from the centre to the edge point,
+7. **AC7.** The radius is `lengthMeters` from the center to the edge point,
    in place of "great-circle distance". The 7.75 acres stand.
 8. **AC8, replace.** "`MapFeatureType` has 17 types: the shared table's 16
    and `otherLine` ('Other line', default name 'Line', no suggested
@@ -645,7 +645,7 @@ Q52's required activity in the form (O10) and a one-part boundary tool (O11).
    and the flutter_map implementation under `core/map/surface/`). A unit
    test fails if `package:flutter_map` or `package:latlong2` is imported
    anywhere else in `lib/`. The surface also reports a vertex's position
-   while it is dragged, and exposes the camera's centre, zoom and visible
+   while it is dragged, and exposes the camera's center, zoom and visible
    bounds. Rotation is off.
 2. **AC4, add.** "Areas are ordered largest first, so a small area inside a
    large one is on top and takes the tap. A point is described by its type,
@@ -688,7 +688,7 @@ Q52's required activity in the form (O10) and a one-part boundary tool (O11).
 
 ### S03-9 Points
 
-- The add sheet also lists "Point at the centre of the map", which opens the
+- The add sheet also lists "Point at the center of the map", which opens the
   form for a point at the crosshair.
 - `LocationService` goes in `core/platform/` (D10), not `core/location/`.
 
@@ -706,7 +706,7 @@ Q52's required activity in the form (O10) and a one-part boundary tool (O11).
 
 ### S03-11 Lines and areas
 
-- **AC1, add.** A crosshair at the map's centre and an "Add point" button
+- **AC1, add.** A crosshair at the map's center and an "Add point" button
   (56 dp) add a point there. "Add my position" adds one from a single GPS
   fix, with S03-9 AC2's accuracy line and warning. Taps still add points.
   Double-tap zoom is off while drawing or editing.
@@ -731,7 +731,7 @@ Q52's required activity in the form (O10) and a one-part boundary tool (O11).
 ### S03-13 Filters and the legend
 
 - The year filter reads the links (S03-7 AC8).
-- With O10's recommendation: a "No activity" chip and legend row, in grey.
+- With O10's recommendation: a "No activity" chip and legend row, in gray.
 
 ### S03-19 Where each entry was logged
 

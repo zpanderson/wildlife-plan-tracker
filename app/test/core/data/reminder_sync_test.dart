@@ -69,7 +69,7 @@ class _Fixture {
 void main() {
   group('S03-5 AC5: ReminderSync.run on the Harvest records fixture', () {
     test('S03-5 AC5: the Dec 17 midpoint is scheduled; after a harvest '
-        'entry its id is cancelled; a third run makes no scheduler '
+        'entry its id is canceled; a third run makes no scheduler '
         'calls', () async {
       final f = _Fixture();
       await f.seed();
@@ -97,7 +97,7 @@ void main() {
         f.key('monthlyPlan', '2027-01'),
         f.key('monthlyPlan', '2027-02'),
       });
-      expect(f.scheduler.cancelled, isEmpty);
+      expect(f.scheduler.canceled, isEmpty);
 
       f.scheduler.clearCalls();
       await f.app.logWork(
@@ -107,7 +107,7 @@ void main() {
       );
       await f.sync.run();
       final midpointId = f.id('windowMidpoint', '2026-12-17');
-      expect(f.scheduler.cancelled, contains(midpointId));
+      expect(f.scheduler.canceled, contains(midpointId));
       expect(f.scheduler.held.containsKey(midpointId), isFalse);
       expect(
         f.scheduler.scheduled.map((r) => r.id),
@@ -119,7 +119,7 @@ void main() {
       // (the next test).
       final december = f.id('monthlyPlan', '2026-12');
       expect(f.scheduler.calls.first, 'pending');
-      expect(f.scheduler.cancelled, unorderedEquals([midpointId, december]));
+      expect(f.scheduler.canceled, unorderedEquals([midpointId, december]));
       expect(f.scheduler.scheduled.map((r) => r.id), [december]);
       expect(f.scheduler.calls.last, 'schedule $december');
       expect(
@@ -218,7 +218,7 @@ void main() {
       },
     );
 
-    test('S03-5: a deleted property\'s notifications are cancelled', () async {
+    test('S03-5: a deleted property\'s notifications are canceled', () async {
       final f = _Fixture();
       await f.seed();
       await f.sync.run();
@@ -230,7 +230,7 @@ void main() {
           .write(PropertiesCompanion(deletedAt: Value(DateTime.utc(2026))));
       f.scheduler.clearCalls();
       await f.sync.run();
-      expect(f.scheduler.cancelled.toSet(), held);
+      expect(f.scheduler.canceled.toSet(), held);
       expect(f.scheduler.held, isEmpty);
     });
 
@@ -269,7 +269,7 @@ void main() {
       f.wallNow = DateTime.utc(2026, 12, 1, 9);
       f.scheduler.clearCalls();
       await f.sync.run();
-      expect(f.scheduler.cancelled, isEmpty);
+      expect(f.scheduler.canceled, isEmpty);
       expect(
         f.scheduler.scheduled.map((r) => r.key),
         isNot(contains(f.key('monthlyPlan', '2026-12'))),

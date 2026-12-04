@@ -111,16 +111,16 @@ void main() {
       await r.sync.run();
       expect(r.scheduler.calls, isNot(contains('cancelAll')));
       final changedKinds = {
-        for (final id in r.scheduler.cancelled) before[id]!.key.split('|')[1],
+        for (final id in r.scheduler.canceled) before[id]!.key.split('|')[1],
       };
       expect(changedKinds, isNotEmpty);
       for (final kind in changedKinds) {
         expect(kind, startsWith('window'), reason: 'only window reminders');
       }
-      // Each cancelled id is scheduled again at 9:15, same id and key.
+      // Each canceled id is scheduled again at 9:15, same id and key.
       expect(
         r.scheduler.scheduled.map((n) => n.id).toSet(),
-        r.scheduler.cancelled.toSet(),
+        r.scheduler.canceled.toSet(),
       );
       for (final n in r.scheduler.scheduled) {
         expect(n.fireAt.hour * 60 + n.fireAt.minute, 9 * 60 + 15);
@@ -153,7 +153,7 @@ void main() {
         ),
       );
       await r.sync.run();
-      expect(r.scheduler.cancelled, isNotEmpty);
+      expect(r.scheduler.canceled, isNotEmpty);
       for (final n in r.scheduler.scheduled) {
         if (n.key.contains('|monthlyPlan|')) {
           expect(n.body, contains('Fill the feeders'));
@@ -162,7 +162,7 @@ void main() {
         expect(n.key, startsWith('${feeders.id}|'));
         expect(n.title, 'Fill the feeders');
       }
-      expect(r.scheduler.cancelled.toSet().intersection(waterIds), isEmpty);
+      expect(r.scheduler.canceled.toSet().intersection(waterIds), isEmpty);
     });
 
     test(

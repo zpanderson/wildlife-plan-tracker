@@ -162,7 +162,7 @@ jobs:
           grep -E "^(package|application-label):" <<<"$badging" || true
           if ! grep -q "^package: name='com.wildlifeplantracker.app.debug'" <<<"$badging" \
             || ! grep -q "^application-label:'WPT debug'$" <<<"$badging"; then
-            echo "::error::The debug APK must be com.wildlifeplantracker.app.debug, labelled WPT debug."
+            echo "::error::The debug APK must be com.wildlifeplantracker.app.debug, labeled WPT debug."
             exit 1
           fi
 
@@ -318,7 +318,7 @@ jobs:
           grep -E "^(package|application-label):" <<<"$badging" || true
           if ! grep -q "^package: name='com.wildlifeplantracker.app'" <<<"$badging" \
             || ! grep -q "^application-label:'Wildlife Plan Tracker'$" <<<"$badging"; then
-            echo "::error::The release APK must be com.wildlifeplantracker.app, labelled Wildlife Plan Tracker."
+            echo "::error::The release APK must be com.wildlifeplantracker.app, labeled Wildlife Plan Tracker."
             exit 1
           fi
 

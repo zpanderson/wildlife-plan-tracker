@@ -194,7 +194,7 @@ void main() {
       );
     });
 
-    testWidgets('S03-26 AC5: cancelling the picker does nothing', (
+    testWidgets('S03-26 AC5: canceling the picker does nothing', (
       tester,
     ) async {
       final h = _Harness();

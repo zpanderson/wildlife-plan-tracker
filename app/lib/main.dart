@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:path_provider/path_provider.dart';
 
 import 'app.dart';
+import 'core/app/app_licenses.dart';
 import 'core/data/providers.dart' show openAppDatabase;
 import 'core/data/restore_swap.dart';
 import 'core/platform/share_sheet.dart';
@@ -11,6 +12,7 @@ import 'start_up.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  registerAppLicenses();
   await startApp();
 }
 

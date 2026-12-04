@@ -32,13 +32,14 @@ final _placeOnMapFeaturesProvider = StreamProvider.autoDispose
 const _barButtonHeight = 56.0;
 
 /// "Place on map" at `/properties/<id>/place-on-map` (S03-29 AC20): the
-/// Map tab's map with a cross fixed at its centre. "Save" stores the map's
-/// centre as the property's map point and returns; closing changes
+/// Map tab's map with a cross fixed at its center. "Save" stores the map's
+/// center as the property's map point and returns; closing changes
 /// nothing.
 ///
-/// It starts at the placed point, or where the Map tab starts (S03-8
-/// AC6): the boundary, or the property's features, or Texas. Every
-/// feature is drawn, whatever the Map tab's filter (Q140).
+/// It starts at the placed point, or where the Map tab starts (`mapStart`,
+/// S04-4 AC2): the boundary, or the property's features, or the address's
+/// point, or Texas. Every feature is drawn, whatever the Map tab's filter
+/// (Q140).
 class PlaceOnMapScreen extends ConsumerStatefulWidget {
   const PlaceOnMapScreen({super.key, required this.propertyId});
 
@@ -67,28 +68,44 @@ class _PlaceOnMapScreenState extends ConsumerState<PlaceOnMapScreen> {
   ) {
     if (_started) return;
     _started = true;
+    // The placed point first, whatever else there is, so it can be
+    // adjusted; at the zoom for one point, as before (S03-29 AC20).
     final placed = propertyMapPoint(
       boundary: null,
       mapPoint: property.mapPoint,
+      addressPoint: null,
     ).point;
-    final target = placed == null
-        ? cameraTarget(boundary, features)
-        : GeoBounds(southWest: placed, northEast: placed);
-    _controller.move(switch (target) {
-      null => CentreOn(texasCentre, texasZoom),
-      final bounds when bounds.isPoint => CentreOn(bounds.southWest, pointZoom),
-      final bounds => FitToBounds(bounds),
-    });
+    if (placed != null) {
+      _controller.move(CenterOn(placed, pointZoom));
+      return;
+    }
+    final reading = propertyMapPoint(
+      boundary: property.boundary,
+      mapPoint: property.mapPoint,
+      addressPoint: property.addressPoint,
+    );
+    _controller.move(
+      startMove(
+        mapStart(
+          boundary: boundary,
+          features: features,
+          visible: features,
+          mapPoint: reading.source == MapPointSource.address
+              ? reading.point
+              : null,
+        ),
+      ),
+    );
   }
 
   Future<void> _save() async {
-    final centre = _controller.centre;
-    if (centre == null || _saving) return;
+    final center = _controller.center;
+    if (center == null || _saving) return;
     setState(() => _saving = true);
     try {
       await ref
           .read(propertyRepositoryProvider)
-          .setMapPoint(widget.propertyId, centre);
+          .setMapPoint(widget.propertyId, center);
     } on Object {
       if (!mounted) return;
       setState(() => _saving = false);
@@ -120,7 +137,16 @@ class _PlaceOnMapScreenState extends ConsumerState<PlaceOnMapScreen> {
       _start(found, boundary, featureList);
       body = _Body(
         layer: layers.requireValue.defaultLayer,
-        scene: buildMapScene(featureList, boundary, MapFilter.none(), null),
+        scene: buildMapScene(
+          featureList,
+          boundary,
+          MapFilter.none(),
+          null,
+          // The property's own icons (S04-9); the defaults while they load.
+          choices: ref.watch(
+            symbolChoicesOrDefaultsProvider(widget.propertyId),
+          ),
+        ),
         controller: _controller,
         saving: _saving,
         onCancel: () => context.pop(),
@@ -309,7 +335,7 @@ class _Bar extends StatelessWidget {
                       listenable: controller,
                       builder: (context, _) => FilledButton(
                         style: FilledButton.styleFrom(minimumSize: buttonSize),
-                        // Once the map is on screen, so it has a centre.
+                        // Once the map is on screen, so it has a center.
                         onPressed: controller.view == null || saving
                             ? null
                             : onSave,

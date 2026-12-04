@@ -1,12 +1,14 @@
 /// Rules for the property and owner details TPWD's forms ask for (S03-29,
 /// O16): the physical and mailing addresses, Location, Legal description,
-/// High fence and Additional counties. Pure Dart.
+/// High fence and Additional counties; and the address's point (S04-2).
+/// Pure Dart.
 library;
 
 import 'dart:convert';
 
 import 'advice.dart';
 import 'high_fence.dart';
+import 'map/geo_point.dart';
 import 'property_input.dart' show ownerError;
 import 'text_input.dart';
 
@@ -297,3 +299,63 @@ String? additionalCountyIsCountyError(
 }) => countyFips != null && additionalCounties.contains(countyFips)
     ? 'County $countyFips is the County, not an additional county'
     : null;
+
+// The address's point (S04-2 AC5; O25, D22; map and address design 4.2).
+
+final _zip5 = RegExp(r'^(\d{5})');
+
+/// The first 5 digits of [zip], or null when it doesn't start with them.
+String? _zipPrefix(String? zip) =>
+    zip == null ? null : _zip5.firstMatch(zip.trim())?.group(1);
+
+/// [a] and [b] the same ignoring case and the spaces round them; two
+/// nulls are the same.
+bool _sameText(String? a, String? b) =>
+    a?.trim().toLowerCase() == b?.trim().toLowerCase();
+
+/// Whether addresses [a] and [b] are in the same place (S04-2 AC5): the
+/// same 5-digit ZIP when both have one (so ZIP+4 added to the same ZIP is
+/// the same place, and another ZIP isn't); otherwise the same city,
+/// ignoring case, and the same state, ignoring case; otherwise not. With
+/// a city missing on either side and no ZIP on both, they aren't.
+bool sameLocality(Address a, Address b) {
+  final zipA = _zipPrefix(a.zip);
+  final zipB = _zipPrefix(b.zip);
+  if (zipA != null && zipB != null) return zipA == zipB;
+  final cityA = a.city;
+  final cityB = b.city;
+  if (cityA == null || cityB == null) return false;
+  return _sameText(cityA, cityB) && _sameText(a.state, b.state);
+}
+
+/// A suggestion picked in this edit (S04-3): its address and its point, if
+/// it brought one.
+typedef PickedAddress = ({Address address, GeoPoint? point});
+
+/// The address's point to save with address [saved] (S04-2 AC5, design
+/// 4.2's table), from the [stored] address and its [storedPoint] and the
+/// suggestion [picked] in this edit, if any. The first that applies:
+/// - [saved] is empty (the address is cleared): none;
+/// - a pick with a point: the pick's point when [saved] is in the pick's
+///   place ([sameLocality]), else none (a pick followed by a hand edit to
+///   another town);
+/// - no pick, or a pick with no point: [storedPoint], kept, when [saved]
+///   is in the stored address's place;
+/// - anything else: none.
+///
+/// So a typo fixed in the street keeps the point, and an address typed by
+/// hand in another town drops it instead of leaving the property shown in
+/// the wrong town. Pure: nothing extra is stored.
+GeoPoint? addressPointOnSave({
+  required Address stored,
+  required GeoPoint? storedPoint,
+  required Address saved,
+  PickedAddress? picked,
+}) {
+  if (saved.isEmpty) return null;
+  final pickedPoint = picked?.point;
+  if (picked != null && pickedPoint != null) {
+    return sameLocality(picked.address, saved) ? pickedPoint : null;
+  }
+  return sameLocality(stored, saved) ? storedPoint : null;
+}

@@ -155,7 +155,7 @@ Future<void> saveForm(WidgetTester tester) async {
   await tester.pumpAndSettle();
 }
 
-/// The [TextField] inside the form field labelled [label].
+/// The [TextField] inside the form field labeled [label].
 TextField textFieldOf(WidgetTester tester, String label) => tester.widget(
   find.descendant(of: field(label), matching: find.byType(TextField)),
 );

@@ -1,7 +1,7 @@
 // S02-23 AC6 (observation 85): the Plan screen shows the missing-practices
 // advice, as Review does, and the coverage count stays the ticked
 // activities'. In its own file: with the test font, the contrast check
-// reads the 12 sp "Based on" link's colours exactly (Roboto, loaded by
+// reads the 12 sp "Based on" link's colors exactly (Roboto, loaded by
 // other files' 320 dp tests, blends its thin strokes into the background).
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';

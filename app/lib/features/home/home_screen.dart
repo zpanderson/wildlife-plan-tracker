@@ -17,7 +17,7 @@ import '../../core/domain/about_texts.dart' show aboutLabel;
 import '../../core/domain/plan_labels.dart';
 import '../../core/widgets/add_property_prompt.dart';
 import '../../core/widgets/log_work_fab.dart';
-import '../../core/widgets/property_switcher_sheet.dart';
+import '../../core/widgets/property_title.dart';
 import '../../core/widgets/year_button.dart';
 import 'plan_dashboard.dart';
 import 'plan_status_card.dart';
@@ -126,7 +126,7 @@ class _PropertyHomeState extends ConsumerState<_PropertyHome>
       key: messengerKey,
       child: Scaffold(
         appBar: AppBar(
-          title: _PropertyTitle(name: property.name),
+          title: PropertyTitle(name: property.name),
           actions: [
             if (hasPlan) const YearButton(),
             PopupMenuButton<_HomeMenu>(
@@ -184,39 +184,6 @@ class _PropertyHomeState extends ConsumerState<_PropertyHome>
                 padding: const EdgeInsets.all(16),
                 children: [PlanStatusCard(propertyId: property.id)],
               ),
-      ),
-    );
-  }
-}
-
-/// The property's name with a dropdown arrow; tapping it opens "Switch
-/// property" (S01-7 AC8).
-class _PropertyTitle extends StatelessWidget {
-  const _PropertyTitle({required this.name});
-
-  final String name;
-
-  @override
-  Widget build(BuildContext context) {
-    return Semantics(
-      button: true,
-      onTapHint: 'Switch property',
-      child: InkWell(
-        onTap: () => showPropertySwitcher(context),
-        borderRadius: BorderRadius.circular(8),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 48),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 4),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Flexible(child: Text(name, overflow: TextOverflow.ellipsis)),
-                const Icon(Icons.arrow_drop_down),
-              ],
-            ),
-          ),
-        ),
       ),
     );
   }

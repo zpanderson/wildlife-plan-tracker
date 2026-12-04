@@ -48,9 +48,9 @@ abstract final class Reference {
   static const uShape = 190.28441569207257;
   static const twoParts = 528.5688753565888;
   static const withHole = 253.713060164847;
-  static const northMetres = 1108.5252676742564;
-  static const eastMetres = 964.8628022032983;
-  static const routeMetres = 5111.060021899388;
+  static const northMeters = 1108.5252676742564;
+  static const eastMeters = 964.8628022032983;
+  static const routeMeters = 5111.060021899388;
 }
 
 /// Within 0.02% of [expected] (S03-6 AC5, AC16).
@@ -174,7 +174,7 @@ void main() {
     });
 
     test(
-      'S03-6 AC4: points in a line, or under 1 square metre, are an error',
+      'S03-6 AC4: points in a line, or under 1 square meter, are an error',
       () {
         expect(
           validateArea([p(30, -98), p(30.005, -98), p(30.01, -98)]),
@@ -209,7 +209,7 @@ void main() {
       );
     });
 
-    test('S03-6 AC4: a point lying on an edge that isn\'t its neighbour touches it', () {
+    test('S03-6 AC4: a point lying on an edge that isn\'t its neighbor touches it', () {
       // D lies on the edge A–B: two triangles meeting at a point.
       expect(
         validateArea([
@@ -237,7 +237,7 @@ void main() {
     });
 
     test(
-      'S03-6 AC4: neighbouring edges that fold back over each other touch',
+      'S03-6 AC4: neighboring edges that fold back over each other touch',
       () {
         expect(
           validateArea([
@@ -447,7 +447,7 @@ void main() {
     });
 
     test('S03-6 AC5: one acre is 4,046.8564224 m², on WGS84', () {
-      expect(squareMetresPerAcre, 4046.8564224);
+      expect(squareMetersPerAcre, 4046.8564224);
       expect(wgs84SemiMajorAxis, 6378137);
       expect(wgs84Flattening, 1 / 298.257223563);
     });
@@ -505,51 +505,51 @@ void main() {
   });
 
   group('S03-6 AC7: circleToPolygon', () {
-    final centre = p(30, -98);
-    // lengthMetres gives 99.99998 m from the centre to this point.
+    final center = p(30, -98);
+    // lengthMeters gives 99.99998 m from the center to this point.
     final edge100 = p(30.000588, -97.999214);
 
     test(
-      'S03-6 AC7: the radius is lengthMetres from the centre to the edge point',
+      'S03-6 AC7: the radius is lengthMeters from the center to the edge point',
       () {
         expect(
-          lengthMetres(LineGeometry([centre, edge100])),
+          lengthMeters(LineGeometry([center, edge100])),
           closeTo(100, 0.001),
         );
       },
     );
 
     test('S03-6 AC7: 64 points, the first due north, each within 0.5 m of the radius', () {
-      final points = circleToPolygon(centre, edge100).points!;
+      final points = circleToPolygon(center, edge100).points!;
       expect(points, hasLength(64));
-      expect(points.first.longitudeE6, centre.longitudeE6);
-      expect(points.first.latitude, greaterThan(centre.latitude));
+      expect(points.first.longitudeE6, center.longitudeE6);
+      expect(points.first.latitude, greaterThan(center.latitude));
       for (final point in points) {
-        expect(lengthMetres(LineGeometry([centre, point])), closeTo(100, 0.5));
+        expect(lengthMeters(LineGeometry([center, point])), closeTo(100, 0.5));
       }
       expect(points.toSet(), hasLength(64));
       expect(validateArea(points), isNull);
     });
 
     test('S03-6 AC7: a radius of 100 m gives 7.75 acres within 0.1%', () {
-      final points = circleToPolygon(centre, edge100).points!;
+      final points = circleToPolygon(center, edge100).points!;
       final acres = areaAcres(AreaGeometry.ring(points))!;
       expect(acres, closeTo(7.75, 7.75 * 0.001));
       // A 64-sided polygon is about 0.16% smaller than the circle.
-      final circle = math.pi * 100 * 100 / squareMetresPerAcre;
+      final circle = math.pi * 100 * 100 / squareMetersPerAcre;
       expect(acres / circle, closeTo(1 - 0.0016, 0.0005));
     });
 
     test('S03-6 AC7: a radius under 1 m gives the message', () {
-      for (final edge in [centre, p(30.000001, -98), p(30.000006, -98)]) {
-        final result = circleToPolygon(centre, edge);
+      for (final edge in [center, p(30.000001, -98), p(30.000006, -98)]) {
+        final result = circleToPolygon(center, edge);
         expect(result.points, isNull);
         expect(
           result.error,
-          "Tap a point on the circle's edge, away from its centre.",
+          "Tap a point on the circle's edge, away from its center.",
         );
       }
-      expect(circleToPolygon(centre, p(30.00001, -98)).error, isNull);
+      expect(circleToPolygon(center, p(30.00001, -98)).error, isNull);
     });
 
     test(
@@ -559,16 +559,16 @@ void main() {
         const message =
             "The circle can't reach past 180° longitude or a pole. "
             'Draw a smaller circle.';
-        for (final (centre, edge) in [
+        for (final (center, edge) in [
           (p(30, 179.9995), p(30, 179.9985)),
           (p(30, -179.9995), p(30, -179.9985)),
           (p(89.9995, 0), p(89.9985, 0)),
           (p(-89.9995, 0), p(-89.9985, 0)),
           (p(90, 0), p(89.999, 0)),
         ]) {
-          final result = circleToPolygon(centre, edge);
-          expect(result.points, isNull, reason: '$centre');
-          expect(result.error, message, reason: '$centre');
+          final result = circleToPolygon(center, edge);
+          expect(result.points, isNull, reason: '$center');
+          expect(result.error, message, reason: '$center');
         }
         // A circle just inside 180 still gives its 64 points.
         final inside = circleToPolygon(p(30, 179.998), p(30, 179.9985));
@@ -618,10 +618,10 @@ void main() {
 
     test('S03-6 AC14: the U-shaped area\'s centroid, about (30.0044, -97.9950), is outside', () {
       final u = AreaGeometry.ring(uShape);
-      final centre = centroid(u)!;
-      expect(centre.latitude, closeTo(30.0044, 0.00005));
-      expect(centre.longitude, closeTo(-97.9950, 0.00005));
-      expect(containsPoint(u, centre), isFalse);
+      final center = centroid(u)!;
+      expect(center.latitude, closeTo(30.0044, 0.00005));
+      expect(center.longitude, closeTo(-97.9950, 0.00005));
+      expect(containsPoint(u, center), isFalse);
     });
 
     test('S03-6 AC14: a boundary of two parts contains points in either, not between them (M5, O11)', () {
@@ -665,21 +665,21 @@ void main() {
 
   group('S03-6 AC14: centroid', () {
     test('S03-6 AC14: a rectangle\'s centroid is its middle', () {
-      final centre = centroid(AreaGeometry.ring(rectangle))!;
+      final center = centroid(AreaGeometry.ring(rectangle))!;
       expect(
-        lengthMetres(LineGeometry([centre, p(30.005, -97.995)])),
+        lengthMeters(LineGeometry([center, p(30.005, -97.995)])),
         lessThan(1),
       );
     });
 
-    test('S03-6 AC14: a hole around the middle moves nothing when centred', () {
-      final centre = centroid(
+    test('S03-6 AC14: a hole around the middle moves nothing when centered', () {
+      final center = centroid(
         AreaGeometry([
           AreaPart(rectangle, holes: [hole]),
         ]),
       )!;
       expect(
-        lengthMetres(LineGeometry([centre, p(30.005, -97.995)])),
+        lengthMeters(LineGeometry([center, p(30.005, -97.995)])),
         lessThan(1),
       );
     });
@@ -694,17 +694,17 @@ void main() {
     });
   });
 
-  group('S03-6 AC16: lengthMetres and lengthLabel', () {
+  group('S03-6 AC16: lengthMeters and lengthLabel', () {
     test('S03-6 AC16: 0.01° north at 30°N is 1,108.53 m', () {
       final line = LineGeometry([p(30.00, -98.00), p(30.01, -98.00)]);
-      expect(lengthMetres(line), within2bp(1108.53));
-      expect(lengthMetres(line), within2bp(Reference.northMetres));
+      expect(lengthMeters(line), within2bp(1108.53));
+      expect(lengthMeters(line), within2bp(Reference.northMeters));
     });
 
     test('S03-6 AC16: 0.01° east at 30°N is 964.86 m', () {
       final line = LineGeometry([p(30.00, -98.00), p(30.00, -97.99)]);
-      expect(lengthMetres(line), within2bp(964.86));
-      expect(lengthMetres(line), within2bp(Reference.eastMetres));
+      expect(lengthMeters(line), within2bp(964.86));
+      expect(lengthMeters(line), within2bp(Reference.eastMeters));
     });
 
     test('S03-6 AC16: the route is 5,111.06 m', () {
@@ -713,13 +713,13 @@ void main() {
         p(30.02, -98.00),
         p(30.02, -97.97),
       ]);
-      expect(lengthMetres(route), within2bp(5111.06));
-      expect(lengthMetres(route), within2bp(Reference.routeMetres));
-      expect(lengthLabel(lengthMetres(route)), '3.18 miles');
+      expect(lengthMeters(route), within2bp(5111.06));
+      expect(lengthMeters(route), within2bp(Reference.routeMeters));
+      expect(lengthLabel(lengthMeters(route)), '3.18 miles');
     });
 
     test('S03-6 AC16: repeated points add nothing', () {
-      expect(lengthMetres(LineGeometry([p(30, -98), p(30, -98)])), 0);
+      expect(lengthMeters(LineGeometry([p(30, -98), p(30, -98)])), 0);
     });
 
     test('S03-6 AC16: lengthLabel gives section 1\'s Length format', () {

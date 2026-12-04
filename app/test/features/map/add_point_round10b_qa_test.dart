@@ -154,7 +154,7 @@ void main() {
 
     testWidgets('QA S03-9 AC2 AC3: a slow fix shows "Finding your '
         'position…" for the 30 seconds, then the timeout message; the '
-        'request is cancelled by its time limit', (tester) async {
+        'request is canceled by its time limit', (tester) async {
       final never = Completer<Position>();
       final platform = FakeGeolocatorPlatform();
       // As geolocator_android does: the request times out at its limit.
@@ -205,11 +205,11 @@ void main() {
   });
 
   group('QA S03-9 AC2 AC6: a fix far from the property', () {
-    // S03-32 AC5 changed the end: the camera now centres on the point,
+    // S03-32 AC5 changed the end: the camera now centers on the point,
     // keeping the zoom (it stayed where it was).
     testWidgets('QA S03-9 AC2 AC6: a fix outside the map\'s view opens the '
         'form there, saves, and the point is in the scene; the camera '
-        'centres on it at the same zoom (observation 181, S03-32 AC5)', (
+        'centers on it at the same zoom (observation 181, S03-32 AC5)', (
       tester,
     ) async {
       final map = PointTestApp();
@@ -229,7 +229,7 @@ void main() {
         const LocationFound(
           latitude: 32.776665,
           longitude: -96.796989,
-          accuracyMetres: 12,
+          accuracyMeters: 12,
         ),
       );
       expect(find.text('32.77667, -96.79699'), findsOneWidget);
@@ -247,7 +247,7 @@ void main() {
         map.surface.scene.points.map((point) => point.point),
         contains(p(32.776665, -96.796989)),
       );
-      // It wasn't in view; the camera moved once, to centre it, at the
+      // It wasn't in view; the camera moved once, to center it, at the
       // same zoom.
       final bounds = boundsBefore;
       expect(
@@ -257,7 +257,7 @@ void main() {
             -96.796989 >= bounds.southWest.longitude,
         isFalse,
       );
-      expect(camera.centre, p(32.776665, -96.796989));
+      expect(camera.center, p(32.776665, -96.796989));
       expect(camera.zoom, zoomBefore);
       expect(camera.moves, hasLength(movesBefore + 1));
     });
@@ -306,7 +306,7 @@ void main() {
         const LocationFound(
           latitude: 30.75,
           longitude: -98.68,
-          accuracyMetres: 1000,
+          accuracyMeters: 1000,
         ),
       );
       expect(find.text('Accurate to about 3,281 ft'), findsOneWidget);
@@ -342,7 +342,7 @@ void main() {
         const LocationFound(
           latitude: 30.12345650000001,
           longitude: -98.0000004,
-          accuracyMetres: 5,
+          accuracyMeters: 5,
         ),
       );
       expect(find.text('30.12346, -98.00000'), findsOneWidget);
@@ -387,7 +387,7 @@ void main() {
       await save(tester);
       await waitOutSnackBar(tester);
       await openSheet(tester);
-      await tester.tap(find.text(AddSheetTexts.pointAtCentre));
+      await tester.tap(find.text(AddSheetTexts.pointAtCenter));
       await tester.pumpAndSettle();
       await tester.tap(
         find.widgetWithText(FilledButton, CrosshairTexts.placePoint),
@@ -443,7 +443,7 @@ void main() {
           const LocationFound(
             latitude: 30.751024,
             longitude: -98.675413,
-            accuracyMetres: 48.77,
+            accuracyMeters: 48.77,
           ),
         );
         expect(tester.takeException(), isNull);
@@ -487,7 +487,7 @@ void main() {
         await openSheet(tester);
         for (final key in const [
           'add-point-at-my-location',
-          'add-point-at-centre',
+          'add-point-at-center',
         ]) {
           final row = find.byKey(ValueKey(key));
           await tester.ensureVisible(row);
@@ -546,10 +546,10 @@ void main() {
             final controller = tester
                 .widget<MapSurface>(find.byType(MapSurface))
                 .controller;
-            final before = controller.centre;
+            final before = controller.center;
             await tester.dragFrom(mapRect.center, const Offset(20, -30));
             await tester.pumpAndSettle();
-            expect(controller.centre, isNot(before));
+            expect(controller.center, isNot(before));
           },
           skip: false, // D03-140
         );

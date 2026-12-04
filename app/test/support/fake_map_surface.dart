@@ -20,7 +20,7 @@ class FakeCameraView implements MapCameraView {
   FakeCameraView({required this.minZoom, required this.maxZoom});
 
   @override
-  GeoPoint centre = GeoPoint(31.0, -99.9);
+  GeoPoint center = GeoPoint(31.0, -99.9);
 
   @override
   double zoom = 6;
@@ -39,19 +39,19 @@ class FakeCameraView implements MapCameraView {
 
   @override
   GeoBounds get visibleBounds => GeoBounds(
-    southWest: GeoPoint(centre.latitude - 0.01, centre.longitude - 0.01),
-    northEast: GeoPoint(centre.latitude + 0.01, centre.longitude + 0.01),
+    southWest: GeoPoint(center.latitude - 0.01, center.longitude - 0.01),
+    northEast: GeoPoint(center.latitude + 0.01, center.longitude + 0.01),
   );
 
   @override
   void apply(CameraMove move) {
     moves.add(move);
     switch (move) {
-      case CentreOn(:final centre, :final zoom):
-        this.centre = centre;
+      case CenterOn(:final center, :final zoom):
+        this.center = center;
         this.zoom = zoom;
       case FitToBounds(:final bounds):
-        centre = GeoPoint(
+        center = GeoPoint(
           (bounds.southWest.latitude + bounds.northEast.latitude) / 2,
           (bounds.southWest.longitude + bounds.northEast.longitude) / 2,
         );

@@ -42,7 +42,7 @@ Future<FeatureTestApp> detailsWithRoughFix(WidgetTester tester) async {
   f.location.result = const LocationFound(
     latitude: 30.6,
     longitude: -98.4,
-    accuracyMetres: 198.12,
+    accuracyMeters: 198.12,
   );
   await f.pump(tester);
   await tapHomeMenu(tester, 'Property details');
@@ -187,7 +187,7 @@ void main() {
     expect(bar.top, greaterThanOrEqualTo(map.bottom - 0.01));
     expect(map.height, greaterThan(120));
     // Save works at this size.
-    f.surface.camera!.apply(CentreOn(GeoPoint(30.2, -98.2), 15));
+    f.surface.camera!.apply(CenterOn(GeoPoint(30.2, -98.2), 15));
     await tester.pumpAndSettle();
     await tester.tap(save);
     await tester.pumpAndSettle();

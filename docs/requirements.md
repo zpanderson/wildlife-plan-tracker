@@ -86,7 +86,7 @@ A property has one active plan at a time. Once work has been logged, changing th
 | PLN-9 | Every log entry records the plan version in effect on its date. Older entries stay attached to their version. | MVP |
 | PLN-10 | Version history shows each version's dates and note, plus what was added, removed or changed. | Next |
 | PLN-11 | Work outside the plan can be logged as "unplanned" under any of the 7 activities. It is shown separately and flagged, since it may not count until the plan is amended. | MVP |
-| PLN-12 | A plan that covers fewer than 4 of the 7 activities gets a warning on the plan and home screens, during import and while editing. With exactly 3, missing any one in a year drops the property below the minimum. With fewer than 3, the plan doesn't meet the minimum. Activities are counted, not practices, so two habitat practices count once. The warning is labelled a recommendation, links the 3-of-7 rule's source, and never blocks saving (NFR-15). | MVP |
+| PLN-12 | A plan that covers fewer than 4 of the 7 activities gets a warning on the plan and home screens, during import and while editing. With exactly 3, missing any one in a year drops the property below the minimum. With fewer than 3, the plan doesn't meet the minimum. Activities are counted, not practices, so two habitat practices count once. The warning is labeled a recommendation, links the 3-of-7 rule's source, and never blocks saving (NFR-15). | MVP |
 | PLN-13 | "I prepared this plan myself" can be ticked instead of typing a preparer; the plan then shows the property's owners as the preparer. | MVP |
 | PLN-14 | Wildlife acres can't exceed total acres, and total acres are required whenever wildlife acres are entered. These are data validations, so they block (NFR-15). Both are checked as the user types. | MVP |
 
@@ -206,7 +206,7 @@ The map shows aerial imagery from the USGS National Map through the open-source 
 | MAP-1 | A satellite map (with labels) shows the property boundary, points, lines and areas. | MVP |
 | MAP-2 | Point types with their own icons: feeder, water source, nest box or bird house, blind or stand, game camera, photo point, gate, other. Lines: spotlight routes, fences, roads, other. Areas: food plots, brush treatments, burn units, pastures, other. | MVP |
 | MAP-3 | Add a point at the phone's GPS position or by long-pressing the map. Draw lines and areas by tapping points, or areas as quick rectangles and circles. Vertices can be moved and features deleted. | MVP |
-| MAP-4 | Each map feature has a name, notes, photos, the activity it belongs to (or "No activity", shown in grey) and optionally a practice from the plan, and lists its log entries. | MVP |
+| MAP-4 | Each map feature has a name, notes, photos, the activity it belongs to (or "No activity", shown in gray) and optionally a practice from the plan, and lists its log entries. | MVP |
 | MAP-5 | A log entry can point to one or more map features, e.g. "Filled feeder 3". | MVP |
 | MAP-6 | The user can draw the property boundary, and the app shows its computed acreage. | MVP |
 | MAP-7 | A boundary or features can be imported from KML, KMZ or GeoJSON. | Next |
@@ -214,7 +214,7 @@ The map shows aerial imagery from the USGS National Map through the open-source 
 | MAP-10 | Without signal, points can still be added by GPS, and recently viewed map tiles stay cached. | MVP |
 | MAP-11 | Satellite imagery for a property can be downloaded for use with no signal. | MVP |
 | MAP-12 | A boundary can be imported from a shapefile. | Later |
-| MAP-13 | Areas and lines are coloured by their activity, and points show their type's icon in the activity colour, with a legend. | MVP |
+| MAP-13 | Areas and lines are colored by their activity, and points show their type's icon in the activity color, with a legend. | MVP |
 
 Because the USGS imagery is public domain, MAP-11 can download the tiles covering a property for use without signal, if USGS's guidance on bulk requests allows it.
 
@@ -332,7 +332,7 @@ The app must be usable in the field: offline, outdoors, one-handed. It must neve
 | NFR-4 | Nothing is lost if the app is killed or the phone restarts mid-sync. Local writes are transactional and uploads resume where they stopped. | MVP |
 | NFR-5 | Readable outdoors: high-contrast light and dark themes, touch targets of at least 48 dp, quick add reachable with one thumb. | MVP |
 | NFR-14 | Every input field validates as the user types and shows its error under the field: required fields, length limits, number and year ranges, and formats. The rules for each field are listed in one table in the backlog. | MVP |
-| NFR-15 | Rules advise; validations block. A guiding principle, applied case by case: compliance rules and guidance (3-of-7, plan coverage, minimum acreage, timing windows, a plan with no activities, work logged in a year the plan doesn't cover) show as advice with their source, a title and link, or labelled "Recommendation" with a one-line reason when no published source says it, and never stop a save. Data validations block: numbers and their ranges, length limits, required fields, an end before its start, wildlife acres more than total acres, entry dates in the future, date ranges crossing Dec 31, and an area whose edges cross, when drawn. A shape read from an import or another phone is never blocked; it is shown with a note. | MVP |
+| NFR-15 | Rules advise; validations block. A guiding principle, applied case by case: compliance rules and guidance (3-of-7, plan coverage, minimum acreage, timing windows, a plan with no activities, work logged in a year the plan doesn't cover) show as advice with their source, a title and link, or labeled "Recommendation" with a one-line reason when no published source says it, and never stop a save. Data validations block: numbers and their ranges, length limits, required fields, an end before its start, wildlife acres more than total acres, entry dates in the future, date ranges crossing Dec 31, and an area whose edges cross, when drawn. A shape read from an import or another phone is never blocked; it is shown with a note. | MVP |
 | NFR-6 | Google sign-in uses OAuth. Sign-in tokens are kept in the Android Keystore, and all traffic uses HTTPS. No app lock, as requested. | MVP |
 | NFR-7 | No analytics. Data stays on the user's phones and in their Drive. There are two exceptions: plan documents, sent to Anthropic for import, and map imagery requests, which tell USGS roughly which area is viewed (the About screen says so). Viewed imagery is cached on the phone, up to 500 MB. | MVP |
 | NFR-8 | GPS runs only while adding an entry or recording a route. Background sync uses Android WorkManager. | MVP |

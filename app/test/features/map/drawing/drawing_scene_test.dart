@@ -8,6 +8,7 @@ import 'package:wildlife_plan_tracker/core/domain/map/geo_point.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/geometry.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/map_feature.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/map_filter.dart';
+import 'package:wildlife_plan_tracker/core/domain/map/symbol_library.dart';
 import 'package:wildlife_plan_tracker/core/map/map_scene.dart';
 import 'package:wildlife_plan_tracker/features/map/drawing/drawing_scene.dart';
 
@@ -49,6 +50,7 @@ void main() {
     AreaGeometry.ring(ring),
     MapFilter.none(),
     null,
+    choices: SymbolChoices.none,
   );
 
   test('S03-11 AC1: withSketch adds the sketch and its handles over the '
@@ -121,7 +123,7 @@ void main() {
   });
 
   test("S03-11 AC6: a feature being edited is drawn in its activity's "
-      'colour, selected, with a handle on each point named by its id', () {
+      'color, selected, with a handle on each point named by its id', () {
     final edit = ShapeEdit.area(AreaGeometry.ring(ring));
     final sketch = editSketch(edit, feature: features.first);
     expect(sketch.strokeColor, activityColor(Activity.supplementalFood));

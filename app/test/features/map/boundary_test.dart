@@ -13,6 +13,7 @@ import 'package:wildlife_plan_tracker/core/domain/map/geojson.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/geometry.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/map_feature.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/map_filter.dart';
+import 'package:wildlife_plan_tracker/core/domain/map/symbol_library.dart';
 import 'package:wildlife_plan_tracker/core/map/map_scene.dart';
 import 'package:wildlife_plan_tracker/core/map/map_surface.dart';
 import 'package:wildlife_plan_tracker/features/map/add_sheet.dart';
@@ -395,7 +396,7 @@ void main() {
       );
       await openBoundary(tester, map);
       await tapSheet(tester, 'Edit shape');
-      // About 10 cm east: a few square metres.
+      // About 10 cm east: a few square meters.
       map.surface.dragVertex(boundaryId, 2, [gp(30.01, -97.989999)]);
       await tester.pump();
       await tapBar(tester, 'Save');
@@ -627,10 +628,10 @@ void main() {
       expect(row.boundary, isNull);
       expect(row.totalAcres, 264.3);
       expect(map.surface.scene.boundary, isEmpty);
-      // One feeder: centred on it at zoom 17 (S03-8 AC6).
+      // One feeder: centered on it at zoom 17 (S03-8 AC6).
       expect(
         map.surface.camera!.moves.last,
-        CentreOn(gp(30.005, -97.995), pointZoom),
+        CenterOn(gp(30.005, -97.995), pointZoom),
       );
       // The add sheet offers drawing one again.
       await tester.tap(addFab);
@@ -641,7 +642,7 @@ void main() {
 
   group('S03-12 AC8: the boundary is not a feature', () {
     testWidgets('S03-12 AC8: filters never hide the boundary, and it is drawn '
-        'white, not in "No activity"\'s grey', (tester) async {
+        'white, not in "No activity"\'s gray', (tester) async {
       final (map, property) = await hilltop(tester, boundary: boundaryArea);
       final container = ProviderScope.containerOf(
         tester.element(find.byType(MapScreen)),
@@ -791,6 +792,7 @@ void main() {
         hiddenTypes: MapFeatureType.values,
       ),
       null,
+      choices: SymbolChoices.none,
     );
     expect(scene.points, isEmpty);
     expect(scene.boundary.single.parts.single.outer, rectangleTaps);

@@ -106,7 +106,7 @@ void main() {
       _planned('P1|windowMidpoint|2027-01-30', fireAt: at(2027, 1, 30, 8)),
     );
 
-    test('S03-5 AC3: a pending id that isn\'t planned is cancelled', () {
+    test('S03-5 AC3: a pending id that isn\'t planned is canceled', () {
       final diff = diffNotifications(
         pending: [_held(a), _held(b)],
         planned: [a],
@@ -121,7 +121,7 @@ void main() {
       expect(diff.schedule, [b]);
     });
 
-    test('S03-5 AC3: a changed title, body or payload is cancelled and '
+    test('S03-5 AC3: a changed title, body or payload is canceled and '
         'scheduled again', () {
       final key = 'P1|windowOpens|2026-12-01';
       for (final changed in [

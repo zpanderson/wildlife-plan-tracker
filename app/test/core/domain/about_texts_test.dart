@@ -20,9 +20,13 @@ void main() {
           'sent.',
       'Map imagery you view is kept on this phone, up to 500 MB, until you '
           'clear it in Property details.',
+      // S04-3 AC7: the address lookup's paragraph comes last.
+      'When you type an address with signal, it is sent to Google through '
+          "this phone's address lookup, to suggest matching addresses. "
+          'Nothing else is sent.',
     ]);
     expect(
-      importantParagraphs(maxImageryBytes: 1250 * 1000 * 1000).last,
+      importantParagraphs(maxImageryBytes: 1250 * 1000 * 1000)[5],
       contains('up to 1,250 MB,'),
     );
   });

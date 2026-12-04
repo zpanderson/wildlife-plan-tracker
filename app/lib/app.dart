@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'core/app/app_routes.dart';
+import 'core/app/debug_checks.dart';
 import 'core/app/import_steps.dart';
 import 'core/app/notifications.dart';
 import 'core/app/property_route.dart';
@@ -12,6 +13,7 @@ import 'core/data/repositories/local_settings_repository.dart';
 import 'core/domain/activity.dart';
 import 'core/domain/agenda.dart';
 import 'core/domain/map/geojson.dart';
+import 'core/domain/map/map_symbol.dart';
 import 'core/widgets/photo_list.dart';
 import 'features/home/home_screen.dart';
 import 'features/import/catalog_picker_screen.dart';
@@ -23,6 +25,7 @@ import 'features/log/entry_screen.dart';
 import 'features/log/pick_practice_screen.dart';
 import 'features/log/unplanned_activity_screen.dart';
 import 'features/map/feature_form_screen.dart';
+import 'features/map/map_icons_screen.dart';
 import 'features/map/map_screen.dart';
 import 'features/photos/photo_viewer_screen.dart';
 import 'features/plan/plan_screen.dart';
@@ -34,6 +37,7 @@ import 'features/schedule/agenda_screen.dart';
 import 'features/schedule/chore_editor.dart';
 import 'features/schedule/chores_screen.dart';
 import 'features/settings/about_screen.dart';
+import 'features/settings/address_lookup_check_screen.dart';
 import 'features/settings/backup_screen.dart';
 import 'features/settings/reminders_screen.dart';
 
@@ -78,11 +82,14 @@ typedef PropertySelector = Future<void> Function(String propertyId);
 /// Agenda and the log form): an unknown or deleted property goes to Home
 /// before the screen opens. [selectProperty] makes the `propertyId` of
 /// Home's route (a custom chore's notification, S03-5 AC8) current.
+/// [debugChecks] adds the developer's check routes (S04-1 AC9): only debug
+/// builds pass true (`debugChecksProvider`).
 GoRouter buildRouter({
   ImportGuard? canImport,
   PropertyGuard? propertyExists,
   PropertySelector? selectProperty,
   String initialLocation = AppRoutes.home,
+  bool debugChecks = false,
 }) => GoRouter(
   initialLocation: initialLocation,
   routes: [
@@ -125,7 +132,7 @@ GoRouter buildRouter({
             GoRoute(
               path: AppRoutes.map,
               redirect: (_, state) => _guardProperty(state, propertyExists),
-              // With `featureId`, the tab centres on that feature with its
+              // With `featureId`, the tab centers on that feature with its
               // sheet open (S03-10 AC9).
               builder: (_, state) {
                 final propertyId = state.uri.queryParameters[propertyIdParam];
@@ -168,7 +175,7 @@ GoRouter buildRouter({
           child: FeatureFormScreen.add(
             propertyId: propertyId,
             geometry: geometry,
-            accuracyMetres: double.tryParse(query['accuracy'] ?? ''),
+            accuracyMeters: double.tryParse(query['accuracy'] ?? ''),
           ),
         );
       },
@@ -181,6 +188,12 @@ GoRouter buildRouter({
     ),
     GoRoute(path: AppRoutes.backup, builder: (_, _) => const BackupScreen()),
     GoRoute(path: AppRoutes.about, builder: (_, _) => const AboutScreen()),
+    // Debug builds only (S04-1 AC9, Q171): a release build has no route.
+    if (debugChecks)
+      GoRoute(
+        path: AppRoutes.addressLookupCheck,
+        builder: (_, _) => const AddressLookupCheckScreen(),
+      ),
     GoRoute(
       path: AppRoutes.reminders,
       builder: (_, _) => const RemindersScreen(),
@@ -206,6 +219,27 @@ GoRouter buildRouter({
       path: '/properties/:propertyId/place-on-map',
       builder: (_, state) =>
           PlaceOnMapScreen(propertyId: state.pathParameters['propertyId']!),
+    ),
+    // "Map icons" and its picker (S04-9 AC6, AC7). A symbol this build
+    // doesn't have opens nothing.
+    GoRoute(
+      path: '/properties/:propertyId/map-icons',
+      builder: (_, state) =>
+          MapIconsScreen(propertyId: state.pathParameters['propertyId']!),
+      routes: [
+        GoRoute(
+          path: ':symbol',
+          builder: (_, state) {
+            final symbol = MapSymbol.values
+                .asNameMap()[state.pathParameters['symbol']];
+            if (symbol == null) return const NotFoundScreen();
+            return MapIconPickerScreen(
+              propertyId: state.pathParameters['propertyId']!,
+              symbol: symbol,
+            );
+          },
+        ),
+      ],
     ),
     // "Repeating chores" and the chore editor (S03-4 AC6 to AC9).
     GoRoute(
@@ -394,6 +428,7 @@ Activity? _activityParam(GoRouterState state) =>
 /// The app's router. Each [ProviderScope] gets its own, so tests start fresh.
 final routerProvider = Provider<GoRouter>((ref) {
   final router = buildRouter(
+    debugChecks: ref.read(debugChecksProvider),
     canImport: (propertyId) =>
         ref.read(planImportServiceProvider).canImport(propertyId),
     propertyExists: (propertyId) async =>

@@ -11,7 +11,7 @@ import 'package:uuid/uuid.dart';
 ///
 /// Everything here is part of D1's wire format: the namespace, the name
 /// format and the parts each table uses must never change, or a phone would
-/// stop recognising rows made by another one (or by its own earlier
+/// stop recognizing rows made by another one (or by its own earlier
 /// version).
 
 /// The app's namespace for UUID v5 ids. Written once (S03-25) and never
@@ -48,3 +48,10 @@ String derivedIdName(List<String> parts) =>
 /// practice key and the year in decimal (e.g. `2026`).
 String practiceCompletionId(String propertyId, String practiceKey, int year) =>
     derivedId(['practice_completions', propertyId, practiceKey, '$year']);
+
+/// The id of property [propertyId]'s icon choice for the map symbol
+/// [symbol] (S04-2, D27): [derivedId] of `map_symbol_choices`, the property
+/// id and the symbol's name (e.g. `feeder`). Two phones that change the
+/// same symbol make the same row (D1).
+String mapSymbolChoiceId(String propertyId, String symbol) =>
+    derivedId(['map_symbol_choices', propertyId, symbol]);

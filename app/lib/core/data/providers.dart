@@ -25,6 +25,7 @@ import 'repositories/entry_feature_repository.dart';
 import 'repositories/local_settings_repository.dart';
 import 'repositories/log_entry_repository.dart';
 import 'repositories/map_feature_repository.dart';
+import 'repositories/map_symbol_choice_repository.dart';
 import 'repositories/photo_repository.dart';
 import 'repositories/plan_document_repository.dart';
 import 'repositories/plan_repository.dart';
@@ -224,6 +225,15 @@ final contentHashBackfillProvider = Provider<ContentHashBackfill>(
 /// The map's features (S03-7).
 final mapFeatureRepositoryProvider = Provider<MapFeatureRepository>(
   (ref) => MapFeatureRepository(
+    ref.watch(databaseProvider),
+    clock: ref.watch(clockProvider),
+    currentUserId: ref.watch(currentUserIdProvider),
+  ),
+);
+
+/// Each property's own map icons (S04-9, O31).
+final mapSymbolChoiceRepositoryProvider = Provider<MapSymbolChoiceRepository>(
+  (ref) => MapSymbolChoiceRepository(
     ref.watch(databaseProvider),
     clock: ref.watch(clockProvider),
     currentUserId: ref.watch(currentUserIdProvider),

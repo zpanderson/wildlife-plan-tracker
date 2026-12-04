@@ -2,7 +2,7 @@ name: wildlife_plan_tracker
 description: "Offline-first tracker for a Texas wildlife management plan."
 publish_to: 'none'
 
-version: 0.3.0+3
+version: 0.3.1+4
 
 environment:
   sdk: ^3.14.0
@@ -38,6 +38,9 @@ dependencies:
   flutter_image_compress: ^2.5.1
   gal: ^3.0.1
   native_exif: ^0.8.0
+  geocoding: ^5.0.1
+  geocoding_android: ^5.1.0
+  path_parsing: ^1.1.0
 
 dev_dependencies:
   flutter_test:
@@ -54,3 +57,4 @@ flutter:
   assets:
     - assets/catalog/
     - assets/map/
+    - assets/licenses/

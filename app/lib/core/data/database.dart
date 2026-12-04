@@ -22,6 +22,7 @@ import 'tables/file_states.dart';
 import 'tables/local_settings.dart';
 import 'tables/log_entries.dart';
 import 'tables/map_features.dart';
+import 'tables/map_symbol_choices.dart';
 import 'tables/photos.dart';
 import 'tables/plan_documents.dart';
 import 'tables/plan_versions.dart';
@@ -53,6 +54,7 @@ part 'database.g.dart';
     FileStates,
     PropertyOwners,
     AppraisalAccounts,
+    MapSymbolChoices,
   ],
 )
 class AppDatabase extends _$AppDatabase {
@@ -61,7 +63,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase(super.executor);
 
   @override
-  int get schemaVersion => 3;
+  int get schemaVersion => 4;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -227,7 +229,11 @@ class AppDatabase extends _$AppDatabase {
   Future<void> _upgrade(Migrator m, int from, int to) async {
     await customStatement('PRAGMA foreign_keys = OFF');
     await transaction(() async {
-      await stepByStep(from1To2: _from1To2, from2To3: _from2To3)(m, from, to);
+      await stepByStep(
+        from1To2: _from1To2,
+        from2To3: _from2To3,
+        from3To4: _from3To4,
+      )(m, from, to);
       final problems = await customSelect('PRAGMA foreign_key_check').get();
       if (problems.isNotEmpty) {
         throw StateError(
@@ -373,6 +379,22 @@ class AppDatabase extends _$AppDatabase {
     await m.createIndex(schema.changesDeviceSeq);
 
     await _ownersAndAccountsFromLists();
+  }
+
+  /// Version 4 (S04-2): the address's point, `properties.address_point`
+  /// (O25, D22), and a property's map icon choices, `map_symbol_choices`
+  /// (O31, D27), in one step so every build at version 4 has both (D9).
+  ///
+  /// No row is changed or created: `properties` is rebuilt so the new
+  /// column's CHECK applies, every existing value copied unchanged and the
+  /// new column null, as [_from2To3] did for `map_point`.
+  Future<void> _from3To4(Migrator m, Schema4 schema) async {
+    await m.createTable(schema.mapSymbolChoices);
+    await m.createIndex(schema.mapSymbolChoicesProperty);
+    final properties = schema.properties;
+    await m.alterTable(
+      TableMigration(properties, newColumns: [properties.addressPoint]),
+    );
   }
 
   /// One `property_owners` row per name in each property's `owners`, and

@@ -567,7 +567,7 @@ void main() {
     addTearDown(db.close);
     final after = await _rawTables(db, [..._v1Tables, 'plan_documents']);
 
-    expect(await _userVersion(db), 3); // S03-7: the latest version is 3.
+    expect(await _userVersion(db), 4); // S04-2: the latest version is 4.
     for (final table in _v1Tables) {
       final oldRows = before[table]!;
       final newRows = after[table]!;
@@ -749,7 +749,7 @@ void main() {
 
     final db = AppDatabase(NativeDatabase(file));
     addTearDown(db.close);
-    expect(await _userVersion(db), 3); // S03-7: the latest version is 3.
+    expect(await _userVersion(db), 4); // S04-2: the latest version is 4.
     // Same links, not copied a second time.
     expect(await _rawTables(db, ['plan_documents']), linksAfterUpgrade);
 
@@ -897,7 +897,7 @@ void main() {
       reason: 'the failed upgrade should leave the version 1 schema',
     );
     expect(retryError, isNull, reason: 'the next start should upgrade');
-    expect(await _userVersion(retried), 3); // S03-7: the latest version is 3.
+    expect(await _userVersion(retried), 4); // S04-2: the latest version is 4.
   });
 
   // The developer's safety net: beforeOpen runs `PRAGMA foreign_key_check`

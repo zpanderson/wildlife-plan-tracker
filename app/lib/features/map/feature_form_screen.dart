@@ -9,16 +9,18 @@ import '../../core/data/providers.dart';
 import '../../core/data/repositories/map_feature_repository.dart';
 import '../../core/domain/activity.dart';
 import '../../core/domain/dashboard.dart';
-import '../../core/domain/map/activity_colors.dart';
 import '../../core/domain/map/feature_form.dart';
 import '../../core/domain/map/geo_point.dart';
 import '../../core/domain/map/geojson.dart';
 import '../../core/domain/map/geometry.dart';
 import '../../core/domain/map/map_feature.dart';
+import '../../core/domain/map/map_symbol.dart';
 import '../../core/domain/plan_rules.dart';
-import '../../core/map/feature_icons.dart';
+import '../../core/map/map_providers.dart';
+import '../../core/map/map_symbol_icon.dart';
 import '../../core/widgets/advice_view.dart';
 import '../../core/widgets/form_validation.dart';
+import 'legend_card.dart' show ActivitySwatch;
 import 'map_data.dart';
 
 /// The feature form's texts (S03-9 AC5, AC6).
@@ -42,6 +44,10 @@ abstract final class FeatureFormTexts {
 
   /// The Activity choice for a feature with none (O10).
   static const noActivity = 'No activity';
+
+  /// The button under Activity that adds the activities outside this
+  /// year's plan (S04-7 AC2, O26).
+  static const showAllActivities = 'Show all activities';
 
   /// The Practice choice for no practice.
   static const noPractice = 'None';
@@ -80,19 +86,19 @@ class FeatureFormScreen extends ConsumerWidget {
     super.key,
     required String this.propertyId,
     required Geometry this.geometry,
-    this.accuracyMetres,
+    this.accuracyMeters,
   }) : featureId = null;
 
   const FeatureFormScreen.edit({super.key, required String this.featureId})
     : propertyId = null,
       geometry = null,
-      accuracyMetres = null;
+      accuracyMeters = null;
 
   final String? propertyId;
   final Geometry? geometry;
 
-  /// A GPS point's accuracy, in metres; null for a point placed on the map.
-  final double? accuracyMetres;
+  /// A GPS point's accuracy, in meters; null for a point placed on the map.
+  final double? accuracyMeters;
 
   final String? featureId;
 
@@ -107,7 +113,7 @@ class FeatureFormScreen extends ConsumerWidget {
         build: (plans, names) => _FeatureForm(
           propertyId: propertyId!,
           geometry: geometry!,
-          accuracyMetres: accuracyMetres,
+          accuracyMeters: accuracyMeters,
           plans: plans,
           existingNames: names,
         ),
@@ -199,7 +205,7 @@ class _FeatureForm extends ConsumerStatefulWidget {
     required this.geometry,
     required this.plans,
     required this.existingNames,
-    this.accuracyMetres,
+    this.accuracyMeters,
     this.initial,
   });
 
@@ -208,7 +214,7 @@ class _FeatureForm extends ConsumerStatefulWidget {
   /// The shape; null for a stored shape this version can't read (D16),
   /// which an edit keeps as it is.
   final Geometry? geometry;
-  final double? accuracyMetres;
+  final double? accuracyMeters;
   final PropertyPlans plans;
 
   /// The property's feature names, for the default name (S03-6 AC9).
@@ -234,6 +240,10 @@ class _FeatureFormState extends ConsumerState<_FeatureForm> {
   /// (AC5). An edited feature's are the user's own.
   late bool _nameEdited;
   late bool _activityEdited;
+
+  /// Set by "Show all activities": the Activity list offers every activity
+  /// for the rest of this form (S04-7 AC2).
+  var _showAllActivities = false;
   var _saving = false;
 
   /// Set once the feature is saved: the form is closing, and Save stays
@@ -409,6 +419,47 @@ class _FeatureFormState extends ConsumerState<_FeatureForm> {
     ];
     final choices = _choices(_activity);
     final stored = _storedOutsideChoices(choices);
+    // The property's own icons, which the Type and Activity lists draw
+    // (S04-9); the defaults while they load.
+    final symbolChoices = ref.watch(
+      symbolChoicesOrDefaultsProvider(widget.propertyId),
+    );
+    // The plan's activities first, then the others behind "Show all
+    // activities", then "No activity" (S04-7, O26). The current activity
+    // is always listed, so the dropdown holds its value.
+    final activityChoices = featureActivityChoices(
+      widget.plans,
+      ref.watch(todayProvider),
+      selected: _activity,
+    );
+    final showAll = _showAllActivities || !activityChoices.hasPlan;
+    final activities = [
+      ...activityChoices.listed,
+      if (showAll) ...activityChoices.others,
+    ];
+    // The Activity list's entries, "No activity" last, and the row each
+    // shows: its swatch and its label, wrapped, never cut off (D04-2).
+    final activityItems = [...activities, null];
+    Widget activityRow(Activity? activity) => Row(
+      children: [
+        ActivitySwatch(
+          activity: activity,
+          picture: symbolChoices.pictureFor(activitySymbol(activity)),
+          size: 24,
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Text(switch (activity) {
+            null => FeatureFormTexts.noActivity,
+            // Wording only, never an error color or a block (NFR-15,
+            // O18).
+            _ when activity == activityChoices.outsidePlan =>
+              outsidePlanActivityLabel(activity),
+            _ => activity.label,
+          }),
+        ),
+      ],
+    );
     final advice = _activity == null
         ? null
         : featurePracticeAdvice(
@@ -454,7 +505,13 @@ class _FeatureFormState extends ConsumerState<_FeatureForm> {
                         value: type,
                         child: Row(
                           children: [
-                            Icon(featureIcon(type)),
+                            // Each type as a feature of it with the
+                            // form's activity would look (S04-6 AC6, Q173).
+                            MapSymbolIcon(
+                              symbolChoices.pictureFor(
+                                featureSymbol(type, _activity),
+                              ),
+                            ),
                             const SizedBox(width: 12),
                             Expanded(
                               child: Text(
@@ -482,33 +539,65 @@ class _FeatureFormState extends ConsumerState<_FeatureForm> {
                 ),
               ),
               _gap(
-                DropdownButtonFormField<String>(
-                  // A new key when the type presets the activity, so the
-                  // field shows it.
-                  key: ValueKey('feature-activity-${_activity?.name}'),
-                  initialValue: _activity?.name ?? _none,
-                  isExpanded: true,
-                  itemHeight: 56,
-                  decoration: _decoration(FeatureFormTexts.activity),
-                  items: [
-                    for (final activity in [null, ...Activity.values])
-                      DropdownMenuItem(
-                        value: activity?.name ?? _none,
-                        child: Row(
-                          children: [
-                            _Swatch(activityColor(activity)),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: Text(
-                                activity?.label ?? FeatureFormTexts.noActivity,
-                                overflow: TextOverflow.ellipsis,
-                              ),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    DropdownButtonFormField<String>(
+                      // A new key when the type presets the activity, so the
+                      // field shows it.
+                      key: ValueKey('feature-activity-${_activity?.name}'),
+                      initialValue: _activity?.name ?? _none,
+                      isExpanded: true,
+                      // Each item as tall as its text: labels wrap instead
+                      // of being cut off, so "(not in this year's plan)" is
+                      // read in full in the field and the menu (D04-2).
+                      // Items stay at least 48 dp. Not dense: a dense
+                      // field fixes its height to one line of text.
+                      itemHeight: null,
+                      isDense: false,
+                      decoration: _decoration(FeatureFormTexts.activity),
+                      items: [
+                        for (final activity in activityItems)
+                          DropdownMenuItem(
+                            value: activity?.name ?? _none,
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 8),
+                              child: activityRow(activity),
                             ),
-                          ],
+                          ),
+                      ],
+                      // The closed field shows the chosen entry's row
+                      // without the menu items' padding and 48 dp minimum,
+                      // so at any text size a one-line label is as tall as
+                      // the Type field's and a wrapped one grows only by
+                      // its extra lines (D04-3). The other entries are
+                      // empty: the field stacks them all and takes the
+                      // tallest one's height (D04-4). The field's key
+                      // follows `_activity`, so it is the field's value.
+                      // The menu's items keep their padding.
+                      selectedItemBuilder: (_) => [
+                        for (final activity in activityItems)
+                          activity == _activity
+                              ? activityRow(activity)
+                              : const SizedBox.shrink(),
+                      ],
+                      onChanged: _setActivity,
+                    ),
+                    if (activityChoices.offersShowAll && !_showAllActivities)
+                      Align(
+                        alignment: AlignmentDirectional.centerStart,
+                        child: TextButton(
+                          key: const ValueKey('feature-show-all-activities'),
+                          onPressed: () =>
+                              setState(() => _showAllActivities = true),
+                          style: TextButton.styleFrom(
+                            minimumSize: const Size(48, 48),
+                            tapTargetSize: MaterialTapTargetSize.padded,
+                          ),
+                          child: const Text(FeatureFormTexts.showAllActivities),
                         ),
                       ),
                   ],
-                  onChanged: _setActivity,
                 ),
               ),
               _gap(
@@ -580,10 +669,10 @@ class _FeatureFormState extends ConsumerState<_FeatureForm> {
               if (widget.geometry case PointGeometry(:final point))
                 _PointLocation(
                   point: point,
-                  accuracyMetres: _isNew ? widget.accuracyMetres : null,
+                  accuracyMeters: _isNew ? widget.accuracyMeters : null,
                 ),
               if (widget.geometry case final LineGeometry line)
-                _ShapeSize(lengthLabel(lengthMetres(line))),
+                _ShapeSize(lengthLabel(lengthMeters(line))),
               if (widget.geometry case final AreaGeometry area)
                 _ShapeSize(acresLabel(areaAcres(area))),
             ],
@@ -606,15 +695,15 @@ class _FeatureFormState extends ConsumerState<_FeatureForm> {
 /// A point's coordinates and, for a GPS point, its accuracy and the
 /// warning beyond 100 ft (AC2, AC5).
 class _PointLocation extends StatelessWidget {
-  const _PointLocation({required this.point, required this.accuracyMetres});
+  const _PointLocation({required this.point, required this.accuracyMeters});
 
   final GeoPoint point;
-  final double? accuracyMetres;
+  final double? accuracyMeters;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final accuracy = accuracyMetres;
+    final accuracy = accuracyMeters;
     final warning = accuracy == null ? null : roughPositionWarning(accuracy);
     return Column(
       key: const ValueKey('feature-location'),
@@ -664,22 +753,4 @@ class _ShapeSize extends StatelessWidget {
       ],
     );
   }
-}
-
-/// An activity's colour, as on the map (section 1): grey for no activity.
-class _Swatch extends StatelessWidget {
-  const _Swatch(this.argb);
-
-  final int argb;
-
-  @override
-  Widget build(BuildContext context) => Container(
-    width: 24,
-    height: 24,
-    decoration: BoxDecoration(
-      color: Color(argb),
-      shape: BoxShape.circle,
-      border: Border.all(color: Theme.of(context).colorScheme.outline),
-    ),
-  );
 }

@@ -9,6 +9,8 @@ import 'package:wildlife_plan_tracker/core/data/repositories/entry_feature_repos
 import 'package:wildlife_plan_tracker/core/domain/activity.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/geometry.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/map_feature.dart';
+import 'package:wildlife_plan_tracker/core/domain/map/map_symbol.dart';
+import 'package:wildlife_plan_tracker/core/domain/map/symbol_library.dart';
 import 'package:wildlife_plan_tracker/core/map/feature_badge.dart';
 import 'package:wildlife_plan_tracker/core/widgets/entry_texts.dart';
 import 'package:wildlife_plan_tracker/features/log/map_location_picker.dart';
@@ -64,7 +66,7 @@ void main() {
   group('S03-10 AC8: "Location on map" when logging', () {
     testWidgets('S03-10 AC8: the field reads "None"; the picker lists the '
         "entry's activity first, then \"Other features\", each sorted by name "
-        'ignoring case, each a checkbox with its icon and colour; deleted '
+        'ignoring case, each a checkbox with its icon and color; deleted '
         'features aren\'t listed', (tester) async {
       final (map, property, practices) = await ranch();
       final f2 = await map.feeder(property.id, 'feeder 2');
@@ -131,7 +133,8 @@ void main() {
           matching: find.byType(FeatureBadge),
         ),
       );
-      expect(gateBadge.type, MapFeatureType.gate);
+      // S04-6 AC6: the badge draws the picture of the feature's symbol.
+      expect(gateBadge.picture, defaultPictureOf(MapSymbol.gate));
       expect(gateBadge.activity, isNull);
       final plotBadge = tester.widget<FeatureBadge>(
         find.descendant(
@@ -139,7 +142,7 @@ void main() {
           matching: find.byType(FeatureBadge),
         ),
       );
-      expect(plotBadge.type, MapFeatureType.brushTreatment);
+      expect(plotBadge.picture, defaultPictureOf(MapSymbol.brushTreatment));
       expect(plotBadge.activity, Activity.habitatControl);
     });
 

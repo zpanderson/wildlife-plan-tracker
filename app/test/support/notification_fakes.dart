@@ -18,8 +18,8 @@ class FakeNotificationScheduler implements NotificationScheduler {
   /// Every request scheduled, in order.
   final scheduled = <NotificationRequest>[];
 
-  /// Every id cancelled, in order.
-  final cancelled = <int>[];
+  /// Every id canceled, in order.
+  final canceled = <int>[];
 
   /// The UTC instant each id in [held] was scheduled for ([instantOf] at
   /// the time), as the phone's alarms hold it.
@@ -52,7 +52,7 @@ class FakeNotificationScheduler implements NotificationScheduler {
   void clearCalls() {
     calls.clear();
     scheduled.clear();
-    cancelled.clear();
+    canceled.clear();
   }
 
   @override
@@ -85,7 +85,7 @@ class FakeNotificationScheduler implements NotificationScheduler {
   @override
   Future<void> cancel(int id) async {
     calls.add('cancel $id');
-    cancelled.add(id);
+    canceled.add(id);
     held.remove(id);
     instants.remove(id);
   }

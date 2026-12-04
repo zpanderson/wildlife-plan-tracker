@@ -50,6 +50,13 @@ const legalDescriptionHelper =
 const highFenceLabel = 'High fence';
 const highFenceNoteLabel = 'High fence note';
 
+// Address suggestions (S04-3 AC4, AC7; design 4.1's notice).
+const addressLookupNotice =
+    'With signal, the address you type is sent to Google to suggest '
+    'matches.';
+const suggestionsHeading = 'Suggested addresses, from Google';
+const hideSuggestionsTooltip = 'Hide suggestions';
+
 // Appraisal account numbers (S01-7, S03-29 AC26).
 const accountNumbersHeading = 'Appraisal account numbers';
 const accountNumberLabel = 'Account number';
@@ -89,13 +96,15 @@ const noOwnersLabel = 'No owners listed. Add them in Edit property.';
 const propertyMissingMessage = 'This property no longer exists.';
 const propertyLoadFailedMessage = "This property couldn't be loaded.";
 
-// The map point (S03-29 AC19 to AC21).
-const placeOnMapLabel = 'Place on map';
+// The map point (S03-29 AC19 to AC21; S04-2 AC7). "Place on map" is
+// `placeOnMapLabel`, in `core/app/property_labels.dart`, since the Map
+// tab's empty card has it too (S04-4).
 const useMyLocationLabel = 'Use my current location';
 const removeMapPointLabel = 'Remove';
 const notPlacedLabel = 'Not placed';
 const fromBoundaryLabel = 'From the property boundary';
 const placedOnMapLabel = 'Placed on the map';
+const fromAddressLabel = 'From the address (approximate)';
 const findingPositionLabel = 'Finding your position…';
 const locationFailedMessage = "Couldn't get your location.";
 const mapPointSaveFailedMessage = "Couldn't save the point. Try again.";

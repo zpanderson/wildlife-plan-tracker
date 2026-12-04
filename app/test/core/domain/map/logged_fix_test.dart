@@ -11,7 +11,7 @@ void main() {
       final fix = LoggedFix.tryCreate(30.7510241234, -98.6754139876, 7.9)!;
       expect(fix.latitude, 30.7510241234);
       expect(fix.longitude, -98.6754139876);
-      expect(fix.accuracyMetres, 7.9);
+      expect(fix.accuracyMeters, 7.9);
       expect(fix.point, GeoPoint(30.751024, -98.675414));
       expect(LoggedFix.tryCreate(90, -180, 0), isNotNull);
       expect(LoggedFix.tryCreate(-90, 180, 0), isNotNull);
@@ -89,7 +89,7 @@ void main() {
         loggedSiteLine(
           LoggedSiteStatus.onSite,
           position: at,
-          accuracyMetres: 8,
+          accuracyMeters: 8,
         ),
         'Logged at 30.75102, -98.67541, accurate to about 26 ft',
       );
@@ -97,7 +97,7 @@ void main() {
         loggedSiteLine(
           LoggedSiteStatus.tooRough,
           position: at,
-          accuracyMetres: 198.12,
+          accuracyMeters: 198.12,
         ),
         'Logged at 30.75102, -98.67541, accurate to about 650 ft. '
         "That's too rough to show it was on site.",
@@ -106,7 +106,7 @@ void main() {
         loggedSiteLine(
           LoggedSiteStatus.outside,
           position: at,
-          accuracyMetres: 8,
+          accuracyMeters: 8,
         ),
         'Logged outside the property boundary, at 30.75102, -98.67541',
       );
@@ -114,7 +114,7 @@ void main() {
         loggedSiteLine(
           LoggedSiteStatus.noBoundary,
           position: at,
-          accuracyMetres: 8,
+          accuracyMeters: 8,
         ),
         'Logged at 30.75102, -98.67541. Draw the property boundary on the '
         'map to show whether entries were logged on site.',
@@ -143,7 +143,7 @@ void main() {
         loggedSiteLine(
           LoggedSiteStatus.tooRough,
           position: at,
-          accuracyMetres: 1000,
+          accuracyMeters: 1000,
         ),
         contains('accurate to about 3,281 ft.'),
       );

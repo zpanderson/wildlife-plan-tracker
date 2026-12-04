@@ -1,17 +1,23 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/app/app_licenses.dart';
+import '../../core/app/app_routes.dart';
+import '../../core/app/debug_checks.dart';
 import '../../core/app_version.dart';
 import '../../core/catalog/catalog_provider.dart';
 import '../../core/catalog/county_directory_provider.dart';
 import '../../core/catalog/ecoregion_data_provider.dart';
 import '../../core/domain/about_texts.dart';
+import '../../core/domain/map/symbol_credits.dart';
 import '../../core/map/map_providers.dart';
 import '../../core/map/tile_store.dart' show maxTileStoreBytes;
 import '../../core/widgets/open_link.dart';
 
 /// "About" (S03-20): the app's name and version, what it can't promise
-/// ("Important") and where its bundled data comes from ("Data sources").
+/// ("Important"), where its bundled data comes from ("Data sources", which
+/// ends with the map icons' credits, S04-6 AC9) and "Licenses" (AC10).
 /// Outside the shell; it needs no property.
 ///
 /// Each source's name, date and links are read from its data file, so the
@@ -23,7 +29,20 @@ class AboutScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final textTheme = Theme.of(context).textTheme;
     return Scaffold(
-      appBar: AppBar(title: const Text(aboutLabel)),
+      appBar: AppBar(
+        title: const Text(aboutLabel),
+        actions: [
+          // Debug builds only (S04-1 AC9, Q171): never in a release build.
+          // In the app bar, so About's own text is the release build's.
+          if (ref.watch(debugChecksProvider))
+            IconButton(
+              key: const ValueKey('about-address-lookup-check'),
+              tooltip: addressLookupCheckLabel,
+              icon: const Icon(Icons.bug_report_outlined),
+              onPressed: () => context.push(AppRoutes.addressLookupCheck),
+            ),
+        ],
+      ),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
         children: [
@@ -45,8 +64,36 @@ class AboutScreen extends ConsumerWidget {
           ..._ecoregionSources(ref),
           ..._catalogSources(ref),
           ..._imagerySources(ref),
+          // The map icons' credits, from the library's own pictures: no
+          // file to load, so no loading or failed state (S04-6 AC9).
+          for (final credit in symbolCredits())
+            _SourceRow(
+              name: credit.text,
+              retrievedOn: null,
+              links: [?credit.home, ?credit.licenseLink],
+            ),
+          const SizedBox(height: 12),
+          ListTile(
+            key: const ValueKey('about-licenses'),
+            contentPadding: EdgeInsets.zero,
+            minTileHeight: 48,
+            title: const Text(licensesLabel),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => _openLicenses(context),
+          ),
         ],
       ),
+    );
+  }
+
+  /// Flutter's licenses page (S04-6 AC10, O32): the app's own entries and
+  /// those of the packages it is built from.
+  void _openLicenses(BuildContext context) {
+    registerAppLicenses();
+    showLicensePage(
+      context: context,
+      applicationName: appDisplayName,
+      applicationVersion: formatAppVersion(appVersion),
     );
   }
 
@@ -118,6 +165,10 @@ class AboutScreen extends ConsumerWidget {
     _ => const [_LoadingRow()],
   };
 }
+
+/// The tooltip of About's app bar button that opens the address lookup
+/// check (S04-1 AC9), in debug builds only.
+const addressLookupCheckLabel = 'Address lookup check (debug builds only)';
 
 class _Heading extends StatelessWidget {
   const _Heading(this.text);

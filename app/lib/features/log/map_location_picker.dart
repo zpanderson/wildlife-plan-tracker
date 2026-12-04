@@ -5,7 +5,9 @@ import '../../core/data/repositories/map_feature_repository.dart';
 import '../../core/domain/activity.dart';
 import '../../core/domain/map/feature_details.dart';
 import '../../core/domain/map/map_feature.dart';
+import '../../core/domain/map/map_symbol.dart';
 import '../../core/map/feature_badge.dart';
+import '../../core/map/map_providers.dart';
 import 'entry_providers.dart';
 
 /// The texts of an entry's "Location on map" (S03-10 AC8, AC9).
@@ -160,6 +162,10 @@ class _MapLocationPickerScreenState
   }) {
     if (features.isEmpty) return const [];
     final theme = Theme.of(context);
+    // The property's own icons (S04-9); the defaults while they load.
+    final choices = ref.watch(
+      symbolChoicesOrDefaultsProvider(widget.propertyId),
+    );
     return [
       Padding(
         key: ValueKey('picker-group-$key'),
@@ -178,7 +184,9 @@ class _MapLocationPickerScreenState
           value: _chosen.contains(feature.id),
           onChanged: (checked) => _toggle(feature.id, checked),
           secondary: FeatureBadge(
-            type: feature.type,
+            picture: choices.pictureFor(
+              featureSymbol(feature.type, feature.activity),
+            ),
             activity: feature.activity,
           ),
           title: Text(featureNameWithState(feature.name, deleted: deleted)),

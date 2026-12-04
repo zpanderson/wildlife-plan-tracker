@@ -6,6 +6,8 @@ import '../../core/domain/map/feature_form.dart';
 import '../../core/domain/map/geo_point.dart';
 import '../../core/domain/map/geometry.dart';
 import '../../core/domain/map/map_feature.dart';
+import '../../core/domain/map/map_symbol.dart';
+import '../../core/domain/map/symbol_library.dart';
 import '../../core/map/map_scene.dart';
 
 /// "Move" (S03-10 AC5): the bar's prompt, its action, and the dialog's
@@ -20,17 +22,27 @@ abstract final class MoveTexts {
 }
 
 /// The point [feature] being moved: draggable, drawn selected, at [to] or
-/// where it is (S03-10 AC5).
-ScenePoint movingScenePoint(MapFeatureInfo feature, GeoPoint? to) => ScenePoint(
-  featureId: feature.id,
-  point: to ?? (feature.geometry! as PointGeometry).point,
-  type: feature.type,
-  color: activityColor(feature.activity),
-  outlineColor: selectedPointOutlineColor,
-  outlineWidth: selectedPointOutlineWidth,
-  selected: true,
-  draggable: true,
-);
+/// where it is (S03-10 AC5), with the picture [choices] give its symbol
+/// (S04-6 AC5).
+ScenePoint movingScenePoint(
+  MapFeatureInfo feature,
+  GeoPoint? to,
+  SymbolChoices choices,
+) {
+  final symbol = featureSymbol(feature.type, feature.activity);
+  return ScenePoint(
+    featureId: feature.id,
+    point: to ?? (feature.geometry! as PointGeometry).point,
+    type: feature.type,
+    symbol: symbol,
+    picture: choices.pictureFor(symbol),
+    color: activityColor(feature.activity),
+    outlineColor: selectedPointOutlineColor,
+    outlineWidth: selectedPointOutlineWidth,
+    selected: true,
+    draggable: true,
+  );
+}
 
 /// "Move Feeder 4 here?" with "Cancel" and "Move" (S03-10 AC5): where to,
 /// and for a GPS fix its accuracy line and S03-9 AC2's warning. It closes
@@ -40,16 +52,16 @@ class MovePointDialog extends StatelessWidget {
     super.key,
     required this.name,
     required this.to,
-    this.accuracyMetres,
+    this.accuracyMeters,
   });
 
   final String name;
   final GeoPoint to;
-  final double? accuracyMetres;
+  final double? accuracyMeters;
 
   @override
   Widget build(BuildContext context) {
-    final accuracy = accuracyMetres;
+    final accuracy = accuracyMeters;
     final warning = accuracy == null
         ? null
         : moveRoughPositionWarning(accuracy);

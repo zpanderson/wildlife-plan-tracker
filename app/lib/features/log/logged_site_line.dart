@@ -31,7 +31,7 @@ LoggedSite? watchLoggedSite(WidgetRef ref, LogEntry entry) {
     line: loggedSiteLine(
       status,
       position: point,
-      accuracyMetres: entry.loggedAccuracyM,
+      accuracyMeters: entry.loggedAccuracyM,
     ),
   );
 }

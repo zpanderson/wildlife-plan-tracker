@@ -10,6 +10,8 @@ import 'package:http/testing.dart';
 import 'package:path/path.dart' as p;
 import 'package:wildlife_plan_tracker/core/domain/activity.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/map_feature.dart';
+import 'package:wildlife_plan_tracker/core/domain/map/map_symbol.dart';
+import 'package:wildlife_plan_tracker/core/domain/map/symbol_library.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/map_filter.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/geometry.dart';
 import 'package:wildlife_plan_tracker/core/map/base_layer.dart';
@@ -18,12 +20,14 @@ import 'package:wildlife_plan_tracker/core/map/tile_source.dart';
 import 'package:wildlife_plan_tracker/core/map/tile_store.dart';
 
 import 'flutter_map_surface_test.dart'
-    show Harness, box, centre, expectNear, mapCentre;
+    show Harness, box, center, expectNear, mapCenter;
 
 ScenePoint feederAt({bool draggable = true}) => ScenePoint(
   featureId: 'feeder',
-  point: centre,
+  point: center,
   type: MapFeatureType.feeder,
+  symbol: MapSymbol.feeder,
+  picture: defaultPictureOf(MapSymbol.feeder),
   color: 0xFFFFEA00,
   outlineColor: 0xFF000000,
   outlineWidth: 1.5,
@@ -51,12 +55,12 @@ void main() {
         'moves the handle and never the map', (tester) async {
       final harness = Harness(
         scene: MapScene(
-          handles: [SceneHandle(featureId: 'plot', index: 0, point: centre)],
+          handles: [SceneHandle(featureId: 'plot', index: 0, point: center)],
         ),
       );
       await harness.pump(tester);
-      final before = harness.controller.centre!;
-      final gesture = await tester.startGesture(mapCentre(tester));
+      final before = harness.controller.center!;
+      final gesture = await tester.startGesture(mapCenter(tester));
       for (var i = 0; i < 40; i++) {
         await gesture.moveBy(const Offset(0, 2));
         await tester.pump(const Duration(milliseconds: 16));
@@ -66,7 +70,7 @@ void main() {
       expect(harness.calls.vertexDrags, isNotEmpty);
       expect(harness.calls.vertexDragEnds, [('plot', 0)]);
       expect(harness.calls.vertexDrags.last.$3.latitude, lessThan(30.0));
-      expectNear(harness.controller.centre!, before, within: 1e-9);
+      expectNear(harness.controller.center!, before, within: 1e-9);
     });
 
     testWidgets('QA S03-8 AC3: a diagonal fling from the edge of a handle\'s '
@@ -75,14 +79,14 @@ void main() {
     ) async {
       final harness = Harness(
         scene: MapScene(
-          handles: [SceneHandle(featureId: 'plot', index: 3, point: centre)],
+          handles: [SceneHandle(featureId: 'plot', index: 3, point: center)],
         ),
       );
       await harness.pump(tester);
-      final before = harness.controller.centre!;
-      // 20 dp from the centre: outside the 20 dp dot, inside the target.
+      final before = harness.controller.center!;
+      // 20 dp from the center: outside the 20 dp dot, inside the target.
       await tester.flingFrom(
-        mapCentre(tester) + const Offset(20, 20),
+        mapCenter(tester) + const Offset(20, 20),
         const Offset(-150, -120),
         2000,
       );
@@ -92,19 +96,19 @@ void main() {
       final last = harness.calls.vertexDrags.last.$3;
       expect(last.latitude, greaterThan(30.0));
       expect(last.longitude, lessThan(-98.0));
-      expectNear(harness.controller.centre!, before, within: 1e-9);
+      expectNear(harness.controller.center!, before, within: 1e-9);
     });
 
     testWidgets('QA S03-8 AC3: dragging a draggable point leaves the map '
         'where it was', (tester) async {
       final harness = Harness(scene: MapScene(points: [feederAt()]));
       await harness.pump(tester);
-      final before = harness.controller.centre!;
-      await tester.dragFrom(mapCentre(tester), const Offset(60, -80));
+      final before = harness.controller.center!;
+      await tester.dragFrom(mapCenter(tester), const Offset(60, -80));
       await tester.pumpAndSettle();
       expect(harness.calls.markerDrags, isNotEmpty);
       expect(harness.calls.markerDragEnds, ['feeder']);
-      expectNear(harness.controller.centre!, before, within: 1e-9);
+      expectNear(harness.controller.center!, before, within: 1e-9);
     });
 
     testWidgets('QA S03-8 AC3: a point that is not draggable lets the map pan '
@@ -113,12 +117,12 @@ void main() {
         scene: MapScene(points: [feederAt(draggable: false)]),
       );
       await harness.pump(tester);
-      final before = harness.controller.centre!;
-      await tester.dragFrom(mapCentre(tester), const Offset(-120, 0));
+      final before = harness.controller.center!;
+      await tester.dragFrom(mapCenter(tester), const Offset(-120, 0));
       await tester.pumpAndSettle();
       expect(harness.calls.markerDrags, isEmpty);
       expect(
-        harness.controller.centre!.longitude,
+        harness.controller.center!.longitude,
         greaterThan(before.longitude),
       );
     });
@@ -141,10 +145,11 @@ void main() {
           null,
           MapFilter.none(),
           null,
+          choices: SymbolChoices.none,
         ),
       );
       await harness.pump(tester);
-      await tester.tapAt(mapCentre(tester) + const Offset(150, 150));
+      await tester.tapAt(mapCenter(tester) + const Offset(150, 150));
       await tester.pumpAndSettle(const Duration(milliseconds: 300));
       expect(harness.calls.featureTaps, isEmpty);
       expect(harness.calls.taps, hasLength(1));

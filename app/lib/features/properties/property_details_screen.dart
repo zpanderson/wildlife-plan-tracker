@@ -18,6 +18,7 @@ import '../../core/widgets/advice_view.dart';
 import '../../core/widgets/open_link.dart';
 import '../../core/catalog/property_location.dart' show districtSourceLine;
 import 'county_names.dart';
+import 'map_icons_row.dart';
 import 'map_point_row.dart';
 import 'photo_storage_section.dart';
 import 'property_documents_section.dart';
@@ -158,6 +159,8 @@ class _Details extends ConsumerWidget {
             ),
             // S03-29 AC19 to AC21.
             MapPointRow(property: property),
+            // S04-9 AC6: right after the map point.
+            MapIconsRow(propertyId: property.id),
             _Detail(
               highFenceLabel,
               property.highFence?.label ?? notSetLabel,

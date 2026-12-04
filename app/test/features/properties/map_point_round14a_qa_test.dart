@@ -139,7 +139,7 @@ void main() {
     f.location.result = const LocationFound(
       latitude: 30.6,
       longitude: -98.4,
-      accuracyMetres: 198.12,
+      accuracyMeters: 198.12,
     );
     await openDetails(tester, f);
     await tapVisible(tester, locationButton());
@@ -196,11 +196,11 @@ void main() {
     expect(after.mapPoint, isNull);
   });
 
-  for (final (metres, warns, text) in [
+  for (final (meters, warns, text) in [
     (30.48, false, null),
     (30.49, true, 'Accurate to about 100 ft'),
   ]) {
-    testWidgets('QA S03-29 AC21: a fix accurate to $metres m '
+    testWidgets('QA S03-29 AC21: a fix accurate to $meters m '
         '${warns ? 'warns "$text"' : 'gives no warning'} (100 ft is '
         '30.48 m)', (tester) async {
       useScreenSize(tester, height: 2000);
@@ -209,7 +209,7 @@ void main() {
       f.location.result = LocationFound(
         latitude: 30.6,
         longitude: -98.4,
-        accuracyMetres: metres,
+        accuracyMeters: meters,
       );
       await openDetails(tester, f);
       await tapVisible(tester, locationButton());
@@ -229,7 +229,7 @@ void main() {
     f.location.result = const LocationFound(
       latitude: 30.123456789,
       longitude: -98.987654321,
-      accuracyMetres: 120,
+      accuracyMeters: 120,
     );
     await openDetails(tester, f);
     await tapVisible(tester, locationButton());
@@ -276,7 +276,7 @@ void main() {
     f.location.result = const LocationFound(
       latitude: 45.5,
       longitude: -122.6,
-      accuracyMetres: 5,
+      accuracyMeters: 5,
     );
     await openDetails(tester, f);
     await tapVisible(tester, locationButton());
@@ -285,7 +285,7 @@ void main() {
     expect(find.byType(AdviceView), findsNothing);
 
     await tapVisible(tester, placeButton());
-    f.surface.camera!.apply(CentreOn(GeoPoint(-33.9, 151.2), 12));
+    f.surface.camera!.apply(CenterOn(GeoPoint(-33.9, 151.2), 12));
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(FilledButton, 'Save'));
     await tester.pumpAndSettle();

@@ -39,9 +39,31 @@ Future<int> _everyScreenful(WidgetTester tester, String where) async {
     if (position.pixels >= position.maxScrollExtent) break;
     await tester.drag(scrollable, const Offset(0, -350));
     await tester.pumpAndSettle();
+    await _unclipTop(tester, scrollable);
     expect(pages, lessThan(80), reason: 'the page ends');
   }
   return pages;
+}
+
+/// Moves the view back so no button is cut by the top of the scroll view
+/// (S04-9's handoff): a button mostly under the app bar would be measured
+/// by its visible sliver, which no user can be shown. Screenfuls still
+/// overlap, so every row is still checked whole on some screenful.
+Future<void> _unclipTop(WidgetTester tester, Finder scrollable) async {
+  final top = tester.getRect(scrollable).top;
+  for (final element in find
+      .byWidgetPredicate((w) => w is ButtonStyleButton || w is InkWell)
+      .evaluate()) {
+    final box = element.renderObject;
+    if (box is! RenderBox || !box.hasSize || !box.attached) continue;
+    final rect = box.localToGlobal(Offset.zero) & box.size;
+    // A button, not a large tappable card; and less than a drag back.
+    if (rect.height <= 120 && rect.top < top && rect.bottom > top) {
+      await tester.drag(scrollable, Offset(0, top - rect.top));
+      await tester.pumpAndSettle();
+      return;
+    }
+  }
 }
 
 /// Every row of [tables], as stored.

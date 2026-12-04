@@ -118,7 +118,7 @@ void main() {
       displaySizeBytes: 5,
       location: GeoPoint(30.75, -98.67),
       locationSource: PhotoValueSource.device,
-      locationAccuracyMetres: 8,
+      locationAccuracyMeters: 8,
       galleryCopy: GalleryCopyState.saved,
     );
 
@@ -201,7 +201,7 @@ void main() {
         final onSite = entryPhotoPlace(
           linked: linked,
           loggedAt: logged,
-          loggedAccuracyMetres: 8,
+          loggedAccuracyMeters: 8,
           boundary: boundary,
         );
         expect(onSite.logged!.status, LoggedSiteStatus.onSite);
@@ -212,7 +212,7 @@ void main() {
         final rough = entryPhotoPlace(
           linked: linked,
           loggedAt: logged,
-          loggedAccuracyMetres: 200,
+          loggedAccuracyMeters: 200,
           boundary: boundary,
         );
         expect(photoLocationIn(null, rough).label, 'No location');

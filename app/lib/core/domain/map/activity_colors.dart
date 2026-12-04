@@ -1,4 +1,4 @@
-/// The map's colours (section 1, "Activity colours"; Q51, O10), as ARGB
+/// The map's colors (section 1, "Activity colors"; Q51, O10), as ARGB
 /// numbers with no Flutter type, so the screens and the report draw the same
 /// scene (D21).
 library;
@@ -7,17 +7,17 @@ import 'dart:math' as math;
 
 import '../activity.dart';
 
-/// Grey, for a feature with "No activity" (O10, Q100). Not an activity.
+/// Gray, for a feature with "No activity" (O10, Q100). Not an activity.
 const noActivityColor = 0xFF9E9E9E;
 
 /// White, for the property boundary's dashed outline. Not an activity.
 const boundaryColor = 0xFFFFFFFF;
 
-/// Black, for the type icons drawn on the coloured discs. It has at least
-/// 4.5:1 contrast on every colour of [activityColor] (S03-8 AC5).
+/// Black, for the type icons drawn on the colored discs. It has at least
+/// 4.5:1 contrast on every color of [activityColor] (S03-8 AC5).
 const pointIconColor = 0xFF000000;
 
-/// The colour of [activity] from section 1's table, or [noActivityColor]
+/// The color of [activity] from section 1's table, or [noActivityColor]
 /// for none (S03-8 AC5).
 int activityColor(Activity? activity) => switch (activity) {
   null => noActivityColor,
@@ -37,7 +37,7 @@ int withOpacity(int argb, double opacity) {
   return (alpha << 24) | (argb & 0x00FFFFFF);
 }
 
-/// The WCAG contrast ratio of two opaque ARGB colours, 1 to 21.
+/// The WCAG contrast ratio of two opaque ARGB colors, 1 to 21.
 double contrastRatio(int a, int b) {
   final la = _relativeLuminance(a);
   final lb = _relativeLuminance(b);

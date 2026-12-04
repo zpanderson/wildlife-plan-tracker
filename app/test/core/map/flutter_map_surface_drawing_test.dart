@@ -10,6 +10,7 @@ import 'package:wildlife_plan_tracker/core/domain/map/geo_point.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/geometry.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/map_feature.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/map_filter.dart';
+import 'package:wildlife_plan_tracker/core/domain/map/symbol_library.dart';
 import 'package:wildlife_plan_tracker/core/map/map_providers.dart';
 import 'package:wildlife_plan_tracker/core/map/map_scene.dart';
 import 'package:wildlife_plan_tracker/core/map/map_surface.dart';
@@ -17,7 +18,7 @@ import 'package:wildlife_plan_tracker/core/map/surface/flutter_map_surface.dart'
 
 import '../../support/fake_map_surface.dart';
 
-final centre = GeoPoint(30.0, -98.0);
+final center = GeoPoint(30.0, -98.0);
 
 GeoPoint p(double lat, double lng) => GeoPoint(lat, lng);
 
@@ -28,10 +29,10 @@ List<GeoPoint> box(double south, double north, double west, double east) => [
   p(north, west),
 ];
 
-/// About 116 px each side of the centre at zoom 15.
+/// About 116 px each side of the center at zoom 15.
 final boundary = AreaGeometry.ring(box(29.995, 30.005, -98.005, -97.995));
 
-/// A small food plot at the centre.
+/// A small food plot at the center.
 final plot = MapFeatureInfo(
   id: 'plot',
   type: MapFeatureType.foodPlot,
@@ -96,7 +97,7 @@ class Harness {
   );
 
   Future<void> pump(WidgetTester tester) async {
-    controller.move(CentreOn(centre, 15));
+    controller.move(CenterOn(center, 15));
     await tester.pumpWidget(build());
     await tester.pumpAndSettle();
   }
@@ -108,14 +109,14 @@ class Harness {
   }
 }
 
-Offset mapCentre(WidgetTester tester) =>
+Offset mapCenter(WidgetTester tester) =>
     tester.getCenter(find.byType(FlutterMap));
 
-/// The boundary's west edge is about 116.5 px west of the centre.
+/// The boundary's west edge is about 116.5 px west of the center.
 const westEdge = Offset(-116.5, 0);
 
 Future<void> tapAt(WidgetTester tester, Offset offset) async {
-  await tester.tapAt(mapCentre(tester) + offset);
+  await tester.tapAt(mapCenter(tester) + offset);
   await tester.pumpAndSettle(const Duration(milliseconds: 300));
 }
 
@@ -123,7 +124,13 @@ void main() {
   testWidgets('S03-11 AC1: while drawing (no feature taps), a tap on an area '
       'is a tap on the map, with its coordinates', (tester) async {
     final harness = Harness(
-      scene: buildMapScene([plot], null, MapFilter.none(), null),
+      scene: buildMapScene(
+        [plot],
+        null,
+        MapFilter.none(),
+        null,
+        choices: SymbolChoices.none,
+      ),
       featureTaps: false,
       boundaryTaps: false,
     );
@@ -153,7 +160,13 @@ void main() {
       ),
     ];
     final harness = Harness(
-      scene: buildMapScene(features, null, MapFilter.none(), null),
+      scene: buildMapScene(
+        features,
+        null,
+        MapFilter.none(),
+        null,
+        choices: SymbolChoices.none,
+      ),
       featureTaps: false,
       boundaryTaps: false,
     );
@@ -213,7 +226,13 @@ void main() {
     tester,
   ) async {
     final harness = Harness(
-      scene: buildMapScene(const [], boundary, MapFilter.none(), null),
+      scene: buildMapScene(
+        const [],
+        boundary,
+        MapFilter.none(),
+        null,
+        choices: SymbolChoices.none,
+      ),
     );
     await harness.pump(tester);
     await tapAt(tester, westEdge);
@@ -238,7 +257,13 @@ void main() {
       geometry: AreaGeometry.ring(box(29.999, 30.001, -98.006, -98.004)),
     );
     final harness = Harness(
-      scene: buildMapScene([edgePlot], boundary, MapFilter.none(), null),
+      scene: buildMapScene(
+        [edgePlot],
+        boundary,
+        MapFilter.none(),
+        null,
+        choices: SymbolChoices.none,
+      ),
     );
     await harness.pump(tester);
     await tapAt(tester, westEdge);
@@ -249,7 +274,13 @@ void main() {
   testWidgets('S03-12 AC6: while a tool runs (no boundary taps), the outline '
       'takes no taps', (tester) async {
     final harness = Harness(
-      scene: buildMapScene(const [], boundary, MapFilter.none(), null),
+      scene: buildMapScene(
+        const [],
+        boundary,
+        MapFilter.none(),
+        null,
+        choices: SymbolChoices.none,
+      ),
       boundaryTaps: false,
       featureTaps: false,
     );
@@ -262,7 +293,13 @@ void main() {
   testWidgets('S03-11 AC6 (map design 3.7): while only the shape being '
       'edited and its handles change, the layers under it are the same '
       'widgets, so they aren\'t projected again', (tester) async {
-    final base = buildMapScene([plot], boundary, MapFilter.none(), null);
+    final base = buildMapScene(
+      [plot],
+      boundary,
+      MapFilter.none(),
+      null,
+      choices: SymbolChoices.none,
+    );
     SceneSketch sketch(GeoPoint corner) => SceneSketch(
       points: [corner, p(30.002, -97.998), p(30.002, -98.002)],
       closed: true,
@@ -308,14 +345,14 @@ void main() {
       'lets the map pan under it', (tester) async {
     final harness = Harness(
       scene: MapScene(
-        handles: [SceneHandle(featureId: sketchId, index: 0, point: centre)],
+        handles: [SceneHandle(featureId: sketchId, index: 0, point: center)],
       ),
     );
     await harness.pump(tester);
-    final before = harness.controller.centre!;
-    await tester.dragFrom(mapCentre(tester), const Offset(-120, 0));
+    final before = harness.controller.center!;
+    await tester.dragFrom(mapCenter(tester), const Offset(-120, 0));
     await tester.pumpAndSettle();
-    expect(harness.controller.centre!.longitude, greaterThan(before.longitude));
+    expect(harness.controller.center!.longitude, greaterThan(before.longitude));
     expect(harness.calls.vertexDrags, isEmpty);
   });
 
@@ -323,13 +360,13 @@ void main() {
       'stays put', (tester) async {
     final harness = Harness(
       scene: MapScene(
-        handles: [SceneHandle(featureId: 'plot', index: 3, point: centre)],
+        handles: [SceneHandle(featureId: 'plot', index: 3, point: center)],
       ),
       vertexDrags: true,
     );
     await harness.pump(tester);
-    final before = harness.controller.centre!;
-    final gesture = await tester.startGesture(mapCentre(tester));
+    final before = harness.controller.center!;
+    final gesture = await tester.startGesture(mapCenter(tester));
     for (final dx in [20.0, 20.0, 20.0]) {
       await gesture.moveBy(Offset(dx, 0));
       await tester.pump();
@@ -338,7 +375,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(harness.calls.vertexDrags, isNotEmpty);
     expect(harness.calls.vertexDrags.last.$2, 3);
-    expect(harness.controller.centre, before);
+    expect(harness.controller.center, before);
   });
 
   testWidgets('S03-11 AC1: taps still reach the map after double-tap zoom '
@@ -347,17 +384,17 @@ void main() {
     final harness = Harness(scene: MapScene.empty)..doubleTap = true;
     await harness.pump(tester);
     final surfaceState = tester.state(find.byType(FlutterMapSurface));
-    Future<void> tapCentre() async {
-      await tester.tapAt(mapCentre(tester));
+    Future<void> tapCenter() async {
+      await tester.tapAt(mapCenter(tester));
       await tester.pumpAndSettle(const Duration(milliseconds: 300));
     }
 
-    await tapCentre();
+    await tapCenter();
     expect(harness.calls.taps, hasLength(1));
     // The user pans first: the camera must survive the switch.
-    await tester.dragFrom(mapCentre(tester), const Offset(-80, 40));
+    await tester.dragFrom(mapCenter(tester), const Offset(-80, 40));
     await tester.pumpAndSettle();
-    final centre = harness.controller.centre;
+    final center = harness.controller.center;
     final zoom = harness.controller.zoom;
 
     harness.doubleTap = false;
@@ -372,15 +409,15 @@ void main() {
           InteractiveFlag.doubleTapZoom,
       0,
     );
-    expect(harness.controller.centre, centre);
+    expect(harness.controller.center, center);
     expect(harness.controller.zoom, zoom);
     expect(tester.state(find.byType(FlutterMapSurface)), same(surfaceState));
-    await tapCentre();
+    await tapCenter();
     expect(harness.calls.taps, hasLength(2), reason: 'drawing hears taps');
     // A second tap at once is a second point, not a zoom.
-    await tester.tapAt(mapCentre(tester) + const Offset(30, 0));
+    await tester.tapAt(mapCenter(tester) + const Offset(30, 0));
     await tester.pump(const Duration(milliseconds: 50));
-    await tester.tapAt(mapCentre(tester) + const Offset(30, 0));
+    await tester.tapAt(mapCenter(tester) + const Offset(30, 0));
     await tester.pumpAndSettle(const Duration(milliseconds: 300));
     expect(harness.calls.taps, hasLength(4));
     expect(harness.controller.zoom, zoom);
@@ -388,8 +425,8 @@ void main() {
     harness.doubleTap = true;
     await harness.rebuild(tester, MapScene.empty);
     await tester.pumpAndSettle();
-    expect(harness.controller.centre, centre);
-    await tapCentre();
+    expect(harness.controller.center, center);
+    await tapCenter();
     expect(harness.calls.taps, hasLength(5));
     // The controller still moves the camera.
     harness.controller.zoomIn();

@@ -16,11 +16,14 @@ import '../../core/domain/map/drawing.dart';
 import '../../core/domain/map/feature_details.dart';
 import '../../core/domain/map/geometry.dart';
 import '../../core/domain/map/map_feature.dart';
+import '../../core/domain/map/map_symbol.dart';
+import '../../core/domain/map/symbol_library.dart';
 import '../../core/domain/photos/photo_item.dart';
 import '../../core/domain/photos/photo_messages.dart';
 import '../../core/domain/photos/photo_screening.dart';
 import '../../core/domain/retired_practices.dart';
 import '../../core/map/feature_badge.dart';
+import '../../core/map/map_providers.dart';
 import '../../core/widgets/add_photos_sheet.dart';
 import '../../core/widgets/advice_view.dart';
 import '../../core/widgets/entry_tile.dart';
@@ -348,6 +351,9 @@ class _FeatureSheetState extends ConsumerState<FeatureSheet> {
         children: [
           _Details(
             feature: feature!,
+            choices: ref.watch(
+              symbolChoicesOrDefaultsProvider(widget.propertyId),
+            ),
             practice: featurePracticeLine(
               practiceKey: feature.practiceKey,
               plans: plans.requireValue,
@@ -402,9 +408,16 @@ class _Padded extends StatelessWidget {
 /// The name, "Feeder · Supplemental food", practice, notes and measurement
 /// (AC1, AC3).
 class _Details extends StatelessWidget {
-  const _Details({required this.feature, required this.practice});
+  const _Details({
+    required this.feature,
+    required this.choices,
+    required this.practice,
+  });
 
   final MapFeatureInfo feature;
+
+  /// The property's own icons (S04-9).
+  final SymbolChoices choices;
   final FeaturePracticeLine? practice;
 
   @override
@@ -424,7 +437,12 @@ class _Details extends StatelessWidget {
         children: [
           Row(
             children: [
-              FeatureBadge(type: feature.type, activity: feature.activity),
+              FeatureBadge(
+                picture: choices.pictureFor(
+                  featureSymbol(feature.type, feature.activity),
+                ),
+                activity: feature.activity,
+              ),
               const SizedBox(width: 16),
               Expanded(
                 child: Column(

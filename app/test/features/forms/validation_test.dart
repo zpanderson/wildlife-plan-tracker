@@ -40,7 +40,7 @@ Future<void> typeInto(
   await tester.pumpAndSettle();
 }
 
-/// The error text shown under the field labelled [label], or null.
+/// The error text shown under the field labeled [label], or null.
 String? errorOf(WidgetTester tester, String label, {int index = 0}) => tester
     .widget<InputDecorator>(
       find.descendant(

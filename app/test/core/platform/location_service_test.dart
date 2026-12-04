@@ -91,7 +91,7 @@ void main() {
         final found = result as LocationFound;
         expect(found.latitude, 30.751024);
         expect(found.longitude, -98.675413);
-        expect(found.accuracyMetres, 8);
+        expect(found.accuracyMeters, 8);
         expect(platform.calls, [
           'isLocationServiceEnabled',
           'checkPermission',

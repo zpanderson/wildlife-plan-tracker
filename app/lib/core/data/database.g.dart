@@ -366,6 +366,17 @@ class $PropertiesTable extends Properties
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _addressPointMeta = const VerificationMeta(
+    'addressPoint',
+  );
+  @override
+  late final GeneratedColumn<String> addressPoint = GeneratedColumn<String>(
+    'address_point',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -401,6 +412,7 @@ class $PropertiesTable extends Properties
     addressState,
     addressZip,
     mapPoint,
+    addressPoint,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -642,6 +654,15 @@ class $PropertiesTable extends Properties
         mapPoint.isAcceptableOrUnknown(data['map_point']!, _mapPointMeta),
       );
     }
+    if (data.containsKey('address_point')) {
+      context.handle(
+        _addressPointMeta,
+        addressPoint.isAcceptableOrUnknown(
+          data['address_point']!,
+          _addressPointMeta,
+        ),
+      );
+    }
     return context;
   }
 
@@ -791,6 +812,10 @@ class $PropertiesTable extends Properties
         DriftSqlType.string,
         data['${effectivePrefix}map_point'],
       ),
+      addressPoint: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}address_point'],
+      ),
     );
   }
 
@@ -881,7 +906,9 @@ class Property extends DataClass implements Insertable<Property> {
   final HighFence? highFence;
   final String? highFenceNote;
 
-  /// The physical address, for the user; never looked up online (O16).
+  /// The physical address, for the user. Since O24 it may be looked up
+  /// online while it is typed (S04-3); what is stored is what the user
+  /// saved.
   final String? addressStreet;
   final String? addressCity;
   final String? addressState;
@@ -891,6 +918,13 @@ class Property extends DataClass implements Insertable<Property> {
   /// `Point` in D15's written form. Only the placed point: a point from the
   /// boundary is worked out when shown (S03-29, D18).
   final String? mapPoint;
+
+  /// The point of the physical address, from a picked address suggestion
+  /// (O25, D22; schema 4), a GeoJSON `Point` in D15's written form. Stored
+  /// with the address, in its merge group, and changed only with it or by
+  /// "Remove". Shown only when there is no boundary and no placed point
+  /// (`propertyMapPoint`).
+  final String? addressPoint;
   const Property({
     required this.id,
     required this.createdAt,
@@ -925,6 +959,7 @@ class Property extends DataClass implements Insertable<Property> {
     this.addressState,
     this.addressZip,
     this.mapPoint,
+    this.addressPoint,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -1028,6 +1063,9 @@ class Property extends DataClass implements Insertable<Property> {
     if (!nullToAbsent || mapPoint != null) {
       map['map_point'] = Variable<String>(mapPoint);
     }
+    if (!nullToAbsent || addressPoint != null) {
+      map['address_point'] = Variable<String>(addressPoint);
+    }
     return map;
   }
 
@@ -1112,6 +1150,9 @@ class Property extends DataClass implements Insertable<Property> {
       mapPoint: mapPoint == null && nullToAbsent
           ? const Value.absent()
           : Value(mapPoint),
+      addressPoint: addressPoint == null && nullToAbsent
+          ? const Value.absent()
+          : Value(addressPoint),
     );
   }
 
@@ -1170,6 +1211,7 @@ class Property extends DataClass implements Insertable<Property> {
       addressState: serializer.fromJson<String?>(json['addressState']),
       addressZip: serializer.fromJson<String?>(json['addressZip']),
       mapPoint: serializer.fromJson<String?>(json['mapPoint']),
+      addressPoint: serializer.fromJson<String?>(json['addressPoint']),
     );
   }
   @override
@@ -1219,6 +1261,7 @@ class Property extends DataClass implements Insertable<Property> {
       'addressState': serializer.toJson<String?>(addressState),
       'addressZip': serializer.toJson<String?>(addressZip),
       'mapPoint': serializer.toJson<String?>(mapPoint),
+      'addressPoint': serializer.toJson<String?>(addressPoint),
     };
   }
 
@@ -1256,6 +1299,7 @@ class Property extends DataClass implements Insertable<Property> {
     Value<String?> addressState = const Value.absent(),
     Value<String?> addressZip = const Value.absent(),
     Value<String?> mapPoint = const Value.absent(),
+    Value<String?> addressPoint = const Value.absent(),
   }) => Property(
     id: id ?? this.id,
     createdAt: createdAt ?? this.createdAt,
@@ -1310,6 +1354,7 @@ class Property extends DataClass implements Insertable<Property> {
     addressState: addressState.present ? addressState.value : this.addressState,
     addressZip: addressZip.present ? addressZip.value : this.addressZip,
     mapPoint: mapPoint.present ? mapPoint.value : this.mapPoint,
+    addressPoint: addressPoint.present ? addressPoint.value : this.addressPoint,
   );
   Property copyWithCompanion(PropertiesCompanion data) {
     return Property(
@@ -1386,6 +1431,9 @@ class Property extends DataClass implements Insertable<Property> {
           ? data.addressZip.value
           : this.addressZip,
       mapPoint: data.mapPoint.present ? data.mapPoint.value : this.mapPoint,
+      addressPoint: data.addressPoint.present
+          ? data.addressPoint.value
+          : this.addressPoint,
     );
   }
 
@@ -1424,7 +1472,8 @@ class Property extends DataClass implements Insertable<Property> {
           ..write('addressCity: $addressCity, ')
           ..write('addressState: $addressState, ')
           ..write('addressZip: $addressZip, ')
-          ..write('mapPoint: $mapPoint')
+          ..write('mapPoint: $mapPoint, ')
+          ..write('addressPoint: $addressPoint')
           ..write(')'))
         .toString();
   }
@@ -1464,6 +1513,7 @@ class Property extends DataClass implements Insertable<Property> {
     addressState,
     addressZip,
     mapPoint,
+    addressPoint,
   ]);
   @override
   bool operator ==(Object other) =>
@@ -1501,7 +1551,8 @@ class Property extends DataClass implements Insertable<Property> {
           other.addressCity == this.addressCity &&
           other.addressState == this.addressState &&
           other.addressZip == this.addressZip &&
-          other.mapPoint == this.mapPoint);
+          other.mapPoint == this.mapPoint &&
+          other.addressPoint == this.addressPoint);
 }
 
 class PropertiesCompanion extends UpdateCompanion<Property> {
@@ -1538,6 +1589,7 @@ class PropertiesCompanion extends UpdateCompanion<Property> {
   final Value<String?> addressState;
   final Value<String?> addressZip;
   final Value<String?> mapPoint;
+  final Value<String?> addressPoint;
   final Value<int> rowid;
   const PropertiesCompanion({
     this.id = const Value.absent(),
@@ -1573,6 +1625,7 @@ class PropertiesCompanion extends UpdateCompanion<Property> {
     this.addressState = const Value.absent(),
     this.addressZip = const Value.absent(),
     this.mapPoint = const Value.absent(),
+    this.addressPoint = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   PropertiesCompanion.insert({
@@ -1609,6 +1662,7 @@ class PropertiesCompanion extends UpdateCompanion<Property> {
     this.addressState = const Value.absent(),
     this.addressZip = const Value.absent(),
     this.mapPoint = const Value.absent(),
+    this.addressPoint = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        createdAt = Value(createdAt),
@@ -1650,6 +1704,7 @@ class PropertiesCompanion extends UpdateCompanion<Property> {
     Expression<String>? addressState,
     Expression<String>? addressZip,
     Expression<String>? mapPoint,
+    Expression<String>? addressPoint,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -1690,6 +1745,7 @@ class PropertiesCompanion extends UpdateCompanion<Property> {
       if (addressState != null) 'address_state': addressState,
       if (addressZip != null) 'address_zip': addressZip,
       if (mapPoint != null) 'map_point': mapPoint,
+      if (addressPoint != null) 'address_point': addressPoint,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -1728,6 +1784,7 @@ class PropertiesCompanion extends UpdateCompanion<Property> {
     Value<String?>? addressState,
     Value<String?>? addressZip,
     Value<String?>? mapPoint,
+    Value<String?>? addressPoint,
     Value<int>? rowid,
   }) {
     return PropertiesCompanion(
@@ -1767,6 +1824,7 @@ class PropertiesCompanion extends UpdateCompanion<Property> {
       addressState: addressState ?? this.addressState,
       addressZip: addressZip ?? this.addressZip,
       mapPoint: mapPoint ?? this.mapPoint,
+      addressPoint: addressPoint ?? this.addressPoint,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -1887,6 +1945,9 @@ class PropertiesCompanion extends UpdateCompanion<Property> {
     if (mapPoint.present) {
       map['map_point'] = Variable<String>(mapPoint.value);
     }
+    if (addressPoint.present) {
+      map['address_point'] = Variable<String>(addressPoint.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -1929,6 +1990,7 @@ class PropertiesCompanion extends UpdateCompanion<Property> {
           ..write('addressState: $addressState, ')
           ..write('addressZip: $addressZip, ')
           ..write('mapPoint: $mapPoint, ')
+          ..write('addressPoint: $addressPoint, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -15026,6 +15088,575 @@ class AppraisalAccountsCompanion extends UpdateCompanion<AppraisalAccount> {
   }
 }
 
+class $MapSymbolChoicesTable extends MapSymbolChoices
+    with TableInfo<$MapSymbolChoicesTable, MapSymbolChoice> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $MapSymbolChoicesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _createdByMeta = const VerificationMeta(
+    'createdBy',
+  );
+  @override
+  late final GeneratedColumn<String> createdBy = GeneratedColumn<String>(
+    'created_by',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> updatedAt = GeneratedColumn<DateTime>(
+    'updated_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _updatedByMeta = const VerificationMeta(
+    'updatedBy',
+  );
+  @override
+  late final GeneratedColumn<String> updatedBy = GeneratedColumn<String>(
+    'updated_by',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _deletedAtMeta = const VerificationMeta(
+    'deletedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> deletedAt = GeneratedColumn<DateTime>(
+    'deleted_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _propertyIdMeta = const VerificationMeta(
+    'propertyId',
+  );
+  @override
+  late final GeneratedColumn<String> propertyId = GeneratedColumn<String>(
+    'property_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES properties (id)',
+    ),
+  );
+  static const VerificationMeta _symbolMeta = const VerificationMeta('symbol');
+  @override
+  late final GeneratedColumn<String> symbol = GeneratedColumn<String>(
+    'symbol',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _pictureMeta = const VerificationMeta(
+    'picture',
+  );
+  @override
+  late final GeneratedColumn<String> picture = GeneratedColumn<String>(
+    'picture',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    createdAt,
+    createdBy,
+    updatedAt,
+    updatedBy,
+    deletedAt,
+    propertyId,
+    symbol,
+    picture,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'map_symbol_choices';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<MapSymbolChoice> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    if (data.containsKey('created_by')) {
+      context.handle(
+        _createdByMeta,
+        createdBy.isAcceptableOrUnknown(data['created_by']!, _createdByMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdByMeta);
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_updatedAtMeta);
+    }
+    if (data.containsKey('updated_by')) {
+      context.handle(
+        _updatedByMeta,
+        updatedBy.isAcceptableOrUnknown(data['updated_by']!, _updatedByMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_updatedByMeta);
+    }
+    if (data.containsKey('deleted_at')) {
+      context.handle(
+        _deletedAtMeta,
+        deletedAt.isAcceptableOrUnknown(data['deleted_at']!, _deletedAtMeta),
+      );
+    }
+    if (data.containsKey('property_id')) {
+      context.handle(
+        _propertyIdMeta,
+        propertyId.isAcceptableOrUnknown(data['property_id']!, _propertyIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_propertyIdMeta);
+    }
+    if (data.containsKey('symbol')) {
+      context.handle(
+        _symbolMeta,
+        symbol.isAcceptableOrUnknown(data['symbol']!, _symbolMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_symbolMeta);
+    }
+    if (data.containsKey('picture')) {
+      context.handle(
+        _pictureMeta,
+        picture.isAcceptableOrUnknown(data['picture']!, _pictureMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  MapSymbolChoice map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return MapSymbolChoice(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}created_at'],
+      )!,
+      createdBy: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}created_by'],
+      )!,
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}updated_at'],
+      )!,
+      updatedBy: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}updated_by'],
+      )!,
+      deletedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}deleted_at'],
+      ),
+      propertyId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}property_id'],
+      )!,
+      symbol: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}symbol'],
+      )!,
+      picture: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}picture'],
+      ),
+    );
+  }
+
+  @override
+  $MapSymbolChoicesTable createAlias(String alias) {
+    return $MapSymbolChoicesTable(attachedDatabase, alias);
+  }
+}
+
+class MapSymbolChoice extends DataClass implements Insertable<MapSymbolChoice> {
+  final String id;
+  final DateTime createdAt;
+  final String createdBy;
+  final DateTime updatedAt;
+  final String updatedBy;
+  final DateTime? deletedAt;
+  final String propertyId;
+
+  /// The symbol's name (`MapSymbol.name`).
+  final String symbol;
+
+  /// The chosen picture's id (`<set>:<name>`), or null for the default.
+  final String? picture;
+  const MapSymbolChoice({
+    required this.id,
+    required this.createdAt,
+    required this.createdBy,
+    required this.updatedAt,
+    required this.updatedBy,
+    this.deletedAt,
+    required this.propertyId,
+    required this.symbol,
+    this.picture,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['created_at'] = Variable<DateTime>(createdAt);
+    map['created_by'] = Variable<String>(createdBy);
+    map['updated_at'] = Variable<DateTime>(updatedAt);
+    map['updated_by'] = Variable<String>(updatedBy);
+    if (!nullToAbsent || deletedAt != null) {
+      map['deleted_at'] = Variable<DateTime>(deletedAt);
+    }
+    map['property_id'] = Variable<String>(propertyId);
+    map['symbol'] = Variable<String>(symbol);
+    if (!nullToAbsent || picture != null) {
+      map['picture'] = Variable<String>(picture);
+    }
+    return map;
+  }
+
+  MapSymbolChoicesCompanion toCompanion(bool nullToAbsent) {
+    return MapSymbolChoicesCompanion(
+      id: Value(id),
+      createdAt: Value(createdAt),
+      createdBy: Value(createdBy),
+      updatedAt: Value(updatedAt),
+      updatedBy: Value(updatedBy),
+      deletedAt: deletedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(deletedAt),
+      propertyId: Value(propertyId),
+      symbol: Value(symbol),
+      picture: picture == null && nullToAbsent
+          ? const Value.absent()
+          : Value(picture),
+    );
+  }
+
+  factory MapSymbolChoice.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return MapSymbolChoice(
+      id: serializer.fromJson<String>(json['id']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+      createdBy: serializer.fromJson<String>(json['createdBy']),
+      updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
+      updatedBy: serializer.fromJson<String>(json['updatedBy']),
+      deletedAt: serializer.fromJson<DateTime?>(json['deletedAt']),
+      propertyId: serializer.fromJson<String>(json['propertyId']),
+      symbol: serializer.fromJson<String>(json['symbol']),
+      picture: serializer.fromJson<String?>(json['picture']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+      'createdBy': serializer.toJson<String>(createdBy),
+      'updatedAt': serializer.toJson<DateTime>(updatedAt),
+      'updatedBy': serializer.toJson<String>(updatedBy),
+      'deletedAt': serializer.toJson<DateTime?>(deletedAt),
+      'propertyId': serializer.toJson<String>(propertyId),
+      'symbol': serializer.toJson<String>(symbol),
+      'picture': serializer.toJson<String?>(picture),
+    };
+  }
+
+  MapSymbolChoice copyWith({
+    String? id,
+    DateTime? createdAt,
+    String? createdBy,
+    DateTime? updatedAt,
+    String? updatedBy,
+    Value<DateTime?> deletedAt = const Value.absent(),
+    String? propertyId,
+    String? symbol,
+    Value<String?> picture = const Value.absent(),
+  }) => MapSymbolChoice(
+    id: id ?? this.id,
+    createdAt: createdAt ?? this.createdAt,
+    createdBy: createdBy ?? this.createdBy,
+    updatedAt: updatedAt ?? this.updatedAt,
+    updatedBy: updatedBy ?? this.updatedBy,
+    deletedAt: deletedAt.present ? deletedAt.value : this.deletedAt,
+    propertyId: propertyId ?? this.propertyId,
+    symbol: symbol ?? this.symbol,
+    picture: picture.present ? picture.value : this.picture,
+  );
+  MapSymbolChoice copyWithCompanion(MapSymbolChoicesCompanion data) {
+    return MapSymbolChoice(
+      id: data.id.present ? data.id.value : this.id,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      createdBy: data.createdBy.present ? data.createdBy.value : this.createdBy,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+      updatedBy: data.updatedBy.present ? data.updatedBy.value : this.updatedBy,
+      deletedAt: data.deletedAt.present ? data.deletedAt.value : this.deletedAt,
+      propertyId: data.propertyId.present
+          ? data.propertyId.value
+          : this.propertyId,
+      symbol: data.symbol.present ? data.symbol.value : this.symbol,
+      picture: data.picture.present ? data.picture.value : this.picture,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('MapSymbolChoice(')
+          ..write('id: $id, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('createdBy: $createdBy, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('updatedBy: $updatedBy, ')
+          ..write('deletedAt: $deletedAt, ')
+          ..write('propertyId: $propertyId, ')
+          ..write('symbol: $symbol, ')
+          ..write('picture: $picture')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    createdAt,
+    createdBy,
+    updatedAt,
+    updatedBy,
+    deletedAt,
+    propertyId,
+    symbol,
+    picture,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is MapSymbolChoice &&
+          other.id == this.id &&
+          other.createdAt == this.createdAt &&
+          other.createdBy == this.createdBy &&
+          other.updatedAt == this.updatedAt &&
+          other.updatedBy == this.updatedBy &&
+          other.deletedAt == this.deletedAt &&
+          other.propertyId == this.propertyId &&
+          other.symbol == this.symbol &&
+          other.picture == this.picture);
+}
+
+class MapSymbolChoicesCompanion extends UpdateCompanion<MapSymbolChoice> {
+  final Value<String> id;
+  final Value<DateTime> createdAt;
+  final Value<String> createdBy;
+  final Value<DateTime> updatedAt;
+  final Value<String> updatedBy;
+  final Value<DateTime?> deletedAt;
+  final Value<String> propertyId;
+  final Value<String> symbol;
+  final Value<String?> picture;
+  final Value<int> rowid;
+  const MapSymbolChoicesCompanion({
+    this.id = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.createdBy = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.updatedBy = const Value.absent(),
+    this.deletedAt = const Value.absent(),
+    this.propertyId = const Value.absent(),
+    this.symbol = const Value.absent(),
+    this.picture = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  MapSymbolChoicesCompanion.insert({
+    required String id,
+    required DateTime createdAt,
+    required String createdBy,
+    required DateTime updatedAt,
+    required String updatedBy,
+    this.deletedAt = const Value.absent(),
+    required String propertyId,
+    required String symbol,
+    this.picture = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       createdAt = Value(createdAt),
+       createdBy = Value(createdBy),
+       updatedAt = Value(updatedAt),
+       updatedBy = Value(updatedBy),
+       propertyId = Value(propertyId),
+       symbol = Value(symbol);
+  static Insertable<MapSymbolChoice> custom({
+    Expression<String>? id,
+    Expression<DateTime>? createdAt,
+    Expression<String>? createdBy,
+    Expression<DateTime>? updatedAt,
+    Expression<String>? updatedBy,
+    Expression<DateTime>? deletedAt,
+    Expression<String>? propertyId,
+    Expression<String>? symbol,
+    Expression<String>? picture,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (createdAt != null) 'created_at': createdAt,
+      if (createdBy != null) 'created_by': createdBy,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (updatedBy != null) 'updated_by': updatedBy,
+      if (deletedAt != null) 'deleted_at': deletedAt,
+      if (propertyId != null) 'property_id': propertyId,
+      if (symbol != null) 'symbol': symbol,
+      if (picture != null) 'picture': picture,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  MapSymbolChoicesCompanion copyWith({
+    Value<String>? id,
+    Value<DateTime>? createdAt,
+    Value<String>? createdBy,
+    Value<DateTime>? updatedAt,
+    Value<String>? updatedBy,
+    Value<DateTime?>? deletedAt,
+    Value<String>? propertyId,
+    Value<String>? symbol,
+    Value<String?>? picture,
+    Value<int>? rowid,
+  }) {
+    return MapSymbolChoicesCompanion(
+      id: id ?? this.id,
+      createdAt: createdAt ?? this.createdAt,
+      createdBy: createdBy ?? this.createdBy,
+      updatedAt: updatedAt ?? this.updatedAt,
+      updatedBy: updatedBy ?? this.updatedBy,
+      deletedAt: deletedAt ?? this.deletedAt,
+      propertyId: propertyId ?? this.propertyId,
+      symbol: symbol ?? this.symbol,
+      picture: picture ?? this.picture,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    if (createdBy.present) {
+      map['created_by'] = Variable<String>(createdBy.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<DateTime>(updatedAt.value);
+    }
+    if (updatedBy.present) {
+      map['updated_by'] = Variable<String>(updatedBy.value);
+    }
+    if (deletedAt.present) {
+      map['deleted_at'] = Variable<DateTime>(deletedAt.value);
+    }
+    if (propertyId.present) {
+      map['property_id'] = Variable<String>(propertyId.value);
+    }
+    if (symbol.present) {
+      map['symbol'] = Variable<String>(symbol.value);
+    }
+    if (picture.present) {
+      map['picture'] = Variable<String>(picture.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('MapSymbolChoicesCompanion(')
+          ..write('id: $id, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('createdBy: $createdBy, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('updatedBy: $updatedBy, ')
+          ..write('deletedAt: $deletedAt, ')
+          ..write('propertyId: $propertyId, ')
+          ..write('symbol: $symbol, ')
+          ..write('picture: $picture, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   late final $PropertiesTable properties = $PropertiesTable(this);
@@ -15048,6 +15679,9 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $PropertyOwnersTable propertyOwners = $PropertyOwnersTable(this);
   late final $AppraisalAccountsTable appraisalAccounts =
       $AppraisalAccountsTable(this);
+  late final $MapSymbolChoicesTable mapSymbolChoices = $MapSymbolChoicesTable(
+    this,
+  );
   late final Index logEntriesPropertyStart = Index(
     'log_entries_property_start',
     'CREATE INDEX log_entries_property_start ON log_entries (property_id, start_date)',
@@ -15096,6 +15730,10 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     'appraisal_accounts_property',
     'CREATE INDEX appraisal_accounts_property ON appraisal_accounts (property_id)',
   );
+  late final Index mapSymbolChoicesProperty = Index(
+    'map_symbol_choices_property',
+    'CREATE INDEX map_symbol_choices_property ON map_symbol_choices (property_id)',
+  );
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -15117,6 +15755,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     fileStates,
     propertyOwners,
     appraisalAccounts,
+    mapSymbolChoices,
     logEntriesPropertyStart,
     planDocumentsVersionPosition,
     changesTableRow,
@@ -15129,6 +15768,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     photosProperty,
     propertyOwnersProperty,
     appraisalAccountsProperty,
+    mapSymbolChoicesProperty,
   ];
   @override
   DriftDatabaseOptions get options =>

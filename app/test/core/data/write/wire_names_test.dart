@@ -30,7 +30,8 @@ const _common = [
   'deleted_at',
 ];
 
-/// The shared tables and their columns (schema version 2, and the names schema 3 adds).
+/// The shared tables and their columns (schema version 2, and the names
+/// schemas 3 and 4 add).
 const sharedTableNames = <String, List<String>>{
   'properties': [
     ..._common,
@@ -62,6 +63,8 @@ const sharedTableNames = <String, List<String>>{
     'address_state',
     'address_zip',
     'map_point',
+    // Schema 4 (S04-2 AC1).
+    'address_point',
   ],
   'documents': [
     ..._common,
@@ -212,6 +215,9 @@ const sharedTableNames = <String, List<String>>{
     'account_number',
     'county_fips',
   ],
+  // Schema 4 (S04-2 AC1; O31, D27). The symbol names and picture ids stored
+  // in it are permanent too (D26); S04-6 and S04-9 list them.
+  'map_symbol_choices': [..._common, 'property_id', 'symbol', 'picture'],
 };
 
 /// Values stored as plain text in a shared column whose CHECK lists them
@@ -253,6 +259,9 @@ const storedEnumNames = <String, List<String>>{
     'gameCamera',
     'photoPoint',
     'gate',
+    // S04-8 AC1 (D6, D17).
+    'trap',
+    'erosionStructure',
     'otherPoint',
     'spotlightRoute',
     'fence',

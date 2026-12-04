@@ -175,7 +175,7 @@ Future<List<PreparedPhoto>> addPhotos(
     _show(messenger, [photoSourceMessage(failure)]);
     return const [];
   }
-  if (picked.isCancelled) return const [];
+  if (picked.isCanceled) return const [];
   final intake = ref.read(photoIntakeProvider);
   final origin = choice == AddPhotosChoice.camera
       ? PhotoOrigin.camera

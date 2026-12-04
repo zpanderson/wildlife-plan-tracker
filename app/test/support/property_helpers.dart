@@ -85,7 +85,7 @@ Future<void> openAdd(WidgetTester tester, TestApp app) async {
 Future<void> saveForm(WidgetTester tester) =>
     tapVisible(tester, find.widgetWithText(TextButton, 'Save'));
 
-/// The text field labelled [label], the [index]th of them.
+/// The text field labeled [label], the [index]th of them.
 Finder textField(String label, {int index = 0}) =>
     find.widgetWithText(TextFormField, label).at(index);
 

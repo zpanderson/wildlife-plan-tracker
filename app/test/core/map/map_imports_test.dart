@@ -88,7 +88,7 @@ void main() {
       );
     });
 
-    test('S03-8 AC4: the scene, its colours and the base layer parser are '
+    test('S03-8 AC4: the scene, its colors and the base layer parser are '
         'pure Dart, so the report can draw the same scene (D21)', () {
       final sources = libSources('');
       for (final path in [

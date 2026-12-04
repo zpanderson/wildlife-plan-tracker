@@ -264,7 +264,7 @@ void main() {
 
   group('Name, version and "Important" (AC2)', () {
     testWidgets(
-      'S03-20 AC2: the app\'s name, its real version and exactly the six "Important" paragraphs',
+      'S03-20 AC2, S04-3 AC7: the app\'s name, its real version and exactly the seven "Important" paragraphs',
       (tester) async {
         useTallScreen(tester);
         await pumpAbout(tester, opener: FakeLinkOpener());
@@ -293,6 +293,10 @@ void main() {
               'is sent.',
           'Map imagery you view is kept on this phone, up to 500 MB, until '
               'you clear it in Property details.',
+          // S04-3 AC7: the address lookup's paragraph comes last.
+          'When you type an address with signal, it is sent to Google '
+              "through this phone's address lookup, to suggest matching "
+              'addresses. Nothing else is sent.',
         ]);
         // "500 MB" follows the tile store's constant.
         expect(maxTileStoreBytes, 500 * 1000 * 1000);
@@ -326,6 +330,16 @@ void main() {
           'Retrieved Nov 24, 2026',
           'https://tiles.example/credit',
           'https://tiles.example/service?f=json',
+          // S04-6 AC9: the map icons' credits end the list, with no date;
+          // S04-6 AC10: the "Licenses" row follows.
+          'Map icons by Delapouite, Lorc, Caro Asercion, Sbed and Skoll, '
+              'game-icons.net, CC BY 3.0',
+          'https://game-icons.net/',
+          'https://creativecommons.org/licenses/by/3.0/',
+          'Map icons by Pictogrammers, Material Design Icons, Apache 2.0',
+          'https://pictogrammers.com/library/mdi/',
+          'https://www.apache.org/licenses/LICENSE-2.0',
+          'Licenses',
         ]);
       },
     );

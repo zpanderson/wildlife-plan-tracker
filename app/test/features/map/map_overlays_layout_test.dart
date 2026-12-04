@@ -62,7 +62,7 @@ enum Mode {
   /// card steps aside.
   finding('"Finding your position…"'),
 
-  /// "Point at the centre of the map": the crosshair and its bar.
+  /// "Point at the center of the map": the crosshair and its bar.
   placing('the crosshair bar'),
 
   /// A feeder's "Move" (S03-10 AC5): its bar under the map.
@@ -96,11 +96,15 @@ Future<void> useLargeText(
   addTearDown(tester.platformDispatcher.clearAllTestValues);
 }
 
-/// The Map tab, offline, with the real surface and a location service that
-/// waits for the test.
-Future<void> pumpMap(WidgetTester tester, Mode mode) async {
+/// The Map tab, offline (or [online], with no banner), with the real surface
+/// and a location service that waits for the test.
+Future<void> pumpMap(
+  WidgetTester tester,
+  Mode mode, {
+  bool online = false,
+}) async {
   final map = MapTestApp(realSurface: true);
-  map.app.network.online = false;
+  map.app.network.online = online;
   final property = await map.property('Rocking R');
   if (mode == Mode.feature || mode == Mode.placing || mode == Mode.legend) {
     await map.addArea(property.id, 'Plot', [
@@ -149,9 +153,9 @@ Future<void> pumpMap(WidgetTester tester, Mode mode) async {
       await tester.pump(const Duration(seconds: 1));
     case Mode.placing:
       await openSheet(tester);
-      await tester.ensureVisible(find.text(AddSheetTexts.pointAtCentre));
+      await tester.ensureVisible(find.text(AddSheetTexts.pointAtCenter));
       await tester.pumpAndSettle();
-      await tester.tap(find.text(AddSheetTexts.pointAtCentre));
+      await tester.tap(find.text(AddSheetTexts.pointAtCenter));
       await tester.pumpAndSettle();
     case Mode.moving:
       await startMoving(tester, feeder!);
@@ -409,7 +413,7 @@ void main() {
               if (mode.hasBar) {
                 expect(addFab, findsNothing);
                 // The bar sits under the map, so the credit ends above it,
-                // and the crosshair is at the map's centre.
+                // and the crosshair is at the map's center.
                 final bar = tester.getRect(find.byType(CrosshairBar));
                 expect(bar.top, greaterThanOrEqualTo(mapRect.bottom));
                 expect(creditText.bottom, lessThanOrEqualTo(bar.top));
@@ -543,7 +547,10 @@ void main() {
         find.ancestor(of: title, matching: find.byType(Scrollable)).first,
       );
       expect(tester.getRect(title).top, lessThan(viewport.top));
-      await tester.dragFrom(viewport.center, const Offset(0, 600));
+      // S04-4 AC5 made the card taller (a third button and, until S04-11
+      // removed it, the address sentence), so the scroll back to the title
+      // can be longer than 600.
+      await tester.dragFrom(viewport.center, const Offset(0, 2000));
       await tester.pumpAndSettle();
       expect(tester.getRect(title).top, greaterThanOrEqualTo(viewport.top));
     },
@@ -590,7 +597,7 @@ void main() {
       final before = surfaceState();
 
       await openSheet(tester);
-      await tester.tap(find.text(AddSheetTexts.pointAtCentre));
+      await tester.tap(find.text(AddSheetTexts.pointAtCenter));
       await tester.pumpAndSettle();
       expect(find.byType(CrosshairBar), findsOneWidget);
       expect(surfaceState(), same(before));
@@ -755,10 +762,10 @@ void main() {
                 final controller = tester
                     .widget<MapSurface>(find.byType(MapSurface))
                     .controller;
-                final before = controller.centre;
+                final before = controller.center;
                 await tester.dragFrom(mapRect.center, const Offset(20, -30));
                 await tester.pumpAndSettle();
-                expect(controller.centre, isNot(before));
+                expect(controller.center, isNot(before));
               }
               expect(tester.takeException(), isNull);
             },
@@ -860,12 +867,12 @@ void main() {
       final controller = tester
           .widget<MapSurface>(find.byType(MapSurface))
           .controller;
-      final centre = controller.centre;
+      final center = controller.center;
       await startDrawMode(tester, mode);
       final barFinder = find.byKey(ValueKey(mode.barKey));
       expect(barFinder, findsOneWidget);
       expect(surfaceState(), same(before));
-      expect(controller.centre, centre);
+      expect(controller.center, center);
       // Cancel (discarding any points): the bar goes, the surface stays.
       final cancel = find.descendant(
         of: barFinder,
@@ -881,7 +888,7 @@ void main() {
       }
       expect(barFinder, findsNothing);
       expect(surfaceState(), same(before));
-      expect(controller.centre, centre);
+      expect(controller.center, center);
       expect(addFab, findsOneWidget);
     });
   }
@@ -1000,7 +1007,7 @@ void main() {
                 expect(visibleRect(tester, addPoint), tester.getRect(addPoint));
               }
               if (mode == Mode.placing) {
-                // The crosshair stays at the map's centre, clear of the
+                // The crosshair stays at the map's center, clear of the
                 // buttons.
                 final cross = Rect.fromCenter(
                   center: tester.getCenter(

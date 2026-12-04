@@ -14,11 +14,12 @@ import 'package:material_ui/material_ui.dart';
 import '../../domain/map/geo_point.dart';
 import '../../domain/map/geometry.dart';
 import '../base_layer.dart';
-import '../feature_icons.dart';
 import '../map_credit.dart';
 import '../map_providers.dart';
 import '../map_scene.dart';
 import '../map_surface.dart';
+import '../map_symbol_icon.dart';
+import '../property_marker.dart';
 import '../tile_source.dart';
 
 /// A vertex handle's touch target and its dot, in dp (map design 3.4).
@@ -32,8 +33,9 @@ const pointTargetSize = 48.0;
 const myLocationDotSize = 22.0;
 
 /// Draws a [MapSurface] with flutter_map's own layers: the base layer's
-/// tiles from the [TileSource], the boundary, areas, lines, points, vertex
-/// handles and the "my location" dot, and the layer's attribution.
+/// tiles from the [TileSource], the boundary, areas, lines, the property's
+/// marker, points, vertex handles and the "my location" dot, and the
+/// layer's attribution.
 /// Rotation is off.
 class FlutterMapSurface extends ConsumerStatefulWidget {
   const FlutterMapSurface({super.key, required this.surface});
@@ -51,7 +53,7 @@ class _FlutterMapSurfaceState extends ConsumerState<FlutterMapSurface> {
   var _mapKey = GlobalKey();
 
   /// The camera to start a remounted map at ([_remount]).
-  CentreOn? _restore;
+  CenterOn? _restore;
   final LayerHitNotifier<String> _areaHits = ValueNotifier(null);
   final LayerHitNotifier<String> _lineHits = ValueNotifier(null);
   final LayerHitNotifier<String> _boundaryHits = ValueNotifier(null);
@@ -93,7 +95,7 @@ class _FlutterMapSurfaceState extends ConsumerState<FlutterMapSurface> {
     final view = _view;
     if (view != null) {
       final camera = _mapController.camera;
-      _restore = CentreOn(_toGeoPoint(camera.center), camera.zoom);
+      _restore = CenterOn(_toGeoPoint(camera.center), camera.zoom);
       _surface.controller.detach(view);
       _view = null;
     }
@@ -176,9 +178,9 @@ class _FlutterMapSurfaceState extends ConsumerState<FlutterMapSurface> {
       mapController: _mapController,
       options: MapOptions(
         initialCenter: _toLatLng(
-          pending is CentreOn ? pending.centre : texasCentre,
+          pending is CenterOn ? pending.center : texasCenter,
         ),
-        initialZoom: pending is CentreOn ? pending.zoom : texasZoom,
+        initialZoom: pending is CenterOn ? pending.zoom : texasZoom,
         initialCameraFit: switch (pending) {
           FitToBounds(:final bounds, :final padding) when !bounds.isPoint =>
             CameraFit.bounds(
@@ -250,14 +252,17 @@ class _FlutterMapSurfaceState extends ConsumerState<FlutterMapSurface> {
                 ),
             ],
           ),
+        // The dot takes no taps, so a tap on a point under it reaches the
+        // point (S04-4 AC8, carried-over item 25).
         if (scene.myLocation case final location?)
           MarkerLayer(
             markers: [
               Marker(
+                key: const ValueKey('my-location'),
                 point: _toLatLng(location),
                 width: myLocationDotSize,
                 height: myLocationDotSize,
-                child: const _MyLocationDot(),
+                child: const IgnorePointer(child: _MyLocationDot()),
               ),
             ],
           ),
@@ -326,6 +331,7 @@ class _FlutterMapSurfaceState extends ConsumerState<FlutterMapSurface> {
       scene.boundary,
       scene.areas,
       scene.lines,
+      scene.properties,
       scene.points,
       surface.onFeatureTap != null,
       surface.onBoundaryTap != null,
@@ -379,6 +385,26 @@ class _FlutterMapSurfaceState extends ConsumerState<FlutterMapSurface> {
                 color: Color(line.color),
                 strokeWidth: line.width,
                 hitValue: line.featureId,
+              ),
+          ],
+        ),
+      // The property's marker, above lines and below points (S04-4 AC4).
+      // It takes no taps: a tap or long-press on it reaches the map.
+      if (scene.properties.isNotEmpty)
+        MarkerLayer(
+          markers: [
+            for (final property in scene.properties)
+              Marker(
+                key: ValueKey('property-${property.propertyId}'),
+                point: _toLatLng(property.point),
+                width: pointDiscDiameter,
+                height: pointDiscDiameter,
+                child: IgnorePointer(
+                  child: Semantics(
+                    label: '$propertyLocationLabel, ${property.name}',
+                    child: const PropertyMarker(),
+                  ),
+                ),
               ),
           ],
         ),
@@ -529,7 +555,7 @@ class _CameraView implements MapCameraView {
   MapCamera get _camera => _controller.camera;
 
   @override
-  GeoPoint get centre => _toGeoPoint(_camera.center);
+  GeoPoint get center => _toGeoPoint(_camera.center);
 
   @override
   double get zoom => _camera.zoom;
@@ -552,8 +578,8 @@ class _CameraView implements MapCameraView {
   @override
   void apply(CameraMove move) {
     switch (move) {
-      case CentreOn(:final centre, :final zoom):
-        _controller.move(_toLatLng(centre), zoom);
+      case CenterOn(:final center, :final zoom):
+        _controller.move(_toLatLng(center), zoom);
       case FitToBounds(:final bounds) when bounds.isPoint:
         _controller.move(_toLatLng(bounds.southWest), pointZoom);
       case FitToBounds(:final bounds, :final padding):
@@ -570,7 +596,7 @@ class _CameraView implements MapCameraView {
 
 /// A target that reports drags as positions while they move. It takes no
 /// taps: the map hears them, so a double tap on it zooms (D03-160).
-/// The drag keeps the finger's offset from the target's centre, so the
+/// The drag keeps the finger's offset from the target's center, so the
 /// point doesn't jump under the finger.
 class _DraggableTarget extends StatefulWidget {
   const _DraggableTarget({
@@ -594,8 +620,8 @@ class _DraggableTargetState extends State<_DraggableTarget> {
 
   void _onStart(DragStartDetails details) {
     final box = context.findRenderObject()! as RenderBox;
-    final centre = box.localToGlobal(box.size.center(Offset.zero));
-    _grabOffset = details.globalPosition - centre;
+    final center = box.localToGlobal(box.size.center(Offset.zero));
+    _grabOffset = details.globalPosition - center;
   }
 
   void _onUpdate(DragUpdateDetails details) {
@@ -650,7 +676,8 @@ class _TargetDragRecognizer extends PanGestureRecognizer {
       computeHitSlop(pointerDeviceKind, gestureSettings);
 }
 
-/// A point: its type's icon in black on a disc of its activity's colour.
+/// A point: the scene's picture for it in black on a disc of its activity's
+/// color (S04-6 AC6).
 class _PointDisc extends StatelessWidget {
   const _PointDisc({required this.point, this.onTap});
 
@@ -675,10 +702,13 @@ class _PointDisc extends StatelessWidget {
               width: point.outlineWidth,
             ),
           ),
-          child: Icon(
-            featureIcon(point.type),
-            size: 20,
-            color: Color(point.iconColor),
+          // The picture the scene carries (S04-6 AC6, D26).
+          child: Center(
+            child: MapSymbolIcon(
+              point.picture,
+              size: 20,
+              color: Color(point.iconColor),
+            ),
           ),
         ),
       ),
