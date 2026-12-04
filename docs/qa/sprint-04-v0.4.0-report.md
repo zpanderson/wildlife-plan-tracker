@@ -181,3 +181,284 @@ value the app writes is read back unchanged.
 
 - S04-30: **Failed QA** (D04-9, minor). AC1, AC2 and AC4 pass; AC3 fails
   for one class of values (finite but too large to show in feet).
+
+## Round 2: S04-20, S04-21, S04-28
+
+On 2026-12-04, in its own git worktree, with Flutter at `/opt/flutter` and
+no Android SDK, after `git reset --hard 20aaf97` ("Merge S04-20 and S04-21
+into sprint-04", which follows `5c71f42`, "Merge S04-28 into sprint-04";
+the developer's commits are `1bdebfb` and `b1f34a4`). The owner was away;
+developers were fixing D04-9 and building S04-26 alongside, in other
+worktrees.
+
+| Story | Criteria | PASS | FAIL | Pending | Status |
+| --- | --- | --- | --- | --- | --- |
+| S04-20 The last notification before reminders run out | 5 | 5 | 0 | 0 (the owner's phone check is optional) | Done |
+| S04-21 What a restored phone forgets | 4 | 4 | 0 | 0 | Done |
+| S04-28 Shape rules: the point limit, negative acreage and crossed parts | 3 | 3 | 0 | 0 | Done |
+
+### Results of analyze and test (round 2)
+
+Run from `app/` after `git reset --hard 20aaf97`, `flutter pub get` and
+`dart run build_runner build --delete-conflicting-outputs`, once, at the
+end, with QA's tests in place:
+
+| Check | Result |
+| --- | --- |
+| `git status --porcelain` after codegen | only QA's four new test files (codegen is up to date) |
+| `flutter analyze` | No issues found! (after QA removed an unused import from its own file) |
+| `flutter test` (UTC) | All tests passed: 6150 passed, 15 skipped, 0 failed (29:10, on a machine shared with the developers' runs). Without QA's round 2 tests that is 6115 passed; the 15 skips are the earlier ones (round 1's two D04-9 tests among them) |
+
+QA added 35 tests, all running (none skipped: no defect), in four new
+files. No production code, fixture or existing test was changed.
+
+- `app/test/core/domain/reminders/schedule_ends_round2_qa_test.dart`: 14
+  unit tests (S04-20).
+- `app/test/core/data/reminder_sync_schedule_ends_round2_qa_test.dart`: 2
+  tests through `ReminderSync` on a database (S04-20).
+- `app/test/core/data/device_identity_round2_qa_test.dart`: 4 tests
+  (S04-21).
+- `app/test/core/domain/map/shape_rules_round2_qa_test.dart`: 15 unit
+  tests (S04-28), one of them a timing probe that prints its measurements.
+
+### S04-20 The last notification before reminders run out
+
+| AC | Evidence | Result |
+| --- | --- | --- |
+| 1 | The developer's `S04-20 AC1: …` tests in `schedule_ends_test.dart` (under the cap on `horizonEnd(now, 90)` at the reminder time; 399 others give 400; 500 others are capped at the earliest 399 and it fires at the reminder time on the 399th's day; a reminder time before that one's; duplicates by id take no place; a time not after now moves to the next day, exactly now included; daylight saving and month ends; a limit below 2 refused) and `S04-20 AC1, AC3: a run schedules it on today + 90 days …` through `ReminderSync`. QA: `QA S04-20 AC1: exactly 400 others: the 400th is cut, 399 are kept, and it fires on the 399th's day`; `… under the cap, the others' requests are exactly what they were without it: same ids, keys, channels and payloads (D6)`; `… capped, with the 399th today and the reminder time passed, it fires tomorrow at the reminder time`; Dec 15 + 90 is Mar 15; 2027-12-01 + 90 is 2028-02-29; Dec 31 23:59 gives Mar 31; and through `ReminderSync`, `QA S04-20 AC1: six daily chores: the phone holds the earliest 399 of them and the last notification, at 8:00 on the 399th's day`. QA read `withScheduleEnds` and `notificationRequests`: both use `keptNotifications` on the same sorted list with the last notification's id reserved, so the day picked is the day of the 399th notification actually kept. | PASS |
+| 2 | The developer's `S04-20 AC2: …` tests (each of the four conditions, any property, "Only the monthly plan notification", every kind off or nothing to remind of, Q180's window five months away planned on the 90th day, a pending one canceled, the rule pure) and the two `ReminderSync` tests (every kind turned off cancels it; a property with nothing plans nothing, an enabled chore is enough). QA: the report due date counts only when the report isn't marked not required (with the report switch, and with the monthly switch); a plan that ended in 2020 counts; the monthly switch with only an enabled chore plans the last notification and nothing else; a disabled chore alone never counts; no property plans nothing. QA read `remindersCouldCome`: it uses the settings' `…On` getters, so "Only the monthly plan notification" turns the others off as the rules do, and it reads no date. Drafts never reach it (`getVersions` and `getSavedPractices` leave them out). | PASS |
+| 3 | The developer's `S04-20 AC3: …` tests (the kind, fixed key, no property, `/home`, the reminders channel, the title and text, the same id on every run, a later run moving it) and `S04-20 AC3: a later run moves it and never adds a second; a run on the same day changes nothing`. QA: `QA S04-20 AC3: a run on the next day cancels and schedules only the last notification, one day later; nothing else changes`; the kind names (the seven earlier ones unchanged, `scheduleEnds` added last), the channels' names and every earlier kind's channel; `scheduleEndsId` is `notificationId('scheduleEnds')` (310706070) and the hash of an earlier key is unchanged. QA read `notification_scheduler.dart`: not touched, so the Android channel ids (`reminders`, `monthly_plan`) are as before. `AppRoutes.home` is `/home`. | PASS |
+| 4 | The developer's widget test `S04-20 AC4: opened from the last notification, the app shows Home, schedules the next 90 days and moves the last notification to the new horizon's end` (`schedule_ends_open_test.dart`): 90 days pass with the app closed, every notification fires, the last one's payload starts the app through `AppStartUp`, Home shows, the next month's notification is held, and the last one is on the new horizon's end, once. | PASS |
+| 5 | The developer's `S04-20 AC5: diffNotifications cancels the pending one with no extra step`; QA read `diffNotifications`, which cancels every pending id not planned, with no special case for any kind. | PASS |
+
+#### The readings checked (S04-20)
+
+1. **The report due date counts only when the report is required
+   (`reportDueOf`).** Agree. No report reminder and no report line in the
+   monthly notification can come from a report marked not required, so
+   nothing could come from that date. "Unknown" counts, as it does for the
+   report reminders. QA's test pins both.
+2. **"A plan with practices" is any saved version with at least one
+   practice.** Meets the criterion as written. It is the broadest reading,
+   so a plan that ended years ago still plans the last notification with
+   nothing else (QA's test; observation 6).
+3. **The monthly notification with only an enabled chore plans the last
+   notification.** Meets the criterion as written ("an enabled chore"),
+   though `monthlyPlanBody` has nothing to say then, so with chore
+   reminders off no reminder ever comes (QA's test; observation 7).
+4. **"The next day" is the day after today.** Agree. The instant can only
+   be not after now when the chosen day is today (the capped case, or a
+   horizon of 0), where the two readings agree. QA's capped test with the
+   399th today gives tomorrow at the reminder time.
+5. **It is canceled and rescheduled on each open on a new day.** Agree:
+   AC3 says a later run moves it, and its day is today + 90. The cost is
+   one cancel and one schedule per day the app opens (QA's next-day test:
+   nothing else is touched).
+6. **The two changed assertions are fair.** "Only the last notification is
+   canceled on a later day" (`reminder_sync_test.dart`'s `S03-5: a fired
+   notification drops out without a call`, and round 10a's zone tests)
+   still says no other id is canceled, which is what those S03-5 tests
+   are about; the last notification's move is AC3's. The round 8 cap test
+   now measures "latest held" over the others and still checks that
+   nothing planned and left out is earlier than it, which is S03-5 AC4's
+   "the earliest". QA's `ReminderSync` test checks the stronger form:
+   exactly the earliest 399 others, plus the last notification at 8:00 on
+   the 399th's day.
+7. **The cap keeps the last notification and caps the others at 399; ids,
+   keys and channels of existing notifications are unchanged (D6).**
+   Agree. `notificationId` is unchanged; every earlier key is built as
+   before; `channelOf` gives every earlier kind its old channel; the
+   enum's earlier names are unchanged, and kinds are persisted by name.
+   Under the cap, the others' requests are identical with and without the
+   last notification (QA's test).
+
+### S04-21 What a restored phone forgets
+
+| AC | Evidence | Result |
+| --- | --- | --- |
+| 1 | The developer's `S04-21 AC1: …` tests in `device_identity_restored_test.dart` (the list's keys; `renew` removes each before it stores the id, in the setting and then the file, by the order of calls; `backup.dart` no longer loops). QA read the diff: `afterRestore` only renews and invalidates `deviceIdProvider`; the loop and its import are gone. The app's own restore tests pass unchanged in the full run (for example `entry_location_round14c_qa_test.dart`; `restore_scheduled_at_round10b_qa_test.dart`'s one change is the last notification's fixed id). | PASS |
+| 2 | The developer's unit tests (the file missing, the file holding another id, a matching pair keeping everything) and the widget test `S04-21 AC2: after Android's backup brings another phone's database (no device id file), ensure clears its records; …` (`restored_phone_test.dart`: through `AppStartUp`, the location records are gone after the first start; by the second start Home has asked for notification permission; a new entry's form shows the location prompt once). QA: `QA S04-21 AC2: the reminders run before ensure clears reminders.scheduledAt: …`, a first-start order the app can't rule out. | PASS |
+| 3 | The developer's `S04-21 AC3: …` tests (a crash when the id is stored, then the next start clears and renews; clearing twice writes no new rows; a fresh install's first start writes no row for any key). QA: `QA S04-21 AC3: a crash part way through the clearing: the next start clears the rest and renews` and `… a crash after the setting holds the new id and before the file does: the next start renews again, and the records a first run wrote meanwhile go too`. | PASS |
+| 4 | The developer's `S04-21 AC4: lastPropertyId, the map filters, the reminder settings and changes.seq are kept` (and the actor id). QA read `renew`: it removes only `clearedByRestore`'s keys. | PASS |
+
+#### The readings checked (S04-21)
+
+1. **`renew` clears the whole `clearedByRestore` list, including
+   `reminders.scheduledAt`.** Agree. AC1 says "every key in
+   `SettingKeys.clearedByRestore`" and names three of the four; the app's
+   own restore already cleared all four. On a phone a database reached by
+   Android's backup, none of the old phone's alarms exist, so the stored
+   instants describe nothing there. Clearing them only means the first
+   run treats every reminder as new (D03-100's "isn't known").
+2. **Home's permission prompt is checked "by the next start".** Agree, as
+   the notes allow: `AppStartUp` starts the reminders and the start-up
+   tasks after the first frame, and Home may ask before `ensure` has
+   cleared the record. The widget test checks the second start.
+3. **The order (clear, then the id in the setting, then in the file) is
+   safe if the app dies in between.** Agree. A crash anywhere before the
+   file is written leaves the two copies of the id differing (the
+   database holds the other phone's id or a new one, the file this
+   phone's or none), so the next start's `ensure` renews and clears again;
+   QA's tests crash it after two of the four removals, and between the
+   setting and the file. A crash after a restore and before `renew` is now
+   covered too, since `ensure` clears at the next start (before S04-21,
+   the records then stayed). The one case where the next start doesn't
+   clear again is the app's own restore of a backup from this same phone
+   with its id unchanged; the records left are then this phone's own,
+   which is harmless (QA's test; observation 10).
+
+### S04-28 Shape rules: the point limit, negative acreage and crossed parts
+
+| AC | Evidence | Result |
+| --- | --- | --- |
+| 1 | The developer's `S04-28 AC1: an area over the limit has no problem from areaProblem and is measured, but validateArea gives an error` (the test that pins both), the count over every ring, the shape checks kept, and the limit in `validateLine`, Finish and "Edit shape"; `shape_limit_test.dart` (the feature repository's add and update, and `setBoundary`, refuse 2,001 points with the same message and accept 2,000). QA: 2,001 points split between an outer ring and a hole (no shape problem, measured, refused by the count, also with a hole crossing its ring); a closed ring of 2,000 points plus the repeated first point is at the limit, not over; "Edit shape" on 2,050 points. QA read the callers: `_checkShape`, `setBoundary` and `ShapeEdit.area` check `areaPointCountProblem(…) ?? areaProblem(…)`, the old order. The dated note is under S03-6 AC5 in `sprint-03.md`. | PASS |
+| 2 | The developer's `S04-28 AC2: …` tests (a hole outside its part, larger than it or the same as it, one bad part among good ones, no acres offer, `featureMeasure`, 100 m² still "<0.1 acres"). QA: two holes inside the part that overlap and together take 112% of it give "Can't be measured", never negative; a hole outside, larger, the same, or the same reversed gives null; a sliver left gives "<0.1 acres" (the strict reading); the map point skips a part with no area and uses the good one. QA read every place an acreage shows: the boundary sheets (`BoundaryTexts.cantBeMeasured` when `areaAcres` is null), the feature sheet (`featureMeasure`), the feature form's Size (`acresLabel(areaAcres(area))`) and the drawing bar all go through `areaAcres`; Property details shows only the typed Total and Wildlife acres (`property_details_screen.dart`). | PASS |
+| 3 | The developer's `S04-28 AC3: …` tests (a 200 m bow-tie about 2 ha; chosen over a 0.5 ha part in either order; still "Can't be measured" with the crossing advice; an off-center bow-tie; a ring through one point twice; a {5/2} star; simple parts equal to `areaAcres`). The earlier tests in `geometry_test.dart`, `map_domain_round9a_qa_test.dart` and `photo_rules_round11a_qa_test.dart` pass. QA's lobe edge cases, below. | PASS |
+
+#### The readings checked (S04-28)
+
+1. **The repositories still refuse areas over the point limit.** Agree.
+   AC1 asks for the limit "where shapes are made"; the repositories'
+   writes are where those shapes are stored, and keeping the check there
+   means nothing refused before is written now (`shape_limit_test.dart`).
+   Sync and MAP-7's import will have to choose for themselves, as the
+   handoff says.
+2. **AC2 is strict "zero or less", with no explanation line.** Agree: the
+   criterion says "zero or less" and adds no message. A part with any net
+   area left is measured and may show "<0.1 acres" (QA's sliver test).
+   The feature sheet then shows "Can't be measured" with no reason under
+   it, and the boundary sheet shows no advice (observation 13).
+3. **Property details has no boundary acreage.** Confirmed by reading
+   `property_details_screen.dart`: only `totalAcres` and `wildlifeAcres`.
+4. **Lobe edge cases.** QA's tests pass for: a ring stored closed (its
+   first point repeated), simple or crossed, measures as the open ring;
+   repeated points in a row; every start point and both directions of a
+   bow-tie; a vertex touching another edge without crossing (cut there,
+   the two loops add up to the outline); three edges through one point
+   and a spike doubling back (finite, never negative); points all in a
+   line, crossed or not, measure 0. A {5/2} star measures 1,571,739 m²:
+   its outline (1,200,701 m²) plus its center pentagon (371,037 m²) once
+   more, because the walk goes round the center twice. That still only
+   ranks parts, and it is never shown. A ring of fewer than 3 points can't
+   be built (`AreaPart` refuses it).
+5. **Speed of the O(n²) lobe split on 2,000 points.** Measured by
+   `QA S04-28 AC3 (speed): …` on the test host (JIT, median of 5): a
+   simple 2,000-point ring takes about 7 ms in `partSquareMeters`, 6 ms in
+   `areaAcres` and 5 to 10 ms in `areaProblem`; a 2,000-point ring with
+   about 200 crossings, 7 ms. The pair loop is quadratic but cheap (boxes
+   first); the cost grows with the number of crossings. A star {600/299}
+   (about 180,000 crossings) takes 1.9 s; QA measured {2000/999} (about 2
+   million crossings, the worst a 2,000-point ring can be) once, at 26 s.
+   Where they are called:
+   - `areaAcres` doesn't split lobes (its net area is one shoelace sum per
+     ring), and stops at `areaProblem` for a crossed ring (0.2 to 1 ms for
+     the stars). It runs in the boundary sheets, the feature sheet, the
+     feature form's Size and the drawing bar (on each change of the
+     drawing, not on each frame; a drag's live readout uses
+     `unvalidatedAcres`). Acceptable.
+   - `partSquareMeters` runs only in `featureLocation`'s `_largest`, for
+     the photo viewer's location line of a photo with no position on an
+     area feature, when that page builds (not on each frame). It is
+     computed even for a one-part area. Acceptable for the shapes a phone
+     can hold today: the drawing tools refuse crossed edges, and imports
+     and sync aren't built. A pathological crossed ring brought later
+     would freeze that page (observation 12).
+
+### Review of the code against CLAUDE.md and the decisions (round 2)
+
+| Rule | Finding |
+| --- | --- |
+| The domain stays pure | `schedule_ends.dart` imports reminder domain files only and reads no clock (now is passed in); the geometry changes are pure. `layers_test.dart` and the domain checks pass. |
+| No feature imports another | No feature file changed. |
+| Rules advise, validations block (NFR-15) | The point limit stays a blocking data validation where shapes are made and written; `areaProblem` stays advice. "Can't be measured" blocks nothing. |
+| Stored names never change (D6) | `scheduleEnds` is new and fixed; every earlier key, id, kind name and channel is unchanged (QA's tests). No stored format, backup content or schema changed. |
+| Offline, secrets, packages | Nothing needs the network; no background work (O22); no secret; no package. |
+| American spelling (O34) | "canceled" throughout; the spelling guard passes in the full run. |
+| Dead code | None found. `unvalidatedAcres` is still used (a drag's readout); `keptNotifications` is shared by both callers. |
+
+### Defects (round 2)
+
+None.
+
+### Observations (round 2; not defects)
+
+Numbered on from round 1.
+
+6. **The last notification for a plan that ended years ago** (S04-20
+   reading 2; for the owner). With only a plan whose years are over (say
+   2018 to 2020) and the window reminders on, the last notification comes
+   every 90 days the app isn't opened, though no window reminder can
+   come. AC2 says "a plan with practices", so this meets it. If the owner
+   prefers, the rule could ask for a version in effect today or later
+   (one line in `remindersCouldCome`).
+7. **The monthly switch with only an enabled chore** (S04-20 reading 3;
+   for the owner). With chore reminders off, the monthly notification on,
+   and nothing but an enabled chore, no reminder ever comes
+   (`monthlyPlanBody` needs a plan or a due date), but the last
+   notification does, every 90 days. AC2 lists this case, so it meets the
+   criterion. Either AC2 drops "an enabled chore" from the monthly line,
+   or the monthly notification later lists the month's chores.
+8. **The capped day can leave reminders cut on that same day** (S04-20;
+   low). With more than 399 others, the last notification is on the
+   399th's day at the reminder time; others later that day that the cap
+   cut wait until the app opens. Only phones with hundreds of reminders
+   reach it, and the handoff says so.
+9. **The "Reminders" channel's description** in Android's settings still
+   reads "Practice windows, the annual report and repeating chores"
+   (`notification_scheduler.dart`), and the last notification is on that
+   channel (AC3). Cosmetic; a later story may add "and when reminders
+   stop" (a channel's description can change; its id can't).
+10. **A same-phone restore that crashes in `renew`** (S04-21 reading 3).
+    The next start keeps the id and the records not yet cleared, because
+    the two copies still match; those records are this phone's own, so
+    nothing is wrong. Recorded by QA's test.
+11. **The first start's reminder run beside `ensure`** (S04-21). The
+    reminders start after the first frame, beside the start-up tasks. If
+    the first run writes `reminders.scheduledAt` before `ensure` clears
+    it, the next start schedules each reminder once more under its own
+    id, cancels nothing, and is then quiet (QA's test). Harmless.
+12. **Bound the lobe split before crossed shapes can arrive** (S04-28
+    reading 5; for the architect and the analyst, with MAP-7 or sync).
+    The worst 2,000-point ring takes about 26 s on the test host, on the
+    UI thread, when the photo viewer shows a photo with no position on
+    that feature. Cheap guards: skip `_largest`'s measuring for a one-part
+    area, and stop splitting past some number of crossings (falling back
+    to the absolute shoelace sum, as before S04-28). No phone can hold
+    such a shape today.
+13. **No reason under "Can't be measured" for a part with no area left**
+    (S04-28 reading 2). The feature sheet shows "Can't be measured" with
+    no advice line, unlike a crossed shape. "A hole must be inside its
+    part", with its own message, waits for MAP-7's sprint, as the story's
+    notes say. No user meets such a shape today.
+
+### The owner's phone steps (round 2)
+
+All optional; every criterion is verified by tests.
+
+- **S04-20:** the developer's four steps in the story's handoff ("What the
+  owner checks on the phone"): set the phone's date to today + 90 days at
+  7:58 AM, see "Your reminders stop after today" under the "Reminders"
+  channel (and nothing with that channel off), tap it to open Home, then
+  turn automatic date back on and open the app.
+- **S04-21:** only if a second phone, or a reset one, can be set up from
+  the Google backup of a phone that has used the app:
+  1. On the first phone, open Home with an active plan (answer the
+     notification prompt) and log an entry (answer the location prompt).
+     Run Android's backup (Settings, Google, Backup, "Back up now").
+  2. Set up the second phone from that backup, so the app comes back with
+     its data.
+  3. Open the app twice. By the second start, Home asks for notification
+     permission (Android shows its dialog only if the permission isn't
+     already granted on that phone), and the first new entry's form asks
+     for location once.
+  4. The data is all there, and reminders arrive on the second phone.
+- **S04-28:** none. Such shapes can't be made on a phone; the tests cover
+  them.
+
+### Sprint 4 (v0.4.0) status after round 2
+
+- S04-20: **Done.** AC1 to AC5 pass; the phone check is optional.
+- S04-21: **Done.** AC1 to AC4 pass.
+- S04-28: **Done.** AC1 to AC3 pass.
+- S04-30: Failed QA (D04-9, minor), unchanged from round 1; its fix is in
+  progress.

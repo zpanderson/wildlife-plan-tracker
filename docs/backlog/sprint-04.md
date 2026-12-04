@@ -4260,7 +4260,7 @@ entry by tapping a notification or Back.
 
 ### S04-20 The last notification before reminders run out
 
-Status: Ready for QA
+Status: Done (QA round 2 of v0.4.0; the owner's phone check is optional)
 Traces: O22 (the owner's answer to Q116), SCH-4, SCH-5, SCH-6, SCH-7, SCH-8, S03-2, S03-5; carried-over item 13; overview design 5.2; Q180
 
 As a landowner who hasn't opened the app for three months, I want a
@@ -4412,9 +4412,29 @@ work, no schema or stored format change.
 4. Tap it: the app opens on Home. Turn automatic date back on and open the
    app again, which schedules from the real date.
 
+**QA (round 2, 2026-12-04, on `20aaf97`)**
+
+Done (`docs/qa/sprint-04-v0.4.0-report.md`, "Round 2: S04-20, S04-21,
+S04-28"). AC1 to AC5 pass; no defect. QA agrees with the six readings: the
+report due date through `reportDueOf`, "a plan with practices" as any
+saved version, the monthly notification with only an enabled chore, "the
+next day" as the day after today, the move on each open on a new day, and
+the capped day. The two changed assertions are fair: on a later day the
+only id canceled is the last notification's, and the round 8 cap test
+still proves the earliest others are kept; QA's own tests check both more
+strictly (exactly the earliest 399 others, the last notification at the
+reminder time on the 399th's day, nothing else touched on the next day).
+Existing ids, keys, kind names and channels are unchanged (D6). Two
+readings work as written but may surprise the owner (observations 6 and
+7: the last notification with no reminder ever coming, for a plan that
+ended years ago or for the monthly notification with only a chore). QA
+added 16 tests in
+`app/test/core/domain/reminders/schedule_ends_round2_qa_test.dart` and
+`app/test/core/data/reminder_sync_schedule_ends_round2_qa_test.dart`.
+
 ### S04-21 What a restored phone forgets
 
-Status: Ready for QA
+Status: Done (QA round 2 of v0.4.0)
 Traces: O4, D4, S03-22 (the device id renewed when a database arrives from another phone), S03-5 (the notification prompt), S03-19 (the entry form's location prompt); carried-over item 24 (observation 274); overview design 5.3
 
 Plumbing story. A database restored by Android's own backup on a new phone
@@ -4497,6 +4517,20 @@ backup content or schema change.
 - Home may ask before `ensure` clears the record on the first start; then
   it asks again on the next start, as the notes allow. Android shows no
   dialog for a permission already granted.
+
+**QA (round 2, 2026-12-04, on `20aaf97`)**
+
+Done (`docs/qa/sprint-04-v0.4.0-report.md`, "Round 2: S04-20, S04-21,
+S04-28"). AC1 to AC4 pass; no defect. QA agrees with the three readings:
+`renew` clears the whole `clearedByRestore` list, `reminders.scheduledAt`
+included (AC1 says "every key", and the restored phone holds none of the
+old alarms); Home's prompt "by the next start"; and the order (clear, then
+the setting, then the file) is safe. QA's tests crash it part way through
+the clearing and between the setting and the file: each time the next
+start clears and renews. The first start's reminder run beside `ensure`
+costs at most one extra scheduling of each reminder at the next start,
+with nothing canceled. QA added 4 tests in
+`app/test/core/data/device_identity_round2_qa_test.dart`.
 
 ### S04-22 "Discard changes?" on the other forms
 
@@ -4775,7 +4809,7 @@ vanishes on Save.
 
 ### S04-28 Shape rules: the point limit, negative acreage and crossed parts
 
-Status: Ready for QA
+Status: Done (QA round 2 of v0.4.0)
 Traces: MAP-3, MAP-6, MAP-7 (groundwork), D16, D18, O12, S03-6 AC4 and AC5, S03-14 AC11; carried-over items 10 (observation 142), 11 in part (observation 144) and 6's observation 194
 
 Plumbing story. These shapes come only from imports, other phones or a
@@ -4905,6 +4939,26 @@ the screens already read `areaAcres` and `featureMeasure`.
   crossed hole takes off what it looks like. Edges that overlap along a
   stretch (parallel) aren't split; their loops count as they come. Both
   only affect ranking.
+
+**QA (round 2, 2026-12-04, on `20aaf97`)**
+
+Done (`docs/qa/sprint-04-v0.4.0-report.md`, "Round 2: S04-20, S04-21,
+S04-28"). AC1 to AC3 pass; no defect. QA agrees with the readings: the
+repositories keep the limit (nothing refused before is written now); AC2
+is strict "zero or less", with no reason line; Property details shows no
+boundary acreage (QA read `property_details_screen.dart`). QA's lobe edge
+cases pass: a ring stored closed, repeated points, any start point or
+direction, a vertex touching another edge, three edges through one point,
+a spike, points in a line, and a {5/2} star (it measures its outline plus
+its center once more, since the center is wound twice; ranking only).
+Speed: a simple 2,000-point ring takes about 7 ms in `partSquareMeters`
+and about 6 ms in `areaAcres` on the test host, which is acceptable where
+they are called (the photo viewer's location line, the sheets and the
+drawing bar; neither runs on each frame, and `areaAcres` doesn't split
+lobes). The worst a 2,000-point ring can be ({2000/999}, about 2 million
+crossings) takes about 26 s, but no such shape can reach a phone today
+(observation 12). QA added 15 tests in
+`app/test/core/domain/map/shape_rules_round2_qa_test.dart`.
 
 ### S04-29 Four small fixes users could see
 
