@@ -78,6 +78,34 @@ carried-over item 3 (the "Discard?" prompts).
 | D30 | Lines that help place things on the map (the outline of Texas; later, perhaps, counties) are a bundled data file (D13) drawn as a scene layer under everything else. Imagery is never shipped in the app. The overview needs no imagery (D20): with none it shows the lines, the markers and their names. No imagery is fetched for it beyond what the camera shows. (V7, MAP-14, NFR-2) | The overview looks the same with and without signal, more lines are a data change, and nothing is asked of USGS in bulk for it. |
 | D31 | A form asks before it drops what the user changed. "Changed" is one comparison per form: its raw inputs now against a snapshot taken when it opened. One guard widget asks, for the app bar's back and system back alike. Navigation that replaces the stack (a notification's Home route) asks the open guards first and closes the old screen's dialogs. Nothing is kept as a draft. (Carried-over item 3, triage R3.2) | Every form, present and later, behaves the same, and a tapped reminder can't silently discard a half-typed entry. |
 
+### From the county lines design
+
+**Proposed** by the architect on 2026-12-04, from
+[map-overview.md](map-overview.md), section 10, for O37 (county lines and
+names as an option) and S04-17. Not accepted yet: no story follows them
+until the owner accepts them (Q188 and Q189 are the owner's questions).
+
+| # | Decision | Consequences |
+| --- | --- | --- |
+| D32 | *Proposed.* Reference lines that should meet come from one data file and one source: each border is stored once, as a line that names what is on each side of it, and the outline of Texas is the lines with one side. The file says how deep its lines may be drawn (`maxZoom`), set from its measured accuracy, and nothing draws them deeper. They are drawn in opaque colors. (C1, C2, C3, C4; O37) | The outline and the county lines can't disagree, a line is never shown at a scale where it would mislead, and a more exact file is a data change that shows deeper. |
+| D33 | *Proposed.* A name on the map that isn't a feature's or a property's (first: a county's) is placed by one pure function of the zoom, the text scale and the boxes markers have taken. The data carries, for each name, a point and a clear radius inside its area. A name shows only where its box fits in that circle, moved within it to clear a marker, or not at all. The scene carries each name and its point; renderers never place, move or drop one (D29). (C5; O37) | Names can't overlap each other or a marker, the rule is tested without a map package, and any other renderer would show the same names. |
+| D34 | *Proposed.* A map display option that isn't about one property is a per-phone setting in `local_settings` under `map.`, off by default, never shared and never synced; a backup carries it, as it carries the filters. County lines and names are one such option. Reference lines are drawn on the overview only, and not on a property's own map until a source exact enough for that scale is chosen. (C2, C6; O37) | Each phone keeps its own view, sync has nothing to merge, and a property's map never shows a county line in the wrong pasture. |
+
+### From the map history design
+
+**Proposed** by the architect on 2026-12-04, from
+[map-history.md](map-history.md), section 7, for the owner's question on
+changes to the map by year. Recommended for v0.5.0 (schema v5). Not
+accepted yet: no story follows them until the owner accepts them; that
+document's section 8 has the owner's questions.
+
+| # | Decision | Consequences |
+| --- | --- | --- |
+| D35 | *Proposed.* Where a map feature is over time is a list of placements: shared rows that each say "from this date, this shape" or "from this date, not there", with no date meaning from the beginning. A move or a change of shape adds a row; a correction changes a row's shape; taking a feature down adds a "not there" row. The date and the shape are separate merge fields with no CHECK across them. The placement made with its feature has an id derived from the feature's (D1, D9). The map's past is never read from `changes`. (H1, H2, H6) | Two phones' moves both survive, a move and a fix don't collide, and back-filling an earlier year is an ordinary write. |
+| D36 | *Proposed.* The property boundary's history is kept the same way, in its own table, and its first row's id is derived from the property's. `map_features.geometry` and `properties.boundary` keep their names (D6) and become derived copies (D7) of the latest placement with a shape and of the latest boundary row, written by one function after any change to the rows. (H1, H3) | Readers of today's map, the overview's point (D22) and plain readers of the tables go on working; the role check for the boundary stays separate from the one for features (USR-4). |
+| D37 | *Proposed.* Whatever reads a place says for when: today (the map with "Any year", the overview, saved imagery), a date (an entry's place, "Logged on site", a photo's fallback, a census run's route) or a year (the year's map and the report: everything that was there that year, each as it last was that year). Each is one pure function in `core/domain/map/` that takes the date or year and no clock. The scene builder is given resolved features and doesn't change (D21). Nothing resolved is stored (D7, D18), and links between entries and features stay as they are (D19). (H3, H4, H5) | The screen, the report and an entry can't disagree about where a feature was, and a 2023 report rebuilt in 2026 draws the 2023 map. |
+| D38 | *Proposed.* "Delete" means the feature should never have been on the map: a soft delete (D3) that hides it in every year and takes its placements with it. "No longer there" is a placement, not a delete. Placement dates are data validations (a real date, not in the future) and block; a mismatch between an entry's date and its feature's dates is advice and never blocks (NFR-15, O18). (H2) | A feeder taken down stays on earlier years' maps with its entries and photos, and nothing a user logs is refused because of the map's history. |
+
 ## Owner's decisions
 
 | # | Question | Decision (2026-11-30) | Consequences |
