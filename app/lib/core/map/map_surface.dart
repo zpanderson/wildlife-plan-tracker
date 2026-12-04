@@ -8,9 +8,14 @@ import 'package:material_ui/material_ui.dart';
 import '../domain/map/geo_point.dart';
 import '../domain/map/geometry.dart';
 import '../domain/map/map_filter.dart';
+import '../domain/map/overview.dart' show propertyZoom;
 import 'base_layer.dart';
 import 'map_scene.dart';
 import 'surface/flutter_map_surface.dart';
+
+// The zoom for a property's map point lives beside the overview's rules,
+// which cap their fit at it (S04-12 AC4, AC7); screens read it from here.
+export '../domain/map/overview.dart' show propertyZoom;
 
 /// Where the map shows with nothing to fit: Texas (S03-8 AC6).
 final texasCenter = GeoPoint(31.0, -99.9);
@@ -20,10 +25,6 @@ const texasZoom = 6.0;
 
 /// The zoom for one point, and for "Go to my location" (S03-8 AC6, AC9).
 const pointZoom = 17.0;
-
-/// The zoom for a property's map point (S04-4 AC1): about a mile across on
-/// a phone, as suits a point that stands for a whole property.
-const propertyZoom = 15.0;
 
 /// The padding round fitted bounds, in dp (S03-8 AC6).
 const fitPadding = 48.0;
