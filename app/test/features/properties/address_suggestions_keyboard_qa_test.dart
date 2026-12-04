@@ -452,43 +452,7 @@ void main() {
           isTrue,
           reason: 'City at ${tester.getRect(city)}',
         );
-      }, skip: true); // D04-8
+      });
     }
-
-    testWidgets('QA D04-7 today (D04-8): a pick in the list under Street '
-        'address while City is being typed in (City where the caret scroll '
-        'leaves it, y 281 to 337) moves City up to y 25 to 81, 31 dp under '
-        'the app bar; a hide does the same until the next key', (tester) async {
-      for (final action in ['pick', 'hide']) {
-        final app = await _phone(tester);
-        app.addressLookup.answer('1234 County Road 102, TX', _three);
-        await openAdd(tester, app);
-        await _streetList(tester, app);
-        final city = textField('City');
-        await _type(tester, city, 'Llan');
-        expect(tester.getRect(city).top, moreOrLessEquals(281, epsilon: 2));
-        final target = action == 'pick'
-            ? _row(_alphaLine)
-            : find.ancestor(
-                of: find.byTooltip(_hide),
-                matching: find.byType(IconButton),
-              );
-        final rect = tester.getRect(target);
-        await tester.tapAt(Offset(rect.center.dx, rect.bottom - 8));
-        await tester.pumpAndSettle();
-        expect(_list, findsNothing);
-        expect(tester.getRect(city).top, moreOrLessEquals(25, epsilon: 2));
-        expect(_editable(tester, city).focusNode.hasFocus, isTrue);
-        if (action == 'hide') {
-          // The next key's caret scroll brings it back.
-          await tester.enterText(city, 'Llano');
-          await tester.pumpAndSettle();
-          expect(_inRoom(tester, tester.getRect(city)), isTrue);
-        } else {
-          expect(_editable(tester, city).controller.text, 'Llano');
-        }
-        await tester.pumpWidget(const SizedBox());
-      }
-    });
   });
 }
