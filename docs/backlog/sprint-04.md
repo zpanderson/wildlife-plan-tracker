@@ -6634,7 +6634,7 @@ for the app.
 
 ### S04-36 Photos saved after their feature is deleted go with it
 
-Status: Todo
+Status: Ready for QA
 Traces: PHO-1, S03-17 AC2 and AC5, S03-15 AC8 (O18, Q110), S04-26 AC4 and AC5, D3, D10; v0.4.0 observation 15 (QA round 4)
 
 Added on 2026-12-04 by "Observations triaged during v0.4.0 (owner away)".
@@ -6714,6 +6714,115 @@ the feature (D3), which is what the dialog promised.
 - For the owner to confirm (away log): the photos are kept and come back
   with the feature, as O18 promises, but are stored deleted rather than
   live. Only code changes if the owner prefers otherwise.
+
+**Handoff (developer, 2026-12-04)**
+
+Photos still being prepared when their feature is deleted are now kept
+and stored with the feature's own `deleted_at` (D3), numbered after the
+photos deleted with it, and nothing is said of them; the delete dialog
+counts them. Built on `52722a4`. No schema, stored name or value, text or
+package change.
+
+- `app/lib/core/data/repositories/photo_repository.dart`: `addAll` takes
+  an optional `deletedAt:`. With it, the photos are numbered after the
+  target's photos that aren't deleted and those deleted at that time
+  (both show once the target is restored), the limit counts both, and
+  each new row is inserted, then marked deleted at that time through
+  `writer.update` in the same transaction (`RowWriter.insert` refuses
+  `deleted_at` on a new row). Each is recorded for sync as an insert and
+  then an update. Without it nothing changes: a deleted target is still
+  written to live, numbered from the photos that show (S03-15 AC8). The
+  private `_onTarget` query takes an optional `deletedWith:` for this.
+- `app/lib/core/data/feature_service.dart`: `addPhotos` reads the feature
+  (`getFeature`, deleted or not) in a transaction around the write and
+  passes its `deletedAt`, so a delete commits wholly before or after the
+  save; either way the photos end with the feature's `deleted_at`.
+- `app/lib/features/map/feature_sheet.dart` (two small changes):
+  `onPrepared` returns no message when the stored rows are deleted, and
+  `_delete` gives `deletedWithText` the saved photos plus
+  `photosPreparing(feature.id)`; "Copies in the phone's gallery stay."
+  still follows the saved photos only.
+
+*Tests*
+
+- New `app/test/core/data/feature_photos_deleted_with_test.dart` (12,
+  unit): AC1 (stored with the feature's `deleted_at`, numbered 4 and 5
+  after 3, after every photo deleted with it but not one deleted earlier,
+  1 and 2 on a feature with none, `restoreDeletedWith` brings them back
+  after the others in pick order, one transaction, recorded as inserts,
+  a delete and a save at once in either order); AC2 (a live feature as
+  before; `addAll` on its own still writes live rows to a deleted
+  feature); AC5 (a refusal and a failing save for a deleted feature
+  behave as before, the count goes to 0).
+- New `app/test/features/map/feature_photos_deleted_with_test.dart` (10,
+  widget): AC3 ("Its 5 photos are deleted with it." with 2 being prepared
+  from this sheet and from a sheet closed meanwhile; 3 as before with
+  none; 2 with none saved; the gallery line with saved camera photos,
+  and none for a camera photo being prepared); AC4 (deleted from the
+  same sheet, and from a sheet opened again: no message, rows stored
+  deleted with none live, count 0, files not discarded); AC5 (a refusal
+  shows the limit message and discards the files; a save that fails
+  shows "The photo couldn't be added. Try again." and discards them).
+- Changed, with a dated note naming v0.4.0 observation 15 (AC5): QA's
+  `QA S04-26 AC5: a feature deleted while its photos are being prepared:
+  …` in `app/test/core/data/feature_photos_preparing_round4_qa_test.dart`
+  (now expects the rows stored with the feature's `deleted_at`; its
+  `_FailingPhotos.addAll` override takes the new `deletedAt:` parameter)
+  and in `app/test/features/map/feature_photos_preparing_round4_qa_test.dart`
+  (now expects 5 rows sharing the feature's `deleted_at`, none live, and
+  no snackbar). Their names say "since S04-36" instead of "today".
+- Without the lib changes (checked on a copy of `52722a4` with these
+  tests), 8 of the 12 new unit tests, 8 of the 10 new widget tests and
+  both changed QA tests fail. Those that pass pin what doesn't change:
+  AC2's two, a failing save (unit and widget), one transaction (unit),
+  and the dialog with none being prepared (widget).
+
+*Results* (on `52722a4` plus this change): `build_runner` wrote nothing
+new; `flutter analyze` no issues; `flutter test` 6,511 passed, 12
+skipped, none failed. `american_spelling_test.dart` was run again after
+this note was written. Changed files formatted with `dart format`.
+
+*Readings I took (the owner was away)*
+
+- **What "numbered after every photo deleted with it" counts (AC1).**
+  The photos deleted at the feature's time and any that aren't deleted
+  (rows the old behavior wrote live on a deleted feature, which also show
+  after a restore), so no two photos that show together share a position.
+  A photo deleted earlier on its own doesn't come back and isn't counted.
+- **"Nothing is refused" and the 20-photo limit (AC1, AC5).** A deleted
+  feature is never refused for being deleted. The limit (a data
+  validation) still applies, counting the photos that would show after a
+  restore, so a restore can't bring back more than 20. The sheet's pick
+  already reserves room for photos being prepared, so only another
+  writer (as in QA's S04-26 AC4 test) can reach it; then the files are
+  discarded and the limit message shows, as AC5 says a refusal does.
+  Counting only the photos deleted with it, or none, is one line in
+  `addAll`.
+- **"Any other message about them" (AC4).** Only the sheet's own
+  message ("2 photos added") is dropped, as the notes say (`onPrepared`
+  returns none). The intake's messages about photos that couldn't be
+  prepared ("A.jpg couldn't be added.") and the once-only phone messages
+  (location off, gallery copy refused) still show: they are about other
+  photos or the phone, not the stored ones. Dropping them too would
+  need a change in `core/widgets/add_photos_sheet.dart`.
+- **How the deleted row is written.** `RowWriter.insert` refuses
+  `deleted_at`, so each row is inserted, then `deleted_at` is set by
+  `writer.update` with the same stamp, in the same transaction. Its
+  `updated_at` is the save's time and its `deleted_at` the feature's,
+  as for any row deleted with the feature. Sync sees an insert and an
+  update, both in the write's transaction.
+
+*For QA*
+
+- `addAll`'s new parameter is passed only by `FeatureService.addPhotos`
+  (grep `deletedAt:` in `lib/`); `applyChanges` and the entry form don't
+  pass it, so S03-15 AC8 is unchanged for entries.
+- The dialog's count adds `photosPreparing` at the moment Delete is
+  tapped; photos that then fail to prepare were counted but are
+  discarded, as any failed photo is.
+- In a widget test, awaiting a drift `watch…().first` in the test body
+  hangs until the 10-minute timeout (its timer runs in fake time); the
+  widget tests read rows with `.get()` instead.
 
 ### S04-37 An accuracy too large to show is shown as none
 
