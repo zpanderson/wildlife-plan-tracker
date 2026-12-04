@@ -2149,3 +2149,190 @@ All optional; every criterion is checked by tests.
   gallery messages.
 - S04-20, S04-21, S04-23, S04-24, S04-26, S04-27, S04-28, S04-29, S04-30,
   S04-31, S04-32: Done (rounds 2 to 7), unchanged. S04-37: round 8.
+
+## Round 10: S04-38
+
+On 2026-12-04, in its own git worktree, with Flutter at `/opt/flutter` and
+no Android SDK, after `git reset --hard db2fde3` ("Merge S04-38 into
+sprint-04", which follows `0ad1e98`, "Merge QA round 8 (S04-37) into
+sprint-04"; the developer's commit is `7e1f490`, "S04-38: Keep a year
+that doesn't hide the feature when "Show" is tapped"). The owner was
+away; QA round 9 (S04-36) ran alongside, in another worktree. S04-38 was
+added by the triage of 2026-12-04 from observation 26 (round 6), and it
+narrows S04-31's "Any year" for the owner to confirm.
+
+| Story | Criteria | PASS | FAIL | Pending | Status |
+| --- | --- | --- | --- | --- | --- |
+| S04-38 "Show" keeps a year that doesn't hide the feature | 4 | 4 | 0 | 0 | Done |
+
+### Results of analyze and test (round 10)
+
+Run from `app/` after `git reset --hard db2fde3`, `flutter pub get` and
+`dart run build_runner build --delete-conflicting-outputs`, once, at the
+end, with QA's tests in place:
+
+| Check | Result |
+| --- | --- |
+| `git status --porcelain` after codegen | empty before QA's tests (codegen is up to date); then only QA's two new test files |
+| `flutter analyze` | No issues found! |
+| `flutter test` (UTC) | All tests passed: 6659 passed, 12 skipped, 0 failed (32:34, on a machine shared with round 9's runs). Without QA's round 10 tests that is 6644 passed; the 12 skips were there before. The spelling guard (`american_spelling_test.dart`, `american_spelling_qa_test.dart`) passed again after the report and the sprint file were written (11 passed) |
+
+QA added 15 tests in two new files, all running (no defect, so no skip).
+No production code, fixture or existing test was changed.
+
+- `app/test/core/domain/map/map_filter_show_year_round10_qa_test.dart`:
+  8 unit tests (a table of 300 filters over 9 features against the rule
+  as it was before S04-38: drawing, counts, legend and scene; "Show"
+  over the same table; the readings; O9; the year boundary; D6).
+- `app/test/features/map/show_keeps_year_round10_qa_test.dart`: 7 widget
+  tests (the years loaded, loading and failed at the tap; "Show" tapped
+  twice in one frame, keeping and clearing the year; Jan 1 against
+  Dec 31; the filter bar once nothing is hidden).
+
+The story's files and the tests it names, run together before the full
+run, all pass with no skip (78 tests):
+`test/core/domain/map/map_filter_show_year_test.dart`,
+`test/core/data/map_filter_store_show_year_test.dart`,
+`test/features/map/show_keeps_year_test.dart`,
+`test/features/map/show_hidden_feature_round6_qa_test.dart`,
+`test/features/map/show_hidden_feature_test.dart`,
+`test/core/domain/map/map_filter_show_test.dart`,
+`test/core/data/map_filter_store_test.dart`,
+`test/core/domain/map/map_legend_test.dart` and
+`test/features/map/map_filters_round13a_qa_test.dart`. QA's two files
+pass on their own (15).
+
+### What the story changed
+
+`git diff 0ad1e98 db2fde3 -- app/lib app/test app/pubspec.yaml
+app/pubspec.lock`: three `lib/` files, three new test files and QA's
+round 6 file; no package, no schema, no fixture, no text a user sees.
+
+- `MapFilter.hidesByYear(feature, years)` (pure Dart): a year is set and
+  the feature's years don't contain it. `visibleFeatures` now calls it in
+  place of its own year test. The two are the same boolean
+  (`year == null || (years[id]?.contains(year) ?? false)` is
+  `!(year != null && !(…))`), and QA's table checks it by value.
+- `MapFilter.showing(feature, {entryYearsByFeature = const {}})`: the
+  activity (or "No activity") and type shown as before, then
+  `hidesByYear ? shown.withYear(null) : shown`, under the comment
+  "S04-38, for the owner to confirm. Going back to S04-31's "Any year"
+  every time is `return shown.withYear(null);` here."
+- `MapFilterStore.showFeature` passes the years on, still starting from
+  the filter saved at the tap. `showHiddenFeature` reads
+  `entryYearsByFeatureProvider(propertyId)` as `ref.read(…).value ??
+  const {}` and passes it on. Both "Show"s go through it.
+- `map_screen.dart`, `feature_sheet.dart`, `toJson`, `fromJson` and
+  `keyFor` are unchanged.
+
+### S04-38 "Show" keeps a year that doesn't hide the feature
+
+| AC | Evidence | Result |
+| --- | --- | --- |
+| 1 | Unit: the developer's three `S04-38 AC1: …` tests in `map_filter_show_year_test.dart` (a feeder with 2026 work hidden by activity and type under 2026: census and gate still hidden, 2026 kept, the feeder no longer hidden; only it comes back beside a feeder with 2025 work and a gate with none; a "No activity" gate with 2026 work). Widget: the developer's two `S04-38 AC1: …` tests in `show_keeps_year_test.dart` (from an entry's "Location on map": `MapFilter(hiddenActivities: [census], year: 2026)` stored, only the feeder drawn, selected, sheet open, line gone, "Showing 1 of 3 features"; closed, still drawn; the "No activity" gate). QA, unit: for each of 300 filters and each feature it hides, "Show" keeps the year exactly when the feature has work in it (over 100 kept cases), the feature comes back, nothing drawn before is hidden after, and the other hidden activities and types stay; an entry linked to two features gives its year to each (O9). QA, widget: work on Jan 1, 2026 keeps 2026, and a feeder whose work was on Dec 31, 2025 stays hidden. | PASS |
+| 2 | Unit: the developer's three `S04-38 AC2: …` tests (work in other years only; a new feature with the years given, with none and with an empty set; no year set). Widget: the developer's two (a feeder with only 2025 work: `MapFilter.none()` and the gate back; the snack bar's "Show" for a new Feeder 3 under 2026 sets any year though Feeder 1 has 2026 work). S04-31's AC1 and AC2 tests (`show_hidden_feature_test.dart`), QA's Q121 test (`map_filters_round13a_qa_test.dart`), `map_legend_test.dart`'s "Show" group and `map_filter_show_test.dart` are unchanged in the diff and pass. QA, unit: over the table, every feature with no work in the year gets any year (over 100 cases), a feature hidden only by the year gets exactly `withYear(null)` (reading 3), and work in 2025 or 2027 but not 2026 never keeps 2026. | PASS |
+| 3 | The developer's three `S04-38 AC3: …` store tests (2026 kept and written as `{"hiddenActivities":["census"],"hideNoActivity":false,"hiddenTypes":["gate"],"year":2026}` under `map.filters.property-a`, read back by `load` and `watch`, property-b untouched; `"year":null` with no 2026 work; the year checked is the one saved at the tap) and two widget tests (the only 2026 entry deleted, or 2026 work logged, while the sheet is open: "Show" follows the years at the tap). QA read `showHiddenFeature`: the years are read inside the tap's call, before `showFeature` loads the saved filter. QA, widget: the years loaded, loading or failed at the tap (reading 1, below). QA, unit: a filter as saved before S04-38 is read, shown and written back with the same four JSON names (D6). | PASS |
+| 4 | `git diff 0ad1e98 db2fde3` on `show_hidden_feature_round6_qa_test.dart`: the reading 1 test keeps its steps (a feeder with 2026 work, a gate with none, Supplemental food hidden under 2026, opened from the entry) and now expects `MapFilter(year: 2026)` stored, `drawn == {feeder}`, the gate not drawn and the feeder selected, where it expected `MapFilter.none()` and both drawn. A dated comment above the group names S04-38 AC4 and observation 26, and the file's header says "narrowed by S04-38 on 2026-12-04". **QA accepts the change: it follows the story and isn't weakened**; it still asserts the whole filter by `==` and the exact drawn set. The file's other eleven tests are unchanged, among them "a feature hidden only by the year", which still expects any year. | PASS |
+
+#### The developer's readings checked
+
+1. **The years are `entryYearsByFeatureProvider`'s at the tap; not
+   loaded or failed counts as no work, so "Any year".** Meets AC1 and
+   AC3 ("the entry years the map draws with", "read at the tap"): the map
+   (`mapViewProvider`), the sheet's line and "Show" read the same
+   provider. QA's widget tests call `showHiddenFeature` with a
+   `WidgetRef` whose provider has 2026 work (2026 kept), is still loading
+   (any year; years arriving afterwards change nothing saved), or failed
+   with a `StateError` (any year, nothing thrown). In the app the sheet's
+   "Show" can't be tapped before the years load: the line shows only
+   when both the filter and the years have a value (`feature_sheet.dart`,
+   `years != null && filter.hides(…)`). So the loading case is reachable
+   only from the snack bar, whose feature is new and gets any year
+   either way. While the years reload after a change, Riverpod keeps the
+   previous value, which is also what the map still draws.
+2. **The years are an optional parameter; undoing the story is one
+   marked line.** Meets the criteria. QA's unit test: with no years and
+   with `const {}`, `showing` gives S04-31's result (activity, type, any
+   year) for all 300 filters and 9 features. The only caller that passes
+   years is `showHiddenFeature`. The marked change is one statement
+   (three lines as formatted); after it, `entryYearsByFeature` would be
+   an unused parameter and `showHiddenFeature` would still read the
+   years (harmless; observation 42).
+3. **A feature hidden only by the year always gets "Any year".** Meets
+   AC2: having no work that year is what "hidden only by the year" means.
+   QA's unit test over the table (`showing` equals `withYear(null)` in
+   each such case) and round 6's unchanged widget test.
+4. **When the year is kept, the filter bar stays.** Meets the criteria,
+   which say features without work that year stay hidden; the bar
+   ("Showing 1 of 3 features", the developer's test) is how the map says
+   so, with "Clear" on it. QA's test: when every feature has work in the
+   kept year, nothing is hidden and the bar goes (`counts.hidesAny`),
+   with 2026 still saved.
+
+#### Also checked
+
+- **`visibleFeatures` through `hidesByYear`: drawing, counts and legend
+  unchanged.** QA's table-driven test: 5 sets of hidden activities, "No
+  activity" on and off, 5 sets of hidden types and 6 years (none, 2023
+  to 2027), 300 filters, over 9 features: a feeder with work in 2024 to
+  2026, a food plot (2024), a game camera (2026), a spotlight route
+  (2025 and 2026), a gate (none), a photo point (2025), an "Other point"
+  (2026), and two shapes this version can't read (one with 2026 work),
+  plus years for an id not on the list. For every filter,
+  `visibleFeatures`, `FeatureCounts.of`, `MapLegend.of` and
+  `buildMapScene`'s feature ids equal those of the rule as written
+  before S04-38, and `hidesByYear` and `hides` equal it feature by
+  feature (over 1,000 hidden cases). An unreadable shape is never drawn
+  and never "hidden by the filters".
+- **The snack bar's "Show" for a new feature** still sets any year: the
+  developer's AC2 widget test and S04-31's two AC1 tests.
+- **D6:** `toJson`, `fromJson` and `keyFor` are unchanged in the diff;
+  the developer's store test and QA's unit test pin the four JSON names.
+- **"Show" tapped twice quickly.** QA's widget tests tap it twice in one
+  frame: both saves start from the same filter with the same years and
+  store the same result (2026 kept, only the feeder drawn and selected;
+  or any year, both features drawn), with nothing thrown. `showing` is
+  idempotent over the whole table (a second "Show" changes nothing).
+- **"Show" while the years are loading:** reading 1.
+
+### Review of the code against CLAUDE.md and the decisions (round 10)
+
+| Rule | Finding |
+| --- | --- |
+| The domain stays pure | `hidesByYear` and `showing` are pure Dart in `core/domain/map/`; no clock, Flutter or Drift. `layers_test.dart` passes in the full run. |
+| No feature imports another (D10) | No new import. |
+| Stored names (D6) | Key and JSON names unchanged; no schema change; codegen is up to date. |
+| Rules advise, validations block (NFR-15) | Nothing new blocks; a missing or failed read of the years falls back to any year, which shows the feature. |
+| Offline, secrets, packages | No network use, secret or new package. |
+| American spelling (O34) | QA's tests, the report and the sprint note pass the spelling guard. |
+| Dead code | None. `visibleFeatures` lost its local `year`; `hidesByYear` has two callers. |
+| Obvious bugs | None found. |
+
+### Defects (round 10)
+
+None.
+
+### Observations (round 10; not defects)
+
+Numbered on from round 9 (renumbered by the main session from 55 to 57).
+
+41. **For the owner: S04-38 narrows S04-31 and Q121** (the story's own
+    note). "Show" now keeps a year the feature has work in; the snack
+    bar's "Show" for a new feature is unchanged. Going back is the one
+    marked statement in `MapFilter.showing`; the developer's and QA's
+    keep-the-year tests would then fail, as the handoff says.
+42. **After an undo, two leftovers** (low; only if the owner declines).
+    `showing`'s `entryYearsByFeature` would be unused, and
+    `showHiddenFeature` would still read the years. Neither is wrong; the
+    parameter and the read could go with the undo.
+43. **A comment line over 80 characters** (cosmetic).
+    `show_hidden_feature_round6_qa_test.dart` line 4 is 86 characters;
+    `dart format` doesn't rewrap comments and analyze doesn't flag it. It
+    could be rewrapped the next time the file changes.
+
+### Sprint 4 (v0.4.0) status after round 10
+
+- S04-38: **Done.** AC1 to AC4 pass; the narrowing is for the owner to
+  confirm (observation 41).
+- S04-36: QA round 9, alongside (see "Round 9").
+- The other stories: as after round 8, unchanged.

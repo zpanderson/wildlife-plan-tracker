@@ -7161,7 +7161,7 @@ wall-clock time (round 7's observation 34).
 
 ### S04-38 "Show" keeps a year that doesn't hide the feature
 
-Status: Ready for QA
+Status: Done
 Traces: MAP-9, S04-31 AC1, AC3 and AC4, Q121; v0.4.0 observation 26 (QA round 6)
 
 Added on 2026-12-04 by "Observations triaged during v0.4.0 (owner away)".
@@ -7344,6 +7344,28 @@ files were formatted with `dart format`.
   and S03-13 filter tests ran in the full suite).
 - `feature_sheet.dart` is untouched, so it doesn't meet S04-36's or
   S04-37's changes.
+
+**QA (round 10, 2026-12-04, on `db2fde3`)**
+
+Done (`docs/qa/sprint-04-v0.4.0-report.md`, "Round 10: S04-38"). AC1 to
+AC4 pass; no defect. QA agrees that each reading meets the criteria: the
+years are `entryYearsByFeatureProvider`'s at the tap, and while they are
+loading or failed "Show" sets "Any year" (the sheet's line can't show
+before they load, so only the snack bar's "Show", for a new feature,
+reaches that case); the years are an optional parameter, so callers
+without them get S04-31's "Any year", and the undo is one marked
+statement; a feature hidden only by the year always gets "Any year"; and
+the filter bar stays while the kept year hides other features (it goes
+once nothing is hidden). `visibleFeatures` through `hidesByYear` draws,
+counts and builds the legend and scene exactly as the rule did before,
+for 300 filter combinations over features with work in several years and
+shapes this version can't read. The snack bar's "Show" for a new feature
+still sets "Any year", the key and JSON names are unchanged (D6), and
+the changed round 6 test follows AC4 and isn't weakened. "Show" tapped
+twice in one frame stores one result. QA added 15 tests in
+`app/test/core/domain/map/map_filter_show_year_round10_qa_test.dart` and
+`app/test/features/map/show_keeps_year_round10_qa_test.dart`. For the
+owner to confirm, as the story says (observation 41).
 
 ### Out of scope for v0.4.0
 
