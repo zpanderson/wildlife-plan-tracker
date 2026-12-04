@@ -118,7 +118,7 @@ New texts used by more than one criterion. The stories quote them exactly.
 
 ### S04-1 Address lookup: the rules, the adapter and the check on a phone
 
-Status: Ready for QA — passed QA except AC8 and AC9, pending
+Status: Done (AC8 passed at the v0.3.1 release run; AC9's remaining lookups need the owner's phone)
 Traces: O24 (address lookup while typing, through Android's Geocoder and the `geocoding` package), O29 (`geocoding_android` named directly), O30 (lookups only on Android 13 and later), D23 (an online lookup behind an interface: silent, timed out, never per keystroke, writes nothing), D10; NFR-2 and NFR-7 (the one new online call; worded at the next re-export), NFR-15 (a lookup never blocks); PLN-1 (S03-29's physical address and owners' mailing addresses); design 4.1, finding A2
 
 Plumbing story, ending with a check on the owner's phone. It builds the
@@ -195,7 +195,7 @@ Geocoder's results for the owner's own addresses are worth showing.
    permission and no `<queries>` entry for the lookup, pinned by a test like
    `android_location_setup_test.dart`, and minSdk stays 24. (The plugin's
    own manifest is empty, design 4.1; CI's build in AC8 merges it.) [unit]
-8. Given a push of the branch, then CI analyses, tests and builds the debug
+8. Given a push of the branch, then CI analyzes, tests and builds the debug
    APK with the plugin, and the release build job builds the release APK
    (CI's run is linked in the handoff). [manual, CI]
 9. Given the owner's phone and the "WPT debug" APK from this branch's CI run
@@ -394,7 +394,11 @@ If a state comes back in a form `usStateCode` doesn't know ("state as a
 code: (none)"), or the rural addresses return nothing useful, the developer
 stops and the main session tells the owner before S04-3 starts.
 
-*AC8 and AC9 results:* AC8 pending (the release run). AC9 in progress:
+*AC8 and AC9 results:* **AC8 passed** on 2026-12-04: the v0.3.1 release run
+(https://github.com/zpanderson/wildlife-plan-tracker/actions/runs/47240412126,
+on `main` at 7b485f6) analyzed, tested, built the debug APK, built and
+signed the release APK with the plugin, and published
+`wildlife-plan-tracker-v0.3.1.apk`. AC9 in progress:
 the owner's first lookup, received 2026-12-03, is below. The address and
 its point are left out on purpose, because this repository is public;
 the main session keeps them in its conversation, not here.
