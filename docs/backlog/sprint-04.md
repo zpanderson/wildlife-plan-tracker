@@ -699,7 +699,7 @@ the manual checks above.
 
 ### S04-3 Address suggestions in the property form
 
-Status: Done (AC9 needs the owner's phone; D04-5, from the triage of QA round 8, below: Ready for QA, D04-7 and D04-8 fixed)
+Status: Done (AC9 needs the owner's phone; D04-5, from the triage of QA round 8, below: Done in QA round 8d, D04-7 and D04-8 fixed, its criterion 7 needs the owner's phone)
 Traces: O24 (suggestions after a pause, only with signal; typing by hand always works), O25 (a picked suggestion places the property), D23, D22; NFR-7 and NFR-2 (the notice; worded at the next re-export), NFR-15 (never blocks Save), NFR-5 (48 dp rows, readable in both themes); PLN-1 (S03-29's physical address and owner cards); S03-20 AC2 (About's "Important"); design 4.1 and 4.2
 
 **Starts only after S04-1's AC9 check** and its result has been reported to
@@ -1050,7 +1050,7 @@ changes. QA's 23 tests are in
 **D04-5 The first suggestion is behind the keyboard** (from the analyst's
 triage of QA round 8, 2026-12-03)
 
-Status: Ready for QA (D04-8 fixed)
+Status: Done (D04-7 and D04-8 fixed; criterion 7 needs the owner's phone)
 Source: QA round 8's observation 3 and the developer's handoff item 3.
 Severity: moderate. The suggestions work, but a user typing an address
 may never see them, which defeats the feature. QA measured the best
@@ -1415,6 +1415,20 @@ owner's phone.
   left the generated files unchanged. `flutter analyze` reports no
   issues. Full `flutter test`: 5970 passed, 13 skipped (the earlier 13;
   QA's 3 D04-8 skips are gone), 0 failed.
+
+*QA note (round 8d, 2026-12-04, at `f76dbc4`):* Done. D04-8 is fixed. QA
+checked a pick or "Hide suggestions" in a list above the field being typed
+in at 1.0x and 1.15x, for City, ZIP, an owner card's City and an owner
+card's ZIP. The field stays exactly where it was on every frame, with its
+focus, text and caret, and the street comes back into view above it. A
+pick or hide in the list under the field typed in still doesn't scroll
+the form, and the D04-7 cases are unchanged. Criteria 1 to 6 pass.
+Criterion 7 needs the owner's phone (round 8's checklist, steps 4, 4a and
+4b; 4b now expects City to stay put). No new defects. One observation
+(R8d.1, not raised): the correction follows the part last edited, not the
+focused field. QA's 19 new tests are in
+`app/test/features/properties/address_suggestions_keyboard_qa_test.dart`.
+See `docs/qa/sprint-04-report.md`, "Round 8d: D04-5 with D04-8's fix".
 
 ### S04-4 The map finds the property
 

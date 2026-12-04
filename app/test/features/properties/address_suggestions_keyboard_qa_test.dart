@@ -49,6 +49,7 @@ const _gamma = LookupPlace(
   latitude: 30.66,
   longitude: -98.44,
 );
+const _betaLine = '1234 County Road 102, Buchanan Dam, TX 78609';
 const _gammaLine = '1234 County Road 102A, Kingsland, TX 78639';
 const _three = [_alpha, _beta, _gamma];
 
@@ -109,6 +110,35 @@ Future<void> _streetList(WidgetTester tester, TestApp app) async {
   await tester.pumpAndSettle();
   expect(_list, findsOneWidget);
   expect(tester.getRect(_list).top, greaterThan(tester.getRect(street).bottom));
+}
+
+/// The EditableText inside [field]: the line the user types on, without
+/// the field's helper or error text.
+Finder _text(Finder field) =>
+    find.descendant(of: field, matching: find.byType(EditableText));
+
+/// Street address typed (no answer for it), then City: City's own
+/// three-row list shows under City. Returns City.
+Future<Finder> _cityList(WidgetTester tester, TestApp app) async {
+  app.addressLookup.answer('1234 County Road 102, Llano, TX', _three);
+  final street = textField('Street address');
+  await tester.ensureVisible(street);
+  await tester.pumpAndSettle();
+  await _type(tester, street, '1234 County Road 102');
+  await tester.pump(lookupPause);
+  await tester.pumpAndSettle();
+  expect(_list, findsNothing);
+  final city = textField('City');
+  await _type(tester, city, 'Llano');
+  await tester.pump(lookupPause);
+  await tester.pumpAndSettle();
+  expect(_list, findsOneWidget);
+  expect(tester.getRect(_list).top, greaterThan(tester.getRect(city).bottom));
+  expect(
+    tester.getRect(_list).bottom,
+    lessThan(tester.getRect(textField('State')).top),
+  );
+  return city;
 }
 
 void main() {
@@ -452,6 +482,173 @@ void main() {
           isTrue,
           reason: 'City at ${tester.getRect(city)}',
         );
+      });
+    }
+  });
+
+  group('QA D04-8 (round 8d): a pick or hide in a list above the field typed '
+      'in', () {
+    for (final (label, owner, scale) in [
+      ('City', false, 1.0),
+      ('City', false, 1.15),
+      ('ZIP', false, 1.0),
+      ('ZIP', false, 1.15),
+      ('City', true, 1.0),
+      ('City', true, 1.15),
+      ('ZIP', true, 1.0),
+      ('ZIP', true, 1.15),
+    ]) {
+      for (final action in ['pick', 'hide']) {
+        final where = owner ? "an owner card's $label" : label;
+        testWidgets('QA D04-8: at ${scale}x text, a $action in the list on the '
+            'street while $where is being typed in leaves $where exactly '
+            'where it was on every frame, with its focus, its text and its '
+            'caret, and the street back in view above it', (tester) async {
+          final app = await _phone(tester, scale: scale);
+          app.addressLookup.answer('1234 County Road 102, TX', _three);
+          await openAdd(tester, app);
+          final Finder street;
+          if (owner) {
+            await tapVisible(tester, find.text('Add owner'));
+            street = textField('Street or PO box');
+            await tester.ensureVisible(street);
+            await tester.pumpAndSettle();
+            await _type(tester, street, '1234 County Road 102');
+            await tester.pump(lookupPause);
+            await tester.pumpAndSettle();
+          } else {
+            street = textField('Street address');
+            await _streetList(tester, app);
+          }
+          expect(_list, findsOneWidget);
+          final field = textField(label, index: owner ? 1 : 0);
+          final typed = label == 'City' ? 'Llan' : '7864';
+          await _type(tester, field, typed);
+          expect(_list, findsOneWidget);
+          expect(_inRoom(tester, tester.getRect(_text(field))), isTrue);
+          _editable(tester, field).controller.selection =
+              const TextSelection.collapsed(offset: 2);
+          await tester.pump();
+          final roomTop = _roomTop(tester);
+          // The target where the user sees it: the first row showing below
+          // the app bar, or the X; when the X is under the app bar, the user
+          // first drags the form down to show it.
+          Finder target;
+          var dragged = false;
+          if (action == 'pick') {
+            target = [_alphaLine, _betaLine, _gammaLine]
+                .map(_row)
+                .firstWhere((row) => tester.getRect(row).bottom > roomTop + 8);
+          } else {
+            target = find.ancestor(
+              of: find.byTooltip(_hide),
+              matching: find.byType(IconButton),
+            );
+            final x = tester.getRect(target);
+            if (x.bottom <= roomTop + 8) {
+              dragged = true;
+              await tester.drag(
+                find.byType(SingleChildScrollView).first,
+                // 24 dp more for the drag's touch slop.
+                Offset(0, roomTop + 40 - x.top),
+              );
+              await tester.pumpAndSettle();
+              expect(tester.getRect(target).top, greaterThan(roomTop));
+              expect(_list, findsOneWidget);
+            }
+          }
+          final before = tester.getRect(field);
+          final rect = tester.getRect(target);
+          await tester.tapAt(Offset(rect.center.dx, rect.bottom - 8));
+          for (var frame = 0; frame < 20; frame++) {
+            await tester.pump(const Duration(milliseconds: 16));
+            expect(_list, findsNothing);
+            expect(
+              tester.getRect(field).top,
+              moreOrLessEquals(before.top),
+              reason: 'frame $frame',
+            );
+          }
+          await tester.pumpAndSettle();
+          expect(tester.getRect(field).top, moreOrLessEquals(before.top));
+          final editable = _editable(tester, field);
+          expect(editable.focusNode.hasFocus, isTrue);
+          if (action == 'pick') {
+            expect(editable.controller.text, isNot(typed));
+            expect(
+              editable.controller.selection.baseOffset,
+              editable.controller.text.length,
+            );
+          } else {
+            expect(editable.controller.text, typed);
+            expect(editable.controller.selection.baseOffset, 2);
+          }
+          if (!dragged) {
+            expect(_inRoom(tester, tester.getRect(_text(field))), isTrue);
+            expect(
+              _inRoom(tester, tester.getRect(street)),
+              isTrue,
+              reason: 'street at ${tester.getRect(street)}',
+            );
+          }
+          expect(_editable(tester, street).controller.text, startsWith('1234'));
+          expect(tester.takeException(), isNull);
+        });
+      }
+    }
+
+    testWidgets('QA D04-8: a pick in the list under City while ZIP is being '
+        'typed in (before the pause ends) leaves ZIP where it was', (
+      tester,
+    ) async {
+      final app = await _phone(tester);
+      await openAdd(tester, app);
+      final city = await _cityList(tester, app);
+      expect(tester.getRect(_list).top, greaterThan(tester.getRect(city).top));
+      final zip = textField('ZIP');
+      await _type(tester, zip, '7864');
+      expect(_list, findsOneWidget);
+      final before = tester.getRect(zip);
+      final row = [_alphaLine, _betaLine, _gammaLine]
+          .map(_row)
+          .firstWhere(
+            (row) => tester.getRect(row).bottom > _roomTop(tester) + 8,
+          );
+      final rect = tester.getRect(row);
+      await tester.tapAt(Offset(rect.center.dx, rect.bottom - 8));
+      await tester.pump();
+      expect(_list, findsNothing);
+      expect(tester.getRect(zip).top, moreOrLessEquals(before.top));
+      await tester.pumpAndSettle();
+      expect(tester.getRect(zip).top, moreOrLessEquals(before.top));
+      expect(_editable(tester, zip).focusNode.hasFocus, isTrue);
+    });
+
+    for (final action in ['pick', 'hide']) {
+      testWidgets("QA D04-8: a $action in City's own list while City is "
+          "being typed in (the list isn't above it) doesn't scroll the form "
+          'on any frame', (tester) async {
+        final app = await _phone(tester);
+        await openAdd(tester, app);
+        final city = await _cityList(tester, app);
+        final target = action == 'pick'
+            ? _row(_alphaLine)
+            : find.ancestor(
+                of: find.byTooltip(_hide),
+                matching: find.byType(IconButton),
+              );
+        final rect = tester.getRect(target);
+        expect(_inRoom(tester, rect), isTrue);
+        final offset = _form(tester).pixels;
+        await tester.tapAt(rect.center);
+        for (var frame = 0; frame < 20; frame++) {
+          await tester.pump(const Duration(milliseconds: 16));
+          expect(_list, findsNothing);
+          expect(_form(tester).pixels, offset, reason: 'frame $frame');
+        }
+        await tester.pumpAndSettle();
+        expect(_form(tester).pixels, offset);
+        expect(_editable(tester, city).focusNode.hasFocus, isTrue);
       });
     }
   });
