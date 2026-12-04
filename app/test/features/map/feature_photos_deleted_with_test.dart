@@ -12,6 +12,8 @@ import 'package:wildlife_plan_tracker/core/data/photo_intake.dart';
 import 'package:wildlife_plan_tracker/core/data/providers.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/map_feature_repository.dart';
 import 'package:wildlife_plan_tracker/core/domain/photos/photo_labels.dart';
+import 'package:wildlife_plan_tracker/core/domain/photos/photo_messages.dart';
+import 'package:wildlife_plan_tracker/core/domain/photos/photo_screening.dart';
 import 'package:wildlife_plan_tracker/core/domain/photos/prepared_photo.dart';
 import 'package:wildlife_plan_tracker/features/map/feature_sheet.dart';
 
@@ -349,6 +351,71 @@ void main() {
       expect(rows, hasLength(3));
       expect(rows.every((row) => row.deletedAt != null), isTrue);
       expect(photos.intake.discarded, isEmpty);
+    });
+  });
+
+  group('S04-36 AC4 (D04-11): the gallery copy messages', () {
+    for (final failed in [false, true]) {
+      testWidgets('S04-36 AC4 (D04-11): a live feature\'s camera photo with '
+          'its gallery copy ${failed ? 'failed' : 'refused'} still gets "1 '
+          'photo added" and the gallery message', (tester) async {
+        final (photos, _, feeder) = await _feeder(tester, saved: 1);
+        photos.intake.next = (_, target, origin) => PhotoIntakeResult(
+          photos: [
+            preparedPhoto(
+              target.propertyId,
+              origin: origin,
+              galleryCopy: GalleryCopyState.failed,
+            ),
+          ],
+          galleryRefused: !failed,
+          galleryFailed: failed,
+        );
+        await _openSheet(tester, photos, feeder.id);
+        photos.cameraGives('IMG_0002.jpg');
+        await tester.tap(_add);
+        await _frames(tester);
+        await tester.tap(find.text('Take photo'));
+        await tester.pumpAndSettle();
+
+        expect(_snackbarTexts(), [
+          '${photosAddedMessage(1)}\n'
+              '${failed ? galleryFailedMessage : galleryRefusedMessage}',
+        ]);
+        final rows = await _rows(photos, feeder.id);
+        expect(rows.where((row) => row.deletedAt == null), hasLength(2));
+      });
+    }
+
+    testWidgets('S04-36 AC4 (D04-11): stored deleted with its feature, the '
+        'gallery message is left out but the location-off notice still '
+        'shows', (tester) async {
+      final (photos, _, feeder) = await _feeder(tester, saved: 1);
+      photos.intake
+        ..hold = Completer<void>()
+        ..next = (_, target, origin) => PhotoIntakeResult(
+          photos: [preparedPhoto(target.propertyId, origin: origin)],
+          galleryRefused: true,
+          locationOff: true,
+        );
+      await _openSheet(tester, photos, feeder.id);
+      photos.cameraGives('IMG_0002.jpg');
+      await tester.tap(_add);
+      await _frames(tester);
+      await tester.tap(find.text('Take photo'));
+      await _frames(tester);
+      await _tapDelete(tester);
+      await tester.tap(find.widgetWithText(TextButton, 'Delete'));
+      await _frames(tester);
+
+      photos.intake.hold!.complete();
+      await tester.pumpAndSettle();
+
+      expect(_snackbarTexts(), [
+        locationOffForPhotosMessage(PhotoTarget.feature),
+      ]);
+      final rows = await _rows(photos, feeder.id);
+      expect(rows.every((row) => row.deletedAt != null), isTrue);
     });
   });
 

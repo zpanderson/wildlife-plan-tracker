@@ -100,12 +100,21 @@ class PhotoNotices {
 
   /// The once-only messages [result] calls for that haven't been shown,
   /// marking them shown.
-  List<String> take(PhotoIntakeResult result, PhotoTarget target) {
+  ///
+  /// Without [aboutStoredPhotos] the gallery copy messages, which say the
+  /// photo was added, are left out and stay unshown: the photos were
+  /// stored deleted with their feature (S04-36 AC4, D04-11).
+  List<String> take(
+    PhotoIntakeResult result,
+    PhotoTarget target, {
+    bool aboutStoredPhotos = true,
+  }) {
     final messages = <String>[];
     if (result.locationOff && !_locationOff) {
       _locationOff = true;
       messages.add(locationOffForPhotosMessage(target));
     }
+    if (!aboutStoredPhotos) return messages;
     if (result.galleryRefused && !_galleryRefused) {
       _galleryRefused = true;
       messages.add(galleryRefusedMessage);
@@ -116,6 +125,20 @@ class PhotoNotices {
     }
     return messages;
   }
+}
+
+/// What [addPhotos]'s `onPrepared` did with the prepared photos: the
+/// [messages] to show first and, with [storedDeleted], that they were
+/// stored deleted with their feature, deleted meanwhile (S04-36), so no
+/// message says they were added (AC4, D04-11).
+final class PreparedOutcome {
+  const PreparedOutcome([this.messages = const [], this.storedDeleted = false]);
+
+  /// Stored deleted with their feature: nothing is said of them.
+  const PreparedOutcome.storedDeleted() : this(const [], true);
+
+  final List<String> messages;
+  final bool storedDeleted;
 }
 
 /// The message for [failure] (S03-15 AC4).
@@ -139,10 +162,13 @@ String photoSourceMessage(PhotoSourceFailure failure) => switch (failure) {
 /// [onPicked] is told how many photos came back, and from where, before
 /// they are prepared, so the caller can show them with a progress indicator
 /// (S03-16 AC2, S03-17 AC2) and count them toward the limit and in its
-/// discard dialog (D03-172, D03-173). [onPrepared] gets the prepared photos before the snackbar
-/// shows, and returns messages to show first: S03-17 saves them there and
-/// says "2 photos added". Both are called even when the caller's widget
-/// has gone meanwhile, so they must not use its `ref` or `context`.
+/// discard dialog (D03-172, D03-173). [onPrepared] gets the prepared
+/// photos before the snackbar shows, and returns messages to show first:
+/// S03-17 saves them there and says "2 photos added". When it says they
+/// were stored deleted (S04-36), the gallery copy messages about them are
+/// left out too (D04-11); the intake's messages and the location notice
+/// still show. Both are called even when the caller's widget has gone
+/// meanwhile, so they must not use its `ref` or `context`.
 ///
 /// [onMessage] shows the flow's snackbar text, every message of it (a
 /// refused camera or gallery, [onPrepared]'s, the intake's and the
@@ -155,7 +181,7 @@ Future<List<PreparedPhoto>> addPhotos(
   required PhotoIntakeTarget target,
   PhotoNotices? notices,
   void Function(int count, PhotoOrigin origin)? onPicked,
-  Future<List<String>> Function(List<PreparedPhoto> photos)? onPrepared,
+  Future<PreparedOutcome> Function(List<PreparedPhoto> photos)? onPrepared,
   ValueChanged<String>? onMessage,
 }) async {
   // Photos still being prepared from an earlier pick count too (D03-172).
@@ -191,12 +217,16 @@ Future<List<PreparedPhoto>> addPhotos(
   onPicked?.call(picked.photos.length, origin);
   final result = await intake.prepare(picked.photos, target, origin: origin);
   final first = onPrepared == null
-      ? const <String>[]
+      ? const PreparedOutcome()
       : await onPrepared(result.photos);
   _show(show, [
-    ...first,
+    ...first.messages,
     ...result.messages,
-    ...(notices ?? PhotoNotices()).take(result, target.kind),
+    ...(notices ?? PhotoNotices()).take(
+      result,
+      target.kind,
+      aboutStoredPhotos: !first.storedDeleted,
+    ),
   ]);
   return result.photos;
 }

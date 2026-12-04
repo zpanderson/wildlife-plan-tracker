@@ -6679,7 +6679,7 @@ for the app.
 
 ### S04-36 Photos saved after their feature is deleted go with it
 
-Status: Failed QA (D04-11)
+Status: Ready for QA
 Traces: PHO-1, S03-17 AC2 and AC5, S03-15 AC8 (O18, Q110), S04-26 AC4 and AC5, D3, D10; v0.4.0 observation 15 (QA round 4)
 
 Added on 2026-12-04 by "Observations triaged during v0.4.0 (owner away)".
@@ -6775,7 +6775,8 @@ package change.
   each new row is inserted, then marked deleted at that time through
   `writer.update` in the same transaction (`RowWriter.insert` refuses
   `deleted_at` on a new row). Each is recorded for sync as an insert and
-  then an update. Without it nothing changes: a deleted target is still
+  then a delete (`RowWriter` reports `deleted_at` going from null to a
+  time as a delete; corrected on 2026-12-04, QA observation 40). Without it nothing changes: a deleted target is still
   written to live, numbered from the photos that show (S03-15 AC8). The
   private `_onTarget` query takes an optional `deletedWith:` for this.
 - `app/lib/core/data/feature_service.dart`: `addPhotos` reads the feature
@@ -6854,8 +6855,10 @@ this note was written. Changed files formatted with `dart format`.
   `deleted_at`, so each row is inserted, then `deleted_at` is set by
   `writer.update` with the same stamp, in the same transaction. Its
   `updated_at` is the save's time and its `deleted_at` the feature's,
-  as for any row deleted with the feature. Sync sees an insert and an
-  update, both in the write's transaction.
+  as for any row deleted with the feature. Sync sees an insert and then
+  a delete (`RowWriter` reports `deleted_at` going from null to a time
+  as a delete, not an update; corrected on 2026-12-04, QA observation
+  40), both in the write's transaction.
 
 *For QA*
 
@@ -6892,6 +6895,60 @@ weaker. QA added 26 tests (24 run, 2 skipped for D04-11) in
 `app/test/core/data/feature_photos_deleted_with_round9_qa_test.dart` and
 `app/test/features/map/feature_photos_deleted_with_round9_qa_test.dart`.
 Observations 38 to 40 are for the analyst.
+
+**Handoff (developer, 2026-12-04): D04-11 fixed**
+
+D04-11 fixed: a camera photo stored deleted with its feature no longer
+gets "The photo was added, but it wasn't saved to the phone's gallery …"
+or "… couldn't be saved to the phone's gallery. It's kept in the app."
+(AC4). Built on `bfb2f30`. No new text, package or schema change.
+
+- `app/lib/core/widgets/add_photos_sheet.dart`: `onPrepared` now returns
+  a `PreparedOutcome` (its messages, and `storedDeleted` when the photos
+  were stored deleted with their feature) instead of a list of messages.
+  With `storedDeleted`, `addPhotos` leaves out the two gallery copy
+  messages; the intake's own messages ("c.jpg couldn't be added.") and
+  the location-off notice still show (reading 3, which QA accepted).
+  `PhotoNotices.take` takes `aboutStoredPhotos:` (default on); off, it
+  skips the gallery messages without marking them shown. The entry form
+  passes no `onPrepared`, so it is unchanged; D04-10's `onMessage`
+  routing is unchanged.
+- `app/lib/features/map/feature_sheet.dart`: `onPrepared` returns
+  `PreparedOutcome.storedDeleted()` when the stored rows are deleted,
+  and its other messages ("2 photos added", the limit, a failed save) as
+  a `PreparedOutcome`, as before. S04-26's preparing count and both
+  `finally` blocks are unchanged.
+
+The earlier handoff's "recorded for sync as an insert and then an
+update" (and the same in reading 4) now says "a delete", as QA's
+observation 40 notes.
+
+*Tests*
+
+- Unskipped QA's two `QA S04-36 AC4 (D04-11): a camera photo stored
+  deleted with its feature, its gallery copy refused/failed: no message
+  about it shows`, and deleted the two `QA S04-36 AC4 (D04-11, today):
+  …` tests they replace, with a dated note, in
+  `app/test/features/map/feature_photos_deleted_with_round9_qa_test.dart`.
+- Added to `app/test/features/map/feature_photos_deleted_with_test.dart`
+  (3): a live feature's camera photo with its gallery copy refused, and
+  failed, still shows "1 photo added" with the gallery message (2); and a
+  photo stored deleted with both a refused gallery copy and location off
+  shows only the location-off notice (1).
+- Without the fix (checked on a copy of `bfb2f30` with these tests),
+  QA's two unskipped tests and the third new test fail; the two
+  live-feature tests pass, as they check what doesn't change.
+
+*Results* (on `bfb2f30` plus this change): `build_runner` wrote nothing
+new; `flutter analyze` no issues; `flutter test` 6,671 passed, 12
+skipped, none failed. `american_spelling_test.dart` was run again after
+this note was written. Changed files formatted with `dart format`.
+
+*For QA*
+
+- A save that fails still shows the gallery message with "The photo
+  couldn't be added. Try again.", as before (the story's AC5 keeps a
+  failed save as it was); only photos stored deleted drop it.
 
 ### S04-37 An accuracy too large to show is shown as none
 
