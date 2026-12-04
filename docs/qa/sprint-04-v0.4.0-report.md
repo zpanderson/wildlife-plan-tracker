@@ -3409,3 +3409,283 @@ opacity on imagery).
 - S04-20, S04-21, S04-23, S04-24, S04-26, S04-27, S04-28, S04-29, S04-30,
   S04-31, S04-32: Done (rounds 2 to 7), unchanged. S04-37: round 8.
   S04-38: round 10.
+
+## Round 16: S04-19
+
+On 2026-12-04, in its own git worktree, with Flutter at `/opt/flutter` and
+no Android SDK, after `git reset --hard 434380c` ("Merge QA round 15
+(S04-13) into sprint-04"). The developer's commit is `dd6a0dd`, the
+second parent of `c878ec1` ("Merge S04-19 into sprint-04"), built on
+`98236af`. `git diff c878ec1^1 c878ec1 -- app` is exactly the developer's
+14 code and test files; `git diff dd6a0dd c878ec1` of those files shows
+only S04-13's own new test, and nothing under `app/lib/` changed from
+`c878ec1` to `434380c`, so S04-13 and QA rounds 14 and 15 changed nothing
+of S04-19's. QA touched no file under `app/lib/`. Developers were building
+S04-14 and S04-41/S04-42 alongside, in their own worktrees.
+
+| Story | Criteria | PASS | FAIL | Pending | Status |
+| --- | --- | --- | --- | --- | --- |
+| S04-19 "Discard changes?": the guard, the entry form and a tapped reminder | 7 | 6 | 1 (AC5: D04-12) | 0 | Failed QA (D04-12 minor) |
+
+### Results of analyze and test (round 16)
+
+Run from `app/` after `git reset --hard 434380c`, `flutter pub get` and
+`dart run build_runner build --delete-conflicting-outputs`:
+
+| Check | Result |
+| --- | --- |
+| `git status --porcelain` after codegen | empty (codegen is up to date); then only QA's two new test files and the two docs |
+| `flutter analyze` | No issues found! (with QA's files in place; QA first removed an unused import from its own file) |
+| `flutter test` (UTC) | All tests passed: 7258 passed, 13 skipped, 0 failed, with QA's files in place. Background commands stop after 30 minutes here, so the 572 files ran in five groups by folder (`test/features/map` and `log`; the other `test/features` folders; `test/core/data` and `test/drift`; `test/core/domain`, `catalog` and `platform`; `test/core/app`, `widgets`, `map` and the top-level files), two groups at a time, from 18:31 to 19:06 UTC (35 minutes; 63:34 of group time), on a machine shared with the two developers' runs: 1562 + 1156 + 1384 + 2186 + 970 passed, 3 + 0 + 1 + 5 + 4 skipped. The 13 skipped are the 12 from before this round and QA's D04-12 test. `tile_store_round5_qa_test.dart`'s "(race, as built)" test passed; no flake this time. A first attempt with `--total-shards` was stopped: each shard loads every file, which was too slow to fit in 30 minutes |
+| Run alone after the report and the sprint file were written | `entry_form_discard_round16_qa_test.dart` 13 passed, 1 skipped (D04-12); `notification_popups_round16_qa_test.dart` 1; `system_bar_guard_test.dart` 220; `system_bar_scan_test.dart` 9; `american_spelling_test.dart` 8 and `american_spelling_qa_test.dart` 3; `tile_store_round5_qa_test.dart` 12. All passed |
+
+QA added 15 tests in two new files (14 run, 1 skipped for D04-12). No
+production code, fixture or existing test was changed. Both files are
+formatted with `dart format`.
+
+- `app/test/features/log/entry_form_discard_round16_qa_test.dart` (14
+  widget tests): an unplanned edit filled with every input opens
+  unchanged; a receipt's kind, a linked place, a photo's caption and its
+  report setting are each a change and putting each back is none (AC1,
+  AC3); the hidden end date (observation 59); Save waiting for a photo on
+  a changed form, and for the position on an unchanged one (observation
+  58), when a Home route is tapped; two changed forms asked by one tap; a
+  Home tap over the changed form's open date picker; D04-12 (one skipped
+  test of the expected behavior and two "today" tests, with and without a
+  new photo); a launch payload's form and a form opened with `go`
+  (observation 60); the Map branch's feature sheet after a Home tap for
+  the same and for another property (observation 61).
+- `app/test/core/app/notification_popups_round16_qa_test.dart` (1 widget
+  test): Home's menu stays open over B's Home after a Home tap
+  (observation 61).
+
+### What the change did
+
+`git diff c878ec1^1 c878ec1 -- app`: three new files and two changed
+under `lib/`, one new row in S04-43's surface list, a new test helper,
+four new test files, and two existing tests changed (below). No schema,
+stored name or value, `local_settings` key, backup content, route,
+package or catalog entry changed, and nothing is kept as a draft (D31).
+
+- `core/domain/form_changes.dart` (new, pure; imports only
+  `photos/photo_messages.dart`): `inputsChanged(opened, now)` (lists in
+  order, sets and maps by content, anything else with `==`) and
+  `DiscardTexts`.
+- `core/app/form_guards.dart` (new): `FormGuard(ask:, discard:)`,
+  `FormGuards` (`register`, `unregister`, and `mayReplaceStack`, which
+  asks the last registered first, stops at the first "Keep editing", and
+  only then runs every `discard`) and `formGuardsProvider`.
+- `core/widgets/discard_guard.dart` (new): `askDiscardChanges` (the
+  dialog, `scrollable: true`) and `DiscardGuard`: a `PopScope` whose
+  `canPop` is true while unchanged; the snapshot of `inputs()` in
+  `initState`, that is, in the guard's first build; a recheck on every
+  build and on `listenable`; `this` registered while changed and not
+  leaving; `_asking` shares one dialog between Back and the registry.
+- `core/app/notifications.dart`: `openNotificationRoute(guards:)`; for
+  Home's route, `mayReplaceStack()`, then `closeRootPopups` (pops the root
+  navigator while its top route is a `PopupRoute`), then `go`.
+- `features/log/entry_form_screen.dart`: `DiscardGuard` replaces the
+  form's `PopScope` and `_canLeave`; `_inputs()`; `_askLeave` (the photo
+  and file prompt when there are new files, else "Discard changes?");
+  `_confirmLeave` now only asks (same title, text, gallery sentence,
+  buttons and function name, so S04-43's row for it is unchanged);
+  `_discardNew`.
+- Tests changed: `notification_taps_qa_round8_test.dart` (observation
+  121's test now expects "Discard changes?" over "Log work" first, taps
+  "Discard", then checks everything it checked before: Creek Place's
+  Home, no "Log work", nothing saved, Creek Place current) and
+  `log_work_qa_test.dart` (two tests that pressed Back on a changed form
+  to move on now go through `pageBackDiscarding`, which also checks that
+  the dialog shows; what they test, the amount's layout and the
+  guidelines, is untouched). Neither is weaker.
+
+### S04-19 "Discard changes?": the guard, the entry form and a tapped reminder
+
+| AC | Evidence | Result |
+| --- | --- | --- |
+| 1 | Developer, unit (`form_changes_test.dart`): the same inputs; typing a letter is a change and deleting it is none; choosing another value and then the first again; text untrimmed; chosen ids as sets in any order, a list never equal to a set or a map; maps by content; rows of records. Developer, widget: on the entry form, typing a letter and deleting it, and "Date range" on and off, leave nothing registered. QA, widget: on a filled edit, a receipt's kind (Letter, Other, Letter), the linked place (unchecked, checked again), the photo's caption (changed and changed back through the viewer's "Edit caption") and its "Include in report" (on, off again) each register the form, and putting each back unregisters it; Back then closes with no dialog, and the entry's `updatedAt`, caption and report setting are unchanged. Read: `_inputs()` lists every input the form has (the activity, "What was done", both date texts, "Date range", amount, unit, hours, cost, "Performed by", notes, the chosen places as a set, each photo as `(id, caption, includeInReport)` and each document as `(id, kind)`); `FormPhotoList` and `FormDocumentList` have no other edit (`setCaption`, `setIncludeInReport`, `delete`, `preparing`, `add`, `setKind`, `remove`); `_featureIds` is replaced on "Done", never changed in place, so the snapshot keeps its own set; a photo being prepared is a placeholder item, so it is a change at once. See observation 59 for the hidden end date. | PASS |
+| 2 | Developer, widget (`discard_guard_test.dart`, on a small form of its own in the app's themes): for the app bar's back and system back, an untouched form and one typed and deleted close at once; a changed text or a changed selection shows "Discard changes?" with "What you changed here won't be saved." and "Keep editing" and "Discard"; "Keep editing", system back on the dialog and a tap outside keep every value; "Discard" closes and writes nothing; Save never asks; while Save waits, Back shows no dialog. On the entry form: the developer's `entry_form_discard_test.dart` and QA's tests. | PASS |
+| 3 | Developer, widget (`entry_form_discard_test.dart`): new and edit, with both backs, no dialog when unchanged (an edit with two saved photos and a receipt); typed notes ask, "Keep editing" keeps them, "Discard" saves nothing; an edit's changed hours and "Date range" leave the row as it was; a removed saved photo asks; a new photo with typed notes shows only "Discard 1 new photo?", whose "Discard" deletes the files; a new file alone on an edit shows only "Discard 1 new file?". QA, widget: an unplanned edit with a range, unit, amount, hours, cost, "Performed by", notes, a linked place, a captioned photo left out of the report and a letter opens with nothing registered and closes with no dialog. Read: the snapshot is taken once everything has loaded: `EditEntryScreen` builds the form only when the entry, the plans, the linked places, the photos and the documents all have values, the form's `initState` fills every field before the guard is first built, and later values from those providers don't reach the open form (its key and `initState` keep them), so nothing arriving after the first frame counts as a change or hides one. QA, widget: a launch payload's form (pushed over Home): unchanged, Back goes to Home; changed, Back asks, "Keep editing" keeps the amount, "Discard" goes to Home and saves nothing. Read: the photo and file prompt is S03-16 AC5's and S03-18 AC8's, word for word (diffed against `98236af`). | PASS |
+| 4 | Developer, unit (`form_guards_test.dart`): the provider in `core/app/`, empty at first; registered while changed, not after save, close or change back; the order. Developer, widget: through the guard, not at open, then changed, changed back, saved, and closed by `go`. QA, widget: two real entry forms registered (count 2), both still registered after one "Keep editing", none after "Discard" from both; none after a save that waited for a photo; none after each "Discard" in QA's tests. Read: `dispose` unregisters; `_check` unregisters when `leaving` or `_left`. | PASS |
+| 5 | Developer, widget (`notification_discard_test.dart`): "Discard changes?" over the form before anything moves; "Discard" to Home with B current and nothing saved; "Keep editing" and system back on the dialog keep the form, its notes, the current property and the database; unchanged, the tap goes on at once; an Agenda is pushed without asking; a new photo shows the photo prompt, and its "Discard" deletes the files. QA, widget: two changed forms (a chore's form pushed over another by its reminder): a Home tap asks the top one first ("Discard 1 new photo?"), then the one under it ("Discard changes?"); "Keep editing" there keeps both forms with their notes and photo, deletes no file, saves nothing and leaves the current property; asked again, "Discard" from both deletes the photo's files only after the second answer and goes to B. A Home tap while the changed form's date picker is open asks over it; "Keep editing" leaves the picker open; "Discard" closes it and goes to B. **Fails** when the dialog is already open from Back: Back's dialog and the tap share it, but after "Discard" the form pops to the screen under it and the tap is lost (D04-12). | FAIL (D04-12) |
+| 6 | Developer, widget (3): "Move Feeder 4 here?", "Discard this drawing?" and a root modal sheet close before Home shows B, with nothing saved; the developer notes that the three fail with `closeRootPopups` commented out. QA, widget: the changed form's date picker (a root dialog) closes after "Discard". Read: `popUntil` pops each `PopupRoute` with no answer; QA read the root dialogs and sheets a reminder can interrupt (the entry form's date picker, "Add photos", "Edit caption", "Delete photo?", "Remove file?", "Move Feeder 4 here?", "Discard this drawing?", "Discard this edit?", the property switcher) and each treats no answer as a cancel ("Discard this edit?" maps it to staying). Sheets and menus on a tab's own navigator aren't closed; see observation 61. | PASS |
+| 7 | Developer, widget (2): at 320 by 640 dp with 2.0x text (checked through `MediaQuery.textScalerOf`), in `lightTheme` and `darkTheme`: no exception, the title, the text and both buttons inside 0 to 320 dp, and `androidTapTargetGuideline` and `textContrastGuideline` pass. Read: the dialog is `scrollable: true`. | PASS |
+
+#### The developer's readings
+
+1. **A Home tap while Save waits is dropped silently: holds for a changed
+   form, not for an unchanged one.** QA's test: with notes typed and a
+   photo held in preparation, Save shows "Saving photos…"; a Home tap for
+   B shows no dialog and moves nothing; when the photo is ready, the save
+   finishes, the form closes to the screen under it (Home Ranch's Home),
+   the entry has the notes and the photo, no file is deleted and the
+   current property stays. That is where the user expects to land after
+   Save; the reminder's tap is lost without a word, which S04-25 AC3
+   addresses. But an unchanged new form isn't registered (AC4), so while
+   its Save waits for the position, a Home tap replaces the form at once
+   and the entry is never saved (observation 58).
+2. **"Discard" from a notification deletes the new photos' files: meets
+   AC5.** The developer's test, and QA's two-form test (deleted once, only
+   after the last "Discard").
+3. **Only the root navigator's popups are closed: meets AC6 as written.**
+   The Map tab's sheets (feature, add, filters, boundary) and the tabs'
+   popup menus (Home's menu, the year) open on their branch's navigator
+   (`showModalBottomSheet` and `PopupMenuButton` use the nearest
+   navigator by default) and stay, as when the user taps another tab
+   (observation 61). None is a stuck state: the tabs stay tappable over
+   them.
+4. **Several changed forms are asked, the top one first: meets AC5.** QA's
+   test with two real entry forms. See observation 62 for the second
+   question.
+5. **A property deleted under an open form goes Home with no question:
+   reads right.** `OpensForProperty` replaces the form; the guard's
+   `dispose` unregisters it. `property_route_test.dart`'s "S03-24 AC4: a
+   property deleted while its log form is open opens Home" passes in the
+   full run.
+
+#### Existing behavior
+
+- The two changed tests still check what they did (above).
+- "Discard N new photos?" is unchanged when there are new files: the same
+  words, buttons and gallery sentence, shown instead of "Discard changes?"
+  whatever else changed, from Back and from a notification (the
+  developer's tests and QA's).
+- A cold start: the launch payload's form is pushed over Home (S03-5
+  AC8), so Back goes to Home, unchanged or after "Discard" (QA's test). A
+  form opened with `go` alone on the stack is reached only by a hand-made
+  link now; see observation 60.
+
+### Review of the code against CLAUDE.md and the decisions (round 16)
+
+| Rule | Finding |
+| --- | --- |
+| D31 | One comparison per form (`_inputs()` against the snapshot), of raw inputs (texts as typed, selections); one guard widget for the app bar's back and system back; navigation that replaces the stack asks the open guards first and closes the old screen's root dialogs; nothing kept as a draft. |
+| NFR-15 | The question never blocks a save: Save never asks, and while Save waits Back and a Home tap are refused rather than asked. |
+| The domain stays pure | `form_changes.dart` imports only `photos/photo_messages.dart`; no clock, Flutter or Drift. |
+| No feature imports another (D10) | The entry form imports `core/` only; the registry is in `core/app/`, the guard in `core/widgets/`. |
+| Stored names never change (D6), D16 | Nothing is stored. |
+| Offline, secrets, packages | Nothing needs the network; no secret; no package. |
+| NFR-5 | The dialog's buttons pass `androidTapTargetGuideline`; text contrast passes in both themes. |
+| American spelling (O34) | The diff and QA's tests pass the spelling guard (`lib`, `test`); this report, which the guard doesn't scan, was checked by hand. |
+| Dead code | None. `FormGuards.isRegistered`, `count` and `hasChanges` are read only by tests, and `DiscardGuard.onBusy` by no one yet (S04-25's seam). |
+| Obvious bugs | D04-12: `DiscardGuard._back` and the registry both act on one shared answer, and Back's `close` (the form's `_close`, `router.pop`) runs after the registry's `go` but before go_router has applied it, so the `go` is lost. |
+
+### S04-43's guard and scan at `434380c`
+
+`system_bar_surfaces.dart` lists the new dialog (`dialog
+core/widgets/discard_guard.dart askDiscardChanges`, cleared by
+`showDialogSafeArea`); the entry form's photo prompt keeps its row
+(`_EntryFormState._confirmLeave`). The scan
+(`system_bar_scan_test.dart`, 9) finds every dialog and sheet in `lib/`
+listed, so the new dialog has its row; the guard
+(`system_bar_guard_test.dart`, 220), `system_bar_test.dart`,
+`qa_s04_43_system_bar_test.dart` and `system_bar_shell_keyboard_test.dart`
+pass in the full run, and the guard and the scan pass again run alone.
+The dialog itself, at 320 dp with 2.0x text, is AC7's test.
+
+### Defects (round 16)
+
+#### D04-12 Back's "Discard" dialog shared with a tapped reminder loses the reminder
+
+- Story: S04-19 AC5. Severity: **minor** (the user must press Back, then
+  tap a reminder from the shade while the dialog shows; nothing is lost
+  but the reminder's tap).
+- Failing test: `QA S04-19 AC5 D04-12: Back's "Discard 1 new photo?" then
+  a Home tap share one dialog; "Discard" deletes the files once and goes
+  to Home with B` in
+  `app/test/features/log/entry_form_discard_round16_qa_test.dart`,
+  skipped with the ID. The two `QA S04-19 AC5 D04-12 (today): …` tests pin
+  what happens now.
+- Steps: on Home Ranch, open "Log work" over Home and type notes (or add
+  a photo); press Back ("Discard changes?" or "Discard 1 new photo?"
+  shows); tap Creek Place's custom chore reminder
+  (`/home?propertyId=<Creek Place>`): the same dialog stays, one dialog;
+  tap "Discard".
+- Expected (AC5: "'Discard' goes on as today, to Home with B current";
+  the developer's "its answer is both answers"): Creek Place's Home with
+  Creek Place current, nothing saved, the new photo's files deleted once.
+- Actual: the form closes to the screen under it, Home Ranch's Home
+  (`/home`), and Home Ranch stays current: the reminder's tap is lost.
+  Nothing is saved and the files are deleted once. Cause: the shared
+  answer resumes `_back` first, which runs `discard` and then `close`
+  (the form's `_close`: `router.pop(false)`, since the form can pop);
+  meanwhile the registry's `mayReplaceStack` returns true and
+  `openNotificationRoute` calls `go('/home?propertyId=B')`, whose
+  redirect is asynchronous; the pop replaces the route information before
+  the `go` is applied, so the redirect never runs.
+- Suggested fix: when the registry asks while Back's question is showing,
+  let the registry's navigation win. For example, `_askToBeReplaced` sets
+  a flag before it awaits `_ask()`, and `_back` returns after the answer,
+  without discarding or closing, while the flag is set (the registry's
+  `_discardToBeReplaced` then discards, and `go` replaces the form). When
+  fixed, un-skip the D04-12 test and delete the two "today" tests.
+
+### Observations (round 16; not defects)
+
+Numbered from 58.
+
+58. **An unchanged form's Save is lost to a Home tap while it waits for
+    the position** (major, for S04-25; an entry the user saved isn't
+    saved, as before S04-19). A new entry with nothing typed is valid
+    (the amount is optional), and its Save waits up to 5 s for the
+    position ("Finding your position…"). The form isn't registered (AC4:
+    only while changed), so a Home tap then replaces it at once, the save
+    stops at `if (!mounted) return`, and nothing is saved, with no
+    message (QA's test). S04-25 AC3 wants the message and the tap dropped
+    "given Save waiting", changed or not; the handoff's "it only needs to
+    pass `onBusy`" isn't enough: the guard must also register the form
+    while `busy`, whatever its inputs, and S04-25's note ("The registry
+    (S04-19) answers 'saving' for this form while Save waits") should say
+    so. For the analyst and S04-25's developer.
+59. **"Date range" off keeps a hidden end date as a change** (trivial).
+    With "Date range" on, another end date picked, then "Date range" off,
+    the form shows what it opened with, but `_inputs()` still has the end
+    date's text, so Back asks "Discard changes?" (QA's test, as built).
+    AC1 compares raw inputs, so this is as specified. If the owner finds
+    it odd, `_inputs()` can list the end date only while "Date range" is
+    on (it isn't saved when it is off).
+60. **A form opened with `go` alone on the stack: unchanged system back
+    leaves the app; "Discard" after a change goes Home** (trivial, as
+    before S04-19). No app path opens the form that way now (a launch
+    payload pushes it over Home); only a hand-made link would. Then there
+    is no app bar back, unchanged system back reaches
+    `SystemNavigator.pop` (the app closes), and after a change "Discard"
+    runs `_close`, which goes to Home (QA's test). Before S04-19 it was
+    the same, with the photo prompt in place of "Discard changes?".
+61. **Sheets and menus on a tab's own navigator stay after a Home tap**
+    (trivial, for the analyst). AC6 closes the root navigator's popups.
+    The Map tab's feature, add, filters and boundary sheets and the tabs'
+    popup menus open on their branch's navigator, so a Home tap leaves
+    them as a tab tap would: for the same property, the Map tab shows the
+    feature sheet again when reopened; for another property, the map
+    closes it when it switches (QA's tests). Home's own menu stays open
+    over B's Home, and "View plan" then opens B's plan (QA's test): it
+    acts on what the user sees. If the owner wants nothing left over from
+    before a reminder, `closeRootPopups` could also pop the current
+    branch navigator's popups.
+62. **A second form's question doesn't say which form it is about**
+    (trivial, for the analyst). With two changed forms, a Home tap asks
+    the top one, then the one under it, which the user can't see; after
+    "Discard" for the top one and "Keep editing" for the other, the top
+    one stays open with its changes, since nothing is dropped unless
+    every form answers "Discard" (the registry's rule, which QA's test
+    pins). Two forms open at once take two reminders in a row; the words
+    could name the form if it matters.
+
+### The owner's phone steps (round 16)
+
+None for the criteria (none is `[manual]`). Optional, once D04-12 is
+fixed: open "Log work", type a note, press Back, pull down the shade and
+tap a custom chore's reminder for another property while "Discard
+changes?" shows; "Discard" should open that property's Home.
+
+### Sprint 4 (v0.4.0) status after round 16
+
+- S04-19: **Failed QA** (D04-12, minor). AC1 to AC4, AC6 and AC7 pass;
+  AC5 fails only when the dialog was already open from Back. Observation
+  58 is for S04-25.
+- S04-13: Done (round 15). S04-12: Done (round 13). S04-43: round 14.
+- S04-36: Done (round 11). S04-39: Done (round 12).
+- S04-20, S04-21, S04-23, S04-24, S04-26, S04-27, S04-28, S04-29, S04-30,
+  S04-31, S04-32: Done (rounds 2 to 7), unchanged. S04-37: round 8.
+  S04-38: round 10.
