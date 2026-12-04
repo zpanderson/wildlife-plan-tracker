@@ -6679,7 +6679,7 @@ for the app.
 
 ### S04-36 Photos saved after their feature is deleted go with it
 
-Status: Ready for QA
+Status: Failed QA (D04-21)
 Traces: PHO-1, S03-17 AC2 and AC5, S03-15 AC8 (O18, Q110), S04-26 AC4 and AC5, D3, D10; v0.4.0 observation 15 (QA round 4)
 
 Added on 2026-12-04 by "Observations triaged during v0.4.0 (owner away)".
@@ -6868,6 +6868,30 @@ this note was written. Changed files formatted with `dart format`.
 - In a widget test, awaiting a drift `watch…().first` in the test body
   hangs until the 10-minute timeout (its timer runs in fake time); the
   widget tests read rows with `.get()` instead.
+
+**QA (round 9, 2026-12-04, on `fa14b1f`)**
+
+Failed QA: D04-21 (minor) (`docs/qa/sprint-04-v0.4.0-report.md`, "Round 9:
+S04-36"). AC1, AC2, AC3 and AC5 pass; AC4 fails for a camera photo. When
+a camera photo whose gallery copy was refused or failed is stored deleted
+with its feature, "The photo was added, but it wasn't saved to the
+phone's gallery …" (or "… couldn't be saved to the phone's gallery. It's
+kept in the app.") still shows: a message about it, which AC4 rules out.
+QA agrees with readings 1, 2 and 4: the numbering counts the photos
+deleted with the feature and live rows on it, not one deleted earlier on
+its own; the limit counts the photos a restore would show; and an insert
+then a soft delete in one transaction is acceptable for D3 (the sink sees
+`insert` then `delete`, not `update`; `photos` keeps no history, so
+`changes` and `changes.seq` don't move). Reading 3 holds for the intake's
+messages and the location-off notice, not for the two gallery messages.
+A delete racing several saves, a restore afterwards, a backup and restore
+of such rows, and the dialog's count with photos that then fail all
+behave as the story says; the entry form and `applyChanges` are
+unchanged. QA's two round 4 tests were changed as AC5 asks and aren't
+weaker. QA added 26 tests (24 run, 2 skipped for D04-21) in
+`app/test/core/data/feature_photos_deleted_with_round9_qa_test.dart` and
+`app/test/features/map/feature_photos_deleted_with_round9_qa_test.dart`.
+Observations 45 to 47 are for the analyst.
 
 ### S04-37 An accuracy too large to show is shown as none
 
