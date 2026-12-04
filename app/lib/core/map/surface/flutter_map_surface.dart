@@ -1,6 +1,7 @@
 // The flutter_map implementation of `MapSurface` (S03-8 AC3; M9, D21).
 // flutter_map and latlong2 types stay in this folder.
 import 'dart:async';
+import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
@@ -13,6 +14,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../domain/map/geo_point.dart';
 import '../../domain/map/geometry.dart';
+import '../../domain/map/overview.dart'
+    show overviewMarkerHeight, overviewMarkerWidth;
 import '../base_layer.dart';
 import '../map_credit.dart';
 import '../map_providers.dart';
@@ -33,8 +36,8 @@ const pointTargetSize = 48.0;
 const myLocationDotSize = 22.0;
 
 /// Draws a [MapSurface] with flutter_map's own layers: the base layer's
-/// tiles from the [TileSource], the boundary, areas, lines, the property's
-/// marker, points, vertex handles and the "my location" dot, and the
+/// tiles from the [TileSource], reference lines, the boundary, areas,
+/// lines, property markers, points, vertex handles and the "my location" dot, and the
 /// layer's attribution.
 /// Rotation is off.
 class FlutterMapSurface extends ConsumerStatefulWidget {
@@ -182,11 +185,12 @@ class _FlutterMapSurfaceState extends ConsumerState<FlutterMapSurface> {
         ),
         initialZoom: pending is CenterOn ? pending.zoom : texasZoom,
         initialCameraFit: switch (pending) {
-          FitToBounds(:final bounds, :final padding) when !bounds.isPoint =>
+          FitToBounds(:final bounds, :final padding, :final maxZoom)
+              when !bounds.isPoint =>
             CameraFit.bounds(
               bounds: _toLatLngBounds(bounds),
               padding: EdgeInsets.all(padding),
-              maxZoom: layer.maxZoom.toDouble(),
+              maxZoom: _capZoom(layer.maxZoom.toDouble(), maxZoom),
             ),
           _ => null,
         },
@@ -201,7 +205,8 @@ class _FlutterMapSurfaceState extends ConsumerState<FlutterMapSurface> {
         onTap:
             surface.onTap == null &&
                 surface.onFeatureTap == null &&
-                surface.onBoundaryTap == null
+                surface.onBoundaryTap == null &&
+                surface.onPropertyTap == null
             ? null
             : _onMapTap,
         onLongPress: surface.onLongPress == null
@@ -272,8 +277,9 @@ class _FlutterMapSurfaceState extends ConsumerState<FlutterMapSurface> {
   }
 
   /// A tap the map heard (after waiting to see whether a second tap makes
-  /// it a double tap): on a point, a line, an area or the boundary's
-  /// outline, the top-most takes it; otherwise it is a tap on the map.
+  /// it a double tap): on a point, a property marker, a line, an area or
+  /// the boundary's outline, the top-most takes it; otherwise it is a tap
+  /// on the map.
   ///
   /// The feature layers take no taps themselves: a detector on them would
   /// win the tap from the map, so a double tap on a feature would open its
@@ -284,6 +290,8 @@ class _FlutterMapSurfaceState extends ConsumerState<FlutterMapSurface> {
     switch (_hitAt(position.global)) {
       case _FeatureHit(:final featureId):
         surface.onFeatureTap?.call(featureId);
+      case _PropertyHit(:final propertyId):
+        surface.onPropertyTap?.call(propertyId);
       case _BoundaryHit():
         surface.onBoundaryTap?.call();
       case null:
@@ -306,8 +314,11 @@ class _FlutterMapSurfaceState extends ConsumerState<FlutterMapSurface> {
     for (final entry in result.path) {
       final target = entry.target;
       if (target is RenderMetaData) {
-        if (target.metaData case _PointTag(:final featureId)) {
-          return _FeatureHit(featureId);
+        switch (target.metaData) {
+          case _PointTag(:final featureId):
+            return _FeatureHit(featureId);
+          case _PropertyTag(:final propertyId):
+            return _PropertyHit(propertyId);
         }
       }
     }
@@ -320,14 +331,15 @@ class _FlutterMapSurfaceState extends ConsumerState<FlutterMapSurface> {
     return null;
   }
 
-  /// The layers of the boundary and the features, built again only when
-  /// one of their lists, or whether they can be tapped, changes. A scene
-  /// that changes only its sketch or handles (a handle moving, S03-11)
-  /// keeps the same layer widgets, so flutter_map doesn't project them
-  /// again (map design 3.7).
+  /// The layers of the reference lines, the boundary, the features and the
+  /// property markers, built again only when one of their lists, or
+  /// whether they can be tapped, changes. A scene that changes only its
+  /// sketch or handles (a handle moving, S03-11) keeps the same layer
+  /// widgets, so flutter_map doesn't project them again (map design 3.7).
   List<Widget> _sceneLayers(MapScene scene) {
     final surface = _surface;
     final key = (
+      scene.reference,
       scene.boundary,
       scene.areas,
       scene.lines,
@@ -336,11 +348,30 @@ class _FlutterMapSurfaceState extends ConsumerState<FlutterMapSurface> {
       surface.onFeatureTap != null,
       surface.onBoundaryTap != null,
       surface.onMarkerDrag != null,
+      surface.onPropertyTap != null,
     );
     final cached = _layers;
     if (cached != null && cached.key == key) return cached.layers;
     final tappable = surface.onFeatureTap != null;
     final layers = [
+      // Reference lines (the outline of Texas on the overview): straight
+      // above the tiles, under every other layer, and taking no taps
+      // (S04-13 AC5; overview design 4.6).
+      if (scene.reference.isNotEmpty)
+        IgnorePointer(
+          key: const ValueKey('reference-layer'),
+          child: PolylineLayer<String>(
+            polylines: [
+              for (final line in scene.reference)
+                for (final ring in line.rings)
+                  Polyline<String>(
+                    points: [for (final p in ring) _toLatLng(p)],
+                    color: const Color(referenceLineColor),
+                    strokeWidth: referenceLineWidth,
+                  ),
+            ],
+          ),
+        ),
       if (scene.boundary.isNotEmpty)
         PolygonLayer<String>(
           polygons: [for (final area in scene.boundary) ..._polygons(area)],
@@ -388,24 +419,13 @@ class _FlutterMapSurfaceState extends ConsumerState<FlutterMapSurface> {
               ),
           ],
         ),
-      // The property's marker, above lines and below points (S04-4 AC4).
-      // It takes no taps: a tap or long-press on it reaches the map.
+      // The property markers, above lines and below points (S04-4 AC4),
+      // in the scene's order, so the selected one, last, is on top
+      // (S04-13 AC4).
       if (scene.properties.isNotEmpty)
         MarkerLayer(
           markers: [
-            for (final property in scene.properties)
-              Marker(
-                key: ValueKey('property-${property.propertyId}'),
-                point: _toLatLng(property.point),
-                width: pointDiscDiameter,
-                height: pointDiscDiameter,
-                child: IgnorePointer(
-                  child: Semantics(
-                    label: '$propertyLocationLabel, ${property.name}',
-                    child: const PropertyMarker(),
-                  ),
-                ),
-              ),
+            for (final property in scene.properties) _propertyMarker(property),
           ],
         ),
       if (scene.points.isNotEmpty)
@@ -444,6 +464,61 @@ class _FlutterMapSurfaceState extends ConsumerState<FlutterMapSurface> {
     ];
     _layers = (key: key, layers: layers);
     return layers;
+  }
+
+  /// A property marker as the scene says (D29).
+  ///
+  /// With a label (the overview, S04-13 AC1), the disc and the label under
+  /// it in one box of `overviewMarkerWidth` by `overviewMarkerHeight`,
+  /// with the disc's center on the point. Without one (a property's own
+  /// map), the disc alone, as v0.3.1 drew it.
+  ///
+  /// Without `onPropertyTap` the marker takes no taps: a tap or long-press
+  /// on it reaches the map (S04-4 AC4). With it, the marker's box is
+  /// tagged for `_hitAt`, so a tap anywhere in it reports the anchor's id
+  /// once the map has waited for a second tap, a double tap zooms and a
+  /// long-press reaches the map (S04-13 AC2). The box takes no gesture
+  /// itself; the map hears them all (D03-160).
+  Marker _propertyMarker(SceneProperty property) {
+    final key = ValueKey('property-${property.propertyId}');
+    final point = _toLatLng(property.point);
+    final tappable = _surface.onPropertyTap != null;
+    VoidCallback? onTap() => tappable
+        // For a screen reader's double tap, which no map gesture hears.
+        ? () => _surface.onPropertyTap?.call(property.propertyId)
+        : null;
+    Widget hitBox(Widget child) => tappable
+        ? MetaData(
+            metaData: _PropertyTag(property.propertyId),
+            behavior: HitTestBehavior.opaque,
+            child: child,
+          )
+        : IgnorePointer(child: child);
+    if (property.label == null) {
+      final size = tappable ? pointTargetSize : pointDiscDiameter;
+      return Marker(
+        key: key,
+        point: point,
+        width: size,
+        height: size,
+        child: hitBox(
+          Semantics(
+            button: tappable ? true : null,
+            label: '$propertyLocationLabel, ${property.name}',
+            onTap: onTap(),
+            child: Center(child: PropertyMarker(selected: property.selected)),
+          ),
+        ),
+      );
+    }
+    return Marker(
+      key: key,
+      point: point,
+      width: overviewMarkerWidth,
+      height: overviewMarkerHeight,
+      alignment: _labeledMarkerAlignment,
+      child: hitBox(LabeledPropertyMarker(property: property, onTap: onTap())),
+    );
   }
 
   /// The shape being drawn or edited (S03-11): a ring as a polygon, a line
@@ -498,6 +573,12 @@ final class _BoundaryHit extends _Hit {
   const _BoundaryHit();
 }
 
+final class _PropertyHit extends _Hit {
+  const _PropertyHit(this.propertyId);
+
+  final String propertyId;
+}
+
 /// A point's tag in the hit-test path.
 @immutable
 class _PointTag {
@@ -505,6 +586,27 @@ class _PointTag {
 
   final String featureId;
 }
+
+/// A property marker's tag in the hit-test path: its anchor's id.
+@immutable
+class _PropertyTag {
+  const _PropertyTag(this.propertyId);
+
+  final String propertyId;
+}
+
+/// Where a labeled marker's box sits around its point: the disc's center
+/// on the point (S04-13 AC1), the label below it.
+final _labeledMarkerAlignment = Marker.computePixelAlignment(
+  width: overviewMarkerWidth,
+  height: overviewMarkerHeight,
+  left: LabeledPropertyMarker.discCenter.dx,
+  top: LabeledPropertyMarker.discCenter.dy,
+);
+
+/// [zoom], no deeper than [deepest] when it is set (S04-13 AC6).
+double _capZoom(double zoom, double? deepest) =>
+    deepest == null ? zoom : math.min(zoom, deepest);
 
 /// The width of the band along the boundary's outline that takes a tap on
 /// it, in dp (S03-12 AC6; NFR-5's 48 dp).
@@ -580,14 +682,18 @@ class _CameraView implements MapCameraView {
     switch (move) {
       case CenterOn(:final center, :final zoom):
         _controller.move(_toLatLng(center), zoom);
-      case FitToBounds(:final bounds) when bounds.isPoint:
-        _controller.move(_toLatLng(bounds.southWest), pointZoom);
-      case FitToBounds(:final bounds, :final padding):
+      case FitToBounds(:final bounds, maxZoom: final deepest)
+          when bounds.isPoint:
+        _controller.move(
+          _toLatLng(bounds.southWest),
+          _capZoom(pointZoom, deepest),
+        );
+      case FitToBounds(:final bounds, :final padding, maxZoom: final deepest):
         _controller.fitCamera(
           CameraFit.bounds(
             bounds: _toLatLngBounds(bounds),
             padding: EdgeInsets.all(padding),
-            maxZoom: maxZoom,
+            maxZoom: _capZoom(maxZoom, deepest),
           ),
         );
     }
