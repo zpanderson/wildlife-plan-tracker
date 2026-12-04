@@ -2750,3 +2750,231 @@ All optional; every criterion is checked by tests.
 - S04-20, S04-21, S04-23, S04-24, S04-26, S04-27, S04-28, S04-29, S04-30,
   S04-31, S04-32: Done (rounds 2 to 7), unchanged. S04-37: round 8.
   S04-38: round 10.
+
+## Round 13: S04-12
+
+On 2026-12-04, in its own git worktree, with Flutter at `/opt/flutter` and
+no Android SDK, after `git reset --hard 7b26579` ("Merge S04-12 into
+sprint-04"; the developer's commit is `d38418c`, built on `1e1ff3a`, D28
+to D31 accepted, O36). QA touched no file under `app/lib/`.
+
+| Story | Criteria | PASS | FAIL | Pending | Status |
+| --- | --- | --- | --- | --- | --- |
+| S04-12 The overview's rules and scene | 7 | 7 | 0 | 0 | Done |
+
+### Results of analyze and test (round 13)
+
+Run from `app/` after `git reset --hard 7b26579`, `flutter pub get` and
+`dart run build_runner build --delete-conflicting-outputs`, once, at the
+end, with QA's tests in place:
+
+| Check | Result |
+| --- | --- |
+| `git status --porcelain` after codegen | empty (codegen is up to date); then only QA's two new test files |
+| `flutter analyze` | No issues found! |
+| `flutter test` (UTC) | All tests passed: 6801 passed, 12 skipped, 0 failed (46:22, slower than round 12's 26:48 on this machine, with `--reporter expanded`). Without QA's round 13 tests that is 6777 passed and 12 skipped, the developer's count. The spelling guard (`american_spelling_test.dart`, `american_spelling_qa_test.dart`) and QA's two round 13 files passed again after the report and the sprint file were written |
+
+QA added 24 tests in two new files; all run and pass. No production
+code, fixture or existing test was changed. Both files are formatted
+with `dart format`.
+
+- `app/test/core/domain/map/overview_round13_qa_test.dart` (18 unit
+  tests): the tile math against v0.3.1's formulas, `propertyZoom`'s one
+  declaration, AC1 to AC4 probes and reading 4 against the design's
+  outline data.
+- `app/test/core/map/overview_scene_round13_qa_test.dart` (6 unit tests):
+  AC5 and AC6 probes.
+
+Before the full run, the story's two files and QA's two passed.
+
+### What the change did
+
+`git diff 1e1ff3a d38418c -- app/lib app/test`: four files under `lib/`
+and two new test files; no existing test changed. No schema, stored name
+or value, `local_settings` key, backup content, route, text shown on a
+screen or package changed.
+
+- New `core/domain/map/overview.dart`: `placeOverviewProperties`
+  (`OverviewPropertyInput` in, `placed` and `notOnMap` out),
+  `overviewWorldPosition`, `groupOverviewMarkers` (`OverviewMarker`),
+  `overviewStart` (`OverviewFit` or `OverviewCenter`), `texasBounds`,
+  `overviewMarkerWidth` (96), `overviewMarkerHeight` (56),
+  `overviewFitPadding` (72), `overviewTileSize` (256), `propertyZoom`
+  (15, moved here) and `propertyCountLabel`.
+- `core/domain/map/tile_math.dart`: `mercatorX` and `mercatorY` (no
+  floor, fractional zoom); `tileColumn` and `tileRow` floor them.
+- `core/map/map_scene.dart`: `SceneProperty` gains `memberIds` (a
+  private named parameter; the getter gives `[propertyId]` when none was
+  passed), `label` and `selected`, all in `==` and `hashCode`;
+  `SceneReferenceLine` (id, rings, copied unmodifiable); `MapScene`
+  gains `reference`, carried by both constructors and the four copy
+  methods; `buildOverviewScene`.
+- `core/map/map_surface.dart`: `propertyZoom`'s declaration removed;
+  `overview.dart`'s is imported and re-exported (`show propertyZoom`).
+
+**`propertyZoom` has one declaration, and its callers are unchanged.**
+`grep` of `lib/` and `test/`: the only declaration is
+`overview.dart:15`; `map_surface.dart` re-exports it and uses it in
+`startMove`; no other file under `lib/` names it. Every test that uses
+it (`map_start_test.dart`, `map_finds_property_test.dart`,
+`map_finds_property_qa_test.dart`, `property_picker_test.dart`,
+`property_picker_qa_test.dart`) imports it through `map_surface.dart`,
+isn't in the diff, and passes. QA, unit: a scan of every `lib/` file
+finds one `propertyZoom =`, in `overview.dart`, and
+`surface.propertyZoom` is the identical constant.
+
+**`tileColumn` and `tileRow` give the same results as before.** By
+reading: `mercatorX(λ, z)` is `(λ + 180) / 360 * pow(2, z)`, where the
+old code had `* (1 << z)`; `pow(2, z)` of a whole `z` is the same power
+of two as a double, so every operation is the same in the same order,
+and `tileRow` likewise (the clamp to `_maxLatitude` moved into
+`mercatorY` unchanged). QA, unit: v0.3.1's two functions, copied from
+the base, against today's at zooms 0 to 22: 414 latitudes (400 random,
+±90, ±85.0511…, just past it, Texas's extremes and `texasBounds`' edges)
+and 409 longitudes (400 random, ±180, Texas's extremes), plus 64 column
+west edges per zoom, where a floor is most fragile. Over 20,000 cases,
+no difference. And at whole zooms `mercatorX` and `mercatorY` equal the
+old unfloored expressions exactly (`==`, 4,600 points).
+`tile_math_test.dart` and the tile store's tests aren't in the diff and
+pass.
+
+### S04-12 The overview's rules and scene
+
+| AC | Evidence | Result |
+| --- | --- | --- |
+| 1 | Developer: `S04-12 AC1: …` (7 in `overview_test.dart`): each source placed (the boundary's inner point, a placed point, the address's); a boundary wins over stored points; no point is `noPoint`; an unreadable placed point, one over a readable address, and an unreadable address's point are `unreadable` with `detail`; an unreadable boundary falls through to a placed point, or to `noPoint`; 75 mixes of stored texts (including empty strings), shuffled, each matching `propertyMapPoint`'s point, source and reason, in input order; the source calls `propertyMapPoint(` once and none of `readBoundary(`, `readPointText(`, `readGeometry(` or `areaInnerPoint(`. QA, unit: a lazily given input is walked once; very long, empty and repeated names are kept, each property apart, in order; no properties give empty lists that can't be changed; an unreadable boundary with an unreadable placed point is `unreadable` with the point's reason (`propertyMapPoint`'s); a boundary with no area (no inner point) falls through to the placed point. Reading 1 (an unreadable boundary alone is `noPoint`): see below and observation 48. | PASS |
+| 2 | Developer: `S04-12 AC2: …` (11): world positions agree with `tileColumn`/`tileRow` at zooms 5 to 15, the world's middle, and a half level is √2 times a whole; the 96 by 56 box; 90 and 50 dp join, 100 and 60 dp don't, in each direction; each pinned case (one point: one marker of 2 anchored on the first; far apart: two; the chain A, B, C: [A, B], [C] with boxes not overlapping; the first marker, not the nearest; the same list twice at four zooms gives the same ids and points; 40 dp at zoom 8 is one marker and two at zoom 10; 50 random points in Travis County's box at zoom 5: one marker of 50, in list order, anchored on the first); no properties, no markers. QA, unit: exactly 96.0 dp in x (zoom 1, 0° and 67.5° on the equator, computed exactly) gives two markers and 67.49° gives one; 55.9 dp in y joins and 56.1 dp doesn't, up and down; nearness is to the anchor, not to a member (C, 40 dp from member B and 80 from anchor A, starts its own marker) and members are the anchor then list order; at zoom 0 all of Texas is one marker; the list reversed gives other markers, anchored on its own first, that still hold AC3. | PASS |
+| 3 | Developer: `S04-12 AC3: …`: 200 points (seed 20261204) across `texasBounds` at zooms 5, 7, 9 and 11: no two centered 96 by 56 boxes overlap (an independent overlap test, edges touching allowed), every id once, each marker at its first member's point, and the counts grow with the zoom (under 50 at zoom 5). QA, unit: seeds 1, 2 and 3, 200 points spread across `texasBounds` and 200 clustered round five cities (one in ten exactly at the city), at every half level from 4.5 to 12 (the screen groups at half levels, design 4.2): no two boxes overlap, centered or as drawn (disc center on the point, label below, reading 5), and each property is in exactly one marker. | PASS |
+| 4 | Developer: `S04-12 AC4: …` (7): 72 dp and 15, and `map_surface.dart`'s `propertyZoom` equal; no point: `OverviewFit(texasBounds)` with 72 and 15; one point in Texas: the same; Ponca City, OK: `texasBounds` stretched north to 36.7065 only, holding the point and both corners, and Lafayette, LA, east to −92.0198; three cities: the fit of their bounds; two adjoining tracts: their bounds, 72, capped at 15; two and three at one point: `OverviewCenter(point, 15)`, and two at one point plus one elsewhere a fit; `texasBounds` holds Texas's four extremes, rounded within a fifth of a degree. QA, unit: one point on `texasBounds`' corner, or in the box but outside Texas (Santa Fe, NM), is the fit of `texasBounds`; Monterrey stretches it south only, with 72 and 15; two points both outside Texas fit their own bounds, not Texas; points one microdegree apart are a fit capped at 15, and points that round to one microdegree are one point (`OverviewCenter`); a lazily given iterable is read once; `texasBounds` holds every point of the design's 1:50m outline and 1:10m county lines (reading 4). | PASS |
+| 5 | Developer: `S04-12 AC5: …` (8 in `overview_scene_test.dart`): [a, b, c] at Austin and [d] at El Paso give two `SceneProperty`s, `propertyId` 'a' and 'd', `memberIds` [a, b, c] and [d], labels "3 properties" and "Mesa Ranch", points the anchors', `approximate` the anchor's source; "2 properties" and "50 properties"; selection by a member that isn't the anchor ('b') selects [a, b, c] and draws it last; by an anchor already last, it stays last; no selection, or an id in no marker, selects none and keeps the order; the reference lines in `reference`, empty without; no boundary, area, line, point, handle, sketch, position or feature id; no markers give only the reference lines; the scene's lists, a marker's `memberIds` and a line's rings can't be changed. QA, unit: a selected single marker in the middle of four moves to the end and the other three keep their order; a very long name is the label as given; two at one point say "2 properties" with the anchor's name; a group's `approximate` and point are its anchor's, whichever the other member's source; end to end from stored texts, the property not placed is in no marker and selecting it selects none. | PASS |
+| 6 | Developer: `S04-12 AC6: …` (4): `SceneProperty`'s defaults (`[propertyId]`, null, false) equal the same values given, with one hash; each new field counts in `==`; `MapScene().reference` and `MapScene.empty.reference` are empty, and a property's own map from `buildMapScene` has none, its boundary, point and marker as before; `withMyLocation` (a point and null), `hiding` (by feature, without boundary, neither), `withSketch` (a sketch and null) and `withMovingPoint` all keep `reference`, the four that share lists by identity; an overview scene's copy keeps it too. `grep` of `lib/`: no other code builds a `MapScene` from another (only the two constructors, the four methods and the two builders). The existing scene tests (`map_scene_test.dart`, `map_scene_symbols_test.dart`, the map screens' `SceneProperty` expectations, `property_marker_surface_test.dart`) aren't in the diff and pass in the full run. QA, unit: a `SceneProperty` built as v0.3.1 built it equals one given `memberIds: [id]`, `label: null`, `selected: false`, both ways, with one hash, and prints as before; `SceneReferenceLine` and `MapScene` copy the caller's lists, so changing them afterwards changes neither. | PASS |
+| 7 | Developer: `S04-12 AC7: …` (2): `overview.dart` has no `domainViolations`; `texasBounds`, the three constants and `propertyZoom` are declared in it, and `map_surface.dart` has no `const propertyZoom`. `overview.dart` imports only `geo_point.dart`, `geometry.dart`, `inner_point.dart` and `tile_math.dart` (read). The imports test (`no_flutter_imports_test.dart`) and the layers test (`layers_test.dart`) aren't in the diff and pass in the full run. | PASS |
+
+#### The developer's readings
+
+1. **An unreadable boundary alone is `noPoint` ("Not placed"): meets the
+   design and D22, not AC1's words "or boundary" (observation 48).**
+   Design 4.4 defines "not on the map" as "none stored, or a stored point
+   this version can't read", and `propertyMapPoint` (D22, S04-2 AC4)
+   lets an unreadable boundary fall through to `PropertyMapPoint.none()`,
+   which Property details shows as "Not placed". AC1 asks both for that
+   one reading ("nothing reads the columns a second way") and for "a
+   stored point or boundary this version can't read" as a reason; with
+   today's `propertyMapPoint` the two can't both hold, so the developer
+   kept the one reading. An unreadable boundary with a readable point is
+   placed at the point, and with an unreadable point it is `unreadable`
+   (QA's test). Nothing is rewritten. The overview's "Place on map" is
+   still offered for such a property (S04-16 AC3), which writes a point
+   and never the boundary, so the user loses nothing. Whether S04-16's
+   sheet should say "Shape can't be shown in this version" for it is for
+   the analyst (and the owner, if it changes S04-2 AC4); if so, the
+   change belongs in `propertyMapPoint`'s result, not a second reading
+   here.
+2. **The placement takes the stored texts and calls `propertyMapPoint`
+   itself: meets AC1 and design 4.2.** The diagram puts the call in the
+   feature's data; moving it into the pure rule is what lets a unit test
+   pin "once, and nothing else" (the developer's source scan; QA's lazy
+   iterable walked once). `overview_data.dart` (S04-14/15) only maps rows.
+3. **Every fit carries `overviewFitPadding` and `maxZoom: propertyZoom`:
+   meets AC4 and 4.5.** AC4 names them for the "two or more" row and
+   doesn't exclude the others; for a box the size of Texas they change
+   nothing, and for one point near the state's edge the padding keeps its
+   box on screen. `propertyZoom` moved to `overview.dart` so the pure rule
+   can read it (AC7), with one declaration and callers unchanged (above).
+4. **`texasBounds` is 25.8 to 36.6°N and 106.7 to 93.5°W: meets the
+   notes ("round it outward") and design 2.** Each edge moved outward
+   (25.84 → 25.8, 36.50 → 36.6, 106.65 → 106.7, 93.51 → 93.5°W). Two
+   decimals would cut the Panhandle's line (36.5007°N) and the Sabine
+   (about 93.508°W), so a tenth is the smallest outward step that holds
+   both. QA ran it against the design's data files: the 1:50m outline
+   (459 points) reaches 25.8705 to 36.5012°N and 106.6683 to 93.5306°W,
+   and the 1:10m county lines (4,437 points and 254 label points) 25.8439
+   to 36.5002°N and 106.6622 to 93.5148°W; every point is inside. S04-17
+   AC5 still checks the shipped outline.
+5. **Boxes centered on their anchors: meets AC3 and design 4.2.** AC3
+   itself says "centered on their anchors". The drawn marker (disc 32 dp,
+   its center on the point, label below) puts the box 12 dp lower than
+   the centered one, the same for every marker, and overlap is unchanged
+   by moving both boxes alike; QA's AC3 test checks both placements. This
+   holds while S04-13 keeps the whole marker within 96 by 56 dp and the
+   disc's center on the point (observation 49).
+6. **A group's `name` and `approximate` are its anchor's: meets AC5 and
+   Q172.** The `label` is what says "3 properties", and Q172 draws both
+   point sources alike, so S04-13 can ignore `approximate` on the
+   overview.
+
+### Review of the code against CLAUDE.md and the decisions (round 13)
+
+| Rule | Finding |
+| --- | --- |
+| The domain stays pure | `overview.dart` imports four `core/domain/map/` files, reads no clock or time zone, and passes `domainViolations`; the imports and layers tests pass. |
+| D21, D29 | The overview is a pure `MapScene`: grouping is one pure function of points, zoom and the box; the scene carries members, label and selection; nothing in `surface/` changed, so no renderer groups or makes a label. |
+| D22 | One `propertyMapPoint` call per property; nothing else reads the columns. |
+| D26 | No picture or symbol changed; the marker keeps its fixed picture. |
+| No feature imports another (D10) | No feature file changed. |
+| One write path (D5), D16 | Nothing is written; no stored text is rewritten. |
+| Stored names never change (D6) | No schema, column, stored value, setting key or backup content changed. |
+| Offline, secrets, packages | Nothing needs the network; no secret; no package. |
+| American spelling (O34) | The diff, QA's tests and this report pass the spelling guard. |
+| Dead code | `propertyCountLabel(1)` ("1 property") isn't used by the scene, which shows the name for one; harmless and tested by nothing. Everything else is used. |
+| Obvious bugs | None. `SceneProperty` accepts `memberIds` that don't start with `propertyId`; only `buildOverviewScene` passes them, and it always puts the anchor first. |
+
+### The proposed county lines (D32 to D34, not accepted)
+
+Not tested against. Nothing in S04-12 blocks them:
+
+- `SceneReferenceLine` is `id` and `rings`; the proposal has one run of
+  points with a color and a width, and `MapScene.referenceLabels`. The
+  type is used only by `buildOverviewScene` and the tests, nothing is
+  stored, and a ring is already drawn as one open run, so reshaping it,
+  or adding a color and width with defaults and a second list, is local
+  to `map_scene.dart` and the two S04-12 test files.
+- `texasBounds` already holds every point of the 1:10m file (above);
+  the proposed values (25.84 to 36.51°N, 106.67 to 93.51°W) are inside
+  it, so S04-17's proposed AC6 holds as is, or is a one-line change if
+  the exact values are wanted.
+- D33's names give way to markers' boxes. Those need the box as drawn,
+  not centered (observation 49).
+
+### Defects (round 13)
+
+None.
+
+### Observations (round 13; not defects)
+
+Numbered on from round 12.
+
+48. **A property whose only shape is a boundary this version can't read
+    is "Not placed" on the overview, not "Shape can't be shown in this
+    version"** (S04-12 AC1's wording; minor, for the analyst before
+    S04-16). AC1 lists "a stored point or boundary this version can't
+    read" as a reason, but also asks for one `propertyMapPoint` call and
+    no second reading, and `propertyMapPoint` (D22, S04-2 AC4) gives none
+    for that property. The developer followed design 4.4 and D22; so
+    does Property details. To decide: amend AC1's words to "a stored
+    point" (as design 4.4), or have S04-16 extend `propertyMapPoint`'s
+    result to name an unreadable boundary (which changes what S04-2 AC4
+    shows, so it needs the owner). Rare: only a boundary written by a
+    newer version, and "Place on map" still works for it.
+49. **The marker's real box, for S04-13 and the proposed county names**
+    (trivial, for the analyst). S04-12's grouping uses boxes centered on
+    the anchors (AC3), which is right as long as every marker's drawn box
+    is the centered one moved by the same amount. S04-13 should pin that
+    the label never widens the marker past 96 dp (ellipsized) nor the
+    whole past 56 dp, and that the disc's center is on the point. A rule
+    that places other things around markers (the proposed D33's county
+    names) needs the box as drawn, 12 dp lower than the centered one,
+    not the centered one; a named offset beside the two constants would
+    keep both rules on one box.
+
+### The owner's phone steps (round 13)
+
+None. S04-12 has no screen; S04-13 to S04-16 draw what it decides.
+
+### Sprint 4 (v0.4.0) status after round 13
+
+- S04-12: **Done**. All seven criteria pass; no defect.
+- S04-36: Done (round 11). S04-39: Done (round 12).
+- S04-20, S04-21, S04-23, S04-24, S04-26, S04-27, S04-28, S04-29, S04-30,
+  S04-31, S04-32: Done (rounds 2 to 7), unchanged. S04-37: round 8.
+  S04-38: round 10.

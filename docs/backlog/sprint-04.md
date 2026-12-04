@@ -3810,7 +3810,7 @@ New texts used by these stories. The stories quote them exactly.
 
 ### S04-12 The overview's rules and scene
 
-Status: Ready for QA
+Status: Done
 Traces: MAP-14 (O17; reaches `docs/requirements.md` at the next re-export), D21, D22, D26, D29 (accepted, O36); overview design 4.2, 4.4 and 4.5, finding V3
 
 Plumbing story: pure Dart, with no screen. It makes every rule the overview
@@ -4035,6 +4035,31 @@ clean; `flutter analyze` no issues; `flutter test` 6,777 passed, 12
 skipped, none failed (about 26 minutes). The spelling guard was run
 again after this note was written. Changed files formatted with
 `dart format`. `[manual]` criteria: none in this story.
+
+**QA (round 13, 2026-12-04, on `7b26579`)**
+
+Done (`docs/qa/sprint-04-v0.4.0-report.md`, "Round 13: S04-12"); all
+seven criteria pass, no defect. The placement calls `propertyMapPoint`
+once per property and keeps the order; the grouping follows design 4.2
+(exactly 96 dp in x, or 56 dp in y, apart is two markers; nearness is to
+the anchor), and no two markers' boxes overlap for spread and clustered
+sets at every half level from 4.5 to 12, centered or as drawn;
+`overviewStart` gives each row of 4.5's table, with points outside
+Texas and at one microdegree. `buildOverviewScene` and the scene's new
+fields meet AC5 and AC6, and every copy keeps `reference`. `propertyZoom`
+has one declaration (`overview.dart`), re-exported by `map_surface.dart`,
+and its callers are unchanged; `tileColumn` and `tileRow` give v0.3.1's
+results at zooms 0 to 22. The developer's readings 2 to 6 meet the
+story and the design: `texasBounds` (reading 4) holds every point of the design's
+1:50m outline and 1:10m county lines, and centered boxes (reading 5) are
+the drawn boxes moved alike. Reading 1 (an unreadable boundary alone is
+"Not placed") follows design 4.4 and D22 but not AC1's words "or
+boundary", which can't hold together with one `propertyMapPoint` call:
+observation 48, for the analyst before S04-16. Observation 49 (the
+marker's drawn box, for S04-13 and the proposed county names) is
+trivial. Nothing blocks the proposed D32 to D34. QA added 24 tests in
+`app/test/core/domain/map/overview_round13_qa_test.dart` and
+`app/test/core/map/overview_scene_round13_qa_test.dart`.
 
 ### S04-13 The surface draws and reports property markers
 
