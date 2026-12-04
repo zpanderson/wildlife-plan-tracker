@@ -7,6 +7,7 @@ import '../../core/app/current_property.dart';
 import '../../core/app/notifications.dart';
 import '../../core/app/reminder_settings.dart';
 import '../../core/widgets/notice_banner.dart';
+import '../../core/widgets/system_bar.dart';
 import '../../core/widgets/time_of_day_tile.dart';
 
 /// The screen's title, and Home's menu item (S03-4 AC1).
@@ -83,7 +84,10 @@ class _SettingsList extends ConsumerWidget {
     final only = settings.onlyMonthly;
     final propertyId = ref.watch(currentPropertyIdProvider);
     return ListView(
-      padding: const EdgeInsets.symmetric(vertical: 8),
+      padding: padAboveSystemBar(
+        context,
+        const EdgeInsets.symmetric(vertical: 8),
+      ),
       children: [
         const _NotificationsOff(),
         SwitchListTile(

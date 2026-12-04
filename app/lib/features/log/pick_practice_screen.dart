@@ -9,6 +9,7 @@ import '../../core/data/watch_providers.dart';
 import '../../core/domain/dashboard.dart';
 import '../../core/domain/entry_list.dart';
 import '../../core/domain/plan_rules.dart';
+import '../../core/widgets/system_bar.dart';
 
 /// Opens [location] (the next step of "Log work") and, when it saved an
 /// entry, closes this screen too, reporting the save to the screen below.
@@ -51,7 +52,7 @@ class PickPracticeScreen extends ConsumerWidget {
     final recent = recentPractices(recentKeys.requireValue, practices);
     return _Scaffold(
       body: ListView(
-        padding: const EdgeInsets.only(bottom: 24),
+        padding: padAboveSystemBar(context, const EdgeInsets.only(bottom: 24)),
         children: [
           if (recent.isNotEmpty)
             _Section(

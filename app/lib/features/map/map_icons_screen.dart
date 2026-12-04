@@ -10,6 +10,7 @@ import '../../core/domain/map/map_symbol.dart';
 import '../../core/domain/map/symbol_library.dart';
 import '../../core/map/feature_badge.dart';
 import '../../core/map/map_providers.dart';
+import '../../core/widgets/system_bar.dart';
 
 /// The texts of "Map icons" and its picker (S04-9).
 abstract final class MapIconsTexts {
@@ -60,7 +61,7 @@ class MapIconsScreen extends ConsumerWidget {
   Widget _list(BuildContext context, SymbolChoices choices) {
     final rows = mapIconRows();
     return ListView(
-      padding: const EdgeInsets.only(bottom: 24),
+      padding: padAboveSystemBar(context, const EdgeInsets.only(bottom: 24)),
       children: [
         for (final group in MapIconGroup.values) ...[
           _Heading(group.label, key: ValueKey('map-icons-${group.name}')),
@@ -175,7 +176,7 @@ class _MapIconPickerScreenState extends ConsumerState<MapIconPickerScreen> {
     }
 
     return ListView(
-      padding: const EdgeInsets.only(bottom: 24),
+      padding: padAboveSystemBar(context, const EdgeInsets.only(bottom: 24)),
       children: [
         const _Heading(
           MapIconsTexts.suggested,

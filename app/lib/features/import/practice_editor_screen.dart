@@ -26,6 +26,7 @@ import '../../core/domain/timing_window.dart';
 import '../../core/widgets/advice_view.dart';
 import '../../core/widgets/form_validation.dart';
 import '../../core/widgets/learn_more.dart';
+import '../../core/widgets/system_bar.dart';
 import 'wizard_draft.dart';
 
 /// The practice editor (S01-9 AC3–AC9): a new practice under [activity]
@@ -342,7 +343,7 @@ class _PracticeFormState extends ConsumerState<_PracticeForm> {
       body: Form(
         key: _formKey,
         child: SingleChildScrollView(
-          padding: const EdgeInsets.all(16),
+          padding: padAboveSystemBar(context, const EdgeInsets.all(16)),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [

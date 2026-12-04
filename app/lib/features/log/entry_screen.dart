@@ -21,6 +21,7 @@ import '../../core/widgets/entry_texts.dart';
 import '../../core/widgets/photo_list.dart' show photoViewerDeletedLast;
 import '../../core/widgets/photo_section.dart';
 import '../../core/widgets/status_pill.dart';
+import '../../core/widgets/system_bar.dart';
 import 'entry_providers.dart';
 import 'logged_site_line.dart';
 import 'map_location_picker.dart';
@@ -297,7 +298,7 @@ class _EntryDetails extends StatelessWidget {
     final site = loggedSite;
     final onSite = site?.status == LoggedSiteStatus.onSite;
     return ListView(
-      padding: const EdgeInsets.all(16),
+      padding: padAboveSystemBar(context, const EdgeInsets.all(16)),
       children: [
         Text(
           detail.dateText,

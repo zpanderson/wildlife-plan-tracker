@@ -41,6 +41,7 @@ import '../../core/widgets/entry_texts.dart';
 import '../../core/widgets/form_validation.dart';
 import '../../core/widgets/photo_list.dart';
 import '../../core/widgets/photo_section.dart';
+import '../../core/widgets/system_bar.dart';
 import 'entry_providers.dart';
 import 'entry_screen.dart' show EntryGone;
 import 'map_location_picker.dart';
@@ -1006,7 +1007,7 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
         key: _formKey,
         // A column, not a lazy list, so every field is built and checked.
         child: SingleChildScrollView(
-          padding: const EdgeInsets.all(16),
+          padding: padAboveSystemBar(context, const EdgeInsets.all(16)),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [

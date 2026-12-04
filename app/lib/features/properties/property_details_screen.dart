@@ -17,6 +17,7 @@ import '../../core/map/saved_imagery_section.dart';
 import '../../core/widgets/advice_view.dart';
 import '../../core/widgets/open_link.dart';
 import '../../core/catalog/property_location.dart' show districtSourceLine;
+import '../../core/widgets/system_bar.dart';
 import 'county_names.dart';
 import 'map_icons_row.dart';
 import 'map_point_row.dart';
@@ -126,7 +127,10 @@ class _Details extends ConsumerWidget {
       // One column, built whole; it scrolls on a small screen (S03-29
       // AC15).
       body: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+        padding: padAboveSystemBar(
+          context,
+          const EdgeInsets.fromLTRB(16, 8, 16, 32),
+        ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [

@@ -6,6 +6,7 @@ import 'package:path/path.dart' as p;
 import '../../core/data/restore_swap.dart';
 import '../../core/domain/backup.dart' show databaseEntryName;
 import '../../core/platform/share_sheet.dart';
+import '../../core/widgets/system_bar.dart';
 
 /// The title when a restore could neither finish nor be undone.
 const restoreStuckTitle = "The restore couldn't finish";
@@ -164,7 +165,7 @@ class _RestoreRecoveryScreenState extends State<RestoreRecoveryScreen> {
         automaticallyImplyLeading: false,
       ),
       body: ListView(
-        padding: const EdgeInsets.all(16),
+        padding: padAboveSystemBar(context, const EdgeInsets.all(16)),
         children: [
           Text(
             undone ? restoreUndoneText : restoreStuckText,
