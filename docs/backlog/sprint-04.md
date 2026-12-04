@@ -5917,7 +5917,7 @@ with nothing canceled. QA added 4 tests in
 
 ### S04-22 "Discard changes?" on the other forms
 
-Status: Ready for QA
+Status: Done
 Traces: D31 (accepted, O36); carried-over item 3 (observation 186); PLN-1 (the property form and owner cards), MAP-4 (the feature form), SCH-6 (the chore editor), IMP-2 and IMP-4 (the practice editor); NFR-15; overview design 5.1
 
 As a landowner, I want every form to ask before it drops my changes, so
@@ -6132,6 +6132,35 @@ formatted (the five `lib` files changed and the new and changed tests).
 - `Listenable.merge` is built in each build of the property form (its
   rows change), so the guard swaps its listener on each rebuild. Cheap,
   and removing a listener from a disposed controller is allowed.
+
+**QA (round 20, 2026-12-04, on `b500b49`)**
+
+Done (`docs/qa/sprint-04-v0.4.0-report.md`, "Round 20: S04-22"); AC1 to
+AC7 pass, no defect. Each form's `_inputs()` lists exactly what its Save
+writes, and each snapshot is taken after the form's values load (the
+property form, the feature form, the chore editor and the practice
+editor are built only once their rows have loaded; the ecoregion match,
+the one value the property form sets by itself afterwards, counts as
+opened, also for a stored text that matches nothing). The developer's
+readings (blank cards and rows, the address's point, "whether it is on",
+the hidden inputs, Delete with changes) meet the story. The six changed
+tests still check what they did, plus the dialog. Observation 70's
+`try` is right and its rethrow sensible. QA's tests add: a stored
+ecoregion that matches nothing, slow lists, Sprint 1 rows the form fills
+in, values put back (the address and its point, owner order, a blank
+card's State), a suggestion with the same point, "Discard" from a
+notification and from an owner card stopping the lookups, "Keep editing"
+leaving them on, and a Home notification over the feature form, the
+chore editor and the practice editor. S04-43's scan and guard pass.
+Observations 76 (Back while Save waits on these four forms, which pass
+no `busy`: "Discard" can't stop a save already writing, and a save that
+ends while the dialog shows closes the dialog instead of the form; the
+feature form's then trips an assertion), 77 (a `discard` that throws is
+outside observation 70's `try` and leaves the form unable to go Back;
+no discard can throw today) and 78 (a failed write on the property form,
+chore editor and practice editor shows no message; S04-34 doesn't cover
+them as written) are minor or trivial, for the analyst and the
+developer.
 
 ### S04-23 The tile store tells its failures apart, and refuses tiles that aren't images
 
