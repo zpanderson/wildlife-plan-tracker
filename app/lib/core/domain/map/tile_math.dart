@@ -68,23 +68,36 @@ final class TileId {
   String toString() => '$z/$x/$y';
 }
 
+/// Web Mercator's x of longitude [longitude] at zoom [zoom], in tiles from
+/// the west edge: (λ + 180) / 360 · 2^zoom, with no floor. The zoom may
+/// be fractional (MAP-14's overview groups markers at half levels).
+double mercatorX(double longitude, double zoom) =>
+    (longitude + 180) / 360 * math.pow(2, zoom);
+
+/// Web Mercator's y of latitude [latitude] at zoom [zoom], in tiles from
+/// the north edge: (1 − ln(tan φ + sec φ) / π) / 2 · 2^zoom, with no
+/// floor. A latitude beyond Web Mercator's reach takes the edge's.
+double mercatorY(double latitude, double zoom) {
+  final phi = latitude.clamp(-_maxLatitude, _maxLatitude) * math.pi / 180;
+  return (1 - math.log(math.tan(phi) + 1 / math.cos(phi)) / math.pi) /
+      2 *
+      math.pow(2, zoom);
+}
+
 /// The column of longitude [longitude] at zoom [z]:
-/// ⌊(λ + 180) / 360 · 2^z⌋, within the zoom's columns.
+/// ⌊(λ + 180) / 360 · 2^z⌋ ([mercatorX]), within the zoom's columns.
 int tileColumn(double longitude, int z) {
   final n = 1 << z;
-  final x = ((longitude + 180) / 360 * n).floor();
+  final x = mercatorX(longitude, z.toDouble()).floor();
   return x.clamp(0, n - 1);
 }
 
 /// The row of latitude [latitude] at zoom [z]:
-/// ⌊(1 − ln(tan φ + sec φ) / π) / 2 · 2^z⌋, within the zoom's rows; a
-/// latitude beyond Web Mercator's reach takes the edge row.
+/// ⌊(1 − ln(tan φ + sec φ) / π) / 2 · 2^z⌋ ([mercatorY]), within the
+/// zoom's rows; a latitude beyond Web Mercator's reach takes the edge row.
 int tileRow(double latitude, int z) {
   final n = 1 << z;
-  final phi = latitude.clamp(-_maxLatitude, _maxLatitude) * math.pi / 180;
-  final y =
-      ((1 - math.log(math.tan(phi) + 1 / math.cos(phi)) / math.pi) / 2 * n)
-          .floor();
+  final y = mercatorY(latitude, z.toDouble()).floor();
   return y.clamp(0, n - 1);
 }
 

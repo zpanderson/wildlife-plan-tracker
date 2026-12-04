@@ -3810,7 +3810,7 @@ New texts used by these stories. The stories quote them exactly.
 
 ### S04-12 The overview's rules and scene
 
-Status: Todo
+Status: Ready for QA
 Traces: MAP-14 (O17; reaches `docs/requirements.md` at the next re-export), D21, D22, D26, D29 (accepted, O36); overview design 4.2, 4.4 and 4.5, finding V3
 
 Plumbing story: pure Dart, with no screen. It makes every rule the overview
@@ -3896,6 +3896,145 @@ draws from, so S04-13 to S04-16 only show what it decides.
 - Grouping is O(n × markers). Fifty properties is nothing; no index is
   needed.
 - Nothing is stored. No schema, `local_settings` or backup change.
+
+**Handoff (developer, 2026-12-04)**
+
+The overview's rules and its scene, pure Dart with no screen, built on
+`1e1ff3a` (D28 to D31 accepted, O36). No schema, stored name or value,
+`local_settings` key, backup content, route, package or county line
+(O37) changes. No text is shown yet; "3 properties" is built here and
+drawn by S04-13.
+
+- New `app/lib/core/domain/map/overview.dart`:
+  - `OverviewPropertyInput` (id, name and the three stored texts:
+    `boundary`, `mapPoint`, `addressPoint`) and
+    `placeOverviewProperties(inputs)`, which calls `propertyMapPoint` once
+    per property and splits them, in order, into `placed`
+    (`PlacedProperty`: id, name, point, `MapPointSource`) and `notOnMap`
+    (`NotOnMapProperty`: id, name, `NotOnMapReason.noPoint` or
+    `.unreadable`, and `detail`, `propertyMapPoint`'s reason, for logs).
+  - `overviewWorldPosition(point, zoom)` (dp, 256 dp tiles),
+    `groupOverviewMarkers(placed, zoom)` giving `OverviewMarker`s
+    (`members`, the anchor first; `anchor`, `point`, `memberIds`).
+  - `overviewStart(points)` giving `OverviewFit(bounds, padding,
+    maxZoom)` or `OverviewCenter(point, zoom)`, pure values with `==`,
+    for S04-15 to turn into a `CameraMove`.
+  - Constants: `texasBounds` (25.8 to 36.6°N, 106.7 to 93.5°W),
+    `overviewMarkerWidth` (96), `overviewMarkerHeight` (56),
+    `overviewFitPadding` (72), `overviewTileSize` (256) and
+    `propertyZoom` (15, moved here; see below). `propertyCountLabel(n)`
+    gives "3 properties".
+- `app/lib/core/domain/map/tile_math.dart`: new `mercatorX` and
+  `mercatorY` (the formulas without the floor, fractional zoom allowed).
+  `tileColumn` and `tileRow` now floor them; the arithmetic is the same
+  operations in the same order, and the existing tile tests pass.
+- `app/lib/core/map/map_scene.dart`: `SceneProperty` gains `memberIds`
+  (a private named parameter; the getter gives the one `propertyId` when
+  none was passed), `label` (null) and `selected` (false), all in `==`
+  and `hashCode`. New `SceneReferenceLine` (id and rings of `GeoPoint`s,
+  unmodifiable). `MapScene` gains `reference` (default empty), drawn
+  first, carried by the private constructor and by `withMyLocation`,
+  `hiding`, `withSketch` and `withMovingPoint`. New
+  `buildOverviewScene(markers, {selection, reference})`.
+- `app/lib/core/map/map_surface.dart`: `propertyZoom` is no longer
+  declared here; it is imported from `overview.dart` and re-exported
+  (`export ... show propertyZoom`), so every existing caller compiles
+  unchanged.
+
+*Tests*
+
+- New `app/test/core/domain/map/overview_test.dart` (28): AC1 (7: each
+  source placed; a boundary wins over stored points; no point; unreadable
+  points, including an unreadable placed point over a readable address;
+  an unreadable boundary falling through; every mix of stored texts
+  shuffled, each matching `propertyMapPoint` and in input order; the
+  source calls `propertyMapPoint` once and no other reader), AC2 (11:
+  world positions against `tileColumn`/`tileRow` and a half level; the
+  96 by 56 box; the edges of "nearer" in x and y; and each pinned case:
+  one point, far apart, the chain, first marker not nearest, same input
+  same markers, deeper zoom splits, 50 in Travis County at zoom 5; empty
+  input), AC3 (200 seeded points across `texasBounds` at zooms 5, 7, 9
+  and 11, checked with an independent box overlap test, each property in
+  one marker; it also checks the counts grow with zoom so the case is
+  real), AC4 (7: the constants, each row of 4.5's table, Ponca City OK
+  and Lafayette LA outside Texas, and `texasBounds` holding Texas's
+  extremes), AC7 (2: `overview.dart` passes `domainViolations`, and the
+  constants are declared there and `propertyZoom` isn't declared in
+  `map_surface.dart`).
+- New `app/test/core/map/overview_scene_test.dart` (12): AC5 (8: one
+  `SceneProperty` per marker, its ids and label, "2" and "50
+  properties"; selection by a member that isn't the anchor and by an
+  anchor, drawn last; no or unknown selection; reference lines; no
+  boundary, feature, point, handle, sketch or position; empty markers;
+  unmodifiable lists), AC6 (4: the defaults and their equality, the new
+  fields in equality, `MapScene().reference` empty and a property's own
+  map with none, every copy method keeping `reference`, by identity for
+  those that share lists).
+- AC6 and AC7 also rest on the existing tests passing unchanged in the
+  full run: `map_scene_test.dart`, `map_scene_symbols_test.dart`, the
+  map screens' `SceneProperty` expectations, `tile_math_test.dart` and
+  `no_flutter_imports_test.dart`.
+
+*Readings where the story was unclear*
+
+- AC1, "a stored point or boundary this version can't read": the
+  placement calls `propertyMapPoint` once and reads nothing else, and
+  `propertyMapPoint` lets an unreadable boundary fall through (D22). So a
+  property whose only stored shape is an unreadable boundary is
+  `noPoint` ("Not placed"), as Property details' row shows it today; an
+  unreadable boundary with a readable point is placed at that point.
+  `unreadable` is only for an unreadable stored point, as overview
+  design 4.4 says. Telling the unreadable boundary apart would need a
+  second reading of the column, which AC1 forbids; if S04-16 wants
+  "Shape can't be shown in this version" for it, that is a change to
+  `propertyMapPoint`'s result, not here.
+- AC1: the placement takes the stored texts and calls `propertyMapPoint`
+  itself, rather than the feature's data calling it (design 4.2's
+  diagram), so "once, and nothing reads the columns a second way" is
+  pinned by a unit test. S04-14/15's `overview_data.dart` only maps each
+  `Property` row to an `OverviewPropertyInput`, and can look a row up by
+  id for county and acres.
+- AC4, "going no deeper than `propertyZoom`": the pure rule can't read
+  `core/map/` (AC7), so `propertyZoom` moved to `overview.dart` and
+  `map_surface.dart` re-exports it: one declaration. All three fit rows
+  carry `overviewFitPadding` and `maxZoom: propertyZoom`; the story names
+  them only for the "two or more" row, and they change nothing for a
+  state-sized box, while a lone point near Texas's edge keeps its box on
+  screen.
+- `texasBounds`: "about 25.84 to 36.50°N and 106.65 to 93.51°W, round it
+  outward". The Panhandle's north line is 36.5007°N and the Sabine
+  reaches about 93.508°W, so a two-decimal rounding would cut both;
+  outward to a tenth of a degree gives 25.8, 36.6, −106.7 and −93.5.
+  S04-17 AC5 checks it against the real outline.
+- AC3's boxes are "centered on their anchors". The drawn marker has the
+  disc's center on the point and the label below (design 4.2), so its
+  box is offset, but by the same amount for every marker, so the
+  non-overlap holds for the drawn boxes too.
+- A group's `SceneProperty.name` is its anchor's name, and
+  `approximate` its anchor's (an address's point); the label is what
+  says "3 properties". Q172 draws both sources alike, so S04-13 can
+  ignore `approximate` on the overview.
+
+*For QA and later stories*
+
+- O37 (county lines and names): `MapScene.reference` holds lines only,
+  with no style and no text. A second set of lines is just more
+  `SceneReferenceLine`s (a ring is drawn as one line through its points,
+  so open county borders work as well as closed rings). If counties need
+  a different line style from the outline, or the scene needs county
+  names, those are additive: a style field on `SceneReferenceLine` with a
+  default, or a new scene list of labels. Nothing here blocks them. One
+  thing to settle then: the grouping assumes marker boxes only collide
+  with each other, so county name labels would need their own placement
+  rule (or to give way to markers).
+- `SceneProperty.memberIds` returns a new unmodifiable list each call;
+  cheap for the overview's sizes.
+
+*Results* (on `1e1ff3a` plus this change): `build_runner` left the tree
+clean; `flutter analyze` no issues; `flutter test` 6,777 passed, 12
+skipped, none failed (about 26 minutes). The spelling guard was run
+again after this note was written. Changed files formatted with
+`dart format`. `[manual]` criteria: none in this story.
 
 ### S04-13 The surface draws and reports property markers
 

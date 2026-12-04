@@ -7,9 +7,11 @@ import 'dart:math' as math;
 import '../domain/map/activity_colors.dart';
 import '../domain/map/geo_point.dart';
 import '../domain/map/geometry.dart';
+import '../domain/map/inner_point.dart';
 import '../domain/map/map_feature.dart';
 import '../domain/map/map_filter.dart';
 import '../domain/map/map_symbol.dart';
+import '../domain/map/overview.dart';
 import '../domain/map/symbol_library.dart';
 
 /// An area's outline width, in dp.
@@ -136,18 +138,26 @@ final class ScenePoint {
   String toString() => 'ScenePoint($featureId, ${type.name})';
 }
 
-/// A property's own marker (S04-4 AC3; MAP-14, D25): where its map point
-/// is when it comes from a placed point or the address, drawn above lines
-/// and below feature points. It takes no taps in v0.3.1. A list in the
-/// scene, since MAP-14's overview holds one per property.
+/// A property marker (S04-4 AC3; MAP-14, D25, D29): on a property's own
+/// map, where its map point is when it comes from a placed point or the
+/// address, drawn above lines and below feature points; on the overview,
+/// one per marker, standing for the properties in [memberIds].
+///
+/// The fields MAP-14 added have defaults that leave a property's own map
+/// as v0.3.1 drew it (S04-12 AC6): [memberIds] is the one [propertyId],
+/// [label] is null (no label is drawn) and [selected] is false.
 final class SceneProperty {
   const SceneProperty({
     required this.propertyId,
     required this.name,
     required this.point,
     required this.approximate,
+    this._memberIds,
+    this.label,
+    this.selected = false,
   });
 
+  /// The property's id; on the overview, the marker's anchor's.
   final String propertyId;
   final String name;
   final GeoPoint point;
@@ -155,20 +165,72 @@ final class SceneProperty {
   /// Whether [point] is the address's (approximate), not a placed one.
   final bool approximate;
 
+  final List<String>? _memberIds;
+
+  /// The ids of the properties the marker stands for, [propertyId] first.
+  List<String> get memberIds => List.unmodifiable(_memberIds ?? [propertyId]);
+
+  /// The text under the marker: the property's name for one, "3
+  /// properties" for several (S04-12 AC5); null on a property's own map.
+  final String? label;
+
+  /// Whether the marker is selected (its sheet is open on the overview).
+  final bool selected;
+
   @override
   bool operator ==(Object other) =>
       other is SceneProperty &&
       other.propertyId == propertyId &&
       other.name == name &&
       other.point == point &&
-      other.approximate == approximate;
+      other.approximate == approximate &&
+      _sameIds(other.memberIds, memberIds) &&
+      other.label == label &&
+      other.selected == selected;
 
   @override
-  int get hashCode => Object.hash(propertyId, name, point, approximate);
+  int get hashCode => Object.hash(
+    propertyId,
+    name,
+    point,
+    approximate,
+    Object.hashAll(memberIds),
+    label,
+    selected,
+  );
 
   @override
   String toString() =>
-      'SceneProperty($propertyId, $point, approximate: $approximate)';
+      'SceneProperty($propertyId, $point, approximate: $approximate'
+      '${memberIds.length > 1 ? ', members: ${memberIds.join(', ')}' : ''}'
+      '${label == null ? '' : ', label: $label'}'
+      '${selected ? ', selected' : ''})';
+}
+
+bool _sameIds(List<String> a, List<String> b) {
+  if (a.length != b.length) return false;
+  for (var i = 0; i < a.length; i++) {
+    if (a[i] != b[i]) return false;
+  }
+  return true;
+}
+
+/// A line drawn for reference above the imagery and under everything
+/// else, which takes no taps (overview design 4.6): the outline of Texas
+/// on the overview. Each ring is drawn as one line through its points in
+/// order; a closed ring repeats its first point at its end.
+final class SceneReferenceLine {
+  SceneReferenceLine({required this.id, required List<List<GeoPoint>> rings})
+    : rings = List.unmodifiable([
+        for (final ring in rings) List<GeoPoint>.unmodifiable(ring),
+      ]);
+
+  /// The line's permanent id in its data file (for example `texas`).
+  final String id;
+  final List<List<GeoPoint>> rings;
+
+  @override
+  String toString() => 'SceneReferenceLine($id, ${rings.length} rings)';
 }
 
 /// The property marker's disc: white, so it is no activity's color.
@@ -229,10 +291,12 @@ const sketchStrokeColor = 0xFFFFFFFF;
 /// A new area's fill while it is drawn.
 const sketchFillColor = 0x33FFFFFF;
 
-/// Everything a map draws, bottom to top: [boundary], [areas], [lines],
-/// [properties], [points], [sketch], [handles], and then [myLocation].
+/// Everything a map draws, bottom to top: [reference], [boundary],
+/// [areas], [lines], [properties], [points], [sketch], [handles], and then
+/// [myLocation].
 final class MapScene {
   MapScene({
+    List<SceneReferenceLine> reference = const [],
     List<SceneArea> boundary = const [],
     List<SceneArea> areas = const [],
     List<SceneLine> lines = const [],
@@ -241,7 +305,8 @@ final class MapScene {
     List<SceneHandle> handles = const [],
     this.sketch,
     this.myLocation,
-  }) : boundary = List.unmodifiable(boundary),
+  }) : reference = List.unmodifiable(reference),
+       boundary = List.unmodifiable(boundary),
        areas = List.unmodifiable(areas),
        lines = List.unmodifiable(lines),
        properties = List.unmodifiable(properties),
@@ -251,6 +316,7 @@ final class MapScene {
   /// A scene sharing lists that are already unmodifiable, so a surface can
   /// tell by identity which layers are unchanged.
   MapScene._shared({
+    required this.reference,
     required this.boundary,
     required this.areas,
     required this.lines,
@@ -264,7 +330,13 @@ final class MapScene {
   /// An empty scene.
   static final empty = MapScene();
 
-  /// The boundary, a white dashed outline with no fill, under everything.
+  /// Reference lines (the outline of Texas on the overview, S04-12 AC5):
+  /// above the imagery and under everything else, taking no taps. Empty on
+  /// a property's own map.
+  final List<SceneReferenceLine> reference;
+
+  /// The boundary, a white dashed outline with no fill, under everything
+  /// but [reference].
   final List<SceneArea> boundary;
 
   /// Feature areas, largest first; the selected one last.
@@ -273,8 +345,9 @@ final class MapScene {
   /// Feature lines; the selected one last.
   final List<SceneLine> lines;
 
-  /// The property's marker, when its map point is placed or the address's
-  /// (S04-4 AC3); none when it comes from the boundary.
+  /// On a property's own map, its marker when its map point is placed or
+  /// the address's (S04-4 AC3); none when it comes from the boundary. On
+  /// the overview, one per marker, the selected one last (S04-12 AC5).
   final List<SceneProperty> properties;
 
   /// Feature points; the selected one last.
@@ -292,6 +365,7 @@ final class MapScene {
   /// This scene with [myLocation] set to [location]. The other layers are
   /// the same lists.
   MapScene withMyLocation(GeoPoint? location) => MapScene._shared(
+    reference: reference,
     boundary: boundary,
     areas: areas,
     lines: lines,
@@ -306,6 +380,7 @@ final class MapScene {
   /// (on top): S03-10's "Move", where the point is draggable and follows
   /// the finger.
   MapScene withMovingPoint(ScenePoint point) => MapScene(
+    reference: reference,
     boundary: boundary,
     areas: areas,
     lines: lines,
@@ -333,6 +408,7 @@ final class MapScene {
               if (id(e) != featureId) e,
           ]);
     return MapScene._shared(
+      reference: reference,
       boundary: withoutBoundary ? const [] : boundary,
       areas: drop(areas, (a) => a.featureId),
       lines: drop(lines, (l) => l.featureId),
@@ -349,6 +425,7 @@ final class MapScene {
   /// handle moves (map design 3.7).
   MapScene withSketch(SceneSketch? sketch, List<SceneHandle> handles) =>
       MapScene._shared(
+        reference: reference,
         boundary: boundary,
         areas: areas,
         lines: lines,
@@ -484,6 +561,48 @@ MapScene buildMapScene(
     properties: properties,
     points: [...points, ?selectedPoint],
   );
+}
+
+/// The overview's scene (S04-12 AC5; MAP-14, D29, overview design 4.2):
+/// - one [SceneProperty] per marker in [markers], with its anchor's id as
+///   `propertyId`, every member's id in `memberIds` (the anchor first),
+///   and its `label`: the property's name for one, "3 properties" for
+///   several;
+/// - `selected` on the marker whose members include [selection], drawn
+///   last;
+/// - [reference] as the reference lines;
+/// - no boundary, feature, point, sketch, handle or position.
+///
+/// Renderers draw it as it is: they never group and never make a label.
+MapScene buildOverviewScene(
+  List<OverviewMarker> markers, {
+  String? selection,
+  List<SceneReferenceLine> reference = const [],
+}) {
+  final properties = <SceneProperty>[];
+  SceneProperty? selected;
+  for (final marker in markers) {
+    final anchor = marker.anchor;
+    final memberIds = marker.memberIds;
+    final isSelected = selection != null && memberIds.contains(selection);
+    final scene = SceneProperty(
+      propertyId: anchor.id,
+      name: anchor.name,
+      point: anchor.point,
+      approximate: anchor.source == MapPointSource.address,
+      memberIds: memberIds,
+      label: memberIds.length == 1
+          ? anchor.name
+          : propertyCountLabel(memberIds.length),
+      selected: isSelected,
+    );
+    if (isSelected && selected == null) {
+      selected = scene;
+    } else {
+      properties.add(scene);
+    }
+  }
+  return MapScene(reference: reference, properties: [...properties, ?selected]);
 }
 
 /// How large [area] looks, for ordering only: the outer rings' shoelace
