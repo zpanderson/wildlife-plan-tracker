@@ -4644,7 +4644,7 @@ tests in `app/test/features/map/map_overview_round17_qa_test.dart`.
 
 ### S04-15 The overview map
 
-Status: Ready for QA
+Status: Done (QA round 19 of v0.4.0; AC12 Needs device)
 Traces: MAP-14, O17, D20, D21, D29 (accepted, O36), NFR-2, NFR-5, NFR-8; overview design 4.1 to 4.3, 4.5 and 4.6, finding V5; Q176 (O36)
 
 As a landowner, I want to see every property I manage on one map with its
@@ -4976,6 +4976,35 @@ in a row: the top-level files, `test/drift` and `test/features/map`
 1,778; `test/core` 4,091; the other feature folders 1,469; about 40
 minutes in all). An earlier full pass, before the selector's read-back,
 also passed. Changed files formatted with `dart format`.
+
+**QA (round 19, 2026-12-04, on `331e132`)**
+
+Done, with AC12 Needs device (`docs/qa/sprint-04-v0.4.0-report.md`,
+"Round 19: S04-15"); AC1 to AC11 pass, no defect. The overlay move
+(`55a7ca3`) changes no behavior: the moved code is identical to what left
+`map_screen.dart` (compared with `diff` after the renames), "Go to my
+location" is built as before, and the map and `core/map` tests pass at
+`55a7ca3` itself. The selector's read-back ends on the chosen id, on
+another id read first, on an error and at once for the property already
+current; a failed write still throws with the overview on; round 17's
+observation 64 test passes unchanged. The one test changed in QA's round
+17 file is a fair, stricter pin of the fix; nothing else in it changed.
+QA's tests add: nothing placed (Texas, then a fit when one is placed), a
+group's "Zoom in" splitting it, "Zoom in" on the live rows, "Open map" on
+a group's member placed from its address, a marker's sheet left open
+under a tapped reminder over a changed "Log work" form ("Keep editing"
+and "Discard", S04-19) and under a feature link, and the sheet at 200%
+text. The developer's seven readings meet the story and the design;
+reading 7 ("Open map" without the name) is against no criterion (NFR-10
+is a Next requirement). S04-43's scan and guard pass with the new sheet.
+Observations 71 (a selector rebuilt while it waits for the read-back
+never returns, so the overview stays on; only a restore racing a
+selection can do it), 72 (two choices within one read end the overview on
+the first), 73 (the sheet shows names in full only up to about 50
+characters at 1.0x on 360 dp, 29 at 1.3x and 16 at 2.0x), 74 ("Open map"
+is read without the name) and 75 (two unused names) are minor or
+trivial. AC12's phone steps are in the report. QA added 22 tests in
+`app/test/features/map/overview_map_round19_qa_test.dart`.
 
 ### S04-16 Properties that aren't on the map
 
