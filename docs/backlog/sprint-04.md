@@ -4260,7 +4260,7 @@ entry by tapping a notification or Back.
 
 ### S04-20 The last notification before reminders run out
 
-Status: Todo
+Status: Ready for QA
 Traces: O22 (the owner's answer to Q116), SCH-4, SCH-5, SCH-6, SCH-7, SCH-8, S03-2, S03-5; carried-over item 13; overview design 5.2; Q180
 
 As a landowner who hasn't opened the app for three months, I want a
@@ -4324,9 +4324,97 @@ getting them.
 - No network, no new package and no background work (O22). Workmanager
   comes with sync and then replaces this notification.
 
+**Handoff (developer)**
+
+Built on 2026-12-04, with S04-21 in one batch. AC1 to AC5 have tests; the
+owner's phone check is below. No network, no new package, no background
+work, no schema or stored format change.
+
+*What changed*
+
+- `app/lib/core/domain/reminders/planned_notification.dart`: a new
+  `ReminderKind.scheduleEnds` (last in the enum; persisted by name).
+  `PlannedNotification.propertyId` is now `String?`: null only for this
+  kind. Its readers were checked: keys, payloads, ids and channels never
+  read it, and no screen reads `PlannedNotification` (the Reminders screen
+  reads settings only).
+- `app/lib/core/domain/reminders/schedule_ends.dart` (new, pure):
+  `scheduleEndsKey` (`scheduleEnds`, fixed; its id `scheduleEndsId` is
+  310706070), the title, text and route (`/home`); `remindersCouldCome`
+  (AC2's rule); `scheduleEndsAt` (the day at the reminder time, or the day
+  after today at that time when that isn't after now); and
+  `withScheduleEnds`, which adds the notification to `planReminders`'
+  list when the rule holds, on `horizonEnd(now, 90)`, or on the day of the
+  399th notification kept when the cap cuts the list.
+- `app/lib/core/domain/reminders/notification_requests.dart`: the cap. With
+  a `scheduleEnds` notification in the list, `notificationRequests` keeps
+  it and caps the others at 399 (`limit - 1`); a new
+  `keptNotifications` holds the old loop (earliest by time then key, ids
+  deduplicated) and is shared with `withScheduleEnds`, so the day it picks
+  is the day of the last one actually kept. `channelOf(scheduleEnds)` is
+  `reminders`, the window reminders' channel. No channel or id was renamed.
+- `app/lib/core/data/reminder_sync.dart`: `plan()` returns
+  `withScheduleEnds(planReminders(...))`; `run()` is unchanged.
+
+*Tests*
+
+- New: `test/core/domain/reminders/schedule_ends_test.dart` (AC1, AC2 with
+  Q180, AC3, AC5), `test/core/data/reminder_sync_schedule_ends_test.dart`
+  (AC1 to AC3 through `ReminderSync`, including the pending one canceled
+  when every kind is turned off or the only chore is disabled) and
+  `test/core/app/schedule_ends_open_test.dart` (AC4: an open, 90 days
+  pass, everything fires, the last notification's tap starts the app on
+  Home, and the next 90 days and the moved last notification are held).
+- Updated, because every run now plans one more notification (expectations
+  added, none removed): `reminder_sync_test.dart`,
+  `reminder_sync_qa_round8_test.dart`, `reminder_sync_zone_test.dart`,
+  `reminder_sync_zone_qa_round10a_test.dart`,
+  `restore_scheduled_at_round10b_qa_test.dart`,
+  `wall_clock_dst_qa_round8_test.dart` (its helper returns the chores only)
+  and `plan_reminders_test.dart` (`planReminders` makes every kind but
+  `scheduleEnds`, which is added after it). Where a test said "nothing
+  else is canceled" on a later day, it now says that only the last
+  notification is, as AC3 moves it.
+
+*Readings taken (owner away)*
+
+- **A report due date** in AC2 is the one the report reminders use
+  (`reportDueOf`): a property whose report is marked not required doesn't
+  count, since no report reminder could come from it. If the owner wants
+  any stored due date to count, it is one line in `remindersCouldCome`.
+- **"A plan with practices"** is any saved version with at least one
+  practice, whatever its years, the broadest reading.
+- **The monthly notification with only an enabled chore** counts, as AC2
+  says, although `monthlyPlanBody` today needs a plan or a due date to say
+  anything. So that case plans the last notification with nothing else.
+- **"The next day"** in AC1 is the day after today. It only matters when the
+  chosen day is today, where both readings agree.
+- **It moves every day the app opens**, because its day is today + 90: each
+  open on a new day cancels and schedules this one id (other ids are left
+  alone).
+- **Capped case:** it fires on the 399th notification's day at the reminder
+  time, which can be before or after that notification's own time. Others
+  on that day that were cut stay cut until the app opens.
+
+*What the owner checks on the phone* (optional; the alarm is 90 days away)
+
+1. Open the app. In Reminders, turn everything off except "When a window
+   opens", on a property whose next window opens more than 90 days from
+   today (or any setup with few reminders: changing the date in step 2
+   fires every reminder before it at once).
+2. In Android Settings, System, Date and time, turn automatic date off and
+   set the date to today + 90 days and the time to 7:58 AM (the default
+   reminder time is 8:00 AM).
+3. Within a few minutes (alarms are inexact): a notification "Your
+   reminders stop after today", "Open Wildlife Plan Tracker to keep your
+   reminders coming.". Under the app's notification settings it belongs to
+   "Reminders"; with that channel off, it doesn't show.
+4. Tap it: the app opens on Home. Turn automatic date back on and open the
+   app again, which schedules from the real date.
+
 ### S04-21 What a restored phone forgets
 
-Status: Todo
+Status: Ready for QA
 Traces: O4, D4, S03-22 (the device id renewed when a database arrives from another phone), S03-5 (the notification prompt), S03-19 (the entry form's location prompt); carried-over item 24 (observation 274); overview design 5.3
 
 Plumbing story. A database restored by Android's own backup on a new phone
@@ -4360,6 +4448,55 @@ already does.
   `ensure` finishes, which is why AC2 says "by the next start" (overview
   design 5.3).
 - This changes no stored format and no backup content.
+
+**Handoff (developer)**
+
+Built on 2026-12-04, with S04-20. AC1 to AC4 have tests. No stored format,
+backup content or schema change.
+
+*What changed*
+
+- `app/lib/core/data/device_identity.dart`: `renew` removes every key in
+  `SettingKeys.clearedByRestore` (`reminders.permissionAsked`,
+  `reminders.scheduledAt`, `location.askedForEntries`,
+  `location.permissionAsked`), then stores the new id in `local_settings`,
+  then in the file. `ensure` calls `renew` whenever the two copies differ or
+  one is missing, so a database from Android's backup loses them at start.
+- `app/lib/core/app/backup.dart`: the restore's own loop is gone;
+  `afterRestore` only renews and invalidates `deviceIdProvider`.
+- `app/lib/core/data/repositories/local_settings_repository.dart`: the
+  comment on `clearedByRestore` says `renew` clears it.
+
+*Tests*
+
+- New: `test/core/data/device_identity_restored_test.dart` (AC1: the keys
+  and their order before the id; `backup.dart` no longer loops. AC2: the
+  file missing, or holding another id; and a matching pair keeps
+  everything. AC3: a crash when the id is stored, then the next start
+  clears and renews; clearing twice writes no new rows; a fresh install's
+  first start writes no row for any of the keys. AC4: `lastPropertyId`, a
+  map filter, reminder settings, `changes.seq` and the actor id are kept)
+  and `test/core/app/restored_phone_test.dart` (AC2 widget: through
+  `AppStartUp`, the records go; by the second start Home has asked for
+  notification permission, and a new entry's form shows the location
+  prompt once). Both fail with the clearing taken out of `renew`.
+- The app's own restore tests run unchanged (for example
+  `entry_location_round14c_qa_test.dart` goes through
+  `backupServiceProvider`). One comment in
+  `logged_position_round13b_qa_test.dart` that pointed at `backup.dart`'s
+  loop now points at `DeviceIdentity.renew`.
+
+*Readings taken (owner away)*
+
+- AC1 names three keys; the list has a fourth, `reminders.scheduledAt`
+  (D03-100's instants). `renew` clears the whole list, as AC1 says ("every
+  key"). On a phone the backup came to, its alarms aren't there anyway, so
+  the first reminder run schedules everything afresh.
+- The clearing runs on every renewal, including a fresh install's first
+  start, where there is nothing to clear (no row is written).
+- Home may ask before `ensure` clears the record on the first start; then
+  it asks again on the next start, as the notes allow. Android shows no
+  dialog for a permission already granted.
 
 ### S04-22 "Discard changes?" on the other forms
 

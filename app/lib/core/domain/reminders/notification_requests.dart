@@ -15,7 +15,8 @@ const maxScheduledNotifications = 400;
 /// The Android notification channel a notification goes to (S03-5 notes):
 /// the user can mute each in Android's settings.
 enum NotificationChannel {
-  /// Window, report and chore reminders.
+  /// Window, report and chore reminders, and the last notification
+  /// (S04-20 AC3).
   reminders,
 
   /// The monthly plan notification.
@@ -30,7 +31,9 @@ NotificationChannel channelOf(ReminderKind kind) => switch (kind) {
   ReminderKind.windowClosing ||
   ReminderKind.reportDue30 ||
   ReminderKind.reportDue7 ||
-  ReminderKind.chore => NotificationChannel.reminders,
+  ReminderKind.chore ||
+  // The window reminders' channel, so muting it mutes this too (S04-20).
+  ReminderKind.scheduleEnds => NotificationChannel.reminders,
 };
 
 /// The payload a notification carries (S03-5 AC3): JSON
@@ -137,19 +140,53 @@ final class PendingNotification {
 /// The requests for [planned]: the earliest [limit] by `fireAt`, then key
 /// (S03-5 AC4), in that order. A key whose id another earlier key already
 /// has is left out, so no request replaces another.
+///
+/// The last notification ([ReminderKind.scheduleEnds], S04-20 AC1) always
+/// takes one of the [limit] places: with it, the others are capped at
+/// `limit - 1`, and one whose id is its id is left out. `withScheduleEnds`
+/// places it on the day of the last one this keeps.
 List<NotificationRequest> notificationRequests(
   Iterable<PlannedNotification> planned, {
   int limit = maxScheduledNotifications,
 }) {
+  if (limit < 1) return [];
   final sorted = sortNotifications([...planned]);
-  final ids = <int>{};
-  final requests = <NotificationRequest>[];
+  final last = sorted
+      .where((n) => n.kind == ReminderKind.scheduleEnds)
+      .firstOrNull;
+  final kept = last == null
+      ? keptNotifications(sorted, limit: limit)
+      : sortNotifications([
+          ...keptNotifications(
+            [
+              for (final n in sorted)
+                if (n.kind != ReminderKind.scheduleEnds) n,
+            ],
+            limit: limit - 1,
+            reserved: {notificationId(last.key)},
+          ),
+          last,
+        ]);
+  return [for (final n in kept) NotificationRequest.of(n)];
+}
+
+/// The notifications of [planned] that the cap keeps (S03-5 AC4): the
+/// earliest [limit] by `fireAt`, then key, in that order. One whose id an
+/// earlier one already has, or whose id is in [reserved], is left out, so
+/// no request replaces another.
+List<PlannedNotification> keptNotifications(
+  Iterable<PlannedNotification> planned, {
+  int limit = maxScheduledNotifications,
+  Set<int> reserved = const {},
+}) {
+  final sorted = sortNotifications([...planned]);
+  final ids = {...reserved};
+  final kept = <PlannedNotification>[];
   for (final notification in sorted) {
-    if (requests.length >= limit) break;
-    final request = NotificationRequest.of(notification);
-    if (ids.add(request.id)) requests.add(request);
+    if (kept.length >= limit) break;
+    if (ids.add(notificationId(notification.key))) kept.add(notification);
   }
-  return requests;
+  return kept;
 }
 
 /// What to change on the phone to go from [NotificationDiff]'s pending

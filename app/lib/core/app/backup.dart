@@ -4,7 +4,6 @@ import 'package:path_provider/path_provider.dart';
 import '../data/backup_service.dart';
 import '../data/device_identity.dart';
 import '../data/providers.dart';
-import '../data/repositories/local_settings_repository.dart';
 import '../platform/backup_archive.dart';
 import '../platform/backup_file_picker.dart';
 import '../platform/disk_space.dart';
@@ -55,16 +54,14 @@ final backupServiceProvider = Provider<BackupService>(
       // backup's database (S02-5's migration).
       await ref.read(databaseProvider).customSelect('SELECT 1').get();
     },
+    // The renewal also clears this phone's "already asked" records
+    // (`SettingKeys.clearedByRestore`, S04-21).
     afterRestore: () async {
-      final settings = ref.read(localSettingsRepositoryProvider);
       await DeviceIdentity(
         store: ref.read(deviceIdStoreProvider),
-        settings: settings,
+        settings: ref.read(localSettingsRepositoryProvider),
       ).renew();
       ref.invalidate(deviceIdProvider);
-      for (final key in SettingKeys.clearedByRestore) {
-        await settings.remove(key);
-      }
     },
     archive: ref.watch(backupArchiveProvider),
     diskSpace: ref.watch(diskSpaceProvider),

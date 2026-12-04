@@ -10,6 +10,7 @@ import 'package:wildlife_plan_tracker/core/domain/reminder_rule.dart';
 import 'package:wildlife_plan_tracker/core/domain/reminders/notification_ids.dart';
 import 'package:wildlife_plan_tracker/core/domain/reminders/notification_requests.dart';
 import 'package:wildlife_plan_tracker/core/domain/reminders/reminder_settings.dart';
+import 'package:wildlife_plan_tracker/core/domain/reminders/schedule_ends.dart';
 import 'package:wildlife_plan_tracker/core/domain/timing_window.dart';
 
 import '../../support/test_app.dart';
@@ -89,13 +90,15 @@ void main() {
         routeOfPayload(midpoint.payload),
         '/schedule?propertyId=${f.property.id}&month=2026-12',
       );
-      // Default settings: the closing reminder and the monthly plans too.
+      // Default settings: the closing reminder and the monthly plans too,
+      // and the last notification (S04-20).
       expect(first.keys.toSet(), {
         f.key('windowMidpoint', '2026-12-17'),
         f.key('windowClosing', '2027-01-17'),
         f.key('monthlyPlan', '2026-12'),
         f.key('monthlyPlan', '2027-01'),
         f.key('monthlyPlan', '2027-02'),
+        scheduleEndsKey,
       });
       expect(f.scheduler.canceled, isEmpty);
 
@@ -142,6 +145,8 @@ void main() {
       expect(f.scheduler.scheduled.map((r) => r.key), [
         f.key('windowMidpoint', '2026-12-17'),
         f.key('windowClosing', '2027-01-17'),
+        // S04-20: the last notification, on Feb 27 (today + 90 days).
+        scheduleEndsKey,
       ]);
 
       f.scheduler.clearCalls();
@@ -155,7 +160,10 @@ void main() {
         'pending',
         'cancel ${f.id('windowMidpoint', '2026-12-17')}',
       ]);
-      expect(f.scheduler.held.keys, [f.id('windowClosing', '2027-01-17')]);
+      expect(f.scheduler.held.keys, [
+        f.id('windowClosing', '2027-01-17'),
+        scheduleEndsId,
+      ]);
 
       f.scheduler.clearCalls();
       await f.sync.run();
@@ -208,7 +216,11 @@ void main() {
         await f.sync.run();
         final scheduled = f.scheduler.scheduled;
         expect(scheduled, isNotEmpty);
-        expect(scheduled.map((r) => r.title).toSet(), {'Fill feeders'});
+        expect(scheduled.map((r) => r.title).toSet(), {
+          'Fill feeders',
+          // S04-20: the last notification.
+          scheduleEndsTitle,
+        });
         expect(scheduled.first.key, '${mine.id}|2026-11-30');
         expect(scheduled.first.fireAt, DateTime.utc(2026, 11, 30, 7));
         expect(
@@ -251,10 +263,11 @@ void main() {
         now: () => f.wallNow,
       );
       await sync.run();
-      expect(f.scheduler.held, hasLength(4));
+      // Six planned (S04-20's last notification among them); one refused.
+      expect(f.scheduler.held, hasLength(5));
       f.scheduler.clearCalls();
       await sync.run();
-      expect(f.scheduler.held, hasLength(5));
+      expect(f.scheduler.held, hasLength(6));
       f.scheduler.clearCalls();
       await sync.run();
       expect(f.scheduler.calls, isEmpty);
@@ -269,7 +282,9 @@ void main() {
       f.wallNow = DateTime.utc(2026, 12, 1, 9);
       f.scheduler.clearCalls();
       await f.sync.run();
-      expect(f.scheduler.canceled, isEmpty);
+      // Only the last notification moves, to the new horizon's end
+      // (S04-20): nothing else is canceled.
+      expect(f.scheduler.canceled, [scheduleEndsId]);
       expect(
         f.scheduler.scheduled.map((r) => r.key),
         isNot(contains(f.key('monthlyPlan', '2026-12'))),

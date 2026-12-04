@@ -718,7 +718,8 @@ void main() {
           SettingKeys.locationPermissionAsked,
           'true',
         );
-        // What the app's restore does after the swap (lib/core/app/backup.dart).
+        // What the app's restore does after the swap (DeviceIdentity.renew,
+        // since S04-21).
         for (final key in SettingKeys.clearedByRestore) {
           await app.settings.remove(key);
         }

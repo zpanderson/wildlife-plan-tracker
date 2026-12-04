@@ -10,6 +10,7 @@ import '../domain/reminders/notification_requests.dart';
 import '../domain/reminders/plan_reminders.dart';
 import '../domain/reminders/planned_notification.dart';
 import '../domain/reminders/reminder_settings.dart';
+import '../domain/reminders/schedule_ends.dart';
 import '../domain/reminders/schedule_input.dart';
 import '../domain/reminders/schedule_progress.dart';
 import '../platform/notification_scheduler.dart';
@@ -25,7 +26,8 @@ import 'repositories/stamped_repository.dart' show CurrentUserId;
 
 /// Brings the phone's scheduled notifications in line with the database
 /// (S03-5): builds the S03-2 and S03-3 inputs for every property, plans the
-/// next [horizonDays] days' reminders, keeps the earliest
+/// next [horizonDays] days' reminders and the last notification on the
+/// last day they cover (S04-20), keeps the earliest
 /// [maxScheduledNotifications], and cancels and schedules only what
 /// differs from what the phone holds.
 ///
@@ -180,7 +182,8 @@ class ReminderSync {
       );
 
   /// The notifications to schedule now, from the database: S03-3's
-  /// `planReminders` for every property.
+  /// `planReminders` for every property, with the last notification when a
+  /// reminder could ever come (S04-20, `withScheduleEnds`).
   Future<List<PlannedNotification>> plan() async {
     final now = wallClock(_now());
     final today = DateTime.utc(now.year, now.month, now.day);
@@ -191,10 +194,16 @@ class ReminderSync {
     for (final property in await _properties.getAll()) {
       inputs.add(await _inputOf(property, owner, years, today));
     }
-    return planReminders(
+    return withScheduleEnds(
       now: now,
       settings: settings,
       properties: inputs,
+      others: planReminders(
+        now: now,
+        settings: settings,
+        properties: inputs,
+        horizonDays: horizonDays,
+      ),
       horizonDays: horizonDays,
     );
   }

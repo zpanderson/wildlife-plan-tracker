@@ -16,6 +16,7 @@ import 'package:wildlife_plan_tracker/core/domain/reminder_rule.dart';
 import 'package:wildlife_plan_tracker/core/domain/reminders/notification_ids.dart';
 import 'package:wildlife_plan_tracker/core/domain/reminders/notification_requests.dart';
 import 'package:wildlife_plan_tracker/core/domain/reminders/reminder_settings.dart';
+import 'package:wildlife_plan_tracker/core/domain/reminders/schedule_ends.dart';
 import 'package:wildlife_plan_tracker/core/domain/timing_window.dart';
 
 import '../../support/test_app.dart';
@@ -92,6 +93,11 @@ class _Ranch {
   );
 }
 
+/// The kind in a window, report or monthly notification's key
+/// (`<propertyId>|<kind>|<date>`); S04-20's last notification's key is
+/// its kind.
+String _kindOf(String key) => key == scheduleEndsKey ? key : key.split('|')[1];
+
 void main() {
   group('QA S03-5: only what differs is scheduled', () {
     test('QA S03-5 AC3: a new reminder time reschedules the window '
@@ -102,7 +108,7 @@ void main() {
       await r.sync.run();
       final before = {...r.scheduler.held};
       expect(
-        before.values.map((n) => n.key.split('|')[1]).toSet(),
+        before.values.map((n) => _kindOf(n.key)).toSet(),
         containsAll(['windowMidpoint', 'monthlyPlan']),
       );
 
@@ -111,10 +117,12 @@ void main() {
       await r.sync.run();
       expect(r.scheduler.calls, isNot(contains('cancelAll')));
       final changedKinds = {
-        for (final id in r.scheduler.canceled) before[id]!.key.split('|')[1],
+        for (final id in r.scheduler.canceled) _kindOf(before[id]!.key),
       };
       expect(changedKinds, isNotEmpty);
-      for (final kind in changedKinds) {
+      // S04-20: the last notification fires at the reminder time too.
+      expect(changedKinds, contains(scheduleEndsKey));
+      for (final kind in changedKinds.difference({scheduleEndsKey})) {
         expect(kind, startsWith('window'), reason: 'only window reminders');
       }
       // Each canceled id is scheduled again at 9:15, same id and key.
@@ -226,7 +234,12 @@ void main() {
       expect(planned.length, greaterThan(400));
       await r.sync.run();
       expect(r.scheduler.held, hasLength(400));
+      // S04-20: 399 chores and the last notification, which fires on the
+      // day of the last chore kept at the reminder time, so it isn't one
+      // of the earliest by its time.
+      expect(r.scheduler.held, contains(scheduleEndsId));
       final latestHeld = r.scheduler.held.values
+          .where((n) => n.key != scheduleEndsKey)
           .map((n) => n.fireAt)
           .reduce((a, b) => a.isAfter(b) ? a : b);
       final heldKeys = {for (final n in r.scheduler.held.values) n.key};
@@ -261,13 +274,14 @@ void main() {
         monthly: false,
       ).save(r.app.settings);
       await r.sync.run();
-      final kinds = {
-        for (final n in r.scheduler.held.values) n.key.split('|')[1],
-      };
-      expect(kinds, {'monthlyPlan'});
+      final kinds = {for (final n in r.scheduler.held.values) _kindOf(n.key)};
+      // And S04-20's last notification, on the reminders' channel.
+      expect(kinds, {'monthlyPlan', scheduleEndsKey});
       expect(
         r.scheduler.held.values.every(
-          (n) => n.channel == NotificationChannel.monthlyPlan,
+          (n) =>
+              n.channel == NotificationChannel.monthlyPlan ||
+              n.key == scheduleEndsKey,
         ),
         isTrue,
       );
@@ -287,7 +301,7 @@ void main() {
       await r.sync.run();
       final byKind = <String, List<NotificationRequest>>{};
       for (final n in r.scheduler.held.values) {
-        byKind.putIfAbsent(n.key.split('|')[1], () => []).add(n);
+        byKind.putIfAbsent(_kindOf(n.key), () => []).add(n);
       }
       expect(byKind.keys, containsAll(['monthlyPlan', 'windowMidpoint']));
       for (final n in r.scheduler.held.values) {
