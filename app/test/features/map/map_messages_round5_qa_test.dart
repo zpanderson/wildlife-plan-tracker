@@ -1,6 +1,6 @@
 // QA round 5 (v0.4.0): S04-32, the map's messages and the tool bars.
 // - AC1: the add-photos flow started from the feature sheet ("2 photos
-//   added") still shows in the app's messenger (D04-20), and a sheet's
+//   added") still shows in the app's messenger (D04-10), and a sheet's
 //   message waits hidden under the open sheet (observation).
 // - AC2: real taps on "Finish", "Cancel" and "Save" with S03-9 AC3's
 //   longest message at 320 x 568 and 2.0x text; the real "Add my position"
@@ -61,7 +61,7 @@ Finder get bannerCard => find
 
 void main() {
   group('QA S04-32 AC1', () {
-    testWidgets('QA S04-32 AC1 (D04-20): "2 photos added", from the feature '
+    testWidgets('QA S04-32 AC1 (D04-10): "2 photos added", from the feature '
         "sheet's \"Add photos\", shows in the Map tab's own messenger, and "
         '"Add" sits above it once the sheet closes', (tester) async {
       await useLargeText(tester, phone: const Size(360, 640), scale: 1);
@@ -78,9 +78,9 @@ void main() {
         tester.getRect(mapTabSnackBar).top,
         greaterThanOrEqualTo(add.bottom),
       );
-    }, skip: true); // D04-20
+    }, skip: true); // D04-10
 
-    testWidgets('QA S04-32 AC1 (D04-20, today): "2 photos added", from the '
+    testWidgets('QA S04-32 AC1 (D04-10, today): "2 photos added", from the '
         "feature sheet's \"Add photos\", shows in the app's messenger, not "
         "the Map tab's; once the sheet closes it covers \"Add\" until it "
         'goes', (tester) async {

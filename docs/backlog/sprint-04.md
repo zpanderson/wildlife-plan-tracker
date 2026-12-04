@@ -4718,7 +4718,7 @@ whose write failed still shows once (D03-180). QA's probes: an empty body
 and an HTML error page served as image/jpeg are failed requests; a PNG
 served or kept where a JPEG tile goes is stored, shown and kept; a JPEG
 cut short after its first bytes is stored (the check reads only the first
-bytes, as AC2 asks). Observations 33 and 35: the view's delete of a
+bytes, as AC2 asks). Observations 22 and 24: the view's delete of a
 legacy non-image can race a save writing the same tile (rare; the tile is
 fetched again later), and a save counts a legacy non-image as stored
 until the map reads it. QA added 12 tests in
@@ -5706,7 +5706,7 @@ just added or opened, so that I can see it on the map.
 
 ### S04-32 The map's messages and the tool bars
 
-Status: Failed QA (D04-20, minor)
+Status: Failed QA (D04-10, minor)
 Traces: MAP-3, MAP-5, MAP-6, NFR-5, S03-10, S03-11, S03-12, S03-32 AC6; carried-over item 18 (Q142, observations 293 and 214)
 
 **Acceptance criteria**
@@ -5898,7 +5898,7 @@ this note was written: 8 passed. Changed files formatted with
 
 **QA (round 5, 2026-12-04, on `7573d58`)**
 
-Failed QA: D04-20 (minor) (`docs/qa/sprint-04-v0.4.0-report.md`, "Round
+Failed QA: D04-10 (minor) (`docs/qa/sprint-04-v0.4.0-report.md`, "Round
 5: S04-32, S04-23, S04-24"). AC2 and AC3 pass; AC4 needs a phone; AC1
 fails for one flow. "Add photos" on a feature's sheet still shows its
 messages ("2 photos added", a refused camera, …) through `addPhotos`'s
@@ -5910,9 +5910,9 @@ handoff's reading 4 left it for the analyst). Fix: the optional
 `onMessage` on `addPhotos` the handoff suggests, set by the feature sheet.
 QA agrees with readings 1 to 3 and 5: only the drawing and shape-edit
 bars lift (AC3 pins the crosshair bar); the room comes out of the map
-first; a sheet's message waits under the open sheet (observation 31: a
+first; a sheet's message waits under the open sheet (observation 20: a
 failed delete is unseen until the sheet closes); and the cramped cases
-break neither AC2 nor D03-140 (observation 32: at 320 x 568 with 2.0x
+break neither AC2 nor D03-140 (observation 21: at 320 x 568 with 2.0x
 text "Zoom in" covers the crosshair's top-right arm, not its center, for
 the message's 4 seconds; at 360 x 640 the bar's "Undo", "Add my
 position" and "Add point" are a scroll away meanwhile). QA's tests also
@@ -5920,7 +5920,7 @@ tap "Cancel", "Finish" and "Save" with the longest message at 320 x 568
 2.0x, use the real "Add my position" timeout while drawing, and check
 D03-140's banner stays off the crosshair while a message shows. The
 change to QA's Q142 test follows AC1. QA added 15 tests (14 run, 1
-skipped for D04-20) in
+skipped for D04-10) in
 `app/test/features/map/map_messages_round5_qa_test.dart`.
 
 ### S04-33 Editing a shape: checks when a drag ends, the form's Size and "Discard?"
