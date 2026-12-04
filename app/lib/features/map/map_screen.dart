@@ -278,6 +278,28 @@ class _PropertyMapState extends ConsumerState<_PropertyMap> {
     }
   }
 
+  /// Whether this property's map is what the user sees (S04-30): the Map
+  /// tab is the shell's current branch, this map is built (not the
+  /// overview, nor another property's), and no route is pushed over it,
+  /// in the tab's navigator (a sheet) or over the shell (a screen or a
+  /// dialog). A position found while it isn't showing is dropped, as if
+  /// the user had canceled (S04-30 AC1).
+  bool get _showing {
+    if (!mounted) return false;
+    if (ModalRoute.of(context)?.isCurrent == false) return false;
+    final shell = StatefulNavigationShell.maybeOf(context);
+    if (shell == null) return true;
+    final branches = shell.route.branches;
+    final index = shell.currentIndex;
+    if (index < 0 || index >= branches.length) return false;
+    final navigator = Navigator.maybeOf(context);
+    if (navigator == null ||
+        !identical(branches[index].navigatorKey.currentState, navigator)) {
+      return false;
+    }
+    return ModalRoute.of(shell.context)?.isCurrent ?? true;
+  }
+
   /// Whether the Map tab's title may open "Switch property": not while a
   /// drawing, a shape edit, "Move" or the crosshair runs (S04-5 AC3), as
   /// the legend button.
@@ -398,7 +420,9 @@ class _PropertyMapState extends ConsumerState<_PropertyMap> {
       if (mounted) setState(() => _findingPosition = false);
     }
     final drawing = _drawing;
-    if (!mounted || drawing == null) return;
+    // The map isn't showing as the fix comes: no point and no message, as
+    // if the user had canceled (S04-30 AC1).
+    if (!_showing || drawing == null) return;
     if (result case LocationFound(
       :final latitude,
       :final longitude,
@@ -718,7 +742,9 @@ class _PropertyMapState extends ConsumerState<_PropertyMap> {
     } finally {
       if (mounted) setState(() => _findingPosition = false);
     }
-    if (!mounted || _moving == null) return;
+    // The map isn't showing as the fix comes: no dialog and no message, as
+    // if the user had canceled (S04-30 AC1).
+    if (!_showing || _moving == null) return;
     if (result case LocationFound(
       :final latitude,
       :final longitude,
@@ -925,8 +951,11 @@ class _PropertyMapState extends ConsumerState<_PropertyMap> {
       if (mounted) setState(() => _findingPosition = false);
     }
     // Another property became current while the phone looked: the point
-    // was for the last one, so no form opens (S04-5 AC4).
-    if (!mounted || widget.property.id != propertyId) return;
+    // was for the last one, so no form opens (S04-5 AC4). Nor does one
+    // when the map isn't showing as the fix comes (another tab, a pushed
+    // screen, a sheet or dialog over it): no form and no message, as if
+    // the user had canceled (S04-30 AC1).
+    if (!_showing || widget.property.id != propertyId) return;
     if (result case LocationFound(
       :final latitude,
       :final longitude,

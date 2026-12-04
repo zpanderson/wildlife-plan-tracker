@@ -29,6 +29,27 @@ String? roughPositionWarning(double meters) => meters > roughPositionMeters
           'anyway.'
     : null;
 
+/// The warning under the drawing bar for a point from "Add my position"
+/// less accurate than 100 ft (S04-30 AC4), or null. Nothing is saved while
+/// drawing, so it doesn't speak of saving as [roughPositionWarning] does.
+/// It never blocks: the point is added.
+String? drawingRoughPositionWarning(double meters) =>
+    meters > roughPositionMeters
+    ? 'Your position is only accurate to about ${accuracyFeet(meters)} ft. '
+          'Tap the map or use "Add point" to place this point exactly, or '
+          'keep it.'
+    : null;
+
+/// The new-feature route's `accuracy` (S04-30 AC3): a finite number of 0 or
+/// more, in meters. Anything else (none, text, `NaN`, `Infinity`,
+/// `-Infinity` or a negative number, from a hand-made link) is null, as a
+/// fix with no accuracy is (S03-9's choice 3).
+double? readAccuracyMeters(String? text) {
+  final value = double.tryParse(text ?? '');
+  if (value == null || !value.isFinite || value < 0) return null;
+  return value;
+}
+
 /// The form's name for a feature's stored practice that no saved version
 /// has (a row from another phone, for instance).
 const unknownFeaturePracticeTitle = 'A practice no longer in any plan';

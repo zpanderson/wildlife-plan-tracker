@@ -282,8 +282,12 @@ void main() {
       expect(find.textContaining('only accurate to about'), findsNothing);
     });
 
+    // S04-30 AC4 (2026-12-04) gives drawing its own warning in place of
+    // S03-9 AC2's, which spoke of saving.
     testWidgets('S03-11 AC1: a fix less accurate than 100 ft adds the point '
-        "with S03-9 AC2's warning, which never blocks", (tester) async {
+        "with the drawing's warning (S04-30 AC4), which never blocks", (
+      tester,
+    ) async {
       final map = FeatureTestApp();
       final location = RecordingLocationService(
         const LocationFound(
@@ -301,8 +305,8 @@ void main() {
       expect(barText(tester, 'drawing-accuracy'), 'Accurate to about 160 ft');
       expect(
         find.text(
-          'Your position is only accurate to about 160 ft. Long-press the map '
-          'to place the point exactly, or save it here anyway.',
+          'Your position is only accurate to about 160 ft. Tap the map or use '
+          '"Add point" to place this point exactly, or keep it.',
         ),
         findsOneWidget,
       );

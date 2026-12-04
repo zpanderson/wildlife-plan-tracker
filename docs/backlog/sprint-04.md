@@ -4714,7 +4714,7 @@ Traces: PLN-3 (item 8), LOG-14 and D16 (item 17), NFR-7 and S03-20 AC2 (item 21)
 
 ### S04-30 The map's position: leaving the tab, a hand-made link and the drawing warning
 
-Status: Todo
+Status: Ready for QA
 Traces: MAP-3, MAP-10, NFR-8, S03-9 AC2 (choice 3), S03-11 AC1, S04-5; carried-over items 2 (observation 185), 4 (observation 187) and 14 (Q119, observation 210)
 
 **Acceptance criteria**
@@ -4746,6 +4746,84 @@ Traces: MAP-3, MAP-10, NFR-8, S03-9 AC2 (choice 3), S03-11 AC1, S04-5; carried-o
 - "Showing" means that the Map tab is the shell's current branch, the
   property map (not the overview) is built, and no route is pushed over
   it.
+
+**Handoff (developer)**
+
+Built on 2026-12-04, while the owner is away. AC1 to AC4 have tests. No
+schema change, no new package, nothing in D28 to D31 used.
+
+*What changed*
+
+- **Rules** (`app/lib/core/domain/map/feature_form.dart`, pure):
+  `readAccuracyMeters(String?)` (AC3): a finite number of 0 or more, else
+  null; and `drawingRoughPositionWarning(double)` (AC4): the texts table's
+  sentence beyond 100 ft (same threshold and feet as S03-9 AC2), else null.
+  `roughPositionWarning` (adding a feature) is unchanged.
+- **Route** (`app/lib/app.dart`): `/map-features/new` reads `accuracy`
+  with `readAccuracyMeters` in place of `double.tryParse`.
+- **Drawing bar** (`app/lib/features/map/drawing/drawing_bar.dart`): its
+  warning is `drawingRoughPositionWarning`. The boundary's drawing (S03-12)
+  uses the same bar, so it gets the same text.
+- **Map** (`app/lib/features/map/map_screen.dart`): a new `_showing`
+  getter, true only when the state is mounted, the map's page is the
+  current route in the tab's navigator (no sheet over it), the shell's
+  current branch is the one whose navigator holds the map, and the shell's
+  page is the current route in the root navigator (no pushed screen or
+  dialog over it). Outside a `StatefulNavigationShell` only the first two
+  apply. The fix's arrival checks it in all three requests that show
+  "Finding your position…": "Point at my location" (S03-9), "Add my
+  position" while drawing (S03-11) and "Use my location" while moving
+  (S03-10). When it isn't showing, the result is dropped: no form, no
+  point, no "Move … here?" dialog and no message (a found position or one
+  of S03-9 AC3's), as if the user had canceled. The "Finding" state ends
+  as before, in the request's `finally`, so it never remains.
+
+*Tests*
+
+- `app/test/core/domain/map/map_position_test.dart` (unit, AC3 and AC4).
+- `app/test/features/map/map_position_test.dart` (widget): AC1 for a tab
+  switch (a fix, and each of the three no-fix results), a pushed screen
+  (About), a sheet over the map (a feature's), drawing's "Add my
+  position" and Move's "Use my location"; AC2 on the map and after
+  leaving and coming back before the fix; AC3 through the route for
+  `NaN`, `Infinity`, `-Infinity`, `-1` and `abc`, plus the app's own link;
+  AC4 in a drawing, and the feature form keeping S03-9 AC2's text. With
+  the old `map_screen.dart`, `app.dart` and `drawing_bar.dart`, 13 of
+  these 18 widget tests fail (`Infinity` also threw while formatting the
+  feet; `abc`, the app's own link, AC2 and the S03-9 text passed
+  already).
+- `app/test/features/map/draw_shapes_test.dart`: S03-11 AC1's rough-fix
+  test now expects the drawing's text, with a dated note (S04-30 AC4
+  replaces the text that test pinned; nothing else in it changed).
+
+*How to verify*
+
+From `app/`: `flutter analyze`, then `flutter test
+test/features/map/map_position_test.dart
+test/core/domain/map/map_position_test.dart`.
+
+*Readings and assumptions (the owner was away)*
+
+- **AC1's three requests.** The criterion says "Given 'Finding your
+  position…'"; all three requests show that text, so all three drop a fix
+  that comes while the map isn't showing (the conservative reading: none
+  of them acts on a hidden map). "Go to my location" shows no "Finding"
+  and is unchanged: it only moves the camera and its dot.
+- **No message for a failed request either.** "Shows no message, as if
+  the user had canceled" is read to cover S03-9 AC3's messages (location
+  off, denied, timed out) too, so nothing waits on the Map tab's own
+  messenger.
+- **Back before the fix comes.** Then the map is showing when the fix
+  comes, so AC2 applies and the form opens; "Finding" shows until then.
+  AC1's "no 'Finding' state remains" is read as: none is left after the
+  dropped fix.
+- **A sheet or dialog counts as "a route pushed over it"** (the notes'
+  definition), so a fix that comes while, for example, a feature's sheet
+  is open is dropped. Today it would have pushed the form over the sheet.
+- **The overview (S04-14)** isn't built yet (it waits for D28 to D31).
+  When it replaces the property map, `_PropertyMap`'s state is disposed,
+  so `_showing` is false and the fix is dropped; S04-14 or S04-15 should
+  add the overview case to this test file once the overview exists.
 
 ### S04-31 "Show" brings a hidden feature back
 
