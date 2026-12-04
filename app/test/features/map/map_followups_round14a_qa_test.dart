@@ -5,6 +5,9 @@
 // card above them, at 2.0x on a 320 × 568 phone; "Add" can be tapped while
 // they show. Q142, as built: a message from the feature sheet ("Entry
 // saved") shows in the app's Scaffold instead.
+// Changed on 2026-12-04 by S04-32 AC1, which replaces that behavior: the
+// sheet's message now shows in the Map tab's own Scaffold, and "Add" sits
+// above it once the sheet closes.
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wildlife_plan_tracker/core/data/map_filter_store.dart';
@@ -132,9 +135,11 @@ void main() {
     );
   });
 
-  testWidgets('QA S03-32 AC6 (Q142, as built): "Entry saved" from the '
-      "feature sheet shows in the app's Scaffold, not the Map tab's, so it "
-      "doesn't lift \"Add\" once the sheet closes", (tester) async {
+  // Changed on 2026-12-04 by S04-32 AC1: it asserted the old behavior (the
+  // message in the app's Scaffold, over "Add"), which S04-32 replaces.
+  testWidgets('QA S03-32 AC6 (Q142, as changed by S04-32 AC1): "Entry '
+      "saved\" from the feature sheet shows in the Map tab's own Scaffold, "
+      'so "Add" lifts over it once the sheet closes', (tester) async {
     tester.view.physicalSize = const Size(720, 1480);
     tester.view.devicePixelRatio = 2;
     addTearDown(tester.view.reset);
@@ -156,19 +161,21 @@ void main() {
     await tester.binding.handlePopRoute();
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
+    // The lift follows the snack bar's height a frame later.
+    await tester.pumpAndSettle();
     expect(sheet, findsNothing);
     expect(find.text('Entry saved'), findsWidgets);
-    expect(mapTabSnackBar, findsNothing);
+    expect(mapTabSnackBar, findsOneWidget);
     final add = tester.getRect(
       find.widgetWithText(FloatingActionButton, addLabel),
     );
-    // As Q142 says: the message overlaps "Add" until it goes.
+    // S04-32 AC1: the message no longer overlaps "Add".
     expect(
       find
           .byType(SnackBar)
           .evaluate()
           .any((e) => tester.getRect(find.byWidget(e.widget)).overlaps(add)),
-      isTrue,
+      isFalse,
     );
     await tester.pump(const Duration(seconds: 5));
     await tester.pumpAndSettle();
