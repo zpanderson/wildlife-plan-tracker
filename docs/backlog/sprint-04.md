@@ -3687,12 +3687,24 @@ the pairing rules above:
 | C | S04-31 "Show" brings a hidden feature back (after S04-26) | S04-23, then S04-24 (one batch) |
 | D | S04-32 The map's messages and the tool bars | S04-29 Four small fixes users could see |
 | E | — | S04-27 The address form's fixes |
+| F | S04-36 Photos saved after their feature is deleted go with it (after D04-10's fix is merged) | S04-37 An accuracy too large to show is shown as none |
+| G | S04-38 "Show" keeps a year that doesn't hide the feature | — |
+
+Steps F and G were added on 2026-12-04 by "Observations triaged during
+v0.4.0 (owner away)" (below). None of the three stories follows D28 to
+D31, changes the schema or a stored name, or adds a package. S04-36 and
+S04-38 run one after the other in one column, because both may touch
+`features/map/feature_sheet.dart`. S04-37 touches the accuracy texts in
+`core/domain/` and their callers (the drawing bar, Move, the feature form,
+the map point row, the Entry screen's line and the photo location), none
+of which S04-36 or S04-38 changes.
 
 When the owner accepts D28 to D31, the table above resumes with MAP-14
 and the "Discard changes?" stories; the overlays S04-32 touches are then
 moved by S04-15 as written.
 
-v0.4.0 ships when S04-12 to S04-16 and S04-19 to S04-35 are `Done`. S04-17
+v0.4.0 ships when S04-12 to S04-16 and S04-19 to S04-38 are `Done`
+(S04-36 to S04-38 added on 2026-12-04 by the triage below). S04-17
 ships if the file has arrived and the story is `Done`, and S04-18 if it is
 `Done`. The owner's phone checks still open from v0.3.1 (S04-1 AC8 and
 AC9, S04-3 AC9, D04-5 criterion 7, S04-11 AC4) are recorded when the owner
@@ -3875,7 +3887,7 @@ one, on the real surface with blank tiles and on the fake.
 ### S04-14 "All properties": entering and leaving the overview
 
 Status: Todo
-Traces: MAP-14, USR-2, D25, D28 (proposed); overview design 4.1, findings V1 and V2
+Traces: MAP-14, USR-2, D25, D28 (proposed); overview design 4.1, findings V1 and V2; S04-30 AC1 (AC9, added on 2026-12-04 from v0.4.0 observation 5)
 
 As a landowner with several ranches, I want to choose "All properties" from
 the Map tab's property picker, so that I can see all of them at once and go
@@ -3924,6 +3936,14 @@ back to one ranch whenever I pick it.
 8. Given a drawing, a shape edit, "Move" or the crosshair running, then the
    Map tab's title can't be opened (S04-5 AC3 unchanged), so the overview
    can't be entered. [widget]
+9. Given "Point at my location" waiting for its fix ("Finding your
+   position…" shows, and the Map tab's title can still be opened), when
+   the user chooses "All properties" before the fix comes, then the fix
+   is dropped as S04-30 AC1 says: no form opens, nothing is saved and no
+   message shows, on the overview or after leaving it. This test, with
+   the overview itself, sits beside QA's stand-in (`QA S04-30 AC1
+   (stand-in for the overview): …`). Added on 2026-12-04 from v0.4.0
+   observation 5. [widget]
 
 **Notes for the developer**
 
@@ -6487,7 +6507,7 @@ Traces: MAP-3, MAP-6, S03-6 AC4, S03-11 AC2 and AC6, D31 (proposed); carried-ove
 ### S04-34 Failed writes show a message
 
 Status: Todo
-Traces: PLN-7 (item 1), MAP-5, MAP-6, LOG-1, PHO-5 (item 7), D11, NFR-15; carried-over items 1 (observation 170) and 7 (observations 195, 216 and 236)
+Traces: PLN-7 (item 1), MAP-5, MAP-6, LOG-1, PHO-5 (item 7), D11, NFR-15; carried-over items 1 (observation 170) and 7 (observations 195, 216 and 236); MAP-9 and v0.4.0 observations 28 and 20 (AC6 and AC7, added on 2026-12-04)
 
 Plumbing story. A refused or failed write shows a message instead of
 nothing. Before sync, only a broken database reaches these paths; with
@@ -6511,6 +6531,20 @@ sync, another phone's change can make a write refuse.
    "Remove", then `setKind` and `softDelete` are awaited. A failure shows
    "The change couldn't be saved." (`photoChangeFailedMessage`), and the
    list shows what is stored. [widget]
+6. Given "Show" (the snack bar's after a feature is added, or a feature
+   sheet's), a chip in the filter sheet or its "Clear", when saving the
+   property's filter fails with an `Exception`, an `ArgumentError` or a
+   `StateError`, then "The change couldn't be saved." shows, and the map,
+   the sheet's "Your filters hide this feature." line and the stored
+   filter stay as they were. From an open sheet it shows as AC7 says.
+   Added on 2026-12-04 from v0.4.0 observation 28. [widget]
+7. Given a feature's sheet or the boundary's sheet that stays open after
+   a write from it fails ("The feature couldn't be deleted.", "The
+   boundary couldn't be deleted."), then the message shows over the open
+   sheet, where it can be read, rather than waiting under it until the
+   sheet closes. Messages after a success, such as "Entry saved", still
+   wait in the Map tab's messenger (S04-32 AC1). Added on 2026-12-04 from
+   v0.4.0 observation 20. [widget]
 
 **Notes for the developer**
 
@@ -6523,20 +6557,40 @@ sync, another phone's change can make a write refuse.
 - Catch `ArgumentError` and `StateError` beside `Exception`, not every
   `Error`: other errors are bugs and should still surface in tests.
 - Use fake repositories that throw, as QA's existing failure tests do.
+- (Added on 2026-12-04 for AC6 and AC7.) **Files:**
+  `app/lib/features/map/map_data.dart` (`showHiddenFeature`, which today
+  leaves the map as it was with no message),
+  `app/lib/features/map/filters_sheet.dart` (the chips and "Clear",
+  `_saveFilter`), `app/lib/features/map/feature_sheet.dart` and
+  `boundary_sheet.dart` (`_messages`). "The change couldn't be saved." is
+  `photoChangeFailedMessage`, as AC5 uses. For AC7, one way is the
+  sheet's own `ScaffoldMessenger` around its content, used only for a
+  failure while the sheet stays open. S04-32 AC1's tests pass unchanged.
 
 ### S04-35 Housekeeping
 
 Status: Todo
-Traces: D10 (observation 276); carried-over item 28 (observations 256, 221, 237, 238 and 276), triage R1.4 and R2.7
+Traces: D10 (observation 276); carried-over item 28 (observations 256, 221, 237, 238 and 276), triage R1.4 and R2.7; v0.4.0 observations 9, 17 and 31 (added on 2026-12-04)
 
-Plumbing story, last and alone. No user meets any of these.
+Plumbing story, last and alone. No user meets any of these, except AC7's
+channel description, which shows only in Android's notification settings
+for the app.
 
 **Acceptance criteria**
 
-1. Given the tests, then `map_legend_test.dart`'s "S03-13 AC5: the year
-   is kept (Q120)" says Q121 (observation 256), and
-   `stored_files_qa_test.dart`'s test name adds "and documents deleted
-   more than 30 days ago" (observation 238). [unit]
+1. Given the tests, then `stored_files_qa_test.dart`'s test name adds
+   "and documents deleted more than 30 days ago" (observation 238), and
+   `chores_screen_test.dart`'s "S03-4 AC7: a Weekly practice preselects
+   Weekly and Monday; a Monthly practice preselects Monthly and day 1, …"
+   is renamed for what it checks since S04-29 AC4: a day chosen under one
+   kind keeps a practice's preset from applying. The rename was added on
+   2026-12-04 from v0.4.0 observation 31. [unit]
+
+   *Changed on 2026-12-04 from v0.4.0 observation 31:* AC1's first half
+   (`map_legend_test.dart`'s "S03-13 AC5: the year is kept (Q120)" to say
+   Q121, observation 256) is dropped. S04-31 renamed that test when it
+   changed it: "S03-13 AC5, S04-31 AC1: the year is no longer kept:
+   "Show" sets "Any year" (Q121)".
 2. Given `app/pubspec.yaml`, then a comment beside `flutter_map` reads
    "re-check `FlutterMapSurface._remount` on upgrade" (observation 221).
    [manual: read in review]
@@ -6554,6 +6608,16 @@ Plumbing story, last and alone. No user meets any of these.
    no boundary, no feature with a readable shape and no map point (S04-4
    AC5), not "the start is Texas" (`MapView.isEmpty`, R2.7). The card
    tests of S04-4, S04-11 and S04-3 AC10 pass unchanged. [widget]
+7. Given the "Reminders" notification channel, then its description
+   reads "Practice windows, the annual report, repeating chores and when
+   reminders stop", since the last notification (S04-20 AC3) is on it.
+   Its id (`reminders`) and its name are unchanged (D6). Added on
+   2026-12-04 from v0.4.0 observation 9. [unit]
+8. Given S03-14 AC8 ("huge numbers never throw"), whose test's "−14:00"
+   is ignored since S04-26 AC1 so that it now takes the wall-clock path,
+   then a new test reads "9999:12:31 23:59:59" with "−12:00" as an
+   instant in year 10000, with nothing thrown. S03-14's own test stays as
+   it is. Added on 2026-12-04 from v0.4.0 observation 17. [unit]
 
 **Notes for the developer**
 
@@ -6562,6 +6626,221 @@ Plumbing story, last and alone. No user meets any of these.
   them.
 - The debug-only address check screen stays (Q171): the owner still uses
   it for S04-1 AC9's other lookups.
+- (Added on 2026-12-04 for AC7 and AC8.) AC7:
+  `app/lib/core/platform/notification_scheduler.dart` (or wherever the
+  channel is declared); Android updates a channel's description when the
+  app creates the channel again, and its id never changes. AC8: a new
+  test beside S03-14's in `app/test/core/domain/photos/`.
+
+### S04-36 Photos saved after their feature is deleted go with it
+
+Status: Todo
+Traces: PHO-1, S03-17 AC2 and AC5, S03-15 AC8 (O18, Q110), S04-26 AC4 and AC5, D3, D10; v0.4.0 observation 15 (QA round 4)
+
+Added on 2026-12-04 by "Observations triaged during v0.4.0 (owner away)".
+
+As a landowner who deletes a feature while its new photos are still being
+prepared, I want those photos to go with the feature, as the delete dialog
+says, so that nothing is left behind that I can't see or remove.
+
+Today (S03-17, unchanged by S04-26), photos picked on a feature's sheet
+and still being prepared when the feature is deleted are stored afterwards
+as live rows on the deleted feature, and "2 photos added" shows. They show
+nowhere, but they and their files stay and a backup carries them, and the
+delete dialog's "Its 3 photos are deleted with it." didn't count them.
+S03-15 AC8 (O18, confirmed by Q110) writes to a deleted target so that the
+user's photos are never lost, and they come back when it is restored. This
+story keeps that: the photos are kept, and they are stored as deleted with
+the feature (D3), which is what the dialog promised.
+
+**Acceptance criteria**
+
+1. Given a feature that is deleted when photos picked on its sheet are
+   saved (`FeatureService.addPhotos`), then they are stored in one
+   transaction with the feature's own `deleted_at`, numbered after every
+   photo deleted with it, so no two of its photos share a position.
+   Nothing is refused. Restoring the photos deleted at that time
+   (`restoreDeletedWith`) brings them back with the others, after them in
+   pick order. [unit]
+2. Given a live feature, then `FeatureService.addPhotos` stores photos as
+   today. `PhotoRepository.addAll` called on its own is unchanged: a
+   deleted target is still written to as given (S03-15 AC8). A test pins
+   both. [unit]
+3. Given a feature's sheet with 3 saved photos and 2 being prepared (from
+   this sheet or one closed meanwhile, S04-26 AC4), when the user taps
+   Delete, then the dialog's message includes "Its 5 photos are deleted
+   with it." With none being prepared it reads as today. "Copies in the
+   phone's gallery stay." still follows the saved photos only. [widget]
+4. Given 2 photos being prepared when their feature is deleted, when they
+   finish, then neither "2 photos added" nor any other message about them
+   shows, and the feature's photos are listed nowhere. The count of
+   photos being prepared goes to 0 (S04-26 AC5). Their files stay, as the
+   feature's other photos' files do, until the sweep takes deleted
+   photos' files (S03-15 AC10). [unit, widget]
+5. Given QA's two tests `QA S04-26 AC5: a feature deleted while its photos
+   are being prepared: …` (one unit, one widget), which pin today's live
+   rows, then they change to AC1's and AC4's behavior, with a dated note
+   naming v0.4.0 observation 15. A save that fails, or a refusal, behaves
+   as today: the files are discarded and S04-26's messages show. [unit,
+   widget]
+
+**Notes for the developer**
+
+- **Files:** `app/lib/core/data/feature_service.dart` (`addPhotos` reads
+  the feature in the same transaction as the write; `getFeature` returns
+  a deleted one with its `deletedAt`),
+  `app/lib/core/data/repositories/photo_repository.dart` (if needed, a
+  way to store photos already deleted at a given time and numbered after
+  the target's photos deleted then, for example an optional `deletedAt:`
+  on `addAll` that only the service passes; its default keeps S03-15
+  AC8), `app/lib/features/map/feature_sheet.dart` (`_delete` adds
+  `_features.photosPreparing(feature.id)` to the count it gives
+  `deletedWithText`; `onPrepared` returns no message when the stored rows
+  are deleted).
+- Today's `addAll` numbers from the live photos, which are none once the
+  feature is deleted, so it would give positions 1, 2, … again beside the
+  deleted ones. AC1 asks for the next position after them.
+- A delete that commits while the photos are being written takes them as
+  any delete does (`softDeleteForFeature`); AC1 is the other order. Both
+  end with the photos sharing the feature's `deleted_at`.
+- No new text: the dialog uses `deletedWithText`. No schema, stored name
+  or package change. The inserted rows are recorded for sync as any
+  insert is.
+- Rows the old behavior already wrote (live photos on a deleted feature)
+  stay as they are: hidden, and back with the feature when it is
+  restored. No repair and no migration.
+- Run after D04-10's fix is merged (it changed `feature_sheet.dart` and
+  `add_photos_sheet.dart`), and before S04-38.
+- For the owner to confirm (away log): the photos are kept and come back
+  with the feature, as O18 promises, but are stored deleted rather than
+  live. Only code changes if the owner prefers otherwise.
+
+### S04-37 An accuracy too large to show is shown as none
+
+Status: Todo
+Traces: MAP-3, MAP-10, LOG-14, PHO-2, S04-30 AC3 (D04-9), D11, D16; v0.4.0 observation 14 (QA round 3)
+
+Added on 2026-12-04 by "Observations triaged during v0.4.0 (owner away)".
+
+Plumbing story. Only the new-feature route caps an accuracy at
+`maxReadAccuracyMeters` (100 km, D04-9). Every other accuracy shown in
+feet comes from the phone, which can't report one large enough to matter,
+or from a stored row: `log_entries.logged_accuracy_m` and
+`photos.location_accuracy_m`, whose checks allow any number of 0 or more.
+A restore checks the backup's files, not the values in its rows (F7), and
+changes from other phones will skip validations (D11). An accuracy over
+about 5.5e307 m makes the Entry screen or the photo viewer throw while its
+feet are formatted, and one over about 2.8e18 m shows a clamped 19-digit
+number. As D16 asks of shapes, reading a row should never break a screen.
+
+**Acceptance criteria**
+
+1. Given an accuracy to show, then one function beside
+   `maxReadAccuracyMeters` gives it back when it is finite, 0 or more and
+   at most `maxReadAccuracyMeters`, and null otherwise: over the limit,
+   `NaN`, an infinity or negative. 100,000 m is kept and 100,000.001 m
+   isn't. `readAccuracyMeters` uses it after parsing, and S04-30 AC3's
+   tests pass unchanged. [unit]
+2. Given an entry logged inside a readable boundary whose stored
+   `logged_accuracy_m` is over the limit (`1e308`, `1e300`, `3.4e38`),
+   then the Entry screen opens without an error, and its line has no
+   "accurate to about": "Logged at 30.75102, -98.67541. That's too rough
+   to show it was on site." The status is worked out from the stored
+   value, as today. [unit, widget]
+3. Given a photo whose stored `location_accuracy_m` is over the limit,
+   then the viewer's location line reads "From the phone's GPS", with no
+   error. [unit, widget]
+4. Given an accuracy over the limit reaching the drawing bar ("Add my
+   position"), Move's "Use my location", the feature form or the
+   property's map point row, then each shows no accuracy line and no
+   rough-position warning, as for a fix with no accuracy (S03-9's choice
+   3), and nothing throws. An accuracy up to the limit shows as today,
+   with its warning. [unit, widget]
+5. Given QA's round 3 tests that pin today's behavior for observation 14
+   (`QA S04-30 obs 14: today an accuracy over about 5.5e307 m that
+   doesn't come through the route still throws …` and `QA S04-30 obs 14:
+   today the feet of Android's largest possible accuracy (a float, about
+   3.4e38 m) show without an error`), then they change to AC2 to AC4's
+   behavior, with a dated note naming v0.4.0 observation 14. Nothing
+   stored changes: rows keep their values. [unit]
+
+**Notes for the developer**
+
+- **Files:** `app/lib/core/domain/map/feature_form.dart` (the function,
+  beside `maxReadAccuracyMeters`, and `accuracyLabel`,
+  `roughPositionWarning` and `drawingRoughPositionWarning`),
+  `app/lib/core/domain/map/feature_details.dart`
+  (`moveRoughPositionWarning`), `app/lib/core/domain/map/logged_site.dart`
+  (`loggedSiteLine`), `app/lib/core/domain/photos/photo_location.dart`,
+  and the callers that show `accuracyLabel`:
+  `app/lib/features/map/drawing/drawing_bar.dart`,
+  `app/lib/features/map/move_point.dart`,
+  `app/lib/features/map/feature_form_screen.dart` and
+  `app/lib/features/properties/map_point_row.dart`.
+- Prefer applying the function inside the domain texts (for example
+  `accuracyLabel` taking a `double?` and giving null), so that no caller
+  can forget it. A test lists every function that formats feet.
+- Don't change `location_service.dart`, any stored value or the columns'
+  checks: only what is shown changes.
+
+### S04-38 "Show" keeps a year that doesn't hide the feature
+
+Status: Todo
+Traces: MAP-9, S04-31 AC1, AC3 and AC4, Q121; v0.4.0 observation 26 (QA round 6)
+
+Added on 2026-12-04 by "Observations triaged during v0.4.0 (owner away)".
+
+As a landowner looking at one year's work, I want "Show" on a hidden
+feature's sheet to keep my year when the year isn't what hides it, so
+that only that feature comes back, not every feature without work that
+year.
+
+S04-31 AC3's "Show" works as in AC1, which always sets "Any year". Q121
+chose "Any year" because a feature just added has no work in any year, so
+the year always hides it. A feature opened from an entry's "Location on
+map" usually has work in the year shown (the entry's own) and is hidden
+only by its activity or type. Clearing the year then brings back every
+feature without work that year.
+
+**Acceptance criteria**
+
+1. Given a year filter set and a feature with work logged that year (the
+   entry years the map draws with), when "Show" is tapped on its sheet,
+   then its activity (or "No activity") and type are shown again and the
+   year stays. The feature shows on the map, selected with its sheet open
+   (S04-31 AC3), and a feature with no work that year stays hidden.
+   [unit, widget]
+2. Given a year filter set and a feature with no work logged that year,
+   then "Show" also sets "Any year", as S04-31 AC1 and AC3 say. The snack
+   bar's "Show" after a feature is added is unchanged, since a new
+   feature has no work in any year: S04-31 AC1's and AC2's tests and QA's
+   Q121 test pass unchanged. [unit, widget]
+3. Given "Show", then the years with work are read at the tap, with the
+   filter saved at the tap (S04-31 AC4), and the saved filter is the
+   changed one, under the same key and JSON names (D6). [unit]
+4. Given QA's round 6 test of a feeder with 2026 work hidden only by
+   Supplemental food under 2026
+   (`app/test/features/map/show_hidden_feature_round6_qa_test.dart`,
+   reading 1), which pins "Any year", then it changes to expect 2026 kept
+   and a gate with no 2026 work still hidden, with a dated note naming
+   v0.4.0 observation 26. [widget]
+
+**Notes for the developer**
+
+- **Files:** `app/lib/core/domain/map/map_filter.dart`
+  (`MapFilter.showing` takes the feature's years with work and keeps the
+  year when it is one of them), `app/lib/core/data/map_filter_store.dart`
+  (`showFeature` passes them on), `app/lib/features/map/map_data.dart`
+  (`showHiddenFeature` reads them from `entryYearsByFeatureProvider`).
+  `map_screen.dart`'s `_announceAdded` and `feature_sheet.dart` shouldn't
+  need a change; if the sheet does, this runs after S04-36 (it does in
+  "While the owner is away").
+- "The year hides the feature" is the year part of `MapFilter.hides`:
+  reuse it rather than writing a second rule.
+- For the owner to confirm (away log): the developer and QA read S04-31
+  as written, and QA left observation 26 for the owner. This narrows
+  Q121's "Any year" to the case Q121 was about. Going back is one line in
+  `showing`.
 
 ### Out of scope for v0.4.0
 
@@ -6573,13 +6852,17 @@ What a reader might expect here, and where it goes instead.
 | The import wizard once its property is deleted (carried-over item 9) | IMP-1, SYN-4 | With sync |
 | Tapping the picker's current tile with no write; a soft-deleted icon choice coming back (triage R6.1, R6.2) | MAP-13, SYN-4 | With sync |
 | `OpensForProperty` selecting again for a second link (triage R6.4) | USR-2, D25 | When a link from outside the app opens `/map?propertyId=`, or properties can be deleted |
-| "A hole must be inside its part" and "parts can't overlap" as shape problems (carried-over item 11) | MAP-7 | The sprint that builds MAP-7's import (Next); S04-28 does "never a negative acreage" now |
+| "A hole must be inside its part" and "parts can't overlap" as shape problems (carried-over item 11); with them, a reason under "Can't be measured" for a part with no area left (v0.4.0 observation 13) | MAP-7 | The sprint that builds MAP-7's import (Next); S04-28 does "never a negative acreage" now |
 | Changes arriving from another phone under an open form; drafts of a form | SYN-4 | The sync design pass; D31 keeps no drafts |
-| Background rescheduling of reminders (workmanager), which replaces the last notification | SCH-8, NFR-8 | With sync (O22) |
+| Background rescheduling of reminders (workmanager), which replaces the last notification, and so also sends the reminders the 400-notification cap leaves for the last notification's day (v0.4.0 observation 8) | SCH-8, NFR-8 | With sync (O22) |
 | County lines on the overview (Q177) | MAP-14 | Later; a data change (D30) |
 | Saving the wide view's imagery for use with no signal (Q178) | MAP-11, MAP-14 | Later; the tile store and the planner already take any bounds |
 | Drawing each property's boundary on the overview; marking the current property among the markers; a second way in (such as "Show on map" on the Properties tab); starting "Place on map" where the overview's camera is | MAP-14 | Later, when asked (overview design 9) |
 | The property map's empty start fitting `texasBounds` instead of `texasZoom` (finding V6) | MAP-1 | Later; one line |
+| "Go to my location"'s failure messages after the Map tab is left: checking `_showing`, as the three requests that show "Finding your position…" do (v0.4.0 observation 2) | MAP-3 | Later: the next change to the property map's location requests, after MAP-14's stories |
+| A bound on S04-28's lobe split before crossed shapes can arrive: no measuring in `featureLocation` for a one-part area, and the absolute shoelace sum past some number of crossings (v0.4.0 observation 12) | MAP-7, SYN-4 | The first sprint that brings shapes from outside the drawing tools (MAP-7's import or sync), as one of its criteria |
+| Saved imagery: watching the boundary while a save runs, so "Save imagery for offline use" isn't disabled for a frame when it ends (v0.4.0 observation 23); checking a JPEG's end marker, or a save reading the tiles it counts as stored (observation 24) | MAP-11 | Later, with the saved imagery's next change (for example Q178's save for the overview) |
+| A feature opened from an entry centered in the part of the map above its sheet (S03-10 AC9; v0.4.0 observation 27) | MAP-5 | Later: the map's next pass on the camera |
 | Not recommended, and not planned: "All properties" as a null current property or a stored setting; switching property on a marker's tap; a clustering package; grouping or labels inside the flutter_map layer; imagery tiles in the APK; a per-property marker picture or color; a hand-drawn outline of Texas; a background job for the last notification | — | — (overview design 9) |
 | Removing the debug-only address check screen | — | Once the owner's S04-1 AC9 lookups are recorded (Q171) |
 | Everything in v0.3.1's out of scope table marked "Later" or "With the Play Store pass": framing the map point by acres; suggestions on Android 12 and earlier; a switch to turn suggestions off; "Go to my location" on "Place on map"; more types; roles for icons; the icon choices' extras; an iOS adapter | see that table | As that table says |
@@ -6601,6 +6884,65 @@ data change.
 | Q180 | (owner away; assumption in use) Is the last notification (O22) sent when nothing is scheduled inside the 90 days, for example with reminders on and the next window five months away? | **Yes, on the 90th day,** because that is when a silent stop would lose a reminder. It isn't sent when no reminder could ever come: every reminder off, or no plan, chore or report due date (S04-20 AC2). |
 | Q181 | (owner away) May stories build on the proposed decisions D28 to D31 before the owner accepts them? `docs/design/decisions.md` says that no story follows them until they are accepted. | **Answered by the main session on 2026-12-04: no.** `decisions.md`'s rule stands: v0.3.1's stories built on D22 to D27 only after the owner accepted them. So S04-12 to S04-19, S04-22 and S04-33 wait for the owner, and so do S04-25, S04-34 and S04-35 (see "While the owner is away"). The stories that don't follow D28 to D31 are built meanwhile. |
 | Q182 | (owner away; no assumption needed yet) S04-27 makes an owner card with only State "CO" ask for the owner's name. Once a name is typed, Save stores the owner with no mailing State, because S03-29 AC2 drops a State with no street, city or ZIP. Should an owner card keep a State typed on its own? | **Open, for the owner.** Built as S03-29 AC2 says (the State is dropped), and a test pins it. Recommended: keep it, since S04-27's story says nothing typed should vanish on Save. That is a change to S03-29 AC2 for owner cards only: a code change with no migration. |
+| Q183 | (owner away) The last notification (S04-20) comes every 90 days the app isn't opened while S04-20 AC2's conditions hold, even when no reminder could come. (a) A plan whose years are all over (say 2018 to 2020) counts as "a plan with practices" (v0.4.0 observation 6). (b) With "Only the monthly plan notification" and nothing but an enabled chore, the monthly notification has nothing to say (`monthlyPlanBody` needs a plan or a due date), yet the chore counts (v0.4.0 observation 7). Should AC2 count only what can still bring a reminder? | **Open, for the owner.** Built as S04-20 AC2 says (both count), and QA's tests pin it. **Recommended (owner away; recommended, not built):** yes to both. (a) A plan counts only when a saved version is in effect today or later. (b) Under "Only the monthly plan notification", an enabled chore doesn't count. That changes S04-20 AC2 and a line or two in `remindersCouldCome`, with nothing stored. |
+| Q184 | (owner away) On Wi-Fi with no internet behind it, saving imagery takes about 200 s to stop: each hanging request waits the store's 20 s timeout, 2 at a time, until 20 have failed in a row (S04-24 AC2; v0.4.0 observation 19). In airplane mode, which S04-24 AC6 names, it stops in seconds. Should it stop within about a minute there too? | **Open, for the owner.** Built as S04-24 says, and QA's arithmetic test records it; "Stop" works meanwhile. **Recommended (owner away; recommended, not built):** yes, with a time limit beside the count: a save also stops with "Saving stopped: the connection was lost. Try again later." when 60 seconds pass with no answer at all (any answer, a tile or a 404, starts the 60 seconds again). The map's view keeps the 20 s timeout, and a slow connection that still answers isn't stopped. A shorter timeout for a save's requests (say 6 s) would also do it, but could stop a slow rural connection that still answers. One named constant and the loop in `imagery_downloader.dart`; nothing stored changes. |
+
+### Observations triaged during v0.4.0 (owner away)
+
+By the analyst on 2026-12-04, while the owner is away, from
+`docs/qa/sprint-04-v0.4.0-report.md` rounds 1 to 6 (observations 1 to 31,
+numbered as in the report) and the developers' "For QA" notes they refer
+to. Round 5's observations were renumbered by the main session, so
+S04-24's QA note calls 19, 23 and 25 "30, 34 and 36". The rule: fix in
+v0.4.0 only a defect in behavior users or data can meet that is small and
+safe to build while the owner is away, follows accepted decisions only
+(not D28 to D31), and needs no schema, stored name or package change.
+Criteria added to existing stories say "Added on 2026-12-04 from v0.4.0
+observation N".
+
+- **Fix in v0.4.0 (new stories), 3:** observations 15 (S04-36), 14
+  (S04-37) and 26 (S04-38), built in steps F and G of "While the owner is
+  away".
+- **Added to an existing story, 6:** 5 (S04-14 AC9), 28 and 20 (S04-34
+  AC6 and AC7), and 31, 9 and 17 (S04-35 AC1, AC7 and AC8).
+- **Later sprint, 7:** 2, 8, 12, 13, 23, 24 and 27 (rows in "Out of scope
+  for v0.4.0").
+- **Owner question, 3, in two questions:** 6 and 7 (Q183), 19 (Q184).
+- **No change, 12:** 1, 3, 4, 10, 11, 16, 18, 21, 22, 25, 29 and 30.
+
+| # | What it is | Disposition | Reason |
+| --- | --- | --- | --- |
+| 1 | A position fix that comes while a sheet or dialog is over the map is dropped with no word (S04-30 reading 4) | No change | It meets S04-30's definition of "showing". Nothing is lost that one more tap doesn't redo, and it is safer than the old behavior (a form over the sheet, or a point added under "Discard this drawing?"). |
+| 2 | "Go to my location"'s failure messages still go to the Map tab's messenger after a tab switch, unseen (S03-9 AC3) | Later sprint: the map (out of scope table) | Low: it shows no "Finding", moving the camera is harmless, and the message is advice the next tap repeats. `map_screen.dart` waits behind MAP-14's stories. |
+| 3 | `_showing` reads `ModalRoute.of(context)` outside `build`, so the map rebuilds when a sheet opens or closes | No change | Harmless, as QA says: the map already rebuilds then. |
+| 4 | A hand-made accuracy with spaces around it (" 8 ") is read as 8 m | No change | Dart's parse trims. S04-30 AC3 asks only for finite numbers from 0 to the limit, and only a hand-made link carries spaces. |
+| 5 | S04-30 AC1's case for the overview itself waits for S04-14 | **Add to S04-14** (AC9) | QA's stand-in shows that a replaced map drops the fix; the overview's own test belongs to the story that builds it. |
+| 6 | The last notification keeps coming for a plan whose years are all over | **Owner question Q183** | It meets S04-20 AC2 ("a plan with practices"). Whether a plan that can bring no reminder should count is the owner's rule, as Q180 was. |
+| 7 | With only the monthly notification on and nothing but an enabled chore, the last notification comes though no reminder can | **Owner question Q183** | It meets AC2, which lists the chore; the same question. |
+| 8 | With over 399 other reminders, those the cap cuts later on the last notification's day wait until the app opens | Later sprint: background rescheduling of reminders, with sync (out of scope table) | Only a phone with hundreds of reminders meets it, the handoff says so, and the background job that replaces the last notification ends it. |
+| 9 | The "Reminders" channel's description doesn't mention the last notification, which is on that channel | **Add to S04-35** (AC7) | A text in Android's settings. A channel's description can change; its id can't (D6). |
+| 10 | A same-phone restore that crashes in `renew` keeps the records not yet cleared | No change | They are this phone's own records, so nothing is wrong (QA's test). |
+| 11 | The first start's reminder run beside `ensure` may schedule each reminder once more | No change | Harmless: the same ids, nothing canceled, then quiet (QA's test). |
+| 12 | The lobe split (S04-28 AC3) can take about 26 s on the worst crossed 2,000-point ring, on the UI thread, in the photo viewer | Later sprint: MAP-7's import or sync, whichever first brings shapes from outside (out of scope table) | No phone can hold such a shape today: the drawing tools refuse crossed edges. The guard must be in before such shapes can arrive, and that sprint's criteria carry it. |
+| 13 | No reason under "Can't be measured" for a part with no area left | Later sprint: MAP-7 (out of scope table, with "A hole must be inside its part") | No user meets such a shape today. The reason comes with the shape problems MAP-7 brings, as S04-28's notes say. |
+| 14 | A stored accuracy over about 5.5e307 m (an entry's or a photo's, from a restored backup) makes the Entry screen or the photo viewer throw; one over about 2.8e18 m shows a 19-digit number | **Fix in v0.4.0: S04-37** | Data can reach it: a restore checks files, not values, the columns allow any number of 0 or more, and changes from other phones will skip validations (D11). One function beside `maxReadAccuracyMeters`, used wherever feet are shown; nothing stored changes. |
+| 15 | Photos still being prepared when their feature is deleted are stored as live rows on the deleted feature, "2 photos added" shows, and the delete dialog didn't count them | **Fix in v0.4.0: S04-36** | A data defect from S03-17 that one user on one phone can cause. The fix keeps O18's promise (S03-15 AC8: the photos are kept and come back with the feature) and stores them with the feature's `deleted_at` (D3), as the dialog says. QA's suggested refusal isn't used: it would drop the user's photos, which O18 and Q110 rule out. |
+| 16 | A copy of a photo that was accepted and then failed to prepare is called "already on", and neither is added | No change | It needs two files with the same content and a failure on the first, and the message also says "A.jpg couldn't be added.", so the user can tell. |
+| 17 | S03-14 AC8's "huge numbers" test now takes the wall-clock path, since S04-26 AC1 ignores its "−14:00" | **Add to S04-35** (AC8) | A test with "−12:00" keeps AC8's purpose covered; S03-14's own test stays. |
+| 18 | `FeatureService`'s change stream is never closed | No change | Only a restore rebuilds the service. Closing the old one would make a preparation that ends afterwards throw, which is worse than leaving it to the garbage collector. |
+| 19 | On Wi-Fi with no internet, saving imagery takes about 200 s to stop | **Owner question Q184** | S04-24 AC6 names airplane mode, which stops in seconds. "About a minute" on a hanging network needs a new limit, and the choice (a time limit or a shorter timeout) is the owner's. |
+| 20 | A failed Delete on a feature's or the boundary's sheet shows its message only under the sheet, once it closes | **Add to S04-34** (AC7) | S04-34 is about failed writes showing a message, and one the user can't see while the sheet stays open misses its aim. |
+| 21 | While a long message shows on a small phone at 2.0x text, "Zoom in" covers the crosshair's top-right arm, and "Undo", "Add my position" and "Add point" are a scroll away | No change | S04-32 AC2 and D03-140 hold, "Cancel" and "Finish" stay whole, and it lasts the message's 4 seconds. The owner's phone check (S04-32 AC4) records it. |
+| 22 | The map's delete of a legacy non-image tile can race a save of the same tile | No change | It needs a non-image stored before v0.4.0 at that exact tile, shown during a save, and the next view online or the next save fetches the tile again. |
+| 23 | "Save imagery for offline use" is disabled for a frame or two after a save ends (S03-28) | Later sprint: saved imagery (out of scope table) | A flash whose only effect is a tap lost in that instant; older than v0.4.0. |
+| 24 | A JPEG cut short after its first bytes is stored, and a legacy non-image counts as saved until the map reads it | Later sprint: saved imagery (out of scope table) | What S04-23's criteria ask, and both heal: a refresh within 30 days, and the map's delete. |
+| 25 | A server answering every request with an error, or a captive portal, stops with "the connection was lost"; "Stop" while the last writes fail gives no message | No change | No imagery comes through either way, and "Try again later" is the right advice. "Stop" is the user's own choice, and a full phone shows on the next save (S04-24 AC1). |
+| 26 | "Show" on a hidden feature's sheet also clears a year that wasn't hiding it, so every feature without work that year comes back | **Fix in v0.4.0: S04-38** | It is S04-31 AC3's usual case: a feature opened from an entry has work in the entry's year. Q121 set "Any year" because a new feature has no work in any year, so keeping a year that doesn't hide the feature serves its purpose, and the snack bar's "Show" is unchanged. One rule in `MapFilter.showing`. |
+| 27 | After "Show", the feature from an entry's "Location on map" is centered under the open sheet (S03-10 AC9) | Later sprint: the map's camera (out of scope table) | Older than S04-31, and the sheet can be lowered. Centering above a sheet needs camera padding in `map_screen.dart`, which waits behind MAP-14's stories. |
+| 28 | A failed filter save says nothing ("Show", the filter sheet's chips and "Clear") | **Add to S04-34** (AC6) | Exactly S04-34's purpose. |
+| 29 | A boundary that fails to load still asks the user to draw one, on the Entry screen | No change | Only a broken database gets there, and S04-29 AC2 keeps today's line for it; the app has no text for a failed read. |
+| 30 | A weekly chore switched to Monthly and saved gets day 1, never chosen | No change | The editor shows day 1 under Monthly before Save, the default a new monthly chore gets too (S03-4 AC7), and Save stores what is shown, as in v0.3.0. S04-29 AC4 is about presets, and it holds. |
+| 31 | S04-31 did S04-35 AC1's first half, and "S03-4 AC7"'s test name no longer matches what it checks | **Add to S04-35** (AC1 changed) | The done half is dropped with a dated note, and the rename joins AC1. |
 
 ### For the next requirements re-export (v0.4.0)
 
