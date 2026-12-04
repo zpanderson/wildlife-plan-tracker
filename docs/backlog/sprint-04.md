@@ -6871,7 +6871,7 @@ this note was written. Changed files formatted with `dart format`.
 
 ### S04-37 An accuracy too large to show is shown as none
 
-Status: Ready for QA
+Status: Done
 Traces: MAP-3, MAP-10, LOG-14, PHO-2, S04-30 AC3 (D04-9), D11, D16; v0.4.0 observation 14 (QA round 3)
 
 Added on 2026-12-04 by "Observations triaged during v0.4.0 (owner away)".
@@ -7060,6 +7060,23 @@ test/features/properties/shown_accuracy_test.dart`.
   the symbol library's data).
 - "Go to my location" draws a dot only and shows no feet, so it isn't in
   the list.
+
+**QA (round 8, 2026-12-04, on `4089f43`)**
+
+Done (`docs/qa/sprint-04-v0.4.0-report.md`, "Round 8: S04-37"). AC1 to
+AC5 pass; no defect. The readings are accepted: `accuracyFeet` unchanged
+with its six callers guarded, the map point row with no warning over the
+limit (the point still stored), and -0.0 shown as "0 ft". The rename of
+QA's two round 3 tests follows AC5 and doesn't weaken them. The
+developer's scan catches every new caller QA tried in a scratch copy;
+QA's own scan (`shown_accuracy_round8_qa_test.dart`) also pins a
+same-named member, every " ft" text, every feet factor and the uses of
+`lengthLabel` (observation 35). A real backup and restore keeps 1e308,
+3.4e38 and infinity in both columns and shows them as none; SQLite can
+hold infinity but not NaN (bound as NULL). QA added 33 tests in five
+`*_round8_qa_test.dart` files, gave the developer's scan test a 5-minute
+timeout (observation 36), and made its round 14b imagery test wait on
+wall-clock time (round 7's observation 34).
 
 ### S04-38 "Show" keeps a year that doesn't hide the feature
 
