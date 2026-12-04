@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -6,6 +8,7 @@ import '../../core/app/app_routes.dart';
 import '../../core/app/today.dart';
 import '../../core/app/year_providers.dart';
 import '../../core/data/database.dart';
+import '../../core/data/feature_service.dart';
 import '../../core/data/mappers.dart';
 import '../../core/data/photo_providers.dart';
 import '../../core/data/providers.dart';
@@ -145,6 +148,27 @@ class _FeatureSheetState extends ConsumerState<FeatureSheet> {
   FeatureKey get _key =>
       (propertyId: widget.propertyId, featureId: widget.featureId);
 
+  /// The service that counts this feature's photos being prepared, and
+  /// its changes, so the placeholders follow photos picked on an earlier
+  /// sheet too (S04-26 AC4).
+  late final FeatureService _features;
+  late final StreamSubscription<String> _preparingChanged;
+
+  @override
+  void initState() {
+    super.initState();
+    _features = ref.read(featureServiceProvider);
+    _preparingChanged = _features.photosPreparingChanged.listen((id) {
+      if (id == widget.featureId && mounted) setState(() {});
+    });
+  }
+
+  @override
+  void dispose() {
+    unawaited(_preparingChanged.cancel());
+    super.dispose();
+  }
+
   void _close([FeatureSheetResult? result]) {
     if (_closing) return;
     _closing = true;
@@ -181,64 +205,76 @@ class _FeatureSheetState extends ConsumerState<FeatureSheet> {
   Future<void> _edit(MapFeatureInfo feature) =>
       _run(() => context.push<String>(AppRoutes.editMapFeature(feature.id)));
 
-  /// Photos being prepared for this feature: shown as placeholders until
-  /// they are saved (S03-17 AC2).
-  var _preparing = 0;
+  /// Photos being prepared for this feature, from this sheet or one closed
+  /// meanwhile: shown as placeholders until they are saved (S03-17 AC2),
+  /// and counted by feature id in [FeatureService] (S04-26 AC4).
+  int get _preparing => _features.photosPreparing(widget.featureId);
 
   /// "Add photos" (S03-17 AC1, AC2): S03-15's sheet; the photos are saved
   /// to the feature as soon as they are prepared, by a service that
-  /// outlives this sheet, so closing it meanwhile still saves them.
+  /// outlives this sheet, so closing it meanwhile still saves them, and
+  /// still counts them until then (S04-26 AC4, AC5).
   Future<void> _addPhotos(List<PhotoItem> saved) async {
-    final features = ref.read(featureServiceProvider);
+    final features = _features;
     final intake = ref.read(photoIntakeProvider);
     final featureId = widget.featureId;
-    var picked = 0;
-    await addPhotos(
-      context,
-      ref,
-      target: PhotoIntakeTarget(
-        kind: PhotoTarget.feature,
-        propertyId: widget.propertyId,
-        existing: [
-          for (final item in saved)
-            if (item.contentHash case final hash?)
-              (contentHash: hash, isDeleted: false),
-        ],
-        // Photos still being prepared count toward the 20 (D03-172).
-        reserved: _preparing,
-      ),
-      onPicked: (count, _) {
-        picked = count;
-        if (mounted) setState(() => _preparing += count);
-      },
-      onPrepared: (photos) async {
-        try {
-          if (photos.isEmpty) return const [];
-          await features.addPhotos(featureId, photos);
-          return [photosAddedMessage(photos.length)];
-        } on Object catch (error) {
-          if (error is! Exception &&
-              error is! ArgumentError &&
-              error is! StateError) {
-            rethrow;
-          }
-          // Not saved: their files go now, not with the sweep. A refusal
-          // (the feature filled meanwhile, D03-172) says why.
+    PhotoPreparation? preparation;
+    try {
+      await addPhotos(
+        context,
+        ref,
+        target: PhotoIntakeTarget(
+          kind: PhotoTarget.feature,
+          propertyId: widget.propertyId,
+          existing: [
+            for (final item in saved)
+              if (item.contentHash case final hash?)
+                (contentHash: hash, isDeleted: false),
+          ],
+          // Photos still being prepared count toward the 20 (D03-172),
+          // those of a sheet closed meanwhile too (S04-26 AC4).
+          reserved: features.photosPreparing(featureId),
+        ),
+        onPicked: (count, _) {
+          preparation = features.startPreparing(featureId, count);
+        },
+        onPrepared: (photos) async {
           try {
-            await intake.discard(photos);
-          } on Exception {
-            // The sweep takes them later.
+            if (photos.isEmpty) return const [];
+            await features.addPhotos(
+              featureId,
+              photos,
+              preparation: preparation,
+            );
+            return [photosAddedMessage(photos.length)];
+          } on Object catch (error) {
+            if (error is! Exception &&
+                error is! ArgumentError &&
+                error is! StateError) {
+              rethrow;
+            }
+            // Not saved: their files go now, not with the sweep. A refusal
+            // (the feature filled meanwhile, D03-172) says why.
+            try {
+              await intake.discard(photos);
+            } on Exception {
+              // The sweep takes them later.
+            }
+            return [
+              error is ArgumentError
+                  ? overLimitMessage(PhotoTarget.feature, photos.length)
+                  : photoFailedMessage,
+            ];
+          } finally {
+            preparation?.end();
           }
-          return [
-            error is ArgumentError
-                ? overLimitMessage(PhotoTarget.feature, photos.length)
-                : photoFailedMessage,
-          ];
-        } finally {
-          if (mounted) setState(() => _preparing -= picked);
-        }
-      },
-    );
+        },
+      );
+    } finally {
+      // Preparing failed, or ended any other way: never left counted
+      // (S04-26 AC5).
+      preparation?.end();
+    }
   }
 
   /// Opens the viewer at [item], in its saved mode (S03-17 AC3).

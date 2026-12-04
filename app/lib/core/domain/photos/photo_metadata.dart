@@ -157,11 +157,17 @@ Duration? _parseOffset(String? text) {
   if (match == null) return null;
   final hours = int.parse(match.group(2)!);
   final minutes = int.parse(match.group(3)!);
-  // Real offsets run from −12:00 to +14:00.
-  if (hours > 14 || minutes > 59) return null;
-  final offset = Duration(hours: hours, minutes: minutes);
-  return match.group(1) == '-' ? -offset : offset;
+  if (minutes > 59) return null;
+  final size = Duration(hours: hours, minutes: minutes);
+  final offset = match.group(1) == '-' ? -size : size;
+  // Real offsets run from −12:00 to +14:00: the whole offset is checked,
+  // so "+14:01" and "−12:01" are ignored (S03-14 assumption 4, S04-26 AC1).
+  if (offset < _earliestOffset || offset > _latestOffset) return null;
+  return offset;
 }
+
+const _earliestOffset = Duration(hours: -12);
+const _latestOffset = Duration(hours: 14);
 
 // ---------------------------------------------------------------------------
 // GPS (AC4)

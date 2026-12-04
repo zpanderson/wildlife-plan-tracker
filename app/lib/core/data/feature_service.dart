@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import '../domain/photos/prepared_photo.dart';
 import 'database.dart';
 import 'repositories/map_feature_repository.dart';
@@ -34,8 +36,83 @@ class FeatureService {
 
   /// Stores [prepared] on feature [featureId], after its other photos
   /// (S03-17 AC2). "Include in report" is off for a feature's photos (Q68).
+  ///
+  /// [preparation], the pick they came from, ends once they are stored or
+  /// refused, so they stop counting as being prepared (S04-26 AC5).
   Future<List<Photo>> addPhotos(
     String featureId,
-    List<PreparedPhoto> prepared,
-  ) => photos.addAll(prepared, featureId: featureId);
+    List<PreparedPhoto> prepared, {
+    PhotoPreparation? preparation,
+  }) async {
+    try {
+      return await photos.addAll(prepared, featureId: featureId);
+    } finally {
+      preparation?.end();
+    }
+  }
+
+  /// How many photos are being prepared for each feature, by feature id:
+  /// picked on its sheet and not yet saved, refused or discarded (S04-26
+  /// AC4, AC5). Kept here rather than in the sheet, which may be closed and
+  /// opened again meanwhile, so they always count toward the limit
+  /// (D03-172). Only this phone's, for this run of the app; never stored.
+  final _preparing = <String, int>{};
+  final _preparingChanged = StreamController<String>.broadcast();
+
+  /// The photos being prepared for feature [featureId].
+  int photosPreparing(String featureId) => _preparing[featureId] ?? 0;
+
+  /// The ids of the features with photos being prepared.
+  Iterable<String> get featuresPreparingPhotos => _preparing.keys;
+
+  /// The id of each feature whose count of photos being prepared changes,
+  /// as it changes.
+  Stream<String> get photosPreparingChanged => _preparingChanged.stream;
+
+  /// Counts [count] photos picked for feature [featureId] as being prepared,
+  /// until the returned preparation ends. End it whatever happens: saved,
+  /// refused, failed or discarded (S04-26 AC5).
+  PhotoPreparation startPreparing(String featureId, int count) {
+    final preparation = PhotoPreparation._(
+      this,
+      featureId,
+      count < 0 ? 0 : count,
+    );
+    _change(featureId, preparation.count);
+    return preparation;
+  }
+
+  void _change(String featureId, int by) {
+    if (by == 0) return;
+    final count = photosPreparing(featureId) + by;
+    if (count > 0) {
+      _preparing[featureId] = count;
+    } else {
+      _preparing.remove(featureId);
+    }
+    _preparingChanged.add(featureId);
+  }
+}
+
+/// Photos picked for a feature and being prepared (S04-26 AC4, AC5), from
+/// [FeatureService.startPreparing]. They count toward the feature's limit
+/// until [end] is called; calling it again does nothing.
+final class PhotoPreparation {
+  PhotoPreparation._(this._service, this.featureId, this.count);
+
+  final FeatureService _service;
+  final String featureId;
+  final int count;
+  var _ended = false;
+
+  /// Whether [end] was called.
+  bool get isEnded => _ended;
+
+  /// Stops counting these photos: they were saved, refused, failed or
+  /// discarded.
+  void end() {
+    if (_ended) return;
+    _ended = true;
+    _service._change(featureId, -count);
+  }
 }

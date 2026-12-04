@@ -69,8 +69,10 @@ final class PhotoScreening<T extends PhotoCandidate> {
 ///
 /// A candidate is skipped when it isn't a JPEG, PNG or HEIC photo, when it
 /// is over [maxPhotoBytes], or when its hash is a live photo's on the
-/// target or an earlier accepted candidate's. The limit is applied after
-/// those checks, to the rest in order.
+/// target or an accepted candidate's. The rest are accepted in order while
+/// there is room, and the others are over the limit. Only accepted photos
+/// count as repeats, so a copy of a photo left out by the limit is over the
+/// limit too, never "already on this entry" (S04-26 AC3).
 PhotoScreening<T> screenPhotos<T extends PhotoCandidate>(
   List<T> candidates, {
   required Iterable<ExistingPhoto> existing,
@@ -83,8 +85,10 @@ PhotoScreening<T> screenPhotos<T extends PhotoCandidate>(
       if (!photo.isDeleted) photo.contentHash,
   ];
   final hashes = {...live};
-  final passed = <T>[];
+  final room = limit - live.length - (reserved < 0 ? 0 : reserved);
+  final accepted = <T>[];
   final skipped = <(T, PhotoSkipReason)>[];
+  final overLimit = <T>[];
   for (final candidate in candidates) {
     final reason = candidate.type == null
         ? PhotoSkipReason.notAPhoto
@@ -95,27 +99,26 @@ PhotoScreening<T> screenPhotos<T extends PhotoCandidate>(
         : null;
     if (reason != null) {
       skipped.add((candidate, reason));
-      continue;
+    } else if (accepted.length >= room) {
+      overLimit.add(candidate);
+    } else {
+      hashes.add(candidate.contentHash);
+      accepted.add(candidate);
     }
-    hashes.add(candidate.contentHash);
-    passed.add(candidate);
   }
-  final room = limit - live.length - (reserved < 0 ? 0 : reserved);
-  final fits = room <= 0 ? 0 : room;
-  final accepted = passed.length <= fits ? passed : passed.sublist(0, fits);
-  final overLimit = passed.length - accepted.length;
-  for (final candidate in passed.skip(accepted.length)) {
+  // The checks' skips in order, then those over the limit, as before.
+  final checks = [
+    for (final (candidate, reason) in skipped) (candidate.name, reason),
+  ];
+  for (final candidate in overLimit) {
     skipped.add((candidate, PhotoSkipReason.overLimit));
   }
   return PhotoScreening(
     accepted: accepted,
     skipped: skipped,
     message: _message(
-      [
-        for (final (candidate, reason) in skipped)
-          if (reason != PhotoSkipReason.overLimit) (candidate.name, reason),
-      ],
-      overLimit: overLimit,
+      checks,
+      overLimit: overLimit.length,
       limit: limit,
       target: target,
     ),

@@ -8205,6 +8205,14 @@ Location and labels
      malformed and is ignored.
   5. AC4: minutes and seconds of 60 or more aren't refused (AC4 doesn't ask
      it), so `(30/1, 4506144/100000, 0/1)` reads as written.
+
+  **Note (2026-12-04, S04-26):** assumption 4 now checks the whole offset
+  against −12:00 to +14:00, so "+14:01" and "−12:01" to "−14:00" are
+  ignored too (S04-26 AC1). AC1's sniffer no longer reads a byte over
+  `0x7F` through a mask, and reads a `ftyp` box of size 0 or 1 (S04-26
+  AC2). In AC9, "earlier in the pick" means an earlier *accepted* photo:
+  a copy of a photo left out by the limit is over the limit too (S04-26
+  AC3).
 - **Tests:** 102, in 6 files under `test/core/domain/photos/`.
 
 **QA (2026-12-01, round 11a)**
