@@ -281,16 +281,6 @@ void main() {
       expect(tester.takeException(), isNull);
       expect(find.byType(FeatureFormScreen), findsOneWidget);
       expect(find.text('30.75000, -98.67000'), findsOneWidget);
-    }, skip: true);
-
-    testWidgets('QA S04-30 AC3: today, accuracy="1e308" throws while the form '
-        'builds (D04-9; delete with the fix)', (tester) async {
-      final map = PointTestApp();
-      final property = await map.property('Rocking R');
-      await map.pump(tester);
-      await _openLink(tester, property.id, '1e308');
-
-      expect(tester.takeException(), isUnsupportedError);
     });
   });
 

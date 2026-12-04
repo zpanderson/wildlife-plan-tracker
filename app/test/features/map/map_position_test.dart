@@ -296,7 +296,18 @@ void main() {
   });
 
   group("S04-30 AC3: the new-feature route's accuracy", () {
-    for (final accuracy in ['NaN', 'Infinity', '-Infinity', '-1', 'abc']) {
+    for (final accuracy in [
+      'NaN',
+      'Infinity',
+      '-Infinity',
+      '-1',
+      'abc',
+      // Over 100 km (D04-9): 1e308 threw while the form built, and 1e300
+      // showed a 19-digit number of feet.
+      '100000.001',
+      '1e300',
+      '1e308',
+    ]) {
       testWidgets('S04-30 AC3: accuracy=$accuracy counts as no accuracy: no '
           'accuracy line and no warning', (tester) async {
         final map = PointTestApp();
@@ -343,6 +354,28 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(find.text('Accurate to about 26 ft'), findsOneWidget);
+    });
+
+    testWidgets('S04-30 AC3 D04-9: accuracy=100000, the largest kept, shows '
+        'its feet and the warning without an error', (tester) async {
+      final map = PointTestApp();
+      final property = await map.property('Rocking R');
+      await map.pump(tester);
+
+      final link = Uri(
+        path: AppRoutes.newMapFeaturePath,
+        queryParameters: {
+          'propertyId': property.id,
+          'geometry': toGeoJson(PointGeometry(p(30.75, -98.67))),
+          'accuracy': '100000',
+        },
+      ).toString();
+      unawaited(routerOf(tester).push(link));
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      expect(find.text('Accurate to about 328,084 ft'), findsOneWidget);
+      expect(find.byType(FieldWarning), findsOneWidget);
     });
   });
 

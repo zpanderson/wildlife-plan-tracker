@@ -176,8 +176,8 @@ GoRouter buildRouter({
           child: FeatureFormScreen.add(
             propertyId: propertyId,
             geometry: geometry,
-            // A value from a hand-made link that isn't a finite number of
-            // 0 or more counts as no accuracy (S04-30 AC3).
+            // A value from a hand-made link that isn't a finite number from
+            // 0 to 100 km counts as no accuracy (S04-30 AC3, D04-9).
             accuracyMeters: readAccuracyMeters(query['accuracy']),
           ),
         );

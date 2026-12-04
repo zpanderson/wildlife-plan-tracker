@@ -4943,7 +4943,7 @@ Traces: PLN-3 (item 8), LOG-14 and D16 (item 17), NFR-7 and S03-20 AC2 (item 21)
 
 ### S04-30 The map's position: leaving the tab, a hand-made link and the drawing warning
 
-Status: Failed QA (D04-9)
+Status: Ready for QA
 Traces: MAP-3, MAP-10, NFR-8, S03-9 AC2 (choice 3), S03-11 AC1, S04-5; carried-over items 2 (observation 185), 4 (observation 187) and 14 (Q119, observation 210)
 
 **Acceptance criteria**
@@ -5080,6 +5080,64 @@ tests (37 run, 2 skipped for D04-9) in
 `draw_shapes_test.dart` test wasn't weakened. The overview's case of AC1
 waits for S04-14 (QA's stand-in, a map replaced by another screen, drops
 the fix).
+
+**Handoff (developer, D04-9, 2026-12-04)**
+
+D04-9 fixed: `readAccuracyMeters` now also counts a value over 100,000
+meters (100 km) as no accuracy, as AC3's clarification of 2026-12-04 says;
+100,000 itself is kept. The limit is `maxReadAccuracyMeters` beside it,
+with a comment on why (no phone reports one; larger values overflow the
+feet). No schema change, no new package.
+
+*Files changed*
+
+- `app/lib/core/domain/map/feature_form.dart`: `maxReadAccuracyMeters`
+  (100000.0) and the check in `readAccuracyMeters`; its doc comment.
+- `app/lib/app.dart`: the route's comment only (the call is unchanged).
+- `app/test/core/domain/map/map_position_test.dart`: `S04-30 AC3 D04-9:
+  100,000 m is kept and 100,000.001 m is not` (also `1e5` kept, and
+  "Accurate to about 328,084 ft" at the limit), and `"1e6"`, `"1e21"`,
+  `"1e300"`, `"1e308"` count as no accuracy.
+- `app/test/features/map/map_position_test.dart`: the route's no-accuracy
+  loop also covers `100000.001`, `1e300` and `1e308`; a new test,
+  `accuracy=100000` shows "Accurate to about 328,084 ft" and the warning
+  without an error.
+- QA's files: unskipped `QA S04-30 AC3 D04-9: a finite accuracy too large
+  to turn into feet (1e308) can be shown without an error`
+  (`app/test/core/domain/map/map_position_qa_test.dart`) and `QA S04-30
+  AC3 D04-9: accuracy="1e308" (finite, 0 or more) opens the form without
+  an error` (`app/test/features/map/map_position_qa_test.dart`); deleted
+  the two "today" tests they replace (`QA S04-30 AC3: today, a finite
+  accuracy of 1e308 passes readAccuracyMeters and throws when shown in
+  feet …` and `QA S04-30 AC3: today, accuracy="1e308" throws while the
+  form builds …`).
+- **QA's round-trip test changed** (`QA S04-30 AC3: the app's own link
+  (AppRoutes.newMapFeature) is read back unchanged …`): its list had
+  `1e21`, which the clarified AC3 now reads as none. `1e21` moved out of
+  the loop to a check that it still travels in the link and reads back as
+  none, with a dated comment; `100000` joined the loop. Nothing else in it
+  changed. QA, please confirm this reading.
+
+*Other readers checked*
+
+- The route (`app.dart`) is the only place a hand-made value enters; it
+  goes through `readAccuracyMeters`, so the form now gets at most 100,000
+  m: 328,084 ft, far from overflowing (`accuracyLabel`,
+  `roughPositionWarning`).
+- The drawing's warning and "Use my location" (Move) get their accuracy
+  only from the location service, never from a link. The service refuses a
+  non-finite or negative accuracy but has no upper limit; a phone
+  reporting over about 5.5e307 m would still overflow the feet there. No
+  phone does, and this story's AC3 is about the route, so it is left as
+  is; say if you want the same limit there.
+
+*How to verify*
+
+From `app/`: `flutter analyze`, then `flutter test
+test/core/domain/map/map_position_test.dart
+test/core/domain/map/map_position_qa_test.dart
+test/features/map/map_position_test.dart
+test/features/map/map_position_qa_test.dart`.
 
 ### S04-31 "Show" brings a hidden feature back
 

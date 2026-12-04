@@ -62,8 +62,10 @@ void main() {
         48.77,
         1234.5678,
         1e-7,
-        1e21,
+        // 1e21 was here; since D04-9 (AC3 clarified on 2026-12-04) a value
+        // over 100 km reads as none, which the check below the loop pins.
         99999.99,
+        100000,
       ]) {
         final query = Uri.parse(
           AppRoutes.newMapFeature('p1', geometry: '{}', accuracyMeters: meters),
@@ -75,6 +77,11 @@ void main() {
           reason: '$meters',
         );
       }
+      final far = Uri.parse(
+        AppRoutes.newMapFeature('p1', geometry: '{}', accuracyMeters: 1e21),
+      ).queryParameters;
+      expect(far['accuracy'], 1e21.toString());
+      expect(readAccuracyMeters(far['accuracy']), isNull);
       final none = Uri.parse(AppRoutes.newMapFeature('p1', geometry: '{}'))
           .queryParameters;
       expect(none.containsKey('accuracy'), isFalse);
@@ -98,15 +105,6 @@ void main() {
       final meters = readAccuracyMeters('1e308');
       expect(() => accuracyLabel(meters ?? 0), returnsNormally);
       expect(() => roughPositionWarning(meters ?? 0), returnsNormally);
-    }, skip: 'D04-9');
-
-    test('QA S04-30 AC3: today, a finite accuracy of 1e308 passes '
-        'readAccuracyMeters and throws when shown in feet (D04-9; delete '
-        'with the fix)', () {
-      expect(readAccuracyMeters('1e308'), 1e308);
-      expect(() => accuracyLabel(1e308), throwsUnsupportedError);
-      expect(() => roughPositionWarning(1e308), throwsUnsupportedError);
-      expect(() => drawingRoughPositionWarning(1e308), throwsUnsupportedError);
     });
   });
 
