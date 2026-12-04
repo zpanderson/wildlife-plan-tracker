@@ -13,6 +13,7 @@ FormGuard guard(String name, List<String> log, {bool answer = true}) =>
         return answer;
       },
       discard: () async => log.add('discard $name'),
+      kept: () => log.add('kept $name'),
     );
 
 void main() {
@@ -76,7 +77,8 @@ void main() {
         ..register(a, guard('a', log, answer: false))
         ..register(b, guard('b', log));
       expect(await guards.mayReplaceStack(), isFalse);
-      expect(log, ['ask b', 'ask a']);
+      // No discard; each form asked is told it was kept (D04-12).
+      expect(log, ['ask b', 'ask a', 'kept b', 'kept a']);
       expect(guards.count, 2, reason: 'both still have their changes');
     });
 
@@ -93,5 +95,26 @@ void main() {
       await guards.mayReplaceStack();
       expect(log.take(2), ['ask a', 'ask b']);
     });
+
+    test(
+      'D04-12: when navigation is dropped, each form asked so far is told '
+      'it was kept; one never asked and every form on "Discard" are not',
+      () async {
+        final guards = FormGuards();
+        final log = <String>[];
+        final (a, b, c) = (Object(), Object(), Object());
+        guards
+          ..register(a, guard('a', log))
+          ..register(b, guard('b', log, answer: false))
+          ..register(c, guard('c', log));
+        expect(await guards.mayReplaceStack(), isFalse);
+        expect(log, ['ask c', 'ask b', 'kept c', 'kept b']);
+
+        log.clear();
+        guards.unregister(b);
+        expect(await guards.mayReplaceStack(), isTrue);
+        expect(log, ['ask c', 'ask a', 'discard c', 'discard a']);
+      },
+    );
   });
 }

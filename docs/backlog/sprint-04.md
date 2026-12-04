@@ -4875,7 +4875,7 @@ the map.
 
 ### S04-19 "Discard changes?": the guard, the entry form and a tapped reminder
 
-Status: Failed QA (D04-12, minor; QA round 16)
+Status: Ready for QA
 Traces: D31 (accepted, O36); carried-over item 3 (observations 186 and 121), triage R3.2; LOG-1 (the entry form), SCH-6 and SCH-8 (a chore's notification), S03-5 AC8 (`openNotificationRoute`), S03-16 AC5 and S03-18 AC8 (the photo and file prompts), S04-5 (the root dialogs); NFR-15 (a prompt never blocks a save); overview design 5.1
 
 As a landowner typing an entry when a chore reminder comes in, I want the
@@ -5138,6 +5138,104 @@ the new dialog and pass. Observations 59 to 62 are trivial. QA added 15
 tests (14 run, 1 skipped for D04-12) in
 `app/test/features/log/entry_form_discard_round16_qa_test.dart` and
 `app/test/core/app/notification_popups_round16_qa_test.dart`.
+
+**Fix (developer, 2026-12-04, on `7fe92b8`): D04-12 and observation 59**
+
+*D04-12: a reminder tapped while Back's dialog shows is no longer lost.*
+QA's suggested fix, with one addition.
+
+- `app/lib/core/widgets/discard_guard.dart`: when the registry asks a form,
+  the guard sets a `_replacing` completer before it awaits the shared
+  question. When Back's `_back` gets "Discard" while that completer is set,
+  it no longer discards or closes. It waits for the registry's outcome
+  instead. If the registry goes on, the guard's `discard` (from the
+  registry) settles the completer and drops the files once, then `go`
+  replaces the form. `_back` returns without popping, so the `go` is no
+  longer undone. "Keep editing" works as before: both answers are false,
+  nothing moves, and the completer is cleared. Disposal also clears it.
+- The addition, in `app/lib/core/app/form_guards.dart`: `FormGuard` has an
+  optional `kept` callback. `mayReplaceStack()` calls it on every form it
+  asked when it drops the navigation. It drops it when a form under the
+  top one answers "Keep editing". Then the top form's waiting Back goes on:
+  it discards and closes that form, as the user chose. Without this, the
+  user's "Discard" on Back would be ignored, and the form would stay open
+  with its changes.
+- The reverse order (reminder first, then Back): while the reminder's
+  dialog shows, system back closes the dialog (it is the top route), which
+  is "Keep editing", so the tap is dropped and the form stays. The app
+  bar's back is under the dialog's barrier. A Back that reaches the form
+  anyway (only code can) shares the dialog and waits, as above, and
+  "Discard" goes to B.
+
+*Observation 59: the hidden end date.* `_inputs()` in
+`app/lib/features/log/entry_form_screen.dart` now lists the end date's text
+only while "Date range" is on (`_range ? _endText.text : null`), because Save
+writes no end date when it is off. So:
+
+- On a new entry, "Date range" on, another end date, then "Date range" off
+  is no change.
+- Turning "Date range" on is a change. The end date starts over at the
+  start date (`_setRange`), so the same end date can't come back. Turning
+  it off again is no change.
+- On an edit saved as a range, turning the range off is a change, and so
+  is turning it on again, since its end date starts over at the start date
+  and no longer matches the saved one.
+- I found no other hidden input. On a planned entry the activity, "What
+  was done" and the unit aren't shown, but nothing can change them, so they
+  always match the snapshot. On unplanned work a unit with no amount is
+  still saved (QA S01-11), so it stays in the list.
+
+*Tests*
+
+- QA's file `app/test/features/log/entry_form_discard_round16_qa_test.dart`:
+  - The D04-12 test is unskipped and passes.
+  - The two "D04-12 (today)" tests are changed, with a dated comment: they
+    now expect Creek Place's Home with Creek Place current. They still
+    expect the files deleted once and nothing saved.
+  - The observation 59 test ("as built") is changed, with a dated comment.
+    It now expects no change once the range is off, and Back closing the
+    form with no dialog.
+- New, `app/test/features/log/entry_form_discard_d04_12_test.dart` (5):
+  - Back, then a reminder, then "Keep editing", with and without a new
+    photo: the form, its notes and photo, and the current property stay.
+    Back then asks again, and "Discard" closes the form to Home Ranch.
+  - The reminder first, then system back on its dialog: the tap is
+    dropped. A second tap with "Discard" goes to B.
+  - The reminder first, then a Back that reaches the form: one dialog,
+    and "Discard" goes to B.
+  - Two changed forms, Back on the top one, a reminder, "Discard" for the
+    top one and "Keep editing" for the one under it: the tap is dropped,
+    the top form closes with its photo's files deleted, and the one under
+    it stays with its notes.
+- `app/test/core/app/form_guards_test.dart`:
+  - The test helper's guard now also logs `kept`.
+  - The "Keep editing" test also expects `kept` for both forms asked
+    (an expectation added, none removed).
+  - New test: `kept` goes only to the forms asked, and never on "Discard".
+- `app/test/core/widgets/discard_guard_test.dart`:
+  - My round 15 test "Back and the registry asking at once …" is changed,
+    with a dated comment. It expected Back itself to close the form after
+    the shared "Discard". It now expects the form still there when the
+    registry answers (Back didn't pop, so it can't undo the navigation),
+    no longer registered, and gone once the caller's `go` runs.
+  - New test: when a form under it drops the navigation, Back goes on and
+    closes the form.
+- `app/test/features/log/entry_form_discard_test.dart`: 2 new
+  observation 59 tests (a new entry's range off, then on again; an edit
+  saved as a range).
+- With the `_back` change commented out, QA's D04-12 test, the two changed
+  "D04-12" tests and the two-forms test fail.
+
+*Checks:* `flutter analyze` reports no issues. The full `flutter test`
+ran in four folder groups, because background runs stop after 30 minutes:
+7,306 passed, 12 skipped, 0 failed (about 58 minutes, sharing the machine
+with another developer's run). In the first run of the last group, my
+round 15 guard test failed, as the D04-12 change intended. I changed that
+test (above) and ran the whole group again; it passed. `build_runner`
+leaves the tree unchanged. Only the changed files were formatted.
+
+Nothing changed for observations 58, 60, 61 or 62. Observation 58 goes to
+S04-25.
 
 ### S04-20 The last notification before reminders run out
 

@@ -382,8 +382,12 @@ void main() {
       expect(harness.guards.count, 1);
     });
 
-    testWidgets('S04-19 AC5: Back and the registry asking at once show one '
-        'dialog, and its answer is both answers', (tester) async {
+    // Changed on 2026-12-04 with the fix for D04-12: Back no longer closes
+    // the form itself when the registry shares its answer; the registry's
+    // caller replaces it (a notification's `go`), which this test now does.
+    testWidgets('S04-19 AC5 D04-12: Back and the registry asking at once show '
+        'one dialog; on "Discard" Back leaves the form to the registry\'s '
+        'navigation, which replaces it', (tester) async {
       final harness = _Harness();
       await harness.pump(tester);
       await tester.enterText(nameField, 'Feeder 5');
@@ -397,8 +401,45 @@ void main() {
       await tester.pumpAndSettle();
       expect(await answer, isTrue);
       expect(find.byType(AlertDialog), findsNothing);
+      // Back didn't pop: a pop would undo the caller's navigation.
+      expect(formOpen, findsOneWidget);
+      expect(harness.guards.hasChanges, isFalse);
+      harness.router.go('/');
+      await tester.pumpAndSettle();
       expect(formOpen, findsNothing);
       expect(saved, isEmpty);
+    });
+
+    testWidgets('D04-12: Back and the registry share one dialog; when the '
+        'registry is dropped by a form under this one, Back goes on and '
+        'closes the form', (tester) async {
+      final harness = _Harness();
+      await harness.pump(tester);
+      await tester.enterText(nameField, 'Feeder 5');
+      await tester.pump();
+      // A form under this one that keeps its changes.
+      final log = <String>[];
+      final under = Object();
+      harness.guards.register(
+        under,
+        FormGuard(
+          ask: () async {
+            log.add('asked');
+            return false;
+          },
+        ),
+      );
+      await systemBack(tester);
+      final answer = harness.guards.mayReplaceStack();
+      await tester.pumpAndSettle();
+      await tester.tap(dialogButton('Discard'));
+      await tester.pumpAndSettle();
+      expect(await answer, isFalse);
+      expect(log, ['asked']);
+      expect(formOpen, findsNothing);
+      expect(find.text('Start'), findsOneWidget);
+      expect(saved, isEmpty);
+      harness.guards.unregister(under);
     });
   });
 

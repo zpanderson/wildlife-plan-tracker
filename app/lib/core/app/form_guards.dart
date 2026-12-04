@@ -2,7 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// A form with changes, as the registry knows it (D31, S04-19 AC4).
 final class FormGuard {
-  const FormGuard({required this.ask, this.discard});
+  const FormGuard({required this.ask, this.discard, this.kept});
 
   /// Asks the user whether the form's changes may be dropped: "Discard
   /// changes?" or the form's own question. True for "Discard"; false for
@@ -12,6 +12,11 @@ final class FormGuard {
   /// Drops what the form holds that isn't saved (new photos' files, for
   /// example) just before navigation replaces it. Nothing is written.
   final Future<void> Function()? discard;
+
+  /// Told when the form was asked but the navigation was dropped anyway,
+  /// because it or a form under it answered "Keep editing" (D04-12: a Back
+  /// that shared the question goes on then).
+  final void Function()? kept;
 }
 
 /// The forms that are open with a change (D31, S04-19 AC4).
@@ -44,12 +49,20 @@ class FormGuards {
   /// Asks every registered form, the last registered first, whether its
   /// changes may be dropped. With every answer "Discard", each drops what
   /// it holds and this is true: the caller goes on. At the first "Keep
-  /// editing" it stops, nothing is dropped and this is false: the caller
-  /// drops what it was about to do. With no form registered, true at once.
+  /// editing" it stops, nothing is dropped, each form asked so far is
+  /// told ([FormGuard.kept]) and this is false: the caller drops what it
+  /// was about to do. With no form registered, true at once.
   Future<bool> mayReplaceStack() async {
     final guards = _open.values.toList().reversed.toList();
+    final asked = <FormGuard>[];
     for (final guard in guards) {
-      if (!await guard.ask()) return false;
+      asked.add(guard);
+      if (!await guard.ask()) {
+        for (final kept in asked) {
+          kept.kept?.call();
+        }
+        return false;
+      }
     }
     for (final guard in guards) {
       await guard.discard?.call();

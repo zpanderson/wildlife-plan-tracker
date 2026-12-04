@@ -109,6 +109,7 @@ class _DiscardGuardState extends ConsumerState<DiscardGuard> {
   late final FormGuard _registration = FormGuard(
     ask: _askToBeReplaced,
     discard: _discardToBeReplaced,
+    kept: () => _settleReplacing(replaced: false),
   );
 
   /// Whether the inputs differed from the snapshot at the last check.
@@ -124,6 +125,19 @@ class _DiscardGuardState extends ConsumerState<DiscardGuard> {
   /// The question showing, shared by Back and a notification that come
   /// while it shows, so the user sees one dialog.
   Future<bool>? _asking;
+
+  /// Set while navigation that replaces the stack (a tapped reminder) has
+  /// asked this form and not yet gone on or been dropped; completes with
+  /// whether it replaced the form (D04-12).
+  Completer<bool>? _replacing;
+
+  void _settleReplacing({required bool replaced}) {
+    final replacing = _replacing;
+    _replacing = null;
+    if (replacing != null && !replacing.isCompleted) {
+      replacing.complete(replaced);
+    }
+  }
 
   @override
   void initState() {
@@ -144,6 +158,7 @@ class _DiscardGuardState extends ConsumerState<DiscardGuard> {
 
   @override
   void dispose() {
+    _settleReplacing(replaced: true);
     widget.listenable?.removeListener(_inputsChanged);
     _guards.unregister(this);
     super.dispose();
@@ -184,6 +199,12 @@ class _DiscardGuardState extends ConsumerState<DiscardGuard> {
     }
     if (_isChanged()) {
       if (!await _ask() || !mounted) return;
+      // A tapped reminder shared the question (D04-12): its navigation
+      // replaces the form and drops what it holds, so Back neither discards
+      // nor closes, which would undo that navigation. Back goes on only if
+      // the navigation is dropped (a form under this one kept its changes).
+      final replacing = _replacing;
+      if (replacing != null && (await replacing.future || !mounted)) return;
       // Save can't have started meanwhile: the dialog covered it.
       if (_discarding || _left || widget.leaving || widget.busy) return;
       setState(() => _discarding = true);
@@ -219,12 +240,16 @@ class _DiscardGuardState extends ConsumerState<DiscardGuard> {
       return false;
     }
     if (!_isChanged()) return true;
+    _replacing ??= Completer<bool>();
     final discard = await _ask();
     // Save can't have started meanwhile: the dialog covered it.
-    return discard && mounted && !widget.busy;
+    final mayReplace = discard && mounted && !widget.busy;
+    if (!mayReplace) _settleReplacing(replaced: false);
+    return mayReplace;
   }
 
   Future<void> _discardToBeReplaced() async {
+    _settleReplacing(replaced: true);
     if (!mounted || _discarding || _left || widget.leaving) return;
     _discarding = true;
     _guards.unregister(this);
