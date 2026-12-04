@@ -4369,7 +4369,7 @@ v0.3.1) are minor or trivial. QA added 15 tests in
 
 ### S04-14 "All properties": entering and leaving the overview
 
-Status: Ready for QA
+Status: Done (QA round 17 of v0.4.0)
 Traces: MAP-14, USR-2, D25, D28 (accepted, O36); overview design 4.1, findings V1 and V2; S04-30 AC1 (AC9, added on 2026-12-04 from v0.4.0 observation 5)
 
 As a landowner with several ranches, I want to choose "All properties" from
@@ -4615,6 +4615,32 @@ it; the two new files, `property_picker_test.dart`,
 `property_picker_qa_test.dart` and `system_bar_scan_test.dart` were run
 again (77 passed) and `flutter analyze` again (no issues). Changed files
 formatted with `dart format`.
+
+**QA (round 17, 2026-12-04, on `1716021`)**
+
+Done (`docs/qa/sprint-04-v0.4.0-report.md`, "Round 17: S04-14"); all
+nine criteria pass, no defect. `lastPropertyId` has one writer in
+`lib/`, also by a wider scan of every identifier of that name (an import
+prefix, or the plain name inside `SettingKeys`, which the developer's
+scan can't see); a restore never writes it, deleting or creating a
+property stores nothing else, and a failed write leaves the overview on
+and the current property as it was. While the overview shows, a
+reminder tapped over a changed "Log work" form keeps everything on "Keep
+editing" and ends the overview on "Discard"; system back on Home,
+Entries and Properties does what it does without the overview, and
+leaves it; a link to another property's feature opens that property's
+map and ends it; with one property left, the overview stays and choosing
+the property ends it. The developer's six readings meet the story and
+D28. S04-43's guard and scan pass with the new row, and the sheet opened
+from the overview clears the bar. Observations 63 (on a phone, choosing
+another property from the overview can show the old property's map for
+a few frames, as reading 5 says; QA's test with the id 40 ms late shows
+about four; for S04-15 AC12's phone check), 64 (a selector rebuilt
+during its write, as a restore can make it, throws after the write and
+leaves the overview on), 65 (the developer's scan's blind spots, closed
+by QA's test), 66 (a restore leaves the overview on) and 67 ("Shown on
+the map" is the developer's text) are minor or trivial. QA added 18
+tests in `app/test/features/map/map_overview_round17_qa_test.dart`.
 
 ### S04-15 The overview map
 
