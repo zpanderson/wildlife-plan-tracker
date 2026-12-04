@@ -4875,7 +4875,7 @@ the map.
 
 ### S04-19 "Discard changes?": the guard, the entry form and a tapped reminder
 
-Status: Ready for QA
+Status: Failed QA (D04-12, minor; QA round 16)
 Traces: D31 (accepted, O36); carried-over item 3 (observations 186 and 121), triage R3.2; LOG-1 (the entry form), SCH-6 and SCH-8 (a chore's notification), S03-5 AC8 (`openNotificationRoute`), S03-16 AC5 and S03-18 AC8 (the photo and file prompts), S04-5 (the root dialogs); NFR-15 (a prompt never blocks a save); overview design 5.1
 
 As a landowner typing an entry when a chore reminder comes in, I want the
@@ -5110,6 +5110,34 @@ leaves the tree unchanged. Only the changed files were formatted.
   `mapWithProperty`, `sheetButton` (the fake's `tapFeature`), `tapMap`
   (its `tap`), `startDrawing` and `tapBar`; if S04-13 renames any of
   those, the AC6 tests need the same rename.
+
+**QA (round 16, 2026-12-04, on `434380c`)**
+
+Failed QA: D04-12 (minor) (`docs/qa/sprint-04-v0.4.0-report.md`, "Round
+16: S04-19"). AC1 to AC4, AC6 and AC7 pass; AC5 fails in one sequence:
+when Back's dialog ("Discard changes?" or "Discard 1 new photo?") is
+already open and a Home reminder is tapped, the two share the one dialog
+as designed, but after "Discard" Back's `close` pops the form after the
+registry's `go` and before go_router applies it, so the user lands on the
+screen under the form with the old property current and the reminder's
+tap is lost (nothing is saved and the files are deleted once). The
+snapshot is taken once an edit has loaded (an edit filled with every
+input opens unchanged), and `_inputs()` covers every input: a receipt's
+kind, a place, a photo's caption and report setting are each a change,
+and putting each back is none. With two changed forms, one "Keep
+editing" stops everything and files are deleted only after every
+"Discard"; a disposed form unregisters; the root date picker closes after
+"Discard". QA agrees with the developer's readings 2 to 5; reading 1
+holds only for a changed form: an unchanged new form's Save waiting for
+the position isn't registered, so a Home tap replaces it and the entry is
+never saved (observation 58, major, for S04-25: the guard must register
+the form while `busy`, whatever its inputs). The changed round 8 and
+log work tests still check what they did; the photo prompt is unchanged;
+a launch payload's form goes Home on Back. S04-43's guard and scan list
+the new dialog and pass. Observations 59 to 62 are trivial. QA added 15
+tests (14 run, 1 skipped for D04-12) in
+`app/test/features/log/entry_form_discard_round16_qa_test.dart` and
+`app/test/core/app/notification_popups_round16_qa_test.dart`.
 
 ### S04-20 The last notification before reminders run out
 
