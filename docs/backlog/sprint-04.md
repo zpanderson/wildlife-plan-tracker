@@ -8707,7 +8707,7 @@ unchanged. I didn't touch `core/app/`, `features/` or the map.
 
 ### S04-42 Saving imagery stops after a minute with no answer
 
-Status: Todo
+Status: Ready for QA
 Traces: MAP-11, O41 (the owner's answer to Q184), O14, O23, S04-24 (a time limit beside AC2's count), S03-28 AC3; v0.4.0 observation 19
 
 Added on 2026-12-04 from the owner's answer O41.
@@ -8784,6 +8784,146 @@ until 20 have failed in a row: about 200 s.
   wasn't chosen, so a slow connection that still answers isn't stopped.
 - The 2 requests at once, the 5,000-tile limit and the zooms are
   unchanged (O23). Nothing stored changes.
+
+**Handoff (developer)**
+
+Built on 2026-12-04 on `b3d731c`, in one batch after S04-41. AC1 to AC7
+have tests; AC8 needs a phone (steps below, not done). No text, schema,
+stored data or package change. `tile_store.dart`, `tileRequestTimeout`,
+the map's view, `map_surface.dart`, `core/map/surface/`, `imagery_saver.dart`
+and `saved_imagery_section.dart` are unchanged; the 2 requests at once,
+the 5,000-tile limit and the zooms too (O23).
+
+*What changed*
+
+- `app/lib/core/domain/map/tile_math.dart`: `maxSaveSilence =
+  Duration(seconds: 60)`, beside `maxFailedInARow`.
+- `app/lib/core/map/imagery_downloader.dart`:
+  - `TileStoreDownloader` takes `startTimer` (`Timer Function(Duration,
+    void Function())`, default `Timer.new`): the seam for fake time. The
+    provider in `imagery_saver.dart` uses the default.
+  - The loop starts a `maxSaveSilence` timer just before the save's first
+    request (not during the "already stored?" check), and starts it again
+    on each answer (`TileStored`, `TileNoneThere`). A failed request or a
+    failed write doesn't. When it fires it calls the same `cannotGoOn` as
+    the other stops, with `ImagerySaveStop.connection`, so the workers
+    start no further request and the save ends when the open ones do.
+    "Stop" asked first keeps the user's reason; a reason already set
+    stays (the first one reached wins).
+  - The timer is canceled when the workers end (in a `finally`), so none
+    outlives a save, whatever the reason.
+  - The docs of `ImagerySaveStop.connection` and `ImageryDownloader.save`
+    name the time limit.
+
+*Tests*
+
+- New `app/test/core/map/imagery_save_silence_test.dart`, 21 unit tests on
+  fake time. A `FakeTime` runs the save in a zone whose timers are fake
+  (so the store's 20 s timeout is fake too) and is also given to the
+  downloader's seam; time moves only when the test moves it, firing timers
+  in order and letting microtasks run between them. Most tests use a store
+  in memory (a `TileStore` subclass overriding `holds` and
+  `fetchAndStore`, with the store's `tileRequestTimeout`); two use the real
+  store with a server that never answers.
+  - AC1: a network that never answers: requests at 0, 0, 20, 20, 40 and 40
+    s, then none, ending at 60 s with the connection reason (with the
+    memory store and with the real store and its own timeout). The bound:
+    the first request answered at 1 s, a request started at 60 s (59 s
+    after it) is waited for, and the save ends at exactly 80 s; no request
+    starts after 61 s.
+  - AC2: one request answered every 50 s while the others hang goes
+    through all 30 tiles with no stop; a first answer due at 70 s comes
+    too late (stopped at 60 s); every request answered after 15 s (tiles,
+    or tiles and 404s) finishes 40 tiles in 300 s with no stop; requests
+    failing every 10 s stop at 60 s after 12 failures (failures don't
+    restart the 60 s); a 404 at 50 s moves the limit to 110 s.
+  - AC3: a failed write at 5 s stops with storage (ends at 20 s); 20
+    failures in a row at 1 s each stop on the count at 11 s (21 requests:
+    the other worker's started just before the 20th failure); 19
+    failures, a 404 and 19 more don't stop; "Stop" at 50 s keeps the
+    user's reason when the limit comes at 60 s; the limit first keeps the
+    connection reason when "Stop" is tapped, or a write fails, after it;
+    a write failing first keeps storage when the limit comes later.
+  - AC4: with each "already stored?" check taking 1 s, the first request
+    starts at 60 s and the save stops at 120 s; nothing missing makes no
+    request and starts no timer; after a whole save, a stop on time, a
+    storage stop, a user stop and a stop on the count, no timer is left
+    active (the downloader's or the store's).
+  - AC5: `tileRequestTimeout` is 20 s and the store's default; the real
+    store's `fetchAndStore` called 5 times in a row on a server that never
+    answers fails each after its whole 20 s (at 20, 40, 60, 80, 100 s: no
+    limit of its own); `tile_store.dart` doesn't name `maxSaveSilence` or
+    the downloader.
+- New `app/test/features/properties/save_imagery_silence_test.dart`, 1
+  widget test (AC6) with S03-28's fakes for the store's size and the
+  network check, and the real `TileStoreDownloader` over the memory store,
+  so the 60 s run on the widget test's fake time. 4 tiles are answered,
+  then nothing: still "Saving imagery: …" at 58 s; by 80 s the section
+  reads "Saving stopped: the connection was lost. Try again later."
+  (`imageryStoppedConnectionMessage`), no snackbar, "Save imagery for
+  offline use" enabled. With the internet back, saving again asks for the
+  17 missing tiles only and ends "Imagery saved for offline use".
+- Changed with a dated note naming O41 (AC7):
+  `app/test/core/map/imagery_stop_round5_qa_test.dart`, `QA S04-24 AC2
+  (timing, for the owner)`: it keeps the 200 s arithmetic for the count
+  alone and now expects AC1's bound: 60 s plus one 20 s timeout = 80 s,
+  less than 200 s, with 6 requests failing before the limit (fewer than
+  20). Its name says so. S04-24's tests and QA's other tests pass
+  unchanged.
+- With the timer's callback emptied, 9 of the 21 unit tests and the
+  widget test fail; without the restart on a stored tile, 4 fail; without
+  the cancel at the end, the AC4 timer test fails.
+
+*Readings taken*
+
+- **When the limit is checked:** a timer, not a check at each request's
+  end, so "the first one reached" is decided by time: a limit reached at
+  60 s keeps the connection reason even if "Stop" is tapped at 70 s while
+  a request is still open. With a check at each request's end, that case
+  would have given the user's reason.
+- **The plan's last tiles:** if the limit fires while the plan's last
+  requests are open, the save ends with the connection reason (the
+  section says why), as S04-24 does for its count on the last tile.
+- **Ties:** when the limit and a request's 20 s timeout fall at the same
+  instant, the limit's timer (started earlier) fires first, so no request
+  starts at that instant.
+- **"Since the first request started":** the timer starts just before the
+  first worker's first request; the second worker's first request starts
+  in the same turn.
+- The seam is a timer factory, not a clock: the notes allowed either, and
+  a timer is what fires the stop while every request is still hanging.
+
+*For QA*
+
+- Checks after both stories: `flutter analyze` reports no issues; the full
+  `flutter test` passed, 7,274 tests with 12 skipped and none failing, run
+  in 5 parts (about 52 minutes); `build_runner` leaves the tree clean.
+- `tile_store.dart` has no diff (`git diff --stat` on the batch).
+- The fake time is hand-written (no package): `FakeTime` and `MemoryStore`
+  in `imagery_save_silence_test.dart`, which the widget test imports.
+- Files for this story (commit on their own):
+  `app/lib/core/domain/map/tile_math.dart`,
+  `app/lib/core/map/imagery_downloader.dart`,
+  `app/test/core/map/imagery_save_silence_test.dart`,
+  `app/test/features/properties/save_imagery_silence_test.dart`,
+  `app/test/core/map/imagery_stop_round5_qa_test.dart`, and this note.
+
+*Phone steps for AC8 [manual, Needs device] (not done)*
+
+1. Turn on a second phone's hotspot, with its mobile data on, and connect
+   the test phone to it.
+2. Open a property with a boundary large enough for a few hundred tiles
+   (or clear its saved imagery in Property details first).
+3. In Property details, "Saved imagery", tap "Save imagery for offline
+   use", then "Save". When the line reads "Saving imagery: 30 of …" or
+   more, turn the second phone's mobile data off (Wi-Fi with no internet
+   behind it). Start a timer.
+4. Expect within about 80 s: the line goes, the section reads "Saving
+   stopped: the connection was lost. Try again later.", no snackbar, and
+   "Save imagery for offline use" is enabled. Record the time.
+5. Turn the second phone's mobile data back on. Tap "Save imagery for
+   offline use", then "Save": the count starts at the tiles already saved
+   and ends "Imagery saved for offline use".
 
 ### S04-43 Every form's last controls stay above Android's navigation bar
 

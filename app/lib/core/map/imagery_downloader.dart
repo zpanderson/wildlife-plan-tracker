@@ -75,8 +75,9 @@ enum ImagerySaveStop {
   /// A tile couldn't be written: the phone is full (S04-24 AC1).
   storage,
 
-  /// [maxFailedInARow] requests failed in a row: the connection is lost
-  /// (S04-24 AC2).
+  /// [maxFailedInARow] requests failed in a row (S04-24 AC2), or
+  /// [maxSaveSilence] passed with no answer (S04-42 AC1): the connection is
+  /// lost.
   connection,
 }
 
@@ -132,9 +133,9 @@ abstract interface class ImageryDownloader {
   /// Fetches the planned tiles not yet stored, reporting [onProgress] as it
   /// goes, until done or [stop]. A tile whose request fails is skipped and
   /// counted. It starts no further request once [stop] is asked, a tile
-  /// can't be written, or [maxFailedInARow] requests have failed in a row,
-  /// and ends when the open ones do, with the reason (S04-24). Never throws
-  /// for a tile.
+  /// can't be written, [maxFailedInARow] requests have failed in a row, or
+  /// [maxSaveSilence] has passed with no answer, and ends when the open
+  /// ones do, with the reason (S04-24, S04-42). Never throws for a tile.
   Future<ImagerySaveResult> save(
     ImageryPlan plan, {
     void Function(ImageryProgress progress)? onProgress,
@@ -149,10 +150,15 @@ class TileStoreDownloader implements ImageryDownloader {
   TileStoreDownloader(
     this.store, {
     this.maxConcurrent = maxConcurrentTileRequests,
+    this.startTimer = Timer.new,
   });
 
   final TileStore store;
   final int maxConcurrent;
+
+  /// Starts the save's [maxSaveSilence] timer (S04-42): [Timer.new], or a
+  /// fake in tests, so they run on fake time.
+  final Timer Function(Duration duration, void Function() callback) startTimer;
 
   @override
   Future<ImagerySaveResult> save(
@@ -185,6 +191,17 @@ class TileStoreDownloader implements ImageryDownloader {
       reason ??= (stop?.stopped ?? false) ? ImagerySaveStop.user : cause;
     }
 
+    // The time limit (S04-42 AC1): started with the first request, and
+    // again by each answer; never during the check above (AC4).
+    Timer? silence;
+    void listenAgain() {
+      silence?.cancel();
+      silence = startTimer(
+        maxSaveSilence,
+        () => cannotGoOn(ImagerySaveStop.connection),
+      );
+    }
+
     void report() => onProgress?.call(
       ImageryProgress(
         done: done,
@@ -199,15 +216,18 @@ class TileStoreDownloader implements ImageryDownloader {
     Future<void> worker() async {
       while (next < missing.length && !stopping()) {
         final tile = missing[next++];
+        if (silence == null) listenAgain();
         final saved = await store.fetchAndStore(layer, tile.z, tile.x, tile.y);
         switch (saved) {
           case TileStored(:final size):
             fetched++;
             bytes += size;
             failedInARow = 0;
+            listenAgain();
           case TileNoneThere():
             fetched++;
             failedInARow = 0;
+            listenAgain();
           case TileRequestFailed():
             failed++;
             failedInARow++;
@@ -225,10 +245,15 @@ class TileStoreDownloader implements ImageryDownloader {
       }
     }
 
-    await Future.wait([
-      for (var i = 0; i < math.min(maxConcurrent, missing.length); i++)
-        worker(),
-    ]);
+    try {
+      await Future.wait([
+        for (var i = 0; i < math.min(maxConcurrent, missing.length); i++)
+          worker(),
+      ]);
+    } finally {
+      // No timer outlives the save (S04-42 AC4).
+      silence?.cancel();
+    }
     return ImagerySaveResult(
       total: total,
       alreadyStored: alreadyStored,

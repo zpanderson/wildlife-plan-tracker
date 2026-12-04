@@ -24,6 +24,15 @@ const maxConcurrentTileRequests = 2;
 /// again.
 const maxFailedInARow = 20;
 
+/// How long a save waits with no answer from the server before it stops:
+/// the connection is taken to be lost (S04-42 AC1, O41). The 60 seconds
+/// start with the save's first request, and any answer, a tile or "none
+/// there", starts them again; a failed request doesn't. Requests already
+/// open still end (each within the store's own timeout, 20 s), so a save
+/// on a network that never answers ends 60 to 80 s after the last answer.
+/// The map's view has no such limit.
+const maxSaveSilence = Duration(seconds: 60);
+
 /// JPEG's first bytes.
 const _jpegStart = [0xFF, 0xD8, 0xFF];
 

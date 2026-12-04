@@ -269,13 +269,35 @@ void main() {
     });
   });
 
+  // Changed on 2026-12-04 (S04-42 AC7, O41): this test recorded that on a
+  // hanging network the save stopped only after maxFailedInARow requests,
+  // 10 rounds of the 20 s timeout (about 200 s). The owner chose a time
+  // limit beside the count: a save also stops when maxSaveSilence (60 s)
+  // passes with no answer, and ends when the open requests do, so at most
+  // 80 s after the last answer (S04-42 AC1). S04-42's fake-time tests
+  // (`imagery_save_silence_test.dart`) show it ending at 60 s.
   test('QA S04-24 AC2 (timing, for the owner): with the store\'s 20 s '
-      'timeout and 2 requests at a time, 20 hanging requests take 10 rounds '
-      'of the timeout', () {
+      'timeout and 2 requests at a time, 20 hanging requests would take 10 '
+      'rounds of the timeout; since S04-42 (O41) a hanging save ends within '
+      'AC1\'s bound of 80 s', () {
     // On Wi-Fi with no internet behind it, each request waits the whole
-    // timeout; the save stops after maxFailedInARow of them.
+    // timeout. The count alone would stop the save after 200 s.
     final rounds = (maxFailedInARow / maxConcurrentTileRequests).ceil();
     expect(rounds, 10);
     expect(tileRequestTimeout * rounds, const Duration(seconds: 200));
+    // The time limit comes first: 60 s with no answer, then at most one
+    // request's timeout for the open ones to end.
+    expect(maxSaveSilence, const Duration(seconds: 60));
+    final bound = maxSaveSilence + tileRequestTimeout;
+    expect(bound, const Duration(seconds: 80));
+    expect(bound, lessThan(tileRequestTimeout * rounds));
+    // Before the limit, 3 rounds of 2 requests fail: fewer than the count.
+    final roundsBeforeLimit =
+        maxSaveSilence.inSeconds ~/ tileRequestTimeout.inSeconds;
+    expect(roundsBeforeLimit * maxConcurrentTileRequests, 6);
+    expect(
+      roundsBeforeLimit * maxConcurrentTileRequests,
+      lessThan(maxFailedInARow),
+    );
   });
 }
