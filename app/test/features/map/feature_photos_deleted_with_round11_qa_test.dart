@@ -6,6 +6,9 @@
 // canceled delete, a failed save and a refusal by the limit show what they
 // showed before the fix (AC5). One test pins round 11's observation 45:
 // the sheet keeps no notices, so each "Add photos" gets new ones.
+// Changed on 2026-12-04 by S04-39 (observations 44 and 45): a failed save
+// and a refusal show their message alone, and the sheet keeps its notices
+// while open; see the dated notes on the four tests.
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -237,9 +240,14 @@ void main() {
   });
 
   group('QA observation 45 (round 11)', () {
-    testWidgets('QA observation 45 (today): the sheet keeps no notices, so '
-        'a second camera photo with its gallery copy refused, the sheet '
-        'still open, says the gallery message again', (tester) async {
+    // Changed on 2026-12-04 by S04-39 (AC5, AC7, v0.4.0 observation 45):
+    // the sheet now keeps one `PhotoNotices` while it is open, so the
+    // second photo gets "1 photo added" alone (it said the gallery message
+    // again).
+    testWidgets('QA observation 45 (today): the sheet keeps its notices '
+        'while open (since S04-39), so a second camera photo with its '
+        'gallery copy refused, the sheet still open, says "1 photo added" '
+        'alone', (tester) async {
       final (photos, _, feeder) = await _feeder(tester, saved: 0);
       photos.intake.next = _cameraWith(refused: true);
       await _openSheet(tester, photos, feeder.id);
@@ -249,10 +257,7 @@ void main() {
 
       await _takePhoto(tester, photos);
       await tester.pumpAndSettle();
-      expect(
-        _snackbarTexts().last,
-        '${photosAddedMessage(1)}\n$galleryRefusedMessage',
-      );
+      expect(_snackbarTexts().last, photosAddedMessage(1));
       expect(await _rows(photos, feeder.id), hasLength(2));
     });
   });
@@ -277,11 +282,15 @@ void main() {
       expect(rows.where((row) => row.deletedAt == null), hasLength(2));
     });
 
+    // Changed on 2026-12-04 by S04-39 (AC2, AC7, v0.4.0 observation 44):
+    // the photo wasn't stored, so the gallery message ("The photo was
+    // added, but …") no longer follows "The photo couldn't be added. Try
+    // again.".
     for (final deleted in [false, true]) {
       testWidgets('QA S04-36 AC5 (D04-11 retest): a save that fails on a '
           '${deleted ? 'deleted' : 'live'} feature: the file is discarded '
-          'and "The photo couldn\'t be added. Try again." shows with the '
-          'gallery message, as before the fix', (tester) async {
+          'and "The photo couldn\'t be added. Try again." shows alone, '
+          'without the gallery message (since S04-39)', (tester) async {
         final (photos, _, feeder) = await _feeder(tester, saved: 1);
         final saved = (await _rows(photos, feeder.id)).single;
         photos.intake
@@ -298,16 +307,21 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(tester.takeException(), isNull);
-        _onlyInMapTab(tester, '$photoFailedMessage\n$galleryRefusedMessage');
+        _onlyInMapTab(tester, photoFailedMessage);
         expect(photos.intake.discarded, hasLength(1));
         expect(await _rows(photos, feeder.id), hasLength(1));
         expect(_service(tester).photosPreparing(feeder.id), 0);
       });
     }
 
+    // Changed on 2026-12-04 by S04-39 (AC3, AC7, v0.4.0 observation 44):
+    // the photo wasn't stored, so the limit message shows alone (the
+    // gallery message followed it).
     testWidgets('QA S04-36 AC5 (D04-11 retest): refused by the limit on a '
         'deleted feature (its restore would pass 20): the limit message '
-        'shows with the gallery message, as before the fix', (tester) async {
+        'shows alone, without the gallery message (since S04-39)', (
+      tester,
+    ) async {
       final (photos, property, feeder) = await _feeder(tester, saved: 19);
       photos.intake
         ..hold = Completer<void>()
@@ -324,10 +338,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(tester.takeException(), isNull);
-      _onlyInMapTab(
-        tester,
-        '${overLimitMessage(PhotoTarget.feature, 1)}\n$galleryFailedMessage',
-      );
+      _onlyInMapTab(tester, overLimitMessage(PhotoTarget.feature, 1));
       expect(photos.intake.discarded, hasLength(1));
       expect(await _rows(photos, feeder.id), hasLength(20));
       expect(_service(tester).photosPreparing(feeder.id), 0);
