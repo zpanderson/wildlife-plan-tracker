@@ -3689,6 +3689,7 @@ the pairing rules above:
 | E | — | S04-27 The address form's fixes |
 | F | S04-36 Photos saved after their feature is deleted go with it (after D04-10's fix is merged) | S04-37 An accuracy too large to show is shown as none |
 | G | S04-38 "Show" keeps a year that doesn't hide the feature | — |
+| H | S04-39 A photo that wasn't saved never says it was added (after S04-36 and S04-38 are merged) | — |
 
 Steps F and G were added on 2026-12-04 by "Observations triaged during
 v0.4.0 (owner away)" (below). None of the three stories follows D28 to
@@ -3699,12 +3700,19 @@ S04-38 run one after the other in one column, because both may touch
 the map point row, the Entry screen's line and the photo location), none
 of which S04-36 or S04-38 changes.
 
+Step H was added on 2026-12-04 from v0.4.0 observations 44 and 45. S04-39
+follows no proposed decision and changes no schema, stored name, text or
+package. It changes `core/widgets/add_photos_sheet.dart` and
+`features/map/feature_sheet.dart`, so it runs in the column that built
+S04-36 and S04-38, after both.
+
 When the owner accepts D28 to D31, the table above resumes with MAP-14
 and the "Discard changes?" stories; the overlays S04-32 touches are then
 moved by S04-15 as written.
 
-v0.4.0 ships when S04-12 to S04-16 and S04-19 to S04-38 are `Done`
-(S04-36 to S04-38 added on 2026-12-04 by the triage below). S04-17
+v0.4.0 ships when S04-12 to S04-16 and S04-19 to S04-39 are `Done`
+(S04-36 to S04-38 added on 2026-12-04 by the triage below, and S04-39
+the same day from observations 44 and 45). S04-17
 ships if the file has arrived and the story is `Done`, and S04-18 if it is
 `Done`. The owner's phone checks still open from v0.3.1 (S04-1 AC8 and
 AC9, S04-3 AC9, D04-5 criterion 7, S04-11 AC4) are recorded when the owner
@@ -7389,6 +7397,143 @@ twice in one frame stores one result. QA added 15 tests in
 `app/test/features/map/show_keeps_year_round10_qa_test.dart`. For the
 owner to confirm, as the story says (observation 41).
 
+### S04-39 A photo that wasn't saved never says it was added
+
+Status: Todo
+Traces: PHO-1, S03-15 AC7 and AC16, S03-17 AC2, S04-26 AC4 and AC5, S04-36 AC4 and AC5 (D04-11), D10; v0.4.0 observations 44 and 45 (QA round 11)
+
+Added on 2026-12-04 by the main session from v0.4.0 observation 44. AC5
+is from observation 45, in the same flow.
+
+As a landowner whose camera photo couldn't be saved to a map feature, I
+want the message to say only that it wasn't added, so that I take it
+again rather than believe it is kept in the app.
+
+Today, when a feature sheet's save of a camera photo fails, or the limit
+refuses it (another writer filled the feature meanwhile, S04-26 AC4),
+its files are discarded (S04-36 AC5), and the snack bar reads "The photo
+couldn't be added. Try again." or "A map feature can have up to 20
+photos, so 1 wasn't added." Then, when the photo's gallery copy was
+refused or failed, S03-15 AC16's message follows: "The photo was added,
+but …". That is untrue, and the failed one ends "It's kept in the app."
+about a photo that is now neither in the app nor in the gallery. AC16's
+messages are for a photo that "is still attached". D04-11's fix already
+leaves them out for photos stored deleted (`PreparedOutcome`); this story
+leaves them out for photos not stored at all.
+
+The sheet also passes no `PhotoNotices` to `addPhotos`, so the once-only
+messages show again on each "Add photos" while the sheet is open
+(observation 45). S03-15 AC7 and AC16 say "at most once while the form or
+sheet is open", as the entry form already does.
+
+No new text. The text that already shows tells the user the photo wasn't
+kept: "The photo couldn't be added. Try again." (S03-15 AC4) for a failed
+save, and "A map feature can have up to 20 photos, so 1 wasn't added."
+(S03-14 AC9) for the limit. Without the gallery message, nothing says it
+was kept anywhere.
+
+**Acceptance criteria**
+
+1. Given `addPhotos` with an `onPrepared` that returns an outcome saying
+   none of the prepared photos was stored, with its messages, then the
+   one snack bar shows those messages, then the intake's own ("c.jpg
+   couldn't be added."), then the location-off notice, as today, and
+   neither gallery message. The gallery messages aren't marked shown, so
+   a later photo stored live with the same `PhotoNotices` still gets them
+   once. `PreparedOutcome()` and `PreparedOutcome.storedDeleted()` behave
+   as today. [unit, widget]
+2. Given a feature's sheet and a camera photo whose gallery copy was
+   refused, and again one whose copy failed, when its save fails, on a
+   live feature and on a deleted one, then the one snack bar, in the Map
+   tab's messenger (D04-10), reads "The photo couldn't be added. Try
+   again." and nothing starting "The photo was added". Its files are
+   discarded, no row is stored, and the count of photos being prepared
+   goes to 0 (S04-26 AC5). With location off as well, the location-off
+   notice is on the next line. [widget]
+3. Given a camera photo whose gallery copy was refused, and again one
+   whose copy failed, that the limit refuses when it is saved (another
+   writer filled the feature meanwhile, S04-26 AC4), on a live feature and
+   on a deleted one, then the one snack bar reads "A map feature can have
+   up to 20 photos, so 1 wasn't added." and nothing starting "The photo
+   was added". Its files are discarded, the feature keeps its 20 photos,
+   and the count goes to 0. [widget]
+4. Given a camera photo with its gallery copy refused, and again one with
+   it failed, saved to a live feature, then "1 photo added" shows with
+   that gallery message, as today. Stored deleted with its feature, it
+   shows neither (S04-36 AC4, unchanged). [widget]
+5. Given a feature's sheet left open, when two camera photos are added
+   one after the other, each with its gallery copy refused and location
+   off, then the first snack bar has "1 photo added", the location-off
+   notice and the gallery message, and the second only "1 photo added"
+   (S03-15 AC7, AC16). After a failed save (AC2) on that sheet, the next
+   photo stored from it still gets the gallery message, once. A sheet
+   opened again starts afresh: its first such photo gets both messages.
+   [widget]
+6. Given the entry form, which passes no `onPrepared`, then nothing
+   changes: a camera photo with its gallery copy refused or failed
+   reaches the form, and its gallery message shows once while the form
+   is open. D04-10's entry form tests
+   (`app/test/features/map/add_photos_messages_test.dart`) and
+   `app/test/features/log/entry_photos_test.dart` pass unchanged.
+   [widget]
+7. Given QA's round 11 tests that pin today's behavior in
+   `app/test/features/map/feature_photos_deleted_with_round11_qa_test.dart`,
+   then `QA S04-36 AC5 (D04-11 retest): a save that fails on a live
+   feature: …` and `… on a deleted feature: …` change to expect
+   "The photo couldn't be added. Try again." alone, and `QA S04-36 AC5
+   (D04-11 retest): refused by the limit on a deleted feature …` the
+   limit message alone, each with a dated note naming v0.4.0 observation
+   44; `QA observation 45 (today): …` changes to expect "1 photo added"
+   alone on the second photo, with a dated note naming observation 45.
+   What else they check (files discarded, rows, the count, the Map tab's
+   messenger) stays. [widget]
+
+**Notes for the developer**
+
+- **Files:**
+  - `app/lib/core/widgets/add_photos_sheet.dart`: a `PreparedOutcome`
+    for photos not stored, with its messages (for example
+    `PreparedOutcome.notStored(messages)`, or a flag beside
+    `storedDeleted`). `addPhotos` passes `aboutStoredPhotos: false` to
+    `PhotoNotices.take` for it, as it does for `storedDeleted`. Keep
+    `PreparedOutcome()`, `PreparedOutcome.storedDeleted()`, the
+    two-argument form and `storedDeleted` as they are, so QA's round 11
+    unit tests (`app/test/core/widgets/photo_notices_round11_qa_test.dart`)
+    pass unchanged. The doc comments of `PreparedOutcome`,
+    `PhotoNotices.take` and `addPhotos` then say "stored deleted, or not
+    stored".
+  - `app/lib/features/map/feature_sheet.dart`: in `_addPhotos`,
+    `onPrepared`'s `catch` returns the new outcome with its message (the
+    limit or the failed save). `_FeatureSheetState` keeps one
+    `PhotoNotices` for as long as it is open, as the entry form's
+    `_notices` does, and passes it as `notices:` (AC5).
+- **Not changed:** `entry_form_screen.dart`, `photo_intake.dart`,
+  `photo_messages.dart`, `documents_section.dart`, `feature_service.dart`.
+- **Why only the feature sheet meets observation 44.** The intake sets
+  the gallery flags only for photos it prepared. The entry form passes no
+  `onPrepared`, so every prepared photo reaches the form, and the gallery
+  message is true there. Receipts (`addReceiptPhoto`) set the flags only
+  with a document. The sheet's save is one transaction
+  (`FeatureService.addPhotos`), so its photos are stored all or none, and
+  a camera pick is one photo.
+- **The location-off notice still shows** with a failed save or a
+  refusal: it is about the phone and the next photos, as S04-36's
+  reading 3 (accepted by QA) says for photos stored deleted.
+- **A sheet closed meanwhile** (S04-26 AC4): `addPhotos` and `onPrepared`
+  must not use the sheet's `ref` or `context`. The `PhotoNotices` is a
+  plain object read when "Add photos" is tapped, so a flow that ends after
+  the sheet closed uses that sheet's notices; a sheet opened again has
+  new ones (AC5).
+- **Tests:** new widget tests beside
+  `app/test/features/map/feature_photos_deleted_with_test.dart` (for
+  example `app/test/features/map/photo_not_stored_test.dart`, AC2 to
+  AC5), and flow tests beside `app/test/core/widgets/add_photos_sheet_test.dart`
+  (AC1). If another existing test pins the repeated or the paired
+  messages, it changes as AC7 says, with a dated note.
+- No new text, schema, stored name or value, route or package. Nothing
+  follows D28 to D31. Run after S04-36 and S04-38 are merged (step H of
+  "While the owner is away").
+
 ### Out of scope for v0.4.0
 
 What a reader might expect here, and where it goes instead.
@@ -7470,6 +7615,16 @@ observations wait for the next triage.
 - **Owner question, 1:** 37 (Q185).
 - **No change, 9:** 32, 33, 34, 35, 36, 38, 41, 42 and 43.
 
+Observations 44 and 45 (round 11) were triaged by the analyst on
+2026-12-04 by the same rule.
+
+- **Fix in v0.4.0 (new stories), 2, in one story:** 44 and 45 (S04-39;
+  45 is its AC5), built in step H of "While the owner is away".
+- **Added to an existing story, 0.**
+- **Later sprint, 0.**
+- **Owner question, 0.**
+- **No change, 0.**
+
 | # | What it is | Disposition | Reason |
 | --- | --- | --- | --- |
 | 1 | A position fix that comes while a sheet or dialog is over the map is dropped with no word (S04-30 reading 4) | No change | It meets S04-30's definition of "showing". Nothing is lost that one more tap doesn't redo, and it is safer than the old behavior (a form over the sheet, or a point added under "Discard this drawing?"). |
@@ -7515,6 +7670,8 @@ observations wait for the next triage.
 | 41 | S04-38 narrows S04-31's and Q121's "Any year": "Show" keeps a year the feature has work in | No change | Already for the owner to confirm (S04-38's notes and the away log). Going back is the one marked statement in `MapFilter.showing`, and the keep-the-year tests change with it. |
 | 42 | If the owner declines S04-38, `showing`'s `entryYearsByFeature` would be unused and `showHiddenFeature` would still read the years | No change | It arises only if the owner declines (observation 41), and neither is wrong. That undo removes the parameter (and `showFeature`'s) and the read along with the marked statement. |
 | 43 | A comment line of 86 characters in `show_hidden_feature_round6_qa_test.dart` (line 4) | No change | Cosmetic: `dart format` and `flutter analyze` accept it. Rewrap it the next time the file changes, for example with observation 42's undo. |
+| 44 | A camera photo whose save on a feature's sheet fails, or that the limit refuses, still gets "The photo was added, but …" after the failure message; with a failed gallery copy it says "It's kept in the app." though the photo is in neither place (S03-15 AC16; S04-36 AC5 kept it) | **Fix in v0.4.0: S04-39** | Users can meet it, rarely (the gallery copy and the save must both fail, or the limit be reached), and it tells them a lost photo is kept. AC16's messages are for a photo that "is still attached". With D04-11's `PreparedOutcome` it is one more outcome in the shared flow and one line in the sheet. No new text: "The photo couldn't be added. Try again." and the limit message already say it wasn't added. The entry form doesn't meet it: every photo it prepares reaches the form. |
+| 45 | The feature sheet passes no `PhotoNotices`, so the once-only messages show again on each "Add photos" while it is open (S03-15 AC7, AC16) | **Fix in v0.4.0: S04-39** (AC5) | Against AC16's "at most once while the form or sheet is open", in the same flow and file as observation 44, and as small: one field and one argument, as the entry form has. With it, D04-11's "left unshown" also holds on the sheet. |
 
 ### For the next requirements re-export (v0.4.0)
 
