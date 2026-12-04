@@ -8,6 +8,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:wildlife_plan_tracker/core/app/app_routes.dart';
 import 'package:wildlife_plan_tracker/core/app/form_guards.dart';
 import 'package:wildlife_plan_tracker/core/data/database.dart';
+import 'package:wildlife_plan_tracker/core/data/repositories/log_entry_repository.dart';
+import 'package:wildlife_plan_tracker/core/domain/activity.dart';
 import 'package:wildlife_plan_tracker/core/widgets/photo_section.dart';
 import 'package:wildlife_plan_tracker/features/log/entry_form_screen.dart';
 
@@ -16,6 +18,7 @@ import '../../support/feature_helpers.dart';
 import '../../support/photo_widget_helpers.dart';
 import '../../support/test_app.dart';
 import 'entry_documents_test.dart' show documentsOf, ranch, receipt, tapButton;
+import 'log_work_test.dart' show dateText, pickDay;
 
 Future<List<LogEntry>> storedEntries(PhotoTestApp photos) =>
     photos.db.select(photos.db.logEntries).get();
@@ -285,4 +288,56 @@ void main() {
       expect(photos.attachments.discarded, hasLength(1));
     });
   });
+
+  group(
+    'Observation 59: the end date counts only while "Date range" is on',
+    () {
+      Finder range() => find.widgetWithText(SwitchListTile, 'Date range');
+
+      testWidgets('Observation 59: a new entry with another end date, range '
+          'off and then on again (the end date starts over at the start '
+          'date), is no change', (tester) async {
+        final (photos, _, key) = await ranch();
+        await photos.pump(tester);
+        await pushTo(tester, AppRoutes.logPractice(key));
+        await tapVisible(tester, range());
+        await pickDay(tester, 'End date', 27);
+        expect(guardsOf(tester).hasChanges, isTrue);
+        await tapVisible(tester, range());
+        expect(guardsOf(tester).hasChanges, isFalse);
+        await tapVisible(tester, range());
+        expect(dateText(tester, 'End date'), dateText(tester, 'Start date'));
+        expect(guardsOf(tester).hasChanges, isTrue, reason: 'range on');
+        await tapVisible(tester, range());
+        await systemBack(tester);
+        expect(find.byType(AlertDialog), findsNothing);
+        expect(logForm, findsNothing);
+      });
+
+      testWidgets('Observation 59: an edit saved as a range: turning the range '
+          'off is a change, and so is turning it on again, since its end date '
+          'starts over at the start date', (tester) async {
+        final (photos, property, _) = await ranch();
+        final entry = await photos.app.entries.add(
+          EntryFields(
+            propertyId: property.id,
+            activity: Activity.supplementalFood,
+            startDate: DateTime.utc(2026, 3, 10),
+            endDate: DateTime.utc(2026, 3, 14),
+            description: 'Filled feeders',
+          ),
+        );
+        await photos.pump(tester);
+        await pushTo(tester, AppRoutes.editEntry(entry.id));
+        expect(guardsOf(tester).hasChanges, isFalse);
+        await tapVisible(tester, range());
+        expect(guardsOf(tester).hasChanges, isTrue);
+        await tapVisible(tester, range());
+        expect(dateText(tester, 'End date'), 'Mar 10, 2026');
+        expect(guardsOf(tester).hasChanges, isTrue);
+        await systemBack(tester);
+        expect(discardChangesDialog, findsOneWidget);
+      });
+    },
+  );
 }

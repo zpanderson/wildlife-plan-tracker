@@ -805,12 +805,16 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
   /// typed, every selection, the chosen places, and the photos and
   /// receipts on the form with their pending edits. The guard compares
   /// them with those when the form opened (an edit's, once loaded).
+  ///
+  /// Only what Save would write counts: the end date only while "Date
+  /// range" is on, since it is hidden and not saved when it is off
+  /// (observation 59).
   List<Object?> _inputs() => [
     _activity,
     _whatWasDone.text,
     _startText.text,
     _range,
-    _endText.text,
+    _range ? _endText.text : null,
     _amount.text,
     _unit,
     _hours.text,

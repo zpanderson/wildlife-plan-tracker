@@ -281,10 +281,13 @@ void main() {
       expect(photo.includeInReport, isFalse);
     });
 
+    // Changed by the developer on 2026-12-04 with the fix for observation
+    // 59: `_inputs()` lists the end date only while "Date range" is on,
+    // since a hidden end date isn't saved. It pinned "Back asks" as built.
     testWidgets(
-      'QA S04-19 AC1 (round 16 observation 59, as built): "Date range" on, '
+      'QA S04-19 AC1 (round 16 observation 59, fixed): "Date range" on, '
       'another end date, then "Date range" off shows the form as it '
-      'opened, but the hidden end date is still a change, so Back asks',
+      'opened, and the hidden end date is no change, so Back closes it',
       (tester) async {
         final (photos, _, key) = await ranch();
         await photos.pump(tester);
@@ -292,15 +295,14 @@ void main() {
         final range = find.widgetWithText(SwitchListTile, 'Date range');
         await tapVisible(tester, range);
         await pickDay(tester, 'End date', 27);
+        expect(_guards(tester).hasChanges, isTrue);
         await tapVisible(tester, range);
         expect(find.byKey(const ValueKey('date-End date')), findsNothing);
-        expect(_guards(tester).hasChanges, isTrue);
+        expect(_guards(tester).hasChanges, isFalse);
 
         await tester.pageBack();
         await tester.pumpAndSettle();
-        expect(discardChangesDialog, findsOneWidget);
-        await tester.tap(dialogButton('Discard'));
-        await tester.pumpAndSettle();
+        expect(find.byType(AlertDialog), findsNothing);
         expect(_logForm, findsNothing);
         expect(await _entries(photos), isEmpty);
       },
@@ -455,7 +457,6 @@ void main() {
       'QA S04-19 AC5 D04-12: Back\'s "Discard 1 new photo?" then a Home tap '
       'share one dialog; "Discard" deletes the files once and goes to Home '
       'with B',
-      skip: true, // D04-12: Back's close pops the form and the tap is lost.
       (tester) async {
         final (photos, _, key) = await ranch();
         final creek = await photos.app.addProperty('Creek Place');
@@ -485,11 +486,14 @@ void main() {
       },
     );
 
+    // Changed by the developer on 2026-12-04 with the fix for D04-12: these
+    // pinned the defect ("the form pops to the screen under it and the tap
+    // is lost: Home shows A, A stays current"). With the fix, the reminder's
+    // navigation wins: B's Home with B current.
     for (final photo in [true, false]) {
-      testWidgets('QA S04-19 AC5 D04-12 (today): Back\'s '
+      testWidgets('QA S04-19 AC5 D04-12 (fixed): Back\'s '
           '${photo ? '"Discard 1 new photo?"' : '"Discard changes?"'} then a '
-          'Home tap share one dialog, but after "Discard" the form pops to '
-          'the screen under it and the tap is lost: Home shows A, A stays '
+          'Home tap share one dialog; after "Discard" Home shows B and B is '
           'current; the files are deleted once and nothing is saved', (
         tester,
       ) async {
@@ -517,11 +521,11 @@ void main() {
         expect(find.byType(AlertDialog), findsNothing);
         expect(_logForm, findsNothing);
         expect(locationOf(tester), AppRoutes.home);
-        expect(appBarText('Home Ranch'), findsOneWidget);
-        expect(appBarText('Creek Place'), findsNothing);
+        expect(appBarText('Creek Place'), findsOneWidget);
+        expect(appBarText('Home Ranch'), findsNothing);
         expect(
           await photos.app.settings.getValue(SettingKeys.lastPropertyId),
-          home.id,
+          creek.id,
         );
         expect(photos.intake.discarded, hasLength(photo ? 1 : 0));
         expect(await _entries(photos), isEmpty);
