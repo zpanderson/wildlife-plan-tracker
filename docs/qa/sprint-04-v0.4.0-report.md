@@ -1165,3 +1165,254 @@ Numbered on from round 4 (renumbered by the main session from 30 to 36).
 - S04-23: **Done.** AC1 to AC4 pass.
 - S04-24: **Done.** AC1 to AC5 pass; AC6 needs a phone.
 - S04-20, S04-21, S04-28, S04-30: Done (rounds 2 and 3), unchanged.
+
+## Round 6: S04-31, S04-29
+
+On 2026-12-04, in its own git worktree, with Flutter at `/opt/flutter` and
+no Android SDK, after `git reset --hard 1ebfb88` ("Merge S04-29 into
+sprint-04", which follows `df39afd`, "Merge S04-31 into sprint-04"; the
+developer's commits are `e6f010f` (S04-31) and `38355bf` (S04-29)). The
+owner was away; a developer was fixing D04-10 (S04-32) and another was
+building S04-27, in other worktrees.
+
+| Story | Criteria | PASS | FAIL | Pending | Status |
+| --- | --- | --- | --- | --- | --- |
+| S04-31 "Show" brings a hidden feature back | 4 | 4 | 0 | 0 | Done |
+| S04-29 Four small fixes users could see | 4 | 4 | 0 | 0 | Done |
+
+### Results of analyze and test (round 6)
+
+Run from `app/` after `git reset --hard 1ebfb88`, `flutter pub get` and
+`dart run build_runner build --delete-conflicting-outputs`, once, at the
+end, with QA's tests in place:
+
+| Check | Result |
+| --- | --- |
+| `git status --porcelain` after codegen | empty before QA's tests (codegen is up to date); then only QA's four new test files |
+| `flutter analyze` | No issues found! |
+| `flutter test` (UTC) | All tests passed: 6455 passed, 13 skipped, 0 failed (47:50, on a machine shared with the other agents' runs; rerun from the start after the container restarted). Without QA's round 6 tests that is 6432 passed; the 13 skips were there before (D04-10's among them). QA's 23 pass on their own too. The spelling guard (`american_spelling_test.dart`, `american_spelling_qa_test.dart`) passed again after the report and the sprint file were written (11 passed) |
+
+QA added 23 tests in four new files, all running (no defect, so no skip).
+No production code, fixture or existing test was changed.
+
+- `app/test/features/map/show_hidden_feature_round6_qa_test.dart`: 11
+  widget tests and 1 unit test (S04-31); one prints its measurement.
+- `app/test/features/log/logged_site_round6_qa_test.dart`: 4 widget tests
+  (S04-29 AC2).
+- `app/test/features/import/remove_plan_file_round6_qa_test.dart`: 3
+  widget tests (S04-29 AC1).
+- `app/test/features/schedule/chore_preset_round6_qa_test.dart`: 4 widget
+  tests (S04-29 AC4).
+
+### S04-31 "Show" brings a hidden feature back
+
+| AC | Evidence | Result |
+| --- | --- | --- |
+| 1 | The developer's two `S04-31 AC1: …` widget tests in `show_hidden_feature_test.dart` (a year, two activities and two types hidden: the snack bar's "Show" stores the census and gate filter with any year, and Feeder 4 and the three older feeders are drawn with no filter bar; only a year set: `MapFilter.none()` stored, the feeder drawn), and the unit tests in `map_filter_show_test.dart` (`showing` with a year: activity, type, any year, the rest kept). The changed Q121 test (below). QA read `_announceAdded`: its "Show" now calls `showHiddenFeature`, which calls `MapFilterStore.showFeature`: the filter saved at the tap, `showing(feature)`, saved again. QA's test: the snack bar's "Show" with a save that fails leaves the filter and the map as they were and throws nothing (reading 5). | PASS |
+| 2 | The developer's `S04-31 AC2: …` widget test (no year: the activity and type shown, "No activity" and the census and gate kept, year still null) and unit test (the same, plus a gate's "No activity", and `MapFilter.none()` unchanged). `withYear(null)` on a filter with no year changes nothing, so AC2 is today's behavior plus nothing. | PASS |
+| 3 | The developer's AC3 widget tests: hidden by the year and its activity, then by type only, opened from an entry's "Location on map": the line and "Show"; "Show" draws the feeder selected with its sheet open and the line gone, and the stored filter is AC1's; closed, it stays drawn and unselected; a feature the filters don't hide (from an entry, or tapped) has no line; a shape this version can't read has no line; tap targets and contrast in both themes; 320 x 568 at 2.0x with Roboto. QA's tests: a feeder with 2026 work hidden only by its activity under 2026 (reading 1); the line above the name (reading 2); the camera doesn't move (reading 4); a failed save (reading 5); several activities and types hidden (only the feature's own come back, a game camera and a gate stay hidden); a "No activity" gate hidden by "No activity" ("Show" turns "No activity" back on and keeps Supplemental food hidden); a feeder hidden only by the year ("Show" sets any year and keeps "No activity" hidden, so the gate stays off); the line coming and going while the sheet is open, as the filters are saved elsewhere, and when the feeder's only 2026 entry is deleted (then "Show" brings it back). QA read the sheet: it watches `mapFilterProvider` and `entryYearsByFeatureProvider`, the same providers the map draws from, and `hides` is `visibleFeatures([feature], …)` being empty for a readable shape, so the line and the map can't disagree. | PASS |
+| 4 | The developer's three `S04-31 AC4: …` tests in `map_filter_store_test.dart` (the saved filter is the changed one, read back by `load` and `watch`, the JSON written under `map.filters.property-a` with the same names, another property's untouched; no year; it starts from the filter saved now, not an older copy). QA's unit test: `keyFor('p-1')` is `map.filters.p-1`, `SettingKeys.mapFiltersPrefix` is `map.filters.`, and "Show" on a gate writes `{"hiddenActivities":["census"],"hideNoActivity":false,"hiddenTypes":["feeder"],"year":null}` (D6). `git show e6f010f` leaves `toJson`, `fromJson` and `keyFor` unchanged. | PASS |
+
+#### The readings checked (S04-31)
+
+1. **"Show" from the sheet always sets "Any year".** Meets the criterion.
+   AC3 says "Show" works as in AC1, and AC1 says it "shows the feature's
+   activity and type again and sets 'Any year'", so one action in both
+   places is the literal reading. QA's test shows the effect: a feeder
+   with 2026 work, hidden only by Supplemental food under 2026, comes
+   back, and so does a gate with no 2026 work, because the year has gone.
+   The user asked to see one feature and loses their year filter as well
+   (observation 26, for the owner).
+2. **The line sits at the top of the sheet, above the name.** Meets the
+   criterion, which says only that the sheet opens "with" the line. QA's
+   test: the line's bottom is above the name's top, and it is on screen.
+   It is the first thing read and in the first view at 2.0x (the
+   developer's 320 x 568 test).
+3. **Shapes this version can't read never get the line (D16).** Meets
+   the criterion. AC3's line is for "a feature the filters hide"; a shape
+   that can't be read is never drawn whatever the filters say
+   (`visibleFeatures` drops it first), its sheet already says "Shape
+   can't be shown in this version", and "Show" couldn't bring it back.
+   The developer's unit and widget tests pin it.
+4. **The camera doesn't move after "Show".** Meets the criterion. The
+   entry's route has already centered on the feature, hidden or not
+   (`_focusOnce`, S03-10 AC9). QA's test: the camera is on the feeder
+   before "Show", and after it no move is made and the center and zoom
+   are unchanged. But the centered feature is under the open sheet (QA's
+   test: the map's center at y 288, the sheet's top at 236.8), so it is
+   drawn selected yet covered until the sheet is lowered. That is S03-10
+   AC9's layout, older than this story (observation 27).
+5. **A failed filter save shows no message, and the map stays as it
+   was.** Meets the criterion, which asks nothing for a failure; the
+   filter sheet's taps and "Clear" do the same, and there is no text for
+   it. QA's two tests (the sheet's "Show" and the snack bar's) with a
+   store whose `save` throws an `Exception`: nothing thrown, no snack bar,
+   the line still there, the feature still hidden, the stored filter
+   unchanged. `showHiddenFeature` rethrows anything but an `Exception`,
+   `ArgumentError` or `StateError`, as S04-34's notes ask. Where S04-34
+   adds messages for failed writes, this could join it (observation 28).
+
+#### The changed tests (S04-31)
+
+- **QA's Q121 test** (`map_filters_round13a_qa_test.dart`, `QA S03-13 AC5
+  (Q121), S04-31 AC1: …`). **QA accepts the change: it follows AC1 and is
+  stronger, not weaker.** The same steps (a feeder, the feeder type and
+  2026 hidden, a second feeder added, the snack bar's "Show"); it now
+  expects `MapFilter.none()` stored, both feeders drawn and no filter bar,
+  where it pinned the year kept and "Showing 0 of 2 features". It has a
+  dated note naming Q121 and observation 250.
+- **`map_legend_test.dart`, group "S03-13 AC5: "Show""**. The first two
+  tests only rename the method and keep every expectation; the third was
+  "the year is kept (Q120)" and now asserts the opposite (`MapFilter.none()`,
+  and the feeder visible), with a dated note. Not weakened: each asserts
+  the whole filter by `==`. The rename to Q121 also does S04-35 AC1's
+  first half (observation 31, for the analyst).
+
+#### Also checked (S04-31)
+
+- **D6:** the key `map.filters.<propertyId>` and the JSON names are
+  unchanged (above).
+- **D10:** `feature_sheet.dart` now imports `filters_sheet.dart`
+  (`show MapFilterTexts`); both are in `features/map/`, so no feature
+  imports another. `filters_sheet.dart` doesn't import the sheet. The new
+  `MapFilter.hides` and `showing` are pure Dart in `core/domain/map/`;
+  `showFeature` is in `core/data/`. `layers_test.dart` passes in the full
+  run.
+- **Dead code:** `showingActivityAndTypeOf` is gone, with no caller left
+  (`grep`). `_saveFilter` is still used by "Clear".
+
+### S04-29 Four small fixes users could see
+
+| AC | Evidence | Result |
+| --- | --- | --- |
+| 1 | The developer's two tests in `remove_deleted_plan_file_title_test.dart` (the edit wizard's step 1: "Remove B.pdf (deleted)?" and not "Remove B.pdf?" for the deleted file, "Remove A.pdf?" beside it, the list unchanged after Cancel; a B.pdf that isn't deleted keeps "Remove B.pdf?"). QA read the change: the title uses `document.title`, the mapper's `planFileTitle(fileName, deleted: …)`, which is what `PlanFileTile` shows. QA's tests: Remove confirmed on "B.pdf (deleted)" removes it and leaves A.pdf; a 152-character deleted name gives "Remove <name> (deleted)?" whole, with nothing thrown; "Remove all 2 files?" still counts the deleted file. | PASS |
+| 2 | Unit: the developer's three `S04-29 AC2: …` tests in `logged_site_test.dart` (the new `unreadableBoundary` status at 8 m, 198.12 m and no accuracy; the line "Logged at 30.75102, -98.67541" alone at each; with no boundary or a readable one the status is as before, no position gives `notRecorded`). Widget: the developer's `logged_position_test.dart` test (no boundary: the "Draw …" line; an unreadable boundary written as round 13b did: exactly the position, no chip, nothing thrown; a readable boundary around it: on site with the chip) and the changed round 13b test (below). QA's tests: a poor fix (198.12 m) gives the position alone with no "accurate to"; no position gives "Where it was logged wasn't recorded"; the unreadable boundary deleted while the Entry screen shows gives the no-boundary line again; a boundary that fails to load gives the no-boundary line (reading 2). | PASS |
+| 3 | The developer's `S04-29 AC3: …` test in `about_screen_test.dart` (the sentence, and no "Map imagery you view is"), and the updated exact-text tests: `about_screen_test.dart`'s seven paragraphs, `about_screen_qa_round10a_test.dart` (on screen, and `importantParagraphs(…)[5]`) and `about_texts_test.dart`. S03-20 AC2's quoted text in `docs/backlog/sprint-03.md` reads the same, with the dated note "'view' became 'view or save' on 2026-12-04 (S04-29 AC3, observation 253)". | PASS |
+| 4 | Unit: the developer's `S03-32 AC9: presetApplies` and `S04-29 AC4: …` tests in `core/domain/reminders/chore_followups_test.dart`. Widget: the developer's two `S04-29 AC4: …` tests in `features/schedule/chore_followups_test.dart` (the AC's saved "Every Saturday" chore switched to Monthly, then Feeders: "Repeats" stays Monthly, Weekly still has Saturday, Save stores Weekly on Saturday at 7:00 AM; and the reverse with day 15). QA's tests: the AC's chore left on Monthly and saved (reading 4); a new chore with Saturday, switched to Monthly, then Feeders: Weekly shows Saturday only, not the preset's Monday; day 10 chosen under Monthly and Saturday cleared under Weekly: a Weekly practice changes only "For", and Monthly still has day 10; a saved weekly chore with its weekday cleared and no day of the month chosen: a Monthly practice applies its preset (Monthly, day 1), the AC's last sentence. QA read `_pickFor`: it calls `presetApplies(weekdays: _weekdays, dayOfMonthChosen: _dayChosen)`, both kept whichever kind shows. | PASS |
+
+#### The readings checked (S04-29)
+
+1. **AC2's "alone" also leaves out the accuracy.** Meets the criterion.
+   The AC's example, "Logged at 30.75102, -98.67541" alone, has no
+   accuracy, and "with no status and no chip" adds to it. QA's test pins
+   it with a poor fix.
+2. **A boundary that fails to load counts as no boundary; only a stored
+   boundary this version can't read gets the new line.** Meets the
+   criterion: AC2 names "a stored boundary this version can't read", and
+   says the line is "as today" otherwise; today a failed load gave the
+   no-boundary line. QA's `… (reading 2), today: …` test pins it, with a
+   stream error from `propertyBoundaryProvider`. That line then asks the
+   user to draw a boundary that may exist; only a broken database gets
+   there (observation 29).
+3. **AC2 changes the Entry screen only.** Meets the criterion, which
+   names "the Entry screen's line". `photo_location.dart` isn't changed:
+   the photos' fallback (S03-16 AC11, S03-19 AC8) passes `boundary?.area`,
+   null for an unreadable boundary, gets `noBoundary` and needs `onSite`,
+   as before. `entry_screen.dart` shows the chip only for `onSite`.
+   `LoggedSiteStatus` is used in no exhaustive `switch` outside
+   `loggedSiteLine`, which has the new case.
+4. **"Saturday is kept under Weekly" means the editor still shows it when
+   switched back to Weekly, and Save writes only the kind shown.** Meets
+   the criterion. A chore has one kind, and Save has always written only
+   the shown kind's days (`weekdays: weekly ? … : const []`,
+   `dayOfMonth: weekly ? null : _day`). QA's test: left on Monthly and
+   saved, the row is Monthly on day 1 with no weekdays, the day the
+   editor shows. Day 1 was never chosen, but the editor shows it before
+   Save, as in v0.3.0 (observation 30).
+5. **`presetApplies` dropped its `kind` parameter.** Agree. Its only
+   caller is `chore_editor.dart` (`grep`); it is pure Dart in
+   `core/domain/reminders/`, and no stored name changed.
+6. **AC1 covers only step 1's Remove dialog.** Meets the criterion, which
+   is about plan files. The only other "Remove …?" with a file name is
+   `removeDocumentTitle` for receipts and documents (S03-18 AC3), and
+   only plan files have a "(deleted)" form (`planFileTitle`, used only by
+   the plan document mapper); a deleted receipt isn't listed.
+
+#### The changed tests (S04-29)
+
+QA accepts every change: each follows its criterion, has a dated note,
+and none is weakened.
+
+- **Round 13b's Q131 test** (`logged_position_round13b_qa_test.dart`):
+  it asserted `contains('Draw the property boundary on the map')`; it now
+  asserts the whole line equals `'Logged at 30.00500, -97.99500'`, which
+  is stricter. The chip check, the no-exception check and the readable
+  boundary drawn later are unchanged.
+- **"S03-32 AC9: presetApplies"**: its two cases that let the preset
+  apply with a day chosen under the other kind (Weekly with a day of the
+  month chosen; Monthly with a weekday chosen) now expect false, which is
+  AC4. The true case (nothing chosen) and the false cases stay, and the
+  new group adds the AC's two cases.
+- **"S03-4 AC7"** (`chores_screen_test.dart`): its middle step (day 20
+  under Monthly, then Weekly, then Water source checks) expected Monthly
+  on day 1; it now expects "Repeats" to stay Weekly with no weekday, and
+  Monthly to keep day 20, which AC4 asks. The test no longer shows a
+  preset applying, though its name still says so; that case is covered by
+  `S03-32 AC9: a new chore with no day chosen: …` and QA's last AC4 test
+  (observation 31).
+- **The About sentence** in `about_screen_test.dart`,
+  `about_screen_qa_round10a_test.dart` (two places) and
+  `about_texts_test.dart`: the exact new text, nothing else changed; the
+  round 10a test still checks the size formatted from other byte counts.
+
+### Review of the code against CLAUDE.md and the decisions (round 6)
+
+| Rule | Finding |
+| --- | --- |
+| The domain stays pure | `MapFilter.showing` and `hides`, `LoggedSiteStatus.unreadableBoundary` and `presetApplies` are pure Dart in `core/domain/`. `layers_test.dart` and the domain checks pass. |
+| No feature imports another (D10) | `feature_sheet.dart` imports `filters_sheet.dart`, both in `features/map/`; `showHiddenFeature` is in `features/map/map_data.dart`. |
+| Stored names (D6) | The filter's key and JSON names are unchanged (QA's test). `unreadableBoundary` is worked out each time and never stored (Q75, D7). No schema change; codegen is up to date. |
+| Rules advise, validations block (NFR-15) | Nothing new blocks a save. |
+| Offline, secrets, packages | No network use, secret or new package. |
+| American spelling (O34) | The new texts, comments and QA's tests pass the spelling guard in the full run. |
+| Dead code | None found (`showingActivityAndTypeOf` removed with its callers). |
+| Obvious bugs | None found. |
+
+### Defects (round 6)
+
+None.
+
+### Observations (round 6; not defects)
+
+Numbered on from round 5.
+
+26. **"Show" on a feature's sheet also clears a year that wasn't hiding
+    it** (S04-31 reading 1; for the owner). A feeder with 2026 work,
+    hidden only by its activity under 2026: "Show" shows the activity and
+    sets "Any year", so every feature without 2026 work comes back too.
+    That is AC1's wording, used for AC3. If the owner prefers to keep the
+    year when it isn't what hides the feature, the developer notes it is
+    one line in `MapFilter.showing`, given the entry years.
+27. **After "Show", the feature is centered under the open sheet**
+    (S04-31 reading 4; S03-10 AC9, older than this story). The entry's
+    route centers the map on the feature and opens its sheet at 60% of
+    the height, so the feature, now drawn selected, sits under the sheet
+    until it is lowered (QA's test: the map's center at y 288, the
+    sheet's top at 236.8, on the 800 x 600 test screen). A later story
+    could center it in the part of the map above the sheet.
+28. **A failed filter save says nothing** (S04-31 reading 5; for the
+    analyst). As for the filter sheet's taps and "Clear". S04-34, which
+    gives other failed writes a message, could add one for "Show" too.
+29. **A boundary that fails to load still asks the user to draw one**
+    (S04-29 reading 2; low). With a database error, the Entry screen
+    reads "… Draw the property boundary on the map to show whether
+    entries were logged on site." though a boundary may be stored. Only a
+    broken database gets there.
+30. **A weekly chore switched to Monthly and saved gets day 1** (S04-29
+    reading 4; older than this story). The editor shows day 1 under
+    Monthly, so the user sees it before Save, but it was never chosen.
+31. **Test names to tidy** (for the analyst, S04-35). `chores_screen_test.dart`'s
+    "S03-4 AC7: a Weekly practice preselects Weekly and Monday; a Monthly
+    practice preselects Monthly and day 1, …" no longer shows a preset
+    applying since S04-29 changed its middle step; the positive cases are
+    in `chore_followups_test.dart` and QA's round 6 test. And S04-31 has
+    done S04-35 AC1's first half (`map_legend_test.dart`'s "(Q120)"
+    label is now Q121), so that half can be dropped from S04-35.
+
+### Sprint 4 (v0.4.0) status after round 6
+
+- S04-31: **Done.** AC1 to AC4 pass.
+- S04-29: **Done.** AC1 to AC4 pass.
+- S04-32: Failed QA (D04-10, minor), being fixed; unchanged here.
+- S04-20, S04-21, S04-23, S04-24, S04-26, S04-28, S04-30: Done (rounds 2
+  to 5), unchanged.
