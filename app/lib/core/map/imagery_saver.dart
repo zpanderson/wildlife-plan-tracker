@@ -19,10 +19,15 @@ final class ImagerySaving {
     required this.propertyId,
     required this.progress,
     this.result,
+    this.stopping = false,
   });
 
   final String propertyId;
   final ImageryProgress progress;
+
+  /// "Stop" was tapped, and the open requests haven't ended yet (S04-24
+  /// AC3).
+  final bool stopping;
 
   /// How it ended; null while it runs.
   final ImagerySaveResult? result;
@@ -75,7 +80,11 @@ class ImagerySaver extends Notifier<ImagerySaving?> {
         onProgress: (progress) {
           last = progress;
           if (ref.mounted && identical(_stop, stop)) {
-            state = ImagerySaving(propertyId: propertyId, progress: progress);
+            state = ImagerySaving(
+              propertyId: propertyId,
+              progress: progress,
+              stopping: stop.stopped,
+            );
           }
         },
       );
@@ -88,7 +97,7 @@ class ImagerySaver extends Notifier<ImagerySaving?> {
         fetched: last.done - last.failed,
         failed: last.total - last.done + last.failed,
         bytesSaved: last.bytesSaved,
-        stopped: stop.stopped,
+        stopReason: stop.stopped ? ImagerySaveStop.user : null,
       );
     }
     if (!ref.mounted || !identical(_stop, stop)) return;
@@ -100,8 +109,21 @@ class ImagerySaver extends Notifier<ImagerySaving?> {
     );
   }
 
-  /// "Stop": the save ends before its next request; what is stored stays.
-  void stop() => _stop?.stop();
+  /// "Stop": the save starts no further request, and reads "Stopping…"
+  /// until the open ones end (S04-24 AC3); what is stored stays.
+  void stop() {
+    final stop = _stop;
+    final saving = state;
+    if (stop == null || stop.stopped) return;
+    stop.stop();
+    if (saving != null && saving.running) {
+      state = ImagerySaving(
+        propertyId: saving.propertyId,
+        progress: saving.progress,
+        stopping: true,
+      );
+    }
+  }
 
   /// The finished save's message has been shown (or isn't needed).
   void acknowledge() {

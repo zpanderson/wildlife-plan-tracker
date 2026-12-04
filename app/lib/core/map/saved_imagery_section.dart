@@ -41,6 +41,10 @@ class _SavedImagerySectionState extends ConsumerState<SavedImagerySection> {
   /// The network check, the plan and the dialog are under way.
   var _preparing = false;
 
+  /// Why this property's last save stopped, when it couldn't go on (S04-24
+  /// AC1, AC2); shown until a save starts again.
+  String? _stoppedMessage;
+
   @override
   void initState() {
     super.initState();
@@ -141,7 +145,9 @@ class _SavedImagerySectionState extends ConsumerState<SavedImagerySection> {
         ),
       );
       if (confirmed != true || !mounted) return;
-      ref.read(imagerySaverProvider.notifier).start(propertyId, plan);
+      if (ref.read(imagerySaverProvider.notifier).start(propertyId, plan)) {
+        _stoppedMessage = null;
+      }
     } on Object {
       // The imagery settings couldn't be read: nothing to save with.
     } finally {
@@ -150,13 +156,22 @@ class _SavedImagerySectionState extends ConsumerState<SavedImagerySection> {
   }
 
   /// A save ended: the size is read again and, for this property, the
-  /// message shows once (S03-28 AC4).
+  /// message shows once (S03-28 AC4). A save that couldn't go on says why
+  /// in the section (S04-24 AC1, AC2); one the user stopped says nothing.
   void _finished(ImagerySaving saving) {
     setState(_readSize);
     final result = saving.result;
     if (result == null || saving.propertyId != widget.propertyId) return;
     ref.read(imagerySaverProvider.notifier).acknowledge();
-    if (result.stopped) return;
+    if (result.stopped) {
+      final message = switch (result.stopReason) {
+        ImagerySaveStop.storage => imageryStoppedStorageMessage,
+        ImagerySaveStop.connection => imageryStoppedConnectionMessage,
+        ImagerySaveStop.user || null => null,
+      };
+      setState(() => _stoppedMessage = message);
+      return;
+    }
     _message(
       result.failed == 0
           ? imagerySavedMessage
@@ -214,6 +229,7 @@ class _SavedImagerySectionState extends ConsumerState<SavedImagerySection> {
             inset: inset,
             saving: saving,
             preparing: _preparing,
+            stoppedMessage: _stoppedMessage,
             onSave: _save,
           ),
         Padding(
@@ -231,7 +247,8 @@ class _SavedImagerySectionState extends ConsumerState<SavedImagerySection> {
 }
 
 /// "Save imagery for offline use", or while this property's imagery is
-/// saved, "Saving imagery: 420 of 1,700" and "Stop" (S03-28 AC4).
+/// saved, "Saving imagery: 420 of 1,700" and "Stop" (S03-28 AC4), and
+/// "Stopping…" once it is tapped (S04-24 AC3).
 class _SaveImagery extends ConsumerWidget {
   const _SaveImagery({
     super.key,
@@ -239,6 +256,7 @@ class _SaveImagery extends ConsumerWidget {
     required this.inset,
     required this.saving,
     required this.preparing,
+    required this.stoppedMessage,
     required this.onSave,
   });
 
@@ -246,6 +264,9 @@ class _SaveImagery extends ConsumerWidget {
   final double inset;
   final ImagerySaving? saving;
   final bool preparing;
+
+  /// Why the last save stopped, under the button (S04-24 AC1, AC2).
+  final String? stoppedMessage;
   final void Function(AreaGeometry area) onSave;
 
   @override
@@ -264,13 +285,17 @@ class _SaveImagery extends ConsumerWidget {
               children: [
                 Expanded(
                   child: Text(
-                    savingImageryLabel(progress.done, progress.total),
+                    saving.stopping
+                        ? stoppingImageryLabel
+                        : savingImageryLabel(progress.done, progress.total),
                     style: theme.textTheme.bodyLarge,
                   ),
                 ),
                 const SizedBox(width: 8),
                 OutlinedButton(
-                  onPressed: ref.read(imagerySaverProvider.notifier).stop,
+                  onPressed: saving.stopping
+                      ? null
+                      : ref.read(imagerySaverProvider.notifier).stop,
                   child: const Text(stopSavingImageryButton),
                 ),
               ],
@@ -288,6 +313,7 @@ class _SaveImagery extends ConsumerWidget {
     final area = ref.watch(mapBoundaryProvider(propertyId)).value?.area;
     // One save at a time: the store is shared.
     final busy = preparing || (saving != null && saving.running);
+    final stoppedMessage = this.stoppedMessage;
     return Padding(
       padding: padding,
       child: Column(
@@ -305,6 +331,14 @@ class _SaveImagery extends ConsumerWidget {
               style: theme.textTheme.bodySmall?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
               ),
+            ),
+          ],
+          if (stoppedMessage != null) ...[
+            const SizedBox(height: 8),
+            Text(
+              stoppedMessage,
+              key: const ValueKey('save-imagery-stopped'),
+              style: theme.textTheme.bodyMedium,
             ),
           ],
         ],

@@ -98,6 +98,9 @@ Future<void> waitFor(bool Function() condition) async {
 /// The tile's `z/y/x` URL ending, as the layer's template writes it.
 String urlEnd(TileId t) => '/tile/${t.z}/${t.y}/${t.x}';
 
+// 2026-12-04, S04-23 AC1: fetchAndStore returns a TileSaveResult instead
+// of `int?`: where these tests expected null for a tile that couldn't be
+// written they now expect TileWriteFailed, and a size is TileStored(size).
 void main() {
   late Directory support;
   final now = DateTime.utc(2026, 12, 2, 15);
@@ -297,7 +300,10 @@ void main() {
       final server = TileServer();
       final tiles = store(server.client);
       expect(await tiles.holds(layer.id, 16, 14927, 27036), isFalse);
-      expect(await tiles.fetchAndStore(layer, 16, 14927, 27036), 100);
+      expect(
+        await tiles.fetchAndStore(layer, 16, 14927, 27036),
+        const TileStored(100),
+      );
       expect(await tiles.holds(layer.id, 16, 14927, 27036), isTrue);
       expect(server.requests, hasLength(1));
       expect(await tiles.holds('../escape', 1, 1, 1), isFalse);
@@ -335,17 +341,25 @@ void main() {
           onDisk.add(bytesOnDisk());
         },
       );
-      expect(server.requests, hasLength(13));
+      // 2026-12-04, S04-24 AC1: the first tile that can't be written stops
+      // the save; only the requests already open finish (1 or 2 zoom-16
+      // tiles fail, not all 9).
       expect(result.fetched, 4);
-      expect(result.failed, 9);
+      expect(result.failed, inInclusiveRange(1, 2));
+      expect(server.requests, hasLength(4 + result.failed));
       expect(result.bytesSaved, 400);
-      expect(result.stopped, isFalse);
+      expect(result.stopReason, ImagerySaveStop.storage);
       for (var i = 0; i < progress.length; i++) {
         expect(progress[i].bytesSaved, lessThanOrEqualTo(onDisk[i]));
       }
       expect(
         progress.last,
-        const ImageryProgress(done: 13, total: 13, failed: 9, bytesSaved: 400),
+        ImageryProgress(
+          done: 4 + result.failed,
+          total: 13,
+          failed: result.failed,
+          bytesSaved: 400,
+        ),
       );
       expect(await store(server.client).sizeBytes(), result.bytesSaved);
     });
@@ -356,7 +370,10 @@ void main() {
       final plan = plan13();
       final first = await TileStoreDownloader(store(TileServer().client))
           .save(plan);
-      expect(first.failed, 9);
+      // 2026-12-04, S04-24 AC1: it stops at the first write that fails, so
+      // fewer than the 9 zoom-16 tiles were asked for; all 9 are missing.
+      expect(first.failed, inInclusiveRange(1, 2));
+      expect(first.stopReason, ImagerySaveStop.storage);
 
       blocker.deleteSync();
       final again = TileServer();
@@ -374,9 +391,11 @@ void main() {
       }
     });
 
+    // 2026-12-04, S04-24 AC1: a full disk now stops the save, with the
+    // storage reason, and the section says so instead of "except 9 tiles".
     test('S03-28 AC4 (D03-180): the saver ends a save on a full disk with '
-        "the tiles that couldn't be written as failed, so the end message "
-        "says they couldn't be loaded", () async {
+        "the tiles that couldn't be written as failed, and the storage "
+        'reason', () async {
       blockZoom16();
       final container = ProviderContainer(
         overrides: [
@@ -393,13 +412,14 @@ void main() {
       await waitFor(() => container.read(imagerySaverProvider)?.result != null);
       final saving = container.read(imagerySaverProvider)!;
       final result = saving.result!;
-      expect(result.failed, 9);
+      expect(result.failed, inInclusiveRange(1, 2));
+      expect(result.stopReason, ImagerySaveStop.storage);
       expect(result.bytesSaved, 400);
       expect(saving.progress.bytesSaved, 400);
       expect(
-        imagerySavedExceptMessage(result.failed),
-        "Imagery saved, except 9 tiles that couldn't be loaded. Try again "
-        'later.',
+        imageryStoppedStorageMessage,
+        "Saving stopped: imagery couldn't be stored on this phone. Free some "
+        'space and try again.',
       );
     });
   });

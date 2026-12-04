@@ -7,6 +7,7 @@ import 'dart:typed_data';
 import 'package:http/http.dart' as http;
 import 'package:path/path.dart' as p;
 
+import '../domain/map/tile_math.dart';
 import 'base_layer.dart';
 import 'tile_source.dart';
 
@@ -31,6 +32,74 @@ const tileUserAgent = 'com.wildlifeplantracker.app';
 /// The folder under the app support folder that holds the tiles.
 const tileFolderName = 'map_tiles';
 
+/// What [TileStore.fetchAndStore] did with one tile (S04-23 AC1): stored,
+/// none there, the request failed, or the write failed. A save tells them
+/// apart to know when it can't go on (S04-24).
+sealed class TileSaveResult {
+  const TileSaveResult();
+}
+
+/// The tile was fetched and written to the store: [size] bytes.
+final class TileStored extends TileSaveResult {
+  const TileStored(this.size);
+
+  final int size;
+
+  @override
+  bool operator ==(Object other) => other is TileStored && other.size == size;
+
+  @override
+  int get hashCode => size.hashCode;
+
+  @override
+  String toString() => 'TileStored($size)';
+}
+
+/// The server has no tile there (a 404): it answered, and there is
+/// nothing to store.
+final class TileNoneThere extends TileSaveResult {
+  const TileNoneThere();
+
+  @override
+  bool operator ==(Object other) => other is TileNoneThere;
+
+  @override
+  int get hashCode => (TileNoneThere).hashCode;
+
+  @override
+  String toString() => 'TileNoneThere()';
+}
+
+/// No usable answer: no connection, a timeout, another status, or a body
+/// that isn't an image (S04-23 AC2). Nothing was stored.
+final class TileRequestFailed extends TileSaveResult {
+  const TileRequestFailed();
+
+  @override
+  bool operator ==(Object other) => other is TileRequestFailed;
+
+  @override
+  int get hashCode => (TileRequestFailed).hashCode;
+
+  @override
+  String toString() => 'TileRequestFailed()';
+}
+
+/// The server answered with the tile, but it couldn't be written (a full
+/// disk), so it isn't held (D03-180).
+final class TileWriteFailed extends TileSaveResult {
+  const TileWriteFailed();
+
+  @override
+  bool operator ==(Object other) => other is TileWriteFailed;
+
+  @override
+  int get hashCode => (TileWriteFailed).hashCode;
+
+  @override
+  String toString() => 'TileWriteFailed()';
+}
+
 /// A tile as fetched, and whether it was written to the store. A tile that
 /// couldn't be written (a full disk) still shows this time, but isn't held
 /// (D03-180).
@@ -49,6 +118,10 @@ const _touchAfter = Duration(hours: 1);
 ///   while online.
 /// - A tile not stored is fetched; offline it is blank and reported as
 ///   failed (S03-8 AC8).
+/// - Only a JPEG or a PNG is stored or shown ([isTileImage]): an answer
+///   that isn't one is a failed request, and a stored file that isn't one
+///   (kept by an earlier version) is deleted when read and fetched again
+///   as if missing (S04-23 AC2, AC3).
 /// - A tile is written to a temporary name and then renamed, so a crash
 ///   never leaves half a tile. One that can't be written (a full disk)
 ///   still shows this time, isn't held, and is fetched again next time;
@@ -100,12 +173,29 @@ class TileStore implements TileSource, SavedImagery {
   }
 
   /// The stored tile [z]/[x]/[y] of [layerId], or null; it never asks the
-  /// server. For the report's map and other readers (RPT-6).
+  /// server. For the report's map and other readers (RPT-6). A stored file
+  /// that isn't an image is deleted, and is null (S04-23 AC3).
   Future<Uint8List?> read(String layerId, int z, int x, int y) async {
     try {
-      return await (await fileFor(layerId, z, x, y)).readAsBytes();
+      final file = await fileFor(layerId, z, x, y);
+      final bytes = await file.readAsBytes();
+      if (isTileImage(bytes)) return bytes;
+      await _deleteNotImage(file, bytes);
+      return null;
     } on FileSystemException {
       return null;
+    }
+  }
+
+  /// Deletes [file], read as [bytes], when it isn't an image: kept by a
+  /// version before S04-23 checked the first bytes (observation 146). An
+  /// empty file is left to [holds] and the write that replaces it.
+  Future<void> _deleteNotImage(File file, Uint8List bytes) async {
+    if (bytes.isEmpty) return;
+    try {
+      await file.delete();
+    } on FileSystemException {
+      // Still not shown; the next read tries again.
     }
   }
 
@@ -136,7 +226,11 @@ class TileStore implements TileSource, SavedImagery {
       final stat = await file.stat();
       if (stat.type != FileSystemEntityType.file) return null;
       final bytes = await file.readAsBytes();
-      if (bytes.isEmpty) return null;
+      if (!isTileImage(bytes)) {
+        // Not an image (S04-23 AC3): fetched again as if missing.
+        await _deleteNotImage(file, bytes);
+        return null;
+      }
       final now = clock();
       if (now.difference(stat.accessed) >= _touchAfter) {
         try {
@@ -164,21 +258,28 @@ class TileStore implements TileSource, SavedImagery {
 
   /// Fetches tile [z]/[x]/[y] of [layer] and stores it as a viewed tile is
   /// stored: the same file, written to a temporary name and renamed, with
-  /// the same request (S03-28 AC3). The bytes stored, 0 when the server has
-  /// no tile there, or null when it failed: the request failed, or the tile
-  /// couldn't be written (a full disk), so it isn't held (D03-180).
-  Future<int?> fetchAndStore(BaseLayer layer, int z, int x, int y) async {
+  /// the same request (S03-28 AC3). What happened (S04-23 AC1): stored,
+  /// with its size; none there (the server has no tile there); the request
+  /// failed; or the write failed (a full disk), so it isn't held
+  /// (D03-180). A tile with no file name (not a tile of a layer the app
+  /// knows) asks nothing and is a failed request. Never throws.
+  Future<TileSaveResult> fetchAndStore(
+    BaseLayer layer,
+    int z,
+    int x,
+    int y,
+  ) async {
     final File file;
     try {
       file = await fileFor(layer.id, z, x, y);
     } on Object {
-      return null;
+      return const TileRequestFailed();
     }
     final (:result, :stored) = await _fetch(layer, z, x, y, file);
-    if (result.fetch == TileFetch.failed) return null;
+    if (result.fetch == TileFetch.failed) return const TileRequestFailed();
     final bytes = result.bytes;
-    if (bytes == null) return 0;
-    return stored ? bytes.length : null;
+    if (bytes == null) return const TileNoneThere();
+    return stored ? TileStored(bytes.length) : const TileWriteFailed();
   }
 
   /// Completes when every request under way, background ones included, has
@@ -217,8 +318,10 @@ class TileStore implements TileSource, SavedImagery {
     final bytes = response.bodyBytes;
     if (response.statusCode != HttpStatus.ok ||
         !contentType.toLowerCase().startsWith('image/') ||
-        bytes.isEmpty) {
-      // An error page or a captive portal's page is never stored.
+        !isTileImage(bytes)) {
+      // An error page or a captive portal's page is never stored, even
+      // when it claims to be an image (S04-23 AC2): it is a failed
+      // request, and the next view asks again.
       return failed;
     }
     // The server answered with the tile, so it shows whether or not it can

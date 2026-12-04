@@ -70,3 +70,18 @@ String imagerySavedExceptMessage(int failed) =>
     'Imagery saved, except ${_countFormat.format(failed)} '
     "${failed == 1 ? 'tile' : 'tiles'} that couldn't be loaded. Try again "
     'later.';
+
+/// The section while "Stop" waits for the open requests to end (S04-24
+/// AC3).
+const stoppingImageryLabel = 'Stopping…';
+
+/// The section after a save stopped because a tile couldn't be written
+/// (S04-24 AC1).
+const imageryStoppedStorageMessage =
+    "Saving stopped: imagery couldn't be stored on this phone. Free some "
+    'space and try again.';
+
+/// The section after a save stopped because requests kept failing (S04-24
+/// AC2).
+const imageryStoppedConnectionMessage =
+    'Saving stopped: the connection was lost. Try again later.';

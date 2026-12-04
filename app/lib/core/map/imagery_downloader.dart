@@ -67,6 +67,19 @@ final class ImageryProgress {
       'ImageryProgress($done of $total, $failed failed, $bytesSaved bytes)';
 }
 
+/// Why a save stopped before it was done (S04-24 AC5).
+enum ImagerySaveStop {
+  /// The user tapped "Stop", or the app closed (S03-28 AC3, AC5).
+  user,
+
+  /// A tile couldn't be written: the phone is full (S04-24 AC1).
+  storage,
+
+  /// [maxFailedInARow] requests failed in a row: the connection is lost
+  /// (S04-24 AC2).
+  connection,
+}
+
 /// How a save ended.
 final class ImagerySaveResult {
   const ImagerySaveResult({
@@ -75,7 +88,7 @@ final class ImagerySaveResult {
     required this.fetched,
     required this.failed,
     required this.bytesSaved,
-    required this.stopped,
+    this.stopReason,
   });
 
   /// The tiles planned.
@@ -91,17 +104,21 @@ final class ImagerySaveResult {
   final int failed;
   final int bytesSaved;
 
-  /// Whether "Stop" ended it early.
-  final bool stopped;
+  /// Why it stopped before it was done, or null when it went through the
+  /// whole plan (S04-24 AC5).
+  final ImagerySaveStop? stopReason;
+
+  /// Whether it stopped before it was done, for any reason.
+  bool get stopped => stopReason != null;
 
   @override
   String toString() =>
       'ImagerySaveResult($total planned, $alreadyStored stored, $fetched '
-      'fetched, $failed failed, stopped: $stopped)';
+      'fetched, $failed failed, stopped: ${stopReason?.name})';
 }
 
-/// Asks a running save to end: it ends before its next request, and what
-/// is stored stays (S03-28 AC3).
+/// Asks a running save to end: it starts no further request, and what is
+/// stored stays (S03-28 AC3).
 final class StopSignal {
   var _stopped = false;
 
@@ -113,8 +130,11 @@ final class StopSignal {
 /// Saves a plan's tiles (S03-28 AC3). Widget tests use a fake.
 abstract interface class ImageryDownloader {
   /// Fetches the planned tiles not yet stored, reporting [onProgress] as it
-  /// goes, until done or [stop]. A tile that fails is skipped and counted.
-  /// Never throws for a tile.
+  /// goes, until done or [stop]. A tile whose request fails is skipped and
+  /// counted. It starts no further request once [stop] is asked, a tile
+  /// can't be written, or [maxFailedInARow] requests have failed in a row,
+  /// and ends when the open ones do, with the reason (S04-24). Never throws
+  /// for a tile.
   Future<ImagerySaveResult> save(
     ImageryPlan plan, {
     void Function(ImageryProgress progress)? onProgress,
@@ -153,6 +173,18 @@ class TileStoreDownloader implements ImageryDownloader {
     var fetched = 0;
     var failed = 0;
     var bytes = 0;
+    // Counted in the order requests finish; any answer resets it (S04-24
+    // AC2).
+    var failedInARow = 0;
+    ImagerySaveStop? reason;
+    bool stopping() => reason != null || (stop?.stopped ?? false);
+
+    /// The save can't go on for [cause]; "Stop" asked first keeps its
+    /// reason.
+    void cannotGoOn(ImagerySaveStop cause) {
+      reason ??= (stop?.stopped ?? false) ? ImagerySaveStop.user : cause;
+    }
+
     void report() => onProgress?.call(
       ImageryProgress(
         done: done,
@@ -165,14 +197,28 @@ class TileStoreDownloader implements ImageryDownloader {
 
     var next = 0;
     Future<void> worker() async {
-      while (next < missing.length && !(stop?.stopped ?? false)) {
+      while (next < missing.length && !stopping()) {
         final tile = missing[next++];
         final saved = await store.fetchAndStore(layer, tile.z, tile.x, tile.y);
-        if (saved == null) {
-          failed++;
-        } else {
-          fetched++;
-          bytes += saved;
+        switch (saved) {
+          case TileStored(:final size):
+            fetched++;
+            bytes += size;
+            failedInARow = 0;
+          case TileNoneThere():
+            fetched++;
+            failedInARow = 0;
+          case TileRequestFailed():
+            failed++;
+            failedInARow++;
+            if (failedInARow >= maxFailedInARow) {
+              cannotGoOn(ImagerySaveStop.connection);
+            }
+          case TileWriteFailed():
+            // The phone is full: the next tile can't be written either
+            // (S04-24 AC1).
+            failed++;
+            cannotGoOn(ImagerySaveStop.storage);
         }
         done++;
         report();
@@ -189,7 +235,11 @@ class TileStoreDownloader implements ImageryDownloader {
       fetched: fetched,
       failed: failed,
       bytesSaved: bytes,
-      stopped: (stop?.stopped ?? false) && done < total,
+      stopReason:
+          reason ??
+          ((stop?.stopped ?? false) && done < total
+              ? ImagerySaveStop.user
+              : null),
     );
   }
 }

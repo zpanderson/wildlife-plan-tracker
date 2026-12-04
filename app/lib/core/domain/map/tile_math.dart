@@ -18,6 +18,33 @@ const maxSavedTiles = 5000;
 /// The most tile requests a save has open at once (Q102).
 const maxConcurrentTileRequests = 2;
 
+/// The failed requests in a row, counted in the order they finish, after
+/// which a save stops: the connection is taken to be lost (S04-24 AC2).
+/// Any answer from the server, a tile or "none there", starts the count
+/// again.
+const maxFailedInARow = 20;
+
+/// JPEG's first bytes.
+const _jpegStart = [0xFF, 0xD8, 0xFF];
+
+/// PNG's first bytes.
+const _pngStart = [0x89, 0x50, 0x4E, 0x47];
+
+/// Whether [bytes] start as a JPEG (`FF D8 FF`) or a PNG (`89 50 4E 47`)
+/// does: the only tiles the store keeps or shows (S04-23 AC2, AC3). A
+/// server's error page or a captive portal's page never does, whatever
+/// its content type said.
+bool isTileImage(List<int> bytes) =>
+    _startsWith(bytes, _jpegStart) || _startsWith(bytes, _pngStart);
+
+bool _startsWith(List<int> bytes, List<int> prefix) {
+  if (bytes.length < prefix.length) return false;
+  for (var i = 0; i < prefix.length; i++) {
+    if (bytes[i] != prefix[i]) return false;
+  }
+  return true;
+}
+
 /// The northernmost and southernmost latitudes Web Mercator draws.
 const _maxLatitude = 85.0511287798066;
 
