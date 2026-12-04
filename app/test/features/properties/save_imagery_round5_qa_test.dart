@@ -42,14 +42,23 @@ void main() {
   setUp(() => support = Directory.systemTemp.createTempSync('save_qa_r5'));
   tearDown(() => support.deleteSync(recursive: true));
 
+  /// Pumps a frame after each 10 ms of real time, in which the store's
+  /// real file I/O runs, until [done]. The limit is wall-clock time and
+  /// generous: on a loaded machine the writes can take far longer than on
+  /// an idle one. Changed in QA round 7 (2026-12-04): it was 400 rounds
+  /// of 10 ms, which ran out once in a full run on a loaded machine. Each
+  /// condition is checked on the first frame it holds, as before, so what
+  /// the test asserts is unchanged.
   Future<void> runUntil(WidgetTester tester, bool Function() done) async {
-    for (var i = 0; i < 400 && !done(); i++) {
+    const limit = Duration(minutes: 3);
+    final clock = Stopwatch()..start();
+    while (!done() && clock.elapsed < limit) {
       await tester.runAsync(
         () => Future<void>.delayed(const Duration(milliseconds: 10)),
       );
       await tester.pump();
     }
-    expect(done(), isTrue, reason: 'timed out');
+    expect(done(), isTrue, reason: 'timed out after ${clock.elapsed}');
   }
 
   testWidgets('QA S04-24 AC2 AC6: the connection drops after 5 tiles: the '
@@ -146,5 +155,6 @@ void main() {
     expect(find.text(connectionMessage), findsNothing);
     await tester.pump(const Duration(seconds: 5));
     await tester.pumpAndSettle();
-  });
+    // Room for three waits at runUntil's limit (QA round 7).
+  }, timeout: const Timeout(Duration(minutes: 12)));
 }
