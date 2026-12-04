@@ -5592,7 +5592,7 @@ crossings) takes about 26 s, but no such shape can reach a phone today
 
 ### S04-29 Four small fixes users could see
 
-Status: Ready for QA
+Status: Done
 Traces: PLN-3 (item 8), LOG-14 and D16 (item 17), NFR-7 and S03-20 AC2 (item 21), SCH-6 and S03-32 AC9 (item 26); carried-over items 8 (observation 82), 17 (Q131, observation 273), 21 (observation 253) and 26 (observation 294)
 
 **Acceptance criteria**
@@ -5737,6 +5737,33 @@ replaces)
 - Results: `flutter analyze` no issues; `build_runner` up to date (no
   generated file changed); full `flutter test` 6,372 passed, 12 skipped
   (the skips were there before), 0 failed, in 28:39.
+
+**QA (round 6, 2026-12-04, on `1ebfb88`)**
+
+Done (`docs/qa/sprint-04-v0.4.0-report.md`, "Round 6: S04-31, S04-29").
+AC1 to AC4 pass; no defect. QA agrees that each reading meets the
+criteria: AC2's line leaves out the accuracy; a boundary that fails to
+load still gives the no-boundary line, and only a stored boundary this
+version can't read gives the position alone; AC2 changes the Entry screen
+only (the photos' fallback is unchanged); "Saturday is kept under Weekly"
+is the editor keeping it, and Save writes only the kind shown;
+`presetApplies` without `kind`; AC1 only on step 1's dialog (only plan
+files have a "(deleted)" form). QA accepts every changed test (round 13b's
+Q131 test, now stricter; "S03-32 AC9: presetApplies"; "S03-4 AC7"; the
+About sentence in three files): each follows its criterion with a dated
+note. S03-20 AC2's quoted text in `docs/backlog/sprint-03.md` was updated
+with a dated note. QA's probes: Remove confirmed on a deleted file, a
+very long deleted name, "Remove all"; a poor fix, no position, the
+unreadable boundary deleted, a failed boundary load; the AC's chore saved
+on Monthly, a new chore's Saturday kept, a day of the month blocking a
+Weekly preset, and a preset applying once no day is chosen under either
+kind. QA added 11 tests in
+`app/test/features/log/logged_site_round6_qa_test.dart`,
+`app/test/features/import/remove_plan_file_round6_qa_test.dart` and
+`app/test/features/schedule/chore_preset_round6_qa_test.dart`.
+Observations 29 (a failed boundary load still asks the user to draw a
+boundary), 30 (a weekly chore saved on Monthly gets day 1, as before) and
+31 ("S03-4 AC7"'s name no longer matches its body, for S04-35).
 
 ### S04-30 The map's position: leaving the tab, a hand-made link and the drawing warning
 
@@ -5956,7 +5983,7 @@ observation 14 for the owner, not a defect.
 
 ### S04-31 "Show" brings a hidden feature back
 
-Status: Ready for QA
+Status: Done
 Traces: MAP-9, S03-13 AC5, S03-10 AC9; carried-over items 15 (Q121, observation 250) and 20 (observation 254)
 
 As a landowner with filters set, I want "Show" to really show the feature I
@@ -6117,6 +6144,30 @@ this note was written. Changed files formatted with `dart format`
   and `map_legend_test.dart` used it).
 - `feature_sheet.dart` gained an import of `filters_sheet.dart` (same
   feature, so D10 holds) for the texts.
+
+**QA (round 6, 2026-12-04, on `1ebfb88`)**
+
+Done (`docs/qa/sprint-04-v0.4.0-report.md`, "Round 6: S04-31, S04-29").
+AC1 to AC4 pass; no defect. QA agrees that each reading meets the
+criteria: "Show" from the sheet always sets "Any year" (AC1's wording,
+used for AC3), the line at the top of the sheet, no line for a shape this
+version can't read (D16), the camera left where the entry's route put it,
+and a failed filter save leaving the map as it was with no message. QA
+accepts the changed Q121 test and `map_legend_test.dart`'s "Show" group:
+they follow AC1 and assert whole filters, so nothing is weakened. The
+key `map.filters.<propertyId>` and the JSON names are unchanged (D6), and
+`feature_sheet.dart`'s import of `filters_sheet.dart` stays inside
+`features/map/` (D10). QA's probes: several activities and types hidden
+(only the feature's own come back), a "No activity" gate, a feeder hidden
+only by the year, the line coming and going while the sheet is open (the
+filters saved elsewhere, the only entry of the year deleted), and a save
+that fails, from the sheet and from the snack bar. QA added 12 tests in
+`app/test/features/map/show_hidden_feature_round6_qa_test.dart`.
+Observations for the owner: 26 ("Show" on the sheet also clears a year
+that wasn't hiding the feature, so other features come back too) and 27
+(the feature is centered under the open sheet, older than this story);
+for the analyst: 28 (a failed save says nothing; S04-34 could add a
+message) and 31 (S04-35 AC1's first half is done).
 
 ### S04-32 The map's messages and the tool bars
 
