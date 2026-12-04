@@ -342,11 +342,12 @@ void b() {}
   });
 
   group('QA S04-14 AC4: the order of the write and the end', () {
-    testWidgets('QA S04-14 AC4 (developer\'s reading 5): when the stored id '
-        'comes back 40 ms after the write, as on a phone, choosing Bar B '
-        'from the overview shows Home Ranch\'s map for some frames before '
-        'Bar B\'s (as built); it ends on Bar B where mapStart says, with no '
-        'error and no return to the overview', (tester) async {
+    testWidgets('QA S04-14 AC4 (developer\'s reading 5, fixed in S04-15 '
+        'for observation 63): when the stored id comes back 40 ms after the '
+        'write, as on a phone, choosing Bar B from the overview keeps the '
+        'overview until it is back, never shows Home Ranch\'s map, and ends '
+        'on Bar B where mapStart says, with no error and no return to the '
+        'overview', (tester) async {
       final (f, _, b, _, _) = await twoRanches();
       await pumpWithLateId(tester, f, const Duration(milliseconds: 40));
       await openMapTab(tester);
@@ -362,15 +363,17 @@ void b() {}
       }
       await tester.pumpAndSettle();
 
-      // As built: the old property's map first (observation 63).
-      expect(frames.first, 'Home Ranch');
+      // Was (as built, observation 63): Home Ranch's map first. Since
+      // S04-15 the overview ends once the id is read back: the overview,
+      // then Bar B, and never Home Ranch.
+      expect(frames.first, 'overview');
       expect(frames.last, 'Bar B');
-      expect(frames.skipWhile((s) => s == 'Home Ranch'), everyElement('Bar B'));
-      expect(frames, isNot(contains('overview')));
-      // Home Ranch's scene was drawn on the way (its boundary).
+      expect(frames, isNot(contains('Home Ranch')));
+      expect(frames.skipWhile((s) => s == 'overview'), everyElement('Bar B'));
+      // Home Ranch's scene was never drawn on the way (its boundary).
       final drawn = f.surface.built.skip(built).map((s) => s.scene).toList();
-      expect(drawn.first.boundary, isNotEmpty);
-      expect(drawn.last.boundary, isEmpty);
+      expect(drawn, isNotEmpty);
+      expect(drawn.every((scene) => scene.boundary.isEmpty), isTrue);
       // Bar B ends where mapStart says.
       expect(f.surface.camera!.moves, [startB]);
       expect(overviewFlag(tester), isFalse);
