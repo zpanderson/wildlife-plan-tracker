@@ -4265,3 +4265,356 @@ Home with it current.
 - S04-20, S04-21, S04-23, S04-24, S04-26, S04-27, S04-28, S04-29, S04-30,
   S04-31, S04-32: Done (rounds 2 to 7), unchanged. S04-37: round 8.
   S04-38: round 10.
+
+## Round 19: S04-15
+
+On 2026-12-04, in its own git worktree, with Flutter at `/opt/flutter` and
+no Android SDK, after `git reset --hard 331e132` ("Merge S04-15 into
+sprint-04"). The developer's two commits are `55a7ca3` (the overlay move,
+on `447cce4`) and `edd5dd5` (the overview, on `55a7ca3`), the second parent
+of `331e132`. `git diff 8449b5f 331e132 -- app` is exactly the developer's
+code and test files plus the one changed test in QA's round 17 file, and
+`git diff 447cce4 8449b5f -- app/lib` (D04-12, S04-41, S04-42) touches
+none of S04-15's files. QA touched no file under `app/lib/`. A developer
+was building S04-22 alongside, in its own worktree.
+
+| Story | Criteria | PASS | FAIL | Pending | Status |
+| --- | --- | --- | --- | --- | --- |
+| S04-15 The overview map | 12 | 11 | 0 | 1 (AC12: Needs device) | Done |
+
+### Results of analyze and test (round 19)
+
+Run from `app/` after `git reset --hard 331e132`, `flutter pub get` and
+`dart run build_runner build --delete-conflicting-outputs`:
+
+| Check | Result |
+| --- | --- |
+| `git status --porcelain` after codegen | empty (codegen is up to date); then only QA's one new test file and the two docs |
+| `flutter analyze` | No issues found! (with QA's file in place) |
+| `flutter test` (UTC) | All tests passed: 7448 passed, 12 skipped, 0 failed, with QA's file in place. Background commands stop after 30 minutes here, so the run was in three groups by folder, at most two at a time, on a machine shared with a developer's run: `test/core` (21:23 to 21:39 UTC, 15:24; 4152 passed, 8 skipped); the other `test/features` folders with `accessibility_qa_test.dart` and `end_to_end_qa_test.dart` (21:23 to 21:45, 21:56; 1496 passed, 1 skipped); and `test/features/map`, `test/drift` and the top-level files (21:45 to 22:06, 20:49; 1800 passed, 3 skipped). About 43 minutes from start to end (58:09 of group time). The 12 skipped are round 18's 12. The expanded reporter didn't print every test's line for `test/core`, so QA ran seven files again with a JSON file reporter (below); `tile_store_round5_qa_test.dart`'s "(race, as built)" test passed there; no flake this time |
+| At `55a7ca3` (the overlay move alone, extracted with `git archive`) | `test/features/map` and `test/core/map`: 1654 passed, 1 skipped, 0 failed (21:39 to 21:57, 17:39) |
+| Run alone while writing | `overview_map_round19_qa_test.dart` 22 passed; `layers_test.dart`, `tile_store_round5_qa_test.dart`, `system_bar_scan_test.dart`, `current_property_selector_test.dart`, the two spelling guards and `overview_marker_round15_qa_test.dart`: 58 passed |
+
+QA added 22 tests in one new file; all run and pass. No production code,
+fixture or existing test was changed. The file is formatted with `dart
+format`.
+
+- `app/test/features/map/overview_map_round19_qa_test.dart` (9 unit and
+  13 widget tests): the selector's wait for the read-back with
+  `lastPropertyId` as a stream the test feeds: the chosen id, another id
+  first, an error, the property already current, nothing read yet when
+  asked, two choices before either is read back (observation 72, as
+  built) and the selector's provider rebuilt during the wait (observation
+  71, as built); the grouping zoom at and around each half level, and a
+  group's "Zoom in" splitting it (AC3, AC6); no property placed, then one
+  placed, and a new county (AC2, AC7); "Open map" on a group's member
+  placed from its address, and "Zoom in" on the live rows (AC5, AC6,
+  AC10); a marker's sheet left open under a tapped reminder over a
+  changed "Log work" form ("Keep editing" and "Discard", S04-19) and under
+  an entry's link to another property's feature (AC10, S04-14 AC5); the
+  sheet at 200% text on 360 x 640 dp, the longest name shown in full at
+  1.0x, 1.3x and 2.0x (observation 73, as built), and what a screen
+  reader hears for "Open map" (observation 74, as built).
+
+### What the change did
+
+- **`55a7ca3`, the overlay move** (five files under `lib/`, no test):
+  `map_overlays.dart` (`MapOverlays`, `_CardsColumn`, `_Scrolling`, the
+  three layout constants, `MapSnackBarProbe`), `map_buttons.dart`
+  (`MapButtons` with "+", "−" and a `last` button, `mapButtonStyle()`),
+  `offline_banner.dart` (`OfflineBanner(text:)`) and `network_watch.dart`
+  (`mixin MapNetworkWatch`: the three fields and three methods), and
+  `map_screen.dart` using them.
+- **`edd5dd5`, the overview**: `overview_map.dart` draws the markers,
+  regroups by `overviewGroupingZoom`, caches the scene, fits on open, on
+  a change of placed points and on "Show all properties", and opens a
+  marker's sheet; `overview_data.dart` (`OverviewData`,
+  `overviewDataProvider`, auto-dispose); `overview_sheet.dart`
+  (`showOverviewMarkerSheet`, `OverviewMarkerSheet`, `OverviewTexts`);
+  `core/app/property_labels.dart` gains the three source texts and
+  `mapPointSourceLabel` (moved from `property_texts.dart`, which
+  re-exports them); `core/app/current_property.dart`:
+  `CurrentPropertySelector.select` writes, waits for `readBack`, then
+  ends the overview; the app's `readBack` is `_lastPropertyIdReads`, a
+  `ref.listen` on `lastPropertyIdProvider` (with `fireImmediately`) that
+  completes on the chosen id, on any id other than the first it read, or
+  on an error. Tests: the new `overview_map_test.dart` (33), S04-14's
+  `map_overview_test.dart` (its pins of the empty overview now expect the
+  markers), a row in `system_bar_surfaces.dart`, and one test in QA's
+  round 17 file.
+
+### The overlay move (`55a7ca3`): no change in behavior
+
+- **Compared by hand and by `diff`.** QA took every line `55a7ca3` removed
+  from `map_screen.dart`, renamed `_MapOverlays` and `_SnackBarProbe` to
+  their public names, and compared it with the new `map_overlays.dart`
+  with comments and blank lines left aside: the overlay layout,
+  `_CardsColumn`, `_Scrolling`, the three constants and the probe are
+  identical apart from `super.key` and the imports. `MapNetworkWatch` is
+  the three fields and the three methods verbatim (`_checkNetwork`,
+  `_onTilesFailed`, `_onTilesRecovered` renamed), with `mapOffline`
+  standing for `_offline || _tilesFailing`. `OfflineBanner` is the old
+  card with its text passed in (`offlineBannerText` on the property's
+  map). `MapButtons` is the old column with the third button passed in;
+  `_MapBody` builds "Go to my location" exactly as before (the same
+  tooltip, style, spinner while locating, and `busy ? null :
+  onGoToMyLocation` for the old `enabled: !busy`). The `ListenableBuilder`
+  on the controller still wraps all three, so "+" and "−" enable as
+  before.
+- **The tests at `55a7ca3`.** `55a7ca3` changes only the five files under
+  `lib/`; no test. QA extracted `55a7ca3` with `git archive` into the
+  scratchpad and ran `test/features/map` and `test/core/map` there:
+  1654 passed, 1 skipped, none failed.
+- **Since then.** `map_screen.dart` and the four new files are unchanged
+  from `55a7ca3` to `331e132`. Of the property map's tests only
+  `map_overview_test.dart` changed, and only in S04-14 AC3's test, whose
+  lines pinned the empty overview that S04-15 AC2 fills (the camera's
+  move, the two markers, `onPropertyTap`); `git diff 8449b5f 331e132` of
+  that file is exactly those lines and one import. All pass in the full
+  run.
+
+### S04-15 The overview map
+
+| AC | Evidence | Result |
+| --- | --- | --- |
+| 1 | Developer, unit (a source test: the private classes and the network check left `map_screen.dart`, the four files declare them, both maps use each) and widget (both maps lay out with `MapOverlays` and `MapButtons` and show their own banner text when tiles fail; it goes when they load). QA, read and run: the move compared line by line (above); the map and `core/map` tests pass at `55a7ca3` and, unchanged but for S04-14 AC3's test, at `331e132`. | PASS |
+| 2 | Developer, widget (3): three sources placed and one not, the camera's one move is `overviewStart`'s, the scene equals `buildOverviewScene(groupOverviewMarkers(…, 9))`, the three group at zoom 5; one placed property gets Texas stretched to hold a point in Oklahoma; no marker before the camera has a zoom. QA, widget: with no property placed, the camera fits Texas (`overviewStart([])`) and no marker shows; placing one fits again and its marker shows. | PASS |
+| 3 | Developer, widget (2): two properties 3.5° apart are one marker from 5.0 to 5.4999 with the same scene object, though grouping at 5.45 would split them, and two from 5.5; "+" and "−" regroup. QA, unit: `overviewGroupingZoom` at and around each edge (0.49, 4.4999999, 4.5, 4.9999999, 5.25, 17.75 and others). QA, widget: a group's "Zoom in" moves the camera past the half level and the group splits into two named markers. Read: `_onCamera` calls `setState` only when the level changes, and `_sceneFor` rebuilds only for new data (by identity), a new level or a new selection. Observation 55: every test whose markers depend on the zoom after a fit sets the fake camera's zoom itself (`setZoom`); the others group alike at the real fit's zoom (points meters apart are capped at `propertyZoom`, as the fake is, and two distinct points fitted with 72 dp padding stay more than a box apart on a 360 dp phone, even at the half level below the fit's zoom). | PASS |
+| 4 | Developer, widget (2): the sheet's name, "Llano County · 1,250 acres", "From the property boundary", "Open map", and no title or "Zoom in" for one; the marker selected and drawn last; every table the same after the tap and after closing; each source's text in a group of three, a long name with `maxLines: 2` and an ellipsis, rows in the marker's order. QA, widget: "From the address (approximate)" on a member's row; with Roboto at 360 dp, names are shown in full up to 50 characters at 1.0x, 29 at 1.3x and 16 at 2.0x, and longer ones are cut after two lines (observation 73); a screen reader hears "Open map" alone (observation 74). | PASS |
+| 5 | Developer, widget (5): "Open map" on Bar B and on Home Ranch (already current), each through S04-14's `expectPropertyMap` with Home showing it; with `lastPropertyId` fed late, "Open map" and "Switch property" over the overview keep the overview until the id is read back and build no property map on the way; entering again and back afterward. QA's round 17 test "(developer's reading 5)" now pins the fix (below). QA, widget: "Open map" on a group's member that isn't the anchor and is placed from its address: it becomes current, the Map tab starts where `mapStart` says (`CenterOn` its address point at `propertyZoom`) and Home shows it. QA, unit: the read-back's exits (below). | PASS |
+| 6 | Developer, widget (3): "3 properties here", "Zoom in" at least 48 dp, its fit (`FitToBounds` of the three, `overviewFitPadding`, `maxZoom: propertyZoom`) and the sheet closed; two at one point: no "Zoom in" (the camera `CenterOn` at `propertyZoom`); 50 rows scroll and rows 1, 18, 34 and 50 each scroll into view and take a hit test, and the last one's "Open map" lands. QA, widget: "Zoom in" fits the live rows' points (a member's address moved while the sheet is open is fitted where it is now); with the one apart removed and the two left at one point, the title reads "2 properties here" and "Zoom in" goes. At 200% text the title, "Zoom in" and every row's "Open map" can be reached and tapped. | PASS |
+| 7 | Developer, widget (2): placed, moved, removed, added (one added with no point doesn't fit), and a boundary moved: one more move each, equal to `overviewStart`'s; a rename and new acres don't move the camera; "Show all properties" fits, twice. QA, widget: with nothing placed, "Show all properties" fits Texas again; a new county doesn't move the camera. Read: `_fitWhenPlacedChange` compares a map of property id to point (`mapEquals`). | PASS |
+| 8 | Developer, widget (2): with no network and with tiles failing, the banner reads the overview's text exactly (not the property map's), and the markers, the sheet and "Open map" work. Read: `OverviewMap` mixes in `MapNetworkWatch` and passes the tile callbacks to its surface, as the property map does. | PASS |
+| 9 | Developer, widget (1): "+", "−" and "Show all properties", 48 dp each; no "Go to my location", my-location icon, floating action button, "Add", crosshair or filter bar; the surface has no `onLongPress`, `onTap`, `onFeatureTap`, `onBoundaryTap`, `onMarkerDrag` or `onVertexDrag`; after every button and a marker's sheet, the location service was asked nothing and "Finding your position…" never shows. Read: no overview file imports the location service or its provider. | PASS |
+| 10 | Developer, widget (8): the sheet closes when Home's sheet chooses B and A, on the Properties tab, on a `/home?propertyId=` route and when a new property is saved; system back closes only the sheet; a rename changes the row, removals leave rows and the title goes at one row, the last removal closes the sheet; a removed point leaves its row. QA, widget: with a marker's sheet open and a changed "Log work" form over it, a reminder for Bar B tapped: "Keep editing" keeps the form, the overview, the sheet and the current property; "Discard" opens Bar B's Home, ends the overview, and the sheet is gone when the Map tab shows (Bar B's map where `mapStart` says). An entry's "Location on map" link to Bar B's feature with Home Ranch's marker sheet open: the sheet closes, the overview ends, and only the feature's sheet shows. | PASS |
+| 11 | Developer, widget (2): on the real surface, with Roboto, 360 x 640 dp, 1.3x text and offline, in light and dark: the banner and the three buttons lie above the credit and apart, the credit above the shell's bar; the marker tapped on screen, its sheet passes `androidTapTargetGuideline` and `textContrastGuideline`. QA, widget (beyond the criterion): at 2.0x text the sheet lays out with no overflow and passes `androidTapTargetGuideline`. | PASS |
+| 12 | Needs device: the owner's phone (or QA's) with two or three properties, imagery and airplane mode. Steps below. | Needs device |
+
+#### The selector's wait for the read-back (QA observation 63)
+
+QA's unit tests feed `lastPropertyId` through a stream, so the stored
+choice is read back only when the test says:
+
+- **The chosen id read:** `select` writes, then waits with the overview
+  on while the old id is still read; it returns and ends the overview
+  when the chosen id is read.
+- **Another id read first** (a later choice, or a restore that swapped
+  the database): it returns and ends the overview.
+- **An error from the read:** it returns (no throw) and ends the
+  overview.
+- **The property already current:** it returns at once, with no new read.
+- **Nothing read yet when asked:** the first id read is taken as the old
+  one, and the chosen id then ends it.
+- **A failed write** (round 17's test): `select` throws before it waits,
+  and the overview stays on with the stored id unchanged.
+- **The provider rebuilt during the write** (round 17's observation 64
+  test, unchanged): `select` throws Riverpod's `UnmountedRefException`
+  after the write, now from `ref.listen` in the wait rather than from
+  `endOverview`, and the overview stays on. No worse than before.
+- **The provider rebuilt during the wait** (new): Riverpod closes the
+  wait's listener, so `select` never returns, even after the chosen id is
+  read, and the overview stays on (observation 71, as built).
+- **The stream never reads the chosen id:** `select` waits. In the app
+  `lastPropertyIdProvider` is drift's watch of the key, which reads again
+  after every write, so this can't happen with the real database; a
+  container disposed while it waits leaves a future that never completes
+  and nothing else.
+- **Two choices before either is read back:** both waits end on the
+  first id read (observation 72, as built).
+
+Callers that await `select`: the switcher sheet pops after it, the
+Properties tab and a saved new property go Home after it, the router's
+`/home?propertyId=` and the entry form's `_close` go on after it; the
+Agenda and `OpensForProperty` don't await. Each now goes on about one
+read later (about 40 ms on a phone), which the full suite and QA's late-id
+tests accept; none holds a state that the wait could leave behind, except
+in observation 71's race.
+
+#### QA's round 17 file
+
+`git diff 8449b5f 331e132 -- app/test/features/map/map_overview_round17_qa_test.dart`
+changes one test, "(developer's reading 5)", and nothing else: its name
+now says "fixed in S04-15 for observation 63", and its checks now pin the
+fix: the first frame after choosing Bar B (with the id read back 40 ms
+late) is the overview, the last is Bar B, Home Ranch's map is never shown,
+every frame after the overview is Bar B, no scene drawn on the way has
+Home Ranch's boundary, and the camera's moves are `[startB]`, with the flag
+off, Bar B stored and no exception. That is a fair change: the old checks
+pinned the flash the fix removes, the frames are still sampled the same
+way, and the new checks are stricter (the old ones allowed any frames
+after Home Ranch's to be Bar B; the new ones forbid Home Ranch at all).
+Every other test in the file is unchanged and passes, observation 64's
+and "a write that fails leaves the overview on" among them.
+
+#### The developer's readings
+
+1. **One property left keeps the overview: meets the story and D28.** As
+   S04-14's reading 2 (round 17): nothing in S04-15 ends it, the title
+   opens "Switch property" and back leaves. The developer's test pins it.
+2. **The overview ends once the choice is read back: meets observation
+   63 and D28**, for every way of choosing (the write still comes first,
+   the end is still explicit and still happens for the property already
+   current). The exits are as the handoff says, except a rebuild during
+   the wait (observation 71) and two quick choices (observation 72).
+3. **AC10 "removed" includes a point removed: meets design 4.3**, whose
+   sheet lists "the marker's properties", that is, properties on the
+   map; S04-16's list is where unplaced ones go.
+4. **AC7 "added" is a placed point added: meets design 4.5** ("when the
+   set of placed points changes"). A property added with no point isn't
+   on the map, so there is nothing new to fit.
+5. **The property already current: right.** QA's unit test: the
+   read-back returns at once, the flag ends, and the developer's AC5
+   test shows a fresh property map with `mapStart`'s move only.
+6. **Two "Zoom in" labels: fine.** The sheet is a modal route on the Map
+   tab's navigator, whose barrier hides the overview page (and its "+")
+   from the screen reader while it is open.
+7. **"Open map" read without the name: not against a criterion.** NFR-10
+   ("screen-reader labels throughout, and layouts that hold up at 200%
+   text size") is a Next requirement, S04-15 traces to NFR-2, NFR-5 and
+   NFR-8 only, and no criterion asks for it. Read in order, a screen
+   reader meets the row's name, county and acres, and source before its
+   button; only a user touching the buttons one by one hears "Open map"
+   with no name. Observation 74.
+
+#### Accessibility and text size
+
+- **The sheet at 200% text** (QA's test, 360 x 640 dp, Roboto): no
+  overflow; the title, "Zoom in" and each "Open map" can be reached by
+  scrolling and take a tap; `androidTapTargetGuideline` passes; "Open
+  map" on the 100-character name lands on its map.
+- **Names at large text** (observation 73): the name column shares the
+  row with "Open map", which grows with the text, so at 2.0x a name
+  shows in full only up to about 16 characters.
+- **The marker's label** stays at 130% (observation 54, round 15's test
+  `overview_marker_round15_qa_test.dart`, unchanged and passing). The
+  screen reader reads the marker's full name (S04-13).
+
+### Review of the code against CLAUDE.md and the decisions (round 19)
+
+| Rule | Finding |
+| --- | --- |
+| D21 | The overview draws a pure `MapScene` through `MapSurface`; no overview file imports `flutter_map` or anything in `core/map/surface/`. |
+| D22 | Every point comes from `placeOverviewProperties` (S04-12), which reads `propertyMapPoint`; nothing is stored. |
+| D25, D28 | "Open map" and every picker go through `selectCurrentProperty`; the selector is still the one writer of `lastPropertyId` (round 17's scan passes), writes first and ends the overview explicitly, also for the property already current. |
+| D29 | The scene carries markers, labels and the selection; the selection is the widget's own state; the tap changes nothing (the developer's snapshot test); nothing is stored. |
+| D10 | `features/map/` imports `core/` only; the source texts moved to `core/app/property_labels.dart` so it needn't import `features/properties/`. `layers_test.dart` passes. |
+| NFR-8 | No position is asked for (AC9's test; no import of the location service). |
+| Stored names never change (D6), O15 | Nothing stored; no schema, key, route, backup or package change. |
+| Offline, secrets, packages | Nothing new needs the network (tiles as before); no secret; no package. |
+| American spelling (O34) | The diffs and QA's file pass the spelling guards; this report, which the guards don't scan, was checked by hand. |
+| Dead code | `OverviewData.fitKey` is used nowhere (the state keeps its own `_placedPoints`), and `texasFit` in `map_overview_test.dart` is now unused (observation 75). |
+| Obvious bugs | None blocking; observations 71 and 72. |
+
+### S04-43's guard and scan, and S04-19's guards (round 19)
+
+The scan (`system_bar_scan_test.dart`) finds `showOverviewMarkerSheet`
+and the guard list has its row, "A marker's sheet on the overview (two
+properties at one marker)", which places both guard properties a few
+meters apart, enters the overview and taps the marker;
+`qa_s04_43_system_bar_test.dart` opens it at each of its views and checks
+that its controls clear the 48 dp bar and a tap reaches the last. Both
+pass in the full run. S04-19's guards: QA's two new tests (AC10 above)
+and round 17's two (over the overview without a sheet) pass with the
+read-back in place.
+
+### Defects (round 19)
+
+None.
+
+### Observations (round 19; not defects)
+
+Numbered from 71.
+
+71. **A selector rebuilt while it waits for the read-back never returns**
+    (minor, for the developer; it widens observation 64). If
+    `currentPropertySelectorProvider` is rebuilt between the write and
+    the read-back (its settings provider changes when a restore reopens
+    the database), Riverpod closes the wait's `ref.listen`, so `select`
+    never returns, even after the chosen id is read (QA's "as built"
+    test). The chosen property is current; the overview stays on until
+    the user leaves it or chooses again, and a caller that awaits stays
+    where it is: the switcher sheet stays open, and a saved new property
+    or a log form opened on its own doesn't go Home. Before S04-15 the
+    same race (during the write only) threw instead; that case is
+    unchanged. Only a selection racing a restore can do either. Ending
+    the wait in `ref.onDispose` and reading `mapOverviewProvider.notifier`
+    once before the write (observation 64's fix) would close both.
+72. **Two choices before either is read back end the overview on the
+    first** (trivial). `select(B)` then `select(C)` within one read: the
+    first id read, B, ends both waits (for C's it is "another id than the
+    first"), so the overview ends while C is still on its way and the Map
+    tab can show B's map for a few frames before C's. It needs two
+    choices within about 40 ms (a tapped reminder and a sheet tap); the
+    end state is right.
+73. **The sheet cuts names longer than two lines, which on a 360 dp phone
+    is about 50 characters at 1.0x, 29 at 1.3x and 16 at 2.0x** (minor,
+    for the analyst and the owner). AC4 asks for "the name in full, on
+    two lines at most", and design 4.3 says the sheet shows "a name the
+    marker had to shorten"; with names up to 100 characters both can't
+    hold, and the developer kept the two lines (`maxLines: 2`, ellipsis).
+    QA measured with Roboto, the row's "Open map" beside the name: the
+    developer's own 62-character sample is cut at 1.0x, and at 2.0x
+    "Rancho Las Golondrinas" is cut. Most ranch names are shorter; if
+    the owner wants long names whole, the sheet could allow more lines
+    (it scrolls anyway) or put "Open map" under the texts at large text
+    sizes.
+74. **A screen reader hears each row's button as "Open map" alone**
+    (trivial, for the analyst; the developer's reading 7). Read in order
+    it follows the row's name, so it is clear; touched on its own, it
+    doesn't say which property. A semantics label such as "Open map,
+    Hilltop Ranch" is one line when NFR-10 (Next) is taken up.
+75. **Two unused names** (trivial, for the developer's next touch):
+    `OverviewData.fitKey` (the state compares its own `_placedPoints`)
+    and `texasFit` in `map_overview_test.dart`, whose last use S04-15's
+    change to S04-14 AC3's test removed.
+
+### The owner's phone steps (round 19)
+
+S04-15 AC12 (Needs device): the overview on a phone. Use a build of
+v0.4.0 (or of `sprint-04` from `331e132` on).
+
+1. Have three properties: one placed on the map in Llano County, one with
+   a boundary near Kerrville, and a third placed within a few miles of
+   the first. (Property details, "Place on map", or draw a boundary on
+   the Map tab.)
+2. On the Map tab, tap the title and choose "All properties". Check that
+   the names read clearly (white text on a dark pill) on the imagery.
+3. Turn on airplane mode, leave the Map tab and come back (the overview
+   stays on). Check that the banner ends "Your properties still show."
+   and that the names still read on the gray background.
+4. Turn airplane mode off. Find the two nearby properties: they show as
+   one marker, "2 properties". Pinch in: it splits into two named
+   markers. Pinch out: they join again.
+5. Tap the "2 properties" marker. The sheet reads "2 properties here"
+   with "Zoom in", and each row shows the name, the county and acres,
+   where the point comes from, and "Open map"; the marker is outlined
+   while the sheet is open. Tap "Zoom in": the sheet closes and the map
+   zooms to the two, which split.
+6. Tap one property's marker, then "Open map". The Map tab goes straight
+   from the overview to that property's map, with no frame of the
+   previous property's map (QA observation 63), and Home shows it.
+   Repeat from the overview with the title's "Switch property" instead
+   of a marker, choosing another property.
+7. Turn airplane mode on again, open the overview, and check that the
+   markers, names, sheets, "Zoom in" and "Open map" all work.
+8. Set the phone's font size to the largest (Settings, Display, Font
+   size; 200%). On the overview the marker labels stay at their 130%
+   size (observation 54); tap a marker and check that the sheet's rows
+   and buttons fit and can be tapped. Note any name cut in the sheet
+   that you'd want whole (observation 73). Set the font size back.
+9. Report the phone, its Android version, which steps showed what was
+   expected, and the label width that reads best: the labels are 96 dp
+   wide today (`overviewMarkerWidth`); say if names are cut too short
+   or markers group too often.
+
+### Sprint 4 (v0.4.0) status after round 19
+
+- S04-15: **Done**, with AC12 Needs device (the steps above).
+  Observations 71 and 73 are minor; 72, 74 and 75 are trivial.
+- S04-19, S04-41, S04-42: Done (round 18; S04-42 AC8 Needs device).
+- S04-14: Done (round 17). S04-13: Done (round 15). S04-12: Done (round
+  13). S04-43: round 14.
+- S04-36: Done (round 11). S04-39: Done (round 12).
+- S04-20, S04-21, S04-23, S04-24, S04-26, S04-27, S04-28, S04-29, S04-30,
+  S04-31, S04-32: Done (rounds 2 to 7), unchanged. S04-37: round 8.
+  S04-38: round 10.
