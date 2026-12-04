@@ -12,11 +12,20 @@ const switchPropertyHint = 'Switch property';
 /// With [enabled] false it doesn't open the sheet and its arrow is dimmed:
 /// the Map tab turns it off while a tool runs (S04-5 AC3). The name keeps
 /// its color, so it stays readable.
+///
+/// With [offerAllProperties] (the Map tab's), the sheet offers "All
+/// properties" (S04-14 AC2); Home's never does.
 class PropertyTitle extends StatelessWidget {
-  const PropertyTitle({super.key, required this.name, this.enabled = true});
+  const PropertyTitle({
+    super.key,
+    required this.name,
+    this.enabled = true,
+    this.offerAllProperties = false,
+  });
 
   final String name;
   final bool enabled;
+  final bool offerAllProperties;
 
   @override
   Widget build(BuildContext context) {
@@ -25,7 +34,11 @@ class PropertyTitle extends StatelessWidget {
       enabled: enabled,
       onTapHint: enabled ? switchPropertyHint : null,
       child: InkWell(
-        onTap: enabled ? () => showPropertySwitcher(context) : null,
+        onTap: enabled
+            ? () => offerAllProperties
+                  ? showPropertySwitcher(context, offerAllProperties: true)
+                  : showPropertySwitcher(context)
+            : null,
         borderRadius: BorderRadius.circular(8),
         child: ConstrainedBox(
           constraints: const BoxConstraints(minHeight: 48),
