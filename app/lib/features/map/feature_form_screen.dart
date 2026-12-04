@@ -703,8 +703,9 @@ class _PointLocation extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final accuracy = accuracyMeters;
-    final warning = accuracy == null ? null : roughPositionWarning(accuracy);
+    // Neither for an accuracy too large to show (S04-37 AC4).
+    final accuracy = accuracyLabel(accuracyMeters);
+    final warning = roughPositionWarning(accuracyMeters);
     return Column(
       key: const ValueKey('feature-location'),
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -718,7 +719,7 @@ class _PointLocation extends StatelessWidget {
         ),
         if (accuracy != null)
           Text(
-            accuracyLabel(accuracy),
+            accuracy,
             key: const ValueKey('feature-accuracy'),
             style: theme.textTheme.bodyMedium?.copyWith(
               color: theme.colorScheme.onSurfaceVariant,

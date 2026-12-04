@@ -229,11 +229,15 @@ String moveFeatureTitle(String name) => 'Move $name here?';
 /// (S03-10 AC5, D03-151), or null: "Your position is only accurate to about
 /// 160 ft. Drag the point to place it exactly, or move it here anyway."
 /// S03-9 AC2's wording asks for a long-press, which does nothing while a
-/// point is moved, and says "save" where the button says "Move".
-String? moveRoughPositionWarning(double meters) => meters > roughPositionMeters
-    ? 'Your position is only accurate to about ${accuracyFeet(meters)} ft. '
-          'Drag the point to place it exactly, or move it here anyway.'
-    : null;
+/// point is moved, and says "save" where the button says "Move". Null also
+/// for an accuracy that isn't shown ([shownAccuracyMeters], S04-37).
+String? moveRoughPositionWarning(double? meters) {
+  final shown = shownAccuracyMeters(meters);
+  return shown != null && shown > roughPositionMeters
+      ? 'Your position is only accurate to about ${accuracyFeet(shown)} ft. '
+            'Drag the point to place it exactly, or move it here anyway.'
+      : null;
+}
 
 /// The delete dialog's title (S03-10 AC6).
 String deleteFeatureTitle(String name) => 'Delete $name?';

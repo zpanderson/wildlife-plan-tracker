@@ -1,14 +1,16 @@
 // QA round 3, S04-30 AC3 (D04-9 retest): the limit of 100,000 m on a
 // hand-made `accuracy` (AC3 clarified on 2026-12-04), its edges, the app's
 // own link over the limit, and what the feet show at the limit. The last
-// group pins today's behavior of accuracies that don't come from a link
-// (observation 14).
+// group pinned the behavior of accuracies that don't come from a link
+// (observation 14); S04-37 changed it (see the group's note).
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wildlife_plan_tracker/core/app/app_routes.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/feature_details.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/feature_form.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/geo_point.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/logged_site.dart';
+import 'package:wildlife_plan_tracker/core/domain/photos/photo_location.dart';
+import 'package:wildlife_plan_tracker/core/domain/photos/photo_metadata.dart';
 
 void main() {
   group('QA S04-30 AC3 D04-9 (round 3): over 100 km counts as no accuracy', () {
@@ -125,32 +127,60 @@ void main() {
   // only a non-finite or negative one) and a stored row (its check is only
   // "0 or more") are shown in feet unbounded. Android reports accuracy as a
   // 32-bit float, so no phone fix gets near the overflow.
+  //
+  // Changed on 2026-12-04 for S04-37 AC5 (v0.4.0 observation 14): these two
+  // tests pinned the behavior S04-37 replaces (the float's feet shown as a
+  // clamped 19-digit number, and 1e308 throwing). Now every accuracy over
+  // maxReadAccuracyMeters shows as none, as AC2 to AC4 ask: no accuracy
+  // line, no warning, no "accurate to about", and nothing throws. They
+  // were named "QA S04-30 obs 14: today the feet of Android's largest
+  // possible accuracy (a float, about 3.4e38 m) show without an error" and
+  // "QA S04-30 obs 14: today an accuracy over about 5.5e307 m that doesn't
+  // come through the route still throws when shown in feet (the drawing,
+  // Move and a restored entry)".
   group(
     'QA S04-30 observation 14 (round 3): accuracies not read from a link',
     () {
-      test("QA S04-30 obs 14: today the feet of Android's largest possible "
-          'accuracy (a float, about 3.4e38 m) show without an error', () {
+      test("QA S04-30 obs 14 (S04-37 AC4): Android's largest possible "
+          'accuracy (a float, about 3.4e38 m) shows as no accuracy, without '
+          'an error', () {
         const floatMax = 3.4028234663852886e38;
         expect(() => accuracyLabel(floatMax), returnsNormally);
         expect(() => drawingRoughPositionWarning(floatMax), returnsNormally);
         expect(() => moveRoughPositionWarning(floatMax), returnsNormally);
+        // S04-37 AC4: over the limit, shown as no accuracy.
+        expect(accuracyLabel(floatMax), isNull);
+        expect(drawingRoughPositionWarning(floatMax), isNull);
+        expect(moveRoughPositionWarning(floatMax), isNull);
       });
 
-      test('QA S04-30 obs 14: today an accuracy over about 5.5e307 m that '
-          "doesn't come through the route still throws when shown in feet "
-          '(the drawing, Move and a restored entry)', () {
+      test('QA S04-30 obs 14 (S04-37 AC2 to AC4): an accuracy over about '
+          "5.5e307 m that doesn't come through the route shows as none, "
+          'without an error (the drawing, Move, a restored entry and a '
+          'restored photo)', () {
+        // S04-37 AC4: no warning and nothing throws.
+        expect(drawingRoughPositionWarning(1e308), isNull);
+        expect(moveRoughPositionWarning(1e308), isNull);
+        // S04-37 AC2: the restored entry's line leaves the accuracy out.
         expect(
-          () => drawingRoughPositionWarning(1e308),
-          throwsUnsupportedError,
-        );
-        expect(() => moveRoughPositionWarning(1e308), throwsUnsupportedError);
-        expect(
-          () => loggedSiteLine(
+          loggedSiteLine(
             LoggedSiteStatus.tooRough,
             position: GeoPoint(30.75, -98.67),
             accuracyMeters: 1e308,
           ),
-          throwsUnsupportedError,
+          "Logged at 30.75000, -98.67000. That's too rough to show it was on "
+          'site.',
+        );
+        // S04-37 AC3: a restored photo's line reads "From the phone's GPS".
+        expect(
+          photoLocation(
+            PhotoPosition(
+              GeoPoint(30.75, -98.67),
+              PhotoValueSource.device,
+              accuracyMeters: 1e308,
+            ),
+          ).source,
+          "From the phone's GPS",
         );
       });
     },

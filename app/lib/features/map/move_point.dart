@@ -61,10 +61,9 @@ class MovePointDialog extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final accuracy = accuracyMeters;
-    final warning = accuracy == null
-        ? null
-        : moveRoughPositionWarning(accuracy);
+    // Neither for an accuracy too large to show (S04-37 AC4).
+    final accuracy = accuracyLabel(accuracyMeters);
+    final warning = moveRoughPositionWarning(accuracyMeters);
     return AlertDialog(
       title: Text(moveFeatureTitle(name)),
       content: Column(
@@ -73,7 +72,7 @@ class MovePointDialog extends StatelessWidget {
         children: [
           Text(formatCoordinates(to), key: const ValueKey('move-coordinates')),
           if (accuracy != null)
-            Text(accuracyLabel(accuracy), key: const ValueKey('move-accuracy')),
+            Text(accuracy, key: const ValueKey('move-accuracy')),
           if (warning != null) ...[
             const SizedBox(height: 8),
             Text(warning, key: const ValueKey('move-warning')),
