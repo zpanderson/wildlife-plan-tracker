@@ -37,6 +37,12 @@ class FeatureService {
   /// Stores [prepared] on feature [featureId], after its other photos
   /// (S03-17 AC2). "Include in report" is off for a feature's photos (Q68).
   ///
+  /// When the feature was deleted meanwhile, they are kept and stored with
+  /// its `deleted_at`, numbered after the photos deleted with it, so they
+  /// go and come back with them (S04-36, O18, D3). The feature is read in
+  /// the write's transaction, so a delete commits before or after it,
+  /// never between. The rows returned then have their `deletedAt` set.
+  ///
   /// [preparation], the pick they came from, ends once they are stored or
   /// refused, so they stop counting as being prepared (S04-26 AC5).
   Future<List<Photo>> addPhotos(
@@ -45,7 +51,14 @@ class FeatureService {
     PhotoPreparation? preparation,
   }) async {
     try {
-      return await photos.addAll(prepared, featureId: featureId);
+      return await db.transaction(() async {
+        final feature = await features.getFeature(featureId);
+        return photos.addAll(
+          prepared,
+          featureId: featureId,
+          deletedAt: feature?.deletedAt,
+        );
+      });
     } finally {
       preparation?.end();
     }

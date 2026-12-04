@@ -28,6 +28,7 @@ class _FailingPhotos extends PhotoRepository {
     String? featureId,
     Map<String, String?> captions = const {},
     Map<String, bool> includeInReport = const {},
+    DateTime? deletedAt,
   }) async => throw error;
 }
 
@@ -153,14 +154,18 @@ void main() {
     expect(features.featuresPreparingPhotos, [riverFeeder]);
   });
 
+  // Changed on 2026-12-04 by S04-36 (AC5, v0.4.0 observation 15): the
+  // photos were stored as live rows on the deleted feature; they are now
+  // stored with the feature's own `deleted_at` (AC1).
   test('QA S04-26 AC5: a feature deleted while its photos are being '
       'prepared: deleting doesn\'t touch the count; the save ends it '
-      '(today the photos are stored, live, on the deleted feature: '
-      'observation 15)', () async {
+      '(since S04-36 the photos are stored with the feature\'s '
+      '`deleted_at`: observation 15)', () async {
     final propertyId = await data.property();
     final feature = await data.feature(propertyId);
     final preparation = features.startPreparing(feature, 2);
-    expect(await features.softDelete(feature), isNotNull);
+    final deletedAt = await features.softDelete(feature);
+    expect(deletedAt, isNotNull);
     expect(features.photosPreparing(feature), 2);
     final stored = await features.addPhotos(feature, [
       prepared(propertyId),
@@ -169,7 +174,8 @@ void main() {
     expect(features.photosPreparing(feature), 0);
     expect(stored, hasLength(2));
     final rows = await data.allOn(featureId: feature);
-    expect(rows.where((row) => row.deletedAt == null), hasLength(2));
+    expect(rows.where((row) => row.deletedAt == null), isEmpty);
+    expect(rows.map((row) => row.deletedAt), everyElement(deletedAt));
   });
 
   test('QA S04-26 (D6): the count is in memory only: starting and ending '

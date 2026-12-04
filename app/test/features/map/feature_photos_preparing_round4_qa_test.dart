@@ -381,9 +381,14 @@ void main() {
       },
     );
 
+    // Changed on 2026-12-04 by S04-36 (AC5, v0.4.0 observation 15): the 2
+    // were stored as live rows on the deleted feature and "2 photos added"
+    // showed; they are now stored with the feature's `deleted_at`, and
+    // nothing is said of them (S04-36 AC1, AC4).
     testWidgets('QA S04-26 AC5: a feature deleted while its photos are being '
-        'prepared: the count still goes to 0 (today the 2 are stored, live, on '
-        'the deleted feature, observation 15)', (tester) async {
+        'prepared: the count still goes to 0 (since S04-36 the 2 are stored '
+        "with the feature's `deleted_at` and no message shows, observation "
+        '15)', (tester) async {
       final (photos, _, feeder) = await _feeder(tester, saved: 3);
       photos.intake.hold = Completer<void>();
       await _openSheet(tester, photos, feeder.id);
@@ -399,10 +404,19 @@ void main() {
       expect(tester.takeException(), isNull);
       expect(_service(tester).photosPreparing(feeder.id), 0);
       expect(_service(tester).featuresPreparingPhotos, isEmpty);
-      // Today: stored as live rows on a deleted feature, and "2 photos
-      // added" shows (S03-17's save doesn't check `deleted_at`).
-      expect(await _live(photos, feeder.id), 2);
-      expect(find.text('2 photos added'), findsOneWidget);
+      // Since S04-36: stored deleted with the feature, and nothing shows.
+      expect(await _live(photos, feeder.id), 0);
+      final rows = await (photos.db.select(
+        photos.db.photos,
+      )..where((p) => p.mapFeatureId.equals(feeder.id))).get();
+      expect(rows, hasLength(5));
+      expect(rows.map((row) => row.deletedAt), everyElement(deletedAt));
+      expect(find.text('2 photos added'), findsNothing);
+      expect(
+        find.byType(SnackBar),
+        findsNothing,
+        reason: '${_snackbarTexts()}',
+      );
     });
   });
 }

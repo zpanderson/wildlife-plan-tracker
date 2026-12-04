@@ -265,11 +265,14 @@ class _FeatureSheetState extends ConsumerState<FeatureSheet> {
         onPrepared: (photos) async {
           try {
             if (photos.isEmpty) return const [];
-            await features.addPhotos(
+            final stored = await features.addPhotos(
               featureId,
               photos,
               preparation: preparation,
             );
+            // The feature was deleted meanwhile: they went with it, as its
+            // delete dialog said, so nothing is said of them (S04-36 AC4).
+            if (stored.any((row) => row.deletedAt != null)) return const [];
             return [photosAddedMessage(photos.length)];
           } on Object catch (error) {
             if (error is! Exception &&
@@ -318,8 +321,10 @@ class _FeatureSheetState extends ConsumerState<FeatureSheet> {
   Future<void> _delete(MapFeatureInfo feature, int linkedEntries) async {
     final photos =
         ref.read(featurePhotosProvider(feature.id)).value ?? const [];
+    // Those being prepared go with it too (S04-36 AC3); the gallery copies
+    // are only known for saved ones.
     final withPhotos = deletedWithText(
-      photos.length,
+      photos.length + _preparing,
       anyInGallery: photos.any((photo) => photo.hasGalleryCopy),
     );
     final confirmed = await _run(
