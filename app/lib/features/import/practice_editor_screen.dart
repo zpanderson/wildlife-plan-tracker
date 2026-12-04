@@ -24,6 +24,7 @@ import '../../core/domain/property_input.dart';
 import '../../core/domain/text_input.dart';
 import '../../core/domain/timing_window.dart';
 import '../../core/widgets/advice_view.dart';
+import '../../core/widgets/discard_guard.dart';
 import '../../core/widgets/form_validation.dart';
 import '../../core/widgets/learn_more.dart';
 import '../../core/widgets/system_bar.dart';
@@ -194,6 +195,10 @@ class _PracticeFormState extends ConsumerState<_PracticeForm> {
   late final List<int> _yearChoices;
   var _saving = false;
 
+  /// Set once Save has written the practice, or "Delete" was chosen: the
+  /// editor is closing, and "Discard changes?" doesn't ask (S04-22).
+  var _closing = false;
+
   @override
   void initState() {
     super.initState();
@@ -234,6 +239,23 @@ class _PracticeFormState extends ConsumerState<_PracticeForm> {
   List<int> get _savedYears =>
       _everyYear ? const [] : (_years.toList()..sort());
 
+  /// The editor's raw inputs for "Discard changes?" (D31, S04-22 AC4):
+  /// what Save writes, each text as typed. "Times a year" counts only with
+  /// "Set number of times", and the years only with "Every plan year" off,
+  /// as Save writes nothing else.
+  List<Object?> _inputs() => [
+    _description.text,
+    _target.text,
+    _unit,
+    _location.text,
+    _startMonth,
+    _endMonth,
+    _frequency,
+    _frequency == FrequencyKind.times ? _times.text : null,
+    _everyYear,
+    _savedYears,
+  ];
+
   @override
   void dispose() {
     _description.dispose();
@@ -273,6 +295,8 @@ class _PracticeFormState extends ConsumerState<_PracticeForm> {
       } else {
         await plans.updatePractice(existing.id, fields);
       }
+      // Saved: Back no longer asks, and the form isn't registered (S04-22).
+      if (mounted) setState(() => _closing = true);
       router.pop();
     } finally {
       if (mounted) setState(() => _saving = false);
@@ -306,6 +330,7 @@ class _PracticeFormState extends ConsumerState<_PracticeForm> {
     );
     if (delete != true || !mounted) return;
     final plans = ref.read(planRepositoryProvider);
+    setState(() => _closing = true);
     // Leave first, so this screen never shows the practice as missing.
     GoRouter.of(context).pop();
     await plans.deletePractice(practice.id);
@@ -328,194 +353,205 @@ class _PracticeFormState extends ConsumerState<_PracticeForm> {
       for (var month = 1; month <= 12; month++)
         DropdownMenuItem(value: month, child: Text(monthShortName(month))),
     ];
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(existing == null ? 'Add practice' : 'Edit practice'),
-        actions: [
-          TextButton(
-            onPressed: _saving ? null : _save,
-            child: const Text('Save'),
-          ),
-        ],
-      ),
-      // Each field checks itself as the user types (S02-7 AC5); a
-      // form-level mode would check every field once any one changed.
-      body: Form(
-        key: _formKey,
-        child: SingleChildScrollView(
-          padding: padAboveSystemBar(context, const EdgeInsets.all(16)),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(
-                widget.activity.label,
-                style: Theme.of(context).textTheme.titleMedium,
-              ),
-              const SizedBox(height: 16),
-              _gap(
-                TextFormField(
-                  autovalidateMode: AutovalidateMode.onUserInteraction,
-                  controller: _description,
-                  decoration: _decoration('Description'),
-                  validator: (text) => practiceDescriptionError(text ?? ''),
-                  // The plan-years advice names the practice (S02-15 AC7).
-                  onChanged: (_) => setState(() {}),
-                  textCapitalization: TextCapitalization.sentences,
+    // Back asks before it drops a change (D31, S04-22 AC4); the wizard's
+    // own prompts are on its screens, under this one.
+    return DiscardGuard(
+      inputs: _inputs,
+      listenable: Listenable.merge([_description, _target, _location, _times]),
+      leaving: _closing,
+      child: Scaffold(
+        appBar: AppBar(
+          title: Text(existing == null ? 'Add practice' : 'Edit practice'),
+          actions: [
+            TextButton(
+              onPressed: _saving ? null : _save,
+              child: const Text('Save'),
+            ),
+          ],
+        ),
+        // Each field checks itself as the user types (S02-7 AC5); a
+        // form-level mode would check every field once any one changed.
+        body: Form(
+          key: _formKey,
+          child: SingleChildScrollView(
+            padding: padAboveSystemBar(context, const EdgeInsets.all(16)),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  widget.activity.label,
+                  style: Theme.of(context).textTheme.titleMedium,
                 ),
-              ),
-              _gap(
-                TextFormField(
-                  autovalidateMode: AutovalidateMode.onUserInteraction,
-                  controller: _target,
-                  decoration: _decoration('Target amount').copyWith(
-                    suffixText: unit?.label,
-                    helper: targetWarning == null
-                        ? null
-                        : FieldWarning(targetWarning),
-                  ),
-                  // The warning follows the amount as it is typed (AC9).
-                  onChanged: (_) => setState(() {}),
-                  validator: (text) => targetAmountError(text ?? ''),
-                  keyboardType: const TextInputType.numberWithOptions(
-                    decimal: true,
-                  ),
-                ),
-              ),
-              _gap(
-                DropdownButtonFormField<PracticeUnit>(
-                  autovalidateMode: AutovalidateMode.onUserInteraction,
-                  initialValue: unit,
-                  isExpanded: true,
-                  decoration: _decoration('Unit'),
-                  items: [
-                    for (final value in PracticeUnit.values)
-                      DropdownMenuItem(value: value, child: Text(value.label)),
-                  ],
-                  validator: (value) => value == null ? 'Choose a unit' : null,
-                  onChanged: (value) => setState(() => _unit = value),
-                ),
-              ),
-              _gap(
-                TextFormField(
-                  autovalidateMode: AutovalidateMode.onUserInteraction,
-                  controller: _location,
-                  decoration: _decoration('Area or location'),
-                  validator: (text) => locationError(text ?? ''),
-                  textCapitalization: TextCapitalization.sentences,
-                ),
-              ),
-              Row(
-                children: [
-                  Expanded(
-                    child: DropdownButtonFormField<int>(
-                      autovalidateMode: AutovalidateMode.onUserInteraction,
-                      initialValue: _startMonth,
-                      isExpanded: true,
-                      decoration: _decoration('Window starts'),
-                      items: monthItems,
-                      onChanged: (value) =>
-                          setState(() => _startMonth = value ?? _startMonth),
-                    ),
-                  ),
-                  const SizedBox(width: 16),
-                  Expanded(
-                    child: DropdownButtonFormField<int>(
-                      autovalidateMode: AutovalidateMode.onUserInteraction,
-                      initialValue: _endMonth,
-                      isExpanded: true,
-                      decoration: _decoration('Window ends'),
-                      items: monthItems,
-                      onChanged: (value) =>
-                          setState(() => _endMonth = value ?? _endMonth),
-                    ),
-                  ),
-                ],
-              ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(4, 8, 4, 16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Text(
-                      windowPreview(TimingWindow(_startMonth, _endMonth)),
-                      key: const ValueKey('window-preview'),
-                    ),
-                    _CatalogWindowAdvice(
-                      catalogKey: existing == null
-                          ? widget.catalogEntry?.key
-                          : existing.catalogKey,
-                      window: TimingWindow(_startMonth, _endMonth),
-                    ),
-                  ],
-                ),
-              ),
-              _gap(
-                DropdownButtonFormField<FrequencyKind>(
-                  autovalidateMode: AutovalidateMode.onUserInteraction,
-                  initialValue: _frequency,
-                  // Long labels ("Set number of times") wrap to the width
-                  // instead of overflowing on narrow screens or large text.
-                  isExpanded: true,
-                  decoration: _decoration('Frequency'),
-                  items: [
-                    for (final MapEntry(:key, :value)
-                        in _frequencyLabels.entries)
-                      DropdownMenuItem(value: key, child: Text(value)),
-                  ],
-                  onChanged: (value) =>
-                      setState(() => _frequency = value ?? _frequency),
-                ),
-              ),
-              if (_frequency == FrequencyKind.times)
+                const SizedBox(height: 16),
                 _gap(
                   TextFormField(
                     autovalidateMode: AutovalidateMode.onUserInteraction,
-                    controller: _times,
-                    decoration: _decoration('Times a year'),
-                    validator: (text) => timesAYearError(text ?? ''),
-                    keyboardType: TextInputType.number,
+                    controller: _description,
+                    decoration: _decoration('Description'),
+                    validator: (text) => practiceDescriptionError(text ?? ''),
+                    // The plan-years advice names the practice (S02-15 AC7).
+                    onChanged: (_) => setState(() {}),
+                    textCapitalization: TextCapitalization.sentences,
                   ),
                 ),
-              _PlanYearsSection(
-                choices: _yearChoices,
-                everyYear: _everyYear,
-                selected: _years,
-                advice: practiceYearsAdvice(
-                  PlannedPracticeInfo(
-                    practiceKey: existing?.practiceKey ?? '',
-                    activity: widget.activity,
-                    description: _description.text.trim().isEmpty
-                        ? thisPracticeLabel
-                        : _description.text.trim(),
-                    unit: unit ?? PracticeUnit.acres,
-                    years: _savedYears,
-                  ),
-                  widget.plan,
-                ),
-                onEveryYearChanged: (value) =>
-                    setState(() => _everyYear = value),
-                onToggle: (year, selected) => setState(
-                  () => selected ? _years.add(year) : _years.remove(year),
-                ),
-              ),
-              LearnMoreSection(
-                catalogKey: existing == null
-                    ? widget.catalogEntry?.key
-                    : existing.catalogKey,
-              ),
-              if (existing != null)
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: TextButton.icon(
-                    onPressed: () => _delete(existing),
-                    style: TextButton.styleFrom(
-                      foregroundColor: Theme.of(context).colorScheme.error,
+                _gap(
+                  TextFormField(
+                    autovalidateMode: AutovalidateMode.onUserInteraction,
+                    controller: _target,
+                    decoration: _decoration('Target amount').copyWith(
+                      suffixText: unit?.label,
+                      helper: targetWarning == null
+                          ? null
+                          : FieldWarning(targetWarning),
                     ),
-                    icon: const Icon(Icons.delete_outline),
-                    label: const Text('Delete practice'),
+                    // The warning follows the amount as it is typed (AC9).
+                    onChanged: (_) => setState(() {}),
+                    validator: (text) => targetAmountError(text ?? ''),
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
+                    ),
                   ),
                 ),
-            ],
+                _gap(
+                  DropdownButtonFormField<PracticeUnit>(
+                    autovalidateMode: AutovalidateMode.onUserInteraction,
+                    initialValue: unit,
+                    isExpanded: true,
+                    decoration: _decoration('Unit'),
+                    items: [
+                      for (final value in PracticeUnit.values)
+                        DropdownMenuItem(
+                          value: value,
+                          child: Text(value.label),
+                        ),
+                    ],
+                    validator: (value) =>
+                        value == null ? 'Choose a unit' : null,
+                    onChanged: (value) => setState(() => _unit = value),
+                  ),
+                ),
+                _gap(
+                  TextFormField(
+                    autovalidateMode: AutovalidateMode.onUserInteraction,
+                    controller: _location,
+                    decoration: _decoration('Area or location'),
+                    validator: (text) => locationError(text ?? ''),
+                    textCapitalization: TextCapitalization.sentences,
+                  ),
+                ),
+                Row(
+                  children: [
+                    Expanded(
+                      child: DropdownButtonFormField<int>(
+                        autovalidateMode: AutovalidateMode.onUserInteraction,
+                        initialValue: _startMonth,
+                        isExpanded: true,
+                        decoration: _decoration('Window starts'),
+                        items: monthItems,
+                        onChanged: (value) =>
+                            setState(() => _startMonth = value ?? _startMonth),
+                      ),
+                    ),
+                    const SizedBox(width: 16),
+                    Expanded(
+                      child: DropdownButtonFormField<int>(
+                        autovalidateMode: AutovalidateMode.onUserInteraction,
+                        initialValue: _endMonth,
+                        isExpanded: true,
+                        decoration: _decoration('Window ends'),
+                        items: monthItems,
+                        onChanged: (value) =>
+                            setState(() => _endMonth = value ?? _endMonth),
+                      ),
+                    ),
+                  ],
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(4, 8, 4, 16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Text(
+                        windowPreview(TimingWindow(_startMonth, _endMonth)),
+                        key: const ValueKey('window-preview'),
+                      ),
+                      _CatalogWindowAdvice(
+                        catalogKey: existing == null
+                            ? widget.catalogEntry?.key
+                            : existing.catalogKey,
+                        window: TimingWindow(_startMonth, _endMonth),
+                      ),
+                    ],
+                  ),
+                ),
+                _gap(
+                  DropdownButtonFormField<FrequencyKind>(
+                    autovalidateMode: AutovalidateMode.onUserInteraction,
+                    initialValue: _frequency,
+                    // Long labels ("Set number of times") wrap to the width
+                    // instead of overflowing on narrow screens or large text.
+                    isExpanded: true,
+                    decoration: _decoration('Frequency'),
+                    items: [
+                      for (final MapEntry(:key, :value)
+                          in _frequencyLabels.entries)
+                        DropdownMenuItem(value: key, child: Text(value)),
+                    ],
+                    onChanged: (value) =>
+                        setState(() => _frequency = value ?? _frequency),
+                  ),
+                ),
+                if (_frequency == FrequencyKind.times)
+                  _gap(
+                    TextFormField(
+                      autovalidateMode: AutovalidateMode.onUserInteraction,
+                      controller: _times,
+                      decoration: _decoration('Times a year'),
+                      validator: (text) => timesAYearError(text ?? ''),
+                      keyboardType: TextInputType.number,
+                    ),
+                  ),
+                _PlanYearsSection(
+                  choices: _yearChoices,
+                  everyYear: _everyYear,
+                  selected: _years,
+                  advice: practiceYearsAdvice(
+                    PlannedPracticeInfo(
+                      practiceKey: existing?.practiceKey ?? '',
+                      activity: widget.activity,
+                      description: _description.text.trim().isEmpty
+                          ? thisPracticeLabel
+                          : _description.text.trim(),
+                      unit: unit ?? PracticeUnit.acres,
+                      years: _savedYears,
+                    ),
+                    widget.plan,
+                  ),
+                  onEveryYearChanged: (value) =>
+                      setState(() => _everyYear = value),
+                  onToggle: (year, selected) => setState(
+                    () => selected ? _years.add(year) : _years.remove(year),
+                  ),
+                ),
+                LearnMoreSection(
+                  catalogKey: existing == null
+                      ? widget.catalogEntry?.key
+                      : existing.catalogKey,
+                ),
+                if (existing != null)
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: TextButton.icon(
+                      onPressed: () => _delete(existing),
+                      style: TextButton.styleFrom(
+                        foregroundColor: Theme.of(context).colorScheme.error,
+                      ),
+                      icon: const Icon(Icons.delete_outline),
+                      label: const Text('Delete practice'),
+                    ),
+                  ),
+              ],
+            ),
           ),
         ),
       ),

@@ -18,6 +18,7 @@ import 'package:wildlife_plan_tracker/features/home/home_screen.dart';
 import 'package:wildlife_plan_tracker/features/properties/property_details_screen.dart';
 import 'package:wildlife_plan_tracker/features/properties/property_form_screen.dart';
 
+import '../../support/discard_helpers.dart';
 import '../../support/property_helpers.dart';
 import '../../support/test_app.dart';
 import 'annual_report_test.dart'
@@ -302,12 +303,14 @@ void main() {
       await typeIn(tester, 'Total acres', '9');
       await tester.tap(find.byType(BackButton));
       await tester.pumpAndSettle();
+      // Changed on 2026-12-04 (S04-22 AC1, AC5): Back on a changed form now
+      // asks "Discard changes?"; "Discard" leaves it as Back did before.
+      await discardChanges(tester);
       expect(find.byType(PropertyDetailsScreen), findsOneWidget);
       expect(detail(tester, 'Total acres'), ['Total acres', '1,250 acres']);
 
-      GoRouter.of(
-        tester.element(find.byType(PropertyDetailsScreen)),
-      ).go('/properties/${property.id}/edit');
+      GoRouter.of(tester.element(find.byType(PropertyDetailsScreen)))
+          .go('/properties/${property.id}/edit');
       await tester.pumpAndSettle();
       expect(appBarText('Edit property'), findsOneWidget);
       await typeIn(tester, 'Total acres', '1,500');
@@ -321,9 +324,7 @@ void main() {
   group('QA S03-1 with S03-5: a report reminder opens Property details', () {
     testWidgets('QA S03-1 / S03-5 AC8: the route of the report reminder the '
         'sync schedules opens that property\'s Property details over Home, '
-        'even when another property is current; Back returns', (
-      tester,
-    ) async {
+        'even when another property is current; Back returns', (tester) async {
       useScreenSize(tester);
       final app = TestApp(now: DateTime.utc(2026, 11, 29, 16));
       final current = await app.properties.create(

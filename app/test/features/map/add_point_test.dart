@@ -22,6 +22,7 @@ import 'package:wildlife_plan_tracker/features/map/crosshair.dart';
 import 'package:wildlife_plan_tracker/features/map/feature_form_screen.dart';
 import 'package:wildlife_plan_tracker/features/map/map_screen.dart';
 
+import '../../support/discard_helpers.dart';
 import '../../support/fake_map_surface.dart';
 import '../../support/test_app.dart';
 
@@ -900,8 +901,10 @@ void main() {
       map.surface.longPress(p(30.76, -98.69));
       await tester.pumpAndSettle();
       await choose(tester, typeField, 'Feeder');
-      await tester.pageBack();
-      await tester.pumpAndSettle();
+      // Changed on 2026-12-04 (S04-22 AC2, AC5): with a type chosen the form
+      // has a change, so Back now asks "Discard changes?"; "Discard" closes
+      // it as Back did before.
+      await pageBackDiscarding(tester);
       expect(find.byType(FeatureFormScreen), findsNothing);
       expect(find.byType(SnackBar), findsNothing);
       expect(await map.stored(), isEmpty);

@@ -15,6 +15,7 @@ import 'package:wildlife_plan_tracker/core/domain/map/geometry.dart';
 import 'package:wildlife_plan_tracker/core/platform/address_lookup.dart';
 import 'package:wildlife_plan_tracker/features/properties/address_suggestions.dart';
 
+import '../../support/discard_helpers.dart';
 import '../../support/property_helpers.dart';
 import '../../support/test_app.dart';
 
@@ -248,8 +249,9 @@ void main() {
       await _enter(tester, 'Street or PO box', '500 Main Street');
       await _pausePast(tester);
       expect(lookup.heldQueries, hasLength(2));
-      await tester.pageBack();
-      await tester.pumpAndSettle();
+      // Changed on 2026-12-04 (S04-22 AC1, AC5): Back on a changed form now
+      // asks "Discard changes?"; "Discard" leaves the form.
+      await pageBackDiscarding(tester);
       expect(find.text('Edit property'), findsNothing);
 
       lookup.releaseAll();

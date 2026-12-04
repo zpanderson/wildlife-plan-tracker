@@ -88,6 +88,32 @@ final class OwnerDraft {
     );
   }
 
+  /// The card's text fields, which "Discard changes?" listens to (S04-22).
+  List<TextEditingController> get texts => [
+    name,
+    street,
+    city,
+    state,
+    zip,
+    phone,
+  ];
+
+  /// The card's raw inputs for "Discard changes?" (D31, S04-22 AC1): its
+  /// id and each field as typed; null for a card Save drops ([toFields]),
+  /// so a blank card added and left is no change. An input added to the
+  /// card later is one more entry here.
+  List<Object?>? inputs() => toFields() == null
+      ? null
+      : [
+          id,
+          name.text,
+          street.text,
+          city.text,
+          state.text,
+          zip.text,
+          phone.text,
+        ];
+
   /// The Name's error, with [earlier] the names on the cards above.
   String? nameError(String text, List<String> earlier) => ownerNameError(
     text,
@@ -101,7 +127,7 @@ final class OwnerDraft {
 
   void dispose() {
     suggester.dispose();
-    for (final controller in [name, street, city, state, zip, phone]) {
+    for (final controller in texts) {
       controller.dispose();
     }
   }

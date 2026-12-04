@@ -14,8 +14,9 @@ final class FormGuard {
   final Future<void> Function()? discard;
 
   /// Told when the form was asked but the navigation was dropped anyway,
-  /// because it or a form under it answered "Keep editing" (D04-12: a Back
-  /// that shared the question goes on then).
+  /// because it or a form under it answered "Keep editing", or a question
+  /// threw (D04-12: a Back that shared the question goes on then;
+  /// observation 70).
   final void Function()? kept;
 }
 
@@ -52,17 +53,35 @@ class FormGuards {
   /// editing" it stops, nothing is dropped, each form asked so far is
   /// told ([FormGuard.kept]) and this is false: the caller drops what it
   /// was about to do. With no form registered, true at once.
+  ///
+  /// When a question throws, the forms asked so far (that one too) are
+  /// told they were kept, so none stays waiting, and the error is
+  /// rethrown: the navigation is dropped (observation 70).
   Future<bool> mayReplaceStack() async {
     final guards = _open.values.toList().reversed.toList();
     final asked = <FormGuard>[];
-    for (final guard in guards) {
-      asked.add(guard);
-      if (!await guard.ask()) {
-        for (final kept in asked) {
-          kept.kept?.call();
-        }
-        return false;
+    void tellKept() {
+      for (final kept in asked) {
+        kept.kept?.call();
       }
+    }
+
+    var everyDiscard = true;
+    try {
+      for (final guard in guards) {
+        asked.add(guard);
+        if (!await guard.ask()) {
+          everyDiscard = false;
+          break;
+        }
+      }
+    } catch (_) {
+      tellKept();
+      rethrow;
+    }
+    if (!everyDiscard) {
+      tellKept();
+      return false;
     }
     for (final guard in guards) {
       await guard.discard?.call();

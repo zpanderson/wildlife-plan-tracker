@@ -11,6 +11,7 @@ import 'package:wildlife_plan_tracker/core/domain/map/geo_point.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/geojson.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/geometry.dart';
 
+import '../../support/discard_helpers.dart';
 import '../../support/property_helpers.dart';
 import '../../support/test_app.dart';
 
@@ -794,8 +795,9 @@ void main() {
       final property = await app.addProperty('Home Ranch');
       await openEdit(tester, app, property);
       await _enter(tester, 'Street address', '1234 County Road 102');
-      await tester.pageBack();
-      await tester.pumpAndSettle();
+      // Changed on 2026-12-04 (S04-22 AC1, AC5): Back on a changed form now
+      // asks "Discard changes?"; "Discard" leaves the form.
+      await pageBackDiscarding(tester);
       await tester.pump(const Duration(seconds: 3));
       expect(app.addressLookup.requests, isEmpty);
     });
