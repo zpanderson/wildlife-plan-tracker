@@ -5405,7 +5405,7 @@ just added or opened, so that I can see it on the map.
 
 ### S04-32 The map's messages and the tool bars
 
-Status: Todo
+Status: Ready for QA
 Traces: MAP-3, MAP-5, MAP-6, NFR-5, S03-10, S03-11, S03-12, S03-32 AC6; carried-over item 18 (Q142, observations 293 and 214)
 
 **Acceptance criteria**
@@ -5432,6 +5432,168 @@ Traces: MAP-3, MAP-5, MAP-6, NFR-5, S03-10, S03-11, S03-12, S03-32 AC6; carried-
   makes, and `app/lib/features/map/drawing/drawing_bar.dart`.
 - Give the sheets the Map tab's messenger, or have them return the message
   for `_showMessage`. Either works; say which in the handoff.
+
+**Handoff (developer, 2026-12-04)**
+
+Built on `d167bfb` (sprint-04 with S04-26 merged), while the owner is
+away. AC1 to AC3 have tests; AC4 needs a phone (steps below). No schema
+change, no new package, nothing in D28 to D31 used. S04-15 isn't built, so
+the overlays are still in `map_screen.dart` and the change is made there.
+
+*The messenger: the sheets are given it*
+
+The sheets get the Map tab's messenger as a callback, `onMessage`, which
+the map sets to its own `_showMessage` (the `GlobalKey` messenger of
+S03-32 AC6, which replaces the message showing). Chosen over returning
+the message because the sheets' messages come while they stay open
+("Entry saved", a failed delete), not as they close. Without `onMessage`,
+a sheet uses the nearest messenger as before.
+
+*What changed*
+
+- `app/lib/features/map/feature_sheet.dart` (messenger wiring only, kept
+  small for the merge with S04-26): `showFeatureSheet` and `FeatureSheet`
+  take `onMessage`; a `_messages()` helper picks it, else the nearest
+  messenger. "Entry saved", "The feature couldn't be deleted." and the
+  viewer's "photo deleted" go through it.
+- `app/lib/features/map/boundary_sheet.dart`: `showBoundarySheet` and
+  `BoundarySheet` take `onMessage`, and so does `useBoundaryAcres`.
+  "The boundary couldn't be deleted." and "Total acres couldn't be
+  changed." go through it, from the sheet's "Use as total acres" and from
+  the map's own offer after a boundary is drawn or reshaped.
+- `app/lib/features/map/map_screen.dart`:
+  - passes `_showMessage` to both sheets and to `useBoundaryAcres`;
+    `_showMessage` does nothing once the map's state is gone;
+  - `_MapBody.liftToolBar` (true for the drawing bar and the
+    shape-editing bar): the bar sits on a spacer as tall as the Map tab's
+    snack bar (the same `_SnackBarProbe` height the overlays use), so it
+    rides above the message and comes back when it goes. The bar is then
+    capped in the body less the message (`maxBarHeight(body - message)`),
+    so the map keeps D03-140's 240 dp where it can: the room comes out of
+    the map first, then out of the bar's scrolling text. "Cancel" and
+    "Finish" (or "Save") stay whole as before. The overlays' own lift
+    sees the bar and the spacer under the map and adds nothing.
+- `app/lib/features/map/drawing/drawing_bar.dart`: unchanged; the lift is
+  done where the bar is placed.
+
+*Tests*
+
+- New `app/test/features/map/map_messages_test.dart` (19):
+  - AC1 (6): "Entry saved" after "Log work here", and a failed "Delete
+    boundary", at 360 x 640 1.0x and 320 x 568 2.0x (Roboto): the
+    message is in the Map tab's Scaffold and nowhere else, waits under
+    the open sheet (5 s pass and it is still there), and once the sheet
+    closes "Add" and the map's buttons are above it (S03-32's
+    `expectAboveSnackBar`) and "Add" opens its sheet. Also "Use as total
+    acres" failing, from the sheet and from the map's offer after
+    drawing a boundary. A `PropertyRepository` subclass refuses the
+    writes.
+  - AC2 (12): each drawing mode of the layout tests (area, area with
+    Finish's error, boundary, shape edit) on the real surface, with S03-9
+    AC3's longest message through the Map tab's messenger, at both
+    sizes: "Cancel" and "Finish"/"Save" whole, 48 dp or more, above the
+    snack bar and hit-testable; the bar above the message and under the
+    map; the map at least `min(240, 60%)` of what the message leaves; the
+    crosshair at the map's center (and clear of the map's buttons while
+    the map keeps 240 dp); everything back in place when it goes. Then
+    real flows at both sizes: "Food plot 1 added", then a new line drawn
+    while it shows ("Cancel" asks "Discard this drawing?", "Finish"
+    opens the form), and "Edit shape" on the new plot while it shows
+    ("Save" and "Cancel" each end the edit). One more pins that the
+    crosshair bar of "Point at the center of the map" keeps its place
+    under a message.
+  - With the old `lib/`, 18 of the 19 fail (the crosshair bar one passes,
+    as it should).
+- Changed: `app/test/features/map/map_followups_round14a_qa_test.dart`,
+  QA's "QA S03-32 AC6 (Q142, as built)" test, which asserted the
+  behavior AC1 replaces (the message in the app's Scaffold, over "Add").
+  It now expects the Map tab's Scaffold and no overlap, with a dated
+  note; it fails with the old `lib/`.
+- AC3: `map_overlays_layout_test.dart`, `map_overlays_round10b_qa_test.dart`,
+  `map_tools_round12a_qa_test.dart`, `add_point_round10b_qa_test.dart`,
+  `feature_sheet_round11a_qa_test.dart`, `map_followups_test.dart` and
+  the rest of `test/features/map/` pass unchanged.
+
+*How to verify*
+
+From `app/`: `flutter analyze`, then `flutter test
+test/features/map/map_messages_test.dart
+test/features/map/map_followups_round14a_qa_test.dart
+test/features/map/map_overlays_layout_test.dart`.
+
+*Results* (on `d167bfb` plus this change): `build_runner` wrote nothing
+new; `flutter analyze` no issues; `flutter test` 6,211 passed, 12
+skipped, none failed. `american_spelling_test.dart` was run again after
+this note was written: 8 passed. Changed files formatted with
+`dart format`.
+
+*AC4 on a phone (checklist item 112's Q142 check, with this story's)*
+
+1. Smallest phone at hand, largest font size. A feature with a practice
+   in this year's plan: open its sheet, "Log work here", Save. Note
+   whether "Entry saved" is seen while the sheet is open (it is expected
+   not to be: it waits under the sheet). Close the sheet at once: "Entry
+   saved" shows at the bottom of the Map tab for about 4 seconds, "Add"
+   and the map's buttons sit above it, and "Add" opens "Add to the map"
+   while it shows.
+2. Add, Area, draw and Finish, save as "Food plot 1". While "Food plot 1
+   added" shows, Add, Line: the drawing bar's "Cancel" and "Finish" sit
+   above the message and both respond (Cancel with 2 points asks first).
+3. While a message shows, "Edit shape" on the plot: "Cancel" and "Save"
+   sit above it and respond.
+4. Draw an area indoors and tap "Add my position" until the timeout
+   message shows: "Cancel", "Finish" and the crosshair stay usable, and
+   the bar moves back down when the message goes. Record the phone, the
+   font size and what was seen.
+5. Item 112's other steps (S03-32 AC11) as listed there.
+
+*Readings I took (the owner was away)*
+
+- **Which bars lift (AC2).** Only the drawing bar and the shape-editing
+  bar, as AC2 says ("a drawing or a shape edit"). The crosshair bar of
+  "Point at the center of the map" keeps its place: S03-32 AC6's layout
+  test pins its rect and the credit under a snack bar ("the bar takes the
+  snackbar's first part"), and AC3 says that test passes unchanged.
+  "Move"'s bar is the same widget in the same slot, so it is left the
+  same way. Both can join with one line (`liftToolBar` in
+  `map_screen.dart`) if the analyst wants them to; S03-32 AC6's
+  placing case would then need its expectation changed.
+- **Where the room comes from (AC2).** From the map first, down to D03-140's
+  240 dp, then from the bar's scrolling text, down to the existing 40%
+  share. So the map's crosshair stays usable for an ordinary message, and
+  the bar's buttons always stay whole. The other reading (the bar keeps
+  its height and the map shrinks below 240 dp) is the same one line.
+- **A sheet's message while the sheet is open (AC1).** It goes to the Map
+  tab's messenger at once, so it waits under the sheet, and its 4 seconds
+  start only when the sheet closes (the messenger runs its timer only
+  while its route is current). The user sees the sheet's own change
+  (the new entry in "Log entries") meanwhile; a failed delete is seen
+  only once the sheet closes. This follows AC1's wording; showing it over
+  the sheet too would need the message moved between messengers.
+- **Which messages count as the sheets' (AC1).** Every message the two
+  sheets show themselves, plus the acreage offer's failure from the map.
+  The add-photos flow's messages ("2 photos added", camera refused and so
+  on) come from `core/widgets/add_photos_sheet.dart`, shared with the
+  forms and just changed by S04-26; they still use the sheet's nearest
+  messenger (the app's), so they can still cover "Add" for their 4
+  seconds after the sheet closes. Left for the analyst: routing them is
+  an optional messenger parameter on `addPhotos`.
+
+*For QA*
+
+- At 320 x 568 with 2.0x text, S03-9 AC3's longest message is 188 dp
+  tall, leaving 244 dp for the map and the bar. The bar keeps its 56 dp
+  buttons whole and shrinks to 98 dp (its prompt scrolls); the map gets
+  146 dp, too short for its buttons in a column, so they lie in a row
+  and "Zoom in" covers the crosshair until the message goes (4 s). With
+  "Food plot 1 added" (one line) the map keeps more. The test checks the
+  crosshair against the buttons only while the map keeps 240 dp.
+- At 360 x 640 with 1.0x text, while a message shows the drawing bar
+  shrinks from 264 to 196 dp and the map keeps 240 dp; the bar's
+  "Undo", "Add my position" and "Add point" row may then be a scroll
+  away for those seconds.
+- `feature_sheet.dart`'s change is the messenger wiring only (merged with
+  S04-26's photo counting by hand, keeping both).
 
 ### S04-33 Editing a shape: checks when a drag ends, the form's Size and "Discard?"
 

@@ -63,17 +63,23 @@ enum FeatureSheetResult {
 /// Opens feature [featureId]'s sheet over the map (S03-10 AC1). It returns
 /// [FeatureSheetResult.move] when "Move" was tapped,
 /// [FeatureSheetResult.editShape] for "Edit shape" (S03-11 AC6), else null. "Edit", "Log
-/// work here" and "Delete" are done from the sheet.
+/// work here" and "Delete" are done from the sheet. Its messages show
+/// through [onMessage], the Map tab's messenger (S04-32 AC1).
 Future<FeatureSheetResult?> showFeatureSheet(
   BuildContext context, {
   required String propertyId,
   required String featureId,
+  ValueChanged<String>? onMessage,
 }) => showModalBottomSheet<FeatureSheetResult>(
   context: context,
   isScrollControlled: true,
   showDragHandle: true,
   useSafeArea: true,
-  builder: (_) => FeatureSheet(propertyId: propertyId, featureId: featureId),
+  builder: (_) => FeatureSheet(
+    propertyId: propertyId,
+    featureId: featureId,
+    onMessage: onMessage,
+  ),
 );
 
 /// Feature [featureId]'s linked entries that aren't deleted, latest start
@@ -129,10 +135,16 @@ class FeatureSheet extends ConsumerStatefulWidget {
     super.key,
     required this.propertyId,
     required this.featureId,
+    this.onMessage,
   });
 
   final String propertyId;
   final String featureId;
+
+  /// Shows the sheet's messages ("Entry saved", a failed delete) in the Map
+  /// tab's own messenger, so the map's overlays lift over them (S04-32
+  /// AC1). Without it, they show in the nearest messenger.
+  final ValueChanged<String>? onMessage;
 
   @override
   ConsumerState<FeatureSheet> createState() => _FeatureSheetState();
@@ -169,6 +181,15 @@ class _FeatureSheetState extends ConsumerState<FeatureSheet> {
     super.dispose();
   }
 
+  /// Where the sheet's messages go: [FeatureSheet.onMessage], else the
+  /// nearest messenger. Read before an await, as a messenger is.
+  ValueChanged<String> _messages() {
+    if (widget.onMessage case final show?) return show;
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    return (message) =>
+        messenger?.showSnackBar(SnackBar(content: Text(message)));
+  }
+
   void _close([FeatureSheetResult? result]) {
     if (_closing) return;
     _closing = true;
@@ -192,12 +213,10 @@ class _FeatureSheetState extends ConsumerState<FeatureSheet> {
             propertyId: widget.propertyId,
             mapFeatureId: feature.id,
           );
-    final messenger = ScaffoldMessenger.maybeOf(context);
+    final show = _messages();
     final saved = await _run(() => context.push<bool>(location));
     if (saved != true) return;
-    messenger?.showSnackBar(
-      const SnackBar(content: Text(FeatureSheetTexts.entrySaved)),
-    );
+    show(FeatureSheetTexts.entrySaved);
   }
 
   /// "Edit" (AC4): the feature form with the saved values. The sheet stays
@@ -279,17 +298,13 @@ class _FeatureSheetState extends ConsumerState<FeatureSheet> {
 
   /// Opens the viewer at [item], in its saved mode (S03-17 AC3).
   Future<void> _openPhoto(PhotoItem item) async {
-    final messenger = ScaffoldMessenger.maybeOf(context);
+    final show = _messages();
     final result = await _run(
       () => context.push<Object?>(
         AppRoutes.featurePhoto(widget.featureId, item.id),
       ),
     );
-    if (result == photoViewerDeletedLast) {
-      messenger?.showSnackBar(
-        const SnackBar(content: Text(photoDeletedMessage)),
-      );
-    }
+    if (result == photoViewerDeletedLast) show(photoDeletedMessage);
   }
 
   /// "Delete" (AC6): "Delete Feeder 4?", then a soft delete, with its
@@ -327,15 +342,13 @@ class _FeatureSheetState extends ConsumerState<FeatureSheet> {
       ),
     );
     if (confirmed != true || !mounted) return;
-    final messenger = ScaffoldMessenger.maybeOf(context);
+    final show = _messages();
     try {
       _closing = true;
       await ref.read(featureServiceProvider).softDelete(feature.id);
     } on Exception {
       _closing = false;
-      messenger?.showSnackBar(
-        const SnackBar(content: Text(FeatureSheetTexts.deleteFailed)),
-      );
+      show(FeatureSheetTexts.deleteFailed);
       return;
     }
     if (mounted) Navigator.of(context).pop();

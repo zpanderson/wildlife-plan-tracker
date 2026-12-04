@@ -346,6 +346,8 @@ class _PropertyMapState extends ConsumerState<_PropertyMap> {
       context,
       propertyId: widget.property.id,
       featureId: featureId,
+      // The sheet's messages show in the Map tab, over "Add" (S04-32 AC1).
+      onMessage: _showMessage,
     );
     if (!mounted) return;
     setState(() => _selected = null);
@@ -539,6 +541,7 @@ class _PropertyMapState extends ConsumerState<_PropertyMap> {
       ref,
       property: property,
       boundaryAcres: acres,
+      onMessage: _showMessage,
     );
   }
 
@@ -553,6 +556,7 @@ class _PropertyMapState extends ConsumerState<_PropertyMap> {
     final result = await showBoundarySheet(
       context,
       propertyId: widget.property.id,
+      onMessage: _showMessage,
     );
     if (!mounted || result == null) return;
     switch (result) {
@@ -1086,7 +1090,14 @@ class _PropertyMapState extends ConsumerState<_PropertyMap> {
     );
   }
 
+  /// Shows [message] in the Map tab's own messenger, replacing the one
+  /// showing, so the overlays and a tool's bar lift over it (S03-32 AC6,
+  /// S04-32). The feature and boundary sheets show theirs here too: while
+  /// a sheet is open, its message waits under it, and its time starts when
+  /// the sheet closes and the map is current again (S04-32 AC1).
   void _showMessage(String message, {SnackBarAction? action}) {
+    // The map has gone while a sheet was open (no property is left).
+    if (!mounted) return;
     (_messengerKey.currentState ?? ScaffoldMessenger.of(context))
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(content: Text(message), action: action));
@@ -1169,6 +1180,9 @@ class _PropertyMapState extends ConsumerState<_PropertyMap> {
         onMarkerDragEnd: _onMarkerDragEnd,
         onVertexDrag: edit == null ? null : _onVertexDrag,
         onVertexDragEnd: edit == null ? null : _onVertexDragEnd,
+        // The drawing and shape-editing bars lift over a message (S04-32
+        // AC2); the crosshair's and "Move"'s keep their place (S03-32 AC6).
+        liftToolBar: drawing != null || edit != null,
         toolBar: switch ((drawing, edit, moving)) {
           (final drawing?, _, _) => DrawingBar(
             drawing: drawing,
@@ -1306,6 +1320,7 @@ class _MapBody extends StatelessWidget {
     this.onVertexDrag,
     this.onVertexDragEnd,
     this.toolBar,
+    this.liftToolBar = false,
   });
 
   final BaseLayer layer;
@@ -1381,6 +1396,14 @@ class _MapBody extends StatelessWidget {
   /// shows: "Move"'s (S03-10 AC5), the drawing bar (S03-11 AC1) or the
   /// shape-editing bar (S03-11 AC6).
   final Widget? toolBar;
+
+  /// Whether [toolBar] lifts over a snack bar, as the overlays do (S04-32
+  /// AC2): the drawing and shape-editing bars. The snack bar's height then
+  /// comes out of the map, not the bar, so "Cancel" and "Finish" (or
+  /// "Save") sit above the message and can be tapped while it shows. The
+  /// crosshair bar of "Point at the center of the map" and "Move"'s bar
+  /// keep their place under a message (S03-32 AC6's checks).
+  final bool liftToolBar;
 
   /// The map's height that a tool's bar leaves at least, when the body has
   /// room for it: the credit at its largest, the margins and the three map
@@ -1508,12 +1531,33 @@ class _MapBody extends StatelessWidget {
           // crosshair stays at the map's center (D03-111). Every bar scrolls
           // its own text, so it is capped at [maxBarHeight] and the map
           // keeps room for its buttons beside the crosshair (D03-140).
+          // A bar that lifts sits above the snack bar showing, and is capped
+          // in the body less the snack bar, so the map keeps that room too
+          // (S04-32 AC2).
           if (bar != null)
-            ConstrainedBox(
-              constraints: BoxConstraints(
-                maxHeight: maxBarHeight(constraints.maxHeight),
-              ),
-              child: bar,
+            ValueListenableBuilder<double>(
+              valueListenable: snackBarHeight,
+              builder: (context, snackBar, _) {
+                final lift = liftToolBar
+                    ? math.min(snackBar, constraints.maxHeight)
+                    : 0.0;
+                return Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    ConstrainedBox(
+                      constraints: BoxConstraints(
+                        maxHeight: maxBarHeight(constraints.maxHeight - lift),
+                      ),
+                      child: bar,
+                    ),
+                    SizedBox(
+                      key: const ValueKey('tool-bar-lift'),
+                      height: lift,
+                    ),
+                  ],
+                );
+              },
             ),
         ],
       ),
