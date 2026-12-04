@@ -3566,16 +3566,39 @@ hours, with no one to answer questions). Sources:
   quoted as "overview design 4.1" and so on). Its section 8 proposes
   S04-12 to S04-18 and the points their criteria pin. Its section 5
   settles carried-over items 3, 13 and 24 and gives notes on the others;
-- the proposed decisions D28 to D31 (`docs/design/decisions.md`);
+- the decisions D28 to D31 (`docs/design/decisions.md`), accepted by the
+  owner on 2026-12-04 (O36);
 - "Carried over from Sprint 3" (items 1 to 28, below);
 - the rows v0.3.1 left for the rest of Sprint 4: its out of scope table and
   the "Later" rows of "Observations triaged before release";
 - QA round 8d's observation R8d.1 (`docs/qa/sprint-04-report.md`).
 
-D28 to D31 are proposed, not accepted yet. On the main session's
-instruction, the stories build on them, as v0.3.1's built on D22 to D27.
-None of them stores anything, so if the owner changes one, only code
-changes: no migration and no data (Q181).
+D28 to D31 were proposed when this plan was written. The owner accepted
+them on 2026-12-04 (O36), with the overview design's answers as
+recommended, so MAP-14's stories (S04-12 to S04-18), the "Discard
+changes?" stories (S04-19, S04-22, S04-33, then S04-25), S04-34 and
+S04-35 are built now, in the order under "Build order". None of D28 to
+D31 stores anything.
+
+Updated by the analyst on 2026-12-04 from the owner's answers of that day
+(O36 to O42) and two reports and a request from the owner's phone:
+
+- S04-38 stays (O38). Q182 (O39), Q183 (O40) and Q184 (O41) became
+  S04-40, S04-41 and S04-42. CLAUDE.md's `analyzer` row was updated by the
+  main session (O42, Q185).
+- The owner's report that options at the bottom of forms are cut off by
+  Android's 3-button navigation bar became S04-43, early in the order.
+- The owner's request for a box on an owner card saying the owner's
+  mailing address is the property's became S04-44.
+- The owner's question about address suggestions coming sooner is
+  answered with no story (Q186).
+- **Coming, not yet stories:** county lines and names on the overview, as
+  an option the user turns on (O37): the architect is designing it in a
+  new section of `docs/design/map-overview.md`, and S04-17 will likely
+  change. Changes to the map by year (the owner: features moved from one
+  year to another): the architect is designing it in
+  `docs/design/map-history.md`, likely for v0.5.0. The analyst writes
+  their stories once the designs are in.
 
 ### Goal
 
@@ -3587,8 +3610,12 @@ no signal, over an outline of Texas. Alongside it, the app stops dropping
 work silently: a form asks before it discards changes, and so does a tapped
 reminder over a changed form. Reminders warn before they run out, and saving
 imagery stops when it can't go on. The small fixes carried over from
-Sprint 3 are done. Nothing in it needs a network, a schema change or a new
-package.
+Sprint 3 are done. Added on 2026-12-04 from the owner: every form keeps
+its last controls above Android's navigation bar, an owner card keeps a
+State typed on its own and can take the property's address, the last
+notification counts only what can still bring a reminder, and saving
+imagery stops after a minute with no answer. Nothing in it needs a
+network, a schema change or a new package.
 
 ### What this plan covers
 
@@ -3634,6 +3661,14 @@ Each carried-over item and each item v0.3.1 deferred, with where it goes.
 | QA round 8d, R8d.1: the correction keys on the part last edited | S04-27 |
 | Triage R6.4: `OpensForProperty` selecting again | **Not this sprint:** no link in the app reaches it, and the overview doesn't depend on it (overview design 4.1) |
 | Triage R6.1 and R6.2: icon choices from another phone | **Not this sprint:** with sync |
+| O39: an owner card keeps a State typed on its own (Q182) | S04-40 (added on 2026-12-04) |
+| O40: the last notification counts only what can still bring a reminder (Q183; observations 6 and 7) | S04-41 (added on 2026-12-04) |
+| O41: saving imagery also stops after 60 s with no answer (Q184; observation 19) | S04-42 (added on 2026-12-04) |
+| The owner's report: options at the bottom of forms cut off by Android's 3-button navigation bar | S04-43 (added on 2026-12-04) |
+| The owner's request: a box on an owner card for "the mailing address is the property's" | S04-44 (added on 2026-12-04) |
+| The owner's question: address suggestions sooner, while typing | **No story:** as designed (Q186) |
+| O37: county lines and names on the overview, as an option | **Being designed** by the architect (a new section of `docs/design/map-overview.md`); its stories come after, and S04-17 will likely change |
+| The owner's question: changes to the map by year | **Being designed** by the architect (`docs/design/map-history.md`), likely for v0.5.0 |
 
 ### Build order
 
@@ -3647,38 +3682,59 @@ touch the same files never run at the same time. In particular, every story
 that changes `features/map/map_screen.dart` runs in the first developer's
 column, one after another.
 
+**Updated on 2026-12-04 after the owner's answers (O36 to O41).** This
+order replaces the first plan's steps 1 to 11. The stories that didn't
+follow D28 to D31 were built while the owner was away and are `Done`
+(S04-20, S04-21, S04-23, S04-24, S04-26 to S04-32 and S04-36 to S04-39;
+see "While the owner was away" below). The rules are the same: at most two
+developers; every story that changes `features/map/map_screen.dart` runs
+in Developer 1's column, one after another; stories that touch the same
+files never run at the same time.
+
+S04-43 comes first in Developer 2's column: the owner meets it on every
+form, and it touches the same forms as S04-19 and S04-22, so their guards
+are built over its padding. If S04-19 has already started when this
+lands, S04-43 takes Developer 2's next free step instead and the column
+otherwise keeps its order. Both orders are safe, since the two run one
+after the other in one column.
+
 | Step | Developer 1 | Developer 2 | Why this pairing is safe |
 | --- | --- | --- | --- |
-| 1 | S04-12 The overview's rules and scene | S04-19 "Discard changes?": the guard, the entry form and a tapped reminder | Pure map code (`core/domain/map/overview.dart`, `core/map/map_scene.dart`) against the form guard, `core/app/notifications.dart` and the entry form. |
-| 2 | S04-13 The surface draws and reports property markers | S04-14 "All properties": entering and leaving the overview | The surface files (`core/map/map_surface.dart`, `core/map/surface/`, the fake) against the selector, the switcher sheet, `app.dart` and `MapScreen`. Both need S04-12. |
-| 3 | S04-15 The overview map | S04-20 The last notification; then S04-21 What a restored phone forgets (one batch) | The overview, plus the overlays moved out of `map_screen.dart`, against the reminder rules, `ReminderSync`, `DeviceIdentity` and `backup.dart`. |
-| 4 | S04-16 Properties that aren't on the map | S04-22 "Discard changes?" on the other forms | The source texts' move (`property_texts.dart`, `map_point_row.dart`, Property details) against the property form, owner cards, feature form, chore editor and practice editor. S04-22 adds no text to `property_texts.dart`. |
-| 5 | S04-18 The marker's sheet on its own map (optional), then S04-30 The map's position | S04-26 Photos: rule gaps and photos being prepared | `map_screen.dart` against the photo rules, `FeatureService` and the feature sheet. |
-| 6 | S04-31 "Show" brings a hidden feature back | S04-28 Shape rules | The filters and the feature sheet (after S04-26) against `core/domain/map/geometry.dart` and the drawing rules. |
-| 7 | S04-32 The map's messages and the tool bars | S04-23 The tile store's results; then S04-24 Saving imagery stops (one batch) | The map's overlays and sheets against the tile store, the downloader, the saver and the saved imagery section. |
-| 8 | S04-33 Editing a shape | S04-25 The entry form while Save waits | S04-33 needs S04-22 (the feature form's guard) and S04-28 (the shape rules). S04-25 needs S04-19. |
-| 9 | S04-34 Failed writes show a message | S04-29 Four small fixes users could see | S04-34 runs after every other story that touches the entry form, the map, the import wizard and Property details. S04-29 touches the plan files dialog, the Entry screen's line, About's texts and the chore form. |
-| 10 | S04-17 The outline of Texas, once the file has arrived (Q179) | S04-27 The address form's fixes | The overview, a new asset and About's data sources against the owner cards and the address suggestions. |
-| 11 | S04-35 Housekeeping, alone, last | — | It renames and moves code many stories touch (the location provider, dead code, `pubspec.yaml`), so it runs once they are merged. |
+| 1 | S04-12 The overview's rules and scene (being built) | S04-43 Every form's last controls stay above Android's navigation bar | Pure map code (`core/domain/map/overview.dart`, `core/map/map_scene.dart`) against the bottom padding of pages, sheets and their scroll views, and a new guard test. S04-43 changes nothing in `core/map/` or `core/domain/map/`, and not `map_screen.dart`. |
+| 2 | S04-13 The surface draws and reports property markers | S04-19 "Discard changes?": the guard, the entry form and a tapped reminder | The surface files (`core/map/map_surface.dart`, `core/map/surface/`, `core/map/property_marker.dart`, the fake) against the guard, `core/app/form_guards.dart`, `core/app/notifications.dart` and the entry form (after S04-43). |
+| 3 | S04-14 "All properties": entering and leaving the overview | S04-41 The last notification counts only what can still bring a reminder; then S04-42 Saving imagery stops after a minute with no answer (one batch) | The selector, `app.dart`, the switcher sheet, `PropertyTitle` and `MapScreen` against `core/domain/reminders/schedule_ends.dart`, then `core/map/imagery_downloader.dart` and `core/domain/map/tile_math.dart` (S04-12, which may add to `tile_math.dart`, is merged by then). |
+| 4 | S04-15 The overview map | S04-22 "Discard changes?" on the other forms | The overview and the overlays moved out of `map_screen.dart` against the property form, owner cards, feature form, chore editor and practice editor. |
+| 5 | S04-16 Properties that aren't on the map | S04-25 The entry form while Save waits | The source texts' move (`property_texts.dart`, `map_point_row.dart`, Property details) and `overview_map.dart` against `entry_form_screen.dart` (S04-19 is merged). |
+| 6 | S04-18 The marker's sheet on its own map (optional), then S04-33 Editing a shape | S04-40 An owner card keeps a State typed on its own; then S04-44 An owner's mailing address can be the property's (one batch) | `map_screen.dart`, `features/map/drawing/` and the feature form's Size against `core/domain/property_details_input.dart`, `owner_cards.dart`, `property_form_screen.dart` and `property_texts.dart`. S04-22 (owner cards' guard) and S04-16 (`property_texts.dart`'s move) are merged. S04-33 needs S04-22 and S04-28. |
+| 7 | S04-34 Failed writes show a message | S04-17 The outline of Texas, once its criteria are amended for county lines (O37) | S04-34 runs after every other story that touches the entry form, the map, the import wizard and Property details. S04-17 touches `overview_map.dart`, a new asset, `pubspec.yaml` and About's data sources, none of which S04-34 changes. |
+| 8 | S04-35 Housekeeping, alone, last | — | It renames and moves code many stories touch (the location provider, dead code, `pubspec.yaml`), so it runs once they are merged. |
 
-- **S04-17** needs S04-12, S04-13 and S04-16, and the owner's file
-  (Q179). If the file comes early, it takes the first free step in
-  Developer 1's column after S04-16. It never runs beside S04-29 (both
-  change About's texts) or S04-35 (`pubspec.yaml`). If the file hasn't
-  come when everything else is `Done`, v0.4.0 ships without the outline,
-  and nothing else changes.
+- **S04-17** needs S04-12, S04-13 and S04-16, and now the architect's
+  county lines design (O37, a new section of
+  `docs/design/map-overview.md`): the analyst amends S04-17, or adds a
+  story beside it, once that design is in. It never runs beside S04-35
+  (`pubspec.yaml`). If it isn't ready when everything else is `Done`,
+  v0.4.0 ships without the outline, and nothing else changes.
 - **S04-18** is optional. It can slip to a later sprint at no cost.
-- **One batch:** S04-20 and S04-21 are small and touch different files.
-  S04-23 and S04-24 change the same flow, so S04-23 is built first in
-  their batch (overview design 5.4).
+- **One batch:** S04-41 and S04-42 are small and touch different files.
+  S04-40 and S04-44 both change the owner cards, so S04-40 is built first
+  in their batch.
+- **S04-43's guard:** its scan (S04-43 AC5) fails when a page, sheet or
+  dialog isn't on the guard's list, so the stories after it that add one
+  (S04-15's marker sheet, S04-16's "Not on the map" sheet, S04-19's and
+  S04-33's dialogs, S04-44's box on the property form) add a line to that
+  list. That is part of each story, not a reason to reorder.
+- **S04-19's dialog and S04-25's message** are built after S04-43, so the
+  guard checks them as they arrive.
 
-**While the owner is away (main session, 2026-12-04).** D28 to D31 are
-proposed, and `decisions.md` says no story follows them until the owner
-accepts them (Q181). So until the owner answers, only the stories that
-don't follow them are built: S04-12 to S04-19, S04-22 and S04-33 wait, and
-so do S04-25 (it needs S04-19), S04-34 (it runs after the stories that
-touch the same screens) and S04-35 (last). The order meanwhile, keeping
-the pairing rules above:
+**While the owner was away (main session, 2026-12-04; kept as a
+record).** D28 to D31 were proposed, and `decisions.md` said no story
+follows them until the owner accepts them (Q181). So until the owner
+answered, only the stories that don't follow them were built: S04-12 to
+S04-19, S04-22 and S04-33 waited, and so did S04-25 (it needs S04-19),
+S04-34 (it runs after the stories that touch the same screens) and S04-35
+(last). The order meanwhile, keeping the same pairing rules (every story
+in it is `Done`):
 
 | Step | Developer 1 | Developer 2 |
 | --- | --- | --- |
@@ -3706,17 +3762,20 @@ package. It changes `core/widgets/add_photos_sheet.dart` and
 `features/map/feature_sheet.dart`, so it runs in the column that built
 S04-36 and S04-38, after both.
 
-When the owner accepts D28 to D31, the table above resumes with MAP-14
-and the "Discard changes?" stories; the overlays S04-32 touches are then
-moved by S04-15 as written.
+The owner accepted D28 to D31 on 2026-12-04 (O36), so MAP-14 and the
+"Discard changes?" stories follow the updated order under "Build order";
+the overlays S04-32 touched are moved by S04-15 as written.
 
-v0.4.0 ships when S04-12 to S04-16 and S04-19 to S04-39 are `Done`
-(S04-36 to S04-38 added on 2026-12-04 by the triage below, and S04-39
-the same day from observations 44 and 45). S04-17
-ships if the file has arrived and the story is `Done`, and S04-18 if it is
-`Done`. The owner's phone checks still open from v0.3.1 (S04-1 AC8 and
-AC9, S04-3 AC9, D04-5 criterion 7, S04-11 AC4) are recorded when the owner
-sends them. They aren't stories here.
+v0.4.0 ships when S04-12 to S04-16 and S04-19 to S04-44 are `Done`
+(S04-36 to S04-38 added on 2026-12-04 by the triage below, S04-39 the
+same day from observations 44 and 45, and S04-40 to S04-44 the same day
+from the owner's answers O39 to O41, report and request). S04-17 ships if
+its criteria, amended for county lines (O37), are built and `Done`, and
+S04-18 if it is `Done`. A `[manual, Needs device]` criterion (S04-42
+AC8, S04-43 AC6) is recorded when the owner or QA sends it, as for S04-24
+AC6; it doesn't hold the story's other criteria. The owner's phone checks
+still open from v0.3.1 (S04-1 AC9, S04-3 AC9, D04-5 criterion 7, S04-11
+AC4) are recorded when the owner sends them. They aren't stories here.
 
 ### Texts and labels
 
@@ -3733,7 +3792,7 @@ New texts used by these stories. The stories quote them exactly.
 | The overview's card for properties with no map point, with "Show" (S04-16) | "1 property isn't on the map", "2 properties aren't on the map" |
 | That card's sheet, its title (S04-16) | "Not on the map" |
 | The overview's offline banner (S04-15) | "You're offline. Imagery you've viewed or saved still shows, and other areas stay blank until you reconnect. Your properties still show." |
-| About, "Data sources", for the outline (S04-17) | "State outline: U.S. Census Bureau cartographic boundary files" |
+| About, "Data sources", for the outline (S04-17 AC6; changed on 2026-12-04 with Q179's answer, Natural Earth) | "State outline: Natural Earth (public domain)" |
 | Where a point comes from, in the overview's sheets (S04-15, S04-16, S04-18; existing texts, moved to `core/` by S04-16) | "From the property boundary", "Placed on the map", "From the address (approximate)", "Not placed", "Shape can't be shown in this version" |
 | A form with changes, on Back or a tapped reminder (S04-19, S04-22): title, text, buttons | "Discard changes?", "What you changed here won't be saved.", "Keep editing", "Discard" |
 | "Edit shape" with changes, on Cancel or Back (S04-33): title, buttons | "Discard changes to this shape?", "Keep editing", "Discard" |
@@ -3746,11 +3805,13 @@ New texts used by these stories. The stories quote them exactly.
 | A feature's sheet when the filters hide it, with "Show" (S04-31) | "Your filters hide this feature." |
 | About's imagery sentence (S04-29) | "Map imagery you view or save is kept on this phone, up to 500 MB, until you clear it in Property details." |
 | The Remove dialog for a plan file whose document is deleted (S04-29) | "Remove B.pdf (deleted)?" |
+| An owner card's box, under Name (S04-44; wording for the owner, Q187) | "Mailing address is the property's address" |
+| Under that box while the property's physical address is empty (S04-44) | "Type the property's address above first." |
 
 ### S04-12 The overview's rules and scene
 
 Status: Todo
-Traces: MAP-14 (O17; reaches `docs/requirements.md` at the next re-export), D21, D22, D26, D29 (proposed); overview design 4.2, 4.4 and 4.5, finding V3
+Traces: MAP-14 (O17; reaches `docs/requirements.md` at the next re-export), D21, D22, D26, D29 (accepted, O36); overview design 4.2, 4.4 and 4.5, finding V3
 
 Plumbing story: pure Dart, with no screen. It makes every rule the overview
 draws from, so S04-13 to S04-16 only show what it decides.
@@ -3839,7 +3900,7 @@ draws from, so S04-13 to S04-16 only show what it decides.
 ### S04-13 The surface draws and reports property markers
 
 Status: Todo
-Traces: MAP-14, D21, D26, D29 (proposed), NFR-5; S04-4 AC4 (the marker takes no taps today); overview design 4.2, finding V3
+Traces: MAP-14, D21, D26, D29 (accepted, O36), NFR-5; S04-4 AC4 (the marker takes no taps today); overview design 4.2, finding V3
 
 Plumbing story: the renderer draws S04-12's markers and reports a tap on
 one, on the real surface with blank tiles and on the fake.
@@ -3895,7 +3956,7 @@ one, on the real surface with blank tiles and on the fake.
 ### S04-14 "All properties": entering and leaving the overview
 
 Status: Todo
-Traces: MAP-14, USR-2, D25, D28 (proposed); overview design 4.1, findings V1 and V2; S04-30 AC1 (AC9, added on 2026-12-04 from v0.4.0 observation 5)
+Traces: MAP-14, USR-2, D25, D28 (accepted, O36); overview design 4.1, findings V1 and V2; S04-30 AC1 (AC9, added on 2026-12-04 from v0.4.0 observation 5)
 
 As a landowner with several ranches, I want to choose "All properties" from
 the Map tab's property picker, so that I can see all of them at once and go
@@ -3988,7 +4049,7 @@ back to one ranch whenever I pick it.
 ### S04-15 The overview map
 
 Status: Todo
-Traces: MAP-14, O17, D20, D21, D29 (proposed), NFR-2, NFR-5, NFR-8; overview design 4.1 to 4.3, 4.5 and 4.6, finding V5; Q176
+Traces: MAP-14, O17, D20, D21, D29 (accepted, O36), NFR-2, NFR-5, NFR-8; overview design 4.1 to 4.3, 4.5 and 4.6, finding V5; Q176 (O36)
 
 As a landowner, I want to see every property I manage on one map with its
 name, and open any of them from there, so that I can find a ranch quickly
@@ -4127,8 +4188,16 @@ overview shows all of them.
 
 ### S04-17 The outline of Texas
 
-Status: Todo — the data is in hand (Q179, 2026-12-04); like the other MAP-14 stories it waits for the owner to accept D28 to D31 (Q181); may slip without holding v0.4.0
-Traces: MAP-14, D13, D20, D30 (proposed), NFR-2, NFR-3, NFR-7 (About's credits); overview design 4.6; Q177, Q179
+Status: Todo
+Traces: MAP-14, D13, D20, D30 (accepted, O36), NFR-2, NFR-3, NFR-7 (About's credits); overview design 4.6; Q177 (O37), Q179 (O36)
+
+*Updated on 2026-12-04.* The data is in hand (Q179; Natural Earth agreed,
+O36), and D28 to D31 are accepted, so nothing waits on the owner. The
+owner wants county lines and names too, as an option the user turns on
+(O37). The architect is designing it now (a new section of
+`docs/design/map-overview.md`), and this story will likely change with
+it: the analyst amends it, or adds a story beside it, before it is built
+(step 7 of "Build order"). It may slip without holding v0.4.0.
 
 As a landowner looking at the overview with no signal, I want to see the
 outline of Texas under the markers, so that I can tell where each ranch is.
@@ -4171,14 +4240,16 @@ outline of Texas under the markers, so that I can tell where each ranch is.
   `reference_lines.dart`), as `base_layer.dart` is; a provider that loads
   it once; `app/lib/features/map/overview_map.dart`; About's data sources
   (`app/lib/core/domain/about_texts.dart`).
-- No county lines (Q177). The format takes a second entry later, keyed by
-  the FIPS codes `counties.json` already has, with no change to the
-  parser or the scene.
+- No county lines in these criteria (Q177). The owner has since asked
+  for them as an option (O37), designed by the architect; wait for the
+  amended criteria before building. The format takes a second entry,
+  keyed by the FIPS codes `counties.json` already has, with no change to
+  the parser or the scene.
 
 ### S04-18 The property marker's sheet on its own map (optional)
 
 Status: Todo — optional; may slip to a later sprint at no cost
-Traces: MAP-14, S03-29 AC20, S04-4 AC4, D29 (proposed); map-and-address design 4.3; overview design 8
+Traces: MAP-14, S03-29 AC20, S04-4 AC4, D29 (accepted, O36); map-and-address design 4.3; overview design 8
 
 As a landowner, I want to tap the house marker on my property's map and see
 where its point came from, with "Place on map", so that I can move it from
@@ -4205,7 +4276,7 @@ the map.
 ### S04-19 "Discard changes?": the guard, the entry form and a tapped reminder
 
 Status: Todo
-Traces: D31 (proposed); carried-over item 3 (observations 186 and 121), triage R3.2; LOG-1 (the entry form), SCH-6 and SCH-8 (a chore's notification), S03-5 AC8 (`openNotificationRoute`), S03-16 AC5 and S03-18 AC8 (the photo and file prompts), S04-5 (the root dialogs); NFR-15 (a prompt never blocks a save); overview design 5.1
+Traces: D31 (accepted, O36); carried-over item 3 (observations 186 and 121), triage R3.2; LOG-1 (the entry form), SCH-6 and SCH-8 (a chore's notification), S03-5 AC8 (`openNotificationRoute`), S03-16 AC5 and S03-18 AC8 (the photo and file prompts), S04-5 (the root dialogs); NFR-15 (a prompt never blocks a save); overview design 5.1
 
 As a landowner typing an entry when a chore reminder comes in, I want the
 app to ask before it throws away what I typed, so that I don't lose an
@@ -4290,6 +4361,12 @@ entry by tapping a notification or Back.
 
 Status: Done (QA round 2 of v0.4.0; the owner's phone check is optional)
 Traces: O22 (the owner's answer to Q116), SCH-4, SCH-5, SCH-6, SCH-7, SCH-8, S03-2, S03-5; carried-over item 13; overview design 5.2; Q180
+
+*Changed on 2026-12-04:* the owner answered Q183 (O40), so AC2 is
+narrowed by S04-41: a plan counts only when a saved version is in effect
+today or later, and the monthly notification doesn't count a chore
+alone. This story stays `Done`; S04-41 changes the rule and the tests
+that pin AC2's old reading.
 
 As a landowner who hasn't opened the app for three months, I want a
 notification before my reminders stop, so that I open the app and keep
@@ -4563,7 +4640,7 @@ with nothing canceled. QA added 4 tests in
 ### S04-22 "Discard changes?" on the other forms
 
 Status: Todo
-Traces: D31 (proposed); carried-over item 3 (observation 186); PLN-1 (the property form and owner cards), MAP-4 (the feature form), SCH-6 (the chore editor), IMP-2 and IMP-4 (the practice editor); NFR-15; overview design 5.1
+Traces: D31 (accepted, O36); carried-over item 3 (observation 186); PLN-1 (the property form and owner cards), MAP-4 (the feature form), SCH-6 (the chore editor), IMP-2 and IMP-4 (the practice editor); NFR-15; overview design 5.1
 
 As a landowner, I want every form to ask before it drops my changes, so
 that Back never loses what I typed.
@@ -4612,6 +4689,10 @@ that Back never loses what I typed.
   the user types. The snapshot reads only the raw inputs, not the
   suggestions shown.
 - "Edit shape" is S04-33's, with its own title.
+- (Added on 2026-12-04.) The owner card's box "Mailing address is the
+  property's address" comes later (S04-44), and S04-44 adds it to this
+  form's snapshot. AC1 covers the inputs the form has when this story is
+  built.
 
 ### S04-23 The tile store tells its failures apart, and refuses tiles that aren't images
 
@@ -4756,6 +4837,10 @@ until the map reads it. QA added 12 tests in
 
 Status: Done (QA round 5 of v0.4.0; AC6 needs a phone)
 Traces: MAP-11, O14, O23, S03-28 AC3 and AC4; carried-over item 19 (Q150, observation 255); overview design 5.4
+
+*Changed on 2026-12-04:* the owner answered Q184 (O41), so S04-42 adds
+a time limit beside AC2's count: a save also stops when 60 seconds pass
+with no answer. This story stays `Done`.
 
 As a landowner saving a property's imagery before a trip, I want the save
 to stop and tell me why when the phone is full or the connection is gone,
@@ -4970,7 +5055,7 @@ and `app/test/features/properties/save_imagery_round5_qa_test.dart`.
 ### S04-25 The entry form while Save waits
 
 Status: Todo
-Traces: LOG-1, LOG-14, S03-15 AC7, S03-16 AC2, S03-19 AC2, D03-170, D31 (proposed); carried-over item 23 (observations 272 and 235)
+Traces: LOG-1, LOG-14, S03-15 AC7, S03-16 AC2, S03-19 AC2, D03-170, D31 (accepted, O36); carried-over item 23 (observations 272 and 235)
 
 As a landowner saving an entry with a camera photo, I want the form to show
 that it is saving and not take changes I can't save, so that what I see is
@@ -5244,6 +5329,11 @@ save doesn't check `deleted_at`); the count itself goes to 0.
 
 Status: Done (QA round 7 of v0.4.0)
 Traces: PLN-1, O24, D23, NFR-7, NFR-15, S03-29 AC2, S04-3 AC1 and AC2, D04-5 criterion 4 (as clarified for D04-8); carried-over item 5 (observation 161), triage R8.4 and R8.7, QA round 8d's R8d.1; overview design 5.5
+
+*Changed on 2026-12-04:* the owner answered Q182 (O39): an owner card
+keeps a State typed on its own. The handoff's reading 1 (the State
+dropped once a name is typed) is replaced by S04-40, which changes the
+tests that pin it. This story stays `Done`.
 
 As a landowner typing an owner's out-of-state address, I want the form to
 keep what I typed and ask for what is missing, so that nothing I enter
@@ -6521,7 +6611,7 @@ on a wall-clock limit instead of a count of rounds (S04-24; observation
 ### S04-33 Editing a shape: checks when a drag ends, the form's Size and "Discard?"
 
 Status: Todo
-Traces: MAP-3, MAP-6, S03-6 AC4, S03-11 AC2 and AC6, D31 (proposed); carried-over items 27 (observations 213 and 217) and 3 (observation 215)
+Traces: MAP-3, MAP-6, S03-6 AC4, S03-11 AC2 and AC6, D31 (accepted, O36); carried-over items 27 (observations 213 and 217) and 3 (observation 215)
 
 **Acceptance criteria**
 
@@ -7651,6 +7741,466 @@ or refused. QA added 15 tests in
 46 (a failed save of several photos says "The photo" in the singular)
 and 47 (two comment leftovers) are trivial, for the analyst.
 
+### S04-40 An owner card keeps a State typed on its own
+
+Status: Todo
+Traces: PLN-1 (owners' mailing addresses), O39 (the owner's answer to Q182), O16, S03-29 AC2 (changed for owner cards only), S04-27 AC1 and its reading 1, NFR-14, NFR-15
+
+Added on 2026-12-04 from the owner's answer O39.
+
+As a landowner entering a co-owner who lives out of state, I want the
+State I typed on the owner's card to be kept even when I don't know the
+rest of the address yet, so that nothing I type vanishes on Save.
+
+Today an owner card whose address has only a State other than "TX" asks
+for the owner's name (S04-27 AC1). Once a name is typed, Save stores the
+owner with no mailing address at all, because S03-29 AC2's
+`cleanAddress` drops a State with no street, city or ZIP. O39 keeps that
+State, for owner cards only.
+
+**Acceptance criteria**
+
+1. Given an owner's mailing address as saved from a card, when street,
+   city and ZIP are blank and the State is a value of its own
+   (`ownerStateIsValue`: trimmed, neither empty nor "TX" in any case),
+   then the State is kept, trimmed and in capitals: "CO", "co" and " co "
+   give "CO", with street, city and ZIP null. With only "TX" ("tx",
+   " TX ") or an empty State, the address is empty, as today. With a
+   street, city or ZIP, it is `cleanAddress`'s result, unchanged. [unit]
+2. Given `cleanAddress` itself, then it is unchanged:
+   `cleanAddress(state: 'CO')` is still empty, so the property's physical
+   address still drops a State typed on its own (S03-29 AC2, unchanged
+   for the property). [unit]
+3. Given Edit property and a new owner card with Name "Jane Roe" and only
+   State "CO", when the user saves, then the owner is stored with mailing
+   State "CO" and no street, city or ZIP. Property details shows "CO"
+   under the name instead of "No mailing address", and Edit property
+   opens the card with State "CO". [widget]
+4. Given an owner card with a name and only the prefilled "TX", "tx",
+   " TX " or an empty State, then Save stores no mailing address. A card
+   with no name and only that State still shows no error and is dropped
+   (S04-27 AC1, unchanged). [widget]
+5. Given a card with only a State that isn't a state code ("Tex", "ZZ"),
+   then the State's own error shows and Save is blocked, as for any State
+   (S03-29 AC1), so nothing invalid is stored. [widget]
+6. Given Add property with only State "OK" typed in the physical address,
+   then Save stores no physical address, as today. [widget]
+7. Given the tests that pin the old behavior, then each changes with a
+   dated note naming O39:
+   - `app/test/features/properties/address_form_fixes_test.dart`,
+     `S04-27 AC1: a new owner card whose only change is State "CO" shows
+     "Enter the owner's name" and blocks Save until a name is typed`: its
+     last check expects mailing State "CO";
+   - `app/test/features/properties/address_form_round7_qa_test.dart`,
+     `QA S04-27 AC1 (reading 1, Q182, as built): a name and only State
+     "CO" saves the owner with no mailing address at all`: it expects
+     State "CO" and no street, city or ZIP, and its name says so;
+   - `app/test/core/domain/address_form_round7_qa_test.dart`, `QA S04-27
+     AC1 (reading 1, Q182, as built): a name and only State "CO" clean to
+     no mailing address, so the State isn't saved`: its `cleanAddress`
+     checks stay (AC2); its name says that is the property's rule, and it
+     checks the owner's rule (AC1) beside it.
+
+   Any other test that pins the old behavior is named in the handoff with
+   its change. [unit, widget]
+
+**Notes for the developer**
+
+- **Files:** `app/lib/core/domain/property_details_input.dart` (a new pure
+  function for an owner's mailing address, for example
+  `cleanOwnerAddress`, which calls `cleanAddress` and keeps a lone State
+  that `ownerStateIsValue` accepts),
+  `app/lib/features/properties/owner_cards.dart` (`OwnerDraft.toFields`
+  uses it), and the tests in AC7.
+- **Why the property's own address is unchanged:** O39 is about owner
+  cards, and decisions.md records it as "S03-29 AC2 changes for owner
+  cards only". A property's State on its own carries nothing: every
+  property is a Texas property placed by its county (PLN-1), the form
+  prefills "TX", and the address lookup needs a street. So the physical
+  address keeps S03-29 AC2.
+- `ownerCardHasValue` and `ownerNameError` don't change: S04-27 AC1
+  already counts such a State as a value.
+- Nothing else needs a change for a lone State: the owner repository
+  checks only `stateError` (it accepts "CO" alone), `Address.oneLine`
+  shows "CO", and backup and restore carry the column as it is.
+  `lookupQuery` asks nothing without a street, so S04-3 is unchanged.
+- No schema, stored name, text or package change. Stored rows aren't
+  rewritten: an owner saved before this story without the State stays
+  as it is.
+
+### S04-41 The last notification counts only what can still bring a reminder
+
+Status: Todo
+Traces: O40 (the owner's answer to Q183), O22, SCH-4, SCH-5, SCH-6, SCH-7, SCH-8, PLN-6 (a plan's years), PLN-9 (the version in effect), S04-20 AC2 (changed); v0.4.0 observations 6 and 7
+
+Added on 2026-12-04 from the owner's answer O40.
+
+As a landowner whose plan's years are over, I want no "Your reminders
+stop after today" notification when no reminder could come anyway, so
+that the app asks me to open it only when it matters.
+
+**Acceptance criteria**
+
+1. Given `remindersCouldCome` with today (the calendar date of `now`,
+   passed in; the domain reads no clock), then a property's plan counts
+   only when a saved version with at least one practice is in effect on
+   today or a later day, in a year its plan covers (PLN-6: its start year
+   through its end year, or every year on for an ongoing plan). Pinned,
+   with today 2026-12-04 unless named:
+   - a plan for 2018 to 2020 whose only version is active with no end
+     date: doesn't count;
+   - a plan "2024 onward": counts;
+   - a plan for 2027 to 2031 whose version takes effect on Jan 1, 2027:
+     counts;
+   - a plan for 2026 only, with a Dec–Feb window: counts on Dec 31, 2026,
+     and doesn't on Jan 1, 2027, since its practices don't apply in 2027
+     and no reminder for it fires then;
+   - a version superseded on Dec 31, 2025, followed by one with no
+     practices: doesn't count;
+   - only a draft: doesn't count;
+   - a version that is never in effect (`isEverInEffect` false): doesn't
+     count.
+   [unit]
+2. Given the monthly notification on, then it counts a plan as AC1 reads
+   it, or a report due date (`reportDueOf`, unchanged). An enabled chore
+   alone doesn't count for it, under "Only the monthly plan
+   notification" and with the monthly notification on and chore
+   reminders off: `monthlyPlanBody` lists chores only beside a plan in
+   effect, so it says nothing for a chore alone. With chore reminders on
+   (and "Only the monthly plan notification" off), an enabled chore
+   counts, as today. [unit]
+3. Given a seeded random set of properties (plans with various years and
+   effective dates, practices with windows that wrap the year end,
+   chores enabled and not, report due dates and "not required") and every
+   combination of the reminder settings, at dates across a year end, then
+   whenever `planReminders` from that date over 1,096 days gives any
+   notification, `remindersCouldCome` is true. The rule never says no
+   reminder can come when one would. [unit]
+4. Given what AC2 of S04-20 still says, then it holds: a window reminder
+   kind with a plan that counts, report reminders with a due date, and
+   chore reminders with an enabled chore each plan the last notification;
+   Q180 holds (with window reminders on and an ongoing plan's next window
+   five months away, it is planned on the 90th day). With every kind off,
+   or nothing that counts, it isn't planned, and one pending from an
+   earlier run is canceled. S04-20 AC1, AC3 to AC5 are unchanged. [unit]
+5. Given `ReminderSync` on a phone whose only plan ended in 2020, with
+   window reminders on and a last notification pending from an earlier
+   run, when it runs, then no last notification is planned and the
+   pending one is canceled. [unit, with the fake scheduler]
+6. Given the tests that pin S04-20 AC2's old reading, then each changes
+   with a dated note naming O40:
+   - in `app/test/core/domain/reminders/schedule_ends_round2_qa_test.dart`,
+     `QA S04-20 AC2 (reading): a plan that ended years ago still counts
+     as "a plan with practices"; …` and `QA S04-20 AC2 (reading): the
+     monthly notification on with only an enabled chore plans the last
+     notification and nothing else (recorded)` now expect no last
+     notification;
+   - in `app/test/core/domain/reminders/schedule_ends_test.dart`,
+     `S04-20 AC2: the monthly notification on, with a plan with
+     practices, an enabled chore or a report due date` changes for its
+     chore case, and `S04-20 AC2: "Only the monthly plan notification"
+     turns the other kinds off, and the monthly one on` too if it counts
+     a chore.
+
+   Any other test whose fixture plan ended before its `now`, and which
+   so plans no last notification now, is named in the handoff with its
+   change. [unit]
+
+**Notes for the developer**
+
+- **Files:** `app/lib/core/domain/reminders/schedule_ends.dart`
+  (`remindersCouldCome` takes `now`; `withScheduleEnds` already has it
+  and passes it on), perhaps a helper beside `PropertyPlans.planOn` in
+  `app/lib/core/domain/` that answers "does a plan apply on some day from
+  today on", and the tests in AC6. `ReminderSync` should need no change.
+- Read the plan the way `planOn` does (`PlanVersionInfo.isEverInEffect`,
+  `isInEffectOn`, `appliesInYear`, and the practices that apply in a
+  year), so the rule and the reminders can't disagree; AC3 checks it.
+  Work it out from the versions' dates and years rather than looping
+  over days.
+- **Reading taken (for the owner to see):** O40 (b) names "Only the
+  monthly plan notification". AC2 also covers the monthly notification
+  on with chore reminders off, by the rule the owner agreed ("count only
+  what can still bring a reminder"): in both, the monthly notification
+  says nothing for a chore alone. Going back is one condition in
+  `remindersCouldCome`.
+- S04-20's reading "a plan with practices is any saved version" is
+  replaced by AC1. Nothing stored changes; the key, id, kind and channel
+  are unchanged (D6). No text, schema or package change.
+
+### S04-42 Saving imagery stops after a minute with no answer
+
+Status: Todo
+Traces: MAP-11, O41 (the owner's answer to Q184), O14, O23, S04-24 (a time limit beside AC2's count), S03-28 AC3; v0.4.0 observation 19
+
+Added on 2026-12-04 from the owner's answer O41.
+
+As a landowner saving imagery on Wi-Fi that has no internet behind it,
+I want the save to stop and tell me within about a minute, so that I'm
+not left waiting over three minutes for a save that can't go on.
+
+Today each hanging request waits the store's 20 s timeout, 2 at a time,
+until 20 have failed in a row: about 200 s.
+
+**Acceptance criteria**
+
+1. Given a save whose requests get no answer (each waits the store's
+   20 s timeout and fails), when 60 seconds (`maxSaveSilence`, a named
+   constant beside `maxFailedInARow`) pass with no answer since the first
+   request started or since the last answer, then no further request
+   starts, and when the open ones end, the save ends with the connection
+   reason (`ImagerySaveStop.connection`). It ends at most 80 s (the 60 s
+   and one request's timeout) after the last answer. [unit, fake time]
+2. Given a save, then an answer is a stored tile or a 404 (S04-23's
+   "stored" and "none there"), and each one starts the 60 s again. A
+   failed request (no connection, a timeout, another status, a body that
+   isn't an image) doesn't. Pinned: a server that answers one request
+   every 50 s and lets the others hang never stops on time; a server that
+   answers every request after 15 s (slow, within the timeout) finishes
+   the plan with no stop. [unit, fake time]
+3. Given S04-24's other stops, then they are unchanged: a failed write
+   stops at once with the storage reason; 20 failed requests in a row
+   stop with the connection reason, and any answer resets that count;
+   "Stop" asked first keeps the user's reason. When the time limit and
+   another reason meet, the first one reached is the reason. [unit]
+4. Given the save's first step (checking which tiles are already
+   stored), then the 60 s don't run during it: they start with the first
+   request. A save with nothing missing makes no request and never stops
+   on time. Once a save ends, for any reason, no timer is left running.
+   [unit]
+5. Given the map's view, then it is unchanged: `tileRequestTimeout` is
+   still 20 s, the store has no time limit of its own, and
+   `app/lib/core/map/tile_store.dart` doesn't change. [unit]
+6. Given Property details' saved imagery section after a stop on time,
+   then it reads "Saving stopped: the connection was lost. Try again
+   later." (`imageryStoppedConnectionMessage`, S04-24's text; no new
+   text), with no snackbar, and "Save imagery for offline use" can save
+   again, fetching only what is missing (S03-28 AC3). [widget, with
+   S03-28's fakes]
+7. Given QA's arithmetic test in
+   `app/test/core/map/imagery_stop_round5_qa_test.dart` that records
+   about 200 s on a hanging network (10 rounds of the 20 s timeout), then
+   it changes with a dated note naming O41 to AC1's bound. S04-24's other
+   tests and QA's pass unchanged. [unit]
+8. Given the owner's or QA's phone saving a property's imagery on Wi-Fi,
+   when the internet behind the Wi-Fi goes (for example a second phone's
+   hotspot with its mobile data turned off), then the save stops with
+   the connection message within about 80 s; record the time. With the
+   internet back, saving again fetches only what is missing. [manual,
+   Needs device]
+
+**Notes for the developer**
+
+- **Files:** `app/lib/core/domain/map/tile_math.dart` (`maxSaveSilence`
+  beside `maxFailedInARow`), `app/lib/core/map/imagery_downloader.dart`
+  (the loop), and their tests.
+- The time limit only sets the stop reason; the workers check it before
+  each request, as for the other stops. A request in flight can't be
+  canceled, so the save ends when the open ones end (each at most 20 s).
+- **Fake time:** give `TileStoreDownloader` a seam for its timer or clock
+  (a constructor argument with the real one as default), so tests run on
+  fake time with no wall-clock waits (observation 34). That needs no new
+  package.
+- **Reading taken:** the owner's "within about a minute" is met as 60 s
+  with no answer, then at most one request's 20 s timeout: 60 to 80 s.
+  A shorter request timeout for saves was the other option in Q184 and
+  wasn't chosen, so a slow connection that still answers isn't stopped.
+- The 2 requests at once, the 5,000-tile limit and the zooms are
+  unchanged (O23). Nothing stored changes.
+
+### S04-43 Every form's last controls stay above Android's navigation bar
+
+Status: Todo
+Traces: NFR-5 (touch targets of at least 48 dp; quick add reachable with one thumb), NFR-1 (Android); the owner's report of 2026-12-04; D04-5 (the keyboard)
+
+Added on 2026-12-04 from the owner's report: "options at the bottom of
+forms are cut off by the 3 button menu in Android".
+
+As a landowner filling a form on my phone, I want the buttons and fields
+at the bottom of every form to sit above Android's navigation buttons,
+so that I can see and tap them.
+
+**Why it happens** (the analyst's reading, 2026-12-04): Android 15 and
+later draw an app edge to edge, behind the navigation bar. The app
+targets Flutter's default SDK (`targetSdk = flutter.targetSdkVersion` in
+`app/android/app/build.gradle.kts`) and sets no system UI mode, so its
+screens reach the bottom edge, and Flutter reports the bar's height as
+the view's bottom padding (about 48 dp with 3-button navigation, less
+with gestures). The shell's navigation bar pads for it. A page's scroll
+view with padding of its own doesn't (for example
+`SingleChildScrollView(padding: EdgeInsets.all(16))` in the property
+form, about line 408, and in the entry form, about line 1008), and a
+modal sheet's `useSafeArea: true` keeps only its top clear (the feature
+sheet's list pads 24 dp at the bottom). So the last controls end under
+the bar. The developer records the target SDK in the handoff.
+
+**Acceptance criteria**
+
+1. Given every page the user can open (each route of the router and each
+   page pushed with `Navigator`) and every modal bottom sheet, pumped at
+   360 x 640 dp with a 48 dp bottom system inset (the view's padding and
+   view padding), 1.0x text and the light theme, with data that fills it
+   (for example Edit property with two owner cards and two accounts, or
+   an entry with photos and files), when each scroll view on it is
+   scrolled to its end, then every control that takes a tap or text and
+   shows on screen lies wholly above the inset (its bottom at most
+   592 dp), and a tap at the center of the last one reaches it. The same
+   holds at 320 x 640 dp with 2.0x text, and in the dark theme. One
+   existing dialog (for example "Remove B.pdf?") is checked the same way.
+   [widget]
+2. Given a 24 dp inset (gesture navigation), then AC1's checks pass. With
+   no inset, nothing moves: the existing layout tests pass unchanged.
+   [widget]
+3. Given the shell's four tabs with the 48 dp inset, then the navigation
+   bar's items lie above the inset with no extra blank band of the bar's
+   height, and Home's quick add is wholly above the navigation bar
+   (NFR-5). The Map tab's buttons and the drawing bar stay above the
+   shell's bar, as today. [widget]
+4. Given a form with the keyboard up (a 300 dp bottom view inset, which
+   covers the navigation bar) and the 48 dp bar, then no extra gap of the
+   bar's height shows above the keyboard: the padding follows what the
+   keyboard leaves (`MediaQuery.paddingOf`), not the bar's full height
+   (`MediaQuery.viewPaddingOf`). D04-5 criterion 1 holds with the bar
+   (Street address, the heading and the first suggestion between the app
+   bar and the keyboard's top), and the tests of D04-5, D04-7, D04-8 and
+   S04-27 AC4 pass unchanged. [widget]
+5. Given `lib/`, then a scan test (with `analyzer`, as the write-path
+   scan is) finds every `GoRoute` builder, every page pushed with
+   `Navigator` (`MaterialPageRoute` or `push`), and every
+   `showModalBottomSheet` and `showDialog` call. It fails when one isn't
+   on AC1's list, or when a sheet or dialog passes `useSafeArea: false`.
+   Taking a surface off the list makes it fail. So a new page, sheet or
+   dialog can't arrive without the check. [unit]
+6. Given the owner's phone with 3-button navigation (Settings, System,
+   Navigation mode) and a build with this story, when the owner opens each
+   of these and scrolls to the end: Add property; Edit property with an
+   owner; the entry form (Log work); a chore; a map feature's form; a map
+   feature's sheet pulled up; Filters; Add photos; Switch property;
+   Reminders; Backup; About; and the practice editor in Edit plan, then
+   the last control on each is wholly above the three buttons and responds
+   to a tap. Record the phone, its Android version and the navigation
+   mode, and repeat one form with gesture navigation. [manual, Needs
+   device]
+
+**Notes for the developer**
+
+- **Files:** many, each a small change. Likely one shared helper in
+  `app/lib/core/widgets/` that adds `MediaQuery.paddingOf(context).bottom`
+  to a scroll view's padding (a `ListView` with no padding adds it
+  itself; one with padding of its own doesn't), used by the pages the
+  guard finds: `property_form_screen.dart`, `entry_form_screen.dart`,
+  `chore_editor.dart`, `feature_form_screen.dart`,
+  `practice_editor_screen.dart`, Backup, Reminders, About and the others.
+  Sheets: their content keeps clear of the bar (`SafeArea(top: false)` or
+  the helper), for example `feature_sheet.dart`'s list,
+  `filters_sheet.dart` and the others the guard finds. `showDialog`
+  keeps dialogs clear by default.
+- **Not `map_screen.dart`:** the Map tab sits in the shell, above its
+  navigation bar, and its dialogs keep clear by default. If the guard
+  finds a control from `map_screen.dart` under the bar, record it in the
+  handoff and leave it for Developer 1's column (the next story there
+  that touches the file); don't change the file in this story.
+- Don't wrap the whole router in a `SafeArea`: it leaves a band under
+  every screen, changes every layout test and doubles nothing only by
+  accident.
+- **The guard's list:** one table in the test, each row a surface's name,
+  how to open it and its data, reusing `TestApp` and the existing
+  helpers. Test names start "S04-43". Set `tester.view.padding` and
+  `tester.view.viewPadding` (physical pixels), and reset them.
+- It is the biggest of the new stories. Build it in two commits in one
+  batch: pages, then sheets and the scan.
+- No text, schema or package change.
+
+### S04-44 An owner's mailing address can be the property's address
+
+Status: Todo
+Traces: PLN-1 (owners' mailing addresses), O16, S03-29 AC2 and AC8, S04-3 (suggestions; `keepPoints`), S04-27 AC1, S04-40, D22 (the address's point stays with the physical address), D31 (the snapshot), NFR-5, NFR-15; the owner's request of 2026-12-04; Q187
+
+Added on 2026-12-04 from the owner's request: a box on the owner's card
+saying the owner lives at the property, so the address isn't typed
+twice.
+
+As a landowner who lives on my ranch, I want to mark on my owner card
+that my mailing address is the property's address, so that I don't type
+the same address twice.
+
+**The design:** the box copies the property's physical address into the
+card on the form. Nothing new is stored (v0.4.0 has no schema change): on
+opening, the box is worked out from the two saved addresses. A stored
+"same as the property" link that follows later changes made outside the
+property form would need a schema change; it is a later option (out of
+scope table).
+
+**Acceptance criteria**
+
+1. Given the property form's owner card, then under Name there is a
+   checkbox "Mailing address is the property's address" (wording for the
+   owner, Q187), on a row at least 48 dp tall. While the physical address
+   on the same form is empty (street, city and ZIP blank once cleaned, so
+   the prefilled "TX" alone is empty), the box is disabled, with "Type the
+   property's address above first." under it, and a screen reader hears
+   it as disabled with that reason. [widget]
+2. Given a physical address on the form, when the user checks the box,
+   then the card's Street, City, State and ZIP show the physical address
+   as cleaned (`cleanAddress`), read only, and follow it as it is edited,
+   including when a picked suggestion fills it. The card's own lookup
+   asks nothing while the box is checked. [widget, with
+   `FakeAddressLookup`]
+3. Given the box checked, when the user saves, then the owner's mailing
+   street, city, State and ZIP are the physical address's saved values.
+   No point goes with the owner: the address's point stays with the
+   physical address only (D22; `keepPoints`, map-and-address design
+   4.2). Property details shows the owner with that address. [widget]
+4. Given the form opening for a property whose owner's saved mailing
+   address equals its saved physical address, each of the four parts
+   compared trimmed, with inner spaces collapsed and ignoring case (as
+   `suggestionsFrom` compares addresses), then that owner's box shows
+   checked. A different address, a part blank on one side only, or an
+   empty physical address shows it unchecked. [unit, widget]
+5. Given the box checked, when the user unchecks it, then the copied
+   values stay in the card's fields, now editable, and no longer follow
+   the physical address. Edits to them are the owner's own (S04-3 and
+   S04-27 apply as on any card). [widget]
+6. Given the box checked, when the physical address is then cleared, then
+   the card follows (its fields empty), the box stays checked and can be
+   unchecked, and Save stores no mailing address for that owner. [widget]
+7. Given a card's rules, then they read the copied values as values typed
+   on the card: with Name blank, a checked box over a physical address
+   shows "Enter the owner's name" and blocks Save (S04-27 AC1). A lone
+   State is never copied, since a physical address with only a State is
+   empty (AC1); S04-40 applies only to a State typed on the card. More
+   than one card may be checked (co-owners who live there). [widget]
+8. Given "Discard changes?" (S04-22), then the box is part of the
+   property form's snapshot: checking or unchecking it is a change, and
+   returning it to how it was at opening, with the fields as they were,
+   is none. A form opened with a box checked and closed with nothing
+   changed shows no dialog. [widget]
+9. Given the box at 320 dp with 2.0x text in both themes, checked and
+   disabled, then nothing overflows and the form passes
+   `androidTapTargetGuideline` and `textContrastGuideline`. S04-43's
+   guard covers the property form with a checked card. [widget]
+
+**Notes for the developer**
+
+- **Files:** `app/lib/features/properties/owner_cards.dart` (the box and
+  the read-only fields; `OwnerDraft` holds whether it is checked, for the
+  form's run only), `app/lib/features/properties/property_form_screen.dart`
+  (gives `OwnerCards` the physical address's fields, or a listenable of
+  its cleaned value), `app/lib/features/properties/property_texts.dart`
+  (the two texts), `app/lib/core/domain/property_details_input.dart` (the
+  comparison in AC4, a pure function such as `sameAddress`), and tests.
+- **Following:** while checked, set the card's controllers from the
+  physical address on each change, as a pick fills fields: not a user
+  edit, so no pause and no lookup (S04-3's notes).
+- **Which story checks the snapshot:** this one (AC8). S04-22 is built
+  first and covers the inputs that exist then; this story adds its own
+  input to the snapshot S04-22 built.
+- **Case:** a form opened checked for an owner whose address differs from
+  the property's only in case saves the property's text for the owner on
+  Save (a case change at most).
+- It runs after S04-40 in one batch (both change `owner_cards.dart`).
+- No schema, stored name or package change. Two new texts.
+
 ### Out of scope for v0.4.0
 
 What a reader might expect here, and where it goes instead.
@@ -7664,7 +8214,8 @@ What a reader might expect here, and where it goes instead.
 | "A hole must be inside its part" and "parts can't overlap" as shape problems (carried-over item 11); with them, a reason under "Can't be measured" for a part with no area left (v0.4.0 observation 13) | MAP-7 | The sprint that builds MAP-7's import (Next); S04-28 does "never a negative acreage" now |
 | Changes arriving from another phone under an open form; drafts of a form | SYN-4 | The sync design pass; D31 keeps no drafts |
 | Background rescheduling of reminders (workmanager), which replaces the last notification, and so also sends the reminders the 400-notification cap leaves for the last notification's day (v0.4.0 observation 8) | SCH-8, NFR-8 | With sync (O22) |
-| County lines on the overview (Q177) | MAP-14 | Later; a data change (D30) |
+| County lines and names on the overview, as an option the user turns on (Q177, O37) | MAP-14 | Being designed by the architect (a new section of `docs/design/map-overview.md`, 2026-12-04); stories after the design, in v0.4.0 if ready (S04-17 will likely change), else later. A data change (D30) |
+| Changes to the map by year: features moved from one year to another (the owner's question, 2026-12-04) | MAP (the design traces it) | Being designed by the architect (`docs/design/map-history.md`), likely for v0.5.0 |
 | Saving the wide view's imagery for use with no signal (Q178) | MAP-11, MAP-14 | Later; the tile store and the planner already take any bounds |
 | Drawing each property's boundary on the overview; marking the current property among the markers; a second way in (such as "Show on map" on the Properties tab); starting "Place on map" where the overview's camera is | MAP-14 | Later, when asked (overview design 9) |
 | The property map's empty start fitting `texasBounds` instead of `texasZoom` (finding V6) | MAP-1 | Later; one line |
@@ -7676,6 +8227,9 @@ What a reader might expect here, and where it goes instead.
 | How a row inserted and then soft-deleted in one transaction (S04-36's photos) reaches the sync sink: an insert, then a delete (v0.4.0 observation 40) | SYN-4, D3 | The sync design pass (first row) |
 | Not recommended, and not planned: "All properties" as a null current property or a stored setting; switching property on a marker's tap; a clustering package; grouping or labels inside the flutter_map layer; imagery tiles in the APK; a per-property marker picture or color; a hand-drawn outline of Texas; a background job for the last notification | — | — (overview design 9) |
 | Removing the debug-only address check screen | — | Once the owner's S04-1 AC9 lookups are recorded (Q171) |
+| Address suggestions as the user types, like Google Maps (type-ahead) | O24, D23 | Not planned: it needs Google's Places service with an API key and billing (Q186) |
+| A stored "same as the property's address" link on an owner, which follows later changes made outside the property form | PLN-1 | Later, if asked: a schema change. S04-44 copies the address on the form instead |
+| A lone State on the property's own physical address | PLN-1, S03-29 AC2 | Not planned: O39 is for owner cards only (S04-40's notes) |
 | Everything in v0.3.1's out of scope table marked "Later" or "With the Play Store pass": framing the map point by acres; suggestions on Android 12 and earlier; a switch to turn suggestions off; "Go to my location" on "Place on map"; more types; roles for icons; the icon choices' extras; an iOS adapter | see that table | As that table says |
 
 ### Open questions for v0.4.0
@@ -7689,15 +8243,17 @@ data change.
 | # | Question | Assumption |
 | --- | --- | --- |
 | Q176 | (owner away; assumption in use) On the overview, does tapping a property's marker show a small sheet first (name, county and acres, where the point came from, "Open map"), or switch to that property at once? | **A sheet first** (S04-15 AC4, D29). There is one current property for the whole app (D25), so a mis-tap would otherwise change the property Home and "Log work" use. It costs one more tap, and it is also how properties under one marker are told apart. If the owner prefers switching at once for a single property, only the tap handler changes. **Owner, 2026-12-04 (O36): agreed, a sheet first.** |
-| Q177 | (owner away; assumption in use) County lines on the overview, as well as the outline of Texas? | **The outline only** for v0.4.0 (S04-17). County lines without names say little, and names need label placement. The data file takes them later, with no change to the parser or the scene. **Owner, 2026-12-04 (O37): county lines and names too, as an option the user turns on.** The architect designs it; MAP-14's stories are amended. |
+| Q177 | (owner away; assumption in use) County lines on the overview, as well as the outline of Texas? | **The outline only** for v0.4.0 (S04-17). County lines without names say little, and names need label placement. The data file takes them later, with no change to the parser or the scene. **Owner, 2026-12-04 (O37): county lines and names too, as an option the user turns on.** The architect designs it; MAP-14's stories are amended. *(2026-12-04: the design is in progress; S04-17 will likely change, and new stories follow the design.)* |
 | Q178 | (owner away; assumption in use) Imagery for the overview's wide view with no signal: save nothing extra, or add "Save imagery" for the overview? | **Nothing extra** (D30). With no signal the overview shows markers and names over the outline, and a wide view opened once with signal still shows. Saving the state's box (about 500 tiles) can be added later on the same tile store. **Owner, 2026-12-04 (O36): agreed, nothing extra.** |
 | Q179 | Can the owner download the Census Bureau's states file at 1:20,000,000 (`cb_2023_us_state_20m.zip`, public domain) and send it to the main session? The cloud machine is refused by census.gov, as it was by usgs.gov (O23). | **Answered by the main session on 2026-12-04, no download needed:** Texas comes from Natural Earth's 1:50m states and provinces (public domain), read from its public GitHub repository (`nvkelso/natural-earth-vector`), and is saved in `docs/design/data/texas-outline-natural-earth-50m.json` (459 points, about 9 KB). About credits Natural Earth (S04-17 AC6). The owner may still prefer the Census file; swapping it is a data change only. **Owner, 2026-12-04 (O36): Natural Earth agreed.** |
 | Q180 | (owner away; assumption in use) Is the last notification (O22) sent when nothing is scheduled inside the 90 days, for example with reminders on and the next window five months away? | **Yes, on the 90th day,** because that is when a silent stop would lose a reminder. It isn't sent when no reminder could ever come: every reminder off, or no plan, chore or report due date (S04-20 AC2). **Owner, 2026-12-04 (O36): agreed.** |
 | Q181 | (owner away) May stories build on the proposed decisions D28 to D31 before the owner accepts them? `docs/design/decisions.md` says that no story follows them until they are accepted. | **Answered by the main session on 2026-12-04: no.** `decisions.md`'s rule stands: v0.3.1's stories built on D22 to D27 only after the owner accepted them. So S04-12 to S04-19, S04-22 and S04-33 wait for the owner, and so do S04-25, S04-34 and S04-35 (see "While the owner is away"). The stories that don't follow D28 to D31 are built meanwhile. **Owner, 2026-12-04 (O36): D28 to D31 are accepted, so the waiting stories are built now.** |
-| Q182 | (owner away; no assumption needed yet) S04-27 makes an owner card with only State "CO" ask for the owner's name. Once a name is typed, Save stores the owner with no mailing State, because S03-29 AC2 drops a State with no street, city or ZIP. Should an owner card keep a State typed on its own? | **Open, for the owner.** Built as S03-29 AC2 says (the State is dropped), and a test pins it. Recommended: keep it, since S04-27's story says nothing typed should vanish on Save. That is a change to S03-29 AC2 for owner cards only: a code change with no migration. **Owner, 2026-12-04 (O39): keep the State.** |
-| Q183 | (owner away) The last notification (S04-20) comes every 90 days the app isn't opened while S04-20 AC2's conditions hold, even when no reminder could come. (a) A plan whose years are all over (say 2018 to 2020) counts as "a plan with practices" (v0.4.0 observation 6). (b) With "Only the monthly plan notification" and nothing but an enabled chore, the monthly notification has nothing to say (`monthlyPlanBody` needs a plan or a due date), yet the chore counts (v0.4.0 observation 7). Should AC2 count only what can still bring a reminder? | **Open, for the owner.** Built as S04-20 AC2 says (both count), and QA's tests pin it. **Recommended (owner away; recommended, not built):** yes to both. (a) A plan counts only when a saved version is in effect today or later. (b) Under "Only the monthly plan notification", an enabled chore doesn't count. That changes S04-20 AC2 and a line or two in `remindersCouldCome`, with nothing stored. **Owner, 2026-12-04 (O40): yes to both.** |
-| Q184 | (owner away) On Wi-Fi with no internet behind it, saving imagery takes about 200 s to stop: each hanging request waits the store's 20 s timeout, 2 at a time, until 20 have failed in a row (S04-24 AC2; v0.4.0 observation 19). In airplane mode, which S04-24 AC6 names, it stops in seconds. Should it stop within about a minute there too? | **Open, for the owner.** Built as S04-24 says, and QA's arithmetic test records it; "Stop" works meanwhile. **Recommended (owner away; recommended, not built):** yes, with a time limit beside the count: a save also stops with "Saving stopped: the connection was lost. Try again later." when 60 seconds pass with no answer at all (any answer, a tile or a 404, starts the 60 seconds again). The map's view keeps the 20 s timeout, and a slow connection that still answers isn't stopped. A shorter timeout for a save's requests (say 6 s) would also do it, but could stop a slow rural connection that still answers. One named constant and the loop in `imagery_downloader.dart`; nothing stored changes. **Owner, 2026-12-04 (O41): yes, as recommended.** |
+| Q182 | (owner away; no assumption needed yet) S04-27 makes an owner card with only State "CO" ask for the owner's name. Once a name is typed, Save stores the owner with no mailing State, because S03-29 AC2 drops a State with no street, city or ZIP. Should an owner card keep a State typed on its own? | **Open, for the owner.** Built as S03-29 AC2 says (the State is dropped), and a test pins it. Recommended: keep it, since S04-27's story says nothing typed should vanish on Save. That is a change to S03-29 AC2 for owner cards only: a code change with no migration. **Owner, 2026-12-04 (O39): keep the State.** For owner cards only: S04-40. |
+| Q183 | (owner away) The last notification (S04-20) comes every 90 days the app isn't opened while S04-20 AC2's conditions hold, even when no reminder could come. (a) A plan whose years are all over (say 2018 to 2020) counts as "a plan with practices" (v0.4.0 observation 6). (b) With "Only the monthly plan notification" and nothing but an enabled chore, the monthly notification has nothing to say (`monthlyPlanBody` needs a plan or a due date), yet the chore counts (v0.4.0 observation 7). Should AC2 count only what can still bring a reminder? | **Open, for the owner.** Built as S04-20 AC2 says (both count), and QA's tests pin it. **Recommended (owner away; recommended, not built):** yes to both. (a) A plan counts only when a saved version is in effect today or later. (b) Under "Only the monthly plan notification", an enabled chore doesn't count. That changes S04-20 AC2 and a line or two in `remindersCouldCome`, with nothing stored. **Owner, 2026-12-04 (O40): yes to both.** S04-41. |
+| Q184 | (owner away) On Wi-Fi with no internet behind it, saving imagery takes about 200 s to stop: each hanging request waits the store's 20 s timeout, 2 at a time, until 20 have failed in a row (S04-24 AC2; v0.4.0 observation 19). In airplane mode, which S04-24 AC6 names, it stops in seconds. Should it stop within about a minute there too? | **Open, for the owner.** Built as S04-24 says, and QA's arithmetic test records it; "Stop" works meanwhile. **Recommended (owner away; recommended, not built):** yes, with a time limit beside the count: a save also stops with "Saving stopped: the connection was lost. Try again later." when 60 seconds pass with no answer at all (any answer, a tile or a 404, starts the 60 seconds again). The map's view keeps the 20 s timeout, and a slow connection that still answers isn't stopped. A shorter timeout for a save's requests (say 6 s) would also do it, but could stop a slow rural connection that still answers. One named constant and the loop in `imagery_downloader.dart`; nothing stored changes. **Owner, 2026-12-04 (O41): yes, as recommended.** S04-42, reusing S04-24's connection message. |
 | Q185 | (owner away) CLAUDE.md's stack row for `analyzer` reads "Write-path scan in tests (dev only, D03-50)", but the package is now used by four test scans: the write-path scan, S04-37's scan of `accuracyFeet`'s callers and QA's scans (v0.4.0 observation 37). May the row say so? | **Open, for the owner; nothing waits on it.** Every use is dev-only, `lib/` doesn't import it, and CLAUDE.md's package policy lets the team add `tools.dart.dev` packages without asking, so nothing is built differently. CLAUDE.md is the owner's file, so the team leaves the row as it is. **Recommended (owner away; recommended, not built):** yes: the row's first column reads "Source scans in tests (dev only; D03-50, S04-37)". **Owner, 2026-12-04 (O42): yes; CLAUDE.md updated by the main session.** |
+| Q186 | (owner, 2026-12-04) "Can we improve the suggestion to pop up quicker instead of having you type the whole address line and only suggest once you click off it?" | **Answered with the owner on 2026-12-04: as designed, no story.** Suggestions are asked after a pause in typing (`lookupPause`, 1 s), never per keystroke (D23, S04-3), once the street has at least 6 characters and two words (`minLookupLength`). Android's lookup matches whole addresses: it finds the place only once the street name is complete, so with a two-word street name the list comes when the address is complete. The owner: "I get that now." Suggestions as the user types, like Google Maps, would need Google's Places service with an API key and billing, which isn't planned (O24; out of scope table). If the list is ever hidden by the keyboard while the street field has focus, that is a defect against D04-5, whose phone check (criterion 7) is still open; nothing here shows it, so no question is raised for it. |
+| Q187 | (2026-12-04) S04-44's box on an owner card: the owner suggested "I live at that property". An owner card can be another person (a co-owner who lives elsewhere, a trust's trustee), and the box is about the mailing address. Which wording? | **Recommended, and the assumption meanwhile:** "Mailing address is the property's address". It reads right for any owner and says what is copied. Changing it is one text in `property_texts.dart`. |
 
 ### Observations triaged during v0.4.0 (owner away)
 
@@ -7807,6 +8363,11 @@ of v0.3.1's list above is replaced by item 1 here.
 3. **NFR-14 or a new NFR, if the requirements want it stated (D31):** "A
    form asks before it discards changes, on Back and when a notification
    would leave it."
+4. **NFR-5 (added on 2026-12-04, S04-43):** "… and every control stays
+   clear of the phone's own navigation bar."
+5. **PLN-1 (added on 2026-12-04, S04-40 and S04-44):** "An owner's
+   mailing address may be only a State. On the property form, an owner's
+   mailing address can be set to the property's physical address."
 
 ## Planned so far
 
@@ -7860,7 +8421,23 @@ and the overview's fit are still for the rest of Sprint 4.
 
 Updated on 2026-12-04: planned as S04-12 to S04-18 in "v0.4.0: the rest of
 Sprint 4", from the architect's `docs/design/map-overview.md` (D28 to D30,
-proposed; Q176 to Q179).
+proposed; Q176 to Q179). The owner accepted D28 to D31 the same day
+(O36), so they are built now.
+
+### Coming: county lines, and the map by year
+
+Recorded on 2026-12-04; no stories yet.
+
+- **County lines and names on the overview** (O37), as an option the user
+  turns on, beside the outline of Texas. The architect is designing the
+  option, the data and where the names go, in a new section of
+  `docs/design/map-overview.md` (D30: a bundled data file). S04-17 will
+  likely change with it; the analyst amends MAP-14's stories once the
+  design is in.
+- **Changes to the map by year.** The owner asked how the map can handle
+  features moved from one year to another. The architect is designing it
+  in `docs/design/map-history.md`, likely for v0.5.0. Its stories, and
+  the requirement they trace to, come from that design.
 
 ## Carried over from Sprint 3
 
