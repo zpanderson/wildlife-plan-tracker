@@ -1,7 +1,9 @@
 // QA round 5 (v0.4.0): S04-32, the map's messages and the tool bars.
 // - AC1: the add-photos flow started from the feature sheet ("2 photos
-//   added") still shows in the app's messenger (D04-10), and a sheet's
-//   message waits hidden under the open sheet (observation).
+//   added") shows in the Map tab's messenger (D04-10; fixed on 2026-12-04,
+//   when this test was unskipped and its "(D04-10, today)" test, which
+//   pinned the defect, was deleted), and a sheet's message waits hidden
+//   under the open sheet (observation).
 // - AC2: real taps on "Finish", "Cancel" and "Save" with S03-9 AC3's
 //   longest message at 320 x 568 and 2.0x text; the real "Add my position"
 //   timeout while drawing; D03-140's banner kept off the crosshair while a
@@ -78,32 +80,6 @@ void main() {
         tester.getRect(mapTabSnackBar).top,
         greaterThanOrEqualTo(add.bottom),
       );
-    }, skip: true); // D04-10
-
-    testWidgets('QA S04-32 AC1 (D04-10, today): "2 photos added", from the '
-        "feature sheet's \"Add photos\", shows in the app's messenger, not "
-        "the Map tab's; once the sheet closes it covers \"Add\" until it "
-        'goes', (tester) async {
-      await useLargeText(tester, phone: const Size(360, 640), scale: 1);
-      final (photos, _, feeder) = await ranchWithFeeder();
-      await openSheet(tester, photos, feeder.id);
-      photos.galleryGives(['a.jpg', 'b.jpg']);
-      await addFromSheet(tester, 'Choose from gallery');
-      expect(find.text('2 photos added'), findsOneWidget);
-      expect(mapTabSnackBar, findsNothing);
-
-      await tester.binding.handlePopRoute();
-      await tester.pumpAndSettle();
-      expect(sheet, findsNothing);
-      expect(find.text('2 photos added'), findsOneWidget);
-      expect(mapTabSnackBar, findsNothing);
-      final add = tester.getRect(addFab);
-      final snackBar = tester.getRect(find.byType(SnackBar));
-      expect(snackBar.overlaps(add), isTrue, reason: '$snackBar, $add');
-      // It goes after its 4 seconds.
-      await tester.pump(const Duration(seconds: 5));
-      await tester.pumpAndSettle();
-      expect(find.byType(SnackBar), findsNothing);
     });
 
     testWidgets("QA S04-32 AC1 (observation): a failed \"Delete boundary\"'s "

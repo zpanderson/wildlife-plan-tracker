@@ -238,6 +238,9 @@ class _FeatureSheetState extends ConsumerState<FeatureSheet> {
     final features = _features;
     final intake = ref.read(photoIntakeProvider);
     final featureId = widget.featureId;
+    // The flow's messages, "2 photos added" included, show in the Map
+    // tab's messenger when the map gave one (S04-32 AC1, D04-10).
+    final onMessage = widget.onMessage;
     PhotoPreparation? preparation;
     try {
       await addPhotos(
@@ -255,6 +258,7 @@ class _FeatureSheetState extends ConsumerState<FeatureSheet> {
           // those of a sheet closed meanwhile too (S04-26 AC4).
           reserved: features.photosPreparing(featureId),
         ),
+        onMessage: onMessage,
         onPicked: (count, _) {
           preparation = features.startPreparing(featureId, count);
         },

@@ -5838,7 +5838,7 @@ this note was written. Changed files formatted with `dart format`
 
 ### S04-32 The map's messages and the tool bars
 
-Status: Failed QA (D04-10, minor)
+Status: Ready for QA
 Traces: MAP-3, MAP-5, MAP-6, NFR-5, S03-10, S03-11, S03-12, S03-32 AC6; carried-over item 18 (Q142, observations 293 and 214)
 
 **Acceptance criteria**
@@ -6054,6 +6054,61 @@ D03-140's banner stays off the crosshair while a message shows. The
 change to QA's Q142 test follows AC1. QA added 15 tests (14 run, 1
 skipped for D04-10) in
 `app/test/features/map/map_messages_round5_qa_test.dart`.
+
+**Handoff (developer, 2026-12-04): D04-10 fixed**
+
+D04-10 fixed: "Add photos" on a feature's sheet now shows every message
+of its flow in the Map tab's own messenger, so once the sheet closes "Add"
+and the map's buttons lift over "2 photos added" (AC1). Built on
+`df39afd`. No new text, package or schema change.
+
+- `app/lib/core/widgets/add_photos_sheet.dart`: `addPhotos` takes an
+  optional `onMessage`. When it is set, every message of the flow goes
+  through it: a refused or failed camera or gallery, the caller's
+  `onPrepared` messages ("2 photos added", the limit, a failed photo),
+  the intake's messages and the once-only ones. They are joined into one
+  message as before. Without it, the messenger nearest `context` is read
+  where it was before, so the entry form is unchanged.
+- `app/lib/features/map/feature_sheet.dart`: `_addPhotos` passes the
+  sheet's `onMessage` (S04-32's, the map's `_showMessage`), read before
+  any await. S04-26's preparing count, `onPicked`, `onPrepared` and both
+  `finally` blocks are unchanged. A sheet opened without `onMessage`
+  still uses the nearest messenger.
+
+*Tests*
+
+- Unskipped QA's `QA S04-32 AC1 (D04-10): "2 photos added", from the
+  feature sheet's "Add photos", shows in the Map tab's own messenger, and
+  "Add" sits above it once the sheet closes` in
+  `app/test/features/map/map_messages_round5_qa_test.dart`, and deleted
+  its `QA S04-32 AC1 (D04-10, today): …` test, which pinned the defect.
+  The file's header comment says so, with the date.
+- New `app/test/features/map/add_photos_messages_test.dart` (5):
+  - from the feature sheet: a refused camera; "1 photo added" with a
+    once-only message (gallery copy refused), joined; and "2 photos
+    added" for photos still being prepared when the sheet closed, shown
+    once they are saved. Each is in the Map tab's messenger only;
+  - from the entry form, with the Map tab opened first so its messenger
+    is in the tree: a refused camera, and the gallery-copy message after
+    preparing. Both still show over the form, in the app's own messenger
+    (MaterialApp's), and nothing shows in the Map tab.
+- Without the fix (the sheet not passing `onMessage`), QA's unskipped test
+  and the 3 feature sheet tests fail. The 2 entry form tests pass, as
+  they should, since they check that the entry form didn't change.
+
+*Results* (on `df39afd` plus this change): `flutter analyze` no issues;
+`flutter test` RESULTS_PLACEHOLDER. Changed files formatted with
+`dart format`.
+
+*For QA*
+
+- The photo viewer's "photo deleted" message from the sheet already went
+  through `onMessage` (S04-32). The entry form is the only other caller
+  of `addPhotos`, and it passes no `onMessage`.
+- A message shown while the sheet is open (for example "2 photos added")
+  now waits under the sheet in the Map tab's messenger, as "Entry saved"
+  does (S04-32 reading 3, observation 20), and its 4 seconds start when
+  the sheet closes.
 
 ### S04-33 Editing a shape: checks when a drag ends, the form's Size and "Discard?"
 
