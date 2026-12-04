@@ -3706,7 +3706,7 @@ after the other in one column.
 | 4 | S04-15 The overview map | S04-22 "Discard changes?" on the other forms | The overview and the overlays moved out of `map_screen.dart` against the property form, owner cards, feature form, chore editor and practice editor. |
 | 5 | S04-16 Properties that aren't on the map | S04-25 The entry form while Save waits | The source texts' move (`property_texts.dart`, `map_point_row.dart`, Property details), `overview_map.dart`, `overview_sheet.dart` and the selector (`core/app/current_property.dart`, S04-16 AC9) against `entry_form_screen.dart` and the guard's registration (`core/widgets/discard_guard.dart`, S04-25 AC6) (S04-19 is merged). |
 | 6 | S04-18 The marker's sheet on its own map (optional), then S04-33 Editing a shape | S04-40 An owner card keeps a State typed on its own; then S04-44 An owner's mailing address can be the property's (one batch) | `map_screen.dart`, `features/map/drawing/` and the feature form's Size against `core/domain/property_details_input.dart`, `owner_cards.dart`, `property_form_screen.dart` and `property_texts.dart`. S04-22 (owner cards' guard) and S04-16 (`property_texts.dart`'s move) are merged. S04-33 needs S04-22 and S04-28. |
-| 7 | S04-34 Failed writes show a message | S04-17 The outline of Texas, once its criteria are amended for county lines (O37) | S04-34 runs after every other story that touches the entry form, the map, the import wizard and Property details. S04-17 touches `overview_map.dart`, a new asset, `pubspec.yaml` and About's data sources, none of which S04-34 changes. |
+| 7 | S04-34 Failed writes show a message | S04-17 The outline of Texas, once its criteria are amended for county lines (O37) | S04-34 runs after every other story that touches the entry form, the map, the import wizard and Property details, and (AC9 and AC10, added on 2026-12-04 from v0.4.0 observations 78 and 76) the property form, the feature form and the chore editor: S04-33 (the feature form) and S04-40 and S04-44 (the property form) are merged by then, and so is S04-25, whose guard rule (AC6) AC10 uses. S04-17 touches `overview_map.dart`, a new asset, `pubspec.yaml` and About's data sources, none of which S04-34 changes. |
 | 8 | S04-35 Housekeeping, alone, last | — | It renames and moves code many stories touch (the location provider, dead code, `pubspec.yaml`), so it runs once they are merged. |
 
 - **S04-17** needs S04-12, S04-13 and S04-16, and now the architect's
@@ -3804,6 +3804,7 @@ New texts used by these stories. The stories quote them exactly.
 | Saving imagery stopped by failed requests (S04-24) | "Saving stopped: the connection was lost. Try again later." |
 | The saved imagery section after "Stop", until the open requests end (S04-24) | "Stopping…" |
 | The entry form's Back while Save waits (S04-25) | "Saving… The form closes when the entry is saved." |
+| Back or a tapped reminder while Save writes on the property form, the feature form, the chore editor or the practice editor (S04-34 AC10, added on 2026-12-04 from v0.4.0 observation 76; the entry form keeps its own, above) | "Saving… The form closes when it's saved." |
 | "Add my position" while drawing, beyond 100 ft (S04-30) | "Your position is only accurate to about 160 ft. Tap the map or use "Add point" to place this point exactly, or keep it." |
 | A feature's sheet when the filters hide it, with "Show" (S04-31) | "Your filters hide this feature." |
 | About's imagery sentence (S04-29) | "Map imagery you view or save is kept on this phone, up to 500 MB, until you clear it in Property details." |
@@ -3811,6 +3812,7 @@ New texts used by these stories. The stories quote them exactly.
 | An owner card's box, under Name (S04-44; wording for the owner, Q187) | "Mailing address is the property's address" |
 | Under that box while the property's physical address is empty (S04-44) | "Type the property's address above first." |
 | A feature's sheet when the save of two or more photos fails (S04-34 AC8, added on 2026-12-04 from v0.4.0 observation 46; one photo keeps "The photo couldn't be added. Try again.") | "The photos couldn't be added. Try again." |
+| A failed Save on the property form, the chore editor and the practice editor (S04-34 AC9, added on 2026-12-04 from v0.4.0 observation 78; the feature form keeps "The feature couldn't be saved.") | "The property couldn't be saved.", "The chore couldn't be saved.", "The practice couldn't be saved." |
 | The screen reader's label for the check on "Switch property"'s "All properties" row while the overview shows (S04-14; the developer's text, recorded on 2026-12-04 from v0.4.0 observation 67) | "Shown on the map" |
 | The screen reader's label for a row's button in a marker's sheet and in "Not on the map", with the property's name (S04-16 AC8, added on 2026-12-04 from v0.4.0 observation 74; the visible text stays "Open map" or "Place on map") | "Open map, Bar B", "Place on map, Bar B" |
 
@@ -8144,11 +8146,19 @@ Traces: MAP-3, MAP-6, S03-6 AC4, S03-11 AC2 and AC6, D31 (accepted, O36); carrie
 ### S04-34 Failed writes show a message
 
 Status: Todo
-Traces: PLN-7 (item 1), MAP-5, MAP-6, LOG-1, PHO-5 (item 7), D11, NFR-15; carried-over items 1 (observation 170) and 7 (observations 195, 216 and 236); MAP-9 and v0.4.0 observations 28 and 20 (AC6 and AC7, added on 2026-12-04); PHO-1, S03-15 AC4, S04-39 AC2 and v0.4.0 observation 46 (AC8, added on 2026-12-04)
+Traces: PLN-7 (item 1), MAP-5, MAP-6, LOG-1, PHO-5 (item 7), D11, NFR-15; carried-over items 1 (observation 170) and 7 (observations 195, 216 and 236); MAP-9 and v0.4.0 observations 28 and 20 (AC6 and AC7, added on 2026-12-04); PHO-1, S03-15 AC4, S04-39 AC2 and v0.4.0 observation 46 (AC8, added on 2026-12-04); PLN-1, MAP-4, SCH-6, IMP-2, IMP-4, D31 (accepted, O36), S04-22 AC7, S04-25 AC6 and v0.4.0 observations 78 and 76 (AC9 and AC10, added on 2026-12-04)
 
 Plumbing story. A refused or failed write shows a message instead of
 nothing. Before sync, only a broken database reaches these paths; with
 sync, another phone's change can make a write refuse.
+
+*(Added on 2026-12-04 from v0.4.0 observations 78 and 76.)* AC9 adds the
+property form, the chore editor and the practice editor, whose Saves show
+nothing when the write fails; a value another writer stored already
+reaches the property form's (QA's observation 164 test). AC10 changes the
+same four Saves (with the feature form's): while their write runs, Back
+and a tapped reminder show a message instead of "Discard changes?", as
+S04-25 does for the entry form. Both are built in one pass per form.
 
 **Acceptance criteria**
 
@@ -8193,6 +8203,48 @@ sync, another phone's change can make a write refuse.
    nothing says a photo was added, the files are discarded and the
    preparing count goes to 0. Added on 2026-12-04 from v0.4.0
    observation 46. [widget]
+9. Given the property form (Add or Edit), the chore editor (new or
+   editing) or the practice editor (in the import wizard or "Edit plan"),
+   when Save's write fails with an `Exception`, an `ArgumentError` or a
+   `StateError`, then the form shows "The property couldn't be saved.",
+   "The chore couldn't be saved." or "The practice couldn't be saved."
+   respectively, as the feature form shows "The feature couldn't be
+   saved.". No error goes unhandled. The form stays open with its values,
+   Save can be tapped again, and Back still asks (S04-22 AC7). The feature
+   form's Save shows its message for an `ArgumentError` or a `StateError`
+   too, as it does for an `Exception`. The S04-22 AC7 tests "when Save
+   fails, …" of the three forms and QA's `QA S03-29 (observation 164): …`
+   (`property_screens_qa_round9b_test.dart`), which expect the error to
+   reach the zone with no message, change to expect this, each with a
+   dated note naming observation 78. Added on 2026-12-04 from v0.4.0
+   observation 78. [widget]
+10. Given the property form (Add or Edit), the feature form, the chore
+    editor or the practice editor, from the tap on Save until its save
+    ends (the check of the fields, then the write), then the form passes
+    `busy` to its guard (S04-19's `DiscardGuard`), changed or not, and:
+    - Back (the app bar's or system back) shows "Saving… The form closes
+      when it's saved." The form doesn't close, and "Discard changes?"
+      doesn't show.
+    - A notification's Home route (`/home?propertyId=B`) tapped meanwhile
+      shows the same message, with no dialog: the tap is dropped and the
+      current property doesn't change (S04-25 AC6's rule for a form that
+      passes `busy`).
+    - When the write ends and it saved, the form closes as today (Add
+      property goes Home with the new property selected; the feature form
+      returns to the map with its result), with no dialog left open, no
+      other route closed and no error. When it failed, AC9's message shows
+      (the feature form's "The feature couldn't be saved."), the fields
+      can be changed again with their values, the form is registered only
+      while it has a change, and Back asks as S04-22 AC7 says.
+    - When the check of the fields fails, Save ends there: the errors
+      show as today, and Back asks while the form has a change.
+
+    The notification case needs one test for the four forms, since they
+    register through the same guard; Back and the end of the write need
+    one test per form. QA's three `QA S04-22 (observation 76, as built):
+    …` tests (`app/test/features/forms/s04_22_forms_round20_qa_test.dart`)
+    change to expect this, each with a dated note naming observation 76.
+    Added on 2026-12-04 from v0.4.0 observation 76. [widget]
 
 **Notes for the developer**
 
@@ -8228,11 +8280,69 @@ sync, another phone's change can make a write refuse.
   expects the singular for two photos; change that expectation to the
   plural with a dated note naming observation 46, as S04-39 AC7 did for
   round 11's tests. Tests of one photo stay as they are.
+- (Added on 2026-12-04 for AC9 and AC10, v0.4.0 observations 78 and 76.)
+  **Files:** `app/lib/features/properties/property_form_screen.dart`
+  (`_save`), with its new text where S04-16 left the form's texts
+  (`property_texts.dart` or its successor);
+  `app/lib/features/schedule/chore_editor.dart` (`_save`, `_close`, the
+  text beside `saveChoreLabel`);
+  `app/lib/features/import/practice_editor_screen.dart` (`_save`, the
+  text beside the editor's others);
+  `app/lib/features/map/feature_form_screen.dart` (`_save`,
+  `_validateAndSave`'s `on Exception`, `_close`); and
+  `app/lib/core/domain/form_changes.dart` (`DiscardTexts`, for the general
+  "Saving…" text, for example `DiscardTexts.saving`). Tests:
+  `app/test/features/properties/property_form_discard_test.dart`,
+  `app/test/features/map/feature_form_discard_test.dart`,
+  `app/test/features/schedule/chore_editor_discard_test.dart`,
+  `app/test/features/import/practice_editor_discard_test.dart`, and the
+  QA tests AC9 and AC10 name.
+- **What the fix runs into** (QA round 20, "S04-25 AC6 and S04-22's
+  forms"):
+  - The property form and the chore editor set `_saving` without
+    `setState`, and reset it in `finally` without one, so `busy: _saving`
+    wouldn't rebuild the guard. Set and clear it with `setState` (the
+    reset only while `mounted`).
+  - The property form, the chore editor and the practice editor set
+    `_saving` after `validateAndReveal`, which awaits; the feature form
+    sets it first. Set it first in all four, and clear it when the check
+    fails, so `busy` covers the check too: a "Discard changes?" opened
+    during the check would otherwise still be showing when the write
+    starts.
+  - None of the four has an `onBusy` message. Each passes one that shows
+    the general text, the same way S04-25 shows the entry form's (hide the
+    current message first, so repeated Backs don't queue copies).
+  - Their Saves close with `router.pop()` (the feature form with
+    `router.pop(result)`), which pops whatever route is on top: during the
+    write that was "Discard changes?" (on the feature form, a debug
+    assertion, since the dialog's route expects a `bool`). With `busy`
+    passed, no dialog can open during the write, so the form is on top.
+    Still check `mounted` before each close: the property form's Edit
+    pops with no check today, and the practice editor pops whether or not
+    it is mounted.
+- AC9 catches the write only (`PropertyService.save`, the reminder
+  repository's `add` or `update`, the plan repository's `addPractice` or
+  `updatePractice`). What follows a saved write is unchanged: if Add
+  property's `selectCurrentProperty` fails, the property is saved, and
+  that path stays as it is.
+- With S04-25 merged, a guard whose `busy` is true is registered changed
+  or not (S04-25 AC6), so an unchanged Edit property whose Save is
+  writing also refuses a tapped reminder with the message. Nothing else in
+  S04-22 changes: `_closing` still feeds `leaving`, and `_inputs()` is
+  independent of `busy`.
+- Holding a write: QA's round 20 file has a gated reminder repository and
+  a held feature repository; a refused write: `refuseWrites`
+  (`app/test/support/form_discard_helpers.dart`) gives an `Exception`; for
+  `ArgumentError` and `StateError` use fakes that throw, as AC2 and AC3
+  do. Probes: with `busy` taken out of a form, its AC10 test fails; with
+  its catch taken out, its AC9 test fails.
+- The practice editor's wizard prompts ("Discard this plan import?",
+  "Discard this edit?", "Discard your plan changes?") are unchanged.
 
 ### S04-35 Housekeeping
 
 Status: Todo
-Traces: D10 (observation 276); carried-over item 28 (observations 256, 221, 237, 238 and 276), triage R1.4 and R2.7; v0.4.0 observations 9, 17 and 31 (added on 2026-12-04); v0.4.0 observations 47 and 43 (AC9) and the main session's request to format the code (AC10 and AC11), added on 2026-12-04; v0.4.0 observations 75 (AC3), 56 (AC9) and 51 (AC12, S04-43 AC5), added on 2026-12-04
+Traces: D10 (observation 276); carried-over item 28 (observations 256, 221, 237, 238 and 276), triage R1.4 and R2.7; v0.4.0 observations 9, 17 and 31 (added on 2026-12-04); v0.4.0 observations 47 and 43 (AC9) and the main session's request to format the code (AC10 and AC11), added on 2026-12-04; v0.4.0 observations 75 (AC3), 56 (AC9) and 51 (AC12, S04-43 AC5), added on 2026-12-04; D31 (accepted, O36), S04-19 AC5 and v0.4.0 observation 77 (AC13), added on 2026-12-04
 
 Plumbing story, last and alone. No user meets any of these, except AC7's
 channel description, which shows only in Android's notification settings
@@ -8344,6 +8454,25 @@ for the app.
     through a variable not named for the navigator stays outside the scan
     (finding it needs type resolution), and the scan's comment says so.
     Added on 2026-12-04 from v0.4.0 observation 51. [unit]
+13. Given a tapped reminder's `FormGuards.mayReplaceStack()` with every
+    registered form answering "Discard", when one form's `discard`
+    throws, then:
+    - the error reaches the caller and the navigation is dropped, as when
+      a question throws (observation 70);
+    - the forms after it aren't discarded;
+    - every form asked is told `kept`, as after "Keep editing", so a Back
+      waiting on a shared question goes on;
+    - each form still open, the one whose `discard` threw and any
+      discarded before it, is usable again: it isn't left discarding, it
+      is registered again while it has a change, and Back (the app bar's
+      or system back) asks "Discard changes?" while it has a change and
+      closes it at once when it doesn't.
+
+    Nothing is written. QA's `QA observation 77 (as built): …` tests in
+    `app/test/core/app/form_guards_round20_qa_test.dart` and
+    `app/test/core/widgets/discard_guard_round20_qa_test.dart` change to
+    expect this, each with a dated note. Added on 2026-12-04 from v0.4.0
+    observation 77. [unit, widget]
 
 **Notes for the developer**
 
@@ -8389,6 +8518,20 @@ for the app.
   Match a call by its method name whatever its target, so `m.showDialog`
   and `showDialog` are alike. Test-only: no file under `lib/` changes for
   AC12.
+- (Added on 2026-12-04 for AC13, v0.4.0 observation 77.) **Files:**
+  `app/lib/core/app/form_guards.dart` (`mayReplaceStack`, and the doc
+  comments of it and of `FormGuard.kept`, which say only a question
+  throwing) and `app/lib/core/widgets/discard_guard.dart` (the
+  registration's `kept`, `_discardToBeReplaced`). One way: move the
+  discard loop inside the `try`, so its `catch` tells every form `kept`
+  and rethrows; and let the guard's `kept` clear `_discarding` and
+  rebuild while mounted, so `_check` registers the form again while it
+  has a change. No discard can throw today (the property form's closes
+  its suggesters; the entry form's stores catch their errors), so no user
+  sees a change. In the widget test, let the `discard` throw only the
+  first time, so Back's own "Discard" can then close the form. It runs
+  after S04-25 and S04-34, which change the same guard and the forms'
+  `busy`.
 
 ### S04-36 Photos saved after their feature is deleted go with it
 
@@ -10439,6 +10582,21 @@ for S04-19 AC4).
   69, 70 and 72. With them, 50 adds a line to "Build order"'s note on
   S04-43's guard, and 67 a row to "Texts and labels".
 
+Observations 76 to 78 (round 20, S04-22) were triaged by the analyst on
+2026-12-04 by the same rule. None needs the owner: 76 applies D31 and
+S04-25 AC6 to the four forms S04-22 guarded, 78 is S04-34's purpose, and
+77 completes observation 70's change; the new texts follow those S04-25
+and S04-34 already use.
+
+- **Fix in v0.4.0 (new stories), 0.**
+- **Added to an existing story, 3:** 78 and 76 (S04-34 AC9 and AC10) and
+  77 (S04-35 AC13). With them, two rows join "Texts and labels", and
+  "Build order"'s step 7 says S04-34 now also touches the property form,
+  the feature form and the chore editor.
+- **Later sprint, 0.**
+- **Owner question, 0.**
+- **No change, 0.**
+
 | # | What it is | Disposition | Reason |
 | --- | --- | --- | --- |
 | 1 | A position fix that comes while a sheet or dialog is over the map is dropped with no word (S04-30 reading 4) | No change | It meets S04-30's definition of "showing". Nothing is lost that one more tap doesn't redo, and it is safer than the old behavior (a form over the sheet, or a point added under "Discard this drawing?"). |
@@ -10516,6 +10674,9 @@ for S04-19 AC4).
 | 73 | The marker's sheet cuts names after two lines: on 360 dp, about 50 characters at 1.0x, 29 at 1.3x and 16 at 2.0x | **Add to S04-16** (AC7); **owner question Q190** to confirm | S04-15 AC4 asks for "in full" and "two lines at most", which can't both hold for names up to 100 characters, and the sheet is where a name the marker shortened is read (design 4.3). The whole name on as many lines as it needs is one line per sheet, and the sheets scroll already. S04-16's new sheet has names too, so both change together. |
 | 74 | A screen reader hears each row's button as "Open map" alone | **Add to S04-16** (AC8) | Cheap and NFR-10's direction: one label per row, "Open map, Bar B". S04-16's "Not on the map" sheet has the same kind of row ("Place on map"), so both are done together. |
 | 75 | Two unused names: `OverviewData.fitKey` and `texasFit` in a test | **Add to S04-35** (AC3) | Dead code, with S04-35's others. S04-35 runs last, so a story that starts using either before then keeps it. |
+| 76 | Back while Save writes, on the property form, the feature form, the chore editor and the practice editor, asks "Discard changes?": "Discard" doesn't stop the save (the chore is saved anyway), a write that ends under the dialog closes the dialog instead of the form (on the feature form, with a debug assertion), and the property form's Edit can pop the screen under it (minor) | **Add to S04-34** (AC10) | A form that closes on "Discard" and saves anyway, or stays open after saving, is wrong, even though the window is one local write (a sync or a slow phone could widen it). The fix is S04-25's: pass `busy` (with `setState`) and an `onBusy` message, so Back and a tapped reminder show "Saving… The form closes when it's saved." and S04-25 AC6 registers the form while Save waits. One general text, since these forms don't save an entry and each form's title says what it saves. It goes in S04-34, not S04-25: 78 changes the same four Saves (one pass per form), and S04-34 runs at step 7 after S04-25 (the guard rule), S04-33 (the feature form) and S04-40 and S04-44 (the property form), with nothing beside it touching these files, while S04-25 runs at step 5 before them. QA's three snags are in S04-34's notes. |
+| 77 | A `discard` that throws in `mayReplaceStack()` is outside observation 70's `try`: the forms below it are neither discarded nor told `kept`, and the form whose discard ran stays open with Back doing nothing | **Add to S04-35** (AC13) | No user meets it: no discard can throw today. It completes observation 70's change, which the developer made beyond S04-22, so a later discard that can throw can't leave a form that Back can't close. Guard housekeeping with no visible change, so it joins S04-35, which runs last, after S04-25's and S04-34's changes to the same guard and forms. |
+| 78 | A failed write on the property form, the chore editor and the practice editor shows no message, and the error goes unhandled (minor) | **Add to S04-34** (AC9) | Exactly S04-34's purpose, though its criteria and files named other screens. Not only a broken database reaches it: QA's observation 164 test shows a value another writer stored makes the property form's write refuse today. Three texts in S04-34's style ("The … couldn't be saved."), catching the three error types its notes name; the feature form's catch takes `ArgumentError` and `StateError` too, so the four forms agree. |
 
 ### For the next requirements re-export (v0.4.0)
 
