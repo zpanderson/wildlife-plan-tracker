@@ -4587,7 +4587,7 @@ that Back never loses what I typed.
 
 ### S04-23 The tile store tells its failures apart, and refuses tiles that aren't images
 
-Status: Ready for QA
+Status: Done (QA round 5 of v0.4.0)
 Traces: MAP-10, MAP-11, D20, S03-8, S03-28; carried-over item 12 (observation 146), groundwork for item 19; overview design 5.4
 
 Plumbing story. It is built in one batch with S04-24, and first in that
@@ -4707,9 +4707,26 @@ stored data, package or tile source change. I didn't touch `features/map/`.
   also reformatted by `dart format`. Outside the edits above, that is
   whitespace only.
 
+**QA (round 5, 2026-12-04, on `7573d58`)**
+
+Done (`docs/qa/sprint-04-v0.4.0-report.md`, "Round 5: S04-32, S04-23,
+S04-24"). AC1 to AC4 pass; no defect. QA agrees with the readings: the
+content-type check stays (AC2 says what is refused, not that every image
+start is taken; a JPEG with no content type is still refused), PNG on its
+4 bytes, only the view and `read()` delete a bad stored file, and a tile
+whose write failed still shows once (D03-180). QA's probes: an empty body
+and an HTML error page served as image/jpeg are failed requests; a PNG
+served or kept where a JPEG tile goes is stored, shown and kept; a JPEG
+cut short after its first bytes is stored (the check reads only the first
+bytes, as AC2 asks). Observations 33 and 35: the view's delete of a
+legacy non-image can race a save writing the same tile (rare; the tile is
+fetched again later), and a save counts a legacy non-image as stored
+until the map reads it. QA added 12 tests in
+`app/test/core/map/tile_store_round5_qa_test.dart`.
+
 ### S04-24 Saving imagery stops when it can't go on
 
-Status: Ready for QA
+Status: Done (QA round 5 of v0.4.0; AC6 needs a phone)
 Traces: MAP-11, O14, O23, S03-28 AC3 and AC4; carried-over item 19 (Q150, observation 255); overview design 5.4
 
 As a landowner saving a property's imagery before a trip, I want the save
@@ -4897,6 +4914,30 @@ are unchanged (O23).
   the 20 s timeout, 2 at a time. 20 failures then take about 200 s, more
   than "about a minute". AC6 names airplane mode, so it is met, but the
   owner may want a shorter timeout for saves or a lower limit.
+
+**QA (round 5, 2026-12-04, on `7573d58`)**
+
+Done (`docs/qa/sprint-04-v0.4.0-report.md`, "Round 5: S04-32, S04-23,
+S04-24"). AC1 to AC5 pass; no defect. AC6 needs a phone (the
+developer's six steps). QA agrees with the readings: "Stop" asked first
+keeps the user's reason, "Stopping…" only after the user's "Stop", the
+message as a line in the section, the reason given on the last tile, and
+a failed write neither adding to nor resetting the count (it can't change
+an outcome). The updated tests that accept 1 or 2 failed tiles aren't
+loosened beyond what the 2 workers' timing forces: each still pins the
+requests, the tiles fetched, the bytes, the reason and the size from that
+number, and the held-server tests pin exact counts. QA's probes: which
+reason wins when a failed write and the 20th failure meet (the order they
+finish), a plan of exactly 20 and 19 failures, 404s only, a captive
+portal and 503s (both stop with "the connection was lost"), and a widget
+test with the real store: the connection drops after 5 tiles, the
+section reads the connection message, and saving again asks for only
+the 57 missing tiles. Observations for the owner: 30 (on Wi-Fi with no
+internet the stop takes about 200 s, not "about a minute"; AC6 names
+airplane mode, so not a defect), 34 (the save button is disabled for a
+frame or two after any save ends, older than this story) and 36. QA
+added 13 tests in `app/test/core/map/imagery_stop_round5_qa_test.dart`
+and `app/test/features/properties/save_imagery_round5_qa_test.dart`.
 
 ### S04-25 The entry form while Save waits
 
@@ -5665,7 +5706,7 @@ just added or opened, so that I can see it on the map.
 
 ### S04-32 The map's messages and the tool bars
 
-Status: Ready for QA
+Status: Failed QA (D04-20, minor)
 Traces: MAP-3, MAP-5, MAP-6, NFR-5, S03-10, S03-11, S03-12, S03-32 AC6; carried-over item 18 (Q142, observations 293 and 214)
 
 **Acceptance criteria**
@@ -5854,6 +5895,33 @@ this note was written: 8 passed. Changed files formatted with
   away for those seconds.
 - `feature_sheet.dart`'s change is the messenger wiring only (merged with
   S04-26's photo counting by hand, keeping both).
+
+**QA (round 5, 2026-12-04, on `7573d58`)**
+
+Failed QA: D04-20 (minor) (`docs/qa/sprint-04-v0.4.0-report.md`, "Round
+5: S04-32, S04-23, S04-24"). AC2 and AC3 pass; AC4 needs a phone; AC1
+fails for one flow. "Add photos" on a feature's sheet still shows its
+messages ("2 photos added", a refused camera, …) through `addPhotos`'s
+`ScaffoldMessenger.of(context)`, the app's messenger, and once the sheet
+closes "2 photos added" covers "Add" for its 4 seconds, which is the
+Q142 behavior AC1 removes. The feature sheet's own `onPrepared` writes
+that message, so QA counts it as a message from the feature sheet (the
+handoff's reading 4 left it for the analyst). Fix: the optional
+`onMessage` on `addPhotos` the handoff suggests, set by the feature sheet.
+QA agrees with readings 1 to 3 and 5: only the drawing and shape-edit
+bars lift (AC3 pins the crosshair bar); the room comes out of the map
+first; a sheet's message waits under the open sheet (observation 31: a
+failed delete is unseen until the sheet closes); and the cramped cases
+break neither AC2 nor D03-140 (observation 32: at 320 x 568 with 2.0x
+text "Zoom in" covers the crosshair's top-right arm, not its center, for
+the message's 4 seconds; at 360 x 640 the bar's "Undo", "Add my
+position" and "Add point" are a scroll away meanwhile). QA's tests also
+tap "Cancel", "Finish" and "Save" with the longest message at 320 x 568
+2.0x, use the real "Add my position" timeout while drawing, and check
+D03-140's banner stays off the crosshair while a message shows. The
+change to QA's Q142 test follows AC1. QA added 15 tests (14 run, 1
+skipped for D04-20) in
+`app/test/features/map/map_messages_round5_qa_test.dart`.
 
 ### S04-33 Editing a shape: checks when a drag ends, the form's Size and "Discard?"
 
