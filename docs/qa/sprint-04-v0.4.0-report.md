@@ -2978,3 +2978,228 @@ None. S04-12 has no screen; S04-13 to S04-16 draw what it decides.
 - S04-20, S04-21, S04-23, S04-24, S04-26, S04-27, S04-28, S04-29, S04-30,
   S04-31, S04-32: Done (rounds 2 to 7), unchanged. S04-37: round 8.
   S04-38: round 10.
+
+## Round 15: S04-13
+
+On 2026-12-04, in its own git worktree, with Flutter at `/opt/flutter` and
+no Android SDK, after `git reset --hard f75b6d3` ("Merge S04-13 into
+sprint-04"; the developer's commit is `667494e`, built on `7b26579`;
+`f75b6d3` also has S04-43, merged at `98236af`). `git diff 98236af
+f75b6d3 -- app/lib app/test` is exactly the developer's seven code and
+test files, and `git diff 667494e f75b6d3` of those files is empty, so
+the merge changed nothing of S04-13's. QA touched no file under
+`app/lib/`.
+
+| Story | Criteria | PASS | FAIL | Pending | Status |
+| --- | --- | --- | --- | --- | --- |
+| S04-13 The surface draws and reports property markers | 8 | 8 | 0 | 0 | Done |
+
+### Results of analyze and test (round 15)
+
+Run from `app/` after `git reset --hard f75b6d3`, `flutter pub get` and
+`dart run build_runner build --delete-conflicting-outputs`:
+
+| Check | Result |
+| --- | --- |
+| `git status --porcelain` after codegen | empty (codegen is up to date); then only QA's one new test file |
+| `flutter analyze` | No issues found! (with QA's file in place) |
+| `flutter test` (UTC) | All tests passed: 7103 passed, 12 skipped, 0 failed (41:44, 17:22 to 18:04, with `--reporter expanded`, while another QA run shared the machine). This run started before QA's file was written, so it is `f75b6d3` as merged: the developer's 6,824 at `7b26579` plus S04-43's tests. QA's file then ran alone: 15 passed. With it, 7118 passed and 12 skipped. `tile_store_round5_qa_test.dart`'s "(race, as built)" test passed; no flake this time |
+| Run alone after the report and the sprint file were written | `overview_marker_round15_qa_test.dart` 15 passed; `overview_marker_surface_test.dart` 47; `property_marker_surface_test.dart` (S04-4 AC4) 6; `map_imports_test.dart` 4; `american_spelling_test.dart` 8 and `american_spelling_qa_test.dart` 3; `system_bar_guard_test.dart` 220; `system_bar_scan_test.dart` 9. All passed |
+
+QA added 15 tests in one new file; all run and pass. No production
+code, fixture or existing test was changed. The file is formatted with
+`dart format`.
+
+- `app/test/core/map/overview_marker_round15_qa_test.dart` (15 widget
+  tests on the real surface with blank tiles): the label's text-size
+  cap at six scales (AC8), the screen reader's full name at three
+  (AC3, NFR-10), taps with `onPropertyTap` alone, a marker over an
+  area, a marker whose point is just above the map's edge (AC1, AC2),
+  the unlabeled marker with and without the callback (AC1 to AC3,
+  S04-4 AC4), and a point's capped fit before the map is on screen
+  (AC6).
+
+### What the change did
+
+`git diff 7b26579 667494e -- app/lib app/test`: five files under `lib/`,
+the fake surface and one new test file; no existing test changed. No
+schema, stored name or value, `local_settings` key, backup content,
+route, screen, page, sheet, dialog or package changed, and nothing calls
+`onPropertyTap` or passes a label yet (S04-15 will).
+
+- `core/domain/map/overview.dart`: `overviewMarkerBoxOffset = 12.0`.
+- `core/map/map_scene.dart`: `referenceLineColor = 0x99FFFFFF` and
+  `referenceLineWidth = 1.5`.
+- `core/map/map_surface.dart`: `MapSurface.onPropertyTap`;
+  `FitToBounds.maxZoom` (in `==`, `hashCode`, `toString`).
+- `core/map/property_marker.dart`: `PropertyMarker` gains `count` and
+  `selected` (defaults draw it as before); new `LabeledPropertyMarker`
+  (`discCenter`, the label's pill) and five label constants.
+- `core/map/surface/flutter_map_surface.dart`: `_propertyMarker` (the
+  labeled box placed with `Marker.computePixelAlignment`, or the 32 dp
+  disc; an opaque `MetaData` with `_PropertyTag` when `onPropertyTap` is
+  set, else `IgnorePointer`), `_PropertyHit` in `_hitAt` and
+  `_onMapTap`, the map's `onTap` also set for `onPropertyTap` alone, the
+  `reference-layer` `PolylineLayer` under `IgnorePointer` first in
+  `_sceneLayers` (whose cache key gains `scene.reference` and whether
+  `onPropertyTap` is set), and `_capZoom` in `initialCameraFit` and
+  `_CameraView.apply`.
+- `test/support/fake_map_surface.dart`: `FakeMapSurface.tapProperty`;
+  `FakeCameraView` keeps a fit's `maxZoom`.
+
+### S04-13 The surface draws and reports property markers
+
+| AC | Evidence | Result |
+| --- | --- | --- |
+| 1 | Developer: `S04-13 AC1: …` (7 in `overview_marker_surface_test.dart`, real surface, blank tiles): the house (`propertyMarkerPicture`) on the white 32 dp disc with the label under it, one line, white on the `0xCC000000` pill, inside the box; a long name ellipsized in the box; at 2.0 the label stays one line in the box; "3" and "50" in the disc with no house, "3 properties" and "50 properties" under it; the disc's center on an off-center point within 0.5 dp at zoom 8 and at zoom 12, against flutter_map's own projection; with no label the 32 dp marker with no alignment, no text but the credit, the house and the normal outline. QA, widget: without `onPropertyTap`, the unlabeled marker's `Marker` is 32 by 32 with no alignment and an `IgnorePointer` child, no `MetaData` is in the tree, its label "Property location, Home Ranch" is read with the map's node (as v0.3.1's, whose widget structure was the same), it is no button, and a tap on it reaches the map; a labeled marker whose point is 30 dp above the map's top edge (so the box centered on the point would be off screen) still draws its label, which takes the tap, because flutter_map 8.3.2's `MarkerLayer` culls by the aligned box (read: `marker_layer.dart`, lines 107 to 130). | PASS |
+| 2 | Developer: `S04-13 AC2: …` (8): taps on the disc, the label and the box's four corners report the anchor's id and nothing else; just outside reaches the map; the report waits for the double-tap wait; a double tap zooms one level and reports nothing; a long-press reaches the map at its point; without `onPropertyTap` a tap on a labeled marker reaches the map; with it an unlabeled marker reports from its 48 dp target; a feature point above a marker keeps its tap and the label below stays the marker's. S04-4 AC4's tests (`property_marker_surface_test.dart`) aren't in the diff and pass in the full run. QA, widget: with `onPropertyTap` the surface's only callback (no `onTap`, `onFeatureTap` or `onLongPress`), a tap on the label reports the id, and a tap elsewhere does nothing and throws nothing (the map's `onTap` is now set for `onPropertyTap` alone); a marker over a tappable area takes taps on its label and in its box's empty top-left corner, and the area takes a tap 30 dp below the box, with nothing reaching the map. | PASS |
+| 3 | Developer: `S04-13 AC3: …` (4): the box and its semantics node are at least 48 dp each way and `androidTapTargetGuideline` passes; a button named "Hilltop Ranch" and one named "3 properties", whose tap action reports the anchor's id; without `onPropertyTap`, a label and not a button. QA, widget (NFR-10): at text scales 1.0, 1.3 and 2.0, "Rancho Las Golondrinas on the Upper Frio River", ellipsized on screen (`didExceedMaxLines`), is read in full as one button node with a tap action, the pill's text isn't read a second time (one node has the label), and the semantics tap reports the id. With `onPropertyTap`, the unlabeled marker is a 48 by 48 button "Property location, Home Ranch" with a tap action that reports its id, its disc still 32 dp on the point, and `androidTapTargetGuideline` passes. | PASS |
+| 4 | Developer: `S04-13 AC4: …` (2): from `groupOverviewMarkers` and `buildOverviewScene` with a selection, the selected marker has `selectedPointOutlineWidth` (4 dp), the other `pointOutlineWidth`, and is last in the marker layer; of two overlapping markers built by hand, the selected (last) takes the tap in the overlap and is painted after the other. Reading: the selected outline keeps the black `pointOutlineColor` at the selected width (below, reading 3). | PASS |
+| 5 | Developer: `S04-13 AC5: …` (4): the `reference-layer` is the map's second child, straight after the tiles and before the boundary, areas, lines, markers, points, handles, sketch and "my location" layers; 1.5 dp and `0x99FFFFFF` (alpha 0.6, white), from the named constants; one line per ring; a tap and a long-press on a line reach the map with feature taps on; no layer without reference lines. Read: the layer is under `IgnorePointer`, and its `PolylineLayer` has no hit notifier. | PASS |
+| 6 | Developer: `S04-13 AC6: …` (5): a small area's fit with `maxZoom: 12` stops at 12, and at `propertyZoom`, and without one goes deeper; a `maxZoom` deeper than the fit changes nothing; a fit asked for before the map is on screen keeps it; a point's fit goes to `pointZoom`, or to `maxZoom` when less; `FitToBounds`' `==`, `hashCode` and `toString`. QA, widget: a point's fit asked for before the map is on screen (no `initialCameraFit`; applied when the controller attaches) goes to 12 with `maxZoom: 12`, centered on the point, and to `pointZoom` without one. | PASS |
+| 7 | Developer: `S04-13 AC7: …` (4): `textContrastGuideline` passes in `lightTheme` and in `darkTheme` with a single and a group marker, after checking both labels are hit-testable text; `FakeMapSurface.tapProperty` reports the anchor and throws `StateError` for a non-anchor member, an unknown id and a surface without the callback; the fake camera keeps a fit's deepest zoom. `map_imports_test.dart` isn't in the diff and passes; read: `property_marker.dart` imports `material_ui`, `core/domain/map/` files, `map_scene.dart` and `map_symbol_icon.dart`, not flutter_map, and only `surface/` names flutter_map. The fake and the real surface agree on what can be tapped (a drawn marker's anchor, with the callback) and on the cap; see observation 55 for the fake camera's zoom. | PASS |
+| 8 | Developer: `S04-13 AC8: …` (13): `overviewMarkerBoxOffset` (12) and `discCenter` (48, 16) agree with the 32 dp disc; and at text scales 1.0, 1.3 and 2.0, bold text off and on, unselected and selected (12 tests), "Hilltop", "Rancho Las Golondrinas on the Upper Frio River", "3 properties" and "50 properties": the drawn box is the 96 by 56 box centered on the point moved 12 dp down (within 0.5 dp), horizontally centered; the disc's center on the point; the disc, the house or count, the label and the pill inside the box; the outline drawn inside the disc (`strokeAlignInside`), 4 dp when selected; the long name ellipsized; the pill no wider than 96 dp; bold applied when on; the label's own height fits its laid-out rectangle; no exception; and the four boxes don't overlap. QA, widget: at text scales 0.85, 1.0, 1.3, 1.5, 2.0 and 3.0, with "Hilltop", a 34-letter single word (ellipsized with no space to break at), the long name and "50 properties", the label's text is 12 sp times min(scale, 1.3) (`RenderParagraph.textScaler`), its style has `height: 1.2` and `maxLines` 1, it is one line no taller than 12 × min(scale, 1.3) × 1.2 rounded up (19 dp at 1.3 and above; the engine rounds a line to whole dp, so the pill takes 23 of the 24 dp under the disc), the disc stays 32 by 32, and the disc, the "50", the label and the pill are inside the box, with no exception. | PASS |
+
+#### The developer's readings
+
+1. **The label follows text size only up to `propertyLabelMaxTextScale`
+   (1.3), on its own line height (1.2): meets AC8, and NFR-10 as the
+   map's credit does (D03-111).** Everything drawn stays in the 96 by
+   56 dp box at every scale QA tried, to 3.0, and with bold text; the
+   disc and the count don't grow (the count is scaled down to fit the
+   disc). The full name stays available: the screen reader hears it in
+   full as the marker's one button at 1.0, 1.3 and 2.0 (QA's tests),
+   and S04-15 AC4's sheet shows it on two lines. A user at 200% text sees
+   the label at 130%; whether that reads well outdoors is S04-15 AC12's
+   phone check (observation 54). The line-height fix is real: with the
+   theme's 1.43 the line at 1.3 is 22.3 dp, past the 20 dp the pill's
+   padding leaves for it.
+2. **`overviewMarkerBoxOffset = 12.0` in `overview.dart`, `discCenter`
+   derived from it: meets the story's note.** `pointDiscDiameter` lives
+   in `core/map/map_scene.dart`, which the domain may not import
+   (CLAUDE.md), so the offset is a literal in the domain and the
+   developer's unit test pins that it equals half the box's height less
+   half the disc. A later rule that places things around markers (the
+   proposed county names) can read it there.
+3. **AC4's "wider outline" is the selected width in the marker's black,
+   not the selected points' white: meets AC4.** A white outline on the
+   white disc would only make it look larger. S04-15's phone check
+   confirms it reads as selected.
+4. **`onPropertyTap` also makes an unlabeled marker tappable, in a 48 dp
+   target centered on the disc; with nothing passed, it is exactly
+   v0.3.1's: meets AC2 and S04-4 AC4.** Read: without the callback the
+   own map's `Marker` is 32 by 32, no alignment, `IgnorePointer` over
+   the same `Semantics` label and the disc (a `Center` around a 32 dp
+   child in a 32 dp box changes nothing), and `PropertyMarker()`'s
+   defaults are v0.3.1's; QA's test pins the size, the `IgnorePointer`,
+   no `MetaData`, the label and the tap reaching the map. With it, QA's
+   test pins the 48 dp button and its action.
+5. **The drawn order is the scene's (D29): meets AC4.** The surface
+   never reorders; `buildOverviewScene` puts the selected one last.
+6. **AC6's cap also applies to a single point: meets AC6** ("never goes
+   deeper than it"). The developer's test checks it live and QA's before
+   the map is on screen.
+
+### Review of the code against CLAUDE.md and the decisions (round 15)
+
+| Rule | Finding |
+| --- | --- |
+| D21 | flutter_map and latlong2 stay in `core/map/surface/`; `property_marker.dart`, `map_surface.dart` and `map_scene.dart` name neither; `map_imports_test.dart` passes. |
+| D26 | The marker draws `propertyMarkerPicture` only; a group shows its count from `memberIds.length`, never a chosen picture. |
+| D29 | The renderer draws the scene's markers in its order with its labels and selection; it never groups, makes a label or chooses a picture (the label falls back to `name` only inside `LabeledPropertyMarker`, which the surface builds only for a labeled property). |
+| The domain stays pure | `overview.dart` gained one constant; no import changed. |
+| No feature imports another (D10) | No feature file changed. |
+| Stored names never change (D6), D16 | Nothing is stored or read from storage. |
+| Offline, secrets, packages | Nothing needs the network (tiles come from the existing tile source); no secret; no package. |
+| NFR-5 | Labeled box 96 by 56 dp; unlabeled tappable target 48 dp; `textContrastGuideline` passes in both themes. |
+| American spelling (O34) | The diff, QA's test and this report pass the spelling guard. |
+| Dead code | None found. |
+| Obvious bugs | None. A tap anywhere in the 96 by 56 box, its empty corners included, is the marker's, as AC2 and design 4.2 say ("one box … and one touch target"). Two doc-comment lines run past 80 columns (observation 56). |
+
+### S04-43's guard and scan at `f75b6d3`
+
+S04-13 adds no page, sheet, dialog or route (read: no `showDialog`,
+`showModalBottomSheet`, `Navigator`, `GoRoute` or `Scaffold` in the
+diff under `lib/`). S04-43's `system_bar_guard_test.dart`,
+`system_bar_scan_test.dart`, `system_bar_test.dart` and
+`system_bar_shell_keyboard_test.dart` pass in the full run at `f75b6d3`,
+and the guard (220) and the scan (9) pass again run alone with QA's
+file in place. S04-13's new widgets are drawn inside the map surface,
+not as a page, sheet or dialog, so there is nothing new for the guard
+to list.
+
+### The proposed county lines (D32, not accepted)
+
+Not tested against. Nothing in S04-13 blocks D32:
+
+- Opaque lines are the one constant `referenceLineColor` in
+  `core/map/map_scene.dart` (`0x99FFFFFF` to `0xFFFFFFFF`); the layer
+  reads it in one place, the `reference-layer` block of `_sceneLayers`.
+  D32's per-line color and width (design 10.6) would become fields on
+  `SceneReferenceLine`, with the two constants as the outline's values.
+- D32's "nothing draws them deeper" than the file's `maxZoom` isn't the
+  surface's job today: the layer draws every line at every zoom. The
+  screen can drop the lines from the scene when it regroups (at each
+  half level), or the layer can read the camera; either is local. If the
+  screen builds a new `reference` list on each regroup, `_sceneLayers`
+  rebuilds the line layer each time (its cache key holds the list by
+  identity); design 10.6 already asks for the same list.
+- D33's names give way to markers' boxes; they need the drawn box,
+  `overviewMarkerBoxOffset` below the centered one, now named in
+  `overview.dart`.
+
+### Defects (round 15)
+
+None.
+
+### Observations (round 15; not defects)
+
+Numbered from 54 (round 14 is numbered apart; renumbered at the
+merge).
+
+54. **At 200% text the overview's label shows at 130%** (minor, for the
+    owner at S04-15 AC12's phone check). The marker's box is fixed by
+    S04-12's grouping, so the label follows text size up to 1.3x, as the
+    map's credit does (D03-111); the screen reader reads the full name
+    and the sheet shows it. If names are hard to read on the phone at
+    the user's size, S04-15 AC12 tunes the two box constants (a larger
+    box groups more) or the cap.
+55. **The fake camera's zoom after a fit isn't the real one** (trivial,
+    for S04-15's tests). `FakeCameraView` puts every fit at zoom 15, or
+    at `maxZoom` when that is less, whatever the bounds; the real
+    surface fits the bounds (about zoom 5 for Texas) and puts a single
+    point at `pointZoom` (17). Both honor the cap, so they agree on
+    "never deeper than `maxZoom`", but a screen test that regroups by
+    the zoom after an overview fit (S04-15 AC3) sees 15 or the cap on
+    the fake, not the fit's zoom; it should set the fake camera's zoom
+    itself. The fake also doesn't raise a cap below its `minZoom` to it,
+    as flutter_map does. The fixed 15 is older than S04-13.
+56. **Two doc comments run past 80 columns** (trivial, for the
+    developer's next touch): `map_surface.dart`'s `MapSurface` class
+    comment ("a point or a vertex handle's position while it is dragged
+    and when the drag ends, and when") and `flutter_map_surface.dart`'s
+    `FlutterMapSurface` comment ("lines, property markers, points,
+    vertex handles and the "my location" dot, and the"). `dart format`
+    doesn't reflow comments and the analyzer doesn't flag them.
+57. **The own map's marker is read together with the map's credit**
+    (trivial, unchanged from v0.3.1, for S04-18 if it is taken).
+    Without `onPropertyTap`, "Property location, Home Ranch" has no
+    semantics node of its own: it is merged into the map's node with the
+    attribution, as in v0.3.1 (same widget structure). With the callback
+    it is its own button. Nothing to change for S04-13.
+
+### The owner's phone steps (round 15)
+
+None for S04-13 alone: nothing passes a label or `onPropertyTap` yet.
+S04-15's phone check covers the drawn markers (the selected outline's
+look, the label's size at the phone's text size, the reference line's
+opacity on imagery).
+
+### Sprint 4 (v0.4.0) status after round 15
+
+- S04-13: **Done**. All eight criteria pass; no defect.
+- S04-12: Done (round 13). S04-43: round 14.
+- S04-36: Done (round 11). S04-39: Done (round 12).
+- S04-20, S04-21, S04-23, S04-24, S04-26, S04-27, S04-28, S04-29, S04-30,
+  S04-31, S04-32: Done (rounds 2 to 7), unchanged. S04-37: round 8.
+  S04-38: round 10.
