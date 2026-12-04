@@ -620,3 +620,314 @@ Numbered on from round 2.
 
 - S04-30: **Done.** AC1 to AC4 pass; D04-9 is fixed.
 - S04-20, S04-21, S04-28: Done (round 2), unchanged.
+
+## Round 5: S04-32, S04-23, S04-24
+
+On 2026-12-04, in its own git worktree, with Flutter at `/opt/flutter` and
+no Android SDK, after `git reset --hard 7573d58` ("Merge S04-23 and S04-24
+into sprint-04", which follows `1455cb3`, "Merge S04-32 into sprint-04";
+the developer's commits are `ed1f179` (S04-32) and `0043422` (S04-23 and
+S04-24)). The owner was away; a developer was building S04-31 and QA round
+4 was verifying S04-26 alongside, in other worktrees.
+
+| Story | Criteria | PASS | FAIL | Pending | Status |
+| --- | --- | --- | --- | --- | --- |
+| S04-32 The map's messages and the tool bars | 4 | 2 | 1 (AC1: D04-20) | 1 (AC4, Needs device) | Failed QA (D04-20, minor) |
+| S04-23 The tile store tells its failures apart, and refuses tiles that aren't images | 4 | 4 | 0 | 0 | Done |
+| S04-24 Saving imagery stops when it can't go on | 6 | 5 | 0 | 1 (AC6, Needs device) | Done |
+
+### Results of analyze and test (round 5)
+
+Run from `app/` after `git reset --hard 7573d58`, `flutter pub get` and
+`dart run build_runner build --delete-conflicting-outputs`, once, at the
+end, with QA's tests in place:
+
+| Check | Result |
+| --- | --- |
+| `git status --porcelain` after codegen | only QA's four new test files (codegen is up to date) |
+| `flutter analyze` | No issues found! |
+| `flutter test` (UTC) | All tests passed: 6354 passed, 13 skipped, 0 failed (28:05, on a machine shared with the other agents' runs). Without QA's round 5 tests that is 6315 passed and 12 skipped; the new skip is D04-20's. The spelling guard (`american_spelling_test.dart`, `american_spelling_qa_test.dart`) passed again after the report and the sprint file were written (11 passed) |
+
+QA added 40 tests in four new files: 39 run, and 1 is skipped for D04-20
+with a "today" test of the current behavior beside it. No production
+code, fixture or existing test was changed.
+
+- `app/test/features/map/map_messages_round5_qa_test.dart`: 15 widget
+  tests (S04-32); two of them print their measurements.
+- `app/test/core/map/tile_store_round5_qa_test.dart`: 12 unit tests
+  (S04-23); one uses `IOOverrides` to hold a delete and a write's
+  stamping, to show a race.
+- `app/test/core/map/imagery_stop_round5_qa_test.dart`: 12 unit tests
+  (S04-24) with the developer's held server.
+- `app/test/features/properties/save_imagery_round5_qa_test.dart`: 1
+  widget test (S04-24 AC2, and AC6's steps without a phone) with the real
+  store and downloader.
+
+### S04-32 The map's messages and the tool bars
+
+| AC | Evidence | Result |
+| --- | --- | --- |
+| 1 | The developer's `S04-32 AC1: …` tests in `map_messages_test.dart`: "Entry saved" after "Log work here" and a failed "Delete boundary", each at 360 x 640 1.0x and 320 x 568 2.0x, are in the Map tab's Scaffold and in no other (one `SnackBar`), wait under the open sheet, and once it closes "Add" and the map's buttons sit above them (`expectAboveSnackBar`) and "Add" opens its sheet; "Use as total acres" failing, from the sheet and from the offer after drawing a boundary, goes to the Map tab too. QA read the wiring: `showFeatureSheet`, `showBoundarySheet` and `useBoundaryAcres` get `onMessage: _showMessage`, and every `showSnackBar` the two sheets made now goes through it ("Entry saved", the failed deletes, the viewer's "photo deleted", total acres not changed). **But "Add photos" on the feature sheet still shows its messages ("2 photos added", a refused camera, …) in the app's messenger**: `addPhotos` in `core/widgets/add_photos_sheet.dart` uses `ScaffoldMessenger.of(context)`, and the feature sheet's own `onPrepared` writes "2 photos added". QA's `QA S04-32 AC1 (D04-20, today): …` finds it in the app's Scaffold, not the Map tab's, covering "Add" once the sheet closes. | FAIL (D04-20) |
+| 2 | The developer's 12 `S04-32 AC2: …` tests: each drawing mode of the layout tests (area, area with Finish's error, boundary, shape edit) with S03-9 AC3's longest message, at 360 x 640 1.0x and 320 x 568 2.0x, Roboto, the real surface: "Cancel" and "Finish" (or "Save") whole, at least 48 dp, above the message and hit-testable; the bar above the message and under the map; the map at least `min(240, 60%)` of what the message leaves; everything back in place when it goes; and the real flows ("Food plot 1 added", then a line drawn, "Cancel" asking and "Finish" opening the form; "Edit shape" with "Save" and "Cancel"). QA added real taps where the developer checked hit-testing: at 320 x 568 2.0x with the longest message, "Cancel" asks "Discard this drawing?" and "Finish" opens the form, and "Save" ends a shape edit. QA also used the real "Add my position" timing out while an area is drawn (S03-9 AC3's message, from the fake location service): at both sizes the bar lifts, and "Finish" then opens the form. QA read `_MapBody`: the spacer is `min(snack bar, body)` tall only when `liftToolBar`, which is `drawing != null \|\| edit != null`. Placing and drawing can't run together (`_placingAtCenter` is refused while a tool runs), so the crosshair bar never lifts. The overlays' own lift computes `snack bar - (body - map)`, which is 0 or less with the spacer, so nothing lifts twice. | PASS |
+| 3 | `git show --stat ed1f179 0043422`: no file of S03-32 AC6's, D03-111's or D03-140's tests changed (`map_overlays_layout_test.dart`, `map_overlays_round10b_qa_test.dart`, `map_tools_round12a_qa_test.dart`, `add_point_round10b_qa_test.dart`, `feature_sheet_round11a_qa_test.dart`, `map_followups_test.dart`, `map_screen_round9a_qa_test.dart`); they pass in the full run. The one test changed is QA's Q142 test, which AC1 replaces (below). QA also checked D03-140 under the new layout: offline, drawing an area or the boundary with the longest message showing, at 360 x 640 1.0x, 320 x 568 2.0x and 360 x 740 1.3x, the banner's visible rect stays off the crosshair, and the crosshair is at the map's center (6 tests). | PASS |
+| 4 | Checklist item 112's Q142 check, with the developer's five phone steps in the handoff. No device here. | Needs device |
+
+#### The readings checked (S04-32)
+
+1. **Only the drawing and shape-edit bars lift.** Meets the criterion.
+   AC2 names "a drawing or a shape edit", and AC3 asks that S03-32 AC6's
+   layout test, which pins the crosshair bar's rect under a snack bar,
+   pass unchanged. "Move"'s bar is the same `CrosshairBar` in the same
+   slot, so leaving it alone is consistent. The developer's last AC2 test
+   pins the crosshair bar's place.
+2. **The room comes out of the map first, down to 240 dp, then out of the
+   bar's scrolling text.** Meets the criterion and keeps D03-140 where it
+   can. QA measured 360 x 640 at 1.0x: the map keeps 240 dp (56 to 296)
+   and the bar shrinks from 264 to 196 dp. "Cancel" and "Finish" never
+   shrink.
+3. **A sheet's message waits under the open sheet, and its 4 seconds
+   start when the sheet closes.** Meets AC1's wording ("it shows on the
+   Map tab's own messenger"). QA's `QA S04-32 AC1 (observation): …`
+   measures it: the boundary sheet covers the whole message while it is
+   open, 10 seconds pass and the message is still there, and it shows for
+   4 seconds once the sheet closes. So a failed delete gives no visible
+   sign while the sheet stays open (observation 31). Before S04-32 it was
+   drawn under the sheet too (the app's Scaffold is under the sheet's
+   route), and its 4 seconds ran there unseen, so this is no worse.
+4. **The add-photos flow's messages still go to the app's messenger.**
+   **Does not meet AC1.** "2 photos added" after "Add photos" on a
+   feature's sheet is a message from the feature sheet: the sheet's own
+   `onPrepared` returns it. It covers "Add" when the sheet closes, which
+   is the Q142 behavior AC1 removes. D04-20 (minor).
+5. **The cramped cases.** Neither breaks AC2 or an earlier criterion
+   (observation 32):
+   - At 320 x 568 with 2.0x text and the longest message (188 dp), the
+     map is 146 dp tall (56 to 202.4) and its buttons lie in a row.
+     "Zoom in" (152 to 200, 76.4 to 124.4) covers the crosshair's
+     top-right (136 to 184, 105.2 to 153.2) by 32 x 19 dp, but not its
+     center (160, 129.2). AC2 asks only that "Cancel" and "Finish" lift
+     and can be tapped, which they do. D03-140 is about the offline
+     banner covering the crosshair, and QA's tests show the banner stays
+     clear while a message shows. Every target stays at least 48 dp. When
+     the message goes, no button touches the crosshair.
+   - At 360 x 640 with 1.0x text, with 4 points drawn, "Undo", "Add my
+     position" and "Add point" scroll out of view while the longest
+     message shows (QA's test, which also scrolls "Add point" back and
+     finds it hit-testable). "Add point" is already partly a scroll away
+     with no message: the bar has been capped at that size since D03-140.
+     The criteria ask nothing of those buttons while a message shows.
+
+#### QA's Q142 test, changed by the developer
+
+`map_followups_round14a_qa_test.dart`, `QA S03-32 AC6 (Q142, as changed by
+S04-32 AC1): …`. **QA accepts the change: it follows AC1.** It now expects
+the message in the Map tab's Scaffold (`mapTabSnackBar` finds one) and no
+snack bar overlapping "Add" once the sheet closes, with a dated note, and
+the file's header says what changed. It doesn't tap "Add" while the
+message shows, but the developer's AC1 tests do. The header's "Q142, as
+built" sentence still describes v0.3.0 and is followed by the change
+note, so it reads correctly.
+
+### S04-23 The tile store tells its failures apart, and refuses tiles that aren't images
+
+| AC | Evidence | Result |
+| --- | --- | --- |
+| 1 | The developer's `S04-23 AC1: …` tests in `tile_store_results_test.dart` (a JPEG and a PNG stored with their size; 404; no connection; a timeout; 500, 503, 429, 403, 301 and 204; a page; a write failure; the four told apart by `==` and by an exhaustive `switch`; `TileStoreDownloader` counting stored and none there as fetched). QA read `fetchAndStore`: the sealed `TileSaveResult` with its four final classes, and `TileStoreDownloader`, its only caller (`grep` finds none outside `core/map/`). Apart from S04-24's changes, the four updated test files changed only `isNull` to `TileWriteFailed()` and a size to `TileStored(size)`. | PASS |
+| 2 | The developer's 15 `S04-23 AC2: …` cases (5 bodies × 3 image content types: not stored, failed, blank in the view, asked again on each view, stored once a tile comes) and the stale tile refreshed with a page. QA: an empty body served as image/jpeg; an HTML error page served as image/jpeg with 200, 500 and 502; `isTileImage` on 4-byte PNG and 3-byte JPEG starts, 3 bytes of PNG, a byte order mark before a page and a page with spaces first; a PNG served as image/jpeg is stored and shown. QA read `_download`: the check is in the function the map's view and the saver share, after the 404 case and before `_write`. | PASS |
+| 3 | The developer's `S04-23 AC3: …` tests (5 legacy bodies deleted and fetched again; offline, deleted and blank; `read()` deleting with no request; a stored JPEG and PNG read as before; a save after the view deleted one fetches it). QA: a valid PNG kept where a JPEG tile goes (the store's files have no extension) is read and shown, not deleted, with no request; an empty stored file is left alone when read, isn't held, and is replaced when the view fetches the tile; a legacy non-image counts as stored for a save until the map reads it (reading 3); and a race between the view's delete and a save's write (observation 33). | PASS |
+| 4 | The developer's `S04-23 AC4: …` tests (stored shows; none there, a failed request and a page are blank; `S04-23 AC4 (D03-180): a write failure isn't reported as saved, and the view shows that tile only this time, as before`). D03-180's tests in `imagery_round13a_qa_test.dart` and `tile_store_round14b_qa_test.dart` keep their assertions with the new type. | PASS |
+
+### S04-24 Saving imagery stops when it can't go on
+
+| AC | Evidence | Result |
+| --- | --- | --- |
+| 1 | Unit: the developer's held-server tests in `imagery_stop_test.dart` (after the first failed write, no further request: 2 requests, the storage reason; stored tiles before it kept and counted). Widget: `save_imagery_stop_test.dart` (the storage message after the open requests end, no snackbar, saving again possible, shown when Property details opens later, not on another property's section, 320 dp at 2.0x) and the updated `save_imagery_round14b_qa_test.dart` with the real store (exactly 14 requests, the message, 1.2 MB on disk). QA: 19 failures and then a failed write gives storage, with nothing asked after it, even when the open request then fails as the 20th; a plan of 1 tile whose write fails gives storage. QA read the loop: `stopping()` is checked before each next tile, so a worker takes no tile once a reason is set. | PASS |
+| 2 | Unit: the developer's tests (20 in a row: 21 requests, the connection reason, the open tile stored; 19, a 404 and 19 more; the same with a stored tile; counted in the order requests finish, both ways; every request failing at once stops after 20 or 21). Widget: `save_imagery_stop_test.dart` for the message. QA: 19 failures, then the 20th, then a failed write gives connection (the order decides); a plan of exactly 20 failures gives connection, and 19 give none; 60 404s, and failures alternating with 404s, never stop; a captive portal (HTML as image/jpeg) and a server answering 503 stop with connection after 20 or 21 requests, storing nothing. QA's widget test with the real store and downloader: 5 tiles stored, then no connection; the section reads "Saving stopped: the connection was lost. Try again later." on its own line (`save-imagery-stopped`), after 25 or 26 requests in all, with no snackbar and no "Stop"; with the connection back, saving again asks for exactly the 57 missing tiles and ends with "Imagery saved for offline use", and the line goes. `maxFailedInARow` is a named constant of 20 in `tile_math.dart` (the developer's test). | PASS |
+| 3 | The developer's widget tests (`S04-24 AC3: after "Stop" the section reads "Stopping…" with "Stop" disabled until the open requests end; …` and the same after leaving and reopening) and the saver's unit test (`stopping` set at once, kept through progress, a second "Stop" changes nothing, cleared at the end). QA read `ImagerySaver.stop` and the section: "Stopping…" replaces the count, and `onPressed` is null while `stopping`. | PASS |
+| 4 | The developer's `S04-24 AC4: …` test for each reason: the 3 stored tiles stay and saving again asks only for the 27 missing. QA's widget test does the same through Property details after a connection stop. | PASS |
+| 5 | The developer's `S04-24 AC5: …` tests (the three reasons, none for a whole save, "Stop" gives the user's, kept when a write fails after it). QA: "Stop" tapped while the plan's last 2 tiles are open, then both writes fail, gives the user's reason; "Stop" after a write failed keeps storage. QA read the type: `stopReason` is the one stored field, and `stopped` is a getter derived from it. | PASS |
+| 6 | Airplane mode on a phone during a save. The developer's six phone steps are in the handoff. No device here; QA's widget test runs the same sequence with a fake connection. | Needs device |
+
+#### The readings checked (S04-23, S04-24)
+
+1. **The content-type check stays, with the first-bytes check on top.**
+   Meets AC2. The criterion says what is refused (a body that doesn't
+   start as a JPEG or a PNG, whatever its content type), not that every
+   body that does is taken. A real JPEG with no content type, or with
+   `application/octet-stream` or `text/html`, is still refused (QA's
+   test), as QA round 13a's test asserts. USGS serves `image/jpeg`.
+2. **PNG is checked on 4 bytes.** Meets AC2, which gives those 4 bytes
+   (QA's test pins it).
+3. **Only the map's view and `read()` delete a bad stored file; the save's
+   "already stored?" still checks only the size.** Meets AC3 ("when it is
+   read"): `holds()` only reads the file's size. The effect, pinned by
+   QA's test: a save counts a legacy non-image as stored, the map then
+   deletes it, and until the next save that tile is blank offline
+   (observation 35). Such files can only come from a server that labeled
+   a page as an image before v0.4.0.
+4. **A tile whose write failed still shows once (D03-180).** Agree: AC4
+   says "as before", and D03-180's test must pass.
+5. **"Stop" by the user before a failure keeps the reason "user".**
+   Agree: it was asked first. QA's edge case: with "Stop" tapped while the
+   plan's last 2 tiles are open and both writes failing, every tile was
+   tried and the reason is still the user's, so the section says nothing
+   (observation 36).
+6. **The stop message is a line in the section, not a snackbar.** Agree:
+   AC1 and AC2 say "the section reads".
+7. **A failed write doesn't add to or reset the count of failures in a
+   row.** Agree. It can't change an outcome: the failed write ends the
+   save with storage whatever the count is, and a later 20th failure
+   can't replace a reason already set (QA's tests).
+8. **Updated tests that accept 1 or 2 failed tiles.** Not loosened beyond
+   what the timing forces. With the real store, 2 workers and a server
+   that answers at once, whether the second worker's zoom-16 request is
+   open when the first write fails depends on the order of real file I/O,
+   and 1 or 2 is exactly `maxConcurrentTileRequests`. Each such test
+   still pins everything else from that number: `server.requests` is 4
+   (or 5) plus `failed`, `fetched` is exactly 4 (or 5), `bytesSaved` is
+   exact, and so are the storage reason, the progress report and the size
+   on disk. The held-server tests pin exact counts (2 requests and 2
+   failed; 21 requests, 20 failed and 1 fetched; 45 requests, 38 failed
+   and 7 fetched; 3 kept and 27 asked), and the round 14b widget test
+   pins 14 requests.
+9. **AC6's timing on Wi-Fi with no internet.** Not a defect: AC6 names
+   airplane mode, where requests fail at once (the 2 already open may
+   take up to the 20 s timeout). On Wi-Fi with nothing behind it, each
+   request may wait the whole 20 s, 2 at a time, so 20 failures take
+   about 200 s (QA's arithmetic test). Observation 30, for the owner.
+
+#### The probes asked for
+
+- **A tile body that starts like a JPEG but is cut short:** stored and
+  shown (QA's `… (as built)` test). The check reads only the first bytes,
+  as AC2 asks. On a real connection, `http` usually raises an error when
+  a body ends before its `Content-Length`, which is a failed request; a
+  body sent without a length can't be told apart (observation 35).
+- **An empty body:** a failed request, nothing written, blank in the
+  view.
+- **An HTML error page served as image/jpeg:** a failed request with 200,
+  500 or 502; nothing written.
+- **A valid PNG under a ".jpg" name:** tile files have no extension. A
+  PNG kept where a JPEG tile goes is read, shown and kept, and a PNG
+  served as image/jpeg is stored.
+- **Deleting a bad stored file while a save writes the same tile:** it
+  can race (observation 33). QA's test holds the view's delete after it
+  has read the bad file, lets the save write and rename the new tile,
+  then lets the delete go: the new tile is deleted, though the save
+  reported `TileStored(100)` and the view, which joined the save's
+  request, shows it. If the save's request has already ended, the view
+  makes its own request and stores the tile again, so the window is
+  between the save's rename and the end of its request.
+
+### Review of the code against CLAUDE.md and the decisions (round 5)
+
+| Rule | Finding |
+| --- | --- |
+| The domain stays pure | `isTileImage` and `maxFailedInARow` are in `core/domain/map/tile_math.dart`, pure Dart; the texts are in `core/domain/map/saved_imagery.dart`. `layers_test.dart` and the domain checks pass. |
+| No feature imports another | `feature_sheet.dart` and `boundary_sheet.dart` stay in `features/map/`; `onMessage` is a plain `ValueChanged<String>`. The tile store, downloader, saver and section are in `core/map/`. |
+| Rules advise, validations block (NFR-15) | Nothing new blocks saving data; the stop is the imagery save's own end, and what was stored stays. |
+| Offline, secrets, packages | The offline paths are unchanged; the tile requests are the ones S03-8 and S03-28 already make. No secret, package, schema or stored-name change. |
+| American spelling (O34) | The new texts and comments pass the spelling guard in the full run. |
+| Dead code | None found. `ImagerySaveResult.stopped` is now a getter and still used; each sheet's `_messages` is used by every message there. |
+| Obvious bugs | D04-20. Two small issues, one older than this round: after any save ends, the section stops showing its boundary for a frame or two (observation 34), and the race of observation 33, which needs a legacy file. |
+
+### Defects (round 5)
+
+#### D04-20: "Add photos" on a feature's sheet still shows its messages in the app's messenger
+
+- **Story:** S04-32 (AC1). **Severity:** minor. Nothing is lost; a
+  message covers "Add" for at most 4 seconds, as in v0.3.0.
+- **Steps:** a feature, its sheet, "Add photos", "Choose from gallery",
+  two photos; then close the sheet. QA's tests `QA S04-32 AC1 (D04-20):
+  "2 photos added", from the feature sheet's "Add photos", shows in the
+  Map tab's own messenger, and "Add" sits above it once the sheet closes`
+  (skipped) and `QA S04-32 AC1 (D04-20, today): …`.
+- **Expected:** a message from the feature sheet shows in the Map tab's
+  own messenger, and "Add" and the map's buttons lift over it once the
+  sheet closes (AC1).
+- **Actual:** "2 photos added" is in the app's Scaffold, not the Map
+  tab's, and once the sheet closes it overlaps "Add" until it goes. Every
+  message of that flow does the same ("1 photo added" after the sheet
+  was closed while photos were prepared, a refused camera or gallery,
+  the limit, a failed photo). `addPhotos`
+  (`core/widgets/add_photos_sheet.dart`) shows them with
+  `ScaffoldMessenger.of(context)`, and the feature sheet's own
+  `onPrepared` writes "2 photos added".
+- **Fix idea:** the handoff's own suggestion: an optional `onMessage` (or
+  messenger) parameter on `addPhotos`, which the feature sheet sets to
+  its `onMessage`; the forms keep the default. S04-26 just changed that
+  file, so the fix should follow its merge.
+
+### Observations (round 5; not defects)
+
+Numbered from 30, apart from round 4's.
+
+30. **Saving on Wi-Fi with no internet takes about 200 s to stop**
+    (S04-24 reading 9; for the owner). Requests that hang wait the 20 s
+    timeout, 2 at a time, so 20 failures in a row take 10 rounds.
+    Airplane mode, which AC6 names, stops in seconds. If the owner wants
+    "about a minute" there too: a shorter timeout for a save's requests
+    (say 6 s), or a time limit beside the count.
+31. **A sheet's message is unseen while the sheet is open** (S04-32
+    reading 3; for the owner and the analyst). "Entry saved" and a failed
+    delete wait under the sheet and show once it closes. After a failed
+    "Delete", nothing on the open sheet says it failed. Before S04-32 it
+    was also under the sheet, and its 4 seconds could run out there. If
+    wanted, a failed delete could also say so on the sheet itself.
+32. **The cramped cases while a long message shows** (S04-32 reading 5).
+    At 320 x 568 with 2.0x text, "Zoom in" covers the crosshair's
+    top-right arm (not its center) for the message's 4 seconds. At 360 x
+    640 with 1.0x text, "Undo", "Add my position" and "Add point" are a
+    scroll away for those seconds. "Cancel" and "Finish" are always whole.
+    QA's two `(cramped case, today)` tests print the rects and pin what
+    they show. Worth a look on the owner's phone with item 112.
+33. **The map's delete of a legacy non-image can race a save of the same
+    tile** (S04-23; low). If a save renames a new tile into place between
+    the view's read and its delete, and the view then joins the save's
+    request, the new tile is deleted though the save counted it as
+    stored. The next view online or the next save fetches it again. It
+    needs a non-image kept before v0.4.0 at that exact tile, shown by the
+    map during a save. A fix, if wanted: delete only if the file is still
+    the one read (for example, its modified time is unchanged), or rename
+    it aside first.
+34. **The save button is disabled for a moment after a save ends**
+    (S03-28, older than this round; low). While saving, the section shows
+    the progress line and stops watching the boundary (an auto-dispose
+    provider), so when the save ends the boundary is read again. For a
+    frame or two, "Save imagery for offline use" is disabled with "Draw
+    the property boundary on the map to save its imagery." under it.
+    QA's widget test sees it in the frame where the stop message first
+    shows; it is gone 3 frames later. A tap in that instant does nothing.
+35. **What the first-bytes check doesn't catch** (S04-23 readings 1 and
+    3). A JPEG cut short after its first bytes, sent without a length, is
+    stored and shows as a broken tile until it is refreshed (30 days). A
+    legacy non-image counts as saved for a save until the map reads and
+    deletes it. Both are what the criteria ask; a later story could check
+    JPEG's end marker (`FF D9`) or have the save read the tiles it counts
+    as stored.
+36. **Two stop messages that may read oddly** (S04-24; for the owner). A
+    server that answers every request with an error status, or a captive
+    portal, ends with "the connection was lost" (QA's tests). And "Stop"
+    tapped while the last tiles are open, with their writes then failing,
+    gives the user's reason and no message, though every tile was tried
+    and some failed (reading 5).
+
+### The owner's phone steps (round 5)
+
+- **S04-32 AC4:** the developer's five steps (checklist item 112's Q142
+  check, with this story's), on the smallest phone at the largest font
+  size. Also note observation 32: while "Food plot 1 added" or the
+  location message shows during a drawing, whether "Zoom in" covers the
+  crosshair and whether "Add point" is a scroll away.
+- **S04-24 AC6:** the developer's six steps (airplane mode during a save,
+  then saving again). If convenient, also try a Wi-Fi network with no
+  internet behind it (a phone hotspot whose own data is off) and record
+  how long the stop takes (observation 30).
+
+### Sprint 4 (v0.4.0) status after round 5
+
+- S04-32: **Failed QA** (D04-20, minor). AC2 and AC3 pass; AC4 needs a
+  phone.
+- S04-23: **Done.** AC1 to AC4 pass.
+- S04-24: **Done.** AC1 to AC5 pass; AC6 needs a phone.
+- S04-20, S04-21, S04-28, S04-30: Done (rounds 2 and 3), unchanged.
