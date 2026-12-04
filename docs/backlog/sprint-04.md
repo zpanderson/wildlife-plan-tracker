@@ -4711,7 +4711,7 @@ what gets saved.
 
 ### S04-26 Photos: small rule gaps, and photos being prepared for a closed sheet
 
-Status: Todo
+Status: Ready for QA
 Traces: PHO-1, PHO-2, S03-14 (assumption 4), S03-15, S03-17 AC2; carried-over items 6 (observations 191, 192 and 193) and 22 (observation 271)
 
 Plumbing story: four small rule fixes. No user meets these on one phone in
@@ -4750,6 +4750,155 @@ normal use.
   `app/lib/features/map/feature_sheet.dart` (the count by feature id).
 - Run S03-14's and S03-15's tests unchanged. Only QA's skipped test is
   unskipped.
+
+**Handoff (developer)**
+
+Built on 2026-12-04, while the owner is away. Nothing here follows D28 to
+D31. No schema, stored data, package or text change. I didn't touch
+`feature_form.dart`, the reminder files, the device identity files or
+`geometry.dart`.
+
+*What changed*
+
+- `app/lib/core/domain/photos/photo_metadata.dart` (AC1): `_parseOffset`
+  checks the signed offset against −12:00 to +14:00. Before, it only
+  checked the hours against 14.
+- `app/lib/core/domain/photos/photo_type.dart` (AC2):
+  - `_ascii` returns null when a byte is over `0x7F`, instead of masking
+    it. So `E6 F4 F9 F0` isn't `ftyp`, and a brand with such a byte
+    matches no brand.
+  - `_isoBrandType` reads a box of size 1 by its 64-bit size (bytes 8 to
+    15; 4 GB or more runs past the 32 bytes read), with the major brand
+    at 16 and the compatible brands from 24.
+  - A box of size 0 runs to the end of the data. Fewer than 20 bytes with
+    size 1 gives null.
+- `app/lib/core/domain/photos/photo_screening.dart` (AC3): `screenPhotos`
+  takes the candidates in order. The type, size and repeat checks come
+  first, and the repeat check is against live photos and the candidates
+  *accepted* so far. A candidate that passes them is accepted while
+  there is room, and is over the limit otherwise. `skipped` keeps its old
+  order: the checks' skips, then those over the limit.
+- `app/lib/core/data/feature_service.dart` (AC4, AC5): the count of photos
+  being prepared, by feature id, kept in memory for the app's run and
+  never stored:
+  - `startPreparing(featureId, count)` returns a `PhotoPreparation`, and
+    its `end()` can be called any number of times but counts once.
+  - `photosPreparing(featureId)`, `featuresPreparingPhotos` and the
+    `photosPreparingChanged` stream.
+  - `addPhotos(…, preparation:)` ends the preparation once the photos
+    are stored or refused.
+- `app/lib/features/map/feature_sheet.dart` (AC4, AC5): the sheet no
+  longer keeps its own `_preparing`:
+  - It reads the service's count for its placeholders and for `reserved`,
+    and redraws when that count changes.
+  - A pick starts a preparation. The save ends it (`addPhotos`), and so
+    does a `finally` around the whole pick, which covers an intake that
+    throws.
+- `docs/backlog/sprint-03.md`: a dated note under S03-14's assumptions
+  for AC1 to AC3.
+
+*Tests*
+
+- New `app/test/core/domain/photos/photo_rule_gaps_test.dart`, 15 unit
+  tests:
+  - AC1: the two ends are read, the four outside values are ignored, and
+    values just inside are read.
+  - AC2: the masked `ftyp` name; a major brand and compatible brands
+    with high bytes; size 1 (brands, a 4 GB size, the size bounding the
+    brands, too few bytes); size 0.
+  - AC3: A, B and a copy of B; a copy of an *accepted* photo is still a
+    repeat; with no room because of photos being prepared; a repeat of a
+    live photo.
+- New `app/test/core/widgets/photo_repeats_over_limit_test.dart`, 2
+  widget tests for AC3. They use the real `PhotoIntake` on real files,
+  behind "Add photos" and a fake gallery. The snackbar is "An entry can
+  have up to 20 photos, so 2 weren't added.", with no "already on".
+- New `app/test/core/data/feature_photos_preparing_test.dart`, 10 unit
+  tests for AC4 and AC5:
+  - picks add up per feature, and a change is announced with its
+    feature id;
+  - `end()` counts once, and the feature leaves the list at 0;
+  - the count goes down after a save, a refusal (the feature full), a
+    failure (the feature gone) and an empty pick;
+  - a negative count, and many picks ended in any order.
+- New `app/test/features/map/feature_photos_preparing_test.dart`, 5
+  widget tests for AC4 and AC5:
+  - with 16 saved and 2 being prepared, the reopened sheet shows 2
+    placeholders and opens the gallery with a limit of 2;
+  - with 18 saved, the reopened sheet shows "A map feature can have up
+    to 20 photos." and doesn't open the gallery;
+  - a closed sheet's 2 photos are refused because another writer filled
+    the feature meanwhile: the feature stays at 20, 2 files are
+    discarded and "A map feature can have up to 20 photos, so 2 weren't
+    added." shows;
+  - a save with the sheet open frees the places again;
+  - when nothing could be prepared, the placeholders go.
+- `app/test/features/log/entry_form_round13b_qa_test.dart`: QA's skipped
+  test for observation 271 is unskipped and updated, with a dated note.
+  See the first reading.
+- Run against the old `lib/`:
+  - 10 of the 15 domain tests fail, and the AC3 widget test fails. The
+    other domain tests pin values that already held.
+  - With the old feature sheet, the three widget tests for the reopened
+    sheet and the open-sheet save fail, and so does QA's updated test.
+- `flutter analyze`: no issues. Full `flutter test`: 6,148 passed, 14
+  skipped, none failed (QA's skipped tests elsewhere).
+
+*Readings I took (the owner was away)*
+
+- **AC4's two halves can't both hold in QA's test as it was written.**
+  - That test picks 2 more photos on the reopened sheet, with 18 saved
+    and 2 being prepared, and expects those 2 to be refused with "…so 2
+    weren't added." AC4's first sentence, "the reopened sheet offers
+    only what is left", means that sheet offers nothing. Its rows are
+    disabled, so the 2 more can't be picked, and nothing is refused.
+  - I followed the first sentence, which is what fixes observation 271.
+    The skipped test is now unskipped, with a dated note. It checks
+    that:
+    - the reopened sheet shows the 2 placeholders and the full message;
+    - the gallery isn't opened again;
+    - the closed sheet's 2 are saved ("2 photos added");
+    - the feature stays at 20;
+    - nothing is refused or thrown.
+  - The message AC4 quotes still shows where a refusal can happen: a
+    closed sheet's photos refused because the feature filled meanwhile.
+    Today only another writer (sync, later) can do that, and my widget
+    test covers it.
+  - If the owner or QA meant something else, only the tests change.
+- **AC1's range wins over S03-14's assumption 4.** That assumption said
+  "beyond ±14:00", but AC1 says −12:00 to +14:00. So "−12:01" to
+  "−14:00", which were read before, are now ignored. "−00:00" reads as
+  UTC.
+- **AC2: a brand with a byte over `0x7F` is not a brand**, rather than
+  making the whole box unknown:
+  - A box whose only brands are like that gives null, which is AC2's
+    example.
+  - A readable HEIC or HEIF brand in the same box still counts. This
+    follows D16's "read tolerantly" and is one line to change.
+  - A malformed size from 2 to 15 keeps the old tolerant reading (the
+    major brand is still read).
+- **AC5's "discarded"** is read as the refusal path, where the files are
+  discarded, and as a pick where nothing could be prepared. "Failed" is
+  read as a save that throws.
+  - An intake that throws also ends the count, through the `finally`.
+  - Its error still escapes unhandled, as before; failed writes showing
+    a message is S04-34's. So that case has no widget test: an uncaught
+    error fails a widget test.
+- The count is the phone's own, for the app's run. It isn't stored or
+  synced, and a restart forgets it, as it forgets the photos being
+  prepared.
+
+*For QA*
+
+- The first reading, and the updated QA test.
+- The two documents changed outside the story's files: the note in
+  `docs/backlog/sprint-03.md`, and QA's round 13b test.
+- No `[manual]` criteria. An optional check on the phone:
+  1. Open a map feature with 18 photos.
+  2. Tap "Add photos" and pick 2 large photos.
+  3. Close the sheet at once and open it again. It shows 2 placeholders,
+     and "Add photos" says "A map feature can have up to 20 photos."
+  4. When they finish, the feature has 20.
 
 ### S04-27 The address form: an owner card's State, asking again, the query's limits and the focused field
 

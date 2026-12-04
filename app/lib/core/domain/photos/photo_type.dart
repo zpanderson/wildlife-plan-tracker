@@ -63,13 +63,32 @@ PhotoType? sniffPhotoType(List<int> bytes) {
 }
 
 /// HEIC or HEIF from an ISO base media `ftyp` box at the start of [head]:
-/// its major brand (bytes 8 to 11) and the compatible brands from byte 16
-/// up to the box's end, as far as [head] goes.
+/// its major brand and the compatible brands after it, up to the box's end,
+/// as far as [head] goes.
+///
+/// A box's size is its first 4 bytes. Size 1 means a 64-bit size follows the
+/// box's name (bytes 8 to 15), so the major brand starts at byte 16; size 0
+/// means the box runs to the end of the data (S04-26 AC2). A brand with a
+/// byte over `0x7F` isn't a brand: it matches none, and with no other brand
+/// the type isn't known.
 PhotoType? _isoBrandType(List<int> head) {
-  final boxSize = (head[0] << 24) | (head[1] << 16) | (head[2] << 8) | head[3];
-  final brands = <String>{_ascii(head, 8, 12)};
-  final end = boxSize < head.length ? boxSize : head.length;
-  for (var offset = 16; offset + 4 <= end; offset += 4) {
+  final size = _uint32(head, 0);
+  final int brandsStart;
+  final int end;
+  if (size == 1) {
+    // The 64-bit size; one of 4 GB or more is past any [head].
+    brandsStart = 16;
+    if (head.length < brandsStart + 4) return null;
+    end = _uint32(head, 8) != 0 ? head.length : _uint32(head, 12);
+  } else {
+    brandsStart = 8;
+    end = size == 0 ? head.length : size;
+  }
+  final last = end < head.length ? end : head.length;
+  // The major brand, then the minor version (4 bytes), then the
+  // compatible brands.
+  final brands = <String?>{_ascii(head, brandsStart, brandsStart + 4)};
+  for (var offset = brandsStart + 8; offset + 4 <= last; offset += 4) {
     brands.add(_ascii(head, offset, offset + 4));
   }
   if (brands.any(_heicBrands.contains)) return PhotoType.heic;
@@ -77,6 +96,12 @@ PhotoType? _isoBrandType(List<int> head) {
   if (brands.any(_heifBrands.contains)) return PhotoType.heif;
   return null;
 }
+
+int _uint32(List<int> bytes, int start) =>
+    (bytes[start] << 24) |
+    (bytes[start + 1] << 16) |
+    (bytes[start + 2] << 8) |
+    bytes[start + 3];
 
 bool _startsWith(List<int> bytes, List<int> prefix) {
   if (bytes.length < prefix.length) return false;
@@ -86,5 +111,11 @@ bool _startsWith(List<int> bytes, List<int> prefix) {
   return true;
 }
 
-String _ascii(List<int> bytes, int start, int end) =>
-    String.fromCharCodes(bytes.sublist(start, end).map((b) => b & 0x7F));
+/// The bytes from [start] to [end] as ASCII text, or null when one is over
+/// `0x7F`: a box's name and its brands are ASCII, so such bytes are never
+/// read through a mask as one (S04-26 AC2).
+String? _ascii(List<int> bytes, int start, int end) {
+  final part = bytes.sublist(start, end);
+  if (part.any((b) => b < 0 || b > 0x7F)) return null;
+  return String.fromCharCodes(part);
+}
