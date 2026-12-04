@@ -4714,7 +4714,7 @@ Traces: PLN-3 (item 8), LOG-14 and D16 (item 17), NFR-7 and S03-20 AC2 (item 21)
 
 ### S04-30 The map's position: leaving the tab, a hand-made link and the drawing warning
 
-Status: Ready for QA
+Status: Failed QA (D04-9)
 Traces: MAP-3, MAP-10, NFR-8, S03-9 AC2 (choice 3), S03-11 AC1, S04-5; carried-over items 2 (observation 185), 4 (observation 187) and 14 (Q119, observation 210)
 
 **Acceptance criteria**
@@ -4824,6 +4824,27 @@ test/core/domain/map/map_position_test.dart`.
   When it replaces the property map, `_PropertyMap`'s state is disposed,
   so `_showing` is false and the fix is dropped; S04-14 or S04-15 should
   add the overview case to this test file once the overview exists.
+
+**QA (round 1, 2026-12-04, on `8fa2c4e`)**
+
+Failed QA: D04-9 (minor) (`docs/qa/sprint-04-v0.4.0-report.md`, "Round 1:
+S04-30"). AC1, AC2 and AC4 pass; AC3 fails for one class of values. A
+hand-made `accuracy=1e308` is a finite number of 0 or more, so
+`readAccuracyMeters` keeps it, and the feature form throws while it builds
+(`accuracyFeet` rounds an infinite number of feet: "Unsupported
+operation: Infinity or NaN toInt"). Any value over about 5.5e307 does it;
+`1e300` shows "Accurate to about 9,223,372,036,854,775,807 ft". Every
+other hand-made value QA tried (`1e400`, `-0`, empty, spaces, `+Infinity`,
+`-NaN`, `0x10` and more) behaves as AC3 asks, and the app's own link still
+carries `accuracy`. QA agrees with readings 1 to 3. Reading 4 (a fix under
+a sheet or dialog is dropped) follows the notes' definition of "showing"
+and breaks no criterion; it is observation 1 for the analyst. QA added 39
+tests (37 run, 2 skipped for D04-9) in
+`app/test/core/domain/map/map_position_qa_test.dart` and
+`app/test/features/map/map_position_qa_test.dart`. The changed
+`draw_shapes_test.dart` test wasn't weakened. The overview's case of AC1
+waits for S04-14 (QA's stand-in, a map replaced by another screen, drops
+the fix).
 
 ### S04-31 "Show" brings a hidden feature back
 
