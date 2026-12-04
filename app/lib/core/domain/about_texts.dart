@@ -43,7 +43,8 @@ List<String> importantParagraphs({required int maxImageryBytes}) => [
   "The app doesn't give tax or legal advice.",
   'Showing or saving map imagery tells the imagery provider, the USGS '
       'National Map, roughly which area the map shows. Nothing else is sent.',
-  'Map imagery you view is kept on this phone, up to '
+  // "view or save" since S04-29 AC3 (S03-28's "Save imagery").
+  'Map imagery you view or save is kept on this phone, up to '
       '${formatStorageLimit(maxImageryBytes)}, until you clear it in Property '
       'details.',
   addressLookupParagraph,

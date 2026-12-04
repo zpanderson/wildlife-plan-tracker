@@ -169,12 +169,9 @@ class _ChoreFormState extends ConsumerState<_ChoreForm> {
     if (value == null || value == _for) return;
     setState(() {
       _for = value;
-      // A preset only while no day is chosen (S03-32 AC9).
-      if (!presetApplies(
-        kind: _kind,
-        weekdays: _weekdays,
-        dayOfMonthChosen: _dayChosen,
-      )) {
+      // A preset only while no day is chosen under either kind (S03-32
+      // AC9, S04-29 AC4).
+      if (!presetApplies(weekdays: _weekdays, dayOfMonthChosen: _dayChosen)) {
         return;
       }
       for (final practice in currentPlanPractices(widget.plans)) {

@@ -5382,7 +5382,7 @@ crossings) takes about 26 s, but no such shape can reach a phone today
 
 ### S04-29 Four small fixes users could see
 
-Status: Todo
+Status: Ready for QA
 Traces: PLN-3 (item 8), LOG-14 and D16 (item 17), NFR-7 and S03-20 AC2 (item 21), SCH-6 and S03-32 AC9 (item 26); carried-over items 8 (observation 82), 17 (Q131, observation 273), 21 (observation 253) and 26 (observation 294)
 
 **Acceptance criteria**
@@ -5414,6 +5414,119 @@ Traces: PLN-3 (item 8), LOG-14 and D16 (item 17), NFR-7 and S03-20 AC2 (item 21)
   `app/lib/core/domain/reminders/chore_form.dart` or
   `app/lib/features/schedule/chore_editor.dart`.
 - Don't build it beside S04-17 (both change `about_texts.dart`).
+
+**Handoff (developer, 2026-12-04)**
+
+Built on `4c6a1a3` (sprint-04 after QA round 4), while the owner is away.
+Every criterion is `[unit]` or `[widget]` and has tests; there are no
+phone steps. No schema change, no stored name or value changed, no new
+package, nothing in D28 to D31 used, and no change to `features/map/`.
+
+*What changed*
+
+- AC1, `app/lib/features/import/attach_step.dart`: the Remove dialog's
+  title is `Remove ${document.title}?`, the same `planFileTitle` name the
+  list and its File options show ("B.pdf (deleted)"). "Remove all" is
+  unchanged (it counts files).
+- AC2, `app/lib/core/domain/map/logged_site.dart`: a new
+  `LoggedSiteStatus.unreadableBoundary`, and `loggedSiteStatus` takes an
+  optional `boundaryUnreadable` (default false), used only when there is
+  no readable boundary. Its line is "Logged at 30.75102, -98.67541"
+  alone. The status is worked out each time it is shown and never stored
+  (Q75, D7), so the new value isn't a stored name (D6).
+  `app/lib/features/log/logged_site_line.dart` passes
+  `BoundaryReading.isUnreadable`. The chip shows only for `onSite`, so
+  there is none; a photo's fallback to the logged position also needs
+  `onSite` (Q67), so it is unchanged.
+- AC3, `app/lib/core/domain/about_texts.dart`: "Map imagery you view or
+  save is kept on this phone, …". S03-20 AC2's quoted text in
+  `docs/backlog/sprint-03.md` now reads the same, with a dated note.
+- AC4, `app/lib/core/domain/reminders/chore_form.dart`: `presetApplies`
+  is `weekdays.isEmpty && !dayOfMonthChosen` and no longer takes `kind`;
+  `app/lib/features/schedule/chore_editor.dart` calls it so (formatter
+  put the call on one line).
+
+*Tests added* (each fails without the lib changes; checked by reverting
+`app/lib` and rerunning: the two domain files fail to compile against the
+old API, the widget tests fail on their expectations)
+
+- New `app/test/features/import/remove_deleted_plan_file_title_test.dart`
+  (2): AC1 on the edit wizard's step 1: "Remove B.pdf (deleted)?" for
+  the deleted file, "Remove A.pdf?" beside it; a B.pdf that isn't
+  deleted keeps "Remove B.pdf?".
+- `app/test/core/domain/map/logged_site_test.dart` (+3, group "S04-29
+  AC2"): the status for an unreadable boundary at any accuracy; the line
+  alone at any accuracy; with no boundary or a readable one (inside and
+  outside) the status is as before, and with no position
+  `notRecorded`.
+- `app/test/features/log/logged_position_test.dart` (+1): the Entry
+  screen with no boundary (the "Draw …" line), then a stored boundary
+  this version can't read (written as QA's round 13b test does): exactly
+  "Logged at 30.75102, -98.67541", no chip, nothing thrown; then a
+  readable boundary around it: on site with the chip.
+- `app/test/features/settings/about_screen_test.dart` (+1): About shows
+  AC3's sentence and no "Map imagery you view is".
+- `app/test/core/domain/reminders/chore_followups_test.dart` (+2,
+  group "S04-29 AC4"): Saturday chosen with Monthly shown, and a day of
+  the month chosen with Weekly shown, refuse the preset.
+- `app/test/features/schedule/chore_followups_test.dart` (+2): the
+  AC's saved "Every Saturday" chore, switched to Monthly, then Feeders
+  (Weekly): "Repeats" stays Monthly, Weekly still has Saturday, and Save
+  stores Weekly on Saturday at 7:00 AM; and the reverse, a saved monthly
+  chore on day 15 switched to Weekly with no weekday, then Water source
+  checks (Monthly): stays Weekly with no day, and Monthly still shows 15.
+
+*Tests changed* (each with a dated note; they asserted what this story
+replaces)
+
+- `app/test/features/log/logged_position_round13b_qa_test.dart`, QA's
+  "QA S03-19 AC6, AC7 (D16, Q131): a stored boundary this version can't
+  read …": expected the no-boundary line; now the position alone (name
+  updated to say so).
+- `app/test/core/domain/reminders/chore_followups_test.dart`, "S03-32
+  AC9: presetApplies": its two cases that let the preset apply with a
+  day chosen under the other kind now expect false, and the calls drop
+  `kind`.
+- `app/test/features/schedule/chores_screen_test.dart`, "S03-4 AC7: a
+  Weekly practice preselects …": its middle step (day 20 under Monthly,
+  then Weekly, then a Monthly practice) expected Monthly on day 1; now
+  "Repeats" stays Weekly and Monthly keeps day 20.
+- The imagery sentence's exact text in
+  `app/test/features/settings/about_screen_test.dart` (S03-20 AC2),
+  `app/test/features/settings/about_screen_qa_round10a_test.dart` (two
+  places) and `app/test/core/domain/about_texts_test.dart`.
+
+*Readings I took*
+
+1. AC2's "alone" leaves out the accuracy too, as the AC's example does:
+   "Logged at 30.75102, -98.67541" whatever the fix's accuracy. Adding
+   it back is one line in `loggedSiteLine`.
+2. AC2: a boundary that fails to load (a stream error, not a stored
+   shape this version can't read) still reads as no boundary, as before.
+   Only `BoundaryReading.isUnreadable` gives the new line.
+3. AC2 is on the Entry screen only. The entry form's photo fallback
+   (S03-16 AC11, S03-19 AC8) reads the boundary too, and is unchanged:
+   with an unreadable boundary nothing is on site, as before.
+4. AC4: "Saturday is kept under Weekly" means the editor still has it
+   when "Repeats" is switched back to Weekly (it always kept it; Save
+   writes only the shown kind's days, as before). So a user who leaves
+   it on Monthly and saves gets Monthly on the day shown (day 1, not
+   chosen), as Save did before this story.
+5. AC4: `presetApplies` drops its `kind` parameter rather than keeping an
+   unused one.
+6. AC1: only step 1's Remove dialog names plan files. The documents'
+   "Remove Contract.pdf?" (S03-18 AC3) has no "(deleted)" form and is
+   untouched.
+
+*For QA*
+
+- An unreadable boundary is written straight into `properties.boundary`
+  (`{"type":"GeometryCollection","geometries":[]}`), as round 13b did;
+  only a newer version or another phone makes one.
+- `test/core/american_spelling_test.dart` passes with the new texts.
+- Results: `flutter analyze` no issues; `build_runner` up to date (no
+  generated file changed); full `flutter test` 6,372 passed, 12 skipped
+  (the skips were there before), 0 failed, in 28:39.
 
 ### S04-30 The map's position: leaving the tab, a hand-made link and the drawing warning
 

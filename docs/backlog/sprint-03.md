@@ -10104,9 +10104,10 @@ where its data comes from, so that I rely on it the right way.
    - "The app doesn't give tax or legal advice."
    - "Showing or saving map imagery tells the imagery provider, the USGS
      National Map, roughly which area the map shows. Nothing else is sent."
-   - "Map imagery you view is kept on this phone, up to 500 MB, until you
-     clear it in Property details."
-   The last two were added on 2026-11-30 (O13). "500 MB" is formatted from
+   - "Map imagery you view or save is kept on this phone, up to 500 MB,
+     until you clear it in Property details."
+   The last two were added on 2026-11-30 (O13). "view" became "view or
+   save" on 2026-12-04 (S04-29 AC3, observation 253). "500 MB" is formatted from
    `maxTileStoreBytes` (S03-8 AC12), so the text follows the constant.
    [widget]
 3. Given a section "Data sources", then it lists each source that the bundled

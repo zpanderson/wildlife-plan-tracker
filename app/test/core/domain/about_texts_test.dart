@@ -18,8 +18,9 @@ void main() {
       'Showing or saving map imagery tells the imagery provider, the USGS '
           'National Map, roughly which area the map shows. Nothing else is '
           'sent.',
-      'Map imagery you view is kept on this phone, up to 500 MB, until you '
-          'clear it in Property details.',
+      // "view or save" since S04-29 AC3 (2026-12-04).
+      'Map imagery you view or save is kept on this phone, up to 500 MB, '
+          'until you clear it in Property details.',
       // S04-3 AC7: the address lookup's paragraph comes last.
       'When you type an address with signal, it is sent to Google through '
           "this phone's address lookup, to suggest matching addresses. "
