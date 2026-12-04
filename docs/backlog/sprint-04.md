@@ -4076,7 +4076,7 @@ trivial. Nothing blocks the proposed D32 to D34. QA added 24 tests in
 
 ### S04-13 The surface draws and reports property markers
 
-Status: Ready for QA
+Status: Done
 Traces: MAP-14, D21, D26, D29 (accepted, O36), NFR-5; S04-4 AC4 (the marker takes no taps today); overview design 4.2, finding V3; S04-12 AC3 and v0.4.0 observation 49 (AC8, added on 2026-12-04)
 
 Plumbing story: the renderer draws S04-12's markers and reports a tap on
@@ -4339,6 +4339,33 @@ on a loaded machine). Changed files formatted with `dart format`.
 (before AC8) saw `tile_store_round5_qa_test.dart`'s "(race, as built)"
 test fail once under load; it passes alone and in the final run, and
 this story doesn't touch the tile store.
+
+**QA (round 15, 2026-12-04, on `f75b6d3`)**
+
+Done (`docs/qa/sprint-04-v0.4.0-report.md`, "Round 15: S04-13"); all
+eight criteria pass, no defect. On the real surface with blank tiles, a
+labeled marker draws the house or the count on the 32 dp disc with its
+center on the point at zooms 8 and 12, and the label's pill under it;
+everything drawn stays in the 96 by 56 dp box, 12 dp
+(`overviewMarkerBoxOffset`) below the centered one, at text scales 0.85
+to 3.0, bold or not, selected or not, with a long name and a long single
+word ellipsized; the label follows text size to 1.3x on its 1.2 line.
+The screen reader hears the full name as one button at 1.0, 1.3 and 2.0.
+Taps anywhere in the box report the anchor (also with `onPropertyTap`
+as the only callback, and over a tappable area), a double tap zooms, a
+long-press reaches the map; without the callback the own map's marker
+is v0.3.1's, and with it a 48 dp button. The selected marker is last
+with the 4 dp black outline; reference lines sit straight above the
+tiles in `referenceLineColor`, taking no taps; a fit's `maxZoom` caps
+areas and single points, live and before the map is on screen. The fake
+and the real surface agree on taps and the cap. The developer's six
+readings meet the story and the design. S04-43's guard and scan pass at
+`f75b6d3`. Nothing blocks the proposed D32. Observations 54 (the label
+at 130% when the phone is at 200%, for S04-15 AC12), 55 (the fake
+camera's zoom after a fit, for S04-15's tests), 56 (two long comment
+lines) and 57 (the own map's marker read with the credit, as in
+v0.3.1) are minor or trivial. QA added 15 tests in
+`app/test/core/map/overview_marker_round15_qa_test.dart`.
 
 ### S04-14 "All properties": entering and leaving the overview
 
