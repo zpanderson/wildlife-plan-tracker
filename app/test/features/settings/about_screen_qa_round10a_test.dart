@@ -223,7 +223,8 @@ void main() {
       expect(find.byType(AboutScreen), findsOneWidget);
       expect(
         find.text(
-          'Map imagery you view is kept on this phone, up to '
+          // "view or save" since S04-29 AC3 (2026-12-04).
+          'Map imagery you view or save is kept on this phone, up to '
           '500 MB, until you clear it in Property details.',
         ),
         findsOneWidget,
@@ -241,8 +242,9 @@ void main() {
       // lookup's after it.
       expect(
         importantParagraphs(maxImageryBytes: maxTileStoreBytes)[5],
-        'Map imagery you view is kept on this phone, up to 500 MB, until you '
-        'clear it in Property details.',
+        // "view or save" since S04-29 AC3 (2026-12-04).
+        'Map imagery you view or save is kept on this phone, up to 500 MB, '
+        'until you clear it in Property details.',
       );
       for (final (bytes, text) in [
         (250000000, '250 MB'),

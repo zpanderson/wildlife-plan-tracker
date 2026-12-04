@@ -381,4 +381,74 @@ void main() {
       expect(choreDay(tester), 1);
     });
   });
+
+  group('S04-29 AC4: a preset applies only when no day is chosen under '
+      'either kind', () {
+    testWidgets('S04-29 AC4: a saved "Every Saturday" chore switched to '
+        'Monthly, then a Weekly practice: "Repeats" stays Monthly, and '
+        'Saturday is kept under Weekly', (tester) async {
+      final plan = await choresPlan();
+      final app = plan.app;
+      final saved = await choreRepository(app).add(
+        ReminderFields(
+          propertyId: plan.property.id,
+          practiceKey: plan.practices[1].practiceKey,
+          ruleKind: ReminderRuleKind.weekly,
+          weekdays: const [DateTime.saturday],
+          timeOfDay: 7 * 60,
+        ),
+      );
+      await pumpTall(app, tester);
+      await openChores(tester);
+      await openEditor(tester, 'Water source checks');
+      await tester.tap(find.text('Monthly'));
+      await tester.pumpAndSettle();
+      await pickFor(tester, 'Feeders and mineral supplements');
+      expect(forSelection(tester), 'Feeders and mineral supplements');
+      expect(repeats(tester), ReminderRuleKind.monthly);
+      expect(choreTimeText(tester), '7:00 AM');
+
+      await tester.tap(find.text('Weekly'));
+      await tester.pumpAndSettle();
+      expect(selectedDays(tester), ['Sat']);
+      await tapSave(tester);
+      final row = (await storedChores(app)).single;
+      expect(row.id, saved.id);
+      expect(row.practiceKey, plan.practices[2].practiceKey);
+      expect(row.ruleKind, ReminderRuleKind.weekly);
+      expect(row.weekdays, [DateTime.saturday]);
+      expect(row.timeOfDay, 7 * 60);
+    });
+
+    testWidgets('S04-29 AC4: a saved monthly chore on day 15 switched to '
+        'Weekly with no weekday, then a Monthly practice: "Repeats" stays '
+        'Weekly, and day 15 is kept under Monthly', (tester) async {
+      final plan = await choresPlan();
+      final app = plan.app;
+      await choreRepository(app).add(
+        ReminderFields(
+          propertyId: plan.property.id,
+          practiceKey: plan.practices[2].practiceKey,
+          ruleKind: ReminderRuleKind.monthly,
+          dayOfMonth: 15,
+          timeOfDay: 18 * 60,
+        ),
+      );
+      await pumpTall(app, tester);
+      await openChores(tester);
+      await openEditor(tester, 'Feeders and mineral supplements');
+      await tester.tap(find.text('Weekly'));
+      await tester.pumpAndSettle();
+      expect(selectedDays(tester), isEmpty);
+      await pickFor(tester, 'Water source checks');
+      expect(forSelection(tester), 'Water source checks');
+      expect(repeats(tester), ReminderRuleKind.weekly);
+      expect(selectedDays(tester), isEmpty);
+
+      await tester.tap(find.text('Monthly'));
+      await tester.pumpAndSettle();
+      expect(choreDay(tester), 15);
+      expect(choreTimeText(tester), '6:00 PM');
+    });
+  });
 }

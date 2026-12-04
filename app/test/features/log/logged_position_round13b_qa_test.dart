@@ -493,7 +493,7 @@ void main() {
 
     testWidgets(
       "QA S03-19 AC6, AC7 (D16, Q131): a stored boundary this version can't "
-      'read shows the no-boundary line and no chip, throws nothing, and a '
+      'read shows the position alone and no chip, throws nothing, and a '
       'readable one drawn later puts the entry on site at once',
       (tester) async {
         final (photos, property, _) = await _ranch(const NoEntryLocation());
@@ -515,10 +515,9 @@ void main() {
         await photos.pump(tester);
         await pushTo(tester, AppRoutes.entry(entry.id));
         expect(tester.takeException(), isNull);
-        expect(
-          _line(tester),
-          contains('Draw the property boundary on the map'),
-        );
+        // Changed on 2026-12-04 by S04-29 AC2 (Q131, observation 273): the
+        // position alone, no longer the no-boundary line.
+        expect(_line(tester), 'Logged at 30.00500, -97.99500');
         expect(_onSiteChip, findsNothing);
 
         await photos.app.properties.setBoundary(property.id, rectangle);

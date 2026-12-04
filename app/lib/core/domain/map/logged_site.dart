@@ -14,6 +14,10 @@ enum LoggedSiteStatus {
   /// A position, but the property has no boundary.
   noBoundary,
 
+  /// A position, and the property has a stored boundary this version
+  /// can't read (D16; S04-29 AC2, Q131): no status can be worked out.
+  unreadableBoundary,
+
   /// Inside the boundary and accurate to [onSiteAccuracyMeters] or better.
   onSite,
 
@@ -30,13 +34,20 @@ const onSiteAccuracyMeters = 30.48;
 /// The status of a logged [position] with its [accuracyMeters] against
 /// [boundary], an area that may have several parts (S03-6 AC15). Inside
 /// means [containsPoint]: any part, not a hole, an edge counting as inside.
+/// With no [boundary], [boundaryUnreadable] tells a stored boundary this
+/// version can't read from none at all (S04-29 AC2, Q131).
 LoggedSiteStatus loggedSiteStatus(
   GeoPoint? position,
   double? accuracyMeters,
-  AreaGeometry? boundary,
-) {
+  AreaGeometry? boundary, {
+  bool boundaryUnreadable = false,
+}) {
   if (position == null) return LoggedSiteStatus.notRecorded;
-  if (boundary == null) return LoggedSiteStatus.noBoundary;
+  if (boundary == null) {
+    return boundaryUnreadable
+        ? LoggedSiteStatus.unreadableBoundary
+        : LoggedSiteStatus.noBoundary;
+  }
   if (!containsPoint(boundary, position)) return LoggedSiteStatus.outside;
   return accuracyMeters != null &&
           accuracyMeters >= 0 &&
@@ -122,6 +133,8 @@ const loggedOnSiteChip = 'Logged on site';
 /// - outside: "Logged outside the property boundary, at …";
 /// - no boundary: "Logged at …. Draw the property boundary on the map to
 ///   show whether entries were logged on site.";
+/// - a boundary this version can't read: "Logged at 30.75102, -98.67541"
+///   alone, with no accuracy and no status (S04-29 AC2, Q131);
 /// - not recorded (no [position]): "Where it was logged wasn't recorded".
 String loggedSiteLine(
   LoggedSiteStatus status, {
@@ -144,6 +157,7 @@ String loggedSiteLine(
     LoggedSiteStatus.noBoundary =>
       'Logged at $at. Draw the property boundary on the map to show whether '
           'entries were logged on site.',
+    LoggedSiteStatus.unreadableBoundary => 'Logged at $at',
   };
 }
 

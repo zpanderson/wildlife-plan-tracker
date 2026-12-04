@@ -115,4 +115,59 @@ void main() {
       );
     });
   });
+
+  group('S04-29 AC2: a stored boundary this version can\'t read (Q131)', () {
+    final at = p(30.75102, -98.67541);
+
+    test('S04-29 AC2: with no readable boundary and one stored, the status '
+        'is unreadableBoundary, whatever the accuracy', () {
+      for (final accuracy in [8.0, 198.12, null]) {
+        expect(
+          loggedSiteStatus(at, accuracy, null, boundaryUnreadable: true),
+          LoggedSiteStatus.unreadableBoundary,
+          reason: '$accuracy',
+        );
+      }
+    });
+
+    test('S04-29 AC2: the line is "Logged at 30.75102, -98.67541" alone: no '
+        'accuracy, no status and no "Draw the property boundary"', () {
+      for (final accuracy in [8.0, 198.12, null]) {
+        expect(
+          loggedSiteLine(
+            LoggedSiteStatus.unreadableBoundary,
+            position: at,
+            accuracyMeters: accuracy,
+          ),
+          'Logged at 30.75102, -98.67541',
+        );
+      }
+    });
+
+    test('S04-29 AC2: with no boundary, or with a readable one, the status '
+        'is as before; with no position, notRecorded', () {
+      expect(loggedSiteStatus(at, 8, null), LoggedSiteStatus.noBoundary);
+      expect(
+        loggedSiteStatus(at, 8, null, boundaryUnreadable: false),
+        LoggedSiteStatus.noBoundary,
+      );
+      final around = AreaGeometry.ring(box(30.75, 30.76, -98.68, -98.67));
+      expect(
+        loggedSiteStatus(at, 8, around, boundaryUnreadable: true),
+        LoggedSiteStatus.onSite,
+      );
+      expect(
+        loggedSiteStatus(at, 8, rectangle, boundaryUnreadable: true),
+        LoggedSiteStatus.outside,
+      );
+      expect(
+        loggedSiteStatus(null, 8, null, boundaryUnreadable: true),
+        LoggedSiteStatus.notRecorded,
+      );
+      expect(
+        loggedSiteLine(LoggedSiteStatus.unreadableBoundary),
+        loggedNotRecordedLine,
+      );
+    });
+  });
 }

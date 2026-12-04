@@ -3,6 +3,7 @@
 // (AC6, AC7, AC9), with the photos' fallback (AC8).
 import 'dart:async';
 
+import 'package:drift/drift.dart' show Variable;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wildlife_plan_tracker/core/app/app_routes.dart';
@@ -596,6 +597,61 @@ void main() {
         },
       );
     }
+  });
+
+  group('S04-29 AC2: a stored boundary this version can\'t read', () {
+    testWidgets('S04-29 AC2: the Entry screen\'s line is "Logged at 30.75102, '
+        '-98.67541" alone, with no chip; with no boundary, or a readable one, '
+        'it is as before', (tester) async {
+      final (app, property, _) = await _ranch(PhoneLocation());
+      final entry = await _logged(
+        app,
+        property.id,
+        latitude: 30.75102,
+        longitude: -98.67541,
+        accuracy: 8,
+      );
+      await app.pump(tester);
+      await pushTo(tester, AppRoutes.entry(entry.id));
+      // No boundary: as before.
+      expect(
+        _lineText(tester),
+        'Logged at 30.75102, -98.67541. Draw the property boundary on the '
+        'map to show whether entries were logged on site.',
+      );
+
+      // A boundary stored by a newer version or another phone (D16).
+      await app.db.customUpdate(
+        'UPDATE properties SET boundary = ? WHERE id = ?',
+        variables: [
+          Variable<String>('{"type":"GeometryCollection","geometries":[]}'),
+          Variable<String>(property.id),
+        ],
+        updates: {app.db.properties},
+      );
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(_lineText(tester), 'Logged at 30.75102, -98.67541');
+      expect(_onSiteChip, findsNothing);
+      expect(find.textContaining('Draw the property boundary'), findsNothing);
+
+      // A readable boundary around it: on site, as before.
+      await app.properties.setBoundary(
+        property.id,
+        AreaGeometry.ring([
+          gp(30.75, -98.68),
+          gp(30.75, -98.67),
+          gp(30.76, -98.67),
+          gp(30.76, -98.68),
+        ]),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        _lineText(tester),
+        'Logged at 30.75102, -98.67541, accurate to about 26 ft',
+      );
+      expect(_onSiteChip, findsOneWidget);
+    });
   });
 
   group('S03-19 AC8: photos without GPS', () {
