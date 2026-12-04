@@ -3,13 +3,13 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'core/app/app_routes.dart';
+import 'core/app/current_property.dart';
 import 'core/app/debug_checks.dart';
 import 'core/app/import_steps.dart';
 import 'core/app/notifications.dart';
 import 'core/app/property_route.dart';
 import 'core/app/today.dart';
 import 'core/data/providers.dart';
-import 'core/data/repositories/local_settings_repository.dart';
 import 'core/domain/activity.dart';
 import 'core/domain/agenda.dart';
 import 'core/domain/map/feature_form.dart' show readAccuracyMeters;
@@ -442,9 +442,9 @@ final routerProvider = Provider<GoRouter>((ref) {
             null) {
           return;
         }
-        await ref
-            .read(localSettingsRepositoryProvider)
-            .setValue(SettingKeys.lastPropertyId, propertyId);
+        // The one selector (D28, S04-14 AC1): it also ends the Map tab's
+        // overview.
+        await ref.read(currentPropertySelectorProvider).select(propertyId);
       } on Exception {
         // Home opens for the current property.
       }

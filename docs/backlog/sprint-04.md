@@ -4342,7 +4342,7 @@ this story doesn't touch the tile store.
 
 ### S04-14 "All properties": entering and leaving the overview
 
-Status: Todo
+Status: Ready for QA
 Traces: MAP-14, USR-2, D25, D28 (accepted, O36); overview design 4.1, findings V1 and V2; S04-30 AC1 (AC9, added on 2026-12-04 from v0.4.0 observation 5)
 
 As a landowner with several ranches, I want to choose "All properties" from
@@ -4432,6 +4432,162 @@ back to one ranch whenever I pick it.
   fresh property map that fits by `_fitOnce`.
 - System back: a `PopScope` on the overview ends it. It doesn't leave the
   Map tab.
+
+**Handoff (developer, 2026-12-04)**
+
+"All properties" on the Map tab, entering and leaving the overview, on
+`c878ec1` (S04-12, S04-13, S04-19, S04-43 merged). No schema, stored name
+or value, `local_settings` key, backup content, route, package or county
+line (O37) changes. The overview's body is the empty start S04-15 fills.
+
+- New `app/lib/core/app/map_overview.dart`: `MapOverview`, a
+  `Notifier<bool>` (`show()`, `end()`), and `mapOverviewProvider`, false at
+  each start; nothing reads or writes it to storage.
+- `app/lib/core/app/current_property.dart`: new `CurrentPropertySelector`
+  with `select(id)`, which awaits `setValue(SettingKeys.lastPropertyId,
+  id)` and then calls `endOverview` (explicitly, never derived from a
+  change of id), behind `currentPropertySelectorProvider` (a plain
+  `Provider`, so a `Ref` and a `WidgetRef` both read it).
+  `selectCurrentProperty(WidgetRef, id)` keeps its signature and now calls
+  the selector, so its six callers are unchanged.
+- `app/lib/app.dart`: the router's `selectProperty` calls
+  `currentPropertySelectorProvider`'s `select` after its existence check;
+  `app.dart` no longer imports `local_settings_repository.dart`.
+- `app/lib/core/widgets/property_switcher_sheet.dart`: `allPropertiesLabel`
+  ("All properties"); `showPropertySwitcher(context, {offerAllProperties})`
+  and `PropertySwitcherSheet.offerAllProperties` (default false). With it
+  and two or more properties, the first row is "All properties" (key
+  `switcher-all-properties`), which calls `show()` and closes the sheet.
+  While the overview shows, that row has the sheet's one check (a screen
+  reader hears "Shown on the map"); otherwise the check is on the current
+  property, as before.
+- `app/lib/core/widgets/property_title.dart`: `offerAllProperties`
+  (default false), passed to the sheet. Home doesn't pass it.
+- `app/lib/features/map/map_screen.dart`: `MapScreen` watches the flag.
+  With a property and the flag on, it builds `OverviewMap`; with a
+  `featureId` in the route it builds the property's map at once and ends
+  the flag after the frame (a provider can't change during build). The
+  property map's title passes `offerAllProperties: true`. Nothing else in
+  `_PropertyMapState` changes.
+- New `app/lib/features/map/overview_map.dart`: `OverviewMap` (its own
+  `ConsumerStatefulWidget`): an app bar with `PropertyTitle("All
+  properties", offerAllProperties: true)`, always enabled, and no actions;
+  a `MapSurface` with `buildOverviewScene(const [])` and no callbacks; the
+  camera at `overviewStart([])` (Texas, padding 72, no deeper than
+  `propertyZoom`) through `overviewCameraMove`, which S04-15 can reuse;
+  and `PopScope(canPop: false)` whose back calls `end()`.
+
+*Tests*
+
+- New `app/test/core/app/current_property_selector_test.dart` (6, unit):
+  - AC1: an analyzer scan of `lib/` for every `SettingKeys.lastPropertyId`
+    in code (doc comments aside), each classed by the call it is an
+    argument of: the only use that isn't `getValue`/`watchValue` is
+    `setValue` in `CurrentPropertySelector.select`
+    (`core/app/current_property.dart`), the reads are all in
+    `watch_providers.dart`, and the text `'lastPropertyId'` appears only
+    in `SettingKeys`. A second test feeds the scanner a write through a
+    map, a variable, `remove` and a string, so the first can't pass by
+    missing one. A source test that the six callers still call
+    `selectCurrentProperty(ref, …)` and `app.dart` calls the selector and
+    names no `lastPropertyId`. The order: when `endOverview` runs, the id
+    is already stored. With a `ProviderContainer`: the flag on, `select`
+    of the current property, of another and of the same again each turn
+    it off.
+  - AC6 (unit): every row of every table (`local_settings` included) is
+    the same before, while and after the flag is on; a new container
+    starts off.
+- New `app/test/features/map/map_overview_test.dart` (32, widget, fake
+  surface):
+  - AC2 (4): the row's place and order with two and three properties (at
+    least 48 dp); none with one; Home's sheet never has it, also while
+    the overview shows (its check stays on the current property).
+  - AC3 (2): the title, arrow, enabled, 48 dp, no "Filters" or legend,
+    the sheet's one check on "All properties" (and its screen reader
+    label, with no "Current property"), a new camera with
+    `[FitToBounds(texasBounds, padding 72, max 15)]`, an empty scene and
+    no long-press or marker callback; Home shows A and `lastPropertyId`
+    is unchanged; Home and back keeps it. Choosing "All properties" again
+    keeps it.
+  - AC4 (14): for B and for A (already current) each: the Map tab's
+    sheet, Home's sheet, the Properties tab, `/home?propertyId=` by the
+    router, and a tapped reminder through `NotificationTaps` (S04-19's
+    route); then saving a new property; system back on the Map tab
+    (stays on the tab, `lastPropertyId` unchanged, can be entered
+    again). Each checks the overview is gone and the Map tab's camera is
+    a new one whose moves are exactly `[mapStart's move]` (A's boundary
+    fit, B's point at `propertyZoom`, Texas for the new one). Also:
+    system back on another tab leaves the overview alone, and back with
+    the sheet open closes only the sheet.
+  - AC5 (2): from the overview, "Location on map: Feeder 4" opens the
+    feeder's sheet on A's map centered on it, and the overview can be
+    entered again afterward and stays; and the same after the Map branch
+    has opened the link before, twice (R6.4's trace).
+  - AC6 (1): enter, Home and back, then a restart (a new
+    `ProviderScope`): the Map tab shows Home Ranch's map; every table
+    matches the snapshot taken before entering.
+  - AC7 (2): no property with the flag on shows "Add a property to get
+    started"; the overview showing when both properties are deleted
+    (as sync could) shows it too.
+  - AC8 (4): drawing, shape edit, Move and the crosshair: the title opens
+    no sheet and the flag stays off.
+  - AC9 (3): "Finding your position…" with the title enabled, "All
+    properties" chosen, then the fix comes on the overview (and back to
+    the map), or after leaving it; and a `LocationOff` on the overview.
+    No form, no snack bar, no "Finding", nothing stored. These sit beside
+    QA's stand-in in `map_position_qa_test.dart`, which is unchanged.
+- Mutation checks by hand: without `_endOverview()` in `select`, 11 AC4
+  tests and 2 AC1 tests fail; without `MapScreen`'s end on `featureId`,
+  AC5's R6.4 test fails (the first AC5 test passes then, since a freshly
+  opened `OpensForProperty` selects).
+
+*Readings where the story was unclear*
+
+- AC3, "the sheet's one check": the check goes on "All properties" only
+  in the Map tab's sheet. Home's sheet, which never has the row, keeps
+  its check on the current property while the overview shows, since Home
+  shows that property (D28).
+- AC2 with one property while the overview shows (a property deleted
+  after entering): the row isn't offered, so the check goes back on the
+  current property; the overview itself stays until left (no criterion
+  ends it then). For S04-15 to weigh.
+- AC5: a route with `featureId` ends the flag after the frame and builds
+  the property map in the same frame, so the overview never shows over a
+  feature link. The flag is turned off whenever the route carries
+  `featureId` while it is on, whichever property it names.
+- AC4, "choosing one in Home's sheet": also covered for a tapped
+  reminder, since S04-19's notification route goes through the router's
+  `/home?propertyId=`; S04-19's asking the open forms first is unchanged
+  (the router still selects only after it).
+- System back on another tab doesn't end the overview: D28 says system
+  back "on the Map tab".
+- S04-5 AC1's source test expects the text `showPropertySwitcher(context)`
+  in `property_title.dart`, so the title calls it in two forms (with
+  `offerAllProperties: true`, or plain) rather than passing the flag
+  through. Behavior is the same; the test is unchanged.
+
+*For QA*
+
+- Order on choosing another property from the overview: the flag ends
+  after `setValue` returns, and the current property follows when drift's
+  watch of `lastPropertyId` emits. In tests the Map tab never drew A on
+  the way to B (checked: every surface built after the choice is B's, and
+  the camera's moves are B's start only). On a phone, a frame of A's map
+  (or its spinner) before B's is conceivable; worth a glance in S04-15's
+  phone check (AC12).
+- No new page, sheet or dialog: the overview is a state of the Map tab's
+  route (already in S04-43's list) and the sheet is the existing
+  `showPropertySwitcher`, so `system_bar_surfaces.dart` needs no row.
+- `[manual]` criteria: none in this story.
+
+*Results* (on `c878ec1` plus this change): `build_runner` left the tree
+clean; `flutter analyze` no issues; `flutter test` 7,192 passed, 12
+skipped, none failed (about 56 minutes). After that run the check's
+screen reader label was named ("Shown on the map") and AC3's test checks
+it; the two new files, `property_picker_test.dart`,
+`property_picker_qa_test.dart` and `system_bar_scan_test.dart` were run
+again (77 passed) and `flutter analyze` again (no issues). Changed files
+formatted with `dart format`.
 
 ### S04-15 The overview map
 

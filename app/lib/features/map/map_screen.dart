@@ -9,6 +9,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/app/app_routes.dart';
 
 import '../../core/app/current_property.dart';
+import '../../core/app/map_overview.dart';
 import '../../core/app/property_labels.dart' show placeOnMapLabel;
 import '../../core/data/database.dart';
 import '../../core/data/providers.dart';
@@ -40,6 +41,7 @@ import 'filters_sheet.dart';
 import 'legend_card.dart';
 import 'map_data.dart';
 import 'move_point.dart';
+import 'overview_map.dart';
 
 /// The banner shown offline, or when tiles fail to load (S03-8 AC8, as
 /// S03-28 AC4 words it now that imagery can be saved).
@@ -84,12 +86,13 @@ const locationTimeoutMessage =
     'map.';
 
 /// The Map tab (S03-8): the current property on the satellite base layer,
-/// with its boundary and features.
+/// with its boundary and features, or, after "All properties", the
+/// overview of every property (S04-14, D28).
 ///
 /// With [focusFeatureId] (`/map?propertyId=…&featureId=…`, S03-10 AC9), it
 /// centers on that feature of property [focusPropertyId] and opens its
 /// sheet; a shape this version can't read opens the sheet without moving
-/// the camera.
+/// the camera. Such a route ends the overview (S04-14 AC5).
 class MapScreen extends ConsumerWidget {
   const MapScreen({super.key, this.focusPropertyId, this.focusFeatureId});
 
@@ -99,10 +102,24 @@ class MapScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final current = ref.watch(currentPropertyProvider);
+    final overview = ref.watch(mapOverviewProvider);
     if (current.hasValue) {
       final property = current.value;
       if (property != null) {
         final focus = focusFeatureId;
+        if (overview) {
+          // The overview is its own widget, so no tool of the property's
+          // map can run in it, and leaving it builds a fresh property map
+          // that starts where mapStart says (overview design 4.1).
+          if (focus == null) return const OverviewMap();
+          // A route that names a feature ends the overview here, since
+          // OpensForProperty selects only when it first opens (R6.4). A
+          // provider can't change while the tree builds; the property's
+          // map shows from this frame on.
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (context.mounted) ref.read(mapOverviewProvider.notifier).end();
+          });
+        }
         return _PropertyMap(
           property: property,
           // Once the route's property is current (F10).
@@ -1225,6 +1242,8 @@ class _PropertyMapState extends ConsumerState<_PropertyMap> {
             title: PropertyTitle(
               name: property.name,
               enabled: _canSwitchProperty,
+              // "All properties" (S04-14 AC2).
+              offerAllProperties: true,
             ),
             actions: [
               if (view.hasValue && layers.hasValue) ...[
