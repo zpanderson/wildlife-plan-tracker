@@ -121,6 +121,7 @@ value the app writes is read back unchanged.
 
 #### D04-9 A hand-made `accuracy` too large to turn into feet (`1e308`) makes the feature form throw
 
+- **Fixed** (round 3, verified on `06e040b`; the fix is `c08d410`).
 - Story: S04-30 AC3. Severity: **minor** (only a hand-made link reaches it;
   the app's own link carries a phone's accuracy).
 - Failing tests: `QA S04-30 AC3 D04-9: a finite accuracy too large to turn
@@ -462,3 +463,160 @@ All optional; every criterion is verified by tests.
 - S04-28: **Done.** AC1 to AC3 pass.
 - S04-30: Failed QA (D04-9, minor), unchanged from round 1; its fix is in
   progress.
+
+## Round 3: S04-30 retest (D04-9)
+
+On 2026-12-04, in its own git worktree, with Flutter at `/opt/flutter` and
+no Android SDK, after `git reset --hard 06e040b` ("Merge QA round 2
+(S04-20, S04-21, S04-28) into sprint-04", which follows `0d8c02f`, "Merge
+the D04-9 fix (S04-30) into sprint-04"; the developer's commit is
+`c08d410`, "D04-9: Count an accuracy over 100 km as no accuracy"). The
+owner was away; developers were building S04-26 and S04-32 alongside, in
+other worktrees.
+
+| Story | Criteria | PASS | FAIL | Pending | Status |
+| --- | --- | --- | --- | --- | --- |
+| S04-30 The map's position: leaving the tab, a hand-made link and the drawing warning | 4 | 4 | 0 | 0 | Done (D04-9 fixed) |
+
+### Results of analyze and test (round 3)
+
+Run from `app/` after `git reset --hard 06e040b`, `flutter pub get` and
+`dart run build_runner build --delete-conflicting-outputs`, once, at the
+end, with QA's tests in place:
+
+| Check | Result |
+| --- | --- |
+| `git status --porcelain` after codegen | empty (codegen is up to date) |
+| `flutter analyze` | No issues found! |
+| `flutter test` (UTC) | All tests passed: 6192 passed, 13 skipped, 0 failed (27:21, on a machine shared with the developers' runs). Without QA's round 3 tests that is 6159 passed. The skips are 2 fewer than round 2's 15: round 1's two D04-9 tests now run. The spelling guard (`american_spelling_test.dart`, `american_spelling_qa_test.dart`) passed again after the report and the sprint file were written (11 passed) |
+
+QA added 33 tests, all running (none skipped: no new defect), in two new
+files. No production code, fixture or existing test was changed.
+
+- `app/test/core/domain/map/map_position_round3_qa_test.dart`: 24 unit
+  tests (AC3 at and over the limit, the app's own link over the limit,
+  and two that pin observation 14).
+- `app/test/features/map/map_position_round3_qa_test.dart`: 9 widget
+  tests through the route.
+
+S04-30's files, run on their own, all pass with no skips:
+`test/core/domain/map/map_position_test.dart` 19,
+`test/core/domain/map/map_position_qa_test.dart` 21,
+`test/features/map/map_position_test.dart` 22,
+`test/features/map/map_position_qa_test.dart` 16, and QA's round 3 files
+24 and 9 (163 in all with `draw_shapes_test.dart`). Round 1's two D04-9
+tests run and pass (`flutter test --plain-name D04-9` on QA's two round 1
+files: 2 passed). Round 1's files had 21 and 16 running tests plus one
+skip each; each lost its "today, …" test and gained the unskipped one.
+
+### What the fix changed
+
+`git show c08d410`: `feature_form.dart` adds `maxReadAccuracyMeters`
+(100000.0), with a comment on why, beside `readAccuracyMeters`, which now
+also returns null for a value over it; `app.dart` changes only the route's
+comment (the call is unchanged). In the tests: the developer's unit and
+route tests for the limit; QA's two D04-9 tests unskipped and the two
+"today, …" tests deleted, as round 1 asked; and QA's round-trip test
+changed (below). No other test, no fixture, no schema and no package
+changed.
+
+### S04-30 The map's position: leaving the tab, a hand-made link and the drawing warning
+
+| AC | Evidence | Result |
+| --- | --- | --- |
+| 1 | Unchanged by the fix (`c08d410` touches neither `map_screen.dart` nor the AC1 tests). The developer's eight `S04-30 AC1: …` tests and QA's four `QA S04-30 AC1: …` tests from round 1 pass again. | PASS |
+| 2 | Unchanged by the fix. The developer's two `S04-30 AC2: …` tests and QA's two `QA S04-30 AC2: …` tests pass again; so do the S03-9, S03-10, S03-11 and S04-5 suites in the full run. | PASS |
+| 3 | **D04-9 fixed.** The clarified criterion: over 100,000 m counts as no accuracy, 100,000 itself is kept, and the limit is a named constant beside `readAccuracyMeters`. QA read the check: `value > maxReadAccuracyMeters` after the finite and 0-or-more checks, so 100,000 is kept and anything above it is null. Round 1's `QA S04-30 AC3 D04-9: a finite accuracy too large to turn into feet (1e308) can be shown without an error` and `QA S04-30 AC3 D04-9: accuracy="1e308" (finite, 0 or more) opens the form without an error` now run and pass. The developer's `S04-30 AC3 D04-9: 100,000 m is kept and 100,000.001 m is not`, its `"1e6"`, `"1e21"`, `"1e300"`, `"1e308"` unit tests, the route loop with `100000.001`, `1e300` and `1e308`, and `S04-30 AC3 D04-9: accuracy=100000, the largest kept, shows its feet and the warning without an error` pass. QA, round 3, unit: `QA S04-30 AC3 D04-9: the limit is a named constant of 100,000 m beside readAccuracyMeters, and its own text is kept`; `"1e308"`, `"1e300"`, `"1e21"`, `"1e+21"`, `"100000.001"`, `"100000.00000000002"` (the next double above 100,000), `"100001"`, `"1e5000"`, `"1.7976931348623157e308"` (the largest finite double) and `"5.5e307"` count as no accuracy; `"100000"`, `"100000.0"`, `"1e5"`, `"1.0E5"`, `"+100000"`, `" 100000 "`, `"100000.000000000001"` (parses to exactly 100,000) and `"99999.999"` are kept; at the limit the feet are "328,084" in the line and both warnings; whatever is kept shows with no error and at most 6 digits; the app's own link with 100,000.001, 1e6, 1e21, 1e300, 1e308 or the largest double still carries `accuracy` and reads back as none. QA, round 3, widget, through the route: `accuracy=` `1e308`, `1e300`, `1e21`, `100000.001` and `1.7976931348623157e308` open the form with no exception, the point's coordinates, no accuracy line, no warning, and no "NaN" or "Infinity"; with `1e308` the form saves the point (one stored feature, the form closes); `100000`, `1e5` and `100000.0` show "Accurate to about 328,084 ft" and the warning in the same feet. Round 1's other values (`NaN`, `Infinity`, `-Infinity`, `1e400`, `-1`, `-0`, text, spaces and more) pass again. | PASS |
+| 4 | Unchanged by the fix (`drawing_bar.dart` and `drawingRoughPositionWarning` untouched). The developer's two `S04-30 AC4: …` tests, QA's two `QA S04-30 AC4: …` drawings and its AC4 unit tests pass again, and so does `draw_shapes_test.dart`. | PASS |
+
+### The changed round-trip test (QA's, from round 1)
+
+`QA S04-30 AC3: the app's own link (AppRoutes.newMapFeature) is read back
+unchanged for every accuracy a fix can give, and none stays none`: the
+developer moved `1e21` out of the loop into a check after it, and added
+`100000` to the loop. **QA accepts the change: it follows the clarified
+criterion and doesn't weaken the test.**
+
+- The loop asks that every value be read back unchanged. Under the
+  clarified AC3, 1e21 m (over 100 km) must read back as none, so keeping
+  it in the loop would make the test contradict the criterion.
+- What 1e21 was there for is kept. It was the one value whose text has a
+  positive exponent (`1e+21`), with a `+` that a query could turn into a
+  space. The new check still asserts that the link carries exactly
+  `1e21.toString()`, and adds that it reads back as none. Dart writes a
+  double with a positive exponent only from 1e21 up, so no value that is
+  kept can have one, and nothing the loop could check is lost. `1e-7`
+  still covers a negative exponent.
+- `100000` in the loop pins the limit itself through the app's own link:
+  the inclusive edge the clarification asks for.
+
+One weak spot, not a defect: round 1's unskipped `QA S04-30 AC3 D04-9: a
+finite accuracy too large to turn into feet (1e308) can be shown without
+an error` shows `meters ?? 0`, so with the fix it only checks that 0
+shows. QA's round 3 tests check that `1e308` is null and that every value
+the function keeps shows without an error, so nothing rests on it.
+
+### Other places that show an accuracy in feet
+
+`accuracyFeet` is used by the feature form's line and warning, the
+drawing's line and warning, Move's warning (`feature_details.dart`), the
+property screen's map point row, an entry's "Logged on site" line
+(`logged_site.dart`) and a photo's location line (`photo_location.dart`).
+Only the route reads an accuracy from text, and it goes through
+`readAccuracyMeters`. Every other accuracy comes from the phone through
+`location_service.dart`, which turns away a non-finite or negative one but
+sets no upper limit, and two are stored (`log_entries.logged_accuracy_m`,
+`photos.location_accuracy_m`; their checks are only "0 or more").
+
+**Not a defect against S04-30.** AC3 is about the route's `accuracy`, and
+the route is fixed. AC4 is given by "a fix less accurate than 100 ft" from
+"Add my position", and no phone fix can make it throw: geolocator_android
+5.2.1 (pinned) reports `(double) location.getAccuracy()`, a Java `float`,
+so a fix is never over about 3.4e38 m, far below the 5.5e307 m where the
+feet become infinite. QA's `QA S04-30 obs 14: today the feet of Android's
+largest possible accuracy (a float, about 3.4e38 m) show without an error`
+checks the line, the drawing's warning and Move's warning at that value.
+The rest is observation 14.
+
+### Review of the code against CLAUDE.md and the decisions (round 3)
+
+| Rule | Finding |
+| --- | --- |
+| The domain stays pure | The constant and the check are in `core/domain/map/feature_form.dart`, which imports domain files only. `layers_test.dart` and the domain checks pass in the full run. |
+| Rules advise, validations block (NFR-15) | A hand-made value over the limit is ignored, never refused: the form opens and saves (QA's test). |
+| Offline, secrets, packages | Nothing new needs the network; no secret; no package; no schema change. |
+| American spelling (O34) | The new comments and tests pass the spelling guard in the full run. |
+| Dead code | None. `maxReadAccuracyMeters` is used by `readAccuracyMeters` and the tests; the two "today, …" tests are gone. |
+
+### Defects (round 3)
+
+None. D04-9 is fixed.
+
+### Observations (round 3; not defects)
+
+Numbered on from round 2.
+
+14. **An accuracy that doesn't come through the route has no upper limit**
+    (for the owner; low). Only the route uses `maxReadAccuracyMeters`. An
+    accuracy over about 5.5e307 m that reached the drawing, Move, the
+    "Logged on site" line or a photo's location line would still throw
+    while its feet are formatted (QA's `QA S04-30 obs 14: today an
+    accuracy over about 5.5e307 m that doesn't come through the route
+    still throws when shown in feet (the drawing, Move and a restored
+    entry)` pins it), and one over about 2.8e18 m shows the clamped
+    19-digit number. No Android phone can report such a fix (a float is at
+    most about 3.4e38 m, which shows the 19-digit number but doesn't
+    throw). The one other way in is a backup whose database was edited by
+    hand to hold such a value in an entry's or a photo's accuracy: a
+    restore checks the zip's listing, manifest, sizes, SHA-256 hashes and
+    the database's integrity and version (F7), not the values in its rows,
+    and the columns' checks allow any number of 0 or more. If the owner
+    wants it closed everywhere, the change is small and in one place:
+    `accuracyFeet`'s callers (or `accuracyFeet` itself) treat an accuracy
+    over `maxReadAccuracyMeters` as none, or the location service and the
+    restore refuse one. A story for the analyst, not a fix within S04-30.
+
+### Sprint 4 (v0.4.0) status after round 3
+
+- S04-30: **Done.** AC1 to AC4 pass; D04-9 is fixed.
+- S04-20, S04-21, S04-28: Done (round 2), unchanged.
