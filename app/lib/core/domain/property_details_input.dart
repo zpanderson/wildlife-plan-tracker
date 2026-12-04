@@ -170,11 +170,42 @@ String? cleanMultiline(String? text) => text == null ? null : trimToNull(text);
 /// inner spaces collapsed, and null when blank.
 String? cleanSingleLine(String? text) => _singleLine(text);
 
+/// Whether an owner card's State is a value of its own (S04-27 AC1):
+/// trimmed, it is neither empty nor the prefilled [defaultAddressState] in
+/// any case. So "CO" typed on a new card counts, and "TX" or " tx " doesn't.
+bool ownerStateIsValue(String state) {
+  final trimmed = state.trim();
+  return trimmed.isNotEmpty &&
+      trimmed.toUpperCase() != defaultAddressState.toUpperCase();
+}
+
+/// Whether an owner card has a value in a field other than Name (S03-29
+/// AC1, S04-27 AC1): a street, city or ZIP once cleaned ([cleanAddress]),
+/// a phone, or a State that is a value of its own ([ownerStateIsValue]).
+/// A card with only the prefilled "TX", or an empty State, has none.
+bool ownerCardHasValue({
+  String street = '',
+  String city = '',
+  String state = '',
+  String zip = '',
+  String phone = '',
+}) {
+  final address = cleanAddress(
+    street: street,
+    city: city,
+    state: state,
+    zip: zip,
+  );
+  return !address.isEmpty ||
+      _singleLine(phone) != null ||
+      ownerStateIsValue(state);
+}
+
 /// The error for an owner card's Name (S03-29 AC1): "Enter the owner's
 /// name" when it is blank while another field of the owner has a value
-/// once cleaned ([cleanAddress]: the prefilled State alone doesn't count),
-/// else S02-7's [ownerError], unchanged (100 characters, and a repeat of
-/// an owner in [earlier]).
+/// ([ownerCardHasValue]: the prefilled State alone doesn't count, another
+/// State does, S04-27 AC1), else S02-7's [ownerError], unchanged (100
+/// characters, and a repeat of an owner in [earlier]).
 /// Null for a card with every field blank, which is dropped.
 String? ownerNameError(
   String name, {
@@ -186,13 +217,13 @@ String? ownerNameError(
   List<String> earlier = const [],
 }) {
   if (name.trim().isEmpty) {
-    final address = cleanAddress(
+    final hasOther = ownerCardHasValue(
       street: street,
       city: city,
       state: state,
       zip: zip,
+      phone: phone,
     );
-    final hasOther = !address.isEmpty || _singleLine(phone) != null;
     return hasOther ? ownerNameRequiredMessage : null;
   }
   return ownerError(name, earlier: earlier);

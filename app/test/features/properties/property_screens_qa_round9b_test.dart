@@ -51,9 +51,10 @@ Future<int> _everyScreenful(WidgetTester tester, String where) async {
 /// overlap, so every row is still checked whole on some screenful.
 Future<void> _unclipTop(WidgetTester tester, Finder scrollable) async {
   final top = tester.getRect(scrollable).top;
-  for (final element in find
-      .byWidgetPredicate((w) => w is ButtonStyleButton || w is InkWell)
-      .evaluate()) {
+  for (final element
+      in find
+          .byWidgetPredicate((w) => w is ButtonStyleButton || w is InkWell)
+          .evaluate()) {
     final box = element.renderObject;
     if (box is! RenderBox || !box.hasSize || !box.attached) continue;
     final rect = box.localToGlobal(Offset.zero) & box.size;
@@ -217,9 +218,14 @@ void main() {
     expect(john.mailingCity, 'Round Rock');
   });
 
-  testWidgets('QA S03-29 AC1, AC10 (observation 161): a new owner card with '
-      'only State changed to "CO" shows no error and is dropped on Save, '
-      'like an untouched card', (tester) async {
+  // Changed on 2026-12-04 for S04-27 AC1, which replaces observation 161's
+  // behavior: a State other than the prefilled "TX" now counts as a value,
+  // so the card asks for a name instead of being dropped.
+  testWidgets('QA S03-29 AC1, AC10 (observation 161; S04-27 AC1): a new '
+      'owner card with only State changed to "CO" shows "Enter the '
+      'owner\'s name" and blocks Save, and is dropped once removed', (
+    tester,
+  ) async {
     useScreenSize(tester, height: 2600);
     final app = TestApp();
     final property = await app.properties.create(
@@ -228,7 +234,10 @@ void main() {
     await openEdit(tester, app, property);
     await tapVisible(tester, find.text('Add owner'));
     await typeIn(tester, 'State', 'CO', index: 1);
-    expect(errorUnder(tester, 'Name', index: 1), isNull);
+    expect(errorUnder(tester, 'Name', index: 1), "Enter the owner's name");
+    await saveForm(tester);
+    expect(find.text('Edit property'), findsOneWidget);
+    await tapVisible(tester, find.text('Remove owner'));
     await saveForm(tester);
     expect(find.text('Edit property'), findsNothing);
     expect(await app.owners.getForProperty(property.id), isEmpty);

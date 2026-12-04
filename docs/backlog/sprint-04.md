@@ -5214,7 +5214,7 @@ save doesn't check `deleted_at`); the count itself goes to 0.
 
 ### S04-27 The address form: an owner card's State, asking again, the query's limits and the focused field
 
-Status: Todo
+Status: Ready for QA
 Traces: PLN-1, O24, D23, NFR-7, NFR-15, S03-29 AC2, S04-3 AC1 and AC2, D04-5 criterion 4 (as clarified for D04-8); carried-over item 5 (observation 161), triage R8.4 and R8.7, QA round 8d's R8d.1; overview design 5.5
 
 As a landowner typing an owner's out-of-state address, I want the form to
@@ -5267,6 +5267,175 @@ vanishes on Save.
 - AC3 matches AC1 of S04-3: no query at all, rather than a query without
   that part. A State or ZIP over its limit already shows the form's own
   error.
+
+**Handoff (developer)**
+
+Built on 2026-12-04 on `a57338e`. AC1 to AC4 have new tests; AC5 is the
+earlier tests passing (one QA test changed for AC1, named below; none
+for AC2). No `[manual]` criterion. No package, text, stored value or
+schema change.
+
+*What changed*
+
+- **AC1** (`app/lib/core/domain/property_details_input.dart`): new
+  `ownerStateIsValue(state)` (trimmed, not empty and not "TX" in any
+  case) and `ownerCardHasValue(...)` (a street, city or ZIP once cleaned,
+  a phone, or such a State). `ownerNameError` now uses
+  `ownerCardHasValue`, so a card with only State "CO" shows "Enter the
+  owner's name" and Save is blocked (the form's validator, as for a card
+  with only a City). `OwnerDraft.toFields()`
+  (`app/lib/features/properties/owner_cards.dart`) drops a card by the
+  same rule. `cleanAddress` is unchanged.
+- **AC2** (`app/lib/features/properties/address_suggestions.dart`):
+  - `AddressSuggester` remembers whether the last query's answer was
+    "unavailable" (`_lastUnavailable`; a timeout or an error is
+    "unavailable" too, as before). Such a query is asked once more only
+    when a user action is behind the ask: the pause after typing ends
+    (even on the same text), or the new `userReturned(part)` (focus came
+    into an address field without a change) followed by `lookupPause`.
+  - An answer arriving never asks the same query again by itself, and
+    nothing is asked by a timer or the network returning, so it can't
+    loop (overview design 5.5). If the user's pause ends while a request
+    runs, that pause counts as the action for the ask made when it
+    returns (`_userDue`).
+  - Suggestions, or no match, are remembered as before (S04-3 AC2):
+    returning to the field asks nothing.
+  - `AddressSuggestionsSlot` listens to `FocusManager` and calls
+    `userReturned(part)` when focus comes into its field from outside it
+    (moving between State and ZIP stays in one part). No widget is added
+    to the tree.
+- **AC3** (`app/lib/core/domain/address_lookup.dart`): new
+  `maxLookupStateLength` (2) and `maxLookupZipLength` (10); `lookupQuery`
+  gives null when the State or ZIP is over them, counted as the form
+  counts (trimmed, user-perceived characters, `maxLengthError`).
+- **AC4** (`address_suggestions.dart`): before `_keepBelowStill`, the
+  slot checks `_focusedFieldAbove()`. When the primary focus is a text
+  field in the same scroll view whose top is above the list's top, the
+  correction is skipped, so the focused field, which is above the list,
+  stays where it was. With no text field focused, or one in another
+  scroll view, the correction applies as before, keyed on the part last
+  edited.
+
+*Files*
+
+- Changed: `app/lib/core/domain/property_details_input.dart`,
+  `app/lib/core/domain/address_lookup.dart`,
+  `app/lib/features/properties/address_suggestions.dart`,
+  `app/lib/features/properties/owner_cards.dart`.
+- New tests: `app/test/core/domain/address_form_fixes_test.dart` (9 unit
+  tests), `app/test/features/properties/address_form_fixes_test.dart` (20
+  widget tests).
+- Test changed (AC1 replaces what it pinned):
+  `app/test/features/properties/property_screens_qa_round9b_test.dart`,
+  `QA S03-29 AC1, AC10 (observation 161): a new owner card with only
+  State changed to "CO" shows no error and is dropped on Save, like an
+  untouched card`. It is now `... (observation 161; S04-27 AC1): ... shows
+  "Enter the owner's name" and blocks Save, and is dropped once removed`,
+  with a dated note.
+
+*Tests* (29 new; every story-specific one fails with `lib/` as it was at
+`a57338e`. Checked by reverting `lib/` only: the 11 widget tests for AC1,
+AC2 and AC4 and the changed QA test fail; the unit file doesn't compile.
+The 9 that pass there pin unchanged behavior: "TX" or an empty State
+dropped, no re-ask with no user action, no re-ask after suggestions or no
+match, and the correction with no field focused.)
+
+- AC1, unit: `ownerStateIsValue` cases ("CO", "co", " OK ", "Tex" yes;
+  "", spaces, "TX", "tx", " tX " no); `ownerCardHasValue`;
+  `ownerNameError` with only State "CO", "TX" or empty; `cleanAddress`
+  unchanged. Widget: only "CO" shows the error, Save is blocked, a name
+  lets it save; "co" and " CO " count; only the prefilled "TX", "tx",
+  " TX " or an empty State: no error, dropped; "Remove owner" lets Save go
+  on.
+- AC2, widget, with `FakeAddressLookup`: no request with no user action
+  once the fake turns available (an answer added after `fail`, and
+  `available` false then true), over a minute of pumping; typing that
+  ends on the same text asks once more, exactly at `lookupPause`, and the
+  answer shows; returning to Street address asks once more at
+  `lookupPause` (Name, which isn't an address field, asks nothing);
+  returning to ZIP asks, and the list shows under the State and ZIP row;
+  a re-ask that is "unavailable" again asks nothing more by itself, and
+  the next return asks once more; after suggestions, or no match,
+  returning to any address field or typing back to the same text asks
+  nothing; a pause on the same text while the request runs asks once
+  more when it returns "unavailable"; an owner card follows the same rule
+  with no box.
+- AC3, unit: a State at 2 gives a query and at 3 or "Texas" none; a ZIP
+  at 10 ("78643-1234") gives one, at 11 or 12 none, a partly typed ZIP
+  still gives one; spaces around don't count, and combining accents count
+  as one character; the street, city and blank limits are unchanged.
+- AC4, widget (360 x 640 dp, Roboto, 280 dp keyboard, QA's R8d.1 probe:
+  a three-row list under Street address, "Llan" typed in City, the form
+  moved so Street address is 40 dp under the app bar, Street address
+  tapped before the pause ends): at the pause's end, and on a pick of the
+  first row, the list goes and Street address's top is unchanged on that
+  frame and after settling, with its focus. With no field focused, City
+  (edited) stays where it was when the list goes, as before.
+- AC5: D04-7's and D04-8's tests (`address_suggestions_keyboard_test.dart`
+  and QA's `address_suggestions_keyboard_qa_test.dart`, all with City or
+  ZIP focused) and S04-3's and D04-5's tests pass unchanged. No existing
+  test pinned "no re-ask after unavailable", so none changed for AC2.
+
+*Results:* `build_runner` left the generated files unchanged.
+`flutter analyze` reports no issues. Full `flutter test`, rerun after a
+container restart stopped the first run: 6428 passed, 13 skipped (the
+earlier 13), 1 failed. The failure was `save_imagery_round5_qa_test.dart`'s
+`QA S04-24 AC2 AC6: the connection drops after 5 tiles ...`, timing out in
+its `runUntil`. That loop waits on real file I/O with a wall-clock limit
+(400 x 10 ms) and ran out under the full suite's load. This story touches
+nothing on that path. Rerun alone, with both S04-27 files and
+`test/core/american_spelling_test.dart`, all 38 tests passed.
+
+*Readings I took*
+
+1. **AC1, what a card with a name and only State "CO" saves.** AC1 asks
+   that the card count as a value and ask for a name. It doesn't change
+   S03-29 AC2, which says "the same function cleans an owner's mailing
+   address" and drops a State with no street, city or ZIP. So once a
+   name is typed, the owner is saved with the name and no mailing State.
+   This is the smaller change, and changing it later is a code change
+   with no migration. If the analyst wants a lone State other than "TX"
+   kept for owners, that changes S03-29 AC2 for owner cards, and
+   Property details would then show the address as "CO". The AC1 test
+   pins today's reading with a comment.
+2. **AC1, "TX" in any case**: compared after trimming, as AC1 says. A
+   State such as "T X" or "Tex" counts as a value (it also shows the
+   State's own error).
+3. **AC2, "returns to an address field (focus)"**: focus coming into
+   Street address, City, or the State and ZIP row from anywhere outside
+   that part, including from another address field. Moving between State
+   and ZIP (one row, one part) isn't a return. It asks only when the
+   current text's last answer was "unavailable".
+4. **AC2, where a re-asked list shows**: under the part returned to, as
+   if it were the part last edited, so the list comes under the field
+   with the caret and D04-5's reveal keeps that field in view.
+5. **AC2, a pause during the request**: if the user's pause ends while
+   the "unavailable" request runs, that pause is the action behind one
+   more ask when the request returns. Only one request is ever asked per
+   action.
+6. **AC4, "the focused field, if any, is below the list"**: read on
+   screen. The correction is skipped only when a text field in the form
+   has focus and its top is above the list's top. A focused field below
+   the list, no focused field, or focus outside the form's scroll view
+   (none today) keep D04-7's and D04-8's correction.
+7. **AC3, counted trimmed**: as `streetError` and `cityError` count
+   (S04-3 AC1), via `maxLengthError`. Inner spaces count ("T X" is 3).
+
+*For QA*
+
+- Reading 1 above (an owner saved with no mailing State) is the main
+  question for the analyst.
+- AC4's other order: the list going while Street address is focused and
+  *below* the list can't happen in the property form (Street address is
+  the first part), but in theory a focused field in an owner card below
+  the physical address's list keeps the correction. With City focused,
+  D04-7 and D04-8 are unchanged.
+- The focus listener is a `FocusManager` listener in each slot, so it
+  adds nothing to the widget or semantics tree.
+- Phone check (optional, not a criterion): in airplane mode, Edit
+  property, change the street and wait 2 s; turn airplane mode off and
+  wait: nothing shows. Tap City, then tap Street address again: about a
+  second later the suggestions show under Street address.
 
 ### S04-28 Shape rules: the point limit, negative acreage and crossed parts
 
