@@ -103,7 +103,8 @@ class PhotoNotices {
   ///
   /// Without [aboutStoredPhotos] the gallery copy messages, which say the
   /// photo was added, are left out and stay unshown: the photos were
-  /// stored deleted with their feature (S04-36 AC4, D04-11).
+  /// stored deleted with their feature (S04-36 AC4, D04-11), or not
+  /// stored (S04-39).
   List<String> take(
     PhotoIntakeResult result,
     PhotoTarget target, {
@@ -129,16 +130,29 @@ class PhotoNotices {
 
 /// What [addPhotos]'s `onPrepared` did with the prepared photos: the
 /// [messages] to show first and, with [storedDeleted], that they were
-/// stored deleted with their feature, deleted meanwhile (S04-36), so no
-/// message says they were added (AC4, D04-11).
+/// stored deleted with their feature, deleted meanwhile (S04-36), or with
+/// [notStored], that none was stored (S04-39), so no message says they
+/// were added (S04-36 AC4, D04-11; S04-39 AC1).
 final class PreparedOutcome {
-  const PreparedOutcome([this.messages = const [], this.storedDeleted = false]);
+  const PreparedOutcome([this.messages = const [], this.storedDeleted = false])
+    : notStored = false;
 
   /// Stored deleted with their feature: nothing is said of them.
   const PreparedOutcome.storedDeleted() : this(const [], true);
 
+  /// None was stored (a failed save, or a refusal): [messages] say so,
+  /// and the gallery copy messages are left out (S04-39 AC1).
+  const PreparedOutcome.notStored(this.messages)
+    : storedDeleted = false,
+      notStored = true;
+
   final List<String> messages;
   final bool storedDeleted;
+  final bool notStored;
+
+  /// Whether the photos were stored live, so the gallery copy messages
+  /// about them are true.
+  bool get aboutStoredPhotos => !storedDeleted && !notStored;
 }
 
 /// The message for [failure] (S03-15 AC4).
@@ -165,9 +179,9 @@ String photoSourceMessage(PhotoSourceFailure failure) => switch (failure) {
 /// discard dialog (D03-172, D03-173). [onPrepared] gets the prepared
 /// photos before the snackbar shows, and returns messages to show first:
 /// S03-17 saves them there and says "2 photos added". When it says they
-/// were stored deleted (S04-36), the gallery copy messages about them are
-/// left out too (D04-11); the intake's messages and the location notice
-/// still show. Both are called even when the caller's widget has gone
+/// were stored deleted (S04-36), or not stored (S04-39), the gallery copy
+/// messages about them are left out too (D04-11) and stay unshown in
+/// [notices]; the intake's messages and the location notice still show. Both are called even when the caller's widget has gone
 /// meanwhile, so they must not use its `ref` or `context`.
 ///
 /// [onMessage] shows the flow's snackbar text, every message of it (a
@@ -225,7 +239,7 @@ Future<List<PreparedPhoto>> addPhotos(
     ...(notices ?? PhotoNotices()).take(
       result,
       target.kind,
-      aboutStoredPhotos: !first.storedDeleted,
+      aboutStoredPhotos: first.aboutStoredPhotos,
     ),
   ]);
   return result.photos;

@@ -167,6 +167,12 @@ class _FeatureSheetState extends ConsumerState<FeatureSheet> {
   late final FeatureService _features;
   late final StreamSubscription<String> _preparingChanged;
 
+  /// The once-only photo messages, once while this sheet is open (S03-15
+  /// AC7, AC16; S04-39 AC5), as the entry form keeps its own. A flow that
+  /// ends after the sheet closed still uses them; a sheet opened again
+  /// starts afresh.
+  final _notices = PhotoNotices();
+
   @override
   void initState() {
     super.initState();
@@ -258,6 +264,7 @@ class _FeatureSheetState extends ConsumerState<FeatureSheet> {
           // those of a sheet closed meanwhile too (S04-26 AC4).
           reserved: features.photosPreparing(featureId),
         ),
+        notices: _notices,
         onMessage: onMessage,
         onPicked: (count, _) {
           preparation = features.startPreparing(featureId, count);
@@ -290,7 +297,8 @@ class _FeatureSheetState extends ConsumerState<FeatureSheet> {
             } on Exception {
               // The sweep takes them later.
             }
-            return PreparedOutcome([
+            // None was stored, so nothing says it was added (S04-39).
+            return PreparedOutcome.notStored([
               error is ArgumentError
                   ? overLimitMessage(PhotoTarget.feature, photos.length)
                   : photoFailedMessage,

@@ -7399,7 +7399,7 @@ owner to confirm, as the story says (observation 41).
 
 ### S04-39 A photo that wasn't saved never says it was added
 
-Status: Todo
+Status: Ready for QA
 Traces: PHO-1, S03-15 AC7 and AC16, S03-17 AC2, S04-26 AC4 and AC5, S04-36 AC4 and AC5 (D04-11), D10; v0.4.0 observations 44 and 45 (QA round 11)
 
 Added on 2026-12-04 by the main session from v0.4.0 observation 44. AC5
@@ -7533,6 +7533,96 @@ was kept anywhere.
 - No new text, schema, stored name or value, route or package. Nothing
   follows D28 to D31. Run after S04-36 and S04-38 are merged (step H of
   "While the owner is away").
+
+**Handoff (developer, 2026-12-04)**
+
+A camera photo that the feature sheet couldn't save (a failed save, or a
+refusal by the limit) no longer says "The photo was added, but …" (AC2,
+AC3), and the sheet keeps its once-only messages to once while it is
+open (AC5). Built on `10ab6a2`. No new text, schema, stored name or
+value, route or package.
+
+- `app/lib/core/widgets/add_photos_sheet.dart`: `PreparedOutcome` gains
+  `PreparedOutcome.notStored(messages)`, a `notStored` field and an
+  `aboutStoredPhotos` getter (false when stored deleted or not stored).
+  `addPhotos` passes that getter to `PhotoNotices.take`, so the gallery
+  messages are left out, and stay unshown, for both. `PreparedOutcome()`,
+  `PreparedOutcome.storedDeleted()`, the two-argument form and
+  `storedDeleted` are as they were. The doc comments of
+  `PreparedOutcome`, `PhotoNotices.take` and `addPhotos` say "stored
+  deleted, or not stored".
+- `app/lib/features/map/feature_sheet.dart`: `onPrepared`'s `catch`
+  returns `PreparedOutcome.notStored([...])` with the limit or the failed
+  save message, as before. `_FeatureSheetState` keeps one `PhotoNotices`
+  (`_notices`) while it is open and passes it as `notices:`.
+- Not changed: `entry_form_screen.dart`, `photo_intake.dart`,
+  `photo_messages.dart`, `documents_section.dart`, `feature_service.dart`.
+
+*Tests*
+
+- New `app/test/core/widgets/add_photos_not_stored_test.dart` (4, AC1):
+  the outcome's forms (unit); through `addPhotos`, a `notStored` outcome
+  shows its messages, the intake's ("c.jpg couldn't be added.") and the
+  location-off notice, and neither gallery message; the gallery messages
+  stay unshown, so a later live photo with the same notices gets them
+  once; `PreparedOutcome()` and `storedDeleted()` as before.
+- New `app/test/features/map/photo_not_stored_test.dart` (14, widget):
+  AC2 (a failed save, refused and failed gallery copy, live and deleted
+  feature: "The photo couldn't be added. Try again." alone in the Map
+  tab's messenger, the file discarded, no row, the count at 0; with
+  location off, the notice on the next line); AC3 (the limit, the same
+  four cases: the limit message alone, 20 photos kept); AC4 ("1 photo
+  added" with the gallery message on a live feature, nothing when stored
+  deleted); AC5 (two photos on an open sheet; a failed save, then the
+  gallery message once on the next stored photo; a sheet opened again
+  starts afresh).
+- Changed, each with a dated note (AC7), in
+  `app/test/features/map/feature_photos_deleted_with_round11_qa_test.dart`:
+  `QA S04-36 AC5 (D04-11 retest): a save that fails on a live feature: …`
+  and `… on a deleted feature: …` now expect "The photo couldn't be
+  added. Try again." alone, and `… refused by the limit on a deleted
+  feature …` the limit message alone (observation 44); `QA observation 45
+  (today): …` now expects "1 photo added" alone on the second photo
+  (observation 45). Their names say "since S04-39"; what else they check
+  is unchanged. The file's header has a dated line too.
+- AC6: the entry form passes no `onPrepared` and its own `_notices`, so
+  it is unchanged; `add_photos_messages_test.dart` and
+  `entry_photos_test.dart` pass unchanged in the full run.
+- Without the lib changes (checked on a copy of `10ab6a2` with these
+  tests), 11 of the 14 new widget tests and QA's 4 changed tests fail,
+  and the AC1 file doesn't compile (`PreparedOutcome.notStored` doesn't
+  exist). The 3 that pass check what doesn't change: AC4's two and "a
+  sheet opened again starts afresh".
+
+*Results* (on `10ab6a2` plus this change): `build_runner` wrote nothing
+new; `flutter analyze` no issues; `flutter test` 6,722 passed, 12
+skipped, none failed. `american_spelling_test.dart` was run again after
+this note was written. Changed files formatted with `dart format`.
+
+*Readings I took (the owner was away)*
+
+- **The new outcome's shape (AC1).** A named constructor
+  `PreparedOutcome.notStored(messages)` with a `notStored` flag, plus an
+  `aboutStoredPhotos` getter that `addPhotos` reads, rather than a third
+  positional argument, so QA's round 11 unit tests (which use the
+  two-argument form) pass unchanged. Merging the two flags into one
+  "not stored live" flag later is a small change.
+- **Which notices the sheet keeps (AC5).** One `PhotoNotices` per open
+  sheet, made with the sheet's state, read when "Add photos" is tapped:
+  a flow that ends after the sheet closed uses that sheet's notices, and
+  a sheet opened again (or another feature's sheet) has new ones. Nothing
+  is kept by feature id.
+- **The location-off notice** still shows with a failed save or a
+  refusal (on the next line), as the notes say: it is about the phone.
+
+*For QA*
+
+- `_snackGone` in the new widget tests pumps 10 seconds so the Map tab's
+  snack bar goes before the next photo; QA's observation 45 test reads
+  `.last` instead, and both pass.
+- With the sheet's notices shared, the location-off notice also shows
+  once per open sheet now (it was once per "Add photos"), as S03-15 AC7
+  asks.
 
 ### Out of scope for v0.4.0
 
