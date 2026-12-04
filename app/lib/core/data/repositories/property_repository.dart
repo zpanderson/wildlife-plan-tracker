@@ -483,11 +483,12 @@ class PropertyRepository extends StampedRepository {
   /// and the earlier boundary is kept in `changes` (M10). Writing the same
   /// boundary again changes nothing. The map point is never touched.
   ///
-  /// Throws an [ArgumentError] when a part fails S03-6 AC4 ([areaProblem]),
-  /// and a [StateError] when there is no such property (or it is deleted).
+  /// Throws an [ArgumentError] when the area has more points than the
+  /// limit ([areaPointCountProblem], S04-28 AC1) or a part fails S03-6 AC4
+  /// ([areaProblem]), and a [StateError] when there is no such property (or it is deleted).
   /// Nothing is written then.
   Future<Property> setBoundary(String propertyId, AreaGeometry area) async {
-    final problem = areaProblem(area);
+    final problem = areaPointCountProblem(area) ?? areaProblem(area);
     if (problem != null) throw ArgumentError.value(area, 'area', problem);
     return _writeBoundary(propertyId, toGeoJson(area));
   }

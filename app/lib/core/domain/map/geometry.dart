@@ -299,24 +299,41 @@ String? validateArea(List<GeoPoint> points) {
   return _ringProblem(cleaned);
 }
 
-/// The first problem with a stored area, or null (S03-6 AC4, M11, O12):
-/// more than [maxShapePoints] points in the whole shape, then each ring
-/// (outer, then holes, part by part) checked as [validateArea] checks one.
+/// The first problem with a stored area's shape, or null (S03-6 AC4, M11,
+/// O12): each ring (outer, then holes, part by part) checked as
+/// [validateArea] checks one, for fewer than 3 points, all in a line, or
+/// edges that cross.
+///
+/// The point limit isn't checked here (S04-28 AC1), so an area with more
+/// points than [maxShapePoints], from a later version that allows more, is
+/// still measured. The limit blocks where shapes are made: [validateArea],
+/// [validateLine], the drawing tools and the repositories' writes
+/// ([areaPointCountProblem]).
 ///
 /// Advice only: never throws, and a stored area that fails it is still
 /// drawn and read.
 String? areaProblem(AreaGeometry area) {
-  final rings = [
-    for (final part in area.parts)
-      for (final ring in part.rings) cleanRingPoints(ring),
-  ];
-  final count = rings.fold(0, (sum, ring) => sum + ring.length);
-  if (count > maxShapePoints) return tooManyPointsMessage(count);
-  for (final ring in rings) {
-    final problem = _ringProblem(ring);
-    if (problem != null) return problem;
+  for (final part in area.parts) {
+    for (final ring in part.rings) {
+      final problem = _ringProblem(cleanRingPoints(ring));
+      if (problem != null) return problem;
+    }
   }
   return null;
+}
+
+/// [tooManyPointsMessage] when [area] has more than [maxShapePoints] points
+/// in all its rings (repeated points dropped, as [validateArea] drops
+/// them), or null. A data validation that blocks where an area is made or
+/// written (S03-6 AC3, S04-28 AC1); never used to measure.
+String? areaPointCountProblem(AreaGeometry area) {
+  var count = 0;
+  for (final part in area.parts) {
+    for (final ring in part.rings) {
+      count += cleanRingPoints(ring).length;
+    }
+  }
+  return count > maxShapePoints ? tooManyPointsMessage(count) : null;
 }
 
 /// Whether the two edges that meet at [index] of the open [ring] cross or
@@ -383,9 +400,30 @@ const squareMetersPerAcre = 4046.8564224;
 /// The area in acres: the sum of the parts, less their holes, or null when
 /// [areaProblem] faults the area ("Can't be measured", S03-6 AC5). Either
 /// winding gives the same positive value.
+///
+/// Also null when a part's holes leave it a net area of zero or less (a
+/// hole outside its part, or larger than it; S04-28 AC2), so no acreage is
+/// ever negative or shown as "<0.1 acres" for such a shape.
 double? areaAcres(AreaGeometry area) {
   if (areaProblem(area) != null) return null;
-  return unvalidatedAcres(area);
+  final plane = _Plane.over(area.allPoints);
+  var squareMeters = 0.0;
+  for (final part in area.parts) {
+    final net = _netSquareMeters(part, plane);
+    if (net <= 0) return null;
+    squareMeters += net;
+  }
+  return squareMeters / squareMetersPerAcre;
+}
+
+/// [part]'s outer ring less its holes, in [plane], each ring by the
+/// shoelace formula (either winding).
+double _netSquareMeters(AreaPart part, _Plane plane) {
+  var squareMeters = _signedArea(part.outer.map(plane.project).toList()).abs();
+  for (final hole in part.holes) {
+    squareMeters -= _signedArea(hole.map(plane.project).toList()).abs();
+  }
+  return squareMeters;
 }
 
 /// [areaAcres] without [areaProblem]'s check: the shoelace sum of the parts,
@@ -408,12 +446,110 @@ double unvalidatedAcres(AreaGeometry area) {
 /// The size of one [part] in square meters, less its holes, measured as
 /// [areaAcres] measures, but without validating it, so a stored part whose
 /// edges cross still has a size. Used to pick an area's largest part
-/// (S03-14 AC11).
+/// (S03-14 AC11); never shown (such a part is "Can't be measured", D16).
+///
+/// A ring whose edges cross is split at its crossings into simple loops,
+/// its lobes, and their absolute areas are summed (S04-28 AC3), so a
+/// bow-tie of two 1 ha lobes measures about 2 ha, not the 0 its shoelace
+/// sum nets to. A simple ring is one loop, measured as before.
 double partSquareMeters(AreaPart part) {
   final plane = _Plane.over(part.rings.expand((ring) => ring));
-  var squareMeters = _signedArea(part.outer.map(plane.project).toList()).abs();
+  var squareMeters = _lobesSquareMeters(part.outer.map(plane.project).toList());
   for (final hole in part.holes) {
-    squareMeters -= _signedArea(hole.map(plane.project).toList()).abs();
+    squareMeters -= _lobesSquareMeters(hole.map(plane.project).toList());
+  }
+  return squareMeters;
+}
+
+/// The sum of the absolute shoelace areas of [ring]'s lobes: the simple
+/// loops it splits into at the points where its edges cross or where it
+/// passes through the same point twice (S04-28 AC3).
+///
+/// Each crossing is inserted into both of its edges, in order along each;
+/// then the ring is walked, and whenever it comes back to a point already
+/// on the walk, the loop since that point is cut off as a lobe. What is
+/// left at the end is the last lobe. Edges that overlap along a stretch
+/// (parallel) aren't split; their loops are measured as they come.
+double _lobesSquareMeters(List<_XY> ring) {
+  final n = ring.length;
+  if (n < 3) return 0;
+  // The nodes along each edge after its start vertex: (key, point, t).
+  final along = [for (var i = 0; i < n; i++) <(Object, _XY, double)>[]];
+  const atEnd = 1e-9;
+  final boxes = [
+    for (var i = 0; i < n; i++) _box(ring[i], ring[(i + 1) % n], 0),
+  ];
+  var crossings = 0;
+  for (var i = 0; i < n; i++) {
+    final a = ring[i];
+    final b = ring[(i + 1) % n];
+    for (var j = i + 2; j < n; j++) {
+      if (i == 0 && j == n - 1) continue; // Neighbors across the start.
+      final boxA = boxes[i];
+      final boxB = boxes[j];
+      if (boxA.$1 > boxB.$3 ||
+          boxB.$1 > boxA.$3 ||
+          boxA.$2 > boxB.$4 ||
+          boxB.$2 > boxA.$4) {
+        continue;
+      }
+      final c = ring[j];
+      final d = ring[(j + 1) % n];
+      final rx = b.$1 - a.$1, ry = b.$2 - a.$2;
+      final sx = d.$1 - c.$1, sy = d.$2 - c.$2;
+      final denominator = rx * sy - ry * sx;
+      if (denominator == 0) continue; // Parallel.
+      final qx = c.$1 - a.$1, qy = c.$2 - a.$2;
+      final t = (qx * sy - qy * sx) / denominator;
+      final u = (qx * ry - qy * rx) / denominator;
+      if (t < -atEnd || t > 1 + atEnd || u < -atEnd || u > 1 + atEnd) {
+        continue;
+      }
+      // A crossing at a vertex is that vertex, so the walk meets it there.
+      final _XY? vertex = t <= atEnd
+          ? a
+          : t >= 1 - atEnd
+          ? b
+          : u <= atEnd
+          ? c
+          : u >= 1 - atEnd
+          ? d
+          : null;
+      final Object key = vertex ?? crossings++;
+      final _XY point = vertex ?? (a.$1 + t * rx, a.$2 + t * ry);
+      if (t > atEnd && t < 1 - atEnd) along[i].add((key, point, t));
+      if (u > atEnd && u < 1 - atEnd) along[j].add((key, point, u));
+    }
+  }
+  final walk = <(Object, _XY)>[];
+  final onWalk = <Object, int>{};
+  var squareMeters = 0.0;
+  void visit(Object key, _XY point) {
+    final at = onWalk[key];
+    if (at == null) {
+      onWalk[key] = walk.length;
+      walk.add((key, point));
+      return;
+    }
+    final loop = walk.sublist(at);
+    for (final (key, _) in walk.sublist(at + 1)) {
+      onWalk.remove(key);
+    }
+    walk.removeRange(at + 1, walk.length);
+    if (loop.length >= 3) {
+      squareMeters += _signedArea([for (final (_, p) in loop) p]).abs();
+    }
+  }
+
+  for (var i = 0; i < n; i++) {
+    visit(ring[i], ring[i]);
+    final nodes = along[i]..sort((x, y) => x.$3.compareTo(y.$3));
+    for (final (key, point, _) in nodes) {
+      visit(key, point);
+    }
+  }
+  if (walk.length >= 3) {
+    squareMeters += _signedArea([for (final (_, p) in walk) p]).abs();
   }
   return squareMeters;
 }

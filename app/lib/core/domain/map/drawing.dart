@@ -221,8 +221,10 @@ final class ShapeEdit {
   );
 
   /// Editing [area], which must be one part with no holes (Q103). A stored
-  /// area that fails S03-6 AC4 starts with that message as [error], so it
-  /// can be fixed here (O12).
+  /// area that fails S03-6 AC4, or has more points than the limit, starts
+  /// with that message as [error], so it can be fixed here (O12). The limit
+  /// still blocks in the drawing tools (S04-28 AC1), though `areaProblem`
+  /// no longer checks it.
   factory ShapeEdit.area(AreaGeometry area) {
     if (!canEditShape(area)) {
       throw ArgumentError.value(
@@ -236,7 +238,7 @@ final class ShapeEdit {
       original: area,
       points: area.parts.single.outer,
       history: const [],
-      error: areaProblem(area),
+      error: areaPointCountProblem(area) ?? areaProblem(area),
     );
   }
 

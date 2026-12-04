@@ -343,24 +343,21 @@ void main() {
       );
     });
 
-    test(
-      'QA S03-6 AC4: a vertex 1 m from a non-neighboring edge is valid',
-      () {
-        // The U with its notch's corner about 1.0 m short of the south edge.
-        expect(
-          validateArea([
-            p(30.000, -98.000),
-            p(30.000, -97.990),
-            p(30.010, -97.990),
-            p(30.010, -97.993),
-            p(30.000009, -97.995),
-            p(30.010, -97.997),
-            p(30.010, -98.000),
-          ]),
-          isNull,
-        );
-      },
-    );
+    test('QA S03-6 AC4: a vertex 1 m from a non-neighboring edge is valid', () {
+      // The U with its notch's corner about 1.0 m short of the south edge.
+      expect(
+        validateArea([
+          p(30.000, -98.000),
+          p(30.000, -97.990),
+          p(30.010, -97.990),
+          p(30.010, -97.993),
+          p(30.000009, -97.995),
+          p(30.010, -97.997),
+          p(30.010, -98.000),
+        ]),
+        isNull,
+      );
+    });
 
     test('QA S03-6 AC4: every repeated or closing point is dropped, so a ring '
         'of one repeated point has too few', () {
@@ -497,43 +494,43 @@ void main() {
       );
     });
 
-    test(
-      'QA S03-6 AC6 AC7 (D03-110): the rectangle and circle tools near the '
-      'antimeridian or a pole give a result or a message, never throw',
-      () {
-        expect(
-          () => rectangleFromCorners(p(10, 179.999), p(10.001, -179.999)),
-          returnsNormally,
-        );
-        // A circle at 30°N whose edge reaches past 180°.
-        expect(
-          () => circleToPolygon(p(30, 179.9995), p(30, 179.9985)),
-          returnsNormally,
-        );
-        // A circle whose edge reaches past the North Pole.
-        expect(
-          () => circleToPolygon(p(89.9995, 0), p(89.9985, 0)),
-          returnsNormally,
-        );
-      },
-    );
+    test('QA S03-6 AC6 AC7 (D03-110): the rectangle and circle tools near the '
+        'antimeridian or a pole give a result or a message, never throw', () {
+      expect(
+        () => rectangleFromCorners(p(10, 179.999), p(10.001, -179.999)),
+        returnsNormally,
+      );
+      // A circle at 30°N whose edge reaches past 180°.
+      expect(
+        () => circleToPolygon(p(30, 179.9995), p(30, 179.9985)),
+        returnsNormally,
+      );
+      // A circle whose edge reaches past the North Pole.
+      expect(
+        () => circleToPolygon(p(89.9995, 0), p(89.9985, 0)),
+        returnsNormally,
+      );
+    });
   });
 
   group('QA S03-6: holes the per-ring check lets through', () {
-    test('QA S03-6 AC5: a hole outside its outer ring gives a negative '
-        "acreage, which the label hides as '<0.1 acres'", () {
+    // Updated on 2026-12-04 by S04-28 AC2 (observation 144): this test
+    // recorded a negative acreage shown as "<0.1 acres". The part's net
+    // area is now "Can't be measured" instead; "a hole must be inside its
+    // part" as a shape problem waits for MAP-7's sprint, so areaProblem
+    // still gives none.
+    test('QA S03-6 AC5: a hole outside its outer ring gives no acreage '
+        "(S04-28 AC2: \"Can't be measured\", never '<0.1 acres')", () {
       final area = AreaGeometry([
         AreaPart(
           box(30, 30.001, -98, -97.999),
           holes: [box(30.1, 30.11, -98, -97.99)],
         ),
       ]);
-      // Recorded, not asserted as right: see the report's observation.
       final acres = areaAcres(area);
       expect(areaProblem(area), isNull);
-      expect(acres, isNotNull);
-      expect(acres!, lessThan(0));
-      expect(acresLabel(acres), '<0.1 acres');
+      expect(acres, isNull);
+      expect(acresLabel(acres), "Can't be measured");
     });
   });
 
