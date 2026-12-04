@@ -28,6 +28,7 @@ import '../../core/widgets/county_field.dart';
 import '../../core/widgets/district_section.dart';
 import '../../core/widgets/ecoregion_field.dart';
 import '../../core/widgets/form_validation.dart';
+import '../../core/widgets/system_bar.dart';
 import 'account_rows.dart';
 import 'additional_counties_field.dart';
 import 'address_suggestions.dart';
@@ -406,7 +407,7 @@ class _PropertyFormState extends ConsumerState<_PropertyForm> {
       body: Form(
         key: _formKey,
         child: SingleChildScrollView(
-          padding: const EdgeInsets.all(16),
+          padding: padAboveSystemBar(context, const EdgeInsets.all(16)),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [

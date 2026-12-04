@@ -14,6 +14,7 @@ import '../../core/domain/map/symbol_credits.dart';
 import '../../core/map/map_providers.dart';
 import '../../core/map/tile_store.dart' show maxTileStoreBytes;
 import '../../core/widgets/open_link.dart';
+import '../../core/widgets/system_bar.dart';
 
 /// "About" (S03-20): the app's name and version, what it can't promise
 /// ("Important"), where its bundled data comes from ("Data sources", which
@@ -44,7 +45,10 @@ class AboutScreen extends ConsumerWidget {
         ],
       ),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
+        padding: padAboveSystemBar(
+          context,
+          const EdgeInsets.fromLTRB(16, 16, 16, 32),
+        ),
         children: [
           Text(appDisplayName, style: textTheme.headlineSmall),
           const SizedBox(height: 4),

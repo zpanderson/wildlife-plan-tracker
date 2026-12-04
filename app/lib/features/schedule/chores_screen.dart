@@ -13,6 +13,7 @@ import '../../core/data/watch_providers.dart';
 import '../../core/domain/dashboard.dart';
 import '../../core/domain/reminders/chore_form.dart';
 import '../../core/domain/reminders/chore_reminders.dart';
+import '../../core/widgets/system_bar.dart';
 
 /// The screen's title (S03-4 AC6).
 const choresScreenTitle = 'Repeating chores';
@@ -60,7 +61,10 @@ class ChoresScreen extends ConsumerWidget {
         if (rows.isEmpty) return const _Message(noChoresText);
         return ListView(
           // Room for the FAB below the last row.
-          padding: const EdgeInsets.only(top: 8, bottom: 88),
+          padding: padAboveSystemBar(
+            context,
+            const EdgeInsets.only(top: 8, bottom: 88),
+          ),
           children: [
             for (final chore in rows)
               _ChoreRow(

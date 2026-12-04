@@ -14,6 +14,7 @@ import '../../core/domain/reminder_rule.dart';
 import '../../core/domain/reminders/chore_form.dart';
 import '../../core/widgets/advice_view.dart';
 import '../../core/widgets/form_validation.dart';
+import '../../core/widgets/system_bar.dart';
 import '../../core/widgets/time_of_day_tile.dart';
 
 const newChoreTitle = 'Add chore';
@@ -276,7 +277,7 @@ class _ChoreFormState extends ConsumerState<_ChoreForm> {
       body: Form(
         key: _formKey,
         child: ListView(
-          padding: const EdgeInsets.all(16),
+          padding: padAboveSystemBar(context, const EdgeInsets.all(16)),
           children: [
             DropdownButtonFormField<String>(
               key: const ValueKey('chore-for'),

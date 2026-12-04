@@ -6,6 +6,7 @@ import '../../core/app/app_routes.dart';
 import '../../core/app/backup.dart';
 import '../../core/app/today.dart';
 import '../../core/domain/formatting.dart';
+import '../../core/widgets/system_bar.dart';
 
 /// The screen's title and the menu item that opens it, on Home and the
 /// Properties tab.
@@ -196,7 +197,7 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
         ),
         body: _busy == _Busy.stuck
             ? ListView(
-                padding: const EdgeInsets.all(16),
+                padding: padAboveSystemBar(context, const EdgeInsets.all(16)),
                 children: [
                   Text(
                     restoreIncompleteMessage,
@@ -205,7 +206,7 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
                 ],
               )
             : ListView(
-                padding: const EdgeInsets.all(16),
+                padding: padAboveSystemBar(context, const EdgeInsets.all(16)),
                 children: [
                   Text(exportDescription, style: theme.textTheme.bodyLarge),
                   const SizedBox(height: 12),

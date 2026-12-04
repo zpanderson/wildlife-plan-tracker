@@ -20,6 +20,7 @@ import '../../core/map/map_providers.dart';
 import '../../core/map/map_symbol_icon.dart';
 import '../../core/widgets/advice_view.dart';
 import '../../core/widgets/form_validation.dart';
+import '../../core/widgets/system_bar.dart';
 import 'legend_card.dart' show ActivitySwatch;
 import 'map_data.dart';
 
@@ -487,7 +488,7 @@ class _FeatureFormState extends ConsumerState<_FeatureForm> {
         key: _formKey,
         // A column, not a lazy list, so every field is built and checked.
         child: SingleChildScrollView(
-          padding: const EdgeInsets.all(16),
+          padding: padAboveSystemBar(context, const EdgeInsets.all(16)),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [

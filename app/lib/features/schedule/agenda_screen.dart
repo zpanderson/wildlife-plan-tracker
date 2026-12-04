@@ -9,6 +9,7 @@ import '../../core/data/watch_providers.dart';
 import '../../core/domain/agenda.dart';
 import '../../core/domain/schedule.dart';
 import '../../core/widgets/schedule_widgets.dart';
+import '../../core/widgets/system_bar.dart';
 import 'schedule_providers.dart';
 
 /// The Agenda (S02-18, SCH-3): what is in season in [month] and the month
@@ -116,7 +117,7 @@ class _AgendaScreenState extends ConsumerState<AgendaScreen> {
     void log(String practiceKey) => logPracticeToday(context, practiceKey);
     final overdueList = overdue.requireValue;
     return ListView(
-      padding: const EdgeInsets.all(16),
+      padding: padAboveSystemBar(context, const EdgeInsets.all(16)),
       children: [
         if (overdueList.isNotEmpty)
           _Section(
