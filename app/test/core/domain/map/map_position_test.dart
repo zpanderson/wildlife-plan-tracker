@@ -34,6 +34,22 @@ void main() {
     test('S04-30 AC3: no `accuracy` counts as no accuracy', () {
       expect(readAccuracyMeters(null), isNull);
     });
+
+    // D04-9 (QA round 1; AC3 clarified on 2026-12-04): over 100 km counts
+    // as no accuracy, so the feet never overflow.
+    test('S04-30 AC3 D04-9: 100,000 m is kept and 100,000.001 m is not', () {
+      expect(maxReadAccuracyMeters, 100000);
+      expect(readAccuracyMeters('100000'), 100000);
+      expect(readAccuracyMeters('1e5'), 100000);
+      expect(readAccuracyMeters('100000.001'), isNull);
+      expect(accuracyLabel(100000), 'Accurate to about 328,084 ft');
+    });
+
+    for (final text in ['1e6', '1e21', '1e300', '1e308']) {
+      test('S04-30 AC3 D04-9: "$text", over 100 km, counts as no accuracy', () {
+        expect(readAccuracyMeters(text), isNull);
+      });
+    }
   });
 
   group("S04-30 AC4: the drawing's warning beyond 100 ft", () {

@@ -40,13 +40,24 @@ String? drawingRoughPositionWarning(double meters) =>
           'keep it.'
     : null;
 
-/// The new-feature route's `accuracy` (S04-30 AC3): a finite number of 0 or
-/// more, in meters. Anything else (none, text, `NaN`, `Infinity`,
-/// `-Infinity` or a negative number, from a hand-made link) is null, as a
-/// fix with no accuracy is (S03-9's choice 3).
+/// The largest accuracy [readAccuracyMeters] keeps, in meters (100 km;
+/// S04-30 AC3, D04-9). No phone reports a larger one, and larger values
+/// overflow the feet [accuracyFeet] shows: 1e308 m throws, 1e300 m shows a
+/// 19-digit number.
+const maxReadAccuracyMeters = 100000.0;
+
+/// The new-feature route's `accuracy` (S04-30 AC3): a finite number from 0
+/// to [maxReadAccuracyMeters], in meters. Anything else (none, text, `NaN`,
+/// `Infinity`, `-Infinity`, a negative number or one over the limit, from a
+/// hand-made link) is null, as a fix with no accuracy is (S03-9's choice 3).
 double? readAccuracyMeters(String? text) {
   final value = double.tryParse(text ?? '');
-  if (value == null || !value.isFinite || value < 0) return null;
+  if (value == null ||
+      !value.isFinite ||
+      value < 0 ||
+      value > maxReadAccuracyMeters) {
+    return null;
+  }
   return value;
 }
 
