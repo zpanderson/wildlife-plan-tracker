@@ -2978,3 +2978,210 @@ None. S04-12 has no screen; S04-13 to S04-16 draw what it decides.
 - S04-20, S04-21, S04-23, S04-24, S04-26, S04-27, S04-28, S04-29, S04-30,
   S04-31, S04-32: Done (rounds 2 to 7), unchanged. S04-37: round 8.
   S04-38: round 10.
+
+## Round 14: S04-43
+
+On 2026-12-04, in its own git worktree, with Flutter at `/opt/flutter` and
+no Android SDK, after `git reset --hard 98236af` ("Merge S04-43 into
+sprint-04"; the developer's commits are `fdc7f01`, the pages, and
+`450ae8b`, the sheets, the guard and the scan, on `5a0aca8`). QA touched
+no file under `app/lib/`. S04-13 was being built alongside in another
+worktree; QA touched none of its files.
+
+| Story | Criteria | PASS | FAIL | Pending | Status |
+| --- | --- | --- | --- | --- | --- |
+| S04-43 Every form's last controls stay above Android's navigation bar | 6 | 5 | 0 | 1 (AC6, Needs device) | Done |
+
+### Results of analyze and test (round 14)
+
+Run from `app/` after `git reset --hard 98236af`, `flutter pub get` and
+`dart run build_runner build --delete-conflicting-outputs`:
+
+| Check | Result |
+| --- | --- |
+| `git status --porcelain` after codegen | empty (codegen is up to date); then only QA's new test file and its fix of one row in `test/support/system_bar_surfaces.dart` |
+| `flutter analyze` | No issues found! (at the base, and again with QA's changes in place) |
+| `flutter test` (UTC) | All tests passed: 7131 passed, 12 skipped, 0 failed (48:29), once, at the end, with QA's tests and its row fix in place. Without QA's 75 tests that is 7056 passed. (The developer's 6,992 was counted on `d881d52`; the merge base `5a0aca8` has later rounds' tests too.) A first run, started before QA's file existed, was stopped at 29:27 by the session's 30-minute limit for background commands (2245 passed by then, no failure; the one "loading … [E]" line is the stop itself), so it doesn't count. The spelling guard (`american_spelling_test.dart`, `american_spelling_qa_test.dart`) passed again after the report and the sprint file were written |
+
+QA added 75 tests in one new file and fixed one row of the guard's list;
+all run and pass. No production code changed. Both files are formatted
+with `dart format` (the list's file was formatted at the base too).
+
+- `app/test/qa_s04_43_system_bar_test.dart` (75 widget tests): a tap at
+  the center of every control that shows reaches it, and no text shows
+  under the bar, on each of the 55 opened rows of the guard's list (the
+  48 dp bar, 360 x 640, light); five forms' last dropdown opened just
+  above the bar; the router's not-found page; a snack bar's action on
+  About; the Map tab's five sheets inside the shell (10, at two views);
+  Switch property from the Map tab; and the keyboard over gesture
+  navigation's 24 dp bar (2).
+- `app/test/support/system_bar_surfaces.dart`: the row "Edit plan: a new
+  practice" now opens the form as the user does (Edit plan, step 4, "Add
+  custom practice"), and its `shows` finds the form's fields
+  (observation 50). Its four guard tests and the scan's nine pass.
+
+### What the change did
+
+`git diff 5a0aca8 98236af -- app/lib`: 20 files; no schema, stored name
+or value, text, route or package change. Nothing in `core/map/`,
+`core/domain/map/` or `features/map/map_screen.dart` changed.
+
+- New `core/widgets/system_bar.dart`: `padAboveSystemBar(context,
+  padding)` returns `padding` with `MediaQuery.paddingOf(context).bottom`
+  added to its bottom.
+- 18 pages' scroll views take it in place of their own padding (one line
+  and the import each): Add and Edit property, Property details, the
+  entry form (Log work and Edit entry), the Entry screen, Pick a practice,
+  Location on map, the feature form, Map icons and its picker, the chore
+  editor, Repeating chores, the Agenda, the practice editor, the Plan
+  screen, Backup (both lists), About, Reminders, the address lookup check
+  and the restore's recovery screen.
+- One sheet: the "Plan files" list (`core/widgets/plan_files.dart`).
+
+No existing test changed: the developer's seven test files are all new
+(`git diff --stat 5a0aca8 98236af -- app/test`).
+
+### S04-43 Every form's last controls stay above Android's navigation bar
+
+| AC | Evidence | Result |
+| --- | --- | --- |
+| 1 | Developer: `S04-43 AC1: …` (165 in `system_bar_guard_test.dart`): the 55 opened rows of `barSurfaces` (34 routes with Edit plan as its five steps, the county picker, Location on map, Licenses, the restore's recovery screen, 11 sheets with the feature sheet pulled up, and the dialogs "Remove B.pdf?" and Caption) over `GuardWorld` (two owner cards, two accounts, a plan of four practices with A.pdf and B.pdf, an entry with three photos, two receipts and two places, two features with photos, a chore), at 360 x 640 1.0x light, 320 x 640 2.0x and dark, with a 48 dp inset set as the view's padding and view padding (3.0 physical pixels per dp) and Roboto loaded. `expectClearOfBar` scrolls each vertical scroll view to its end, checks that every button, icon button, FAB, text field, checkbox, switch, slider and ink well with a tap on the top surface ends at or above 592 dp, and hit-tests the center of the last. The other 20 dialogs rely on `showDialog`'s `SafeArea` (the scan refuses `useSafeArea:` other than `true`). QA, read: every control in `lib/` is one of those kinds (no `GestureDetector`, `Radio` or `Listener` widget in `lib/`). QA, widget: on all 55 rows a tap at the center of every control that shows reaches it (not only the last), and no text shows under the bar. QA found that the row "Edit plan: a new practice" opened a screen saying "These plan changes are no longer open." with only the back button, and fixed it (observation 50); the new practice form now passes at the four views. QA, widget, things neither the guard nor the scan opens: the last dropdown of Edit property, unplanned Log work (the activity and unit dropdowns), a chore, a map feature's form and a new practice, each scrolled to just above the bar or as low as the form goes, opens a menu whose items all end above 592 dp, and a tap reaches the last item (observation 52); the router's not-found page (`errorBuilder`, not in the scan) keeps "Go to Home" above the bar; on About, a link tapped while offline shows "Copy link" above the bar, and a tap on it copies the link. Wizard button bars (`WizardStepBody`, `SafeArea(top: false)`) and Place on map's bar (`SafeArea(top: false)`) were read and are checked by the guard's rows. | PASS |
+| 2 | Developer: the guard's fourth view, a 24 dp inset (55 tests); `S04-43 AC2: …` (4 in `system_bar_shell_keyboard_test.dart`): Add property, Backup, About and Reminders keep their own padding with no inset and add exactly 48 dp with the bar; `system_bar_test.dart` (4): the helper adds nothing with no inset, 48 or 24 dp with the bar, nothing with the keyboard over the bar, and nothing inside a `Scaffold` with a navigation bar. No existing test changed, and every layout test passes in the full run. QA, read: the 8 pages padded without a failing case (the Entry screen, Location on map, the Plan screen, Reminders, Repeating chores, the Agenda, the feature form, the lookup check) are all routes outside the shell, none inside a `SafeArea`, so the helper adds the bar's height there and nothing anywhere else; each list's end reaches the screen's bottom edge, so without it a longer list (or one ending with a control) would end under the bar. QA, widget: on each of them, scrolled to the end, no text shows under the bar. Harmless, and right. | PASS |
+| 3 | Developer: `S04-43 AC3: …` (12): each of the four tabs at 360 and at 320 with 2.0x text: the shell's bar ends at the screen's bottom, is 80 dp plus the inset once, its items end at 592 dp with their tops at the bar's top, and every other control ends above the bar; Home's "Log work" FAB ends above the bar, is at least 48 dp high, and a tap opens Pick a practice; the Map tab's drawing bar (Add, Line) ends above the shell's bar. QA, read: the Map tab's sheets (`showFeatureSheet`, `showMapFiltersSheet`, `showAddToMapSheet`, `showBoundarySheet`, `showBoundaryFinishSheet`) don't pass `useRootNavigator`, so they open in the Map branch's navigator inside the shell's body, whose `MediaQuery` has no bottom padding (the `Scaffold` with a `bottomNavigationBar` removes it); `MapScreen` is built only in the shell's Map branch, and no route outside the shell opens a sheet over a map (Place on map opens none). QA, widget: each of the five sheets, including Filters (`isScrollControlled: true`) and the feature sheet pulled up (`DraggableScrollableSheet`), at 360 x 640 and at 320 x 640 with 2.0x text, ends exactly at the shell's bar's top, and every control in it ends above that. Switch property (`useRootNavigator: true`, `isScrollControlled: true`) opened from the Map tab covers the shell's bar down to the screen's edge, and its own `SafeArea` keeps its controls above 592 dp; a tap reaches the last. | PASS |
+| 4 | Developer: `S04-43 AC4: …` (6): Add property, Edit property, Log work and Edit entry scrolled to the end with a 300 dp keyboard over the 48 dp bar end exactly where they end with no bar, less than 48 dp above the keyboard's top; D04-5 criterion 1 with the bar under a 280 dp keyboard, both starts (Street address, the heading and the first suggestion between the app bar and the keyboard). QA, read: the engine reports `padding.bottom` as `max(0, viewPadding.bottom - viewInsets.bottom)` (`sky_engine/lib/ui/hooks.dart`, lines 236 to 239), which `GuardView.apply` copies, and the helper reads `paddingOf`, not `viewPaddingOf`. QA, widget: with the 24 dp gesture bar under a 300 dp keyboard (padding 0, view padding 24), Add property and Log work end where they end with no bar, at or above the keyboard's top. The D04-5, D04-7, D04-8 and S04-27 AC4 tests (`address_suggestions_keyboard_test.dart`, `address_suggestions_keyboard_qa_test.dart`, `address_form_fixes_test.dart`, `address_form_round7_qa_test.dart`, `address_suggestions_test.dart`) aren't in the diff and pass in the full run. | PASS |
+| 5 | Developer: `S04-43 AC5: …` (9 in `system_bar_scan_test.dart`, with `surface_scan.dart` on the analyzer's `parseString`): every route, page, sheet and dialog in `lib/` is on the list, none passes `useSafeArea:` other than a literal `true`, and every row's key is still found; each kind is found (at least 34 routes, and five named keys); taking any key off the list fails with "is not on the guard's list"; a row whose surface has gone fails; a sample source gives GoRoutes by nested path (one with only a redirect is no page), pages (`MaterialPageRoute`, `Navigator.push` of a route built elsewhere, `showLicensePage`, an app's `home:`), and sheets and dialogs numbered within a declaration, refusing `false` and a variable; only dialogs go unopened; every page and sheet found is opened. QA, probe (on a copy of `lib/` in the scratchpad, so `lib/` never changed): a new `GoRoute(path: '/qa-probe', builder: …)` in `app.dart` and a new `showModalBottomSheet` without `useSafeArea` each fail with "is not on the guard's list", and one with `useSafeArea: false` fails with that and "passes useSafeArea: false". `showGeneralDialog`, `showAdaptiveDialog`, `showCupertinoModalPopup`, `Scaffold.of(context).showBottomSheet` and a built route pushed through a variable not named for the navigator (`nav.push(route)`) aren't found; none is used in `lib/` today, and AC5 names none of them (observation 51). | PASS |
+| 6 | The owner's phone with 3-button navigation, and one form with gesture navigation; no device here. The steps are below. | Needs device |
+
+#### The developer's readings
+
+1. **The Map tab's sheets needed no change: confirmed** (AC3 above, read
+   and tested at two views).
+2. **Nothing on the Map tab ends under the bar; nothing left for
+   Developer 1: confirmed.** The guard's Map row and AC3's tests pass;
+   `map_screen.dart` isn't in the diff.
+3. **Eight pages padded without a failing case: harmless** (AC2 above).
+4. **Dialogs:** `showDialog`, `showDatePicker` and `showTimePicker` keep
+   their dialogs in a `SafeArea`; popup menus keep within the padding;
+   `showGeneralDialog` and `showMenu` aren't called in `lib/`. Agreed.
+5. **An omitted `useSafeArea` is Flutter's default (`false`, which drops
+   only the top inset), and AC5 refuses only `false` passed: as
+   written.** Whether such a sheet keeps its bottom clear is the guard's
+   check, and the scan forces it onto the list (QA's probe).
+6. **The test font's overflows at 2.0x:** not seen with Roboto; not
+   defects.
+
+### Review of the code against CLAUDE.md and the decisions (round 14)
+
+| Rule | Finding |
+| --- | --- |
+| The domain stays pure | No domain file changed. |
+| No feature imports another (D10) | Each page imports only `core/widgets/system_bar.dart`; the layers test passes. |
+| One write path (D5) | Nothing is written. |
+| Stored names never change (D6) | No schema, column, stored value, setting key, route or backup content changed. |
+| Offline, secrets, packages | Nothing needs the network; no secret; no package (`analyzer` was already a dev dependency, D03-50). |
+| Large touch targets (NFR-5) | Every control keeps its size and now lies above the bar; Home's quick add is above the shell's bar. |
+| American spelling (O34) | The diff, QA's test and this report pass the spelling guard. |
+| Dead code | None. 19 files call the helper. |
+| Obvious bugs | None. `paddingOf` (not `viewPaddingOf`) is right with the keyboard up; inside the shell and inside a `SafeArea` it adds nothing, so nothing doubles. |
+
+### Defects (round 14)
+
+None.
+
+### Observations (round 14; not defects)
+
+Numbered on from round 13.
+
+50. **The guard's row "Edit plan: a new practice" didn't reach the form;
+    QA fixed it** (minor, test only). It pushed
+    `AppRoutes.newPractice(…, mode: editPlan)` with no plan changes open,
+    so the screen said "These plan changes are no longer open." with only
+    the back button, and `shows: find.byType(PracticeEditorScreen)` still
+    matched. The new practice form is the same `_PracticeForm` as the
+    practice editor, which the guard did check, so nothing in the app was
+    missed. The row now opens Edit plan, step 4, "Add custom practice",
+    and `shows` finds the form's text fields. For later rows (S04-15,
+    S04-16, S04-19, S04-33, S04-44): a `shows` that names only the
+    screen's type also matches its empty or error state; name something
+    only the full surface has.
+51. **What the scan doesn't find** (minor, for the developer, before a
+    story first uses one). It finds `GoRoute`s, page routes,
+    `Navigator…push`, `showLicensePage`, an app's `home:`,
+    `showModalBottomSheet` and `showDialog`, as AC5 asks. It misses
+    `showGeneralDialog`, `showAdaptiveDialog`, `showCupertinoModalPopup`,
+    a persistent `showBottomSheet`, a route pushed through a variable not
+    named for the navigator, calls through an import prefix, and the
+    router's `errorBuilder` (the not-found page, which is in a `SafeArea`
+    and which QA's test checks). None of the others is used in `lib/`
+    today. Adding them to `surface_scan.dart` would close the gap before
+    anyone uses them.
+52. **Dropdown menus keep 48 dp from the screen's bottom edge, not from
+    the bar** (trivial, Flutter's behavior). A `DropdownButton`'s menu
+    removes the padding and stops one menu item (48 dp) above the
+    screen's bottom, so with 3-button navigation's 48 dp bar it ends
+    exactly at the bar's top (QA's five tests pass), and with gesture
+    navigation it is clear by 24 dp. On a phone whose bar is taller than
+    48 dp, the bar would cover part of a long menu's last row; the menu
+    scrolls, so that row can still be reached.
+53. **How strong the guard's checks are** (trivial, for the developer).
+    The guard hit-tests only the lowest control on the top route. For a
+    sheet inside the shell that is the shell's navigation item at
+    592 dp, not the sheet's last control; and since nothing in a test
+    draws over the bottom 48 dp, the hit test only confirms that nothing
+    else covers the control. The position check is what catches the bar,
+    and it is sound (clipped by every viewport, all controls on the top
+    route). QA's file adds a hit test of every control on every row, the
+    sheets' bottoms against the shell's bar, and a check that no text
+    shows under the bar; all pass. The AC2 and AC4 tests (and QA's AC4
+    test) seed two worlds in one test, so drift prints its "created the
+    database class AppDatabase multiple times" warning; noise only.
+
+### The owner's phone steps (round 14)
+
+S04-43 AC6, on the owner's phone with a build that has S04-43 (v0.4.0):
+
+1. Note the phone's model and Android version (Settings, About phone).
+2. Turn on 3-button navigation: Settings, System, Navigation mode (on
+   some phones Settings, Display, Navigation bar), "3-button navigation".
+3. Use a property with an owner, a saved plan, a logged entry, a map
+   feature and a repeating chore (the owner's own data is enough).
+4. On each screen below, scroll to the very end, check that the last
+   button or field is wholly above the three buttons, and tap it (after
+   a Save that shouldn't save, tap Back instead, or undo the change):
+   1. Add property: Properties tab, "Add property".
+   2. Edit property: Home, the menu (three dots), "Edit property".
+   3. The entry form: Home, "Log work", pick a practice.
+   4. A chore: Home, the menu, "Reminders", "Repeating chores", tap a
+      chore; then "Add chore".
+   5. A map feature's form: Map tab, tap a feature, "Edit".
+   6. A map feature's sheet pulled up: Map tab, tap a feature, drag the
+      sheet up as far as it goes.
+   7. Filters: Map tab, the filter button.
+   8. Add photos: Entries tab, open an entry, Edit (the pencil), "Add
+      photos"; the sheet's last choice.
+   9. Switch property: tap the property's name at the top of Home, and
+      once at the top of the Map tab.
+   10. Reminders: Home, the menu, "Reminders".
+   11. Backup: Home, the menu, "Backup and restore".
+   12. About: Home, the menu, "About"; the last link, and "Licenses".
+   13. The practice editor: Home, the menu, "View plan", "Edit plan",
+       "Next" to step 4, tap a practice; then, back on step 4, "Add
+       custom practice".
+5. On the entry form and on Add property, tap the last text field so the
+   keyboard opens: no empty band the height of the three buttons shows
+   between the form and the keyboard.
+6. Switch to gesture navigation (step 2, "Gesture navigation") and repeat
+   Edit property: its last control is above the gesture line and
+   responds to a tap.
+7. Record the phone, its Android version, the navigation modes tried and
+   any screen whose last control was covered.
+
+### Sprint 4 (v0.4.0) status after round 14
+
+- S04-43: **Done**. Criteria 1 to 5 pass; AC6 is Needs device (the
+  owner's phone with 3-button navigation, steps above); no defect.
+- S04-12: Done (round 13). S04-36: Done (round 11). S04-39: Done
+  (round 12).
+- S04-20, S04-21, S04-23, S04-24, S04-26, S04-27, S04-28, S04-29, S04-30,
+  S04-31, S04-32: Done (rounds 2 to 7), unchanged. S04-37: round 8.
+  S04-38: round 10.

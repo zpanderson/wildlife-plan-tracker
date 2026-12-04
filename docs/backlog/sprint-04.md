@@ -8671,7 +8671,7 @@ until 20 have failed in a row: about 200 s.
 
 ### S04-43 Every form's last controls stay above Android's navigation bar
 
-Status: Ready for QA
+Status: Done
 Traces: NFR-5 (touch targets of at least 48 dp; quick add reachable with one thumb), NFR-1 (Android); the owner's report of 2026-12-04; D04-5 (the keyboard)
 
 Added on 2026-12-04 from the owner's report: "options at the bottom of
@@ -8938,6 +8938,29 @@ tree clean; `flutter analyze` no issues; `flutter test` 6,992 passed, 12
 skipped, none failed (45 min 39 s), the 255 new tests among them and the
 D04-5, D04-7, D04-8 and S04-27 AC4 tests unchanged. Changed files
 formatted with `dart format`.
+
+**QA (round 14, 2026-12-04, on `98236af`)**
+
+Done (`docs/qa/sprint-04-v0.4.0-report.md`, "Round 14: S04-43"); criteria
+1 to 5 pass, AC6 is Needs device (the owner's phone; numbered steps in
+the report), no defect. The guard's 220 tests, the shell and keyboard
+tests and the scan pass. QA confirmed that the Map tab's sheets open in
+the Map branch's navigator and end at the shell's bar's top (Filters with
+`isScrollControlled`, the feature sheet pulled up, at two views), that
+Switch property, opened from the root navigator over the shell, keeps
+its controls above the bar, that the helper's `paddingOf` leaves no gap
+above the keyboard over a 48 or a 24 dp bar, and that the 8 pages padded
+without a failing case are harmless (all outside the shell; no text ends
+under the bar). A tap reaches every control on every opened row, not
+only the last; dropdown menus, a snack bar's action and the not-found
+page stay above the bar. The scan fails, as it should, on a probe route
+and a probe sheet (on a copy of `lib/`). QA fixed the guard's row "Edit
+plan: a new practice", which opened a "no longer open" screen instead of
+the form (observation 50), and added 75 tests in
+`app/test/qa_s04_43_system_bar_test.dart`. Observations 51 (what the scan
+doesn't find), 52 (dropdown menus keep 48 dp from the edge, Flutter's
+behavior) and 53 (how strong the guard's checks are) are minor or
+trivial, for the developer.
 
 ### S04-44 An owner's mailing address can be the property's address
 
