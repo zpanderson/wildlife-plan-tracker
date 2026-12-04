@@ -5214,7 +5214,7 @@ save doesn't check `deleted_at`); the count itself goes to 0.
 
 ### S04-27 The address form: an owner card's State, asking again, the query's limits and the focused field
 
-Status: Ready for QA
+Status: Done (QA round 7 of v0.4.0)
 Traces: PLN-1, O24, D23, NFR-7, NFR-15, S03-29 AC2, S04-3 AC1 and AC2, D04-5 criterion 4 (as clarified for D04-8); carried-over item 5 (observation 161), triage R8.4 and R8.7, QA round 8d's R8d.1; overview design 5.5
 
 As a landowner typing an owner's out-of-state address, I want the form to
@@ -5436,6 +5436,34 @@ nothing on that path. Rerun alone, with both S04-27 files and
   property, change the street and wait 2 s; turn airplane mode off and
   wait: nothing shows. Tap City, then tap Street address again: about a
   second later the suggestions show under Street address.
+
+**QA (round 7, 2026-12-04, on `7d3a700`)**
+
+Done (`docs/qa/sprint-04-v0.4.0-report.md`, "Round 7: S04-27, S04-32
+retest (D04-10)"). AC1 to AC5 pass; no defect. QA agrees that each
+reading meets the criteria: "TX" compared trimmed, with "Tex" or "T X" a
+value (which also shows the State's own error); a return is focus coming
+into a part from outside it (Street to City is one, State to ZIP isn't,
+another address's fields never are); a re-asked list shows under the
+part returned to; a pause ending during an "unavailable" request is the
+action for one more ask; "below the list" read on screen; AC3 counted
+trimmed, as the form counts. Reading 1 (Q182) is recorded, not failed: a
+name and only State "CO" saves the owner with no mailing address at all.
+QA probed AC2 with `FakeAddressLookup`: the network back, ten minutes,
+the lookup set to null, back or replaced, "Hide suggestions", the app
+going to the background and back, and Save during a pause ask nothing; a
+throwing lookup counts as "unavailable"; each return asks once, many
+within one pause ask once, and nothing loops over an hour. QA added the
+missing AC4 case (an owner card's field focused below the physical
+address's list keeps the correction and stays still). S04-3's and
+D04-5's to D04-8's tests are unchanged and pass; QA accepts the changed
+round 9b test (it follows AC1). QA added 26 tests in
+`app/test/core/domain/address_form_round7_qa_test.dart`,
+`app/test/features/properties/address_suggester_round7_qa_test.dart` and
+`app/test/features/properties/address_form_round7_qa_test.dart`.
+Observations 32 (a return while the first request runs doesn't ask
+again once it comes back "unavailable") and 33 (a State or ZIP within
+AC3's lengths that the form can't save, such as "ZZ", is still sent).
 
 ### S04-28 Shape rules: the point limit, negative acreage and crossed parts
 
@@ -6171,7 +6199,7 @@ message) and 31 (S04-35 AC1's first half is done).
 
 ### S04-32 The map's messages and the tool bars
 
-Status: Ready for QA
+Status: Done (QA round 7 of v0.4.0; D04-10 fixed; AC4 needs a phone)
 Traces: MAP-3, MAP-5, MAP-6, NFR-5, S03-10, S03-11, S03-12, S03-32 AC6; carried-over item 18 (Q142, observations 293 and 214)
 
 **Acceptance criteria**
@@ -6444,6 +6472,23 @@ again after this note was written. Changed files formatted with
   now waits under the sheet in the Map tab's messenger, as "Entry saved"
   does (S04-32 reading 3, observation 20), and its 4 seconds start when
   the sheet closes.
+
+**QA (round 7, 2026-12-04, on `7d3a700`)**
+
+Done (`docs/qa/sprint-04-v0.4.0-report.md`, "Round 7: S04-27, S04-32
+retest (D04-10)"). D04-10 is fixed: every message of "Add photos" from a
+feature's sheet goes through the sheet's `onMessage` to the Map tab's
+messenger, and the entry form, which passes none, is unchanged. QA's
+round 5 D04-10 test is unskipped and passes, and its "today" test is
+gone. S04-26's preparing count, `onPicked`, `onPrepared` and both
+`finally` blocks are unchanged (the fix adds 4 lines to the sheet). AC1
+to AC3 pass; AC4 needs a phone. QA added 7 tests in
+`app/test/features/map/add_photos_messages_round7_qa_test.dart` (a
+refused gallery, no camera, a failing camera or gallery, the intake's own
+message, photos refused after their sheet closed, and "Add" tapped while
+"2 photos added" shows). QA also made its own round 5 imagery test wait
+on a wall-clock limit instead of a count of rounds (S04-24; observation
+34).
 
 ### S04-33 Editing a shape: checks when a drag ends, the form's Size and "Discard?"
 

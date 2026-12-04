@@ -1069,6 +1069,7 @@ note, so it reads correctly.
 
 #### D04-10: "Add photos" on a feature's sheet still shows its messages in the app's messenger
 
+- **Fixed** (round 7, verified on `7d3a700`; the fix is `70ff56f`).
 - **Story:** S04-32 (AC1). **Severity:** minor. Nothing is lost; a
   message covers "Add" for at most 4 seconds, as in v0.3.0.
 - **Steps:** a feature, its sheet, "Add photos", "Choose from gallery",
@@ -1416,3 +1417,209 @@ Numbered on from round 5.
 - S04-32: Failed QA (D04-10, minor), being fixed; unchanged here.
 - S04-20, S04-21, S04-23, S04-24, S04-26, S04-28, S04-30: Done (rounds 2
   to 5), unchanged.
+
+## Round 7: S04-27, S04-32 retest (D04-10)
+
+On 2026-12-04, in its own git worktree, with Flutter at `/opt/flutter` and
+no Android SDK, after `git reset --hard 7d3a700` ("Merge QA round 6
+(S04-31, S04-29) into sprint-04", which follows `dd5f202`, "Merge S04-27
+into sprint-04", and `f3765b8`, "Merge the D04-10 fix (S04-32) into
+sprint-04"; the developer's commits are `7c39af9` (S04-27) and `70ff56f`
+(D04-10)). The owner was away; an analyst was working on the sprint file's
+triage section alongside.
+
+| Story | Criteria | PASS | FAIL | Pending | Status |
+| --- | --- | --- | --- | --- | --- |
+| S04-27 The address form: an owner card's State, asking again, the query's limits and the focused field | 5 | 5 | 0 | 0 | Done |
+| S04-32 The map's messages and the tool bars (retest) | 4 | 3 | 0 | 1 (AC4, Needs device) | Done (D04-10 fixed) |
+
+### Results of analyze and test (round 7)
+
+Run from `app/` after `git reset --hard 7d3a700`, `flutter pub get` and
+`dart run build_runner build --delete-conflicting-outputs`, once, at the
+end, with QA's tests in place:
+
+| Check | Result |
+| --- | --- |
+| `git status --porcelain` after codegen | empty before QA's tests (codegen is up to date); then only QA's four new test files and the changed round 5 imagery test |
+| `flutter analyze` | No issues found! |
+| `flutter test` (UTC) | All tests passed: 6522 passed, 12 skipped, 0 failed (34:23, on a machine shared with the other agents' runs), the round 5 imagery test among them. Without QA's round 7 tests that is 6489 passed. The skips are 1 fewer than round 6's 13: round 5's D04-10 test now runs. The changed imagery test also passed three more times on its own while the full run loaded the machine (9 to 10 s each). The spelling guard (`american_spelling_test.dart`, `american_spelling_qa_test.dart`) passed again after the report and the sprint file were written (11 passed) |
+
+QA added 33 tests in four new files, all running (no defect, so no skip),
+and changed one of its own tests (below). No production code or fixture
+was changed.
+
+- `app/test/core/domain/address_form_round7_qa_test.dart`: 8 unit tests
+  (S04-27 AC1 and AC3).
+- `app/test/features/properties/address_suggester_round7_qa_test.dart`: 8
+  widget tests on `AddressSuggester` itself with `FakeAddressLookup`
+  (S04-27 AC2: no request without a user action, and nothing loops).
+- `app/test/features/properties/address_form_round7_qa_test.dart`: 10
+  widget tests through the app (S04-27 AC1, AC2 and AC4).
+- `app/test/features/map/add_photos_messages_round7_qa_test.dart`: 7 widget
+  tests (S04-32 AC1, the D04-10 retest).
+
+The stories' own files, run together before the full run, all pass with
+no skip (252 tests): S04-27's two files (9 unit, 20 widget); S04-3's and
+D04-5's to D04-8's (`address_suggestions_test.dart`,
+`address_suggestions_qa_test.dart`,
+`address_suggestions_keyboard_test.dart`,
+`address_suggestions_keyboard_qa_test.dart`, `address_lookup_test.dart`);
+the changed round 9b file; and S04-32's (`map_messages_test.dart`,
+`map_messages_round5_qa_test.dart`, `add_photos_messages_test.dart`).
+
+### S04-27 The address form: an owner card's State, asking again, the query's limits and the focused field
+
+| AC | Evidence | Result |
+| --- | --- | --- |
+| 1 | Unit: the developer's `S04-27 AC1: …` tests in `core/domain/address_form_fixes_test.dart` (`ownerStateIsValue` for "CO", "co", " OK ", "Tex", "T X", "NM" and not for "", spaces, "TX", "tx", "Tx", " tX ", "TX" between a tab and a newline; `ownerCardHasValue`; `ownerNameError` with only "CO", "TX" or empty; `cleanAddress` unchanged). Widget: the developer's `S04-27 AC1: …` tests in `features/properties/address_form_fixes_test.dart` (only "CO": "Enter the owner's name", Save blocked, a name lets it save; "co" and " CO "; only the prefilled "TX", "tx", " TX " or an empty State: no error, dropped; "Remove owner" lets Save go on). QA read the change: `ownerNameError` and `OwnerDraft.toFields()` both use `ownerCardHasValue`, so the error and the drop can't disagree. QA, unit: a no-break space, a tab, a newline or an em space around "TX" doesn't make it a value; "Tex", "T X", "TX.", "Texas" and "XT" are values and also fail `stateError`; a value State counts with every other field blank or only spaces. QA, widget: "Tex" alone asks for a name and shows the State's own error, and a name alone doesn't let it save (the State's error blocks); an owner saved earlier, with its name cleared and only "CO" left, asks for a name instead of being deleted silently on Save. The changed round 9b test follows AC1 (below). | PASS |
+| 2 | The developer's ten `S04-27 AC2: …` widget tests with `FakeAddressLookup` (no request with no user action once the fake turns available, both ways, over a minute; typing ending on the same text asks once, exactly at `lookupPause`, and the answer shows; returning to Street address asks once at `lookupPause`, Name asks nothing; returning to ZIP asks and the list shows under the State and ZIP row; a re-ask "unavailable" again asks nothing by itself, and the next return asks once; after suggestions or no match nothing is asked again; a pause on the same text while the request runs; an owner card, with no box). QA read `AddressSuggester`: a request starts only in `_askIfDue`, which is called when a pause ends (`_paused`; only `userEdited` and `userReturned` start a pause) and when an answer arrives. On an answer, the same query is asked again only when `_userDue` is set, which only `_paused` sets and every ask clears, so an answer can't start another ask of the same query by itself. QA's probes on the suggester itself: after "unavailable", none of these asks anything: the network back, ten minutes, the lookup set to null and back, the lookup replaced by another, "Hide suggestions"; a `find` that throws counts as "unavailable", and one return asks once and shows the answer; with every answer "unavailable", 5 returns make exactly 5 more requests and an hour after them makes none (no loop); four returns within one pause ask once, `lookupPause` after the last; a return while the first request runs asks nothing when it comes back "unavailable" (observation 32); a return on a query not yet asked leaves the typing's own pause alone; no return asks anything with nothing asked yet, with no lookup, or after `close()`; a pause during a re-ask that then gets suggestions asks nothing more. Through the app: Street to State asks, State to ZIP and back doesn't, ZIP to City does; focus into an owner card's fields doesn't ask the physical address again; the app going to the background and back (inactive, hidden, paused, resumed) with the signal back asks nothing, and focus stays in Street address; Save during a return's pause asks nothing after it. | PASS |
+| 3 | The developer's `S04-27 AC3: …` unit tests (a State at 2 gives a query and at 3, "Texas" or "T X" none; a ZIP at 10 gives one, at 11 or 12 none; a partly typed ZIP still gives one; spaces around don't count; a combining accent counts as one character; the street, city and blank limits unchanged). QA read `lookupQuery`: the check is `maxLengthError(state, 2)` and `maxLengthError(zip, 10)`, the form's own counting. QA's tests: for every State and ZIP length from 0 to 14, no query exactly when that check fails; a no-break space and a tab around don't count, inner spaces do; a State or ZIP over its limit gives no query whatever the other parts are. A State or ZIP within the lengths that the form can't save ("ZZ", "78643 1234", "ABCDE") is still sent (observation 33; AC3 names only the lengths). | PASS |
+| 4 | The developer's three `S04-27 AC4: …` tests (360 x 640 dp, Roboto, a 280 dp keyboard, QA's R8d.1 probe: at the pause's end and on a pick of the first row, Street address's top is unchanged on that frame and after settling, with its focus; with no field focused, City stays where it was, as before). QA read `_focusedFieldAbove`: the correction is skipped only when the primary focus is in an `EditableText` in the same scroll view whose top is above the list's top. QA's new test reaches the case no test did: an owner card's "Street or PO box" focused, below the physical address's list, after "Llan" was typed in City. The list is over 100 dp tall and the form is scrolled further than its height, so without the correction the field would move up by that height. Frame by frame until the list goes at the pause's end, and after settling, the field's top is unchanged and it keeps its focus. | PASS |
+| 5 | `git diff --stat a57338e 7d3a700 -- app/test`: no file of S04-3's, D04-5's, D04-7's or D04-8's tests changed (`address_suggestions_test.dart`, `address_suggestions_qa_test.dart`, `address_suggestions_keyboard_test.dart`, `address_suggestions_keyboard_qa_test.dart`, `address_lookup_test.dart`); they pass in the stories' run and the full run. The one test changed is QA's round 9b test, for AC1, named in the handoff (below). No test pinned "no re-ask after unavailable" (QA's `grep` of the address tests agrees), so none changed for AC2. | PASS |
+
+#### The readings checked (S04-27)
+
+1. **A name and only State "CO" saves the owner with no mailing State
+   (Q182).** Meets AC1 as written: AC1 asks only that the card count as
+   having a value and ask for a name, and S03-29 AC2, unchanged, drops a
+   State with no street, city or ZIP. QA's test records what happens:
+   the owner is saved with its name and no mailing street, city, State or
+   ZIP, so the "CO" typed vanishes on Save, which the story's "so that"
+   would rather avoid. That is Q182, open for the owner; not a defect
+   here.
+2. **"TX" is compared after trimming; "Tex" or "T X" is a value.** Meets
+   AC1 ("trimmed, it is neither empty nor 'TX' (in any case)"). Such a
+   State also shows its own error ("Use a 2-letter state code, such as
+   TX"), so Save stays blocked until it is fixed, a data validation
+   (NFR-15). QA's tests pin both.
+3. **A return is focus coming into Street, City or the State and ZIP row
+   from outside that part.** Meets AC2. "Returns to an address field" is
+   read per part: coming from another address field (Street to City) is
+   a return, and moving within the State and ZIP row isn't. Each such
+   move is a user action and asks at most once (overview design 5.5),
+   and only while the current text's last answer was "unavailable".
+   Another address's fields are never a return to this one (QA's test
+   with an owner card).
+4. **A re-asked list shows under the part returned to.** Meets AC2 and
+   follows D04-5 (the list under the field with the caret). QA's test:
+   returning to City shows the list between City and State.
+5. **A pause that ends during an "unavailable" request counts as the
+   action for one more ask.** Meets AC2's second bullet ("when the user's
+   typing ends on the same text, the query is asked once more"): the
+   pause is that action, and only one request follows it (the
+   developer's and QA's tests). A return (focus) during a running request
+   doesn't count, since at that moment the last lookup hadn't come back
+   "unavailable" (QA's test); the next return asks (observation 32).
+6. **"Below the list" is read on screen.** Meets AC4, whose example
+   (Street address tapped above a list that goes) is about the screen.
+   QA's new test shows the other side: a focused field below the list,
+   in another address, keeps D04-7's and D04-8's correction and stays
+   still.
+7. **AC3's characters are counted trimmed.** Meets AC3: they are counted
+   as the form counts (`maxLengthError`), which "nothing is sent that the
+   form can't save" needs for the lengths. QA's loop test pins it for
+   every length from 0 to 14.
+
+#### The changed round 9b test (QA's)
+
+`property_screens_qa_round9b_test.dart`, `QA S03-29 AC1, AC10 (observation
+161; S04-27 AC1): …`. **QA accepts the change: it follows AC1.** It pinned
+observation 161 (a card with only "CO" showing no error and dropped); it
+now expects "Enter the owner's name", Save blocked, and the card dropped
+once "Remove owner" is tapped, with a dated note. The same commit also
+reformatted that file's `_unclipTop` loop (`dart format`'s line breaks
+only; nothing else changed).
+
+### S04-32 The map's messages and the tool bars (retest)
+
+| AC | Evidence | Result |
+| --- | --- | --- |
+| 1 | **D04-10 fixed.** `git show 70ff56f`: `addPhotos` takes an optional `onMessage`, and every message of the flow (a refused or failed camera or gallery, `onPrepared`'s, the intake's and the once-only ones) goes through one `show`, read before the awaits; without it, `ScaffoldMessenger.of(context)` is used as before. The feature sheet passes its `onMessage` (the map's `_showMessage`), read before any await. `grep` finds `addPhotos` called only there and in the entry form, which passes none. Round 5's `QA S04-32 AC1 (D04-10): "2 photos added", from the feature sheet's "Add photos", shows in the Map tab's own messenger, and "Add" sits above it once the sheet closes` now runs and passes; its `(D04-10, today)` test is deleted, and the file's header says so with the date (the diff removes only the `skip` and that test). The developer's five tests in `add_photos_messages_test.dart` pass (a refused camera; "1 photo added" with a once-only message; "2 photos added" for photos prepared after the sheet closed; the entry form's refused camera and its gallery-copy message still in the app's messenger, over the form, with the Map tab in the tree). QA's round 7 tests, from the feature sheet: a refused gallery, no camera, a failing camera and a failing gallery each show in the Map tab's messenger only, and once the sheet closes "Add" sits above them; the intake's own message with "1 photo added" and the location notice is one message there; photos refused after their sheet closed (the feature filled meanwhile) say so there with "Add" above it, the count back to 0 and both files discarded; "2 photos added" replaces a message already showing in the Map tab, and "Add" can be tapped while it shows. The other AC1 tests (`S04-32 AC1: …`, QA's round 5 observation test, the Q142 test) pass again. | PASS |
+| 2 | Unchanged by the fix (`70ff56f` touches neither `map_screen.dart` nor `drawing_bar.dart`). The developer's 12 `S04-32 AC2: …` tests and QA's round 5 AC2 tests pass again. | PASS |
+| 3 | Unchanged by the fix. S03-32 AC6's, D03-111's and D03-140's overlay tests and QA's round 5 D03-140 tests pass in the full run. | PASS |
+| 4 | Checklist item 112's Q142 check, with the developer's five phone steps. No device here. | Needs device |
+
+#### The fix and S04-26
+
+`git show 70ff56f -- app/lib/features/map/feature_sheet.dart` adds 4
+lines: the `onMessage` read and its pass to `addPhotos`. S04-26's
+preparing count (`reserved: features.photosPreparing(featureId)`, and
+`onPicked` starting the preparation), `onPrepared` with its own `finally`
+(`preparation?.end()`), and the outer `finally` are unchanged. QA's round
+7 refusal test checks that the count is 0 after a refusal for a closed
+sheet, and S04-26's tests (`feature_photos_preparing_test.dart`, QA's
+round 4 tests) pass in the full run. A message of the flow shown while
+the sheet is open now waits under it in the Map tab's messenger, as
+"Entry saved" does (S04-32 reading 3, observation 20).
+
+### QA's flaky round 5 test, made robust
+
+`save_imagery_round5_qa_test.dart`, `QA S04-24 AC2 AC6: the connection
+drops after 5 tiles …`, timed out once in a full run on a loaded machine.
+Its `runUntil` waited on the real store's file I/O (a 10 ms `runAsync`
+window, then a frame) for at most 400 rounds, about 4 s of wall-clock
+time. QA changed only that helper and the test's timeout:
+
+- `runUntil` now loops until its condition holds or 3 minutes of
+  wall-clock time (a `Stopwatch`) have passed, and its failure says how
+  long it waited. It still checks the condition after every frame and
+  returns on the first frame it holds, so each assertion after it (25 or
+  26 requests, the stop line, no snackbar, no "Stop", the save button in
+  the first frames after the stop, exactly the missing tiles asked
+  again) sees the same state as before. Nothing is loosened.
+- The test has `timeout: Timeout(Duration(minutes: 12))`, room for its
+  three waits at the limit, so the runner's own timeout can't cut a slow
+  but passing run short.
+
+It passes alone (8 s) and in the full run below. The same helper in round
+14b's test (`save_imagery_round14b_qa_test.dart`) has the same 400-round
+limit and hasn't failed; QA left it as it is (observation 34).
+
+### Review of the code against CLAUDE.md and the decisions (round 7)
+
+| Rule | Finding |
+| --- | --- |
+| The domain stays pure | `ownerStateIsValue`, `ownerCardHasValue`, `maxLookupStateLength` and `maxLookupZipLength` are pure Dart in `core/domain/`. `layers_test.dart` and the domain checks pass. |
+| No feature imports another (D10) | `address_suggestions.dart` and `owner_cards.dart` stay in `features/properties/`; `addPhotos` stays in `core/widgets/`, with a plain `ValueChanged<String>`. |
+| Offline first, no surprise network use (D23, NFR-7) | A lookup starts only after a user's pause or return; never by a timer, the network or an answer (QA's probes). |
+| Rules advise, validations block (NFR-15) | The new block is a data validation (a required Name when the card has a value). Save never waits on a lookup (QA's test). |
+| Secrets, packages, schema | None added or changed; codegen is up to date. |
+| American spelling (O34) | QA's tests, the report and the sprint notes pass the spelling guard. |
+| Dead code | None found. `_show` in `add_photos_sheet.dart` now takes a callback and serves both paths. In `AddressSuggester`, `_userDue` can stay set when a pause ends with no lookup (`_askIfDue` returns before clearing it); harmless, since only the next pause, which sets it anyway, or an answer to a request started by one, can ask. |
+| Obvious bugs | None found. `_AddressSuggestionsSlotState.didUpdateWidget` doesn't reset `_hadFocus` when the suggester changes; no caller swaps it. |
+
+### Defects (round 7)
+
+None. D04-10 is fixed.
+
+### Observations (round 7; not defects)
+
+Numbered on from round 6.
+
+32. **A return while the request is still running doesn't ask again**
+    (S04-27 reading 5; low, for the analyst). If the user leaves the
+    address and comes back while its first request runs, and that request
+    then comes back "unavailable", nothing is asked until the next return
+    or typing. A pause that ends meanwhile does count. Both meet AC2 (at
+    the return, the last lookup hadn't come back "unavailable"). QA's
+    tests pin it.
+33. **The query is still sent for a State or ZIP the form can't save**
+    (S04-27 AC3; for the analyst). AC3's limits are lengths only, so "ZZ"
+    (not a state code) or "78643 1234" (a ZIP with a space) gives a query,
+    though the form's own errors block Save. The lookup then finds
+    nothing or ignores the part; nothing breaks. A format check could
+    join AC3 for the State; a ZIP being typed must still be sent, so not
+    for the ZIP. QA's `… (observation 33, today)` test pins it.
+34. **Round 14b's imagery test has the same wall-clock limit** (QA's own
+    test; low). `save_imagery_round14b_qa_test.dart`'s `runUntil` still
+    waits at most 400 rounds of 10 ms. It hasn't failed, but it could on
+    a loaded machine, as round 5's did; the same change would fit it.
+
+### Sprint 4 (v0.4.0) status after round 7
+
+- S04-27: **Done.** AC1 to AC5 pass. Q182 (an owner saved with no mailing
+  State) stays open for the owner.
+- S04-32: **Done.** D04-10 is fixed; AC1 to AC3 pass; AC4 needs a phone.
+- S04-20, S04-21, S04-23, S04-24, S04-26, S04-28, S04-29, S04-30, S04-31:
+  Done (rounds 2 to 6), unchanged.
