@@ -3689,3 +3689,249 @@ changes?" shows; "Discard" should open that property's Home.
 - S04-20, S04-21, S04-23, S04-24, S04-26, S04-27, S04-28, S04-29, S04-30,
   S04-31, S04-32: Done (rounds 2 to 7), unchanged. S04-37: round 8.
   S04-38: round 10.
+
+## Round 17: S04-14
+
+On 2026-12-04, in its own git worktree, with Flutter at `/opt/flutter` and
+no Android SDK, after `git reset --hard 1716021` ("Merge S04-41 and S04-42
+into sprint-04"). The developer's commit is `15d27af`, the second parent
+of `447cce4` ("Merge S04-14 into sprint-04"), built on `c878ec1`. `git
+diff 447cce4^1 447cce4 -- app` is exactly the developer's nine code and
+test files, and `git diff 447cce4 1716021 -- app/lib` touches only
+`dashboard.dart`, `tile_math.dart`, `schedule_ends.dart` and
+`imagery_downloader.dart` (S04-41, S04-42), so nothing after the merge
+changed S04-14's files. QA touched no file under `app/lib/`. Developers
+were building S04-15 and the D04-12 fix alongside, in their own
+worktrees.
+
+| Story | Criteria | PASS | FAIL | Pending | Status |
+| --- | --- | --- | --- | --- | --- |
+| S04-14 "All properties": entering and leaving the overview | 9 | 9 | 0 | 0 | Done |
+
+### Results of analyze and test (round 17)
+
+Run from `app/` after `git reset --hard 1716021`, `flutter pub get` and
+`dart run build_runner build --delete-conflicting-outputs`:
+
+| Check | Result |
+| --- | --- |
+| `git status --porcelain` after codegen | empty (codegen is up to date); then only QA's one new test file and the two docs |
+| `flutter analyze` | No issues found! (with QA's file in place) |
+| `flutter test` (UTC) | All tests passed: 7359 passed, 13 skipped, 0 failed, with QA's file in place. Background commands stop after 30 minutes here, so the run was in three groups by folder, two at a time on a machine shared with the two developers' runs: `test/core` and `test/drift` (19:25 to 19:44 UTC, 18:03; 4196 passed, 8 skipped), `test/features/map` and `log` (19:39 to 20:03, 24:17; 1612 passed, 3 skipped) and the other `test/features` folders with the top-level files (19:44 to 20:11, 26:09; 1551 passed, 2 skipped); about 45 minutes from start to end (68:29 of group time). A fourth group of the top-level files alone, started in case the third hit the limit, passed too (394 passed, 2 skipped, 4:15). The 13 skipped are round 16's. QA's file was still gaining its last two tests when the map group reached it, so it also ran alone (below). `tile_store_round5_qa_test.dart`'s "(race, as built)" test passed; no flake this time |
+| Run alone after the report and the sprint file were written | `map_overview_round17_qa_test.dart` 18 passed; `map_overview_test.dart` 32; `current_property_selector_test.dart` 6; `map_position_qa_test.dart` 16 (QA's S04-30 stand-in); `property_picker_test.dart` 24 and `property_picker_qa_test.dart` 6; `american_spelling_test.dart` 8 and `american_spelling_qa_test.dart` 3; `system_bar_scan_test.dart` 9; `layers_test.dart` 5; `qa_s04_43_system_bar_test.dart` 75; `tile_store_round5_qa_test.dart` 12. All passed; `flutter analyze` again: no issues |
+
+QA added 18 tests in one new file; all run and pass. No production code,
+fixture or existing test was changed. The file is formatted with `dart
+format`.
+
+- `app/test/features/map/map_overview_round17_qa_test.dart` (6 unit and
+  12 widget tests): a scan of every identifier `lastPropertyId` in `lib/`
+  in any form, and its self-test (AC1, observation 65); a restore's
+  clearing of the phone's settings, and the flag across a reopened
+  database (AC1, AC6, observation 66); a failed write (AC1); the
+  selector's provider rebuilt during its write (observation 64, as
+  built); the order of the write and the end when the stored id comes
+  back 40 ms late, as on a phone, and at once (AC4, observation 63, as
+  built); a tapped reminder over a changed "Log work" form, with "Keep
+  editing" and with "Discard" (AC4, S04-19); system back on Home,
+  Entries and Properties with and without the overview, and twice on
+  the Map tab (AC4, reading 3); Bar B deleted while the overview shows
+  (AC2, reading 2); another property's feature linked from the overview
+  (AC5); a 120-character property name (AC3); and S04-43's bar check of
+  the sheet opened from the overview's title (AC3).
+
+### What the change did
+
+`git diff 447cce4^1 447cce4 -- app`: two new files and five changed under
+`lib/`, two new test files; no existing test changed. No schema, stored
+name or value, `local_settings` key, backup content, route, page, sheet,
+dialog or package changed.
+
+- `core/app/map_overview.dart` (new): `MapOverview`, a `Notifier<bool>`
+  (`build` false, `show()`, `end()`), and `mapOverviewProvider`. Nothing
+  stores it.
+- `core/app/current_property.dart`: `CurrentPropertySelector.select(id)`
+  awaits `setValue(SettingKeys.lastPropertyId, id)` and then calls
+  `endOverview`; `currentPropertySelectorProvider` is a plain `Provider`
+  whose `endOverview` reads `mapOverviewProvider.notifier` through its
+  `ref` when called; `selectCurrentProperty(WidgetRef, id)` keeps its
+  signature and calls the selector.
+- `app.dart`: the router's `selectProperty` calls the selector after its
+  existence check, inside the same `on Exception` catch; the import of
+  `local_settings_repository.dart` is gone.
+- `core/widgets/property_switcher_sheet.dart`: `allPropertiesLabel`,
+  `showPropertySwitcher(context, {offerAllProperties})` and the sheet's
+  `offerAllProperties`; with it and two or more properties the first row
+  is "All properties" (`switcher-all-properties`), which calls `show()`
+  and closes the sheet; while the flag is on, that row has the one check
+  ("Shown on the map") and the property rows have none.
+- `core/widgets/property_title.dart`: `offerAllProperties`, passed on.
+- `features/map/map_screen.dart`: `MapScreen` watches the flag; with a
+  property and the flag on it builds `OverviewMap`, or, when the route
+  names a feature, the property's map at once with `end()` after the
+  frame. The property map's title passes `offerAllProperties: true`.
+- `features/map/overview_map.dart` (new): `overviewCameraMove`;
+  `OverviewMap`: `PopScope(canPop: false)` whose back calls `end()`, an
+  app bar with `PropertyTitle("All properties", offerAllProperties:
+  true)` and no actions, and a `MapSurface` with `buildOverviewScene(const
+  [])`, no callbacks, and the camera at `overviewStart([])` (Texas).
+
+### S04-14 "All properties": entering and leaving the overview
+
+| AC | Evidence | Result |
+| --- | --- | --- |
+| 1 | Developer, unit (`current_property_selector_test.dart`): the analyzer scan of `lib/` finds one use of `SettingKeys.lastPropertyId` that isn't `getValue`/`watchValue`, the `setValue` in `CurrentPropertySelector.select` (`core/app/current_property.dart`); the reads are in `watch_providers.dart`; the text `'lastPropertyId'` is only in `SettingKeys`; its self-test sees a map entry, a variable, `remove` and a string. A source test: the six callers call `selectCurrentProperty(ref, …)` and `app.dart` calls the selector. The id is stored when `endOverview` runs. With a container: `select` of the current property, of another and of the same again each end the flag. QA, unit: a wider scan of every identifier `lastPropertyId` in `lib/` (`.g.dart` included; import-prefixed, and plain inside `SettingKeys`, which the developer's `PrefixedIdentifier` scan can't see, observation 65) finds exactly the declaration, the write in `select` and the read in `lastPropertyIdProvider`, and its self-test sees the forms the first scan misses; a restore (S04-21) doesn't touch the key (`clearedByRestore` lacks it; `DeviceIdentity.renew` leaves it); a failed write throws from `select` and leaves the flag on and the stored id as it was, so nothing is half chosen. Read: every way a property becomes current calls `selectCurrentProperty`: the switcher sheet, the Properties tab, a saved new property (`property_form_screen.dart`), the entry form's `_close` (a form opened with `go`), the Agenda, and `OpensForProperty` (the Map, new feature and log routes with `propertyId`); the router's `/home?propertyId=` calls the selector. Deleting the current property and creating the first one store nothing else (`pickCurrentProperty` falls back to the first by name; the property form selects the new one). A restore swaps in the backup's own `lastPropertyId`; no code writes it (observation 66). | PASS |
+| 2 | Developer, widget (4): two and three properties, the row first and at least 48 dp; none with one; Home's sheet never has it, also with the Map tab opened and while the overview shows. QA, widget: Bar B deleted while the overview shows, the Map tab's sheet has no row (reading 2). `QA S04-43 AC1: Switch property opened from the Map tab` (its world has two properties, so the row is in it) passes in the full run. | PASS |
+| 3 | Developer, widget (2): the title "All properties" with the arrow, enabled, 48 dp, `offerAllProperties`; no "Filters" or legend; the sheet's one check on "All properties" ("Shown on the map", no "Current property"); a new camera at Texas and an empty scene with no long-press or marker callback; Home shows A and `lastPropertyId` is unchanged; Home and back keeps the overview; choosing it again keeps it. QA, widget: a 120-character property name (the title stays "All properties", the sheet opens with no overflow, choosing Bar B ends it); the sheet opened from the overview's title, with the row checked, is clear of the 48 dp bar and a tap reaches its last control (S04-43). | PASS |
+| 4 | Developer, widget (14): for Bar B and for Home Ranch (already current): the Map tab's sheet, Home's sheet, the Properties tab, `/home?propertyId=` and a tapped reminder; a new property saved; system back on the Map tab (stays on the tab, can be entered again); each with a new camera whose moves are exactly mapStart's. QA, widget: a reminder tapped with a changed "Log work" form open while the overview shows: "Keep editing" keeps the form, the current property and the overview; "Discard" opens Bar B's Home and the Map tab then shows Bar B where mapStart says. On the Map tab the first system back ends the overview and the second does what it does without it. The order: with the stored id back at once, every frame after choosing Bar B shows Bar B; with it 40 ms late, as on a phone, Home Ranch's map shows for some frames first (observation 63, as built), and the tab still ends on Bar B with moves `[Bar B's start]` and no error. | PASS |
+| 5 | Developer, widget (2): from the overview, "Location on map: Feeder 4" opens its sheet on Home Ranch's map centered on it; the overview can be entered again and stays; the same after the Map branch has opened a link before, twice (R6.4). QA, widget: from the overview with Home Ranch current, an entry of Bar B's "Location on map: Well 2" opens Bar B's map with the feature's sheet, the overview ends and Bar B is current. Read: `MapScreen` ends the flag after the frame whenever the route carries `featureId`, and builds the property's map in the same frame. | PASS |
+| 6 | Developer, unit: every row of every table is the same before, while and after the flag is on; a new container starts off. Developer, widget: entered, Home and back, then a new `ProviderScope`: the Map tab shows Home Ranch's map where mapStart says, and every table matches the snapshot. QA, unit: reopening the database (`invalidate` of `databaseProvider` and the settings providers) leaves the flag as it was; it lives in no table. Read: `MapOverview` has no repository, file or setting. | PASS |
+| 7 | Developer, widget (2): no property with the flag on shows "Add a property to get started"; both properties deleted while it shows, the same. Read: `MapScreen` checks for a property before the flag. | PASS |
+| 8 | Developer, widget (4): drawing, shape edit, Move and the crosshair: the title is disabled and opens no sheet, and the flag stays off. Read: `_canSwitchProperty` is unchanged; `OverviewMap` is a separate widget, so no tool's state can run in it. | PASS |
+| 9 | Developer, widget (3): "Finding your position…" with the title enabled, "All properties" chosen, then the fix on the overview (and after going back), the fix after leaving it, and `LocationOff`: no form, no snack bar, no "Finding", nothing stored. QA's stand-in `QA S04-30 AC1 (stand-in for the overview): …` in `map_position_qa_test.dart` is unchanged and passes in the full run. Read: `_PropertyMapState._showing` is false once the state is unmounted, as it is under the overview. | PASS |
+
+#### The developer's readings
+
+1. **The Map sheet's check is on "All properties" while Home's stays on
+   the current property: meets AC3 and D28.** AC3 speaks of the Map
+   tab's sheet; Home shows the current property (D25), so its check
+   saying so is right, and Home's sheet never offers the row (AC2).
+2. **Properties down to one while the overview shows leave it on: meets
+   the story; for S04-15.** No criterion ends it then. QA's test: the
+   title still reads "All properties", the sheet has no row and its
+   check goes back to Home Ranch (the one case where the sheet's check
+   doesn't name what the Map tab shows), and choosing Home Ranch ends
+   it, as system back would. The user isn't stuck. An overview with one
+   marker is a fair view; if the owner prefers, the overview could end
+   when fewer than two properties are left. Not a defect.
+3. **System back on another tab doesn't end it: meets D28 and AC4.** AC4
+   says "system back on the Map tab", and design 4.1 says back "returns
+   to the current property's map". QA's tests: on Home, Entries and
+   Properties, back with the overview on does exactly what it does
+   without (the same `SystemNavigator.pop` calls, the same tab), and the
+   overview stays; its `PopScope` in the Map branch doesn't hold back on
+   the other tabs.
+4. **`property_title.dart` calls the sheet in two forms for S04-5 AC1's
+   source test: harmless.** Same behavior; `PropertyTitle` defaults to
+   `false`, and only the Map tab's two titles pass `true`.
+5. **A frame of the old property's map on a phone: yes, as built
+   (observation 63).** `select` ends the flag when the write returns,
+   but the current property follows only when drift's watch of
+   `lastPropertyId` emits again, which on a phone comes from drift's
+   background isolate. QA's test, with the stored id coming back 40 ms
+   late, shows Home Ranch's map (its title and its scene) for about four
+   frames before Bar B's. The camera then starts where Bar B's mapStart
+   says and nothing is left over (`didUpdateWidget` ends the old
+   property's tools, and the fresh map had none). A failed write can't
+   leave a new property half chosen (QA's test: the flag stays on and
+   the stored id is the old one); observation 64 is the one narrow case
+   that can.
+6. **No new page, sheet or dialog: right.** The overview is a state of
+   the Map tab's route, which S04-43's list has, and the row is in the
+   existing `showPropertySwitcher` sheet. S04-43's scan and guard pass,
+   and so does QA's bar check of the sheet over the overview.
+
+#### S04-19's notification route
+
+A tapped reminder whose route is Home's asks the open forms first, then
+selects through the router's `/home?propertyId=`, which now calls the
+selector. While the overview shows: with no changed form, the tap ends
+the overview (the developer's tests, for B and for A); with a changed
+"Log work" form, "Keep editing" drops the tap and the overview stays
+with the current property unchanged, and "Discard" goes to B's Home and
+ends the overview (QA's tests). Only the selection changed on this
+path, after the guards have answered, so S04-14 adds nothing to D04-12
+(Back's dialog shared with a tap), which QA didn't test again.
+
+### Review of the code against CLAUDE.md and the decisions (round 17)
+
+| Rule | Finding |
+| --- | --- |
+| D28 | One flag in `core/app`, for the app's run, never stored and never a property; the current property doesn't change on entering; `lastPropertyId` has one writer, which ends the overview explicitly (not by watching the id), also for the property already current; system back on the Map tab and a route with `featureId` end it. |
+| D25 | Home, Entries and "Log work" read the current property, which the overview never changes (AC3's tests). |
+| D10 | `overview_map.dart` and `map_screen.dart` import `core/` only; the flag is in `core/app/`, the row in `core/widgets/`. `layers_test.dart` passes. |
+| D21 | The overview draws through `MapSurface` with a pure `MapScene`; no `flutter_map` type outside `core/map/surface/`. |
+| Stored names never change (D6), O15 | Nothing stored, no migration, no backup change. |
+| Offline, secrets, packages | Nothing new needs the network (the surface asks for tiles as before); no secret; no package. |
+| NFR-5, NFR-10 | The row is at least 48 dp; the check has a screen reader label. |
+| American spelling (O34) | The diff and QA's file pass the spelling guard; this report, which the guard doesn't scan, was checked by hand. |
+| Dead code | None. `overviewCameraMove`'s `OverviewCenter` branch waits for S04-15's one-point view. |
+| Obvious bugs | None blocking; observations 63 and 64. |
+
+### S04-43's guard and scan at `1716021`
+
+The scan (`system_bar_scan_test.dart`) finds every dialog and sheet in
+`lib/` listed; the overview adds none. The guard
+(`system_bar_guard_test.dart`) opens "Switch property" from Home's
+title, where the row never shows; `qa_s04_43_system_bar_test.dart`'s
+"Switch property opened from the Map tab" opens it in a world with two
+properties, so with "All properties" first, and passes; QA's new test
+checks the sheet opened from the overview, with the row checked. All
+pass.
+
+### Defects (round 17)
+
+None.
+
+### Observations (round 17; not defects)
+
+Numbered from 63.
+
+63. **Choosing another property from the overview can show the old
+    property's map for a few frames on a phone** (minor, for S04-15
+    AC12's phone check). As built, and in the design's order (write,
+    then end), the flag ends when the write returns, and the current
+    property follows when drift's watch emits, which on a phone crosses
+    from drift's isolate. QA's test with the id 40 ms late shows Home
+    Ranch's title and map for about four frames before Bar B's; the end
+    state is right. If it shows on the phone, `select` could end the
+    overview once `lastPropertyIdProvider` has emitted the new id (still
+    explicitly, and still for the property already current, D28), or
+    `MapScreen` could keep the overview until then. QA's "(as built)"
+    test pins today's frames and would change with such a fix.
+64. **A selector rebuilt during its write throws after the write and
+    leaves the overview on** (trivial). `currentPropertySelectorProvider`
+    reads `mapOverviewProvider` through its `ref` when `select` ends, so
+    if the provider was rebuilt while the write waited (its settings
+    provider changes when a restore reopens the database), the call
+    throws Riverpod's `UnmountedRefException` after `lastPropertyId` is
+    stored, and the overview stays on with the new property current.
+    Only a selection racing a restore can do that (QA's "as built"
+    test). Reading the notifier once, before the write, would avoid it.
+65. **The developer's AC1 scan sees `SettingKeys.lastPropertyId` only
+    when written that way** (trivial; closed by QA's test). It matches a
+    `PrefixedIdentifier`, so an import-prefixed `keys.SettingKeys.…` or
+    the plain name inside `SettingKeys` (say, added to
+    `clearedByRestore`, which `DeviceIdentity.renew` removes) would pass
+    it. QA's scan of every identifier `lastPropertyId` catches both and
+    passes today.
+66. **A restore leaves the overview on** (trivial, for the analyst). A
+    restore isn't a selection (D28 lists none), and the flag doesn't
+    depend on the database, so after "Restore" (which goes to the
+    Properties tab) the Map tab still shows the overview, now of the
+    restored properties, while Home shows the backup's last property.
+    It is the user's own state of the Map tab, left as usual; if the
+    owner wants a restore to start afresh, the restore could end it.
+67. **"Shown on the map" is the developer's own text** (trivial, for the
+    analyst). The screen reader label of the check on "All properties"
+    isn't in the story or the design's texts; it reads well and AC3's
+    test pins it. The analyst may add it to the texts.
+
+### The owner's phone steps (round 17)
+
+None for the criteria (none is `[manual]`). For S04-15's phone check
+(observation 63): with two ranches, on the Map tab choose "All
+properties", then the other ranch, and note whether the first ranch's
+map flashes before the chosen one.
+
+### Sprint 4 (v0.4.0) status after round 17
+
+- S04-14: **Done**. All nine criteria pass; observations 63 to 67 are
+  minor or trivial.
+- S04-19: Failed QA (D04-12, minor; round 16).
+- S04-41 and S04-42: Ready for QA (merged at `1716021`).
+- S04-13: Done (round 15). S04-12: Done (round 13). S04-43: round 14.
+- S04-36: Done (round 11). S04-39: Done (round 12).
+- S04-20, S04-21, S04-23, S04-24, S04-26, S04-27, S04-28, S04-29, S04-30,
+  S04-31, S04-32: Done (rounds 2 to 7), unchanged. S04-37: round 8.
+  S04-38: round 10.
