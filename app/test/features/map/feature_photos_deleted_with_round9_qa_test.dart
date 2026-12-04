@@ -322,48 +322,9 @@ void main() {
   });
 
   group('QA S04-36 AC4 (reading 3): messages when the feature is gone', () {
-    testWidgets('QA S04-36 AC4 (D04-11, today): a camera photo whose gallery '
-        'copy was refused, its feature deleted while it was prepared: "The '
-        'photo was added, but it wasn\'t saved to the phone\'s gallery …" '
-        'still shows, about a photo stored deleted', (tester) async {
-      final (photos, feeder) = await _feeder(tester, saved: 1);
-      photos.intake
-        ..hold = Completer<void>()
-        ..next = _cameraWith(refused: true);
-      await _openSheet(tester, photos, feeder.id);
-      await _takePhoto(tester, photos);
-      await _tapDelete(tester);
-      await _confirmDelete(tester);
-
-      photos.intake.hold!.complete();
-      await tester.pumpAndSettle();
-
-      expect(_snackbarTexts(), [galleryRefusedMessage]);
-      final rows = await _rows(photos, feeder.id);
-      expect(rows, hasLength(2));
-      expect(rows.every((row) => row.deletedAt != null), isTrue);
-    });
-
-    testWidgets('QA S04-36 AC4 (D04-11, today): the same with the gallery '
-        'copy failed: "The photo was added, but it couldn\'t be saved to the '
-        'phone\'s gallery. It\'s kept in the app." still shows', (
-      tester,
-    ) async {
-      final (photos, feeder) = await _feeder(tester, saved: 1);
-      photos.intake
-        ..hold = Completer<void>()
-        ..next = _cameraWith(failed: true);
-      await _openSheet(tester, photos, feeder.id);
-      await _takePhoto(tester, photos);
-      await _tapDelete(tester);
-      await _confirmDelete(tester);
-
-      photos.intake.hold!.complete();
-      await tester.pumpAndSettle();
-
-      expect(_snackbarTexts(), [galleryFailedMessage]);
-    });
-
+    // D04-11 fixed on 2026-12-04: the two `(D04-11, today)` tests that
+    // pinned the gallery messages after the photo was stored deleted are
+    // gone, and the two below run.
     for (final failed in [false, true]) {
       testWidgets('QA S04-36 AC4 (D04-11): a camera photo stored deleted with '
           'its feature, its gallery copy ${failed ? 'failed' : 'refused'}: '
@@ -385,7 +346,7 @@ void main() {
           findsNothing,
           reason: '${_snackbarTexts()}',
         );
-      }, skip: true); // D04-11
+      });
     }
 
     testWidgets('QA S04-36 AC4 (reading 3): the location-off notice, about '

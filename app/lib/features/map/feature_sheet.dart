@@ -264,16 +264,19 @@ class _FeatureSheetState extends ConsumerState<FeatureSheet> {
         },
         onPrepared: (photos) async {
           try {
-            if (photos.isEmpty) return const [];
+            if (photos.isEmpty) return const PreparedOutcome();
             final stored = await features.addPhotos(
               featureId,
               photos,
               preparation: preparation,
             );
             // The feature was deleted meanwhile: they went with it, as its
-            // delete dialog said, so nothing is said of them (S04-36 AC4).
-            if (stored.any((row) => row.deletedAt != null)) return const [];
-            return [photosAddedMessage(photos.length)];
+            // delete dialog said, so nothing is said of them, gallery copy
+            // included (S04-36 AC4, D04-11).
+            if (stored.any((row) => row.deletedAt != null)) {
+              return const PreparedOutcome.storedDeleted();
+            }
+            return PreparedOutcome([photosAddedMessage(photos.length)]);
           } on Object catch (error) {
             if (error is! Exception &&
                 error is! ArgumentError &&
@@ -287,11 +290,11 @@ class _FeatureSheetState extends ConsumerState<FeatureSheet> {
             } on Exception {
               // The sweep takes them later.
             }
-            return [
+            return PreparedOutcome([
               error is ArgumentError
                   ? overLimitMessage(PhotoTarget.feature, photos.length)
                   : photoFailedMessage,
-            ];
+            ]);
           } finally {
             preparation?.end();
           }
