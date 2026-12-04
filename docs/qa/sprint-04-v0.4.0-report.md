@@ -1884,3 +1884,268 @@ Numbered on from round 7.
 - S04-27, S04-32: Done (round 7), unchanged.
 - S04-20, S04-21, S04-23, S04-24, S04-26, S04-28, S04-29, S04-30, S04-31:
   Done (rounds 2 to 6), unchanged.
+
+## Round 9: S04-36
+
+On 2026-12-04, in its own git worktree, with Flutter at `/opt/flutter` and
+no Android SDK, after `git reset --hard fa14b1f` ("Merge S04-36 into
+sprint-04", which follows `4089f43`, "Merge S04-37 into sprint-04"; the
+developer's commit is `720d610`, built on `52722a4`). The owner was away
+(on a flight); QA round 8 (S04-37) ran alongside in another worktree, and a
+developer was building S04-38 (map filters). QA touched none of their
+files and no file under `app/lib/`.
+
+| Story | Criteria | PASS | FAIL | Pending | Status |
+| --- | --- | --- | --- | --- | --- |
+| S04-36 Photos saved after their feature is deleted go with it | 5 | 4 | 1 (AC4: D04-11) | 0 | Failed QA |
+
+### Results of analyze and test (round 9)
+
+Run from `app/` after `git reset --hard fa14b1f`, `flutter pub get` and
+`dart run build_runner build --delete-conflicting-outputs`, once, at the
+end, with QA's tests in place:
+
+| Check | Result |
+| --- | --- |
+| `git status --porcelain` after codegen | empty (codegen is up to date); then only QA's two new test files |
+| `flutter analyze` | No issues found! |
+| `flutter test` (UTC) | All tests passed: 6619 passed, 14 skipped, 0 failed (34:57, on a machine shared with the other agents' runs). Without QA's round 9 tests that is 6595 passed and 12 skipped; the 2 new skips are D04-11's. The spelling guard (`american_spelling_test.dart`, `american_spelling_qa_test.dart`) and the story's files passed again after the report and the sprint file were written (76 passed, 2 skipped; the guard alone 11 passed) |
+
+QA added 26 tests in two new files: 24 run and pass, and 2 are skipped
+for D04-11 (each fails when unskipped: a snackbar shows). No production
+code, fixture or existing test was changed.
+
+- `app/test/core/data/feature_photos_deleted_with_round9_qa_test.dart`:
+  16 tests on `FeatureService`, `PhotoRepository`, the change sink, the
+  `changes` table and a real backup and restore (AC1, AC2, AC4, readings
+  1, 2 and 4).
+- `app/test/features/map/feature_photos_deleted_with_round9_qa_test.dart`:
+  10 widget tests through the Map tab and the feature sheet (AC3, AC4,
+  reading 3), 2 of them skipped for D04-11.
+
+The story's own files pass in the full run and again in a run of their
+own afterwards: the developer's two `feature_photos_deleted_with_test.dart`
+files (12 unit, 10 widget), the two changed round 4 files and QA's two
+round 9 files.
+
+### What the story changed
+
+`git diff 4089f43 fa14b1f -- app/lib`: three files; no schema, stored
+name or value, text, route or package change.
+
+- `photo_repository.dart`: `addAll` takes an optional `deletedAt:`. With
+  it, `_onTarget(deletedWith:)` reads the target's photos that aren't
+  deleted and those deleted at that time; the limit counts them and the
+  new photos are numbered after the last of them; each new row is
+  inserted through `writer.insert`, then `writer.update` sets
+  `deleted_at` to that time, in the same transaction. Without it nothing
+  changes (the row block is only re-indented).
+- `feature_service.dart`: `addPhotos` reads the feature with
+  `getFeature` (deleted or not) inside a `db.transaction` around
+  `addAll` and passes its `deletedAt`; the preparation still ends in the
+  `finally`.
+- `feature_sheet.dart`: `onPrepared` returns no message when any stored
+  row has `deletedAt`; `_delete` gives `deletedWithText` the saved photos
+  plus `_preparing` (the service's count), with `anyInGallery` from the
+  saved photos only.
+
+`grep` of `lib/`: `deletedAt:` reaches `addAll` only from
+`FeatureService.addPhotos`. The other callers, `EntryService.add` (a new
+entry) and `applyChanges` (the entry form's Save), pass none, so S03-15
+AC8 is unchanged for entries (QA's tests). The tests changed: the
+developer's two new files and QA's two round 4 tests (below);
+S03-17's and S04-26's own tests are unchanged
+(`git diff --stat 52722a4 720d610 -- app/test`: four files).
+
+### S04-36 Photos saved after their feature is deleted go with it
+
+| AC | Evidence | Result |
+| --- | --- | --- |
+| 1 | The developer's `S04-36 AC1: …` unit tests (stored with the feature's `deleted_at`, numbered 4 and 5 after 3; after every photo deleted with it but not one deleted earlier; 1 and 2 with none; `restoreDeletedWith` brings them back after the others in pick order; one transaction; recorded as inserts; a delete and a save at once, both orders). QA read the change: the feature is read in the same transaction as the write, and drift runs one transaction at a time, so a delete commits wholly before or after the save. QA, unit: live rows the old behavior wrote on the deleted feature are counted (3 deleted with it and 2 old live rows at 1 and 2: the new ones are 4 and 5, and once restored no other photo holds 4 or 5); a photo deleted earlier on its own stays deleted after the restore, and the others show 1 to 5 with no gap; a feature deleted, restored and deleted again: the photos go with the second delete, after its photos; `deleted_at` is the feature's to the millisecond (deleted on Dec 31 at 23:59:59.987, saved on Jan 1), the rows' `created_at` and `updated_at` are the save's, and the feature row isn't written; a feature that doesn't exist is refused as before ("No such target") and the count goes to 0; **three saves of 2 and a delete started together**, the delete first or after the first save: all 7 photos end with the feature's `deleted_at`, positions 1 to 7, none twice, the count at 0; a save refused by the limit while a delete runs writes nothing, and the delete takes every photo. The limit (reading 2): 15 deleted with the feature and 3 old live rows take 2 more (16 and 17) and refuse 3; 20 photos less one deleted on its own take 1 more, not 2, and 20 show after the restore. | PASS |
+| 2 | The developer's two `S04-36 AC2: …` tests (a live feature as before; `addAll` alone writes a live row to a deleted feature, numbered from the photos that show). QA: an entry deleted with its photos, then the form's Save (`applyChanges`): the new photo is live, at 1, "Include in report" on; `addAll` on a deleted entry writes a live row at 1. QA's "Delete canceled" widget test: the photos are live and "2 photos added" shows, as before. | PASS |
+| 3 | The developer's six `S04-36 AC3: …` widget tests (5 with 2 being prepared from this sheet and from a sheet closed meanwhile; 3 with none; 2 with none saved; the gallery line with saved camera photos, and none for a camera photo being prepared). QA, widget: 3 saved and 3 being prepared, of which 1 then fails: the dialog says 6 (the photos being prepared at the tap), and after Delete 5 rows share the feature's `deleted_at`, 1 to 5 (observation 38); none saved and 1 being prepared: "Its 1 photo is deleted with it."; 3 saved, 2 from a closed sheet and 1 from the sheet opened again: "Its 6 photos are deleted with it.", and all 6 share its `deleted_at`, 1 to 6; photos that finish while the dialog is open are saved live with "2 photos added", and Delete then takes all 5 with one `deleted_at`. | PASS |
+| 4 | **D04-11 (minor).** The developer's two `S04-36 AC4: …` widget tests pass (no message, rows stored deleted, none live, the count at 0, no file discarded), as do QA's for gallery photos (the intake's own "c.jpg couldn't be added." still shows, about a photo that wasn't stored) and the location-off notice (about the phone). QA's unit test: the property's photo storage counts none of them (count, bytes, queued). But for a **camera photo**, the once-only gallery messages are about the stored photo itself and say it was added: with its gallery copy refused, "The photo was added, but it wasn't saved to the phone's gallery because storage access is off for Wildlife Plan Tracker. Allow it in Android Settings to keep a copy there." shows after the feature is gone; with it failed, "The photo was added, but it couldn't be saved to the phone's gallery. It's kept in the app." AC4 says "nor any other message about them shows". QA's `(D04-11, today)` tests pin this; the two `(D04-11)` tests are skipped. | FAIL |
+| 5 | QA's two round 4 tests changed as AC5 asks (below). The developer's `S04-36 AC5: …` tests: unit, a deleted feature whose restore would pass 20 is refused as the limit, writing nothing, and a failing save throws as before, both with the count at 0; widget, the refusal shows "A map feature can have up to 20 photos, so 2 weren't added." and discards both files, and a save that fails shows "The photo couldn't be added. Try again." and discards both. S04-26's own tests and QA's other round 4 tests pass in the full run. | PASS |
+
+#### QA's two round 4 tests, as the developer changed them
+
+`QA S04-26 AC5: a feature deleted while its photos are being prepared: …`
+in `app/test/core/data/feature_photos_preparing_round4_qa_test.dart`
+(unit) and `app/test/features/map/feature_photos_preparing_round4_qa_test.dart`
+(widget). **QA accepts both: they follow AC1 and AC4 and are stronger,
+not weaker.**
+
+- Each has a dated comment ("Changed on 2026-12-04 by S04-36 (AC5,
+  v0.4.0 observation 15)") and its name says "since S04-36" instead of
+  "today", as AC5 asks.
+- Every check of the old version is kept (the count unchanged by the
+  delete, 0 after the save, no exception, nothing left counted). Only the
+  observation-15 lines changed: the unit test expected 2 live rows and now
+  expects none live and every row at the feature's `deleted_at`; the
+  widget test expected 2 live rows and "2 photos added" and now expects 0
+  live, 5 rows all at the feature's `deleted_at`, no "2 photos added" and
+  no snackbar at all.
+- The unit file's `_FailingPhotos.addAll` override only gains the new
+  `deletedAt:` parameter, which the override needs to compile.
+
+#### The readings checked (S04-36)
+
+1. **"Numbered after every photo deleted with it" counts the photos
+   deleted at the feature's time and any live rows on it; not a photo
+   deleted earlier on its own.** Meets AC1. Its purpose is "so no two of
+   its photos share a position", and the photos that show together after
+   a restore are exactly those two groups; a photo deleted on its own
+   doesn't come back with the feature (`restoreDeletedWith` matches the
+   feature's time only). QA's tests pin all three groups. Old live rows
+   keep the positions they were given (1, 2, … beside the deleted ones),
+   as the notes say ("no repair"); only the new photos are numbered clear
+   of them (observation 39).
+2. **The 20-photo limit still applies and counts the photos that would
+   show after a restore.** Meets AC1 and AC5. "Nothing is refused" is
+   about the feature being deleted, and AC5 itself names "a refusal" that
+   behaves as today; the limit is a data validation (NFR-15), and
+   counting what a restore brings back keeps a restored feature at 20 or
+   fewer. QA agrees that only another writer can reach it: the sheet's
+   pick reserves room for photos being prepared, and a delete adds no
+   photos.
+3. **AC4: only "2 photos added" is dropped; the intake's messages and the
+   once-only phone messages still show.** Partly meets AC4. The intake's
+   messages ("A.jpg couldn't be added.", repeats, over the limit) are
+   about photos that weren't stored, and the location-off notice is about
+   the phone; they still show, and AC4 doesn't forbid them. But the two
+   gallery messages (refused, failed) come only from a camera photo, are
+   about that photo, and open with "The photo was added": they are "other
+   messages about them". That is **D04-11**. As the developer notes, a
+   fix needs `onPrepared` to be able to drop them, so it touches
+   `core/widgets/add_photos_sheet.dart` (or the sheet passes the result's
+   flags through); the location-off notice can stay.
+4. **Insert, then `writer.update` sets `deleted_at`, in one transaction.**
+   Acceptable for D3 and the change log. Read in `row_writer.dart` and
+   tested with a recording sink: each row reaches the `ChangeSink` as an
+   `insert` (with `deleted_at` null), then, because `deleted_at` goes
+   from null to a time, as a **`delete`** (not an `update`, as the
+   handoff says), with `before` `{deleted_at: null}` and `after` the
+   feature's time, both stamped with the save's time, row by row, in the
+   save's transaction; nothing outside it sees the live row (the
+   feature's photo list never shows it). That is the same shape as a
+   photo added and then deleted, and the end state is what D3 asks: the
+   row shares the feature's `deleted_at`, so a restore matches it.
+   `photos` keeps no history (`TableSpec` has no `history` or
+   `historyColumns`), so `ChangeRecorder` writes no `changes` row and
+   `changes.seq` doesn't move (QA's test). A sync sink (not built) will
+   get two changes per row, in order, inside one transaction; whether it
+   folds them is the sync design's choice (the foundations review leaves
+   the wire format to it). The row's `updated_at` (the save) is later than
+   its `deleted_at` (the feature's), which nothing in `lib/` compares.
+   `RowWriter.insert` refusing `deleted_at` is kept, which QA prefers to
+   loosening the write path for one caller.
+
+#### The other probes
+
+- **A delete and a save racing, both orders.** The developer's tests and
+  QA's (three saves and a delete, the delete first or second; a refused
+  save during a delete): every photo ends with the feature's
+  `deleted_at`, positions unique. A delete that commits while a save
+  waits takes the saved photos through `softDeleteForFeature`; a save
+  after the delete stores them deleted.
+- **A restore of the feature afterwards.** There is no feature restore in
+  the app yet (no Undo after "Delete", no Recently deleted; `grep` finds
+  `restoreDeletedWith` called only by `EntryService.restore`). QA's
+  tests restore the feature row and call `restoreDeletedWith(featureId:)`
+  as a restore will: the photos come back after the others, numbered 1
+  to n with no gap, a photo deleted on its own earlier stays deleted, and
+  after a second delete only the second delete's photos match.
+- **A backup and restore.** QA's test with the real `BackupService`, a
+  database in a file and the zip: the `photos` rows of a feature holding
+  3 photos deleted with it and 2 stored deleted come through value for
+  value; none shows there; `restoreDeletedWith` there brings back all 5,
+  1 to 5.
+- **The delete dialog's count with photos being prepared, some then
+  failing.** The count is taken when Delete is tapped, so a photo that
+  then fails was counted but isn't stored (observation 38); one that
+  finishes while the dialog is open is saved live and then deleted with
+  the feature.
+- **The entry form and `applyChanges`.** Unchanged (`git diff` and QA's
+  tests above).
+
+### Review of the code against CLAUDE.md and the decisions (round 9)
+
+| Rule | Finding |
+| --- | --- |
+| The domain stays pure | No domain file changed. |
+| No feature imports another (D10) | `feature_sheet.dart` adds no import. |
+| One write path (D5) | Every photo row is written through `writer.insert` and `writer.update`; `file_states` (local) directly, as before. The write-path scan passes in the full run. |
+| Shared rows are never hard-deleted (D3) | The photos are stored with the feature's own `deleted_at`, so a restore takes them back with it. |
+| Rules advise, validations block (NFR-15) | Unchanged: the 20-photo limit is still a data validation; a deleted feature is never refused for being deleted (O18, Q110). |
+| Stored names never change (D6) | No schema, column, stored value, setting key or backup content changed. |
+| Offline, secrets, packages | Nothing needs the network; no secret; no package. |
+| American spelling (O34) | QA's tests and this report pass the spelling guard. |
+| Dead code | None. `_liveOn` is still used (`softDelete`, the default path). |
+| Obvious bugs | None beyond D04-11. `stored.any((row) => row.deletedAt != null)` is right, since every row of one save shares the feature's `deleted_at`. |
+
+### Defects (round 9)
+
+Numbered on from round 7 (renumbered by the main session from D04-21).
+
+- **D04-11** (S04-36 AC4; minor). A camera photo stored deleted with its
+  feature still gets a message saying it was added.
+  - Steps: on a feature's sheet, "Add photos", "Take photo", with the
+    gallery copy refused (storage access off, Android 7 to 10) or
+    failing; while the photo is being prepared, tap Delete and confirm.
+  - Expected (AC4): when it finishes, no message about it shows.
+  - Actual: "The photo was added, but it wasn't saved to the phone's
+    gallery because storage access is off for Wildlife Plan Tracker.
+    Allow it in Android Settings to keep a copy there." (refused) or "The
+    photo was added, but it couldn't be saved to the phone's gallery.
+    It's kept in the app." (failed) shows over the map, after the
+    feature is gone. The row is stored deleted, as AC1 asks.
+  - Tests: `QA S04-36 AC4 (D04-11): a camera photo stored deleted with
+    its feature, its gallery copy refused: no message about it shows`
+    and `… failed: …` (skipped; each fails when unskipped), and the two
+    `QA S04-36 AC4 (D04-11, today): …` tests, in
+    `app/test/features/map/feature_photos_deleted_with_round9_qa_test.dart`.
+  - Note: `onPrepared` can only add messages before the intake's and the
+    once-only ones (`addPhotos` in `core/widgets/add_photos_sheet.dart`
+    joins them), so the fix touches that flow. The location-off notice
+    is about the phone and can stay (QA's reading-3 test pins it).
+
+### Observations (round 9; not defects)
+
+Numbered on from round 8 (renumbered by the main session from 45 to 47).
+
+38. **The delete dialog counts photos that then fail** (S04-36 AC3;
+    trivial). The count is the photos being prepared when Delete is
+    tapped; one that then can't be prepared is discarded, so "Its 6
+    photos are deleted with it." can be followed by 5 rows. AC3 asks for
+    exactly that count, and the handoff says so. QA's test pins it.
+39. **Old live rows on a deleted feature keep their duplicate positions**
+    (S04-36 notes; trivial, for the analyst when feature restore is
+    built). Rows the old behavior wrote (live, at 1, 2, … beside the
+    deleted ones) are left as they are, as the notes say; once the
+    feature can be restored, those photos would show beside others at
+    the same positions. New photos are numbered clear of both (QA's
+    test). Only phones that ran v0.3.x and deleted a feature mid-save can
+    have such rows.
+40. **The handoff calls the second change an update** (reading 4;
+    trivial). `RowWriter` reports it as a `delete` (`deleted_at` from
+    null to a time), as for any soft delete. Nothing depends on it
+    today; worth saying right in the sync design.
+
+### The owner's phone steps (round 9)
+
+All optional; every criterion is checked by tests.
+
+- **AC3 and AC4:** on a feature with 3 photos, "Add photos" and pick 2
+  large photos, then at once tap Delete: the dialog says "Its 5 photos
+  are deleted with it."; confirm. When they finish, no message shows, and
+  the feature is gone from the map.
+- **D04-11** (once fixed): the same with "Take photo" on a phone where
+  the gallery copy is refused (Android 7 to 10, storage access off).
+
+### Sprint 4 (v0.4.0) status after round 9
+
+- S04-36: **Failed QA** (D04-11, minor). AC1, AC2, AC3 and AC5 pass;
+  readings 1, 2 and 4 accepted; reading 3 accepted except for the two
+  gallery messages.
+- S04-20, S04-21, S04-23, S04-24, S04-26, S04-27, S04-28, S04-29, S04-30,
+  S04-31, S04-32: Done (rounds 2 to 7), unchanged. S04-37: round 8.
