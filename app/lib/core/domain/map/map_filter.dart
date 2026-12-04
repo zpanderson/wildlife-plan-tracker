@@ -144,12 +144,25 @@ final class MapFilter {
     year: year,
   );
 
-  /// This filter with [feature]'s activity (or "No activity") and type on
-  /// show again: the "Show" of S03-13 AC5. The year is kept.
-  MapFilter showingActivityAndTypeOf(MapFeatureInfo feature) => withActivity(
+  /// This filter with [feature] on show again: the "Show" of S03-13 AC5
+  /// and S04-31. Its activity (or "No activity") and its type are shown
+  /// again, and the year becomes any year, since a new feature has no
+  /// entries yet (Q121). The other hidden activities and types stay hidden.
+  MapFilter showing(MapFeatureInfo feature) => withActivity(
     feature.activity,
     shown: true,
-  ).withType(feature.type, shown: true);
+  ).withType(feature.type, shown: true).withYear(null);
+
+  /// Whether this filter keeps [feature] off the map, with
+  /// [entryYearsByFeature] as [visibleFeatures] takes it (S04-31 AC3). A
+  /// shape this version can't read is never drawn whatever the filter
+  /// says (D16), so the filter doesn't hide it.
+  bool hides(
+    MapFeatureInfo feature,
+    Map<String, Set<int>> entryYearsByFeature,
+  ) =>
+      feature.geometry != null &&
+      visibleFeatures([feature], this, entryYearsByFeature).isEmpty;
 
   @override
   bool operator ==(Object other) =>

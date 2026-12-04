@@ -1,5 +1,5 @@
 // S03-7 AC7: MapFilterStore keeps the map's filters per property, on this
-// phone.
+// phone. S04-31 AC4: "Show" saves the property's changed filters.
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wildlife_plan_tracker/core/data/database.dart';
@@ -7,6 +7,8 @@ import 'package:wildlife_plan_tracker/core/data/map_filter_store.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/local_settings_repository.dart';
 import 'package:wildlife_plan_tracker/core/data/write/table_registry.dart';
 import 'package:wildlife_plan_tracker/core/domain/activity.dart';
+import 'package:wildlife_plan_tracker/core/domain/map/geo_point.dart';
+import 'package:wildlife_plan_tracker/core/domain/map/geometry.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/map_feature.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/map_filter.dart';
 
@@ -67,5 +69,71 @@ void main() {
     }
     await settings.remove(MapFilterStore.keyFor('property-a'));
     expect(await store.load('property-a'), MapFilter.none());
+  });
+
+  group('S04-31 AC4: "Show" saves the changed filters', () {
+    final feeder = MapFeatureInfo(
+      id: 'feeder-4',
+      type: MapFeatureType.feeder,
+      name: 'Feeder 4',
+      activity: Activity.supplementalFood,
+      geometry: PointGeometry(GeoPoint(30.75, -98.68)),
+    );
+
+    test("S04-31 AC4: with a year set, the property's saved filters are "
+        'the changed ones: activity and type shown, any year, the rest '
+        'kept; another property keeps its own', () async {
+      final hiding = MapFilter(
+        hiddenActivities: [Activity.supplementalFood, Activity.census],
+        hiddenTypes: [MapFeatureType.feeder, MapFeatureType.gate],
+        year: 2026,
+      );
+      await store.save('property-a', hiding);
+      final other = MapFilter(
+        hiddenActivities: [Activity.supplementalFood],
+        year: 2025,
+      );
+      await store.save('property-b', other);
+
+      final shown = await store.showFeature('property-a', feeder);
+      final expected = MapFilter(
+        hiddenActivities: [Activity.census],
+        hiddenTypes: [MapFeatureType.gate],
+      );
+      expect(shown, expected);
+      expect(await store.load('property-a'), expected);
+      expect(await store.watch('property-a').first, expected);
+      // Stored under the same key, in the same names (D6).
+      expect(
+        await settings.getValue('map.filters.property-a'),
+        '{"hiddenActivities":["census"],"hideNoActivity":false,'
+        '"hiddenTypes":["gate"],"year":null}',
+      );
+      expect(await store.load('property-b'), other);
+    });
+
+    test('S04-31 AC4: with no year set, the saved filters show the '
+        'activity and type and keep the rest', () async {
+      await store.save(
+        'property-a',
+        MapFilter(hiddenTypes: [MapFeatureType.feeder], hideNoActivity: true),
+      );
+      await store.showFeature('property-a', feeder);
+      expect(await store.load('property-a'), MapFilter(hideNoActivity: true));
+    });
+
+    test('S04-31 AC4: it starts from the filters saved now, not an older '
+        'copy', () async {
+      await store.save('property-a', MapFilter(year: 2026));
+      await store.save(
+        'property-a',
+        MapFilter(hiddenTypes: [MapFeatureType.gate], year: 2026),
+      );
+      await store.showFeature('property-a', feeder);
+      expect(
+        await store.load('property-a'),
+        MapFilter(hiddenTypes: [MapFeatureType.gate]),
+      );
+    });
   });
 }

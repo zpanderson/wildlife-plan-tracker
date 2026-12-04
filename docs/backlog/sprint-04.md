@@ -5674,7 +5674,7 @@ observation 14 for the owner, not a defect.
 
 ### S04-31 "Show" brings a hidden feature back
 
-Status: Todo
+Status: Ready for QA
 Traces: MAP-9, S03-13 AC5, S03-10 AC9; carried-over items 15 (Q121, observation 250) and 20 (observation 254)
 
 As a landowner with filters set, I want "Show" to really show the feature I
@@ -5703,6 +5703,138 @@ just added or opened, so that I can see it on the map.
   `app/lib/features/map/filters_sheet.dart` (texts),
   `app/lib/core/domain/map/map_filter.dart`.
 - It runs after S04-26, which also changes `feature_sheet.dart`.
+
+**Handoff (developer, 2026-12-04)**
+
+Built on `1455cb3` (sprint-04 with S04-26, S04-30 and S04-32 merged),
+while the owner is away. AC1 to AC4 have tests. No schema change, no new
+package, nothing in D28 to D31 used. The saved filter's key
+(`map.filters.<propertyId>`) and its JSON names are unchanged (D6).
+
+*What changed*
+
+- `app/lib/core/domain/map/map_filter.dart`:
+  `showingActivityAndTypeOf` is replaced by `MapFilter.showing(feature)`:
+  the feature's activity (or "No activity") and type shown again, and any
+  year (AC1, AC2); the other hidden activities and types stay hidden. New
+  `MapFilter.hides(feature, entryYearsByFeature)`: whether the filter
+  keeps a feature with a readable shape off the map (AC3). Pure Dart.
+- `app/lib/core/data/map_filter_store.dart`: `showFeature(propertyId,
+  feature)` loads the property's saved filter, applies `showing` and
+  saves it (AC4). It starts from what is saved at the tap, not the map's
+  copy.
+- `app/lib/features/map/map_data.dart`: `showHiddenFeature(ref,
+  propertyId, feature)`, the one "Show" both places call. A save that
+  fails with an `Exception`, `ArgumentError` or `StateError` leaves the
+  map as it was, with no message, as the filter sheet's own taps do;
+  other errors still surface (S04-34's rule).
+- `app/lib/features/map/map_screen.dart`: `_announceAdded`'s "Show"
+  calls it (AC1, AC2). Nothing else in the file changed.
+- `app/lib/features/map/feature_sheet.dart`: the sheet watches the
+  property's filter and entry years; while `hides` is true, its first
+  line is "Your filters hide this feature." with a "Show" text button
+  (48 dp), key `feature-sheet-hidden` (AC3). The line follows the
+  filter live, so it goes after "Show", or when "Log work here" logs work
+  in the filter's year. The map's `_selected` is untouched, so the
+  feature is drawn selected as soon as it is on the map, with its sheet
+  still open. S04-26's and S04-32's code in the file is unchanged.
+- `app/lib/features/map/filters_sheet.dart`: the text
+  `MapFilterTexts.hidesFeature`, "Your filters hide this feature."
+
+*Tests*
+
+- New `app/test/core/domain/map/map_filter_show_test.dart` (7, unit):
+  AC1 (`showing` with a year set: activity, type, any year, the rest
+  kept), AC2 (no year: as before), AC3 (`hides` by activity, "No
+  activity", type and year; not hidden when shown; a shape this version
+  can't read is never "hidden by the filters"; not hidden after
+  `showing`).
+- `app/test/core/data/map_filter_store_test.dart`: 3 new AC4 tests (the
+  saved filter is the changed one, under the same key and JSON names,
+  another property's untouched; with no year; from the filter saved
+  now).
+- New `app/test/features/map/show_hidden_feature_test.dart` (11,
+  widget): AC1 (a year, an activity and a type set; only a year set:
+  the snack bar's "Show" puts the new feeder on the map, stored filter
+  checked), AC2 (no year: the rest kept, still any year), AC3 (opened
+  from an entry's "Location on map", hidden by year and activity, then by
+  type only: the line and "Show", which puts it on the map drawn
+  selected with the sheet open and the line gone; closed, it stays on
+  the map unselected; a feature the filters don't hide, from an entry or
+  tapped, has no line; a shape this version can't read has no line;
+  work logged in the filter's year removes the line and keeps the year;
+  tap target and contrast guidelines in both themes; 320 x 568 at 2.0x
+  with Roboto: line and "Show" whole, "Show" at least 48 dp and working).
+- **Changed, with a dated note** (behavior AC1 replaces):
+  - QA's Q121 test, `app/test/features/map/map_filters_round13a_qa_test.dart`,
+    "QA S03-13 AC5 (Q121), S04-31 AC1: with a year set, "Show" shows the
+    type again and sets "Any year", so the new feeder shows and the bar
+    goes" (was "…keeps the year, so the new feeder stays hidden and the
+    bar still counts it"). It now expects `MapFilter.none()` stored, both
+    feeders drawn and no filter bar.
+  - `app/test/core/domain/map/map_legend_test.dart`, group "S03-13 AC5:
+    "Show"": the method's rename in the first two tests (same
+    expectations), and "S03-13 AC5: the year is kept (Q120)" became
+    "S03-13 AC5, S04-31 AC1: the year is no longer kept: "Show" sets
+    "Any year" (Q121)".
+- With the story's behavior taken out of `lib/` (no `withYear(null)` in
+  `showing`, the sheet's line never shown), 15 of these fail: every AC1
+  and AC3 positive case and the two changed tests. The ones that pass
+  then are the AC2 cases, the "no such line" cases, the `hides` unit
+  tests and AC4's no-year case, which pin what must stay as it was.
+
+*How to verify*
+
+From `app/`: `flutter analyze`, then `flutter test
+test/features/map/show_hidden_feature_test.dart
+test/core/domain/map/map_filter_show_test.dart
+test/core/data/map_filter_store_test.dart
+test/core/domain/map/map_legend_test.dart
+test/features/map/map_filters_round13a_qa_test.dart`.
+On a phone: set Filters to a year with no work on a feeder and hide
+Supplemental food, then open an entry that names the feeder and tap
+"Location on map": the sheet says "Your filters hide this feature.";
+"Show" puts the feeder on the map, highlighted, with the sheet open.
+
+*Results* (on `1455cb3` plus this change): `build_runner` wrote nothing
+new; `flutter analyze` no issues; `flutter test` 6,265 passed, 12
+skipped, none failed. `american_spelling_test.dart` was run again after
+this note was written. Changed files formatted with `dart format`
+(only the lines this story touched).
+
+*Readings I took (the owner was away)*
+
+- **"Works as in AC1" from the sheet (AC3).** "Show" always sets "Any
+  year", even when the year isn't what hides the feature (for example a
+  feeder with 2026 work, hidden only by its activity, under 2026). That is
+  AC1's wording, and the same action in both places. The other reading
+  (clear the year only when it hides the feature) is one line in
+  `MapFilter.showing`, given the entry years.
+- **Where the line sits (AC3).** First in the sheet, above the name, so
+  it is in the first view at 2.0x and explains the empty spot under the
+  sheet. It shows only while the filters hide the feature, however the
+  sheet was opened; a tapped feature is never hidden (hidden features
+  can't be tapped), so in practice it is the entry's route.
+- **A shape this version can't read (AC3).** No line: it is never drawn
+  whatever the filters say (D16), and its sheet already says "Shape
+  can't be shown in this version". "Show" couldn't bring it back.
+- **The camera after "Show" (AC3).** It doesn't move: the entry's route
+  already centered on the feature (S03-10 AC9).
+- **A filter that can't be saved.** No message, the map stays as it
+  was, as for the filter sheet's taps and "Clear" today; there is no
+  text for it in the table. S04-34 could add one.
+
+*For QA*
+
+- S04-35 AC1's first half (rename `map_legend_test.dart`'s "(Q120)"
+  label to Q121, observation 256) is done here, since that test changed
+  with this story: the test is now named "S03-13 AC5, S04-31 AC1: the
+  year is no longer kept: "Show" sets "Any year" (Q121)". The analyst may
+  want to drop that half from S04-35.
+- `MapFilter.showingActivityAndTypeOf` is gone (only `map_screen.dart`
+  and `map_legend_test.dart` used it).
+- `feature_sheet.dart` gained an import of `filters_sheet.dart` (same
+  feature, so D10 holds) for the texts.
 
 ### S04-32 The map's messages and the tool bars
 

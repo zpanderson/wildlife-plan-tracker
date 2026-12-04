@@ -30,6 +30,28 @@ final mapFilterProvider = StreamProvider.autoDispose.family<MapFilter, String>(
   retry: noRetry,
 );
 
+/// "Show" (S03-13 AC5, S04-31): saves property [propertyId]'s filter with
+/// [feature] on show again (its activity and type, and any year), and the
+/// map follows it. As the filter sheet's taps, a filter that can't be
+/// saved leaves the map as it was, with no message. Other errors are bugs
+/// and still surface (as S04-34 asks).
+Future<void> showHiddenFeature(
+  WidgetRef ref,
+  String propertyId,
+  MapFeatureInfo feature,
+) async {
+  try {
+    await ref.read(mapFilterStoreProvider).showFeature(propertyId, feature);
+  } on Object catch (error) {
+    if (error is! Exception &&
+        error is! ArgumentError &&
+        error is! StateError) {
+      rethrow;
+    }
+    // Left as it was.
+  }
+}
+
 /// The years of each feature's linked entries, for the year filter (S03-7
 /// AC8).
 final entryYearsByFeatureProvider = StreamProvider.autoDispose

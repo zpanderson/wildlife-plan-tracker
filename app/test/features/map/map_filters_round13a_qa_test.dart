@@ -268,9 +268,13 @@ void main() {
   });
 
   group('QA S03-13 AC5: "Show"', () {
-    testWidgets('QA S03-13 AC5 (Q121): with a year set, "Show" shows the '
-        'type again but keeps the year, so the new feeder stays hidden and '
-        'the bar still counts it', (tester) async {
+    // Changed on 2026-12-04 by S04-31 AC1 (Q121, observation 250): it
+    // pinned the Sprint 3 behavior ("Show" kept the year, so the new feeder
+    // stayed hidden and the bar still counted it). "Show" now also sets
+    // "Any year", so the feeder shows and the bar goes.
+    testWidgets('QA S03-13 AC5 (Q121), S04-31 AC1: with a year set, "Show" '
+        'shows the type again and sets "Any year", so the new feeder shows '
+        'and the bar goes', (tester) async {
       final map = FeatureTestApp();
       final property = await map.property('Hilltop Ranch');
       await map.feeder(property.id, 'Feeder 1');
@@ -290,10 +294,10 @@ void main() {
       );
       await tester.tap(find.widgetWithText(SnackBarAction, 'Show'));
       await tester.pumpAndSettle();
-      expect(await storedFilter(map, property.id), MapFilter(year: 2026));
-      // As built (Q121): still hidden.
-      expect(drawn(map), isEmpty);
-      expect(barText(tester), 'Showing 0 of 2 features');
+      expect(await storedFilter(map, property.id), MapFilter.none());
+      // S04-31 AC1: both feeders show (nothing else hides Feeder 1).
+      expect(drawn(map), hasLength(2));
+      expect(filterBar, findsNothing);
     });
   });
 

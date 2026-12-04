@@ -16,7 +16,7 @@ import '../../core/domain/map/symbol_library.dart';
 import '../../core/map/map_symbol_icon.dart';
 import 'legend_card.dart';
 
-/// The map filters' texts (S03-13 AC1, AC2, AC5).
+/// The map filters' texts (S03-13 AC1, AC2, AC5; S04-31 AC3).
 abstract final class MapFilterTexts {
   /// The AppBar action's tooltip, and the sheet's title.
   static const action = 'Filters';
@@ -41,6 +41,9 @@ abstract final class MapFilterTexts {
   static String addedButHidden(String name) =>
       '$name added. Your filters hide it.';
   static const show = 'Show';
+
+  /// A feature's sheet when the filters hide it, with [show] (S04-31 AC3).
+  static const hidesFeature = 'Your filters hide this feature.';
 
   static final _count = NumberFormat('#,##0', 'en_US');
 }
