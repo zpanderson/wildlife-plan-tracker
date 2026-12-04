@@ -1,6 +1,7 @@
 // QA round 6 (v0.4.0), S04-31: "Show" brings a hidden feature back. The
 // developer's readings (the owner was away): "Show" from the sheet always
-// sets "Any year"; the line sits above the name; the camera doesn't move;
+// sets "Any year" (narrowed by S04-38 on 2026-12-04: the year stays when
+// the feature has work in it); the line sits above the name; the camera doesn't move;
 // a failed save shows nothing and leaves the map. Also "No activity",
 // several hidden activities and types, a feature hidden only by the year,
 // and the line following the filters and the entries live. With the fake
@@ -61,12 +62,16 @@ Future<void> _pumpWithStore(
 }
 
 void main() {
-  group('QA S04-31 reading 1: "Show" from the sheet sets "Any year"', () {
-    testWidgets('QA S04-31 AC3 (reading 1): a feeder with work in 2026, '
-        'hidden only by its activity under 2026: "Show" shows the activity '
-        'and also sets "Any year", so features without 2026 work show too', (
-      tester,
-    ) async {
+  // Changed on 2026-12-04 by S04-38 AC4 (v0.4.0 observation 26): it
+  // pinned S04-31 reading 1 ("Show" always sets "Any year", so the gate
+  // with no 2026 work came back too). "Show" now keeps a year the feature
+  // has work in, so 2026 stays and the gate stays hidden.
+  group('QA S04-31 reading 1, S04-38: "Show" from the sheet keeps a year '
+      'the feature has work in', () {
+    testWidgets('QA S04-31 AC3 (reading 1), S04-38 AC4: a feeder with work '
+        'in 2026, hidden only by its activity under 2026: "Show" shows the '
+        'activity and keeps 2026, so a gate with no 2026 work stays '
+        'hidden', (tester) async {
       final (map, property, practices) = await ranch();
       final feeder = await map.feeder(
         property.id,
@@ -98,10 +103,11 @@ void main() {
       expect(hiddenLine, findsOneWidget);
       await tester.tap(hiddenShow);
       await tester.pumpAndSettle();
-      expect(await storedFilter(map, property.id), MapFilter.none());
-      // As AC1's wording: the year goes even though the feeder had 2026
-      // work, so the gate shows as well (observation 26).
-      expect(drawn(map), {feeder.id, gate.id});
+      expect(await storedFilter(map, property.id), MapFilter(year: 2026));
+      // S04-38: the year stays, since the feeder has 2026 work, so the
+      // gate stays hidden (observation 26).
+      expect(drawn(map), {feeder.id});
+      expect(drawn(map).contains(gate.id), isFalse);
       expect(selectedPoint(map), feeder.id);
     });
   });
