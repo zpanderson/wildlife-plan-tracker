@@ -1817,11 +1817,13 @@ Don't send addresses or coordinates in the report back; say "right" or
    stays where it is on screen, and Street address comes back into view
    above it. Note whether City moved at all. Then put City back as it
    was, tap Street address and go on once its list shows again.
-4b. (Round 8c, D04-8.) With the list under Street address showing again,
-   tap City and type part of the town, then tap the right suggestion.
-   Note whether City and Street address are still on screen afterwards,
-   or had moved up under the top bar. Then go on with step 5 (type the
-   street again to bring a list back if needed).
+4b. (Round 8c, D04-8; updated in round 8d.) With the list under Street
+   address showing again, tap City and type part of the town, then tap
+   the right suggestion. Expected with D04-8's fix (`f76dbc4` or later):
+   City stays where it is on screen with the keyboard up, and Street
+   address comes back into view above it with the address filled in.
+   Note whether City moved at all, or went up under the top bar. Then go
+   on with step 5 (type the street again to bring a list back if needed).
 5. Tap "Hide suggestions" (the X): the list closes and no field changes.
    Wait 3 seconds: it stays closed. Add a space at the end of the street
    and stop: it stays closed (the same address).
@@ -2313,3 +2315,105 @@ later.
 | --- | --- | --- |
 | D04-5 (S04-3) | Failed QA | D04-8 (minor; the analyst's choice of (a) or (b)); criterion 7, the owner's check |
 | S04-3 | Done | AC9, the owner's check; D04-5 above |
+
+## Round 8d: D04-5 with D04-8's fix
+
+On 2026-12-04, in its own git worktree, with Flutter at `/opt/flutter` and
+no Android SDK, after `git reset --hard f76dbc4` ("Merge D04-8 into
+sprint-04": the developer's `1dcdc34` and the main session's `fb3ae16`,
+which clarifies criterion 4). The review reads `git show 1dcdc34`. In
+`lib/` it changes only `address_suggestions.dart`.
+
+| Item | Criteria | PASS | FAIL | Needs device | Status |
+| --- | --- | --- | --- | --- | --- |
+| D04-8 (D04-5 criterion 4: a pick or hide in a list above the field typed in) | 1 | 1 | 0 | 0 | Fixed |
+| D04-5 The first suggestion is behind the keyboard (S04-3) | 7 | 6 | 0 | 1 (criterion 7) | Done |
+
+D04-8 is fixed. A pick or "Hide suggestions" in a list above the field
+being typed in now leaves that field exactly where it was on every frame,
+with its focus and caret. The street comes back into view above it. This
+holds at 1.0x and 1.15x for City, ZIP, an owner card's City and an owner
+card's ZIP. A pick or hide in the list under the field typed in still
+leaves the offset unchanged. No new defects. One observation, R8d.1,
+below.
+
+### Results of analyze and test (round 8d)
+
+Run from `app/` after `git reset --hard f76dbc4`, `flutter pub get` and
+`dart run build_runner build --delete-conflicting-outputs`. Analyze and
+the full suite ran once, at the end, with QA's tests in place:
+
+| Check | Result |
+| --- | --- |
+| `git status --porcelain` after codegen | clean before QA's changes (codegen is up to date) |
+| `flutter analyze` | No issues found! |
+| `flutter test` (UTC) | All tests passed: 5989 passed, 13 skipped, 0 failed (17:42). That is the developer's 5970 and QA's 19 new tests; the 13 skips are the earlier ones |
+
+QA added 19 tests to
+`app/test/features/properties/address_suggestions_keyboard_qa_test.dart`,
+in the group "QA D04-8 (round 8d): a pick or hide in a list above the
+field typed in". A throwaway probe measured the places below. It was
+deleted afterwards.
+
+### D04-8 re-check
+
+| Check | Evidence | Result |
+| --- | --- | --- |
+| Round 8c's cases | QA's three `QA D04-7 D04-8: a pick / a hide … leaves City in view` tests are unskipped and otherwise unchanged (pick at 1.0x and 1.15x, hide at 1.0x). They pass. | PASS |
+| City, ZIP and an owner card's City and ZIP, at 1.0x and 1.15x, pick and hide | `QA D04-8: at 1.0x / 1.15x text, a pick / a hide in the list on the street while City / ZIP / an owner card's City / an owner card's ZIP is being typed in …` (16 tests). Each field is typed where the phone's caret scroll leaves it, with the caret moved to offset 2. City stays at y 281 to 337 (1.0x) or 277 to 337 (1.15x). The street comes back to y 209 to 265 (1.0x) or 201 to 261 (1.15x). On an owner card the street comes back to y 213 to 269 or 205 to 265. For ZIP at 1.0x it comes back to y 137 to 193. | PASS |
+| No one-frame jump | The same 16 tests pump 20 frames, 16 ms apart, from the tap. The list is gone on the first frame and the field's top is the same on every frame and after settling. Read: `_keepBelowStill` still runs in the suggester's listener, before `setState`. | PASS |
+| Focus and the caret | The same tests: focus stays. After a hide the text and the caret (offset 2) are unchanged. After a pick the field holds the picked part, with the caret at its end. | PASS |
+| The rows and the X tappable where seen | Each test taps 8 dp above the bottom of the first row showing below the app bar, or of the X, and the pick or hide happens. For ZIP at 1.15x the first row is under the app bar, so the second row is tapped. The X is under the app bar whenever the field typed in is ZIP (both scales), and for City and an owner card's City at 1.15x. In those cases the user must drag the form down to see the X, as round 8c noted. The tests do that, and the field then stays where the drag left it. | PASS |
+| A list under City while ZIP is typed in | `QA D04-8: a pick in the list under City while ZIP is being typed in (before the pause ends) leaves ZIP where it was`. | PASS |
+| A list not above the field typed in | `QA D04-8: a pick / a hide in City's own list while City is being typed in (the list isn't above it) doesn't scroll the form on any frame` (2 tests). The developer's `D04-5 AC4: a pick doesn't scroll the form` and `"Hide suggestions" doesn't scroll the form` (Street address's own list) are unchanged and pass. | PASS |
+| D04-7 cases | QA's round 8b and 8c D04-7 tests (the pause ending on another query and an answer with nothing, frame by frame) and the developer's `D04-7: when the pause ends on City …` are unchanged and pass. | PASS |
+| Nothing else changed | In `lib/` the diff removes the `_closingHere` flag, its check in `_changed` and the two wrappers around `hide()` and `pick()`. The rest is doc comments. When and what is asked is unchanged. In the tests, only the developer's two pick and hide tests changed (they now check that City stays put, with focus, caret and text, and that Street address is in view with its text). QA's three D04-8 tests lost only `skip`, and QA's "today" test is deleted, as the handoff says. All property tests pass (417), as does the full suite. | PASS |
+
+### D04-5 (round 8d)
+
+| Criterion | Result |
+| --- | --- |
+| 1, 2, 3, 5, 6 | PASS, as in round 8b; their tests pass unchanged. |
+| 4 | PASS, as clarified on 2026-12-03 (the field typed in is never scrolled out of view). A list going away above the field being typed in, for any reason, leaves that field still (D04-7 and D04-8 above). A list not above it doesn't scroll the form. |
+| 7 | Needs device: the owner's phone (round 8's checklist, steps 4, 4a and 4b; 4b now expects City to stay put after a pick). |
+
+### Review of the code (round 8d)
+
+| Rule | Finding |
+| --- | --- |
+| D10, D23 | No import changes; what is asked and when is unchanged. |
+| Dead code | None left: `_closingHere` is removed everywhere. The doc comments on the slot and `_keepBelowStill` match the new behavior. |
+| American spelling (O34) | The guard test passes; QA's new tests use American spelling. |
+
+### Defects (round 8d)
+
+None.
+
+### Observations (round 8d; not defects)
+
+**R8d.1** The correction keys on the part last edited, not on the field
+that has focus. QA hit this in a probe with a three-row list under Street
+address. The user types "Llan" in City, then, within the 1 s pause, drags
+the form down and taps Street address without typing (it is at y 83 to
+139). When the list then goes, Street address moves down by the list's
+height, to y 339 to 395, partly behind the keyboard. That happens on a
+pick of a row or at the pause's end. City, the field typed in, stays
+still, so criterion 4 holds. The pause-end path has been like this since
+D04-7. A pick only does sooner what the pause end would do anyway. The
+next key's caret scroll brings Street address back. A user meets this
+only by moving up to Street address within a second of the last key in
+City, so QA doesn't raise it. If the analyst wants it closed, the
+correction could also check that the focused field is below the list.
+
+### Owner's device checklist
+
+Round 8's checklist above is updated: step 4b now expects City to stay
+where it is after a pick, with Street address back in view above it
+(D04-8). Use a "WPT debug" APK built from `f76dbc4` or later.
+
+### Sprint 4 status after round 8d
+
+| Item | Status | Open |
+| --- | --- | --- |
+| D04-5 (S04-3) | Done | Criterion 7, the owner's check (steps 4, 4a and 4b) |
+| S04-3 | Done | AC9, the owner's check |
