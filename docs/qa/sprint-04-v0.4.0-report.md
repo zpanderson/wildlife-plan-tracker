@@ -3935,3 +3935,333 @@ map flashes before the chosen one.
 - S04-20, S04-21, S04-23, S04-24, S04-26, S04-27, S04-28, S04-29, S04-30,
   S04-31, S04-32: Done (rounds 2 to 7), unchanged. S04-37: round 8.
   S04-38: round 10.
+
+## Round 18: S04-19 retest (D04-12), S04-41 and S04-42
+
+On 2026-12-04, in its own git worktree, with Flutter at `/opt/flutter` and
+no Android SDK, after `git reset --hard dd65339` ("Merge the D04-12 fix
+into sprint-04"). The D04-12 fix is `3a60ce2`, the second parent of
+`dd65339`, built on `7fe92b8`; `git diff 263e5bc dd65339` is exactly its
+nine files (three under `lib/`). S04-41 is `172e9dd` and S04-42 is
+`1cd9c94`, both built on `b3d731c` and merged by `1716021`; `git diff
+172e9dd^ 1716021 -- app/lib` adds only S04-14's files (round 17) to
+theirs, and nothing after `1716021` touches `dashboard.dart`,
+`schedule_ends.dart`, `tile_math.dart` or `imagery_downloader.dart`. QA
+touched no file under `app/lib/`. A developer was building S04-15
+alongside, in its own worktree.
+
+| Story | Criteria | PASS | FAIL | Pending | Status |
+| --- | --- | --- | --- | --- | --- |
+| S04-19 "Discard changes?": the guard, the entry form and a tapped reminder (retest) | 7 | 7 | 0 | 0 | Done |
+| S04-41 The last notification counts only what can still bring a reminder | 6 | 6 | 0 | 0 | Done |
+| S04-42 Saving imagery stops after a minute with no answer | 8 | 7 | 0 | 1 (AC8: Needs device) | Done |
+
+### Results of analyze and test (round 18)
+
+Run from `app/` after `git reset --hard dd65339`, `flutter pub get` and
+`dart run build_runner build --delete-conflicting-outputs`:
+
+| Check | Result |
+| --- | --- |
+| `git status --porcelain` after codegen | empty (codegen is up to date); then only QA's three new test files and the two docs |
+| `flutter analyze` | No issues found! (with QA's files in place; QA first removed an unused import from its own file) |
+| `flutter test` (UTC) | All tests passed: 7388 passed, 12 skipped, 0 failed, with QA's files in place. Background commands stop after 30 minutes here, so the run was in five groups by folder, at most two at a time, on a machine shared with a developer's run: `test/core/data`, `drift`, `catalog`, `platform`, `app` and `widgets` (20:30 to 20:43 UTC, 12:29; 1874 passed, 8 skipped); `test/features/map`, `import` and `plan` (20:30 to 20:48, 18:09; 1681 passed, 1 skipped); the other `test/features` folders with the top-level files (20:49 to 21:05, 16:05; 1490 passed, 3 skipped); `test/core/domain` and `map` (20:49 to 20:53, 3:54; 2310 passed); and the seven files directly in `test/core` and `test/features` (the spelling guards, `layers_test.dart`, `system_bar_scan_test.dart`, `app_version_test.dart` and the two QA files; 21:05 to 21:06, 0:25; 33 passed). About 36 minutes from start to end (51:02 of group time). The 12 skipped are the 12 from before round 16; round 16's D04-12 test now runs. `tile_store_round5_qa_test.dart`'s "(race, as built)" test passed; no flake this time. The expanded reporter didn't print every test's line for the `core/domain` and `map` group, so QA ran both folders again with a JSON file reporter: `test/core/domain` 136 files, 1901 passed; `test/core/map` 33 files, 409 passed, the race test among them; 1901 + 409 is the group's 2310 |
+| Run alone while writing | `entry_form_discard_round18_qa_test.dart` 5, `schedule_ends_round18_qa_test.dart` 6 and `imagery_save_silence_round18_qa_test.dart` 7: all passed |
+
+QA added 18 tests in three new files; all run and pass. No production
+code, fixture or existing test was changed. The three files are formatted
+with `dart format`.
+
+- `app/test/features/log/entry_form_discard_round18_qa_test.dart` (5
+  widget tests): Back and a Home tap sharing "Discard changes?", "Keep
+  editing", then a second tap asking on its own and "Discard" to B; the
+  same with "Discard 1 new photo?" and system back on the dialog, then
+  Back asking again and "Discard" to Home Ranch with the files deleted
+  once; the shared dialog with a tap for a property deleted since; two
+  changed forms, "Discard" for the top one and system back on the lower
+  one's question, then the lower one's Back; and an edit saved as a range
+  with the saved end date picked again (observation 59).
+- `app/test/core/domain/reminders/schedule_ends_round18_qa_test.dart` (6
+  unit tests): `hasPracticesFrom` against `planOn` day by day on 600
+  seeded plans of QA's own, each read on up to 5 days, also as local times at
+  23:59; two hand-made plans across a year end and from Feb 29; Dec 31
+  at 23:59; the last notification alone on a plan's last day (observation
+  69); a practice chore whose practice no longer applies (observation 68);
+  the monthly notification with a chore beside a plan with no practice
+  from today.
+- `app/test/core/map/imagery_save_silence_round18_qa_test.dart` (7 unit
+  tests on the developer's `FakeTime` and `MemoryStore`): a store that
+  throws, "Stop" during the "already stored?" check, a second save with
+  the same downloader, an answer at the limit's instant, the limit with
+  the plan's last request open, an answer at 59 s, and the store's 20 s
+  default.
+
+### What the changes did
+
+- **D04-12 fix** (`git diff 7fe92b8 3a60ce2 -- app/lib`):
+  `core/app/form_guards.dart` gives `FormGuard` an optional `kept`, which
+  `mayReplaceStack()` calls on every form it asked when one answers
+  "Keep editing" (or can't be left). `core/widgets/discard_guard.dart`:
+  `_askToBeReplaced` sets a `_replacing` completer before it awaits the
+  shared question and settles it with false when its own answer is no;
+  `_discardToBeReplaced` settles it with true; `kept` settles it with
+  false; `dispose` settles it with true. `_back`, after "Discard", returns
+  without discarding or closing when `_replacing` completes with true,
+  and goes on (discards and closes) when it completes with false.
+  `features/log/entry_form_screen.dart`: `_inputs()` lists the end date's
+  text only while "Date range" is on (observation 59).
+- **S04-41**: `core/domain/dashboard.dart` adds
+  `PropertyPlans.hasPracticesFrom(today)`; `remindersCouldCome` in
+  `core/domain/reminders/schedule_ends.dart` takes `now`, counts a plan by
+  it, and no longer counts an enabled chore for the monthly notification.
+  `ReminderSync` and `core/app/` are unchanged.
+- **S04-42**: `maxSaveSilence` (60 s) beside `maxFailedInARow` in
+  `core/domain/map/tile_math.dart`; `TileStoreDownloader` takes
+  `startTimer` (default `Timer.new`; `imagery_saver.dart` passes nothing,
+  so the app uses the default) and runs the timer described below.
+  `tile_store.dart`, `imagery_saver.dart`, `core/map/surface/`,
+  `map_surface.dart`, `features/properties/` and `reminder_sync.dart`
+  have no diff from `b3d731c` to `dd65339`.
+
+### S04-19 "Discard changes?" (retest of D04-12)
+
+| AC | Evidence | Result |
+| --- | --- | --- |
+| 1 | Round 16's evidence stands; `_inputs()` changed only for the end date. Developer, widget (2): a new entry's range on, another end date, off, on again (the end date starts over: a change), off; an edit saved as a range: off is a change, on again is a change. QA, widget: round 16's observation 59 test, changed by the developer with a dated note, now expects no change and no dialog; on an edit saved as Mar 10 to 14, "Date range" off and on again shows Mar 10 (a change), and picking Mar 14 again is none, so system back closes with no dialog and the row's `updatedAt` and end date are unchanged. Read: `_setRange(true)` sets the end to the start, `_setStart` keeps the end with the start while the range is off, and Save writes no end date when it is off, so the hidden end date is no longer compared. | PASS |
+| 2 | Round 16's evidence; the developer's guard tests pass in the full run, including the changed round 15 test (Back sharing the registry's question no longer pops; the caller's `go` replaces the form) and the new one (a form under it keeping its changes lets Back close the form). | PASS |
+| 3 | Round 16's evidence; `entry_form_discard_test.dart` and round 16's tests pass in the full run. | PASS |
+| 4 | Round 16's evidence; QA's new tests also check that nothing is registered after each "Discard" and that one form stays registered after "Keep editing". | PASS |
+| 5 | **D04-12 fixed.** Round 16's `QA S04-19 AC5 D04-12: Back's "Discard 1 new photo?" then a Home tap share one dialog; "Discard" deletes the files once and goes to Home with B` is unskipped and passes; the two "(today)" tests, changed by the developer with a dated note (now "(fixed)"), expect Creek Place's Home with Creek Place current, the files deleted once and nothing saved. Developer, widget (5): Back then a tap, "Keep editing", with and without a photo (form, notes, photo and current property kept; Back asks again; "Discard" closes to Home Ranch); a tap first, then system back on its dialog (dropped; a second tap with "Discard" goes to B); a tap first, then a Back that reaches the form (one dialog; "Discard" goes to B); two forms, "Discard" for the top one and "Keep editing" for the lower one (the tap is dropped, the top form closes with its photo's files deleted, the lower one stays). QA, widget: see "No stuck states" below. The rest of AC5 is round 16's evidence. | PASS |
+| 6 | Round 16's evidence; `closeRootPopups` is unchanged. | PASS |
+| 7 | Round 16's evidence; the dialog is unchanged. | PASS |
+
+#### No stuck states (the `kept` addition)
+
+QA read every path that sets or settles `_replacing` and tested the ones
+a user can reach:
+
+- **"Keep editing"** (the button, system back on the dialog, a tap
+  outside): `_askToBeReplaced` settles it with false, and `kept` again;
+  `_back` returns at its own false answer. QA's tests: after "Keep
+  editing" with Back and a tap sharing the dialog, a second tap asks on
+  its own and "Discard" goes to B with B current; after system back on
+  the shared "Discard 1 new photo?", Back asks again and "Discard" closes
+  the form to Home Ranch, deleting the files once. The developer's test
+  covers Back again after the button.
+- **"Discard"**: `_discardToBeReplaced` settles it with true before it
+  discards, so the waiting Back returns, the files are deleted once (by
+  the registry), and `go` replaces the form. QA's test with a tap for a
+  property deleted since (the router's selection does nothing and Home
+  opens on the current property): the form is replaced by Home Ranch's
+  Home, Home Ranch stays current, the files are deleted once, nothing is
+  registered, and a new form afterwards asks and closes as usual.
+- **Disposal**: `dispose` settles it with true; the waiting Back finds the
+  state unmounted and returns.
+- **A form under it keeps its changes**: `kept` settles it with false and
+  the waiting Back discards and closes the top form. QA's test: with two
+  changed forms, "Discard" for the top one and system back on the lower
+  one's question close the top form; the lower one, also asked by the
+  registry, has its own mark cleared by its false answer, so its Back
+  asks and "Discard" closes it to Home Ranch, with nothing registered.
+- **The reminder's route failing**: `openNotificationRoute` has no failing
+  step after `mayReplaceStack()` returns true (`closeRootPopups` and
+  `go`; an unknown or deleted property opens Home on the current one,
+  QA's test above), and `discard` (`_discardNew`) never throws (both
+  stores' `discard` catch their errors). The one path that leaves a mark
+  set is a lower form's `ask` throwing, which no form's question can do
+  today (observation 70).
+
+#### The reverse order (a reminder first, then Back)
+
+As the developer says: while the registry's dialog shows, system back
+closes the dialog (it is the top route), which answers "Keep editing",
+so the tap is dropped and the form stays (the developer's test, and a
+second tap then works); the app bar's back is under the dialog's
+barrier; a Back that reaches the form by code shares the dialog and
+waits, and "Discard" goes to B (the developer's test, with no
+exception).
+
+#### Observations 58, 60, 61 and 62
+
+Unchanged, as intended: the fix touched only the lines above. The guard
+still registers a form only while it is changed (58, for S04-25; round
+16's "as built" test passes), `_close` is unchanged (60),
+`closeRootPopups` still closes only the root navigator's popups (61), and
+the dialog's words are unchanged (62). Round 16's tests for them pass in
+the full run.
+
+### S04-41 The last notification counts only what can still bring a reminder
+
+| AC | Evidence | Result |
+| --- | --- | --- |
+| 1 | Developer, unit (12 for AC1): each pinned case with today 2026-12-04 (2018 to 2020: false; "2024 onward": true; 2027 to 2031 from Jan 1, 2027: true; 2026 only with a Dec-Feb window: true on Dec 31, 2026, false on Jan 1, 2027, and `planReminders` over 1,096 days from Jan 1 is empty; superseded on Dec 31, 2025 then a version with no practices: false; only a draft, also with dates: false; never in effect: false); practices limited to years; a later version with no practices taking over; a gap before a later version; the time of day; 300 seeded plans agreeing with `planOn` day by day to 2037. QA, unit: 600 seeded plans of QA's own (up to 4 versions in any order, equal version numbers, drafts, versions ending on Dec 31 or the day before they start, effective dates on Dec 31, Jan 1, Feb 28 and 29, Mar 1, Jun 30 and Jul 1, practices with one or two years of their own, some outside the plan's years, half with windows wrapping the year end), each read on up to 5 days (an edge day, another day, and the first version's first day, last day and the day after): `hasPracticesFrom` equals `planOn` read day by day to 2041 on all 2,409, and again with each day as a local time at 23:59 (499 true, 1,910 false; 628 on a version's first day). Two hand-made plans: a 2026-only Dec-Feb plan superseded on Dec 31, 2026 by a 2027 version with no practices (true on Dec 31, also at 23:59 local; false on Jan 1 as UTC and local); a version from Feb 29, 2028 with a practice limited to 2028 (true now and on Dec 31, 2028; false on Jan 1, 2029). Read: the method takes as segment starts today, each version's first day and the day after its last (only for versions ever in effect), uses `versionInEffectOn` at each start (as `planOn` does), and asks `appliesInYear` for some year of the segment; with no years of its own, the earliest year in the segment is enough, since the plan's years are a range. | PASS |
+| 2 | Developer, unit (4): the monthly notification with a plan that counts or a due date; "Only the monthly plan notification" and "monthly on, chores off" with a chore alone: false, nothing planned; chore reminders on with a custom or a practice chore: true. QA, unit: the monthly notification with an enabled custom chore beside a plan that ended, and beside a plan in effect whose only practice is limited to 2025: false, and `planReminders` over 1,096 days is empty (`monthlyPlanBody` has no chores line without a practice). Read: `remindersCouldCome` checks report reminders, chore reminders (`choresOn`, off under "Only the monthly plan notification"), the monthly notification with a due date, then window kinds or the monthly notification with `hasPracticesFrom(today)`; `reportDueOf` is unchanged. | PASS |
+| 3 | Developer, unit: 30 seeded sets of 1 to 3 properties × all 128 settings × 5 dates across two year ends; whenever `remindersCouldCome` is false, `planReminders` over 1,096 days and `withScheduleEnds` are empty; both answers over 1,000 times, and the narrowing (windows on, a version with practices, still false) over 50 times. Read: every kind's planner reads the plan with `planOn` (window reminders, the monthly body, practice chores), so a plan that `hasPracticesFrom` says no to brings none of them. | PASS |
+| 4 | Developer, unit (5): a window kind with a plan that counts, report reminders with a due date and chore reminders with an enabled chore each plan it; Q180 on 2026-12-04 (fires 2027-03-04 at 8:00); every kind off, an ended plan with the default or window-only settings, and a chore alone with only the monthly notification: not planned, and a pending one canceled. S04-20's other tests (`schedule_ends_test.dart`, the round 2 QA tests, the reminder sync tests) pass in the full run. | PASS |
+| 5 | Developer, unit with the fake scheduler (2): a plan for 2018 to 2020 run on 2019-11-29 schedules the last notification; run on 2026-12-04 with window reminders only, and with the default settings, it is canceled and none is planned; an enabled chore with chore reminders on brings it back. | PASS |
+| 6 | Read (`git diff 172e9dd^ 172e9dd`): the two round 2 QA tests and the two `schedule_ends_test.dart` tests change only the expectations the story names (true to false, a planned last notification to nothing), each with a dated note naming O40; their fixtures and every other check stay, the "Only the monthly plan notification" test gains a due-date case, and both files' `could` helpers pass their fixture's `now`. No other test changed, and the full suite passes, so no other fixture plan ended before its `now`. | PASS |
+
+#### The developer's readings
+
+1. **"In effect on today or a later day", read through `planOn`: agrees.**
+   QA's 2,409 days. A plan for 2026 only counts until Dec 31, 2026 even
+   when nothing for it falls on its last days (observation 69).
+2. **Today is `now`'s calendar date, whatever the time: agrees.** QA's
+   test: on Dec 31, 2026 at 23:59 (local, UTC, and 23:59:59.999 local) a
+   2026-only plan counts; at 00:00 on Jan 1, 2027 (local and UTC) it
+   doesn't.
+3. **Chore reminders keep counting any enabled chore, a practice chore
+   included, whether or not its practice still applies: as AC2 says ("as
+   today").** QA's test: with chore reminders on, a practice chore whose
+   practice is in no plan from today counts, yet `planReminders` over
+   1,096 days gives nothing for it (a practice chore comes only on days
+   when its practice applies), so the last notification is planned alone
+   (observation 68). A disabled chore, or "Only the monthly plan
+   notification", plans nothing.
+4. **Report due dates are unchanged: agrees** (`reportDueOf`; round 2's
+   test of "not required" passes).
+5. **The helper sits beside `planOn` in `core/domain/dashboard.dart`:
+   right.** It is pure, reads no clock and imports nothing new.
+
+### S04-42 Saving imagery stops after a minute with no answer
+
+| AC | Evidence | Result |
+| --- | --- | --- |
+| 1 | Developer, unit on fake time (4): a network that never answers gets requests at 0, 0, 20, 20, 40 and 40 s, then none, and ends at 60 s with `connection` (with the memory store, and with the real store and its own 20 s timeout); a first answer at 1 s and a request started at 60 s: the save ends at exactly 80 s, no request after 61 s; `maxSaveSilence` is 60 s beside `maxFailedInARow`. QA, unit: an answer at 59 s moves the limit to 119 s, no request starts at 119 s or later, and the save ends 60 s after the answer. | PASS |
+| 2 | Developer, unit (6): one answer every 50 s with the rest hanging goes through all 30 tiles with no stop; a first answer due at 70 s comes after the stop at 60 s; every request answered after 15 s finishes 40 tiles (tiles, or tiles and 404s) with no stop; failures every 10 s stop at 60 s after 12 failures; a 404 at 50 s moves the limit to 110 s. Read: `listenAgain()` runs on `TileStored` and `TileNoneThere` only; `TileRequestFailed` and `TileWriteFailed` don't touch the timer. | PASS |
+| 3 | Developer, unit (6): a failed write stops with `storage`; 20 failures in a row stop on the count; 19, a 404 and 19 more don't; "Stop" at 50 s keeps `user` when the limit comes at 60 s; the limit first keeps `connection` when "Stop" or a failed write comes after it; a failed write first keeps `storage`. S04-24's tests (`imagery_stop_test.dart`) and QA's round 5 tests pass unchanged in the full run. Read: the timer calls the same `cannotGoOn`, whose `reason ??=` keeps the first reason, and "Stop" asked first wins. | PASS |
+| 4 | Developer, unit (3): with each "already stored?" check taking 1 s, the first request starts at 60 s and the save stops at 120 s; nothing missing makes no request and starts no timer; after a whole save and after each stop (time, storage, user, count) no timer is active. QA, unit: a store that throws (it never should): the other worker goes on until the limit stops it at 60 s, the save ends with the error, and no timer is left; "Stop" during the check: no request, no timer started, `user`; a second save with the same downloader starts its own 60 s at its own first request (160 s, not 60 s), and both leave no timer. Read: the timer is started by `if (silence == null) listenAgain()` inside the worker loop, after the check; it is canceled in a `finally` around `Future.wait`, which waits for every worker, so it covers done, each stop and an error. | PASS |
+| 5 | Developer, unit (3): `tileRequestTimeout` is 20 s and the store's default; the real store's `fetchAndStore` on a server that never answers fails each request after its whole 20 s, five in a row; `tile_store.dart` names neither `maxSaveSilence` nor the downloader. QA, unit: the default is 20 s. Read: `git diff b3d731c dd65339` is empty for `tile_store.dart`, `core/map/surface/`, `map_surface.dart` and `imagery_saver.dart`. | PASS |
+| 6 | Developer, widget (1) with S03-28's fakes and the real downloader over the memory store: still "Saving imagery: …" at 58 s; by 80 s "Saving stopped: the connection was lost. Try again later." (`imageryStoppedConnectionMessage`), no snackbar, "Save imagery for offline use" enabled; with the internet back, saving again asks for the 17 missing tiles only and ends "Imagery saved for offline use". | PASS |
+| 7 | Read: `QA S04-24 AC2 (timing, for the owner)` in `imagery_stop_round5_qa_test.dart` keeps its 200 s arithmetic (10 rounds of the 20 s timeout for the count) and adds AC1's bound, `maxSaveSilence + tileRequestTimeout` = 80 s, less than 200 s, and 3 rounds of 2 requests (6) failing before the limit, fewer than 20; a dated note names O41. The arithmetic is right and matches the fake-time tests (6 requests and an end at 60 s on a network that never answers; at most 80 s after the last answer). No other S04-24 or QA test changed. | PASS |
+| 8 | Needs device: the owner's phone, a second phone's hotspot and a real loss of internet behind Wi-Fi. Steps below. | Needs device |
+
+#### The developer's readings
+
+1. **A timer, not a check at each request's end: agrees with AC3 ("the
+   first one reached").** The developer's test: the limit at 60 s keeps
+   `connection` when "Stop" is tapped at 70 s with a request still open.
+2. **The plan's last tiles: agrees, and the message is right.** QA's
+   test: with the first tile answered at 1 s and the last tile started at
+   45 s, the limit comes at 61 s with the last request open; it is
+   answered at 63 s, the tile is kept (2 fetched), and the save ends then
+   with `connection`. With the store's 20 s timeout a request can be open
+   when the limit comes only if requests failed in the 60 s before it (6
+   here), so tiles are missing and "Try again later" is true.
+3. **Ties: agrees.** QA's test: an answer due at 60 s (a request started
+   at 40 s, answered after 20 s) comes at the limit's instant; the limit's
+   timer, started at the first request, fires first, so the save ends at
+   60 s with `connection`, no request starts at 60 s, and the late tile is
+   still kept. The developer's AC1 test covers the tie with timeouts at
+   60 s. On a phone the store's timers start after the limit's, so a
+   timeout never falls before it at the same instant.
+4. **"Since the first request started": agrees.** The timer starts just
+   before the first worker's first request, in the same turn as the
+   second worker's.
+5. **A timer factory as the seam: fine.** It needs no package, and the
+   provider passes nothing, so the app uses `Timer.new`.
+
+### Review of the code against CLAUDE.md and the decisions (round 18)
+
+| Rule | Finding |
+| --- | --- |
+| D31 | The guard still compares raw inputs and keeps nothing as a draft; Back and a reminder sharing one dialog now end as one answer: the reminder's navigation wins on "Discard". |
+| O40 | A plan counts only when a saved version with a practice is in effect today or later in a year it covers; the monthly notification doesn't count a chore alone. Chore reminders keep counting any enabled chore (AC2); see observation 68. |
+| O41 | 60 s with no answer (a tile or a 404) stops a save; the map's view keeps its 20 s timeout; the store is unchanged. |
+| The domain stays pure | `hasPracticesFrom` and `remindersCouldCome` read no clock (`now` is passed in); `schedule_ends.dart` imports `dashboard.dart` and `monthly_plan.dart`, both in `core/domain/`; `maxSaveSilence` is a constant. |
+| D10 | No feature imports another; the guard and registry stay in `core/`. `layers_test.dart` passes. |
+| Stored names never change (D6), O15 | Nothing stored; no schema, key, id, kind or channel changed. |
+| Offline, secrets, packages | Nothing new needs the network; no secret; no package. |
+| American spelling (O34) | The diffs and QA's files pass the spelling guards; this report, which the guards don't scan, was checked by hand. |
+| Dead code | None. `kept` is used by `DiscardGuard`. |
+| Obvious bugs | None blocking; observation 70 by reading. |
+
+### Defects (round 18)
+
+None. D04-12 is fixed.
+
+### Observations (round 18; not defects)
+
+Numbered from 68.
+
+68. **With chore reminders on, a practice chore whose practice no longer
+    applies still plans the last notification** (trivial, for the
+    analyst). AC2 keeps "an enabled chore counts, as today", and the
+    developer reads it for practice chores too. But a practice chore comes
+    only on days when its practice applies (`planChoreReminders`), so on a
+    phone whose plan has ended and whose only chore is for one of its
+    practices, "Your reminders stop after today" is still planned though
+    no reminder can come (QA's "as built" test), which O40 ("count only
+    what can still bring a reminder") meant to avoid. If the owner agrees,
+    a practice chore could count only while its property's
+    `hasPracticesFrom(today)` holds (or its practice is in a plan from
+    today).
+69. **On the last days of a plan's final year, the last notification is
+    planned alone** (trivial; as AC1 pins). On Dec 31, 2026, a 2026-only
+    plan counts (AC1), though no reminder of its Dec-Feb window falls on a
+    later day, so a run then plans only the last notification, at the
+    horizon's end. Any run on or after Jan 1, 2027 cancels it (QA's test).
+    Only a phone not opened from Dec 31 until the horizon's end would show
+    it, saying reminders stop after a day on which none were left. The
+    rule may say yes when nothing comes (the developer's reading 1, AC3);
+    no change suggested.
+70. **A lower form whose question throws would leave the top form's Back
+    waiting** (trivial, by reading; no test). If `mayReplaceStack()`
+    throws while asking a form under one that answered "Discard" (its
+    `ask` throwing), `kept` isn't called, so the top form's `_replacing`
+    stays pending: a Back waiting on it never goes on, and a later Back's
+    "Discard" waits on the same mark until another reminder settles it.
+    No form's question can throw today (`askDiscardChanges` and the photo
+    prompt only show a dialog), so it can't happen now. Calling `kept` on
+    the forms asked when the pass ends with an error (a `try`/`catch`
+    around the loop) would close it before S04-22 and S04-33 add guards.
+
+### The owner's phone steps (round 18)
+
+S04-42 AC8 (Needs device): a save stops within about 80 s when the
+internet behind the Wi-Fi goes.
+
+1. On a second phone, turn on its hotspot with its mobile data on. On the
+   test phone (with v0.4.0), turn mobile data off and connect to that
+   hotspot's Wi-Fi.
+2. Open a property whose boundary gives a few hundred tiles. If its
+   imagery is saved already, delete it first in Property details, "Saved
+   imagery".
+3. In Property details, "Saved imagery", tap "Save imagery for offline
+   use", then "Save". Wait until the line reads "Saving imagery: 30 of
+   …" or more.
+4. On the second phone, turn its mobile data off (the hotspot stays on,
+   so the test phone keeps Wi-Fi with no internet behind it). Start a
+   stopwatch at that moment and note the number in "Saving imagery: N of
+   …".
+5. Watch the test phone without touching it. When the section reads
+   "Saving stopped: the connection was lost. Try again later.", stop the
+   stopwatch and write down the time. Expected: about 60 to 80 seconds (a
+   little more if a tile arrived just after step 4); no snackbar; "Save
+   imagery for offline use" can be tapped.
+6. On the second phone, turn its mobile data back on, and check that the
+   test phone can open a web page.
+7. On the test phone, tap "Save imagery for offline use", then "Save".
+   Expected: the count starts near the number noted in step 4 (tiles
+   already saved aren't fetched again), and the save ends with "Imagery
+   saved for offline use".
+8. Report the time from step 5 and whether steps 5 and 7 showed what was
+   expected.
+
+Optional (S04-19, D04-12): open "Log work", type a note, press Back, pull
+down the shade and tap a custom chore's reminder for another property
+while "Discard changes?" shows; "Discard" should open that property's
+Home with it current.
+
+### Sprint 4 (v0.4.0) status after round 18
+
+- S04-19: **Done** (D04-12 fixed). Observation 58 is for S04-25;
+  observation 70 is trivial.
+- S04-41: **Done**. Observations 68 and 69 are trivial.
+- S04-42: **Done**, with AC8 Needs device (the steps above).
+- S04-14: Done (round 17). S04-13: Done (round 15). S04-12: Done (round
+  13). S04-43: round 14.
+- S04-36: Done (round 11). S04-39: Done (round 12).
+- S04-20, S04-21, S04-23, S04-24, S04-26, S04-27, S04-28, S04-29, S04-30,
+  S04-31, S04-32: Done (rounds 2 to 7), unchanged. S04-37: round 8.
+  S04-38: round 10.
