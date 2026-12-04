@@ -28,6 +28,10 @@ enum AddressPart { street, city, stateZip }
 ///   form or filling the fields from a pick asks nothing (D23).
 /// - [lookupPause] after the last edit, [lookupQuery]'s query is asked,
 ///   unless it is the last one asked or the address a pick just filled in.
+/// - An "unavailable" answer isn't remembered for its query: the user's
+///   next pause on the same text, or returning to an address field
+///   ([userReturned]), asks it once more. Never a timer or the network
+///   coming back (S04-27 AC2, overview design 5.5).
 /// - One request at a time: a query due while one runs waits for it, and
 ///   an answer is shown only while its query is still the current one.
 /// - An unavailable, empty or failed lookup shows nothing (NFR-15).
@@ -61,6 +65,17 @@ class AddressSuggester extends ChangeNotifier {
 
   /// The last query asked, or the query of the address a pick filled in.
   String? _lastAsked;
+
+  /// Whether [_lastAsked]'s answer was "unavailable" (S04-27 AC2): then it
+  /// isn't remembered as that query's answer, and the user's next action
+  /// on the address (a pause after typing, or returning to a field) asks
+  /// it once more.
+  var _lastUnavailable = false;
+
+  /// Whether a pause after the user's own action ended while a request
+  /// ran, so the query due when it returns has a user action behind it
+  /// (S04-27 AC2; overview design 5.5).
+  var _userDue = false;
 
   /// Whether a request is running now.
   var _asking = false;
@@ -120,6 +135,19 @@ class AddressSuggester extends ChangeNotifier {
     _pause = Timer(lookupPause, _paused);
   }
 
+  /// The user returned to [part]'s field (it gained focus) without
+  /// changing it (S04-27 AC2). When the address's last answer was
+  /// "unavailable", its query is asked once more after [lookupPause], and
+  /// a list it brings shows under [part]. Otherwise nothing happens: a
+  /// query that got suggestions, or no match, isn't asked again.
+  void userReturned(AddressPart part) {
+    if (_closed || _lookup == null) return;
+    if (!_lastUnavailable || _currentQuery != _lastAsked) return;
+    _editedPart = part;
+    _pause?.cancel();
+    _pause = Timer(lookupPause, _paused);
+  }
+
   /// Fills the four fields with [suggestion]'s parts and closes the list.
   /// The filled address isn't asked again.
   void pick(AddressSuggestion suggestion) {
@@ -133,6 +161,8 @@ class AddressSuggester extends ChangeNotifier {
     _pause?.cancel();
     _pause = null;
     _lastAsked = _currentQuery;
+    _lastUnavailable = false;
+    _userDue = false;
     _round++;
     _show(const [], null);
   }
@@ -166,6 +196,8 @@ class AddressSuggester extends ChangeNotifier {
     zip: zip.text,
   );
 
+  /// The pause after the user's own action ended: typing ([userEdited]) or
+  /// returning to a field ([userReturned]).
   void _paused() {
     _pause = null;
     if (_closed) return;
@@ -173,15 +205,25 @@ class AddressSuggester extends ChangeNotifier {
     if (_shownFor != null && _shownFor != _currentQuery) {
       _show(const [], null);
     }
+    _userDue = true;
     _askIfDue();
   }
 
+  /// Asks the current query unless a request runs (it asks when that one
+  /// returns), the query is null, or it was the last one asked. The last
+  /// one is asked again only when its answer was "unavailable" and a user
+  /// action is behind this ask ([_userDue]), never by a timer or by an
+  /// answer arriving, so it can't loop (S04-27 AC2, overview design 5.5).
   void _askIfDue() {
     final lookup = _lookup;
     if (_closed || lookup == null || _asking) return;
+    final userDue = _userDue;
+    _userDue = false;
     final query = _currentQuery;
-    if (query == null || query == _lastAsked) return;
+    if (query == null) return;
+    if (query == _lastAsked && !(_lastUnavailable && userDue)) return;
     _lastAsked = query;
+    _lastUnavailable = false;
     _asking = true;
     unawaited(_ask(lookup, query, _round));
   }
@@ -195,6 +237,12 @@ class AddressSuggester extends ChangeNotifier {
     }
     if (_closed) return;
     _asking = false;
+    // "Unavailable" isn't this query's answer: the user's next action on
+    // the address asks it again (S04-27 AC2). A pick since then has made
+    // its own address the last one asked; that stays.
+    if (result is AddressLookupUnavailable && _lastAsked == query) {
+      _lastUnavailable = true;
+    }
     if (result is AddressLookupFound &&
         round == _round &&
         query == _currentQuery) {
@@ -272,7 +320,10 @@ class AddressLookupNotice extends StatelessWidget {
 /// another query, an answer brought none, a pick or "Hide suggestions"),
 /// while the user is editing a part below this one, the content below
 /// stays where it was on screen, so the field typed in doesn't move (D04-7,
-/// D04-8). Focus and the caret are left alone.
+/// D04-8), unless the focused field lies above the list: then nothing is
+/// corrected and the focused field stays put (S04-27 AC4). Focus and the
+/// caret are left alone. Focus coming into [field] tells the suggester the
+/// user returned to the address (S04-27 AC2).
 class AddressSuggestionsSlot extends StatefulWidget {
   const AddressSuggestionsSlot({
     super.key,
@@ -311,12 +362,16 @@ class _AddressSuggestionsSlotState extends State<AddressSuggestionsSlot> {
   /// that arrives after it is a new one.
   late int _seen;
 
+  /// Whether the focused field was in this part when focus last changed.
+  var _hadFocus = false;
+
   @override
   void initState() {
     super.initState();
     _seen = widget.suggester.listsShown;
     _wasShowing = _showing;
     widget.suggester.addListener(_changed);
+    FocusManager.instance.addListener(_focusChanged);
   }
 
   @override
@@ -332,8 +387,26 @@ class _AddressSuggestionsSlotState extends State<AddressSuggestionsSlot> {
 
   @override
   void dispose() {
+    FocusManager.instance.removeListener(_focusChanged);
     widget.suggester.removeListener(_changed);
     super.dispose();
+  }
+
+  /// Focus moved: when it came into this part's field from outside it, the
+  /// user returned to the address (S04-27 AC2). Moving between State and
+  /// ZIP stays in one part.
+  void _focusChanged() {
+    if (!mounted) return;
+    final focused = FocusManager.instance.primaryFocus?.context;
+    final has =
+        focused != null &&
+        focused.mounted &&
+        identical(
+          focused.findAncestorStateOfType<_AddressSuggestionsSlotState>(),
+          this,
+        );
+    if (has && !_hadFocus) widget.suggester.userReturned(widget.part);
+    _hadFocus = has;
   }
 
   bool get _showing {
@@ -350,7 +423,8 @@ class _AddressSuggestionsSlotState extends State<AddressSuggestionsSlot> {
     final showing = _showing;
     if (_wasShowing &&
         !showing &&
-        suggester.editedPart.index > widget.part.index) {
+        suggester.editedPart.index > widget.part.index &&
+        !_focusedFieldAbove()) {
       _keepBelowStill();
     }
     _wasShowing = showing;
@@ -358,6 +432,31 @@ class _AddressSuggestionsSlotState extends State<AddressSuggestionsSlot> {
     if (arrived && _showing) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _reveal());
     }
+  }
+
+  /// Whether a text field in this form has focus and lies above the list,
+  /// such as Street address tapped after typing in City (S04-27 AC4, QA's
+  /// R8d.1). Then the list going moves nothing above it, so the focused
+  /// field stays where it is with no correction. With no field focused, or
+  /// one in another scroll view, the correction keys on the part last
+  /// edited, as before (D04-7, D04-8).
+  bool _focusedFieldAbove() {
+    final focused = FocusManager.instance.primaryFocus?.context;
+    final list = _listBox.currentContext?.findRenderObject();
+    final position = Scrollable.maybeOf(context)?.position;
+    if (focused == null || !focused.mounted) return false;
+    if (list is! RenderBox || !list.hasSize || !list.attached) return false;
+    if (focused.findAncestorStateOfType<EditableTextState>() == null) {
+      return false;
+    }
+    if (!identical(Scrollable.maybeOf(focused)?.position, position)) {
+      return false;
+    }
+    final box = focused.findRenderObject();
+    if (box is! RenderBox || !box.hasSize || !box.attached) return false;
+    final fieldTop = box.localToGlobal(Offset.zero).dy;
+    final listTop = list.localToGlobal(Offset.zero).dy;
+    return fieldTop < listTop;
   }
 
   /// The list is going while the user edits a part below it: moves the

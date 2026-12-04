@@ -108,13 +108,23 @@ final class AddressSuggestion {
   String toString() => 'AddressSuggestion($address, $point)';
 }
 
+/// The most user-perceived characters a State may have in a query: a
+/// 2-letter code, as the form saves it (S04-27 AC3).
+const maxLookupStateLength = 2;
+
+/// The most user-perceived characters a ZIP may have in a query: ZIP+4
+/// with its hyphen, "78643-1234" (S04-27 AC3).
+const maxLookupZipLength = 10;
+
 /// What to look up for an address as typed, or null when the street isn't
 /// enough yet: fewer than [minLookupLength] user-perceived characters, or
 /// fewer than two words, once trimmed with inner spaces collapsed. Also
-/// null when the street or the city fails the form's own length limit
-/// ([streetError], [cityError]: over 200 or 100 user-perceived
-/// characters), since the form can't save it (S04-3 AC1). Otherwise the
-/// parts that aren't blank, cleaned ([cleanAddress]) and joined as
+/// null when a part is longer than the form can save, counted as the form
+/// counts, trimmed: the street or the city over its limit ([streetError],
+/// [cityError]: over 200 or 100 user-perceived characters, S04-3 AC1), a
+/// State over [maxLookupStateLength] or a ZIP over [maxLookupZipLength]
+/// (S04-27 AC3), so nothing is sent that the form can't save. Otherwise
+/// the parts that aren't blank, cleaned ([cleanAddress]) and joined as
 /// [Address.oneLine] joins them: "1234 County Road 102, Llano, TX 78643".
 String? lookupQuery({
   required String street,
@@ -123,6 +133,10 @@ String? lookupQuery({
   String zip = '',
 }) {
   if (streetError(street) != null || cityError(city) != null) return null;
+  if (maxLengthError(state, maxLookupStateLength) != null ||
+      maxLengthError(zip, maxLookupZipLength) != null) {
+    return null;
+  }
   final cleanStreet = collapseSpaces(street);
   if (characterCount(cleanStreet) < minLookupLength) return null;
   if (cleanStreet.split(' ').length < 2) return null;

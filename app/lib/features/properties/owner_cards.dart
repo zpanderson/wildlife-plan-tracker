@@ -57,8 +57,9 @@ final class OwnerDraft {
   );
 
   /// The owner as saved, cleaned (S03-29 AC2); null for a card with every
-  /// field blank, which is dropped (AC10). The prefilled State alone counts
-  /// as blank.
+  /// field blank, which is dropped (AC10). The prefilled State alone, or an
+  /// empty one, counts as blank; another State doesn't (S04-27 AC1), so
+  /// such a card is never dropped: its Name's error blocks Save first.
   OwnerFields? toFields() {
     final address = cleanAddress(
       street: street.text,
@@ -68,9 +69,14 @@ final class OwnerDraft {
     );
     final cleanName = cleanSingleLine(name.text);
     final cleanPhone = cleanSingleLine(phone.text);
-    if (cleanName == null && address.isEmpty && cleanPhone == null) {
-      return null;
-    }
+    final hasValue = ownerCardHasValue(
+      street: street.text,
+      city: city.text,
+      state: state.text,
+      zip: zip.text,
+      phone: phone.text,
+    );
+    if (cleanName == null && !hasValue) return null;
     return OwnerFields(
       id: id,
       name: cleanName ?? '',
