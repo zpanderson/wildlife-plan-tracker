@@ -511,14 +511,18 @@ final barSurfaces = <BarSurface>[
   BarSurface(
     'Edit plan: a new practice',
     "route 'practices/new'",
-    shows: find.byType(PracticeEditorScreen),
-    open: push(
-      (w) => AppRoutes.newPractice(
-        w.property.id,
-        Activity.habitatControl,
-        mode: WizardMode.editPlan,
-      ),
+    // The form's fields, not only the screen: pushed with no plan changes
+    // open, the screen says "These plan changes are no longer open."
+    // (QA round 14, observation 50).
+    shows: find.descendant(
+      of: find.byType(PracticeEditorScreen),
+      matching: find.byType(TextFormField),
     ),
+    open: (tester, w) async {
+      await editPlanStep(4)(tester, w);
+      await reveal(tester, find.text('Add custom practice'));
+      await tapVisible(tester, find.text('Add custom practice').first);
+    },
   ),
   BarSurface(
     'Edit plan: the practice editor',
