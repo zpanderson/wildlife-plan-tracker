@@ -7399,7 +7399,7 @@ owner to confirm, as the story says (observation 41).
 
 ### S04-39 A photo that wasn't saved never says it was added
 
-Status: Ready for QA
+Status: Done
 Traces: PHO-1, S03-15 AC7 and AC16, S03-17 AC2, S04-26 AC4 and AC5, S04-36 AC4 and AC5 (D04-11), D10; v0.4.0 observations 44 and 45 (QA round 11)
 
 Added on 2026-12-04 by the main session from v0.4.0 observation 44. AC5
@@ -7623,6 +7623,33 @@ this note was written. Changed files formatted with `dart format`.
 - With the sheet's notices shared, the location-off notice also shows
   once per open sheet now (it was once per "Add photos"), as S03-15 AC7
   asks.
+
+**QA (round 12, 2026-12-04, on `60f5503`)**
+
+Done (`docs/qa/sprint-04-v0.4.0-report.md`, "Round 12: S04-39"); all
+seven criteria pass, no defect. A camera photo whose save fails, or that
+the limit refuses, on a live or a deleted feature, shows only "The photo
+couldn't be added. Try again." or the limit message (with the
+location-off notice on the next line when location is off), in the Map
+tab's messenger (D04-10); its file is discarded, no row is stored, and
+S04-26's count goes to 0. The gallery messages, left unshown, still come
+once with the next photo stored live. The sheet keeps one `PhotoNotices`
+while open. The developer's three readings meet the criteria:
+`PreparedOutcome.notStored` with `aboutStoredPhotos` leaves the
+two-argument form and round 11's unit tests unchanged (AC1); a flow that
+ends after its sheet closed uses that sheet's notices, and a sheet opened
+again or another feature's sheet starts afresh (AC5); the location-off
+notice once per open sheet, with a failed save or a refusal too, is what
+S03-15 AC7 asks. Round 11's four tests changed by AC7 follow it and
+aren't weakened. The entry form is unchanged (AC6). Photos stored
+deleted still say nothing of the gallery (S04-36, D04-11). A gallery pick
+of three with one unreadable says only true things when stored, failed
+or refused. QA added 15 tests in
+`app/test/core/widgets/photo_notices_round12_qa_test.dart`,
+`app/test/features/map/photo_not_stored_round12_qa_test.dart` and
+`app/test/features/log/entry_photos_round12_qa_test.dart`. Observations
+46 (a failed save of several photos says "The photo" in the singular)
+and 47 (two comment leftovers) are trivial, for the analyst.
 
 ### Out of scope for v0.4.0
 
