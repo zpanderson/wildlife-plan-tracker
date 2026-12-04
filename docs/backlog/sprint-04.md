@@ -5157,7 +5157,7 @@ Traces: PLN-3 (item 8), LOG-14 and D16 (item 17), NFR-7 and S03-20 AC2 (item 21)
 
 ### S04-30 The map's position: leaving the tab, a hand-made link and the drawing warning
 
-Status: Ready for QA
+Status: Done
 Traces: MAP-3, MAP-10, NFR-8, S03-9 AC2 (choice 3), S03-11 AC1, S04-5; carried-over items 2 (observation 185), 4 (observation 187) and 14 (Q119, observation 210)
 
 **Acceptance criteria**
@@ -5352,6 +5352,24 @@ test/core/domain/map/map_position_test.dart
 test/core/domain/map/map_position_qa_test.dart
 test/features/map/map_position_test.dart
 test/features/map/map_position_qa_test.dart`.
+
+**QA (round 3, 2026-12-04, on `06e040b`)**
+
+Done. D04-9 is fixed (`docs/qa/sprint-04-v0.4.0-report.md`, "Round 3:
+S04-30 retest (D04-9)"). Through the route, `accuracy=1e308`, `1e300`,
+`1e21`, `100000.001` and the largest double open the form without an
+error, as no accuracy, and the form saves; `100000` (also `1e5` and
+`100000.0`) is kept and shows "Accurate to about 328,084 ft" with the
+warning. Round 1's two D04-9 tests run and pass. QA accepts the change to
+its round-trip test: under the clarified AC3, 1e21 must read back as none,
+the moved check still pins that its `1e+21` text travels in the link, and
+`100000` in the loop pins the limit. AC1, AC2 and AC4 are untouched by the
+fix and their tests pass again. QA added 33 tests, all running, in
+`app/test/core/domain/map/map_position_round3_qa_test.dart` and
+`app/test/features/map/map_position_round3_qa_test.dart`. An accuracy that
+doesn't come through the route (the phone's fix, a stored row) still has
+no upper limit; no Android fix can reach the overflow (a float), so it is
+observation 14 for the owner, not a defect.
 
 ### S04-31 "Show" brings a hidden feature back
 
