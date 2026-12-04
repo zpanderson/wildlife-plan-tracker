@@ -176,7 +176,7 @@ void main() {
 
   group('QA S04-20 AC2: the developer\'s readings', () {
     bool could(ReminderSettings settings, List<PropertyScheduleInput> p) =>
-        remindersCouldCome(settings: settings, properties: p);
+        remindersCouldCome(now: _now, settings: settings, properties: p);
 
     test('QA S04-20 AC2 (reading): a due date counts only when the report '
         'is required or unknown (reportDueOf)', () {
@@ -210,29 +210,39 @@ void main() {
       }
     });
 
+    // Changed on 2026-12-04 (S04-41 AC1, AC6, O40): the owner chose that a
+    // plan counts only when a saved version is in effect today or later in
+    // a year it covers. This test recorded that a plan ended in 2020 still
+    // counted and planned the last notification alone; it now plans
+    // nothing.
     test('QA S04-20 AC2 (reading): a plan that ended years ago still '
         'counts as "a plan with practices"; it is planned though no '
-        'window reminder can come (recorded)', () {
+        'window reminder can come (recorded); changed by S04-41 (O40): it '
+        'no longer counts, and nothing is planned', () {
       final ended = hilltop(
         versions: [version(startYear: 2018, endYear: 2020)],
         practices: s033Practices,
       );
-      expect(could(_allOff.copyWith(windowOpens: true), [ended]), isTrue);
+      expect(could(_allOff.copyWith(windowOpens: true), [ended]), isFalse);
       final planned = _plan(
         settings: _allOff.copyWith(windowOpens: true),
         properties: [ended],
       );
-      expect(planned.map((n) => n.kind), [ReminderKind.scheduleEnds]);
+      expect(planned, isEmpty);
     });
 
+    // Changed on 2026-12-04 (S04-41 AC2, AC6, O40): an enabled chore alone
+    // no longer counts for the monthly notification, which has nothing to
+    // say for it. This test recorded the last notification planned alone;
+    // it now plans nothing.
     test('QA S04-20 AC2 (reading): the monthly notification on with only '
         'an enabled chore plans the last notification and nothing else '
-        '(recorded)', () {
+        '(recorded); changed by S04-41 (O40): nothing is planned', () {
       final choreOnly = hilltop(chores: [_chore]);
       final settings = _allOff.copyWith(monthly: true);
-      expect(could(settings, [choreOnly]), isTrue);
+      expect(could(settings, [choreOnly]), isFalse);
       final planned = _plan(settings: settings, properties: [choreOnly]);
-      expect(planned.map((n) => n.kind), [ReminderKind.scheduleEnds]);
+      expect(planned, isEmpty);
     });
 
     test('QA S04-20 AC2: a disabled chore alone never counts', () {
