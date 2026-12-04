@@ -1044,7 +1044,7 @@ class _PropertyMapState extends ConsumerState<_PropertyMap> {
 
   /// "Feeder 4 added" (S03-9 AC6); when the filters hide the new feature,
   /// "Feeder 4 added. Your filters hide it." with "Show", which shows its
-  /// activity and type again (S03-13 AC5).
+  /// activity and type again and sets any year (S03-13 AC5, S04-31 AC1).
   void _announceAdded(NewFeatureSaved saved) {
     final id = widget.property.id;
     final filter = ref.read(mapFilterProvider(id)).value ?? MapFilter.none();
@@ -1058,11 +1058,7 @@ class _PropertyMapState extends ConsumerState<_PropertyMap> {
       MapFilterTexts.addedButHidden(saved.name),
       action: SnackBarAction(
         label: MapFilterTexts.show,
-        onPressed: () => _saveFilter(
-          id,
-          (ref.read(mapFilterProvider(id)).value ?? filter)
-              .showingActivityAndTypeOf(feature),
-        ),
+        onPressed: () => unawaited(showHiddenFeature(ref, id, feature)),
       ),
     );
   }

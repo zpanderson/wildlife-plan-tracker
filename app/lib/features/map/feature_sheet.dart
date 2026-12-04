@@ -32,6 +32,7 @@ import '../../core/widgets/advice_view.dart';
 import '../../core/widgets/entry_tile.dart';
 import '../../core/widgets/photo_list.dart' show photoViewerDeletedLast;
 import '../../core/widgets/photo_section.dart';
+import 'filters_sheet.dart' show MapFilterTexts;
 import 'map_data.dart';
 
 /// The feature sheet's texts (S03-10 AC1, AC2, AC6, AC7).
@@ -389,6 +390,14 @@ class _FeatureSheetState extends ConsumerState<FeatureSheet> {
     }
     final rows = ref.watch(featureEntryRowsProvider(_key));
     final photos = ref.watch(featurePhotosProvider(widget.featureId)).value;
+    // Opened from an entry while the filters hide it (S04-31 AC3); the
+    // line goes once the feature is on the map again.
+    final filter = ref.watch(mapFilterProvider(widget.propertyId)).value;
+    final years = ref
+        .watch(entryYearsByFeatureProvider(widget.propertyId))
+        .value;
+    final hidden =
+        filter != null && years != null && filter.hides(feature, years);
     return DraggableScrollableSheet(
       expand: false,
       initialChildSize: 0.6,
@@ -398,6 +407,12 @@ class _FeatureSheetState extends ConsumerState<FeatureSheet> {
         controller: controller,
         padding: const EdgeInsets.only(bottom: 24),
         children: [
+          if (hidden)
+            _HiddenByFilters(
+              onShow: () => unawaited(
+                showHiddenFeature(ref, widget.propertyId, feature!),
+              ),
+            ),
           _Details(
             feature: feature!,
             choices: ref.watch(
@@ -452,6 +467,44 @@ class _Padded extends StatelessWidget {
   @override
   Widget build(BuildContext context) =>
       Padding(padding: const EdgeInsets.all(24), child: child);
+}
+
+/// "Your filters hide this feature." with "Show" (S04-31 AC3), at the top
+/// of the sheet of a feature the filters keep off the map.
+class _HiddenByFilters extends StatelessWidget {
+  const _HiddenByFilters({required this.onShow});
+
+  final VoidCallback onShow;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Padding(
+      key: const ValueKey('feature-sheet-hidden'),
+      padding: const EdgeInsets.fromLTRB(24, 0, 16, 8),
+      child: Row(
+        children: [
+          Icon(
+            Icons.filter_alt_outlined,
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
+          const SizedBox(width: 16),
+          Expanded(
+            child: Text(
+              MapFilterTexts.hidesFeature,
+              style: theme.textTheme.bodyLarge,
+            ),
+          ),
+          const SizedBox(width: 8),
+          TextButton(
+            style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+            onPressed: onShow,
+            child: const Text(MapFilterTexts.show),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 /// The name, "Feeder · Supplemental food", practice, notes and measurement
