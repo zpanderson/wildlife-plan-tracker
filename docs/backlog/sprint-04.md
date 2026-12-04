@@ -3807,11 +3807,12 @@ New texts used by these stories. The stories quote them exactly.
 | The Remove dialog for a plan file whose document is deleted (S04-29) | "Remove B.pdf (deleted)?" |
 | An owner card's box, under Name (S04-44; wording for the owner, Q187) | "Mailing address is the property's address" |
 | Under that box while the property's physical address is empty (S04-44) | "Type the property's address above first." |
+| A feature's sheet when the save of two or more photos fails (S04-34 AC8, added on 2026-12-04 from v0.4.0 observation 46; one photo keeps "The photo couldn't be added. Try again.") | "The photos couldn't be added. Try again." |
 
 ### S04-12 The overview's rules and scene
 
 Status: Done
-Traces: MAP-14 (O17; reaches `docs/requirements.md` at the next re-export), D21, D22, D26, D29 (accepted, O36); overview design 4.2, 4.4 and 4.5, finding V3
+Traces: MAP-14 (O17; reaches `docs/requirements.md` at the next re-export), D21, D22, D26, D29 (accepted, O36); overview design 4.2, 4.4 and 4.5, finding V3; v0.4.0 observation 48 (AC1's words, changed on 2026-12-04)
 
 Plumbing story: pure Dart, with no screen. It makes every rule the overview
 draws from, so S04-13 to S04-16 only show what it decides.
@@ -3823,9 +3824,21 @@ draws from, so S04-13 to S04-16 only show what it decides.
    `propertyMapPoint` gives a point (from any source: the boundary's inner
    point, a placed point, or the address's point) is placed at that point.
    Each other property is "not on the map", with its reason: no point, or a
-   stored point or boundary this version can't read. Each property goes
+   stored point this version can't read (overview design 4.4). A boundary
+   this version can't read falls through, as S04-2 AC4 says: with a
+   readable point the property is placed there, and alone it is "no
+   point". Each property goes
    through `propertyMapPoint` once, and nothing reads the columns a second
    way. The order is kept. [unit]
+
+   *Changed on 2026-12-04 from v0.4.0 observation 48:* AC1's reasons read
+   "a stored point or boundary this version can't read", which can't hold
+   together with one `propertyMapPoint` call and no second reading,
+   because `propertyMapPoint` lets an unreadable boundary fall through
+   (D22, S04-2 AC4). "Or boundary" is dropped, as overview design 4.4
+   words it. This is what was built and passed in QA round 13 (the
+   developer's reading 1), so no code or test changes. S04-16 AC3 and AC5
+   follow it.
 2. Given placed properties and a zoom, when `groupOverviewMarkers` runs,
    then it follows overview design 4.2. Positions are Web Mercator world
    coordinates in dp at that zoom (256 dp tiles, `tile_math.dart`'s
@@ -4064,7 +4077,7 @@ trivial. Nothing blocks the proposed D32 to D34. QA added 24 tests in
 ### S04-13 The surface draws and reports property markers
 
 Status: Todo
-Traces: MAP-14, D21, D26, D29 (accepted, O36), NFR-5; S04-4 AC4 (the marker takes no taps today); overview design 4.2, finding V3
+Traces: MAP-14, D21, D26, D29 (accepted, O36), NFR-5; S04-4 AC4 (the marker takes no taps today); overview design 4.2, finding V3; S04-12 AC3 and v0.4.0 observation 49 (AC8, added on 2026-12-04)
 
 Plumbing story: the renderer draws S04-12's markers and reports a tap on
 one, on the real surface with blank tiles and on the fake.
@@ -4098,6 +4111,19 @@ one, on the real surface with blank tiles and on the fake.
    `textContrastGuideline`. Only `core/map/surface/` imports the map
    package (the existing test). `FakeMapSurface` has `tapProperty(id)`,
    which calls `onPropertyTap` as the real surface does. [unit]
+8. Given a labeled marker, with a one-word name, a name too long for one
+   line ("Rancho Las Golondrinas on the Upper Frio River"), "3 properties"
+   and "50 properties", selected and not, at text scales 1.0, 1.3 and 2.0
+   and with bold text on, then everything drawn for it (the disc, the
+   count or house, the pill and the selected outline) lies inside the box
+   S04-12 groups by: `overviewMarkerWidth` by `overviewMarkerHeight` (96 by
+   56 dp), horizontally centered on the point, with the disc's center on
+   the point. The label is ellipsized within 96 dp and never makes the
+   marker taller than 56 dp. The box sits the same distance below the
+   centered one for every marker (12 dp with today's 32 dp disc), so
+   S04-12 AC3's "no two boxes overlap" holds for the markers as drawn.
+   Added on 2026-12-04 from v0.4.0 observation 49. [widget, real surface
+   with blank tiles]
 
 **Notes for the developer**
 
@@ -4116,6 +4142,19 @@ one, on the real surface with blank tiles and on the fake.
   so pin the disc's center with a test.
 - The renderer never groups, never makes a label and never chooses a
   picture (D29). It draws what the scene says.
+- (Added on 2026-12-04 for AC8, v0.4.0 observation 49; the main session
+  passed it to the developer the same day.) S04-12's grouping keeps
+  centered 96 by 56 dp boxes apart (its AC3), which holds for the drawn
+  markers only while each fits its box and sits on its point the same
+  way. A larger text size can't grow the label past the box: as
+  `MapCredit` does (`maxTextScale`, D03-111), let the label follow the
+  phone's text size only up to a named cap chosen so it fits. The full
+  name is in the marker's sheet (S04-15 AC4) and in the screen reader's
+  label (AC3). If the cap leaves names hard to read on the phone, S04-15
+  AC12 tunes the two constants. If a test needs the drawn box's offset,
+  name it in `overview.dart` beside the two constants rather than writing
+  a number in the test (QA's suggestion; a later rule that places things
+  around markers would read it there).
 
 ### S04-14 "All properties": entering and leaving the overview
 
@@ -4302,7 +4341,7 @@ and switch to it without going through lists.
 ### S04-16 Properties that aren't on the map
 
 Status: Todo
-Traces: MAP-14, S03-29 AC20 ("Place on map"), D10, D16, D22; overview design 4.4, finding V4
+Traces: MAP-14, S03-29 AC20 ("Place on map"), D10, D16, D22; overview design 4.4, finding V4; S04-2 AC4, S04-12 AC1 and v0.4.0 observation 48 (AC3 and AC5, changed on 2026-12-04)
 
 As a landowner who hasn't placed every ranch yet, I want the overview to
 tell me which properties are missing and let me place each one, so that the
@@ -4321,17 +4360,39 @@ overview shows all of them.
    there is no card. With the offline banner showing too, the card and the
    banner don't overlap. [widget]
 3. Given the card, when the user taps "Show", then a sheet titled "Not on
-   the map" lists each such property with its name, "Not placed" or "Shape
-   can't be shown in this version", and "Place on map". "Place on map"
-   opens the existing route, `AppRoutes.placeOnMap(propertyId)`, for that
-   property, and the current property doesn't change. [widget]
+   the map" lists each such property with its name, its reason's text and
+   "Place on map". The texts are those Property details' row shows (S04-2
+   AC4 and AC7):
+   - "Not placed" for no point (`NotOnMapReason.noPoint`): none stored,
+     or only a boundary this version can't read, which falls through
+     (D22);
+   - "Shape can't be shown in this version" for a stored point this
+     version can't read (`NotOnMapReason.unreadable`).
+
+   "Place on map" opens the existing route,
+   `AppRoutes.placeOnMap(propertyId)`, for that property, and the current
+   property doesn't change. [widget]
+
+   *Changed on 2026-12-04 from v0.4.0 observation 48:* which text goes
+   with which property is spelled out. A property whose only shape is a
+   boundary this version can't read reads "Not placed", as on Property
+   details, not "Shape can't be shown in this version": S04-12's
+   placement doesn't tell it apart (S04-12 AC1, changed the same day),
+   and telling it apart would change `propertyMapPoint`'s result and what
+   S04-2 AC4 shows, which needs the owner. Only a boundary written by a
+   newer version gets there.
 4. Given "Place on map" from the sheet, when the user saves a point, then
    the overview shows again, the property has a marker and has left the
    list, the sheet closes if the list is empty, and the camera fits again
    (S04-15 AC7). Canceling changes nothing. [widget]
 5. Given a property whose stored point or boundary this version can't read,
    then opening the overview, its card or its sheet never rewrites it (D16):
-   the row is byte for byte the same afterwards. [unit]
+   the row is byte for byte the same afterwards. And given a property
+   whose only shape is a boundary this version can't read, when a point
+   is saved for it through "Place on map", then only `map_point` changes:
+   the boundary's stored text is byte for byte the same, and the
+   placement now puts the property at the saved point. (The second case
+   was added on 2026-12-04 from v0.4.0 observation 48.) [unit]
 6. Given no placed property, then the overview shows Texas (S04-12 AC4)
    with the card. [widget]
 
@@ -4349,6 +4410,14 @@ overview shows all of them.
 - "Place on map" is the same write as Property details' (`setMapPoint`,
   through the one write path, D5), so a role check can attach there later
   (overview design 4.8).
+- (Added on 2026-12-04 for AC3 and AC5, v0.4.0 observation 48.) The
+  row's text comes from S04-12's `NotOnMapReason`, which already follows
+  `propertyMapPoint`; read nothing else from the columns.
+  `propertyMapPoint` and S04-2 AC4 don't change. Test both: a property
+  with only an unreadable boundary (a boundary text this version doesn't
+  know, as S04-12's AC1 tests write one) reads "Not placed", and one
+  with an unreadable placed point reads "Shape can't be shown in this
+  version".
 
 ### S04-17 The outline of Texas
 
@@ -6814,7 +6883,7 @@ Traces: MAP-3, MAP-6, S03-6 AC4, S03-11 AC2 and AC6, D31 (accepted, O36); carrie
 ### S04-34 Failed writes show a message
 
 Status: Todo
-Traces: PLN-7 (item 1), MAP-5, MAP-6, LOG-1, PHO-5 (item 7), D11, NFR-15; carried-over items 1 (observation 170) and 7 (observations 195, 216 and 236); MAP-9 and v0.4.0 observations 28 and 20 (AC6 and AC7, added on 2026-12-04)
+Traces: PLN-7 (item 1), MAP-5, MAP-6, LOG-1, PHO-5 (item 7), D11, NFR-15; carried-over items 1 (observation 170) and 7 (observations 195, 216 and 236); MAP-9 and v0.4.0 observations 28 and 20 (AC6 and AC7, added on 2026-12-04); PHO-1, S03-15 AC4, S04-39 AC2 and v0.4.0 observation 46 (AC8, added on 2026-12-04)
 
 Plumbing story. A refused or failed write shows a message instead of
 nothing. Before sync, only a broken database reaches these paths; with
@@ -6852,6 +6921,17 @@ sync, another phone's change can make a write refuse.
    sheet closes. Messages after a success, such as "Entry saved", still
    wait in the Map tab's messenger (S04-32 AC1). Added on 2026-12-04 from
    v0.4.0 observation 20. [widget]
+8. Given a feature's sheet with two or more prepared photos (a gallery
+   pick), when their save fails (`FeatureService.addPhotos` throws an
+   `Exception` or a `StateError`), then the message reads "The photos
+   couldn't be added. Try again.", with the intake's own lines after it
+   as today (for example "c.jpg couldn't be added."). With one prepared
+   photo (a camera photo, or a pick where only one could be read) it
+   still reads "The photo couldn't be added. Try again." A refusal by the
+   limit keeps its own message, and nothing else S04-39 settled changes:
+   nothing says a photo was added, the files are discarded and the
+   preparing count goes to 0. Added on 2026-12-04 from v0.4.0
+   observation 46. [widget]
 
 **Notes for the developer**
 
@@ -6873,11 +6953,25 @@ sync, another phone's change can make a write refuse.
   `photoChangeFailedMessage`, as AC5 uses. For AC7, one way is the
   sheet's own `ScaffoldMessenger` around its content, used only for a
   failure while the sheet stays open. S04-32 AC1's tests pass unchanged.
+- (Added on 2026-12-04 for AC8.) The message is chosen in
+  `app/lib/features/map/feature_sheet.dart`'s `onPrepared` `catch`
+  (`photoFailedMessage`, about line 304), by the number of photos given
+  to the save (`photos.length`), not the number picked. Put the new text
+  beside `photoFailedMessage` in
+  `app/lib/core/domain/photos/photo_messages.dart` (a second constant, or
+  a function of the count). Leave `add_photos_sheet.dart`'s camera and
+  picker failure (`PhotoSourceFailure.failed`) as it is: it is always
+  about one photo. QA's round 12 test of a pick of three where c.jpg
+  can't be read and the save fails
+  (`app/test/features/map/photo_not_stored_round12_qa_test.dart`)
+  expects the singular for two photos; change that expectation to the
+  plural with a dated note naming observation 46, as S04-39 AC7 did for
+  round 11's tests. Tests of one photo stay as they are.
 
 ### S04-35 Housekeeping
 
 Status: Todo
-Traces: D10 (observation 276); carried-over item 28 (observations 256, 221, 237, 238 and 276), triage R1.4 and R2.7; v0.4.0 observations 9, 17 and 31 (added on 2026-12-04)
+Traces: D10 (observation 276); carried-over item 28 (observations 256, 221, 237, 238 and 276), triage R1.4 and R2.7; v0.4.0 observations 9, 17 and 31 (added on 2026-12-04); v0.4.0 observations 47 and 43 (AC9) and the main session's request to format the code (AC10 and AC11), added on 2026-12-04
 
 Plumbing story, last and alone. No user meets any of these, except AC7's
 channel description, which shows only in Android's notification settings
@@ -6925,6 +7019,46 @@ for the app.
    then a new test reads "9999:12:31 23:59:59" with "−12:00" as an
    instant in year 10000, with nothing thrown. S03-14's own test stays as
    it is. Added on 2026-12-04 from v0.4.0 observation 17. [unit]
+9. Given the comments, then:
+   - `app/lib/core/widgets/add_photos_sheet.dart`: `addPhotos`'s doc
+     comment has no line over 80 characters. Its 127-character line
+     ("[notices]; the intake's messages and the location notice still
+     show. Both are called …") is rewrapped with its words unchanged;
+   - `app/test/features/map/feature_photos_deleted_with_round11_qa_test.dart`:
+     its opening comment says what the file checks since S04-39 (a failed
+     save and a refusal show their message alone, and the sheet keeps its
+     notices while it is open), with no line left saying they "show what
+     they showed before the fix" or that "the sheet keeps no notices". Its
+     test `QA observation 45 (today): …` drops "(today)", since the name
+     already says "(since S04-39)";
+   - `app/test/features/map/show_hidden_feature_round6_qa_test.dart`: its
+     86-character line 4 is rewrapped (observation 43).
+
+   In the two test files only comments and that one test name change:
+   no expectation, finder or setup. Added on 2026-12-04 from v0.4.0
+   observation 47. [manual: read in review, with `git diff`]
+10. Given `app/lib` and `app/test` with every other v0.4.0 story merged,
+    then the story's first commit formats them with `dart format` (the
+    SDK that CI pins, Flutter 3.50.1) and changes nothing else: about 42
+    files today. Files that build_runner writes (`*.g.dart`,
+    `*.steps.dart`, `test/drift/app_database/generated/`) stay as
+    build_runner writes them, so CI's generated-code check stays clean,
+    and `symbol_library_data.dart` keeps its `// dart format off`. The
+    check: on the commit's parent, the same command gives exactly the
+    commit's tree (`git diff` empty); the commit touches only `.dart`
+    files under `app/lib` and `app/test`; `flutter analyze` reports no
+    issues; and `flutter test` passes with the parent's counts. Added on
+    2026-12-04 at the main session's request. [manual: QA runs the
+    command on the parent and compares]
+11. Given a `.dart` file under `app/lib` or `app/test` that `dart format`
+    would change (other than the files build_runner writes), then
+    `flutter test` fails and names the file; on the tree as committed it
+    passes. The check is a test (for example
+    `app/test/formatting_test.dart`) that runs `dart format --output=none
+    --set-exit-if-changed` on AC10's set of files. A probe: the same
+    helper run on a temporary folder with one badly formatted file fails
+    and names it, and passes once that file is formatted. Added on
+    2026-12-04 at the main session's request. [unit]
 
 **Notes for the developer**
 
@@ -6938,6 +7072,31 @@ for the app.
   channel is declared); Android updates a channel's description when the
   app creates the channel again, and its id never changes. AC8: a new
   test beside S03-14's in `app/test/core/domain/photos/`.
+- (Added on 2026-12-04 for AC9 to AC11.) **Order:** format first
+  (AC10), as its own commit inside the batch, as S04-15 does with V5's
+  move. Run it on the merged tree before any other change, and list the
+  files it touched in the handoff, so the main session commits it alone
+  (`S04-35: Format app/lib and app/test with dart format`). Then the
+  other criteria and the guard (AC11), whose own files are formatted. One
+  way to list the files: `git ls-files 'lib/*.dart' 'test/*.dart'`, less
+  the `*.g.dart`, `*.steps.dart` and `/generated/` paths.
+- `dart format` doesn't wrap comments, so AC10 doesn't fix AC9's lines;
+  rewrap them by hand.
+- AC11's test: use `$FLUTTER_ROOT/bin/dart` when `FLUTTER_ROOT` is set,
+  else `dart` on the `PATH` (CI's Flutter action and the commands in
+  CLAUDE.md put it there). If neither runs, fail with a message that
+  says so; don't skip, or the guard goes quiet. Give it a 5-minute
+  timeout, as the write-path scans have. It uses the SDK's own
+  formatter, so a Flutter upgrade that changes the formatter's output
+  fails it; the fix is a format-only commit with the upgrade. No
+  package: `dart format` comes with the SDK.
+- **A test, not a CI step:** a test runs wherever `flutter test` runs: in
+  the developer's and QA's own runs before a commit, and in CI (twice,
+  in UTC and Central time). A CI step (`dart format --output=none
+  --set-exit-if-changed …` after "Analyze") would catch a file only after
+  a push, and it is a change to `.github/workflows/ci.yml`, which needs
+  the owner. If the owner ever prefers a step, the test's command moves
+  there and the test goes.
 
 ### S04-36 Photos saved after their feature is deleted go with it
 
@@ -8462,6 +8621,23 @@ Observations 44 and 45 (round 11) were triaged by the analyst on
 - **Owner question, 0.**
 - **No change, 0.**
 
+Observations 46 to 49 (rounds 12 and 13) were triaged by the analyst on
+2026-12-04 by the same rule, with D28 to D31 now accepted (O36). None
+needs the owner: 48 keeps D22 and S04-2 AC4 as they are.
+
+- **Fix in v0.4.0 (new stories), 0.**
+- **Added to an existing story, 4:** 46 (S04-34 AC8), 47 (S04-35 AC9,
+  with observation 43's line), 48 (S04-12 AC1's words; S04-16 AC3 and
+  AC5) and 49 (S04-13 AC8).
+- **Later sprint, 0.**
+- **Owner question, 0.**
+- **No change, 0.**
+
+The same day, at the main session's request and not from an
+observation, S04-35 gained AC10 and AC11: the files under `app/lib` and
+`app/test` that `dart format` would change (about 42) are formatted in
+one commit with no other change, and a test keeps them formatted.
+
 | # | What it is | Disposition | Reason |
 | --- | --- | --- | --- |
 | 1 | A position fix that comes while a sheet or dialog is over the map is dropped with no word (S04-30 reading 4) | No change | It meets S04-30's definition of "showing". Nothing is lost that one more tap doesn't redo, and it is safer than the old behavior (a form over the sheet, or a point added under "Discard this drawing?"). |
@@ -8509,6 +8685,10 @@ Observations 44 and 45 (round 11) were triaged by the analyst on
 | 43 | A comment line of 86 characters in `show_hidden_feature_round6_qa_test.dart` (line 4) | No change | Cosmetic: `dart format` and `flutter analyze` accept it. Rewrap it the next time the file changes, for example with observation 42's undo. |
 | 44 | A camera photo whose save on a feature's sheet fails, or that the limit refuses, still gets "The photo was added, but …" after the failure message; with a failed gallery copy it says "It's kept in the app." though the photo is in neither place (S03-15 AC16; S04-36 AC5 kept it) | **Fix in v0.4.0: S04-39** | Users can meet it, rarely (the gallery copy and the save must both fail, or the limit be reached), and it tells them a lost photo is kept. AC16's messages are for a photo that "is still attached". With D04-11's `PreparedOutcome` it is one more outcome in the shared flow and one line in the sheet. No new text: "The photo couldn't be added. Try again." and the limit message already say it wasn't added. The entry form doesn't meet it: every photo it prepares reaches the form. |
 | 45 | The feature sheet passes no `PhotoNotices`, so the once-only messages show again on each "Add photos" while it is open (S03-15 AC7, AC16) | **Fix in v0.4.0: S04-39** (AC5) | Against AC16's "at most once while the form or sheet is open", in the same flow and file as observation 44, and as small: one field and one argument, as the entry form has. With it, D04-11's "left unshown" also holds on the sheet. |
+| 46 | A failed save of a gallery pick of two or more photos on a feature's sheet says "The photo couldn't be added. Try again." in the singular (S03-15 AC4's text) | **Add to S04-34** (AC8) | Not untrue, but next to "c.jpg couldn't be added." it reads as if only c.jpg was lost and the others were added. S04-34 is about the messages of failed writes and is still `Todo`; the fix is one new text and a count in the sheet's `catch`. Rare (only a refused write gets there), so it joins S04-34 rather than a story of its own. |
+| 47 | Two comment leftovers: a 127-character line in `addPhotos`'s doc comment (`add_photos_sheet.dart`), and round 11's QA file's opening lines and one test name describing the sheet before S04-39 | **Add to S04-35** (AC9) | Housekeeping with no behavior. S04-35 runs last and alone, after every other change to those files. Observation 43's long line joins it, since `dart format` (AC10) doesn't wrap comments. |
+| 48 | S04-12 AC1 lists "a stored point or boundary this version can't read" as a reason, which can't hold with one `propertyMapPoint` call: an unreadable boundary falls through (D22, S04-2 AC4), so alone it is "Not placed" | **Add to S04-12 and S04-16** (S04-12 AC1's words; S04-16 AC3 and AC5 changed) | QA's recommendation: AC1 says "a stored point", as overview design 4.4 does, and the code QA passed stays. Extending `propertyMapPoint` instead would change what Property details shows (S04-2 AC4) and need the owner, for a case only a newer version's boundary reaches, and "Place on map" already works for it. S04-16 AC3 made the same assumption, so before it is built it now says which text goes with which reason, and AC5 checks that "Place on map" leaves such a boundary as stored. |
+| 49 | S04-12 groups by 96 by 56 dp boxes centered on the anchors, which holds for the drawn markers only if each fits its box with the disc's center on the point | **Add to S04-13** (AC8) | S04-13 AC1 pins the disc's center and an ellipsized label, but not the box, nor larger text sizes. The main session passed the point to the developer building S04-13 on 2026-12-04; AC8 records it. A named offset for the drawn box is optional (S04-13's notes) until a rule needs it, such as the proposed county names (D33, not accepted). |
 
 ### For the next requirements re-export (v0.4.0)
 
