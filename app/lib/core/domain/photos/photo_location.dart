@@ -3,7 +3,7 @@
 /// feature and the boundary when they change.
 library;
 
-import '../map/feature_form.dart' show accuracyFeet;
+import '../map/feature_form.dart' show accuracyFeet, shownAccuracyMeters;
 import '../map/geo_point.dart';
 import '../map/geometry.dart';
 import '../map/logged_site.dart';
@@ -110,16 +110,18 @@ PhotoLocation photoLocation(
   LoggedPosition? loggedPosition,
 }) {
   if (photo != null) {
+    // A stored accuracy too large to show is left out (S04-37 AC3).
+    final accuracy = shownAccuracyMeters(photo.accuracyMeters);
     return PhotoLocation._(
       photo.point,
       PhotoLocationKind.photo,
       switch (photo.source) {
         PhotoValueSource.exif => 'From the photo',
         PhotoValueSource.device =>
-          photo.accuracyMeters == null
+          accuracy == null
               ? "From the phone's GPS"
               : "From the phone's GPS, accurate to about "
-                    '${accuracyFeet(photo.accuracyMeters!)} ft',
+                    '${accuracyFeet(accuracy)} ft',
       },
     );
   }

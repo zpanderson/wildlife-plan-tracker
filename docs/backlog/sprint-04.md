@@ -6717,7 +6717,7 @@ the feature (D3), which is what the dialog promised.
 
 ### S04-37 An accuracy too large to show is shown as none
 
-Status: Todo
+Status: Ready for QA
 Traces: MAP-3, MAP-10, LOG-14, PHO-2, S04-30 AC3 (D04-9), D11, D16; v0.4.0 observation 14 (QA round 3)
 
 Added on 2026-12-04 by "Observations triaged during v0.4.0 (owner away)".
@@ -6782,6 +6782,130 @@ number. As D16 asks of shapes, reading a row should never break a screen.
   can forget it. A test lists every function that formats feet.
 - Don't change `location_service.dart`, any stored value or the columns'
   checks: only what is shown changes.
+
+**Handoff (developer)**
+
+Built on 2026-12-04, while the owner is away. AC1 to AC5 have tests. No
+schema change, no stored value or column check changed, no new package,
+nothing in D28 to D31 used. `location_service.dart`, `LoggedFix` and
+`loggedSiteStatus` are unchanged.
+
+*What changed*
+
+- **The function** (`app/lib/core/domain/map/feature_form.dart`, pure):
+  `shownAccuracyMeters(double?)` beside `maxReadAccuracyMeters` (AC1):
+  the value when it is finite, 0 or more and at most 100,000 m, else
+  null. `readAccuracyMeters` is now `shownAccuracyMeters` of the parsed
+  text (same results as before).
+- **The texts take `double?` and give null for an accuracy that isn't
+  shown**, so no caller can forget the check: `accuracyLabel` (now
+  `String?`), `roughPositionWarning` and `drawingRoughPositionWarning`
+  (same file), `moveRoughPositionWarning`
+  (`app/lib/core/domain/map/feature_details.dart`). `loggedSiteLine`
+  (`app/lib/core/domain/map/logged_site.dart`) and `photoLocation`
+  (`app/lib/core/domain/photos/photo_location.dart`) leave the accuracy
+  out of the line, as for none (AC2, AC3). The status is still worked
+  out from the stored value (AC2).
+- **Callers** (AC4): `app/lib/features/map/drawing/drawing_bar.dart`,
+  `app/lib/features/map/move_point.dart` and
+  `app/lib/features/map/feature_form_screen.dart` show the label and the
+  warning only when the domain gives one;
+  `app/lib/features/properties/map_point_row.dart` shows its "Accurate
+  to about 650 ft" warning only for a rough fix whose label is shown.
+
+*Tests*
+
+- `app/test/core/domain/map/shown_accuracy_test.dart` (unit, 22): AC1
+  (100,000 kept, 100,000.001 not; over the limit, NaN, the infinities and
+  negatives are null; `readAccuracyMeters` agrees with it), AC2's line
+  for 1e308, 1e300 and 3.4e38 (and the limit as today), AC3's photo line,
+  AC4's label and three warnings. **The list of every function that
+  formats feet:** a parse of `lib/` (the analyzer, already a dev
+  dependency) checks that the functions calling `accuracyFeet` are
+  exactly `accuracyLabel`, `roughPositionWarning`,
+  `drawingRoughPositionWarning`, `moveRoughPositionWarning`,
+  `loggedSiteLine` and `photoLocation`, and that `feetPerMeter` is read
+  only by `accuracyFeet` and `lengthLabel` (a length, not an accuracy);
+  each listed function then gets 16 values it mustn't show and gives no
+  feet, "NaN" or "Infinity", and shows "328,084 ft" at the limit. A new
+  caller of `accuracyFeet` fails the test until it is listed and checked.
+- `app/test/features/log/shown_accuracy_test.dart` (widget, 8): AC2, an
+  entry inside the boundary with `logged_accuracy_m` written into its row
+  as 1e308, 1e300 or 3.4e38 opens the Entry screen with no error and
+  "Logged at 30.75102, -98.67541. That's too rough to show it was on
+  site.", no chip, and the row keeps its value; AC3, a photo with
+  `location_accuracy_m` written the same way reads "30.75102, -98.67541 ·
+  From the phone's GPS" in the viewer, with the row unchanged; 100,000 m
+  shows as today in both.
+- `app/test/features/map/shown_accuracy_test.dart` (widget, 16): AC4 for
+  the drawing bar ("Add my position"), Move's "Use my location" and the
+  feature form (given the accuracy directly, and through "Point at my
+  location"), with 100,000.001, 3.4e38, 1e300 and 1e308: no accuracy
+  line, no warning, no error, and the point is added or moved; 100,000 m
+  shows its line and warning as today.
+- `app/test/features/properties/shown_accuracy_test.dart` (widget, 5):
+  AC4 for the map point row: the point is stored with no warning; 100,000
+  m warns "Accurate to about 328,084 ft".
+- With the old `lib/`, 24 tests fail (an error, or the clamped 19-digit
+  feet): every over-the-limit widget test except the one through "Point
+  at my location", which the route already guarded, and QA's two changed
+  tests. The unit file doesn't compile. The at-the-limit checks pass, as
+  they should.
+- **Changed (AC5):** QA's two round 3 tests in
+  `app/test/core/domain/map/map_position_round3_qa_test.dart`, with a
+  dated note naming v0.4.0 observation 14. Renamed, since their names
+  said "today … still throws": `QA S04-30 obs 14: today the feet of
+  Android's largest possible accuracy (a float, about 3.4e38 m) show
+  without an error` is now `QA S04-30 obs 14 (S04-37 AC4): Android's
+  largest possible accuracy (a float, about 3.4e38 m) shows as no
+  accuracy, without an error` (its three no-error checks kept, plus null
+  for each); `QA S04-30 obs 14: today an accuracy over about 5.5e307 m
+  that doesn't come through the route still throws when shown in feet
+  (the drawing, Move and a restored entry)` is now `QA S04-30 obs 14
+  (S04-37 AC2 to AC4): an accuracy over about 5.5e307 m that doesn't come
+  through the route shows as none, without an error (the drawing, Move, a
+  restored entry and a restored photo)`. The old names are in the note.
+  S04-30 AC3's tests (developer's, QA's rounds 1 and 3) pass unchanged.
+
+*How to verify*
+
+From `app/`: `flutter analyze`, then `flutter test
+test/core/domain/map/shown_accuracy_test.dart
+test/core/domain/map/map_position_round3_qa_test.dart
+test/features/log/shown_accuracy_test.dart
+test/features/map/shown_accuracy_test.dart
+test/features/properties/shown_accuracy_test.dart`.
+
+*Readings I took (the owner was away)*
+
+- **`accuracyFeet` stays as it was** (`String accuracyFeet(double)`), the
+  raw formatter, unguarded. AC1 asks that S04-30 AC3's tests pass
+  unchanged, and QA's round 3 AC3 test calls
+  `accuracyFeet(meters).replaceAll(…)`, which a `String?` would break.
+  The guard is in every text that calls it, and the scan test above keeps
+  that list closed. Easy to change later: making it `String?` touches six
+  callers and that one test.
+- **The map point row has no accuracy line of its own**: its only
+  accuracy text is the rough-fix warning ("Accurate to about 650 ft"),
+  so over the limit it shows no warning. The point is still stored, as
+  for a fix with no accuracy (rules advise; nothing blocks).
+- **The feature form** gets an accuracy only through the route, which
+  already reads one over the limit as none (S04-30 AC3). The form is now
+  guarded too; its widget test gives the screen 1e308 directly, and
+  another goes through "Point at my location" with a 1e308 fix.
+- **NaN, infinities and negatives** are covered by the unit tests only:
+  the columns refuse negatives, SQLite stores NaN as NULL, and the
+  location service already refuses non-finite and negative fixes.
+- **`-0.0` is kept** (shown as "0 ft"), as `readAccuracyMeters` did.
+
+*For QA*
+
+- The two renamed round 3 tests (above): please confirm the rename is
+  acceptable; the dated note keeps the old names.
+- The scan test parses every file in `lib/` (about 10 seconds, most of it
+  the symbol library's data).
+- "Go to my location" draws a dot only and shows no feet, so it isn't in
+  the list.
 
 ### S04-38 "Show" keeps a year that doesn't hide the feature
 

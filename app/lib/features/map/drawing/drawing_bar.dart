@@ -74,14 +74,14 @@ class DrawingBar extends StatelessWidget {
       false when drawing.meters != null => lengthLabel(drawing.meters!),
       _ => null,
     };
-    final accuracy = accuracyMeters;
     return _Bar(
       key: const ValueKey('drawing-bar'),
       prompt: drawing.prompt,
       measure: measure,
-      accuracy: accuracy == null ? null : accuracyLabel(accuracy),
+      // None for an accuracy too large to show (S04-37 AC4).
+      accuracy: accuracyLabel(accuracyMeters),
       // Drawing's own wording: nothing is saved here (S04-30 AC4).
-      warning: accuracy == null ? null : drawingRoughPositionWarning(accuracy),
+      warning: drawingRoughPositionWarning(accuracyMeters),
       error: drawing.error,
       tools: drawing.target.closed
           ? SegmentedButton<DrawingTool>(

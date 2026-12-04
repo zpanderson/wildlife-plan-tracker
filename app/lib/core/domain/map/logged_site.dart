@@ -1,7 +1,7 @@
 /// Whether an entry was logged on site (S03-6 AC15; LOG-14, Q75, O11).
 library;
 
-import 'feature_form.dart' show accuracyFeet;
+import 'feature_form.dart' show accuracyFeet, shownAccuracyMeters;
 import 'geo_point.dart';
 import 'geometry.dart';
 
@@ -136,6 +136,9 @@ const loggedOnSiteChip = 'Logged on site';
 /// - a boundary this version can't read: "Logged at 30.75102, -98.67541"
 ///   alone, with no accuracy and no status (S04-29 AC2, Q131);
 /// - not recorded (no [position]): "Where it was logged wasn't recorded".
+///
+/// An accuracy [shownAccuracyMeters] doesn't keep (a restored row's, say)
+/// is left out of the line, as none is (S04-37 AC2).
 String loggedSiteLine(
   LoggedSiteStatus status, {
   GeoPoint? position,
@@ -145,9 +148,12 @@ String loggedSiteLine(
     return loggedNotRecordedLine;
   }
   final at = formatCoordinates(position);
-  final accurate = accuracyMeters == null
+  // An accuracy too large to show is left out (S04-37 AC2); [status] was
+  // worked out from the stored value.
+  final shown = shownAccuracyMeters(accuracyMeters);
+  final accurate = shown == null
       ? ''
-      : ', accurate to about ${accuracyFeet(accuracyMeters)} ft';
+      : ', accurate to about ${accuracyFeet(shown)} ft';
   return switch (status) {
     LoggedSiteStatus.notRecorded => loggedNotRecordedLine,
     LoggedSiteStatus.onSite => 'Logged at $at$accurate',

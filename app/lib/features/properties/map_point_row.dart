@@ -112,13 +112,17 @@ class _MapPointRowState extends ConsumerState<MapPointRow> {
     final stored =
         widget.property.mapPoint != null ||
         widget.property.addressPoint != null;
-    final accuracy = _fixAccuracy;
-    final roughFix =
+    // "Accurate to about 650 ft" while the phone's rough fix shows, and
+    // none for an accuracy too large to show (S04-37 AC4).
+    final fixAccuracy = _fixAccuracy;
+    final roughFixLabel =
         !fromBoundary &&
-        point != null &&
-        point == _fixPoint &&
-        accuracy != null &&
-        accuracy > roughPositionMeters;
+            point != null &&
+            point == _fixPoint &&
+            fixAccuracy != null &&
+            fixAccuracy > roughPositionMeters
+        ? accuracyLabel(fixAccuracy)
+        : null;
     final value = switch (reading) {
       PropertyMapPoint(point: final point?) => formatCoordinates(point),
       PropertyMapPoint(reason: _?) => unreadableShapeLabel,
@@ -160,9 +164,9 @@ class _MapPointRowState extends ConsumerState<MapPointRow> {
               ],
             ),
           ),
-          if (roughFix)
+          if (roughFixLabel != null)
             FieldWarning(
-              accuracyLabel(accuracy),
+              roughFixLabel,
               key: const ValueKey('map-point-accuracy'),
             ),
           if (!fromBoundary)
