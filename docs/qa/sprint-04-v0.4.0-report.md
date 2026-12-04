@@ -4618,3 +4618,245 @@ v0.4.0 (or of `sprint-04` from `331e132` on).
 - S04-20, S04-21, S04-23, S04-24, S04-26, S04-27, S04-28, S04-29, S04-30,
   S04-31, S04-32: Done (rounds 2 to 7), unchanged. S04-37: round 8.
   S04-38: round 10.
+
+## Round 20: S04-22
+
+On 2026-12-04, in its own git worktree, with Flutter at `/opt/flutter` and
+no Android SDK, after `git reset --hard b500b49` ("Merge S04-22 into
+sprint-04"). The developer's commit is `a698c56`, the second parent of
+`b500b49`, built on `8449b5f`. `git diff 8449b5f b500b49 -- app/lib` is
+S04-15's files (round 19) and S04-22's six; none is in both, and
+`git diff a698c56 b500b49 -- app/lib` adds only S04-15's. QA touched no
+file under `app/lib/`. A developer was building S04-16 alongside, in its
+own worktree.
+
+| Story | Criteria | PASS | FAIL | Pending | Status |
+| --- | --- | --- | --- | --- | --- |
+| S04-22 "Discard changes?" on the other forms | 7 | 7 | 0 | 0 | Done |
+
+### Results of analyze and test (round 20)
+
+Run from `app/` after `git reset --hard b500b49`, `flutter pub get` and
+`dart run build_runner build --delete-conflicting-outputs`:
+
+| Check | Result |
+| --- | --- |
+| `git status --porcelain` after codegen | empty (codegen is up to date); then only QA's four new test files and the two docs |
+| `flutter analyze` | No issues found! (with QA's files in place; QA first removed an unneeded import from its own file) |
+| `flutter test` (UTC) | All tests passed: 7580 passed, 12 skipped, 0 failed, with QA's files in place. Background commands stop after 30 minutes here, and this machine was slower than in earlier rounds (a developer's run alongside), so the run took six groups, at most two at a time: `test/core` and `test/drift` (22:35 to 23:05, stopped by the limit at 29:29 in `test/drift`'s last file with 4199 passed, 8 skipped, 0 failed; every `test/core` file had finished: the log's last `test/core` line is at +4154, 28:15, and every later line is `test/drift`'s); `test/drift` again with QA's two new `test/core` files (23:07 to 23:13, 5:12; 64 passed: drift's 60 and QA's 4); `test/features/map` in two halves of 34 files (23:08 to 23:20, 12:05, 602 passed; 23:20 to 23:32, 11:38, 759 passed, 1 skipped); `test/features/log` and `properties` (23:13 to 23:38, 24:38; 868 passed, 1 skipped); and the other `test/features` folders with the files directly in `test/features` and `test/` (23:32 to 23:50, 17:56; 1133 passed, 2 skipped). The groups after the first used a JSON file reporter, checked for unfinished tests (none). The total counts `test/core` as 4199 less the 45 drift tests the stopped run had finished, which agrees with round 19's 4152 plus S04-22's 2: 4154 + 60 + 4 + 1361 + 868 + 1133 = 7580. About 75 minutes from start to end (about 101 minutes of group time); two earlier attempts at larger groups were stopped by QA before the limit and aren't counted. The 12 skipped are round 18's 12. `tile_store_round5_qa_test.dart`'s "(race, as built)" test passed in the `test/core` group; no flake this time |
+| Run alone while writing | QA's four files, 25 passed (again after the import fix); the spelling guards, `layers_test.dart` and `system_bar_scan_test.dart` with QA's files in place, 25 passed |
+
+QA added 25 tests in four new files; all run and pass. No production
+code, fixture or existing test was changed. The four files are formatted
+with `dart format`.
+
+- `app/test/features/properties/property_form_discard_round20_qa_test.dart`
+  (14 widget tests): a stored ecoregion text that matches nothing, with
+  the list loaded and loading after the form opened; a change made while
+  the list loads staying a change after the match, and only the match
+  left once it is put back; the county list loading late; a Sprint 1
+  account with no county (preset to the County) and an owner with no
+  State; the address moved and typed back (its point comes back); a
+  suggestion with the same text and the same point; a blank owner card
+  added on Edit with its State cleared (no change), "OK" (a change) and
+  "TX" again; an account row of spaces; an owner removed and retyped in a
+  new card (a change); owner cards moved up and back; "Discard" from a
+  notification and from Back (an owner card's address) during the
+  lookup pause, with no lookup afterwards; "Keep editing" leaving the
+  lookups on.
+- `app/test/features/forms/s04_22_forms_round20_qa_test.dart` (7 widget
+  tests): a Home notification over the changed feature form, chore
+  editor and practice editor ("Keep editing" drops the tap and keeps the
+  value; "Discard" goes Home and every table is unchanged); an unchanged
+  chore editor isn't asked; and, as built, Back while Save waits on the
+  chore editor and the feature form (observation 76).
+- `app/test/core/app/form_guards_round20_qa_test.dart` (3 unit tests):
+  observation 70's `catch` with the top question throwing (the same
+  error rethrown, only that form told `kept`), the paths without a
+  throw, and, as built, a `discard` that throws (observation 77).
+- `app/test/core/widgets/discard_guard_round20_qa_test.dart` (1 widget
+  test): as built, a form whose `discard` throws after "Discard" from a
+  notification stays open and Back no longer closes it (observation 77).
+
+### What the change did
+
+- Each of the four forms wraps its `Scaffold` in S04-19's
+  `DiscardGuard(inputs: _inputs, listenable: …, leaving: _closing)`, with
+  one `_inputs()` per form listing what Save writes, texts as typed;
+  `_closing` is set with `setState` once Save has written (and, in the
+  chore and practice editors, once "Delete" is confirmed).
+- `property_form_screen.dart`: `_inputs()` (19 entries; accounts as `(id,
+  number, county)` records, only rows Save keeps; owner cards through
+  `OwnerDraft.inputs()`, null for a card Save drops); `_typing`, a
+  `Listenable.merge` of every text controller, each account's number,
+  each card's six fields and the physical address's suggester, built in
+  each build; `_addressPoint` shared with `_save`; `_openedLocation` and
+  `_matchedOpened` for the ecoregion match; `discard: _stopLookups`,
+  which closes every suggester.
+- `owner_cards.dart`: `OwnerDraft.texts` and `OwnerDraft.inputs()`.
+- `feature_form_screen.dart`, `chore_editor.dart`,
+  `practice_editor_screen.dart`: `_inputs()` with the hidden inputs left
+  out (see the readings below), and `_closing`.
+- `form_guards.dart` (observation 70): `mayReplaceStack()` wraps the
+  asking loop in `try`; on a throw it tells every form asked so far
+  `kept` and rethrows. The discard loop after it is unchanged.
+- Tests: four new files (105 tests), two observation 70 tests, the
+  helpers file, and six existing tests changed (below).
+
+### S04-22 "Discard changes?" on the other forms
+
+| AC | Evidence | Result |
+| --- | --- | --- |
+| 1 | Developer, widget (`property_form_discard_test.dart`, 43): Add with only "TX" and an Edit opened with every input filled in (two owners, two accounts in two counties, an additional county, the address and its point, the report, the fence) register nothing and close with no dialog by both backs; a stored ecoregion text matched before and after the form opened is no change; 18 inputs on Add and 9 on Edit are each a change and "Discard" leaves every table as it was (owner card added, removed, edited, moved, its State; account added, removed, its number, its county; additional county added and removed; the address moved); a blank owner card or account row is no change, typing in it is one, clearing it again isn't; a picked suggestion that changed the fields is a change, and typing them back is none; a suggestion with the same texts and another point is a change. QA, widget (14, above): a stored ecoregion that matches nothing (loaded and late), a change made before the late match, the county list late, Sprint 1 rows the form fills in, values put back (address and point, owner order, a blank card's State), a same-point suggestion, an account of spaces, an owner removed and retyped. Read: `_inputs()` lists exactly what `_save` writes (every `copyWith` field, the owners `toFields()` keeps, the accounts `accountFieldsOf` keeps, with the same `effectiveCounty` and `_addressPoint`); `_PropertyForm` is built only once the property, its owners and its accounts have values, so the guard's snapshot (its `initState`, in the form's first build) is taken with them filled in; the ecoregion match is the only value the form changes by itself after that, and it maps to the opened location while the location is unchanged. | PASS |
+| 2 | Developer, widget (`feature_form_discard_test.dart`, 15): a new point and an edited feature (every input filled in) open unchanged, both backs; editing, the type, name, activity, practice and notes each a change, "Discard" leaving the database as it was; on a new point, choosing a type (which fills in the name and activity) is a change. Read: `_inputs()` is Save's `MapFeatureFields` before trimming (`_type`, name, activity, practice only with an activity, notes); the form is built only after the stored feature, the plans and the feature names load. | PASS |
+| 3 | Developer, widget (`chore_editor_discard_test.dart`, 22): "Add chore" and both stored chores open unchanged, both backs; the name, "For", "Repeats", a day chip, the day of the month and the time each a change; choosing a practice (with its preset) on a new chore is a change; a name hidden by choosing the practice back and days hidden by "Monthly" are no change; an "off" chore opens unchanged and stays off after "Discard". Read: `_inputs()` follows `ReminderFields` (`_for`, the name only under "Something else", `_kind`, the days only while weekly, the day only while monthly, the time); the day chips copy the set before changing it, so the snapshot's set is never changed in place. The developer's reading of "whether it is on" (no input on the editor; Save keeps the stored value) is right: the switch is on "Repeating chores". | PASS |
+| 4 | Developer, widget (`practice_editor_discard_test.dart`, 25): a catalog practice, a custom one and a stored one open unchanged, both backs; ten inputs each a change; "Times a year" hidden by another frequency and years hidden by "Every plan year" are no change; after the editor's "Discard" the import wizard shows no dialog and "Discard import" still asks "Discard this plan import?"; in the edit wizard, closing after the editor's "Discard" still asks "Discard this edit?", and after a saved change "Discard changes" asks "Discard your plan changes?". QA, widget: a Home notification over the changed editor in the import wizard. Read: `_inputs()` follows `PracticeFields`; `_savedYears` makes a new sorted list each time, so the snapshot isn't changed when the chips change `_years`; the wizard's screens are untouched. | PASS |
+| 5 | Developer, widget: for each form, typing and deleting the same text and choosing a value and the first one again shows no dialog; with a change, the app bar's back and system back each ask, "Keep editing" keeps every value (checked field by field), "Discard" closes the form and `databaseRows` (every row of every table) is as before. QA, widget: the property form's "Discard" from a notification and from Back (an owner card's address) during the lookup pause asks no lookup in the next 3 s; "Keep editing" leaves the lookups on (the paused query is asked). | PASS |
+| 6 | Developer, widget: a Home notification over the changed property form asks; "Keep editing" drops the tap, keeping the name and the current property; "Discard" goes to Creek Place's Home with Creek Place current and nothing saved. QA, widget: the same over the feature form, the chore editor and the practice editor (every table unchanged after "Discard"), and an unchanged chore editor isn't asked. | PASS |
+| 7 | Developer, widget: the feature form with its writes refused shows "The feature couldn't be saved.", stays open with its values and asks on Back; the property form, chore editor and practice editor with their writes refused (a SQLite trigger) stay open with their values, show no dialog, and ask on Back, and "Discard" leaves every table as it was; Save on each form (Edit and Add for the property) closes with no dialog and leaves nothing registered; "Delete" in the chore and practice editors closes with no "Discard changes?". The failed write goes uncaught on three forms (observation 78). | PASS |
+
+#### The six existing tests changed
+
+Each changed test left a changed form with Back; each now goes through
+the dialog with `discardChanges` or `pageBackDiscarding`, which also
+expect "Discard changes?" to show, and keeps every expectation it had:
+
+- `s03_1_qa_round9b_test.dart` (QA S03-1 AC6): Back from Edit still
+  lands on Property details with the old acres; the second hunk and the
+  test name's are `dart format` only.
+- `location_pickers_test.dart` (S02-6 AC11, both themes): the picker's
+  and the form's guideline checks run before Back, as before; the
+  dialog is answered before the wizard part.
+- `address_suggestions_test.dart` (S04-3 AC6): leaving during the pause
+  still asks nothing in the next 3 s; with "Discard" now between, this
+  test is what pins `_stopLookups` (the developer: it fails without it).
+- `address_suggestions_qa_test.dart` (round 8): the two held answers
+  are still released after the form left, and change nothing.
+- `chores_screen_test.dart` (S03-4 AC11, both themes): the guideline
+  checks run before Back, as before.
+- `add_point_test.dart` (S03-9 AC6): closing without saving still adds
+  nothing and shows no snack bar.
+
+None was weakened: each still checks what it did, plus the dialog.
+
+#### Observation 70's `try` in `mayReplaceStack`
+
+Right for what it covers: the question that throws is added to `asked`
+before it is awaited, so it is told `kept` too (settling its own
+`_replacing`), and every form asked before it is told `kept`, so a Back
+sharing any of their questions goes on (the developer's widget test).
+`rethrow` keeps the error and its stack. The error then reaches
+`openNotificationRoute`, which `NotificationTaps._open` runs with
+`unawaited`, so it is an unhandled error in the zone and the tap is
+dropped with no message. That is sensible here: no form's question can
+throw today (it is a dialog), so a throw is a bug and should surface;
+swallowing it would hide one. The `discard` loop after the `try` isn't
+covered (observation 77).
+
+### S04-25 AC6 and S04-22's forms
+
+S04-25 AC6 widens S04-19 AC4 to "while it has a change or Save waits",
+for every guarded form that passes `busy`. S04-22's four forms pass no
+`busy`, so the widened rule changes nothing for them and no S04-22 test
+should change with it. Applying it to them later (observation 76) has
+three snags:
+
+- The property form and the chore editor set `_saving` without
+  `setState` (and reset it in `finally` without one), so a `busy:
+  _saving` would not rebuild the guard; both would need `setState`.
+- None has an `onBusy` message, and S04-25's "Saving… The form closes
+  when the entry is saved." names the entry; each form needs its words
+  (texts, which S04-22 couldn't add).
+- Their Saves close with `router.pop()` (the property form's Edit with
+  no `mounted` check), which pops whatever route is on top; with `busy`
+  passed, Back shows no dialog during the save, so this goes away.
+
+Nothing else in S04-22 stands in the way: each form's `_closing` already
+feeds `leaving`, and `_inputs()` is independent of `busy`.
+
+### Review of the code against CLAUDE.md and the decisions (round 20)
+
+| Rule | Finding |
+| --- | --- |
+| D31 | One comparison per form, of raw inputs against a snapshot taken when the guard is first built (after the values load); nothing kept as a draft; each list mirrors its Save. |
+| D10 | Each form imports `core/widgets/discard_guard.dart`; no feature imports another. `layers_test.dart` passes. |
+| D6, O15 | No schema, stored name, route, backup or package change. |
+| NFR-15 | The guard blocks nothing that Save would write; "Discard changes?" is a question, not a validation. |
+| Texts | None added; `property_texts.dart` untouched (S04-16 moves texts out of it). |
+| Offline, secrets, packages | Nothing new needs the network; "Discard" stops the address lookups; no secret; no package. |
+| American spelling (O34) | The diffs and QA's files pass the spelling guards; this report was checked by hand. |
+| Dead code | None found. `Listenable.merge` is rebuilt in each build of the property form (the guard swaps its listener each time); cheap, as the developer says. |
+| Obvious bugs | None in S04-22's criteria; observations 76 and 77 are edge cases outside them. |
+
+### S04-43's guard and scan (round 20)
+
+No sheet, dialog or route was added. `system_bar_scan_test.dart`,
+`system_bar_guard_test.dart` and `qa_s04_43_system_bar_test.dart` pass
+in the full run; the four forms still pad their bodies with
+`padAboveSystemBar`.
+
+### Defects (round 20)
+
+None.
+
+### Observations (round 20; not defects)
+
+Numbered from 76.
+
+76. **Back while Save waits, on S04-22's four forms** (minor, for the
+    analyst: S04-25 AC6 or S04-34). They pass no `busy`, so Back during
+    Save's write asks "Discard changes?". QA's "as built" tests, with
+    the write held: on the chore editor, "Discard" closes the editor and
+    the chore is saved anyway when the write ends; if the write ends
+    while the dialog shows, Save's `router.pop()` closes the dialog
+    instead of the editor, which stays open, saved, until Back closes it
+    with no question. On the feature form, `router.pop(name)` hits the
+    `DialogRoute<bool>`: in a debug build an assertion ("A request was
+    made to pop a route with a result of type String, but the route
+    expected a value of type bool") reaches the zone, and the dialog and
+    the saved form stay; "Discard" then closes only the dialog, and Back
+    the form. Read: the property form's Edit calls `router.pop()` after
+    the write with no `mounted` check, so after "Discard" during the
+    write it pops the screen under the form (as Back did before S04-22,
+    which closed the form at once). The window is one local write (and
+    the validation before it), so a person hardly meets it; a sync or a
+    slow phone could widen it. Passing `busy: _saving` (with `setState`)
+    and an `onBusy` message, as S04-25 does for the entry form, closes
+    all of it (see "S04-25 AC6 and S04-22's forms").
+77. **A `discard` that throws isn't covered by observation 70's `try`**
+    (trivial, for the developer). In `mayReplaceStack()` the discard
+    loop runs after the `try`: if one throws, the error reaches the
+    caller (the navigation is dropped), the forms below it are neither
+    dropped nor told `kept` (a Back waiting on their question waits until
+    the form closes), and the form whose discard ran stays open with
+    `_discarding` set and unregistered, so Back, the app bar's or the
+    system's, does nothing from then on (QA's "as built" unit and widget
+    tests). No discard can throw today: the property form's closes its
+    suggesters and the entry form's stores catch their errors (round
+    18). Moving the discard loop into the `try`, or clearing
+    `_discarding` in a `finally` when the form stays, would close it.
+78. **A failed write on the property form, the chore editor and the
+    practice editor shows no message** (minor, for the analyst). As
+    before S04-22, their Saves don't catch it: the form stays open with
+    its values and Back asks (AC7), but the error goes unhandled and the
+    user sees nothing happen. S04-34 "Failed writes show a message"
+    (`Todo`) doesn't cover them as written: its criteria and files name
+    the edit wizard's close, the map's Move, the entry form, the
+    boundary, documents, the filter and feature sheets, not these three
+    forms. If the owner wants a message on them, add a criterion to
+    S04-34 with three texts ("The property couldn't be saved.", "The
+    chore couldn't be saved.", "The practice couldn't be saved."),
+    catching `Exception`, `ArgumentError` and `StateError` as its notes
+    say. Before sync only a broken database reaches these paths.
+
+### Sprint 4 (v0.4.0) status after round 20
+
+- S04-22: **Done**. Observations 76 and 78 are minor; 77 is trivial.
+- S04-15: Done (round 19, AC12 Needs device).
+- S04-19, S04-41, S04-42: Done (round 18; S04-42 AC8 Needs device).
+- S04-14: Done (round 17). S04-13: Done (round 15). S04-12: Done (round
+  13). S04-43: round 14.
+- S04-36: Done (round 11). S04-39: Done (round 12).
+- S04-20, S04-21, S04-23, S04-24, S04-26, S04-27, S04-28, S04-29, S04-30,
+  S04-31, S04-32: Done (rounds 2 to 7), unchanged. S04-37: round 8.
+  S04-38: round 10.
