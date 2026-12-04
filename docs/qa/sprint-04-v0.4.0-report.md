@@ -1623,3 +1623,264 @@ Numbered on from round 6.
 - S04-32: **Done.** D04-10 is fixed; AC1 to AC3 pass; AC4 needs a phone.
 - S04-20, S04-21, S04-23, S04-24, S04-26, S04-28, S04-29, S04-30, S04-31:
   Done (rounds 2 to 6), unchanged.
+
+## Round 8: S04-37
+
+On 2026-12-04, in its own git worktree, with Flutter at `/opt/flutter` and
+no Android SDK, after `git reset --hard 4089f43` ("Merge S04-37 into
+sprint-04", which follows `1bfafb6`, "Merge QA round 7 (S04-27, S04-32
+retest) into sprint-04"; the developer's commit is `6616342`, "S04-37:
+Show an accuracy too large to show as none"). The owner was away; a
+developer was building S04-36 alongside, in another worktree. S04-37 was
+added by the triage of 2026-12-04 from observation 14 (round 3).
+
+| Story | Criteria | PASS | FAIL | Pending | Status |
+| --- | --- | --- | --- | --- | --- |
+| S04-37 An accuracy too large to show is shown as none | 5 | 5 | 0 | 0 | Done |
+
+### Results of analyze and test (round 8)
+
+Run from `app/` after `git reset --hard 4089f43`, `flutter pub get` and
+`dart run build_runner build --delete-conflicting-outputs`, once, at the
+end, with QA's tests in place:
+
+| Check | Result |
+| --- | --- |
+| `git status --porcelain` after codegen | empty before QA's tests (codegen is up to date); then only QA's five new test files and the two changed tests below |
+| `flutter analyze` | No issues found! |
+| `flutter test` (UTC) | All tests passed: 6606 passed, 12 skipped, 0 failed (33:15, on a machine shared with another agent's runs), the round 14b imagery test and both scans among them. Without QA's round 8 tests that is 6573 passed (round 7's 6522 and the developer's 51). The skips are round 7's 12. The spelling guard (`american_spelling_test.dart`, `american_spelling_qa_test.dart`) passed again after the report and the sprint file were written (11 passed) |
+
+QA added 33 tests in five new files, all running (no defect, so no skip),
+and changed two tests (below). No production code or fixture was
+changed.
+
+- `app/test/core/domain/map/shown_accuracy_round8_qa_test.dart`: 10 unit
+  tests (the edges at every text, the status from the stored value, and
+  a second scan of `lib/` with its probes).
+- `app/test/core/data/shown_accuracy_restore_round8_qa_test.dart`: 4 unit
+  tests on a database (a real backup and restore; what SQLite can hold).
+- `app/test/features/log/shown_accuracy_round8_qa_test.dart`: 6 widget
+  tests (the Entry screen and the photo viewer).
+- `app/test/features/map/shown_accuracy_round8_qa_test.dart`: 9 widget
+  tests (the drawing bar, Move and the feature form).
+- `app/test/features/properties/shown_accuracy_round8_qa_test.dart`: 4
+  widget tests (the map point row).
+
+The story's own files, run together before the full run, all pass with
+no skip (75 tests): `test/core/domain/map/shown_accuracy_test.dart` 22,
+`test/core/domain/map/map_position_round3_qa_test.dart` 24,
+`test/features/log/shown_accuracy_test.dart` 8,
+`test/features/map/shown_accuracy_test.dart` 16 and
+`test/features/properties/shown_accuracy_test.dart` 5. QA's five files
+pass on their own (33).
+
+### What the story changed
+
+`git diff 1bfafb6 4089f43 -- app/lib app/test app/pubspec.yaml
+app/pubspec.lock`: eight `lib/` files, four new test files and QA's
+round 3 file; no package, no schema, no fixture. `shownAccuracyMeters`
+sits beside `maxReadAccuracyMeters` in `core/domain/map/feature_form.dart`
+(pure Dart): null for null, a non-finite value, one under 0 or one over
+100,000, else the value. `readAccuracyMeters` is now
+`shownAccuracyMeters(double.tryParse(text ?? ''))`, the same checks in
+the same order as before. `accuracyLabel`, `roughPositionWarning`,
+`drawingRoughPositionWarning` and `moveRoughPositionWarning` take a
+`double?` and apply it first; `loggedSiteLine` and `photoLocation` leave
+the accuracy out when it gives null. The drawing bar, Move and the
+feature form pass their accuracy straight in; the map point row asks for
+the label only for a rough fix (over 100 ft). `location_service.dart`,
+`LoggedFix`, `loggedSiteStatus`, the tables and their checks are
+unchanged.
+
+### S04-37 An accuracy too large to show is shown as none
+
+| AC | Evidence | Result |
+| --- | --- | --- |
+| 1 | QA read the function: `meters == null \|\| !meters.isFinite \|\| meters < 0 \|\| meters > maxReadAccuracyMeters ? null : meters`. The developer's `S04-37 AC1: …` tests (0, -0.0, 1e-300, 8, 30.48, 99,999.999 and 100,000 kept; 100,000.001 and 16 values over the limit, NaN, the infinities and negatives null; `readAccuracyMeters` equal to it for 14 texts and null). QA, unit: exactly 100,000 and the double just below it are kept, the next double above 100,000 (100,000.0000000000146) is not; -0.0, the smallest subnormal (5e-324), the largest subnormal and the smallest normal double are kept, and -0.0 is given back as -0.0. S04-30 AC3's tests are unchanged (the diff touches only round 3's observation 14 group) and pass: QA's round 3 file in the story run, and the developer's and QA's rounds 1 and 3 files (`map_position_test.dart`, `map_position_qa_test.dart`, `map_position_round3_qa_test.dart`, unit and widget) in the full run. | PASS |
+| 2 | The developer's widget tests: an entry inside the boundary with `logged_accuracy_m` written as 1e308, 1e300 or 3.4e38 opens the Entry screen with no exception, "Logged at 30.75102, -98.67541. That's too rough to show it was on site.", no chip, and the row keeps its value; 100,000 shows as today. Unit: the same line for the three values, with `loggedSiteStatus` giving too rough from the stored value. QA, widget: a stored infinity and the next double above 100,000 give the same line, no " ft" and no "Infinity" anywhere, and the row keeps its value; a stored 5e-324 is on site with the chip and "accurate to about 0 ft". QA, unit: over the limit and infinity are too rough, -0.0 and 5e-324 on site (the status reads the stored value). QA, through a real backup and restore (below): the restored rows hold 1e308, 3.4e38 and infinity exactly, and the line built from them as `watchLoggedSite` builds it has no accuracy. | PASS |
+| 3 | The developer's widget tests: a photo with `location_accuracy_m` written as 1e308, 1e300 or 3.4e38 reads "30.75102, -98.67541 · From the phone's GPS" in the viewer, with no exception and the row unchanged; 100,000 shows as today. Unit: the same for 1e308, 1e300, 3.4e38, NaN and -1. QA, widget: a stored infinity and the next double above 100,000 read the same; 5e-324 reads "…, accurate to about 0 ft". QA, restore: the restored photo rows keep their values and `photoLocation(photoItemOf(row, null).position)`, the photo section's own mapping, reads "From the phone's GPS". | PASS |
+| 4 | The developer's widget tests with 100,000.001, 3.4e38, 1e300 and 1e308: "Add my position" adds the point with no `drawing-accuracy`, no warning and no " ft"; Move's "Use my location" asks "Move Feeder 4 here?" with no `move-accuracy` or `move-warning` and moves the point; the feature form given the value (and through "Point at my location" with 1e308) shows the point, no `feature-accuracy` and no `FieldWarning`; the map point row stores the point, shows no `map-point-accuracy` and no `FieldWarning`. At 100,000 each shows "Accurate to about 328,084 ft" and its warning. Unit: the label and the three warnings are null for 16 values and for null, and show 160 ft and 328,084 ft as today. QA, widget: the next double above 100,000 at the drawing bar, Move and the form shows no line and no warning; -0.0 and 5e-324 show "Accurate to about 0 ft" and no warning in all three; the map point row with the next double above 100,000, an infinity or -0.0 stores the point with no warning, and 30.49 m still warns "Accurate to about 100 ft". | PASS |
+| 5 | QA's two round 3 tests are changed as AC5 asks, with a dated note naming v0.4.0 observation 14 and both old names (below). `git diff 1bfafb6 4089f43 -- app/test` changes no other existing test. Nothing stored changes: no repository, table, check or migration changed; the developer's widget tests read each row back unchanged after showing it; QA's restore test compares every row of every table before and after the lines are built (equal), and its widget tests read the row back. | PASS |
+
+#### The readings checked (S04-37)
+
+1. **`accuracyFeet` keeps its signature and checks nothing; every caller
+   applies `shownAccuracyMeters` first.** Accepted. AC1 asks that S04-30
+   AC3's tests pass unchanged, and QA's round 3 AC3 test calls
+   `accuracyFeet(meters).replaceAll(…)`, which a `String?` would break.
+   QA read the six callers: each passes `shown`, the function's result,
+   never the raw value. The guard is the developer's scan (next section).
+2. **The map point row over the limit shows no warning, and the point is
+   still stored.** Accepted. The row has no accuracy line of its own: its
+   one accuracy text is the rough-fix warning, and S03-9's choice 3 (no
+   accuracy) shows none. Rules advise, nothing blocks (NFR-15): the
+   developer's and QA's tests read the stored point back. The fix's
+   accuracy is kept only in the row's state (`_fixAccuracy`), never
+   stored.
+3. **The feature form is guarded though only the route reaches it.**
+   Accepted; both of the developer's form tests and QA's three pass.
+4. **NaN, infinities and negatives only in unit tests.** QA checked what
+   SQLite can hold (below): infinity can be stored, so QA added widget
+   tests with a stored infinity (Entry screen, viewer) and an infinite fix
+   (map point row). All show as none.
+5. **-0.0 is kept and shows as "0 ft".** Accepted: -0.0 is 0 (not under
+   0), as `readAccuracyMeters` already read it. `(-0.0 * 3.28084).round()`
+   is the integer 0, so no text shows "-0" (QA's unit and widget tests).
+   A stored -0.0 comes back from SQLite as 0.0.
+
+#### The scan of `lib/` (the developer's guard)
+
+`S04-37: the functions that call accuracyFeet are the ones listed here,
+and only accuracyFeet turns an accuracy into feet` parses every `.dart`
+file in `lib/` but `*.g.dart` (`parseString`, no resolving), finds each
+call or tear-off of `accuracyFeet`, and names it by the innermost function
+or method it is in; the set must equal the six listed texts. It also
+pins the readers of `feetPerMeter` to `accuracyFeet` and `lengthLabel`.
+Each listed text then gets 16 values it mustn't show.
+
+- **Would a new caller be caught? Yes, for every way QA tried.** In a
+  scratch copy of `app/` (outside the worktree; nothing was written to
+  `lib/`), QA added callers and ran the developer's test. A new function,
+  a call through an import prefix (`ff.accuracyFeet`), a tear-off in a
+  top-level variable and in a function, a constructor's initializer
+  (named "(top level)"), and a local function inside a widget's `build`
+  each changed the set and failed the test.
+- **What it can't see** (observation 35). A member with the same name as
+  a listed one in the same file (an extension getter `accuracyLabel` in
+  `feature_form.dart`) gives the same key, so the set doesn't change. A
+  second, unguarded call inside a listed function doesn't change the set
+  either, though the 16-value test caught QA's probe (a raw call in
+  `loggedSiteLine`'s on-site line). Feet made without `accuracyFeet` (a
+  literal 3.28084, or `lengthLabel(accuracy)`) pass both assertions. All
+  three passed the scan in the scratch copy.
+- **QA's second scan closes those for today's code**
+  (`shown_accuracy_round8_qa_test.dart`, one parse of `lib/` in
+  `setUpAll`). It names a node by its class, mixin, enum or extension and
+  its outermost member, so the getter above is a new caller; it pins every
+  " ft" or "feet" text in `lib/` to the six texts and `lengthLabel`, every
+  feet-per-meter factor (3.28084 or 0.3048, however rounded) to
+  `feetPerMeter`, and the four uses of `lengthLabel` (a line's measure,
+  the drawing bar, the shape edit bar and the form's Size, each given a
+  length). A probe test runs the scan on snippets (a new function, a
+  tear-off, a constructor, a prefixed call in a local function, the
+  same-named getter, a literal factor and `lengthLabel` of an accuracy)
+  and checks each is found.
+- **Does it run reliably?** It took 5 s on its own (two parses of `lib/`,
+  most of it `symbol_library_data.dart`, 138 KB) and passed in the full
+  run. It had the default 30 s timeout, which a loaded machine could
+  reach; QA gave it 5 minutes, as the write-path scans have (observation
+  36). QA's scan has the same. Both read `lib/` relative to the working
+  directory, as `flutter test` sets it to `app/`.
+- **Within D03-50's approval? Yes.** `analyzer` is a dev dependency
+  (`dev_dependencies` in `pubspec.yaml`), published by `tools.dart.dev`,
+  which CLAUDE.md's package policy lets the team add without asking, and
+  `lib/` doesn't import it (`grep` finds none). Two earlier QA scans use
+  it the same way (`derived_owners_scan_qa_round9b_test.dart`,
+  `symbol_choices_parameters_qa_test.dart`). CLAUDE.md's row names only
+  the write-path scan (observation 37).
+
+#### The changed round 3 tests (QA's)
+
+`map_position_round3_qa_test.dart`, group "QA S04-30 observation 14
+(round 3)". **QA accepts the change: it follows AC5 and doesn't weaken
+the tests.**
+
+- AC5 asks for exactly this: the two tests named, changed to AC2 to AC4's
+  behavior, with a dated note naming v0.4.0 observation 14. The note
+  (2026-12-04) gives both old names. Their names said "today … still
+  throws" and "today … show", which would be false of the new behavior,
+  so the rename is needed.
+- The float test keeps its three `returnsNormally` checks and adds that
+  the label and both warnings are null at 3.4e38: stronger than before,
+  which let a 19-digit number through.
+- The 1e308 test pinned the defect (three `throwsUnsupportedError`). It
+  now asserts the drawing's and Move's warnings are null, the restored
+  entry's whole line, and adds a restored photo's line. Each assertion is
+  an exact value, so a regression to throwing or to showing feet fails
+  it. `accuracyLabel(1e308)` isn't in it, but the developer's and QA's
+  unit tests check it.
+
+#### Stored values (D6) and what SQLite can hold
+
+QA's restore test uses S03-26's real service on databases in files: a
+source app with five entries and five photos whose accuracies are written
+as 1e308, 3.4e38, infinity, -0.0 and 5e-324, exported to a zip and
+restored into a second app. Every row of every table in the target equals
+the source's; the entry and photo values come back exactly (-0.0 as 0.0,
+the same number); the Entry screen's line and the viewer's line built from
+the restored rows show no accuracy for the three over the limit and
+"0 ft" for the other two; and every row is unchanged after.
+
+What the two columns can hold (QA's tests on an in-memory database):
+
+- **Infinity: yes.** Bound as a double or written as the SQL literal
+  `9e999`, it is stored and read back as infinity in both columns (the
+  checks are only `>= 0`). A hand-edited backup can carry it, and it
+  shows as none (above).
+- **-Infinity and any negative: no.** The columns' checks refuse them.
+- **NaN: no.** SQLite binds NaN as NULL. For an entry, that breaks the
+  "position and accuracy both or neither" check, so the update is
+  refused; for a photo it is stored as no accuracy, and the viewer reads
+  "From the phone's GPS".
+
+### The round 14b imagery test, made robust
+
+`save_imagery_round14b_qa_test.dart`, `QA S03-28 AC4 (D03-180): a save
+that can't write zoom 16: …` (round 7's observation 34). QA changed only
+its wait, as round 7 changed round 5's:
+
+- `runUntil` now loops until its condition holds or 3 minutes of
+  wall-clock time (a `Stopwatch`) have passed, instead of at most 400
+  rounds of 10 ms, and its failure says how long it waited. It still
+  checks the condition after every frame and returns on the first frame
+  it holds, so the five waits and every assertion after them (12 of 21,
+  14 requests, 1.2 MB, the storage message, no "Imagery saved", 1,200,000
+  bytes, no message left) see the same state as before.
+- The test has `timeout: Timeout(Duration(minutes: 18))`, room for its
+  five waits at the limit.
+
+It passes alone and in the full run.
+
+### Review of the code against CLAUDE.md and the decisions (round 8)
+
+| Rule | Finding |
+| --- | --- |
+| The domain stays pure | `shownAccuracyMeters` and the changed texts are pure Dart in `core/domain/`; `logged_site.dart` and `photo_location.dart` import only `feature_form.dart` from it. `layers_test.dart` and the domain checks pass. |
+| Stored names and values never change (D6) | No table, check, migration or repository changed; QA's restore test and the widget tests read the rows back unchanged. |
+| Rules advise, validations block (NFR-15) | An accuracy over the limit is shown as none, never refused: the point is added, moved or stored (the developer's and QA's tests). |
+| Offline, secrets, packages | Nothing needs the network; no secret; no new package; `analyzer` stays a dev dependency; codegen is up to date. |
+| American spelling (O34) | QA's tests, the report and the sprint note pass the spelling guard. |
+| Dead code | None. The callers' own `accuracy == null ? null : …` checks moved into the texts; `accuracyFeet` keeps its six callers. |
+| Obvious bugs | None found. The map point row compares `fixAccuracy > roughPositionMeters` before the label; a NaN or an infinity there gives no label either way. |
+
+### Defects (round 8)
+
+None.
+
+### Observations (round 8; not defects)
+
+Numbered on from round 7.
+
+35. **The developer's scan has three blind spots** (low; QA's own scan
+    covers them today). A member named like a listed text in the same
+    file, a second unguarded call inside a listed text (the value tests
+    catch it on the paths they reach), and feet made without
+    `accuracyFeet` (a literal factor, or `lengthLabel` given an
+    accuracy). QA's round 8 scan pins each, with probes.
+36. **The developer's scan had the default 30 s timeout** (low; fixed in
+    QA's tests). Two parses of `lib/` took 5 s on an idle machine; QA
+    gave the test 5 minutes, as the write-path scans have, and changed
+    nothing it checks. One shared parse would halve its time.
+37. **CLAUDE.md's `analyzer` row names only the write-path scan** (for
+    the main session; low). It is now used by four test scans, all
+    dev-only and within the package policy (`tools.dart.dev`). The row
+    could read "Source scans in tests (dev only; D03-50, S04-37)".
+
+### Sprint 4 (v0.4.0) status after round 8
+
+- S04-37: **Done.** AC1 to AC5 pass. Observation 14 is closed: every
+  accuracy shown in feet goes through `shownAccuracyMeters`, and stored
+  values are unchanged.
+- S04-27, S04-32: Done (round 7), unchanged.
+- S04-20, S04-21, S04-23, S04-24, S04-26, S04-28, S04-29, S04-30, S04-31:
+  Done (rounds 2 to 6), unchanged.

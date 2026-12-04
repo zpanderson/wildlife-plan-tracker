@@ -291,7 +291,9 @@ void main() {
         'core/domain/map/feature_form.dart accuracyFeet',
         'core/domain/map/geometry.dart lengthLabel',
       });
-    });
+      // QA round 8 (2026-12-04): two parses of lib/ take about 5 s on an
+      // idle machine; room for a loaded one, as the write-path scans have.
+    }, timeout: const Timeout(Duration(minutes: 5)));
 
     for (final MapEntry(key: name, value: text) in feetTexts.entries) {
       test('S04-37: $name shows no feet for an accuracy it doesn\'t show, '

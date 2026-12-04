@@ -34,15 +34,22 @@ void main() {
   tearDown(() => support.deleteSync(recursive: true));
 
   /// Lets the store's file and request work run, a frame at a time, until
-  /// [done].
+  /// [done]. The limit is wall-clock time and generous: on a loaded machine
+  /// the writes can take far longer than on an idle one. Changed in QA
+  /// round 8 (2026-12-04; round 7's observation 34), as round 7 changed
+  /// round 5's test: it was 400 rounds of 10 ms. Each condition is still
+  /// checked after every frame and met on the first frame it holds, so
+  /// what the test asserts is unchanged.
   Future<void> runUntil(WidgetTester tester, bool Function() done) async {
-    for (var i = 0; i < 400 && !done(); i++) {
+    const limit = Duration(minutes: 3);
+    final clock = Stopwatch()..start();
+    while (!done() && clock.elapsed < limit) {
       await tester.runAsync(
         () => Future<void>.delayed(const Duration(milliseconds: 10)),
       );
       await tester.pump();
     }
-    expect(done(), isTrue, reason: 'timed out');
+    expect(done(), isTrue, reason: 'timed out after ${clock.elapsed}');
   }
 
   // 2026-12-04, S04-24 AC1: a tile that can't be written now stops the
@@ -128,5 +135,6 @@ void main() {
     // No snackbar now, but let any go before the test ends.
     await tester.pump(const Duration(seconds: 5));
     await tester.pumpAndSettle();
-  });
+    // Room for five waits at runUntil's limit (QA round 8).
+  }, timeout: const Timeout(Duration(minutes: 18)));
 }
