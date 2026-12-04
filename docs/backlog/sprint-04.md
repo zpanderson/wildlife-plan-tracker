@@ -6679,7 +6679,7 @@ for the app.
 
 ### S04-36 Photos saved after their feature is deleted go with it
 
-Status: Ready for QA
+Status: Done
 Traces: PHO-1, S03-17 AC2 and AC5, S03-15 AC8 (O18, Q110), S04-26 AC4 and AC5, D3, D10; v0.4.0 observation 15 (QA round 4)
 
 Added on 2026-12-04 by "Observations triaged during v0.4.0 (owner away)".
@@ -6949,6 +6949,28 @@ this note was written. Changed files formatted with `dart format`.
 - A save that fails still shows the gallery message with "The photo
   couldn't be added. Try again.", as before (the story's AC5 keeps a
   failed save as it was); only photos stored deleted drop it.
+
+**QA (round 11, 2026-12-04, on `3a685c2`)**
+
+Done. D04-11 is fixed (`docs/qa/sprint-04-v0.4.0-report.md`, "Round 11:
+S04-36 retest (D04-11)"); all five criteria pass. A camera photo stored
+deleted with its feature shows no gallery message, refused or failed:
+round 9's two `QA S04-36 AC4 (D04-11): …` tests run and pass, and the two
+`(D04-11, today)` tests are gone. The intake's messages and the
+location-off notice still show, in the Map tab's messenger (D04-10); a
+live feature's camera photo still gets "1 photo added" with the gallery
+message; the entry form passes no `onPrepared` and is unchanged; S04-26's
+count goes to 0. `PhotoNotices.take(aboutStoredPhotos: false)` leaves
+the gallery messages unshown, so a later live photo with the same
+notices still gets them once. A failed save or a refusal still shows the
+gallery message next to its own, as before the fix, which meets AC5
+("behaves as today"); that pair is observation 65 for the analyst. AC1,
+AC2, AC3 and AC5 are untouched by the fix, and their tests pass again.
+QA added 18 tests in
+`app/test/core/widgets/photo_notices_round11_qa_test.dart` and
+`app/test/features/map/feature_photos_deleted_with_round11_qa_test.dart`.
+Observations 65 and 66 (numbered to avoid round 10's) are for the
+analyst.
 
 ### S04-37 An accuracy too large to show is shown as none
 
