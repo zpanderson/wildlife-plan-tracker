@@ -2087,8 +2087,9 @@ not weaker.**
 
 Numbered on from round 7 (renumbered by the main session from D04-21).
 
-- **D04-11** (S04-36 AC4; minor). A camera photo stored deleted with its
-  feature still gets a message saying it was added.
+- **D04-11** (S04-36 AC4; minor). **Fixed** (developer, 2026-12-04,
+  `5cd6553`; verified in round 11 on `3a685c2`). A camera photo stored
+  deleted with its feature still gets a message saying it was added.
   - Steps: on a feature's sheet, "Add photos", "Take photo", with the
     gallery copy refused (storage access off, Android 7 to 10) or
     failing; while the photo is being prepared, tap Delete and confirm.
@@ -2336,3 +2337,212 @@ Numbered on from round 9 (renumbered by the main session from 55 to 57).
   confirm (observation 41).
 - S04-36: QA round 9, alongside (see "Round 9").
 - The other stories: as after round 8, unchanged.
+
+## Round 11: S04-36 retest (D04-11)
+
+On 2026-12-04, in its own git worktree, with Flutter at `/opt/flutter` and
+no Android SDK, after `git reset --hard 3a685c2` ("Merge the D04-11 fix
+(S04-36) into sprint-04"; the developer's commit is `5cd6553`, built on
+`bfb2f30`, the merge of QA round 9). QA round 10 (S04-38) ran alongside in
+another worktree. QA touched none of its files and no file under
+`app/lib/`.
+
+| Story | Criteria | PASS | FAIL | Pending | Status |
+| --- | --- | --- | --- | --- | --- |
+| S04-36 Photos saved after their feature is deleted go with it | 5 | 5 | 0 | 0 | Done |
+
+### Results of analyze and test (round 11)
+
+Run from `app/` after `git reset --hard 3a685c2`, `flutter pub get` and
+`dart run build_runner build --delete-conflicting-outputs`, once, at the
+end, with QA's tests in place:
+
+| Check | Result |
+| --- | --- |
+| `git status --porcelain` after codegen | empty (codegen is up to date); then only QA's two new test files |
+| `flutter analyze` | No issues found! |
+| `flutter test` (UTC) | All tests passed: 6689 passed, 12 skipped, 0 failed (24:32, on a machine shared with round 10's run). Without QA's round 11 tests that is 6671 passed and 12 skipped, the developer's count; round 9's 2 D04-11 skips now run. The spelling guard (`american_spelling_test.dart`, `american_spelling_qa_test.dart`) and QA's two round 11 files passed again after the report and the sprint file were written (29 passed, none skipped) |
+
+QA added 18 tests in two new files; all run and pass. No production
+code, fixture or existing test was changed.
+
+- `app/test/core/widgets/photo_notices_round11_qa_test.dart`: 4 unit
+  tests on `PhotoNotices.take` and `PreparedOutcome`, and 6 widget tests
+  of `addPhotos` with a scripted `onPrepared`, shared notices and
+  `onMessage` (points 1 to 3 below).
+- `app/test/features/map/feature_photos_deleted_with_round11_qa_test.dart`:
+  8 widget tests through the Map tab and the feature sheet (points 1, 2
+  and 4, and observation 45).
+
+Before the full run, S04-36's files, round 9's, round 4's S04-26 files,
+D04-10's (`add_photos_messages_test.dart` and its round 7 QA file), the
+shared flow's (`add_photos_sheet_test.dart`,
+`photo_repeats_over_limit_test.dart`, `photo_repeats_round4_qa_test.dart`)
+and the two sheets' photo files (`feature_photos_test.dart`,
+`entry_photos_test.dart`) passed in one run: 162 passed, none skipped.
+
+### What the fix changed
+
+`git diff bfb2f30 5cd6553 -- app/lib`: two files; no schema, stored name
+or value, text, route or package change.
+
+- `core/widgets/add_photos_sheet.dart`: `onPrepared` returns a
+  `PreparedOutcome` (its `messages`, and `storedDeleted`) instead of a
+  list of messages. `addPhotos` shows `first.messages`, then the
+  intake's messages, then `notices.take(result, kind,
+  aboutStoredPhotos: !first.storedDeleted)`, in the same order and
+  through the same `show` as before. `PhotoNotices.take` adds the
+  location-off notice first, as before, and with `aboutStoredPhotos` off
+  returns before the gallery flags are read or set. Without
+  `onPrepared`, the outcome is `const PreparedOutcome()` (no messages,
+  not stored deleted), so the call is the old one.
+- `features/map/feature_sheet.dart`: `onPrepared` returns
+  `PreparedOutcome.storedDeleted()` where it returned `const []` for
+  stored-deleted rows, and wraps its other messages ("1 photo added", the
+  limit, a failed save) in a `PreparedOutcome`. The `try`, `catch`,
+  discard and both `finally` blocks (`preparation?.end()`) are as they
+  were; `onMessage` is still read before any await.
+
+`grep` of `lib/`: `addPhotos` (the flow) is called only by the feature
+sheet and the entry form (`entry_form_screen.dart`, which passes
+`notices: _notices` and no `onPrepared` or `onMessage`, unchanged by the
+diff). The other caller of `PhotoNotices.take`, `addReceiptPhoto` in
+`documents_section.dart`, passes no `aboutStoredPhotos`, so it gets the
+default. The tests changed: QA's round 9 widget file (the two
+`(D04-11, today)` tests deleted with a dated note, the two `(D04-11)`
+tests unskipped, nothing else) and three new tests in the developer's
+`feature_photos_deleted_with_test.dart`.
+
+### S04-36 Photos saved after their feature is deleted go with it
+
+| AC | Evidence | Result |
+| --- | --- | --- |
+| 1 | Unchanged by the fix (`photo_repository.dart` and `feature_service.dart` aren't in the diff). The developer's `S04-36 AC1: …` unit tests and QA's round 9 unit tests (numbering, `restoreDeletedWith`, one transaction, the change sink, a delete racing saves, backup and restore) pass again in the story run and the full run. | PASS |
+| 2 | Unchanged by the fix. The developer's two `S04-36 AC2: …` tests and QA's round 9 entry and `applyChanges` tests pass again. | PASS |
+| 3 | Unchanged by the fix (`_delete` isn't in the diff). The developer's six `S04-36 AC3: …` tests and QA's round 9 dialog tests pass again. | PASS |
+| 4 | **D04-11 fixed.** Round 9's `QA S04-36 AC4 (D04-11): a camera photo stored deleted with its feature, its gallery copy refused: no message about it shows` and `… failed: …` run (no `skip`) and pass; the two `(D04-11, today)` tests are gone (`grep` finds the name only in the dated note). The developer's three new tests pass (a live feature's camera photo, refused and failed, still says "1 photo added" with the gallery message; stored deleted with a refused copy and location off, only the location notice). QA, widget: with all three flags (refused, failed, location off) on a photo stored deleted from the open sheet, the one snack bar is the location notice, in the Map tab's messenger and not the app's; nothing starting "The photo was added" and no "1 photo added"; the count goes from 1 to 0; both rows share the feature's `deleted_at`; no file discarded. The same with the sheet closed and the feature deleted by the service: no snack bar at all. The developer's and QA's round 9 tests for the intake's own message ("c.jpg couldn't be added.") and the location notice pass again. | PASS |
+| 5 | Unchanged by the fix: a failed save and a refusal still return their messages, discard the files and end the count. The developer's two `S04-36 AC5: …` tests and QA's changed round 4 tests pass again. QA, widget: a camera photo whose save fails, on a live and on a deleted feature, still shows "The photo couldn't be added. Try again." with the gallery message, discards the file and leaves the count at 0; one refused by the limit on a deleted feature still shows the limit message with the gallery message (point 4, observation 44). | PASS |
+
+#### The retest points checked
+
+1. **D04-11 is fixed.** See AC4. Both gallery messages, refused and
+   failed, are dropped for a photo stored deleted, from the open sheet
+   (round 9's tests, deleted through the dialog) and with the sheet
+   closed (QA's round 11 tests, deleted by the service). In the flow,
+   with only a gallery flag set, `onMessage` isn't called at all, so no
+   empty snack bar shows (QA's `addPhotos` tests, with and without
+   `onMessage`). An `onPrepared` that returns messages with
+   `storedDeleted` still has them shown; only the gallery messages go.
+2. **Nothing else changed.**
+   - A live feature's camera photo: "1 photo added" with the refused or
+     failed gallery message (the developer's two tests; QA's
+     canceled-delete test; QA's test on a second, live feature after the
+     first was deleted; D04-10's "1 photo added" and a once-only message
+     test).
+   - The intake's messages and the location notice for photos stored
+     deleted: still shown, in that order (round 9's reading-3 tests; QA's
+     `addPhotos` test: "c.jpg couldn't be added." then the location
+     notice, through `onMessage`).
+   - The entry form: `entry_form_screen.dart` isn't in the diff and
+     passes no `onPrepared`; QA's `addPhotos` test with no `onPrepared`
+     shows location, refused and failed in one snack bar, then nothing on
+     a second pick with the same notices, as S03-15 AC16 asks. D04-10's
+     two entry form tests and `entry_photos_test.dart` pass again.
+   - D04-10's `onMessage` routing: every QA round 11 sheet test checks
+     the one snack bar is the Map tab's and not the app's; the `addPhotos`
+     tests check that, with `onMessage`, nothing shows in the messenger.
+     D04-10's tests and QA's round 7 tests pass again.
+   - S04-26's preparing count: 1 while the camera photo is prepared
+     (after the delete too), 0 after it is stored deleted, after a failed
+     save and after a refusal (QA's tests). S04-26's own tests and QA's
+     round 4 tests pass in the full run.
+3. **`take(aboutStoredPhotos: false)` doesn't mark the gallery messages
+   shown.** QA, unit: with all three flags, it gives only the location
+   notice; the next default `take` gives refused and failed, and the one
+   after gives nothing (the location notice isn't repeated). Taken off
+   three times, then `take` on gives each gallery message. The default
+   is unchanged (location, refused, failed, each once). QA, widget, with
+   one shared `PhotoNotices`: a camera photo stored deleted (refused,
+   location off), then a live one says "1 photo added" with the refused
+   message, and a third only "1 photo added". On the feature sheet the
+   same holds trivially: it passes no `notices`, so each "Add photos"
+   gets new ones (QA's test on a second feature; observation 45).
+4. **A failed save still shows the gallery message next to "The photo
+   couldn't be added. Try again."** Meets AC4 and AC5. AC4 is about
+   photos that "go with" the feature (stored deleted); a failed save
+   stores nothing, and AC5 says a save that fails, or a refusal,
+   "behaves as today: the files are discarded and S04-26's messages
+   show", which is what it does: the same text as before the fix, on a
+   live and on a deleted feature (QA's tests). The developer's choice to
+   drop the gallery messages only for photos stored deleted follows the
+   criteria. But the pair contradicts itself, and with a failed gallery
+   copy says "It's kept in the app." about a camera photo that was just
+   discarded and has no copy in the gallery: observation 44, for the
+   analyst, since it predates S04-36 and AC5 keeps it.
+5. **S04-36's other criteria still hold.** AC1, AC2, AC3 and AC5 are
+   untouched by the diff, and their tests (the developer's, round 4's
+   and round 9's) pass again (see the table).
+
+### Review of the code against CLAUDE.md and the decisions (round 11)
+
+| Rule | Finding |
+| --- | --- |
+| The domain stays pure | No domain file changed. |
+| No feature imports another (D10) | No import added; `PreparedOutcome` is in `core/widgets/`. |
+| One write path (D5), D3 | No write changed. |
+| Rules advise, validations block (NFR-15) | Unchanged. |
+| Stored names never change (D6) | No schema, column, stored value, setting key or backup content changed. |
+| Offline, secrets, packages | Nothing needs the network; no secret; no package. |
+| American spelling (O34) | QA's tests and this report pass the spelling guard. |
+| Dead code | None. Every `PreparedOutcome` constructor is used; the default `aboutStoredPhotos: true` keeps the two other callers as they were. |
+| Obvious bugs | None. `aboutStoredPhotos` returns after the location notice, so that notice is still marked shown, as before. |
+
+### Defects (round 11)
+
+None. D04-11 is fixed (round 9's entry is marked).
+
+### Observations (round 11; not defects)
+
+Numbered on from round 10 (renumbered by the main session from 65 and 66).
+
+44. **A camera photo that isn't saved still says "The photo was added,
+    but …"** (S03-17, S04-26, kept by S04-36 AC5; minor, for the analyst
+    and the owner). When the feature sheet's save fails or is refused by
+    the limit, the snack bar reads "The photo couldn't be added. Try
+    again." (or "A map feature can have up to 20 photos, so 1 wasn't
+    added.") and then "The photo was added, but it wasn't saved to the
+    phone's gallery …" or "The photo was added, but it couldn't be saved
+    to the phone's gallery. It's kept in the app." The files are
+    discarded, so the second message is untrue, and with a failed
+    gallery copy the photo is now in neither place. It happens on live
+    features too, and was so before S04-36 (QA's round 11 tests pin it
+    for both). With `PreparedOutcome` in place, a fix is small: have
+    `onPrepared` drop the gallery messages whenever it stored nothing,
+    or say instead that the photo is lost. Rare: it needs the gallery
+    copy to fail and the save to fail or reach the limit.
+45. **The feature sheet keeps no `PhotoNotices`** (S03-15 AC16; trivial).
+    It passes no `notices` to `addPhotos`, so the once-only messages are
+    once per "Add photos", not once while the sheet is open; a second
+    camera photo with storage access off says the gallery message again.
+    That predates S04-36 and is outside it; it also means
+    `aboutStoredPhotos`'s "stay unshown" has no effect on the sheet today,
+    and matters only to a caller that passes shared notices and an
+    `onPrepared` (none yet). QA's `addPhotos` tests cover that case, and
+    `QA observation 45 (today): …` pins the sheet's repeat.
+
+### The owner's phone steps (round 11)
+
+All optional; every criterion is checked by tests.
+
+- **D04-11:** on a phone with Android 7 to 10 and storage access off for
+  the app, open a feature's sheet, "Add photos", "Take photo", and while
+  the photo is being prepared tap Delete and confirm. When it finishes,
+  no message shows. Then "Take photo" on another feature: "1 photo
+  added" and the storage access message show.
+
+### Sprint 4 (v0.4.0) status after round 11
+
+- S04-36: **Done**. D04-11 fixed; all five criteria pass.
+- S04-20, S04-21, S04-23, S04-24, S04-26, S04-27, S04-28, S04-29, S04-30,
+  S04-31, S04-32: Done (rounds 2 to 7), unchanged. S04-37: round 8.
+  S04-38: round 10.
