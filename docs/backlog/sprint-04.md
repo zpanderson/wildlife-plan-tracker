@@ -8010,7 +8010,7 @@ until 20 have failed in a row: about 200 s.
 
 ### S04-43 Every form's last controls stay above Android's navigation bar
 
-Status: Todo
+Status: Ready for QA
 Traces: NFR-5 (touch targets of at least 48 dp; quick add reachable with one thumb), NFR-1 (Android); the owner's report of 2026-12-04; D04-5 (the keyboard)
 
 Added on 2026-12-04 from the owner's report: "options at the bottom of
@@ -8110,6 +8110,173 @@ the bar. The developer records the target SDK in the handoff.
 - It is the biggest of the new stories. Build it in two commits in one
   batch: pages, then sheets and the scan.
 - No text, schema or package change.
+
+**Handoff (developer, 2026-12-04)**
+
+Pages and sheets that reach the bottom of the screen now pad their last
+controls above Android's navigation bar, through one helper, and a guard
+opens every page and sheet with the bar (and one dialog) to check it. A
+scan of `lib/` keeps the guard's list whole. Built on `d881d52`. No text,
+schema, stored name, route or package change; nothing in `core/map/`,
+`core/domain/map/` or `features/map/map_screen.dart` changed.
+
+*Target SDK (as the story asks):* `targetSdk = flutter.targetSdkVersion`,
+which is 36 (Android 16) on this Flutter (3.50.1, `FlutterExtension.kt`);
+`compileSdk = maxOf(flutter.compileSdkVersion, 37)`, `minSdk = 24`. The
+app sets no system UI mode and has no edge-to-edge opt-out, so from
+Android 15 it is drawn edge to edge, as the analyst read.
+
+*The approach: one helper.* `app/lib/core/widgets/system_bar.dart` has
+`padAboveSystemBar(context, padding)`: the scroll view's own padding with
+`MediaQuery.paddingOf(context).bottom` added below it. Chosen over
+`SafeArea` wrappers because the content still scrolls behind the
+translucent bar (edge to edge) and only its end stops above it; it adds
+nothing with no inset (AC2), nothing inside the shell (whose `Scaffold`
+with a `NavigationBar` already removes the bottom padding from its body,
+AC3), and, being the padding and not the view padding, nothing while the
+keyboard covers the bar (AC4). A `ListView` with no padding of its own
+already does the same, so those were left alone.
+
+*Files (lib), each a one-line padding change and the import:*
+
+- Pages: `features/properties/property_form_screen.dart`,
+  `property_details_screen.dart`; `features/log/entry_form_screen.dart`
+  (Log work and Edit entry), `entry_screen.dart`, `pick_practice_screen.dart`,
+  `map_location_picker.dart`; `features/map/feature_form_screen.dart`,
+  `map_icons_screen.dart` (both lists); `features/schedule/chore_editor.dart`,
+  `chores_screen.dart`, `agenda_screen.dart`;
+  `features/import/practice_editor_screen.dart`; `features/plan/plan_screen.dart`;
+  `features/settings/backup_screen.dart` (both lists), `about_screen.dart`,
+  `reminders_screen.dart`, `address_lookup_check_screen.dart`,
+  `restore_recovery_screen.dart`.
+- Sheets: `core/widgets/plan_files.dart` (the "Plan files" sheet's list).
+  The other sheets opened from pages outside the shell already wrap their
+  content in `SafeArea` (Add photos, Learn more, Switch property, Places
+  on the map, Add document, Add to the map, the boundary's Save sheet).
+- New: `core/widgets/system_bar.dart`.
+
+*Tests (all names start "S04-43")*
+
+- `app/test/support/system_bar_surfaces.dart`: the guard's list
+  (`barSurfaces`), one row per surface: its name, the scan key, how to
+  open it (`open`) and what shows once open (`shows`, so a row that stops
+  opening its surface fails rather than checking another), over one
+  seeded world (`GuardWorld`: "Rocking R Ranch" with two owner cards, two
+  accounts and an address; a saved plan of four practices with A.pdf and
+  B.pdf; an entry with three photos, two receipts and two places on the
+  map; two features with photos; a chore; and "Hilltop Ranch"). 55 rows
+  are opened: the 34 routes (Edit plan as its five steps), the county
+  picker, "Location on map", Licenses, the restore's recovery screen, the
+  11 sheets (the feature sheet pulled up), and two dialogs ("Remove
+  B.pdf?", AC1's example, and Caption). The other 20 dialogs carry
+  `clearBy: showDialogSafeArea` (showDialog keeps them clear; the scan
+  refuses `useSafeArea: false`).
+- `app/test/support/system_bar_checks.dart`: `GuardView` (360 x 640 at
+  1.0x light, 320 x 640 at 2.0x, dark, and 24 dp; the inset set as the
+  view's padding and view padding in physical pixels, reset after; Roboto
+  loaded, as the layout tests do) and `expectClearOfBar`: each vertical
+  scroll view scrolled to its end, every control (buttons, icon buttons,
+  text fields, checkboxes, switches, ink wells with a tap) on the top
+  surface that shows (clipped by its scroll views) ends at or above
+  640 - inset, and a hit test at the center of the last one reaches it.
+- `app/test/system_bar_guard_test.dart` (220, AC1, AC2): every opened row
+  at the four views. Without the helper (it made to add nothing), 41 of
+  them fail: Add property, Edit property, Property details, Edit entry,
+  Log work's form and its practice list, the practice editor, both chore
+  forms, Map icons and its picker, Backup, About, Plan files and the
+  restore's screen.
+- `app/test/system_bar_shell_keyboard_test.dart` (22): AC3 for each tab
+  at 360 and at 320 with 2.0x (the bar ends at the bottom, is 80 dp plus
+  the inset once, its items end at the inset; every other control ends
+  above the bar), Home's "Log work" above the bar and reached by a tap,
+  and the Map tab's drawing bar above the shell's bar; AC2 (Add property,
+  Backup, About and Reminders keep their own padding with no inset and
+  add 48 dp with the bar); AC4 (Add property, Edit property, Log work and
+  Edit entry scrolled to the end with a 300 dp keyboard over the 48 dp
+  bar end where they end with no bar, less than the bar's height above
+  the keyboard; these fail if the helper reads `viewPaddingOf`) and D04-5
+  criterion 1 with the bar under a 280 dp keyboard, both starts.
+- `app/test/core/widgets/system_bar_test.dart` (4, AC2 to AC4): the
+  helper with no inset, 48 and 24 dp, the keyboard over the bar, and
+  inside a Scaffold with a navigation bar.
+- `app/test/core/system_bar_scan_test.dart` and
+  `app/test/support/surface_scan.dart` (9, AC5, with the `analyzer`'s
+  parser): finds every `GoRoute` with a builder (keyed by its nested
+  paths), every page pushed with Navigator (`MaterialPageRoute` and the
+  other page routes, a `Navigator…push` of a route built elsewhere,
+  `showLicensePage`, and an app's `home:`, which is how the restore's
+  recovery screen shows), and every `showModalBottomSheet` and
+  `showDialog` (keyed by file and declaration, numbered within one). It
+  fails on a surface not on the list, on a sheet or dialog passing
+  `useSafeArea` other than a literal `true`, and on a list row the scan no
+  longer finds. A test takes each key off the list in turn and expects
+  the failure; another checks the scan on a sample source; two check
+  that only dialogs go unopened and every page and sheet is opened.
+
+*How a later story adds its surface (S04-15, S04-16, S04-19, S04-33,
+S04-44):* run `test/core/system_bar_scan_test.dart`; its failure prints
+the new key, for example `sheet features/map/marker_sheet.dart
+showMarkerSheet (features/map/marker_sheet.dart:40) is not on the guard's
+list`. Add one row to `barSurfaces`:
+`BarSurface('Its name', '<key>', shows: find.byType(TheSheet), open: (tester, w) async { ... })`
+(helpers: `push`, `tab`, `pushThenTap`, `editPlanStep`, `reveal`), or,
+for a dialog, `BarSurface('<key>', '<key>', clearBy: showDialogSafeArea)`.
+S04-44's checked card isn't a new surface: it adds a row for Edit
+property whose opener checks the box (or gives the world's first owner
+the property's address).
+
+*Readings and things for QA*
+
+- **Sheets on the Map tab need nothing.** The analyst's notes named
+  `feature_sheet.dart` and `filters_sheet.dart`. A sheet opened from a
+  tab opens in that tab's navigator, inside the shell's body, above its
+  navigation bar, so the Map tab's sheets (feature, filters, add, the
+  boundary's two) already end above the system bar; the guard opens each
+  and they pass. They are unchanged.
+- **`map_screen.dart`:** nothing on the Map tab ends under the bar; its two
+  dialogs are on the list as showDialog's. Nothing to leave for
+  Developer 1.
+- **Pages padded that the guard's data doesn't fail without the
+  helper:** the Entry screen, "Location on map", the Plan screen,
+  Reminders, Repeating chores, the Agenda, the feature form and the
+  lookup check end their lists with text, not a control, so their last
+  control isn't under the bar with this data; their list still reaches
+  the bottom edge, so they get the same one-line padding, which a longer
+  list would need.
+- **Dialogs:** AC1 opens one ("Remove B.pdf?"); Caption is opened too
+  (a text field). Flutter's date and time pickers aren't in AC5's list
+  and keep showDialog's `SafeArea`; `showGeneralDialog` and `showMenu`
+  aren't used.
+- **Sheets' `useSafeArea`:** a sheet that doesn't pass it gets Flutter's
+  default (false, which only drops the top inset). AC5 refuses passing
+  `false`, as written; whether a sheet keeps its bottom clear is the
+  guard's check.
+- **Fonts:** with the test font's square glyphs, 320 dp at 2.0x showed
+  rows overflowing on Home (3-of-7), the Plan screen, the wizard's bar and
+  the Agenda. With Roboto, which the guard loads, nothing overflows; they
+  were the test font's widths, not defects.
+- **What counts as a control:** buttons and icon buttons (enabled or
+  not), FABs, text fields, checkboxes, switches, sliders and ink wells
+  with a tap, on the top route of each navigator; a control inside
+  another counts once (the outer). Pages under a sheet or dialog aren't
+  checked while it is open.
+- **Commits:** the story asks for two in one batch. A split that keeps
+  each green: (1) `core/widgets/system_bar.dart`, the page changes and
+  `test/core/widgets/system_bar_test.dart`; (2) `plan_files.dart` and the
+  guard, scan, list and shell/keyboard tests.
+- **Overlap with the next stories:** `entry_form_screen.dart`,
+  `property_form_screen.dart`, `chore_editor.dart`,
+  `practice_editor_screen.dart` and `feature_form_screen.dart` each
+  change in one line (their scroll view's padding), which S04-19, S04-22,
+  S04-33 and S04-44 merge over easily.
+- **AC6 [manual, Needs device]: not done.** It needs the owner's phone
+  with 3-button navigation (and one form with gesture navigation).
+
+*Results* (on `d881d52` plus this change): `build_runner` leaves the
+tree clean; `flutter analyze` no issues; `flutter test` 6,992 passed, 12
+skipped, none failed (45 min 39 s), the 255 new tests among them and the
+D04-5, D04-7, D04-8 and S04-27 AC4 tests unchanged. Changed files
+formatted with `dart format`.
 
 ### S04-44 An owner's mailing address can be the property's address
 
