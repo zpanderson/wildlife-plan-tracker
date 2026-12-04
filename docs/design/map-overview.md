@@ -21,6 +21,9 @@ Contents:
 7. [For the owner](#7-for-the-owner)
 8. [Proposed stories](#8-proposed-stories)
 9. [Left for later, and not recommended](#9-left-for-later-and-not-recommended)
+10. [County lines and names, as an option (O37)](#10-county-lines-and-names-as-an-option-o37)
+    (added later on 2026-12-04; it replaces the "County lines, not now"
+    paragraph of 4.6, question 2 of section 7 and S04-17's data)
 
 ## 1. Verdict
 
@@ -435,8 +438,10 @@ which.
   is dashed and 3 dp.
 - About's "Data sources" gains a line for it.
 
-**County lines, not now.** 254 counties are perhaps ten times the data
-(not measured), and lines with no names say little; names would need label
+**County lines, not now.** *(Replaced by section 10: the owner asked for
+county lines and names as an option, O37.)* 254 counties are perhaps ten
+times the data (not measured), and lines with no names say little; names
+would need label
 placement, which is where a GIS starts. The file's format takes a second
 entry later (keyed by the FIPS codes `counties.json` already has), with no
 change to the parser or the scene. It is question 2.
@@ -618,7 +623,7 @@ D25 and replaces nothing.
 | # | Question | Recommendation |
 | --- | --- | --- |
 | 1 | **Tapping a property's marker on the overview: show a small sheet first, or switch to that property at once?** The sheet shows the name, county and acres, where the point came from, and "Open map". | The sheet first. There is one current property for the whole app (D25), so a mis-tap would otherwise change what Home and "Log work" use. It costs one more tap, and it is also how several properties under one marker are told apart. |
-| 2 | **County lines on the overview, as well as the outline of Texas?** | The outline only, for v0.4.0. County lines without names say little, and names need label placement. The data file can take them later with no other change. |
+| 2 | **County lines on the overview, as well as the outline of Texas?** *(Answered: yes, lines and names, as an option, O37. Designed in section 10.)* | The outline only, for v0.4.0. County lines without names say little, and names need label placement. The data file can take them later with no other change. |
 | 3 | **Imagery for the wide view with no signal: save nothing extra, or add a "Save imagery" for the overview?** With no signal the overview shows markers and names on the outline; a wide view you opened once with signal still shows. | Nothing extra now. Saving the state's box is about 500 tiles and could be added later on the same tile store. Unlabeled imagery at that scale shows little the outline doesn't. |
 | 4 | **Can you download one file?** The outline comes from the Census Bureau's "Cartographic Boundary Files": the states file at 1:20,000,000 (`cb_2023_us_state_20m.zip`, public domain). The cloud machine is refused by census.gov, as it was by usgs.gov (O23). | Yes: send it to the main session, and the developer cuts Texas out of it. If you would rather not, the outline story (S04-17) waits and the overview ships without it; nothing else depends on it. |
 | 5 | **The last notification (O22) when nothing is scheduled inside the 90 days.** Example: reminders are on, and the next window opens in five months. | Send it then too, on the 90th day: that is when a silent stop would lose a reminder. Don't send it when no reminder could ever come (every reminder off, or no plan, chore or report date). |
@@ -875,6 +880,7 @@ Criteria must pin:
 Left for later, because each is cheap then:
 
 - County lines (question 2), and other reference lines. A data change.
+  *(County lines are now designed in section 10, O37.)*
 - Saving the wide view's imagery (question 3). The tile store and the
   planner already take any bounds.
 - Drawing each property's boundary on the overview. The scene's `boundary`
@@ -906,3 +912,534 @@ Not recommended:
   data; a rough one would look wrong beside imagery.
 - **A background job for the last notification.** That is what O22 puts
   off until sync brings workmanager.
+
+## 10. County lines and names, as an option (O37)
+
+Added by the architect on 2026-12-04, at `sprint-04` commit `1e1ff3a`, after
+the owner answered question 2 with "can we include county lines & names as
+optional?" (O37). Line numbers in this section are that commit's. None of
+S04-12 to S04-18 was built at that commit, so every change here is to a
+story that hadn't started.
+
+### 10.1 Verdict
+
+**County lines and names fit the overview the way D30 planned: a bundled
+data file, drawn as a scene layer under everything else, with no schema
+change.** One per-phone setting is new. Three things would be wrong or
+expensive if built as first sketched, and each is free to change now,
+because S04-17 hasn't started:
+
+1. **The outline and the county lines must come from one file.** The 1:50m
+   outline saved for S04-17 lies a median 0.95 km, and up to 13.6 km, from
+   the edge of the 1:10m counties. Drawn together they would show two
+   borders. The county file's own outer lines are the outline (they sit on
+   Natural Earth's 1:10m state line), so S04-17 draws those instead.
+2. **These lines are for the wide view only.** Measured against the Census
+   Bureau's 1:500,000 county file, a tenth of Natural Earth's county-line
+   points are more than 1.2 km off, and the worst is 7.7 km: a river is
+   drawn as a few straight pieces. That is fine while a whole county is on
+   the screen. On a property's own map it would put a county line in the
+   wrong pasture, and the county decides which appraisal district values
+   the land. So the option is on the overview only, the file says how deep
+   its lines may be drawn, and a more exact file is a data change later.
+3. **Names are placed by a pure rule, from a point and a clear radius the
+   file carries for each county.** A name shows only where it fits inside
+   its own county, so no name can overlap another, and the renderer never
+   places or drops one (D29).
+
+### 10.2 What was checked
+
+- Read: `docs/design/decisions.md` (D1 to D31, O1 to O42),
+  `docs/backlog/sprint-04.md` (S04-12 to S04-18, Q176 to Q185),
+  `app/assets/catalog/counties.json`, `app/assets/map/base_layer.json`, and
+  the code: `core/map/map_scene.dart`, `map_surface.dart`,
+  `surface/flutter_map_surface.dart`, `core/data/map_filter_store.dart`,
+  `repositories/local_settings_repository.dart`,
+  `write/table_registry.dart`, `core/domain/about_texts.dart`.
+- **The data, fetched from here.** Each download went into its own new
+  directory and was read as data only, by throwaway Python run with `-I`
+  from another directory. Nothing fetched is in the repository except the
+  cut-out (10.5).
+  - Natural Earth's 1:10m "Admin 2 – Counties", from its public
+    repository `nvkelso/natural-earth-vector` at commit
+    `ca96624a56bd078437bca8184e78163e5039ad19` (the commit the outline was
+    read from, Q179): `geojson/ne_10m_admin_2_counties.geojson`,
+    7,976,282 bytes, SHA-256 `9a80308d…cfdd1bb` (in full in the cut-out).
+    3,224 counties, 254 of them with `REGION` "TX".
+  - Its license, `LICENSE.md` at the same commit: "Everything here is
+    public domain", and "Crediting the authors is unnecessary".
+  - Natural Earth's 1:10m states file at the same commit, to compare
+    outlines.
+  - As a yardstick only, never shipped: the Census Bureau's 2010
+    cartographic boundary file for counties at 1:500,000
+    (`gz_2010_us_050_00_500k`), from a public GitHub mirror
+    (`kjhealy/us-county`), since census.gov refuses this machine. A
+    mirror's copy can't be vouched for as unchanged. Half of Natural
+    Earth's county-line points lie within 12 m of it, which is what two
+    copies of the same surveyed straight lines would give.
+- **Measured** (throwaway scripts, outside the repo):
+
+  | What | Result |
+  | --- | --- |
+  | Names and FIPS codes against `counties.json` | All 254 equal; no difference in spelling ("DeWitt", "McLennan", "La Salle") |
+  | Source points for Texas | 8,001, each shared border counted twice; 5,813 with each border stored once |
+  | Lines, once each | 757 between 491 junctions: 93 on the state's edge, 664 between two counties |
+  | The counties' outer edge against Natural Earth's 1:10m state line | Every one of the state line's 2,329 points lies on it (0.00 km). The edge has one more point, a county corner on the Sabine near 31.18°N, 93.60°W, which leaves a 2 km kink |
+  | The counties' outer edge against the 1:50m outline saved for S04-17 | Median 0.95 km apart, 3.1 km at the 90th percentile, 13.6 km at most |
+  | County-line points against the Census 1:500,000 file (5,263 points) | Median 0.012 km, 0.29 km at the 75th percentile, 1.2 km at the 90th, 1.7 km at the 95th, 2.6 km at the 99th, 7.7 km at most (Pecos County, along the Pecos River) |
+  | State's-edge points against it (2,469 points) | Median 0.59 km, 1.7 km at the 90th percentile, 10.7 km at most (the coast is drawn differently) |
+  | Simplified at 0.2 km (10.5) | 4,437 points, 139,164 bytes; 35,916 bytes deflated, as an APK stores it |
+  | Each county's label circle | Radius from 4.9 km (Aransas) to 54.2 km (Brewster), median 22.6 km. No two circles overlap on the screen at any zoom: the least gap is 2% of the smaller radius |
+  | Reading the file in the Dart VM on this host | 1.5 ms (decode and range checks) |
+
+- **Drawn at phone size** (360 by 560 dp, a throwaway renderer): the lines
+  at the zoom that fits Texas, and the names the rule of 10.7 shows at
+  zooms 6 to 10, with and without two markers in the way.
+- **Read in flutter_map 8.3.2:** how the line layer culls, simplifies and
+  batches (10.8).
+- **Not checked, and how to check it:**
+  - *How exact Natural Earth's lines are against the ground.* Only against
+    the Census file above, itself drawn at 1:500,000 and reached through a
+    mirror. The owner's appraisal district map, or the Census file
+    downloaded from census.gov, would settle it for a county that matters.
+  - *The names' drawn width in Flutter.* The rule estimates 6.4 dp a
+    character at 11 sp. That held for all 254 names in the throwaway
+    renderer's font, which is not the phone's. S04-45 measures every name
+    with Flutter's own text painter.
+  - *Frame times on a phone* with the lines on. S04-45's manual check.
+  - No app code was changed and no tests were run.
+
+### 10.3 Findings, ranked by the cost of fixing them later
+
+| # | Finding | Cost of changing it later |
+| --- | --- | --- |
+| C1 | The outline chosen for S04-17 and the county lines don't meet | Once S04-17 ships: a second asset format, a parser change, new sizes in its tests, and a visible jump in the outline when the option is turned on |
+| C2 | The lines available from here are only good to about a kilometer | High if they were drawn on a property's map: a user could read the wrong county off the app. None if the file states its own limit |
+| C3 | S04-17's file format holds rings with an id, and its parser stops at 2,000 points | A format change (D13 keeps `format` 1 readable for good) if it ships first |
+| C4 | S04-13 draws reference lines in white at 60% | Low: a constant. With a see-through color the map package draws each of the 757 lines on its own, every frame |
+| C5 | The scene has a place for reference lines and none for their names | Low now (additive); high if names were placed in the renderer, as V3 said of grouping |
+| C6 | The option is the app's first map setting that isn't one property's | Low: one key in a per-phone table. It would be high only if it were put in a shared table and had to be merged |
+
+**C1.** S04-17 AC1 takes the outline from
+`docs/design/data/texas-outline-natural-earth-50m.json` (459 points). The
+two files are different generalizations, and a county line would end short
+of the outline or run past it by up to 13.6 km, which is 26 dp at zoom 8.
+
+**C2.** The table in 10.2. At zoom 10 a dp is 131 m (section 2), so 1.2 km
+is 9 dp; at zoom 12 it is 36 dp, more than a marker's disc; at zoom 14,
+where a 1,200-acre property fills the screen, it is about 150 dp.
+
+**C3.** S04-17 AC1 and AC2, and S04-12's note ("a reference line is a list
+of rings of `GeoPoint`s with an id").
+
+**C4.** `polyline_layer/painter.dart:156` to `161` in flutter_map 8.3.2:
+lines with the same style are added to one path and drawn once, but a line
+whose color isn't opaque ends the batch, so each is drawn alone. S04-13 AC5
+asks for "white at about 60% opacity".
+
+**C5.** `MapScene` (`core/map/map_scene.dart:234`) and S04-12 AC5, AC6.
+
+**C6.** The map's filters are already kept across restarts, per property,
+in the local table (`core/data/map_filter_store.dart:14`, key
+`map.filters.<propertyId>`). Nothing yet is kept for the map as a whole.
+
+### 10.4 The option: where it shows and where it is kept
+
+| | |
+| --- | --- |
+| **Where** | The overview only. A property's own map never draws reference lines (C2). |
+| **The control** | A fourth map button on the overview, "Map layers", under "Show all properties". It opens a small sheet with one switch, "County lines and names", and under it "Approximate. They show when the map is zoomed out." |
+| **Default** | Off, as the owner asked ("as optional"). The outline of Texas shows either way. |
+| **One switch** | Lines and names go on and off together. Lines alone say little (overview design 4.6), and names alone would float. |
+| **Kept** | Yes, on this phone: `local_settings`, key `map.countyLines`, "true" or "false"; no row reads as off. |
+| **Shared or synced** | Never. `local_settings` is a local table in the registry (`write/table_registry.dart:431` to `440`), and local tables aren't synced. Each person's phone keeps its own view, as with the filters. |
+| **Backup and restore** | A backup is the database file, so it carries the setting, as it carries the filters. It is a preference, not a fact about the phone, so it isn't in `SettingKeys.clearedByRestore` (`local_settings_repository.dart:57`). |
+| **With no signal** | The same: the file is in the app. |
+
+Why a sheet for one switch, and not a toggle button: the option needs
+words. An icon that turns lines on says nothing about them being
+approximate or about why they go away when the user zooms in. A sheet is
+also where another set of lines would go, if one is ever added (D30).
+
+Why it is stored when the overview itself is not (D28): D28 keeps the
+*mode* out of storage, so a restart opens on a property. This is how the
+overview looks once the user is there, and someone who wants county lines
+wants them every time.
+
+Why not on a property's own map: section 10.1, point 2. It is question 1
+of 10.12, with what a source exact enough for it would take.
+
+### 10.5 The data
+
+**The cut-out is in the repository:**
+`docs/design/data/texas-counties-natural-earth-10m.json`, 139,164 bytes.
+
+| | |
+| --- | --- |
+| Source | Natural Earth, 1:10m Cultural Vectors, Admin 2 – Counties (10.2), public domain |
+| Counties | 254, each with its FIPS code, its name, a label point and a label radius in meters |
+| Lines | 757, each border once, with the FIPS code of the county on each side: 93 lines with one county (the state's edge, 1,730 points) and 664 with two (2,707 points) |
+| Points | 4,437, as longitude and latitude to 4 decimal places (about 11 m) |
+| Bounds | 106.6622°W to 93.5148°W, 25.8439°N to 36.5002°N |
+
+- **Each border once.** A county file gives each county as its own ring, so
+  a shared border is in it twice. The cut-out stores each stretch between
+  two junctions as one line. That is 27% fewer points before any
+  simplifying, no border is drawn twice, and the lines with only one
+  county are, together, the outline of Texas.
+- **Simplified at 0.2 km**, each line on its own with its two ends kept,
+  so every line still meets its neighbors at the junctions (checked: every
+  line end is shared by at least three lines). 0.2 km is 1.5 to 3 dp at
+  the deepest zooms the lines are drawn (10.6), so it can hardly be seen,
+  and it is a sixth of the data's own error. It takes the points from 5,813 to
+  4,437. Going further saves little: 0.5 km gives 3,505 points and 121 KB,
+  1 km gives 2,754 points and 107 KB, and the size isn't the constraint.
+- **A label point and radius for each county:** the center of the largest
+  circle that fits inside the county's largest part, and that circle's
+  radius, rounded down after taking off the simplification. Every circle
+  was checked to lie inside its county's lines as shipped.
+- **Names and codes** equal `counties.json`'s (CAD-1), so a county's `fips`
+  joins the two files.
+
+**The app's asset** is generated from the cut-out by a script in
+`app/tool/`, as `generate_symbol_library.dart` is for the icons:
+`assets/map/reference_lines.json`, the file S04-17 already plans, with
+this content in place of one `texas` ring:
+
+```
+{ "format": 1, "version": 1,
+  "source": { "name": …, "url": …, "retrieved": …, "license": … },
+  "maxZoom": 10,
+  "counties": [ { "fips": "48001", "name": "Anderson",
+                  "labelPoint": [-95.6696, 31.8553], "labelRadiusM": 21300 }, … ],
+  "lines": [ { "counties": ["48003"],
+               "points": [[-103.0651, 32.087], [-103.0628, 32.5222], …] },
+             { "counties": ["48001", "48073"],
+               "points": [[-95.4339, 32.0838], [-95.4315, 32.0389], …] }, … ] }
+```
+
+The parser is strict, as S04-17 AC2 says, with the caps raised to
+what this file needs and no further: at most 20,000 points, 2,000 lines
+and 1,000 counties, so a refreshed file (CAD-4) still can't make the map
+slow. Each line names one or two counties that are in the file.
+
+**The outline of Texas is this file's one-county lines.** S04-17 draws
+them always; the option adds the two-county lines and the names. The
+1:50m file `texas-outline-natural-earth-50m.json` is then no longer used.
+The outline gains detail on the coast (bays and barrier islands), which
+suits a line drawn beside imagery.
+
+**`texasBounds` moves out a little.** S04-12's note gives "about 106.65 to
+93.51°W". This file reaches 106.6622°W, so the constant, rounded outward,
+is 106.67°W to 93.51°W and 25.84°N to 36.51°N. S04-17 AC5 already tests
+it.
+
+### 10.6 Drawing the lines
+
+- **How deep.** The file's `maxZoom` is 10: lines and names are drawn
+  while the camera's zoom is below 11, and not deeper. At zoom 10 the
+  data's 90th-percentile error (1.2 km) is 9 dp, and just before zoom 11
+  it is 18 dp, about half a marker's disc. It applies to the outline too,
+  which is no more exact (10.2). From zoom 10 a phone's screen is 47 km
+  wide or less (section 2), narrower than a county, so little is lost. A
+  more exact file would carry a deeper `maxZoom`, and nothing else would
+  change.
+- **Styles** (named constants, for the phone check to tune): the state's
+  edge 1.5 dp, white; county lines 1 dp, light gray (for example
+  `0xFFBDBDBD`). Both opaque (C4), solid, and unlike a property's
+  boundary, which is dashed and 3 dp.
+- **In the scene (D21).** `MapScene.reference` holds the lines, each with
+  its points, color and width, as the other scene items carry theirs.
+  `MapScene.referenceLabels` holds the names (10.7). Both default to empty
+  and every method that copies a scene carries them, as S04-12 AC6 says of
+  `reference`.
+- **On the surface.** One line layer straight above the tiles, and one
+  marker layer for the names above it, both under every other layer and
+  both taking no taps. The names are left out of the screen reader's tree:
+  254 names would bury the markers, which are what the overview is for.
+  The line layer is kept between rebuilds while `scene.reference` is the
+  same list, as `_sceneLayers` keeps its layers
+  (`flutter_map_surface.dart:330` to `340`), so regrouping the markers
+  doesn't project the lines again.
+
+### 10.7 The names
+
+**One pure function** in `core/domain/map/` (for example
+`county_names.dart`): from the counties' labels, the zoom, the text scale
+and the boxes already taken by markers, it returns the names to draw and a
+point for each. It imports nothing from `core/map/`; the parser hands it
+plain values.
+
+The rule, in dp at the zoom the markers were grouped at (4.2):
+
+1. **Nothing past `maxZoom`.**
+2. **A name's box** is its width by one line: `characters × 6.4 + 8` dp
+   by 14 dp at 11 sp, times the text scale (named constants). The rule
+   can't measure text, so it estimates, and a test holds the estimate
+   against Flutter's own measure for all 254 names (10.2).
+3. **It fits when the box fits in the county's circle:** half the box's
+   diagonal is no more than the label radius in dp. The radius in dp is
+   `labelRadiusM` over the meters in a dp at the label's latitude and this
+   zoom.
+4. **It is drawn centered on the label point**, unless a marker's box (the
+   96 by 56 dp box of 4.2) covers it. Then it tries, in a fixed order,
+   steps of 12 dp up, down, left and right of the label point, as far as
+   the box stays inside the circle, and takes the first place clear of
+   every marker. With none, the name isn't shown.
+5. **The same input always gives the same output.**
+
+What follows from it:
+
+- **No name overlaps another, by construction.** Each box is inside its
+  county's circle, each circle is inside its county, and the circles don't
+  overlap on the screen (10.2). There is no collision pass to get wrong.
+- **No name overlaps a marker**, and a marker never moves or hides for a
+  name. The markers were placed first.
+- **A property's own county is the name most likely to be hidden**,
+  because the marker sits in it. Step 4 is there for that: in the trial,
+  at zoom 8 two markers hid "Llano" and "Blanco", and from zoom 9 both
+  names showed beside their markers. The marker's sheet also says the
+  county (4.3).
+- **Names come in as the user zooms in:**
+
+  | Zoom | 6 | 6.5 | 7 | 7.5 | 8 | 8.5 | 9 | 10 |
+  | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+  | Names that fit, of 254, at normal text size | 1 | 4 | 56 | 166 | 234 | 246 | 252 | 254 |
+  | At 1.3 times | 0 | 1 | 8 | 88 | 189 | 239 | 246 | 254 |
+  | At 2 times | 0 | 0 | 1 | 4 | 56 | 166 | 234 | 252 |
+
+  At the zoom that fits Texas (about 4.8) the user sees the familiar mesh
+  of county lines and no names. From zoom 7, where a county is about 48 dp
+  wide, the short names show; at zoom 8 nearly all do, about 20 on a
+  phone's screen at once.
+- **A name is never cut short.** "Collingsworth" shows whole or not at
+  all.
+
+**Drawn** (named constants): 11 sp, white with a dark outline so it reads
+on imagery and on the gray background (NFR-5), no pill. The pill stays the
+mark of a property's name.
+
+The screen calls the rule when the markers regroup (the camera's zoom
+rounded down to a half level, 4.2), when the set of markers changes and
+when the option changes: never per frame. Because the real zoom is never
+below the one the rule used, circles on the screen are never smaller than
+the rule assumed.
+
+### 10.8 Performance on a mid-range phone
+
+| Cost | Size | Why it is small |
+| --- | --- | --- |
+| The APK | 36 KB more, deflated | — |
+| Start-up (NFR-3) | None | The file is loaded when the overview first opens (S04-17 AC3), never at start |
+| Reading the file | 1.5 ms on this host; a phone is perhaps 3 to 5 times slower | Once, then kept by its provider |
+| Lines per frame | 757 lines, 4,437 points in all | The map package drops lines off the screen, thins each line to what the zoom can show (0.3 px by default), and draws all opaque lines of one style as one path: two draws for everything (C4) |
+| Names per frame | At most about 30 on screen | The marker layer builds only markers on the screen; the rule runs on half-level zoom changes, 254 comparisons |
+| Memory | A few hundred KB | 4,437 points and 254 small records |
+
+Map design 3.7 planned the property map for 300 features and 20,000
+points, so this is well inside what the surface is already asked to do.
+It is still worth one look on the owner's phone, which S04-45 asks for:
+the state view with the lines on, panned and pinched with the performance
+overlay showing. If frames are slow, the fix is in the data (longer lines
+joined in the generator, or a coarser file), not in the design.
+
+### 10.9 Credits
+
+Natural Earth asks for no credit. About's "Data sources" has one line
+anyway, in place of S04-17 AC6's: "State outline and county lines: Natural
+Earth (public domain)". No license text is needed, and nothing is added to
+the "Licenses" page.
+
+### 10.10 What changes and what doesn't
+
+| | |
+| --- | --- |
+| **Schema, backups, sync** | No table or column. One new `local_settings` key, `map.countyLines`. No migration. |
+| **New pure code** | The names' rule in `core/domain/map/`; the scene's `referenceLabels` and the two line styles. |
+| **Changed** | S04-17's asset, its parser and its sizes; `texasBounds`; S04-13's line colors; the overview's buttons (one more) and a small sheet; About's line. |
+| **New asset** | None beyond S04-17's `assets/map/reference_lines.json`, which is larger. |
+| **New package** | None. |
+| **Unchanged** | D28 to D31, the markers and their grouping, the fit, the property's own map and the report's scene, the tile store, the filters. |
+
+| Later feature | What it needs from this | Settled now by |
+| --- | --- | --- |
+| Drive sync (SYN-*) | Nothing: the setting is per phone and the data is in the app | D34 |
+| The directory refresh (CAD-4) | A refreshed lines file passes the same strict parser and caps (D13) | 10.5 |
+| The report's map (RPT-6) | Nothing: a property's scene has no reference lines | D21 |
+| County lines on a property's own map | A source exact to a few tens of meters, a deeper `maxZoom`, and the same layer | D32; question 1 |
+| "Which county is this point in?" (advice for O16's additional counties, O17's accounts) | The file's lines name the county on each side, so areas can be rebuilt from it. Not at this accuracy | — |
+| The Play Store (NFR-7) | Nothing to declare: no request is made for it | — |
+
+### 10.11 Architecture decisions to record
+
+Proposed, to follow D31 in `docs/design/decisions.md` once the owner
+accepts them. They fill in D30 and replace nothing.
+
+| # | Decision | Consequences |
+| --- | --- | --- |
+| D32 | *Proposed.* Reference lines that should meet come from one data file and one source: each border is stored once, as a line that names what is on each side of it, and the outline of Texas is the lines with one side. The file says how deep its lines may be drawn (`maxZoom`), set from its measured accuracy, and nothing draws them deeper. They are drawn in opaque colors. (C1, C2, C3, C4; O37) | The outline and the county lines can't disagree, a line is never shown at a scale where it would mislead, and a more exact file is a data change that shows deeper. |
+| D33 | *Proposed.* A name on the map that isn't a feature's or a property's (first: a county's) is placed by one pure function of the zoom, the text scale and the boxes markers have taken. The data carries, for each name, a point and a clear radius inside its area. A name shows only where its box fits in that circle, moved within it to clear a marker, or not at all. The scene carries each name and its point; renderers never place, move or drop one (D29). (C5; O37) | Names can't overlap each other or a marker, the rule is tested without a map package, and any other renderer would show the same names. |
+| D34 | *Proposed.* A map display option that isn't about one property is a per-phone setting in `local_settings` under `map.`, off by default, never shared and never synced; a backup carries it, as it carries the filters. County lines and names are one such option. Reference lines are drawn on the overview only, and not on a property's own map until a source exact enough for that scale is chosen. (C2, C6; O37) | Each phone keeps its own view, sync has nothing to merge, and a property's map never shows a county line in the wrong pasture. |
+
+### 10.12 For the owner
+
+| # | Question | Recommendation |
+| --- | --- | --- |
+| 1 | **County lines on the "All properties" map only, or on each property's own map too?** The lines we can get today are drawn for small-scale maps. Checked against a Census Bureau file, one point in ten is more than three quarters of a mile off, mostly along rivers, and the worst is nearly 5 miles. | **The "All properties" map only, for now.** There they show where your places are among the counties. On a property's own map, zoomed in to your pastures, a line that far off could show a pasture in the wrong county, and the county matters for your valuation. If you want a county line on a property's map later, it needs a far more detailed file (the Census Bureau's full-detail lines or your appraisal district's), and I'd label it "approximate" even then. Say if you want that looked into. |
+| 2 | **Would you like more exact county lines on the "All properties" map?** With today's file the lines show while you're zoomed out (the screen about 15 miles across or wider) and are hidden closer in, where their error would show. A more exact, public-domain file exists at census.gov (`cb_2023_us_county_500k.zip`), but the cloud machine is refused there, so someone with a browser has to download it. | **Not needed for v0.4.0.** Ship with today's file. If the lines feel too rough, or you want them to stay on as you zoom in further, send that one file and the developer swaps it in: the lines then show deeper, by about two zoom levels (an estimate until that file is measured), and nothing else changes. |
+
+Things to know, with no decision needed unless you disagree:
+
+- **One switch, "County lines and names", off until you turn it on.** It
+  is under a new "Map layers" button on the "All properties" map. The
+  phone remembers it. Another person's phone keeps its own choice.
+- **The outline of Texas shows with or without the switch.** It now comes
+  from the same file as the county lines, so the two meet, and its coast
+  has more detail than the one first planned. Like the county lines, it
+  is hidden once you zoom in close.
+- **Zoomed all the way out you see the county lines without names.** Names
+  appear as you zoom in, each only when it fits inside its county, so they
+  never run into each other. At about the zoom where 20 counties fill the
+  screen, nearly all are named.
+- **A name never covers a property's marker.** It moves aside within its
+  county, or waits until you zoom in. The marker's sheet always says the
+  county.
+- **It works with no signal.** The lines are in the app (about 36 KB).
+- **About's data sources** will credit Natural Earth for the outline and
+  the county lines.
+
+### 10.13 Proposed story changes
+
+For the analyst, all for v0.4.0. S04-17 changes and one story is new;
+S04-12 and S04-13 get one line each. If S04-13 is already built when this
+is applied, its change moves into S04-17.
+
+Build order: S04-17 as before (after S04-12, S04-13 and S04-16), then
+S04-45 after S04-15 and S04-17. Neither runs beside S04-29 (About's
+texts) or S04-35 (`pubspec.yaml`). If S04-45 isn't `Done` when the rest
+is, v0.4.0 ships with the outline and without the option; nothing else
+depends on it.
+
+#### Texts for the county lines
+
+| Where | Text |
+| --- | --- |
+| The overview's fourth map button, its tooltip, and its sheet's title | "Map layers" |
+| The sheet's switch | "County lines and names" |
+| Under the switch | "Approximate. They show when the map is zoomed out." |
+| About, "Data sources" (replaces S04-17's line) | "State outline and county lines: Natural Earth (public domain)" |
+
+#### S04-17 The outline of Texas (changed)
+
+Its title can become "The outline of Texas and the county lines' data".
+Traces add D32 and O37. "Waits for the file" no longer applies: the data
+is `docs/design/data/texas-counties-natural-earth-10m.json`.
+
+Criteria must pin (this list replaces AC1 to AC6):
+
+1. `assets/map/reference_lines.json` is generated from the cut-out by a
+   script in `app/tool/`, and a test fails when the two differ. It has
+   `format`, `version`, `source` (name, URL, retrieved date, license),
+   `maxZoom` 10, 254 counties (`fips`, `name`, `labelPoint`,
+   `labelRadiusM`) and 757 lines, each with one or two counties and its
+   points to 4 decimal places. It is under 200 KB and 6,000 points. The
+   handoff records the real numbers. `[unit]`
+2. The parser is strict: an unknown `format`, a missing key, a coordinate
+   out of range, a `fips` that repeats, a line that names a county the
+   file doesn't have, a line with no county or more than two, a line with
+   fewer than 2 points, a radius that isn't above 0, a `maxZoom` outside
+   0 to 22, or more than 20,000 points, 2,000 lines or 1,000 counties is
+   an error. `[unit]`
+3. The counties' codes and names equal `counties.json`'s. `[unit]`
+4. The overview draws the lines with one county, with and without signal,
+   under the markers, while the zoom is below `maxZoom` + 1, and none
+   deeper. The lines with two counties aren't drawn (S04-45 adds them).
+   The file is loaded when the overview first opens, never at the app's
+   start. If it can't be read, the overview shows without it and fits as
+   before, and nothing waits for it. `[widget]`
+5. Lines are opaque: the state's edge 1.5 dp and white (named constants).
+   This replaces "white at about 60% opacity" in S04-13 AC5. `[widget]`
+6. `texasBounds` holds every point of every line (it becomes 106.67°W to
+   93.51°W, 25.84°N to 36.51°N). `[unit]`
+7. About's "Data sources" has "State outline and county lines: Natural
+   Earth (public domain)". `[widget]`
+
+Notes: the 1:50m file is no longer the source. Leave it in
+`docs/design/data/` until S04-17 is `Done`, then it can go.
+
+#### S04-12 and S04-13 (one line each)
+
+- S04-12, notes: a reference line is one run of points with a color and a
+  width (not rings with an id), and the scene also has `referenceLabels`
+  (a text and a point each), empty by default and carried by every method
+  that copies a scene. `texasBounds` as S04-17 AC6.
+- S04-13 AC5: reference lines are opaque, each in its scene color and
+  width. Names in `referenceLabels` are drawn above them and under every
+  other layer, take no taps, and aren't in the screen reader's tree.
+
+#### S04-45 County lines and names on the overview (new)
+
+Traces to MAP-14, O37, D21, D29, D32, D33, D34, NFR-2, NFR-5.
+
+As a landowner with places in several counties, I want to turn on county
+lines and names on the map of all my properties, so that I can see which
+county each one is in.
+
+Criteria must pin:
+
+1. The overview has a "Map layers" button (48 dp, with its tooltip) that
+   opens a sheet with the switch "County lines and names" and the line
+   under it. It is off on a fresh install. A property's own map has no
+   such button. `[widget]`
+2. The switch is kept in `local_settings` under `map.countyLines` and
+   read again after a restart. It is in no shared table, and it isn't in
+   `SettingKeys.clearedByRestore`: a restored backup keeps it. `[unit]`
+   `[widget]`
+3. With it on, the lines with two counties are drawn too, 1 dp in their
+   own color, under the state's edge's rule for depth (S04-17 AC4), and
+   take no taps. With it off, only the state's edge shows. `[widget]`
+4. The names' rule is a pure function (10.7): nothing past `maxZoom`; a
+   name shows only when its box fits its county's circle; with the
+   constants as shipped, zooms 6, 7, 8 and 10 give the counts of 10.7's
+   table at normal text size (the test pins whatever the final constants
+   give); a larger text scale shows fewer. `[unit]`
+5. For the shipped file, at every half zoom level from 5 to 10.5 and at
+   text scales 1, 1.3 and 2, no two names' boxes overlap. `[unit]`
+6. A marker's box over a label point moves the name to the first clear
+   place inside its circle, in the fixed order; with no clear place the
+   name isn't returned. No returned box overlaps a marker's box, for a
+   seeded random set of markers. The same input gives the same output.
+   `[unit]`
+7. The estimate holds: for each of the 254 names, at text scales 1 and
+   1.3, Flutter's measured width at the label's style is no more than the
+   rule's width. `[widget]`
+8. The scene carries the names in `referenceLabels`; the surface draws
+   each centered on its point, in the label style, never cut short,
+   taking no taps and outside the screen reader's tree. On the real
+   surface with blank tiles, a name's center is on its point at zoom 8.
+   `[widget]`
+9. The names are worked out again only when the markers regroup, the set
+   of markers changes or the switch changes: panning doesn't call the
+   rule. `[widget]`
+10. If the file can't be read, the overview shows without lines, and the
+    "Map layers" button isn't shown. `[widget]`
+11. The property's own map and its scene are unchanged: the existing
+    scene and surface tests pass as they are. `[unit]`
+12. On the phone: with the switch on, the state view pans and pinches
+    smoothly (record the slowest frame from the performance overlay); the
+    names read on imagery and in airplane mode; a name beside a marker
+    doesn't touch it. `[manual]`
+
+#### Also for the analyst, for the county lines
+
+- **Open questions:** 10.12's questions 1 and 2 become Q188 and Q189,
+  with the recommendations as the assumptions in use. Both are reversible
+  with no data change.
+- **Out of scope for v0.4.0, add:** county lines on a property's own map
+  (Q188; needs a more exact source); a more exact county file (Q189; a
+  data change); other reference lines (roads, rivers, ecoregions).
+- **Out of scope, change:** the row "County lines on the overview (Q177)
+  … Later" goes; it is S04-45.
+- **Requirements, at the next re-export.** MAP-14's last sentence becomes:
+  "It works with no signal, over an outline of Texas, with county lines
+  and names as an option the user turns on."
