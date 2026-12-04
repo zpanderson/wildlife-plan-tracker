@@ -83,7 +83,7 @@ Agents do not commit. The main session does:
 | Dates and formatting | intl |
 | Text length (user-perceived characters) | characters (dart.dev) |
 | Checksums (backup manifest, S03-26) | crypto (dart.dev) |
-| Write-path scan in tests (dev only, D03-50) | analyzer (tools.dart.dev) |
+| Source scans in tests (dev only; D03-50, S04-37) | analyzer (tools.dart.dev) |
 | Map tile requests (S03-8's tile store) | http (dart.dev) |
 | Map icon paths (S04-6's picture library: SVG path text to a `Path`) | path_parsing (flutter.dev) |
 | Fake photo picker in tests (dev only, S03-15) | image_picker_platform_interface (flutter.dev) |
