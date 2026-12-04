@@ -35,6 +35,7 @@ import '../../core/domain/practice_unit.dart';
 import '../../core/domain/property_input.dart';
 import '../../core/widgets/add_photos_sheet.dart';
 import '../../core/widgets/advice_view.dart';
+import '../../core/widgets/discard_guard.dart';
 import '../../core/widgets/document_list.dart';
 import '../../core/widgets/documents_section.dart';
 import '../../core/widgets/entry_texts.dart';
@@ -380,6 +381,10 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
   /// (D03-170).
   var _discarding = false;
 
+  /// The text fields, which change without a rebuild: the guard listens
+  /// to them (S04-19).
+  late final Listenable _texts;
+
   /// Fields checked again when another changes (S02-7 AC6).
   final _startKey = GlobalKey<FormFieldState<String>>();
   final _endKey = GlobalKey<FormFieldState<String>>();
@@ -420,6 +425,16 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
     }
     _startText = TextEditingController(text: formatDate(_start));
     _endText = TextEditingController(text: formatDate(_end));
+    _texts = Listenable.merge([
+      _amount,
+      _hours,
+      _cost,
+      _performedBy,
+      _notes,
+      _whatWasDone,
+      _startText,
+      _endText,
+    ]);
     _activity = widget.activity;
     _featureIds = {...widget.featureIds};
     final intake = ref.read(photoIntakeProvider);
@@ -786,14 +801,48 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
     }
   }
 
-  /// Leaving with new photos asks first (S03-16 AC5); Discard deletes the
-  /// app's files of the new photos and closes the form. Gallery copies stay.
-  ///
-  /// While Save runs (waiting for photos included) leaving isn't offered:
-  /// the save goes on and closes the form (D03-170). Once Discard is
-  /// chosen, Save is refused, so only Discard closes the form.
-  Future<void> _confirmLeave() async {
-    if (_saving || _discarding || _closing) return;
+  /// The form's raw inputs (D31, S04-19 AC1, AC3): every field's text as
+  /// typed, every selection, the chosen places, and the photos and
+  /// receipts on the form with their pending edits. The guard compares
+  /// them with those when the form opened (an edit's, once loaded).
+  List<Object?> _inputs() => [
+    _activity,
+    _whatWasDone.text,
+    _startText.text,
+    _range,
+    _endText.text,
+    _amount.text,
+    _unit,
+    _hours.text,
+    _cost.text,
+    _performedBy.text,
+    _notes.text,
+    _featureIds,
+    [
+      for (final item in _photos.items)
+        (item.id, item.caption, item.includeInReport),
+    ],
+    [for (final item in _documents.items) (item.id, item.kind)],
+  ];
+
+  /// Whether the form holds new photos or files, ones still being
+  /// prepared included (D03-173).
+  bool get _hasNewFiles =>
+      _photos.newPhotos.isNotEmpty ||
+      _photos.isPreparing ||
+      _photos.preparingCount > 0 ||
+      _documents.newDocuments.isNotEmpty;
+
+  /// The question before the form's changes are dropped (S04-19 AC3): with
+  /// new photos or files, S03-16 AC5's and S03-18 AC8's "Discard 3 new
+  /// photos?", whatever else changed; else "Discard changes?". One dialog
+  /// at most. True for "Discard".
+  Future<bool> _askLeave() =>
+      _hasNewFiles ? _confirmLeave() : askDiscardChanges(context);
+
+  /// Asks "Discard 3 new photos?" (S03-16 AC5). Its Discard deletes the
+  /// app's files of the new photos ([_discardNew]); gallery copies stay.
+  Future<bool> _confirmLeave() async {
     // Photos still being prepared are new photos too (D03-173).
     final count = _photos.newPhotos.length + _photos.preparingCount;
     final files = _documents.newDocuments.length;
@@ -806,7 +855,6 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
       discardNewText(count, files),
       if (gallery.isNotEmpty) gallery,
     ].join(' ');
-    final router = GoRouter.of(context);
     final discard = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
@@ -825,36 +873,27 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
         ],
       ),
     );
-    if (discard != true || !mounted) return;
-    // Save tapped meanwhile can't have started: the dialog covered it.
-    if (_saving || _closing) return;
-    setState(() => _discarding = true);
+    return discard ?? false;
+  }
+
+  /// "Discard" was chosen: Save is refused from then on (D03-170), and once
+  /// no photo is being prepared, the new photos' and files' copies are
+  /// deleted. Nothing is written.
+  Future<void> _discardNew() async {
+    if (mounted) setState(() => _discarding = true);
     await _photos.idle;
     await _photos.discardNew();
     await _documents.discardNew();
-    if (!mounted) return;
-    await _markClosing();
-    await _close(router, false);
   }
 
   /// Marks the form as closing and waits for the frame that lets the route
-  /// pop: until then, `PopScope` would still hold it (S03-16 AC5).
+  /// pop: until then, the guard's `PopScope` would still hold it (S03-16
+  /// AC5).
   Future<void> _markClosing() async {
     if (!mounted) return;
     setState(() => _closing = true);
     await WidgetsBinding.instance.endOfFrame;
   }
-
-  /// Whether leaving needs no question: no new photos, or the form is
-  /// closing after Save or Discard. While Save or Discard runs, leaving
-  /// waits for it (D03-170).
-  bool get _canLeave =>
-      _closing ||
-      (!_saving &&
-          !_discarding &&
-          _photos.newPhotos.isEmpty &&
-          !_photos.isPreparing &&
-          _documents.newDocuments.isEmpty);
 
   /// "Add receipt photo" (S03-18 AC1, AC2): a receipt on the form.
   Future<void> _addReceiptPhoto() async {
@@ -946,11 +985,18 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
     );
     final warning = amountWarning == null ? null : FieldWarning(amountWarning);
     _photos.place = _photoPlace();
-    return PopScope(
-      canPop: _canLeave,
-      onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) _confirmLeave();
-      },
+    // S04-19: Back asks while the form has changes. While Save runs
+    // (waiting for photos included) leaving isn't offered: the save goes on
+    // and closes the form (D03-170). Once Discard is chosen, Save is
+    // refused, so only Discard closes the form.
+    return DiscardGuard(
+      inputs: _inputs,
+      listenable: _texts,
+      leaving: _closing,
+      busy: _saving || _discarding,
+      ask: _askLeave,
+      discard: _discardNew,
+      close: () => _close(GoRouter.of(context), false),
       child: _scaffold(theme, practice, number, warning),
     );
   }

@@ -4508,7 +4508,7 @@ the map.
 
 ### S04-19 "Discard changes?": the guard, the entry form and a tapped reminder
 
-Status: Todo
+Status: Ready for QA
 Traces: D31 (accepted, O36); carried-over item 3 (observations 186 and 121), triage R3.2; LOG-1 (the entry form), SCH-6 and SCH-8 (a chore's notification), S03-5 AC8 (`openNotificationRoute`), S03-16 AC5 and S03-18 AC8 (the photo and file prompts), S04-5 (the root dialogs); NFR-15 (a prompt never blocks a save); overview design 5.1
 
 As a landowner typing an entry when a chore reminder comes in, I want the
@@ -4589,6 +4589,160 @@ entry by tapping a notification or Back.
   guard doesn't ask while Save waits.
 - A property deleted under an open form (`OpensForProperty._goHome`)
   doesn't ask: there is nothing to keep.
+
+**Handoff (developer)**
+
+Built on 2026-12-04, on `98236af` (after S04-43). AC1 to AC7 have tests;
+none is `[manual]`. No new package, no schema or stored format change,
+nothing kept as a draft (D31).
+
+*What changed*
+
+- `app/lib/core/domain/form_changes.dart` (new, pure): `inputsChanged(opened,
+  now)`, the one comparison (AC1). Lists compare in order, sets and maps by
+  content, anything else with `==`; text as typed. `DiscardTexts` holds the
+  title, the text and the two labels; the labels are `keepEditingLabel`
+  and `discardLabel` from `photo_messages.dart`, reused, not moved.
+- `app/lib/core/app/form_guards.dart` (new): the registry (AC4).
+  `formGuardsProvider` holds a `FormGuards`; a form registers with a
+  `FormGuard(ask:, discard:)` while it has a change. `mayReplaceStack()`
+  asks every registered form, the last registered first; only when every
+  answer is "Discard" does each `discard` run and the result is true. At
+  the first "Keep editing" nothing is dropped anywhere.
+- `app/lib/core/widgets/discard_guard.dart` (new): `askDiscardChanges(context,
+  {title})`, the dialog (AC2, AC7: `scrollable: true`), and `DiscardGuard`,
+  the guard. It takes the snapshot of `inputs()` in its first build,
+  rechecks on every rebuild of the form and on `listenable` (the text
+  controllers), keeps `PopScope.canPop` true only while unchanged, so
+  unchanged Back pops at once (system back on a root form still bubbles as
+  before), and registers the form only while changed and not `leaving`.
+  Back while changed asks `ask` (default "Discard changes?"); "Discard"
+  runs `discard`, then `close` (default: the route pops). A Back and a
+  notification that come while the dialog shows share it: one dialog.
+- `app/lib/core/app/notifications.dart`: `openNotificationRoute` takes
+  `guards`; for Home's route it awaits `guards.mayReplaceStack()` (false
+  drops the tap), then `closeRootPopups(router)` pops the root navigator
+  while its top route is a `PopupRoute`, then `go`. `NotificationTaps`
+  passes `ref.read(formGuardsProvider)`. Pushed routes are unchanged.
+- `app/lib/features/log/entry_form_screen.dart`: the form's `PopScope` and
+  `_canLeave` are replaced by `DiscardGuard`. `_inputs()` lists the
+  activity, "What was done", both date texts, "Date range", amount, unit,
+  hours, cost, "Performed by", notes, the chosen places (a set), the
+  photos on the form as `(id, caption, includeInReport)` and the receipts
+  as `(id, kind)`, so a removed saved photo or a changed receipt kind is a
+  change and putting a value back is not. `_askLeave` shows S03-16 AC5's
+  and S03-18 AC8's prompt (`_confirmLeave`, same words, same scan key)
+  whenever new photos or files are on the form, else "Discard changes?".
+  `_discardNew` (refuse Save, wait for photos being prepared, delete the
+  new copies) runs on "Discard" from Back and from a notification. While
+  Save waits the guard is `busy`: Back is refused with no dialog, as
+  D03-170 had it.
+- `app/test/support/system_bar_surfaces.dart`: the dialog's row,
+  `dialog core/widgets/discard_guard.dart askDiscardChanges`, with
+  `clearBy: showDialogSafeArea`.
+
+*Tests* (new)
+
+- `test/core/domain/form_changes_test.dart`: AC1 (typing and deleting,
+  choosing and choosing back, untrimmed text, sets, maps, rows) and the
+  texts.
+- `test/core/app/form_guards_test.dart`: AC4 (the provider, register,
+  unregister, order) and the registry's AC5 rule (all "Discard": each
+  discards; any "Keep editing": nothing is dropped).
+- `test/core/widgets/discard_guard_test.dart`: the guard on a small form of
+  its own. AC2 for the app bar's back and system back alike (no change,
+  typed and deleted, the dialog's words and buttons, "Keep editing",
+  system back on the dialog and a tap outside keeping every value,
+  "Discard" writing nothing, Save never asking, Back while Save waits),
+  AC4 through the guard (not at open, changed, changed back, saved,
+  closed by `go`), one dialog for Back and a notification at once, and
+  AC7 at 320 dp with 2.0x text in both themes.
+- `test/features/log/entry_form_discard_test.dart`: AC3 on the entry form,
+  new and edit (an edit with two saved photos and a receipt shows no
+  dialog, so its snapshot is taken after it loaded), typing back and
+  "Date range" on and off, "Discard" on an edit leaving the row unchanged,
+  a saved photo removed through the viewer, and the photo and file prompts
+  showing instead (one dialog).
+- `test/core/app/notification_discard_test.dart`: AC5 ("Discard changes?"
+  over the form before anything moves; "Discard" to Home with B current;
+  "Keep editing" and system back on the dialog keep the form, the current
+  property and the database; no change goes on at once; an Agenda is
+  pushed without asking; a new photo shows the photo prompt and its
+  "Discard" deletes the files) and AC6 ("Move Feeder 4 here?", "Discard
+  this drawing?" and a root modal sheet closed before Home shows B, with
+  nothing saved). The three AC6 tests fail with `closeRootPopups`
+  commented out.
+- `test/support/discard_helpers.dart`: `discardChangesDialog`,
+  `dialogButton`, `discardChanges`, `pageBackDiscarding`.
+
+*Tests updated* (the new prompt, intended by AC2 and AC5; nothing removed)
+
+- `test/core/app/notification_taps_qa_round8_test.dart`: QA's observation
+  121 test pinned "closed without a prompt, as it is now". It now expects
+  "Discard changes?" over the form first, then taps "Discard" and checks
+  everything it checked before.
+- `test/features/log/log_work_qa_test.dart`: two tests changed the form (an
+  amount, "Date range") and pressed Back to move on; they now discard
+  through the dialog (`pageBackDiscarding`), which also checks it shows.
+
+*Readings taken*
+
+- **A notification while Save waits** is refused with no dialog: the
+  guard answers the registry "no" while `busy`, so the tap is dropped and
+  the save goes on. Before, `go` disposed the form mid-save and the entry
+  could be lost. S04-25 adds the message; it only needs to pass `onBusy`
+  to the guard, which is already called for Back and for the registry.
+- **"Discard" from a notification** runs the form's `discard` too (the new
+  photos' copies are deleted), as Back's "Discard" does. Before, `go`
+  dropped them and left their files.
+- **Several changed forms** (an Agenda pushed over a changed form, then
+  another form): each is asked, top one first, and their files are
+  deleted only after every answer is "Discard".
+- **Only the root navigator's popups close** (the story's note). A sheet a
+  screen shows on its own branch navigator goes with `go` as before.
+  `popUntil` pops without asking a dialog's own `PopScope`, so each closes
+  with no answer (null), which every caller treats as a cancel.
+- **A property deleted under an open form** goes Home with no question:
+  `OpensForProperty` replaces the form, and the guard unregisters when it
+  is disposed.
+
+*How S04-22, S04-25 and S04-33 reuse it*
+
+- **S04-22 (the other forms):** wrap each form's `Scaffold` in
+  `DiscardGuard(inputs: _inputs, listenable: Listenable.merge([...controllers]),
+  leaving: _closing, child: ...)` and write one `_inputs()` per form,
+  returning texts and selections (owner cards and accounts as lists of
+  records of their texts). Build the guard once the form is filled in (an
+  edit, once loaded), as the snapshot is its first build. A form whose
+  Save closes it sets `leaving` before it pops. The property form's "TX"
+  default is in the snapshot, so it is no change. AC6 needs nothing more:
+  the guard registers the form.
+- **S04-25 (Save waits):** the entry form already passes `busy: _saving ||
+  _discarding`. Add `onBusy: _showSavingMessage`; the guard calls it for
+  Back and for a notification's Home route, and the tap is dropped.
+- **S04-33 ("Edit shape"):** not a page, so no `DiscardGuard`: register
+  directly with `ref.read(formGuardsProvider).register(this,
+  FormGuard(ask: () => askDiscardChanges(context, title: 'Discard changes
+  to this shape?'), discard: ...))` while the points differ from those
+  when the edit began (`inputsChanged`), and `unregister(this)` when they
+  don't or the edit ends.
+
+*Checks*
+
+`flutter analyze`: no issues. Full `flutter test`: 7,107 passed, 12
+skipped, none failed (49 min 53 s). 51 tests are new. `build_runner`
+leaves the tree unchanged. Only the changed files were formatted.
+
+*What QA might look at*
+
+- The Back path of a form opened with `go` (a cold start from a chore's
+  notification): `close` is the form's own `_close`, which goes Home when
+  nothing is under it; covered by the existing D03-41 tests, not by new
+  ones.
+- S04-13 is changing the fake surface in parallel. The AC6 tests use only
+  `mapWithProperty`, `sheetButton` (the fake's `tapFeature`), `tapMap`
+  (its `tap`), `startDrawing` and `tapBar`; if S04-13 renames any of
+  those, the AC6 tests need the same rename.
 
 ### S04-20 The last notification before reminders run out
 

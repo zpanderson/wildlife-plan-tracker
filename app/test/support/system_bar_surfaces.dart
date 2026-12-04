@@ -848,6 +848,7 @@ final barSurfaces = <BarSurface>[
         '_SavedImagerySectionState._save',
     'dialog core/widgets/discard_edit.dart confirmAndDiscardEdit',
     'dialog core/widgets/discard_edit.dart askDiscardUnchangedEdit',
+    'dialog core/widgets/discard_guard.dart askDiscardChanges',
     'dialog core/widgets/documents_section.dart '
         'DocumentsSection._confirmRemove',
     'dialog features/import/activities_step.dart _ActivitiesStepState._toggle',

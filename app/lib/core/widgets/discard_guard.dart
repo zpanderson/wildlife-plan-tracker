@@ -1,0 +1,248 @@
+import 'dart:async';
+
+import 'package:flutter/services.dart' show SystemNavigator;
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../app/form_guards.dart';
+import '../domain/form_changes.dart';
+
+/// Asks "Discard changes?" (S04-19 AC2), or [title] for a form with its
+/// own (S04-33's "Discard changes to this shape?"). True for "Discard";
+/// "Keep editing", system back and a tap outside are false.
+Future<bool> askDiscardChanges(
+  BuildContext context, {
+  String title = DiscardTexts.title,
+}) async {
+  final discard = await showDialog<bool>(
+    context: context,
+    builder: (context) => AlertDialog(
+      scrollable: true,
+      title: Text(title),
+      content: const Text(DiscardTexts.text),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(false),
+          child: const Text(DiscardTexts.keepEditing),
+        ),
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(true),
+          child: const Text(DiscardTexts.discard),
+        ),
+      ],
+    ),
+  );
+  return discard ?? false;
+}
+
+/// Asks before a form drops what the user changed (D31, S04-19 AC2, AC4).
+///
+/// Wrap a form's page (its `Scaffold`) in it. [inputs] returns the form's
+/// raw inputs now (see `inputsChanged`): the snapshot is taken when the
+/// guard is first built, so build it once the form's values are filled in
+/// (an edit's, once loaded). The form is "changed" while they differ.
+///
+/// - Unchanged, the app bar's back and system back close the form at once.
+/// - Changed, both ask: [ask], else "Discard changes?". "Keep editing"
+///   leaves everything as it was. "Discard" runs [discard], then [close]
+///   (by default, the route pops). Nothing is written.
+/// - While changed, the form is registered in [formGuardsProvider], so a
+///   notification's Home route asks first (AC5).
+/// - With [leaving] (the form saved and is closing), nothing asks and it
+///   isn't registered: Save never asks.
+/// - With [busy] (Save waits), Back is refused with no dialog and calls
+///   [onBusy]; a notification's Home route is refused the same way.
+///
+/// Text fields change without the form rebuilding, so give their
+/// controllers as [listenable]; anything else that changes [inputs] must
+/// rebuild the form (`setState`).
+class DiscardGuard extends ConsumerStatefulWidget {
+  const DiscardGuard({
+    super.key,
+    required this.inputs,
+    this.listenable,
+    this.leaving = false,
+    this.busy = false,
+    this.onBusy,
+    this.ask,
+    this.discard,
+    this.close,
+    required this.child,
+  });
+
+  /// The form's raw inputs now: texts as typed and selections.
+  final Object? Function() inputs;
+
+  /// Notifies when [inputs] may have changed without a rebuild: the text
+  /// fields' controllers, for example (`Listenable.merge`).
+  final Listenable? listenable;
+
+  /// The form is closing after Save: it pops with no question.
+  final bool leaving;
+
+  /// Save waits: Back does nothing but call [onBusy].
+  final bool busy;
+
+  /// Called when Back or a notification is refused while [busy].
+  final VoidCallback? onBusy;
+
+  /// The form's own question, true for "Discard" (the entry form's
+  /// "Discard 3 new photos?"); else "Discard changes?".
+  final Future<bool> Function()? ask;
+
+  /// Drops what the form holds that isn't saved, after "Discard" and
+  /// before the form closes or is replaced.
+  final Future<void> Function()? discard;
+
+  /// Closes the form after "Discard". By default the route pops.
+  final FutureOr<void> Function()? close;
+
+  final Widget child;
+
+  @override
+  ConsumerState<DiscardGuard> createState() => _DiscardGuardState();
+}
+
+class _DiscardGuardState extends ConsumerState<DiscardGuard> {
+  late final Object? _snapshot;
+  late final FormGuards _guards;
+  late final FormGuard _registration = FormGuard(
+    ask: _askToBeReplaced,
+    discard: _discardToBeReplaced,
+  );
+
+  /// Whether the inputs differed from the snapshot at the last check.
+  var _changed = false;
+
+  /// "Discard" was chosen and [DiscardGuard.discard] runs.
+  var _discarding = false;
+
+  /// The form is closing after "Discard" (or Back on an unchanged form
+  /// whose last check was stale): it pops with no question.
+  var _left = false;
+
+  /// The question showing, shared by Back and a notification that come
+  /// while it shows, so the user sees one dialog.
+  Future<bool>? _asking;
+
+  @override
+  void initState() {
+    super.initState();
+    _snapshot = widget.inputs();
+    _guards = ref.read(formGuardsProvider);
+    widget.listenable?.addListener(_inputsChanged);
+  }
+
+  @override
+  void didUpdateWidget(DiscardGuard oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.listenable != widget.listenable) {
+      oldWidget.listenable?.removeListener(_inputsChanged);
+      widget.listenable?.addListener(_inputsChanged);
+    }
+  }
+
+  @override
+  void dispose() {
+    widget.listenable?.removeListener(_inputsChanged);
+    _guards.unregister(this);
+    super.dispose();
+  }
+
+  bool _isChanged() => inputsChanged(_snapshot, widget.inputs());
+
+  void _inputsChanged() {
+    if (!mounted) return;
+    if (_isChanged() != _changed) setState(() {});
+  }
+
+  /// Checks the inputs, and registers the form while it has a change that
+  /// can still be lost.
+  void _check() {
+    _changed = _isChanged();
+    if (_changed && !widget.leaving && !_left) {
+      _guards.register(this, _registration);
+    } else {
+      _guards.unregister(this);
+    }
+  }
+
+  Future<bool> _ask() => _asking ??= () async {
+    try {
+      return await (widget.ask ?? () => askDiscardChanges(context))();
+    } finally {
+      _asking = null;
+    }
+  }();
+
+  /// Back (the app bar's or the system's) while the form can't pop.
+  Future<void> _back() async {
+    if (_discarding || _left || widget.leaving) return;
+    if (widget.busy) {
+      widget.onBusy?.call();
+      return;
+    }
+    if (_isChanged()) {
+      if (!await _ask() || !mounted) return;
+      // Save can't have started meanwhile: the dialog covered it.
+      if (_discarding || _left || widget.leaving || widget.busy) return;
+      setState(() => _discarding = true);
+      try {
+        await widget.discard?.call();
+      } finally {
+        if (mounted) setState(() => _discarding = false);
+      }
+      if (!mounted) return;
+    }
+    // The route pops once the frame lets it: until then PopScope holds it.
+    setState(() => _left = true);
+    await WidgetsBinding.instance.endOfFrame;
+    if (!mounted) return;
+    final close = widget.close;
+    if (close != null) {
+      await close();
+      return;
+    }
+    final navigator = Navigator.of(context);
+    if (navigator.canPop()) {
+      navigator.pop();
+    } else {
+      unawaited(SystemNavigator.pop());
+    }
+  }
+
+  /// The registry's question (AC5): may navigation replace the form?
+  Future<bool> _askToBeReplaced() async {
+    if (!mounted || _discarding || _left || widget.leaving) return true;
+    if (widget.busy) {
+      widget.onBusy?.call();
+      return false;
+    }
+    if (!_isChanged()) return true;
+    final discard = await _ask();
+    // Save can't have started meanwhile: the dialog covered it.
+    return discard && mounted && !widget.busy;
+  }
+
+  Future<void> _discardToBeReplaced() async {
+    if (!mounted || _discarding || _left || widget.leaving) return;
+    _discarding = true;
+    _guards.unregister(this);
+    await widget.discard?.call();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    _check();
+    return PopScope(
+      canPop:
+          _left ||
+          widget.leaving ||
+          (!_discarding && !widget.busy && !_changed),
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) unawaited(_back());
+      },
+      child: widget.child,
+    );
+  }
+}

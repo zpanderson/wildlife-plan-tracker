@@ -17,6 +17,7 @@ import 'package:wildlife_plan_tracker/core/data/repositories/plan_repository.dar
 import 'package:wildlife_plan_tracker/core/domain/activity.dart';
 import 'package:wildlife_plan_tracker/core/domain/practice_unit.dart';
 
+import '../../support/discard_helpers.dart';
 import '../../support/home_helpers.dart';
 import '../../support/test_app.dart';
 
@@ -525,8 +526,8 @@ void main() {
         await tester.enterText(field('Amount'), '9,999,999.99');
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
-        await tester.pageBack();
-        await tester.pumpAndSettle();
+        // S04-19: the typed amount is a change, so Back asks.
+        await pageBackDiscarding(tester);
 
         await tapVisible(tester, pickSection('unplanned'));
         await tester.tap(find.text('Supplemental shelter'));
@@ -787,8 +788,8 @@ void main() {
           find.widgetWithText(SwitchListTile, 'Date range'),
         );
         await checkGuidelines('Log work (planned)');
-        await tester.pageBack();
-        await tester.pumpAndSettle();
+        // S04-19: "Date range" turned on is a change, so Back asks.
+        await pageBackDiscarding(tester);
 
         await tapVisible(tester, pickSection('unplanned'));
         await checkGuidelines('Unplanned work');
