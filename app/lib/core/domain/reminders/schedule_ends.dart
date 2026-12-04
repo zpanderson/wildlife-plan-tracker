@@ -6,6 +6,8 @@
 /// a plan without it lets `diffNotifications` cancel the one pending.
 library;
 
+import '../dashboard.dart';
+import 'monthly_plan.dart';
 import 'notification_ids.dart';
 import 'notification_requests.dart';
 import 'planned_notification.dart';
@@ -32,42 +34,53 @@ const scheduleEndsBody =
 /// the domain can't import).
 const scheduleEndsRoute = '/home';
 
-/// Whether a reminder could ever come to this phone (S04-20 AC2), from its
-/// [settings] and what the data layer loads for [properties]. True when
-/// any of these holds:
+/// Whether a reminder could still come to this phone (S04-20 AC2, as
+/// narrowed by S04-41 and O40), from its [settings] and what the data
+/// layer loads for [properties], on and after [now]'s calendar date (a
+/// wall-clock value; the domain reads no clock). True when any of these
+/// holds:
 ///
-/// - a window reminder kind is on, and some property has a plan with
-///   practices;
-/// - the monthly notification is on, and some property has a plan with
-///   practices, an enabled chore or a report due date;
+/// - a window reminder kind is on, and some property has a plan that
+///   counts;
+/// - the monthly notification is on, and some property has a plan that
+///   counts or a report due date;
 /// - report reminders are on, and some property has a report due date;
 /// - chore reminders are on, and some enabled chore exists.
+///
+/// A plan counts when a saved version with a practice is in effect on
+/// today or a later day, in a year its plan covers and the practice applies
+/// in ([PropertyPlans.hasPracticesFrom], read as [PropertyPlans.planOn]
+/// reads it), so a plan whose years are over doesn't (S04-41 AC1). An
+/// enabled chore alone doesn't count for the monthly notification, since
+/// [monthlyPlanBody] lists chores only beside a plan in effect (S04-41
+/// AC2).
 ///
 /// "Only the monthly plan notification" turns the other kinds off, as the
 /// rules do ([ReminderSettings.windowOpensOn] and the others). A report
 /// due date is the one the report reminders use ([reportDueOf]): none when
-/// the report is marked not required. It doesn't look at dates, so it holds
-/// when nothing falls inside the horizon (Q180).
+/// the report is marked not required. It never looks for a reminder inside
+/// the horizon, so it holds when nothing falls inside it (Q180).
 bool remindersCouldCome({
+  required DateTime now,
   required ReminderSettings settings,
   required Iterable<PropertyScheduleInput> properties,
 }) {
+  final today = DateTime.utc(now.year, now.month, now.day);
   final windowsOn =
       settings.windowOpensOn ||
       settings.windowMidpointOn ||
       settings.windowClosingOn;
   for (final property in properties) {
-    final hasPractices = property.plans.versions.any(
-      (version) => property.plans.practicesOf(version.id).isNotEmpty,
-    );
-    final hasChore = property.chores.any((chore) => chore.enabled);
     final hasReportDue = reportDueOf(property) != null;
-    if (windowsOn && hasPractices) return true;
-    if (settings.monthlyOn && (hasPractices || hasChore || hasReportDue)) {
+    if (settings.reportDueOn && hasReportDue) return true;
+    if (settings.choresOn && property.chores.any((chore) => chore.enabled)) {
       return true;
     }
-    if (settings.reportDueOn && hasReportDue) return true;
-    if (settings.choresOn && hasChore) return true;
+    if (settings.monthlyOn && hasReportDue) return true;
+    if ((windowsOn || settings.monthlyOn) &&
+        property.plans.hasPracticesFrom(today)) {
+      return true;
+    }
   }
   return false;
 }
@@ -127,7 +140,11 @@ List<PlannedNotification> withScheduleEnds({
     for (final notification in others)
       if (notification.kind != ReminderKind.scheduleEnds) notification,
   ];
-  if (!remindersCouldCome(settings: settings, properties: properties)) {
+  if (!remindersCouldCome(
+    now: now,
+    settings: settings,
+    properties: properties,
+  )) {
     return sortNotifications(reminders);
   }
   // One more than the others' places shows whether the cap cuts them.

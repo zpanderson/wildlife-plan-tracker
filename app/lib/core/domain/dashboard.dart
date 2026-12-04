@@ -76,6 +76,69 @@ final class PropertyPlans {
     );
   }
 
+  /// Whether [planOn] gives at least one practice on the calendar date
+  /// [today] or some later day (S04-41 AC1, O40): a saved version with a
+  /// practice is in effect on that day (PLN-9), in a year its plan covers
+  /// and the practice applies in (PLN-6). A plan whose years are over, a
+  /// draft, a version never in effect, or a version superseded before
+  /// [today] by one with no practices gives false.
+  ///
+  /// It is worked out from the versions' dates and years, not by looping
+  /// over days: the version in effect can change only on a version's first
+  /// day or the day after its last, so between those days one version
+  /// decides, over a range of years.
+  bool hasPracticesFrom(DateTime today) {
+    final first = dateOnly(today);
+    final changes = <DateTime>{first};
+    for (final version in versions) {
+      if (!version.isEverInEffect) continue;
+      final from = dateOnly(version.effectiveFrom!);
+      if (from.isAfter(first)) changes.add(from);
+      final to = version.effectiveTo;
+      if (to != null) {
+        final after = DateTime.utc(to.year, to.month, to.day + 1);
+        if (after.isAfter(first)) changes.add(after);
+      }
+    }
+    final starts = changes.toList()..sort();
+    for (final (index, start) in starts.indexed) {
+      final version = versionInEffectOn(versions, start);
+      if (version == null) continue;
+      final int? lastYear = index + 1 < starts.length
+          ? starts[index + 1].subtract(const Duration(days: 1)).year
+          : null;
+      for (final practice in practicesOf(version.id)) {
+        if (_appliesInSomeYear(practice, version, start.year, lastYear)) {
+          return true;
+        }
+      }
+    }
+    return false;
+  }
+
+  /// Whether [practice] applies under [plan] in some year from [firstYear]
+  /// through [lastYear] (every year on when null).
+  static bool _appliesInSomeYear(
+    PlannedPracticeInfo practice,
+    PlanVersionInfo plan,
+    int firstYear,
+    int? lastYear,
+  ) {
+    final startYear = plan.startYear;
+    if (startYear == null) return false;
+    // With no years of its own, the practice applies in every plan year:
+    // the earliest year in range is enough to ask.
+    final candidates = practice.years.isEmpty
+        ? [firstYear > startYear ? firstYear : startYear]
+        : practice.years;
+    return candidates.any(
+      (year) =>
+          year >= firstYear &&
+          (lastYear == null || year <= lastYear) &&
+          practice.appliesInYear(year, plan: plan),
+    );
+  }
+
   /// The practices retired in [year] on [today] (S02-16): dropped by a
   /// version that took effect during the year.
   List<RetiredPractice> retiredIn(int year, DateTime today) => retiredPractices(

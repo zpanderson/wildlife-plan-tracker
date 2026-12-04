@@ -8491,7 +8491,7 @@ State, for owner cards only.
 
 ### S04-41 The last notification counts only what can still bring a reminder
 
-Status: Todo
+Status: Ready for QA
 Traces: O40 (the owner's answer to Q183), O22, SCH-4, SCH-5, SCH-6, SCH-7, SCH-8, PLN-6 (a plan's years), PLN-9 (the version in effect), S04-20 AC2 (changed); v0.4.0 observations 6 and 7
 
 Added on 2026-12-04 from the owner's answer O40.
@@ -8588,6 +8588,122 @@ that the app asks me to open it only when it matters.
 - S04-20's reading "a plan with practices is any saved version" is
   replaced by AC1. Nothing stored changes; the key, id, kind and channel
   are unchanged (D6). No text, schema or package change.
+
+**Handoff (developer)**
+
+Built on 2026-12-04 on `b3d731c`, in one batch with S04-42; this story
+was built first. AC1 to AC6 have tests. No text, schema, stored name,
+key, id, kind, channel or package change (D6). `ReminderSync` is
+unchanged. I didn't touch `core/app/`, `features/` or the map.
+
+*What changed*
+
+- `app/lib/core/domain/dashboard.dart`: `PropertyPlans.hasPracticesFrom(today)`
+  (beside `planOn`): whether `planOn` gives at least one practice on
+  `today` or some later day. It works from the versions' dates and years,
+  not day by day: the version in effect (`versionInEffectOn`, so drafts
+  and versions never in effect are left out, and the highest version
+  number wins an overlap) can change only on a version's first day or the
+  day after its last. Between those days one version decides, over a range
+  of years, and a practice counts when `appliesInYear` holds in some year
+  of that range (the plan's years and the practice's own).
+- `app/lib/core/domain/reminders/schedule_ends.dart`: `remindersCouldCome`
+  takes `now` (a wall-clock value; today is its calendar date, and no clock
+  is read). A plan counts by `hasPracticesFrom(today)` (AC1). The monthly
+  notification counts a plan that counts or a report due date
+  (`reportDueOf`), and no longer an enabled chore alone (AC2). Window
+  kinds, report reminders and chore reminders are as before.
+  `withScheduleEnds` passes its `now` on.
+
+*Tests*
+
+- New `app/test/core/domain/reminders/schedule_ends_s04_41_test.dart`, 21
+  unit tests:
+  - AC1: each pinned case with today 2026-12-04 (2018 to 2020; "2024
+    onward"; 2027 to 2031 from Jan 1, 2027; 2026 only with a Dec–Feb
+    window on Dec 31, 2026 and Jan 1, 2027, where `planReminders` over
+    1,096 days gives nothing; superseded on Dec 31, 2025 then a version
+    with no practices; only a draft; never in effect). Also practices
+    limited to years, a later version with no practices taking over, a
+    gap before a later version, the time of day, and 300 seeded random
+    plans where `hasPracticesFrom` equals `planOn` read day by day to 2037.
+  - AC2: the monthly notification with a plan or a due date; "Only the
+    monthly plan notification" and "monthly on, chores off" with a chore
+    alone (false, and nothing planned); chore reminders on with a custom
+    or practice chore (true, as before).
+  - AC3: 30 seeded random sets of 1 to 3 properties (0 to 3 versions with
+    random statuses, years, effective dates, end dates that can come
+    before the start; 0 to 3 practices with random windows, wrapping or
+    not, and years of their own; chores enabled or not, custom or for a
+    practice; due dates and every report requirement) × all 128
+    combinations of the 7 switches (random reminder and monthly times and
+    days) × 5 dates across two year ends. Whenever `remindersCouldCome`
+    is false, `planReminders` over 1,096 days is empty (and so is
+    `withScheduleEnds`). It checks that both answers occur over a
+    thousand times each, and that the new narrowing is exercised (windows
+    on, a version with practices, still false) over 50 times.
+  - AC4: S04-20 AC2's remaining cases, Q180 on 2026-12-04 (fires
+    2027-03-04 at 8:00), and the pending one canceled for every kind off,
+    an ended plan with default or window-only settings, and a chore alone
+    with only the monthly notification.
+- New `app/test/core/data/reminder_sync_schedule_ends_s04_41_test.dart`, 2
+  unit tests with the fake scheduler (AC5): a plan for 2018 to 2020 run on
+  2019-11-29 schedules the last notification; run again on 2026-12-04 with
+  window reminders only (and with the default settings) it is canceled and
+  none is planned. An enabled chore with chore reminders on brings it back.
+- Changed, each with a dated note naming O40 (AC6):
+  - `schedule_ends_round2_qa_test.dart`: `QA S04-20 AC2 (reading): a plan
+    that ended years ago …` and `QA S04-20 AC2 (reading): the monthly
+    notification on with only an enabled chore …` now expect
+    `remindersCouldCome` false and nothing planned. Their names keep the
+    old text and add "changed by S04-41 (O40): …".
+  - `schedule_ends_test.dart`: `S04-20 AC2: the monthly notification on,
+    with a plan with practices, an enabled chore or a report due date`
+    (renamed to say a chore alone no longer counts) and `S04-20 AC2:
+    "Only the monthly plan notification" turns the other kinds off, and
+    the monthly one on` expect false for the chore alone; the latter
+    gains a due-date case.
+  - Both files' `could` helpers pass their fixture's `now`.
+- **Other tests whose plan ended before their `now`:** none; no other test
+  changed. The full suite passes with only the four above changed (the
+  reminder fixtures' plans are ongoing from 2026).
+- With `hasPracticesFrom` taking no account of later versions, 4 of the new
+  tests fail (AC3's among them). With S04-20's rule put back, 13 of the 23
+  new tests fail (AC1 to AC5), and so do the 4 changed ones.
+
+*Readings taken*
+
+- **"In effect on today or a later day"** is read through `planOn`, the
+  way the reminders read it: on each day, the version in effect then and
+  its practices that apply in that day's year. So a plan for 2026 only
+  counts until Dec 31, 2026, as AC1 pins, even if no reminder for it falls
+  on its last days (the rule may say yes when nothing comes; AC3 checks
+  only the other way).
+- **Today** is `now`'s calendar date, whatever the time: on Dec 31 at
+  23:59 a 2026-only plan still counts.
+- **Chore reminders** keep counting any enabled chore, a practice chore
+  included, whether or not its practice still applies (AC2: "as today").
+- **Report due dates** are unchanged (`reportDueOf`): a due date with the
+  report marked not required doesn't count.
+- The helper is in `core/domain/dashboard.dart`, beside `planOn`, as the
+  notes suggest; nothing in `core/app/` changed.
+
+*For QA*
+
+- Checks after both stories: `flutter analyze` reports no issues; the full
+  `flutter test` passed, 7,274 tests with 12 skipped and none failing, run
+  in 5 parts (about 52 minutes); `build_runner` leaves the tree clean.
+- Nothing to see on a phone: the rule only decides whether the last
+  notification is scheduled. To try it: a property whose only plan's
+  years are over (or only "Only the monthly plan notification" with a
+  chore), open the app: no "Your reminders stop after today" is pending.
+- Files for this story (commit on their own): `app/lib/core/domain/dashboard.dart`,
+  `app/lib/core/domain/reminders/schedule_ends.dart`,
+  `app/test/core/domain/reminders/schedule_ends_s04_41_test.dart`,
+  `app/test/core/data/reminder_sync_schedule_ends_s04_41_test.dart`,
+  `app/test/core/domain/reminders/schedule_ends_test.dart`,
+  `app/test/core/domain/reminders/schedule_ends_round2_qa_test.dart`, and
+  this note.
 
 ### S04-42 Saving imagery stops after a minute with no answer
 

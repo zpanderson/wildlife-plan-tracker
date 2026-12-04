@@ -244,7 +244,7 @@ void main() {
 
   group('S04-20 AC2: planned only when a reminder could ever come', () {
     bool could(ReminderSettings settings, List<PropertyScheduleInput> p) =>
-        remindersCouldCome(settings: settings, properties: p);
+        remindersCouldCome(now: _now, settings: settings, properties: p);
 
     test('S04-20 AC2: a window kind on, with a plan with practices', () {
       for (final settings in [
@@ -263,15 +263,19 @@ void main() {
       }
     });
 
+    // Changed on 2026-12-04 (S04-41 AC2, AC6, O40): an enabled chore alone
+    // no longer counts for the monthly notification, whose body lists
+    // chores only beside a plan in effect. It counted before.
     test('S04-20 AC2: the monthly notification on, with a plan with '
-        'practices, an enabled chore or a report due date', () {
+        'practices or a report due date; an enabled chore alone no longer '
+        'counts (S04-41)', () {
       final monthly = _allOff.copyWith(monthly: true);
       expect(could(monthly, [_withPlan()]), isTrue);
       expect(
         could(monthly, [
           hilltop(chores: [_chore]),
         ]),
-        isTrue,
+        isFalse,
       );
       expect(could(monthly, [hilltop(reportDue: MonthDay(1, 15))]), isTrue);
       expect(
@@ -335,16 +339,21 @@ void main() {
       );
     });
 
+    // Changed on 2026-12-04 (S04-41 AC2, AC6, O40): under "Only the monthly
+    // plan notification", an enabled chore alone no longer counts.
     test('S04-20 AC2: "Only the monthly plan notification" turns the other '
         'kinds off, and the monthly one on', () {
       final only = ReminderSettings(onlyMonthly: true, monthly: false);
-      // Monthly is on: a plan with practices, a chore or a due date counts.
+      // Monthly is on: a plan with practices or a due date counts.
       expect(could(only, [_withPlan()]), isTrue);
+      expect(could(only, [hilltop(reportDue: MonthDay(1, 15))]), isTrue);
+      // A chore alone: the monthly notification has nothing to say, and
+      // the chore reminders are off (S04-41 AC2).
       expect(
         could(only, [
           hilltop(chores: [_chore]),
         ]),
-        isTrue,
+        isFalse,
       );
       // With monthly's reasons gone, the other kinds' switches don't count.
       expect(could(only, [_empty()]), isFalse);
