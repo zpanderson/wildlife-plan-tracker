@@ -53,7 +53,9 @@ Future<bool> askDiscardChanges(
 ///   isn't registered: Save never asks.
 /// - With [busy] (Save waits), Back is refused with no dialog and calls
 ///   [onBusy]; a notification's Home route is refused the same way, changed
-///   or not, so a save that waits is never lost to it (S04-25 AC6).
+///   or not, so a save that waits is never lost to it (S04-25 AC6), and so
+///   is a notification's pushed route, which the form's close would pop
+///   (S04-47).
 ///
 /// Text fields change without the form rebuilding, so give their
 /// controllers as [listenable]; anything else that changes [inputs] must
@@ -113,6 +115,7 @@ class _DiscardGuardState extends ConsumerState<DiscardGuard> {
     ask: _askToBeReplaced,
     discard: _discardToBeReplaced,
     kept: () => _settleReplacing(replaced: false),
+    busy: _busyToBePushedOver,
   );
 
   /// Whether the inputs differed from the snapshot at the last check.
@@ -252,6 +255,17 @@ class _DiscardGuardState extends ConsumerState<DiscardGuard> {
     final mayReplace = discard && mounted && !widget.busy;
     if (!mayReplace) _settleReplacing(replaced: false);
     return mayReplace;
+  }
+
+  /// The registry's other question (S04-47): may navigation be pushed over
+  /// the form? Not while [DiscardGuard.busy]: the form says so
+  /// ([DiscardGuard.onBusy]) and the push is dropped, since the form's
+  /// close pops the top route. A change alone never refuses it, and
+  /// nothing is asked (S04-19 AC5).
+  bool _busyToBePushedOver() {
+    if (!mounted || !widget.busy) return false;
+    widget.onBusy?.call();
+    return true;
   }
 
   Future<void> _discardToBeReplaced() async {

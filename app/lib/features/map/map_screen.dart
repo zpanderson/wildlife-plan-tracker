@@ -601,9 +601,14 @@ class _PropertyMapState extends ConsumerState<_PropertyMap>
     if (_moving != null || _placingAtCenter || _formOpen || _toolRunning) {
       return;
     }
+    // The property whose boundary the sheet shows, kept from before the
+    // sheet and the read: by the time either ends, another property may be
+    // current, and its map never opens an edit of this one's boundary
+    // (D04-14).
+    final propertyId = widget.property.id;
     final result = await showBoundarySheet(
       context,
-      propertyId: widget.property.id,
+      propertyId: propertyId,
       onMessage: _showMessage,
     );
     if (!mounted || result == null) return;
@@ -611,8 +616,8 @@ class _PropertyMapState extends ConsumerState<_PropertyMap>
       case BoundarySheetResult.editShape:
         final reading = await ref
             .read(propertyRepositoryProvider)
-            .getBoundary(widget.property.id);
-        if (!mounted) return;
+            .getBoundary(propertyId);
+        if (!_isCurrent(propertyId)) return;
         _startEdit(boundaryId, reading.area);
       case BoundarySheetResult.deleted:
         setState(() => _refitWithoutBoundary = true);

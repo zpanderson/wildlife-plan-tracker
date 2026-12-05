@@ -136,8 +136,8 @@ class FormPhotoList extends ChangeNotifier implements PhotoList {
   /// them (S03-16 AC2). Placeholders that don't come back (a photo that
   /// fails to prepare) are dropped.
   ///
-  /// Photos that come back after the form has gone are discarded, files
-  /// and all.
+  /// Photos that come back after the form has gone, or after its new
+  /// photos were discarded ([discardNew]), are discarded, files and all.
   void preparing(
     int count,
     Future<List<PreparedPhoto>> prepared, {
@@ -156,7 +156,7 @@ class FormPhotoList extends ChangeNotifier implements PhotoList {
     late final Future<void> done;
     done = prepared
         .then((photos) async {
-          if (_disposed) {
+          if (_disposed || _discarded) {
             await discardFiles(photos);
           } else {
             _addPrepared(photos, at: ids.isEmpty ? null : ids.first);
@@ -172,6 +172,10 @@ class FormPhotoList extends ChangeNotifier implements PhotoList {
   }
 
   var _disposed = false;
+
+  /// The new photos were discarded ([discardNew]): any that finishes
+  /// preparing afterwards is discarded too, not added (S04-47 AC4).
+  var _discarded = false;
 
   @override
   void dispose() {
@@ -245,8 +249,11 @@ class FormPhotoList extends ChangeNotifier implements PhotoList {
   }
 
   /// Deletes the app's files of every new photo, when the form is
-  /// discarded (S03-16 AC5).
+  /// discarded (S03-16 AC5). Photos still being prepared aren't waited
+  /// for: each is deleted when its preparation ends, prepared or failed
+  /// (S04-47 AC4).
   Future<void> discardNew() async {
+    _discarded = true;
     final photos = newPhotos;
     _prepared.clear();
     await discardFiles(photos);

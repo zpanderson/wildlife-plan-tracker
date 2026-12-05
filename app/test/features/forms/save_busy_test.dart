@@ -3,7 +3,9 @@
 // the tap on Save until its save ends the form passes `busy` to its guard,
 // so Back and a tapped reminder show "Saving… The form closes when it's
 // saved." instead of "Discard changes?". Writes are held, or refused, by
-// fake repositories.
+// fake repositories. S04-47 AC2 (added 2026-12-05): a reminder whose route
+// is pushed is dropped the same way, Add property's included until it has
+// gone Home.
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -11,6 +13,8 @@ import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wildlife_plan_tracker/app.dart';
+import 'package:wildlife_plan_tracker/core/app/current_property.dart'
+    show CurrentPropertySelector, currentPropertySelectorProvider;
 import 'package:wildlife_plan_tracker/core/data/database.dart';
 import 'package:wildlife_plan_tracker/core/data/property_service.dart';
 import 'package:wildlife_plan_tracker/core/data/providers.dart';
@@ -520,8 +524,123 @@ void main() {
           open.current,
         );
       });
+
+      // S04-47 AC2: the forms take turns with the two pushed routes that
+      // name only a property (the chore's `/log/new` is the entry form's
+      // test, S04-47 AC1).
+      final (routeName, pushed, pushedScreen) = _forms.indexOf(form).isEven
+          ? (
+              'an Agenda reminder (/schedule)',
+              (String other) => '/schedule?propertyId=$other&month=2026-12',
+              () => appBarText('Agenda'),
+            )
+          : (
+              'the report reminder (/properties/<id>)',
+              (String other) => AppRoutes.propertyDetails(other),
+              () => appBarText('Creek Place'),
+            );
+      testWidgets('S04-47 AC2: $routeName while ${form.name}\'s write is '
+          'held shows "Saving… The form closes when it\'s saved." with no '
+          'dialog, twice without queuing it; nothing is pushed and the '
+          'current property stays; once saved the form closes once, with no '
+          'other route closed', (tester) async {
+        final open = await form.open(tester);
+        await _saveHeld(tester, open);
+        for (var tap = 0; tap < 2; tap++) {
+          open.app.notifications.tap(
+            notificationPayload(
+              route: pushed(open.other),
+              fireAt: DateTime.utc(2026, 12, 10, 8),
+            ),
+          );
+          await tester.pumpAndSettle();
+          expect(_saving, findsOneWidget);
+          expect(find.byType(SnackBar), findsOneWidget);
+          expect(find.byType(AlertDialog), findsNothing);
+          expect(find.byType(form.screen), findsOneWidget);
+          expect(pushedScreen(), findsNothing, reason: 'dropped');
+        }
+        expect(
+          await open.app.settings.getValue(SettingKeys.lastPropertyId),
+          open.current,
+        );
+
+        open.held.gate!.complete();
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        expect(find.byType(form.screen), findsNothing);
+        expect(find.byType(AlertDialog), findsNothing);
+        expect(pushedScreen(), findsNothing);
+        expect(form.under(), findsOneWidget, reason: 'no other route closed');
+        expect(_registered(tester), isFalse);
+        expect(await open.isSaved(), isTrue);
+        if (open.result case final result?) {
+          expect(await result, 'Feeder 5', reason: 'its result');
+        }
+      });
     });
   }
+
+  group('S04-47 AC2: Add property until Home shows the new property', () {
+    testWidgets('S04-47 AC2 (observation 103): Add property stays busy and '
+        'registered after its write until it has gone Home: a reminder\'s '
+        'pushed route while the new property is made current is dropped '
+        'with "Saving…", and Home then shows the new property', (tester) async {
+      final app = TestApp();
+      final home = await app.propertyService.save(
+        fields: const PropertyFields(name: 'Home Ranch', totalAcres: 1250),
+      );
+      await app.setLastProperty(home.id);
+      final selecting = Completer<void>();
+      var reads = 0;
+      property.useScreenSize(tester, height: 3000);
+      await _pump(tester, app, [
+        currentPropertySelectorProvider.overrideWith(
+          (ref) => CurrentPropertySelector(
+            settings: app.settings,
+            endOverview: () => () {},
+            readBack: (_) {
+              reads++;
+              return selecting.future;
+            },
+          ),
+        ),
+      ]);
+      unawaited(routerOf(tester).push<Object?>(AppRoutes.newProperty));
+      await tester.pumpAndSettle();
+      await property.typeIn(tester, 'Name', 'Creek Place');
+      await tester.ensureVisible(_save);
+      await tester.pumpAndSettle();
+      await tester.tap(_save);
+      await tester.pumpAndSettle();
+      expect(reads, 1, reason: 'written; the new property is being selected');
+      expect(find.byType(PropertyFormScreen), findsOneWidget);
+      expect(_registered(tester), isTrue, reason: 'still busy');
+
+      app.notifications.tap(
+        notificationPayload(
+          route: AppRoutes.propertyDetails(home.id),
+          fireAt: DateTime.utc(2026, 12, 10, 8),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(_saving, findsOneWidget);
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(find.byType(PropertyFormScreen), findsOneWidget);
+      expect(appBarText('Home Ranch'), findsNothing, reason: 'not pushed');
+
+      selecting.complete();
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.byType(PropertyFormScreen), findsNothing);
+      expect(appBarText('Creek Place'), findsOneWidget, reason: 'Home');
+      expect(_registered(tester), isFalse);
+      final creek = (await app.properties.getAll()).singleWhere(
+        (p) => p.name == 'Creek Place',
+      );
+      expect(await app.settings.getValue(SettingKeys.lastPropertyId), creek.id);
+    });
+  });
 
   group('S04-34 AC10: the check of the fields', () {
     testWidgets('S04-34 AC10: on the property form, Back while Save checks '

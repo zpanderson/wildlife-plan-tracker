@@ -122,9 +122,9 @@ void main() {
   group('QA D03-170: every order of Save, Back and Discard', () {
     testWidgets(
       'QA S03-16 AC5, S03-18 AC8 (D03-170): Back and Discard while 2 photos '
-      'are prepared, with a new receipt; Save is then disabled, a tap and a '
-      'second Back do nothing; the photos finish: nothing saved, every new '
-      'copy discarded, the form closed once',
+      'are prepared, with a new receipt; the form closes at once (S04-47 '
+      'AC4); the photos finish: nothing saved, every new copy discarded, '
+      'the form closed once',
       (tester) async {
         final (photos, _, key) = await _ranch();
         await photos.pump(tester);
@@ -139,11 +139,15 @@ void main() {
         expect(_dialogTexts(), contains('Discard 2 new photos and 1 file?'));
         await tester.tap(_inDialog('Discard'));
         await _frames(tester);
-        expect(tester.widget<TextButton>(_save).onPressed, isNull);
-        await tester.tap(_save, warnIfMissed: false);
-        await tester.pageBack();
-        await _frames(tester);
+        // Changed on 2026-12-05 for S04-47 AC4 (observation 86): the form
+        // no longer waits for the photos after "Discard", so it is gone
+        // before they are ready, and there is no Save to tap and no second
+        // Back on it. The receipt's copy is discarded at once; the photos'
+        // when they are ready.
+        expect(find.byType(PhotoSection), findsNothing, reason: 'closed');
         expect(find.byType(AlertDialog), findsNothing);
+        expect(photos.attachments.discarded, hasLength(1));
+        expect(photos.intake.discarded, isEmpty, reason: 'not ready yet');
 
         photos.intake.hold!.complete();
         await tester.pumpAndSettle();

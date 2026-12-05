@@ -407,12 +407,24 @@ class _PropertyFormState extends ConsumerState<_PropertyForm> {
       return;
     }
     if (!mounted) return;
+    if (!_isEdit) {
+      // The save goes on until Home shows the new property: until then the
+      // form stays busy and registered, so a tapped reminder whose route
+      // is pushed is dropped rather than replaced by the `go` (S04-47 AC2,
+      // observation 103).
+      try {
+        await selectCurrentProperty(ref, property.id);
+      } finally {
+        // Saved: Back no longer asks, and the form isn't registered
+        // (S04-22).
+        if (mounted) setState(() => _closing = true);
+      }
+      router.go(AppRoutes.home);
+      return;
+    }
     // Saved: Back no longer asks, and the form isn't registered (S04-22).
     setState(() => _closing = true);
-    if (!_isEdit) {
-      await selectCurrentProperty(ref, property.id);
-      router.go(AppRoutes.home);
-    } else if (router.canPop()) {
+    if (router.canPop()) {
       // Back to where Edit was opened: Home or Property details (S03-1
       // AC6).
       router.pop();

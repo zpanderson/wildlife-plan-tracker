@@ -257,31 +257,6 @@ void main() {
       return (map, hilltop, creek, gate);
     }
 
-    testWidgets('QA S04-34 D04-14 (as built): Creek Place becomes current '
-        'while "Edit shape" reads Hilltop Ranch\'s boundary: Creek Place\'s '
-        'map opens "Edit shape" on Hilltop\'s boundary, and Save writes it '
-        'as Creek Place\'s boundary', (tester) async {
-      final (map, hilltop, creek, gate) = await switchDuringRead(tester);
-      gate.complete();
-      await tester.pumpAndSettle();
-      expect(appBarText('Creek Place'), findsOneWidget);
-      expect(editBar, findsOneWidget, reason: 'the edit opens on Creek Place');
-
-      map.surface.dragVertex(boundaryId, 2, [gp(30.01, -97.98)]);
-      await tester.pump();
-      await tester.tap(
-        find.descendant(of: editBar, matching: find.text('Save')),
-      );
-      await tester.pumpAndSettle();
-      final creekBoundary = (await stored(map, creek.id)).boundary;
-      expect(creekBoundary, isNotNull, reason: 'Creek Place gets a boundary');
-      expect(
-        (await stored(map, hilltop.id)).boundary,
-        toGeoJson(boundaryArea),
-        reason: "Hilltop's boundary is as it was",
-      );
-    });
-
     testWidgets('QA S04-34 D04-14: when Creek Place becomes current while '
         '"Edit shape" reads Hilltop Ranch\'s boundary, no edit opens on '
         'Creek Place\'s map', (tester) async {
@@ -290,7 +265,10 @@ void main() {
       await tester.pumpAndSettle();
       expect(editBar, findsNothing);
       expect((await stored(map, creek.id)).boundary, isNull);
-    }, skip: true); // D04-14
+      // D04-14 fixed (2026-12-05, S04-47's batch): unskipped, and the "(as
+      // built)" test that showed the edit opening on Creek Place's map was
+      // deleted.
+    });
   });
 
   group('QA S04-34 AC6: the filter sheet\'s chips', () {

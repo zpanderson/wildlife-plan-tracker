@@ -2,7 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// A form with changes, as the registry knows it (D31, S04-19 AC4).
 final class FormGuard {
-  const FormGuard({required this.ask, this.discard, this.kept});
+  const FormGuard({required this.ask, this.discard, this.kept, this.busy});
 
   /// Asks the user whether the form's changes may be dropped: "Discard
   /// changes?" or the form's own question. True for "Discard"; false for
@@ -18,6 +18,13 @@ final class FormGuard {
   /// threw (D04-12: a Back that shared the question goes on then;
   /// observation 70).
   final void Function()? kept;
+
+  /// Whether the form's Save runs now, asked before navigation is pushed
+  /// over it (S04-47). True drops the navigation, and the form says why
+  /// ("Saving…") if it has a message for it. It never asks the user
+  /// anything and never drops what the form holds. Null is never busy (a
+  /// map edit that registers itself, S04-33).
+  final bool Function()? busy;
 }
 
 /// The forms that are open with a change (D31, S04-19 AC4), or whose Save
@@ -27,8 +34,12 @@ final class FormGuard {
 /// waits: once it closes, saves, or is back to its snapshot with no save
 /// waiting, it isn't. Navigation that
 /// replaces the stack (a notification's Home route) asks them first with
-/// [mayReplaceStack]. `DiscardGuard` registers a form; a surface that isn't
-/// a form (an edit on the map) registers with [register] and [unregister].
+/// [mayReplaceStack]. Navigation pushed over the open screen (a
+/// notification's other routes) asks nothing, but is dropped while a
+/// form's Save runs ([refusesPush], S04-47): when its save ends the form
+/// closes by popping the top route, which would then be the pushed one.
+/// `DiscardGuard` registers a form; a surface that isn't a form (an edit on
+/// the map) registers with [register] and [unregister].
 class FormGuards {
   final _open = <Object, FormGuard>{};
 
@@ -48,6 +59,19 @@ class FormGuards {
 
   /// Removes [owner]; nothing happens when it isn't registered.
   void unregister(Object owner) => _open.remove(owner);
+
+  /// Whether a registered form's Save runs ([FormGuard.busy]), so that
+  /// navigation pushed over it must be dropped (S04-47 AC1 to AC3). The
+  /// forms are asked the last registered first, until one is busy: that
+  /// one says "Saving…". Nothing asks the user, no form drops anything and
+  /// none is told [FormGuard.kept]. With no busy form, false: the push goes
+  /// on, over a changed form too (S04-19 AC5).
+  bool refusesPush() {
+    for (final guard in _open.values.toList().reversed) {
+      if (guard.busy?.call() ?? false) return true;
+    }
+    return false;
+  }
 
   /// Asks every registered form, the last registered first, whether its
   /// changes may be dropped. With every answer "Discard", each drops what

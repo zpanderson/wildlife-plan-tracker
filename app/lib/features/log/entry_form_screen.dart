@@ -389,8 +389,9 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
   _PositionWait? _positionWait;
   var _findingPosition = false;
 
-  /// "Discard" was chosen: the form waits for photos still being prepared,
-  /// deletes the new files and closes. Save is refused from then on
+  /// "Discard" was chosen: the form deletes the new files and closes at
+  /// once; photos still being prepared, and receipts still being added, are
+  /// deleted when they come back (S04-47 AC4). Save is refused from then on
   /// (D03-170).
   var _discarding = false;
 
@@ -924,12 +925,13 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
     return discard ?? false;
   }
 
-  /// "Discard" was chosen: Save is refused from then on (D03-170), and once
-  /// no photo is being prepared, the new photos' and files' copies are
-  /// deleted. Nothing is written.
+  /// "Discard" was chosen: Save is refused from then on (D03-170), and the
+  /// new photos' and files' copies are deleted at once. The form doesn't
+  /// wait for photos still being prepared (S04-47 AC4): each is deleted
+  /// when its preparation ends ([FormPhotoList.discardNew]). Nothing is
+  /// written.
   Future<void> _discardNew() async {
     if (mounted) setState(() => _discarding = true);
-    await _photos.idle;
     await _photos.discardNew();
     await _documents.discardNew();
   }
@@ -943,8 +945,11 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
     await WidgetsBinding.instance.endOfFrame;
   }
 
-  /// "Add receipt photo" (S03-18 AC1, AC2): a receipt on the form.
+  /// "Add receipt photo" (S03-18 AC1, AC2): a receipt on the form. One
+  /// that comes back after the form has gone, or after "Discard" (S04-47
+  /// AC4: the form no longer waits for photos then), is discarded.
   Future<void> _addReceiptPhoto() async {
+    final service = ref.read(attachmentServiceProvider);
     final documents = await addReceiptPhoto(
       context,
       ref,
@@ -955,14 +960,15 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
       notices: _notices,
     );
     if (documents.isEmpty) return;
-    if (!mounted) {
-      await ref.read(attachmentServiceProvider).discard(documents);
+    if (!mounted || _discarding) {
+      await service.discard(documents);
       return;
     }
     _documents.add(documents);
   }
 
-  /// "Attach files" (S03-18 AC1): receipts on the form.
+  /// "Attach files" (S03-18 AC1): receipts on the form, discarded when
+  /// they come back after the form has gone or after "Discard".
   Future<void> _attachFiles() async {
     final service = ref.read(attachmentServiceProvider);
     final documents = await attachFiles(
@@ -974,7 +980,7 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
       kind: DocumentKind.receipt,
     );
     if (documents.isEmpty) return;
-    if (!mounted) {
+    if (!mounted || _discarding) {
       await service.discard(documents);
       return;
     }
@@ -1037,7 +1043,8 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
     // (waiting for photos included) leaving isn't offered: the save goes on
     // and closes the form (D03-170); Back and a tapped reminder show
     // "Saving…" instead, and the form is registered, changed or not
-    // (S04-25 AC2, AC3, AC6). Once Discard is chosen, Save is refused, so
+    // (S04-25 AC2, AC3, AC6); a reminder whose route is pushed is dropped
+    // with it (S04-47 AC1). Once Discard is chosen, Save is refused, so
     // only Discard closes the form.
     return DiscardGuard(
       inputs: _inputs,
