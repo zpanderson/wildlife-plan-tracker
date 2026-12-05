@@ -8941,3 +8941,390 @@ D04-19 deferred is the main session's and analyst's call.
   S04-25 (round 22); S04-40 and S04-44, TalkBack and the hint in daylight
   (round 23, again in round 29 for S04-49); S04-34's message colors
   (round 25); S04-47 and D04-16 (rounds 27 and 29); S04-48 (round 29).
+
+## Round 32: D04-19 and S04-35
+
+On 2026-12-05, in its own git worktree, with Flutter 3.50.1 at
+`/opt/flutter` and no Android SDK, after `git reset --hard bd3845c`
+("Merge D04-19's fix into sprint-04"). The developer's fix is one commit,
+`a716789` on `d83d44e` (6 files under `app/lib/`, 7 test files and the
+sprint file); `bd3845c` also brings the day's Sprint 5 draft and map
+history design documents. QA touched no file under `app/lib/`; QA's
+mutation probes ran on a copy of `app/` in the scratchpad. No developer
+was running; the architect was writing a review in `docs/design/`.
+
+| Story | Criteria | PASS | FAIL | Needs device | Status |
+| --- | --- | --- | --- | --- | --- |
+| S04-35 Housekeeping | 16 | 16 | 0 | 0 | Done |
+
+D04-19 (round 31) is retested and **fixed**; observation 129 is fixed
+with it. No new defect. Observations 134 to 139: 134 is a narrow new
+effect of the fix's one-frame wait (low), 135 and 139 are edges of the
+fix (trivial), and 136 to 138 are the developer's readings 2 and 3,
+confirmed (low or trivial). AC7's channel creation at start keeps its
+phone step (round 31's step 1).
+
+### Results of analyze and test (round 32)
+
+Run from `app/` after `git reset --hard bd3845c`, `flutter pub get` and
+`dart run build_runner build --delete-conflicting-outputs`:
+
+| Check | Result |
+| --- | --- |
+| `git status --porcelain` after codegen | empty but for QA's five new test files (codegen is up to date) |
+| `flutter analyze` | No issues found! (with QA's files in place) |
+| `flutter test` (UTC) | All tests passed: **8330 passed, 12 skipped, 0 failed**, in six groups, at most two at a time, with `-j 2` (4 cores; QA's single-file runs overlapped some groups): `test/core` without `map` (12:11 to 12:17, 6:02; 3920 passed, 8 skipped); `plan`, `properties`, `schedule` and `settings` (12:11 to 12:19, 8:35; 988 passed); `test/core/map`, `test/drift` and the 17 files directly in `test/`, `formatting_test.dart` and the S04-43 guard and scan included (12:17 to 12:20, 3:19; 973 passed, 2 skipped); `forms`, `home`, `import`, `links`, `log` and the two files directly in `test/features` (12:19 to 12:27, 7:46; 812 passed, 1 skipped); `test/features/map`'s first 46 entries, `drawing/` included (12:21 to 12:26, 4:50; 720 passed); its other 46 (12:26 to 12:30, 4:05; 917 passed, 1 skipped). From 12:11 to 12:30 UTC, about 19 minutes on the clock (34:37 of group time). Without QA's 18 new tests that is 8312 passed and 12 skipped, which is the handoff's 8,312 and 12. The 12 skips are the test host's (11 run only with `TZ=America/Chicago`, one only with `SEED_MAP_BACKUP`); none is D04-19's now. `tile_store_round5_qa_test.dart` ran in the `test/core/map` group, which passed as a whole, its "(race, as built)" test included, and again alone (12 passed): no flake |
+| Run before the full run | Every test file naming S04-19, S04-22, S04-25, S04-27, S04-3, S04-44, S04-47, D04-12, D04-19 or S04-35 AC13 (72 files), with the developer's six new files and `discard_throws_test.dart`: 959 passed, 5:16 |
+
+QA added 18 tests in five new files, each formatted with `dart format`
+(the format check passes with them). No production code, fixture or
+existing test was changed.
+
+- `app/test/core/widgets/discard_guard_on_kept_round32_qa_test.dart` (5
+  widget tests on test forms whose discard sets their own "busy", as the
+  Log work form's does):
+  - a form gone while the discard under it waits is never told `onKept`,
+    and nothing throws; the guard under it is still told `kept`;
+  - a Back that shared the question, when the form goes during the frame
+    it waits for after `onKept`: nothing more (no second discard, nothing
+    popped, no exception);
+  - a Back that shared the question, with "Keep editing" under it: no
+    `onKept` (no discard ran); before the next frame nothing is
+    discarded; then Back discards once and closes the form;
+  - observation 134 (as built): a second Back in that frame;
+  - observation 135 (as built): an `onKept` that throws.
+- `app/test/core/widgets/form_lists_kept_round32_qa_test.dart` (3 unit
+  tests): a saved photo removed on the form stays removed, and another's
+  report setting stays, through `discardNew` and `keptAfterDiscard`; a
+  second discard and keep take off only what the second deleted, and a
+  photo being prepared through both is added when ready; a saved
+  document removed on the form stays removed, and `count` (the limit) is
+  what is on the form again.
+- `app/test/features/log/entry_form_kept_round32_qa_test.dart` (4 widget
+  tests on the Log work form):
+  - a receipt ("Attach files", held by the test's attachment service)
+    that comes back while the discard runs is deleted and never shown;
+    once the form is kept, one that comes back is added, and Save writes
+    only it, with the notes;
+  - once kept, a later tapped reminder asks "Discard 1 new photo?" (only
+    the photo ready after the keep, not the two deleted), and its
+    "Discard" deletes it and lets the navigation go on; nothing written;
+  - a form whose only change was a new photo is unchanged once kept: it
+    isn't registered, and Back closes it at once with no question
+    (AC13's "closes it at once when it doesn't");
+  - observation 138 (as built; the developer's reading 2).
+- `app/test/features/properties/address_suggester_reopen_round32_qa_test.dart`
+  (5 widget tests on the suggester): S04-3's "the last query isn't asked
+  again" across a close and a reopen (a new text is asked once); a
+  request running at the close and reopen is asked once more when its
+  answer comes, that answer shows, and nothing more is asked after a
+  return to the field or a pause (observation 139); an "unavailable"
+  answer that came while closed is no one's (a return asks nothing, the
+  next edit asks); after a reopen, S04-27 AC2 holds (an "unavailable"
+  answer is asked once more on a return, never by itself); the lookup and
+  `held` given while closed are ignored, and given again after the
+  reopen, as `_resumeLookups` does, they hold (S04-44: a held card asks
+  nothing; released, the next edit asks).
+- `app/test/features/properties/property_form_suggestions_round32_qa_test.dart`
+  (1 widget test): observation 137 (as built; the developer's reading 3,
+  second part).
+
+**Mutation probes** (each on the scratch copy of `app/`, the file restored
+and the copy's `lib/` checked equal to the worktree's after):
+
+| Mutation | Caught by |
+| --- | --- |
+| `_keptByRegistry` calls `onKept` when the form isn't mounted | QA's "form gone while the discard under it waits" (the developer's 8 guard tests pass) |
+| Back's one-frame wait removed | QA's "Keep editing" shared-Back test (and the developer's held-discard test, by the handoff) |
+| `_ask` clears `_asking` only when open | QA's "unavailable while closed" test and one of the developer's |
+| `close()` keeps a running request's query as asked | QA's two running-request tests and two of the developer's |
+| `FormPhotoList.keptAfterDiscard` clears every report setting and pending delete; `FormDocumentList.keptAfterDiscard` clears pending removals | QA's two list tests |
+| The entry form's `_keptAfterDiscard` doesn't clear `_discarding` | QA's three Log work tests that go on after the keep |
+
+### D04-19 retest
+
+**Fixed.** QA's `QA S04-35 AC13 (D04-19): the Log work form, discarded by
+the registry before a form under it whose discard throws, is usable
+again: …` (`s04_35_discard_throws_round31_qa_test.dart`) is unskipped and
+passes; its "(as built)" twin is deleted with a dated note (read: the
+file has no `skip:` left and no "as built" test). The Add property test
+in the same file passes.
+
+How the fix works, read against the code:
+
+- **The guard** (`discard_guard.dart`): `onKept` is called from
+  `_keptByRegistry` only inside `if (_discardingToBeReplaced)` and only
+  while mounted. `_discardingToBeReplaced` is set only in
+  `_discardToBeReplaced`, after its early return (`!mounted ||
+  _discarding || _left || leaving`), so only when the registry's discard
+  actually ran on this form (or threw inside it). So `onKept` never runs
+  after Back's own "Discard" (Back sets `_discarding`, which the
+  registry's discard returns on), after "Keep editing" (the registry
+  discards nothing then), on a form the registry didn't reach (the
+  developer's "form under the one whose discard throws"), or after the
+  form is gone (QA's test; the mutation removing the `mounted` check is
+  caught). `_settleReplacing` is in a `finally`, so a waiting Back is
+  released even if `onKept` throws (observation 135 for the rest).
+- **The lists**: `discardNew` records the ids it deleted before its
+  `await`, and clears `_prepared`, so from that moment no deleted photo
+  or document is in `newPhotos`, `newDocuments` or `changes` (Save can't
+  write one); `keptAfterDiscard` takes them off `items` with their
+  caption, report setting or kind, and clears the photo list's
+  `_discarded`. Saved items, their pending edits, removals and deletes
+  are untouched (developer's and QA's unit tests).
+- **The entry form**: `_keptAfterDiscard` calls both lists, then clears
+  `_discarding` with `setState`; the guard's `setState` follows. Save is
+  enabled, Back asks (the guard's `busy` is false again), the form is
+  registered while it has a change, and a later reminder asks again
+  about what it holds now (QA's test).
+- **The property form**: `_resumeLookups` reopens each suggester before
+  giving it the lookup and `held` (both setters return while closed), so
+  the order is right (QA's suggester test of that order).
+
+**The rule is safe** (the points asked about):
+
+- *Nothing the discard deleted can be shown or saved as present.* Read
+  above, and tested: the deleted photos, files and receipts aren't on the
+  form after the keep (developer's tests), Save writes only what was
+  added after it (developer's photo test, QA's receipt test), the next
+  question counts only what the form holds (QA), and a form whose only
+  change was a deleted photo is unchanged and closes at once (QA).
+- *Nothing is lost silently beyond what the user asked to discard.* The
+  typed values stay (developer's tests read the notes back and save
+  them), saved photos and documents and their pending edits stay (QA's
+  and the developer's unit tests; developer's Edit entry test). The only
+  things gone are the new photos' and files' copies, which the user's
+  "Discard" asked for, and they leave the form. A receipt or photo
+  whose preparation was running when "Discard" was chosen and that comes
+  back during the discard is deleted too; that also is what "Discard"
+  asked for (S04-47 AC4) and it is never shown.
+- *A photo or receipt still being prepared ends right on either side of
+  `kept`.* Photos: ready during the discard, deleted and never shown
+  (developer's widget test, unit tests); ready after, added and saved
+  (developer's widget test, QA's unit test across two rounds). Receipts:
+  QA's test, both sides (they check the form's `_discarding` when they
+  come back).
+- *The developer's reading 2* is real and measured: observation 138.
+  Nothing is lost; only a gallery-copy message is held back to the next
+  such photo.
+
+### The one-frame wait for a shared Back
+
+- **What changed.** Only a Back that shared a tapped reminder's question
+  (`_replacing != null`) and is released with "kept" waits for
+  `endOfFrame` before its checks. A Back that didn't share a question,
+  and a Back released because the form was replaced, are as before.
+  `endOfFrame` schedules a frame when none is, so it can't hang.
+- **After the form is disposed?** No: `if (!mounted) return` follows the
+  wait. QA's test removes the whole app in that frame: no second
+  discard, nothing popped, no exception.
+- **Double handling?** One narrow case, new with the wait: a second Back
+  within that frame (about 16 ms) finds the form neither discarding nor
+  busy and asks again; the first Back then discards and its close pops
+  that second question instead of the form, which stays, discarded,
+  until the next Back closes it at once. Before the fix the first Back
+  set `_discarding` in the same microtask run, so a second Back did
+  nothing. QA's probe on the scratch copy (wait removed) shows the old
+  behavior. Nothing is written or lost; observation 134 (low).
+- **S04-19, S04-22, S04-25, S04-47, D04-12.** Read: in each, a Back that
+  doesn't share a question, Save's busy refusals (`busy` is read after
+  the wait, and Save can't start while the dialog covers it), the pushed
+  route's refusal and the replaced form's settling (`true` returns before
+  the wait) are unchanged. Run: the 72 files naming them, with the
+  developer's new files, pass (959 tests), and again in the full run.
+  D04-12's "Back goes on after the drop" now goes on one frame later;
+  the tests pump frames, so none needed a change (`git diff --name-status
+  d83d44e bd3845c -- app/test` modifies only QA's round 31 file; the rest
+  are the developer's six new files).
+
+### `AddressSuggester.reopen()` and its two fixes
+
+- **Suggestions resume after a dropped reminder.** The developer's
+  property form test (physical address and an owner's mailing address
+  ask again after the next edit; the list shows; a card following the
+  property's address asks nothing) and QA's suggester tests pass.
+- **The `_asking` fix.** `_ask` now clears `_asking` before its closed
+  check, so an answer that came while closed leaves the suggester free
+  to ask after a reopen (developer's and QA's tests; the mutation is
+  caught by both). Without a reopen nothing changes: closed, nothing is
+  asked and the answer is ignored (S04-3 AC6 unchanged; its tests pass).
+- **A query closed mid-request.** `close()` forgets it as "asked" only
+  while a request runs. Answered while closed: the next edit asks it once
+  (developer's and QA's tests). Still running at the reopen: its answer
+  (from before the close) is dropped and the same query goes out once
+  more as that answer comes, with no edit; its answer shows; then nothing
+  more is asked after a return to the field or a long pause (no loop).
+  So it is asked once more and never again; the two asks are back to
+  back (observation 139). Closed with no request running, the last query
+  isn't asked again on the same text (QA).
+- **S04-3 and S04-44.** S04-3's and S04-27's tests (`address_suggestions_test.dart`,
+  `address_suggestions_qa_test.dart` and the round files) and S04-44's
+  `owner_at_property_round23_qa_test.dart` pass. `held` is put back from
+  each card's box at the reopen, so a box changed while closed (when the
+  setter ignores it) is followed (QA's test).
+
+### The developer's reading 3
+
+Both are real; neither is changed by D04-19, and both are recorded:
+
+- **Back's own discard throwing** leaves the Log work form's `_discarding`
+  set (read): `_discardNew` sets it before its `await`s; the guard's
+  `finally` resets only the guard's own, and the error leaves `_back`
+  (run with `unawaited`) for the zone. The form then stays busy: Save
+  disabled, Back does nothing. Unreachable: the entry form's
+  `discardFiles` are `PhotoIntake.discard` and `AttachmentService.discard`,
+  which catch their errors. Observation 136.
+- **A refused property Save** leaves the suggesters closed (QA's test):
+  Save closes them before the write (S04-3 AC6); on a refused write
+  (S04-34 AC9) the form stays open with its values, but an address edit
+  asks nothing until the form is opened again. Observation 137.
+
+### S04-35 Housekeeping
+
+| AC | Evidence | Result |
+| --- | --- | --- |
+| 1 to 12, 14 to 16 | Passed in round 31. `git diff d83d44e bd3845c -- app/` touches only `discard_guard.dart`, `photo_list.dart`, `document_list.dart`, `entry_form_screen.dart`, `property_form_screen.dart`, `address_suggestions.dart` (none named by those criteria except AC13's guard) and test files; their tests pass in the full run, as do the format check (AC10, AC11), the layers rule (AC5), the scan (AC12) and the year-10000 test (AC8). | PASS |
+| 13 | The developer's unit and widget tests, QA's round 31 file (D04-19's test now passing, Add property usable again), D04-12's tests, round 20's and round 24's changed tests, and the developer's D04-19 files pass. Each form still open after a discard that throws is usable again: the Log work form (Save enabled, Back asks "Discard changes?", "Discard" closes it, nothing written; QA's round 31 test) and Edit entry (developer's test); Add property, with its suggestions (developer's test, QA's round 31 test), and Edit property, the same form and code path (read); the feature form, the chore editor and the practice editor (developer's tests); the shape edit stays ended and isn't asked again (developer's test, round 24's changed test). A form with no change left after the keep isn't registered and closes at once (QA). The error reaches the caller, the forms after the thrower aren't discarded, every form asked is told `kept` (the developer's guard tests). | PASS |
+
+**Points asked about.** AC13 is the only criterion the fix touches, and
+it now passes on the app's own forms. The format test and S04-43's guard
+and scan pass in the full run (the fix adds no page, sheet, dialog or
+route); `layers_test.dart` and the two American spelling tests pass.
+
+### S04-43's guard and scan (round 32)
+
+No surface is added or changed in `lib/`. The guard, the scan, QA's
+every-control test, `layers_test.dart` and the two American spelling
+tests pass in the full run, with QA's files in place.
+
+### Observations (round 32; not defects)
+
+Numbered from 134.
+
+134. **A second Back in the frame a shared Back waits for asks again**
+    (the fix's one-frame wait; low). After a tapped reminder shared Back's
+    "Discard changes?" and was dropped (a lower form's "Keep editing", or
+    D04-19's throw), Back waits one frame before discarding. A second
+    Back in that frame asks "Discard changes?" again; the first Back
+    then discards and its close pops that question instead of the form,
+    which stays (discarded, so Save is refused on Log work) until the
+    next Back closes it at once. Nothing is written or lost. It needs two
+    Backs within one frame (about 16 ms) right after the question, so it
+    is very unlikely on a phone. Pinned by QA's "(as built)" test. If it
+    matters: mark Back as going on before the wait (a flag `_back`
+    returns on), or wait only when `onKept` ran.
+135. **An `onKept` that throws ends the registry's "kept" round**
+    (trivial). `FormGuards.mayReplaceStack`'s `tellKept` calls each
+    form's `kept` in turn with no catch: if a form's `onKept` throws,
+    its error replaces the discard's and the forms asked after it aren't
+    told `kept`, so they would stay discarding (D04-19's state). No
+    `onKept` in the app throws (they call `setState` and
+    `ChangeNotifier` listeners, which catch their listeners' errors).
+    Pinned by QA's "(as built)" test. A `try` per form in `tellKept`
+    would close it.
+136. **Back's own discard that throws leaves the Log work form
+    discarding** (the developer's reading 3; trivial, unreachable). By
+    reading, as above: Save disabled and Back doing nothing, with the
+    error in the zone. No `discardFiles` the entry form uses can throw.
+137. **A refused property Save leaves the address suggestions off**
+    (the developer's reading 3; low). On a refused write (S04-34 AC9,
+    for example a full disk) Add or Edit property stays open with its
+    values, but suggests nothing more until it is opened again. Pinned
+    by QA's "(as built)" test. Now that `AddressSuggester.reopen()`
+    exists, the refusal branch of `_validateAndSave` could reopen them,
+    as `_resumeLookups` does.
+138. **A photo ready in the same turn as the keep is added, but its
+    gallery-copy message waits** (the developer's reading 2; trivial,
+    unreachable today). Measured on Log work with a camera photo whose
+    gallery copy failed, completing in the same turn as the throw that
+    keeps the form: `onPrepared` reads "discarding" and returns "not
+    stored", then the form is kept before the photo reaches the list, so
+    the photo is added and kept, and "The photo was added, but it
+    couldn't be saved to the phone's gallery. …" isn't shown; it stays
+    unshown in the form's notices and shows with the next such photo.
+139. **A request running at a close and reopen is asked again back to
+    back** (trivial, unreachable today). Its answer, from before the
+    close, is dropped even when its query is still the one typed, and
+    the same query goes out again as that answer comes, with no new edit
+    (the reopen itself asks nothing). It can't loop: the second answer
+    shows and nothing more is asked.
+
+### Review of the code against CLAUDE.md and the decisions (round 32)
+
+| Rule | Finding |
+| --- | --- |
+| D10 | The fix stays in `core/widgets/` and the two features; no feature imports another (`layers_test.dart`). |
+| `core/domain/` purity | Not touched. |
+| D6, O15 | No schema, stored name, route or text change. |
+| NFR-15 | No validation added; the property form's lookups still never hold Save. |
+| Offline, secrets, packages | Nothing needs the network; no secret; `pubspec.yaml` and `pubspec.lock` unchanged. |
+| American spelling (O34) | The new comments, names and tests are in American English; the spelling guards pass. |
+| Dead code | None found: `onKept` is passed by the entry and property forms; both `keptAfterDiscard` and `reopen` are called. |
+| Generated code | `build_runner` leaves the tree clean. |
+| Obvious bugs | None blocking; observations 134 and 135 (above). |
+| Skipped tests | 12 in the full run, all the test host's (as listed above); none hides a defect. |
+
+### Sprint 4 (v0.4.0) status after round 32
+
+- S04-35: **Done** (D04-19 fixed; observation 129 fixed with it). AC7's
+  start-up channel creation has a phone step.
+- D04-19: **fixed** (retested).
+- S04-50: Done (round 31). D04-15 and D04-18: fixed.
+- S04-48, S04-49: Done (round 29). D04-16, D04-17: fixed.
+- S04-45: Done (round 28, AC12 Needs device).
+- S04-47: Done (round 27). D04-14: fixed.
+- S04-46: Done; S04-17: Done (AC10 Needs device) (round 26).
+- S04-34: Done (round 25).
+- S04-18, S04-33 (AC5 Needs device): Done (round 24). S04-40, S04-44:
+  Done (round 23). S04-25: Done (round 22). S04-16: Done (round 21).
+  S04-22: Done (round 20).
+- S04-15: Done (round 19, AC12 Needs device).
+- S04-19, S04-41, S04-42 (AC8 Needs device): Done (round 18).
+- S04-14: Done (round 17). S04-13: Done (round 15). S04-12: Done (round
+  13). S04-43: Done (round 14, AC6 Needs device).
+- S04-36: Done (round 11). S04-39: Done (round 12).
+- S04-20, S04-21, S04-23, S04-24 (AC6 needs a phone), S04-26, S04-27,
+  S04-28, S04-29, S04-30, S04-31, S04-32 (AC4 needs a phone): Done
+  (rounds 2 to 7). S04-37: round 8. S04-38: round 10.
+- Before the rounds: S04-1 (AC9's remaining lookups), S04-3 (AC9, and
+  D04-5's criterion 7) and S04-11 (AC4) need the owner's phone; S04-2,
+  S04-4 to S04-10 Done.
+
+**Open defects:** none.
+
+**Release readiness.** Every Sprint 4 story is `Done`. `flutter analyze`
+reports no issues, codegen is clean, and the full suite passes
+(8330 passed, 12 skipped, none hiding a defect). The open
+observations are low, trivial or notes; 134 and 137 are the two a user
+could meet, and neither loses or writes anything. From QA's side v0.4.0
+is ready for the main session's release steps; the phone checks below
+are still pending.
+
+**Phone checks still pending for the owner** (none done yet; carried
+from round 31):
+
+- S04-1 AC9: the remaining address lookups on the debug-only check
+  screen (Q171).
+- S04-3 AC9 and D04-5's criterion 7: address suggestions on a phone.
+- S04-11 AC4: the empty map card with no signal.
+- S04-24 AC6: airplane mode during a save of imagery (round 5's steps).
+- S04-32 AC4: checklist item 112's Q142 check (round 5's steps).
+- S04-43 AC6: forms' last controls above 3-button and gesture navigation
+  (round 14's steps).
+- S04-42 AC8: imagery save stopping after a minute with no answer,
+  through a second phone's hotspot (round 18's steps).
+- S04-15 AC12: the overview map with three properties, airplane mode and
+  the largest text (round 19's steps).
+- S04-33 AC5: no lag typing in the shape's form on a release or profile
+  build (round 24's steps).
+- S04-17 AC10: Texas's outline and the credits on a release build, with
+  S04-46's and S04-50's airplane-mode checks (rounds 26 and 30's steps;
+  round 31's step 2).
+- S04-45 AC12: county lines and names on a release or profile build
+  (round 28's steps).
+- S04-35 AC7: the channels created at start (round 31's step 1).
+- Optional: S04-20 and S04-21 (round 2); S04-26 (round 4); S04-36 and
+  D04-11 (rounds 9 and 11); S04-39 (round 12); D04-12 (round 16);
+  S04-25 (round 22); S04-40 and S04-44, TalkBack and the hint in daylight
+  (round 23, again in round 29 for S04-49); S04-34's message colors
+  (round 25); S04-47 and D04-16 (rounds 27 and 29); S04-48 (round 29).
