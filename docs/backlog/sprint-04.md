@@ -9860,7 +9860,7 @@ widget tests (1 skipped, D04-14) in
 
 ### S04-35 Housekeeping
 
-Status: Ready for QA
+Status: Failed QA (D04-19, minor; QA round 31)
 Traces: D10 (observation 276); carried-over item 28 (observations 256, 221, 237, 238 and 276), triage R1.4 and R2.7; v0.4.0 observations 9, 17 and 31 (added on 2026-12-04); v0.4.0 observations 47 and 43 (AC9) and the main session's request to format the code (AC10 and AC11), added on 2026-12-04; v0.4.0 observations 75 (AC3), 56 (AC9) and 51 (AC12, S04-43 AC5), added on 2026-12-04; D31 (accepted, O36), S04-19 AC5 and v0.4.0 observation 77 (AC13), added on 2026-12-04; D28, S04-16 AC9 and v0.4.0 observation 80 (AC14), added on 2026-12-05; S04-33 AC4 and v0.4.0 observation 95 (AC13's wording and QA's round 24 test), added on 2026-12-05; S04-34 AC6 and v0.4.0 observations 96 and 97 (AC15), S04-34 and v0.4.0 observation 101 (AC16), v0.4.0 observation 107 (AC9), and D04-15 (D30, D21, NFR-7; fixed in this story's batch), added on 2026-12-05
 
 Plumbing story, last and alone. No user meets any of these, except AC7's
@@ -10469,6 +10469,43 @@ show.
 6. QA's `overview_fit_banner_round30_qa_test.dart` was checked out from
    `7ebf2bd` (then unstaged, so the index stays at `ce14a1e`); it is in
    the patch as a new file with my edits.
+
+**QA (round 31, 2026-12-05, on `f4e6bd4`)**
+
+Failed QA: D04-19 (minor; not a regression, and no user can reach it
+today) (`docs/qa/sprint-04-v0.4.0-report.md`, "Round 31: S04-35, D04-15,
+D04-18 and S04-50"). AC1 to AC12 and AC14 to AC16 pass; AC13 fails on the
+app's own Log work form. With the Log work form registered above a form
+whose `discard` throws, "Discard" from a tapped Home reminder runs the Log
+work form's discard (`_discardNew`, which sets the form's own
+`_discarding`), then the throw: the guard is told `kept` and is usable
+again, but the form's `_discarding` stays set, so Save stays disabled and
+the form stays "busy" to its guard: Back (the app bar's or system back)
+does nothing at all, with no question and no message, and a later reminder
+is refused too. AC13's fourth point ("usable again … Back asks 'Discard
+changes?'") doesn't hold for it. Add property, in the same place, is usable
+again (its address suggestions stay off; observation 129). No discard can
+throw today, so no user meets it; before S04-35 the same case left every
+form stuck. The fix is in the forms (the Log work form told that the
+registry's navigation was dropped, clearing its `_discarding` and its
+photo and document lists' "discarded" state), not in the two files AC13's
+notes name; the analyst may choose to defer it.
+
+D04-15 and D04-18 are **fixed** (retested). AC10 holds exactly: `dart
+format` on `0f04534`'s 1,017 files gives `022c2d8`'s `app/lib` and
+`app/test` byte for byte (41 files changed, only `.dart` files under them;
+`content_hash_test.dart`'s braces are in `0f04534`). AC11's check finds a
+new untracked file and leaves out build_runner's paths (probe); about 4 s.
+AC7's channel creation at start needs a phone check (no duplicate channel,
+the user's settings kept, the new description shown); by reading, the
+channel is created with the same defaults as its notifications
+(importance default), so Android changes only its name and description.
+The changed existing tests each have a dated note and still check what
+they did. Observations 127 to 133. QA added 20 tests (19 run, 1 skipped
+for D04-19) in three files:
+`app/test/core/map/flutter_map_surface_start_round31_qa_test.dart`,
+`app/test/features/map/map_start_round31_qa_test.dart` and
+`app/test/features/log/s04_35_discard_throws_round31_qa_test.dart`.
 
 ### S04-36 Photos saved after their feature is deleted go with it
 
@@ -14350,7 +14387,7 @@ regression). QA added 6 widget tests in
 
 ### S04-50 The overview fits again when the offline banner comes after its fit (optional)
 
-Status: Failed QA (D04-18, major; QA round 30)
+Status: Done (QA round 31 of v0.4.0; D04-18 fixed in S04-35's batch)
 Traces: MAP-14, NFR-2 (offline), S04-15 AC7 (what moves the camera: one case added) and AC8 (the banner), S04-46 AC3 and AC4 (AC4 changed for this one case); v0.4.0 observation 104 (added on 2026-12-05)
 
 Added on 2026-12-05 from v0.4.0 observation 104. S04-46 counts the status
@@ -14602,6 +14639,28 @@ round 26 tests still check what they did, with dated notes. Observations
 the cap, `_fitsWaiting` never deciding). QA added 26 tests (23 run, 3
 skipped for D04-18) in
 `app/test/features/map/overview_fit_banner_round30_qa_test.dart`.
+
+**QA (round 31, 2026-12-05, on `f4e6bd4`)**
+
+Done. D04-18 is fixed by S04-35's batch (`flutter_map_surface.dart`
+starts at the move waiting when it is first laid out and passes no
+`initialCameraFit`, so nothing undoes the move applied on attach). All
+four criteria pass again (`docs/qa/sprint-04-v0.4.0-report.md`, "Round
+31: S04-35, D04-15, D04-18 and S04-50"): QA's three `QA D04-18: at …x …`
+tests (round 30, now unskipped) and QA's new round 31 tests on the real
+surface, opened offline with the check answering at once, at 1.0x, 1.3x
+and 2.0x on 360 x 640 dp: the status cards end 220 dp into the map and
+Dalhart's box top is at 276 dp at each size, as when the check answers
+later, and the camera is where "Show all properties" puts it; with every
+property placed (no card), each marker is below the banner and its disc
+opens its sheet; on 640 x 360 dp, nothing moves after "Show all
+properties". The developer's AC1, AC2 and AC4 tests and AC3's
+real-surface tests pass unchanged. The round 30 file's two "(as built)"
+twins are deleted with a dated note; its "(fake vs real, as built)" test
+still holds (the surface starts at the card's fit for one frame; its
+tiles all lie within the view it ends at, observation 127). The phone
+step stays with S04-17 AC10's airplane-mode check (round 30's steps 1 to
+6).
 
 ### Out of scope for v0.4.0
 
