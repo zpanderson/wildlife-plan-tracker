@@ -10507,6 +10507,142 @@ for D04-19) in three files:
 `app/test/features/map/map_start_round31_qa_test.dart` and
 `app/test/features/log/s04_35_discard_throws_round31_qa_test.dart`.
 
+**Handoff (developer, 2026-12-05): D04-19 fixed**
+
+*D04-19: fixed* (on `d83d44e`; the status line is left for QA's retest).
+A form the registry discarded before a later `discard` threw is now told
+so, and undoes what its own discard set; the guard already undid its own.
+
+- **The rule.** The form stays open with its values and is usable again
+  (AC13's fourth point), rather than closing: nothing the user typed is
+  lost, and nothing is undone that can't be. What the discard *deleted*
+  stays deleted and leaves the form: the new photos' and files' copies
+  (the user's "Discard" asked for that, and their gallery copies stay, as
+  after any "Discard"). What it only *set* is undone: the form's own
+  "discarding" (Save enabled again, Back asks again, a later reminder
+  asks again) and the photo list's "discarded" state, so a photo still
+  being prepared that is ready after the form was kept is added, not
+  deleted. A photo ready while the discard ran was deleted then and isn't
+  shown. Saved photos and documents and their pending edits (captions,
+  report setting, kinds, removals) are untouched by the discard and stay.
+  So no form is left stuck and nothing goes silently: the only things
+  gone are the new files the user chose to discard, and they are no
+  longer shown as present.
+- **`core/widgets/discard_guard.dart`:** new `DiscardGuard.onKept`, called
+  by the registration's `kept` (`_keptByRegistry`) only when the
+  registry's discard ran on this form (or threw in it), and only while
+  mounted; never after Back's own "Discard", after "Keep editing", or on a
+  form the registry didn't reach. `_settleReplacing` now runs in a
+  `finally`. **A timing change to read:** a Back that shared the
+  reminder's question, and goes on because the navigation was dropped,
+  now waits one frame (`endOfFrame`) before its checks, so it sees the
+  form as `onKept` rebuilt it. Without it, a form rebuilt "busy" while a
+  slow discard under it ran would keep a stale `busy` and the Back would
+  do nothing (the guard test with a held discard; probe below).
+- **`core/widgets/photo_list.dart`:** `FormPhotoList.discardNew` records
+  the ids it deleted; new `keptAfterDiscard()` clears `_discarded`, takes
+  those photos off the list with their caption and report setting, and
+  notifies. **`core/widgets/document_list.dart`:** the same for
+  `FormDocumentList` (the documents and their kinds).
+- **`features/log/entry_form_screen.dart`** (Log work and Edit entry, one
+  form): `onKept: _keptAfterDiscard`, which calls both lists'
+  `keptAfterDiscard()` and clears `_discarding`. Receipts still being
+  added need nothing more: they check `_discarding` when they come back,
+  so one back after the form was kept is added.
+- **Observation 129, same mechanism, fixed here.** Add or Edit property's
+  discard (`_stopLookups`) closes its suggesters for good.
+  `features/properties/property_form_screen.dart`: `onKept:
+  _resumeLookups` reopens the physical address's and each owner card's
+  suggester, gives them the lookup (in case it became available while
+  closed) and puts each card's `held` back to its box.
+  `features/properties/address_suggestions.dart`: new
+  `AddressSuggester.reopen()` (asks nothing by itself; the user's next
+  edit asks); `_ask` clears `_asking` before its closed check, so an
+  answer that came while closed doesn't leave the suggester waiting for
+  good; `close()` forgets a running request's query as "asked", so after
+  a reopen the query is asked once more rather than taken as answered.
+  A list showing when it closed still shows and can be picked.
+- **The other guarded forms need no change** (read, and now tested): the
+  feature form, the chore editor and the practice editor (with Add/Edit
+  property, S04-34's four) pass no `discard`, so the guard's own reset
+  already made them usable (Save enabled, registered, Back asks). The
+  shape edit (S04-33) has no `kept` by AC13's last point: once discarded
+  it has ended with its shape back, as the user asked; nothing is left
+  set, and "Edit shape" starts a new edit that registers and is asked
+  again.
+- **Tests.** QA's `QA S04-35 AC13 (D04-19): the Log work form, …` is
+  unskipped and passes; its "(as built)" twin is deleted, with a dated
+  note in the file. New:
+  - `app/test/core/widgets/discard_guard_on_kept_test.dart` (8 widget
+    tests): told once after the discard and before the guard under it;
+    told when its own discard threw; not told when not reached, after
+    "Keep editing", after Back's own "Discard", or when every discard
+    succeeds; a Back that shared the question goes on and closes the form,
+    also when the form was rebuilt busy while the discard under it waited.
+  - `app/test/core/widgets/form_lists_kept_after_discard_test.dart` (6
+    unit tests): the deleted photos leave with their edits, the saved one
+    and its edit stay; a photo being prepared and ready after
+    `keptAfterDiscard` is added, not deleted; one ready in between is
+    deleted and not listed; later photos are new again; nothing to undo,
+    no notification; the documents likewise.
+  - `app/test/features/log/entry_form_kept_after_discard_test.dart` (3
+    widget tests): Log work with notes, a prepared photo, a file and a
+    photo being prepared (usable with its notes, the photo and file gone,
+    the held photo added when ready and saved, no document row); a photo
+    ready while the discard under it waits (deleted once, not shown; Back
+    asks, "Discard" closes, nothing written); Edit entry with a saved
+    photo, a new photo and new notes (new photo gone, saved one kept, Back
+    asks "Discard changes?", Save writes the notes and keeps the saved
+    photo).
+  - `app/test/features/properties/property_form_kept_after_discard_test.dart`
+    (1 widget test): after the drop, the physical address and an owner's
+    mailing address each ask again after the next edit and the list
+    shows; a card following the property's address asks nothing; Back
+    asks and closes.
+  - `app/test/features/properties/address_suggester_reopen_test.dart` (4
+    widget tests on the suggester): reopened asks only after an edit; a
+    showing list stays pickable; an answer that came while closed doesn't
+    count as asked; a request still running at the reopen is answered to
+    no one and asked once more, with no loop.
+  - `app/test/features/forms/kept_after_discard_forms_test.dart` (4
+    widget tests): the feature form, the chore editor and the practice
+    editor usable again with their values and nothing written; the shape
+    edit ended and a new edit asked again.
+- **Probes** (each restored and checked byte for byte): the entry form
+  without `onKept` fails 4 (QA's and my three); the photo list keeping
+  `_discarded` fails 3; deleted photos left on the list fail 3; deleted
+  documents left on the list fail 2; the guard never calling `onKept`
+  fails 9 (the property form's among them); the property form without
+  `onKept` fails 1; Back without the frame wait fails the held-discard
+  guard test; `close()` keeping a running query as asked fails 2; `_ask`
+  clearing `_asking` only when open fails 1.
+- **Runs.** Flutter 3.50.1. `flutter analyze`: no issues. Codegen leaves
+  the tree clean. Every changed file is formatted. Full `flutter test`
+  in six groups, two at a time, on the final tree: **8,312 passed, 12
+  skipped, 0 failed** (core data, domain, catalog and platform 3,640 + 6
+  skipped, 265 s; the rest of core 763 + 2, 153 s; the Map tests in two
+  halves 727 and 910 + 1, with `map/drawing`, 348 s and 349 s; the other
+  features 1,790 + 1, 739 s; top-level and drift 482 + 2, 117 s; about
+  23 minutes of wall time). The 12 skips are the existing ones for the
+  test host; none is D04-19's now. The tile store's "(race, as built)"
+  flake didn't show.
+- **Readings.**
+  1. After the drop, the user sees the form again with no message, and
+     its new photos and files gone (they had chosen "Discard" for them).
+     The error reaches `openNotificationRoute`'s caller, as AC13 says; no
+     message is shown for it. Unreachable today (no `discard` throws).
+  2. A narrow window: the entry form's `onPrepared` reads `_discarding`
+     a few microtasks before the photo reaches the list. If the form is
+     kept in between, the photo is added (nothing lost) but its gallery
+     copy message is left out of that snackbar, as for a photo not
+     stored (it stays unshown in the notices).
+  3. Not changed (outside D04-19): when Back's own discard throws (not the
+     registry's), the entry form's `_discarding` stays set as before; no
+     discard can throw today. And a property Save whose write fails
+     leaves its suggesters closed (Save closes them, S04-3 AC6), the same
+     kind of "off for good" as observation 129 but from Save, not a
+     reminder. Both for the analyst if wanted.
+
 ### S04-36 Photos saved after their feature is deleted go with it
 
 Status: Done

@@ -174,8 +174,13 @@ class FormPhotoList extends ChangeNotifier implements PhotoList {
   var _disposed = false;
 
   /// The new photos were discarded ([discardNew]): any that finishes
-  /// preparing afterwards is discarded too, not added (S04-47 AC4).
+  /// preparing afterwards is discarded too, not added (S04-47 AC4), until
+  /// [keptAfterDiscard].
   var _discarded = false;
+
+  /// The photos [discardNew] deleted the files of, still on the form until
+  /// it closes, or until [keptAfterDiscard] takes them off.
+  final _discardedIds = <String>{};
 
   @override
   void dispose() {
@@ -249,7 +254,26 @@ class FormPhotoList extends ChangeNotifier implements PhotoList {
   Future<void> discardNew() async {
     _discarded = true;
     final photos = newPhotos;
+    _discardedIds.addAll([for (final photo in photos) photo.id]);
     _prepared.clear();
     await discardFiles(photos);
+  }
+
+  /// The form was kept after [discardNew] (the navigation it was discarded
+  /// for was dropped; S04-35 AC13, D04-19). The photos whose files it
+  /// deleted leave the form, as they are gone (their gallery copies stay);
+  /// a photo still being prepared is added when it is ready, as before
+  /// [discardNew]; one that was ready meanwhile was deleted then and isn't
+  /// on the form. Saved photos and their pending edits are as they were.
+  void keptAfterDiscard() {
+    _discarded = false;
+    if (_discardedIds.isEmpty) return;
+    _items.removeWhere((item) => _discardedIds.contains(item.id));
+    for (final id in _discardedIds) {
+      _captions.remove(id);
+      _include.remove(id);
+    }
+    _discardedIds.clear();
+    if (!_disposed) notifyListeners();
   }
 }
