@@ -1,7 +1,10 @@
 # Sprint 05 backlog
 
-**Draft, dated 2026-12-05, waiting for the owner's review. Not yet
-approved.** Written by the analyst while the owner is asleep, at
+**Approved by the owner on 2026-12-05** ("Go ahead with all suggestions"):
+every open question below is answered as recommended (O54 to O58 in
+`docs/design/decisions.md`), D40 to D46 are accepted, and S05-18 to S05-23
+are no longer proposals. Step 0 runs first (O57). First written as a draft,
+dated 2026-12-05. Written by the analyst while the owner is asleep, at
 `sprint-04` commit `6b1d1db` (v0.4.0's last stories still in QA); file
 names checked at `d829025`. Revised the same day at `4430292` with the
 architect's answers to this draft's findings and questions (design
@@ -423,7 +426,7 @@ applies.
 
 ### S05-18 Late answers on the map: one check
 
-Status: Proposed (review-v0.4.0; waits for Q214/Q215)
+Status: Todo
 Traces: MAP-1, MAP-3, D44 (proposed, Q214), D25, D21, D04-13, D04-14, D04-17, S04-5, S04-30; review R4, section 6; design H10
 
 Plumbing; nothing a user sees changes. After a wait, the Map tab goes on
@@ -488,7 +491,7 @@ before Sprint 5 adds a box and a date picker to every tool.
 
 ### S05-19 One owner for a form's save and leave
 
-Status: Proposed (review-v0.4.0; waits for Q214/Q215)
+Status: Todo
 Traces: NFR-15, D31, D42 (proposed, Q214), D3, D25, S04-19, S04-22, S04-25, S04-33, S04-34, S04-35 AC13, S04-47, D04-19; v0.4.0 observations 77, 103, 111, 134, 135, 136, 138; review R2, section 6, section 8 ("The registry's order")
 
 Plumbing; nothing a user can reach changes. A form's life (editing,
@@ -665,7 +668,7 @@ that fixing the address doesn't need the form closed and opened again.
 
 ### S05-22 CI and the test shards
 
-Status: Proposed (review-v0.4.0; waits for Q216)
+Status: Todo
 Traces: CLAUDE.md "Definition of done" and "Commands", `docs/releasing.md`; v0.4.0 observation 133; review R6, section 6
 
 Plumbing; nothing in the app changes. It waits for Q216, not Q214 or
@@ -719,7 +722,7 @@ minutes), half of it loading files (review R6).
 
 ### S05-23 No test imports a test: the scan
 
-Status: Proposed (review-v0.4.0; waits for Q216)
+Status: Todo
 Traces: T2 (proposed, Q216); review R6, section 6
 
 Plumbing; test only. It pins T2 if the owner agrees to the test rules.
@@ -1046,7 +1049,7 @@ both call.
 
 ### S05-21 Write refusals: the type, and one rule in every screen
 
-Status: Proposed (review-v0.4.0; waits for Q214/Q215)
+Status: Todo
 Traces: NFR-15, NFR-4, D45 (proposed, Q214), D11, S04-34; v0.4.0 observations 100, 130; review R5, section 6
 
 Plumbing; no message changes. A refused write is one type,
@@ -1527,7 +1530,7 @@ so that it stays on earlier years' maps with its entries and photos.
 
 ### S05-20 Map tools and a change of property
 
-Status: Proposed (review-v0.4.0; waits for Q213 and Q214/Q215)
+Status: Todo
 Traces: MAP-3, USR-2, D25, D31, D43 (proposed, Q213, Q214), S04-5 AC3, S04-33 AC4, S05-4 AC7; review R3, section 6
 
 What ends unsaved work asks first, at the place that ends it (D43).
@@ -2090,11 +2093,11 @@ The architect's recommendation is the assumption in use meanwhile
 
 | # | Question | Recommended | Assumption meanwhile, and what changes otherwise |
 | --- | --- | --- | --- |
-| Q201 to Q203 | The design's questions 11 to 13 (design 8), on a past year's map: **Q201**, when you correct a place that carries on into later years, offer "It moved later" beside "Fix position"? **Q202**, offer "It wasn't there yet" first under "Remove"? **Q203**, when you add something there, assume "On the property since" Jan 1 of that year and "Still there today" on? | **Yes** to all three | As recommended: S05-10 AC2 and AC3 (Q201), S05-14 AC1 and AC2 (Q202), S05-11 AC1 (Q203). If Q201 is no, S05-10 loses AC2 and AC3 and nothing else moves; if Q202 is no, S05-14 AC1 loses its first answer and AC2 goes; if Q203 is answered otherwise, only the form's filled-in values change. |
-| Q204 | Accept D40 (design section 7)? A change to where something was starts from the place the map shows, alters only the dates its answer and date say, shows them before saving, never adds a place the user didn't state, and is refused, writing nothing, when the stored dates no longer match the ones shown. | **Accept** | **Not accepted yet; nothing is built on it alone** (`decisions.md`, Q181). S05-9 AC2 and S05-10 AC10 wait for it ("Waits for D40"); everything else, including the boxes and the dates they name (O49, O50), is built meanwhile. If D40 isn't accepted when S05-9 starts, the main session asks the owner. A refusal shows its tool's existing message, not a new one (design 6.10). |
-| Q205 | Add the design's requirement text (section 9) at the next re-export: new MAP-15 to MAP-18 (MVP), and the changes to MAP-9, LOG-14, RPT-6, NFR-15 and the data model? | **Yes** | The stories trace to the design's text as proposed ("For the next requirements re-export", below). Wording changes don't change the stories unless they change what is built. |
-| Q206 | Use the texts of design 6.1 and 6.11 as written? Any one can change later. | **Yes** | The words in "Texts and labels". Each is one text in the code and its tests; nothing stored depends on any of them. |
-| Q212 | Run the architect's design pass for the annual report and CSV export beside Sprint 5, for Sprint 6; census, sync and MAP-7 not in Sprint 5; restoring a deleted feature not in Sprint 5 unless asked? | **Yes** | As the design recommends (section 11). The main session starts the report design pass (`docs/design/reports.md`) once S05-2 is merged. It must be accepted before any report or CSV story is written; design 11 lists what it decides. |
+| Q201 to Q203 | The design's questions 11 to 13 (design 8), on a past year's map: **Q201**, when you correct a place that carries on into later years, offer "It moved later" beside "Fix position"? **Q202**, offer "It wasn't there yet" first under "Remove"? **Q203**, when you add something there, assume "On the property since" Jan 1 of that year and "Still there today" on? | **Yes** to all three | As recommended: S05-10 AC2 and AC3 (Q201), S05-14 AC1 and AC2 (Q202), S05-11 AC1 (Q203). If Q201 is no, S05-10 loses AC2 and AC3 and nothing else moves; if Q202 is no, S05-14 AC1 loses its first answer and AC2 goes; if Q203 is answered otherwise, only the form's filled-in values change. **Answered by the owner on 2026-12-05 (O54): yes, as recommended.** |
+| Q204 | Accept D40 (design section 7)? A change to where something was starts from the place the map shows, alters only the dates its answer and date say, shows them before saving, never adds a place the user didn't state, and is refused, writing nothing, when the stored dates no longer match the ones shown. | **Accept** | **Not accepted yet; nothing is built on it alone** (`decisions.md`, Q181). S05-9 AC2 and S05-10 AC10 wait for it ("Waits for D40"); everything else, including the boxes and the dates they name (O49, O50), is built meanwhile. If D40 isn't accepted when S05-9 starts, the main session asks the owner. A refusal shows its tool's existing message, not a new one (design 6.10). **Answered by the owner on 2026-12-05 (O54): yes, as recommended.** |
+| Q205 | Add the design's requirement text (section 9) at the next re-export: new MAP-15 to MAP-18 (MVP), and the changes to MAP-9, LOG-14, RPT-6, NFR-15 and the data model? | **Yes** | The stories trace to the design's text as proposed ("For the next requirements re-export", below). Wording changes don't change the stories unless they change what is built. **Answered by the owner on 2026-12-05 (O54): yes, as recommended.** |
+| Q206 | Use the texts of design 6.1 and 6.11 as written? Any one can change later. | **Yes** | The words in "Texts and labels". Each is one text in the code and its tests; nothing stored depends on any of them. **Answered by the owner on 2026-12-05 (O54): yes, as recommended.** |
+| Q212 | Run the architect's design pass for the annual report and CSV export beside Sprint 5, for Sprint 6; census, sync and MAP-7 not in Sprint 5; restoring a deleted feature not in Sprint 5 unless asked? | **Yes** | As the design recommends (section 11). The main session starts the report design pass (`docs/design/reports.md`) once S05-2 is merged. It must be accepted before any report or CSV story is written; design 11 lists what it decides. **Answered by the owner on 2026-12-05 (O54): yes, as recommended.** |
 
 ### For the owner: the architect's review of v0.4.0
 
@@ -2106,10 +2109,10 @@ Q181), so S05-18 to S05-23 aren't started.
 
 | # | Question | Recommended | Assumption meanwhile, and what changes otherwise |
 | --- | --- | --- | --- |
-| Q213 | Today a drawing in progress, or a "Move", is dropped with no question when another property becomes current (from Home's picker, a reminder, or an entry saved for another property), while a shape edit is asked about even when nothing would be lost. Should every map tool with unsaved work ask before another property becomes current, and none ask when only the tab is left (D43)? | **Yes.** One rule for all tools, and a traced boundary is the most work the app can lose unasked. The other choice is to leave it as built and write Sprint 5's boxes on it | **As built:** S05-20 isn't built; S05-4 AC7 and S05-10 AC9 keep today's behavior (a reminder asks about a shape edit, and a drawing or a "Move" is dropped). If yes, S05-20 runs before S05-10, with the dialog's words in "Texts and labels" (the analyst's proposal, which the owner may change) |
-| Q214 | Accept D42, D44 and D45 (a form's one state, the one check after a wait, the refusal type) for v0.5.0, D43 with Q213, D41 as the rule the sync design must confirm, and D46 as the rule for the next camera story? | **Accept.** D42, D44 and D45 change nothing a user sees. D42 also reverses S04-35 AC13: a form's discard that throws would no longer stop the navigation; no form's discard can throw today, so no user can reach that case | **Not accepted:** S05-18 (D44), S05-19 (D42), S05-20 (D43) and S05-21 (D45) aren't built; S05-9 AC2 to AC4 use their "otherwise" branch; S05-17 is built as written. If the owner accepts D42 but keeps S04-35 AC13, S05-19 AC3's alternative applies. D41 and D46 build nothing in this sprint (review L1, L3) |
-| Q215 | Build S05-18 to S05-21 before the map-by-year stories that touch the same files? Four small stories, two of them as a "step 0" before S05-1 starts. | **Yes.** Each is cheaper before Sprint 5 adds its boxes than after. If time is short, keep S05-18 and S05-19 and move S05-20 behind S05-10 | **No step 0:** the order before the review. "Build order" gives both fallbacks ("time is short", and "no") |
-| Q216 | Change how the tests run (S05-22: parallel jobs, superseded runs canceled, no run for planning-only pushes) and add T1 to T4 to CLAUDE.md? Both time zones still run in full. | **Yes.** A push is checked in about 12 minutes instead of 61, and nothing is deleted | **CI as today**, and T1 to T4 are suggestions only ("Build order"); S05-22 and S05-23 aren't built. If yes, the main session adds T1 to T4 to CLAUDE.md and the agents' definitions; this backlog doesn't edit CLAUDE.md |
+| Q213 | Today a drawing in progress, or a "Move", is dropped with no question when another property becomes current (from Home's picker, a reminder, or an entry saved for another property), while a shape edit is asked about even when nothing would be lost. Should every map tool with unsaved work ask before another property becomes current, and none ask when only the tab is left (D43)? | **Yes.** One rule for all tools, and a traced boundary is the most work the app can lose unasked. The other choice is to leave it as built and write Sprint 5's boxes on it | **As built:** S05-20 isn't built; S05-4 AC7 and S05-10 AC9 keep today's behavior (a reminder asks about a shape edit, and a drawing or a "Move" is dropped). If yes, S05-20 runs before S05-10, with the dialog's words in "Texts and labels" (the analyst's proposal, which the owner may change) **Answered by the owner on 2026-12-05 (O55): yes, as recommended.** |
+| Q214 | Accept D42, D44 and D45 (a form's one state, the one check after a wait, the refusal type) for v0.5.0, D43 with Q213, D41 as the rule the sync design must confirm, and D46 as the rule for the next camera story? | **Accept.** D42, D44 and D45 change nothing a user sees. D42 also reverses S04-35 AC13: a form's discard that throws would no longer stop the navigation; no form's discard can throw today, so no user can reach that case | **Not accepted:** S05-18 (D44), S05-19 (D42), S05-20 (D43) and S05-21 (D45) aren't built; S05-9 AC2 to AC4 use their "otherwise" branch; S05-17 is built as written. If the owner accepts D42 but keeps S04-35 AC13, S05-19 AC3's alternative applies. D41 and D46 build nothing in this sprint (review L1, L3) **Answered by the owner on 2026-12-05 (O56): yes, as recommended.** |
+| Q215 | Build S05-18 to S05-21 before the map-by-year stories that touch the same files? Four small stories, two of them as a "step 0" before S05-1 starts. | **Yes.** Each is cheaper before Sprint 5 adds its boxes than after. If time is short, keep S05-18 and S05-19 and move S05-20 behind S05-10 | **No step 0:** the order before the review. "Build order" gives both fallbacks ("time is short", and "no") **Answered by the owner on 2026-12-05 (O57): yes, as recommended.** |
+| Q216 | Change how the tests run (S05-22: parallel jobs, superseded runs canceled, no run for planning-only pushes) and add T1 to T4 to CLAUDE.md? Both time zones still run in full. | **Yes.** A push is checked in about 12 minutes instead of 61, and nothing is deleted | **CI as today**, and T1 to T4 are suggestions only ("Build order"); S05-22 and S05-23 aren't built. If yes, the main session adds T1 to T4 to CLAUDE.md and the agents' definitions; this backlog doesn't edit CLAUDE.md **Answered by the owner on 2026-12-05 (O58): yes, as recommended.** |
 
 ### Settled in the design
 
