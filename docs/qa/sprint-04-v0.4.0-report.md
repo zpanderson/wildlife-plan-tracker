@@ -5743,3 +5743,442 @@ None for the criteria (none is `[manual]`). Worth a look:
 - S04-20, S04-21, S04-23, S04-24, S04-26, S04-27, S04-28, S04-29, S04-30,
   S04-31, S04-32: Done (rounds 2 to 7), unchanged. S04-37: round 8.
   S04-38: round 10.
+
+## Round 24: S04-18 and S04-33
+
+On 2026-12-05, in its own git worktree, with Flutter at `/opt/flutter` and
+no Android SDK, after `git reset --hard c688b2b` ("Merge S04-18 and S04-33
+into sprint-04"). The developer's commit is `a4524ac`, the second parent
+of `c688b2b`, built on `820dfa5`. `git diff d2d4f35 c688b2b -- app/lib` is
+byte for byte `git diff 820dfa5 a4524ac -- app/lib` (five files:
+`drawing.dart`, `drawing_bar.dart`, `feature_form_screen.dart`,
+`map_screen.dart` and the new `property_marker_sheet.dart`); the merge's
+first parent brought S04-40, S04-44, QA round 23 and the owner's O43 to
+O50, none of which touches those files. QA touched no file under
+`app/lib/`. The architect was working in `docs/design/` alongside; no
+developer was running.
+
+| Story | Criteria | PASS | FAIL | Pending | Status |
+| --- | --- | --- | --- | --- | --- |
+| S04-18 The property marker's sheet on its own map (optional) | 3 | 3 | 0 | 0 | Done |
+| S04-33 Editing a shape: checks when a drag ends, the form's Size and "Discard?" | 5 | 4 | 0 | 1 (AC5 Needs device) | Done |
+
+One defect was found outside both stories' criteria: D04-13 (minor), the
+one the developer suspected, in S03-12's acreage offer after a boundary's
+edit is saved. It doesn't hold either story back (below).
+
+### Results of analyze and test (round 24)
+
+Run from `app/` after `git reset --hard c688b2b`, `flutter pub get` and
+`dart run build_runner build --delete-conflicting-outputs`:
+
+| Check | Result |
+| --- | --- |
+| `git status --porcelain` after codegen | empty (codegen is up to date); then only QA's three new test files and the two docs |
+| `flutter analyze` | No issues found! (before and with QA's files in place) |
+| `flutter test` (UTC) | All tests passed: 7815 passed, 13 skipped, 0 failed, with QA's files in place. Background commands stop after 30 minutes here, so the run took seven groups, at most two at a time: `test/core/data` and `test/drift` (4:36; 1394 passed, 1 skipped); `test/core`'s other folders and its five top-level files (4:16; 2861 passed, 7 skipped, QA's unit file among them); `test/features/map`'s first 38 files (5:42; 636 passed); its other 37 files, QA's two widget files among them (6:17; 832 passed, 2 skipped); `log` and `plan` (7:15; 545 passed, 1 skipped); `properties`, `schedule` and `settings` (8:23; 775 passed); `forms`, `home`, `import`, `links`, the two files directly in `test/features` and the 16 files directly in `test/` (5:23; 772 passed, 2 skipped). From about 03:05 to 03:29 UTC, about 24 minutes on the clock (41:52 of group time). The total agrees with round 23's 7735, plus the developer's 45 (12 in `property_marker_sheet_test.dart`, 7 in `shape_edit_checks_test.dart`, 22 in `shape_edit_discard_test.dart`, 4 in `feature_form_size_test.dart`), plus S04-43's new guard row (4 guard tests and 1 QA test), plus QA's 30 that run. (The handoff's 7,709 was counted on `820dfa5`, before round 23's 22 and S04-40's and S04-44's tests.) The 13 skipped are round 18's 12 and QA's D04-13 test. The expanded reporter didn't print `tile_store_round5_qa_test.dart`'s lines in the `test/core` group, which passed as a whole; run alone with a JSON reporter afterwards, its 12 tests passed, "(race, as built)" among them. No flake |
+| Run alone while writing | QA's three files: 13, 6, and 11 passed with 1 skipped. The D04-13 test, unskipped once, fails on "Creek Place's total acres is 100. The boundary measures 396.4 acres." |
+
+QA added 31 tests in three new files (30 run, 1 skipped for D04-13). No
+production code, fixture or existing test was changed. The three files
+are formatted with `dart format`.
+
+- `app/test/features/map/property_marker_sheet_round24_qa_test.dart` (13
+  widget tests; S04-18):
+  - AC1, live: an address's point placed while the sheet is open reads
+    "Placed on the map" at once; a readable boundary saved while it is
+    open takes the marker's place and the sheet closes, with no
+    exception and nothing opened; another property becoming current
+    (S04-5) closes it and opens nothing;
+  - AC1, "Place on map": with two properties stored, it opens
+    `PlaceOnMapScreen` for the sheet's property, at
+    `AppRoutes.placeOnMap(id)`;
+  - AC1, a 100-character name (the most a name may have) at 320 x 568 dp
+    and 2.0x text: shown in full (no `maxLines`, no `overflow`), no
+    overflow, and "Place on map" reached and tapped;
+  - AC1, light and dark: the button is 48 dp tall, and
+    `androidTapTargetGuideline` and `textContrastGuideline` pass over the
+    sheet;
+  - while "Point at my location" waits, the marker opens its sheet and
+    the fix that comes then opens no form (S04-30 AC1); while "Go to my
+    location" waits, the marker opens its sheet and the fix that comes
+    then moves the camera and draws the dot behind it (as built,
+    observation 93);
+  - the real surface (flutter_map): a tap on the marker opens the sheet
+    once the map has waited for a second tap; while drawing, a tap on
+    the marker adds a point (Undo enabled) and opens no sheet, and once
+    drawing is discarded a tap opens it again; a long-press on the marker
+    opens the new point form, not the sheet (S04-4 AC4);
+  - the overview tests' discriminator: the property map passes
+    `onLongPress` with no tool and while drawing (when `onPropertyTap` is
+    null).
+- `app/test/core/domain/map/shape_edit_round24_qa_test.dart` (6 unit
+  tests; S04-33 AC1):
+  - a stored area of 2,001 points keeps "A shape can have up to 2,000
+    points. This one has 2,001." and no acreage while a handle is held,
+    once it is let go and after Undo; Save refuses it. One of exactly
+    2,000 points is measured while edited, and Save takes it;
+  - a thin triangle squeezed to about 0.8 square meters while its handle
+    is held shows "<0.1 acres" though Save's check says "in a line"; once
+    let go, the message and no acreage (as built, observation 92); Save
+    pressed while the handle is still held refuses it;
+  - Sprint 3's observation 211 (a handle dropped on its neighbor): while
+    held, the bar says the edges cross; once let go, the full check drops
+    the repeated point as Save does, so the bar measures and Save stores
+    one point fewer. The bar and Save now agree;
+  - 3,000 random moves of held handles over 60 star-shaped areas (seeded):
+    whenever the bar measures while a handle is held, Save's check finds
+    nothing or only "in a line" (a crossing is never measured); after
+    each drag is let go, the bar measures exactly when Save would take
+    the shape.
+- `app/test/features/map/shape_edit_round24_qa_test.dart` (12 widget
+  tests, 1 skipped; S04-33):
+  - AC1 on the map: the squeezed triangle shows "<0.1 acres" while held,
+    then "in a line" and "Can't be measured" when let go (observation
+    92); a stored boundary of 2,001 points keeps the point limit's
+    message and "Can't be measured" while a handle moves and once let go,
+    and Save writes nothing;
+  - AC3: the dialog also shows "What you changed here won't be saved."
+    (as built, observation 94); a drag that ends where it began is no
+    change, so Cancel ends the edit without asking; Cancel, Back on the
+    dialog, Cancel again asks again with the moves kept, and "Discard"
+    then puts the shape back;
+  - AC4 with observation 77: the edit asked first, then a form under it
+    whose `discard` throws: the edit has already ended with its shape back
+    and nothing written, it has left the registry, and the error reaches
+    the caller (as built; S04-35 AC13 isn't built yet). A form registered
+    after the edit (asked and discarded first) whose `discard` throws: the
+    edit is never discarded, keeps its moves and stays registered, and
+    Cancel still asks;
+  - while Save writes (a feature's write held): the edit isn't
+    registered, Cancel doesn't ask and ends the edit, and the write lands;
+    a Home reminder goes on at once with no question, Creek Place's Home
+    shows, and the write lands (as built, S04-47's note);
+  - D04-13 (as built, 2 tests): a Home reminder for Creek Place, or Creek
+    Place becoming current by S04-5's route, while Hilltop Ranch's
+    boundary write is held: when it lands, "Use the boundary's acreage?"
+    says "Creek Place's total acres is 100. The boundary measures 396.4
+    acres.", and "Use 396.4" writes it to Creek Place. The failing test
+    for the expected behavior (nothing offered to Creek Place, its total
+    acres unchanged) is skipped with the ID; it fails when unskipped
+    (checked once).
+
+### What the change did
+
+- `core/domain/map/drawing.dart`: `ShapeEdit` keeps an area's last full
+  check (`_checked`), set when the edit begins, by `dragEnded()` and by a
+  refused Save, and kept in Undo's steps. `drag` checks only the moved
+  vertex's two edges and otherwise shows `_checked`; `dragEnded()` runs
+  `validateArea` for an area and returns a line as it is. `acres` is
+  null whenever `error` shows.
+- `features/map/map_screen.dart`: `_onVertexDragEnd` calls `dragEnded()`
+  once per held drag. `_cancelEdit` asks "Discard changes to this shape?"
+  through `askDiscardChanges(title:)` while the shape is changed and Save
+  isn't writing, sharing one question (`_askingShape`) among Cancel, Back
+  and the registry. Each build registers the state with
+  `formGuardsProvider` while changed (`ask`, `discard`, no `kept`), and
+  `dispose` unregisters it. `onPropertyTap: idle ? _openPropertySheet :
+  null`, passed through `_MapBody`; `_openPropertySheet` pushes
+  `AppRoutes.placeOnMap(id)` after the sheet closes with "Place on map",
+  if the same property is still current.
+- `features/map/property_marker_sheet.dart` (new): the sheet, in the Map
+  tab's navigator, reading `mapPropertyPointProvider` live and closing
+  through `OverviewSheetClosing.closeSheet` when the marker is gone.
+- `features/map/feature_form_screen.dart`: `shapeSizeLabel`,
+  `shapeSizeLabelProvider` (the seam) and the form's `_size` cache, worked
+  out again only for a different shape (`identical` or a deep `==`).
+- `features/map/drawing/drawing_bar.dart`: `DrawingTexts.discardShapeTitle`.
+
+### S04-18 The property marker's sheet on its own map
+
+| AC | Evidence | Result |
+| --- | --- | --- |
+| 1 | Developer, widget (6, fake surface): a placed point (the name, "Placed on the map", "Place on map"); an address's point ("From the address (approximate)"); "Place on map" closes the sheet and opens `PlaceOnMapScreen`, whose Back returns to the map; closing the sheet opens nothing; a rename shows and `clearMapPoint` closes it; a long-press at the marker's point opens the new point form there with `onPropertyTap` passed. QA, widget: the source changing live, a boundary closing the sheet, another property closing it, the route of the sheet's property with two stored, a 100-character name at 320 dp and 2.0x text, the guidelines in light and dark, and, on the real surface, a tap on the marker opening the sheet and a long-press opening the new point form. Read: `showModalBottomSheet` uses the nearest navigator, the Map tab's, so S04-5's `popUntil` closes it (QA's test); the sheet pops `true` only from "Place on map", and the map pushes the route after the pop, only while `mounted` and the same property is current. | PASS |
+| 2 | Developer, widget (4, fake surface): drawing (`onPropertyTap` null, `tapProperty` refused, a tap at the marker adds a point, the callback back once drawing ends), a shape edit, "Move", the crosshair. QA, widget: on the real surface, a tap on the marker while drawing adds a point and opens no sheet; after Cancel and "Discard" a tap opens it. Read: `idle` is `!_toolRunning && moving == null && !_placingAtCenter`, the boundary's test; without `onPropertyTap` the real surface wraps the marker in `IgnorePointer` and `_onMapTap` reports the tap as a map tap; `_openPropertySheet` also returns while `_formOpen`. | PASS |
+| 3 | Developer, widget (2, real surface): with no tool, the node labeled "Property location, Home Ranch" has exactly that label, is a button with a tap action, isn't the credit's node, and its semantic tap opens the sheet; while drawing, the label is read with the credit and isn't a button. Read: S04-13's `_propertyMarker` gives the unlabeled marker `Semantics(button: true, label:, onTap:)` inside a `MetaData` only when `onPropertyTap` is passed, else `IgnorePointer`. What TalkBack says on a phone is an optional check (below). | PASS |
+
+**The points asked about (S04-18).**
+
+- **No taps while a tool runs, and the long-press:** AC2 and AC1 above.
+  The long-press is untouched (`onLongPress: _onLongPress` is always
+  passed) and reaches the map on the fake and the real surface.
+- **"Go to my location" waiting:** the marker takes taps then, as a
+  feature point (`onFeatureTap` is null only while a tool runs) and the
+  boundary's outline (`idle`) do; AC2 lists only the tools. QA agrees
+  this is right: the sheet selects and saves nothing (D29), and the
+  request goes on. The handoff's "a fix that comes while the sheet is up
+  is dropped, as S04-30 AC1 has it" holds for "Point at my location"
+  (QA's test) but not for "Go to my location", which S04-30 doesn't
+  cover: its fix moves the camera and draws the dot behind the sheet
+  (QA's test). Harmless; observation 93 corrects the reading.
+- **The screen reader:** AC3 above, on the real surface.
+- **Live, and closing when the marker goes:** a rename and a cleared point
+  (developer), an address's point placed, a boundary saved and another
+  property made current (QA). While loading (`value == null` without an
+  error) the sheet shows a 120 dp box; on an error it closes.
+- **"Place on map" opens the right route:** QA's test checks
+  `PlaceOnMapScreen.propertyId` and the location with two properties.
+- **The two overview tests the developer changed:** they still tell the
+  two maps apart. `_MapBody` requires `onLongPress`, and the property map
+  always passes it (QA's test, with no tool and while drawing);
+  `OverviewMap` never does (S04-14's checks in `overview_map_test.dart`
+  and `map_overview_test.dart` that the overview's `onLongPress` is
+  null). The first test's old filter (`onPropertyTap != null`) would now
+  also pick the property map built before the overview, whose scene has
+  markers, so its `.first` check had to change; the second's old filter
+  (`onPropertyTap == null`) would now match nothing and pass whatever was
+  built, as the handoff says. With `onLongPress` both select what they
+  did before. No other surface is built in those tests.
+
+**The developer's readings (S04-18).**
+
+1. "Place on map" read as its visible text: agree. The sheet is about one
+   property, named in its title; S04-16 AC8's ", Bar B" tells rows of
+   several properties apart.
+2. The marker isn't drawn selected while its sheet is open: agree; the
+   property map has one marker.
+3. AC2's tools only: agree, with observation 93.
+
+### S04-33 Editing a shape: checks when a drag ends, the form's Size and "Discard?"
+
+| AC | Evidence | Result |
+| --- | --- | --- |
+| 1 | Developer, unit (7): round 12a's notched plot (a crossing stays while and after another handle moves; fixing it clears it at the drag's end; a crossing at the moved edges comes and goes while held; a stored crossing area; Undo; a line; 400 random drags with `acres` null exactly when Save refuses). Developer, widget (2): the same on the map; a drag end with no drag changes nothing. QA, unit (6) and widget (2): the point limit at 2,001 and 2,000 points, and a stored 2,001-point boundary on the map; the squeezed shape (observation 92); a handle dropped on its neighbor; 3,000 held moves where a measured shape is never one Save refuses for anything but "in a line". Read: `_onVertexDragEnd` runs `dragEnded()` only when `_handleHeld` was set, and the real surface reports a pointer cancel as an end too (`_DraggableTarget._onCancel`), so every held drag ends with one full check. The developer's "drag end with no drag" test can't tell the `held` check apart (without a held handle, what shows is already a full check's answer, so a second one changes nothing); the check only saves the time. | PASS |
+| 2 | Developer, widget (4): through `shapeSizeLabelProvider`, an area's form works out its size once while Name and Notes are typed letter by letter and a type is chosen (a `setState`); a line's once; a point's never; `shapeSizeLabel`'s answers. Read: nothing else in the form's build runs a shape check (`_inputs` has no shape; `_validateAndSave` only writes `toGeoJson`); the cache compares `identical` first, then `Geometry`'s deep `==` (linear, no check). | PASS |
+| 3 | Developer, widget (11): Cancel and Back alike, with no move and with moves put back, end without asking; changed, the dialog with "Keep editing" (both moves kept and undoable) and "Discard" (shape back, nothing written); Back or a tap outside the dialog keeps editing; Save never asks; a line edit asks. QA, widget: a drag that ends where it began is no change; Cancel, Back on the dialog, Cancel again, then "Discard"; the dialog's sentence (observation 94). Read: `changed` compares the points with `original.allPoints`. | PASS |
+| 4 | Developer, widget (8): the registration follows the change, Undo and the end; a Home reminder asks first, "Keep editing" keeps the edit, the Map tab, the property and the row; "Discard" goes Home with B current and the shape unsaved; unchanged, it goes on at once; a reminder during Cancel's question shares it, for both answers; a lower form that throws (observation 70) or answers "Keep editing" leaves the edit with its moves. QA, widget: a lower or upper form whose `discard` throws (observation 77), below. | PASS |
+| 5 | `[manual, Needs device]`. The developer's phone steps (handoff) are checked below and added to the phone steps. No device here. | Needs device |
+
+**The points asked about (S04-33).**
+
+- **Only the two edges while held; one full check when let go, only after
+  a held handle:** AC1 above.
+- **A crossing keeps its message and "Can't be measured" until fixed:**
+  the developer's unit and map tests and QA's random test; Undo restores
+  the check's answer with the points.
+- **The bar never shows an acreage Save would refuse:** once a handle is
+  let go, never (the developer's 400 and QA's 600 drags), including the
+  point limit: a stored area of more than 2,000 points keeps the message
+  through its drags (QA, unit and map), where before a drag cleared it.
+  While a handle is held, one gap remains: a shape squeezed under 1
+  square meter (about 0.0002 acres) shows "<0.1 acres" until let go
+  (observation 92). QA reads AC1 as allowing it: its first sentence keeps
+  the held check "as today" (the two edges), the value shown is the
+  shape's real size, Save can't be tapped while the only finger holds a
+  handle, and a Save tapped with a second finger runs the full check and
+  refuses it (QA's test). A crossing is never measured while held (QA's
+  random test). So AC1 passes; observation 92 is for the analyst if the
+  owner wants even that gap closed.
+- **"Size" once per shape; Name runs no check:** AC2 above.
+- **"Changed" and moves put back:** AC3 above.
+- **One dialog for Cancel, Back and a reminder; "Discard" and "Keep
+  editing":** AC3 and AC4 above.
+- **The registry without `kept`:** safe. `mayReplaceStack()` calls `kept`
+  only to release a Back waiting on a shared question; the edit's Back
+  (`_cancelEdit`) has already acted on its own answer, and nothing else
+  waits. With a changed form under the edit: its "Keep editing" leaves
+  the edit with its moves (developer), and its question throwing does too
+  (developer, observation 70). A `discard` that throws (observation 77,
+  S04-35 AC13 not built): the edit is asked and discarded first, so it
+  has already ended, its shape back and nothing written, when a lower
+  form's `discard` throws and the navigation is dropped (QA's test); the
+  user chose "Discard" for it, so nothing they kept is lost. A form
+  above the edit whose `discard` throws leaves the edit undiscarded,
+  registered, with its moves (QA's test). When S04-35 AC13 is built, the
+  edit isn't a form left open after its `discard`, so "usable again"
+  asks nothing of it (observation 95).
+- **The dialog's sentence:** "What you changed here won't be saved."
+  shows because the edit uses `askDiscardChanges`; the texts table lists
+  only the title and the buttons for S04-33, and "Discard this drawing?"
+  has no sentence (observation 94). The sentence is true and the same as
+  the forms', so QA doesn't count it a defect.
+- **While Save writes:** the edit isn't registered and Cancel doesn't ask
+  (QA's tests), which agrees with S04-47's note (a map edit isn't `busy`,
+  and the moves are being saved, not dropped). A Home reminder then goes
+  on at once and the write lands. That window is where D04-13 shows.
+- **The suspected bug:** confirmed (D04-13).
+- **AC5:** the phone steps are below.
+
+**The changed existing tests.** Each has a dated note (2026-12-05) and
+still checks what it did, except what AC1 and AC3 change on purpose:
+
+- `drawing_test.dart` (S03-11 AC6, "Save runs the full S03-6 AC4…"): the
+  error after the drag is now the crossing (was null); Save still
+  refuses, and the refused edit's error is still checked.
+- `draw_shapes_test.dart`: "Cancel puts the shape back" and "system back
+  while editing does what Cancel does" answer "Discard" and still check
+  the shape back, the handles and sketch gone and the row unchanged; the
+  Save test expects the message and "Can't be measured" after the drag,
+  then still checks that Save stays and writes nothing.
+- `boundary_test.dart`: "Cancel" answers "Discard", and the boundary is
+  still checked back as stored.
+- `draw_shapes_round12a_qa_test.dart`: QA's observation 213 test pinned
+  the old gap (the message gone, a net acreage shown); renamed, it now
+  pins the fix observation 213 asked for (the message and "Can't be
+  measured" after another point moves). Save writing nothing and Undo
+  twice putting the shape back are unchanged. QA agrees with the rename.
+- `shown_accuracy_round8_qa_test.dart`: the scan's entry for the form
+  moves from `_FeatureFormState.build` to `shapeSizeLabel`, which still
+  passes only a line's `lengthMeters` to `lengthLabel`.
+- `overview_map_test.dart`: above, under S04-18.
+
+**The developer's readings (S04-33).**
+
+1. "Once" per drag end after a held handle: agree. The squeezed shape
+   while held is observation 92.
+2. The full check is Save's, point limit included: agree (QA's tests).
+   No owner question is needed: Save already refused a later version's
+   area of more than 2,000 points, and now the bar says so before Save.
+3. While Save writes, no question: agree, with D04-13 found in that
+   window.
+4. The shared question with "Keep editing" from a form under it: agree;
+   the same outcome as `DiscardGuard`'s Back after D04-12.
+5. "Once per shape" by `==`: agree. The edit form shows no Size.
+
+### S04-43's guard and scan (round 24)
+
+The new row "The property marker's sheet on its own map (S04-18)" opens
+the right surface: a placed point, no boundary, the Map tab, then a tap on
+the marker. Its `shows` is a `FilledButton` with "Place on map" inside
+`PropertyMarkerSheet`, which only the full sheet has (its loading and
+closing states are a bare 120 dp box); scoped to the sheet, it can't be
+met by the empty card's or S04-16's "Place on map". The shape's dialog is
+`askDiscardChanges`, already on the dialog list; the edit adds no
+`showDialog` call. The guard's views for the row, QA's every-control test
+and `system_bar_scan_test.dart` passed in the full run.
+
+### Defects (round 24)
+
+#### D04-13 The boundary's acreage is offered to the property that became current while the boundary's write was in flight
+
+- **Story:** S03-12 AC3 and AC6 (the offer after "Edit shape" on the
+  boundary is saved), found while verifying S04-33. Not in S04-18's or
+  S04-33's criteria, and not caused by them: `_saveEdit` read
+  `widget.property.id` after its write before this change too.
+- **Severity:** minor. The window is one local write (milliseconds on a
+  phone), and the dialog names the wrong property ("Creek Place's total
+  acres is 100…"), so a user would have to accept an offer about a
+  property they didn't edit. But "Use" writes another property's total
+  acres.
+- **Steps (failing test):** `QA S04-33 D04-13: when another property
+  became current during the boundary's write, nothing is offered to it,
+  and its total acres stay as they were`
+  (`app/test/features/map/shape_edit_round24_qa_test.dart`, skipped with
+  the ID). Hilltop Ranch (264.3 total acres) and Creek Place (100);
+  "Edit shape" on Hilltop's boundary, a point moved (396.4 acres), Save
+  with the write held; a Home reminder for Creek Place (or Creek Place
+  made current by S04-5's route); the write lands.
+- **Expected:** Hilltop's boundary is saved; nothing is offered to Creek
+  Place (or the offer names Hilltop Ranch and writes to it), and Creek
+  Place's total acres stay 100.
+- **Actual:** "Use the boundary's acreage?" with "Creek Place's total acres
+  is 100. The boundary measures 396.4 acres."; "Use 396.4" sets Creek
+  Place's total acres to 396.4 (the two "(as built)" tests).
+- **Where:** `_PropertyMapState._saveEdit` calls `_offerBoundaryAcres`,
+  which reads `widget.property.id`. After another property becomes
+  current, `didUpdateWidget` ends the edit but the same state lives on,
+  so the write's continuation offers to the new property. Keeping the
+  property's id from before the write, and offering only while it is
+  still current, would do. When fixed, unskip the test and delete the
+  two "(as built)" tests.
+
+### Observations (round 24; not defects)
+
+Numbered from 92.
+
+92. **A shape squeezed under a square meter is measured while its handle
+    is held** (S04-33 AC1; low, for the analyst and the owner). While a
+    handle is held only its two edges are checked, so a shape pulled to
+    "in a line" (under 1 square meter, but more than 1 cm off the line)
+    shows "<0.1 acres" until the handle is let go; then the full check
+    says "in a line" and "Can't be measured". Save can't be tapped while
+    the only finger holds a handle, and a second finger's Save refuses
+    it. QA's tests pin it. If the owner wants the bar never to measure
+    such a shape even then: the ring's own area under 1 square meter
+    could count as "Can't be measured" while held (a linear check, unlike
+    the full one).
+93. **"Go to my location"'s fix isn't dropped under the marker's sheet**
+    (S04-18; trivial, a reading). The handoff says a fix that comes while
+    the sheet is up is dropped, as S04-30 AC1 has it. That holds for
+    "Point at my location", "Add my position" and "Use my location", the
+    three S04-30 covers; "Go to my location" moves the camera and draws
+    the dot behind any sheet (the feature and boundary sheets alike).
+    Nothing opens or is saved, and the user sees the result when the
+    sheet closes. QA's test pins it. No change suggested.
+94. **The shape's dialog has a sentence the texts table doesn't list**
+    (S04-33 AC3; trivial, for the analyst). "Discard changes to this
+    shape?" shows "What you changed here won't be saved." under it,
+    because it is `askDiscardChanges`; the table lists only the title and
+    the buttons for S04-33, and Sprint 3's "Discard this drawing?" has no
+    sentence. Either add the sentence to the table's S04-33 row or drop
+    it from the dialog; QA's test pins it as built.
+95. **S04-35 AC13 and the shape edit** (trivial, for the analyst). When
+    AC13 makes a throwing `discard` leave "each form still open …
+    usable again", the shape edit is the one guard whose `discard`
+    closes it: once discarded it has ended, its shape back. That fits the
+    user's "Discard", but AC13's wording could say so, and QA's `QA S04-33
+    AC4 (as built): the edit asked first, then a form under it whose
+    discard throws…` test (which expects no `kept` call on the lower form
+    today) changes with AC13.
+
+### The owner's phone steps (round 24)
+
+S04-33 AC5 (`[manual, Needs device]`, QA's device checklist item 65,
+observation 217), from the developer's handoff; QA checked them against
+the code:
+
+1. On a release or profile build, open the Map tab on a property and draw
+   an area with the Points tool, tapping as many points as is practical.
+   Record the number of points. (Only a shape just drawn opens the form
+   with "Size"; the edit form has none, and no tool or seed draws 2,000
+   points into a new area. With AC2's cache the check runs once, when the
+   form opens, so a smaller count still shows whether typing lags.)
+2. Tap Finish. In the form, type a 20-letter name quickly, then delete
+   it, then type in Notes.
+3. Expect no lag between key presses and the letters showing. Record any
+   felt lag, the phone and the point count.
+4. Optional, for AC1: with the seeded 2,000-point boundary (S03-8 AC16),
+   "Edit shape", drag a handle and let go. Record whether letting go
+   stalls (the full check runs once then, about 32 ms on the host).
+
+Optional, S04-18 AC3: with TalkBack on, open a property's map whose
+marker shows (no boundary). Swipe to the marker: expect "Property
+location, Home Ranch" and "button", read on its own and not with the
+map's credit; a double tap opens the sheet, and the next swipes read the
+name, "Placed on the map" (or "From the address (approximate)") and
+"Place on map". Then start drawing a line: the marker is read with the
+credit, as in v0.3.1, and a double tap on it does nothing.
+
+### Review of the code against CLAUDE.md and the decisions (round 24)
+
+| Rule | Finding |
+| --- | --- |
+| D21 | The sheet and the edit use no map-package type; `property_marker_sheet.dart` imports `material_ui`, Riverpod, `core/` and `features/map` files only. The marker's button is S04-13's, inside `core/map/surface/`. |
+| D29 | A tap on the marker opens a sheet and changes nothing; only "Place on map" leaves, for its route. |
+| D31 | The edit's "changed" is one comparison, its points against those when it began; it registers with the same registry and asks with the same dialog function; nothing is kept as a draft. |
+| NFR-15 | The dialog only asks; Save never asks and is never blocked by it. AC1's messages are Save's existing validations. |
+| NFR-5 | "Place on map" is 48 dp tall; the tap target and contrast guidelines pass over the sheet, light and dark. |
+| D10 | Nothing crosses features (`layers_test.dart` passes). |
+| D6, O15 | No schema, stored name, route, backup or package change. |
+| Texts | One new text (`discardShapeTitle`), as the table has it; American spelling; the spelling guards pass. Observation 94. |
+| Offline, secrets, packages | Nothing needs the network; no secret; no package. |
+| Privacy | The new tests' properties are made up (Home Ranch, Hilltop Ranch, Creek Place, Rocking R). |
+| Dead code | None found. |
+| Obvious bugs | D04-13 (outside the criteria). |
+
+### Sprint 4 (v0.4.0) status after round 24
+
+- S04-18: **Done**. S04-33: **Done** (AC5 Needs device: the owner's phone
+  steps above). D04-13 (minor) is outside both, in S03-12's offer; it
+  goes to the analyst for a fix story. Observation 92 is low (for the
+  analyst and the owner), 93 to 95 trivial.
+- S04-40, S04-44: Done (round 23). S04-25: Done (round 22). S04-16: Done
+  (round 21). S04-22: Done (round 20).
+- S04-15: Done (round 19, AC12 Needs device).
+- S04-19, S04-41, S04-42: Done (round 18; S04-42 AC8 Needs device).
+- S04-14: Done (round 17). S04-13: Done (round 15). S04-12: Done (round
+  13). S04-43: round 14.
+- S04-36: Done (round 11). S04-39: Done (round 12).
+- S04-20, S04-21, S04-23, S04-24, S04-26, S04-27, S04-28, S04-29, S04-30,
+  S04-31, S04-32: Done (rounds 2 to 7), unchanged. S04-37: round 8.
+  S04-38: round 10.
