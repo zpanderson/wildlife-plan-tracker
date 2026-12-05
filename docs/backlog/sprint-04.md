@@ -5013,7 +5013,7 @@ trivial. AC12's phone steps are in the report. QA added 22 tests in
 
 ### S04-16 Properties that aren't on the map
 
-Status: Todo
+Status: Ready for QA
 Traces: MAP-14, S03-29 AC20 ("Place on map"), D10, D16, D22; overview design 4.4, finding V4; S04-2 AC4, S04-12 AC1 and v0.4.0 observation 48 (AC3 and AC5, changed on 2026-12-04); S04-15 AC4 and overview design 4.3 (AC7, changed), NFR-10's direction (AC8), D28 and S04-14 AC1 (AC9), from v0.4.0 observations 73, 74, 64 and 71, added on 2026-12-04; Q190
 
 As a landowner who hasn't placed every ranch yet, I want the overview to
@@ -5149,6 +5149,217 @@ overview shows all of them.
   selector provider's `ref.onDispose`, and skip the wait when the
   provider is already disposed as the write returns. D28 holds: the write
   comes first, and the overview ends explicitly.
+
+**Handoff (developer, 2026-12-05)**
+
+On `4290188`. No schema, stored name or value, `local_settings` key,
+backup content, route, package, asset or county line (O37) changes.
+Nothing about the overview is stored. One new sheet, on S04-43's guard
+list. None of S04-22's files is touched (the property form, owner cards,
+feature form, chore editor, practice editor, `core/app/form_guards.dart`).
+
+*What changed*
+
+- `app/lib/core/app/property_labels.dart` (AC1, finding V4): "Not placed"
+  (`notPlacedLabel`) moved here from
+  `features/properties/property_texts.dart`, beside the three source texts
+  S04-15 moved, with `notOnMapReasonLabel(NotOnMapReason)`: "Not placed"
+  for `noPoint`, `unreadableShapeLabel` ("Shape can't be shown in this
+  version", still declared in `core/domain/map/geometry.dart`, now also
+  exported here) for `unreadable`. `property_texts.dart` re-exports the
+  file as before, so Property details and its tests are unchanged.
+- `app/lib/features/properties/map_point_row.dart`: the source text now
+  comes from `mapPointSourceLabel` (it had its own copy of the switch); an
+  unneeded import went. Its behavior is unchanged.
+- New `app/lib/features/map/not_on_map_sheet.dart`: `NotOnMapCard` ("1
+  property isn't on the map" / "2 properties aren't on the map" and a 48 dp
+  "Show", laid out like the property map's filter bar, a `Wrap` so "Show"
+  drops under the text at large sizes), `showNotOnMapSheet` (the Map tab's
+  navigator, `useSafeArea`, scroll controlled, as the marker's sheet) and
+  `NotOnMapSheet`: the title "Not on the map" and one row per property in
+  `OverviewData.placement.notOnMap` (S04-12's order, by name): the whole
+  name, `notOnMapReasonLabel(reason)` and "Place on map", which does
+  `context.push(AppRoutes.placeOnMap(id))` and nothing else (the route is a
+  full-screen route outside the shell; it changes no current property).
+  The rows are read from the live `overviewDataProvider`, so a placed
+  property leaves its row once saved; the sheet closes when no row is
+  left, or when the overview ends.
+- `app/lib/features/map/overview_map.dart`: the card is the first of
+  `MapOverlays`' status cards, above the offline banner, while
+  `notOnMap` isn't empty (AC2, AC6), and the overview now passes
+  `keepCenterClear: true` (reading 8). Nothing else changed: the fit after
+  a placement is S04-15 AC7's existing "placed points changed" fit.
+- `app/lib/features/map/overview_sheet.dart`: `OverviewTexts` gains
+  `openMapFor(name)`, `placeOnMapFor(name)`, `notOnMapCount(count)`,
+  `show` and `notOnMapTitle`. `_PropertyRow`'s name lost `maxLines: 2` and
+  the ellipsis (AC7; same style). "Open map"'s child is
+  `Semantics(label: 'Open map, <name>', excludeSemantics: true)` over the
+  same `Text('Open map')`, so the button stays one node, with its tap, and
+  reads the name (AC8); "Place on map" does the same. The sheet's
+  "close once, after the frame" code moved, unchanged, into a mixin
+  `OverviewSheetClosing` that both sheets use.
+- `app/lib/core/app/current_property.dart` (AC9, observations 64 and 71):
+  `CurrentPropertySelector`'s `endOverview` is now a
+  `void Function() Function()`: `select` asks for the overview's ender
+  once, before the write, then writes, waits for the read-back and calls
+  it. The app's provider gives `ref.read(mapOverviewProvider.notifier).end`
+  (the flag doesn't depend on the database, so its notifier outlives the
+  selector's rebuild). The provider keeps a `disposed` completer
+  (`ref.onDispose`): a read-back asked for after disposal returns at once
+  (rebuilt while the write waited), and a pending one ends when it
+  completes (rebuilt while it waited). The write still comes first, a
+  failed write still throws before any wait with the overview on, and the
+  read-back's other exits (the chosen id, another id read first, an error,
+  observation 72's) are unchanged (D28).
+
+*Tests*
+
+- New `app/test/features/map/not_on_map_test.dart` (27): AC1 (2: the
+  label functions; a source scan that the four texts are declared only in
+  `core/app/property_labels.dart` and their words appear nowhere else in
+  `lib/`, `map_point_row.dart` reads them, both sheets import the file,
+  and nothing in `features/map/` imports `properties/`), AC2 (6: one and
+  two, singular and plural, "Show" 48 dp at the top left, the card gone
+  once every property is placed; the texts; offline by no network and by
+  tiles failing, at 1.0x and 1.3x on 360 x 640 dp with Roboto: the card
+  above the banner, no overlap, neither under the buttons, the map's
+  center and the 48 dp square's top corners hit the map, and "Show" still
+  opens the sheet), AC3 (4: the
+  rows in name order with "Not placed" for none stored and for an
+  unreadable boundary and "Shape can't be shown in this version" for an
+  unreadable placed point; each reason equals Property details'
+  `map-point-value` for the same property, for two unreadable boundaries,
+  an unreadable address point and none; "Place on map" opens
+  `/properties/<id>/place-on-map` with `lastPropertyId` and the overview
+  flag unchanged; the sheet closes when the overview ends), AC4 (2: three
+  placements through the real `PlaceOnMapScreen` and "Save", each back on
+  the overview with a marker, the row gone, one more camera move equal to
+  `overviewStart`'s, the last one closing the sheet and the card; Cancel
+  and system Back change no table, row or camera move), AC5 (4: the
+  overview's data over unreadable rows rewrites nothing; opening the
+  overview, the card and the sheet (twice) leaves each unreadable row and
+  the whole database the same; for each of two unreadable boundaries,
+  "Place on map" and "Save" change only `map_point` and the stamp, the
+  boundary's text is the same, and the placement puts it at the saved
+  point, "Placed on the map"), AC6 (1: nothing placed, the one camera move
+  is Texas's fit, no marker, "2 properties aren't on the map", both
+  listed), AC7 (6: both sheets at 1.0x, 1.3x and 2.0x on 360 x 640 dp with
+  Roboto: the 100-character name has no line limit or ellipsis, lays out
+  in more than two lines with every line inside its paragraph, each
+  row's button scrolls fully into view, is 48 dp and takes a hit test,
+  no exception, `androidTapTargetGuideline`, and the tap works), AC8 (2:
+  each row's button node reads "Open map, <name>" / "Place on map,
+  <name>", is a button with a tap action, is the only node with that
+  label, still shows the plain text; `labeledTapTargetGuideline`; the
+  semantics tap opens the map / "Place on map").
+- New `app/test/core/app/current_property_rebuild_test.dart` (5, AC9):
+  rebuilt while the write waits (the settings provider invalidated, as a
+  restore does): select returns with no exception, the overview ends, the
+  id is written, the new selector works; rebuilt while the read-back
+  waits: it ends once the old selector is disposed, before the chosen id
+  is read; without a rebuild it still waits for the chosen id; a failed
+  write throws, no read-back, overview on; the order "ender taken, write,
+  read-back, end".
+- Mutation checks by hand (each restored): without the end on disposal,
+  my read-back test and QA's changed observation 71 test fail (as the
+  story asks); without the skip when already disposed, my write test and
+  QA's changed observation 64 test fail; with the notifier read after the
+  write, both fail; with `keepCenterClear` off, the four AC2 offline tests
+  and S04-15's AC11 tests fail.
+- Changed, each with a dated note naming its observation:
+  `overview_map_test.dart`'s S04-15 AC4 test (the name has no `maxLines`
+  and no ellipsis; observation 73), QA's three `QA S04-15 AC4
+  (observation 73, …)` tests in `overview_map_round19_qa_test.dart` (no
+  name cut at each size, `didExceedMaxLines` false for every sample), QA's
+  `QA S04-15 (reading 7, observation 74, …)` test (expects "Open map, Home
+  Ranch"), QA's `QA S04-15 (observation 71, …)` test (select ends and the
+  overview ends once the old selector is disposed, before the id is read;
+  the new selector works), QA's `QA S04-14 AC1 (observation 64, …)` test
+  in `map_overview_round17_qa_test.dart` (completes, overview off, id
+  written), and `current_property_selector_test.dart`'s "writes the id
+  first, then ends the overview" (only the `endOverview` argument's shape,
+  for the new signature; what it checks is the same). Their names now say
+  "changed for S04-16 ACn" instead of "as built".
+- `app/test/support/system_bar_surfaces.dart`: one row, '"Not on the map"
+  on the overview (two properties with no point)', key `sheet
+  features/map/not_on_map_sheet.dart showNotOnMapSheet`; the scan, the
+  guard and QA's S04-43 file pass with it (314 tests).
+
+*Readings where the story was unclear*
+
+1. **The sheet stays open under "Place on map".** AC4's "the sheet closes
+   if the list is empty" implies it is still there after "Save", so "Place
+   on map" pushes the route over the overview and the sheet (the route is
+   on the root navigator) without closing it. After "Save" or Cancel the
+   user is back on the sheet; it closes by itself once empty.
+2. **"Only `map_point` changes" (AC5)** is read as "only `map_point` among
+   the property's data": `setMapPoint` stamps the row (`updated_at`,
+   `updated_by`), as every write does for sync. The test allows those two
+   and nothing else.
+3. **The four labels "leave" `property_texts.dart`:** "Not placed" was the
+   one left there; the three source texts had already moved (S04-15).
+   `unreadableShapeLabel` stays declared in `core/domain/map/geometry.dart`
+   (the feature sheet and boundary sheet use it too) and is re-exported by
+   `property_labels.dart`, so it is already in `core/`.
+4. **The "Not on the map" sheet also closes when the overview ends** by
+   any route, as a marker's sheet does (S04-15 AC10). No criterion asks;
+   without it the sheet could be left over the property's map.
+5. **Order of the status cards:** the card first, then the offline banner,
+   as the property map puts its filter bar above the banner.
+6. **"Place on map" isn't a guarded form (S04-19).** `PlaceOnMapScreen`
+   is a crosshair screen with Save and Cancel, not registered with
+   `FormGuards`, and this story doesn't change that: opened from the
+   overview it behaves as it does from Property details and the empty map
+   card today.
+7. **AC9's selector signature:** `endOverview` now gives the function
+   (`void Function() Function()`), the one public-API change; the only
+   other constructor call is the test above.
+8. **The map's center stays clear on the overview.** With the card added,
+   S04-15's AC11 test (360 x 640 dp, 1.3x, offline, with one property not
+   placed in its data) failed: the card pushed the banner down over the
+   map's center, where the fit puts a lone marker or group, so the marker
+   couldn't be tapped. The overview now passes `MapOverlays`'
+   `keepCenterClear: true` (D03-140's rule for the crosshair): the status
+   cards end above a 48 dp square at the center and scroll within that
+   space. At 1.0x the card and banner alone fit; at larger sizes the
+   banner's end is a scroll away. AC2's offline tests check the center is
+   hit by the map, not a card, and fail without it (even at 1.0x, at the
+   square's top corners). S04-15's test passes unchanged. Markers away
+   from the center can still sit under the cards, as features do under the
+   property map's banner; the fit's 72 dp padding doesn't count the cards.
+
+*For QA*
+
+- **Tall rows at 2.0x (AC7, Q190).** With the whole name, a 100-character
+  name's row at 360 dp is 156 dp tall at 1.0x (name 120 dp, 5 lines), 290
+  dp at 1.3x and 816 dp at 2.0x (name 116 dp wide, 15 lines, 720 dp),
+  while "Not on the map"'s list shows 448 dp at 2.0x; "Place on map" is
+  196 dp wide there and sits at the row's middle. It meets AC7 (whole,
+  reachable by scrolling, nothing overflows), but the row is taller than
+  the sheet at 2.0x. Q190's other way (the button under the texts at
+  large sizes) would roughly halve it; that is for the owner and the
+  phone check, not built here.
+- The selector's AC9 change touches every choice of a property; the full
+  suite passes with it, and QA round 19's exits list is unchanged.
+- `keepCenterClear` on the overview (reading 8) is a layout change beyond
+  the card itself; worth a look at large text sizes offline, where the
+  banner's end now scrolls within the status cards.
+
+*Manual:* none of AC1 to AC9 is `[manual]`. Phone check (optional, for
+S04-15 AC12's session): add a property with no point, open the overview,
+see "1 property isn't on the map", "Show", "Place on map", Save; the
+marker appears and the camera fits. With TalkBack, the row's buttons read
+"Open map, <name>" and "Place on map, <name>".
+
+*Results* (on `4290188` plus this change): `build_runner` leaves the tree
+clean; `flutter analyze` no issues; `flutter test` 7,485 passed, 12
+skipped, none failed, all on the final code, in five runs, two at a
+time: `test/core` 4,157 (12 min); `test/features/map`, `test/drift` and
+the top-level files but the two system bar files 1,582 (9 min); those two
+250 (6 min); `accessibility_qa`, `end_to_end_qa`, `forms`, `home`,
+`import`, `links`, `log` and `plan` 854 (17 min); `properties`,
+`schedule` and `settings` 642 (15 min). The tile store's known flake
+didn't show. Changed files formatted with `dart format`.
 
 ### S04-17 The outline of Texas
 

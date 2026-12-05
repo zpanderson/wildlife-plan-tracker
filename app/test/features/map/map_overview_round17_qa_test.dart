@@ -301,10 +301,17 @@ void b() {}
       expect(container.read(mapOverviewProvider), isTrue);
     });
 
-    test('QA S04-14 AC1 (observation 64, as built): when the selector\'s '
-        'provider is rebuilt while select waits for its write (the settings '
-        'provider changes, as a restore reopening the database makes it), '
-        'select throws after the write and the overview stays on', () async {
+    // Changed on 2026-12-04 for S04-16 AC9 (v0.4.0 observation 64): as
+    // built, select threw Riverpod's UnmountedRefException ("after it has
+    // been disposed") after the write and left the overview on. The
+    // selector now takes the overview's notifier before the write and
+    // skips the read-back when its provider was disposed meanwhile, so
+    // select writes, ends the overview and returns.
+    test('QA S04-14 AC1 (observation 64, changed for S04-16 AC9): when the '
+        'selector\'s provider is rebuilt while select waits for its write '
+        '(the settings provider changes, as a restore reopening the database '
+        'makes it), select writes, ends the overview and returns with no '
+        'exception', () async {
       final app = TestApp();
       final a = await app.addProperty('Home Ranch');
       final b = await app.addProperty('Bar B');
@@ -324,20 +331,11 @@ void b() {}
           .select(b.id);
       container.invalidate(currentPropertySelectorProvider);
       container.read(currentPropertySelectorProvider);
-      slow.gate.complete();
-      // Riverpod's UnmountedRefException, an Exception.
-      await expectLater(
-        selecting,
-        throwsA(
-          isA<Exception>().having(
-            (e) => '$e',
-            'message',
-            contains('after it has been disposed'),
-          ),
-        ),
-      );
-      expect(await app.settings.getValue(SettingKeys.lastPropertyId), b.id);
       expect(container.read(mapOverviewProvider), isTrue);
+      slow.gate.complete();
+      await expectLater(selecting, completes);
+      expect(await app.settings.getValue(SettingKeys.lastPropertyId), b.id);
+      expect(container.read(mapOverviewProvider), isFalse);
     });
   });
 

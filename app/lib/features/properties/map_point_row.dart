@@ -7,7 +7,6 @@ import '../../core/data/database.dart';
 import '../../core/data/providers.dart';
 import '../../core/domain/map/feature_form.dart';
 import '../../core/domain/map/geo_point.dart';
-import '../../core/domain/map/geometry.dart';
 import '../../core/domain/map/inner_point.dart';
 import '../../core/platform/location_service.dart';
 import '../../core/widgets/form_validation.dart';
@@ -128,10 +127,10 @@ class _MapPointRowState extends ConsumerState<MapPointRow> {
       PropertyMapPoint(reason: _?) => unreadableShapeLabel,
       _ => notPlacedLabel,
     };
+    // The texts come from `core/app/property_labels.dart`, as the
+    // overview's sheets say them (S04-16 AC1).
     final source = switch (reading.source) {
-      MapPointSource.boundary => fromBoundaryLabel,
-      MapPointSource.placed => placedOnMapLabel,
-      MapPointSource.address => fromAddressLabel,
+      final MapPointSource source => mapPointSourceLabel(source),
       null => null,
     };
     return Padding(

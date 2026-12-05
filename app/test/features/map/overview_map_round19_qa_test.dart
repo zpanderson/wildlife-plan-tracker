@@ -205,27 +205,39 @@ void main() {
       expect(w.container.read(mapOverviewProvider), isFalse);
     });
 
-    test('QA S04-15 (observation 71, as built): when the selector\'s provider '
-        'is rebuilt while select waits for the read-back (its settings '
-        'provider changes, as a restore reopening the database makes it), '
-        'Riverpod closes the wait\'s listener: select never returns, even '
-        'after the chosen id is read, and the overview stays on', () async {
+    // Changed on 2026-12-04 for S04-16 AC9 (v0.4.0 observation 71): as
+    // built, Riverpod closed the wait's listener when the selector's
+    // provider was rebuilt, so select never returned, even after the chosen
+    // id was read, and the overview stayed on. The selector's provider now
+    // ends a pending read-back when it is disposed, so select ends the
+    // overview and returns then, without waiting for the chosen id.
+    test('QA S04-15 (observation 71, changed for S04-16 AC9): when the '
+        'selector\'s provider is rebuilt while select waits for the '
+        'read-back (its settings provider changes, as a restore reopening '
+        'the database makes it), select ends the overview and returns once '
+        'the old selector is disposed, before the chosen id is read', () async {
       final w = await selectorWorld();
       final s = select(w.container, w.b.id);
       await settle();
       expect(await w.app.settings.getValue(SettingKeys.lastPropertyId), w.b.id);
       expect(s.ended, isFalse);
+      expect(w.container.read(mapOverviewProvider), isTrue);
 
       w.container.invalidate(currentPropertySelectorProvider);
       w.container.read(currentPropertySelectorProvider);
+      await settle();
+      expect(s.ended, isTrue, reason: 'select no longer waits');
+      expect(s.error, isNull);
+      expect(w.container.read(mapOverviewProvider), isFalse);
+      // The chosen id hasn't been read yet; reading it later changes
+      // nothing more.
+      expect(w.container.read(lastPropertyIdProvider).value, w.a.id);
       w.reads.add(w.b.id);
       await settle();
-      await Future<void>.delayed(const Duration(milliseconds: 300));
-      expect(s.ended, isFalse, reason: 'select still waits');
-      expect(w.container.read(mapOverviewProvider), isTrue);
-      // Bar B is current; only the overview is left on, and system back
-      // or any other choice ends it.
       expect(w.container.read(lastPropertyIdProvider).value, w.b.id);
+      expect(w.container.read(mapOverviewProvider), isFalse);
+      // The new selector works as before.
+      w.container.read(mapOverviewProvider.notifier).show();
       final again = select(w.container, w.b.id);
       await settle();
       expect(again.ended, isTrue);
@@ -583,11 +595,15 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
+    // Changed on 2026-12-04 for S04-16 AC7 (v0.4.0 observation 73, Q190):
+    // as built, names longer than 50 characters at 1.0x, 29 at 1.3x and 16
+    // at 2.0x were cut after two lines. The sheet now shows every name in full on as many lines as it
+    // needs, so none of these names is cut at any size.
     for (final (scale, fits) in [(1.0, 50), (1.3, 29), (2.0, 16)]) {
-      testWidgets('QA S04-15 AC4 (observation 73, as built): at ${scale}x '
-          'text on 360 dp, the sheet shows a name in full up to $fits '
-          'characters; longer ones, up to the 100-character limit, are cut '
-          'after two lines', (tester) async {
+      testWidgets('QA S04-15 AC4 (observation 73, changed for S04-16 AC7): '
+          'at ${scale}x text on 360 dp, the sheet shows a name in full at '
+          '$fits characters and past it, up to the 100-character limit, '
+          'with no name cut', (tester) async {
         final f = await threeAtOneMarker(tester);
         tester.platformDispatcher.textScaleFactorTestValue = scale;
         await openOverview(tester, f);
@@ -616,32 +632,37 @@ void main() {
               .didExceedMaxLines;
         }
 
-        // QA measured every prefix of the 100-character name from 10
-        // characters up: the longest shown in full was $fits characters
-        // (Roboto, the row's "Open map" beside it).
+        // As built, QA measured every prefix of the 100-character name from
+        // 10 characters up: the longest shown in full was $fits characters
+        // (Roboto, the row's "Open map" beside it). Now none is cut.
         expect(await cut(longest.substring(0, fits)), isFalse);
-        expect(await cut(longest.substring(0, fits + 8).trim()), isTrue);
-        // The developer's 62-character sample is cut too.
+        expect(await cut(longest.substring(0, fits + 8).trim()), isFalse);
+        // The developer's 62-character sample is whole too.
         expect(
           await cut(
             'Rancho Las Golondrinas on the Upper Frio River, North Pasture',
           ),
-          isTrue,
+          isFalse,
         );
-        expect(await cut(longest), isTrue);
+        expect(await cut(longest), isFalse);
         expect(tester.takeException(), isNull);
       });
     }
 
-    testWidgets('QA S04-15 (reading 7, observation 74, as built): a screen '
-        'reader hears each row\'s button as "Open map" alone, after the '
-        'row\'s name, county and acres, and source', (tester) async {
+    // Changed on 2026-12-04 for S04-16 AC8 (v0.4.0 observation 74): as
+    // built, the button was read as "Open map" alone; it is now read with
+    // the row's name.
+    testWidgets('QA S04-15 (reading 7, observation 74, changed for S04-16 '
+        'AC8): a screen reader hears each row\'s button as "Open map, Home '
+        'Ranch", after the row\'s name, county and acres, and source', (
+      tester,
+    ) async {
       final handle = tester.ensureSemantics();
       final (f, a, _) = await twoPlaced();
       await openOverview(tester, f);
       await tapMarker(tester, f, a.id);
       final button = tester.getSemantics(openMapIn('Home Ranch'));
-      expect(button.label, OverviewTexts.openMap);
+      expect(button.label, 'Open map, Home Ranch');
       expect(button.flagsCollection.isButton, isTrue);
       // The row's texts are read before it, in order.
       final name = tester.getSemantics(

@@ -16,6 +16,7 @@ import '../../core/widgets/property_title.dart';
 import 'map_buttons.dart';
 import 'map_overlays.dart';
 import 'network_watch.dart';
+import 'not_on_map_sheet.dart';
 import 'offline_banner.dart';
 import 'overview_data.dart';
 import 'overview_sheet.dart';
@@ -60,6 +61,10 @@ double overviewGroupingZoom(double zoom) => (zoom * 2).floorToDouble() / 2;
 /// nothing; "Open map" there chooses the property (Q176). Its buttons are
 /// "+", "−" and "Show all properties": no "Add", long-press, crosshair or
 /// "Go to my location", and it asks for no position (NFR-8).
+///
+/// While any property isn't on the map, a card at the top left says how
+/// many, and its "Show" opens "Not on the map", where each can be placed
+/// (S04-16). With none placed, the camera shows Texas with the card.
 class OverviewMap extends ConsumerStatefulWidget {
   const OverviewMap({super.key});
 
@@ -243,6 +248,12 @@ class _OverviewMapState extends ConsumerState<OverviewMap>
                 snackBarHeight: _snackBarHeight,
                 bodyHeight: constraints.maxHeight,
                 statusCards: [
+                  if (overview.placement.notOnMap case final missing
+                      when missing.isNotEmpty)
+                    NotOnMapCard(
+                      count: missing.length,
+                      onShow: () => showNotOnMapSheet(context),
+                    ),
                   if (offline)
                     const OfflineBanner(text: overviewOfflineBannerText),
                 ],
@@ -257,6 +268,12 @@ class _OverviewMapState extends ConsumerState<OverviewMap>
                   ),
                 ),
                 action: null,
+                // The fit centers the markers, and a single marker or group
+                // sits at the map's center: the status cards (S04-16's card
+                // and the offline banner) end above it and scroll, as they
+                // do above the crosshair (D03-140), so it can be tapped at
+                // any text size.
+                keepCenterClear: true,
               ),
             ),
           ],

@@ -50,10 +50,15 @@ class CurrentPropertySelector {
   });
 
   final LocalSettingsRepository _settings;
-  final void Function() _endOverview;
+
+  /// Gives what ends the Map tab's overview. [select] asks for it once,
+  /// before the write, so ending the overview never goes through anything
+  /// disposed while the write or the read-back waits (S04-16 AC9).
+  final void Function() Function() _endOverview;
 
   /// Completes once the app reads the stored choice back, so the current
-  /// property is the one chosen (null: at once).
+  /// property is the one chosen (null: at once). It completes at once, or
+  /// early, when the selector's provider is disposed (S04-16 AC9).
   final Future<void> Function(String id)? _readBack;
 
   /// Makes the property [id] the current one, remembered across restarts
@@ -68,17 +73,26 @@ class CurrentPropertySelector {
   /// draw the property that was current for a few frames on the way to
   /// the chosen one (S04-14's reading 5, QA observation 63; S04-15). A
   /// write that fails leaves the overview on.
+  ///
+  /// The selector's provider may be rebuilt while this runs (its settings
+  /// provider changes when a restore reopens the database). Then [select]
+  /// still writes first and ends the overview, with no exception, and
+  /// doesn't wait for good: rebuilt during the write, it skips the
+  /// read-back; rebuilt during the read-back, it stops waiting when the old
+  /// selector is disposed (S04-16 AC9, QA observations 64 and 71).
   Future<void> select(String id) async {
+    final endOverview = _endOverview();
     await _settings.setValue(SettingKeys.lastPropertyId, id);
     await _readBack?.call(id);
-    _endOverview();
+    endOverview();
   }
 }
 
 /// Completes when `lastPropertyIdProvider` reads [id], or reads another id
-/// than it did when asked (a later choice came first), or fails, so
-/// [CurrentPropertySelector.select] never waits for good.
-Future<void> _lastPropertyIdReads(Ref ref, String id) {
+/// than it did when asked (a later choice came first), or fails, or when
+/// [stopped] completes (the selector's provider was disposed, S04-16 AC9),
+/// so [CurrentPropertySelector.select] never waits for good.
+Future<void> _lastPropertyIdReads(Ref ref, String id, Future<void> stopped) {
   final done = Completer<void>();
   var seen = false;
   String? first;
@@ -96,17 +110,36 @@ Future<void> _lastPropertyIdReads(Ref ref, String id) {
     }
     if (value == id || value != first) done.complete();
   }, fireImmediately: true);
+  unawaited(
+    stopped.then((_) {
+      if (!done.isCompleted) done.complete();
+    }),
+  );
   return done.future.whenComplete(subscription.close);
 }
 
 /// The app's [CurrentPropertySelector].
-final currentPropertySelectorProvider = Provider<CurrentPropertySelector>(
-  (ref) => CurrentPropertySelector(
+///
+/// Its read-backs end when it is disposed (S04-16 AC9): Riverpod closes a
+/// disposed provider's listeners, so a wait still listening would never
+/// end. A read-back asked for after that (the write returned after the
+/// rebuild) doesn't wait at all.
+final currentPropertySelectorProvider = Provider<CurrentPropertySelector>((
+  ref,
+) {
+  final disposed = Completer<void>();
+  ref.onDispose(disposed.complete);
+  return CurrentPropertySelector(
     settings: ref.watch(localSettingsRepositoryProvider),
-    endOverview: () => ref.read(mapOverviewProvider.notifier).end(),
-    readBack: (id) => _lastPropertyIdReads(ref, id),
-  ),
-);
+    // The overview's flag doesn't depend on the database, so its notifier,
+    // read before the write, outlives a rebuild of this provider.
+    endOverview: () => ref.read(mapOverviewProvider.notifier).end,
+    readBack: (id) async {
+      if (disposed.isCompleted) return;
+      await _lastPropertyIdReads(ref, id, disposed.future);
+    },
+  );
+});
 
 /// Makes the property [id] the current one through
 /// [CurrentPropertySelector.select]: remembered across restarts, and the

@@ -436,8 +436,11 @@ void main() {
       expect(appBarText('Home Ranch'), findsOneWidget);
     });
 
-    testWidgets("S04-15 AC4: each source's text, and the name in full on "
-        'two lines at most', (tester) async {
+    // Changed on 2026-12-04 for S04-16 AC7 (v0.4.0 observation 73, Q190):
+    // the name was "on two lines at most" (maxLines 2, an ellipsis); it is
+    // now in full on as many lines as it needs, with no line limit.
+    testWidgets("S04-15 AC4: each source's text, and the name in full "
+        '(S04-16 AC7: on as many lines as it needs)', (tester) async {
       final (f, a, b, c) = await threeTogether();
       const long =
           'Rancho Las Golondrinas on the Upper Frio River, North Pasture';
@@ -482,8 +485,8 @@ void main() {
         findsOneWidget,
       );
       final name = tester.widget<Text>(find.text(long));
-      expect(name.maxLines, 2);
-      expect(name.overflow, TextOverflow.ellipsis);
+      expect(name.maxLines, isNull);
+      expect(name.overflow, isNot(TextOverflow.ellipsis));
       // The full name is on the row, not the marker's shortened label.
       expect(find.text(long), findsOneWidget);
       expect(
