@@ -3,6 +3,10 @@
 // closed); `DiscardGuard` and the registry (`FormGuards`) read it. Tested
 // on a generic form of its own, opened by go_router as the app's forms
 // are, with the app's `openNotificationRoute` for tapped reminders.
+//
+// 2026-12-05, D05-1 and QA Sprint 5 round 1's observation 6: a form that
+// closes after a wait closes itself until its route has gone
+// (`leaveAfterFrame`), and each form disposes its session.
 import 'dart:async';
 import 'dart:io';
 
@@ -38,6 +42,7 @@ class _Form extends StatefulWidget {
     this.confirms = false,
     this.writeWaits,
     this.discardWaits,
+    this.leavesAfterFrame = false,
   });
 
   final String name;
@@ -45,6 +50,10 @@ class _Form extends StatefulWidget {
   final bool confirms;
   final Completer<void>? writeWaits;
   final Completer<void>? discardWaits;
+
+  /// Saved, the form pops after the next frame, as the entry form does
+  /// (D05-1); else at once.
+  final bool leavesAfterFrame;
 
   @override
   State<_Form> createState() => _FormState();
@@ -71,6 +80,7 @@ class _FormState extends State<_Form> {
 
   @override
   void dispose() {
+    session.dispose();
     text.dispose();
     super.dispose();
   }
@@ -93,9 +103,14 @@ class _FormState extends State<_Form> {
       log.add('write ${widget.name}');
     },
     refused: 'Not saved',
-    done: (_) {
+    done: (_) async {
+      final navigator = Navigator.of(context);
+      if (widget.leavesAfterFrame) {
+        await session.leaveAfterFrame(navigator.pop);
+        return;
+      }
       session.leave();
-      Navigator.of(context).pop();
+      navigator.pop();
     },
   );
 
@@ -749,6 +764,168 @@ void main() {
       await tester.pumpAndSettle();
       expect(formShown('only'), findsNothing);
       expect(log, ['ask only', 'discard only']);
+    });
+  });
+
+  group('D05-1: a form that closes after a wait closes itself until its '
+      'route has gone', () {
+    /// Opens a changed form with a held write, taps Save, lets the write
+    /// land and the form leave with no frame pumped: its pop waits for the
+    /// next frame.
+    Future<_FormState> savedNotYetPopped(
+      WidgetTester tester,
+      _Harness h,
+    ) async {
+      final writeWaits = Completer<void>();
+      final form = await h.open(
+        tester,
+        _Form('only', writeWaits: writeWaits, leavesAfterFrame: true),
+      );
+      await tester.tap(find.text('Save'));
+      await tester.pump();
+      expect(h.guards.isSaving, isTrue);
+      writeWaits.complete();
+      for (var i = 0; i < 10 && h.guards.isSaving; i++) {
+        await tester.idle();
+      }
+      expect(log, ['write only']);
+      expect(form.session.phase, FormPhase.closed);
+      expect(formShown('only'), findsOneWidget, reason: 'not popped yet');
+      return form;
+    }
+
+    testWidgets('D05-1: saved, and left before the frame that pops it: the '
+        'form isn\'t counted or saving, but a pushed reminder is dropped '
+        'with no message; the form closes and Home shows', (tester) async {
+      final h = _Harness();
+      await h.pump(tester);
+      await savedNotYetPopped(tester, h);
+      expect(h.guards.isSaving, isFalse);
+      expect(h.guards.count, 0);
+      expect(h.guards.mayPush, isFalse, reason: 'it closes itself');
+
+      unawaited(h.remind('/other'));
+      await tester.pumpAndSettle();
+      expect(savingShown, findsNothing);
+      expect(tester.takeException(), isNull);
+      expect(find.text('Other page'), findsNothing, reason: 'dropped');
+      expect(formShown('only'), findsNothing, reason: 'the form closed');
+      expect(find.text('Home'), findsOneWidget);
+      expect(h.guards.mayPush, isTrue);
+    });
+
+    testWidgets('D05-1: once the pop has run, while the route animates out, '
+        'a pushed reminder goes on', (tester) async {
+      final h = _Harness();
+      await h.pump(tester);
+      await savedNotYetPopped(tester, h);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(h.guards.mayPush, isTrue);
+
+      unawaited(h.remind('/other'));
+      await tester.pumpAndSettle();
+      expect(find.text('Other page'), findsOneWidget);
+      expect(formShown('only'), findsNothing);
+    });
+
+    testWidgets('D05-1: a Home reminder in that frame goes on, and the '
+        "form's pop then doesn't run: Home stays, nothing throws", (
+      tester,
+    ) async {
+      final h = _Harness();
+      await h.pump(tester);
+      unawaited(h.router.push<void>('/other'));
+      await tester.pumpAndSettle();
+      await savedNotYetPopped(tester, h);
+
+      unawaited(h.remind(AppRoutes.home));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(formShown('only'), findsNothing);
+      expect(find.text('Other page'), findsNothing);
+      expect(find.text('Home'), findsOneWidget, reason: 'not popped');
+    });
+
+    testWidgets('D05-1: after Back\'s "Discard", until the frame that pops '
+        'the form, a pushed reminder is dropped with no message; the form '
+        'closes once', (tester) async {
+      final h = _Harness();
+      await h.pump(tester);
+      final form = await h.open(tester, const _Form('only'));
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      await tester.tap(dialogButton(DiscardTexts.discard));
+      for (var i = 0; i < 10 && h.guards.count > 0; i++) {
+        await tester.idle();
+      }
+      expect(log, ['ask only', 'discard only']);
+      expect(form.session.phase, FormPhase.closed);
+      expect(formShown('only'), findsOneWidget, reason: 'not popped yet');
+      expect(h.guards.mayPush, isFalse);
+
+      unawaited(h.remind('/other'));
+      await tester.pumpAndSettle();
+      expect(savingShown, findsNothing);
+      expect(find.text('Other page'), findsNothing, reason: 'dropped');
+      expect(formShown('only'), findsNothing);
+      expect(find.text('Home'), findsOneWidget);
+    });
+
+    test('D05-1: no form waits for a frame itself after it has left: each '
+        "closes after a wait through its session's leaveAfterFrame", () {
+      for (final path in [
+        'lib/features/log/entry_form_screen.dart',
+        'lib/features/map/feature_form_screen.dart',
+        'lib/features/properties/property_form_screen.dart',
+        'lib/features/schedule/chore_editor.dart',
+        'lib/features/import/practice_editor_screen.dart',
+      ]) {
+        final source = File(path).readAsStringSync();
+        expect(source, isNot(contains('endOfFrame')), reason: path);
+        // `leave()` is followed by the pop or `go`, with no wait between.
+        for (final match in RegExp(
+          r'_session\.leave\(\);\s*(?://[^\n]*\s*)*(\S[^\n]*)',
+        ).allMatches(source)) {
+          expect(match.group(1), isNot(startsWith('await')), reason: path);
+        }
+      }
+    });
+  });
+
+  group('Observation 6 (QA Sprint 5 round 1): each form disposes its '
+      'session', () {
+    test('Observation 6: the five forms dispose their session', () {
+      for (final path in [
+        'lib/features/log/entry_form_screen.dart',
+        'lib/features/map/feature_form_screen.dart',
+        'lib/features/properties/property_form_screen.dart',
+        'lib/features/schedule/chore_editor.dart',
+        'lib/features/import/practice_editor_screen.dart',
+      ]) {
+        final source = File(path).readAsStringSync();
+        expect(source, contains('_session.dispose();'), reason: path);
+      }
+    });
+
+    testWidgets('Observation 6: a form closed while its Save writes, its '
+        'session disposed: the write landing afterwards throws nothing', (
+      tester,
+    ) async {
+      final writeWaits = Completer<void>();
+      final h = _Harness();
+      await h.pump(tester);
+      await h.open(tester, _Form('only', writeWaits: writeWaits));
+      await tester.tap(find.text('Save'));
+      await tester.pump();
+      // The stack is replaced under the busy form (as a cold start would).
+      h.router.go(AppRoutes.home);
+      await tester.pumpAndSettle();
+      expect(formShown('only'), findsNothing);
+      writeWaits.complete();
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(log, ['write only']);
     });
   });
 }

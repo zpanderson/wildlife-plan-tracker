@@ -262,6 +262,7 @@ class _PracticeFormState extends ConsumerState<_PracticeForm> {
 
   @override
   void dispose() {
+    _session.dispose();
     _description.dispose();
     _target.dispose();
     _location.dispose();

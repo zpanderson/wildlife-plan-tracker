@@ -36,8 +36,8 @@ enum AddressPart { street, city, stateZip }
 ///   an answer is shown only while its query is still the current one.
 /// - An unavailable, empty or failed lookup shows nothing (NFR-15).
 /// - After [close] (the form is saving or closing) nothing is asked and
-///   every answer is ignored, until [reopen] (kept for S05-24: a refused
-///   Save leaves the form open).
+///   every answer is ignored, until [reopen] (S05-24: a refused Save
+///   leaves the form open).
 /// - While [held] (an owner card whose address follows the property's,
 ///   S04-44) nothing is asked, no list shows and an answer that comes is
 ///   ignored; once released, the user's next edit asks as before.
@@ -209,9 +209,12 @@ class AddressSuggester extends ChangeNotifier {
 
   /// Asks again after [close]: the form that closed it is open after all
   /// (added for D04-19; since S05-19 no navigation keeps a discarded form,
-  /// and S05-24 uses it after a refused Save). Nothing is asked by this
+  /// and a refused Save reopens it, S05-24). Nothing is asked by this
   /// alone; the user's next edit asks as before. A list showing when it
-  /// closed still shows.
+  /// closed still shows. A request that ran when it closed is answered to
+  /// no one: its query is asked once more when it returns after the
+  /// reopen, or on the user's next pause if it returned while closed
+  /// (observation 139: once, never in a loop).
   void reopen() {
     _closed = false;
     _userDue = false;

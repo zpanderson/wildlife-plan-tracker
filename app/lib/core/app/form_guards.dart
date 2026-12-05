@@ -39,8 +39,10 @@ final class FormGuard {
   final bool Function()? busy;
 
   /// Whether the form closes itself now, by popping the top route: Back's
-  /// "Discard" runs (S04-47 AC4). A navigation pushed over it is dropped
-  /// with no message; one that replaces the stack goes on. A pure query.
+  /// "Discard" runs (S04-47 AC4), or the form has left and its route hasn't
+  /// gone yet (D05-1). A navigation pushed over it is dropped with no
+  /// message; one that replaces the stack goes on. Read for every
+  /// registered form, whether it counts ([holds]) or not. A pure query.
   /// Null never closes itself.
   final bool Function()? closing;
 
@@ -127,13 +129,13 @@ class FormGuards {
   }
 
   /// Whether navigation may be pushed over the open forms now: not while a
-  /// form's Save runs ([isSaving]), nor while a form closes itself after
-  /// "Discard" ([FormGuard.closing]), since either pops the top route when
-  /// it ends (S04-47 AC1, AC4). A pure query, like [isSaving].
-  bool get mayPush => !_counting.any(
-    (guard) =>
-        (guard.busy?.call() ?? false) || (guard.closing?.call() ?? false),
-  );
+  /// form's Save runs ([isSaving]), nor while a form closes itself
+  /// ([FormGuard.closing]: after "Discard", or after it has left and before
+  /// its route has gone), since either pops the top route when it ends
+  /// (S04-47 AC1, AC4, D05-1). A form that closes itself counts here even
+  /// when it no longer counts anywhere else. A pure query, like [isSaving].
+  bool get mayPush =>
+      !isSaving && !_open.values.any((guard) => guard.closing?.call() ?? false);
 
   /// A navigation is dropped because a Save runs: the busy form (the top
   /// one, when more than one) says why, "Saving…" (S04-47, S04-34 AC10).

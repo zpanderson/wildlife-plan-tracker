@@ -469,6 +469,7 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
 
   @override
   void dispose() {
+    _session.dispose();
     for (final controller in [
       _amount,
       _hours,
@@ -658,13 +659,12 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
 
   /// Saved: Save stays disabled while the form closes, and leaving no
   /// longer asks about new photos. The route pops once the frame lets it
-  /// (S03-16 AC5).
+  /// (S03-16 AC5); until it has, a reminder pushed over the form is
+  /// dropped, since the pop would close it instead (D05-1).
   Future<void> _closeSaved(bool result) async {
     final router = GoRouter.of(context);
     if (router.canPop()) {
-      _session.leave();
-      await WidgetsBinding.instance.endOfFrame;
-      router.pop(result);
+      await _session.leaveAfterFrame(() => router.pop(result));
       return;
     }
     await _close(router, result, leaving: _session.leave);
