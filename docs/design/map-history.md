@@ -5,16 +5,21 @@ Written by the architect on 2026-12-04, at `sprint-04` commit `1e1ff3a`.
 v0.3.1 released, v0.4.0's last story, S04-35, being built), for the
 owner's answers of that day (O49, O50) and for the code v0.4.0 has added
 to the map since. **Revised again on 2026-12-05, at `sprint-04` commit
-`d829025`** (S04-35 merged; QA round 31 running on v0.4.0's last
-stories), for what the analyst found while drafting
+`d829025`** (S04-35 merged), for what the analyst found while drafting
 `docs/backlog/sprint-05.md` ([section 13](#13-answers-to-the-sprint-5-drafts-questions-2026-12-05)).
+QA round 31 was merged while this was written (`d83d44e`): S04-50 is
+`Done`, and S04-35 failed on D04-19, a minor defect. `app/lib` is the
+same at `d83d44e` as at `d829025`.
 
 Line numbers are commit `d829025`'s, checked again one by one after
 S04-35 merged. S04-35 formatted 41 files and moved `document_files.dart`
 and the location service's provider into `core/data/`; this design
 quotes no line of either. 38 references moved, by 1 to 30 lines, and no
 symbol was renamed. Every reference names what to search for, and
-section 13 (finding 9) lists the ones that moved.
+section 13 (finding 9) lists the ones that moved. D04-19's fix, when it
+is made, is in the Log work form, so the two references into
+`entry_form_screen.dart` and the two into `form_guards.dart` may move
+again.
 
 The owner asked: "How can we handle changes to the map by year? I've had to
 move things around in different years for sure." This designs how the app
@@ -62,8 +67,8 @@ questions and findings):
 - **The filter's new key is named** (`onlyWithWork`), and the criterion
   on older builds is one a test can check (6.3, S05-2).
 - **Section 11** uses the backlog's story numbers (S05-13 and S05-14 are
-  the analyst's splits), lists every dependency, and says how S04-50
-  would fit, what form S05-15's sign takes, and what the report and CSV
+  the analyst's splits), lists every dependency, and says where S04-50
+  stands, what form S05-15's sign takes, and what the report and CSV
   design pass must decide.
 
 Contents:
@@ -420,10 +425,10 @@ Answered as recommended (O49).
 - **"It's back" is its own box in every view** *(added 2026-12-05; the
   draft's Q208)*. It is offered by 6.3's rule, wherever a feature's sheet
   can be opened with its tools on: the place shown is followed by "not
-  there" and nothing else. That is the same condition under which the
-  sheet reads "Removed Jun 2, 2025", so the button always sits beside
-  that line. The user reaches such a sheet with the current year chosen
-  in "Filters", on an earlier year's map, or from an entry.
+  there" and nothing else. The sheet then reads "Removed Jun 2, 2025",
+  so the button always sits beside that line. The user reaches such a
+  sheet with the current year chosen in "Filters", on an earlier year's
+  map, or from an entry.
   - The box is titled "Put Feeder 4 back on the map?", never "Change the
     2023 map?". "It's back" is a new fact from a date, not a correction
     of the year shown: taken down in 2025 and put back today, it changes
@@ -1194,8 +1199,8 @@ the same message, the one each tool has today, and the tool goes on
 | The feature form: "On the property since", a past year's "Add" | "The feature couldn't be saved." (`FeatureFormTexts.saveFailed`) |
 | "No longer there", "It wasn't there yet", "It's back", and "Change date" and "Remove this change" in "Where it's been" | "The change couldn't be saved." (the words of `photoChangeFailedMessage`), over the sheet (S04-34 AC7) |
 
-**The validations' messages** (6.3). Field errors, so no period, as the
-entry form's:
+**The validations' messages** (6.3). Field errors have no period, as the
+entry form's; the last is two sentences and has them:
 
 | Validation | Message |
 | --- | --- |
@@ -1879,31 +1884,58 @@ Criteria must pin:
 For the analyst. Recommendations only; the analyst and the owner decide.
 
 **The order, with two developers at most.** Each column is built top to
-bottom. Stories on one line can run at the same time.
+bottom. Stories on one line can run at the same time. *(Changed
+2026-12-05:)* the table and the list under it use the backlog's story
+numbers, with its two splits (S05-13 from S05-2, S05-14 from S05-11) and
+the three optional map items (S05-15 to S05-17).
 
 | Step | Developer 1 | Developer 2 | Why this order |
 | --- | --- | --- | --- |
-| 1 | S05-1 Schema v5 | S05-2 The rules | S05-2 is pure Dart and needs no table. S05-1 is alone in `database.dart`, the registry and the repositories |
-| 2 | S05-9 The writes | S05-3 The year's map | Both need step 1's two stories merged. S05-9 stays in `core/data/`; S05-3 is the first to change `map_screen.dart`, `map_data.dart`, `core/data/map_filter_store.dart`, `filters_sheet.dart` and `feature_sheet.dart` |
-| 3 | (S05-9, if still open) | S05-12 The map on a date | S05-12 changes `map_screen.dart`, `app.dart` and `app_routes.dart`, so it follows S05-3 in the same column |
-| 4 | S05-4 "It moved" or "Fix position" | S05-7 Entries and photos | From here Developer 1 has `map_screen.dart` and `move_point.dart`. S05-7 is in `features/log/`, `core/data/photo_providers.dart` and the photo viewer |
+| 1 | S05-1 Schema v5 | S05-2 Reading the map for a date or a year; then S05-13 What a change may do | S05-2 and S05-13 are pure Dart and need no table. S05-1 is alone in `database.dart`, the registry and the repositories |
+| 2 | S05-9 The writes | S05-3 The year's map, with S05-15 (optional) | Both need step 1 merged. S05-9 stays in `core/data/`; S05-3 is the first to change `map_screen.dart`, `map_data.dart`, `core/data/map_filter_store.dart`, `filters_sheet.dart`, `feature_sheet.dart` and `map_overlays.dart` |
+| 3 | (S05-9, if still open) | S05-12 The map on a date, with S05-17 (optional) | S05-12 changes `map_screen.dart`, `app.dart` and `app_routes.dart`, and gives the feature's sheet its "It wasn't on the map on …" line, so it follows S05-3 in the same column |
+| 4 | S05-4 "It moved" or "Fix position"; then S05-16 (optional) | S05-7 Entries and photos | From here Developer 1 has `map_screen.dart` and `move_point.dart`. S05-7 is in `features/log/`, `core/data/photo_providers.dart` and the photo viewer; it no longer decides what a link opens |
 | 5 | S05-10 A past year's "Move" and "Edit shape" | S05-5 "No longer there" and "On the property since" | S05-10 builds on S05-4's dialog. S05-5 is in `feature_sheet.dart`, `feature_form_screen.dart` and `feature_details.dart` |
-| 6 | S05-8 The boundary by date | S05-11 A past year's "Add" and "Remove" | S05-8 reuses S05-10's boxes and changes `boundary_sheet.dart`, `_saveEdit`, `_saveBoundary` and the "Logged on site" readers S05-7 has finished with. S05-11 waits for S05-10 to merge. Its small change in `map_screen.dart` (the route's year in `_pushForm`, the message in `_announceAdded`) is in other functions than S05-8's; the second to merge takes the first |
-| 7 | S05-6 "Where it's been" (whoever is free) | — | It needs S05-9, S05-12 and S05-10, and changes `feature_sheet.dart` after S05-5 and S05-11 |
+| 6 | S05-8 The boundary by date | S05-11 A past year's "Add"; then S05-14 A past year's "Remove" | S05-8 reuses S05-10's boxes and changes `boundary_sheet.dart`, `_saveEdit`, `_saveBoundary` and the "Logged on site" readers S05-7 has finished with. S05-11 waits for S05-10 to merge. Its small change in `map_screen.dart` (the route's year in `_pushForm`, the message in `_announceAdded`) is in other functions than S05-8's; the second to merge takes the first. S05-14 is in `feature_sheet.dart` after S05-5 and S05-11 |
+| 7 | S05-6 "Where it's been" (whoever is free) | — | It changes `feature_sheet.dart` after S05-5, S05-11 and S05-14, and `map_screen.dart` after S05-8 |
 
-- **What depends on what:** S05-3 and S05-9 need S05-1 and S05-2. S05-4
-  needs S05-3 and S05-9. S05-10 needs S05-4. S05-5 needs S05-3 and
-  S05-9. S05-11 needs S05-5 and S05-10. S05-12 needs S05-3. S05-7 needs
-  S05-12. S05-8 needs S05-9 and S05-10. S05-6 needs S05-9, S05-10 and
-  S05-12.
+- **What depends on what** *(completed 2026-12-05; the draft's findings 1
+  and 6)*:
+  - S05-13 needs S05-2.
+  - S05-9 needs S05-1 and S05-13.
+  - S05-3 needs S05-1 and S05-2.
+  - S05-12 needs S05-3.
+  - S05-7 needs S05-12.
+  - S05-4 needs S05-3, S05-9 and S05-12: its criterion 5 opens the map
+    on a date, and it follows S05-12 in `map_screen.dart`.
+  - S05-10 needs S05-4 and S05-12: its criterion 3 opens the map on a
+    date, and its criterion 8 is the date view's box.
+  - S05-5 needs S05-3 and S05-9.
+  - S05-11 needs S05-5 and S05-10, and S05-12 for "Add" not being
+    offered on a date.
+  - S05-14 needs S05-5, S05-10 and S05-12 (its date view, and "It's
+    back" there).
+  - S05-8 needs S05-9 and S05-10.
+  - S05-6 needs S05-9, S05-10 and S05-12.
+  - S05-15 goes with S05-3, S05-16 after S05-4, S05-17 with S05-12.
 - **Every commit is safe.** S05-3 and S05-12 land with the tools off on a
-  past year and on a date; S05-10, S05-11 and S05-8 turn them on, each
-  with its box. If one of those slips, the past year is for looking in
-  that respect, and nothing changes silently.
+  past year and on a date; S05-10, S05-11, S05-14 and S05-8 turn them
+  on, each with its box. If one of those slips, the past year is for
+  looking in that respect, and nothing changes silently.
 - **What can slip without a schema change:** S05-8 (the boundary's
   tools stay off on a past year), then S05-6 (the year's map already
-  covers most back-filling), in that order. S05-10 and S05-11 are what
-  O50 asked for and shouldn't slip.
+  covers most back-filling), in that order. S05-10, S05-11 and S05-14
+  are what O50 asked for and shouldn't slip.
+- **S04-50** *(added 2026-12-05)* **doesn't carry over:** QA round 31
+  passed it, so it goes out with v0.4.0. Had it failed, it would have gone
+  first, at step 1 or 2, under its own number: its fix lay in
+  `features/map/overview_map.dart` or the surface's start
+  (`core/map/surface/flutter_map_surface.dart`), which no Sprint 5 story
+  changes except S05-17 (optional, step 3: the fit's padding).
+- **D04-19, if its fix is put off to v0.5.0** *(added 2026-12-05)*: it is
+  in the Log work form (`features/log/entry_form_screen.dart`), so it
+  goes in before S05-7 (step 4), the first Sprint 5 story in that file,
+  and needs none of them.
 
 **The schema v5 migration's place.** It is S05-1, first, and Sprint 5's
 only schema change (D9: one per sprint).
@@ -1928,7 +1960,7 @@ only schema change (D9: one per sprint).
 
 | Candidate | From | Recommendation |
 | --- | --- | --- |
-| A sign that the map's status cards scroll when they're cut | `sprint-04.md`'s out of scope table ("the next pass on the map's overlays") | **With S05-3.** S05-3 adds the year's card to those cards, so this is that pass (6.10) |
+| A sign that the map's status cards scroll when they're cut | `sprint-04.md`'s out of scope table ("the next pass on the map's overlays") | **With S05-3** (the backlog's S05-15). S05-3 adds the year's card to those cards, so this is that pass (6.10). Its form is below |
 | "Go to my location"'s failure messages after the Map tab is left (`_goToMyLocation`, `map_screen.dart:987`, checks `mounted`, not `_showing`) | The same table ("the next change to the property map's location requests") | **A small story in Developer 1's column,** after S05-4, which is in the same file |
 | A feature opened from an entry centered above its sheet | The same table ("the map's next pass on the camera") | **With S05-12,** which changes `_focusOnce` (`map_screen.dart:347`) |
 | Restoring a deleted map feature, with LOG-10 (restore deleted entries for 30 days; Next) | `sprint-03.md`'s out of scope table; the out of scope row on how a restore numbers photo rows | **Not Sprint 5 unless the owner asks.** It fits (placements share their feature's `deleted_at`, no schema), and it would soften "Delete is for mistakes". But it is a Next item with an open point of its own (observation 39) |
@@ -1940,9 +1972,116 @@ only schema change (D9: one per sprint).
 | Entry search and filters (LOG-11), version history (PLN-10), one-tap logging from a reminder (LOG-4); all Next | Requirements | **Not yet.** None needs a schema change, but MVP's gate (a full year logged and reported) is still short of reports, census and sync |
 | "Ready for v1.0" migration safety (O15, D9) | `sprint-03.md`'s out of scope table | **Not yet:** the sprint of the release before v1.0 |
 
-So the recommended Sprint 5 is the twelve stories above, the three small
-map items that share their files, and, beside the build, the architect's
-design pass for reports.
+So the recommended Sprint 5 is the twelve stories above (fourteen in the
+backlog, with its two splits), the three small map items that share
+their files, and, beside the build, the architect's design pass for
+reports.
+
+**The form of S05-15's sign** *(added 2026-12-05; the draft's Q207)*. **A
+small "More" chip at the bottom edge of the status cards, shown only
+while more of them lies below.**
+
+- *What it is.* A pill with a down arrow and "More", in the theme's
+  `inverseSurface` and `onInverseSurface` (the colors a snackbar has),
+  centered on the bottom edge of the cards' column, drawn once by
+  `MapOverlays` over the column's scroll view (`_CardsColumn` and
+  `_Scrolling`, `features/map/map_overlays.dart:302`, `:411`). The pill
+  is 32 dp high inside a touch target 48 dp high and at least 48 dp
+  wide (NFR-5). A tap scrolls the cards on by what shows, less 48 dp,
+  or to the end if that is nearer. It shows only while the column can
+  scroll further down, so it is gone when everything fits and gone at
+  the end, where it would cover the last lines.
+- *What it leaves alone.* It sits inside the cards' column, over cards.
+  So the 48 dp square kept clear at the map's center (D03-140) and the
+  bottom edge the overview's fit measures (`MapStatusCardsMeasure`,
+  `map_overlays.dart:38`; S04-46, S04-50) don't change, and no more of
+  the map is covered than before. The cards still scroll by dragging.
+- *Measured* with the app's own themes (section 2), by WCAG's contrast
+  formula:
+
+  | Sign | Light theme | Dark theme |
+  | --- | --- | --- |
+  | "More" on its pill | 11.6 to 1 | 10.2 to 1 |
+  | The pill against a card under it | 11.8 to 1 | 13.3 to 1 |
+  | The pill against the offline banner under it | 10.2 to 1 | 7.2 to 1 |
+  | A scrollbar's thumb (the draft's assumption) against a card | 1.7 to 1 | 10.6 to 1 |
+  | The thumb against the offline banner | 1.5 to 1 | 5.8 to 1 |
+  | The thumb against bare ground in the imagery (white) | 1.9 to 1 | 1.6 to 1 |
+
+  Text needs 4.5 to 1 and a sign that isn't text 3 to 1. The chip passes
+  everywhere because it brings its own background.
+- *Why not the thumb.* The widget library's thumb on Android is 4 dp
+  wide in a fixed gray (`#BCBCBC` light, `#CCCCCC` dark). It is drawn at
+  the scroll view's edge, which is the 4 dp margin outside the cards,
+  so what is behind it is the imagery, whatever that is. It fails in
+  the light theme against a card and the banner too, and a 4 dp gray
+  line is easy to miss on a phone in daylight (NFR-5).
+- *Why not a fade with a chevron.* The cards are opaque and the map is
+  behind them. Fading a card's last lines lets the imagery show through
+  the text, and a chevron drawn on the fade has the same unknown
+  background as the thumb.
+- The owner needn't choose: it is one widget, nothing stored depends on
+  it, and S05-15's phone check (its criterion 3) shows it on a real
+  screen.
+
+**The report and CSV design pass, beside Sprint 5** *(added 2026-12-05;
+the draft's Q212)*. **Confirmed.** It is a design document,
+`docs/design/reports.md`, written by the architect while the developers
+build Sprint 5. It can start once S05-2 is merged, since the year's map
+and the year's boundary are what the report reads (D37), and it must be
+accepted before the analyst writes any report or CSV story for Sprint 6.
+It changes no code and adds nothing to schema v5. It counts as one of
+the two or three agents CLAUDE.md allows at once.
+
+Before any report story is written, it must decide:
+
+1. **What a report is in the database** (RPT-5, RPT-10): the table or
+   tables that hold a year's written answers and the record of each PDF
+   built (date, plan version, app version); their ids, merge fields and
+   registry roles (D1, D5, D8); and how one year's answers start from
+   the last. This is Sprint 6's one schema change (v6), so everything
+   the report and the CSV need stored has to be in it.
+2. **Live or frozen** (H7): whether a year's report is worked out from
+   today's rows each time, or keeps the property's acres, owners and
+   account numbers as they were when it was built. Places, the boundary
+   and plan versions already answer for a year.
+3. **How TPWD's form gets into the PDF** (RPT-2, RPT-9). Whether the
+   current PWD-888 has fillable fields is still unchecked (the
+   requirements' note of 2026-11-29). The choices are filling the
+   official file, drawing answers over its pages, or laying the form out
+   afresh. Which of the approved packages can do each (`pdf`,
+   `printing`, `pdfrx`) is for the pass to check, by a small spike,
+   before it chooses. With it: whether the form ships as a data file
+   with its terms and revision (D13, D39), and which fields the app
+   fills and which it leaves. It probably ends in one question for the
+   owner: must the first pages be TPWD's own?
+4. **One model between the data and the page:** a pure function in
+   `core/domain/` that builds a year's report from rows, with the year
+   and today passed in (D2, D37), read by the review screen (RPT-9),
+   the PDF and the tests alike. The PDF writer sits behind an interface
+   (D10). With it, how a section with nothing behind it yet reads
+   (census, section 5; expenses, RPT-7), so that adding census later
+   changes no stored report.
+5. **One list of columns** for the CSV (RPT-4), the report's tables and
+   the later Activity Log Sheet (SYN-8): names, order, units and date
+   format, permanent once people keep the files (D6). With it, the CSV's
+   encoding and quoting, cells that begin with `=`, `+`, `-` or `@`, and
+   what RPT-4's "census counts and harvest records" means before census
+   exists.
+6. **The map page** (section 6; RPT-6 is Next). Whether the MVP report
+   has it, and how a `MapScene` (D21) is drawn with no screen: from the
+   tile store (D20), and what shows when the property's imagery was
+   never saved and there is no signal.
+7. **Photos and documents in the PDF** (sections 4, 7 and 8): which
+   photos go in ("Include in report"), a file this phone doesn't hold
+   (D12), attached PDFs and Word files, the PDF's size for email, and
+   building it off the main thread with a way to stop.
+8. **Where a built report lives before Drive** (RPT-3): on the phone, in
+   backups or not, and out through the share sheet; and whether an old
+   report is kept as built or built again.
+9. **What blocks and what advises** (NFR-15): the report is built when
+   3 of 7 isn't met, with advice; and where RPT-11's sentence goes, in
+   the PDF and in About.
 
 ## 12. Left for later, and not recommended
 
@@ -1992,3 +2131,269 @@ Not recommended:
 - **A CHECK tying a placement's date to its shape.** It would make them
   one merge group (D8) and lose the clean merge of 6.6.
 - **Building this after sync.** See H1.
+
+## 13. Answers to the Sprint 5 draft's questions (2026-12-05)
+
+For the analyst. `docs/backlog/sprint-05.md` was drafted from this
+design's first revision of 2026-12-05 and found gaps in it. Each is
+resolved above, where it belongs; this section lists them with what the
+owner still has to answer and the edit to make in the backlog. "AC"
+numbers are the draft's, at `d829025`. This design doesn't edit the
+backlog.
+
+### What is left for the owner
+
+Five answers of one word each, down from twelve questions. They are in
+section 8's table: **Q201 to Q203** (yes to all three), **Q204** (accept
+D40), **Q205** (yes, at the next re-export), **Q206** (yes to the texts
+as written) and **Q212** (yes). Q207 to Q211 are settled in the design;
+section 8 tells the owner what was chosen, in case they'd rather have it
+otherwise. None of the twelve changes what is stored.
+
+### The questions
+
+| # | Resolution | Still needs the owner? | Edit in `sprint-05.md` |
+| --- | --- | --- | --- |
+| Q201 | Unchanged: offer "It moved later" beside "Fix position" (section 8, question 11) | **Yes.** Recommended: yes | None |
+| Q202 | Unchanged: "It wasn't there yet", first under a past year's "Remove" (question 12) | **Yes.** Recommended: yes | None |
+| Q203 | Unchanged: "On the property since" Jan 1 of the year, "Still there today" on (question 13) | **Yes.** Recommended: yes | None |
+| Q204 | D40 stands as proposed (section 7). What its refusal shows changed: the tool's own message, not a new one (6.10) | **Yes.** Recommended: accept | S05-10 AC10, under finding 7 below. The "Waits for D40" marks stay |
+| Q205 | Unchanged: nothing in this revision alters section 9's text | **Yes,** at the re-export. Recommended: yes | None |
+| Q206 | Every text now has exact words, in 6.1 or 6.11. Of the draft's twelve "Proposal" rows, seven are confirmed as written and five change (the line under "It's back", the line while a tool is off, the maps line, the refused write's message, the validations' messages); finding 7 lists them | **Yes,** as one answer. Recommended: yes | Reword Q206 to "Use the texts of design 6.1 and 6.11 as written? Any one can change later." In "Texts and labels", the Source of every "Proposal" row becomes "Design 6.11", after finding 7's changes |
+| Q207 | A "More" chip at the bottom edge of the cards' column, 48 dp to touch, in the snackbar's colors (section 11 has the measurements). Not the scrollbar's thumb: 1.7 to 1 against a card in the light theme | No | S05-15 AC1: replace "(Q207's assumption: the scrollbar's thumb stays visible while the column overflows)" with "a "More" chip at the column's bottom edge (design 11): a down arrow and "More" in `inverseSurface` and `onInverseSurface`, in a touch target at least 48 dp high and wide; it doesn't show when everything fits or the column is at its end". Add an AC: "Given the chip, when it is tapped, then the cards scroll on by what shows, less 48 dp, or to the end; they still scroll by dragging; a screen reader reads "More messages". [widget]". To AC2 add: "the square kept clear at the center and the bottom edge `MapStatusCardsMeasure` reports are as before (S04-46's and S04-50's tests pass unchanged)". Drop Q207 from the traces; mark its row "Answered by the design" |
+| Q208 | "It's back" is offered by 6.3's rule in every view, always in its own box, "Put Feeder 4 back on the map?" (6.1). It is not an answer under "Change the 2023 map?" | No | Finding 3 below |
+| Q209 | The link opens the feature where it is now or last stood, as today or as a visit to that place's last day, with the line. No "Show" (6.1, "What an entry's link opens") | No | Finding 2 below |
+| Q210 | "Delete" in the "Remove" box opens today's "Delete Feeder 4?" dialog, unchanged (6.1). This reverses the draft's assumption | No. The owner can say "one box" to have the draft's way | Finding 5 below |
+| Q211 | The current place opens no visit; "Show" shows today's map. "Fix position" from the list asks that one question in every view, so today's "It moved" isn't offered there (6.1, "Where it's been") | No | Finding 4 below |
+| Q212 | Confirmed: `docs/design/reports.md`, beside Sprint 5, from S05-2's merge, accepted before any report or CSV story is written. Section 11 lists the nine things it must decide | **Yes.** Recommended: yes | To Q212's assumption add: "It must be accepted before any report or CSV story is written; design 11 lists what it decides." |
+
+### The findings
+
+**1. S05-4 AC5 and the entry's date.** Confirmed as the analyst wrote it:
+the criterion opens S05-12's route with a date, and the entry's own tap
+is proved in S05-7 AC1. It makes S05-4 depend on S05-12, which the build
+order already respects. The same wording is right in S05-10 AC3. *Owner:
+no. Edit:* in "What depends on what", "S05-4 needs S05-3 and S05-9."
+becomes "S05-4 needs S05-3, S05-9 and S05-12."
+
+**2. What opens when the feature wasn't there on the entry's date
+(Q209).** One rule, in S05-12 alone (6.1, "What an entry's link opens").
+S05-7 only adds the date to the link, and the advice. The rule also
+compares with the saved view, which is a year's map when a year is
+chosen, not always today's. *Owner: no. Edits:*
+
+- S05-12 AC2 becomes: "Given a route with a feature and a date, then
+  what opens follows design 6.1's "What an entry's link opens", where
+  the saved view is what the Map tab would show with no visit (today's
+  map, or the year chosen in "Filters"). (a) The feature was there on
+  the date and the saved view has it at that same placement: the map
+  opens as today (S03-10 AC9, S04-31), with no card. (b) It was there at
+  another place, or the saved view doesn't have it: the Map tab shows
+  every feature and the boundary as they stood that day, centers on the
+  feature and opens its sheet. (c) It wasn't there on the date: it opens
+  at its latest place with a shape, as today when the saved view has it
+  at that place and otherwise as a visit to that place's last day, and
+  its sheet shows "It wasn't on the map on Mar 3, 2021." (d) A deleted
+  feature opens nothing. For a feature moved in June, a February date
+  opens on the old place and a July date on the new one; with 2023
+  chosen in "Filters" and a feature moved in 2024, a 2026 date opens a
+  visit, not the 2023 map. [widget]"
+- S05-12's notes: delete the bullet that begins "A feature that wasn't
+  there on the route's date isn't drawn"; add `features/map/feature_sheet.dart`
+  (the line) to its files.
+- S05-7 AC3's last sentence (from "Its "Location on map" opens") becomes:
+  "Its "Location on map" opens as S05-12 AC2 (c) says, with "It wasn't
+  on the map on Mar 3, 2021." on the sheet. [widget]" Drop Q209 from its
+  traces.
+- "Texts and labels": the row for "It wasn't on the map on Mar 3, 2021."
+  names S05-12 and S05-7.
+- Q209's row: "Answered by the design (6.1)."
+
+**3. "It's back" outside today's map (Q208).** By 6.3's rule in every
+view, in a box of its own (6.1). 6.1's past-year table leaves it out on
+purpose: it isn't a correction of the year shown. The first revision's
+S05-5 criterion 5 named sheets whose tools were off; corrected in
+section 10. *Owner: no. Edits:*
+
+- S05-5 AC5 becomes: "Given a feature taken down earlier this year, shown
+  with the current year chosen in "Filters", then its sheet says
+  "Removed Jun 2, 2026" and offers "It's back". Its box, "Put Feeder 4
+  back on the map?", shows "From today. Earlier dates don't change.",
+  "Change date" (after the "not there" date, up to today), the maps that
+  change, "Put it back" and "Cancel". "Put it back" adds a placement
+  from that date with the shape the feature last had, and "Feeder 4 is
+  back from Dec 5, 2026." shows. [widget]" AC7's guard list gains this
+  box.
+- S05-14 AC5 becomes: "Given a feature whose place shown is followed by
+  "not there" and nothing else, on a past year or a date, then its sheet
+  says "Removed …" and offers "It's back" with S05-5 AC5's box,
+  unchanged: its own title, not "Change the 2023 map?", and the maps
+  that change. Afterward the view stays. [widget]"
+- "Texts and labels": "It's back" is "Design"; under it, "From today.
+  Earlier dates don't change." replaces "From today. Earlier dates keep
+  it off the map."; add the box's title, its buttons and the message
+  (6.11).
+- Drop Q208 from both stories' traces; its row: "Answered by the design
+  (6.1)."
+
+**4. "Where it's been" on the current place, and a "Removed" row
+(Q211).** 6.1's new "Where it's been" says what each kind of row offers.
+"Show" shows the place on the view already on screen when it has the
+feature there, so the current place opens no visit. "Fix position" from
+the list always asks that one question, on today's map too. A "Removed"
+row has "Change date" and "Remove this change" only, as the draft's note
+already had it. *Owner: no. Edits:*
+
+- S05-6 AC1: after the dates, add "In every year" for the only place;
+  replace from "and "Show" on each place" to the end with: "and "Show"
+  on each row with a shape this version can read. "Show" shows that
+  place: on the view already on screen when it has the feature at that
+  place (for the current place, today's map, with no visit), otherwise
+  on the map on that place's last day (S05-12). [widget]"
+- S05-6 AC4 becomes: "Given "Fix position" (or "Fix the outline") on a
+  row, then that place shows as in AC1 with "Move" (or "Edit shape")
+  started for a fix: whatever the view, the box offers that one answer
+  with the row's dates and the maps that change (S05-10 AC8), and saving
+  changes that row's shape only. On the current place that is today's
+  map with "Fix position" alone, not "It moved". [widget]"
+- S05-6, a new AC from its last note: "Given a "Removed" row, or a row
+  whose shape this version can't read, then it has no "Show" and no
+  "Fix position"; it has "Change date" and "Remove this change". After
+  "Remove this change" on a "Removed" row, the feature is on the map
+  again from that date, at the place before. A row with a shape has
+  "Remove this change" only when another row has a shape. [widget]"
+- S05-10 AC8: add "and the maps that change, under the tool's own title;
+  the same box shows when "Move" or "Edit shape" was started from "Where
+  it's been", in any view (S05-6 AC4)".
+- Drop Q211 from S05-6's traces; its row: "Answered by the design
+  (6.1)."
+
+**5. "Delete" inside "Remove" (Q210).** Today's "Delete Feeder 4?" dialog
+stays, unchanged, behind the box's "Delete" (6.1 gives the reasons). The
+box's line under "Delete" is then only "It was a mistake. It goes from
+every year."; the dialog says the rest. *Owner: no. Edits:*
+
+- S05-5 AC1: replace "(Q210's assumption: one box, no second "Delete
+  Feeder 4?" dialog)" with "("Delete" then opens today's dialog, AC3)".
+- S05-5 AC3 becomes: "Given "Delete" chosen, then the box closes and
+  today's "Delete Feeder 4?" dialog shows, its sentences and buttons
+  unchanged (S03-10 AC6, S03-17 AC5, S04-36 AC3). "Delete" there is a
+  soft delete with its photos and placements, the sheet closes, and
+  entries name it "Feeder 4 (deleted)"; "Cancel" returns to the sheet.
+  [widget]"
+- S05-14 AC1: add ""Delete" opens "Delete Feeder 4?", as S05-5 AC3."
+- "Texts and labels", the row for "Remove"'s answers: "No longer there"
+  reads "From today. It stays on earlier years' maps with its entries
+  and photos."; drop "(followed by today's "Its 3 log entries are kept."
+  when it has entries)".
+- Drop Q210 from S05-5's traces; its row: "Answered by the design (6.1):
+  the dialog stays."
+
+**6. Dependencies.** Section 11's list is complete now. *Owner: no.
+Edit:* in "What depends on what", besides finding 1's change, "S05-11
+needs S05-5 and S05-10." becomes "S05-11 needs S05-5 and S05-10, and
+S05-12 for AC8." (S05-10 and S05-14 already name S05-12.)
+
+**7. The missing texts.** All in 6.11. *Owner: only Q206's one answer.
+Edits to "Texts and labels":*
+
+| The draft's row | Change |
+| --- | --- |
+| The "Year" helper | Confirmed: "Shows where things were that year." Add to S05-3 AC2: the switch is disabled, with its value kept, while "Any year" is chosen |
+| "Edit shape"'s box: title and lines | Confirmed |
+| An area's or line's answers on a past year | Replace the parenthesis with 6.11's sentences: "It had this shape until it changed on Jan 1, 2024." and "This changes the shape of Food plot 2 …" |
+| "Fix position" on a past year or a date | Add the fourth case, from the beginning to a last day: "This changes where Feeder 4 was up to Mar 2, 2024." |
+| The maps a change reaches | Six forms (6.11). Correct the example: for dates Jun 14, 2022 to Mar 2, 2024 the line is "Maps that change: 2022 to 2023." Add "…, and today's.", "… 2023 and earlier." and "No year's map changes." |
+| A write refused because the dates changed | Delete the row. S05-10 AC10 becomes: "**Waits for D40 (Q204).** Given the place's dates changed while the box was open (rows written directly in the test), when an answer is tapped, then the write is refused, "The point couldn't be moved." shows (or the shape's message), nothing changes, the tool goes on with the drag kept, and the next box names the dates as stored now. [widget]" |
+| Validation messages | "Date can't be in the future"; "Choose a date"; "Choose the date it was taken down"; "Choose a date after the day it was put in"; "Choose a date from Jan 1, 2024 to Mar 2, 2024"; "The shape doesn't match the feature"; "The only place can't be removed. Delete the feature instead." |
+| The line while a tool is off | "This map can't be changed yet." for features; the boundary's line is confirmed |
+| A replaced row | Confirmed: "Replaced: another place has the same date." |
+| The advice under "It moved" | Confirmed; add, for a line or an area, "3 entries from these dates will show Food plot 2 with this shape." |
+| "Remove Feeder 4?", "Leave blank if it has always been there." | Confirmed |
+| The sheet's line for the place shown | Add "Here until Mar 2, 2024" and "Here in every year" |
+| "Where it's been", its rows' dates | Add "In every year" |
+| One line when an answer isn't offered | The five lines of 6.11 and the closing line |
+| Messages after a change | Add "Fixed where Feeder 4 was from Jun 14, 2022 to Mar 2, 2024.", "Feeder 4 is off the map from Jan 1, 2023." and "Feeder 4 is back from Dec 5, 2026." |
+| The boundary's answers | Add 6.11's titles and lines |
+| New rows | A failed or refused change: the six existing messages of 6.11, by tool. The advice on a date that passes or equals another place's. The line under "When was it there?". S05-15's "More" |
+
+**8. S05-2 AC9, "an older build ignores it".** The analyst's rewording is
+right in substance: what can be promised and tested is that no existing
+key changes. One correction: "the same parse v0.4.0 uses" won't exist
+once S05-2 has changed `fromJson`, so the test pins v0.4.0's text as a
+literal instead (6.3). The key is named here, since a stored name is
+permanent: `onlyWithWork`. *Owner: no. Edit:* in S05-2 AC9, from "written
+to the filter's text as a new key" to "reads the rest (…)" becomes:
+"written to the filter's text as `onlyWithWork`, a JSON boolean, after
+the four existing keys; only `false` reads as off, and a missing key or
+any other value reads as on; the four existing keys keep their names,
+value types and meaning (D6): v0.4.0's text for a filter, written in the
+test as a literal
+(`{"hiddenActivities":["census"],"hideNoActivity":true,"hiddenTypes":["gate"],"year":2026}`),
+reads as the same filter with the switch on, and the new text for that
+filter, with `onlyWithWork` taken out, has the same four keys and
+values".
+
+**9. Line numbers.** Rechecked at `d829025`: 38 references moved and are
+corrected above; the rest stand. The draft quotes no line numbers, and
+every file its stories name exists at `d829025`. *Owner: no. Edits:* the
+draft's "at `sprint-04` commit `6b1d1db`" can stay, with "file names
+checked at `d829025`"; S05-16's note may add that tests override
+`locationServiceProvider` from `core/data/location_service_provider.dart`,
+where S04-35 moved it.
+
+**Also: S04-50 and D04-19.** S04-50 is `Done` (QA round 31, merged in
+`d83d44e`), so nothing of it carries into Sprint 5. S04-35 failed that
+round on D04-19, a minor defect in the Log work form. *Owner: no. Edits:*
+in "What this plan covers", the S04-50 row becomes "`Done` in v0.4.0 (QA
+round 31); nothing carries over", and "Release conditions" drops its
+"Carried from v0.4.0" line. If D04-19's fix is put off to v0.5.0, it
+goes into the build order before S05-7 (step 4), the first Sprint 5
+story to change `features/log/entry_form_screen.dart` (section 11).
+
+The references that moved, with what to search for:
+
+| File | Search for | `7ebf2bd` | `d829025` |
+| --- | --- | --- | --- |
+| `features/map/map_screen.dart` | `_savingShape` | 236 | 238 |
+| | `_shapeGuard` | 249 | 251 |
+| | `void _focusOnce` | 345 | 347 |
+| | `_openFeature(String` | 373 | 375 |
+| | `_saveBoundary(`, its `propertyId` to its `_isCurrent` | 558 to 565 | 560 to 567 |
+| | `bool _isCurrent` | 574 | 576 |
+| | `_openBoundary()`, its `propertyId` to its `_isCurrent` | 608 to 620 | 610 to 622 |
+| | `get _shapeChanged` | 686 | 688 |
+| | `_askDiscardShape()` | 691 | 693 |
+| | `void _checkShapeGuard` | 719 | 721 |
+| | `Future<void> _saveEdit` | 745 | 747 |
+| | In it: its `propertyId` to its `_isCurrent` | 762 to 778 | 764 to 780 |
+| | In it: `.setGeometry(id,` | 769 | 771 |
+| | `_written(Future<Object>` | 794 | 797 |
+| | `Future<void> _confirmMove` | 890 | 883 |
+| | In it: the first `if (!mounted`, after the dialog | 905 | 898 |
+| | In it: `.setGeometry(feature.id,` | 918 | 911 |
+| | `Future<void> _goToMyLocation` | 994 | 987 |
+| | `Future<void> _openAddSheet` | 1034 | 1027 |
+| | `widget.property.boundary != null` | 1036 | 1029 |
+| | `void _announceAdded` | 1161 | 1154 |
+| | `void _saveFilter` | 1190 | 1183 |
+| | `statusCards: [` | 1583 to 1592 | 1579 to 1588 |
+| | `mapOverviewProvider`, to its `.end()` | 118 to 130 | 115 to 131 |
+| `features/map/feature_sheet.dart` | `void _close`, its `isCurrent` | 232 | 234 |
+| | `Future<void> _delete`, its `isCurrent` | 417 | 415 |
+| | `ref.watch(mapFeaturesProvider` | 437 | 435 |
+| | `final hidden =`, to `_HiddenByFilters(` | 462 to 467 | 464 to 476 |
+| `features/map/filters_sheet.dart` | `void _set(` | 117 | 147 |
+| `features/map/map_data.dart` | `final bool isEmpty` | 107 | 109 |
+| | `final mapViewProvider` | 168 | 171 |
+| `core/domain/map/map_filter.dart` | `factory FeatureCounts.of` | 365 | 379 |
+| `core/domain/map/logged_site.dart` | `from today's boundary` | 8 | 9 |
+| `core/domain/map/overview.dart` | `propertyMapPoint(` | 195 | 194 |
+| `core/app/form_guards.dart` | `busy;` | 27 | 28 |
+| | `bool refusesPush` | 69 | 70 |
+| `features/log/entry_form_screen.dart` | `selectableYears(` | 581 | 582 |
+| | `boundary: ref` | 1085 | 1081 |
+
+`map_screen.dart` is 1,856 lines, from 1,860. New at `d829025` and now
+named: `mapHasNothingToShow` (`map_filter.dart:362`), which S04-35 AC6
+wrote out for `MapView.isEmpty`.
