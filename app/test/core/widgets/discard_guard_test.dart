@@ -1,6 +1,15 @@
 // S04-19: the guard widget (D31) on a small form of its own: AC2 (Back and
 // system back, the dialog's answers, Save), AC4 (the registry through the
 // guard) and AC7 (the dialog at 320 dp with 2.0x text, in both themes).
+//
+// Changed on 2026-12-05 by S05-19 (D42): the sample form holds a
+// `FormSession` and gives it to the guard, which no longer takes `inputs`,
+// `listenable`, `busy`, `leaving` or `onBusy`. Where a test counted the
+// form being told (`onBusy`), it now expects the session's "Saving…"
+// message, shown once. S05-19's own tests are in `form_session_test.dart`.
+// QA round 20's `discard_guard_round20_qa_test.dart` (observation 77, a
+// discard that throws, S04-35 AC13) and `discard_throws_test.dart` (S04-35
+// AC13) were replaced by S05-19 AC3's tests there.
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -21,10 +30,9 @@ final saved = <String>[];
 /// to [saved] and closes. `saveWaits` holds Save waiting until completed;
 /// completed with an error, the save fails and the form stays.
 class _SampleForm extends StatefulWidget {
-  const _SampleForm({this.saveWaits, this.onBusy});
+  const _SampleForm({this.saveWaits});
 
   final Completer<void>? saveWaits;
-  final VoidCallback? onBusy;
 
   @override
   State<_SampleForm> createState() => _SampleFormState();
@@ -33,8 +41,7 @@ class _SampleForm extends StatefulWidget {
 class _SampleFormState extends State<_SampleForm> {
   final _name = TextEditingController(text: 'Feeder 4');
   var _kind = 'Feeder';
-  var _saving = false;
-  var _closing = false;
+  late final _session = FormSession(inputs: () => [_name, _kind]);
 
   @override
   void dispose() {
@@ -42,35 +49,30 @@ class _SampleFormState extends State<_SampleForm> {
     super.dispose();
   }
 
-  Future<void> _save() async {
-    setState(() => _saving = true);
-    try {
-      await widget.saveWaits?.future;
-    } on StateError {
-      if (mounted) setState(() => _saving = false);
-      return;
-    }
-    if (!mounted) return;
-    saved.add('${_name.text} ($_kind)');
-    setState(() => _closing = true);
-    await WidgetsBinding.instance.endOfFrame;
-    if (mounted) Navigator.of(context).pop();
-  }
+  Future<void> _save() => _session.save(
+    write: () async => widget.saveWaits?.future,
+    refused: 'Not saved',
+    done: (_) async {
+      saved.add('${_name.text} ($_kind)');
+      _session.leave();
+      await WidgetsBinding.instance.endOfFrame;
+      if (mounted) Navigator.of(context).pop();
+    },
+  );
 
   @override
   Widget build(BuildContext context) => DiscardGuard(
-    inputs: () => [_name.text, _kind],
-    listenable: _name,
-    busy: _saving && !_closing,
-    leaving: _closing,
-    onBusy: widget.onBusy,
+    session: _session,
     child: Scaffold(
       appBar: AppBar(
         title: const Text('Sample form'),
         actions: [
-          TextButton(
-            onPressed: _saving ? null : _save,
-            child: const Text('Save'),
+          ListenableBuilder(
+            listenable: _session,
+            builder: (context, _) => TextButton(
+              onPressed: _session.canSave ? _save : null,
+              child: const Text('Save'),
+            ),
           ),
         ],
       ),
@@ -95,10 +97,9 @@ class _SampleFormState extends State<_SampleForm> {
 
 /// The app: a start page with "Open form", which pushes the form.
 class _Harness {
-  _Harness({this.saveWaits, this.onBusy});
+  _Harness({this.saveWaits});
 
   final Completer<void>? saveWaits;
-  final VoidCallback? onBusy;
   late final container = ProviderContainer();
   FormGuards get guards => container.read(formGuardsProvider);
 
@@ -118,7 +119,7 @@ class _Harness {
       ),
       GoRoute(
         path: '/form',
-        builder: (_, _) => _SampleForm(saveWaits: saveWaits, onBusy: onBusy),
+        builder: (_, _) => _SampleForm(saveWaits: saveWaits),
       ),
     ],
   );
@@ -146,6 +147,7 @@ class _Harness {
 }
 
 Finder get formOpen => find.text('Sample form');
+Finder get savingShown => find.text(DiscardTexts.saving);
 Finder get nameField => find.byType(TextField);
 
 String nameText(WidgetTester tester) =>
@@ -314,11 +316,13 @@ void main() {
       expect(harness.guards.hasChanges, isFalse);
     });
 
+    // Changed on 2026-12-05 by S05-19 (D42): "the form is told" (an
+    // `onBusy` count of 2, then 3) is now the session's "Saving…", shown
+    // once while it shows.
     testWidgets('S04-19 AC2: while Save waits, Back shows no dialog and '
-        'leaves the form open; the form is told', (tester) async {
+        'leaves the form open; the form says "Saving…"', (tester) async {
       final waits = Completer<void>();
-      var told = 0;
-      final harness = _Harness(saveWaits: waits, onBusy: () => told++);
+      final harness = _Harness(saveWaits: waits);
       await harness.pump(tester);
       await tester.enterText(nameField, 'Feeder 5');
       await tester.pump();
@@ -329,12 +333,12 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(AlertDialog), findsNothing);
       expect(formOpen, findsOneWidget);
-      expect(told, 2);
+      expect(savingShown, findsOneWidget);
       // The registry is refused the same way, with no dialog.
       expect(await harness.guards.mayReplaceStack(), isFalse);
       await tester.pump();
       expect(find.byType(AlertDialog), findsNothing);
-      expect(told, 3);
+      expect(find.byType(SnackBar), findsOneWidget);
 
       waits.complete();
       await tester.pumpAndSettle();
@@ -477,14 +481,16 @@ void main() {
 
   group('S04-25 AC6: the guard registers the form while Save waits, '
       'changed or not (S04-19 AC4 widened)', () {
+    // Changed on 2026-12-05 by S05-19 (D42): "the form is told" (an
+    // `onBusy` count of 1, then 2) is now the session's "Saving…", shown
+    // once while it shows.
     testWidgets('S04-25 AC6: an unchanged form is registered from the Save '
         'tap until the save ends; the registry is refused with no dialog '
-        'and the form is told; once saved, it isn\'t registered', (
+        'and the form says "Saving…"; once saved, it isn\'t registered', (
       tester,
     ) async {
       final waits = Completer<void>();
-      var told = 0;
-      final harness = _Harness(saveWaits: waits, onBusy: () => told++);
+      final harness = _Harness(saveWaits: waits);
       await harness.pump(tester);
       expect(harness.guards.hasChanges, isFalse);
       await tester.tap(find.text('Save'));
@@ -494,12 +500,12 @@ void main() {
       expect(await harness.guards.mayReplaceStack(), isFalse);
       await tester.pump();
       expect(find.byType(AlertDialog), findsNothing);
-      expect(told, 1);
+      expect(savingShown, findsOneWidget);
       expect(formOpen, findsOneWidget);
       await systemBack(tester);
       expect(find.byType(AlertDialog), findsNothing);
       expect(formOpen, findsOneWidget);
-      expect(told, 2);
+      expect(find.byType(SnackBar), findsOneWidget);
 
       waits.complete();
       await tester.pumpAndSettle();

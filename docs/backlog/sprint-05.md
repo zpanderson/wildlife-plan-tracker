@@ -491,7 +491,7 @@ before Sprint 5 adds a box and a date picker to every tool.
 
 ### S05-19 One owner for a form's save and leave
 
-Status: Todo
+Status: Ready for QA
 Traces: NFR-15, D31, D42 (proposed, Q214), D3, D25, S04-19, S04-22, S04-25, S04-33, S04-34, S04-35 AC13, S04-47, D04-19; v0.4.0 observations 77, 103, 111, 134, 135, 136, 138; review R2, section 6, section 8 ("The registry's order")
 
 Plumbing; nothing a user can reach changes. A form's life (editing,
@@ -615,6 +615,203 @@ forms, with two flags and six callbacks between them (review R2).
   (`_askingShape`, `_askDiscardShape`, `_checkShapeGuard`); this story
   leaves it to S05-18's file owner and S05-20, and AC2 keeps its tests
   passing.
+
+**Handoff (developer)**
+
+Built on 2026-12-05, on `2dbe6c6`. Every criterion has a test; each key
+rule was probed (broken, a test failed, restored). D42 as accepted (O56),
+so AC3's main branch, not its "if the owner keeps S04-35 AC13" one.
+
+*What changed*
+
+- **The session** (`app/lib/core/widgets/form_session.dart`, new):
+  `FormSession` (a `ChangeNotifier`), `FormPhase` (`editing`, `asking`,
+  `checking`, `writing`, `discarding`, `closed`) and `FormInput`. A form
+  gives it, once, `inputs` (a list in which a `TextEditingController` or
+  another `ValueListenable` stands for its value and is listened to, and a
+  `FormInput(value, listenables: …)` adds what to listen to for any other
+  value, such as the photo list or the owner cards), `ask`, `discard` and
+  `savingText`. `save(check:, confirm:, write:, refused:, onRefused:,
+  done:)` runs the phases: `check` busy (it brings the first error into
+  view, a wait Save starts), `confirm` optional and not busy (phase
+  `asking`), `write` busy (with the entry form's waits for photos and the
+  position), `done` busy until the form calls `leave()` just before it pops
+  or goes. Refusals are caught by `isWriteRefusal` around `write` only and
+  show `refused`; "Saving…" is shown by the session (`SavingNotice`) and
+  hidden when the save ends. `back()` is Back's logic (shared question,
+  D04-12), `canSave` disables Save buttons, `discardStarted` replaces the
+  entry form's `_discarding` reads. A discard runs once; an error in it is
+  reported (`reportFormError`, `FlutterError.reportError`) and goes no
+  further.
+- **The guard** (`core/widgets/discard_guard.dart`): `DiscardGuard(session:,
+  close:, child:)`. It attaches the session (snapshot, registration) in
+  `initState`, detaches it in `dispose`, calls `session.refresh()` in
+  `didUpdateWidget` (values set with `setState`, and listenables that came
+  with a rebuild, such as an added owner card) and builds a `PopScope`
+  from `session.mayPop`. Its `build` makes no registry call. It re-exports
+  `form_session.dart`; `askDiscardChanges` stays in this file (S04-43's
+  surface list names it here).
+- **The registry** (`core/app/form_guards.dart`): the API stays
+  (`register`, `unregister`, `isRegistered`, `mayReplaceStack`,
+  `hasChanges`, `count`). `FormGuard` gains `closing`, `tellBusy` and
+  `holds`; `busy` is now pure. A session registers for its whole life
+  (open order, so the top form is asked first, AC5) and the registry reads
+  its state live through `holds` (a change, a Save running, or a question
+  or "Discard" under way). New: `isSaving` and `mayPush` (pure queries)
+  and `tellSaving()` (the top busy form says "Saving…"); `refusesPush()`
+  is gone. `mayReplaceStack` refuses with `tellSaving` before asking
+  anyone while a Save runs; after every "Discard" each discard runs in its
+  own `try` (error reported) and the navigation goes on; each form's
+  `kept` is in its own `try` too (observation 135). `kept` itself stays:
+  it is D04-12's "navigation dropped" signal, never sent after a discard.
+- **notifications.dart**: a pushed reminder is dropped when
+  `!guards.mayPush`, then `guards.tellSaving()`.
+- **D04-19's fix removed**: `keptAfterDiscard` in `photo_list.dart` and
+  `document_list.dart` (both files are back to their state before
+  D04-19), `onKept`, and the property form's `_resumeLookups`.
+  `AddressSuggester.reopen()` and its tests stay for S05-24 (its doc
+  comment now says so).
+- **The five forms**: each has one `late final _session = FormSession(…)`
+  and `DiscardGuard(session: _session, …)`; `_saving`, `_closing`,
+  `_discarding`, `SavingNotice`, the `listenable`s and the try/finally
+  wrappers are gone. Each `_save` is `_session.save(…)` with its write in
+  `_write()`. The entry form's own notice (`_savingNoticeShown`,
+  `_savingNotice()`) is gone; its words stay as the session's
+  `savingText: EntryTexts.savingWait`. Its lock is now
+  `phase == writing || closed`, its Save button `_session.canSave`, and its
+  scaffold sits in a `ListenableBuilder` on the session (the feature form's
+  and practice editor's Save buttons too). "Delete" in the chore and
+  practice editors calls `_session.leave()`.
+- **AC9**: Log work saved for another property and opened on its own
+  (`go`, so it can't pop) now stays busy while `selectCurrentProperty`
+  runs and leaves just before `router.go(home)`, as Add property already
+  did (`_close(…, leaving:)`).
+- Docs: S04-35 AC13 has a dated "Reversed by S05-19 AC3" note, and the
+  out of scope row for observation 111 is marked done (`sprint-04.md`).
+
+Files (lib): `core/app/form_guards.dart`, `core/app/notifications.dart`,
+`core/domain/form_changes.dart` (a comment), `core/widgets/form_session.dart`
+(new), `core/widgets/discard_guard.dart`, `saving_notice.dart` (a comment),
+`photo_list.dart`, `document_list.dart`,
+`features/log/entry_form_screen.dart`, `features/map/feature_form_screen.dart`,
+`features/properties/property_form_screen.dart`,
+`features/properties/address_suggestions.dart` (comments only),
+`features/schedule/chore_editor.dart`,
+`features/import/practice_editor_screen.dart`. **None of S05-18's files**
+(`map_screen.dart`, `feature_sheet.dart`, `boundary_sheet.dart`): the
+shape edit's registration is unchanged, since `FormGuard(ask:, discard:)`
+still works as before.
+
+*Tests*
+
+- New: `test/core/widgets/form_session_test.dart` (22 tests, a generic
+  form of its own under go_router with the app's
+  `openNotificationRoute`): AC1 (source checks of the five forms and the
+  guard), AC3 (three forms with the middle discard throwing; Back's own
+  discard throwing, observation 136; a shared Back with a throwing
+  discard; no "kept" after discards), AC4, AC5 (a counting registry; the
+  top form asked first), AC6 (unit), AC7 (an in-form question box: Back,
+  pushed and Home reminders, "Not now"), AC10, and D04-12 with a discard.
+  In `test/core/app/form_guards_test.dart`: AC3 and AC4 at the registry,
+  observation 135.
+- AC9: `save_busy_test.dart`, group "S05-19 AC9" (Log work for another
+  property); Add property's case is S04-47 AC2's existing test there.
+- AC2 and AC8: the five forms' widget tests, the shape edit's and S04-25's
+  pass unchanged, except as listed below.
+- **Merged on touch** (R6): `form_guards_busy_test.dart` and QA's
+  `form_guards_round20_qa_test.dart` into `form_guards_test.dart`; QA's
+  `s04_47_add_property_round27_qa_test.dart` into `save_busy_test.dart`
+  (group "QA S04-47 AC2 (round 27)"); `shape_edit_discard_throws_test.dart`
+  into `shape_edit_discard_test.dart` (rewritten for AC3).
+- **Changed, each with a dated note**: `discard_guard_test.dart` (the
+  sample form holds a session; the two tests that counted `onBusy` now
+  expect "Saving…" once); the busy tests merged into `form_guards_test.dart`
+  (`refusesPush()` to `mayPush`/`tellSaving()`); round 27's "when making
+  the new property current throws" (`refusesPush()` to `mayPush`);
+  `shape_edit_round24_qa_test.dart`'s two observation 77 tests (the
+  navigation goes on, the error is reported, no `kept`, and the edit
+  registered under a throwing form now ends too; the first loses "(as
+  built)", T3).
+- **Deleted** (replaced by AC3's, AC10's or AC4's tests):
+  `test/core/widgets/discard_guard_on_kept_test.dart`,
+  `discard_guard_on_kept_round32_qa_test.dart` (with observation 134's and
+  135's "(as built)" tests), `discard_throws_test.dart`,
+  `discard_guard_round20_qa_test.dart`,
+  `form_lists_kept_after_discard_test.dart`,
+  `form_lists_kept_round32_qa_test.dart`;
+  `test/features/forms/kept_after_discard_forms_test.dart`;
+  `test/features/log/entry_form_kept_after_discard_test.dart`,
+  `entry_form_kept_round32_qa_test.dart` (with observation 138's "(as
+  built)" test), `s04_35_discard_throws_round31_qa_test.dart`;
+  `test/features/properties/property_form_kept_after_discard_test.dart`;
+  `test/features/map/shape_edit_discard_throws_test.dart` (merged, above);
+  `test/core/app/form_guards_busy_test.dart`,
+  `form_guards_round20_qa_test.dart`,
+  `test/features/forms/s04_47_add_property_round27_qa_test.dart` (merged).
+  The third test of QA's round 20 registry file (observation 77, S04-35
+  AC13) is the one test from the merged files that was dropped, replaced
+  by AC3's.
+- **One more "(as built)" test deleted (T3)**: QA's "QA S04-25 AC6
+  (observation 85, as built): a Home tap that comes after the Save tap but
+  before the next frame finds the unchanged form not yet registered, so it
+  replaces the form and the entry is never saved"
+  (`entry_form_save_waits_round22_qa_test.dart`). Registration now follows
+  the session, which is busy from the tap, so the tap is dropped with the
+  message and the entry is saved; `entry_form_save_waits_test.dart` pins
+  that ("S04-25 AC6, S05-19 AC5 (observation 85)"). This is the only
+  behavior change outside AC3, a side effect of AC5; nothing a person can
+  do within one frame.
+- Probes (all failed a test, then restored): the registry's per-discard
+  `try`; the session's catch of Back's discard error; `isSaving` showing
+  "Saving…"; no busy check before asking; re-registering on a change
+  (AC5's count and order); controllers not listened to (AC6); Save's
+  question counted as busy (AC7); the entry form and Add property leaving
+  before `selectCurrentProperty` (AC9); "kept" clearing "discarding" under
+  a waiting Back (AC10); `closing` off (QA round 27's "reading 1"); the
+  per-form `try` around `kept` (observation 135).
+
+*Readings*
+
+1. "Checking" is busy: S04-34 AC10's test has Back during the reveal
+   scroll show "Saving…", and AC2 keeps it, so I read the reveal as "a
+   wait Save itself starts". Only Save's own question (`confirm`) is not
+   busy.
+2. A form closing itself after Back's "Discard" still drops a pushed
+   reminder silently, as the entry form did through `busy: _discarding`
+   (QA round 27's "reading 1 (as built)" test, unchanged); a Home reminder
+   then goes on, as before. Hence `FormGuard.closing` beside `busy`.
+3. While a Save runs, `mayReplaceStack` asks no form at all (before, forms
+   above a busy one were asked first, then dropped). No screen can put a
+   changed form above a busy one, so no test saw it.
+4. The registry still has `kept`: it is the "navigation dropped" signal
+   for a Back that shared the question (D04-12), not D04-19's undo.
+5. Errors from a discard are reported with `FlutterError.reportError`
+   (once each). Today no discard can throw.
+
+*For QA*
+
+- The entry form's scaffold rebuilds on each session change (a
+  `ListenableBuilder`); look at the lock and Save's label while waiting.
+- `test/core/app_version_test.dart` fails at the base `2dbe6c6` (the
+  v0.4.0 bump missed `app/lib/core/app_version.dart`; fixed on
+  `origin/sprint-05` at `45216a8`); I left it alone.
+
+*Runs* (folder groups, T4, as S05-22 isn't built; on the final tree)
+
+- `flutter analyze`: no issues. `build_runner` leaves the tree unchanged.
+- `test/core/{data,domain,catalog,platform}`, the five scan and version
+  files in `test/core/` and `test/drift`: 3,749 passed, 6 skipped, 1
+  failed (`app_version_test.dart`, above); 6 min 12 s.
+- `test/core/{app,map,widgets}` and `test/*.dart`: 1,141 passed, 4
+  skipped; 5 min 7 s.
+- `test/features/map`, first 46 files sorted: 727 passed; 12 min 45 s.
+- `test/features/map`, the other 45: 910 passed, 1 skipped; 12 min 48 s.
+- `test/features/{log,forms,schedule,import}`: 814 passed, 1 skipped;
+  14 min 50 s.
+- `test/features/{properties,plan,home,links,settings}` and
+  `test/features/*.dart`: 973 passed; 15 min 9 s.
+- In total, 8,314 passed, 12 skipped, 1 failed (8,327 tests), in about 35
+  minutes of wall time, run two groups at a time.
 
 ### S05-24 A refused property Save turns the address suggestions back on (optional)
 

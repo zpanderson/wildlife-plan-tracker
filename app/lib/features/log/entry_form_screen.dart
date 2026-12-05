@@ -33,7 +33,6 @@ import '../../core/domain/photos/prepared_photo.dart';
 import '../../core/domain/plan_rules.dart';
 import '../../core/domain/practice_unit.dart';
 import '../../core/domain/property_input.dart';
-import '../../core/domain/write_refusal.dart';
 import '../../core/widgets/add_photos_sheet.dart';
 import '../../core/widgets/advice_view.dart';
 import '../../core/widgets/discard_guard.dart';
@@ -341,28 +340,30 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
   late Activity _activity;
   PracticeUnit? _unit;
   var _range = false;
-  var _saving = false;
+
+  /// The form's life: its inputs, question, discard, Save and leaving
+  /// (D42, S05-19). While Save runs (waiting for photos or the position
+  /// included), Back and a tapped reminder say "Saving… The form closes
+  /// when the entry is saved." instead of asking (S04-25 AC2, AC3, AC6),
+  /// and once "Discard" was chosen Save is refused (D03-170).
+  late final _session = FormSession(
+    inputs: _inputs,
+    ask: _askLeave,
+    discard: _discardNew,
+    savingText: EntryTexts.savingWait,
+  );
 
   /// Save has checked the form and waits (for photos or the position) or
-  /// writes: until the save ends, no field, chip, picker or button can be
-  /// changed, so the entry holds what was shown at the tap (S04-25 AC1,
-  /// AC5). Set in the same microtask as the tap's checks, so no input
-  /// comes between them.
-  var _locked = false;
-
-  /// "Saving… The form closes when the entry is saved." shows, on
-  /// [_savingMessenger] (S04-25 AC2): while it shows it is the messenger's
-  /// current snack bar, since it was shown after hiding the one before.
-  var _savingNoticeShown = false;
-  ScaffoldMessengerState? _savingMessenger;
+  /// writes, or has saved: until the save ends, no field, chip, picker or
+  /// button can be changed, so the entry holds what was shown at the tap
+  /// (S04-25 AC1, AC5). The session is writing from the same microtask as
+  /// the tap's checks, so no input comes between them.
+  bool get _locked =>
+      _session.phase == FormPhase.writing || _session.phase == FormPhase.closed;
 
   /// "Location on map": the chosen features, kept in memory and written
   /// only on Save, like the other fields (S03-10 AC8).
   late Set<String> _featureIds;
-
-  /// Set once the entry is saved: the form is closing, and Save stays
-  /// disabled (D03-41).
-  var _closing = false;
 
   /// The entry's photos on the form: saved ones with pending edits, and new
   /// ones, written only on Save (S03-16 AC1 to AC5).
@@ -389,17 +390,6 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
   /// Save waiting for the position, at most [savePositionWait] (AC2).
   _PositionWait? _positionWait;
   var _findingPosition = false;
-
-  /// "Discard" was chosen: the form deletes the new files and closes at
-  /// once; photos still being prepared, and receipts still being added, are
-  /// deleted when they come back (S04-47 AC4). Save is refused from then on
-  /// (D03-170), unless a tapped reminder's navigation that discarded the
-  /// form is dropped after all ([_keptAfterDiscard], D04-19).
-  var _discarding = false;
-
-  /// The text fields, which change without a rebuild: the guard listens
-  /// to them (S04-19).
-  late final Listenable _texts;
 
   /// Fields checked again when another changes (S02-7 AC6).
   final _startKey = GlobalKey<FormFieldState<String>>();
@@ -441,16 +431,6 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
     }
     _startText = TextEditingController(text: formatDate(_start));
     _endText = TextEditingController(text: formatDate(_end));
-    _texts = Listenable.merge([
-      _amount,
-      _hours,
-      _cost,
-      _performedBy,
-      _notes,
-      _whatWasDone,
-      _startText,
-      _endText,
-    ]);
     _activity = widget.activity;
     _featureIds = {...widget.featureIds};
     final intake = ref.read(photoIntakeProvider);
@@ -622,9 +602,18 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
 
   /// Closes the form with [result]: back to the screen under it, or, when
   /// the form was opened on its own (with `go`, as a notification or a cold
-  /// start opens it), to Home for the form's property (D03-41).
-  Future<void> _close(GoRouter router, bool result) async {
+  /// start opens it), to Home for the form's property (D03-41). [leaving]
+  /// runs just before it pops or goes: after Save, the form is busy until
+  /// then, so a reminder pushed while the property is made current is
+  /// dropped rather than replaced by the `go` (S05-19 AC9, observation
+  /// 103).
+  Future<void> _close(
+    GoRouter router,
+    bool result, {
+    VoidCallback? leaving,
+  }) async {
     if (router.canPop()) {
+      leaving?.call();
       router.pop(result);
       return;
     }
@@ -635,69 +624,63 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
     } on Exception {
       // Nothing to undo.
     }
+    leaving?.call();
     router.go(AppRoutes.home);
   }
 
-  Future<void> _save() async {
-    // One save at a time, and none after one succeeded (D03-41) or once
-    // Discard was chosen (D03-170): the button is disabled from the first
-    // tap.
-    if (_saving || _closing || _discarding) return;
-    setState(() => _saving = true);
-    try {
-      await _validateAndSave();
-    } finally {
-      // The save has ended: "Saving…" has nothing more to say, and
-      // "The entry couldn't be saved." shows at once (S04-25 AC4).
-      final messenger = _savingMessenger;
-      if (_savingNoticeShown && messenger != null && messenger.mounted) {
-        messenger.hideCurrentSnackBar();
-      }
-      if (mounted && !_closing) {
-        setState(() {
-          _saving = false;
-          _locked = false;
-        });
-      }
-    }
-  }
-
-  /// Back or a tapped reminder while Save waits (S04-25 AC2, AC3, AC6):
-  /// the form stays, and says why. Once while it shows, so repeated taps
-  /// don't queue it.
-  void _savingNotice() {
-    if (!mounted || !_saving || _savingNoticeShown) return;
-    final messenger = ScaffoldMessenger.of(context);
-    _savingMessenger = messenger;
-    _savingNoticeShown = true;
-    messenger.hideCurrentSnackBar();
-    unawaited(
-      messenger
-          .showSnackBar(const SnackBar(content: Text(EntryTexts.savingWait)))
-          .closed
-          .then((_) => _savingNoticeShown = false),
+  /// Save. One at a time, and none after one succeeded (D03-41) or once
+  /// Discard was chosen (D03-170): the button is disabled from the first
+  /// tap. A refused write (the repositories' ArgumentError or StateError,
+  /// for example photos that no longer fit, S03-16 AC3) leaves everything
+  /// as it was, like a failed one (S04-35 AC16), and "The entry couldn't be
+  /// saved." shows at once (S04-25 AC4).
+  Future<void> _save() {
+    EntryValues? values;
+    return _session.save(
+      check: () async {
+        // The date is checked against today as it is now, as the
+        // repository checks it (S03-24 AC2).
+        ref.read(todayProvider.notifier).refresh();
+        // Every error shows, and the first is brought into view (S02-7
+        // AC7).
+        if (!await validateAndReveal(_formKey.currentState!)) return false;
+        if (!mounted) return false;
+        values = _validate().values;
+        return values != null;
+      },
+      // From here until the save ends, nothing on the form can change
+      // (S04-25 AC1, AC5).
+      write: () => _write(values!),
+      refused: "The entry couldn't be saved.",
+      done: _closeSaved,
     );
   }
 
-  Future<void> _validateAndSave() async {
-    // The date is checked against today as it is now, as the repository
-    // checks it (S03-24 AC2).
-    ref.read(todayProvider.notifier).refresh();
-    // Every error shows, and the first is brought into view (S02-7 AC7).
-    if (!await validateAndReveal(_formKey.currentState!)) return;
-    if (!mounted) return;
-    final values = _validate().values;
-    if (values == null) return;
-    // From here until the save ends, nothing on the form can change
-    // (S04-25 AC1, AC5).
-    setState(() => _locked = true);
+  /// Saved: Save stays disabled while the form closes, and leaving no
+  /// longer asks about new photos. The route pops once the frame lets it
+  /// (S03-16 AC5).
+  Future<void> _closeSaved(bool result) async {
+    final router = GoRouter.of(context);
+    if (router.canPop()) {
+      _session.leave();
+      await WidgetsBinding.instance.endOfFrame;
+      router.pop(result);
+      return;
+    }
+    await _close(router, result, leaving: _session.leave);
+  }
+
+  /// The wait and the write after Save's check (S04-25): the result is
+  /// whether "Entry saved" or "Entry updated" has something to say.
+  Future<bool> _write(EntryValues values) async {
     // S03-19 AC2: from Save, the position gets at most 5 more seconds.
     final position = _startPositionWait();
     // Photos still being prepared are saved with the entry (S03-16 AC2).
     if (_photos.isPreparing) {
       setState(() => _waitingForPhotos = true);
       await _photos.idle;
-      if (!mounted) return;
+      // Gone: the session goes no further.
+      if (!mounted) return false;
       setState(() => _waitingForPhotos = false);
     }
     // Still being found: "Finding your position…", then saved with it or
@@ -705,7 +688,7 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
     if (position != null) {
       if (!position.isDone) setState(() => _findingPosition = true);
       await position.future;
-      if (!mounted) return;
+      if (!mounted) return false;
       if (_findingPosition) setState(() => _findingPosition = false);
     }
     // Whatever has come by now, even after the 5 seconds ran out while
@@ -713,83 +696,65 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
     final loggedPosition = _position;
     final photoChanges = _photos.changes;
     final documentChanges = _documents.changes;
-    final router = GoRouter.of(context);
-    final messenger = ScaffoldMessenger.of(context);
     final practice = widget.planned;
     final saved = widget.saved;
     final entries = ref.read(entryServiceProvider);
     final featureIds = _savedFeatureIds();
-    final bool result;
-    try {
-      if (saved == null) {
-        await entries.add(
-          EntryFields(
-            propertyId: widget.propertyId,
-            practiceKey: practice?.practiceKey,
-            activity: practice?.activity ?? _activity,
-            startDate: values.startDate,
-            endDate: values.endDate,
-            amount: values.amount,
-            // The practice's unit is copied onto the entry (LOG-3).
-            unit: practice?.unit ?? values.unit,
-            description: values.description,
-            hours: values.hours,
-            costCents: values.costCents,
-            performedBy: values.performedBy,
-            notes: values.notes,
-          ),
-          featureIds: featureIds,
-          photoChanges: photoChanges,
-          documentChanges: documentChanges,
-          loggedPosition: loggedPosition,
-        );
-        result = true;
-      } else {
-        // A planned entry keeps its practice, activity, unit and text; an
-        // unplanned one takes the form's (Q27).
-        final updated = await entries.update(
-          saved.id,
-          EntryFields(
-            propertyId: saved.propertyId,
-            practiceKey: saved.practiceKey,
-            activity: practice == null ? _activity : saved.activity,
-            startDate: values.startDate,
-            endDate: values.endDate,
-            amount: values.amount,
-            unit: practice == null
-                ? values.unit
-                : saved.unit ?? (values.amount == null ? null : practice.unit),
-            description: practice == null
-                ? values.description
-                : saved.description,
-            hours: values.hours,
-            costCents: values.costCents,
-            performedBy: values.performedBy,
-            notes: values.notes,
-          ),
-          featureIds: featureIds,
-          photoChanges: photoChanges,
-          documentChanges: documentChanges,
-        );
-        // Unchanged, nothing was written: no "Entry updated" (S02-14 AC5).
-        // A change of links or photos alone counts (S03-10 AC8, S03-16
-        // AC4).
-        result = updated.changed;
-      }
-    } on Object catch (error) {
-      // A refused write (the repositories' ArgumentError or StateError, for
-      // example photos that no longer fit, S03-16 AC3) leaves everything
-      // as it was, like a failed one (`isWriteRefusal`, S04-35 AC16).
-      if (!isWriteRefusal(error)) rethrow;
-      messenger.showSnackBar(
-        const SnackBar(content: Text("The entry couldn't be saved.")),
+    if (saved == null) {
+      await entries.add(
+        EntryFields(
+          propertyId: widget.propertyId,
+          practiceKey: practice?.practiceKey,
+          activity: practice?.activity ?? _activity,
+          startDate: values.startDate,
+          endDate: values.endDate,
+          amount: values.amount,
+          // The practice's unit is copied onto the entry (LOG-3).
+          unit: practice?.unit ?? values.unit,
+          description: values.description,
+          hours: values.hours,
+          costCents: values.costCents,
+          performedBy: values.performedBy,
+          notes: values.notes,
+        ),
+        featureIds: featureIds,
+        photoChanges: photoChanges,
+        documentChanges: documentChanges,
+        loggedPosition: loggedPosition,
       );
-      return;
+      return true;
+    } else {
+      // A planned entry keeps its practice, activity, unit and text; an
+      // unplanned one takes the form's (Q27).
+      final updated = await entries.update(
+        saved.id,
+        EntryFields(
+          propertyId: saved.propertyId,
+          practiceKey: saved.practiceKey,
+          activity: practice == null ? _activity : saved.activity,
+          startDate: values.startDate,
+          endDate: values.endDate,
+          amount: values.amount,
+          unit: practice == null
+              ? values.unit
+              : saved.unit ?? (values.amount == null ? null : practice.unit),
+          description: practice == null
+              ? values.description
+              : saved.description,
+          hours: values.hours,
+          costCents: values.costCents,
+          performedBy: values.performedBy,
+          notes: values.notes,
+        ),
+        featureIds: featureIds,
+        photoChanges: photoChanges,
+        documentChanges: documentChanges,
+      );
+      // Unchanged, nothing was written: no "Entry updated" (S02-14 AC5).
+      // A change of links or photos alone counts (S03-10 AC8, S03-16
+      // AC4).
+      return updated.changed;
     }
-    // Saved: Save stays disabled while the form closes, and leaving no
-    // longer asks about new photos.
-    await _markClosing();
-    await _close(router, result);
   }
 
   /// The wait for the position Save starts (S03-19 AC2): none when editing
@@ -827,7 +792,7 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
         // deleted ([FormPhotoList.preparing]), so no message may say they
         // were added or kept in the app (D04-16). It reads only this
         // state's own fields, never `ref` or `context` (S04-26 AC4).
-        onPrepared: (_) async => !mounted || _discarding
+        onPrepared: (_) async => !mounted || _session.discardStarted
             ? const PreparedOutcome.notStored([])
             : const PreparedOutcome(),
       );
@@ -861,22 +826,28 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
   /// (observation 59).
   List<Object?> _inputs() => [
     _activity,
-    _whatWasDone.text,
-    _startText.text,
+    _whatWasDone,
+    _startText,
     _range,
-    _range ? _endText.text : null,
-    _amount.text,
+    _range ? _endText : null,
+    _amount,
     _unit,
-    _hours.text,
-    _cost.text,
-    _performedBy.text,
-    _notes.text,
+    _hours,
+    _cost,
+    _performedBy,
+    _notes,
     _featureIds,
-    [
-      for (final item in _photos.items)
-        (item.id, item.caption, item.includeInReport),
-    ],
-    [for (final item in _documents.items) (item.id, item.kind)],
+    FormInput(
+      [
+        for (final item in _photos.items)
+          (item.id, item.caption, item.includeInReport),
+      ],
+      listenables: [_photos],
+    ),
+    FormInput(
+      [for (final item in _documents.items) (item.id, item.kind)],
+      listenables: [_documents],
+    ),
   ];
 
   /// Whether the form holds new photos or files, ones still being
@@ -936,31 +907,8 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
   /// when its preparation ends ([FormPhotoList.discardNew]). Nothing is
   /// written.
   Future<void> _discardNew() async {
-    if (mounted) setState(() => _discarding = true);
     await _photos.discardNew();
     await _documents.discardNew();
-  }
-
-  /// The tapped reminder whose "Discard" ran [_discardNew] was dropped after
-  /// all (a form under this one whose discard threw; S04-35 AC13, D04-19):
-  /// the form is usable again with its values, Save included. The new
-  /// photos and files whose copies were deleted leave the form, since they
-  /// are gone; photos and receipts still being prepared are added when
-  /// they are ready, as before "Discard". Saved photos and documents, and
-  /// their pending edits, are as they were.
-  void _keptAfterDiscard() {
-    _photos.keptAfterDiscard();
-    _documents.keptAfterDiscard();
-    if (mounted) setState(() => _discarding = false);
-  }
-
-  /// Marks the form as closing and waits for the frame that lets the route
-  /// pop: until then, the guard's `PopScope` would still hold it (S03-16
-  /// AC5).
-  Future<void> _markClosing() async {
-    if (!mounted) return;
-    setState(() => _closing = true);
-    await WidgetsBinding.instance.endOfFrame;
   }
 
   /// "Add receipt photo" (S03-18 AC1, AC2): a receipt on the form. One
@@ -978,7 +926,7 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
       notices: _notices,
     );
     if (documents.isEmpty) return;
-    if (!mounted || _discarding) {
+    if (!mounted || _session.discardStarted) {
       await service.discard(documents);
       return;
     }
@@ -998,7 +946,7 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
       kind: DocumentKind.receipt,
     );
     if (documents.isEmpty) return;
-    if (!mounted || _discarding) {
+    if (!mounted || _session.discardStarted) {
       await service.discard(documents);
       return;
     }
@@ -1060,22 +1008,17 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
     // S04-19: Back asks while the form has changes. While Save runs
     // (waiting for photos included) leaving isn't offered: the save goes on
     // and closes the form (D03-170); Back and a tapped reminder show
-    // "Saving…" instead, and the form is registered, changed or not
+    // "Saving…" instead, and the form counts as registered, changed or not
     // (S04-25 AC2, AC3, AC6); a reminder whose route is pushed is dropped
-    // with it (S04-47 AC1). Once Discard is chosen, Save is refused, so
-    // only Discard closes the form, unless the reminder's navigation is
-    // dropped after all (D04-19).
+    // with it (S04-47 AC1). Once Discard is chosen, Save is refused, and
+    // the form closes or is replaced (D42). The session says which (S05-19).
     return DiscardGuard(
-      inputs: _inputs,
-      listenable: _texts,
-      leaving: _closing,
-      busy: _saving || _discarding,
-      onBusy: _savingNotice,
-      ask: _askLeave,
-      discard: _discardNew,
-      onKept: _keptAfterDiscard,
+      session: _session,
       close: () => _close(GoRouter.of(context), false),
-      child: _scaffold(theme, practice, number, warning),
+      child: ListenableBuilder(
+        listenable: _session,
+        builder: (context, _) => _scaffold(theme, practice, number, warning),
+      ),
     );
   }
 
@@ -1114,7 +1057,7 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
         ),
         actions: [
           TextButton(
-            onPressed: _saving || _discarding ? null : _save,
+            onPressed: _session.canSave ? _save : null,
             child: _SaveLabel(
               _waitingForPhotos
                   ? savingPhotosLabel

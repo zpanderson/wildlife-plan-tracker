@@ -10063,6 +10063,17 @@ S04-45 because both change the real map surface.
     none, "S04-35 AC13 is not built yet"), with a dated note naming
     observation 95, and its other checks stay. Added on 2026-12-04 from
     v0.4.0 observation 77. [unit, widget]
+
+    **Reversed on 2026-12-05 by S05-19 AC3 (D42, O56; `sprint-05.md`).** A
+    form's discard is cleanup: when one throws, the other forms' discards
+    still run, the navigation goes on, the error is reported once, and no
+    form is told `kept` after its discard ran. Back's own "Discard" whose
+    discard throws still closes the form (observation 136). This
+    criterion's tests and D04-19's are replaced by S05-19 AC3's (the
+    handoff note of S05-19 lists the files deleted and changed);
+    `onKept`, the lists' `keptAfterDiscard` and the property form's
+    `_resumeLookups` are gone, and `AddressSuggester.reopen()` stays for
+    S05-24.
 14. Given `CurrentPropertySelector.select` waiting when the whole provider
     scope is disposed (the app closing, or a test ending), then nothing is
     called on the disposed overview notifier, and no error comes from it:
@@ -14908,7 +14919,7 @@ What a reader might expect here, and where it goes instead.
 | How a row inserted and then soft-deleted in one transaction (S04-36's photos) reaches the sync sink: an insert, then a delete (v0.4.0 observation 40) | SYN-4, D3 | The sync design pass (first row) |
 | Repositories throwing a refusal type of their own, so that the screens' shared rule (`isWriteRefusal`) no longer takes `RangeError`, `IndexError` or a collection's "No element" `StateError`, which are bugs (v0.4.0 observation 100) | SYN-4, NFR-4 | The sync design pass (first row): sync brings most of the writes that can be refused, and its design names their errors. Until then such a bug in a write path shows "couldn't be saved", as S04-34's notes chose, and QA's unit test pins the rule. *(2026-12-05: the architect's review proposes the type now, D45: S05-21 brings `WriteRefused` and one rule in every screen in v0.5.0, and the existing throws convert before sync, review L2; both wait for Q214 (`sprint-05.md`).)* |
 | The county lines' generator (`tool/generate_reference_lines.dart`) taking the file's `version` from the cut-out, or as an argument, instead of always writing 1 (v0.4.0 observation 108) | MAP-14, D13 | The first refresh of the Census cut-out, which raises the version (D13) and changes S04-17 AC1's test with it |
-| A pure "is a form busy?" query beside `FormGuards.refusesPush()`, which shows "Saving…" while it answers (v0.4.0 observation 111) | D31 | With the first caller that only wants to know, without dropping anything (sync, or a link from outside the app). *(2026-12-05: S05-19 AC4 makes it a pure query, if the owner accepts D42 (Q214); review R2.)* |
+| A pure "is a form busy?" query beside `FormGuards.refusesPush()`, which shows "Saving…" while it answers (v0.4.0 observation 111) | D31 | With the first caller that only wants to know, without dropping anything (sync, or a link from outside the app). *(2026-12-05: S05-19 AC4 makes it a pure query, if the owner accepts D42 (Q214); review R2.)* **Done on 2026-12-05 by S05-19 AC4:** `FormGuards.isSaving` and `mayPush` are pure queries, and `tellSaving()` says why. |
 | The fake surface modeling flutter_map's start fit (v0.4.0 observation 123); `_fitsWaiting`, never the deciding check (126); the 0 dp fallback asking for tiles no one sees and keeping flutter_map's start fit (128); QA's round 30 "(fake vs real, as built)" test still naming D04-18 (132) | MAP-14, D21, D30 | With the architect's review's L3, camera insets and who moved the camera (D46, proposed; Q214): with S05-17 if it is built in v0.5.0, otherwise before the report's map (`sprint-05.md`, "Out of scope for v0.5.0") |
 | Not recommended, and not planned: "All properties" as a null current property or a stored setting; switching property on a marker's tap; a clustering package; grouping or labels inside the flutter_map layer; imagery tiles in the APK; a per-property marker picture or color; a hand-drawn outline of Texas; a background job for the last notification | — | — (overview design 9) |
 | Removing the debug-only address check screen | — | Once the owner's S04-1 AC9 lookups are recorded (Q171) |

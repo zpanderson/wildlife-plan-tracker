@@ -16,13 +16,11 @@ import '../../core/domain/map/geometry.dart';
 import '../../core/domain/map/map_feature.dart';
 import '../../core/domain/map/map_symbol.dart';
 import '../../core/domain/plan_rules.dart';
-import '../../core/domain/write_refusal.dart';
 import '../../core/map/map_providers.dart';
 import '../../core/map/map_symbol_icon.dart';
 import '../../core/widgets/advice_view.dart';
 import '../../core/widgets/discard_guard.dart';
 import '../../core/widgets/form_validation.dart';
-import '../../core/widgets/saving_notice.dart';
 import '../../core/widgets/system_bar.dart';
 import 'legend_card.dart' show ActivitySwatch;
 import 'map_data.dart';
@@ -264,16 +262,12 @@ class _FeatureFormState extends ConsumerState<_FeatureForm> {
   /// for the rest of this form (S04-7 AC2).
   var _showAllActivities = false;
 
-  /// From the tap on Save until its save ends, the check of the fields
-  /// included: the guard is `busy` (S04-34 AC10).
-  var _saving = false;
-
-  /// "Saving… The form closes when it's saved." (S04-34 AC10).
-  final _savingNotice = SavingNotice();
-
-  /// Set once the feature is saved: the form is closing, and Save stays
-  /// disabled, so a second tap can't add it twice.
-  var _closing = false;
+  /// The form's life: its inputs, Save and leaving (D42, S05-19). While
+  /// Save runs, Back and a tapped reminder say "Saving… The form closes
+  /// when it's saved." (S04-34 AC10); once the feature is saved, the form
+  /// is closing and Save stays disabled, so a second tap can't add it
+  /// twice.
+  late final _session = FormSession(inputs: _inputs);
 
   bool get _isNew => widget.initial == null;
 
@@ -387,21 +381,22 @@ class _FeatureFormState extends ConsumerState<_FeatureForm> {
     if (!kept) _practiceKey = null;
   }
 
-  Future<void> _save() async {
-    if (_saving || _closing) return;
-    setState(() => _saving = true);
-    try {
-      await _validateAndSave();
-    } finally {
-      _savingNotice.hide();
-      if (mounted && !_closing) setState(() => _saving = false);
-    }
-  }
-
-  Future<void> _validateAndSave() async {
+  /// Save. A refusal (an `ArgumentError` or a `StateError`) says so as a
+  /// failed write does (S04-34 AC9).
+  Future<void> _save() => _session.save(
     // Every error shows, and the first is brought into view (S02-7 AC7).
-    if (!await validateAndReveal(_formKey.currentState!)) return;
-    if (!mounted) return;
+    check: () => validateAndReveal(_formKey.currentState!),
+    write: _write,
+    refused: FeatureFormTexts.saveFailed,
+    done: (result) {
+      // Saved: the form is closing, so Back no longer asks and the form
+      // isn't registered (S04-22).
+      _session.leave();
+      _close(result);
+    },
+  );
+
+  Future<Object> _write() async {
     final type = _type!;
     final name = _name.text.trim();
     final notes = _notes.text.trim();
@@ -415,33 +410,15 @@ class _FeatureFormState extends ConsumerState<_FeatureForm> {
       activity: _activity,
       practiceKey: _activity == null ? null : _practiceKey,
     );
-    final messenger = ScaffoldMessenger.of(context);
     final repository = ref.read(mapFeatureRepositoryProvider);
-    final Object result;
-    try {
-      final initial = widget.initial;
-      if (initial == null) {
-        result = NewFeatureSaved(
-          (await repository.add(widget.propertyId, fields)).info,
-        );
-      } else {
-        await repository.update(initial.id, fields);
-        result = name;
-      }
-    } catch (error) {
-      // A refusal (an `ArgumentError` or a `StateError`) says so as a
-      // failed write does (S04-34 AC9).
-      if (!isWriteRefusal(error)) rethrow;
-      messenger.showSnackBar(
-        const SnackBar(content: Text(FeatureFormTexts.saveFailed)),
+    final initial = widget.initial;
+    if (initial == null) {
+      return NewFeatureSaved(
+        (await repository.add(widget.propertyId, fields)).info,
       );
-      return;
     }
-    if (!mounted) return;
-    // Saved: the form is closing, so Back no longer asks and the form isn't
-    // registered (S04-22).
-    setState(() => _closing = true);
-    _close(result);
+    await repository.update(initial.id, fields);
+    return name;
   }
 
   /// The form's raw inputs for "Discard changes?" (D31, S04-22 AC2): what
@@ -449,10 +426,10 @@ class _FeatureFormState extends ConsumerState<_FeatureForm> {
   /// activity, as Save writes none without one.
   List<Object?> _inputs() => [
     _type,
-    _name.text,
+    _name,
     _activity,
     _activity == null ? null : _practiceKey,
-    _notes.text,
+    _notes,
   ];
 
   /// Back to the map with [result] (a [NewFeatureSaved], or an edit's
@@ -529,13 +506,7 @@ class _FeatureFormState extends ConsumerState<_FeatureForm> {
     final scheme = Theme.of(context).colorScheme;
     // Back asks before it drops a change (D31, S04-22 AC2).
     return DiscardGuard(
-      inputs: _inputs,
-      listenable: Listenable.merge([_name, _notes]),
-      leaving: _closing,
-      // While Save runs, Back and a tapped reminder say "Saving…" and the
-      // form stays (S04-34 AC10).
-      busy: _saving,
-      onBusy: () => _savingNotice.show(context),
+      session: _session,
       child: Scaffold(
         appBar: AppBar(
           title: Text(
@@ -544,9 +515,12 @@ class _FeatureFormState extends ConsumerState<_FeatureForm> {
                 : FeatureFormTexts.editTitle,
           ),
           actions: [
-            TextButton(
-              onPressed: _saving ? null : _save,
-              child: const Text(FeatureFormTexts.save),
+            ListenableBuilder(
+              listenable: _session,
+              builder: (context, _) => TextButton(
+                onPressed: _session.canSave ? _save : null,
+                child: const Text(FeatureFormTexts.save),
+              ),
             ),
           ],
         ),

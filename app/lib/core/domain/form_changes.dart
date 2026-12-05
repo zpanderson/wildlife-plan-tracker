@@ -19,10 +19,10 @@ abstract final class DiscardTexts {
   static const keepEditing = keepEditingLabel;
   static const discard = discardLabel;
 
-  /// Back or a tapped reminder while Save runs, on a form that passes
-  /// `busy` with no words of its own: the property form, the feature form,
-  /// the chore editor and the practice editor (S04-34 AC10). The entry
-  /// form keeps its own (S04-25).
+  /// Back or a tapped reminder while Save runs, on a form with no words of
+  /// its own: the property form, the feature form, the chore editor and
+  /// the practice editor (S04-34 AC10). The entry form keeps its own
+  /// (S04-25).
   static const saving = "Saving… The form closes when it's saved.";
 }
 

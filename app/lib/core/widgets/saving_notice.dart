@@ -5,8 +5,9 @@ import 'package:material_ui/material_ui.dart';
 import '../domain/form_changes.dart';
 
 /// "Saving… The form closes when it's saved." (S04-34 AC10): what a form
-/// whose Save runs says when Back or a tapped reminder is refused (its
-/// `DiscardGuard.onBusy`), as S04-25 has the entry form say its own.
+/// whose Save runs says when Back or a tapped reminder is refused, or the
+/// entry form's own words (S04-25). The form's `FormSession` shows it
+/// (D42, S05-19).
 ///
 /// It shows once while it shows, after hiding the message before it, so
 /// repeated Backs don't queue copies; [hide] takes it away when the save

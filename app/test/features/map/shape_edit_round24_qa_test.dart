@@ -249,11 +249,13 @@ void main() {
 
   group('QA S04-33 AC4: the registry and a form whose discard throws '
       '(observation 77)', () {
-    testWidgets('QA S04-33 AC4 (as built): the edit asked first, then a form '
+    // Renamed on 2026-12-05 by S05-19 AC3 (D42; T3: observation 77 is
+    // closed by it). Was "QA S04-33 AC4 (as built): … the error reaches the
+    // caller".
+    testWidgets('QA S04-33 AC4, S05-19 AC3: the edit asked first, then a form '
         'under it whose discard throws: the edit has already ended, its '
-        'shape put back and nothing written; the error reaches the caller', (
-      tester,
-    ) async {
+        'shape put back and nothing written; the navigation goes on and the '
+        'error is reported', (tester) async {
       final (map, id, _) = await editingPlot(tester);
       final before = await map.row(id);
       final guards = guardsOf(tester);
@@ -271,29 +273,38 @@ void main() {
       await tester.pump();
       expect(guards.count, 2);
 
-      final asking = expectLater(guards.mayReplaceStack(), throwsStateError);
+      // Changed on 2026-12-05 by S05-19 AC3 (D42, which reverses S04-35
+      // AC13): the navigation goes on and the error is reported (it reached
+      // the caller), and the form under the edit isn't told it was kept (it
+      // was told once). The edit has ended, as before.
+      final answer = guards.mayReplaceStack();
       await tester.pumpAndSettle();
       await tester.tap(dialogButton(DiscardTexts.discard));
       await tester.pumpAndSettle();
-      await asking;
+      expect(await answer, isTrue);
+      expect(tester.takeException(), isA<StateError>());
       await tester.pumpAndSettle();
       expect(editBar, findsNothing);
       expect(map.surface.scene.handles, isEmpty);
       expect(guards.isRegistered(lower), isTrue);
       expect(guards.count, 1, reason: 'the edit left the registry');
-      // Changed on 2026-12-05 by S04-35 AC13 (v0.4.0 observation 95): the
-      // form under the edit is told it was kept, once (it expected none
-      // while AC13 wasn't built). The edit stays ended: it has no `kept`.
-      expect(lowerKept, 1);
+      expect(lowerKept, 0);
       final after = await map.row(id);
       expect(after.geometry, before.geometry);
       expect(after.updatedAt, before.updatedAt);
       guards.unregister(lower);
     });
 
-    testWidgets('QA S04-33 AC4: a form registered after the edit (asked and '
-        'discarded first) whose discard throws: the edit is never '
-        'discarded and stays with its moves, registered', (tester) async {
+    // Changed on 2026-12-05 by S05-19 AC3 (D42, which reverses S04-35
+    // AC13): a discard that throws no longer stops the others, so the edit
+    // is discarded too and ends, and the navigation goes on with the error
+    // reported. Was "QA S04-33 AC4: a form registered after the edit (asked
+    // and discarded first) whose discard throws: the edit is never
+    // discarded and stays with its moves, registered" (and Cancel still
+    // asked).
+    testWidgets('QA S04-33 AC4, S05-19 AC3: a form registered after the edit '
+        '(asked and discarded first) whose discard throws: the edit is '
+        'discarded all the same and ends, its shape back', (tester) async {
       final (map, id, _) = await editingPlot(tester);
       map.surface.dragVertex(id, 0, [gp(29.99, -98.0)]);
       await tester.pump();
@@ -307,21 +318,19 @@ void main() {
           discard: () async => throw StateError('a discard that throws'),
         ),
       );
-      final asking = expectLater(guards.mayReplaceStack(), throwsStateError);
+      final answer = guards.mayReplaceStack();
       await tester.pumpAndSettle();
       expect(discardShapeDialog, findsOneWidget);
       await tester.tap(dialogButton(DiscardTexts.discard));
       await tester.pumpAndSettle();
-      await asking;
+      expect(await answer, isTrue);
+      expect(tester.takeException(), isA<StateError>());
       await tester.pumpAndSettle();
-      expect(editBar, findsOneWidget);
-      expect(handlesOf(map), moved);
+      expect(editBar, findsNothing);
+      expect(handlesOf(map), isNot(moved));
       guards.unregister(upper);
       await tester.pump();
-      expect(guards.count, 1);
-      // Cancel still asks.
-      await tapBar(tester, 'Cancel');
-      expect(discardShapeDialog, findsOneWidget);
+      expect(guards.count, 0);
     });
   });
 
