@@ -79,9 +79,10 @@ Future<void> _openMenu(WidgetTester tester, String documentId) async {
 void main() {
   group('D03-170: leaving while Save waits for photos', () {
     testWidgets(
-      'S03-16 AC2, AC5 (D03-170): back while "Saving photos…" asks nothing '
-      'and leaves the form open; the save then stores the entry with its '
-      'photos, discards no file and closes the form once',
+      'S03-16 AC2, AC5 (D03-170; S04-25 AC2): back while "Saving photos…" '
+      'asks nothing, shows "Saving… The form closes when the entry is '
+      'saved." and leaves the form open; the save then stores the entry '
+      'with its photos, discards no file and closes the form once',
       (tester) async {
         final (photos, _, key) = await _ranch();
         await photos.pump(tester);
@@ -103,6 +104,12 @@ void main() {
           find.widgetWithText(TextButton, 'Saving photos…'),
           findsOneWidget,
           reason: 'still open',
+        );
+        // Changed on 2026-12-05 for S04-25 AC2: Back was refused silently;
+        // it now says why.
+        expect(
+          find.text('Saving… The form closes when the entry is saved.'),
+          findsOneWidget,
         );
 
         photos.intake.hold!.complete();

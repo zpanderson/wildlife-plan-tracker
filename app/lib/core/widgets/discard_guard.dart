@@ -46,12 +46,14 @@ Future<bool> askDiscardChanges(
 /// - Changed, both ask: [ask], else "Discard changes?". "Keep editing"
 ///   leaves everything as it was. "Discard" runs [discard], then [close]
 ///   (by default, the route pops). Nothing is written.
-/// - While changed, the form is registered in [formGuardsProvider], so a
-///   notification's Home route asks first (AC5).
+/// - While changed, or while [busy], the form is registered in
+///   [formGuardsProvider], so a notification's Home route asks it first
+///   (AC5; S04-25 AC6 widened AC4's "only while it has a change").
 /// - With [leaving] (the form saved and is closing), nothing asks and it
 ///   isn't registered: Save never asks.
 /// - With [busy] (Save waits), Back is refused with no dialog and calls
-///   [onBusy]; a notification's Home route is refused the same way.
+///   [onBusy]; a notification's Home route is refused the same way, changed
+///   or not, so a save that waits is never lost to it (S04-25 AC6).
 ///
 /// Text fields change without the form rebuilding, so give their
 /// controllers as [listenable]; anything else that changes [inputs] must
@@ -80,7 +82,8 @@ class DiscardGuard extends ConsumerStatefulWidget {
   /// The form is closing after Save: it pops with no question.
   final bool leaving;
 
-  /// Save waits: Back does nothing but call [onBusy].
+  /// Save waits: Back does nothing but call [onBusy], and the form is
+  /// registered, changed or not (S04-25 AC6).
   final bool busy;
 
   /// Called when Back or a notification is refused while [busy].
@@ -172,10 +175,13 @@ class _DiscardGuardState extends ConsumerState<DiscardGuard> {
   }
 
   /// Checks the inputs, and registers the form while it has a change that
-  /// can still be lost.
+  /// can still be lost, or while Save waits (changed or not), so that
+  /// navigation replacing the stack is refused rather than losing the save
+  /// (S04-25 AC6, observation 58). The guard is rebuilt when [busy]
+  /// changes, so this runs then.
   void _check() {
     _changed = _isChanged();
-    if (_changed && !widget.leaving && !_left) {
+    if ((_changed || widget.busy) && !widget.leaving && !_left) {
       _guards.register(this, _registration);
     } else {
       _guards.unregister(this);
