@@ -1,17 +1,20 @@
 import 'package:drift/drift.dart';
 
 import '../../domain/high_fence.dart';
+import '../../domain/ids.dart';
 import '../../domain/map/boundary.dart';
 import '../../domain/map/geo_point.dart';
 import '../../domain/map/geojson.dart';
 import '../../domain/map/geometry.dart';
 import '../../domain/map/inner_point.dart';
+import '../../domain/map/placement.dart';
 import '../../domain/month_day.dart';
 import '../../domain/number_input.dart';
 import '../../domain/property_details_input.dart';
 import '../../domain/property_input.dart';
 import '../../domain/report_requirement.dart';
 import '../database.dart';
+import '../mappers.dart';
 import 'stamped_repository.dart';
 
 /// The fields a user edits on a property (PLN-1, without the boundary and
@@ -479,18 +482,88 @@ class PropertyRepository extends StampedRepository {
 
   /// Stores [area] as property [propertyId]'s boundary (S03-7 AC6, M5): a
   /// GeoJSON `Polygon` for one part or a `MultiPolygon` for several, in
-  /// D15's written form, and returns the property. The property is stamped,
-  /// and the earlier boundary is kept in `changes` (M10). Writing the same
-  /// boundary again changes nothing. The map point is never touched.
+  /// D15's written form, and returns the property. The map point is never
+  /// touched.
+  ///
+  /// From schema 5 (S05-1 AC7, AC9) the outline is written to the
+  /// property's latest live boundary row, which is stamped and keeps the
+  /// earlier outline in `changes` (M10). With no live row, the first row
+  /// ([firstBoundaryId]) takes it: written, or restored when it was
+  /// deleted, so no second row is made. `properties.boundary` follows
+  /// ([deriveBoundary]). Writing the same boundary again changes nothing.
   ///
   /// Throws an [ArgumentError] when the area has more points than the
   /// limit ([areaPointCountProblem], S04-28 AC1) or a part fails S03-6 AC4
-  /// ([areaProblem]), and a [StateError] when there is no such property (or it is deleted).
-  /// Nothing is written then.
+  /// ([areaProblem]), and a [StateError] when there is no such property (or
+  /// it is deleted). Nothing is written then.
   Future<Property> setBoundary(String propertyId, AreaGeometry area) async {
     final problem = areaPointCountProblem(area) ?? areaProblem(area);
     if (problem != null) throw ArgumentError.value(area, 'area', problem);
-    return _writeBoundary(propertyId, toGeoJson(area));
+    final text = toGeoJson(area);
+    final s = await stamp();
+    return db.transaction(() async {
+      await _requireProperty(propertyId);
+      final latest = (await _liveBoundaryRows(propertyId)).lastOrNull;
+      if (latest != null) {
+        await writer.update(
+          db.propertyBoundaries,
+          latest.id,
+          PropertyBoundariesCompanion(boundary: Value(text)),
+          s,
+        );
+      } else {
+        await _writeFirstBoundary(propertyId, text, s);
+      }
+      await deriveBoundary(propertyId);
+      return (await getById(propertyId))!;
+    });
+  }
+
+  /// Writes [text] to property [propertyId]'s first boundary row
+  /// ([firstBoundaryId], D1): restored when it was deleted (its date kept),
+  /// and inserted from the beginning when there is none. A property whose
+  /// `boundary` was written before its rows (by another phone or a raw
+  /// restore) first gets the row holding that outline, so the earlier one
+  /// is kept in `changes` (M10).
+  Future<void> _writeFirstBoundary(
+    String propertyId,
+    String text,
+    Stamp s,
+  ) async {
+    final id = firstBoundaryId(propertyId);
+    final first = await (db.select(
+      db.propertyBoundaries,
+    )..where((b) => b.id.equals(id))).getSingleOrNull();
+    if (first != null) {
+      await writer.update(
+        db.propertyBoundaries,
+        id,
+        PropertyBoundariesCompanion(
+          boundary: Value(text),
+          deletedAt: const Value(null),
+        ),
+        s,
+      );
+      return;
+    }
+    final stored = (await getById(propertyId))?.boundary;
+    await writer.insert(
+      db.propertyBoundaries,
+      PropertyBoundariesCompanion(
+        id: Value(id),
+        propertyId: Value(propertyId),
+        boundary: Value(stored ?? text),
+      ),
+      s,
+    );
+    if (stored != null) {
+      await writer.update(
+        db.propertyBoundaries,
+        id,
+        PropertyBoundariesCompanion(boundary: Value(text)),
+        s,
+      );
+    }
   }
 
   /// Sets property [propertyId]'s total acres to [acres], rounded to one
@@ -511,13 +584,81 @@ class PropertyRepository extends StampedRepository {
         );
       });
 
-  /// Removes property [propertyId]'s boundary (sets it to null) and returns
-  /// the property. Throws a [StateError] when there is no such property.
-  Future<Property> clearBoundary(String propertyId) =>
-      _writeBoundary(propertyId, null);
+  /// Removes property [propertyId]'s boundary and returns the property:
+  /// every live boundary row is soft-deleted, with one `deleted_at` (S05-1
+  /// AC9, D3), and `properties.boundary` becomes null ([deriveBoundary]).
+  /// Throws a [StateError] when there is no such property.
+  Future<Property> clearBoundary(String propertyId) async {
+    final s = await stamp();
+    return db.transaction(() async {
+      await _requireProperty(propertyId);
+      // Every live row, one that says nothing included.
+      for (final row in await _boundaryRowsQuery(propertyId).get()) {
+        await writer.softDelete(db.propertyBoundaries, row.id, s);
+      }
+      await deriveBoundary(propertyId);
+      return (await getById(propertyId))!;
+    });
+  }
 
-  Future<Property> _writeBoundary(String propertyId, String? text) =>
-      _writeColumn(propertyId, PropertiesCompanion(boundary: Value(text)));
+  /// Works out `properties.boundary` for property [propertyId] (S05-1 AC4;
+  /// D7, D36): the outline of its latest live boundary row, null included,
+  /// in date order ("from the beginning" first, then by date, then
+  /// `created_at`, then id); null with no live row. A row with no date and
+  /// no outline says nothing and is skipped. The one function that writes
+  /// it, through `RowWriter.setDerived`, so the property isn't stamped and
+  /// no change is recorded. Call it after any change to the property's
+  /// boundary rows, in the same transaction; running it again changes
+  /// nothing.
+  Future<void> deriveBoundary(String propertyId) async {
+    final latest = (await _liveBoundaryRows(propertyId)).lastOrNull;
+    await writer.setDerived(
+      db.properties,
+      propertyId,
+      PropertiesCompanion(boundary: Value(latest?.boundary)),
+    );
+  }
+
+  /// Property [propertyId]'s live boundary rows that say something, in date
+  /// order: "from the beginning" first (SQLite sorts NULL first), then by
+  /// date, then `created_at`, then id.
+  Future<List<PropertyBoundary>> _liveBoundaryRows(String propertyId) async => [
+    for (final row in await _boundaryRowsQuery(propertyId).get())
+      if (row.effectiveFrom != null || row.boundary != null) row,
+  ];
+
+  SimpleSelectStatement<$PropertyBoundariesTable, PropertyBoundary>
+  _boundaryRowsQuery(String propertyId) => db.select(db.propertyBoundaries)
+    ..where((b) => b.propertyId.equals(propertyId) & b.deletedAt.isNull())
+    ..orderBy([
+      (b) => OrderingTerm.asc(b.effectiveFrom),
+      (b) => OrderingTerm.asc(b.createdAt),
+      (b) => OrderingTerm.asc(b.id),
+    ]);
+
+  /// Property [propertyId]'s live boundary rows, in date order, read
+  /// tolerantly (S05-1 AC8, D16): an outline this version can't read is
+  /// handed out as stored, a date that isn't one keeps its text, and a row
+  /// with no date and no outline is left out. Never throws on a row.
+  Future<List<Placement>> getBoundaryRows(String propertyId) async =>
+      _boundaryPlacements(await _boundaryRowsQuery(propertyId).get());
+
+  /// [getBoundaryRows], emitted again whenever the property's boundary rows
+  /// change.
+  Stream<List<Placement>> watchBoundaryRows(String propertyId) =>
+      _boundaryRowsQuery(propertyId).watch().map(_boundaryPlacements);
+
+  static List<Placement> _boundaryPlacements(List<PropertyBoundary> rows) =>
+      List.unmodifiable([
+        for (final row in rows)
+          if (row.toPlacement() case final place when !place.saysNothing) place,
+      ]);
+
+  Future<void> _requireProperty(String propertyId) async {
+    if (await getById(propertyId) == null) {
+      throw StateError('No property $propertyId');
+    }
+  }
 
   /// Stores [point] as property [propertyId]'s map point (S03-29 AC18): a
   /// GeoJSON `Point` in D15's written form, and returns the property, which

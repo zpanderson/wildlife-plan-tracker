@@ -112,7 +112,8 @@ void main() {
     );
     final service = phone.service();
     await service.restore(await service.prepareRestore(backup));
-    expect(await phone.db.storedSchemaVersion(), 4); // S04-2: schema 4.
+    // S04-2: schema 4. S05-1 (2026-12-05): schema 5.
+    expect(await phone.db.storedSchemaVersion(), 5);
     expect(await phone.rows(), rows);
   });
 
@@ -164,7 +165,8 @@ void main() {
 
     final service = phone.service();
     await service.restore(await service.prepareRestore(zip));
-    expect(await phone.db.storedSchemaVersion(), 4); // S04-2: on to 4.
+    // S04-2: on to 4. S05-1 (2026-12-05): on to 5.
+    expect(await phone.db.storedSchemaVersion(), 5);
     expect(await phone.db.schemaShape(), await source.db.schemaShape());
     final rows = await phone.rows();
     expect(rows['properties']!.single['name'], 'Old Ranch');

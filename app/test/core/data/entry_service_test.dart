@@ -10,6 +10,7 @@ import 'package:wildlife_plan_tracker/core/data/repositories/entry_feature_repos
 import 'package:wildlife_plan_tracker/core/data/repositories/log_entry_repository.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/map_feature_repository.dart';
 import 'package:wildlife_plan_tracker/core/domain/activity.dart';
+import 'package:wildlife_plan_tracker/core/domain/ids.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/geo_point.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/geojson.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/geometry.dart';
@@ -290,9 +291,19 @@ void main() {
       expect(moved.row.name, 'Windmill');
       expect(moved.row.notes, 'North pasture');
       expect(moved.row.activity, Activity.supplementalWater);
+      // S05-1 AC9 (2026-12-05): from schema 5 the move is kept on the
+      // feature's placement (M10). This feature was written before its
+      // placements, so the first placement is made to hold its shape and
+      // then takes the new one: the earlier text is kept.
+      expect(await recorder.changesFor('map_features', 'f-windmill'), isEmpty);
+      final moves = await recorder.changesFor(
+        'map_feature_placements',
+        firstPlacementId('f-windmill'),
+      );
+      expect(moves, hasLength(1));
       expect(
-        await recorder.changesFor('map_features', 'f-windmill'),
-        hasLength(1),
+        moves.single.oldValue,
+        changeValue('{"type":"Point","coordinates":[-98.67,30.75]}'),
       );
     });
   });

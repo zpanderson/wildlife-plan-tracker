@@ -10,6 +10,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/change_recorder.dart';
 import 'package:wildlife_plan_tracker/core/domain/activity.dart';
+import 'package:wildlife_plan_tracker/core/domain/ids.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/geo_point.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/geojson.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/geometry.dart';
@@ -156,7 +157,14 @@ void main() {
     );
     final before = await map.row('windmill');
     final recorder = ChangeRecorder(map.db);
-    final changesBefore = await recorder.changesFor('map_features', 'windmill');
+    // S05-1 AC9 (2026-12-05): from schema 5 a shape's history is kept on
+    // the feature's placement (M10), not on map_features.geometry, which is
+    // derived (D36).
+    final placementId = firstPlacementId('windmill');
+    final changesBefore = await recorder.changesFor(
+      'map_feature_placements',
+      placementId,
+    );
     await sheetButton(tester, map, 'windmill', 'Edit shape');
     expect(editBar, findsOneWidget);
     expect(barText(tester, 'drawing-error'), isNull);
@@ -177,10 +185,18 @@ void main() {
     expect(after.activity, Activity.supplementalWater);
     expect(after.createdBy, before.createdBy);
     expect(after.createdAt, before.createdAt);
-    expect(after.updatedAt, isNot(before.updatedAt));
+    // S05-1 AC9 (2026-12-05): the placement is stamped; the feature's row
+    // isn't, since its geometry is derived (D7, D36).
+    expect(after.updatedAt, before.updatedAt);
+    final placement = await (map.db.select(
+      map.db.mapFeaturePlacements,
+    )..where((p) => p.id.equals(placementId))).getSingle();
+    expect(placement.geometry, after.geometry);
+    expect(placement.updatedAt, isNot(before.updatedAt));
+    expect(await recorder.changesFor('map_features', 'windmill'), isEmpty);
     final added = (await recorder.changesFor(
-      'map_features',
-      'windmill',
+      'map_feature_placements',
+      placementId,
     )).skip(changesBefore.length).toList();
     expect(added.map((c) => c.field), ['geometry']);
     expect(added.single.oldValue, jsonEncode(before.geometry));

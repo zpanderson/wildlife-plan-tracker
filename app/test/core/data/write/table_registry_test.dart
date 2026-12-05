@@ -204,6 +204,10 @@ void main() {
         // S03-29 AC6, AC24: worked out from the owner and account rows.
         'properties.owners',
         'properties.account_numbers',
+        // S05-1 AC1 (2026-12-05, D36): copies of the latest placement's
+        // shape and the latest boundary row's outline.
+        'map_features.geometry',
+        'properties.boundary',
       },
     );
     expect([
@@ -249,9 +253,12 @@ void main() {
         for (final t in tableRegistry.tables)
           if (t.historyColumns.isNotEmpty) t.name: t.historyColumns,
       },
+      // S05-1 AC1 (2026-12-05): from schema 5 the history of a shape and of
+      // the boundary is kept on the new tables' rows, date and shape both
+      // (M10); the derived copies keep none (D7).
       {
-        'properties': {'boundary'},
-        'map_features': {'geometry'},
+        'map_feature_placements': {'effective_from', 'geometry'},
+        'property_boundaries': {'effective_from', 'boundary'},
       },
     );
   });
@@ -349,6 +356,138 @@ void main() {
     expect(() => tableRegistry['entries'], throwsArgumentError);
     expect(tableRegistry.lookup('entries'), isNull);
   });
+
+  group('S05-1 AC1: the roles of design 6.2', () {
+    test('S05-1 AC1: map_feature_placements is shared, names its property '
+        'itself, sets property_id and map_feature_id once, and has '
+        'effective_from and geometry shared, each its own merge field, with '
+        'history kept for both', () {
+      final spec = tableRegistry['map_feature_placements'];
+      expect(spec.isShared, isTrue);
+      expect(spec.appendOnly, isFalse);
+      expect(
+        spec.property,
+        isA<OwnPropertyColumn>().having(
+          (p) => p.column,
+          'column',
+          'property_id',
+        ),
+      );
+      expect(spec.columnsWith(ColumnRole.setOnce).toSet(), {
+        ...creationColumns,
+        'property_id',
+        'map_feature_id',
+      });
+      expect(spec.columnsWith(ColumnRole.shared).toSet(), {
+        'updated_at',
+        'updated_by',
+        'deleted_at',
+        'effective_from',
+        'geometry',
+      });
+      expect(spec.columnsWith(ColumnRole.derived), isEmpty);
+      expect(spec.groups, isEmpty, reason: 'each its own merge field (D8)');
+      expect(spec.history, isFalse);
+      expect(spec.historyOnInsert, isFalse);
+      expect(spec.historyColumns, {'effective_from', 'geometry'});
+    });
+
+    test('S05-1 AC1: property_boundaries is shared, names its property '
+        'itself, sets property_id once, and has effective_from and boundary '
+        'shared, each alone, with history kept for both', () {
+      final spec = tableRegistry['property_boundaries'];
+      expect(spec.isShared, isTrue);
+      expect(
+        spec.property,
+        isA<OwnPropertyColumn>().having(
+          (p) => p.column,
+          'column',
+          'property_id',
+        ),
+      );
+      expect(spec.columnsWith(ColumnRole.setOnce).toSet(), {
+        ...creationColumns,
+        'property_id',
+      });
+      expect(spec.columnsWith(ColumnRole.shared).toSet(), {
+        'updated_at',
+        'updated_by',
+        'deleted_at',
+        'effective_from',
+        'boundary',
+      });
+      expect(spec.groups, isEmpty);
+      expect(spec.historyColumns, {'effective_from', 'boundary'});
+    });
+
+    test('S05-1 AC1: map_features.geometry and properties.boundary are '
+        'derived (D36, D7), so neither keeps history any more', () {
+      final features = tableRegistry['map_features'];
+      final properties = tableRegistry['properties'];
+      expect(features.roleOf('geometry'), ColumnRole.derived);
+      expect(properties.roleOf('boundary'), ColumnRole.derived);
+      expect(features.hasHistory, isFalse);
+      expect(properties.hasHistory, isFalse);
+    });
+
+    test('S05-1 AC1: the rules no CHECK states are in the registry for the '
+        'sync design pass: a live feature has a live placement with a shape, '
+        "a placement's shape has its feature's kind, a row with no date and "
+        'no shape says nothing, and the two derived copies', () {
+      String rules(String table) =>
+          [for (final r in tableRegistry[table].rules) r.rule].join('\n');
+      expect(
+        rules('map_features'),
+        contains(
+          'a live feature has at least one live map_feature_placements '
+          'row with a shape',
+        ),
+      );
+      expect(rules('map_features'), contains('latest live placement'));
+      expect(rules('map_feature_placements'), contains("feature's kind"));
+      expect(
+        rules('map_feature_placements'),
+        contains('no date and no shape says nothing'),
+      );
+      expect(rules('map_feature_placements'), contains('firstPlacementId'));
+      expect(
+        rules('property_boundaries'),
+        contains('no date and no shape says nothing'),
+      );
+      expect(rules('property_boundaries'), contains('firstBoundaryId'));
+      expect(rules('properties'), contains('property_boundaries'));
+      for (final table in [
+        'map_features',
+        'map_feature_placements',
+        'property_boundaries',
+        'properties',
+      ]) {
+        for (final rule in tableRegistry[table].rules) {
+          for (final column in rule.columns) {
+            expect(
+              tableRegistry[table].columns,
+              contains(column),
+              reason: '$table: ${rule.rule}',
+            );
+          }
+        }
+      }
+    });
+
+    test('S05-1 AC1: the registry check passes with the two new tables, and '
+        'fails without either', () {
+      expect(registryProblems(tableRegistry, db), isEmpty);
+      for (final name in ['map_feature_placements', 'property_boundaries']) {
+        final without = TableRegistry(
+          tableRegistry.tables.where((t) => t.name != name),
+        );
+        expect(
+          registryProblems(without, db),
+          contains('table $name is missing from the registry'),
+        );
+      }
+    });
+  });
 }
 
 /// The set-once columns S03-7 adds beyond `id`, `created_*` and
@@ -361,4 +500,6 @@ const _setOnceSinceS037 = <String, Set<String>>{
   'entry_features': {'log_entry_id', 'map_feature_id'},
   // S04-2 AC3 (D27): only `picture` changes.
   'map_symbol_choices': {'symbol'},
+  // S05-1 AC1 (2026-12-05): a placement's feature never changes.
+  'map_feature_placements': {'map_feature_id'},
 };

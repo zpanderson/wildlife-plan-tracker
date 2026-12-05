@@ -1507,7 +1507,7 @@ both already dev dependencies).
 
 ### S05-1 Schema v5: where features and the boundary were
 
-Status: Todo
+Status: Ready for QA
 Traces: MAP-15 to MAP-18 (proposed, Q205), SYN-10, D1, D3, D5 to D9, D14 to D16, D35, D36, O15; design 6.2, 6.6, 6.7
 
 Plumbing; nothing a user sees changes. Sprint 5's one schema change (D9),
@@ -1622,6 +1622,225 @@ built whole in one story so no build has half of it.
 - `changes` rows already recorded for the two columns stay as they are;
   from schema 5 a shape's history is recorded against the new rows (M10).
 - No screen changes, no new package.
+
+**Handoff (developer)**
+
+Built on 2026-12-05, on `17dabb8`. No screen, no form and no package
+changes; nothing a user sees changes.
+
+*What changed*
+
+- **Schema 5** (`core/data/database.dart`): the two tables, `schemaVersion`
+  5 and `_from4To5` in `stepByStep`, inside the one upgrade transaction
+  with the foreign key check before commit.
+  - `core/data/tables/map_feature_placements.dart` and
+    `property_boundaries.dart`: the common columns, `property_id` (and
+    `map_feature_id`) TEXT NOT NULL with foreign keys, `effective_from` and
+    the shape TEXT NULL with no converter; two CHECKs each (the date
+    pattern `log_entries` uses; `json_valid`), none joining the two
+    columns; indexes `map_feature_placements_property`,
+    `map_feature_placements_feature`, `property_boundaries_property`; no
+    UNIQUE.
+  - `_from4To5` creates them, then inserts one placement per
+    `map_features` row (deleted ones too) and one boundary row per
+    `properties` row with a boundary (deleted ones too), with
+    `firstPlacementId` / `firstBoundaryId`, the parent's stamps and
+    `deleted_at` copied as stored, no date and the shape text copied
+    unread. SQL only, no table rebuilt, no existing value changed.
+  - Generated: `drift_schemas/app_database/drift_schema_v5.json`,
+    `database.steps.dart` (`Schema5`, `from4To5`), `database.g.dart`,
+    `test/drift/app_database/generated/schema.dart` and `schema_v5.dart`
+    (`build_runner` and `dart run drift_dev make-migrations`; run again at
+    the end, they change nothing).
+- **Ids** (`core/domain/ids.dart`): `firstPlacementId(featureId)` and
+  `firstBoundaryId(propertyId)`, the UUID v5 of the table name and the id.
+- **The registry** (`write/table_registry.dart`): the two tables as design
+  6.2's table (set once: `property_id`, `map_feature_id`; shared, no
+  groups, history kept: `effective_from` and the shape);
+  `map_features.geometry` and `properties.boundary` derived, and their
+  `historyColumns` gone. `rules` hold design 6.2's three rules, the ids'
+  rule, the placements' `deleted_at` rule and how each derived copy is
+  worked out.
+- **The domain value** (`core/domain/map/placement.dart`, pure):
+  `Placement` (id, `effectiveFrom` as a date-only UTC day or null,
+  `unreadableDate`, `shapeText` as stored, `geometry`, `unreadableReason`,
+  `createdAt`; `hasShape`, `isNotThere`, `isFromTheBeginning`,
+  `saysNothing`), `Placement.read` (never throws) and `readWorkDate`. One
+  type for a placement and a boundary row, so S05-2's rules take either.
+  `MapFeatureInfo` gains `placements` (an optional constructor argument;
+  the default is one placement from the beginning holding `geometry`,
+  with `firstPlacementId(id)`), so every existing caller compiles
+  unchanged.
+- **`MapFeatureRepository`**:
+  - `addPlaced(propertyId, fields, {since, takenDown})` writes the feature,
+    its first placement (derived id, from `since`) and, with `takenDown`,
+    a "not there" row (UUID v4), in one transaction, then
+    `deriveGeometry`. It refuses a date with a time of day, a date after
+    today, and `takenDown` not after `since` (`ArgumentError`, today's
+    error type; the words are placeholders for S05-13). `add(propertyId,
+    fields)` keeps its signature and calls it with no dates: five test
+    fakes override `add`, so a new named parameter would have broken them.
+  - `deriveGeometry(featureId)`: the one function for
+    `map_features.geometry`, through `setDerived`: the shape of the latest
+    live placement that has one, in the order `effective_from` (NULL
+    first), `created_at`, `id`; with none it writes nothing (NOT NULL: the
+    last shape stays).
+  - `update` / `setGeometry` (AC9) write a new shape to the latest live
+    placement with a shape, then derive. A feature with no live placement
+    (written before them, as many tests' raw rows are) first gets its
+    first placement holding its stored shape (written, or restored), then
+    the new one, so the earlier shape is still kept in `changes`.
+  - `softDelete` (AC6) gives every live placement the feature's stamp, so
+    the same `deleted_at`, in one transaction; `FeatureService.softDelete`
+    calls it, as before.
+  - Reads (AC8): `getFeature`, `watchFeature` and `watchForProperty` join
+    the live placements (`livePlacementsJoin`, `livePlacementsOrder`,
+    `storedFeatures`, public for other repositories) and hand each feature
+    out with them in date order; a row with no date and no shape is left
+    out. `StoredMapFeature` gains `placements`. The streams emit again when
+    a placement changes. `EntryFeatureRepository.watchFeaturesForEntry`
+    hands out its features the same way.
+- **`PropertyRepository`**:
+  - `setBoundary` (AC7, AC9) writes the outline to the latest live boundary
+    row; with none, to the first row (`firstBoundaryId`): restored with the
+    new outline when it was deleted (its date kept), else inserted from the
+    beginning. A property whose `boundary` was written before its rows
+    gets the first row holding that outline first, as for features.
+  - `clearBoundary` soft-deletes every live boundary row with one stamp.
+  - `deriveBoundary(propertyId)`: the one function for
+    `properties.boundary`, through `setDerived`: the latest live row's
+    outline, null included; null with no row; a row that says nothing is
+    skipped.
+  - `getBoundaryRows` / `watchBoundaryRows` hand out the live rows as
+    `Placement`s, read tolerantly (an outline that isn't an area is listed
+    with its reason, as `readBoundary` reads one).
+- `mappers.dart`: `MapFeature.toInfo({placements})`,
+  `MapFeaturePlacement.toPlacement()`, `PropertyBoundary.toPlacement()`.
+
+*Files*
+
+- New: `app/lib/core/data/tables/map_feature_placements.dart`,
+  `app/lib/core/data/tables/property_boundaries.dart`,
+  `app/lib/core/domain/map/placement.dart`,
+  `app/drift_schemas/app_database/drift_schema_v5.json`,
+  `app/test/drift/app_database/generated/schema_v5.dart`.
+- Changed: `app/lib/core/data/database.dart`, `database.g.dart`,
+  `database.steps.dart`, `mappers.dart`, `feature_service.dart` (its doc),
+  `repositories/map_feature_repository.dart`,
+  `repositories/property_repository.dart`,
+  `repositories/entry_feature_repository.dart`,
+  `write/table_registry.dart`, `app/lib/core/domain/ids.dart`,
+  `app/lib/core/domain/map/map_feature.dart`,
+  `app/test/drift/app_database/generated/schema.dart`.
+
+*Tests* (60 new)
+
+- `test/drift/app_database/migration_v4_to_v5_test.dart` (8): AC1 (a fresh
+  and an upgraded file: columns, foreign keys, the two CHECKs and only
+  those, indexes, no UNIQUE; what the CHECKs refuse and allow; the
+  upgraded schema equals a fresh one), AC2 (the generated versions, the
+  rows value by value with drift's verifier for 4 to 5, no existing row
+  changed, two copies give the same rows), AC3 (a v0.4.0 backup restored:
+  every old row as it was, and the repositories hand out the same
+  features, shapes and boundary, each from the beginning).
+- `test/core/data/write/table_registry_test.dart` (5, group "S05-1 AC1").
+- `test/core/data/write/derived_shapes_scan_test.dart` (2): AC5, on the
+  analyzer's resolved code, with a probe file of 11 ways to write the
+  columns and 9 that don't.
+- `test/core/data/map_feature_repository_test.dart` (20, group "S05-1:
+  placements"): AC4, AC6, AC8, AC9.
+- `test/core/data/feature_service_test.dart` (2, new file for
+  `FeatureService`): AC6.
+- `test/core/data/property_boundary_test.dart` (12, group "S05-1: boundary
+  rows"): AC4, AC7, AC8, AC9.
+- `test/core/domain/map/placement_test.dart` (11): AC8's reading and
+  `MapFeatureInfo`'s default.
+
+Existing tests changed, each with a note dated 2026-12-05:
+
+- The version pins, 4 to 5 (and a "newer" backup from 5 to 6), as S04-2
+  did: `migration_test`, `migration_qa_test`, `migration_recheck_qa_test`
+  (its count of statements drift ignores goes from 9 to 10: one more
+  `user_version` write), `migration_v3_to_v4_test` (its shape check
+  takes the file's version: 4 when drift's verifier upgraded only to 4),
+  `migration_v3_to_v4_qa_test` (the index and table lists gain version
+  5's; the v4 dump is compared with today's schema apart from version 5's
+  objects), `schema_v2_test`, `schema_v3_test`, `database_test` (19
+  tables), `backup_restore_qa_test`, `backup_schema_v3_test`,
+  `backup_hostile_zip_qa_test`, `backup_restore_recovery_test`,
+  `backup_service_test`, `backup_map_icons_test`.
+- The registry and wire names: `table_registry_test` (the derived list,
+  `map_feature_id` set once, the history columns), `registry_v3_test`
+  (geometry and boundary derived; their history on the new rows),
+  `wire_names_test` (the new names), `row_writer_test` (16 tables, a row
+  in each new one).
+- AC9's exception, a `changes` row for the two columns, now on the new
+  rows: `map_history_round7_qa_test` (2 tests), `map_feature_repository_test`
+  (S03-7 AC17), `property_boundary_test` (S03-7 AC17),
+  `entry_service_test` (S03-10 AC5), `features/map/draw_shapes_test`
+  (S03-11 AC6), `features/map/draw_shapes_round12a_qa_test` (QA S03-11
+  AC6), `features/map/feature_sheet_round11a_qa_test` (QA S03-10 AC5).
+
+*Readings, for QA and the analyst*
+
+1. **Stamps (beyond AC9's exception).** A shape change now stamps the
+   placement or boundary row, not the feature or the property: their
+   column is derived and `setDerived` never stamps (D7, D36). Three
+   existing tests pinned the old stamp and were changed with the same
+   dated note: `property_boundary_test` "S03-7 AC6 … updatedAt is
+   stamped", and the two QA tests above that expected the feature's
+   `updatedAt` to move after "Move" / "Edit shape". If the parent should
+   be stamped too, that is a new rule for the write path, not this
+   story's.
+2. **The boundary's history.** Changing an outline writes one `changes`
+   row on its boundary row, as before. Drawing the first outline (an
+   insert) and clearing it (a soft delete) no longer write one: the row's
+   `created_at` and `deleted_at` record them, and a cleared row keeps its
+   text, so nothing is lost (M10). The registry keeps history for the
+   date and the shape only, as design 6.2's table says; adding
+   `deleted_at` to the two tables' `historyColumns` would record the
+   deletions, if the owner wants them in the history.
+3. **AC5's one other write.** `map_features.geometry` is NOT NULL, so
+   `addPlaced`'s insert of the feature row gives it the first placement's
+   shape, in the transaction that then runs `deriveGeometry`. The scan
+   allows exactly that insert besides the two derive functions; any other
+   write, including `setDerived` from another function, fails it.
+4. **A live feature with no live placement** (only from raw rows: many
+   widget tests' helpers insert `map_features` with SQL, and so could
+   another phone) is handed out with an empty `placements` list, as AC8
+   says. S05-2 and S05-3 should decide what such a feature shows; reading
+   it as one placement from the beginning (the `MapFeatureInfo` default)
+   keeps those tests' maps as they are. A move of it already works:
+   `setGeometry` makes its first placement (above).
+5. **For S05-2 (reading by date).** The order the derive functions use is
+   `effective_from` text (NULL first), then `created_at`, then id. S05-2's
+   order must be the same, or `map_features.geometry` and today's map can
+   disagree; `Placement.createdAt` and `id` are there for it. A row whose
+   date isn't a real date has `effectiveFrom` null and `unreadableDate`
+   set (`isFromTheBeginning` is false); SQL sorts it by its text among the
+   dated rows, and S05-2 decides how to read it.
+6. **For S05-9 (the writes).** Nothing blocks it: the tables, the
+   registry, `firstPlacementId`, `deriveGeometry` and `deriveBoundary`
+   (public, to run after each write in its transaction) are in place.
+   `addPlaced`'s date checks are minimal; S05-13's validations and words,
+   and S05-21's `WriteRefused`, replace them.
+7. Probed: each rule was broken on purpose and its tests failed, then the
+   file was put back: a migration id made with `newId()` (3 tests in
+   `migration_v4_to_v5_test`), `deriveGeometry` taking the first shape
+   (6), `deriveBoundary` skipping a null row (1), a `boundary:` write in
+   `clearMapPoint` (the scan), no placement cascade on delete (2), and the
+   boundary's first row written again instead of restored (1).
+
+*How to verify*
+
+From `app/`: `flutter analyze` (no issues), then the shards (T4), at most
+two at a time. On `17dabb8` plus this change:
+`dart run tool/test_shards.dart --shard 1 --of 3 --run` (224 files: 3,097
+passed, 2 skipped, 15 min 37 s), `--shard 2` (223 files: 2,773 passed, 8
+skipped, 13 min 11 s), `--shard 3` (223 files: 2,598 passed, 4 skipped,
+10 min 3 s): 8,468 passed, 14 skipped, none failed. No criterion is
+`[manual]`. On a phone, a v0.4.0 install upgrades and its map, its
+features' sheets and the boundary read as before.
 
 ### S05-2 Places over time: reading the map for a date or a year
 

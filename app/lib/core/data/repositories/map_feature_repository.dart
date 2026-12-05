@@ -1,9 +1,12 @@
 import 'package:drift/drift.dart';
 
 import '../../domain/activity.dart';
+import '../../domain/ids.dart';
 import '../../domain/map/geojson.dart';
 import '../../domain/map/geometry.dart';
 import '../../domain/map/map_feature.dart';
+import '../../domain/map/placement.dart';
+import '../converters.dart';
 import '../database.dart';
 import '../mappers.dart';
 import 'stamped_repository.dart';
@@ -37,12 +40,19 @@ final class MapFeatureFields {
 }
 
 /// A stored feature: the row as stored, and as the map's rules read it
-/// ([MapFeatureMapping.toInfo]).
+/// ([MapFeatureMapping.toInfo]), with its live placements in date order
+/// (S05-1 AC8). Without [placements], the info holds one placement from
+/// the beginning holding the row's shape.
 final class StoredMapFeature {
-  StoredMapFeature(this.row) : info = row.toInfo();
+  StoredMapFeature(this.row, {List<Placement>? placements})
+    : info = row.toInfo(placements: placements);
 
   final MapFeature row;
   final MapFeatureInfo info;
+
+  /// Where the feature was over time: its live placements in date order,
+  /// "from the beginning" first (S05-1 AC8, D35).
+  List<Placement> get placements => info.placements;
 
   String get id => row.id;
   String get propertyId => row.propertyId;
@@ -72,17 +82,35 @@ class MapFeatureRepository extends StampedRepository {
     super.changeSink,
   });
 
-  /// Stores a new feature of property [propertyId] and returns it.
+  /// Stores a new feature of property [propertyId], on the map from the
+  /// beginning, and returns it: [addPlaced] with no dates.
+  ///
+  /// Throws as [addPlaced] does.
+  Future<StoredMapFeature> add(String propertyId, MapFeatureFields fields) =>
+      addPlaced(propertyId, fields);
+
+  /// Stores a new feature of property [propertyId] with its first
+  /// placement, in one transaction, and returns it (S05-1 AC4).
+  ///
+  /// The first placement has the id [firstPlacementId] and holds the shape
+  /// from [since] (null: from the beginning). With [takenDown], a "not
+  /// there" placement from that date is written too, with a UUID v4 (a past
+  /// year's "Add", S05-5, S05-11). Dates are work dates (D2), date-only.
+  /// `map_features.geometry` gets the shape, as [deriveGeometry] works it
+  /// out.
   ///
   /// Throws an [ArgumentError], writing nothing, when [fields] has no shape
   /// or one that can't be read, its kind doesn't match the type, a line or
   /// an area fails S03-6 AC3 or AC4, or a field fails the feature form's
-  /// checks (`validateFeatureFields`, D11). Throws a [StateError] when there
-  /// is no such property.
-  Future<StoredMapFeature> add(
+  /// checks (`validateFeatureFields`, D11); when a date has a time of day
+  /// or is after today; or when [takenDown] isn't after [since]. Throws a
+  /// [StateError] when there is no such property.
+  Future<StoredMapFeature> addPlaced(
     String propertyId,
-    MapFeatureFields fields,
-  ) async {
+    MapFeatureFields fields, {
+    DateTime? since,
+    DateTime? takenDown,
+  }) async {
     final text = fields.geometry;
     if (text == null) {
       throw ArgumentError.value(text, 'geometry', 'A feature needs a shape');
@@ -90,6 +118,15 @@ class MapFeatureRepository extends StampedRepository {
     final shape = _read(text);
     _checkShape(fields.type, shape);
     _checkFields(fields, all: true);
+    final from = _workDate(since, 'since');
+    final until = _workDate(takenDown, 'takenDown');
+    if (since != null && takenDown != null && !takenDown.isAfter(since)) {
+      throw ArgumentError.value(
+        takenDown,
+        'takenDown',
+        'Taken down on must be after On the property since',
+      );
+    }
     final s = await stamp();
     return db.transaction(() async {
       final property = await (db.select(
@@ -98,12 +135,16 @@ class MapFeatureRepository extends StampedRepository {
       if (property == null || property.deletedAt != null) {
         throw StateError('No property $propertyId');
       }
+      final written = toGeoJson(shape);
+      // map_features.geometry is NOT NULL, so the new row starts with the
+      // shape deriveGeometry works out from the placement below (S05-1
+      // AC5's one insert).
       final row = await writer.insert(
         db.mapFeatures,
         MapFeaturesCompanion(
           propertyId: Value(propertyId),
           type: Value(fields.type.name),
-          geometry: Value(toGeoJson(shape)),
+          geometry: Value(written),
           name: Value(fields.name),
           notes: Value(fields.notes),
           activity: Value(fields.activity),
@@ -111,13 +152,38 @@ class MapFeatureRepository extends StampedRepository {
         ),
         s,
       );
-      return StoredMapFeature(row);
+      await writer.insert(
+        db.mapFeaturePlacements,
+        MapFeaturePlacementsCompanion(
+          id: Value(firstPlacementId(row.id)),
+          propertyId: Value(propertyId),
+          mapFeatureId: Value(row.id),
+          effectiveFrom: Value(from),
+          geometry: Value(written),
+        ),
+        s,
+      );
+      if (until != null) {
+        await writer.insert(
+          db.mapFeaturePlacements,
+          MapFeaturePlacementsCompanion(
+            propertyId: Value(propertyId),
+            mapFeatureId: Value(row.id),
+            effectiveFrom: Value(until),
+          ),
+          s,
+        );
+      }
+      await deriveGeometry(row.id);
+      return (await getFeature(row.id))!;
     });
   }
 
   /// Replaces the fields of feature [id] and returns it. Only what differs
-  /// is written; a change to the shape keeps the earlier one in `changes`
-  /// (M10), and one to anything else keeps none.
+  /// is written. A new shape is written to the feature's latest placement
+  /// that has one (S05-1 AC9), which keeps the earlier shape in `changes`
+  /// (M10), and `map_features.geometry` follows it ([deriveGeometry]); a
+  /// change to anything else keeps none.
   ///
   /// - A stored type this version doesn't know is kept while [fields] has
   ///   the type it reads as (its kind's "other" type, D16, D17).
@@ -167,23 +233,126 @@ class MapFeatureRepository extends StampedRepository {
             saved: fields.type,
           ),
         ),
-        geometry: Value(shape == null ? row.geometry : toGeoJson(shape)),
         name: Value(fields.name),
         notes: Value(fields.notes),
         activity: Value(fields.activity),
         practiceKey: Value(fields.practiceKey),
       );
+      final place = await _latestWithShape(id);
+      final newText = shape == null ? null : toGeoJson(shape);
+      final shapeChanged =
+          newText != null && newText != (place?.geometry ?? row.geometry);
       final changed = (await writer.changedColumns(
         db.mapFeatures,
         id,
         values,
       ))!;
-      if (changed.contains('geometry')) _checkShape(fields.type, shape!);
+      if (shapeChanged) _checkShape(fields.type, shape!);
       _checkFields(fields, changed: changed);
-      return StoredMapFeature(
-        (await writer.update(db.mapFeatures, id, values, s))!,
-      );
+      await writer.update(db.mapFeatures, id, values, s);
+      if (shapeChanged) {
+        await _setShape(row, place, newText, s);
+        await deriveGeometry(id);
+      }
+      return (await getFeature(id))!;
     });
+  }
+
+  /// Writes [text] as the shape of [place], feature [feature]'s latest live
+  /// placement with a shape. With none (a feature written before its
+  /// placements, by another phone or a raw restore), the feature's first
+  /// placement ([firstPlacementId]) is first made to hold the feature's
+  /// stored shape, written or restored, and then takes [text], so the
+  /// earlier shape is kept in `changes` (M10).
+  Future<void> _setShape(
+    MapFeature feature,
+    MapFeaturePlacement? place,
+    String text,
+    Stamp s,
+  ) async {
+    final id = place?.id ?? firstPlacementId(feature.id);
+    if (place == null) {
+      final first = await (db.select(
+        db.mapFeaturePlacements,
+      )..where((p) => p.id.equals(id))).getSingleOrNull();
+      if (first == null) {
+        await writer.insert(
+          db.mapFeaturePlacements,
+          MapFeaturePlacementsCompanion(
+            id: Value(id),
+            propertyId: Value(feature.propertyId),
+            mapFeatureId: Value(feature.id),
+            geometry: Value(feature.geometry),
+          ),
+          s,
+        );
+      } else if (first.deletedAt != null) {
+        await writer.update(
+          db.mapFeaturePlacements,
+          id,
+          const MapFeaturePlacementsCompanion(deletedAt: Value(null)),
+          s,
+        );
+      }
+    }
+    await writer.update(
+      db.mapFeaturePlacements,
+      id,
+      MapFeaturePlacementsCompanion(geometry: Value(text)),
+      s,
+    );
+  }
+
+  /// Works out `map_features.geometry` for feature [featureId] (S05-1 AC4;
+  /// D7, D36): the shape of its latest live placement that has one, in
+  /// date order ("from the beginning" first, then by date, then
+  /// `created_at`, then id). With none, the column keeps the last shape it
+  /// had, since it is NOT NULL. The one function that writes it, through
+  /// `RowWriter.setDerived`, so the feature isn't stamped and no change is
+  /// recorded. Call it after any change to the feature's placements, in
+  /// the same transaction; running it again changes nothing.
+  Future<void> deriveGeometry(String featureId) async {
+    final place = await _latestWithShape(featureId);
+    final text = place?.geometry;
+    if (text == null) return;
+    await writer.setDerived(
+      db.mapFeatures,
+      featureId,
+      MapFeaturesCompanion(geometry: Value(text)),
+    );
+  }
+
+  /// Feature [featureId]'s live placements, in date order: "from the
+  /// beginning" first, then by date, then `created_at`, then id.
+  Future<List<MapFeaturePlacement>> _livePlacements(String featureId) {
+    final p = db.mapFeaturePlacements;
+    return (db.select(p)
+          ..where(
+            (_) => p.mapFeatureId.equals(featureId) & p.deletedAt.isNull(),
+          )
+          ..orderBy([
+            (p) => OrderingTerm.asc(p.effectiveFrom),
+            (p) => OrderingTerm.asc(p.createdAt),
+            (p) => OrderingTerm.asc(p.id),
+          ]))
+        .get();
+  }
+
+  /// The last of [_livePlacements] that has a shape, or null.
+  Future<MapFeaturePlacement?> _latestWithShape(String featureId) async =>
+      (await _livePlacements(featureId))
+          .where((p) => p.geometry != null)
+          .lastOrNull;
+
+  /// [date] as a stored work date, or null. Throws an [ArgumentError] when
+  /// it has a time of day or is after today (D38).
+  String? _workDate(DateTime? date, String name) {
+    if (date == null) return null;
+    final text = DateOnlyConverter.format(date);
+    if (date.isAfter(today())) {
+      throw ArgumentError.value(date, name, "A date can't be in the future");
+    }
+    return text;
   }
 
   /// Moves feature [id] to the shape [geometry] (S03-10 AC5's "Move"),
@@ -207,46 +376,64 @@ class MapFeatureRepository extends StampedRepository {
     );
   }
 
-  /// Marks feature [id] deleted. Its links to entries stay, so an entry
-  /// still names it (Q57), and a restore brings everything back.
+  /// Marks feature [id] deleted, and each of its live placements with the
+  /// same `deleted_at` (S05-1 AC6, D3), in one transaction. Its links to
+  /// entries stay, so an entry still names it (Q57), and a restore brings
+  /// everything back.
   Future<void> softDelete(String id) async {
     final s = await stamp();
-    await writer.softDelete(db.mapFeatures, id, s);
+    await db.transaction(() async {
+      final deleted = await writer.softDelete(db.mapFeatures, id, s);
+      if (deleted == null) return;
+      for (final place in await _livePlacements(id)) {
+        await writer.softDelete(db.mapFeaturePlacements, place.id, s);
+      }
+    });
   }
 
   /// Property [propertyId]'s features that aren't deleted, oldest
-  /// `created_at` first, then by id. Every row is returned, whatever its
-  /// type or shape (D16). With [includeDeleted], deleted ones too, so an
-  /// entry's form can name a deleted feature it is linked to (S03-10 AC8).
+  /// `created_at` first, then by id, each with its live placements (S05-1
+  /// AC8). Every row is returned, whatever its type or shape (D16). With
+  /// [includeDeleted], deleted ones too, so an entry's form can name a
+  /// deleted feature it is linked to (S03-10 AC8). Emitted again when a
+  /// feature or a placement changes.
   Stream<List<StoredMapFeature>> watchForProperty(
     String propertyId, {
     bool includeDeleted = false,
-  }) =>
-      (db.select(db.mapFeatures)
-            ..where(
-              (f) => includeDeleted
-                  ? f.propertyId.equals(propertyId)
-                  : f.propertyId.equals(propertyId) & f.deletedAt.isNull(),
-            )
-            ..orderBy([
-              (f) => OrderingTerm.asc(f.createdAt),
-              (f) => OrderingTerm.asc(f.id),
-            ]))
-          .watch()
-          .map((rows) => [for (final row in rows) StoredMapFeature(row)]);
-
-  /// Feature [id], deleted or not, or null when there is none.
-  Future<StoredMapFeature?> getFeature(String id) async {
-    final row = await _byId(id);
-    return row == null ? null : StoredMapFeature(row);
+  }) {
+    final features = db.mapFeatures;
+    final query = db.select(features).join([livePlacementsJoin(db)])
+      ..where(
+        includeDeleted
+            ? features.propertyId.equals(propertyId)
+            : features.propertyId.equals(propertyId) &
+                  features.deletedAt.isNull(),
+      )
+      ..orderBy([
+        OrderingTerm.asc(features.createdAt),
+        OrderingTerm.asc(features.id),
+        ...livePlacementsOrder(db),
+      ]);
+    return query.watch().map((rows) => storedFeatures(db, rows));
   }
 
-  /// [getFeature], emitted again whenever the feature changes (S03-17 AC4:
-  /// a photo's location follows a moved feature).
+  /// Feature [id], deleted or not, with its live placements, or null when
+  /// there is none.
+  Future<StoredMapFeature?> getFeature(String id) async =>
+      storedFeatures(db, await _byIdWithPlacements(id).get()).firstOrNull;
+
+  /// [getFeature], emitted again whenever the feature or one of its
+  /// placements changes (S03-17 AC4: a photo's location follows a moved
+  /// feature).
   Stream<StoredMapFeature?> watchFeature(String id) =>
-      (db.select(db.mapFeatures)..where((f) => f.id.equals(id)))
-          .watchSingleOrNull()
-          .map((row) => row == null ? null : StoredMapFeature(row));
+      _byIdWithPlacements(id)
+          .watch()
+          .map((rows) => storedFeatures(db, rows).firstOrNull);
+
+  JoinedSelectStatement<HasResultSet, dynamic> _byIdWithPlacements(String id) =>
+      db.select(db.mapFeatures).join([livePlacementsJoin(db)])
+        ..where(db.mapFeatures.id.equals(id))
+        ..orderBy(livePlacementsOrder(db));
 
   Future<MapFeature?> _byId(String id) => (db.select(
     db.mapFeatures,
@@ -306,4 +493,44 @@ class MapFeatureRepository extends StampedRepository {
       }
     }
   }
+}
+
+/// A left join from `map_features` to each feature's live placements, for
+/// a query that hands out features with them (S05-1 AC8).
+Join<HasResultSet, dynamic> livePlacementsJoin(AppDatabase db) => leftOuterJoin(
+  db.mapFeaturePlacements,
+  db.mapFeaturePlacements.mapFeatureId.equalsExp(db.mapFeatures.id) &
+      db.mapFeaturePlacements.deletedAt.isNull(),
+);
+
+/// The order of each feature's placements in a [livePlacementsJoin] query,
+/// after the query's own order of features: "from the beginning" first
+/// (SQLite sorts NULL first), then by date, then `created_at`, then id.
+List<OrderingTerm> livePlacementsOrder(AppDatabase db) => [
+  OrderingTerm.asc(db.mapFeaturePlacements.effectiveFrom),
+  OrderingTerm.asc(db.mapFeaturePlacements.createdAt),
+  OrderingTerm.asc(db.mapFeaturePlacements.id),
+];
+
+/// The features in [rows] of a [livePlacementsJoin] query, in the order
+/// each first appears, each with its placements in row order. A placement
+/// with no date and no shape says nothing and is left out (design 6.2).
+/// Never throws on a row's shape or date (D16).
+List<StoredMapFeature> storedFeatures(
+  AppDatabase db,
+  Iterable<TypedResult> rows,
+) {
+  final features = <String, MapFeature>{};
+  final placements = <String, List<Placement>>{};
+  for (final row in rows) {
+    final feature = row.readTable(db.mapFeatures);
+    features.putIfAbsent(feature.id, () => feature);
+    final list = placements.putIfAbsent(feature.id, () => []);
+    final place = row.readTableOrNull(db.mapFeaturePlacements)?.toPlacement();
+    if (place != null && !place.saysNothing) list.add(place);
+  }
+  return [
+    for (final MapEntry(key: id, value: feature) in features.entries)
+      StoredMapFeature(feature, placements: List.unmodifiable(placements[id]!)),
+  ];
 }

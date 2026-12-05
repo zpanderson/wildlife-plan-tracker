@@ -18,7 +18,8 @@ class FeatureService {
   final MapFeatureRepository features;
   final PhotoRepository photos;
 
-  /// Marks feature [featureId] deleted with its photos, all with the same
+  /// Marks feature [featureId] deleted with its live placements (S05-1 AC6,
+  /// `MapFeatureRepository.softDelete`) and its photos, all with the same
   /// `deleted_at`, in one transaction (S03-17 AC5, Q63, D3). Their files
   /// stay (S03-15 AC10); its links to entries stay, and entries keep their
   /// own photos. Returns the delete's time, or null when it was already

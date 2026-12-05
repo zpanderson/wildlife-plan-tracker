@@ -55,3 +55,17 @@ String practiceCompletionId(String propertyId, String practiceKey, int year) =>
 /// same symbol make the same row (D1).
 String mapSymbolChoiceId(String propertyId, String symbol) =>
     derivedId(['map_symbol_choices', propertyId, symbol]);
+
+/// The id of map feature [featureId]'s first placement (S05-1, D35):
+/// [derivedId] of `map_feature_placements` and the feature id. The
+/// placement made with a feature, and the one the schema 5 upgrade made
+/// for each feature, has it (D1, D9).
+String firstPlacementId(String featureId) =>
+    derivedId(['map_feature_placements', featureId]);
+
+/// The id of property [propertyId]'s first boundary row (S05-1, D36):
+/// [derivedId] of `property_boundaries` and the property id. Drawing a
+/// boundary when no live row exists writes that row, or restores it, so
+/// two phones that each draw the first boundary make one row (D1, D9).
+String firstBoundaryId(String propertyId) =>
+    derivedId(['property_boundaries', propertyId]);

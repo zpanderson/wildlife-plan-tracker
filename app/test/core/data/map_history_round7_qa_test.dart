@@ -10,6 +10,7 @@ import 'package:wildlife_plan_tracker/core/data/repositories/entry_feature_repos
 import 'package:wildlife_plan_tracker/core/data/repositories/log_entry_repository.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/map_feature_repository.dart';
 import 'package:wildlife_plan_tracker/core/domain/activity.dart';
+import 'package:wildlife_plan_tracker/core/domain/ids.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/geo_point.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/geojson.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/geometry.dart';
@@ -79,7 +80,11 @@ void main() {
     );
     final rows = await changes();
     expect(rows, hasLength(1));
-    expect(rows.single.changedTable, 'map_features');
+    // S05-1 AC9 (2026-12-05): from schema 5 the shape's history is kept on
+    // the feature's placement (M10), not on map_features.geometry, which is
+    // a derived copy (D36).
+    expect(rows.single.changedTable, 'map_feature_placements');
+    expect(rows.single.changedRowId, firstPlacementId(added.id));
     expect(rows.single.field, 'geometry');
     expect(rows.single.oldValue, changeValue(earlier));
     expect(rows.single.propertyId, propertyId);
@@ -95,12 +100,28 @@ void main() {
     final stored = (await data.properties.getById(propertyId))!.boundary;
     await data.properties.setBoundary(propertyId, _square(30.0, -98.0));
     expect(await changes(), hasLength(first));
-    await data.properties.clearBoundary(propertyId);
-    final rows = await changes();
+    // S05-1 AC9 (2026-12-05): from schema 5 the boundary's history is on
+    // its property_boundaries row. Changing the outline writes one row with
+    // the earlier text (below); clearing soft-deletes the row, which keeps
+    // its text, and a deletion keeps no `changes` row (only the date and
+    // the shape do, design 6.2), so clearing writes none.
+    final row = firstBoundaryId(propertyId);
+    await data.properties.setBoundary(propertyId, _square(30.1, -98.1));
+    var rows = await changes();
     expect(rows, hasLength(first + 1));
+    expect(rows.last.changedTable, 'property_boundaries');
+    expect(rows.last.changedRowId, row);
     expect(rows.last.field, 'boundary');
     expect(rows.last.oldValue, changeValue(stored));
-    expect(rows.last.newValue, isNull);
+    expect(rows.last.newValue, changeValue(toGeoJson(_square(30.1, -98.1))));
+    await data.properties.clearBoundary(propertyId);
+    rows = await changes();
+    expect(rows, hasLength(first + 1));
+    final kept = await (data.db.select(
+      data.db.propertyBoundaries,
+    )..where((b) => b.id.equals(row))).getSingle();
+    expect(kept.deletedAt, isNotNull);
+    expect(kept.boundary, toGeoJson(_square(30.1, -98.1)));
     expect(rows.map((r) => r.propertyId).toSet(), {propertyId});
   });
 
