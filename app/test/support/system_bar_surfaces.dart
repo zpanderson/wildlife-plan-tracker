@@ -58,6 +58,7 @@ import 'package:wildlife_plan_tracker/features/map/feature_form_screen.dart';
 import 'package:wildlife_plan_tracker/features/map/feature_sheet.dart';
 import 'package:wildlife_plan_tracker/features/map/filters_sheet.dart';
 import 'package:wildlife_plan_tracker/features/map/map_icons_screen.dart';
+import 'package:wildlife_plan_tracker/features/map/map_layers_sheet.dart';
 import 'package:wildlife_plan_tracker/features/map/map_screen.dart';
 import 'package:wildlife_plan_tracker/features/map/not_on_map_sheet.dart';
 import 'package:wildlife_plan_tracker/features/map/overview_sheet.dart';
@@ -883,6 +884,24 @@ final barSurfaces = <BarSurface>[
       await tester.tap(find.byKey(const ValueKey('switcher-all-properties')));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('overview-not-on-map-show')));
+      await tester.pumpAndSettle();
+    },
+  ),
+  BarSurface(
+    '"Map layers" on the overview (S04-45)',
+    'sheet features/map/map_layers_sheet.dart showMapLayersSheet',
+    // Its switch, not the sheet's type alone (S04-45 AC1).
+    shows: find.descendant(
+      of: find.byType(MapLayersSheet),
+      matching: find.widgetWithText(SwitchListTile, MapLayersTexts.countyLines),
+    ),
+    open: (tester, w) async {
+      await _openMap(tester, w);
+      await tester.tap(find.byType(PropertyTitle).first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('switcher-all-properties')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip(MapLayersTexts.title));
       await tester.pumpAndSettle();
     },
   ),

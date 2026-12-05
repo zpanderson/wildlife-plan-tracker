@@ -12196,7 +12196,7 @@ disabled and checked box. QA added 14 widget tests in
 
 ### S04-45 County lines and names
 
-Status: Todo
+Status: Ready for QA
 Traces: MAP-14, O37, O43 (D32 to D34 accepted), O44 (the "All properties" map only), O45, O51 (`maxZoom` 10), D21, D29, D32, D33, D34, D39 (accepted, O52), NFR-2, NFR-5; overview design 10.4, 10.6, 10.7 and 10.8, findings C5 and C6
 
 Added on 2026-12-05 from the owner's answers O37, O43 and O44 and
@@ -12343,6 +12343,277 @@ county each one is in.
   were.
 - No schema, stored name or package change. One `local_settings` key and
   three texts ("Texts and labels").
+
+**Handoff (developer, 2026-12-05)**
+
+On `1fd7ba8` (S04-46 and S04-17 at `Ready for QA`, QA round 26 on them).
+No schema, stored name, route or package change; `pubspec.yaml` is
+unchanged. One `local_settings` key (`map.countyLines`) and the three
+texts of "Texts and labels". None of S04-48's, S04-49's or S04-35's files
+is touched. AC12 is not done: it needs the owner's phone (steps below).
+
+*What changed, by criterion*
+
+- AC1: new `app/lib/features/map/map_layers_sheet.dart`: `MapLayersTexts`
+  ("Map layers", "County lines and names", "Approximate. They show when
+  the map is zoomed out."), `showMapLayersSheet` (a modal sheet with
+  `useSafeArea`, like "Not on the map") and `MapLayersSheet`: the title
+  (a header) and one `SwitchListTile` (key `map-layers-county-lines`)
+  with the line under it as its subtitle. It closes when the overview
+  ends (`OverviewSheetClosing`). `app/lib/features/map/map_buttons.dart`:
+  `MapButtons` gains `more` (buttons under `last`, default none), so the
+  property map's buttons are unchanged. `overview_map.dart` passes a
+  fourth `IconButton.filled` (`mapButtonStyle`, 48 dp, tooltip "Map
+  layers", `Icons.layers`, key `overview-map-layers`) only while the
+  lines' file has been read. S04-43's guard list
+  (`app/test/support/system_bar_surfaces.dart`) has a row for the sheet,
+  scan key `sheet features/map/map_layers_sheet.dart showMapLayersSheet`,
+  whose `shows` is the sheet's `SwitchListTile` "County lines and names".
+- AC2: `SettingKeys.mapCountyLines` (`'map.countyLines'`) in
+  `local_settings_repository.dart`, not in `clearedByRestore`. New
+  `app/lib/core/data/map_layers_store.dart` (`MapLayersStore`, beside the
+  filters' store): `countyLines()`, `watchCountyLines()` (distinct) and
+  `setCountyLines(bool)` ("true" or "false"); only "true" reads as on, so
+  no row, a removed row or any other text is off.
+  `mapLayersStoreProvider` (`core/data/providers.dart`) and
+  `countyLinesProvider` (a `StreamProvider<bool>`, `watch_providers.dart`;
+  the overview reads `.value ?? false`). A failed save shows the existing
+  "The change couldn't be saved." over the sheet and the switch shows the
+  stored value again, as the filters' sheet does (S04-34 AC6); no new
+  text.
+- AC3: `app/lib/core/map/reference_lines.dart`: `countiesLineId`
+  (`counties`), `countyLineColor` (`0xFFBDBDBD`, opaque) and
+  `countyLineWidth` (1.0). `OverviewReferenceLines.counties` is the 673
+  two-county lines as one `SceneReferenceLine`, made once (lazily, the
+  first time the option shows it); `at(groupingZoom, {countyLines})`
+  gives one fixed list `[counties, texas]` with the option on and the
+  existing `[texas]` off, and `const []` past `maxZoom` or before a zoom
+  (new `shownAt`). So the surface's reference layer (S04-17 AC7) is
+  replaced only when the switch turns or `maxZoom` is crossed. The lines
+  take no taps (the existing `IgnorePointer` layer).
+- AC4 to AC6: new `app/lib/core/domain/map/county_names.dart`, pure
+  (imports `dart:math`, `characters` and `core/domain/map/` only):
+  - constants `countyNameCharacterWidth` 6.4, `countyNameWidthPadding` 8,
+    `countyNameBoxHeight` 14, `countyNameFontSize` 11, `countyNameStep`
+    12;
+  - `WorldBox` (world dp, `overlaps` strict: touching isn't overlapping);
+    `overviewMarkerDrawnBox(point, zoom)` and `overviewMarkerBoxes` (96 by
+    56 dp moved down by `overviewMarkerBoxOffset`); `countyNameBoxSize`;
+    `metersPerDp(latitude, zoom)` (2π × 6,378,137 m over 256 × 2^zoom dp,
+    times cos latitude); `overviewWorldPoint` (the inverse of
+    `overviewWorldPosition`);
+  - `placeCountyNames(counties, {zoom, maxZoom, textScale, markerBoxes})`
+    and its `typedef CountyNamesRule`. It returns `CountyName`s (FIPS,
+    name, point, box) in the file's order.
+- AC7: new `app/lib/core/map/county_name_label.dart` (no map-package
+  type): `CountyNameLabel`, the names' drawn style: 11 sp,
+  `FontWeight.w500`, no letter or word spacing, line height 1.2, the
+  app's font; a white fill (`countyNameColor`) over a 3 dp stroke of
+  `countyNameOutlineColor` (`0xFF212121`), no pill.
+- AC8: `app/lib/core/map/map_scene.dart`: `SceneReferenceLabel` (`text`,
+  `point`; `==` and `hashCode` on both) and `MapScene.referenceLabels`
+  (empty by default, unmodifiable), carried by `withMyLocation`,
+  `withMovingPoint`, `hiding` and `withSketch`; `buildOverviewScene`
+  takes `referenceLabels`. The real surface
+  (`core/map/surface/flutter_map_surface.dart`): one `MarkerLayer` (key
+  `reference-labels-layer`) straight after the reference layer and
+  before every other layer, under `IgnorePointer` and `ExcludeSemantics`.
+  Each name is a `Marker` at its point, the rule's box for the phone's
+  text size, centered (flutter_map's default), with the label in an
+  unbounded `OverflowBox`, so it is never cut short or wrapped. The layer
+  is kept while the names are the same objects in the same order and the
+  text size is the same. The fake surface
+  (`app/test/support/fake_map_surface.dart`) records `labelsAtBuild` and
+  gives `referenceLabels`.
+- AC9: `overview_map.dart`: the markers are grouped when the data or the
+  grouping zoom change (as before); the names come from `_countyNames`,
+  which calls the rule through `countyNamesRuleProvider` (a seam in
+  `reference_lines_provider.dart`, `placeCountyNames` by default) only
+  when the lines' file, the grouping zoom, the text scale or the markers'
+  drawn boxes (compared by value) differ from the last call, or the
+  option has just been turned on. It isn't called with the option off,
+  before the file is read or past `maxZoom`. The scene is built again
+  when the markers, the selection, the lines or the names change.
+- AC10: the button is in `more` only with the file read; with no file the
+  scene has no lines and no names whatever the setting says (as before).
+- AC11: nothing on a property's own map reads the setting:
+  `buildMapScene` and `map_screen.dart` are unchanged.
+
+*Tests* (all new tests named `S04-45 ACn: …`)
+
+- New `app/test/core/domain/map/county_names_test.dart` (14, unit):
+  AC4 (the constants; past `maxZoom` none, a `maxZoom` given is obeyed;
+  the fit at half the diagonal ± 0.001 dp at zooms 6, 8 and 10 and at
+  1.3x, the radius by latitude, `metersPerDp`; the counts below, pinned;
+  1.3x and 2x never more at any half level and fewer at 7 and 8; names in
+  file order, each box inside its circle; the rule's imports), AC5 (no
+  overlap at 11 half levels × 3 scales, 2,000+ names checked), AC6 (the
+  drawn marker box; the name on its point when clear; a marker on the
+  point moves it up 24 dp; the order up, down, left, right with markers
+  placed to block each in turn; the circle's reach ± 0.01 dp; no clear
+  place, no name; seeds 1, 2, 3 and 45 with 60 properties grouped at six
+  zooms and three scales: no name over a marker or a name, each inside
+  its circle, the same output twice, never more names than with no
+  markers, and some names moved rather than dropped).
+- New `app/test/core/data/map_layers_store_test.dart` (7, unit): AC2
+  (the key; no row off; "true" and "false" stored and read; only "true"
+  is on; watching; read again after the database is closed and opened;
+  `local_settings` is a local table and the key appears only in
+  `SettingKeys`; not in `clearedByRestore`, and `DeviceIdentity.renew`
+  keeps it).
+- New `app/test/core/map/county_names_surface_test.dart` (13): AC8 unit
+  (`SceneReferenceLabel` equality; default empty, unmodifiable,
+  `buildOverviewScene`; every copying method carries them), AC11 unit
+  (`buildMapScene` has neither), AC8 widget on the real surface (layer
+  order: tiles, reference lines, names, then the marker and point layers;
+  `IgnorePointer`; no semantics node for a name while a marker's label
+  has one; a tap on a name is the map's tap; each name's center within
+  1 dp of its point at zoom 8; the style; no pill; at 1.0x and 2.0x no
+  paragraph exceeds its line or is narrower than its text; the layer kept
+  for the same name objects and rebuilt for others; none with no names),
+  the fake surface's record, and AC7 at 1.0x and 1.3x (all 254 names in
+  `CountyNameLabel` under `MaterialApp`, Roboto loaded and checked as the
+  font).
+- New `app/test/features/map/county_lines_test.dart` (16, widget, fake
+  surface unless named): AC1 (the button: 48 dp, tooltip, icon, under
+  "Show all properties" in the same column; the sheet's texts; off on a
+  fresh install, opening it stores nothing; no button on a property's
+  map; the guidelines in the light and the dark theme, off and on; 320 dp
+  at 2.0x in Roboto with no exception), AC2 (on, off, on stored as text;
+  after a restart, the app pumped again on the same database, the lines,
+  names and switch are on; "false" and "on" read as off), AC3 (online and
+  offline: `counties` (673 runs, `0xFFBDBDBD`, 1 dp) then the same
+  `texas`, at once behind the sheet with no camera move; the same objects
+  after a regroup; none at 10.5; back at 10.4; off, `texas` alone; on the
+  real surface offline: 673 + 123 polylines in the `IgnorePointer`
+  reference layer, county lines first, and turning the switch moves no
+  camera, asks for no tile and makes no network check), AC9 (a counting
+  rule: 0 calls while the fit is past `maxZoom`; 1 at zoom 8; panning,
+  8.2, 8.49, selecting a marker and renaming a property add none; 8.5,
+  10 and moving Bar B add one each; 10.5 none; off none, on one; and a
+  reading test: a text size change calls it once more), AC9 (the drawn
+  names equal the rule's for the scene's markers), AC10 (a file that
+  can't be read with the setting on: no lines, no names, no button, the
+  markers and "Show all properties"), AC11 (the property's map with the
+  setting on has no lines or names, before and after a visit to the
+  overview).
+- S04-43's guard: the new row adds 4 tests to
+  `app/test/system_bar_guard_test.dart` (each view), and
+  `app/test/core/system_bar_scan_test.dart` passes with it.
+- Existing tests changed: none. Two support files gained what the story
+  asks: `fake_map_surface.dart` (the names it records) and
+  `system_bar_surfaces.dart` (the row).
+- Probes (each broken, a test seen failing, then restored): the circle
+  check removed (6 fail), left and right swapped (1), the names worked out
+  on every build (1), the names' layer above the markers (1), the names'
+  layer in the semantics tree (1), the setting in `clearedByRestore` (1),
+  `texas` before `counties` (5), the button without the file (1), `hiding`
+  dropping the names (1), 5.4 dp a character (AC7, 2), the overview
+  passing no marker boxes (1).
+- The batch: `flutter analyze` reports no issues; `flutter test`, run in
+  six folder groups (two at a time, beside QA's run), passes 8,046 tests
+  with 12 skipped (as before: the time zone tests that need
+  `TZ=America/Chicago`, and an opt-in seed writer),
+  in about 39 minutes of wall time; codegen leaves the tree clean. The
+  files this story adds or changes are formatted.
+
+*Measured*
+
+- Names that fit with no markers, of 254 (pinned in the tests; they equal
+  overview design 10.7's table, so no difference to record):
+
+  | Zoom | 5 | 5.5 | 6 | 6.5 | 7 | 7.5 | 8 | 8.5 | 9 | 9.5 | 10 |
+  | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+  | 1x | 0 | 0 | 1 | 4 | 61 | 171 | 238 | 246 | 253 | 254 | 254 |
+  | 1.3x | 0 | 0 | 0 | 2 | 12 | 89 | 194 | 240 | 247 | 253 | 254 |
+  | 2x | 0 | 0 | 0 | 0 | 1 | 4 | 61 | 171 | 238 | 246 | 253 |
+
+- Widths (Roboto Medium from the Flutter SDK, in `CountyNameLabel`): the
+  measured width is at most 0.893 of the rule's and 0.731 on average, at
+  every scale. The tightest is "Camp": 28.9 dp against 33.6 at 1x (4.7 dp
+  spare), 37.6 against 43.7 at 1.3x, 57.8 against 67.2 at 2x;
+  "Collingsworth" is 68.2 against 91.2 at 1x. Heights: 13.0 dp at 1x
+  against the rule's 14, 17.0 against 18.2 at 1.3x, 26.0 against 28 at
+  2x. So the estimate holds with room; it drops some names that would
+  fit (the counts above are the design's, as asked).
+- The rule's time per regroup on this host (Dart VM in `flutter test`,
+  median of 60 calls): 0.05 ms at zoom 6, 0.17 ms at 8 and 0.05 ms at 10
+  with no markers; 0.02 to 0.09 ms with 19 to 60 markers' boxes (the
+  first calls, before the VM warms up, up to 1.4 ms). Perhaps 5 to 10
+  times that on a mid-range phone: well under a frame, once per half
+  level.
+
+*Readings*
+
+- "Part of `==`" (AC8): `MapScene` has no `==` today, and adding one
+  would change how every scene compares. Read as each name being equal
+  by value (`SceneReferenceLabel ==` on text and point); the scene
+  carries them in every copy, and the surface keeps its layer by the
+  names' identity, as S04-17 does for the lines.
+- The steps (AC6): one step (12 dp) out in each direction, up, down,
+  left, right, then two steps, and so on; a place whose box leaves the
+  circle is skipped, and the search ends when none of the four fits. The
+  first clear place wins, so a nearer place in any direction beats a
+  farther one up.
+- The text scale is the phone's scale for 11 sp
+  (`MediaQuery.textScalerOf(context).scale(11) / 11`), so Android 14's
+  nonlinear text scaling is counted as drawn. A change of text size is a
+  change of the rule's input, so it calls the rule once (tested); AC9
+  doesn't name it.
+- "The set of markers changes" (AC9) is read as their drawn boxes
+  changing: a rename regroups nothing and doesn't call the rule; a moved,
+  added or removed placed property does.
+- The rule isn't called with the option off, before the file is read, or
+  past `maxZoom`: it would return no name there.
+- The button is hidden until the file is read, not only when it can't be
+  (AC1 says "with S04-17's asset read"; AC10).
+- The names' weight (Medium), line height (1.2), outline (3 dp,
+  `0xFF212121`) and the button's icon (`Icons.layers`) are the
+  developer's, as named constants for the phone check to tune.
+
+*For QA*
+
+- AC7 measures with the SDK's Roboto. A phone whose system font is wider
+  (some makers' own fonts) could draw a name wider than the rule's box.
+  The name is still whole (the `OverflowBox`), but two neighbors could
+  then touch; the estimate has 11% room at the tightest. Worth a look in
+  AC12.
+- The first time the switch turns on, the map package projects and thins
+  the 13,101 county-line points once (overview design 10.8); afterwards
+  the layer is kept until the switch turns or `maxZoom` is crossed.
+- The "Map layers" button makes the overview's button column four high;
+  on a short map with large text it wraps into a second column, as
+  `MapButtons` already does (D03-111). S04-46's 640 x 360 dp tests pass
+  with it.
+
+*AC12, not done: the owner's phone (release or profile build)*
+
+1. Install the build. Open the Map tab, then "All properties" (with at
+   least two properties placed far apart), and "Map layers": the switch
+   "County lines and names" is off, with "Approximate. They show when
+   the map is zoomed out." under it. Turn it on and close the sheet.
+2. Turn on the performance overlay (`flutter run --profile`, then `P`,
+   or Android's "Profile HWUI rendering" bars). Tap "Show all
+   properties" for the state view: gray county lines under the white
+   outline, and no names. Pan around Texas and pinch in and out for half
+   a minute; record the slowest frame, and whether a pinch that crosses a
+   whole zoom level (for example from the state view to a few counties)
+   stutters.
+3. Zoom in until about 20 counties fill the screen: names show, white
+   with a dark outline. Check they read on imagery, then turn airplane
+   mode on and check them on the gray background, in the light and the
+   dark theme (Android's dark theme setting).
+4. Zoom so that a property's marker sits in its county with its name
+   near: the name sits beside the marker (moved up, down, left or right)
+   or isn't shown; it never touches the marker or its label.
+5. Pinch in until the screen is less than about 20 miles across: the
+   county lines, the names and the outline are gone. Pinch out a little:
+   they are back.
+6. Turn the switch off: the county lines and names go at once and the
+   outline stays. Close and reopen the app, then "All properties" and
+   "Map layers": the switch is as you left it.
+7. Record the phone, the build, the text size and what was seen at each
+   step.
 
 ### S04-46 The overview's fit keeps markers below its status cards
 

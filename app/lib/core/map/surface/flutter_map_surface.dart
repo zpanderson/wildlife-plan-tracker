@@ -12,11 +12,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../domain/map/county_names.dart'
+    show countyNameBoxSize, countyNameFontSize;
 import '../../domain/map/geo_point.dart';
 import '../../domain/map/geometry.dart';
 import '../../domain/map/overview.dart'
     show overviewMarkerHeight, overviewMarkerWidth;
 import '../base_layer.dart';
+import '../county_name_label.dart';
 import '../map_credit.dart';
 import '../map_providers.dart';
 import '../map_scene.dart';
@@ -36,9 +39,9 @@ const pointTargetSize = 48.0;
 const myLocationDotSize = 22.0;
 
 /// Draws a [MapSurface] with flutter_map's own layers: the base layer's
-/// tiles from the [TileSource], reference lines, the boundary, areas,
-/// lines, property markers, points, vertex handles and the "my location" dot, and the
-/// layer's attribution.
+/// tiles from the [TileSource], reference lines and their names, the
+/// boundary, areas, lines, property markers, points, vertex handles and the
+/// "my location" dot, and the layer's attribution.
 /// Rotation is off.
 class FlutterMapSurface extends ConsumerStatefulWidget {
   const FlutterMapSurface({super.key, required this.surface});
@@ -69,6 +72,10 @@ class _FlutterMapSurfaceState extends ConsumerState<FlutterMapSurface> {
   /// The reference lines' layer, and the lines it was built from
   /// ([_referenceLayer]).
   ({List<SceneReferenceLine> lines, Widget layer})? _reference;
+
+  /// The names' layer, and the names and text size it was built from
+  /// ([_referenceLabelLayer]).
+  ({List<SceneReferenceLabel> labels, double textScale, Widget layer})? _labels;
   _CameraView? _view;
   _TileState? _tileState;
   _StoreTileProvider? _tileProvider;
@@ -237,6 +244,7 @@ class _FlutterMapSurfaceState extends ConsumerState<FlutterMapSurface> {
               EvictErrorTileStrategy.notVisibleRespectMargin,
         ),
         ?_referenceLayer(scene.reference),
+        ?_referenceLabelLayer(scene.referenceLabels, context),
         ..._sceneLayers(scene),
         ?_sketchLayer(scene.sketch),
         if (scene.handles.isNotEmpty)
@@ -376,6 +384,59 @@ class _FlutterMapSurfaceState extends ConsumerState<FlutterMapSurface> {
     );
     _reference = (lines: lines, layer: layer);
     return layer;
+  }
+
+  /// The names drawn with the reference lines (the counties' names on the
+  /// overview, S04-45 AC8; D33): one marker layer straight above the
+  /// reference lines and under every other layer, taking no taps and left
+  /// out of the screen reader's tree. Each name is centered on its point,
+  /// as the scene says, in the names' style, and never cut short: its
+  /// marker is the rule's box for the phone's text size, and the text may
+  /// run past it. Built again only when the names (by identity, whatever
+  /// list holds them) or the text size change.
+  Widget? _referenceLabelLayer(
+    List<SceneReferenceLabel> labels,
+    BuildContext context,
+  ) {
+    if (labels.isEmpty) {
+      _labels = null;
+      return null;
+    }
+    final textScale =
+        MediaQuery.textScalerOf(context).scale(countyNameFontSize) /
+        countyNameFontSize;
+    final cached = _labels;
+    if (cached != null &&
+        _sameObjects(cached.labels, labels) &&
+        cached.textScale == textScale) {
+      return cached.layer;
+    }
+    final layer = IgnorePointer(
+      key: const ValueKey('reference-labels-layer'),
+      child: ExcludeSemantics(
+        child: MarkerLayer(
+          markers: [
+            for (final label in labels) _referenceLabelMarker(label, textScale),
+          ],
+        ),
+      ),
+    );
+    _labels = (labels: labels, textScale: textScale, layer: layer);
+    return layer;
+  }
+
+  Marker _referenceLabelMarker(SceneReferenceLabel label, double textScale) {
+    final size = countyNameBoxSize(label.text, textScale);
+    return Marker(
+      point: _toLatLng(label.point),
+      width: size.width,
+      height: size.height,
+      child: OverflowBox(
+        maxWidth: double.infinity,
+        maxHeight: double.infinity,
+        child: CountyNameLabel(label.text),
+      ),
+    );
   }
 
   /// The layers of the boundary, the features and the property markers,

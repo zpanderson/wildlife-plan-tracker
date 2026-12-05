@@ -1,11 +1,13 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart' show mapEquals;
+import 'package:flutter/foundation.dart' show listEquals, mapEquals;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/app/current_property.dart';
 import '../../core/app/map_overview.dart';
+import '../../core/data/watch_providers.dart' show countyLinesProvider;
+import '../../core/domain/map/county_names.dart';
 import '../../core/domain/map/geo_point.dart';
 import '../../core/domain/map/overview.dart';
 import '../../core/map/map_providers.dart';
@@ -16,6 +18,7 @@ import '../../core/map/reference_lines_provider.dart';
 import '../../core/widgets/property_switcher_sheet.dart';
 import '../../core/widgets/property_title.dart';
 import 'map_buttons.dart';
+import 'map_layers_sheet.dart';
 import 'map_overlays.dart';
 import 'network_watch.dart';
 import 'not_on_map_sheet.dart';
@@ -66,14 +69,19 @@ double overviewGroupingZoom(double zoom) => (zoom * 2).floorToDouble() / 2;
 /// `overviewStart` when it opens, when the placed points change and on
 /// "Show all properties". A tap on a marker opens its sheet and changes
 /// nothing; "Open map" there chooses the property (Q176). Its buttons are
-/// "+", "−" and "Show all properties": no "Add", long-press, crosshair or
-/// "Go to my location", and it asks for no position (NFR-8).
+/// "+", "−", "Show all properties" and, once the lines' file is read,
+/// "Map layers" (S04-45 AC1): no "Add", long-press, crosshair or "Go to my
+/// location", and it asks for no position (NFR-8).
 ///
 /// Under the markers it draws the outline of Texas from the bundled file,
 /// with and without signal, while the grouping zoom is at most the file's
 /// `maxZoom` (S04-17 AC5). The file is read when the overview first needs
 /// it, and nothing waits for it: until it is read, or if it can't be, the
-/// overview shows without it (AC6).
+/// overview shows without it and without "Map layers" (AC6; S04-45 AC10).
+/// With "County lines and names" on (a setting on this phone, D34), it
+/// draws the county lines under the outline and the counties' names that
+/// the names' rule places clear of the markers, worked out again only when
+/// the markers regroup or change (S04-45 AC3, AC9; D33).
 ///
 /// While any property isn't on the map, a card at the top left says how
 /// many, and its "Show" opens "Not on the map", where each can be placed
@@ -103,15 +111,31 @@ class _OverviewMapState extends ConsumerState<OverviewMap>
   /// AC4). The overview's own state: nothing about it is stored.
   String? _selection;
 
+  /// The markers last grouped, and the data and zoom they were grouped
+  /// from.
+  ({OverviewData data, double? zoom})? _groupedFrom;
+  List<OverviewMarker> _markers = const [];
+
+  /// The counties' names last placed, and what they were placed from: the
+  /// file's lines, the grouping zoom, the text scale and the markers'
+  /// boxes (S04-45 AC9).
+  ({
+    OverviewReferenceLines lines,
+    double zoom,
+    double textScale,
+    List<WorldBox> markerBoxes,
+    List<SceneReferenceLabel> labels,
+  })?
+  _named;
+
   /// The scene last built, and what it was built from.
   ({
-    OverviewData data,
-    double? zoom,
+    List<OverviewMarker> markers,
     String? selection,
     List<SceneReferenceLine> reference,
+    List<SceneReferenceLabel> labels,
   })?
   _builtFrom;
-  List<OverviewMarker> _markers = const [];
   MapScene _scene = buildOverviewScene(const []);
 
   /// Where the status cards end, measured after layout for the fit's top
@@ -239,40 +263,112 @@ class _OverviewMapState extends ConsumerState<OverviewMap>
   }
 
   /// The scene for [data] at the grouping zoom, built again only when the
-  /// data, the zoom, the selection or the reference lines change. No marker
-  /// shows before the camera has a zoom, so none is grouped for a zoom it
-  /// isn't at.
+  /// markers, the selection, the reference lines or the counties' names
+  /// change. No marker shows before the camera has a zoom, so none is
+  /// grouped for a zoom it isn't at.
   ///
   /// The reference lines are [lines]' objects, made once when the file was
   /// read, so every scene has the same ones and the surface keeps their
-  /// layer (S04-17 AC7): the outline of Texas while the grouping zoom is at
-  /// most the file's `maxZoom`, and none deeper (AC5).
-  MapScene _sceneFor(OverviewData data, OverviewReferenceLines? lines) {
+  /// layer (S04-17 AC7): while the grouping zoom is at most the file's
+  /// `maxZoom`, the outline of Texas, and with [countyLines] (the option,
+  /// S04-45 AC3) the county lines under it; none deeper (S04-17 AC5).
+  MapScene _sceneFor(
+    OverviewData data,
+    OverviewReferenceLines? lines, {
+    required bool countyLines,
+    required double textScale,
+  }) {
     final zoom = _groupZoom;
-    final reference = lines?.at(zoom) ?? const <SceneReferenceLine>[];
+    final grouped = _groupedFrom;
+    if (grouped == null ||
+        !identical(grouped.data, data) ||
+        grouped.zoom != zoom) {
+      _markers = zoom == null
+          ? const []
+          : groupOverviewMarkers(data.placed, zoom);
+      _groupedFrom = (data: data, zoom: zoom);
+    }
+    final reference =
+        lines?.at(zoom, countyLines: countyLines) ??
+        const <SceneReferenceLine>[];
+    final labels = countyLines
+        ? _countyNames(lines, zoom, textScale)
+        : _noNames();
     final from = _builtFrom;
     if (from != null &&
-        identical(from.data, data) &&
-        from.zoom == zoom &&
+        identical(from.markers, _markers) &&
         from.selection == _selection &&
-        identical(from.reference, reference)) {
+        identical(from.reference, reference) &&
+        identical(from.labels, labels)) {
       return _scene;
     }
-    _markers = zoom == null
-        ? const []
-        : groupOverviewMarkers(data.placed, zoom);
     _scene = buildOverviewScene(
       _markers,
       selection: _selection,
       reference: reference,
+      referenceLabels: labels,
     );
     _builtFrom = (
-      data: data,
-      zoom: zoom,
+      markers: _markers,
       selection: _selection,
       reference: reference,
+      labels: labels,
     );
     return _scene;
+  }
+
+  /// No counties' names: the option is off, the file isn't read, or the
+  /// grouping zoom is past its `maxZoom` or not known yet.
+  List<SceneReferenceLabel> _noNames() {
+    _named = null;
+    return const [];
+  }
+
+  /// The counties' names at the grouping [zoom] (S04-45 AC4, AC9; D33),
+  /// from the names' rule (`countyNamesRuleProvider`), clear of the
+  /// markers as drawn. The rule is called again only when the markers
+  /// regroup (the grouping zoom changes), the markers' boxes change, the
+  /// text size changes or the option is turned on: panning, zooming within
+  /// a half level, selecting a marker or renaming a property doesn't call
+  /// it. The real zoom is never below [zoom], so a county's circle on the
+  /// screen is never smaller than the rule assumed.
+  List<SceneReferenceLabel> _countyNames(
+    OverviewReferenceLines? lines,
+    double? zoom,
+    double textScale,
+  ) {
+    if (lines == null || zoom == null || !lines.shownAt(zoom)) {
+      return _noNames();
+    }
+    final boxes = overviewMarkerBoxes(_markers, zoom);
+    final named = _named;
+    if (named != null &&
+        identical(named.lines, lines) &&
+        named.zoom == zoom &&
+        named.textScale == textScale &&
+        listEquals(named.markerBoxes, boxes)) {
+      return named.labels;
+    }
+    final rule = ref.read(countyNamesRuleProvider);
+    final names = rule(
+      lines.data.counties,
+      zoom: zoom,
+      maxZoom: lines.data.maxZoom,
+      textScale: textScale,
+      markerBoxes: boxes,
+    );
+    final labels = List<SceneReferenceLabel>.unmodifiable([
+      for (final name in names)
+        SceneReferenceLabel(text: name.name, point: name.point),
+    ]);
+    _named = (
+      lines: lines,
+      zoom: zoom,
+      textScale: textScale,
+      markerBoxes: boxes,
+      labels: labels,
+    );
+    return labels;
   }
 
   /// A marker was tapped: its sheet, with the marker drawn selected while
@@ -317,6 +413,12 @@ class _OverviewMapState extends ConsumerState<OverviewMap>
     final data = ref.watch(overviewDataProvider);
     // Not waited for: null while it is read, or when it can't be (AC6).
     final referenceLines = ref.watch(overviewReferenceLinesProvider).value;
+    // Off while it is read, with no row, or when it can't be (S04-45 AC2).
+    final countyLines = ref.watch(countyLinesProvider).value ?? false;
+    // The names follow the phone's text size, with no cap (S04-45 AC4).
+    final textScale =
+        MediaQuery.textScalerOf(context).scale(countyNameFontSize) /
+        countyNameFontSize;
     final Widget body;
     if (layers.hasError) {
       body = const _Centered("The map's imagery settings couldn't be read.");
@@ -351,7 +453,12 @@ class _OverviewMapState extends ConsumerState<OverviewMap>
               child: _surfaceReady
                   ? MapSurface(
                       layer: layer,
-                      scene: _sceneFor(overview, referenceLines),
+                      scene: _sceneFor(
+                        overview,
+                        referenceLines,
+                        countyLines: countyLines,
+                        textScale: textScale,
+                      ),
                       controller: _controller,
                       onPropertyTap: _openMarker,
                       onTilesFailed: onTilesFailed,
@@ -380,6 +487,17 @@ class _OverviewMapState extends ConsumerState<OverviewMap>
                     onPressed: () => _fitAll(overview),
                     icon: const Icon(Icons.zoom_out_map),
                   ),
+                  more: [
+                    // Only with the file read (S04-45 AC1, AC10).
+                    if (referenceLines != null)
+                      IconButton.filled(
+                        key: const ValueKey('overview-map-layers'),
+                        style: mapButtonStyle(),
+                        tooltip: MapLayersTexts.title,
+                        onPressed: () => showMapLayersSheet(context),
+                        icon: const Icon(Icons.layers),
+                      ),
+                  ],
                 ),
                 action: null,
                 // The status cards (S04-16's card and the offline banner)
