@@ -8137,3 +8137,342 @@ Neither story has a `[manual]` criterion. On this build:
 - S04-20, S04-21, S04-23, S04-24, S04-26, S04-27, S04-28, S04-29, S04-30,
   S04-31, S04-32: Done (rounds 2 to 7), unchanged. S04-37: round 8.
   S04-38: round 10.
+
+## Round 30: S04-50
+
+On 2026-12-05, in its own git worktree, with Flutter at `/opt/flutter` and
+no Android SDK, after `git reset --hard 8af46de` ("Merge QA round 29 …
+into sprint-04"). The developer's commit is `0cb9a0b`, built on `8ab8e53`
+and merged as `ce14a1e`. `git diff 8ab8e53 0cb9a0b -- app/lib app/test`
+is byte for byte `git diff ea0714b ce14a1e -- app/lib app/test` (the
+merge's first parent, `ea0714b`, is S04-48 and S04-49), and
+`git diff ce14a1e 8af46de -- app/lib/features/map` is empty (QA round 29
+adds tests and documents only). The only production change is
+`app/lib/features/map/overview_map.dart`. QA touched no file under
+`app/lib/`; QA's mutation probes ran on a copy of `app/` in the
+scratchpad. A developer was building S04-35 (housekeeping, D04-15 in
+`flutter_map_surface.dart`, formatting) in its own worktree on the same
+machine meanwhile.
+
+| Story | Criteria | PASS | FAIL | Needs device | Status |
+| --- | --- | --- | --- | --- | --- |
+| S04-50 The overview fits again when the offline banner comes after its fit (optional) | 4 | 3 | 1 (AC3) | 0 | Failed QA |
+
+One new defect: D04-18 (major for this story; not a regression), opened
+offline on the real surface with the network check answering before the
+surface's first frame, the fit made again for the banner is applied and
+then undone by flutter_map's start fit, so the top marker stays under the
+banner as in observation 104. Observations 123 to 126.
+
+### Results of analyze and test (round 30)
+
+Run from `app/` after `git reset --hard 8af46de`, `flutter pub get` and
+`dart run build_runner build --delete-conflicting-outputs`:
+
+| Check | Result |
+| --- | --- |
+| `git status --porcelain` after codegen | empty (codegen is up to date); then only QA's new test file and the two docs |
+| `flutter analyze` | No issues found! (with QA's file in place; its first draft had one unused import, removed) |
+| `flutter test` (UTC) | All tests passed: 8202 passed, 16 skipped, 0 failed, with QA's file in place. Background commands stop after 30 minutes here, so the run took seven groups, at most two at a time (load average 7 to 11 on 4 cores; a developer was building S04-35 on the machine, and QA's mutation probes overlapped the first two groups for about three minutes): `test/core` without `map` (9:37; 3857 passed, 8 skipped); `forms`, `home`, `import`, `links`, `log` and the two files directly in `test/features` (11:10; 799 passed, 1 skipped); `test/core/map` (1:10; 478 passed); `plan`, `properties`, `schedule` and `settings` (8:40; 977 passed); `test/features/map`'s first 44 entries, `drawing/` included (5:06; 692 passed); its other 44, QA's file included (4:56; 925 passed, 5 skipped); `test/drift`, `test/support` and the files directly in `test/` (2:35; 474 passed, 2 skipped). From 09:48 to 10:14 UTC, about 26 minutes on the clock (43:14 of group time). Without QA's file that is 8179 passed and 13 skipped: round 29's 8150 and 13 plus the developer's 29 new tests. `tile_store_round5_qa_test.dart` ran in `test/core/map`, which passed as a whole, its "(race, as built)" test included: no flake |
+| Run alone while writing | QA's file with `--run-skipped`: 24 passed, 2 failed (D04-18's skipped tests at 1.0x and 1.3x; the one at 2.0x passes); without it 23 passed, 3 skipped. |
+
+QA added 26 tests (23 run, 3 skipped for D04-18) in one new file,
+formatted with `dart format`. No production code, fixture or existing
+test was changed.
+
+- `app/test/features/map/overview_fit_banner_round30_qa_test.dart` (26
+  widget tests; S04-50 AC1 to AC3, D04-18). A spy wraps the real surface
+  (`FlutterMapSurface`) through `mapSurfaceBuilderProvider` and records
+  the move waiting when the overview's surface is built (where flutter_map
+  starts) and every camera the overview's controller reports.
+  - D04-18, the real surface, Dalhart and Amarillo placed and Home Ranch
+    not (S04-46 AC5's case), the check answering "offline" at once (after
+    the measuring frame's fit, before the frame that builds the surface):
+    the expected test at 1.0x, 1.3x and 2.0x (skipped with the ID); two
+    "(as built)" twins: the camera sequence (the banner's fit applied on
+    attach, then the card's fit again; "Show all properties" goes to the
+    first) and the numbers as opened (the cards end 220 dp into the map,
+    Dalhart's box top at 168 dp);
+  - every property placed (no card, so no measuring frame), opened with
+    the check answering at once: each marker below the banner (passes);
+  - flutter_map reports no camera of its own after a fit: on 360 x 640
+    and 640 x 360 dp at 1.0x, 1.3x and 2.0x, two seconds with no input
+    report nothing; the check then answers "offline" and the camera is
+    exactly where "Show all properties" puts it (6 tests); on 360 x 640
+    the banner moved it (zoom 8.36 to 7.54 at 1.0x) and every marker is
+    below the cards (Dalhart at 276 dp at each text size);
+  - a rotation (360 x 640 to 640 x 360, and back) between the fit and the
+    banner reports no new camera, and the banner then makes the fit again
+    for the new size, where "Show all properties" puts it;
+  - the fake surface: a pan reported in the banner's frame, before it, and
+    the banner asked for, then a pan, before the next frame: no move; the
+    same camera reported again (as on a resize), the zoom 5e-7 off and a
+    center that rounds to the same millionth of a degree: still the one
+    move; the zoom 2e-6 off, or the center one millionth of a degree off:
+    the user's, no move; the banner on and off in one frame, then three
+    times over: one move in all; the text size changing in the banner's
+    frame: one move, measured at the new size; the text size changing
+    before it: not a camera move, one move; the "Not on the map" card
+    coming in the banner's frame: one move counting both; a placed
+    property removed in the banner's frame (S04-15 AC7's fit waiting):
+    one move, not two; a marker's sheet open when the banner comes: the
+    fit is made again under the sheet, and "Open map" then ends the
+    overview with no exception and no further overview move
+    (observation 124);
+  - (fake vs real, as built) opened offline with the check answering at
+    once, the fake surface ends at the fit counting the banner, while the
+    move waiting when its surface was built is the card's fit: what
+    flutter_map starts at (D04-18, observation 123).
+
+**Mutation probes** (each on the scratch copy of `app/`, QA's file and the
+developer's `overview_fit_banner_test.dart` run, the file restored after):
+
+| Mutation | Caught by |
+| --- | --- |
+| The camera listener no longer notes the camera (a user's move never seen) | 13 fail: QA's 4 (a pan in the banner's frame, both orders; the zoom 2e-6 and the center a millionth off) and the developer's 9 (the 7 user moves, "Show all properties" with the banner, the real-surface drag) |
+| `_fitsWaiting > 0` taken out of the rule | none: all pass. The other fit's post-frame callback is always registered first (from the same build, before `_fitAgainBelowBanner`, or from a tap before the frame), so it replaces `_lastFit` and `_moveNow`'s identity check drops the refit; the result is the same one move (observation 126) |
+| The zoom compared exactly (`> 0` for `> 1e-6`) | QA's "the same camera reported again … a zoom differing by under 1e-6" test (1 fails); none of the developer's |
+
+### What the change did
+
+`overview_map.dart` keeps the overview's last fit (`_LastFit`: the start,
+the move, whether the banner was laid out when the move measured the
+cards, the camera the move put the map at, and whether it has moved
+since). `_moveNow` and `_move`'s direct move record it; `_noteCamera`
+(from the camera listener and after each move) notes the first camera
+reported once no move is waiting and marks the fit moved on any later
+camera whose center (microdegrees) differs or whose zoom differs by more
+than 1e-6. In build, `_fitAgainBelowBanner` sends the same start through
+`_move` when the banner shows, the fit didn't count it, it hasn't moved,
+no fit is waiting (`_fitsWaiting`) and the start is an `OverviewFit`;
+`_moveNow` drops it if another fit was made or the camera moved
+meanwhile, and sends nothing when the move is the same (the cap), only
+marking the fit as counting the banner.
+
+### S04-50 The overview fits again when the offline banner comes after its fit (optional)
+
+| AC | Evidence | Result |
+| --- | --- | --- |
+| 1 | Developer, widget, fake surface (`overview_fit_banner_test.dart`): tiles failing after the first fit (one move: the same bounds, deepest zoom and side padding, the top padding for the card and the banner as laid out); the check answering late at 1.0x, 1.3x and 2.0x; no card (the second move's top padding is the banner's bottom + 72); after a pan and "Show all properties"; after a group's "Zoom in" (that group's bounds); every property at one point (a center: no move, the center clear of the cards); the cap (below); the banner and "Show all properties" in one frame (one move). QA, fake surface: the same camera reported again and differences under the tolerance keep the one move; the text size, the card or a placed property's removal in the banner's frame give one move, counting what is laid out; three flickers give one move; a marker's sheet open. QA, real surface (beyond the tag): on 360 x 640 dp at three text sizes the banner moves the camera once, to where "Show all properties" puts it; after a rotation, for the new size. The real surface opened offline in one timing is AC3's failure (D04-18). | PASS |
+| 2 | Developer, fake surface: after a pan, a pinch, a double tap, "+", "−", "+" then "−" and a pan and back, nothing moves and the next "Show all properties" counts the banner; after "Show all properties" made with the banner, the banner going and coming back moves nothing; after the banner's one move, the banner going and coming back, the card and 2.0x text move nothing; with no banner, the card and the text size move nothing; real surface: a drag, then the banner, leaves the markers where the drag put them. QA, fake surface: a pan in the banner's frame (either order); the zoom 2e-6 or the center a millionth of a degree off counts as the user's; the banner on and off within one frame and three times over. Mutation: without the camera noted, 13 of these fail. | PASS |
+| 3 | Developer, real surface, 360 x 640 dp, Roboto, Dalhart and Amarillo placed and Home Ranch not, the check answering after the surface is up: at 1.0x, 1.3x and 2.0x every marker box below the status column (QA measured: the cards end 220 dp into the map, Dalhart at 276 dp), a tap on each disc opens its sheet, no exception; the same with every property placed, below the banner. QA's round 26 test changed as asked. **But** with the check answering after the first fit and before the surface's first frame (the check answering at once in a test; a race on a phone), the camera ends at the card's fit: at 1.0x Dalhart's box top is at 168 dp and at 1.3x at 170 dp, under the cards ending at 220 dp, and a tap on its disc reaches them (D04-18). At 2.0x it passes (224 dp). | FAIL (D04-18) |
+| 4 | `overview_fit_cards_test.dart`: S04-46 AC4's test now pans first (a camera change of 0.01° of longitude, no move), with a dated note naming observation 104 and S04-50 AC4; its banner, text size and "Show all properties" steps are unchanged; the new `S04-50 AC4: …` case makes one move, the same bounds below the card and the banner, and nothing for 2.0x text or the banner going. `overview_fit_round26_qa_test.dart`: the "(observation 104, changed for S04-50 AC3)" test, with a dated note, expects Dalhart's box below the cards, a tap on its disc not reaching them and opening its sheet; its "Show all properties" step is unchanged. `git show --stat 0cb9a0b`: no other test changed; S04-15's, S04-16's and S04-46's other camera tests pass in the full run. | PASS |
+
+**The points asked about.**
+
+- **The rule.** Each of its five conditions has a test that fails if it
+  is dropped or wrong: the banner (no banner: the card and the text size
+  move nothing); the last fit not counting it ("Show all properties" made
+  with the banner; the banner's own move; the cap); the camera not moved
+  (the developer's 7, QA's 4, and the mutation); no other fit waiting
+  ("Show all properties" in the banner's frame; QA's placed property
+  removed in the banner's frame; without the `_fitsWaiting` check these
+  still pass, because `_moveNow`'s identity check drops the refit:
+  observation 126); not a center (every
+  property at one point).
+- **Trying to break it.** A pan in the banner's frame, before the
+  banner's build or after it was asked for: no move (a pan can't come
+  between the banner's build and its post-frame move: both are in one
+  frame). A resize or rotation: flutter_map keeps the center and zoom and
+  reports nothing (QA's two rotation tests on the real surface); on the
+  fake, the same camera reported again isn't a move. Rounding: the center
+  is compared in microdegrees (`GeoPoint` rounds when made) and the zoom
+  within 1e-6 (QA's tests either side). The banner going and coming: one
+  move in all, also within one frame. Text size: never a trigger; in the
+  banner's frame the move measures the cards at the new size. A selection
+  that ends the overview ("Open map" with a refit just made): no
+  exception, the post-frame move checks `mounted`. The card in the
+  banner's frame: one move counting both.
+- **"The user moved it" on the real surface.** QA found no camera that
+  flutter_map reports by itself after a fit: two seconds idle at 360 x
+  640 and 640 x 360 dp at 1.0x, 1.3x and 2.0x report nothing, and a
+  rotation reports nothing (flutter_map 8.3.2's size change emits a map
+  event, not `onPositionChanged`, and keeps the center and zoom; its
+  `moveRaw` doesn't report a move to the same center and zoom; its camera
+  constraint is unconstrained by default). The one exception is
+  flutter_map's start fit (`initialCameraFit`), applied in a post-frame
+  callback after `onMapReady`: when it differs from the move applied on
+  attach, it moves the camera with no user input and `_noteCamera` takes
+  it as the user's (D04-18).
+- **Reading 1 (the cap).** Consistent with AC1. At the cap the fit
+  counting the banner is the same `FitToBounds`; on the real surface
+  sending it would change nothing (`moveRaw` returns early on the same
+  center and zoom), so "one move" is met by the camera already being
+  there. QA's 640 x 360 tests show it at 1.0x, 1.3x and 2.0x: the card
+  alone reaches the cap, the banner moves nothing, and the camera is
+  where "Show all properties" puts it (observation 125).
+- **Reading 2 (the banner before the surface attaches).** Not as the
+  handoff says on the real surface. The first frame is D04-15's as
+  before (Texas at zoom 6, then flutter_map's start); nothing is added to
+  it. But in that frame's post-frame callbacks the overview's refit
+  replaces the waiting move, `onMapReady` attaches and applies it, and
+  then flutter_map's start fit applies the card's fit again from the
+  options: the camera ends where it was before S04-50, and the fit counts
+  as moved by the user, so nothing corrects it (D04-18). The fake surface
+  doesn't model the start fit, so the developer's fake test passes
+  (observation 123).
+- **D21.** No flutter_map or latlong2 import outside
+  `core/map/surface/`; `overview_map.dart` imports only `core/` and its
+  own feature; `layers_test.dart` passes. QA's test imports
+  `FlutterMapSurface` (tests may).
+- **The changed tests** still check what they did (AC4 above), with dated
+  notes naming observation 104.
+
+### Defects (round 30)
+
+#### D04-18 Opened offline, the overview's fit for the banner is undone by flutter_map's start fit
+
+- **Story:** S04-50 (AC1's one move, AC3), through S03-8's surface
+  start (`FlutterMapSurface`, the same start as D04-15). Found checking
+  the developer's reading 2.
+- **Severity:** major for this story: its own case, "All properties"
+  opened at the ranch with no signal, can still leave the top marker
+  under the banner, depending on when the network check answers. Not a
+  regression: before S04-50 the camera stayed at the card's fit anyway,
+  and "Show all properties" puts it right.
+- **Steps (failing test):** `QA D04-18: at ${scale}x on 360 x 640 dp,
+  opened with the check answering "offline" at once (after the first
+  fit), each placed property's marker lies wholly below the status cards
+  and a tap on its disc opens its sheet`
+  (`app/test/features/map/overview_fit_banner_round30_qa_test.dart`,
+  skipped with the ID). Dalhart and Amarillo placed, Home Ranch current
+  and not placed; the network check answering "offline" at once; the
+  real surface; "All properties".
+- **Expected:** the camera ends at the fit counting the banner (Dalhart's
+  box top at 276 dp, below the cards ending at 220 dp), as when the check
+  answers later.
+- **Actual:** at 1.0x Dalhart's box top is at 168 dp and at 1.3x at
+  170 dp, its disc under the cards (at 2.0x, 224 dp, it passes). Frame by
+  frame (the "(as built)" twin, with a spy on the controller): the
+  measuring frame's fit (the card alone, top padding 184) is waiting when
+  the surface is built, and `FlutterMapSurface.build` passes it as
+  `initialCameraFit`; the check's answer comes before that frame, so its
+  build shows the banner and asks for the fit again. In that frame's
+  post-frame callbacks, in order: the overview's `_moveNow` replaces the
+  waiting move with the fit counting the banner; flutter_map's
+  `onMapReady` (registered in its `initState`) attaches the surface,
+  which applies it (36.30401, −102.175 at zoom 7.54); flutter_map's
+  `_applyInitialCameraFit` (registered by its first layout) then applies
+  the card's fit from the options (35.825115, −102.175 at zoom 8.36).
+  `_noteCamera` takes that as a camera change by the user, so the
+  overview never corrects it; "Show all properties" goes back to the
+  first.
+- **Where and how it could be fixed** (for the analyst; the story's notes
+  keep the surfaces' fits out of S04-50): it breaks
+  `MapSurfaceController`'s "a move asked for before the surface is on
+  screen is applied when it attaches" for a move asked between the
+  surface's build and its attach. S04-35's notes give D04-15 two ways:
+  the preferred one (the start worked out before the first build and
+  passed as `initialCenter` and `initialZoom`, with no
+  `initialCameraFit`) leaves nothing to apply the old start after attach,
+  so D04-18 should go with it, except in its fallback ("with no size
+  yet … start as today"); the other (the `TileLayer` left out until the
+  start fit is applied) keeps `initialCameraFit` and D04-18. Rerun QA's
+  skipped tests on S04-35's merge. Otherwise the surface could attach (or
+  apply the waiting move again) after flutter_map's start fit, or the
+  overview could hold a fit asked for before the surface attaches until
+  it does. When fixed, unskip the three tests and delete the two "(as
+  built)" twins.
+- **On a phone** it is a race: the check is one `HEAD` request
+  (`HttpNetworkCheck`); in airplane mode its host lookup usually fails
+  within milliseconds, while the frame after the measuring frame comes
+  about 16 ms later. Which wins on the owner's phone isn't known; the
+  phone steps below look for it.
+
+### Observations (round 30; not defects)
+
+Numbered from 123.
+
+123. **The fake surface doesn't model flutter_map's start fit** (test
+    support; low, for the developer). `FakeMapSurface` applies only the
+    waiting move on attach, so a claim about moves asked for before the
+    surface attaches holds on the fake and not on the real surface (the
+    developer's "opened offline" test passes while D04-18 fails). Such
+    cases need a real-surface test, as QA's spy does; or the fake could
+    record the move waiting at build as its start and apply it after
+    attach, as flutter_map does.
+124. **With a marker's sheet open, the banner moves the camera under the
+    sheet** (S04-50 AC1; low, for the owner's view on the camera moving
+    by itself). The marker drawn selected shifts; the sheet stays, and
+    "Open map" then works (QA's test). AC1 doesn't exclude it.
+125. **On 640 x 360 dp the banner never moves the camera** (reading 1;
+    note). With the card, the status cards end 80 dp into a 224 dp map
+    (`keepCenterClear`) and the top padding is at its cap at 1.0x, 1.3x
+    and 2.0x, so the fit counting the banner is the same move; the two
+    Panhandle markers draw as one group there.
+126. **`_fitsWaiting` is never the deciding check** (S04-50; trivial,
+    for S04-35 or later). With it taken out, every test passes: a fit
+    waiting in the banner's frame always has its post-frame callback
+    registered before the refit's (it comes from the same build, earlier,
+    or from a tap before the frame), so it replaces `_lastFit` first and
+    `_moveNow` drops the refit (`identical(again, _lastFit)`). It saves
+    one scheduled callback and states the rule plainly; keep it, or say
+    in its comment that the identity check is what guarantees one move.
+
+### The owner's phone steps (round 30)
+
+S04-50 has no `[manual]` criterion; its notes put it in S04-17 AC10's
+airplane-mode step, with S04-46's checks. On this build (or the one that
+fixes D04-18):
+
+1. Have two properties placed far apart, one near the top of the state
+   (for example near Dalhart) and one lower (near Amarillo or San
+   Antonio), and one not placed. With signal, open the Map tab, the
+   title, "All properties": every marker is below the "Not on the map"
+   card.
+2. Turn on airplane mode. Go back to the property's map, then open "All
+   properties" again, and keep your hands off the screen. Watch: the map
+   settles; when the gray "offline" banner appears under the card, the
+   map should move once more by itself, a small step out, so the top
+   marker ends below the banner. Tap that marker's disc: its sheet opens,
+   not "Not on the map".
+3. Do step 2 three more times, and note each time whether the map moved
+   after the banner showed or the top marker stayed under the banner
+   (D04-18's timing). If it stayed, tap "Show all properties": every
+   marker moves below the banner.
+4. Once more offline: open "All properties", and as soon as the map
+   shows, drag it a little before the banner appears (or right after the
+   map settles). The map must not move by itself after your drag.
+5. Say whether the map moving once by itself (step 2) is acceptable
+   (the story's notes ask for the owner's view), also with a marker's
+   sheet open when it happens (observation 124).
+6. Record the phone, the build and what was seen at each step.
+
+### Review of the code against CLAUDE.md and the decisions (round 30)
+
+| Rule | Finding |
+| --- | --- |
+| D21 | No flutter_map or latlong2 type outside `core/map/surface/`; `overview_map.dart` works in `CameraMove`, `GeoPoint` and zooms. |
+| D10 | `overview_map.dart` imports `core/` and its own feature only; `layers_test.dart` passes. |
+| D6, O15 | No schema, stored name, route, text or package change; nothing is stored (`_LastFit` lives in the state). |
+| Offline | Nothing needs the network; the banner comes from the existing check and tile failures. |
+| Texts, spelling | No text changed; comments in American English; the spelling guards pass. |
+| Secrets, packages | None; `pubspec.yaml` and `pubspec.lock` unchanged. |
+| Dead code | None: each `_LastFit` field is read; `_fitsWaiting` is decremented in the callback whether or not the state is still mounted, so it can't stick above 0. |
+| Obvious bugs | D04-18 (the surface's start fit after attach, exposed by this story). |
+| S04-43's guard | No new surface, sheet, dialog or route; the guard and scan pass in the full run. |
+
+### Sprint 4 (v0.4.0) status after round 30
+
+- S04-50: **Failed QA** (D04-18, major; not a regression). AC1, AC2 and
+  AC4 pass; AC3 fails when the check answers before the surface's first
+  frame. Optional: if it isn't `Done` with the rest of v0.4.0, it moves
+  to the next release (its notes). Observations 123 and 124 are low,
+  125 a note and 126 trivial.
+- S04-48, S04-49: Done (round 29). D04-16, D04-17: fixed.
+- S04-45: Done (round 28, AC12 Needs device).
+- S04-47: Done (round 27). D04-14: fixed.
+- S04-46: Done; S04-17: Done (AC10 Needs device) (round 26). D04-15
+  (minor) is with S04-35's batch, which may also fix D04-18 (above).
+- S04-34: Done (round 25).
+- S04-18, S04-33: Done (round 24). S04-40, S04-44: Done (round 23).
+  S04-25: Done (round 22). S04-16: Done (round 21). S04-22: Done (round
+  20).
+- S04-15: Done (round 19, AC12 Needs device).
+- S04-19, S04-41, S04-42: Done (round 18; S04-42 AC8 Needs device).
+- S04-14: Done (round 17). S04-13: Done (round 15). S04-12: Done (round
+  13). S04-43: round 14.
+- S04-36: Done (round 11). S04-39: Done (round 12).
+- S04-20, S04-21, S04-23, S04-24, S04-26, S04-27, S04-28, S04-29, S04-30,
+  S04-31, S04-32: Done (rounds 2 to 7), unchanged. S04-37: round 8.
+  S04-38: round 10.

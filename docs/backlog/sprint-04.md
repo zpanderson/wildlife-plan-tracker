@@ -14060,7 +14060,7 @@ regression). QA added 6 widget tests in
 
 ### S04-50 The overview fits again when the offline banner comes after its fit (optional)
 
-Status: Ready for QA
+Status: Failed QA (D04-18, major; QA round 30)
 Traces: MAP-14, NFR-2 (offline), S04-15 AC7 (what moves the camera: one case added) and AC8 (the banner), S04-46 AC3 and AC4 (AC4 changed for this one case); v0.4.0 observation 104 (added on 2026-12-05)
 
 Added on 2026-12-05 from v0.4.0 observation 104. S04-46 counts the status
@@ -14279,6 +14279,39 @@ S04-46 AC5. QA's 168 dp before it is gone.
   notes).
 - Tiles failing after a pan: no move (as the drag test shows on the real
   surface).
+
+**QA (round 30, 2026-12-05, on `8af46de`)**
+
+Failed QA: D04-18 (major for this story; not a regression)
+(`docs/qa/sprint-04-v0.4.0-report.md`, "Round 30: S04-50"). AC1, AC2 and
+AC4 pass; AC3 fails in one timing, the one the developer's reading 2
+describes. Opened offline on the real surface with the network check
+answering after the measuring frame's fit but before the frame that
+builds the surface, the fit made again for the banner replaces the
+waiting move and is applied when the surface attaches, and then
+flutter_map's own start fit (`initialCameraFit`, applied in a post-frame
+callback after `onMapReady`) puts the camera back at the card's fit: at
+1.0x Dalhart's box top is at 168 dp and at 1.3x at 170 dp, under the
+cards ending at 220 dp (2.0x passes), and `_noteCamera` takes the move
+as the user's, so nothing corrects it. The fake surface doesn't model
+that start fit, so the developer's "opened offline" test passes. The fix
+belongs in the surface's start or in holding the overview's fit until
+the surface attaches; S04-35's D04-15 fix may remove it if it stops
+passing `initialCameraFit` (rerun QA's skipped tests on its merge). When
+the check answers after the surface is up (the developer's AC3 tests),
+every marker is below the cards at 1.0x, 1.3x and 2.0x (Dalhart at
+276 dp). The rest holds: flutter_map reports no camera of its own after
+a fit (idle, at 360 x 640 and 640 x 360 dp, three text sizes) and a
+rotation reports none; a pan in the banner's frame, a zoom 2e-6 off or a
+center a millionth of a degree off counts as the user's, smaller
+differences don't; the banner flickering, the card, a placed property's
+removal or the text size in the banner's frame give one move; reading 1
+(the cap) is consistent with AC1; D21 holds; the changed S04-46 AC4 and
+round 26 tests still check what they did, with dated notes. Observations
+123 to 126 (the fake's start, a move under an open sheet, landscape at
+the cap, `_fitsWaiting` never deciding). QA added 26 tests (23 run, 3
+skipped for D04-18) in
+`app/test/features/map/overview_fit_banner_round30_qa_test.dart`.
 
 ### Out of scope for v0.4.0
 
