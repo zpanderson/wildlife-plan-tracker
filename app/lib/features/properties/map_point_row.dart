@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/app/app_routes.dart';
 import '../../core/data/database.dart';
+import '../../core/data/location_service_provider.dart';
 import '../../core/data/providers.dart';
 import '../../core/domain/map/feature_form.dart';
 import '../../core/domain/map/geo_point.dart';

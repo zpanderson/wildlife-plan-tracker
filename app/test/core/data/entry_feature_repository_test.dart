@@ -66,33 +66,35 @@ void main() {
     );
   }
 
-  Future<List<EntryFeature>> rows(String entryId) =>
-      (data.db.select(data.db.entryFeatures)
-            ..where((l) => l.logEntryId.equals(entryId)))
-          .get();
+  Future<List<EntryFeature>> rows(String entryId) => (data.db.select(
+    data.db.entryFeatures,
+  )..where((l) => l.logEntryId.equals(entryId))).get();
 
   group('S03-7 AC5: setFeatures', () {
-    test("S03-7 AC5: the entry's live links are exactly the features given: "
-        'missing ones added, others soft-deleted, an empty list unlinks all',
-        () async {
-      final a = await feature('Feeder 1');
-      final b = await feature('Feeder 2');
-      final c = await feature('Feeder 3');
-      final e = await entry('2026-03-01');
+    test(
+      "S03-7 AC5: the entry's live links are exactly the features given: "
+      'missing ones added, others soft-deleted, an empty list unlinks all',
+      () async {
+        final a = await feature('Feeder 1');
+        final b = await feature('Feeder 2');
+        final c = await feature('Feeder 3');
+        final e = await entry('2026-03-01');
 
-      await links.setFeatures(e.id, [a, b]);
-      expect(await links.featureIdsFor(e.id), unorderedEquals([a, b]));
+        await links.setFeatures(e.id, [a, b]);
+        expect(await links.featureIdsFor(e.id), unorderedEquals([a, b]));
 
-      data.stamps.advance(const Duration(minutes: 1));
-      await links.setFeatures(e.id, [b, c]);
-      expect(await links.featureIdsFor(e.id), unorderedEquals([b, c]));
-      final linkA = (await rows(e.id)).singleWhere((l) => l.mapFeatureId == a);
-      expect(linkA.deletedAt, data.stamps.stamp.at);
+        data.stamps.advance(const Duration(minutes: 1));
+        await links.setFeatures(e.id, [b, c]);
+        expect(await links.featureIdsFor(e.id), unorderedEquals([b, c]));
+        final linkA = (await rows(e.id))
+            .singleWhere((l) => l.mapFeatureId == a);
+        expect(linkA.deletedAt, data.stamps.stamp.at);
 
-      await links.setFeatures(e.id, []);
-      expect(await links.featureIdsFor(e.id), isEmpty);
-      expect(await rows(e.id), hasLength(3));
-    });
+        await links.setFeatures(e.id, []);
+        expect(await links.featureIdsFor(e.id), isEmpty);
+        expect(await rows(e.id), hasLength(3));
+      },
+    );
 
     test("S03-7 AC5: each link's id is derivedId(['entry_features', entryId, "
         'featureId]), so linking, unlinking and linking again uses one row, '
@@ -153,37 +155,42 @@ void main() {
       expect((await rows(e.id)).every((l) => l.deletedAt == null), isTrue);
     });
 
-    test('S03-7 AC5, AC17: each link, unlink and relink leaves a changes row '
-        "for the link's row_id, and the entry's updated_at doesn't change",
-        () async {
-      final a = await feature('Feeder 1');
-      final e = await entry('2026-03-01');
-      final linkId = EntryFeatureRepository.linkId(e.id, a);
+    test(
+      'S03-7 AC5, AC17: each link, unlink and relink leaves a changes row '
+      "for the link's row_id, and the entry's updated_at doesn't change",
+      () async {
+        final a = await feature('Feeder 1');
+        final e = await entry('2026-03-01');
+        final linkId = EntryFeatureRepository.linkId(e.id, a);
 
-      await links.setFeatures(e.id, [a]);
-      data.stamps.advance(const Duration(minutes: 1));
-      final unlinkedAt = data.stamps.stamp.at;
-      await links.setFeatures(e.id, []);
-      data.stamps.advance(const Duration(minutes: 1));
-      await links.setFeatures(e.id, [a]);
+        await links.setFeatures(e.id, [a]);
+        data.stamps.advance(const Duration(minutes: 1));
+        final unlinkedAt = data.stamps.stamp.at;
+        await links.setFeatures(e.id, []);
+        data.stamps.advance(const Duration(minutes: 1));
+        await links.setFeatures(e.id, [a]);
 
-      final changes = await recorder.changesFor('entry_features', linkId);
-      expect(changes, hasLength(3));
-      expect([for (final c in changes) c.field], everyElement('deleted_at'));
-      // Linked (a new row), unlinked, linked again.
-      expect([for (final c in changes) (c.oldValue, c.newValue)], [
-        (null, null),
-        (null, changeValue(unlinkedAt)),
-        (changeValue(unlinkedAt), null),
-      ]);
-      for (final c in changes) {
-        expect(c.propertyId, propertyId);
-        expect(c.deviceId, isNotNull);
-      }
-      final stored = await data.entries.getEntry(e.id);
-      expect(stored!.updatedAt, e.updatedAt);
-      expect(await recorder.changesFor('log_entries', e.id), isEmpty);
-    });
+        final changes = await recorder.changesFor('entry_features', linkId);
+        expect(changes, hasLength(3));
+        expect([for (final c in changes) c.field], everyElement('deleted_at'));
+        // Linked (a new row), unlinked, linked again.
+        expect(
+          [for (final c in changes) (c.oldValue, c.newValue)],
+          [
+            (null, null),
+            (null, changeValue(unlinkedAt)),
+            (changeValue(unlinkedAt), null),
+          ],
+        );
+        for (final c in changes) {
+          expect(c.propertyId, propertyId);
+          expect(c.deviceId, isNotNull);
+        }
+        final stored = await data.entries.getEntry(e.id);
+        expect(stored!.updatedAt, e.updatedAt);
+        expect(await recorder.changesFor('log_entries', e.id), isEmpty);
+      },
+    );
 
     test("S03-7 AC5: setFeatures runs inside the caller's transaction, so an "
         'entry and its links save together', () async {

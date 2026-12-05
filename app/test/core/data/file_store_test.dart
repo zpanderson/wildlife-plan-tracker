@@ -354,8 +354,7 @@ void main() {
     });
 
     test('S03-23 AC3 D03-1: an app folder reached through a link is still swept, with paths under the app folder', () async {
-      final viaLink = Link(p.join(outside.path, 'app'))
-        ..createSync(root.path);
+      final viaLink = Link(p.join(outside.path, 'app'))..createSync(root.path);
       final linkedStore = LocalFileStore(() async => Directory(viaLink.path));
       final copy = onDisk('documents/$propertyId/$documentId.pdf')
         ..parent.createSync(recursive: true)

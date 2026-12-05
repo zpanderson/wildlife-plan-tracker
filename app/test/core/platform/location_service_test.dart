@@ -5,6 +5,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:geolocator/geolocator.dart';
+import 'package:wildlife_plan_tracker/core/data/location_service_provider.dart';
 import 'package:wildlife_plan_tracker/core/platform/location_service.dart';
 
 /// Answers what a test sets, and records every call.

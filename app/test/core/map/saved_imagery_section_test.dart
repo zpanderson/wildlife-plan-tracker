@@ -100,17 +100,19 @@ void main() {
   });
 
   group('S03-8 AC13: sizes as in S01-8', () {
-    test('S03-8 AC13: "<0.1 MB", MB with one decimal, and from 1,000 MB, GB',
-        () {
-      expect(savedImageryLabel(38200000), 'Saved imagery: 38.2 MB');
-      expect(savedImageryLabel(0), 'Saved imagery: <0.1 MB');
-      expect(formatStorageSize(99999), '<0.1 MB');
-      expect(formatStorageSize(100000), '0.1 MB');
-      expect(formatStorageSize(999940000), '999.9 MB');
-      expect(formatStorageSize(999950000), '1.0 GB');
-      expect(formatStorageSize(1000000000), '1.0 GB');
-      expect(formatStorageSize(1200000000), '1.2 GB');
-      expect(formatStorageSize(12345000000), '12.3 GB');
-    });
+    test(
+      'S03-8 AC13: "<0.1 MB", MB with one decimal, and from 1,000 MB, GB',
+      () {
+        expect(savedImageryLabel(38200000), 'Saved imagery: 38.2 MB');
+        expect(savedImageryLabel(0), 'Saved imagery: <0.1 MB');
+        expect(formatStorageSize(99999), '<0.1 MB');
+        expect(formatStorageSize(100000), '0.1 MB');
+        expect(formatStorageSize(999940000), '999.9 MB');
+        expect(formatStorageSize(999950000), '1.0 GB');
+        expect(formatStorageSize(1000000000), '1.0 GB');
+        expect(formatStorageSize(1200000000), '1.2 GB');
+        expect(formatStorageSize(12345000000), '12.3 GB');
+      },
+    );
   });
 }

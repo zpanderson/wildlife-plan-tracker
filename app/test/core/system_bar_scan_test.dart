@@ -152,6 +152,159 @@ void main() {
     });
   });
 
+  group('S04-35 AC12: the scan finds more kinds, prefixed calls and the '
+      'not-found page', () {
+    /// The problems with lib/ plus [source] (a temporary file), against
+    /// the guard's list as it is.
+    List<String> withProbe(String source) => surfaceProblems([
+      ...found,
+      ...scanSource('features/x/probe.dart', source),
+    ], listed);
+
+    test("S04-35 AC12: lib/'s not-found page is found, as "
+        '"route errorBuilder", and is on the list', () {
+      const key = 'route errorBuilder app.dart buildRouter';
+      expect(found.where((s) => s.key.startsWith('route errorBuilder')), [
+        isA<FoundSurface>()
+            .having((s) => s.key, 'key', key)
+            .having((s) => s.kind, 'kind', SurfaceKind.route)
+            .having((s) => s.where, 'where', startsWith('app.dart:')),
+      ]);
+      expect(listed, contains(key));
+    });
+
+    // One probe per kind: a temporary source with one call that isn't on
+    // the list makes the scan fail and name it.
+    final probes = <String, (String, String)>{
+      'showGeneralDialog': (
+        'Future<void> f(BuildContext c) =>\n'
+            '    showGeneralDialog<void>(context: c, pageBuilder: _p);\n',
+        'dialog features/x/probe.dart f',
+      ),
+      'showAdaptiveDialog': (
+        'Future<void> f(BuildContext c) =>\n'
+            '    showAdaptiveDialog<void>(context: c, builder: _d);\n',
+        'dialog features/x/probe.dart f',
+      ),
+      'showCupertinoModalPopup': (
+        'Future<void> f(BuildContext c) =>\n'
+            '    showCupertinoModalPopup<void>(context: c, builder: _s);\n',
+        'sheet features/x/probe.dart f',
+      ),
+      'showBottomSheet': (
+        'void f(BuildContext c) => showBottomSheet(context: c, builder: _s);\n',
+        'sheet features/x/probe.dart f',
+      ),
+      'Scaffold.of(c).showBottomSheet': (
+        'void f(BuildContext c) => Scaffold.of(c).showBottomSheet(_s);\n',
+        'sheet features/x/probe.dart f',
+      ),
+      'm.showDialog': (
+        "import 'package:material_ui/material_ui.dart' as m;\n"
+            'Future<void> f(m.BuildContext c) =>\n'
+            '    m.showDialog<void>(context: c, builder: _d);\n',
+        'dialog features/x/probe.dart f',
+      ),
+      'm.showModalBottomSheet': (
+        "import 'package:material_ui/material_ui.dart' as m;\n"
+            'Future<void> f(m.BuildContext c) =>\n'
+            '    m.showModalBottomSheet<void>(context: c, builder: _s);\n',
+        'sheet features/x/probe.dart f',
+      ),
+      'm.GoRoute': (
+        "import 'package:go_router/go_router.dart' as g;\n"
+            "final r = g.GoRoute(path: '/probe', builder: (_, _) => _p);\n",
+        "route '/probe'",
+      ),
+      'const m.GoRoute': (
+        "import 'package:go_router/go_router.dart' as g;\n"
+            "const r = g.GoRoute(path: '/probe', builder: _b);\n",
+        "route '/probe'",
+      ),
+      'm.Navigator push of m.MaterialPageRoute': (
+        "import 'package:material_ui/material_ui.dart' as m;\n"
+            'void f(m.BuildContext c) => m.Navigator.of(c)\n'
+            '    .push(m.MaterialPageRoute<void>(builder: (_) => _p));\n',
+        'page features/x/probe.dart f',
+      ),
+      'm.Navigator.push of a route': (
+        "import 'package:material_ui/material_ui.dart' as m;\n"
+            'void f(m.BuildContext c, m.Route<void> r) =>\n'
+            '    m.Navigator.push(c, r);\n',
+        'page features/x/probe.dart f',
+      ),
+      'm.showLicensePage': (
+        "import 'package:material_ui/material_ui.dart' as m;\n"
+            'void f(m.BuildContext c) => m.showLicensePage(context: c);\n',
+        'page features/x/probe.dart f',
+      ),
+      'm.MaterialApp home': (
+        "import 'package:material_ui/material_ui.dart' as m;\n"
+            'm.Widget f() => m.MaterialApp(home: _p);\n',
+        'page features/x/probe.dart f',
+      ),
+      'GoRouter errorBuilder': (
+        'GoRouter f() => GoRouter(routes: [], errorBuilder: (_, _) => _p);\n',
+        'route errorBuilder features/x/probe.dart f',
+      ),
+      'g.GoRouter errorPageBuilder': (
+        "import 'package:go_router/go_router.dart' as g;\n"
+            'g.GoRouter f() =>\n'
+            '    g.GoRouter(routes: [], errorPageBuilder: (_, _) => _page);\n',
+        'route errorBuilder features/x/probe.dart f',
+      ),
+    };
+    for (final MapEntry(key: kind, value: (source, key)) in probes.entries) {
+      test('S04-35 AC12: a probe with $kind not on the list makes the scan '
+          'fail and name it', () {
+        final probe = scanSource('features/x/probe.dart', source);
+        expect([for (final s in probe) s.key], [key]);
+        final problems = withProbe(source);
+        expect(problems, [
+          allOf(
+            startsWith('$key (features/x/probe.dart:'),
+            contains("is not on the guard's list"),
+          ),
+        ]);
+      });
+    }
+
+    test('S04-35 AC12: the new sheets and dialogs pass useSafeArea as '
+        'showDialog does: anything but a literal true is refused', () {
+      const source = '''
+Future<void> f(BuildContext c) async {
+  await showAdaptiveDialog<void>(context: c, useSafeArea: false, builder: _d);
+  await m.showDialog<void>(context: c, useSafeArea: true, builder: _d);
+  await m.showModalBottomSheet<void>(context: c, useSafeArea: s, builder: _s);
+}
+''';
+      expect(
+        [
+          for (final s in scanSource('features/x/probe.dart', source))
+            (s.key, s.unsafeArea),
+        ],
+        [
+          ('dialog features/x/probe.dart f', 'false'),
+          ('dialog features/x/probe.dart f #2', null),
+          ('sheet features/x/probe.dart f', 's'),
+        ],
+      );
+    });
+
+    test('S04-35 AC12: a route pushed through a variable not named for the '
+        'navigator stays outside the scan (it needs type resolution), as '
+        "the scan's comment says", () {
+      const source = '''
+void f(BuildContext c, Route<void> r) {
+  final state = Navigator.of(c);
+  state.push(r);
+  state.pushReplacement(r);
+}
+''';
+      expect(scanSource('features/x/probe.dart', source), isEmpty);
+    });
+  });
+
   group("S04-43 AC1: the guard's list", () {
     test('S04-43 AC1: only a dialog may go unopened, and one dialog is '
         'opened', () {

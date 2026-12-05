@@ -334,25 +334,6 @@ class PhotoRepository extends StampedRepository {
   Stream<List<Photo>> watchForFeature(String featureId) =>
       _onTarget(featureId: featureId).watch();
 
-  /// Every photo on the entry or the feature, deleted or not, for S03-14
-  /// AC9's screening (`ExistingPhoto`).
-  Future<List<ExistingPhoto>> existingOn({
-    String? entryId,
-    String? featureId,
-  }) async {
-    final rows =
-        await (db.select(db.photos)..where(
-              (p) => entryId != null
-                  ? p.logEntryId.equals(entryId)
-                  : p.mapFeatureId.equals(featureId!),
-            ))
-            .get();
-    return [
-      for (final row in rows)
-        (contentHash: row.contentHash, isDeleted: row.deletedAt != null),
-    ];
-  }
-
   /// The photo [id], or null when there is none or it is deleted.
   Future<Photo?> getById(String id) => (db.select(
     db.photos,

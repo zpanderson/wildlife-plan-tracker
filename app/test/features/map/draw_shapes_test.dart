@@ -17,6 +17,7 @@ import 'package:wildlife_plan_tracker/core/domain/map/geojson.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/geometry.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/map_feature.dart';
 import 'package:wildlife_plan_tracker/core/map/map_scene.dart';
+import 'package:wildlife_plan_tracker/core/data/location_service_provider.dart';
 import 'package:wildlife_plan_tracker/core/platform/location_service.dart';
 import 'package:wildlife_plan_tracker/features/map/add_sheet.dart';
 import 'package:wildlife_plan_tracker/features/map/feature_form_screen.dart';

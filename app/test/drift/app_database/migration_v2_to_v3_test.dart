@@ -265,16 +265,17 @@ List<(String, List<Object?>)> _v2Data() => [
 
 typedef _Rows = Map<String, List<Map<String, Object?>>>;
 
-Future<_Rows> _snapshot(GeneratedDatabase db, Iterable<String> tables) async =>
-    {
-      for (final table in tables)
-        table: [
-          for (final row in await db
-              .customSelect('SELECT * FROM $table ORDER BY id')
-              .get())
-            row.data,
-        ],
-    };
+Future<_Rows> _snapshot(
+  GeneratedDatabase db,
+  Iterable<String> tables,
+) async => {
+  for (final table in tables)
+    table: [
+      for (final row
+          in await db.customSelect('SELECT * FROM $table ORDER BY id').get())
+        row.data,
+    ],
+};
 
 /// The columns version 3 adds to version 2 tables, with their value on an
 /// upgraded row.
@@ -351,13 +352,9 @@ void main() {
     final (before, after) = await upgrade();
     for (final table in _v2Tables) {
       expect(before[table], isNotEmpty, reason: table);
-      expect(
-        after[table],
-        [
-          for (final row in before[table]!) {...row, ...?_newColumns[table]},
-        ],
-        reason: table,
-      );
+      expect(after[table], [
+        for (final row in before[table]!) {...row, ...?_newColumns[table]},
+      ], reason: table);
     }
     // Old changes rows have no device, order or property.
     for (final change in after['changes']!) {

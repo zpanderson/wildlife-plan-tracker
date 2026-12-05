@@ -170,35 +170,12 @@ void main() {
       expect(movesOf(f), [overviewCameraMove(await startOf(f))]);
     });
 
-    // D04-15 (QA round 26): the real surface asks for tiles at Texas's
+    // D04-15 (QA round 26): the real surface asked for tiles at Texas's
     // start (zoom 6, around texasCenter) in its first frame, before
-    // flutter_map applies its start fit, on the overview with or without
-    // the card (and on the property map). The measuring frame itself asks
-    // for none; the surface it then builds still does.
-    for (final withCard in [false, true]) {
-      testWidgets('QA S04-46 (D04-15, as built): on the real surface '
-          '${withCard ? 'with' : 'without'} the card, the measuring frame '
-          'asks for no tile, and the overview\'s surface asks for tiles at '
-          'the fit\'s zoom and at Texas\'s start (zoom 6), which the user '
-          'never sees', (tester) async {
-        final (requests, shown) = await overviewTileRequests(
-          tester,
-          withCard: withCard,
-        );
-        final zooms = {for (final r in requests) r.z};
-        expect(zooms, {texasZoom.round(), shown});
-        final unseen = [
-          for (final r in requests)
-            if (r.z == texasZoom.round()) '${r.z}/${r.x}/${r.y}',
-        ];
-        debugPrint(
-          'QA round 26, D04-15 (card: $withCard): ${requests.length} tile '
-          'requests, ${unseen.length} at zoom 6 ($unseen); the overview '
-          'shows tiles at zoom $shown',
-        );
-      });
-    }
-
+    // flutter_map applied its start fit. Fixed on 2026-12-05 in S04-35's
+    // batch: the test below is unskipped, and its two "(as built)" twins,
+    // which pinned the zoom-6 requests with and without the card, are
+    // deleted.
     testWidgets('QA D04-15: with the card, the overview asks for tiles only '
         'at the zoom of the view it shows (D30: no imagery beyond what the '
         'camera shows)', (tester) async {
@@ -207,7 +184,7 @@ void main() {
         withCard: true,
       );
       expect({for (final r in requests) r.z}, {shown});
-    }, skip: true); // D04-15
+    });
 
     testWidgets('QA S04-46 AC3: a map with no height doesn\'t hold the '
         'measuring frame: the surface is built and the overview shows', (

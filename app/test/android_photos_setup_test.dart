@@ -7,7 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wildlife_plan_tracker/app.dart';
 import 'package:wildlife_plan_tracker/core/platform/gallery_saver.dart';
-import 'package:wildlife_plan_tracker/core/platform/location_service.dart';
+import 'package:wildlife_plan_tracker/core/data/location_service_provider.dart';
 import 'package:wildlife_plan_tracker/core/platform/photo_source.dart';
 
 import 'support/photo_fakes.dart';

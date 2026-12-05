@@ -1,9 +1,9 @@
 // QA round 6 (v0.4.0), S04-31: "Show" brings a hidden feature back. The
 // developer's readings (the owner was away): "Show" from the sheet always
 // sets "Any year" (narrowed by S04-38 on 2026-12-04: the year stays when
-// the feature has work in it); the line sits above the name; the camera doesn't move;
-// a failed save leaves the map (and, since S04-34 AC6 on 2026-12-05,
-// says "The change couldn't be saved."). Also "No activity",
+// the feature has work in it); the line sits above the name; the camera
+// doesn't move; a failed save leaves the map (and, since S04-34 AC6 on
+// 2026-12-05, says "The change couldn't be saved."). Also "No activity",
 // several hidden activities and types, a feature hidden only by the year,
 // and the line following the filters and the entries live. With the fake
 // surface.

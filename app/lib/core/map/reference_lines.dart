@@ -4,7 +4,7 @@
 // imports, like the other bundled data parsers, so a refreshed file
 // (CAD-4) passes the same parser and `tool/generate_reference_lines.dart`
 // can check what it writes. The provider that reads the asset is in
-// `map_providers.dart`.
+// `reference_lines_provider.dart`.
 //
 // The file is drawn and credited, and nothing measures on it or works out
 // a county from it (D39).

@@ -71,6 +71,19 @@ List<String> coreImportViolations(String path, String source) {
   ];
 }
 
+/// The rule for `core/platform/` (D10, S04-35 AC5): its adapters import
+/// nothing from `core/data/`; providers that wire an adapter to the
+/// database live in `core/data/`. Returns one message per directive that
+/// breaks it.
+List<String> platformImportViolations(String path, String source) {
+  if (!path.startsWith('core/platform/')) return const [];
+  return [
+    for (final uri in directiveUris(source))
+      if (libTarget(path, uri) case final target?)
+        if (target.startsWith('core/data/')) '$path imports $uri',
+  ];
+}
+
 /// Packages the domain may not import: Flutter's (S01-2 AC13) and Drift
 /// (S03-24 AC3).
 final _domainBannedPackage = RegExp(

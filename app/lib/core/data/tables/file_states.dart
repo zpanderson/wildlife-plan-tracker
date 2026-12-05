@@ -19,8 +19,7 @@ class FileStates extends Table with CommonColumns {
   TextColumn get kind => text().check(kind.isIn(const ['photo', 'document']))();
 
   /// Whether this phone has the original, and the display copy.
-  BoolColumn get hasOriginal =>
-      boolean().withDefault(const Constant(false))();
+  BoolColumn get hasOriginal => boolean().withDefault(const Constant(false))();
   BoolColumn get hasDisplay => boolean().withDefault(const Constant(false))();
 
   /// The display copy's size: set, and above 0, exactly when [hasDisplay].
@@ -28,16 +27,14 @@ class FileStates extends Table with CommonColumns {
 
   /// `queued` or `uploaded` (PHO-6); null when this phone has nothing to
   /// upload. The sync sprint may add states.
-  TextColumn get uploadState => text().nullable().check(
-    uploadState.isIn(const ['queued', 'uploaded']),
-  )();
+  TextColumn get uploadState =>
+      text().nullable().check(uploadState.isIn(const ['queued', 'uploaded']))();
 
   /// Whether a photo taken with the app's camera was also saved to this
   /// phone's gallery: `saved` or `failed` (Q69, Q73). Set for camera photos
   /// and null for gallery ones, by the photo repository's rule.
-  TextColumn get galleryCopy => text().nullable().check(
-    galleryCopy.isIn(const ['saved', 'failed']),
-  )();
+  TextColumn get galleryCopy =>
+      text().nullable().check(galleryCopy.isIn(const ['saved', 'failed']))();
 
   /// A NULL comparison must not let a row through, so each side says
   /// IS NULL or IS NOT NULL explicitly.

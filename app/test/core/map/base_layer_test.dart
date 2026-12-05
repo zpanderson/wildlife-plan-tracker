@@ -79,10 +79,7 @@ void main() {
         'https://basemap.nationalmap.gov/arcgis/rest/services/'
         'USGSImageryOnly/MapServer/tile/16/26880/14803',
       );
-      expect(
-        layer.origin.toString(),
-        'https://basemap.nationalmap.gov/',
-      );
+      expect(layer.origin.toString(), 'https://basemap.nationalmap.gov/');
     });
 
     test('S03-8 AC7: every field is read', () {
@@ -102,7 +99,11 @@ void main() {
       final layer = parseBaseLayers(fileJson()).defaultLayer;
       expect(layer.maxZoom, 19);
       final deeper = parseBaseLayers(
-        fileJson(layers: [layerJson({'maxNativeZoom': 18})]),
+        fileJson(
+          layers: [
+            layerJson({'maxNativeZoom': 18}),
+          ],
+        ),
       ).defaultLayer;
       expect(deeper.maxZoom, 21);
     });
@@ -128,7 +129,13 @@ void main() {
         'https:// spaced.example.com/{z}/{y}/{x}',
       ]) {
         expect(
-          () => parseBaseLayers(fileJson(layers: [layerJson({'tileUrl': url})])),
+          () => parseBaseLayers(
+            fileJson(
+              layers: [
+                layerJson({'tileUrl': url}),
+              ],
+            ),
+          ),
           throwsFormat('"tileUrl" must be an https:// address'),
           reason: url,
         );
@@ -177,26 +184,56 @@ void main() {
         'version 0': fileJson(version: 0),
         'no layers': fileJson(layers: []),
         'unknown top field': fileJson(extra: {'extra': true}),
-        'unknown layer field': fileJson(layers: [layerJson({'extra': 1})]),
-        'bad id': fileJson(layers: [layerJson({'id': '../tiles'})]),
+        'unknown layer field': fileJson(
+          layers: [
+            layerJson({'extra': 1}),
+          ],
+        ),
+        'bad id': fileJson(
+          layers: [
+            layerJson({'id': '../tiles'}),
+          ],
+        ),
         'repeated id': fileJson(layers: [layerJson(), layerJson()]),
-        'blank name': fileJson(layers: [layerJson({'name': ' '})]),
-        'minZoom -1': fileJson(layers: [layerJson({'minZoom': -1})]),
+        'blank name': fileJson(
+          layers: [
+            layerJson({'name': ' '}),
+          ],
+        ),
+        'minZoom -1': fileJson(
+          layers: [
+            layerJson({'minZoom': -1}),
+          ],
+        ),
         'maxNativeZoom below minZoom': fileJson(
-          layers: [layerJson({'minZoom': 10, 'maxNativeZoom': 9})],
+          layers: [
+            layerJson({'minZoom': 10, 'maxNativeZoom': 9}),
+          ],
         ),
         'maxNativeZoom 23': fileJson(
-          layers: [layerJson({'maxNativeZoom': 23})],
+          layers: [
+            layerJson({'maxNativeZoom': 23}),
+          ],
         ),
         'maxNativeZoom 16.5': fileJson(
-          layers: [layerJson({'maxNativeZoom': 16.5})],
+          layers: [
+            layerJson({'maxNativeZoom': 16.5}),
+          ],
         ),
-        'tileSize 0': fileJson(layers: [layerJson({'tileSize': 0})]),
+        'tileSize 0': fileJson(
+          layers: [
+            layerJson({'tileSize': 0}),
+          ],
+        ),
         'attributionUrl http': fileJson(
-          layers: [layerJson({'attributionUrl': 'http://example.com'})],
+          layers: [
+            layerJson({'attributionUrl': 'http://example.com'}),
+          ],
         ),
         'retrieved not a date': fileJson(
-          layers: [layerJson({'retrieved': '2026-02-30'})],
+          layers: [
+            layerJson({'retrieved': '2026-02-30'}),
+          ],
         ),
         'not JSON': '{',
         'not an object': '[]',

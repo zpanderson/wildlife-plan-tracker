@@ -9,7 +9,7 @@ import 'package:wildlife_plan_tracker/core/data/mappers.dart';
 import 'package:wildlife_plan_tracker/core/data/plan_import_service.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/stamped_repository.dart';
 import 'package:wildlife_plan_tracker/core/domain/document_kind.dart';
-import 'package:wildlife_plan_tracker/core/platform/document_files.dart';
+import 'package:wildlife_plan_tracker/core/data/document_files.dart';
 import 'package:wildlife_plan_tracker/core/platform/file_store.dart';
 import 'package:wildlife_plan_tracker/core/platform/plan_file_picker.dart';
 

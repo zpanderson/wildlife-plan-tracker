@@ -33,6 +33,7 @@ import '../../core/domain/photos/prepared_photo.dart';
 import '../../core/domain/plan_rules.dart';
 import '../../core/domain/practice_unit.dart';
 import '../../core/domain/property_input.dart';
+import '../../core/domain/write_refusal.dart';
 import '../../core/widgets/add_photos_sheet.dart';
 import '../../core/widgets/advice_view.dart';
 import '../../core/widgets/discard_guard.dart';
@@ -777,12 +778,8 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
     } on Object catch (error) {
       // A refused write (the repositories' ArgumentError or StateError, for
       // example photos that no longer fit, S03-16 AC3) leaves everything
-      // as it was, like a failed one.
-      if (error is! Exception &&
-          error is! ArgumentError &&
-          error is! StateError) {
-        rethrow;
-      }
+      // as it was, like a failed one (`isWriteRefusal`, S04-35 AC16).
+      if (!isWriteRefusal(error)) rethrow;
       messenger.showSnackBar(
         const SnackBar(content: Text("The entry couldn't be saved.")),
       );

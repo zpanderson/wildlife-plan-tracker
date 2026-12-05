@@ -403,19 +403,16 @@ void main() {
       // (S04-8 AC1).
       final pointTypes = [
         for (final t in MapFeatureType.values)
-          if (t.kind == GeometryKind.point && t != MapFeatureType.otherPoint)
-            t,
+          if (t.kind == GeometryKind.point && t != MapFeatureType.otherPoint) t,
       ];
       expect(pointTypes, hasLength(9));
       final keys = legendKeys(tester);
-      expect(
-        keys.where((k) => k.startsWith('legend-type-')).toList(),
-        [for (final t in pointTypes) 'legend-type-${t.name}'],
-      );
-      expect(
-        keys.where((k) => k.startsWith('legend-activity-')).toSet(),
-        {for (final a in Activity.values) 'legend-activity-${a.name}'},
-      );
+      expect(keys.where((k) => k.startsWith('legend-type-')).toList(), [
+        for (final t in pointTypes) 'legend-type-${t.name}',
+      ]);
+      expect(keys.where((k) => k.startsWith('legend-activity-')).toSet(), {
+        for (final a in Activity.values) 'legend-activity-${a.name}',
+      });
       for (final t in pointTypes) {
         expect(
           find.descendant(

@@ -81,19 +81,16 @@ class MapTestApp {
     ),
   );
 
-  Future<void> addArea(
-    String propertyId,
-    String name,
-    List<GeoPoint> ring,
-  ) => features.add(
-    propertyId,
-    MapFeatureFields(
-      type: MapFeatureType.foodPlot,
-      name: name,
-      activity: Activity.supplementalFood,
-      geometry: toGeoJson(AreaGeometry.ring(ring)),
-    ),
-  );
+  Future<void> addArea(String propertyId, String name, List<GeoPoint> ring) =>
+      features.add(
+        propertyId,
+        MapFeatureFields(
+          type: MapFeatureType.foodPlot,
+          name: name,
+          activity: Activity.supplementalFood,
+          geometry: toGeoJson(AreaGeometry.ring(ring)),
+        ),
+      );
 }
 
 Finder navTab(String label) =>
@@ -222,7 +219,11 @@ void main() {
       final map = MapTestApp();
       final property = await map.property('Rocking R');
       await map.addPoint(property.id, 'Feeder 1', p(30.75, -98.68));
-      await map.addArea(property.id, 'Plot', box(30.74, 30.745, -98.69, -98.685));
+      await map.addArea(
+        property.id,
+        'Plot',
+        box(30.74, 30.745, -98.69, -98.685),
+      );
       await map.app.properties.setBoundary(
         property.id,
         AreaGeometry.ring(box(30.73, 30.76, -98.70, -98.66)),
@@ -279,9 +280,7 @@ void main() {
       await map.pump(tester);
       await openMap(tester);
 
-      expect(map.surface.camera!.moves, [
-        CenterOn(p(30.75102, -98.67541), 17),
-      ]);
+      expect(map.surface.camera!.moves, [CenterOn(p(30.75102, -98.67541), 17)]);
       expect(map.surface.camera!.zoom, 17);
     });
 
@@ -340,10 +339,7 @@ void main() {
       router.go(AppRoutes.mapOf(other.id));
       await tester.pumpAndSettle();
       expect(appBarTitle('Bar Q'), findsOneWidget);
-      expect(
-        await map.app.settings.getValue('lastPropertyId'),
-        other.id,
-      );
+      expect(await map.app.settings.getValue('lastPropertyId'), other.id);
     });
   });
 
@@ -495,7 +491,9 @@ void main() {
       bool enabled(Finder finder) =>
           tester
               .widget<IconButton>(
-                find.ancestor(of: finder, matching: find.byType(IconButton)).first,
+                find
+                    .ancestor(of: finder, matching: find.byType(IconButton))
+                    .first,
               )
               .onPressed !=
           null;

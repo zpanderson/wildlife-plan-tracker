@@ -196,12 +196,6 @@ class FormPhotoList extends ChangeNotifier implements PhotoList {
     _items.insertAll(index < 0 ? _items.length : index, added);
   }
 
-  /// Adds prepared [photos] at once, with no placeholders.
-  void addPrepared(List<PreparedPhoto> photos) {
-    _addPrepared(photos);
-    notifyListeners();
-  }
-
   @override
   Future<void> setCaption(String id, String? caption) async {
     final index = _items.indexWhere((item) => item.id == id);

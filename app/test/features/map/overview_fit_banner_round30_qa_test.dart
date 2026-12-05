@@ -141,6 +141,11 @@ void main() {
     // "(as built)" twins below. The "(fake vs real, as built)" test pins
     // what the overview leaves waiting for the surface; a fix in the
     // surface leaves it true, a fix in the overview may change it.
+    // D04-18 fixed on 2026-12-05 in S04-35's batch, in the surface (D04-15's
+    // fix: the start is worked out before the first build, with no
+    // `initialCameraFit`): these three are unskipped, and the two "(as
+    // built)" twins, which pinned the camera going back to the card's fit
+    // (Dalhart's box top at 168 dp), are deleted.
     for (final scale in [1.0, 1.3, 2.0]) {
       testWidgets('QA D04-18: at ${scale}x on 360 x 640 dp, opened with the '
           'check answering "offline" at once (after the first fit), each '
@@ -157,51 +162,8 @@ void main() {
           await tapDiscOpensSheet(tester, id);
         }
         expect(tester.takeException(), isNull);
-      }, skip: true); // D04-18
+      });
     }
-
-    testWidgets('QA D04-18 (as built): at 1.0x, the surface is built with '
-        'the card\'s fit waiting (flutter_map\'s start fit); the fit counting '
-        'the banner replaces it and is applied when the surface attaches, '
-        'then flutter_map applies its start fit: the camera goes back to the '
-        'card\'s fit and Dalhart\'s box is under the banner', (tester) async {
-      await phone(tester, 1.0);
-      final (f, dalhart, _) = await panhandle();
-      f.app.network.online = false;
-      final spy = await openSpiedOverview(tester, f);
-      expect(banner, findsOneWidget);
-
-      // Built once, with the card's fit (top padding 112 + 72) waiting.
-      expect(spy.pendingAtBuild.first, isA<FitToBounds>());
-      final start = spy.pendingAtBuild.first! as FitToBounds;
-      expect(start.topPadding, 184);
-      // Two cameras: the banner's fit (on attach), then the card's.
-      final cameras = distinct(spy.reports);
-      expect(cameras, hasLength(2), reason: '$cameras');
-      expect(cameras.last.zoom, greaterThan(cameras.first.zoom));
-      // Where "Show all properties" puts it: the first, not the last.
-      final ended = spy.camera;
-      await tester.tap(find.byTooltip(OverviewTexts.showAll));
-      await tester.pumpAndSettle();
-      expectSameCamera(spy.camera, cameras.first);
-      debugPrint(
-        'QA round 30, D04-18: cameras $cameras; ended at $ended; '
-        'after "Show all properties" ${spy.camera}',
-      );
-    });
-
-    testWidgets('QA D04-18 (as built): at 1.0x, as opened, Dalhart\'s box '
-        'top is at 168 dp while the status cards end at 220 dp: its disc '
-        'is under the banner (observation 104\'s numbers)', (tester) async {
-      await phone(tester, 1.0);
-      final (f, dalhart, _) = await panhandle();
-      f.app.network.online = false;
-      await openSpiedOverview(tester, f);
-      final map = mapRect(tester);
-      expect(tester.getRect(statusColumn).bottom - map.top, 220);
-      expect(markerBoxOf(tester, dalhart).top - map.top, closeTo(168, 0.01));
-      debugPrint('QA round 30, D04-18 as opened: ${measured(tester, dalhart)}');
-    });
 
     testWidgets('QA S04-50 AC3: every property placed (no card, so no '
         'measuring frame), opened with the check answering "offline" at '

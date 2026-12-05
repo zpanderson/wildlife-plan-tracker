@@ -122,10 +122,9 @@ class LocalFileStore implements FileStore {
         // entries inside the folder `list` is given, not that folder.
         final type = await FileSystemEntity.type(folder, followLinks: false);
         if (type != FileSystemEntityType.directory) continue;
-        await for (final entity in Directory(folder).list(
-          recursive: true,
-          followLinks: false,
-        )) {
+        await for (final entity in Directory(
+          folder,
+        ).list(recursive: true, followLinks: false)) {
           // Links come as Link, never File, since they aren't followed.
           if (entity is! File) continue;
           final relative = p.posix.joinAll(

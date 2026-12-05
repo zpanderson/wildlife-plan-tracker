@@ -185,22 +185,19 @@ void main() {
 
   // Changed by S03-31 AC1 (Q110): a deleted document of the version's
   // property is linked like a live one; a deleted version is still refused.
-  test(
-    'QA S02-5 AC11, S03-31 AC1: link refuses a deleted version, and links a deleted document',
-    () async {
-      final a = await file('a.pdf');
-      final deleted = await file('deleted.pdf');
-      await data.documents.softDelete(deleted.id);
-      await data.planDocuments.link(draft.id, [deleted.id]);
-      expect(await data.rawCount('plan_documents'), 1);
-      await data.plans.discardDraft(draft.id);
-      await expectLater(
-        data.planDocuments.link(draft.id, [a.id]),
-        throwsStateError,
-      );
-      expect(await data.rawCount('plan_documents'), 1);
-    },
-  );
+  test('QA S02-5 AC11, S03-31 AC1: link refuses a deleted version, and links a deleted document', () async {
+    final a = await file('a.pdf');
+    final deleted = await file('deleted.pdf');
+    await data.documents.softDelete(deleted.id);
+    await data.planDocuments.link(draft.id, [deleted.id]);
+    expect(await data.rawCount('plan_documents'), 1);
+    await data.plans.discardDraft(draft.id);
+    await expectLater(
+      data.planDocuments.link(draft.id, [a.id]),
+      throwsStateError,
+    );
+    expect(await data.rawCount('plan_documents'), 1);
+  });
 
   test('QA S02-5 AC11: releaseIfUnlinked keeps a document a live draft or a superseded version links, and ignores missing ids', () async {
     final other = await data.property('Second');

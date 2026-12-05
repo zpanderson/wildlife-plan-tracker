@@ -109,20 +109,19 @@ void main() {
 
   String nextId() => 'row-${++n}';
 
-  Future<void> photo(Map<String, Object?> values) =>
-      insert(db, 'photos', {
-        'id': nextId(),
-        'property_id': 'p1',
-        'log_entry_id': 'e1',
-        'position': 1,
-        'origin': 'camera',
-        'file_name': 'IMG_0001.jpg',
-        'mime_type': 'image/jpeg',
-        'size_bytes': 1000,
-        'content_hash': _hash,
-        'include_in_report': 1,
-        ...values,
-      });
+  Future<void> photo(Map<String, Object?> values) => insert(db, 'photos', {
+    'id': nextId(),
+    'property_id': 'p1',
+    'log_entry_id': 'e1',
+    'position': 1,
+    'origin': 'camera',
+    'file_name': 'IMG_0001.jpg',
+    'mime_type': 'image/jpeg',
+    'size_bytes': 1000,
+    'content_hash': _hash,
+    'include_in_report': 1,
+    ...values,
+  });
 
   Future<void> feature(Map<String, Object?> values) =>
       insert(db, 'map_features', {
@@ -134,23 +133,20 @@ void main() {
         ...values,
       });
 
-  Future<void> entry(Map<String, Object?> values) =>
-      insert(db, 'log_entries', {
-        'id': nextId(),
-        'property_id': 'p1',
-        'activity': 'habitatControl',
-        'start_date': '2026-03-01',
-        'end_date': '2026-03-01',
-        ...values,
-      });
+  Future<void> entry(Map<String, Object?> values) => insert(db, 'log_entries', {
+    'id': nextId(),
+    'property_id': 'p1',
+    'activity': 'habitatControl',
+    'start_date': '2026-03-01',
+    'end_date': '2026-03-01',
+    ...values,
+  });
 
-  Future<void> fileState(Map<String, Object?> values) =>
-      insert(db, 'file_states', {
-        'id': nextId(),
-        'file_id': nextId(),
-        'kind': 'photo',
-        ...values,
-      });
+  Future<void> fileState(Map<String, Object?> values) => insert(
+    db,
+    'file_states',
+    {'id': nextId(), 'file_id': nextId(), 'kind': 'photo', ...values},
+  );
 
   Future<void> owner(Map<String, Object?> values) =>
       insert(db, 'property_owners', {
@@ -184,7 +180,9 @@ void main() {
         'activity',
         'practice_key',
       });
-      expect(await foreignKeysOf('map_features'), {'property_id': 'properties'});
+      expect(await foreignKeysOf('map_features'), {
+        'property_id': 'properties',
+      });
       expect(await indexColumns('map_features_property'), ['property_id']);
       expect((await columnsOf('entry_features')).keys.toSet(), {
         ..._common,
@@ -210,10 +208,18 @@ void main() {
       final entries = await columnsOf('log_entries');
       expect(
         entries.keys,
-        containsAll(['logged_latitude', 'logged_longitude', 'logged_accuracy_m']),
+        containsAll([
+          'logged_latitude',
+          'logged_longitude',
+          'logged_accuracy_m',
+        ]),
       );
       expect(entries.keys, isNot(contains('map_feature_id')));
-      for (final c in ['logged_latitude', 'logged_longitude', 'logged_accuracy_m']) {
+      for (final c in [
+        'logged_latitude',
+        'logged_longitude',
+        'logged_accuracy_m',
+      ]) {
         expect(entries[c]!['type'], 'REAL', reason: c);
         expect(entries[c]!['notnull'], 0, reason: c);
       }
@@ -329,16 +335,18 @@ void main() {
       await expectLater(feature({'geometry': ''}), _throwsCheck);
     });
 
-    test("S03-7 AC3: a type the app doesn't know, or no activity, is stored",
-        () async {
-      await feature({'type': 'pond', 'activity': null});
-      await feature({
-        'type': 'feeder',
-        // JSON, but not a shape this version reads (D16): stored.
-        'geometry': '{"type":"GeometryCollection","geometries":[]}',
-      });
-      expect(await data.rawCount('map_features'), 3);
-    });
+    test(
+      "S03-7 AC3: a type the app doesn't know, or no activity, is stored",
+      () async {
+        await feature({'type': 'pond', 'activity': null});
+        await feature({
+          'type': 'feeder',
+          // JSON, but not a shape this version reads (D16): stored.
+          'geometry': '{"type":"GeometryCollection","geometries":[]}',
+        });
+        expect(await data.rawCount('map_features'), 3);
+      },
+    );
   });
 
   group('S03-7 AC9: photos and documents CHECKs', () {
@@ -372,13 +380,15 @@ void main() {
       await expectLater(photo({'log_entry_id': null}), _throwsCheck);
     });
 
-    test('S03-7 AC9: position 0, orientation 0 or 9, or size_bytes 0 fails',
-        () async {
-      await expectLater(photo({'position': 0}), _throwsCheck);
-      await expectLater(photo({'orientation': 0}), _throwsCheck);
-      await expectLater(photo({'orientation': 9}), _throwsCheck);
-      await expectLater(photo({'size_bytes': 0}), _throwsCheck);
-    });
+    test(
+      'S03-7 AC9: position 0, orientation 0 or 9, or size_bytes 0 fails',
+      () async {
+        await expectLater(photo({'position': 0}), _throwsCheck);
+        await expectLater(photo({'orientation': 0}), _throwsCheck);
+        await expectLater(photo({'orientation': 9}), _throwsCheck);
+        await expectLater(photo({'size_bytes': 0}), _throwsCheck);
+      },
+    );
 
     test('S03-7 AC9: mime_type image/gif or origin scanner fails', () async {
       await expectLater(photo({'mime_type': 'image/gif'}), _throwsCheck);
@@ -396,7 +406,11 @@ void main() {
         _throwsCheck,
       );
       await expectLater(
-        photo({'latitude': 90.5, 'longitude': -98.5, 'location_source': 'exif'}),
+        photo({
+          'latitude': 90.5,
+          'longitude': -98.5,
+          'location_source': 'exif',
+        }),
         _throwsCheck,
       );
       await expectLater(
@@ -720,11 +734,7 @@ void main() {
 
 /// Inserts [values] into [table] with raw SQL, adding the common columns'
 /// stamps.
-Future<void> insert(
-  AppDatabase db,
-  String table,
-  Map<String, Object?> values,
-) {
+Future<void> insert(AppDatabase db, String table, Map<String, Object?> values) {
   final row = {
     'created_at': '2026-03-14T10:30:15.123Z',
     'created_by': 'user-1',

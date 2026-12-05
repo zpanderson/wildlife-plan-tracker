@@ -55,7 +55,11 @@ void main() {
       expect(spec(name).isShared, isTrue, reason: name);
       expect(
         spec(name).property,
-        isA<OwnPropertyColumn>().having((p) => p.column, 'column', 'property_id'),
+        isA<OwnPropertyColumn>().having(
+          (p) => p.column,
+          'column',
+          'property_id',
+        ),
         reason: name,
       );
       expect(spec(name).roleOf('property_id'), ColumnRole.setOnce);
@@ -65,7 +69,11 @@ void main() {
   test('S03-7 AC17: the logged position and a photo\'s origin are set once, '
       'the three logged columns as one group', () {
     final entries = spec('log_entries');
-    for (final c in ['logged_latitude', 'logged_longitude', 'logged_accuracy_m']) {
+    for (final c in [
+      'logged_latitude',
+      'logged_longitude',
+      'logged_accuracy_m',
+    ]) {
       expect(entries.roleOf(c), ColumnRole.setOnce, reason: c);
       expect(entries.groupOf(c), {
         'logged_latitude',
@@ -225,16 +233,17 @@ void main() {
       sink = _RecordingSink();
       writer = RowWriter(data.db, sink: sink);
       final property = await data.property();
-      document = await DocumentRepository(
-        data.db,
-        clock: data.stamps.clock,
-        currentUserId: data.stamps.currentUserId,
-      ).add(
-        propertyId: property.id,
-        kind: DocumentKind.planSource,
-        fileName: 'Plan.pdf',
-        localPath: 'unused',
-      );
+      document =
+          await DocumentRepository(
+            data.db,
+            clock: data.stamps.clock,
+            currentUserId: data.stamps.currentUserId,
+          ).add(
+            propertyId: property.id,
+            kind: DocumentKind.planSource,
+            fileName: 'Plan.pdf',
+            localPath: 'unused',
+          );
       sink.changes.clear();
     });
     tearDown(() => data.close());

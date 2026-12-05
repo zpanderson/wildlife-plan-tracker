@@ -3,12 +3,12 @@
 // message, with every once-only flag set; what still shows (the location
 // notice) is in the Map tab's messenger only (D04-10); S04-26's count goes
 // to 0; a later live camera photo still gets the gallery message; a
-// canceled delete, a failed save and a refusal by the limit show what they
-// showed before the fix (AC5). One test pins round 11's observation 45:
-// the sheet keeps no notices, so each "Add photos" gets new ones.
-// Changed on 2026-12-04 by S04-39 (observations 44 and 45): a failed save
-// and a refusal show their message alone, and the sheet keeps its notices
-// while open; see the dated notes on the four tests.
+// canceled delete behaves as before the fix (AC5); and, since S04-39
+// (observations 44 and 45), a failed save and a refusal by the limit show
+// their message alone, and the sheet keeps its notices while it is open
+// (round 11's observation 45). See the dated notes on the four tests that
+// S04-39 changed on 2026-12-04.
+// Comment changed on 2026-12-05 by S04-35 AC9 (v0.4.0 observation 47).
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -243,8 +243,9 @@ void main() {
     // Changed on 2026-12-04 by S04-39 (AC5, AC7, v0.4.0 observation 45):
     // the sheet now keeps one `PhotoNotices` while it is open, so the
     // second photo gets "1 photo added" alone (it said the gallery message
-    // again).
-    testWidgets('QA observation 45 (today): the sheet keeps its notices '
+    // again). Renamed on 2026-12-05 by S04-35 AC9: "(today)" dropped, as
+    // the name already says "(since S04-39)".
+    testWidgets('QA observation 45: the sheet keeps its notices '
         'while open (since S04-39), so a second camera photo with its '
         'gallery copy refused, the sheet still open, says "1 photo added" '
         'alone', (tester) async {

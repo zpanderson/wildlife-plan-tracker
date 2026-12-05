@@ -54,13 +54,6 @@ final class OverviewData {
         ? null
         : propertySubtitle(county: row.county, totalAcres: row.totalAcres);
   }
-
-  /// What the camera fits: each placed property's point by id. The camera
-  /// fits again only when this changes (a property placed, moved, removed
-  /// or added; S04-15 AC7), never for a rename or new acres.
-  Map<String, Object> get fitKey => {
-    for (final placed in placement.placed) placed.id: placed.point,
-  };
 }
 
 /// The overview's data, from the live property list. Worked out again once

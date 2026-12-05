@@ -25,8 +25,7 @@ final entryDocumentsProvider = StreamProvider.autoDispose
 /// A property's documents, oldest first (S03-18 AC9).
 final propertyDocumentsProvider = StreamProvider.autoDispose
     .family<List<DocumentItem>, String>(
-      (ref, propertyId) => ref
-          .watch(documentRepositoryProvider)
-          .watchPropertyItems(propertyId),
+      (ref, propertyId) =>
+          ref.watch(documentRepositoryProvider).watchPropertyItems(propertyId),
       retry: (_, _) => null,
     );

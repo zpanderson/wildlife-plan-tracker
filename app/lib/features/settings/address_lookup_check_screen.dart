@@ -11,7 +11,6 @@ import '../../core/widgets/system_bar.dart';
 /// so they are the developer's words, not the app's.
 abstract final class LookupCheckTexts {
   static const title = 'Address lookup check';
-  static const entry = 'Address lookup check';
   static const intro =
       'Debug builds only (S04-1). Shows what this phone\'s address lookup '
       'returns for an address, exactly as received, before any rule reads '

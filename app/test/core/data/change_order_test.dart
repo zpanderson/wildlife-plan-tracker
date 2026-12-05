@@ -73,11 +73,10 @@ void main() {
     await data.entries.update(e.id, edit(updated, notes: 'Second'));
 
     final changes = await recorder.changesFor('log_entries', e.id);
-    expect([for (final c in changes) (c.field, c.seq)], [
-      ('amount', 1),
-      ('notes', 2),
-      ('notes', 3),
-    ]);
+    expect(
+      [for (final c in changes) (c.field, c.seq)],
+      [('amount', 1), ('notes', 2), ('notes', 3)],
+    );
     expect(changes.map((c) => c.createdAt).toSet(), hasLength(1));
     expect(changes.last.newValue, '"Second"');
     expect(await settings.getValue(SettingKeys.changesSeq), '3');
@@ -101,7 +100,10 @@ void main() {
     await raw('a-old', t1, null);
     await raw('0-later', t2, 0);
     expect(
-      [for (final c in await recorder.changesFor('log_entries', 'entry-1')) c.id],
+      [
+        for (final c in await recorder.changesFor('log_entries', 'entry-1'))
+          c.id,
+      ],
       ['a-old', 'b-old', 'y-seq-1', 'z-seq-2', 'a-seq-3', '0-later'],
     );
   });
@@ -128,10 +130,10 @@ void main() {
     final columns = await data.db
         .customSelect('PRAGMA index_info(changes_device_seq)')
         .get();
-    expect([for (final c in columns) c.read<String>('name')], [
-      'device_id',
-      'seq',
-    ]);
+    expect(
+      [for (final c in columns) c.read<String>('name')],
+      ['device_id', 'seq'],
+    );
   });
 
   test('S03-7 AC11: with no device id yet (before the first start finished '

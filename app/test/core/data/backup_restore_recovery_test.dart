@@ -317,7 +317,11 @@ void main() {
         for (final MapEntry(key: name, value: sql) in cases.entries) {
           final zip = await alteredBackup(
             name.replaceAll(RegExp('[^a-z0-9]+'), '-'),
-            ['PRAGMA writable_schema = ON', sql, 'PRAGMA writable_schema = OFF'],
+            [
+              'PRAGMA writable_schema = ON',
+              sql,
+              'PRAGMA writable_schema = OFF',
+            ],
           );
           await expectLater(
             phone.service().prepareRestore(zip),
@@ -348,10 +352,9 @@ void main() {
             "'sqlite\\_autoindex\\_%' ESCAPE '\\'",
           )
           .get();
-      expect(
-        objects.map((line) => line.split(' ').take(2).join(' ')).toSet(),
-        {for (final r in names) '${r.data['type']} ${r.data['name']}'},
-      );
+      expect(objects.map((line) => line.split(' ').take(2).join(' ')).toSet(), {
+        for (final r in names) '${r.data['type']} ${r.data['name']}',
+      });
 
       final path = p.join(tmp.path, 'shape', 'db.sqlite');
       Directory(p.dirname(path)).createSync(recursive: true);

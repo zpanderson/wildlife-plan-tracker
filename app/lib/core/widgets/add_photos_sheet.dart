@@ -181,8 +181,9 @@ String photoSourceMessage(PhotoSourceFailure failure) => switch (failure) {
 /// S03-17 saves them there and says "2 photos added". When it says they
 /// were stored deleted (S04-36), or not stored (S04-39), the gallery copy
 /// messages about them are left out too (D04-11) and stay unshown in
-/// [notices]; the intake's messages and the location notice still show. Both are called even when the caller's widget has gone
-/// meanwhile, so they must not use its `ref` or `context`.
+/// [notices]; the intake's messages and the location notice still show.
+/// Both are called even when the caller's widget has gone meanwhile, so
+/// they must not use its `ref` or `context`.
 ///
 /// [onMessage] shows the flow's snackbar text, every message of it (a
 /// refused camera or gallery, [onPrepared]'s, the intake's and the

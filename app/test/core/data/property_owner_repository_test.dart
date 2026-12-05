@@ -353,9 +353,10 @@ void main() {
         expect(after.owners, ['Jane Doe', 'John Doe']);
         expect(after.updatedAt, before.updatedAt);
         expect(after.updatedBy, before.updatedBy);
-        expect({for (final c in sink.changes) c.table.name}, {
-          'property_owners',
-        });
+        expect(
+          {for (final c in sink.changes) c.table.name},
+          {'property_owners'},
+        );
         expect(await data.rawCount('changes', "table_name = 'properties'"), 0);
       },
     );

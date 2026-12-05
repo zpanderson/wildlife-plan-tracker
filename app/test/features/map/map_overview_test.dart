@@ -126,13 +126,6 @@ void expectPropertyMap(
 final startA = FitToBounds(boundsOf(rectangle));
 final startB = CenterOn(placedB, propertyZoom);
 
-/// The overview's start with no markers: Texas (S04-12 AC4).
-final texasFit = FitToBounds(
-  texasBounds,
-  padding: overviewFitPadding,
-  maxZoom: propertyZoom,
-);
-
 void main() {
   group('S04-14 AC2: "All properties" in the Map tab\'s sheet', () {
     testWidgets('S04-14 AC2: with two properties, "All properties" is the '

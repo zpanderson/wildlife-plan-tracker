@@ -55,21 +55,23 @@ void main() {
     expect(tableRegistry['local_settings'].isShared, isFalse);
   });
 
-  test('S03-7 AC7: a missing or invalid value gives the default filter',
-      () async {
-    expect(await store.load('property-a'), MapFilter.none());
-    for (final bad in [
-      'not json',
-      '[1,2]',
-      '{"hiddenActivities":"census","year":"2026"}',
-      '',
-    ]) {
-      await settings.setValue(MapFilterStore.keyFor('property-a'), bad);
-      expect(await store.load('property-a'), MapFilter.none(), reason: bad);
-    }
-    await settings.remove(MapFilterStore.keyFor('property-a'));
-    expect(await store.load('property-a'), MapFilter.none());
-  });
+  test(
+    'S03-7 AC7: a missing or invalid value gives the default filter',
+    () async {
+      expect(await store.load('property-a'), MapFilter.none());
+      for (final bad in [
+        'not json',
+        '[1,2]',
+        '{"hiddenActivities":"census","year":"2026"}',
+        '',
+      ]) {
+        await settings.setValue(MapFilterStore.keyFor('property-a'), bad);
+        expect(await store.load('property-a'), MapFilter.none(), reason: bad);
+      }
+      await settings.remove(MapFilterStore.keyFor('property-a'));
+      expect(await store.load('property-a'), MapFilter.none());
+    },
+  );
 
   group('S04-31 AC4: "Show" saves the changed filters', () {
     final feeder = MapFeatureInfo(
