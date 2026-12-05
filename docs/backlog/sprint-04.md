@@ -9966,7 +9966,7 @@ and 47 (two comment leftovers) are trivial, for the analyst.
 
 ### S04-40 An owner card keeps a State typed on its own
 
-Status: Ready for QA
+Status: Done
 Traces: PLN-1 (owners' mailing addresses), O39 (the owner's answer to Q182), O16, S03-29 AC2 (changed for owner cards only), S04-27 AC1 and its reading 1, NFR-14, NFR-15
 
 Added on 2026-12-04 from the owner's answer O39.
@@ -10136,6 +10136,21 @@ Only the files changed here were formatted.
 - S04-44's box never copies a lone State: a physical address with only a
   State is empty once cleaned, so a checked card follows it to four
   empty fields (S04-44 AC7's test).
+
+**QA (round 23, 2026-12-05, on `c287e52`)**
+
+Done (`docs/qa/sprint-04-v0.4.0-report.md`, "Round 23: S04-40 and
+S04-44"); all seven criteria pass, no defect. Only owner cards keep a lone
+State: `cleanOwnerAddress` is called only by `OwnerDraft.toFields`, and it
+equals `cleanAddress` on every input QA tried except a lone State of its
+own; the physical address still drops it. Every invalid lone State the
+rule keeps ("zz" gives "ZZ", "Tex", "T X") fails `stateError`, so the
+State's own error blocks Save, and the owner repository refuses an owner
+with only "ZZ" and writes nothing (`ArgumentError` naming
+`mailingState`). The three changed tests keep their earlier checks, change
+only what O39 changes, and each has a dated note naming O39. QA agrees
+with readings 1 and 2. QA added 4 tests (3 unit, 1 on the repository) in
+`app/test/core/data/owner_address_round23_qa_test.dart`.
 
 ### S04-41 The last notification counts only what can still bring a reminder
 
@@ -10909,7 +10924,7 @@ trivial, for the developer.
 
 ### S04-44 An owner's mailing address can be the property's address
 
-Status: Ready for QA
+Status: Done
 Traces: PLN-1 (owners' mailing addresses), O16, S03-29 AC2 and AC8, S04-3 (suggestions; `keepPoints`), S04-27 AC1, S04-40, D22 (the address's point stays with the physical address), D31 (the snapshot), NFR-5, NFR-15; the owner's request of 2026-12-04; Q187
 
 Added on 2026-12-04 from the owner's request: a box on the owner's card
@@ -11133,6 +11148,34 @@ wording is Q187's recommended text, as the assumption meanwhile.
 - No `[manual]` criterion. On a phone, worth a look at QA's discretion:
   TalkBack on the disabled box should read the label, then the hint, then
   "disabled".
+
+**QA (round 23, 2026-12-05, on `c287e52`)**
+
+Done (`docs/qa/sprint-04-v0.4.0-report.md`, "Round 23: S04-40 and
+S04-44"); all nine criteria pass, no defect. The box is disabled only when
+unchecked over a physical address that is empty once cleaned; one
+semantics node carries the label, the hint, the checked state and the
+enabled state. `AddressSuggester.held` drops an answer already on its way
+even when following leaves the card's query unchanged, hides a list
+showing, and releasing it asks nothing (a minute of frames); the next
+edit asks. No point goes with the owner (no column; `keepPoints: false`).
+"Discard changes?": a tapped reminder over a form whose only change is
+the box asks first, and "Discard" leaves no lookup running. Checked cards
+can be moved and removed; the Name check, a repeated name and an invalid
+physical State ("ZZ", shown on both State fields) block Save. QA agrees
+with readings 1 to 6; reading 4 can be reached with no change at all on
+Add property, and nothing Save would keep is lost; under reading 5 any
+Save of that form rewrites the owner's case. S04-43's new row opens the
+right state, but its `shows` also matches the plan wizard's activities
+step (observation 91); at 360 x 640 with 1.3x text and 3-button
+navigation, the form's controls stay above the bar with the box checked
+and disabled, the last one "Add owner". Observations: 89 (minor, the
+hint is drawn in the disabled color, 2.7:1 light and 3.6:1 dark), 88
+(trivial, the lookup notice under a checked card), 90 (the read-only
+fields' look, for a phone), 91 (trivial). Phone steps: TalkBack on the
+disabled and checked box. QA added 14 widget tests in
+`app/test/features/properties/owner_at_property_round23_qa_test.dart` and
+4 unit tests in `app/test/core/data/owner_address_round23_qa_test.dart`.
 
 ### S04-46 The overview's fit keeps markers below its status cards
 
