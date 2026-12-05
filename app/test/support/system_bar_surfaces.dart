@@ -61,6 +61,7 @@ import 'package:wildlife_plan_tracker/features/map/map_icons_screen.dart';
 import 'package:wildlife_plan_tracker/features/map/map_screen.dart';
 import 'package:wildlife_plan_tracker/features/map/not_on_map_sheet.dart';
 import 'package:wildlife_plan_tracker/features/map/overview_sheet.dart';
+import 'package:wildlife_plan_tracker/features/map/property_marker_sheet.dart';
 import 'package:wildlife_plan_tracker/features/photos/photo_viewer_screen.dart';
 import 'package:wildlife_plan_tracker/features/plan/plan_screen.dart';
 import 'package:wildlife_plan_tracker/features/properties/place_on_map_screen.dart';
@@ -867,6 +868,23 @@ final barSurfaces = <BarSurface>[
       await tester.tap(find.byKey(const ValueKey('switcher-all-properties')));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('overview-not-on-map-show')));
+      await tester.pumpAndSettle();
+    },
+  ),
+  BarSurface(
+    "The property marker's sheet on its own map (S04-18)",
+    'sheet features/map/property_marker_sheet.dart showPropertyMarkerSheet',
+    // Its "Place on map" button is only on the full sheet, not on its
+    // loading or closing state (observation 50).
+    shows: find.descendant(
+      of: find.byType(PropertyMarkerSheet),
+      matching: find.widgetWithText(FilledButton, 'Place on map'),
+    ),
+    open: (tester, w) async {
+      // A placed point and no boundary: the marker shows (S04-4 AC3).
+      await w.app.properties.setMapPoint(w.property.id, gp(30.7500, -98.6700));
+      await _openMap(tester, w);
+      w.map.surface.tapProperty(w.property.id);
       await tester.pumpAndSettle();
     },
   ),

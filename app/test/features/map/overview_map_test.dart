@@ -316,8 +316,11 @@ void main() {
         'zoom, so none is grouped for a zoom it isn\'t at', (tester) async {
       final (f, _, _) = await twoPlaced();
       await openOverview(tester, f);
+      // Changed on 2026-12-05 (S04-18): a property's own map now passes
+      // onPropertyTap too, so the overview's surfaces are told apart by
+      // their long-press, which only the property's map has.
       final overviewSurfaces = f.surface.built.where(
-        (s) => s.onPropertyTap != null,
+        (s) => s.onLongPress == null,
       );
       expect(overviewSurfaces.first.scene.properties, isEmpty);
       expect(f.surface.scene.properties, hasLength(2));
@@ -575,8 +578,10 @@ void main() {
         expect(await lastPropertyId(f.app), b.id);
         expect(overviewFlag(tester), isTrue);
         expect(overview, findsOneWidget);
+        // Changed on 2026-12-05 (S04-18): a property's map is told apart by
+        // its long-press, since it now passes onPropertyTap as well.
         expect(
-          f.surface.built.skip(built).where((s) => s.onPropertyTap == null),
+          f.surface.built.skip(built).where((s) => s.onLongPress != null),
           isEmpty,
           reason: 'no property map was built while A was current',
         );

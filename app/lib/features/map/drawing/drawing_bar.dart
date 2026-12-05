@@ -22,6 +22,10 @@ abstract final class DrawingTexts {
   static const keepDrawing = 'Keep drawing';
   static const discard = 'Discard';
 
+  /// Cancel or Back with the shape's points moved (S04-33 AC3), with
+  /// `DiscardTexts`' "Keep editing" and "Discard" (`askDiscardChanges`).
+  static const discardShapeTitle = 'Discard changes to this shape?';
+
   /// The shape-editing bar's prompt (S03-11 AC6).
   static const editPrompt = 'Drag a point to move it.';
 

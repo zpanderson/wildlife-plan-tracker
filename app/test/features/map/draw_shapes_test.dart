@@ -23,6 +23,7 @@ import 'package:wildlife_plan_tracker/features/map/feature_form_screen.dart';
 import 'package:wildlife_plan_tracker/features/map/feature_sheet.dart';
 import 'package:wildlife_plan_tracker/features/map/map_screen.dart';
 
+import '../../support/discard_helpers.dart' show discardShapeChanges;
 import '../../support/fake_map_surface.dart';
 import '../../support/feature_helpers.dart';
 import 'add_point_test.dart' show addFab, choose, menuLabels, typeField;
@@ -946,6 +947,9 @@ void main() {
       map.surface.dragVertex(id, 0, [gp(29.99, -98.0)]);
       await tester.pump();
       await tapBar(tester, 'Cancel');
+      // Changed on 2026-12-05 (S04-33 AC3): with a point moved, Cancel asks
+      // "Discard changes to this shape?" first; "Discard" puts it back.
+      await discardShapeChanges(tester);
       expect(editBar, findsNothing);
       expect(map.surface.scene.handles, isEmpty);
       expect(map.surface.scene.sketch, isNull);
@@ -972,6 +976,8 @@ void main() {
       await tester.pump();
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
+      // Changed on 2026-12-05 (S04-33 AC3): Back asks first, as Cancel does.
+      await discardShapeChanges(tester);
       expect(editBar, findsNothing);
       expect(find.byType(MapScreen), findsOneWidget);
       expect((await map.row(id)).geometry, toGeoJson(rectangle));
@@ -1003,7 +1009,14 @@ void main() {
       );
       map.surface.dragVertex('crossing', 4, [gp(29.994, -97.995)]);
       await tester.pump();
-      expect(barText(tester, 'drawing-error'), isNull);
+      // Changed on 2026-12-05 (S04-33 AC1): the moved edges are clear, but
+      // the full check when the drag ends keeps the crossing's message (it
+      // was null here before).
+      expect(
+        barText(tester, 'drawing-error'),
+        "The area's edges cross. Move a point so they don't.",
+      );
+      expect(barText(tester, 'drawing-measure'), "Can't be measured");
       final before = await map.row('crossing');
       await tapBar(tester, 'Save');
       expect(editBar, findsOneWidget);

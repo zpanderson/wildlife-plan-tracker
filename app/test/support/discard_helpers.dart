@@ -2,6 +2,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wildlife_plan_tracker/core/domain/form_changes.dart';
+import 'package:wildlife_plan_tracker/features/map/drawing/drawing_bar.dart';
 
 /// "Discard changes?" showing.
 Finder get discardChangesDialog =>
@@ -26,4 +27,16 @@ Future<void> pageBackDiscarding(WidgetTester tester) async {
   await tester.pageBack();
   await tester.pumpAndSettle();
   await discardChanges(tester);
+}
+
+/// "Discard changes to this shape?" showing (S04-33 AC3).
+Finder get discardShapeDialog =>
+    find.widgetWithText(AlertDialog, DrawingTexts.discardShapeTitle);
+
+/// Expects "Discard changes to this shape?" and taps "Discard": a test
+/// that cancels a changed shape edit on purpose, after S04-33 made it ask.
+Future<void> discardShapeChanges(WidgetTester tester) async {
+  expect(discardShapeDialog, findsOneWidget);
+  await tester.tap(dialogButton(DiscardTexts.discard));
+  await tester.pumpAndSettle();
 }

@@ -346,7 +346,10 @@ void main() {
         'core/domain/map/feature_details.dart featureMeasure',
         'features/map/drawing/drawing_bar.dart DrawingBar.build',
         'features/map/drawing/drawing_bar.dart ShapeEditBar.build',
-        'features/map/feature_form_screen.dart _FeatureFormState.build',
+        // Changed on 2026-12-05 (S04-33 AC2): the feature form's "Size" is
+        // worked out once per shape, in shapeSizeLabel, no longer in build.
+        // It is still given a line's length (lengthMeters) only.
+        'features/map/feature_form_screen.dart shapeSizeLabel',
       });
     }, timeout: const Timeout(Duration(minutes: 5)));
 
