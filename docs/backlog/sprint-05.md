@@ -1135,7 +1135,7 @@ that fixing the address doesn't need the form closed and opened again.
 
 ### S05-22 CI and the test shards
 
-Status: Todo
+Status: Ready for QA (AC2, AC3, AC5, AC6 need the first CI run)
 Traces: CLAUDE.md "Definition of done" and "Commands", `docs/releasing.md`; v0.4.0 observation 133; review R6, section 6
 
 Plumbing; nothing in the app changes. It waits for Q216, not Q214 or
@@ -1186,6 +1186,209 @@ minutes), half of it loading files (review R6).
   file that can't be parsed, and no file is hand-written under that name.
 - `docs/releasing.md` changes only if the Release button's steps do (they
   shouldn't).
+
+**Handoff (developer)**
+
+Built on 2026-12-05, on `9cdf400`, after the owner's yes to Q216 (O58).
+AC1, AC4 and AC7 have tests, and AC2 and AC3 have tests of the
+workflow's text. AC2's and AC3's runs, AC5 and AC6 need the first CI run
+(the checklist below). Nothing in `app/lib/` changes. No package, and no
+action that the workflow didn't use before, other than
+`actions/download-artifact@v4` (official, pinned major).
+
+*What changed*
+
+- **The script** (`app/tool/test_shards.dart`, plain Dart, run from
+  `app/`): lists `test/**/*_test.dart` sorted, as `/`-separated paths,
+  and gives file i (from 0) to shard (i mod N) + 1, so every file is in
+  exactly one shard, each shard keeps the sorted order and the sizes
+  differ by at most one. Round robin, not slices, so the slow folders
+  (`features/map`) spread over every shard.
+  - `dart run tool/test_shards.dart --shard 2 --of 3` prints shard 2's
+    files, one per line (stdout), and `Shard 2 of 3: 221 of 662 files.`
+    (stderr).
+  - `dart run tool/test_shards.dart --shard 2 --of 3 --run [-- <args>]`
+    runs `flutter test <args> <the files>` and exits with its code. An
+    empty shard runs nothing (an empty list would make `flutter test`
+    run every file).
+  - `dart run tool/test_shards.dart --slowest 20 <report.json>...` prints
+    a Markdown table of the slowest files in `flutter test`'s JSON
+    reports (`--file-reporter json:<path>`): each file timed from its
+    loading's start to its last test's end, with its test count. A
+    missing report is skipped with a note.
+  - A wrong argument prints the reason and the usage, exit 64.
+- **The workflow** (`.github/workflows/ci.yml`):
+  - `build` ("Analyze and build debug APK"; was "Analyze, test and build
+    debug APK") keeps every step but the two test steps: the release
+    version check (still first), Java, Flutter, packages, code
+    generation, the generated-code check, analyze, the debug APK and its
+    two checks, the upload.
+  - `test` (new): a matrix of the two zones (`utc`, TZ=UTC; `central`,
+    TZ=America/Chicago) by shards 1 to 3, six jobs at once, named "Test
+    in UTC, shard 1 of 3" … "Test in Central time, shard 3 of 3",
+    `fail-fast: false` so every failure shows. Each checks out, sets up
+    the same Flutter (cache on), gets packages and runs `dart run
+    tool/test_shards.dart --shard "$SHARD" --of 3 --run --
+    --file-reporter "json:$REPORT"`. No Java and no code generation: the
+    generated files are committed and the build job fails when they are
+    stale. Then it uploads `test-report-<zone>-<shard>` (the JSON report)
+    even when a test failed.
+  - `test-timings` ("Slowest test files", new): after every shard, also
+    when one failed but not in a canceled run (`if: success() ||
+    failure()`; `!cancelled()` would need a spelling allow-list entry).
+    Downloads the six reports and prints each zone's 20 slowest files to
+    the log and to the run's summary page. Nothing waits for it.
+  - `release-build` now `needs: [build, test]` (was `build`); `release`
+    still needs `[build, release-build]`. The Release button's inputs,
+    the version check, the signing, the tag and publishing are unchanged.
+    With a bad version the build job still stops in under a minute and
+    nothing is built or published; the shards run on to their end.
+  - `concurrency` (AC3): one workflow-wide group. A push to a branch
+    other than `main` joins `ci-<ref>` and cancels that branch's run in
+    progress; anything else (a push to `main`, a tag, the Release button,
+    a pull request) gets `ci-run-<run id>`, a group of its own, so
+    nothing cancels it, not even while it waits (a shared group would
+    cancel a waiting run).
+  - `paths-ignore` on `push` only (AC4): `docs/backlog/**`, `docs/qa/**`
+    and `docs/design/*.md` (`*` doesn't cross `/`, so `docs/design/data/`
+    and `docs/design/map-symbol-library.json` still start a run). GitHub
+    never applies path filters to a tag's push; the Release button and
+    pull requests have none.
+- **AC4's list**: every file outside `app/` that a test, a script in
+  `app/tool/` or the workflow reads, none filtered:
+  - `.github/` (all of it: the spelling scan), `.github/workflows/ci.yml`
+    (`release_signing_qa_test.dart`, `ci_workflow_test.dart`,
+    `american_spelling_qa_test.dart`);
+  - `docs/catalog/practices-review.md` (the catalog tests);
+  - `docs/design/data/texas-counties-census-500k.json`
+    (`tool/generate_reference_lines.dart`, the reference-line tests),
+    and `docs/design/data/texas-counties-natural-earth-10m.json` and
+    `texas-outline-natural-earth-50m.json`, which S04-17 AC8's test
+    checks are absent;
+  - `docs/design/map-symbol-library.json`
+    (`tool/generate_symbol_library.dart`, `symbol_library_test.dart`);
+    not in the story's list, found by the scan;
+  - `docs/release-signing.md` (`release_signing_qa_test.dart`);
+  - `docs/releases/` (the release version check);
+  - `tool/ecoregions/` at the repository's root
+    (`ecoregion_data_qa_test.dart`); not in the story's list, found by
+    the scan.
+- **The format check** (AC7): `formattedSet` covers `lib/`, `test/` and
+  `tool/`. The two generators were already formatted.
+
+*Files*
+
+- New: `app/tool/test_shards.dart`, `app/test/tool/test_shards_test.dart`,
+  `app/test/ci_workflow_test.dart`.
+- Changed: `.github/workflows/ci.yml`, `app/test/release_signing_qa_test.dart`
+  (three tests, each with a note dated 2026-12-05),
+  `app/test/formatting_test.dart` (a dated note).
+- Not changed: the spelling scans (`american_spelling_test.dart`,
+  `american_spelling_qa_test.dart`) pass on the new workflow as they
+  are; the "labeled" texts they pin are in steps that didn't change.
+  `docs/releasing.md`: the button's steps are the same.
+  (Its "about 25 minutes" is for the main session to update once the
+  first release run is timed.)
+
+*Tests* (23 new; 3 changed)
+
+- `test/tool/test_shards_test.dart` (12; AC1, AC5): the real list split
+  for N from 1 to 8 (every file in exactly one shard, sorted, sizes
+  within one, file i in shard i mod N); lists of 0 to 20 files for N from
+  1 to 8, unsorted input and more shards than files; N and shard limits;
+  the file list on a temporary package (nested files, helpers and other
+  folders left out) and on the real one; the command line's parsing and
+  its refusals; `dart run tool/test_shards.dart --shard 2 --of 3` run as
+  a process (its output is shard 2's list; a bad shard exits 64); a JSON
+  report's file times and test counts; the slowest files and their
+  table.
+- `test/ci_workflow_test.dart` (10; AC2 to AC5 on the workflow's text):
+  the jobs; the matrix (both zones, three shards, `--of 3`, the script,
+  `TZ` from the matrix, no `continue-on-error`, no job-level `if:`); no
+  `flutter test` outside the script; the build job's steps and no
+  `needs:` on it or the shards; `release-build` needs `[build, test]`;
+  the new jobs read no secret, only read, paste no expression into a
+  script; the report artifact and the slowest-files job; every action
+  already used or official at a pinned major; the concurrency group's
+  exact expression; the path filter's three patterns, under `push` only,
+  checked against planning paths and paths that must run (a small
+  matcher for GitHub's `*` and `**`); and a scan of every `'../…'` path
+  in `test/`, `tool/` and the workflow, resolved outside `app/`, none
+  filtered. A probe that changed the filter to `docs/design/**` and
+  added `tool/**` failed both AC4 tests.
+- `test/formatting_test.dart`: the main check now also names the three
+  scripts in `tool/` (dated note), and a new probe: a badly formatted
+  `tool/` script fails and is named, then passes once formatted.
+- `test/release_signing_qa_test.dart` (dated notes, 2026-12-05):
+  `release-build` needs `[build, test]`; the version check comes before
+  Java, Flutter, code generation, analyze and the debug APK (was: before
+  "Test"); S02-21 AC1 now checks the test job runs the suite with
+  `TZ=America/Chicago` and in UTC, with no `continue-on-error`, and that
+  the build job has no test step.
+
+*Verified* (`flutter analyze`: no issues. YAML parsed with Python's
+`yaml`.) The full suite, as the committed shards:
+
+- Shard 1 of 3: 221 of 662 files, 2,545 passed, 2 skipped (29.4 min,
+  beside shard 2).
+- Shard 2 of 3: 221 of 662 files, 2,752 passed, 8 skipped (29.4 min,
+  beside shard 1).
+- Shard 3 of 3: 220 of 662 files, 3,074 passed, 2 skipped (12.2 min,
+  alone).
+- In all: 8,371 passed, 12 skipped, none failed, in UTC. The three JSON
+  reports name 662 files, each once, the same set as a plain count of
+  `test/**/*_test.dart` (662). Logs:
+  `dev-s05-22-shard-{1,2,3}.log` in the session's scratchpad. The
+  Central-time run was not repeated locally (CI runs it).
+
+*A full local run (T4)*, from `app/`, at most two at a time:
+
+```
+dart run tool/test_shards.dart --shard 1 --of 3 --run
+dart run tool/test_shards.dart --shard 2 --of 3 --run
+dart run tool/test_shards.dart --shard 3 --of 3 --run
+```
+
+Add `TZ=America/Chicago` in front for the Central-time run; flutter
+test's own options go after `--` (for example `-- -r expanded`). To see
+a shard's files: `dart run tool/test_shards.dart --shard 2 --of 3`. The
+handoff names each shard with its count, which `--run` prints first
+(`Shard 2 of 3: 221 of 662 files.`).
+
+*Checklist for the first CI run* (AC2, AC3, AC5, AC6)
+
+1. The push starts one run with eight jobs: "Analyze and build debug
+   APK", six "Test in …, shard k of 3", then "Slowest test files". The
+   shards start at once, beside the build job.
+2. In each shard's "Test" step, the first line says `Shard k of 3: n of
+   662 files.`; the three counts of a zone add up to the file count, and
+   the UTC and Central-time totals of passed and skipped tests add up to
+   the old single run's (the Central-only tests in
+   `central_time_check_test.dart` skip in UTC and run in Central time).
+3. Each shard has an artifact `test-report-<zone>-<k>` with one JSON
+   file (AC5).
+4. "Slowest test files" prints two tables of 20 rows, UTC and Central
+   time, in its log and on the run's summary page (AC5).
+5. Time (AC6): the run's wall time against 61.5 minutes before (run of
+   `8af46de`), and the slowest shard's "Test" step. Then, once, on a
+   branch push, add `-j 4` after `--run --` in the "Test" step and
+   compare the shards' times; keep it only if it helps.
+6. AC3: push twice to a branch within a minute; the first run shows as
+   canceled. A push to `main` while another `main` run goes on: both
+   finish.
+7. AC4: a push that changes only a file under `docs/backlog/` starts no
+   run; one that changes `docs/design/data/` does.
+8. The first release run (the button) after this: the version check,
+   then release-build only after the build job and all six shards, then
+   publishing, as before. A run with a wrong version fails the build job
+   in under a minute and publishes nothing.
+9. Watch the shards for sqlite3's download failure ("618 jwt:expired"):
+   six fresh runners now run `flutter test` at once, where one ran it
+   twice, and the "Test" step has no retry (the debug APK build has
+   one). If it shows, a retry of the shard's setup is the next change.
+10. Branch protection: if a required check was named "Analyze, test and
+    build debug APK", it is now "Analyze and build debug APK" plus the
+    six test jobs.
 
 ### S05-23 No test imports a test: the scan
 

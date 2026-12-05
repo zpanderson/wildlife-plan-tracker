@@ -1,6 +1,8 @@
 // S04-35 AC11: every `.dart` file under lib/ and test/ is as `dart format`
 // writes it (AC10's set: the files build_runner writes stay as it writes
 // them). A file the formatter would change fails the suite and is named.
+// S05-22 AC7 (2026-12-05): tool/ too, so the shard script and the two
+// generators stay formatted (v0.4.0 observation 133).
 //
 // It runs the SDK's own formatter, so a Flutter upgrade that changes the
 // formatter's output fails it; the fix is a format-only commit with the
@@ -23,10 +25,10 @@ bool isGenerated(String path) =>
 
 /// AC10's set: every `.dart` file under [folders] of the package at [root],
 /// other than the generated ones, as sorted `/`-separated paths relative
-/// to [root].
+/// to [root]. The folders are lib/, test/ and, from S05-22 AC7, tool/.
 List<String> formattedSet(
   String root, {
-  List<String> folders = const ['lib', 'test'],
+  List<String> folders = const ['lib', 'test', 'tool'],
 }) {
   final paths = <String>[
     for (final folder in folders)
@@ -98,12 +100,17 @@ String formatAdvice(List<String> changed) =>
     '`dart format ${changed.join(' ')}` from app/:\n  ${changed.join('\n  ')}';
 
 void main() {
-  test('S04-35 AC11: every .dart file under lib/ and test/ but those '
-      'build_runner writes is as dart format writes it', () async {
+  // Changed on 2026-12-05 for S05-22 AC7: tool/ is checked too.
+  test('S04-35 AC11 S05-22 AC7: every .dart file under lib/, test/ and '
+      'tool/ but those build_runner writes is as dart format writes '
+      'it', () async {
     final root = Directory.current.path;
     final files = formattedSet(root);
     expect(files, contains('lib/main.dart'));
     expect(files, contains('test/formatting_test.dart'));
+    expect(files, contains('tool/test_shards.dart'));
+    expect(files, contains('tool/generate_reference_lines.dart'));
+    expect(files, contains('tool/generate_symbol_library.dart'));
     expect(files, isNot(contains('lib/core/data/database.g.dart')));
     expect(files, isNot(contains('lib/core/data/database.steps.dart')));
     expect(
@@ -145,6 +152,26 @@ void main() {
         expect(await unformatted(root, formattedSet(root)), isEmpty);
       },
     );
+
+    test('S05-22 AC7: a badly formatted script under tool/ fails and is '
+        'named; once it is formatted the check passes', () async {
+      final root = temp.path;
+      Directory(p.join(root, 'tool')).createSync(recursive: true);
+      File(p.join(root, 'lib', 'good.dart'))
+        ..createSync(recursive: true)
+        ..writeAsStringSync('int one() => 1;\n');
+      final script = File(p.join(root, 'tool', 'script.dart'))
+        ..writeAsStringSync('void main( ){print( 1 ) ;}\n');
+
+      final files = formattedSet(root);
+      expect(files, ['lib/good.dart', 'tool/script.dart']);
+      final changed = await unformatted(root, files);
+      expect(changed, ['tool/script.dart']);
+      expect(formatAdvice(changed), contains('tool/script.dart'));
+
+      script.writeAsStringSync('void main() {\n  print(1);\n}\n');
+      expect(await unformatted(root, formattedSet(root)), isEmpty);
+    });
 
     test('S04-35 AC11: the generated paths are those build_runner '
         'writes', () {

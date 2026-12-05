@@ -55,15 +55,17 @@ void main() {
     // Changed on 2026-11-30 for the owner's "Release" button: the release
     // jobs also run for a workflow_dispatch, which the build job limits to
     // `main` with a checked version (see the button's test below).
+    // Changed on 2026-12-05 for S05-22 AC2: the tests left the build job
+    // for the `test` job's shards, so release-build waits for both.
     test('QA S02-20 AC2 AC3: release-build and release run only for v* tag '
-        'pushes or the Release button, after build; release also after '
-        'release-build', () {
+        'pushes or the Release button, after build and every test shard; '
+        'release also after release-build', () {
       const tagOnly =
           "if: github.event_name == 'workflow_dispatch' || "
           "(github.event_name == 'push' && "
           "startsWith(github.ref, 'refs/tags/v'))";
       expect(_job(workflow, 'release-build'), contains(tagOnly));
-      expect(_job(workflow, 'release-build'), contains('needs: build'));
+      expect(_job(workflow, 'release-build'), contains('needs: [build, test]'));
       expect(_job(workflow, 'release'), contains(tagOnly));
       expect(
         _job(workflow, 'release'),
@@ -71,6 +73,11 @@ void main() {
       );
     });
 
+    // Changed on 2026-12-05 for S05-22 AC2: the build job no longer runs
+    // the tests (the `test` job's shards do, beside it), so "before the
+    // long steps" is now before Java, code generation, analyze and the
+    // debug APK; release-build still needs the build job, so nothing is
+    // built for release without the check.
     test('Release button: workflow_dispatch takes the version and the move '
         'box; the build job checks the version, branch, notes, app version '
         'and tag before the long steps; the release job tags the built '
@@ -90,9 +97,18 @@ void main() {
       final check = buildSteps.indexWhere(
         (s) => s.startsWith('Check the release version'),
       );
-      final test = buildSteps.indexWhere((s) => s.startsWith('Test\n'));
       expect(check, isNonNegative);
-      expect(check, lessThan(test));
+      for (final long in [
+        'Set up Java',
+        'Set up Flutter',
+        'Generate code',
+        'Analyze',
+        'Build debug APK',
+      ]) {
+        final at = buildSteps.indexWhere((s) => s.startsWith('$long\n'));
+        expect(at, isNonNegative, reason: long);
+        expect(check, lessThan(at), reason: long);
+      }
       final checkStep = buildSteps[check];
       expect(checkStep, contains(r'^v[0-9]+\.[0-9]+\.[0-9]+$'));
       expect(checkStep, contains('refs/heads/main'));
@@ -208,19 +224,31 @@ void main() {
       }
     });
 
-    test('QA S02-21 AC1: "Test in Central time" runs flutter test with '
-        'TZ=America/Chicago right after "Test", before the APK is built', () {
-      final steps = _steps(_job(workflow, 'build'));
-      final test = steps.indexWhere((s) => s.startsWith('Test\n'));
-      expect(test, isNonNegative);
-      final central = steps[test + 1];
-      expect(central, startsWith('Test in Central time'));
-      expect(central, contains('TZ: America/Chicago'));
-      expect(central, contains('run: flutter test'));
-      expect(central, isNot(contains('continue-on-error')));
-      expect(steps[test], isNot(contains('continue-on-error')));
-      final apk = steps.indexWhere((s) => s.startsWith('Build debug APK'));
-      expect(apk, greaterThan(test + 1));
+    // Changed on 2026-12-05 for S05-22 AC2: the two runs of the suite, one
+    // after the other in the build job, became the `test` job's matrix:
+    // UTC and Central time, each as three shards, as parallel jobs. What
+    // this protects stays: the whole suite runs again with
+    // TZ=America/Chicago, and no failure there is ignored. The debug APK
+    // now builds beside the tests; release-build waits for every shard
+    // (the test above).
+    test('QA S02-21 AC1: the test job runs the whole suite with '
+        'TZ=America/Chicago as well as in UTC, and a failure in either '
+        'fails the run', () {
+      final job = _job(workflow, 'test');
+      expect(job, contains('            name: Central time\n'));
+      expect(job, contains('            tz: America/Chicago\n'));
+      expect(job, contains('            tz: UTC\n'));
+      expect(job, contains('        shard: [1, 2, 3]\n'));
+      expect(job, isNot(contains('continue-on-error')));
+      final steps = _steps(job);
+      final test = steps.singleWhere((s) => s.startsWith('Test\n'));
+      expect(test, contains(r'TZ: ${{ matrix.zone.tz }}'));
+      expect(test, contains('dart run tool/test_shards.dart'));
+      expect(test, contains('--of 3 --run'));
+      expect(
+        _steps(_job(workflow, 'build')).where((s) => s.startsWith('Test')),
+        isEmpty,
+      );
     });
   });
 
