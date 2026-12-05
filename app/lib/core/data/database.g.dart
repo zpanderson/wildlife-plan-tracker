@@ -15657,6 +15657,1227 @@ class MapSymbolChoicesCompanion extends UpdateCompanion<MapSymbolChoice> {
   }
 }
 
+class $MapFeaturePlacementsTable extends MapFeaturePlacements
+    with TableInfo<$MapFeaturePlacementsTable, MapFeaturePlacement> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $MapFeaturePlacementsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _createdByMeta = const VerificationMeta(
+    'createdBy',
+  );
+  @override
+  late final GeneratedColumn<String> createdBy = GeneratedColumn<String>(
+    'created_by',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> updatedAt = GeneratedColumn<DateTime>(
+    'updated_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _updatedByMeta = const VerificationMeta(
+    'updatedBy',
+  );
+  @override
+  late final GeneratedColumn<String> updatedBy = GeneratedColumn<String>(
+    'updated_by',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _deletedAtMeta = const VerificationMeta(
+    'deletedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> deletedAt = GeneratedColumn<DateTime>(
+    'deleted_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _propertyIdMeta = const VerificationMeta(
+    'propertyId',
+  );
+  @override
+  late final GeneratedColumn<String> propertyId = GeneratedColumn<String>(
+    'property_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES properties (id)',
+    ),
+  );
+  static const VerificationMeta _mapFeatureIdMeta = const VerificationMeta(
+    'mapFeatureId',
+  );
+  @override
+  late final GeneratedColumn<String> mapFeatureId = GeneratedColumn<String>(
+    'map_feature_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES map_features (id)',
+    ),
+  );
+  static const VerificationMeta _effectiveFromMeta = const VerificationMeta(
+    'effectiveFrom',
+  );
+  @override
+  late final GeneratedColumn<String> effectiveFrom = GeneratedColumn<String>(
+    'effective_from',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _geometryMeta = const VerificationMeta(
+    'geometry',
+  );
+  @override
+  late final GeneratedColumn<String> geometry = GeneratedColumn<String>(
+    'geometry',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    createdAt,
+    createdBy,
+    updatedAt,
+    updatedBy,
+    deletedAt,
+    propertyId,
+    mapFeatureId,
+    effectiveFrom,
+    geometry,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'map_feature_placements';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<MapFeaturePlacement> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    if (data.containsKey('created_by')) {
+      context.handle(
+        _createdByMeta,
+        createdBy.isAcceptableOrUnknown(data['created_by']!, _createdByMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdByMeta);
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_updatedAtMeta);
+    }
+    if (data.containsKey('updated_by')) {
+      context.handle(
+        _updatedByMeta,
+        updatedBy.isAcceptableOrUnknown(data['updated_by']!, _updatedByMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_updatedByMeta);
+    }
+    if (data.containsKey('deleted_at')) {
+      context.handle(
+        _deletedAtMeta,
+        deletedAt.isAcceptableOrUnknown(data['deleted_at']!, _deletedAtMeta),
+      );
+    }
+    if (data.containsKey('property_id')) {
+      context.handle(
+        _propertyIdMeta,
+        propertyId.isAcceptableOrUnknown(data['property_id']!, _propertyIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_propertyIdMeta);
+    }
+    if (data.containsKey('map_feature_id')) {
+      context.handle(
+        _mapFeatureIdMeta,
+        mapFeatureId.isAcceptableOrUnknown(
+          data['map_feature_id']!,
+          _mapFeatureIdMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_mapFeatureIdMeta);
+    }
+    if (data.containsKey('effective_from')) {
+      context.handle(
+        _effectiveFromMeta,
+        effectiveFrom.isAcceptableOrUnknown(
+          data['effective_from']!,
+          _effectiveFromMeta,
+        ),
+      );
+    }
+    if (data.containsKey('geometry')) {
+      context.handle(
+        _geometryMeta,
+        geometry.isAcceptableOrUnknown(data['geometry']!, _geometryMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  MapFeaturePlacement map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return MapFeaturePlacement(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}created_at'],
+      )!,
+      createdBy: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}created_by'],
+      )!,
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}updated_at'],
+      )!,
+      updatedBy: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}updated_by'],
+      )!,
+      deletedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}deleted_at'],
+      ),
+      propertyId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}property_id'],
+      )!,
+      mapFeatureId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}map_feature_id'],
+      )!,
+      effectiveFrom: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}effective_from'],
+      ),
+      geometry: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}geometry'],
+      ),
+    );
+  }
+
+  @override
+  $MapFeaturePlacementsTable createAlias(String alias) {
+    return $MapFeaturePlacementsTable(attachedDatabase, alias);
+  }
+}
+
+class MapFeaturePlacement extends DataClass
+    implements Insertable<MapFeaturePlacement> {
+  final String id;
+  final DateTime createdAt;
+  final String createdBy;
+  final DateTime updatedAt;
+  final String updatedBy;
+  final DateTime? deletedAt;
+  final String propertyId;
+  final String mapFeatureId;
+
+  /// The first day the row holds, a work date `YYYY-MM-DD` (D2), or null
+  /// for "from the beginning".
+  final String? effectiveFrom;
+
+  /// The shape from that day, as GeoJSON in D15's written form, or null
+  /// for "not there from this date".
+  final String? geometry;
+  const MapFeaturePlacement({
+    required this.id,
+    required this.createdAt,
+    required this.createdBy,
+    required this.updatedAt,
+    required this.updatedBy,
+    this.deletedAt,
+    required this.propertyId,
+    required this.mapFeatureId,
+    this.effectiveFrom,
+    this.geometry,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['created_at'] = Variable<DateTime>(createdAt);
+    map['created_by'] = Variable<String>(createdBy);
+    map['updated_at'] = Variable<DateTime>(updatedAt);
+    map['updated_by'] = Variable<String>(updatedBy);
+    if (!nullToAbsent || deletedAt != null) {
+      map['deleted_at'] = Variable<DateTime>(deletedAt);
+    }
+    map['property_id'] = Variable<String>(propertyId);
+    map['map_feature_id'] = Variable<String>(mapFeatureId);
+    if (!nullToAbsent || effectiveFrom != null) {
+      map['effective_from'] = Variable<String>(effectiveFrom);
+    }
+    if (!nullToAbsent || geometry != null) {
+      map['geometry'] = Variable<String>(geometry);
+    }
+    return map;
+  }
+
+  MapFeaturePlacementsCompanion toCompanion(bool nullToAbsent) {
+    return MapFeaturePlacementsCompanion(
+      id: Value(id),
+      createdAt: Value(createdAt),
+      createdBy: Value(createdBy),
+      updatedAt: Value(updatedAt),
+      updatedBy: Value(updatedBy),
+      deletedAt: deletedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(deletedAt),
+      propertyId: Value(propertyId),
+      mapFeatureId: Value(mapFeatureId),
+      effectiveFrom: effectiveFrom == null && nullToAbsent
+          ? const Value.absent()
+          : Value(effectiveFrom),
+      geometry: geometry == null && nullToAbsent
+          ? const Value.absent()
+          : Value(geometry),
+    );
+  }
+
+  factory MapFeaturePlacement.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return MapFeaturePlacement(
+      id: serializer.fromJson<String>(json['id']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+      createdBy: serializer.fromJson<String>(json['createdBy']),
+      updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
+      updatedBy: serializer.fromJson<String>(json['updatedBy']),
+      deletedAt: serializer.fromJson<DateTime?>(json['deletedAt']),
+      propertyId: serializer.fromJson<String>(json['propertyId']),
+      mapFeatureId: serializer.fromJson<String>(json['mapFeatureId']),
+      effectiveFrom: serializer.fromJson<String?>(json['effectiveFrom']),
+      geometry: serializer.fromJson<String?>(json['geometry']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+      'createdBy': serializer.toJson<String>(createdBy),
+      'updatedAt': serializer.toJson<DateTime>(updatedAt),
+      'updatedBy': serializer.toJson<String>(updatedBy),
+      'deletedAt': serializer.toJson<DateTime?>(deletedAt),
+      'propertyId': serializer.toJson<String>(propertyId),
+      'mapFeatureId': serializer.toJson<String>(mapFeatureId),
+      'effectiveFrom': serializer.toJson<String?>(effectiveFrom),
+      'geometry': serializer.toJson<String?>(geometry),
+    };
+  }
+
+  MapFeaturePlacement copyWith({
+    String? id,
+    DateTime? createdAt,
+    String? createdBy,
+    DateTime? updatedAt,
+    String? updatedBy,
+    Value<DateTime?> deletedAt = const Value.absent(),
+    String? propertyId,
+    String? mapFeatureId,
+    Value<String?> effectiveFrom = const Value.absent(),
+    Value<String?> geometry = const Value.absent(),
+  }) => MapFeaturePlacement(
+    id: id ?? this.id,
+    createdAt: createdAt ?? this.createdAt,
+    createdBy: createdBy ?? this.createdBy,
+    updatedAt: updatedAt ?? this.updatedAt,
+    updatedBy: updatedBy ?? this.updatedBy,
+    deletedAt: deletedAt.present ? deletedAt.value : this.deletedAt,
+    propertyId: propertyId ?? this.propertyId,
+    mapFeatureId: mapFeatureId ?? this.mapFeatureId,
+    effectiveFrom: effectiveFrom.present
+        ? effectiveFrom.value
+        : this.effectiveFrom,
+    geometry: geometry.present ? geometry.value : this.geometry,
+  );
+  MapFeaturePlacement copyWithCompanion(MapFeaturePlacementsCompanion data) {
+    return MapFeaturePlacement(
+      id: data.id.present ? data.id.value : this.id,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      createdBy: data.createdBy.present ? data.createdBy.value : this.createdBy,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+      updatedBy: data.updatedBy.present ? data.updatedBy.value : this.updatedBy,
+      deletedAt: data.deletedAt.present ? data.deletedAt.value : this.deletedAt,
+      propertyId: data.propertyId.present
+          ? data.propertyId.value
+          : this.propertyId,
+      mapFeatureId: data.mapFeatureId.present
+          ? data.mapFeatureId.value
+          : this.mapFeatureId,
+      effectiveFrom: data.effectiveFrom.present
+          ? data.effectiveFrom.value
+          : this.effectiveFrom,
+      geometry: data.geometry.present ? data.geometry.value : this.geometry,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('MapFeaturePlacement(')
+          ..write('id: $id, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('createdBy: $createdBy, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('updatedBy: $updatedBy, ')
+          ..write('deletedAt: $deletedAt, ')
+          ..write('propertyId: $propertyId, ')
+          ..write('mapFeatureId: $mapFeatureId, ')
+          ..write('effectiveFrom: $effectiveFrom, ')
+          ..write('geometry: $geometry')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    createdAt,
+    createdBy,
+    updatedAt,
+    updatedBy,
+    deletedAt,
+    propertyId,
+    mapFeatureId,
+    effectiveFrom,
+    geometry,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is MapFeaturePlacement &&
+          other.id == this.id &&
+          other.createdAt == this.createdAt &&
+          other.createdBy == this.createdBy &&
+          other.updatedAt == this.updatedAt &&
+          other.updatedBy == this.updatedBy &&
+          other.deletedAt == this.deletedAt &&
+          other.propertyId == this.propertyId &&
+          other.mapFeatureId == this.mapFeatureId &&
+          other.effectiveFrom == this.effectiveFrom &&
+          other.geometry == this.geometry);
+}
+
+class MapFeaturePlacementsCompanion
+    extends UpdateCompanion<MapFeaturePlacement> {
+  final Value<String> id;
+  final Value<DateTime> createdAt;
+  final Value<String> createdBy;
+  final Value<DateTime> updatedAt;
+  final Value<String> updatedBy;
+  final Value<DateTime?> deletedAt;
+  final Value<String> propertyId;
+  final Value<String> mapFeatureId;
+  final Value<String?> effectiveFrom;
+  final Value<String?> geometry;
+  final Value<int> rowid;
+  const MapFeaturePlacementsCompanion({
+    this.id = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.createdBy = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.updatedBy = const Value.absent(),
+    this.deletedAt = const Value.absent(),
+    this.propertyId = const Value.absent(),
+    this.mapFeatureId = const Value.absent(),
+    this.effectiveFrom = const Value.absent(),
+    this.geometry = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  MapFeaturePlacementsCompanion.insert({
+    required String id,
+    required DateTime createdAt,
+    required String createdBy,
+    required DateTime updatedAt,
+    required String updatedBy,
+    this.deletedAt = const Value.absent(),
+    required String propertyId,
+    required String mapFeatureId,
+    this.effectiveFrom = const Value.absent(),
+    this.geometry = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       createdAt = Value(createdAt),
+       createdBy = Value(createdBy),
+       updatedAt = Value(updatedAt),
+       updatedBy = Value(updatedBy),
+       propertyId = Value(propertyId),
+       mapFeatureId = Value(mapFeatureId);
+  static Insertable<MapFeaturePlacement> custom({
+    Expression<String>? id,
+    Expression<DateTime>? createdAt,
+    Expression<String>? createdBy,
+    Expression<DateTime>? updatedAt,
+    Expression<String>? updatedBy,
+    Expression<DateTime>? deletedAt,
+    Expression<String>? propertyId,
+    Expression<String>? mapFeatureId,
+    Expression<String>? effectiveFrom,
+    Expression<String>? geometry,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (createdAt != null) 'created_at': createdAt,
+      if (createdBy != null) 'created_by': createdBy,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (updatedBy != null) 'updated_by': updatedBy,
+      if (deletedAt != null) 'deleted_at': deletedAt,
+      if (propertyId != null) 'property_id': propertyId,
+      if (mapFeatureId != null) 'map_feature_id': mapFeatureId,
+      if (effectiveFrom != null) 'effective_from': effectiveFrom,
+      if (geometry != null) 'geometry': geometry,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  MapFeaturePlacementsCompanion copyWith({
+    Value<String>? id,
+    Value<DateTime>? createdAt,
+    Value<String>? createdBy,
+    Value<DateTime>? updatedAt,
+    Value<String>? updatedBy,
+    Value<DateTime?>? deletedAt,
+    Value<String>? propertyId,
+    Value<String>? mapFeatureId,
+    Value<String?>? effectiveFrom,
+    Value<String?>? geometry,
+    Value<int>? rowid,
+  }) {
+    return MapFeaturePlacementsCompanion(
+      id: id ?? this.id,
+      createdAt: createdAt ?? this.createdAt,
+      createdBy: createdBy ?? this.createdBy,
+      updatedAt: updatedAt ?? this.updatedAt,
+      updatedBy: updatedBy ?? this.updatedBy,
+      deletedAt: deletedAt ?? this.deletedAt,
+      propertyId: propertyId ?? this.propertyId,
+      mapFeatureId: mapFeatureId ?? this.mapFeatureId,
+      effectiveFrom: effectiveFrom ?? this.effectiveFrom,
+      geometry: geometry ?? this.geometry,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    if (createdBy.present) {
+      map['created_by'] = Variable<String>(createdBy.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<DateTime>(updatedAt.value);
+    }
+    if (updatedBy.present) {
+      map['updated_by'] = Variable<String>(updatedBy.value);
+    }
+    if (deletedAt.present) {
+      map['deleted_at'] = Variable<DateTime>(deletedAt.value);
+    }
+    if (propertyId.present) {
+      map['property_id'] = Variable<String>(propertyId.value);
+    }
+    if (mapFeatureId.present) {
+      map['map_feature_id'] = Variable<String>(mapFeatureId.value);
+    }
+    if (effectiveFrom.present) {
+      map['effective_from'] = Variable<String>(effectiveFrom.value);
+    }
+    if (geometry.present) {
+      map['geometry'] = Variable<String>(geometry.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('MapFeaturePlacementsCompanion(')
+          ..write('id: $id, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('createdBy: $createdBy, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('updatedBy: $updatedBy, ')
+          ..write('deletedAt: $deletedAt, ')
+          ..write('propertyId: $propertyId, ')
+          ..write('mapFeatureId: $mapFeatureId, ')
+          ..write('effectiveFrom: $effectiveFrom, ')
+          ..write('geometry: $geometry, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $PropertyBoundariesTable extends PropertyBoundaries
+    with TableInfo<$PropertyBoundariesTable, PropertyBoundary> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $PropertyBoundariesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _createdByMeta = const VerificationMeta(
+    'createdBy',
+  );
+  @override
+  late final GeneratedColumn<String> createdBy = GeneratedColumn<String>(
+    'created_by',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> updatedAt = GeneratedColumn<DateTime>(
+    'updated_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _updatedByMeta = const VerificationMeta(
+    'updatedBy',
+  );
+  @override
+  late final GeneratedColumn<String> updatedBy = GeneratedColumn<String>(
+    'updated_by',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _deletedAtMeta = const VerificationMeta(
+    'deletedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> deletedAt = GeneratedColumn<DateTime>(
+    'deleted_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _propertyIdMeta = const VerificationMeta(
+    'propertyId',
+  );
+  @override
+  late final GeneratedColumn<String> propertyId = GeneratedColumn<String>(
+    'property_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES properties (id)',
+    ),
+  );
+  static const VerificationMeta _effectiveFromMeta = const VerificationMeta(
+    'effectiveFrom',
+  );
+  @override
+  late final GeneratedColumn<String> effectiveFrom = GeneratedColumn<String>(
+    'effective_from',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _boundaryMeta = const VerificationMeta(
+    'boundary',
+  );
+  @override
+  late final GeneratedColumn<String> boundary = GeneratedColumn<String>(
+    'boundary',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    createdAt,
+    createdBy,
+    updatedAt,
+    updatedBy,
+    deletedAt,
+    propertyId,
+    effectiveFrom,
+    boundary,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'property_boundaries';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<PropertyBoundary> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    if (data.containsKey('created_by')) {
+      context.handle(
+        _createdByMeta,
+        createdBy.isAcceptableOrUnknown(data['created_by']!, _createdByMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdByMeta);
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_updatedAtMeta);
+    }
+    if (data.containsKey('updated_by')) {
+      context.handle(
+        _updatedByMeta,
+        updatedBy.isAcceptableOrUnknown(data['updated_by']!, _updatedByMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_updatedByMeta);
+    }
+    if (data.containsKey('deleted_at')) {
+      context.handle(
+        _deletedAtMeta,
+        deletedAt.isAcceptableOrUnknown(data['deleted_at']!, _deletedAtMeta),
+      );
+    }
+    if (data.containsKey('property_id')) {
+      context.handle(
+        _propertyIdMeta,
+        propertyId.isAcceptableOrUnknown(data['property_id']!, _propertyIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_propertyIdMeta);
+    }
+    if (data.containsKey('effective_from')) {
+      context.handle(
+        _effectiveFromMeta,
+        effectiveFrom.isAcceptableOrUnknown(
+          data['effective_from']!,
+          _effectiveFromMeta,
+        ),
+      );
+    }
+    if (data.containsKey('boundary')) {
+      context.handle(
+        _boundaryMeta,
+        boundary.isAcceptableOrUnknown(data['boundary']!, _boundaryMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  PropertyBoundary map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return PropertyBoundary(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}created_at'],
+      )!,
+      createdBy: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}created_by'],
+      )!,
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}updated_at'],
+      )!,
+      updatedBy: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}updated_by'],
+      )!,
+      deletedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}deleted_at'],
+      ),
+      propertyId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}property_id'],
+      )!,
+      effectiveFrom: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}effective_from'],
+      ),
+      boundary: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}boundary'],
+      ),
+    );
+  }
+
+  @override
+  $PropertyBoundariesTable createAlias(String alias) {
+    return $PropertyBoundariesTable(attachedDatabase, alias);
+  }
+}
+
+class PropertyBoundary extends DataClass
+    implements Insertable<PropertyBoundary> {
+  final String id;
+  final DateTime createdAt;
+  final String createdBy;
+  final DateTime updatedAt;
+  final String updatedBy;
+  final DateTime? deletedAt;
+  final String propertyId;
+
+  /// The first day the row holds, a work date `YYYY-MM-DD` (D2), or null
+  /// for "from the beginning".
+  final String? effectiveFrom;
+
+  /// The outline from that day, a GeoJSON `Polygon` or `MultiPolygon` in
+  /// D15's written form, or null for "no boundary from this date".
+  final String? boundary;
+  const PropertyBoundary({
+    required this.id,
+    required this.createdAt,
+    required this.createdBy,
+    required this.updatedAt,
+    required this.updatedBy,
+    this.deletedAt,
+    required this.propertyId,
+    this.effectiveFrom,
+    this.boundary,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['created_at'] = Variable<DateTime>(createdAt);
+    map['created_by'] = Variable<String>(createdBy);
+    map['updated_at'] = Variable<DateTime>(updatedAt);
+    map['updated_by'] = Variable<String>(updatedBy);
+    if (!nullToAbsent || deletedAt != null) {
+      map['deleted_at'] = Variable<DateTime>(deletedAt);
+    }
+    map['property_id'] = Variable<String>(propertyId);
+    if (!nullToAbsent || effectiveFrom != null) {
+      map['effective_from'] = Variable<String>(effectiveFrom);
+    }
+    if (!nullToAbsent || boundary != null) {
+      map['boundary'] = Variable<String>(boundary);
+    }
+    return map;
+  }
+
+  PropertyBoundariesCompanion toCompanion(bool nullToAbsent) {
+    return PropertyBoundariesCompanion(
+      id: Value(id),
+      createdAt: Value(createdAt),
+      createdBy: Value(createdBy),
+      updatedAt: Value(updatedAt),
+      updatedBy: Value(updatedBy),
+      deletedAt: deletedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(deletedAt),
+      propertyId: Value(propertyId),
+      effectiveFrom: effectiveFrom == null && nullToAbsent
+          ? const Value.absent()
+          : Value(effectiveFrom),
+      boundary: boundary == null && nullToAbsent
+          ? const Value.absent()
+          : Value(boundary),
+    );
+  }
+
+  factory PropertyBoundary.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return PropertyBoundary(
+      id: serializer.fromJson<String>(json['id']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+      createdBy: serializer.fromJson<String>(json['createdBy']),
+      updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
+      updatedBy: serializer.fromJson<String>(json['updatedBy']),
+      deletedAt: serializer.fromJson<DateTime?>(json['deletedAt']),
+      propertyId: serializer.fromJson<String>(json['propertyId']),
+      effectiveFrom: serializer.fromJson<String?>(json['effectiveFrom']),
+      boundary: serializer.fromJson<String?>(json['boundary']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+      'createdBy': serializer.toJson<String>(createdBy),
+      'updatedAt': serializer.toJson<DateTime>(updatedAt),
+      'updatedBy': serializer.toJson<String>(updatedBy),
+      'deletedAt': serializer.toJson<DateTime?>(deletedAt),
+      'propertyId': serializer.toJson<String>(propertyId),
+      'effectiveFrom': serializer.toJson<String?>(effectiveFrom),
+      'boundary': serializer.toJson<String?>(boundary),
+    };
+  }
+
+  PropertyBoundary copyWith({
+    String? id,
+    DateTime? createdAt,
+    String? createdBy,
+    DateTime? updatedAt,
+    String? updatedBy,
+    Value<DateTime?> deletedAt = const Value.absent(),
+    String? propertyId,
+    Value<String?> effectiveFrom = const Value.absent(),
+    Value<String?> boundary = const Value.absent(),
+  }) => PropertyBoundary(
+    id: id ?? this.id,
+    createdAt: createdAt ?? this.createdAt,
+    createdBy: createdBy ?? this.createdBy,
+    updatedAt: updatedAt ?? this.updatedAt,
+    updatedBy: updatedBy ?? this.updatedBy,
+    deletedAt: deletedAt.present ? deletedAt.value : this.deletedAt,
+    propertyId: propertyId ?? this.propertyId,
+    effectiveFrom: effectiveFrom.present
+        ? effectiveFrom.value
+        : this.effectiveFrom,
+    boundary: boundary.present ? boundary.value : this.boundary,
+  );
+  PropertyBoundary copyWithCompanion(PropertyBoundariesCompanion data) {
+    return PropertyBoundary(
+      id: data.id.present ? data.id.value : this.id,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      createdBy: data.createdBy.present ? data.createdBy.value : this.createdBy,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+      updatedBy: data.updatedBy.present ? data.updatedBy.value : this.updatedBy,
+      deletedAt: data.deletedAt.present ? data.deletedAt.value : this.deletedAt,
+      propertyId: data.propertyId.present
+          ? data.propertyId.value
+          : this.propertyId,
+      effectiveFrom: data.effectiveFrom.present
+          ? data.effectiveFrom.value
+          : this.effectiveFrom,
+      boundary: data.boundary.present ? data.boundary.value : this.boundary,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('PropertyBoundary(')
+          ..write('id: $id, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('createdBy: $createdBy, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('updatedBy: $updatedBy, ')
+          ..write('deletedAt: $deletedAt, ')
+          ..write('propertyId: $propertyId, ')
+          ..write('effectiveFrom: $effectiveFrom, ')
+          ..write('boundary: $boundary')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    createdAt,
+    createdBy,
+    updatedAt,
+    updatedBy,
+    deletedAt,
+    propertyId,
+    effectiveFrom,
+    boundary,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is PropertyBoundary &&
+          other.id == this.id &&
+          other.createdAt == this.createdAt &&
+          other.createdBy == this.createdBy &&
+          other.updatedAt == this.updatedAt &&
+          other.updatedBy == this.updatedBy &&
+          other.deletedAt == this.deletedAt &&
+          other.propertyId == this.propertyId &&
+          other.effectiveFrom == this.effectiveFrom &&
+          other.boundary == this.boundary);
+}
+
+class PropertyBoundariesCompanion extends UpdateCompanion<PropertyBoundary> {
+  final Value<String> id;
+  final Value<DateTime> createdAt;
+  final Value<String> createdBy;
+  final Value<DateTime> updatedAt;
+  final Value<String> updatedBy;
+  final Value<DateTime?> deletedAt;
+  final Value<String> propertyId;
+  final Value<String?> effectiveFrom;
+  final Value<String?> boundary;
+  final Value<int> rowid;
+  const PropertyBoundariesCompanion({
+    this.id = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.createdBy = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.updatedBy = const Value.absent(),
+    this.deletedAt = const Value.absent(),
+    this.propertyId = const Value.absent(),
+    this.effectiveFrom = const Value.absent(),
+    this.boundary = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  PropertyBoundariesCompanion.insert({
+    required String id,
+    required DateTime createdAt,
+    required String createdBy,
+    required DateTime updatedAt,
+    required String updatedBy,
+    this.deletedAt = const Value.absent(),
+    required String propertyId,
+    this.effectiveFrom = const Value.absent(),
+    this.boundary = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       createdAt = Value(createdAt),
+       createdBy = Value(createdBy),
+       updatedAt = Value(updatedAt),
+       updatedBy = Value(updatedBy),
+       propertyId = Value(propertyId);
+  static Insertable<PropertyBoundary> custom({
+    Expression<String>? id,
+    Expression<DateTime>? createdAt,
+    Expression<String>? createdBy,
+    Expression<DateTime>? updatedAt,
+    Expression<String>? updatedBy,
+    Expression<DateTime>? deletedAt,
+    Expression<String>? propertyId,
+    Expression<String>? effectiveFrom,
+    Expression<String>? boundary,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (createdAt != null) 'created_at': createdAt,
+      if (createdBy != null) 'created_by': createdBy,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (updatedBy != null) 'updated_by': updatedBy,
+      if (deletedAt != null) 'deleted_at': deletedAt,
+      if (propertyId != null) 'property_id': propertyId,
+      if (effectiveFrom != null) 'effective_from': effectiveFrom,
+      if (boundary != null) 'boundary': boundary,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  PropertyBoundariesCompanion copyWith({
+    Value<String>? id,
+    Value<DateTime>? createdAt,
+    Value<String>? createdBy,
+    Value<DateTime>? updatedAt,
+    Value<String>? updatedBy,
+    Value<DateTime?>? deletedAt,
+    Value<String>? propertyId,
+    Value<String?>? effectiveFrom,
+    Value<String?>? boundary,
+    Value<int>? rowid,
+  }) {
+    return PropertyBoundariesCompanion(
+      id: id ?? this.id,
+      createdAt: createdAt ?? this.createdAt,
+      createdBy: createdBy ?? this.createdBy,
+      updatedAt: updatedAt ?? this.updatedAt,
+      updatedBy: updatedBy ?? this.updatedBy,
+      deletedAt: deletedAt ?? this.deletedAt,
+      propertyId: propertyId ?? this.propertyId,
+      effectiveFrom: effectiveFrom ?? this.effectiveFrom,
+      boundary: boundary ?? this.boundary,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    if (createdBy.present) {
+      map['created_by'] = Variable<String>(createdBy.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<DateTime>(updatedAt.value);
+    }
+    if (updatedBy.present) {
+      map['updated_by'] = Variable<String>(updatedBy.value);
+    }
+    if (deletedAt.present) {
+      map['deleted_at'] = Variable<DateTime>(deletedAt.value);
+    }
+    if (propertyId.present) {
+      map['property_id'] = Variable<String>(propertyId.value);
+    }
+    if (effectiveFrom.present) {
+      map['effective_from'] = Variable<String>(effectiveFrom.value);
+    }
+    if (boundary.present) {
+      map['boundary'] = Variable<String>(boundary.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('PropertyBoundariesCompanion(')
+          ..write('id: $id, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('createdBy: $createdBy, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('updatedBy: $updatedBy, ')
+          ..write('deletedAt: $deletedAt, ')
+          ..write('propertyId: $propertyId, ')
+          ..write('effectiveFrom: $effectiveFrom, ')
+          ..write('boundary: $boundary, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   late final $PropertiesTable properties = $PropertiesTable(this);
@@ -15682,6 +16903,10 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $MapSymbolChoicesTable mapSymbolChoices = $MapSymbolChoicesTable(
     this,
   );
+  late final $MapFeaturePlacementsTable mapFeaturePlacements =
+      $MapFeaturePlacementsTable(this);
+  late final $PropertyBoundariesTable propertyBoundaries =
+      $PropertyBoundariesTable(this);
   late final Index logEntriesPropertyStart = Index(
     'log_entries_property_start',
     'CREATE INDEX log_entries_property_start ON log_entries (property_id, start_date)',
@@ -15734,6 +16959,18 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     'map_symbol_choices_property',
     'CREATE INDEX map_symbol_choices_property ON map_symbol_choices (property_id)',
   );
+  late final Index mapFeaturePlacementsProperty = Index(
+    'map_feature_placements_property',
+    'CREATE INDEX map_feature_placements_property ON map_feature_placements (property_id)',
+  );
+  late final Index mapFeaturePlacementsFeature = Index(
+    'map_feature_placements_feature',
+    'CREATE INDEX map_feature_placements_feature ON map_feature_placements (map_feature_id)',
+  );
+  late final Index propertyBoundariesProperty = Index(
+    'property_boundaries_property',
+    'CREATE INDEX property_boundaries_property ON property_boundaries (property_id)',
+  );
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -15756,6 +16993,8 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     propertyOwners,
     appraisalAccounts,
     mapSymbolChoices,
+    mapFeaturePlacements,
+    propertyBoundaries,
     logEntriesPropertyStart,
     planDocumentsVersionPosition,
     changesTableRow,
@@ -15769,6 +17008,9 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     propertyOwnersProperty,
     appraisalAccountsProperty,
     mapSymbolChoicesProperty,
+    mapFeaturePlacementsProperty,
+    mapFeaturePlacementsFeature,
+    propertyBoundariesProperty,
   ];
   @override
   DriftDatabaseOptions get options =>

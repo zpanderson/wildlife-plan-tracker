@@ -332,6 +332,14 @@ Matcher _refused(String what) => throwsA(
   isA<SqliteException>().having((e) => e.message, 'message', contains(what)),
 );
 
+/// S05-1 (2026-12-05): the tables and indexes version 5 adds.
+const _v5Tables = ['map_feature_placements', 'property_boundaries'];
+const _v5Indexes = [
+  'map_feature_placements_feature',
+  'map_feature_placements_property',
+  'property_boundaries_property',
+];
+
 void main() {
   driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
   late SchemaVerifier verifier;
@@ -390,14 +398,15 @@ void main() {
       'properties, and version 4 adds only map_symbol_choices_property; '
       'version 4 adds only the map_symbol_choices table', () async {
     final (_, db) = await upgrade(_everyTable());
-    expect(await _names(db, 'index'), [
-      ..._v3Indexes.take(7),
-      'map_symbol_choices_property',
-      ..._v3Indexes.skip(7),
-    ]);
+    // S05-1 (2026-12-05): the upgrade runs on to version 5, which adds
+    // map_feature_placements and property_boundaries and their indexes.
+    expect(
+      await _names(db, 'index'),
+      [..._v3Indexes, 'map_symbol_choices_property', ..._v5Indexes]..sort(),
+    );
     expect(
       await _names(db, 'table'),
-      [..._v3Tables, 'map_symbol_choices']..sort(),
+      [..._v3Tables, 'map_symbol_choices', ..._v5Tables]..sort(),
     );
     expect(await _names(db, 'trigger'), isEmpty);
   });
@@ -500,17 +509,25 @@ void main() {
             .replaceAll(RegExp(r'\s+'), '')
             .replaceAll('"', ''),
     };
+    // S05-1 (2026-12-05): today's schema is version 5, which is version 4
+    // and S05-1's two tables and their indexes, compared apart from them.
+    Map<String, String> v4Part(Map<String, String> all) => {
+      for (final MapEntry(:key, :value) in all.entries)
+        if (!_v5Tables.contains(key) && !_v5Indexes.contains(key)) key: value,
+    };
     final dump = v4.DatabaseAtV4((await verifier.schemaAt(4)).newConnection());
     addTearDown(dump.close);
     final fresh = AppDatabase(NativeDatabase.memory());
     addTearDown(fresh.close);
     final fromDump = await statements(dump);
-    expect(fromDump, await statements(fresh));
+    final freshStatements = await statements(fresh);
+    expect(fromDump, v4Part(freshStatements));
+    expect(freshStatements.keys, containsAll([..._v5Tables, ..._v5Indexes]));
     expect(fromDump.keys, contains('map_symbol_choices'));
     expect(fromDump.keys, contains('map_symbol_choices_property'));
 
     final (_, upgraded) = await upgrade(_everyTable());
-    expect(await statements(upgraded), fromDump);
+    expect(v4Part(await statements(upgraded)), fromDump);
   });
 
   test('QA S04-2 AC2: an empty version 3 database (no rows at all) '
@@ -573,7 +590,8 @@ void main() {
 
       final service = phone.service();
       await service.restore(await service.prepareRestore(zip));
-      expect(await phone.db.storedSchemaVersion(), 4);
+      // S05-1 (2026-12-05): on to version 5.
+      expect(await phone.db.storedSchemaVersion(), 5);
       expect(await phone.db.schemaShape(), await source.db.schemaShape());
       for (final table in _v3Tables) {
         if (table == 'local_settings') continue; // The phone's own.

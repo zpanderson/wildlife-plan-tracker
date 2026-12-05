@@ -224,7 +224,7 @@ const stampColumns = {'updated_at', 'updated_by'};
 /// The columns [RowWriter] sets when it makes a row.
 const creationColumns = {'id', 'created_at', 'created_by'};
 
-/// The registry of today's schema (version 4). A test fails when a table or
+/// The registry of today's schema (version 5). A test fails when a table or
 /// column in the Drift schema is missing from it, so a schema change updates
 /// it in the same story.
 final tableRegistry = TableRegistry(const [
@@ -255,8 +255,11 @@ final tableRegistry = TableRegistry(const [
       'report_required': ColumnRole.shared,
       'report_due_month': ColumnRole.shared,
       'report_due_day': ColumnRole.shared,
-      // S03-7 (M5, O16).
-      'boundary': ColumnRole.shared,
+      // S03-7 (M5, O16). From schema 5 a copy of the latest
+      // `property_boundaries` row's outline, null included (S05-1, D36,
+      // D7): written only by `PropertyRepository.deriveBoundary` through
+      // setDerived. Its history is kept on the rows (M10).
+      'boundary': ColumnRole.derived,
       'location_description': ColumnRole.shared,
       'legal_description': ColumnRole.shared,
       'additional_counties': ColumnRole.shared,
@@ -270,9 +273,8 @@ final tableRegistry = TableRegistry(const [
       // S04-2 (O25, D22): the address's point, stored with the address.
       'address_point': ColumnRole.shared,
     },
-    // The boundary's earlier text is kept (M10): one slip in "Edit shape"
-    // replaces minutes of drawing.
-    historyColumns: {'boundary'},
+    // The boundary's earlier text is kept on its `property_boundaries`
+    // rows from schema 5 (S05-1); `changes` rows recorded here before stay.
     groups: [
       {'report_due_month', 'report_due_day'},
       {
@@ -296,6 +298,16 @@ final tableRegistry = TableRegistry(const [
         'address_point',
       },
       {'high_fence', 'high_fence_note'},
+    ],
+    rules: [
+      RowRule(
+        columns: {'boundary'},
+        rule:
+            "boundary is the outline of the property's latest live "
+            'property_boundaries row that says something, by date (null '
+            'first), then created_at, then id, null included; null with '
+            'none; worked out again after any change to the rows (D7)',
+      ),
     ],
   ),
   TableSpec(
@@ -505,18 +517,39 @@ final tableRegistry = TableRegistry(const [
       ..._sharedCommon,
       'property_id': ColumnRole.setOnce,
       'type': ColumnRole.shared,
-      'geometry': ColumnRole.shared,
+      // From schema 5 a copy of the shape of the feature's latest placement
+      // that has one (S05-1, D36, D7): written only by
+      // `MapFeatureRepository.deriveGeometry` through setDerived, and given
+      // its first value when the feature is added. NOT NULL, so a feature
+      // taken down keeps the last shape it had.
+      'geometry': ColumnRole.derived,
       'name': ColumnRole.shared,
       'notes': ColumnRole.shared,
       'activity': ColumnRole.shared,
       'practice_key': ColumnRole.shared,
     },
-    // A shape's earlier text is kept; an edit of the name, notes, type or
-    // activity isn't (M10, Q71).
-    historyColumns: {'geometry'},
+    // An edit of the name, notes, type or activity isn't kept (M10, Q71). A
+    // shape's earlier text is kept on its placement from schema 5 (S05-1);
+    // `changes` rows recorded here before stay.
     groups: [
       // A practice needs an activity (D8).
       {'activity', 'practice_key'},
+    ],
+    rules: [
+      // Map history design 6.2: no CHECK states it (D8).
+      RowRule(
+        columns: {'id', 'deleted_at'},
+        rule:
+            'a live feature has at least one live map_feature_placements '
+            'row with a shape',
+      ),
+      RowRule(
+        columns: {'geometry'},
+        rule:
+            "geometry is the shape of the feature's latest live placement "
+            'that has one, by date (null first), then created_at, then id; '
+            'worked out again after any change to its placements (D7)',
+      ),
     ],
   ),
   TableSpec(
@@ -651,6 +684,78 @@ final tableRegistry = TableRegistry(const [
             'the id is derivedId([map_symbol_choices, property_id, symbol]) '
             '(mapSymbolChoiceId), so there is one row per property and '
             'symbol',
+      ),
+    ],
+  ),
+  // S05-1 (D35; map history design 6.2): where a feature was. The date and
+  // the shape are each their own merge field (no CHECK joins them, D8), and
+  // the history of both is kept (M10: a slip in "Edit shape" replaces
+  // minutes of drawing).
+  TableSpec(
+    name: 'map_feature_placements',
+    scope: TableScope.shared,
+    property: OwnPropertyColumn(),
+    columns: {
+      ..._sharedCommon,
+      'property_id': ColumnRole.setOnce,
+      'map_feature_id': ColumnRole.setOnce,
+      'effective_from': ColumnRole.shared,
+      'geometry': ColumnRole.shared,
+    },
+    historyColumns: {'effective_from', 'geometry'},
+    rules: [
+      RowRule(
+        columns: {'id', 'map_feature_id'},
+        rule:
+            "the feature's first placement has the id "
+            'derivedId([map_feature_placements, map_feature_id]) '
+            '(firstPlacementId); every later one a UUID v4',
+      ),
+      RowRule(
+        columns: {'property_id', 'map_feature_id'},
+        rule: "property_id is the feature's property",
+      ),
+      RowRule(
+        columns: {'geometry', 'map_feature_id'},
+        rule: "a placement's shape has its feature's kind (D15)",
+      ),
+      RowRule(
+        columns: {'deleted_at', 'map_feature_id'},
+        rule:
+            "a deleted feature's live placements get its deleted_at (D3), "
+            'as its photos do',
+      ),
+      RowRule(
+        columns: {'effective_from', 'geometry'},
+        rule: 'a row with no date and no shape says nothing and is ignored',
+      ),
+    ],
+  ),
+  // S05-1 (D36; design 6.2, 6.5): the boundary over time, in its own table
+  // so its role check stays apart from the features' (USR-4).
+  TableSpec(
+    name: 'property_boundaries',
+    scope: TableScope.shared,
+    property: OwnPropertyColumn(),
+    columns: {
+      ..._sharedCommon,
+      'property_id': ColumnRole.setOnce,
+      'effective_from': ColumnRole.shared,
+      'boundary': ColumnRole.shared,
+    },
+    historyColumns: {'effective_from', 'boundary'},
+    rules: [
+      RowRule(
+        columns: {'id', 'property_id'},
+        rule:
+            "the property's first row has the id "
+            'derivedId([property_boundaries, property_id]) '
+            '(firstBoundaryId): drawing a boundary with no live row writes '
+            'or restores it; every later row is a UUID v4',
+      ),
+      RowRule(
+        columns: {'effective_from', 'boundary'},
+        rule: 'a row with no date and no shape says nothing and is ignored',
       ),
     ],
   ),

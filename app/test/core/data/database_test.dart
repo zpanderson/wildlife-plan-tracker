@@ -32,6 +32,9 @@ const tables = [
   'appraisal_accounts',
   // Schema 4 (S04-2 AC1).
   'map_symbol_choices',
+  // S05-1 (2026-12-05): where features and the boundary were.
+  'map_feature_placements',
+  'property_boundaries',
 ];
 
 const commonColumns = [
@@ -60,9 +63,9 @@ void main() {
   group('schema', () {
     // S02-5 AC1 replaces S01-6 AC1's version 1 and adds three tables;
     // S03-7 AC1 makes it version 3 with six more; S04-2 AC1 version 4
-    // with one more.
-    test('S01-6 AC1, S02-5 AC1, S03-7 AC1, S04-2 AC1: the seventeen tables '
-        'exist and schemaVersion is 4', () async {
+    // with one more; S05-1 AC1 (2026-12-05) version 5 with two more.
+    test('S01-6 AC1, S02-5 AC1, S03-7 AC1, S04-2 AC1, S05-1 AC1: the '
+        'nineteen tables exist and schemaVersion is 5', () async {
       final rows = await data.db
           .customSelect(
             "SELECT name FROM sqlite_master WHERE type = 'table' "
@@ -70,11 +73,11 @@ void main() {
           )
           .get();
       expect(rows.map((r) => r.read<String>('name')).toSet(), tables.toSet());
-      expect(data.db.schemaVersion, 4);
+      expect(data.db.schemaVersion, 5);
       final version = await data.db
           .customSelect('PRAGMA user_version')
           .getSingle();
-      expect(version.read<int>('user_version'), 4);
+      expect(version.read<int>('user_version'), 5);
     });
 
     test('S01-6 AC1: every table has the common columns', () async {

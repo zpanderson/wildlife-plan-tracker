@@ -218,6 +218,20 @@ const sharedTableNames = <String, List<String>>{
   // Schema 4 (S04-2 AC1; O31, D27). The symbol names and picture ids stored
   // in it are permanent too (D26); S04-6 and S04-9 list them.
   'map_symbol_choices': [..._common, 'property_id', 'symbol', 'picture'],
+  // Schema 5 (S05-1 AC1, 2026-12-05; D35, D36).
+  'map_feature_placements': [
+    ..._common,
+    'property_id',
+    'map_feature_id',
+    'effective_from',
+    'geometry',
+  ],
+  'property_boundaries': [
+    ..._common,
+    'property_id',
+    'effective_from',
+    'boundary',
+  ],
 };
 
 /// Values stored as plain text in a shared column whose CHECK lists them

@@ -89,7 +89,14 @@ void main() {
       'properties.boundary is one field', () {
     final features = spec('map_features');
     expect(features.groupOf('geometry'), isNull);
-    expect(features.roleOf('geometry'), ColumnRole.shared);
+    // S05-1 AC1 (2026-12-05): a derived copy of the latest placement's
+    // shape (D36); the shape merges as one field on its placement.
+    expect(features.roleOf('geometry'), ColumnRole.derived);
+    expect(
+      spec('map_feature_placements').roleOf('geometry'),
+      ColumnRole.shared,
+    );
+    expect(spec('map_feature_placements').groupOf('geometry'), isNull);
     expect(features.groupOf('activity'), {'activity', 'practice_key'});
     expect(features.groupOf('practice_key'), {'activity', 'practice_key'});
     for (final c in ['type', 'name', 'notes']) {
@@ -97,7 +104,11 @@ void main() {
       expect(features.roleOf(c), ColumnRole.shared, reason: c);
     }
     expect(spec('properties').groupOf('boundary'), isNull);
-    expect(spec('properties').roleOf('boundary'), ColumnRole.shared);
+    // S05-1 AC1 (2026-12-05): derived from property_boundaries (D36), where
+    // the outline is one field.
+    expect(spec('properties').roleOf('boundary'), ColumnRole.derived);
+    expect(spec('property_boundaries').roleOf('boundary'), ColumnRole.shared);
+    expect(spec('property_boundaries').groupOf('boundary'), isNull);
   });
 
   test("S03-7 AC17: entry_features' property_id, log_entry_id and "
@@ -117,11 +128,16 @@ void main() {
       'properties.boundary and entry_features, and off for the rest of a '
       'feature, photos and documents', () {
     final features = spec('map_features');
-    expect(features.keepsHistoryOf('geometry'), isTrue);
+    // S05-1 AC1, AC9 (2026-12-05): from schema 5 a shape's history is kept
+    // on its placement and the boundary's on its row (M10); the derived
+    // copies keep none (D7).
+    expect(features.keepsHistoryOf('geometry'), isFalse);
+    expect(spec('map_feature_placements').keepsHistoryOf('geometry'), isTrue);
     for (final c in ['type', 'name', 'notes', 'activity', 'practice_key']) {
       expect(features.keepsHistoryOf(c), isFalse, reason: c);
     }
-    expect(spec('properties').keepsHistoryOf('boundary'), isTrue);
+    expect(spec('properties').keepsHistoryOf('boundary'), isFalse);
+    expect(spec('property_boundaries').keepsHistoryOf('boundary'), isTrue);
     expect(spec('properties').keepsHistoryOf('name'), isFalse);
     expect(spec('entry_features').history, isTrue);
     expect(spec('entry_features').historyOnInsert, isTrue);
