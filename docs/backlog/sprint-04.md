@@ -13537,7 +13537,7 @@ and 3 widget tests (1 skipped, D04-17) in
 
 ### S04-48 A practice chore counts toward the last notification only while its practice applies
 
-Status: Ready for QA
+Status: Done
 Traces: O48 (the owner's answer to Q191), O40, O22, SCH-6 (chores), SCH-8, PLN-6 (a plan's and a practice's years), PLN-9 (the version in effect), S04-41 AC1 (its reading, for one practice) and AC2 (narrowed for practice chores); v0.4.0 observation 68
 
 Added on 2026-12-05 from the owner's answer O48. With chore reminders
@@ -13752,9 +13752,36 @@ channel or package change (D6). `ReminderSync` is unchanged.
   `app/test/core/domain/reminders/schedule_ends_s04_41_test.dart`, and
   this note.
 
+**QA (round 29, 2026-12-05, on `ea0714b`)**
+
+Done (`docs/qa/sprint-04-v0.4.0-report.md`, "Round 29: S04-48, S04-49,
+D04-16 and D04-17"); all five criteria pass, no defect. `hasPracticeFrom`
+and `hasPracticesFrom` share `_hasPracticeFrom`, which is S04-41's
+segments with the test applied per practice. QA's independent seeded
+check (200 plans with drafts, versions never in effect or ending before
+they start, practices from shared keys with years inside and outside
+their plan's, at every version's first day and the day before, its last
+day and the day after, and the Dec 31 and Jan 1 around its end year)
+found `remindersCouldCome` for one practice chore exactly equal to
+"`planOn` gives its key on some day from today", so the rule never says
+no when a reminder will come. QA's pinned cases: today on a version's
+first day counts and the day after its last doesn't; a practice limited
+to a year its plan doesn't cover never counts; a key in no version
+doesn't, beside a current plan too; a chore counts by its own property's
+plans only. QA's probe (the plan-wide `hasPracticesFrom` instead of the
+key, on a copy of `app/`): three of QA's tests fail. QA agrees with
+reading 1: the changed `S04-41 AC2` test still checks what S04-41 asked,
+adjusted only by O48; its last check is now false with or without "Only
+the monthly plan notification", which no fixture can avoid and other
+tests cover (observation 121). Reading 2 holds: "in the plan" may say yes
+when nothing comes within the horizon (a practice limited to 2031 plans
+the last notification alone; observation 122), never no when one will.
+QA added 7 unit tests in
+`app/test/core/domain/reminders/schedule_ends_s04_48_round29_qa_test.dart`.
+
 ### S04-49 The owner box's hint is easy to read, and its guard row is its own
 
-Status: Ready for QA
+Status: Done
 Traces: NFR-5 (high contrast, readable outdoors), S04-44 AC1 and AC9, S04-43 AC5 (a guard row's `shows`); v0.4.0 observations 89 and 91 (added on 2026-12-05)
 
 Added on 2026-12-05 from v0.4.0 observations 89 and 91. Under an owner
@@ -13996,6 +14023,40 @@ S04-50 and D04-15 weren't touched.
   `app/lib/features/map/feature_sheet.dart`,
   `app/test/features/map/d04_14_retest_round27_qa_test.dart`. And this
   note.
+
+**QA (round 29, 2026-12-05, on `ea0714b`)**
+
+Done (`docs/qa/sprint-04-v0.4.0-report.md`, "Round 29: S04-48, S04-49,
+D04-16 and D04-17"); all four criteria pass, no defect. The hint is drawn
+in `onSurfaceVariant`: QA measured 8.87:1 against the card in the light
+theme and 10.97:1 in the dark (the label stays disabled, at 2.66:1 and
+3.63:1); one semantics node as before; S04-44's tests are unchanged and
+pass, AC9's at 320 dp with 2.0x text included; QA's two round 23 tests
+changed as asked. The guard row finds the box by its key only while it is
+checked: QA's tests find nothing for the keyed box unchecked (disabled on
+Add property, enabled on Edit property) and the box once ticked; the
+developer's probe on the plan wizard's activities step finds nothing. The
+daylight check stays a phone step (the report's "The owner's phone steps
+(round 29)"). QA added 2 widget tests in
+`app/test/features/properties/owner_at_property_round29_qa_test.dart`.
+
+**D04-16 is fixed** (retested): QA's test is unskipped and passes, its
+"(as built)" twin is gone, the twin with the gallery copy refused passes,
+and QA's probe (`onPrepared` always "stored") fails both; S04-39 AC6's
+tests are unchanged and pass. **D04-17 is fixed** (retested): QA's round
+27 test is unskipped and passes, the developer's two feature sheet twins
+pass, and QA's probe without `_close`'s check fails the developer's
+"deleted elsewhere" twin and QA's new test. Reading 5: forms, the photo
+viewer and dialogs open on the root navigator, so a sheet closes under
+them at once; the "Add photos" sheet is the one route above a sheet in its
+own navigator, and once it closes, the sheet of a feature deleted
+elsewhere closes on its own (QA's test; before the fix the close popped
+the "Add photos" sheet instead and left the feature's sheet open). No
+other pop in the map's sheets runs after an await unguarded. One narrow
+case stays open, empty, until Back: the sheet's own "Delete" with "Add
+photos" opened during its write (observation 120, trivial, not a
+regression). QA added 6 widget tests in
+`app/test/features/map/d04_17_retest_round29_qa_test.dart`.
 
 ### S04-50 The overview fits again when the offline banner comes after its fit (optional)
 
