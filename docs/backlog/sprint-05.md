@@ -426,7 +426,7 @@ applies.
 
 ### S05-18 Late answers on the map: one check
 
-Status: Ready for QA
+Status: Done (QA Sprint 5 round 1)
 Traces: MAP-1, MAP-3, D44 (proposed, Q214), D25, D21, D04-13, D04-14, D04-17, S04-5, S04-30; review R4, section 6; design H10
 
 Plumbing; nothing a user sees changes. After a wait, the Map tab goes on
@@ -713,9 +713,30 @@ text, table or generated file changes.
   bring in the coordinator's fix from `45216a8` (it isn't part of this
   story).
 
+**QA (round 1, 2026-12-05, on `9cdf400`)**
+
+Done. All six criteria pass (`docs/qa/sprint-05-report.md`, "Round 1:
+S05-18 and S05-19"). The token's "current" is right for a property, the
+view, a tool's run (begun and ended exactly where the three tools are;
+points, tool changes and drags keep it) and a sheet's route; the scan
+passes on `features/map/` (59 waits, 10 exempt, each reason checked and
+right), and AC3's four mutations, the exemption taken away and QA's five
+more mutations fail it. D04-13's, D04-14's, D04-17's, S04-5 AC4's and
+S04-30's tests are unchanged and pass; the 11 merged tests in
+`late_answers_qa_test.dart` are identical to the two deleted files'. The
+handoff's race changes were each checked to lose nothing the user saved
+(QA's five new tests, two of them failing on `2dbe6c6` as predicted); one
+more, unlisted, is observation 3 (the acreage offer's "Use" after a
+property change now writes nothing). The `use_build_context_synchronously`
+workarounds are safe. Observations 1 (what the name-based scan lets
+through; none of it is in the code), 2 (the feature form already passes
+the scan) and 5 (S05-3 and S05-12: a view change should end the tools).
+QA added 15 tests: 5 in `late_answers_qa_test.dart` and 10 in
+`late_answer_scan_qa_test.dart`.
+
 ### S05-19 One owner for a form's save and leave
 
-Status: Ready for QA
+Status: Failed QA (D05-1, minor; QA Sprint 5 round 1)
 Traces: NFR-15, D31, D42 (proposed, Q214), D3, D25, S04-19, S04-22, S04-25, S04-33, S04-34, S04-35 AC13, S04-47, D04-19; v0.4.0 observations 77, 103, 111, 134, 135, 136, 138; review R2, section 6, section 8 ("The registry's order")
 
 Plumbing; nothing a user can reach changes. A form's life (editing,
@@ -1036,6 +1057,31 @@ still works as before.
   `test/features/*.dart`: 973 passed; 15 min 9 s.
 - In total, 8,314 passed, 12 skipped, 1 failed (8,327 tests), in about 35
   minutes of wall time, run two groups at a time.
+
+**QA (round 1, 2026-12-05, on `9cdf400`)**
+
+Failed QA on one minor defect, D05-1 (`docs/qa/sprint-05-report.md`,
+"Round 1: S05-18 and S05-19"). AC1 to AC8 and AC10 pass. **AC9 fails:**
+Log work pushed over another screen, saved after a wait, calls
+`_session.leave()` and then waits a frame before `router.pop(result)`;
+from `leave()` the session is closed, so the registry's `mayPush` is true
+and a reminder whose route is pushed in that frame is popped in the
+form's place, with no question: the saved form stays (Back then closes
+it) and the reminder's property has become current. On `2dbe6c6` the
+form stayed busy through that frame and the tap was dropped (S04-47 AC1),
+so this is a regression, in a window of about 16 ms; nothing saved is
+lost. The same sequence after Back's "Discard" (`FormSession._leaving`
+ends `closing` before its frame wait) is older: it fails on `2dbe6c6`
+too, and has the same fix. QA's two expected tests are skipped with the
+ID in `app/test/features/log/entry_form_screen_qa_test.dart`, with their
+"(as built)" twins. The phases, the pure queries, the discards as
+cleanup, the merged and deleted tests and the developer's readings 1 to 4
+are confirmed (reading 3's `closing` with D05-1's note). Observations 4
+(Save's own question on an unchanged form: a Home reminder replaces it
+and Back closes it with no question, and the save writes nothing; for
+S05-11) and 6 (`FormSession` is never disposed). QA added 9 tests: 5 in
+`app/test/core/widgets/form_session_qa_test.dart` and 4 (2 skipped for
+D05-1) in `entry_form_screen_qa_test.dart`.
 
 ### S05-24 A refused property Save turns the address suggestions back on (optional)
 

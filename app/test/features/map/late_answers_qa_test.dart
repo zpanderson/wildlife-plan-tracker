@@ -35,6 +35,12 @@
 // in its place, and that the sheet still closes once it is current again,
 // so no sheet stays open for a deleted feature; and that a form or a
 // dialog over a sheet is never popped by the sheet's close.
+//
+// QA Sprint 5 round 1 (2026-12-05), S05-18: the behavior changes the
+// handoff lists, all in races, each checked to lose nothing the user saved,
+// and one it doesn't list (observation 3). `_HeldClear` can now also hold
+// or refuse `setBoundary` ([setGate], [setError]); the earlier tests don't
+// set them.
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -48,8 +54,12 @@ import 'package:wildlife_plan_tracker/core/data/providers.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/photo_repository.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/property_repository.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/geojson.dart';
+import 'package:wildlife_plan_tracker/core/domain/map/geometry.dart';
+import 'package:wildlife_plan_tracker/core/map/map_scene.dart' show boundaryId;
 import 'package:wildlife_plan_tracker/core/widgets/add_photos_sheet.dart';
 import 'package:wildlife_plan_tracker/features/map/boundary_sheet.dart';
+import 'package:wildlife_plan_tracker/features/map/drawing/drawing_bar.dart'
+    show DrawingTexts;
 import 'package:wildlife_plan_tracker/features/map/feature_sheet.dart';
 
 import '../../support/fake_map_surface.dart';
@@ -82,6 +92,42 @@ class _HeldClear extends PropertyRepository {
     if (gate != null) await gate.future;
     return super.clearBoundary(propertyId);
   }
+
+  /// While set, `setBoundary` waits for it (QA S05-18, round 1).
+  Completer<void>? setGate;
+
+  /// While set, `setBoundary` throws it after [setGate] (a refusal).
+  Object? setError;
+
+  @override
+  Future<Property> setBoundary(String propertyId, AreaGeometry area) async {
+    final gate = setGate;
+    if (gate != null) await gate.future;
+    final error = setError;
+    if (error != null) throw error;
+    return super.setBoundary(propertyId, area);
+  }
+}
+
+/// The shape edit bar's [label] button.
+Finder _editBarButton(String label) =>
+    find.descendant(of: editBar, matching: find.text(label));
+
+/// Hilltop Ranch's boundary in "Edit shape", its third point moved, and
+/// Save tapped with the write held by [properties]' `setGate`.
+Future<void> _savingBoundary(
+  WidgetTester tester,
+  FeatureTestApp map,
+  _HeldClear properties,
+) async {
+  await openBoundary(tester, map);
+  await tapSheet(tester, 'Edit shape');
+  map.surface.dragVertex(boundaryId, 2, [gp(30.01, -97.98)]);
+  await tester.pump();
+  properties.setGate = Completer<void>();
+  await tester.tap(_editBarButton('Save'));
+  await frames(tester);
+  expect(editBar, findsOneWidget, reason: 'the write waits');
 }
 
 /// A feature service whose next `softDelete` waits for [deleteGate] once
@@ -516,6 +562,129 @@ void main() {
       expect(tester.takeException(), isNull);
       expect(sheet, findsNothing);
       expect(appBarText('Home Ranch'), findsOneWidget, reason: 'Map tab');
+    });
+  });
+  group('QA S05-18 (round 1): the races whose behavior changed lose nothing '
+      'the user saved', () {
+    testWidgets('QA S05-18: Back during the boundary\'s shape Save ends the '
+        'edit (the run ended); when the write lands the boundary is stored, '
+        'nothing is offered and the camera isn\'t fitted to it', (
+      tester,
+    ) async {
+      final (map, hilltop, _, properties) = await _ranches(tester);
+      await _savingBoundary(tester, map, properties);
+      await tester.binding.handlePopRoute();
+      await frames(tester);
+      expect(editBar, findsNothing, reason: 'Back ended the edit');
+      expect(find.byType(AlertDialog), findsNothing, reason: 'no question');
+      final moves = map.surface.camera!.moves.length;
+
+      properties.setGate!.complete();
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.text(BoundaryTexts.offerTitle), findsNothing);
+      expect(map.surface.camera!.moves, hasLength(moves), reason: 'no fit');
+      final row = await stored(map, hilltop.id);
+      expect(row.boundary, isNot(toGeoJson(boundaryArea)), reason: 'saved');
+      expect(row.totalAcres, 264.3);
+      expect(appBarText('Hilltop Ranch'), findsOneWidget);
+    });
+
+    testWidgets('QA S05-18: Back during the boundary\'s shape Save, then the '
+        'write refused: "The shape couldn\'t be saved." still shows in the '
+        'Map tab, and the stored boundary is as it was', (tester) async {
+      final (map, hilltop, _, properties) = await _ranches(tester);
+      await _savingBoundary(tester, map, properties);
+      await tester.binding.handlePopRoute();
+      await frames(tester);
+      expect(editBar, findsNothing);
+
+      properties.setError = StateError('refused');
+      properties.setGate!.complete();
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.text(DrawingTexts.saveFailed), findsOneWidget);
+      expect((await stored(map, hilltop.id)).boundary, toGeoJson(boundaryArea));
+    });
+
+    testWidgets('QA S05-18: the feature sheet\'s "Delete Feeder 4?" '
+        'confirmed after Creek Place became current (the sheet closed under '
+        'the dialog): nothing is deleted, no exception, Creek Place\'s map '
+        'stays', (tester) async {
+      final (map, property, _) = await ranch();
+      final creek = await map.app.addProperty('Creek Place');
+      final feeder = await map.feeder(property.id, 'Feeder 4');
+      await map.pump(tester);
+      await openMapTab(tester);
+      await openFeature(tester, map, feeder.id);
+      await tapSheetButton(tester, 'Delete');
+      expect(dialogButton('Delete'), findsOneWidget);
+
+      await map.app.setLastProperty(creek.id);
+      await tester.pumpAndSettle();
+      expect(appBarText('Creek Place'), findsOneWidget);
+      expect(sheet, findsNothing, reason: 'the Map tab closed the sheet');
+      expect(dialogButton('Delete'), findsOneWidget, reason: 'root navigator');
+
+      await tester.tap(dialogButton('Delete'));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect((await map.features.getFeature(feeder.id))?.deletedAt, isNull);
+      expect(appBarText('Creek Place'), findsOneWidget, reason: 'Map tab');
+      expect(editBar, findsNothing);
+    });
+
+    testWidgets('QA S05-18: "Delete boundary" confirmed after Creek Place '
+        'became current: nothing is deleted, no exception, Creek Place\'s '
+        'map stays', (tester) async {
+      final (map, hilltop, creek, properties) = await _ranches(tester);
+      await openBoundary(tester, map);
+      await tapSheet(tester, 'Delete boundary');
+      expect(dialogButton('Delete'), findsOneWidget);
+
+      await map.app.setLastProperty(creek.id);
+      await tester.pumpAndSettle();
+      expect(find.byType(BoundarySheet), findsNothing);
+      expect(dialogButton('Delete'), findsOneWidget, reason: 'root navigator');
+
+      await tester.tap(dialogButton('Delete'));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(properties.clears, 0);
+      expect((await stored(map, hilltop.id)).boundary, toGeoJson(boundaryArea));
+      expect(appBarText('Creek Place'), findsOneWidget, reason: 'Map tab');
+      expect(editBar, findsNothing);
+    });
+
+    testWidgets('QA S05-18 (observation 3): the acreage offer after the '
+        'boundary\'s shape Save, answered "Use" after Creek Place became '
+        'current: nothing is written to either property (before S05-18, '
+        'Hilltop Ranch\'s total acres were)', (tester) async {
+      final (map, hilltop, creek, properties) = await _ranches(tester);
+      await _savingBoundary(tester, map, properties);
+      properties.setGate!.complete();
+      await tester.pumpAndSettle();
+      expect(find.text(BoundaryTexts.offerTitle), findsOneWidget);
+
+      await map.app.setLastProperty(creek.id);
+      await tester.pumpAndSettle();
+      expect(appBarText('Creek Place'), findsOneWidget);
+      expect(
+        find.text(BoundaryTexts.offerTitle),
+        findsOneWidget,
+        reason: "the offer, on the root navigator, still names Hilltop's",
+      );
+      final use = find.descendant(
+        of: find.byType(TextButton),
+        matching: find.textContaining('Use '),
+      );
+      expect(use, findsOneWidget);
+      await tester.tap(use);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.byType(AlertDialog), findsNothing);
+      expect((await stored(map, hilltop.id)).totalAcres, 264.3);
+      expect((await stored(map, creek.id)).totalAcres, 100);
     });
   });
 }
