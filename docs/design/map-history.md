@@ -1,8 +1,15 @@
 # Map history design: changes to the map by year
 
-Written by the architect on 2026-12-04, at `sprint-04` commit `1e1ff3a`
-(schema v4; v0.3.1 released, v0.4.0 in progress). Line numbers are that
-commit's.
+Written by the architect on 2026-12-04, at `sprint-04` commit `1e1ff3a`.
+**Revised on 2026-12-05, at `sprint-04` commit `7ebf2bd`** (schema v4;
+v0.3.1 released, v0.4.0's last story, S04-35, being built), for the
+owner's answers of that day (O49, O50) and for the code v0.4.0 has added
+to the map since.
+
+Line numbers are commit `7ebf2bd`'s. S04-35 formats about 42 files with
+`dart format` and moves the location service's provider (its AC10 and
+AC5), so some numbers will shift when it merges. Every reference also
+names what to search for.
 
 The owner asked: "How can we handle changes to the map by year? I've had to
 move things around in different years for sure." This designs how the app
@@ -10,8 +17,23 @@ keeps where things were, so that a feeder moved in 2024 shows in its old
 place on the 2023 map, a 2023 entry for it still points to where it stood
 then, and the 2023 report shows the 2023 map. It builds on the
 [map design](map.md), the [foundations review](foundations-review.md) and
-[D1 to D31](decisions.md). The decisions it proposes are numbered after the
-[overview design](map-overview.md)'s D32 to D34.
+[D1 to D39](decisions.md).
+
+**What this revision changes:**
+
+- **A past year's map can be changed** (O50; 6.1, 5.1, S05-10, S05-11).
+  The first version said a past year was only for looking.
+- **Section 8's questions are marked answered,** and three new ones are
+  listed, each with a recommendation in use until the owner answers.
+- **D35 to D38 are checked against the new flow.** They hold as accepted.
+  One new decision, D40, is proposed (section 7).
+- **A correction to the first version:** an entry's "Location on map" must
+  show the map on the entry's date, not the entry's year (H9, 6.4,
+  S05-12).
+- **What v0.4.0's code asks of the new screens** (6.10), and every file
+  and line reference checked again.
+- **The stories are updated,** four are added (S05-9 to S05-12), and
+  section 11, "Sprint 5 at a glance", is new.
 
 Contents:
 
@@ -21,11 +43,12 @@ Contents:
 4. [Findings, ranked by the cost of fixing them later](#4-findings-ranked-by-the-cost-of-fixing-them-later)
 5. [Options](#5-options)
 6. [The design](#6-the-design)
-7. [Architecture decisions to record](#7-architecture-decisions-to-record)
+7. [Architecture decisions](#7-architecture-decisions)
 8. [For the owner](#8-for-the-owner)
 9. [Proposed requirement text](#9-proposed-requirement-text)
 10. [Proposed stories](#10-proposed-stories)
-11. [Left for later, and not recommended](#11-left-for-later-and-not-recommended)
+11. [Sprint 5 at a glance](#11-sprint-5-at-a-glance)
+12. [Left for later, and not recommended](#12-left-for-later-and-not-recommended)
 
 ## 1. Verdict
 
@@ -39,7 +62,15 @@ surface don't change: they are handed features already resolved for the
 date or year in question. The boundary gets the same treatment, because
 "Logged on site" is evidence and is judged against it.
 
-Three things would be expensive to get wrong:
+**The owner's answer on past years (O50) needs no change to that storage.**
+Fixing a past year's map is a new set of questions asked on the screen,
+answered by the same rows. D35 to D38 hold as accepted. What O50 does add
+is a rule that must be the same everywhere, so it is proposed as a
+decision (D40): a change made on the map starts from the place the map is
+showing, the confirmation names the dates it changes, and the write is
+refused if those dates are no longer what is stored.
+
+Four things would be expensive to get wrong:
 
 1. **Where a shape's truth lives.** Today it is the column
    `map_features.geometry`. Once phones sync, moving it to history rows
@@ -54,40 +85,73 @@ Three things would be expensive to get wrong:
    report is yearly, but entries have dates. A feeder moved in June should
    leave February's entry at the old place. A date gives the year for free;
    a stored year can never give the date back.
+4. **What a change made on a past year's map reaches** (new, O50). After
+   the upgrade every feature has one place, "from the beginning until
+   today". Dragging it on the 2023 map could mean "the pin was always
+   wrong" or "it stood here then, and moved later". The first changes
+   today's map; the second must not. If the app guessed, a fix made while
+   looking at 2023 would silently move a feeder in every other year, and
+   after sync on every phone.
 
 It belongs in **v0.5.0**, as that sprint's one schema change (schema v5),
-ahead of the sync design pass and of any report story that draws a map.
-v0.4.0 needs nothing from it.
+ahead of the sync design pass and of any report story that draws a map
+(accepted, O49).
 
 ## 2. What was checked
 
 - Read: `CLAUDE.md`, `docs/requirements.md` (MAP-1 to MAP-13, LOG-8, LOG-14,
   PLN-7 to PLN-9, PHO-1, PHO-2, PHO-8, CEN-3, RPT-1 to RPT-6, SYN-4, SYN-10,
   SYN-12, USR-4, NFR-15, the data model, "Mid-year changes"), `docs/design/`
-  (D1 to D31, O1 to O42, map design M1 to M11 and its section 7), and
-  `docs/backlog/sprint-04.md` (S04-31, S04-38, the v0.4.0 plan).
+  (D1 to D39, O1 to O52, map design M1 to M11 and its section 7), and
+  `docs/backlog/sprint-04.md` (S04-31, S04-33 to S04-35, S04-38, S04-43,
+  S04-47, D04-13, D04-14, D04-17, the out of scope table, "Planned so
+  far").
 - The schema at v4 (`core/data/tables/`, `core/data/database.dart`,
   `write/table_registry.dart`) and everything that reads a feature's shape
   or the boundary, found by searching `lib/` for the repositories' and the
   rules' callers: the map (`features/map/map_data.dart`, `map_screen.dart`,
-  `feature_sheet.dart`, `move_point.dart`, `filters_sheet.dart`,
-  `boundary_sheet.dart`), the filter and the scene
+  `feature_sheet.dart`, `feature_form_screen.dart`, `move_point.dart`,
+  `filters_sheet.dart`, `boundary_sheet.dart`), the filter and the scene
   (`core/domain/map/map_filter.dart`, `core/map/map_scene.dart`), entries
-  (`features/log/entry_providers.dart`, `map_location_picker.dart`,
+  (`features/log/entry_providers.dart`, `entry_screen.dart`,
+  `entry_form_screen.dart`, `map_location_picker.dart`,
   `logged_site_line.dart`), photos (`core/domain/photos/photo_location.dart`,
-  `core/data/photo_providers.dart`), the property's point
-  (`core/domain/map/inner_point.dart`), saved imagery, and the backup
-  (`core/domain/backup.dart`, `core/data/backup_service.dart`).
+  `core/data/photo_providers.dart`, `features/photos/photo_viewer_screen.dart`),
+  the property's point (`core/domain/map/inner_point.dart`,
+  `core/domain/map/overview.dart`, `features/map/overview_data.dart`,
+  `features/properties/map_point_row.dart`, `place_on_map_screen.dart`),
+  saved imagery, and the backup (`core/domain/backup.dart`,
+  `core/data/backup_service.dart`).
+- **For this revision:** the map's code as v0.4.0 leaves it, read whole:
+  `map_screen.dart` (1,860 lines), `feature_sheet.dart`,
+  `boundary_sheet.dart`, `map_data.dart`, `filters_sheet.dart`,
+  `feature_form_screen.dart`'s save, `core/app/form_guards.dart`,
+  `core/app/notifications.dart`, `core/domain/write_refusal.dart`,
+  `core/widgets/sheet_messenger.dart`, `saving_notice.dart` and
+  `discard_guard.dart`. 6.10 lists what the new screens must follow.
+- **A throwaway check of the rules of 6.3,** outside the repository: a
+  short Dart script made 137,317 random histories of 1 to 5 places and a
+  random past year, and applied each change of 6.1 to the place that
+  year's map shows. Every time, only the dates the confirmation would
+  name changed (checked day by day), and the year's map showed the
+  result. It also confirmed that the place a year's map shows either
+  runs past the end of that year or is followed by "not there". It
+  covered one phone's histories (no two places with one date).
 - **Not checked, and how to check it:**
   - *How drift's `make-migrations` step reads for two new tables with a row
     copy.* `_from2To3` and `_ownersAndAccountsFromLists`
     (`database.dart:320`, `:408`) already do both, so it is the same
     pattern; the developer's schema tests prove it.
-  - *How the two buttons in "Move Feeder 4 here?" feel in gloves.* A
-    manual check in the story (S05-4).
+  - *How the two answers in "Move Feeder 4 here?" feel in gloves, and how
+    the past-year box reads on a small phone at large text.* Manual
+    checks in S05-4 and S05-10.
   - *Whether the owner's past moves are few enough to enter one by one.*
-    Question 8.
-  - No app code was changed and no tests were run; this is design only.
+    Answered: yes (O49, question 8).
+  - *The labels of the new answers* ("It moved later", "It wasn't there
+    yet"). They are proposals; the analyst and the owner settle the
+    words, and nothing stored depends on them.
+  - No app code was changed and `flutter test` was not run; this is
+    design only.
 
 ## 3. What is sound and should stay
 
@@ -98,7 +162,7 @@ v0.4.0 needs nothing from it.
 - **A shape is one merge field in one written form** (D15). History rows
   keep that.
 - **The scene builder takes features and draws them** (`buildMapScene`,
-  `core/map/map_scene.dart:389`; D21). It doesn't need to know about time:
+  `core/map/map_scene.dart:549`; D21). It doesn't need to know about time:
   it is given the features as they were.
 - **Plan versions already resolve by date and by year.**
   `versionInEffectOn` and `versionForYear` (`core/domain/plan_rules.dart:178`,
@@ -109,6 +173,13 @@ v0.4.0 needs nothing from it.
   the record of who changed what. It is not the map's history (H6).
 - **Features aren't tied to plan versions** (M2), so nothing here touches
   the plan.
+- **v0.4.0's habits for a map tool** (new in this revision; 6.10): a
+  write's answer is used only while the same property and tool are still
+  current (`_isCurrent`, `map_screen.dart:574`), a refused write says so
+  and the tool goes on (`isWriteRefusal`, `core/domain/write_refusal.dart:10`),
+  a sheet's failure shows over the sheet (`SheetMessenger`), and an edit
+  with a change is known to the form registry (D31). The new questions
+  are asked inside those habits, not beside them.
 
 ## 4. Findings, ranked by the cost of fixing them later
 
@@ -117,23 +188,28 @@ v0.4.0 needs nothing from it.
 | H1 | A feature has one shape, and a move replaces it for every year | After sync: a permanent translation between app versions (D6). And every month before it adds real moves saved as overwrites, to be put back by hand |
 | H2 | "Delete" is the only way to take a feature off the map, and it takes it off every year | Features deleted because they were taken down can't be told from mistakes afterward |
 | H3 | "Logged on site" is judged against today's boundary, and the boundary has one shape | As H1 for `properties.boundary`; and evidence in a rebuilt report changes when land is sold |
+| H8 | *(New, O50.)* A change made on a past year's map has no rule for which dates it reaches | After sync, a fix made on one phone while looking at 2023 changes every phone's map of other years, with nothing to show which ones. Cheap now: one pure rule and one check in the write (D40) |
+| H9 | *(New; a flaw in this design's first version.)* It opened an entry's "Location on map" on the entry's year, which shows where a feature last stood that year, not where it stood on the entry's date | Low if fixed before S05-7 is built: one more kind of view (a date). After, the entry screen and the map disagree for every feature moved within a year |
 | H4 | The year filter chooses which features show, never where they are drawn | Low: pure functions over nothing stored, once H1 is fixed |
 | H5 | A photo with no position of its own takes its feature's shape as it is today | Low: the same |
+| H10 | *(New.)* The map's tools take "the feature" and "today" for granted in about a dozen places, each with its own guard from v0.4.0 | Low if the new questions are built inside those guards (6.10). Each one missed is a defect of the kind D04-13, D04-14 and D04-17 were |
+| H11 | *(New.)* The map's "Year" list offers the years the plan covers, so a year before the plan starts can't be shown | Low, and no change is recommended: "Where it's been" takes any date |
 | H6 | The only earlier shapes are in `changes`, dated by when they were typed | None, as long as nothing is built to read history from there |
 | H7 | A property's acres, owners and accounts have one value for every year | Not part of this design; for the report design pass |
 
 **H1.** `map_features.geometry` (`tables/map_features.dart:27`) is the
 shape. "Move" and "Edit shape" write it through `setGeometry`
-(`repositories/map_feature_repository.dart:192`; called at
-`features/map/map_screen.dart:795` and `:650`). The map
-(`map_data.dart:18`), the entry form's picker (`entry_providers.dart:76`),
-an entry's linked features and the photo rules all read that one column,
-so all of them show today's place for every date.
+(`repositories/map_feature_repository.dart:192`; called by `_confirmMove`
+at `features/map/map_screen.dart:918` and by `_saveEdit` at `:769`). The
+map (`mapFeaturesProvider`, `map_data.dart:19`), the entry form's picker
+(`entry_providers.dart:76`), an entry's linked features and the photo
+rules all read that one column, so all of them show today's place for
+every date.
 
 **H2.** `FeatureService.softDelete` (`core/data/feature_service.dart:26`)
 is what "Delete" calls, with the message "It will be removed from the map."
 (`core/domain/map/feature_details.dart:217`). The map reads live rows only
-(`map_feature_repository.dart:221` to `230`), and an entry then names it
+(`map_feature_repository.dart:221` to `236`), and an entry then names it
 "Feeder 4 (deleted)".
 
 **H3.** `LoggedSiteStatus` is "worked out from today's boundary each time
@@ -144,14 +220,40 @@ photo's fallback (`photo_location.dart:86`). The boundary is one column
 redrawn, every earlier entry logged in that pasture turns from "Logged on
 site" to outside.
 
+**H8.** O50 lets "Move", "Edit shape" and "Add" act while an earlier
+year's map shows. A year's map shows, for each feature, one place: the
+last it had that year (6.3). That place usually covers more than the
+year: after the upgrade it covers every year (6.7). So "save the drag"
+has no single meaning. 5.1 weighs the answers; 6.1 is the flow.
+
+**H9.** The first version's 6.4 said the entry's link "carries the
+entry's start date" and then "the Map tab shows that year for this
+visit". For a feeder moved on Jun 14, an entry of Feb 3 would open the
+year's map and show the feeder at its June place, against D37 ("an
+entry's place" is the place on its date). The pure rule for a date
+already exists; the screen needs a view for a date (6.1, S05-12).
+
 **H4.** `MapFilter.hidesByYear` and `visibleFeatures`
 (`core/domain/map/map_filter.dart:174`, `:227`) keep or drop a feature by
 the years of its entries. The scene then draws `feature.geometry`
-(`map_scene.dart:398`).
+(`map_scene.dart:568`).
 
 **H5.** `photoLocation` reads `feature.geometry`
 (`photo_location.dart:128`), fed by `watchFeature`
-(`core/data/photo_providers.dart:73`).
+(`core/data/photo_providers.dart:73`), in the entry's photos and in the
+photo viewer (`features/photos/photo_viewer_screen.dart:126`).
+
+**H10.** See 6.10 for the list.
+
+**H11.** The filter sheet's year chips come from `selectableYearsProvider`
+(`core/app/year_providers.dart:81`; `selectableYears`,
+`core/domain/plan_rules.dart:166`): the current year back to the plan's
+first year, and only the current year with no plan. Entries and reports
+use the same years (the entry form's date picker starts at Jan 1 of the
+oldest one, `entry_form_screen.dart:581`), so no entry or report can
+need an earlier map. A place from before the plan (a feeder put in years
+earlier) is entered in "Where it's been", which takes any date. Offering
+earlier years on the map would add a list to design for no reader.
 
 **H6.** A `changes` row has the old and new text and the time the edit was
 saved. It can't say when the feeder moved (a move entered in March may
@@ -175,8 +277,23 @@ for the report design pass; nothing here blocks either answer.
 | D | **Earlier shapes as rows with an end date;** today's shape stays in the feature's column. | The smallest change: nothing existing changes meaning | A move is two writes in two places that merge separately. One phone's move and another's fix of the same feeder can leave a break in its history with no move in it. "Gone" needs something else again |
 | E | **Placements: rows that say "from this date, here" or "from this date, gone".** The feature's own column becomes a copy of the latest. | Each row is one whole fact. Two phones' moves both survive; a move and a fix touch different rows or fields. One rule answers where a feature was on any date, including before it was added and after it was removed. Entries, photos and the scene need nothing new stored | `map_features.geometry` changes role, from the shared truth to a derived copy. Every reader has to say for when it is asking |
 
-**E is recommended.** Its one real cost, the column's change of role, is
-free before sync and expensive after (H1). The rest of this document is E.
+**E is recommended,** and accepted (D35, O49). Its one real cost, the
+column's change of role, is free before sync and expensive after (H1).
+The rest of this document is E.
+
+### 5.1 What a "Move" on a past year's map changes
+
+New in this revision (H8). The place the 2023 map shows for Feeder 4 is
+one row, with a first day and a last day that are usually outside 2023.
+
+| | Option | For | Against |
+| --- | --- | --- | --- |
+| P1 | **Always fix that row's shape.** The confirmation names its dates. | One rule; one write; a row is one physical spot | After the upgrade every row runs "from the beginning until today", so the box would nearly always read "this changes every year, today's map included". The owner's case (it stood by the creek in 2023 and is by the barn now) would dead-end: cancel, and find "Where it's been" |
+| P2 | **Change 2023 only:** a new row from Jan 1, 2023 and another from Jan 1, 2024 that puts the old shape back. | It can never reach another year | It invents two moves nobody stated. The 2022 map still shows the barn, so the user drags again on each earlier year, and the history fills with a row per year: option C by the back door. A feeder moved in June 2023 has no clean "2023 only" |
+| P3 | **Two answers, each naming its dates:** "Fix position" (the row's shape, P1), and, when the row runs past the year shown, "It moved later" (it stood here until a date the user gives; from that date nothing changes). | Each answer is one true fact. The second is the back-fill the owner asked about, and it is the same write as "Add an earlier place". It mirrors today's "It moved" or "Fix position", which the owner accepted (O49). Nothing is invented, and nothing outside the named dates changes | One more button than P1 on a past year's box |
+
+**P3 is recommended** (question 11). "Remove" and "Add" follow the same
+idea in 6.1: each answer says one fact, and the box names the dates.
 
 ## 6. The design
 
@@ -185,14 +302,32 @@ free before sync and expensive after (H1). The rest of this document is E.
 Kept to what one landowner does in the field. Nothing new is asked unless a
 place or shape is being changed.
 
+**One rule runs through all of it: a change made on the map acts on the
+place the map is showing, and the box that confirms it names the dates it
+changes.**
+
+The map has three views:
+
+- **Today:** "Filters" with "Any year". The current year chosen in
+  "Filters" counts as today for every change; it also shows what was
+  taken down earlier this year.
+- **A past year:** a year before this one, chosen in "Filters" and
+  remembered for the property (MAP-9).
+- **A date:** opened from an entry's "Location on map", or from "Show" in
+  "Where it's been". It lasts for the visit and is never saved.
+
+#### On today's map
+
+Answered as recommended (O49).
+
 | What happened | What the user does | What is stored |
 | --- | --- | --- |
-| A feeder was moved | "Move", drag it or "Use my location", as today. The dialog "Move Feeder 4 here?" now has two answers in place of "Move": **"It moved"** and **"Fix position"**. Under "It moved": "From today. Earlier dates keep the old place.", with "Change date" | A new placement from that date |
-| The pin was never in the right place | The same, then **"Fix position"**: "It was always here." | The shape of the placement being shown changes; its earlier text stays in `changes`, as today |
+| A feeder was moved | "Move", drag it or "Use my location", as today. The dialog "Move Feeder 4 here?" now has two answers in place of "Move": **"It moved"** and **"Fix position"**. Under "It moved": "From today. Earlier dates keep the old place.", with "Change date" (a day after its current place began, up to today) | A new placement from that date |
+| The pin was never in the right place | The same, then **"Fix position"**: "It was always here." | The shape of the placement shown changes; its earlier text stays in `changes`, as today |
 | A food plot was made bigger | "Edit shape", then Save asks the same: **"It changed"** (from today, or another date) or **"Fix the outline"** | As above |
 | A feeder was taken down | The sheet's "Delete" becomes "Remove", with two answers: **"No longer there"** (from today, or another date; "It stays on earlier years' maps with its entries and photos") and **"Delete"** ("It was a mistake. It goes from every year.") | A "gone" placement from that date; or the soft delete of today |
 | A new feeder was put in | "Add", as today. The feature's form has an optional "On the property since". Blank means it has always been there | The first placement's date, or none |
-| It was somewhere else before (a move from an earlier year, or from before the app) | The sheet's **"Where it's been"**, then "Add an earlier place": the day it moved from there, then place it on the map | A new placement with the old shape, which takes the earliest placement's date (usually none: from the beginning); the placement that was earliest gets the day of the move |
+| It was somewhere else before | Show that year's map and move it there (below). Or the sheet's **"Where it's been"**, then "Add an earlier place": the day it moved from there, then place it on the map. The second way takes any date, including one before the plan | A new placement with the old shape, which takes the date of the place it comes before (usually none: from the beginning); that place gets the day of the move |
 | A date was wrong, or a move shouldn't have been recorded | "Where it's been" lists each place with its dates: "Show", "Change date", "Remove this change" | The row's date changes, or the row is soft-deleted |
 | Look at an earlier year | "Filters", "Year", 2023: the map of 2023 | Nothing |
 
@@ -205,18 +340,123 @@ place or shape is being changed.
 - **A date, with an easy answer for "some time in 2022".** The date picker
   defaults to today. Its helper says "Not sure of the day? Use Jan 1 of
   that year."
-- **A past year is for looking.** While the map shows an earlier year,
-  "Add", "Move", "Edit shape" and "Remove" are off, with "You're looking at
-  2023. Show today's map to change things." and a "Show today" button. The
-  past is corrected from "Where it's been", which always says which place
-  and dates it is changing.
 - **Names, types, activities and notes are not kept by date.** Renaming
   "Feeder 4" renames it in every year. That is what a correction should
-  do, and nobody asked for more (section 11).
+  do, and nobody asked for more (section 12).
+
+#### On a past year's map
+
+This replaces the first version's "a past year is for looking" (O50:
+"Allow fixes on the map but make sure there's a confirmation showing
+it's a past year").
+
+While a past year shows, a card over the map reads **"Showing the 2023
+map"** with **"Show today"**, and it stays while a tool runs. Every
+change asks first, in a box whose title names the year ("Change the 2023
+map?") and whose answers each name the dates they change.
+
+| What the user is correcting | On the 2023 map | The answer, and what its line says | What is stored |
+| --- | --- | --- | --- |
+| It stood somewhere else in 2023, and moved later to where later maps show it | "Move", drag it there | **"It moved later"**: "It was here until it moved on Jan 1, 2024." with "Change date". "This changes where Feeder 4 was up to Dec 31, 2023. From Jan 1, 2024 nothing changes." | A new placement with the dragged shape, which takes the date of the placement shown; the placement shown gets the day of the move. Today's map is untouched |
+| The pin was in the wrong spot for that stretch | The same | **"Fix position"**: "This changes where Feeder 4 was from Jun 14, 2022 to Mar 2, 2024." When the stretch reaches today: "… until today. Today's map changes too." When it is the only place: "… in every year, today's map included." | The shape of the placement shown |
+| A food plot had another outline then | "Edit shape", Save | **"It changed later"** or **"Fix the outline"**, with the same lines | As the two rows above |
+| Something stood only then (a feeder that is gone now) | "Add", as today. The form ends with **"When was it there?"**: "On the property since" is filled with Jan 1, 2023; "Still there today" is on. Turning it off shows "Taken down on", filled with Jan 1, 2024 | Save asks **"Add to the 2023 map?"**: "Feeder 9 will be on the map from Jan 1, 2023 to Dec 31, 2023: the 2023 map only." Or, still there: "… from Jan 1, 2023 until today: the maps of 2023 to 2026, and today's." | The feature, its first placement with that date, and a "not there" placement when it was taken down, in one write |
+| It wasn't there yet in 2023 (it was put in later) | The sheet's "Remove" | **"It wasn't there yet"**: "It was put in on Jan 1, 2024." with "Change date". "It comes off the 2023 map and earlier ones. From Jan 1, 2024 nothing changes." | The date of its first placement |
+| It had already been taken down | "Remove" | **"No longer there"**: "It was taken down on Jan 1, 2023." with "Change date". "It comes off the 2023 map and every later one, today's included. Earlier maps keep it." | A "not there" placement from that date |
+| It should never have been on the map | "Remove" | **"Delete"**: "It was a mistake. It goes from every year." (as on today's map) | The soft delete |
+
+Which answers are offered is worked out, never guessed. Let "the place
+shown" be the placement the 2023 map draws for the feature:
+
+- **"Fix position"** (or "Fix the outline") is always offered.
+- **"It moved later"** (or "It changed later") is offered when the place
+  shown runs past Dec 31 of the year shown. Its date is from Jan 1 of the
+  next year up to the place's last day, or today. A move inside the year
+  shown isn't entered here, because the year's map would then show the
+  later place and the drag would seem lost; it is entered on the year
+  before, or in "Where it's been".
+- **"It wasn't there yet"** is offered when the place shown is the
+  feature's first and runs past the year shown. Its date has the same
+  limits.
+- **"No longer there"** is offered when nothing comes after the place
+  shown. Its date starts at Jan 1 of the year shown (or the day after the
+  place began, if that is later) and ends today. A date inside the year
+  keeps the feature on that year's map, marked "Removed Jun 2, 2023".
+- **When an answer isn't offered, one line says why** and points to
+  "Where it's been": for example "Feeder 4 moved on Mar 3, 2024, so it was
+  still there after 2023."
+- **"Delete" stays for mistakes only,** last in the list, in every view
+  (D38).
+
+Three cases worth spelling out:
+
+- **A feature that moved within 2023.** The 2023 map shows where it last
+  stood that year (O49, question 3), so "Move" changes that later place,
+  and the box says "from Jun 14, 2023 …". The place it had from January
+  to June is fixed from "Where it's been", which shows it on the map for
+  that.
+- **A place that spans several years.** "Fix position" changes all of
+  them and says so, with the years' maps it changes. "It moved later"
+  changes only the part before the date the user gives.
+- **A year the user didn't mean to be in.** The year is remembered, so
+  the Map tab can open on 2023 in the field. The card, the title "Change
+  the 2023 map?" and the form's filled-in dates are what stop a change
+  made today from landing in 2023. If one does, a new feature added with
+  "Still there today" left on is on today's map too, where it is seen.
+
+Also on a past year's map:
+
+- **The sheet shows the place's dates** before anything is changed: "Here
+  from Jun 14, 2022 to Mar 2, 2024", or "Here since Jun 14, 2022", or
+  "Removed Jun 2, 2023".
+- **"Edit" says what isn't kept by date:** the form opened from a past
+  year has one line, "Name, type, activity and notes are the same in
+  every year."
+- **"Log work here" is as today:** the entry's date starts at today and
+  can be changed in the form.
+- **The property boundary** follows the same rule once S05-8 is built
+  (6.5). Until then its tools are off while a past year or a date shows,
+  with "Show today".
+
+#### On a date
+
+"Showing the map on Feb 3, 2023", with a button that leaves the visit:
+"Show today", or "Show 2024" when a year is chosen in "Filters". Every
+feature is drawn where it stood that day.
+
+- "Move" and "Edit shape" are offered as **"Fix position"** and **"Fix
+  the outline"** only, naming the dates of the place shown. This is how
+  "Where it's been" fixes a place no year's map shows (the first of two
+  places in one year).
+- "Remove" offers what today's map would: "No longer there" when nothing
+  comes after the place shown, and "Delete".
+- "Add" isn't offered. The visit is for one feature; the card's button
+  leaves it.
+
+#### What the map shows afterward, and "Show today"
+
+- **The view doesn't change.** After any of the changes above the map
+  stays on the year (or date) it showed, and the camera doesn't move, as
+  today. The feature is drawn where that view now puts it.
+- **A message says what happened, with its dates:** "Feeder 4 was here
+  until Dec 31, 2023.", "Feeder 9 added to the 2023 map.", "Feeder 4 is
+  on the map from Jan 1, 2024."
+- **A feature that left the view closes its sheet,** as a deleted one
+  does today.
+- **A new feature the view hides** says so with "Show", as today
+  ("Feeder 9 added. Your filters hide it."). On a past year this is the
+  usual case with "Only features with work logged" on, since a new
+  feature has no entries. "Show" then makes the smallest change that
+  shows it (6.3): it turns that switch off and keeps the year.
+- **"Show today"** on a past year sets "Year" to "Any year" and saves the
+  filter; the other filters stay. On a date it ends the visit and saves
+  nothing. A filter that can't be saved says so and the map stays as it
+  was (S04-34 AC6).
 
 ### 6.2 The data model
 
 Two new shared tables of one shape, and two columns that change role.
+**O50 changes nothing here.**
 
 ```
 map_feature_placements                      property_boundaries
@@ -243,18 +483,20 @@ map_feature_placements                      property_boundaries
   of the table name and the property id, and drawing a boundary when no
   live row exists writes that row, restoring it if it was deleted (as an
   entry link is restored, D19). So two phones that each draw a property's
-  first boundary make one row. Every later row is a UUID v4.
+  first boundary make one row. Every later row is a UUID v4, including
+  the "not there" row a past year's "Add" writes with its feature.
 - **`map_features.geometry` and `properties.boundary` keep their names
   (D6) and become derived (D7):** a copy of the latest placement that has
   a shape, and of the latest boundary row's shape, written by one function
-  after any change to the rows, through `RowWriter.setDerived`, as
-  `properties.owners` is kept from `property_owners` today
-  (`property_owner_repository.dart:222`). `map_features.geometry` is NOT
-  NULL, so it has to hold something; keeping it true means a plain reader
-  of the table (a backup check, the readable map file for Drive) still
-  sees where a feature is or last was.
+  after any change to the rows, through `RowWriter.setDerived`
+  (`write/row_writer.dart:219`), as `properties.owners` is kept from
+  `property_owners` today (`property_owner_repository.dart:222`).
+  `map_features.geometry` is NOT NULL, so it has to hold something;
+  keeping it true means a plain reader of the table (a backup check, the
+  readable map file for Drive) still sees where a feature is or last was.
 
-**The registry** (`write/table_registry.dart`):
+**The registry** (`write/table_registry.dart`; `map_features` at `:501`,
+`properties.boundary` at `:259`):
 
 | Table | Column | Role |
 | --- | --- | --- |
@@ -273,12 +515,17 @@ nothing and is ignored.
 ### 6.3 The rules
 
 Pure Dart in `core/domain/map/` (for example `placements.dart`). No clock:
-callers pass the date or the year.
+callers pass the date, the year and today.
+
+**Reading:**
 
 - **Order.** A feature's live placements in date order, "from the
   beginning" first. Two with the same date: the one created later counts
   (then the higher id), and the other is listed as replaced. The same rows
   give the same order on every phone.
+- **A place's dates.** A placement that counts holds from its date to the
+  day before the next one's date. The last one holds "until today"; no
+  end date is stored (D7).
 - **On a date.** The placement in effect is the last one whose date is on
   or before it. If that one is "gone", the feature wasn't there. If the
   date is before the first placement's date, it wasn't there yet.
@@ -289,25 +536,92 @@ callers pass the date or the year.
 - **A year's map.** Every feature that was there on some day of the year,
   each with the last shape it had that year. A feature taken down in June
   is on that year's map, and its sheet says "Removed Jun 2". This follows
-  `versionForYear`: the year reads as it stood at its end.
+  `versionForYear`: the year reads as it stood at its end. A year after
+  today's reads as today's map.
+- **The place shown.** Each of the three resolvers returns, with every
+  feature, the placement it drew from: its id, its first and last day,
+  whether it is the feature's first and whether anything comes after it.
+  The screens' questions are asked about that row (D40).
 - **An entry's place.** The feature's shape on the entry's start date
   (PLN-9 uses the start date the same way). Worked out when shown, never
   stored (D7, D18).
 - **A shape this version can't read** (D16) is still a placement: the
   feature was there, and it is listed and not drawn.
 
-**Validations, which block (NFR-15, D11),** called by the forms and by the
-repositories: a date is a real date and not in the future, as an entry's
-date; a shape passes the rules it passes today (S03-6 AC3 and AC4, the
-point limit) and has the feature's kind; "No longer there" needs a date;
-the last placement with a shape can't be removed (the feature is deleted
-instead).
+**What a change may do** (new; one function per question, given the
+feature's placements, the place shown, the view and today):
 
-**Advice, which never blocks (O18):** an entry dated when a feature it
-names wasn't there ("Feeder 4 wasn't on the map on Mar 3, 2021. The entry
-keeps it."); a "No longer there" date with entries after it; and, under
-"It moved", a line saying how many entries stay at the old place and how
-many move to the new one for the chosen date.
+| Question | Offered when | Its date | What it changes |
+| --- | --- | --- | --- |
+| "It moved" / "It changed" | The view is today's and nothing comes after the place shown | After the place's own date, up to today; today by default | From that date on |
+| "Fix position" / "Fix the outline" | Always | None | The place's first day to its last |
+| "It moved later" / "It changed later" | The view is a past year and the place shown runs past Dec 31 of it | Jan 1 of the next year to the place's last day or today; Jan 1 of the next year by default | The place's first day to the day before the date |
+| "It wasn't there yet" | The view is a past year, the place shown is the first and runs past Dec 31 of it | As the row above | Everything before the date |
+| "No longer there" | Nothing comes after the place shown | After the place's own date, up to today. By default today; on a past year, Jan 1 of that year or the first day allowed, if later | From that date on |
+| "It's back" | The place shown is followed by "not there" and nothing else | After the "not there" date, up to today; today by default | From that date on |
+| A past year's "Add" | The view is a past year | "On the property since": Jan 1 of the year by default, any day up to today, or blank. "Taken down on": after "since", up to today; Jan 1 of the next year by default | The new feature's own dates |
+
+- **The plain case.** On today's view, when the place shown began today
+  or the feature was added today, a change of place is a fix and nothing
+  is asked. The caller passes the day the feature was added as a local
+  date (D2).
+- **The dates a change will alter** are worked out by one function from
+  the answer and its date: the first and last day, whether today's map is
+  among them, and which years' maps change (the years for which the
+  year's map rule would draw the changed place). The box shows exactly
+  that, and the message after the save repeats it.
+- **"Show"** (extending S04-31 and S04-38's `MapFilter.showing`,
+  `map_filter.dart:156`): the feature's activity and type are shown again,
+  and then the smallest change that shows it:
+
+  | The filter's year | The feature | "Show" |
+  | --- | --- | --- |
+  | Any year | On today's map | Nothing more, as today |
+  | Any year | Not on today's map (taken down) | The year becomes the last year it was there |
+  | A year | There that year, with work logged in it | The year stays (S04-38, O38) |
+  | A year | There that year, no work logged in it | "Only features with work logged" goes off; the year stays |
+  | A year | Not there that year, on today's map | The year becomes "Any year" |
+  | A year | Not there that year, not on today's map | The year becomes the last year it was there |
+
+  Where the year changes to the last year the feature was there, the
+  switch also goes off when it has no work logged in that year. The
+  fourth row changes what S04-31 and S04-38 built ("Any year"),
+  because the switch is now what hides the feature, not the year. O38's
+  words still hold: "Show" keeps the year unless the year is what hides
+  the feature. Their tests change with a dated note. `showing` takes
+  plain values (was it there that year, is it there today, its last
+  year), so `map_filter.dart` learns nothing about placements.
+
+**Validations, which block (NFR-15, D11),** called by the forms and by the
+repositories:
+
+- a date is a real date and not in the future, as an entry's date;
+- a shape passes the rules it passes today (S03-6 AC3 and AC4, the point
+  limit) and has the feature's kind;
+- "No longer there" and "Taken down on" need a date, and "Taken down on"
+  is after "On the property since" (an end before its start);
+- each question's date is inside the limits in the table above. The
+  pickers offer only those days. They are limits on the value being
+  typed, like an end before its start: outside them the sentence in the
+  box would be false;
+- the last placement with a shape can't be removed (the feature is
+  deleted instead).
+
+**Advice, which never blocks (O18):**
+
+- an entry dated when a feature it names wasn't there ("Feeder 4 wasn't
+  on the map on Mar 3, 2021. The entry keeps it.");
+- a "No longer there" or "It wasn't there yet" date with entries on the
+  other side of it ("3 entries before Jan 1, 2024 name Feeder 4. They
+  keep it.");
+- under "It moved", "It moved later" and "Fix position", how many entries
+  in the dates that change will show the feature at the new place;
+- in "Where it's been", a "Change date" that passes another place's date
+  or equals it: the order of places follows the dates, the list shows
+  the result, and nothing is refused, because a merge can make the same
+  thing (6.6);
+- on a past year's "Add", dates that keep the feature off the year shown
+  ("With these dates it won't be on the 2023 map.").
 
 **`MapFeatureInfo`** (`core/domain/map/map_feature.dart:133`) gains the
 feature's placements, with a default of one placement from the beginning
@@ -320,18 +634,22 @@ Every reader says for when it is asking: today, a date, or a year.
 
 | Reader | Today's code | With this design |
 | --- | --- | --- |
-| The property map, "Any year" | `mapViewProvider` (`features/map/map_data.dart:161`) from `mapFeaturesProvider` (`:18`) | Today's map: features that are there now. One call resolves the list before the filter and the scene see it |
-| The property map with a year (MAP-9, S04-31, S04-38) | `MapFilter.year`, `hidesByYear`, `visibleFeatures` (`map_filter.dart:174`, `:227`) | That year's map first, then the filter as built. A new switch under "Year", "Only features with work logged", is on by default, which is MAP-9 as it works today; off, the map shows everything that was there that year |
-| "Show" on a hidden feature | `MapFilter.showing` (`map_filter.dart:156`) | "The year hides it" now also covers "it wasn't there that year"; the year goes to "Any year", as S04-38 has it |
-| The scene, the legend, the counts, the camera's start | `buildMapScene` (`map_scene.dart:389`), `MapLegend.of`, `FeatureCounts.of`, `mapStart` | Unchanged. They are given resolved features |
-| An entry's "Location on map" | `AppRoutes.mapFeature` (`core/app/app_routes.dart:29`) | The link carries the entry's start date. When the feature's place on that date isn't today's, the Map tab shows that year for this visit, with "Showing 2023" and "Show today". The saved filter isn't changed |
-| The entry form's feature picker | `propertyMapFeaturesProvider` (`features/log/entry_providers.dart:76`), `map_location_picker.dart:96` | Features there on the entry's date first; the others under "Not there on that date", still choosable, with the advice above. A feature the entry already names always shows |
-| A photo with no position of its own (S03-14 AC11) | `photoLocation` (`photo_location.dart:107`, `:128`), `photo_providers.dart:58`, `:73` | Its feature's shape on the photo's date: when it was taken, else its entry's start date, else the day it was added |
-| "Logged on site" (LOG-14) | `loggedSiteStatus` (`logged_site.dart:39`), `watchLoggedSite` (`features/log/logged_site_line.dart:16`), `photo_location.dart:86` | The boundary on the entry's start date (6.5) |
-| The feature's sheet and form | `feature_sheet.dart`, `feature_form_screen.dart` | "Here since Jun 14, 2024" or "Removed Jun 2, 2025"; "Where it's been"; "On the property since" |
-| The overview's property point (D22) | `propertyMapPoint` (`core/domain/map/inner_point.dart:153`) | Unchanged: the overview is today, and `properties.boundary` is today's boundary |
-| "Place on map", saved imagery | `place_on_map_screen.dart`, `core/map/saved_imagery_section.dart:313` | Unchanged: today's boundary |
-| The boundary's acreage (MAP-6) | `boundary_sheet.dart:92`, `:254` | Today's boundary; in a year's view, that year's (6.5) |
+| The property map, "Any year" | `mapViewProvider` (`features/map/map_data.dart:168`) from `mapFeaturesProvider` (`:19`) | Today's map: features that are there now. One call resolves the list before the filter and the scene see it. The provider's key gains the view |
+| The property map with a year (MAP-9, S04-31, S04-38) | `MapFilter.year` (`map_filter.dart:65`), `hidesByYear` (`:174`), `visibleFeatures` (`:227`) | That year's map first, then the filter as built. A new switch under "Year", "Only features with work logged", is on by default, which is MAP-9 as it works today; off, the map shows everything that was there that year. `hidesByYear` is false when it is off |
+| The map on a date | Not built | The map as it stood that day, for a visit (S05-12). The year in "Filters" doesn't apply; the other filters do |
+| "Show" on a hidden feature | `MapFilter.showing` (`map_filter.dart:156`), `showHiddenFeature` (`map_data.dart:45`), `MapFilterStore.showFeature` | 6.3's table |
+| The scene, the legend, the counts | `buildMapScene` (`map_scene.dart:549`), `MapLegend.of`, `FeatureCounts.of` (`map_filter.dart:365`) | Unchanged. They are given resolved features; "of 12" counts what was there in the view |
+| The camera's start and the empty card | `mapStart` (`map_filter.dart:340`), `MapView.isEmpty` (`map_data.dart:107`; S04-35 AC6 writes its condition out) | When the view shows nothing, the camera goes where it would on today's map, and "Put your property on the map" shows only for a property with nothing in any year |
+| "Move", "Edit shape" and the feature's sheet | `_openFeature` (`map_screen.dart:373`), `_confirmMove` (`:890`), `_saveEdit` (`:745`), `feature_sheet.dart:437` | They take the feature as the view shows it, with the place shown (6.3). A view that changed while the sheet was open starts nothing |
+| An entry's "Location on map" | `AppRoutes.mapFeature` (`core/app/app_routes.dart:29`), called at `features/log/entry_screen.dart:496` and `:513` | The link carries the entry's start date. When the feature's place on that date isn't the one today's map shows, the Map tab shows the map on that date for the visit (H9). The saved filter isn't changed |
+| The entry form's feature picker | `propertyMapFeaturesProvider` (`features/log/entry_providers.dart:76`), `map_location_picker.dart:97`, `pickerGroups` (`feature_details.dart:192`) | Features there on the entry's date first; the others under "Not there on that date", still choosable, with the advice above. A feature the entry already names always shows |
+| A photo with no position of its own (S03-14 AC11) | `photoLocation` (`photo_location.dart:107`, `:128`), `photo_providers.dart:58`, `:73`, `photo_viewer_screen.dart:126` | Its feature's shape on the photo's date: when it was taken, else its entry's start date, else the day it was added |
+| "Logged on site" (LOG-14) | `loggedSiteStatus` (`logged_site.dart:39`), `watchLoggedSite` (`features/log/logged_site_line.dart:16`), `photo_location.dart:86`, the entry form (`entry_form_screen.dart:1085`) | The boundary on the entry's start date (6.5) |
+| The feature's form | `feature_form_screen.dart` | "On the property since"; from a past year, "When was it there?" and the box at Save |
+| The overview's property point (D22) | `propertyMapPoint` (`core/domain/map/inner_point.dart:153`), `overview_data.dart:23`, `overview.dart:195`, `map_point_row.dart:105` | Unchanged: the overview is today, and `properties.boundary` is today's boundary |
+| "Place on map", saved imagery | `place_on_map_screen.dart:26`, `:83`, `:135`; `core/map/saved_imagery_section.dart:313` | Unchanged: today's features and boundary |
+| "Add"'s boundary row | `_openAddSheet` (`map_screen.dart:1034`) reads `widget.property.boundary` (`:1036`) | Whether the view has a boundary, once S05-8 is built |
+| The boundary's acreage (MAP-6) | `boundary_sheet.dart:94`, `:281` | Today's boundary; in a year's view, that year's (6.5) |
 | The year-end report (RPT-2 sections 4 and 6, RPT-6) | Not built | The year's features and the year's boundary into the same scene (D21); each entry's "Logged on site" by its own date |
 | Backups (SYN-10) | The database file (`core/domain/backup.dart`) | The new tables travel in it; a schema 4 backup is upgraded as it is restored (`backup_service.dart:77`) |
 
@@ -342,16 +660,18 @@ Two things keep this from spreading:
   Nothing below them learns about dates.
 - **The table is the whole list.** It was made by searching `lib/` for
   every caller of the repositories and rules that hand out a shape or the
-  boundary (section 2). Each reader that needs a date has a criterion in
-  section 10, and the two derived columns can only be written by the one
-  function that keeps them (a source scan, as the write-path scan of
+  boundary (section 2), and made again at `7ebf2bd`: v0.4.0 added the
+  overview's readers and the photo viewer, and all of them read today's
+  values, which stay true. Each reader that needs a date has a criterion
+  in section 10, and the two derived columns can only be written by the
+  one function that keeps them (a source scan, as the write-path scan of
   D03-50). A reader added later follows D37: it says for when.
 
 ### 6.5 The boundary
 
 **The boundary changes by year too, and gets the same history, in its own
-table.** Land is bought and sold, and O17 already has tracts across county
-lines. It matters for three things:
+table** (accepted, O49). Land is bought and sold, and O17 already has
+tracts across county lines. It matters for three things:
 
 - **"Logged on site" is evidence** (LOG-14). It should say whether the
   entry was inside the property as it was on that day. With one row, the
@@ -370,18 +690,32 @@ Why now, when the owner asked about features: after sync,
 `map_features.geometry` can (H1), and the two tables, their rules and
 their migration are one piece of work.
 
-For the user it is the same question in the same place. Saving an edited
-boundary asks **"The property changed"** (from today, or another date) or
-**"Fix the outline"**. "Delete boundary" asks "No boundary from" a date, or
-"Remove it from every year". The overview and the property's map point
-(D22) stay on today's boundary.
+For the user it is the same question in the same place, from the same
+pure functions (6.3 takes rows with a date and a shape, whichever table
+they come from):
+
+| View | The boundary's tool | The answers |
+| --- | --- | --- |
+| Today | "Edit shape", Save | **"The property changed"** (from today, or another date) or **"Fix the outline"** |
+| Today | "Delete boundary" | "No boundary from" a date, or "Remove it from every year" |
+| A past year | "Edit shape", Save | **"It changed later"** (when the outline shown runs past the year) or **"Fix the outline"**, each with its dates, under "Change the 2023 map?" |
+| A past year | "Delete boundary" | "No boundary yet" (the first outline, put in later), "No boundary from", or "Remove it from every year" |
+| A past year with no boundary | "Draw boundary" | Save asks "Add to the 2023 map?" and names the dates: every year when the property has no boundary at all; up to the day before the first outline when one begins later; from Jan 1 of the year when it was removed before |
+| A date | — | Off, with the card's button |
+
+"Use the boundary's acreage?" (S03-12 AC3) is offered only when today's
+boundary changed, since total acres is one number. The overview and the
+property's map point (D22) stay on today's boundary.
 
 ### 6.6 Soft deletes, sync and backups
 
 - **Delete means it never should have been there** (D3). A deleted feature
   is gone from every year, and its placements get its `deleted_at`, as its
   photos do (`feature_service.dart:26` to `35`), so a restore brings all
-  of them back. "No longer there" is not a delete.
+  of them back. "No longer there" is not a delete. Photos saved after
+  their feature is deleted already go with it (S04-36,
+  `FeatureService.addPhotos`, `:48`); a change of place for a deleted
+  feature is refused, as `setGeometry` refuses today.
 - **A removed placement** ("Remove this change") is a soft delete of that
   row alone.
 - **Merging two phones' changes (SYN-4).** Each row is one fact, so most
@@ -392,15 +726,21 @@ boundary asks **"The property changed"** (from today, or another date) or
   | A saves "It moved"; B saves "Fix position" | Both. A's new row, and B's fix to the old row's shape |
   | A and B each save "It moved", on different days | Two rows. The history has both moves in date order |
   | A and B each save "It moved" with the same date | Two rows with one date. The one created later counts; the other shows in "Where it's been" as replaced, for the user to remove |
-  | A adds an earlier place; B fixes today's place | Both. A wrote a new row and the old row's date; B wrote the old row's shape |
+  | A adds an earlier place, or saves "It moved later"; B fixes today's place | Both. A wrote a new row and the old row's date; B wrote the old row's shape, and that row still stands for the later stretch |
+  | A and B each save "It moved later" on the same place | Two new rows with one date (the later counts, the other shows as replaced), and the place's date is the later save's |
+  | A saves "It wasn't there yet"; B saves "It moved later" on the same place | The place's date is the later save's. B's earlier row stays, so the feature shows there before that date until the user removes it in "Where it's been". Nothing is lost |
   | A deletes the feature; B moves it | The feature is deleted. B's row stays live under it, is ignored, and counts again if the feature is restored |
   | A marks it "No longer there"; B logs work on it for a later date | Both kept; the entry shows the advice |
+  | A adds a feature to a past year's map | Its rows arrive whole: the feature, its first placement (the derived id) and the "not there" row |
   | A and B each draw the property's first boundary | One row (its id is derived); the later shape wins, the earlier is in its history |
 
   After any merge the two derived columns are worked out again (D7).
+  Changes from another phone skip the validations and D40's check (D11);
+  the reading rules take any rows.
 - **Backups.** The format doesn't change: a backup is the database file and
   the stored files. A backup from schema 4 restores into v0.5.0 through the
-  same upgrade step.
+  same upgrade step. A v0.5.0 backup isn't restored by v0.4.0, which
+  refuses a newer schema as it does today (`backup_service.dart:315`).
 - **`changes`.** Rows already recorded for `map_features.geometry` and
   `properties.boundary` stay as they are. From schema 5 the history of a
   shape is recorded against the new tables' rows.
@@ -408,7 +748,7 @@ boundary asks **"The property changed"** (from today, or another date) or
 ### 6.7 The migration from schema v4
 
 One `make-migrations` step, `from4To5`, in the upgrade's one transaction
-(D9, O15):
+(D9, O15; `_upgrade`, `database.dart:229`):
 
 1. Create `map_feature_placements` and `property_boundaries` with their
    indexes.
@@ -428,7 +768,9 @@ One `make-migrations` step, `from4To5`, in the upgrade's one transaction
   schema 4 file that is exactly as it was.
 - **Every existing shape becomes "from the beginning".** So after the
   upgrade every year's map is today's map, which is what the app showed
-  before. Nothing moves until the user says something moved.
+  before. Nothing moves until the user says something moved. It is also
+  why "It wasn't there yet" and "It moved later" matter (6.1): they are
+  how the owner turns "always there" into what happened.
 - **Edits made so far aren't turned into moves.** The map has existed
   since v0.3.0, days ago, and its edits were made while first drawing
   things. They are fixes.
@@ -443,10 +785,10 @@ One `make-migrations` step, `from4To5`, in the upgrade's one transaction
 
 | Later feature | What it needs from this | Settled now by |
 | --- | --- | --- |
-| Drive sync (SYN-4) | The registry rows of 6.2; the derived columns rerun after a merge; a repair rule for a feature that arrives with no live placement | D35, D36 |
+| Drive sync (SYN-4) | The registry rows of 6.2; the derived columns rerun after a merge; a repair rule for a feature that arrives with no live placement; D40's check applies to this phone's own writes only | D35, D36, D40 |
 | Members and roles (USR-4) | The role check per table: placements go with features, boundary rows with the boundary | Two tables (6.5) |
 | Restoring deleted things (LOG-10's pattern) | A feature's placements share its `deleted_at` | D3, D38 |
-| KML, KMZ and GeoJSON import (MAP-7) | An imported feature gets one placement from the beginning. Importing a boundary over an existing one asks the same "changed or fix" question | 6.1, 6.5 |
+| KML, KMZ and GeoJSON import (MAP-7) | An imported feature gets one placement from the beginning. Importing a boundary over an existing one asks the same "changed or fix" question, and names its dates | 6.1, 6.5, D40 |
 | The report (RPT-2, RPT-6) | The year's features and boundary, from the rules of 6.3, into the scene it already shares with the screen | D37 |
 | Spotlight routes (CEN-3, CEN-4) | A run reads its route's shape on the run's date, so earlier runs keep the old route's length when the route changes | D37 |
 | Photo points (PHO-8) | Moving a photo point breaks its year-by-year series. Advice on "It moved" for a photo point with photos, when PHO-8 is built | — |
@@ -457,75 +799,140 @@ One `make-migrations` step, `from4To5`, in the upgrade's one transaction
 
 ### 6.9 Which release
 
-**v0.5.0, as Sprint 5's one schema change (schema v5).**
+**v0.5.0, as Sprint 5's one schema change (schema v5).** Accepted by the
+owner on 2026-12-05 (O49).
 
-- *Not v0.4.0.* Sprint 4 has made its schema change (v4), and v0.4.0's
+- *Not v0.4.0.* Sprint 4 made its schema change (v4), and v0.4.0's
   plan says "Nothing in it needs a network, a schema change or a new
-  package". Nothing v0.4.0 builds gets in the way: S04-31 and S04-38
-  change the filter, which this design builds on.
+  package". Nothing v0.4.0 built gets in the way; 6.10 lists what its
+  code asks of the new screens.
 - *Not later than the sync design pass.* That pass (O6) fixes how shapes
-  merge. It should start from D35 and D36.
+  merge. It should start from D35, D36 and, if accepted, D40.
 - *Before any report story draws a map,* so the report is built on the
   year's map from the start.
 - *Meanwhile,* a move saved in v0.4.0 replaces the shape, as today. The
-  earlier shape is in `changes`, and once v0.5.0 is installed "Add an
-  earlier place" puts it back.
+  earlier shape is in `changes`, and once v0.5.0 is installed the year's
+  map or "Add an earlier place" puts it back.
 
-## 7. Architecture decisions to record
+### 6.10 What v0.4.0's code asks of the new screens
 
-Proposed, to follow D32 to D34 in `docs/design/decisions.md` once the owner
-accepts them. D36 changes the role of two columns and replaces no decision:
-D15's "a shape is one merge field" now describes a placement's shape, and
-D7 gains two derived values. D37 amends Q75's "from today's boundary" for
-"Logged on site".
+New in this revision (H10). v0.4.0 changed the map's tools after this
+design was first written. Each row is a habit the new questions must be
+built inside; section 10 gives each a criterion.
+
+| v0.4.0 | What it does today | What this design must do |
+| --- | --- | --- |
+| "Only while current" (S04-5 AC4, D04-13, D04-14, D04-17) | A write's result is used only while the same property is current (`_isCurrent`, `map_screen.dart:574`; `_saveEdit` `:762` to `:778`; `_saveBoundary` `:558` to `:565`; `_openBoundary` `:608` to `:620`), and "Move"'s answer only while the same point is still being moved (`_confirmMove`, `:905`). A sheet pops only while its route is current (`feature_sheet.dart:232`, `:417`; `boundary_sheet.dart:250`, `:274`) | Every new box and date picker is another wait between the user's intent and the write. After each, go on only while the same property, the same view and the same tool are current, and for a sheet only while its route is. The place shown (its id and dates) is kept from before the first wait and is what the write names (D40) |
+| A refused write says so (S04-34; `isWriteRefusal`, `writeSucceeded`, `core/domain/write_refusal.dart:10`, `:15`; `_written`, `map_screen.dart:794`; `saveOrSay`, `core/widgets/failed_write.dart`) | An `Exception`, `ArgumentError` or `StateError` from a write shows "couldn't be saved" and the tool goes on | The new writes throw the same three: `ArgumentError` for a validation, `StateError` for a feature that is gone or a place whose dates changed (D40). Each caller shows its message and keeps the tool, the box's answer dropped. No new error type here: the out of scope table leaves that to the sync design pass |
+| `SheetMessenger` (S04-34 AC7; `core/widgets/sheet_messenger.dart:13`; the sheets' `_failures`, `feature_sheet.dart:209`, `boundary_sheet.dart:204`) | A failure from an open sheet shows over the sheet | "Remove"'s answers, "It's back" and everything in "Where it's been" report failures the same way |
+| The shape edit's "Discard?" (S04-33; `_shapeGuard`, `map_screen.dart:249`; `_shapeChanged` `:686`; `_askDiscardShape` `:691`; `_checkShapeGuard` `:719`; `_savingShape` `:236`) | While its points differ and Save isn't writing, the edit is in the form registry, so Back, "Cancel" and a tapped reminder ask "Discard changes to this shape?" once | Save's new question comes after the full shape check and before the write. While it shows, the edit still counts as changed: "Cancel" on the box goes back to the edit with its moves, and a reminder's "Discard" ends the edit and closes the box with nothing written (`closeRootPopups`, `core/app/notifications.dart:227`). `_savingShape` is true only for the write |
+| The busy guard (S04-47, S04-34 AC10; `FormGuard.busy`, `core/app/form_guards.dart:27`; `refusesPush` `:69`; the feature form's `_saving`, `feature_form_screen.dart:269`, `:390`, `:537`) | While a form's Save runs, Back says "Saving…" and a tapped reminder is dropped | The feature form's "Add to the 2023 map?" is asked after the fields are checked and **before** the form is busy. If it were asked inside `_save` as built, the form would say "Saving…" and drop reminders for as long as the box stayed open. One box at a time, as `_askingShape` shares one |
+| "Discard changes?" on the feature form (D31, S04-22; `_inputs`, `feature_form_screen.dart:450`) | The form compares its inputs with a snapshot taken when it opened | "On the property since", "Still there today" and "Taken down on" join `_inputs`. The dates a past year fills in are part of the snapshot, so an untouched form still closes without a question |
+| The year filter's "Show" (S04-31, S04-38, O38; `showing`, `map_filter.dart:156`; `_announceAdded`, `map_screen.dart:1161`; the sheet's line, `feature_sheet.dart:462` to `:467`) | "Show" brings back a hidden feature, and sets "Any year" only when the year hides it | 6.3's table. One outcome of S04-38 changes (the switch goes off, the year stays); its tests change with a dated note |
+| A failed filter save (S04-34 AC6; `saveMapFilter`, `map_data.dart:61`; `_saveFilter`, `map_screen.dart:1190`; the filter sheet's `_set`, `filters_sheet.dart:117`) | The map stays as it was and a message says so | "Show today" and the new switch save through the same functions |
+| The status cards (`map_screen.dart:1583` to `:1592`; the out of scope row on cards that are cut with nothing to show it) | "Showing 8 of 12 features", "Finding your position…" and the offline banner share about 212 dp on a small phone while a tool runs | The year's card and the count are one card, not two. S05-3 is "the next pass on the map's overlays" that row waits for, so the sign that the cards scroll is a candidate to build with it (section 11) |
+| The surface scan (S04-43 AC5, S04-35 AC12; `test/support/surface_scan.dart`) | Every dialog, sheet and screen must be on the guard list that keeps controls above Android's navigation bar | Each new box, sheet and screen is added to the list in its own story |
+| The new-feature route (S04-30; `AppRoutes.newMapFeature`, `app_routes.dart:42`) | A hand-made link's bad `accuracy` reads as none | The route carries the year in view. A value that isn't a past year the app offers reads as today's "Add" |
+| The overview (D28; `map_screen.dart:118` to `:130`) | A Map route that names a feature ends the overview | Unchanged, with a date on the route too. Leaving for the overview, or another property becoming current, ends a visit to a date (D25) |
+
+## 7. Architecture decisions
+
+**D35 to D38 were accepted by the owner on 2026-12-05 (O49)** and are
+recorded in `docs/design/decisions.md`; that file holds their text. D36
+changes the role of two columns and replaces no decision: D15's "a shape
+is one merge field" now describes a placement's shape, and D7 gains two
+derived values. D37 amends Q75's "from today's boundary" for "Logged on
+site".
+
+**Do they still hold with O50? Yes, each as written. No amendment is
+proposed.**
+
+| # | What it says, in short | Checked against the new flow |
+| --- | --- | --- |
+| D35 | Places are rows: "from this date, this shape" or "not there". A move adds a row, a correction changes a row's shape, taking down adds a "not there" row. Date and shape merge apart | "It moved later" adds a row and changes one row's date. "It wasn't there yet" changes one row's date. A past year's "Add" writes a feature with one or two rows. "Fix position" changes one row's shape. All are writes D35 already describes, and 6.6's new merge cases come out whole |
+| D36 | The boundary the same way, in its own table; the two old columns become derived copies | 6.5's past-year answers are the same writes on the other table |
+| D37 | Every reader says for when: today, a date or a year, each one pure function with no clock | The map on a date (S05-12) is the "date" reader used by a screen. The functions that say what a change may do take today as a value |
+| D38 | "Delete" is for mistakes and takes the placements with it; "No longer there" is a placement; placement dates are validations; a mismatch with entries is advice | "Delete" is unchanged in every view. The new dates are placement dates and block when in the future or outside their question's limits; entries on the wrong side of a date are advice |
+
+**One new decision is proposed,** to follow D39. O50 asks for "a
+confirmation showing it's a past year"; D40 says what that confirmation
+must be true to, for every screen that changes the map's past now or
+later (the boundary, an import over an existing shape):
 
 | # | Decision | Consequences |
 | --- | --- | --- |
-| D35 | *Proposed.* Where a map feature is over time is a list of placements: shared rows that each say "from this date, this shape" or "from this date, not there", with no date meaning from the beginning. A move or a change of shape adds a row; a correction changes a row's shape; taking a feature down adds a "not there" row. The date and the shape are separate merge fields with no CHECK across them. The placement made with its feature has an id derived from the feature's (D1, D9). The map's past is never read from `changes`. (H1, H2, H6) | Two phones' moves both survive, a move and a fix don't collide, and back-filling an earlier year is an ordinary write. |
-| D36 | *Proposed.* The property boundary's history is kept the same way, in its own table, and its first row's id is derived from the property's. `map_features.geometry` and `properties.boundary` keep their names (D6) and become derived copies (D7) of the latest placement with a shape and of the latest boundary row, written by one function after any change to the rows. (H1, H3) | Readers of today's map, the overview's point (D22) and plain readers of the tables go on working; the role check for the boundary stays separate from the one for features (USR-4). |
-| D37 | *Proposed.* Whatever reads a place says for when: today (the map with "Any year", the overview, saved imagery), a date (an entry's place, "Logged on site", a photo's fallback, a census run's route) or a year (the year's map and the report: everything that was there that year, each as it last was that year). Each is one pure function in `core/domain/map/` that takes the date or year and no clock. The scene builder is given resolved features and doesn't change (D21). Nothing resolved is stored (D7, D18), and links between entries and features stay as they are (D19). (H3, H4, H5) | The screen, the report and an entry can't disagree about where a feature was, and a 2023 report rebuilt in 2026 draws the 2023 map. |
-| D38 | *Proposed.* "Delete" means the feature should never have been on the map: a soft delete (D3) that hides it in every year and takes its placements with it. "No longer there" is a placement, not a delete. Placement dates are data validations (a real date, not in the future) and block; a mismatch between an entry's date and its feature's dates is advice and never blocks (NFR-15, O18). (H2) | A feeder taken down stays on earlier years' maps with its entries and photos, and nothing a user logs is refused because of the map's history. |
+| D40 | *Proposed.* A change to where something was starts from the placement the map shows for its view (today, a year or a date), and alters only the dates the user's answer and date say. One pure function works out those dates and the years' maps among them, and they are shown before saving: in the confirmation, with the year in view when it isn't today's. (On today's map, a place or a feature made that day is corrected without the question, O49.) The write names the placement by id with the dates the user was shown, and is refused, writing nothing, when the stored dates no longer match. The app never adds a placement the user didn't state: a year is never fenced off with rows at its ends. Changes that arrive from another phone are not checked this way (D11). (H8, O50) | A fix made while looking at 2023 can't silently change another year, on one phone or once changes can arrive under an open box. The boundary and a later import follow the same rule, and the report can trust that a year's map is what someone confirmed. |
 
 ## 8. For the owner
 
+### Answered on 2026-12-05
+
+| # | Question | Answer |
+| --- | --- | --- |
+| 1 | When you move something and save, should the app ask whether it really moved or you're fixing where the pin was? | **Yes, as recommended (O49):** "It moved" or "Fix position" on the box that is already there, and "It changed" or "Fix the outline" for an area. Not asked on the day you add something |
+| 2 | How exact should "when" be: a date, or just a year? | **A date, today by default (O49)** |
+| 3 | When something moved partway through a year, where does that year's map show it? | **Where it last stood that year (O49).** Each entry still points to where it stood on the entry's date |
+| 4 | When you pick a year, everything that was there, or only features with work logged? | **Today's behavior stays the default, with an "Only features with work logged" switch (O49)** |
+| 5 | Taking something down: "No longer there" or "Delete"? | **Both under "Remove", "No longer there" first (O49)** |
+| 6 | Should a new feature ask when it was put in? | **An optional "On the property since" (O49)** |
+| 7 | Does the property boundary change by year too? | **Yes, it keeps its history too (O49)** |
+| 8 | Is entering earlier moves one feature at a time acceptable? | **Yes (O49).** The year's map is now a second way to do it (O50) |
+| 9 | While you're looking at an earlier year, should moving and adding be switched off? | **No (O50): "Allow fixes on the map but make sure there's a confirmation showing it's a past year."** The recommendation was not taken. 6.1 is redesigned for it: "Move" and "Edit shape" fix where the feature stood then, "Add" can add something that stood only then, and each asks first in a box that names the year and the dates |
+| 10 | When should this be built? | **In v0.5.0, before Drive sync (O49).** D35 to D38 are accepted |
+
+### New questions
+
+Three, from the redesign for O50. Each recommendation is the assumption
+the stories use until the owner answers, and each can change afterward
+with no change to stored data. The analyst gives them their Q numbers.
+
 | # | Question | Recommendation |
 | --- | --- | --- |
-| 1 | **When you move something and save, should the app ask whether it really moved or you're fixing where the pin was?** "It moved" keeps the old place for earlier dates. "Fix position" means it was always here, and every year shows the new place. | Yes, as two buttons on the "Move Feeder 4 here?" box that is already there, so it costs no extra tap. The same when you reshape an area ("It changed" or "Fix the outline"). It doesn't ask on the day you add something, when a nudge is always a fix. |
-| 2 | **How exact should "when" be: a date, or just a year?** | A date, filled in as today. Then work you logged in February stays at the old place when the feeder moved in June. If you only remember the year, pick Jan 1 of it. |
-| 3 | **When something moved partway through a year, where does that year's map show it?** | Where it last stood that year, the way a year's plan is the one in effect at year end. Each log entry still points to where the feeder stood on the entry's own date. |
-| 4 | **When you pick a year on the map, should it show everything that was there that year, or only the features with work logged that year (as it does now)?** | Keep today's behavior as the default, and add a switch, "Only features with work logged", that you can turn off to see the whole map as it was. |
-| 5 | **Taking something down: "No longer there" or "Delete"?** "No longer there" keeps it on earlier years' maps with its entries and photos. "Delete" is for a mistake and removes it from every year. | Offer both when you tap "Remove", with "No longer there" first. |
-| 6 | **Should a new feature ask when it was put in?** Without a date it counts as always having been there, so a feeder added in 2026 would also be on the 2022 map when the switch in question 4 is off. | An optional "On the property since" on the feature's form, left blank unless you fill it in. Adding a point in the field stays as quick as it is. |
-| 7 | **Does the property boundary change by year too** (land bought or sold, a tract added)? | Yes, keep its history the same way. When you edit the boundary the app asks "The property changed" or "Fix the outline". "Logged on site" is then judged against the boundary as it was on the entry's date, which is what you'd want an appraiser to see. The acres you type in Property details stay one number for now. |
-| 8 | **Moves from before now: is entering them one feature at a time acceptable?** Each feature's sheet gets "Where it's been", with "Add an earlier place": say when it moved, then put it where it used to be. | Yes. There is no way to guess past moves, and it is the same tool you'd use to fix a date later. Tell us if you have dozens, and a quicker way can be looked at. |
-| 9 | **While you're looking at an earlier year, should moving and adding be switched off?** | Yes, with a "Show today" button. Changing the map while looking at 2023 would leave it unclear which year you meant. The past is fixed from "Where it's been". |
-| 10 | **When should this be built?** | In v0.5.0, the release after the one in progress, and before Drive sync. After sync exists it becomes much more expensive to change how places are stored. v0.4.0 isn't held up. |
+| 11 | **You drag a feeder on the 2023 map. If the place you're correcting carries on into later years, should the box offer "It moved later" as well as "Fix position"?** "It moved later" means: it stood here until a date you give, and from then on it is where the later maps already show it. "Fix position" means the pin was wrong for the whole stretch, which usually includes today. | **Yes, both, each with the dates it changes.** After the update the app thinks every feature has been in its place forever. With only "Fix position", fixing 2023 would move the feeder on today's map as well, and you would have to cancel and go to "Where it's been". Where the place ended before the next year began, only "Fix position" shows. |
+| 12 | **On a past year's map, should "Remove" offer "It wasn't there yet"?** It sets the date the feature was put in, so it comes off that year's map and earlier ones, and stays on later ones and today's. | **Yes, first in the list,** above "No longer there" and "Delete". It is likely to be the most common fix of a past year: the 2023 map will show everything you have today until you say what came later. Without it, the only choices would take the feature off today's map or delete it. |
+| 13 | **When you add something on a past year's map, what should the form assume?** | **"On the property since" Jan 1 of that year, and "Still there today" switched on.** One switch says it was taken down, with Jan 1 of the next year filled in. The box at Save says which maps it will be on. If "still there" is wrong, you see it on today's map and fix it there; a wrong "gone" would hide it. |
 
 Things to know, with no decision needed unless you disagree:
 
 - **Nothing you've drawn so far changes.** After the update every year's
-  map is the map you have today, until you record a move.
+  map is the map you have today, until you record a move or say something
+  wasn't there yet.
+- **A past year always asks first.** Its box names the year and the dates
+  that change, and a card over the map says "Showing the 2023 map" with
+  "Show today". The year you last chose is remembered, so check the card
+  before changing things in the field.
 - **Log entries and photos need nothing redone.** An entry that names
   "Feeder 4" keeps naming it, and the app works out where Feeder 4 stood
-  on that entry's date.
+  on that entry's date. Opening an entry's "Location on map" shows the
+  map as it was that day.
 - **Renaming a feature, or changing its type or activity, changes it in
-  every year.** Only places and shapes are kept by date.
+  every year.** Only places and shapes are kept by date. The form says so
+  when you open it from a past year.
+- **Dates can't be in the future,** and each box only offers the days for
+  which its sentence is true. In "Where it's been" a date can be changed
+  freely; if that reorders the places, the app says so and saves it.
+- **The map's "Year" list starts at your plan's first year.** For a place
+  from before that, use "Where it's been".
+- **The boundary works the same way.** If its story has to wait a
+  release, the boundary's tools are switched off while a past year
+  shows, and nothing is lost.
 - **A report for an earlier year will draw that year's map,** once reports
   are built.
 - **Until v0.5.0,** moving something replaces its place for every year, as
   it does today. The earlier place isn't lost: the app keeps it in its
-  history, and you can put it back with "Add an earlier place" afterward.
+  history, and you can put it back afterward.
 
 ## 9. Proposed requirement text
 
 For the owner's requirements doc, at the next re-export. New IDs continue
-the MAP series after MAP-14 (the overview, O17).
+the MAP series after MAP-14 (the overview, O17). MAP-15 and MAP-17 are
+reworded in this revision for O50.
 
 | ID | Requirement | Release |
 | --- | --- | --- |
-| MAP-15 | The map keeps where each feature was over time. Saving a move or a change of shape asks whether it changed from a date (earlier dates keep the old place or shape) or was a correction (every date shows the new one). The date defaults to today and can't be in the future. | MVP |
+| MAP-15 | The map keeps where each feature was over time. Saving a move or a change of shape asks whether it changed from a date (earlier dates keep the old place or shape) or was a correction. The date defaults to today and can't be in the future. | MVP |
 | MAP-16 | A feature can be marked "no longer there" from a date without deleting it: it stays on earlier years' maps with its entries and photos. A feature can have a date it was put in. Deleting a feature is for mistakes and removes it from every year. | MVP |
-| MAP-17 | Choosing a year shows the map of that year: each feature where it last stood that year, without features that weren't there. A log entry's location on the map, and a photo with no position of its own, use the feature's place on the entry's or photo's date. Each feature lists where it has been, and an earlier place can be added, re-dated or removed. | MVP |
+| MAP-17 | Choosing a year shows the map of that year: each feature where it last stood that year, without features that weren't there. A past year's map can be corrected: a feature can be moved or reshaped, added, or marked as not there yet or no longer there. Each such change asks first, naming the year and the dates it changes, and changes no other date. A log entry's location on the map, and a photo with no position of its own, use the feature's place on the entry's or photo's date. Each feature lists where it has been, and an earlier place can be added, re-dated or removed. | MVP |
 | MAP-18 | The property boundary keeps its history the same way. "Logged on site" is judged against the boundary on the entry's date, and a year's map and computed acreage use that year's boundary. | MVP |
 
 Changes to existing text:
@@ -539,8 +946,8 @@ Changes to existing text:
 - **RPT-6:** "The map page (section 6) shows an aerial snapshot of that
   year's map with the year's work marked."
 - **NFR-15,** to its list of validations: "a map change dated in the
-  future"; to its list of advice: "work logged on a feature for a date it
-  wasn't on the map".
+  future or outside the dates its question allows"; to its list of
+  advice: "work logged on a feature for a date it wasn't on the map".
 - **Data model:** MapFeature's "geometry" becomes "its places over time";
   add "FeaturePlacement: from date, geometry (or not there); belongs to a
   MapFeature" and "PropertyBoundary: from date, boundary (or none);
@@ -548,10 +955,14 @@ Changes to existing text:
 
 ## 10. Proposed stories
 
-For the analyst, for Sprint 5 (v0.5.0). Numbers are suggestions. The order
-puts the storage and the pure rules first; S05-3 to S05-8 each need S05-1
-and S05-2. S05-8 can slip to the next release without a schema change,
-because S05-1 already stores the boundary's rows.
+For the analyst, for Sprint 5 (v0.5.0). Numbers are suggestions; S05-1 to
+S05-8 keep the numbers of this design's first version, and S05-9 to
+S05-12 are new. Section 11 gives the order and what can run side by
+side.
+
+Every story that adds a box, a sheet or a screen also adds it to S04-43's
+guard list (6.10), keeps every button at least 48 dp (NFR-5), and uses
+American spelling (O34).
 
 ### S05-1 Schema v5: where features and the boundary were
 
@@ -571,10 +982,12 @@ Criteria must pin:
 3. A schema 4 backup restores into the new build and shows the same map.
    `[unit]`
 4. Adding a feature writes the feature and its placement in one
-   transaction, the placement's id derived. Every write to a placement or
-   a boundary row goes through the write path, and afterward the derived
-   column equals the latest row's shape: for a feature, the latest with a
-   shape; for the boundary, the latest row's, null included. `[unit]`
+   transaction, the placement's id derived. It can carry the first
+   placement's date and a "not there" row with its date (S05-5, S05-11),
+   all in the same transaction. Every write to a placement or a boundary
+   row goes through the write path, and afterward the derived column
+   equals the latest row's shape: for a feature, the latest with a shape;
+   for the boundary, the latest row's, null included. `[unit]`
 5. A source scan fails when `map_features.geometry` or
    `properties.boundary` is written anywhere but through `setDerived`.
    `[unit]`
@@ -582,112 +995,192 @@ Criteria must pin:
 7. Drawing a property's first boundary writes the row with the derived
    id, and restores that row when it was deleted. `[unit]`
 8. Reading never throws on a row: an unreadable shape, a date that isn't
-   a date, or a row with no date and no shape (D16). `[unit]`
-9. The existing map, entry and photo tests pass unchanged: with one
-   placement from the beginning, everything reads as before. `[unit]`
-   `[widget]`
+   a date, or a row with no date and no shape (D16). The repositories
+   hand out each feature with its live placements, and each property with
+   its boundary rows. `[unit]`
+9. Until the screen stories change their callers, `setGeometry`
+   (`map_feature_repository.dart:192`), `setBoundary` and `clearBoundary`
+   (`property_repository.dart:490`, `:516`) keep their behavior: the
+   first two change the latest row's shape (or write the boundary's first
+   row), and `clearBoundary` soft-deletes every boundary row. So the
+   existing map, entry and photo tests pass
+   unchanged, except those that pin a `changes` row for
+   `map_features.geometry` or `properties.boundary` (S03-7 AC17; for
+   example `test/core/data/map_history_round7_qa_test.dart` and the
+   registry tests), which now expect it on the new tables' rows, each
+   with a dated note. `[unit]` `[widget]`
 
 ### S05-2 Places over time: the rules
 
-Traces to MAP-15 to MAP-18, D2, D37, D38, NFR-15. Pure Dart; no screen.
+Traces to MAP-15 to MAP-18, D2, D37, D38, D40 (proposed), NFR-15, O50.
+Pure Dart; no screen. It doesn't need S05-1.
 
 Criteria must pin:
 
-1. The order of placements, with the same-date tie. `[unit]`
+1. The order of placements, with the same-date tie, and each place's
+   first and last day. `[unit]`
 2. The place on a date: before the first dated placement, on a move's own
    day, between moves, after "gone", after being put back. `[unit]`
 3. Today's map: the latest placement; a "gone" feature isn't on it.
    `[unit]`
 4. A year's map: moved in June (the new place); taken down in June (on
    that year's map, off the next); put in during the year; not there at
-   all that year; a year before the first dated placement. `[unit]`
-5. The boundary on a date and in a year, by the same rules. `[unit]`
-6. The validations of 6.3, each with its message, as functions the forms
-   and repositories both call. `[unit]`
-7. The advice of 6.3, as `Advice`, with its counts. `[unit]`
-8. The rule for when "It moved or Fix?" is asked (6.1). `[unit]`
-9. `core/domain/` stays pure, and no rule reads a clock. `[unit]`
+   all that year; a year before the first dated placement; the current
+   year; a year after today's. `[unit]`
+5. Each resolver returns the place shown with every feature: its id, its
+   dates, whether it is the first, and whether anything comes after it.
+   `[unit]`
+6. What a change may do (6.3's table): for today, a past year, the
+   current year and a date; for a place that ends inside the year, runs
+   past it, runs until today, is the only one, is the first, and is
+   followed by "not there". Each answer's default date and limits, with
+   today passed in. `[unit]`
+7. The dates a change will alter, and the years' maps among them, for
+   every answer. Applying the answer to the rows changes the place on
+   exactly those days and no other; a test checks it day by day over
+   generated histories. `[unit]`
+8. The plain case for today's view (6.3). `[unit]`
+9. "Show" (6.3's table), every row, as a function beside today's
+   `showing`, so no screen changes until S05-3 moves the callers to it.
+   `MapFilter` gains "only features with work logged": it is written to
+   the filter's text, a filter saved without it reads as on, an older
+   build ignores it, and equality and the default filter take it into
+   account. Tests that pin the filter's exact text change, with a dated
+   note. `[unit]`
+10. The boundary on a date and in a year, and what a change to it may do,
+    by the same functions. `[unit]`
+11. The validations of 6.3, each with its message, as functions the forms
+    and repositories both call. `[unit]`
+12. The advice of 6.3, as `Advice`, with its counts. `[unit]`
+13. `core/domain/` stays pure, and no rule reads a clock. `[unit]`
 
 ### S05-3 The year's map
 
-Traces to MAP-9, MAP-17, S04-31, S04-38, D37.
+Traces to MAP-9, MAP-17, S04-31, S04-38, D37, O49 (questions 3 and 4).
 
 Criteria must pin:
 
 1. With a year chosen, each feature is drawn where it last stood that
    year, and features that weren't there aren't drawn. With "Any year",
-   today's map. `[widget]`
+   today's map. With the current year, today's map and what was taken
+   down this year. `[widget]`
 2. "Only features with work logged" is on by default and behaves as MAP-9
    does today; off, everything that was there shows. It is saved with the
-   filter, and a filter saved before it reads as on. `[unit]` `[widget]`
-3. The legend, "Showing 8 of 12 features" and the camera's start follow
-   the year's features. `[widget]`
+   filter, and a filter saved before it reads as on. A save that fails
+   says so and the map stays (S04-34 AC6). The helper under "Year" is
+   reworded. `[unit]` `[widget]`
+3. The legend and "Showing 8 of 12 features" follow the view's features.
+   When the view shows nothing, the camera starts where today's map
+   would, and the empty card shows only for a property with nothing in
+   any year (S04-4 AC5, S04-35 AC6). Changing the year doesn't move the
+   camera. `[widget]`
 4. The boundary drawn is that year's. `[widget]`
-5. While a past year shows, "Add", "Move", "Edit shape" and "Remove" are
-   off, with the message and "Show today". `[widget]`
-6. "Show" on a feature the year hides, or that wasn't there that year,
-   goes to "Any year" (S04-38's rule, extended). `[widget]`
-7. An unreadable shape in the year's placement lists the feature and
+5. While a past year shows, one card reads "Showing the 2023 map" with
+   "Show today", and holds the count and "Clear" too when the filters
+   hide something. It stays while a tool runs. It doesn't show for "Any
+   year" or the current year. "Show today" saves the filter with "Any
+   year" and keeps the other filters; a failed save says so. `[widget]`
+6. The feature's sheet shows the feature as the view draws it: its
+   measurement, and "Here since …", "Here from … to …" or "Removed …".
+   "Move" and "Edit shape" start from that shape. If the view changed
+   while the sheet was open, nothing starts. `[widget]`
+7. Until S05-10 and S05-11 are built (and S05-8 for the boundary),
+   "Add", "Move", "Edit shape", "Remove" and the boundary's tools are off
+   while a past year shows, with one line and "Show today". This is the
+   starting state those stories replace, so no commit lets a past year be
+   changed without its box. `[widget]`
+8. "Show" on a hidden feature, from the snackbar and from the sheet's
+   line, follows 6.3's table. S04-31's and S04-38's tests for a feature
+   with no work in the chosen year change, with a dated note. `[widget]`
+9. An unreadable shape in the year's placement lists the feature and
    doesn't draw it, as today (D16). `[widget]`
 
 ### S05-4 "It moved" or "Fix position"
 
-Traces to MAP-15, D35, NFR-5.
+Traces to MAP-15, D35, D40 (proposed), NFR-5, O49 (questions 1 and 2).
+Today's map only; S05-10 does a past year.
 
 Criteria must pin:
 
 1. "Move Feeder 4 here?" offers "It moved" and "Fix position", each at
    least 48 dp, with the lines of 6.1. "It moved" adds a placement from
    today; "Fix position" changes the shown placement's shape. `[widget]`
-2. "Change date" under "It moved" takes a date up to today; a future date
-   is refused under the field. The advice line shows how many entries
-   stay and how many move. `[widget]`
+2. "Change date" under "It moved" takes a date after the current place
+   began, up to today; other days aren't offered. The advice line shows
+   how many entries stay and how many move. `[widget]`
 3. "Edit shape" on a line or an area asks "It changed" or "Fix the
-   outline" on Save, when the shape changed. `[widget]`
+   outline" on Save, after the full shape check and only when the shape
+   changed. `[widget]`
 4. On the day a feature was added, and on the day of its latest move, the
    dialog is today's and the save is a fix. `[widget]`
 5. After "It moved", today's map shows the new place, last year's map the
    old one, and an entry dated before the move opens on the old place.
    `[widget]`
-6. On the phone: move a point with "Use my location" and choose "It
+6. The answer is used only while the same property is current and the
+   same point is being moved or the same edit is running (6.10). A
+   refused write shows "The point couldn't be moved." or the shape's
+   message, and the tool goes on with the drag kept. `[widget]`
+7. While Save's question shows, "Cancel" returns to the edit with its
+   moves; a tapped reminder asks "Discard changes to this shape?", and
+   "Discard" ends the edit, closes the question and writes nothing; Save
+   is disabled only while the write runs (S04-33 AC3 and AC4). `[widget]`
+8. With the current year chosen in "Filters", a feature on today's map
+   gets the same two answers. One taken down earlier this year, which
+   that map still shows, gets "Fix position" alone, with the dates of
+   the place shown. `[widget]`
+9. On the phone: move a point with "Use my location" and choose "It
    moved" with gloves on. `[manual]`
 
 ### S05-5 "No longer there", and "On the property since"
 
-Traces to MAP-16, D38.
+Traces to MAP-16, D38, O49 (questions 5 and 6). Today's map only; S05-11
+does a past year.
 
 Criteria must pin:
 
 1. The sheet's button reads "Remove" and offers "No longer there", with a
-   date up to today, and "Delete", each with its line. `[widget]`
+   date after the current place began and up to today, and "Delete", each
+   with its line. `[widget]`
 2. "No longer there" keeps the feature, its entries and its photos; it is
    off today's map and on the maps of the years it was there. `[widget]`
 3. "Delete" behaves as today (S03-10 AC6, S03-17 AC5). `[widget]`
 4. The feature's form has "On the property since", optional. With a date,
-   the feature isn't on earlier years' maps. `[widget]`
+   the feature isn't on earlier years' maps. It counts for "Discard
+   changes?" (D31). On an existing feature it changes the first place's
+   date, with 6.3's advice when it passes a later place's date.
+   `[widget]`
 5. A removed feature's sheet, reached from an entry or an earlier year,
    says "Removed Jun 2, 2025" and offers "It's back", which adds a
    placement from a date. `[widget]`
+6. A failed or refused write shows over the sheet, which stays open
+   (S04-34 AC7); the sheet closes only while its route is current
+   (D04-17). `[widget]`
 
 ### S05-6 "Where it's been"
 
-Traces to MAP-17, D35.
+Traces to MAP-17, D35, D40 (proposed), O49 (question 8).
 
 Criteria must pin:
 
 1. A feature's sheet lists its places, newest first, each with its dates
    ("Since Jun 14, 2024", "Until Jun 13, 2024", "Removed Jun 2, 2025"),
-   and "Show", which shows that place on the map. `[widget]`
+   and "Show", which shows the map on that place's last day (S05-12).
+   `[widget]`
 2. "Add an earlier place": the day it moved from there (up to today, and
    before the next move), then the place (a point is placed; a line or
-   area starts from the earliest shape). Saving writes the new placement
-   with the earliest placement's date, or none, and gives the placement
-   that was earliest the day of the move, in one transaction. `[widget]`
-3. "Change date" and "Remove this change" on a row; the only placement
-   with a shape can't be removed. `[widget]`
-4. "Fix position" on an earlier place changes that row's shape only.
-   `[widget]`
+   area starts from the earliest shape). It is the same write as "It
+   moved later" (S05-9): the new placement takes the earliest
+   placement's date, or none, and the placement that was earliest gets
+   the day of the move, in one transaction. `[widget]`
+3. "Change date" takes any day up to today. A date that passes or equals
+   another place's shows 6.3's advice and saves. "Remove this change";
+   the only placement with a shape can't be removed. `[widget]`
+4. "Fix position" (or "Fix the outline") on a row shows the map on that
+   place's last day with "Move" (or "Edit shape") started, and saving
+   changes that row's shape only, after a box that names its dates
+   (S05-10). `[widget]`
 5. Two placements with one date show the earlier as replaced. `[widget]`
+6. Failures show over the sheet (S04-34 AC7). `[widget]`
 
 ### S05-7 Entries and photos use the place on their date
 
@@ -695,24 +1188,27 @@ Traces to MAP-5, MAP-17, PHO-2, D37, O18.
 
 Criteria must pin:
 
-1. An entry's "Location on map" opens the feature where it stood on the
-   entry's start date. When that isn't today's place, the map shows that
-   year for the visit, with "Showing 2023" and "Show today", and the saved
-   filter doesn't change. `[widget]`
+1. An entry's "Location on map" carries the entry's start date
+   (`entry_screen.dart:496`, `:513`). The feature opens where it stood
+   that day (S05-12). `[widget]`
 2. The entry form's picker lists the features there on the entry's date
    first and the others under "Not there on that date". Changing the
    entry's date regroups them. `[widget]`
 3. An entry that names a feature for a date it wasn't there shows the
-   advice and saves. `[widget]`
+   advice and saves. Its "Location on map" opens the feature's sheet on
+   today's map with "It wasn't on the map on Mar 3, 2021." `[widget]`
 4. A photo with no position of its own shows its feature's place on the
    photo's date (taken, else the entry's start date, else the day it was
-   added). `[unit]` `[widget]`
+   added), in the entry and in the photo viewer. `[unit]` `[widget]`
 5. The links themselves don't change: `entry_features` rows are as
    before. `[unit]`
 
 ### S05-8 The boundary by date
 
-Traces to MAP-6, MAP-18, LOG-14, D36, D37. Can slip one release.
+Traces to MAP-6, MAP-18, LOG-14, D36, D37, D40 (proposed), O49
+(question 7). It can slip one release with no schema change: S05-3's
+criterion 7 then stays in force for the boundary, so its tools are off
+while a past year shows.
 
 Criteria must pin:
 
@@ -722,28 +1218,256 @@ Criteria must pin:
 2. "Delete boundary" asks "No boundary from" a date, or "Remove it from
    every year". `[widget]`
 3. "Logged on site" for an entry uses the boundary on its start date: an
-   entry logged in a pasture later sold still reads "Logged on site".
+   entry logged in a pasture later sold still reads "Logged on site", on
+   the Entry screen, in the entry form and for a photo's fallback.
    `[unit]` `[widget]`
-4. The boundary sheet shows the acreage of the boundary in view; "Use"
-   (S03-12 AC5) is offered only for today's. `[widget]`
-5. The overview's point, "Place on map" and saved imagery use today's
+4. The boundary sheet shows the acreage of the boundary in view. "Use the
+   boundary's acreage?" and "Use as total acres" are offered only when
+   today's boundary is the one changed or shown. `[widget]`
+5. On a past year's map (6.5's table): "Edit shape" asks "It changed
+   later" or "Fix the outline" under "Change the 2023 map?"; "Delete
+   boundary" offers "No boundary yet", "No boundary from" and "Remove it
+   from every year"; "Draw boundary" on a year with none asks "Add to
+   the 2023 map?" with its dates. Each names the dates it changes.
+   `[widget]`
+6. The overview's point, "Place on map" and saved imagery use today's
    boundary, unchanged. `[unit]`
+7. The "only while current" checks of D04-13 and D04-14 hold with the new
+   boxes: with another property made current while a box or the sheet is
+   open, nothing is written to either property and no offer shows.
+   `[widget]`
+
+### S05-9 Changing a place: the writes (new)
+
+Traces to D5, D11, D35, D36, D38, D40 (proposed), S04-34. Plumbing: every
+screen story calls these, so they are built once.
+
+Criteria must pin:
+
+1. One function per change, each in one transaction, for a feature's
+   placements and for boundary rows: fix a place's shape; "it moved" (a
+   new row from a date); "it moved later" and "add an earlier place" (a
+   new row that takes a place's date, and that place takes the move's
+   date); set a place's date ("It wasn't there yet", "On the property
+   since", "Change date"); "not there from" a date; "it's back"; remove a
+   row. `[unit]`
+2. Each names the placement by id and the dates the user was shown (its
+   own date and the next place's). When the stored rows no longer match,
+   it throws a `StateError` and writes nothing (D40). So does a change to
+   a feature that is deleted or gone. `[unit]`
+3. Each runs 6.3's validations before writing and throws an
+   `ArgumentError` when one fails (D11). `isWriteRefusal` is true for
+   every refusal here. `[unit]`
+4. After each, the derived column is right, the row is stamped, and
+   `changes` holds one row per field changed, with the earlier shape
+   (M10). `[unit]`
+5. Applied to stored rows, each changes the place on exactly the days
+   S05-2's function names. `[unit]`
+
+### S05-10 Fixing a past year's map: "Move" and "Edit shape" (new)
+
+Traces to MAP-15, MAP-17, D35, D40 (proposed), O50, NFR-5.
+
+Criteria must pin:
+
+1. While a past year shows, "Move" on a point ends in "Change the 2023
+   map?", which says the year is being changed and offers "Fix position"
+   with the dates of the place shown, in 6.1's words for each case: both
+   dates; until today, with "Today's map changes too."; the only place.
+   It lists the years' maps that change. `[widget]`
+2. "It moved later" is offered when the place shown runs past the year,
+   with "Change date" from Jan 1 of the next year to the place's last day
+   or today, and its line names the dates that change and says later
+   dates don't. Where the place ended inside the year it isn't offered,
+   and one line says why. `[widget]`
+3. After "It moved later": the year's map and earlier ones in the named
+   dates show the new place; the next year's map, today's map and the
+   derived column are unchanged; an entry dated before the move opens on
+   the new place and one dated after on the old. `[widget]`
+4. After "Fix position": every date the box named shows the new place and
+   no other date does. `[widget]`
+5. A feature that moved within the year: "Move" changes the later place,
+   and the box names its dates. `[widget]`
+6. "Edit shape" on a line or an area asks "It changed later" or "Fix the
+   outline" the same way, on Save. `[widget]`
+7. The map stays on the year, the camera doesn't move, and a message
+   repeats the dates. `[widget]`
+8. The map on a date offers "Fix position" and "Fix the outline" only,
+   with the dates of the place shown (for S05-6's rows). `[widget]`
+9. S05-4's criteria 6 and 7 hold for these boxes. With the place's dates
+   changed while the box was open, the write is refused, a message says
+   so and nothing changes (D40). `[widget]`
+10. On the phone: the box at the largest text size on a small screen;
+    every answer and "Cancel" can be reached. `[manual]`
+
+### S05-11 A past year's map: "Add" and "Remove" (new)
+
+Traces to MAP-16, MAP-17, D35, D38, D40 (proposed), O50, D31, S04-47.
+
+Criteria must pin:
+
+1. "Add" while a past year shows opens the form with "When was it
+   there?": "On the property since" filled with Jan 1 of that year (it
+   can be cleared), "Still there today" on, and with it off "Taken down
+   on" filled with Jan 1 of the next year. A line under them says which
+   maps the feature will be on, and shows the advice when the dates keep
+   it off the year shown. `[widget]`
+2. The dates block when in the future or when "Taken down on" isn't after
+   "On the property since". `[widget]`
+3. Save, with the fields valid, asks "Add to the 2023 map?" with the
+   dates and the maps. "Add" writes the feature and its rows in one
+   write; "Cancel" returns to the form. While the box shows the form
+   isn't busy: Back closes the box, nothing says "Saving…", and a tapped
+   reminder isn't dropped (S04-47, 6.10). A second box can't open.
+   `[widget]`
+4. The filled-in dates are part of the form's snapshot: an untouched form
+   closes with no "Discard changes?", and a changed date asks (D31).
+   `[widget]`
+5. After saving, the map stays on the year. A feature the view hides
+   says so with "Show", which follows 6.3's table (the switch goes off
+   and the year stays). `[widget]`
+6. The route's year: one that isn't a past year the app offers opens
+   today's form (S04-30's rule for `accuracy`). `[unit]`
+7. "Remove" while a past year shows offers "It wasn't there yet", "No
+   longer there" and "Delete", in that order, each with its line, date
+   and limits (6.1), under a title that names the year. An answer that
+   doesn't apply isn't offered, and one line says why. `[widget]`
+8. After "It wasn't there yet": the feature is off that year's map and
+   earlier ones and unchanged from the date on; entries before the date
+   show the advice. After "No longer there" from Jan 1 of the year: off
+   that year's map and later ones, today's included; from a date inside
+   the year: still on that year's map, marked "Removed …". `[widget]`
+9. The form opened from a past year by "Edit" says "Name, type, activity
+   and notes are the same in every year." `[widget]`
+10. On the map on a date, "Add" isn't offered, and "Remove" offers what
+    today's map would. `[widget]`
+11. S05-5's criterion 6 holds for these answers. `[widget]`
+
+### S05-12 The map on a date (new)
+
+Traces to MAP-5, MAP-17, D25, D28, D37; H9.
+
+Criteria must pin:
+
+1. The Map route can carry a date with its feature
+   (`AppRoutes.mapFeature`, `app_routes.dart:29`). A date that isn't a
+   real date, or is in the future, reads as none. `[unit]`
+2. When the feature's place on that date isn't the one today's map
+   shows, the Map tab shows every feature and the boundary as they stood
+   that day, centers on the feature and opens its sheet. When it is the
+   same place, the map opens as today (S03-10 AC9). For a feature moved
+   in June, an entry of February opens on the old place and one of July
+   on the new. `[widget]`
+3. A card reads "Showing the map on Feb 3, 2023" with one button: "Show
+   today", or "Show 2024" when a year is chosen in "Filters". The year
+   in "Filters" doesn't apply during the visit; the other filters do.
+   Nothing is saved. `[widget]`
+4. The visit ends with its button, when another property becomes current
+   (D25), and when the overview opens (D28). A Map route that names a
+   feature still ends the overview. `[widget]`
+5. Until S05-10 and S05-11, the tools are off during a visit, as S05-3's
+   criterion 7. `[widget]`
 
 ### Also for the analyst
 
-- **Open questions:** section 8's questions, with the recommendations as
-  the assumptions in use. Questions 1 to 6, 8 and 9 are screen choices and
-  can change with no data change. Question 7 decides whether S05-8 is
-  built; S05-1 stores the boundary's rows either way. Question 10 is the
-  schedule.
-- **The sync design pass (O6)** should take D35 to D38 as given.
+- **Open questions:** section 8's questions 11 to 13, with the
+  recommendations as the assumptions in use. All three are screen choices
+  and can change with no data change. If the owner turns 11 down, S05-10
+  loses criteria 2 and 3 and nothing else moves. If the owner turns 12
+  down, S05-11's criterion 7 loses its first answer.
+- **D40 is proposed, not accepted.** `decisions.md` says no story follows
+  a decision until it is accepted (Q181). The boxes and the dates they
+  name rest on O49 and O50, which are accepted. What rests on D40 alone
+  is the write's check against the dates the user was shown (S05-9's
+  criterion 2, and the second sentence of S05-10's criterion 9). If D40
+  isn't accepted when S05-9 starts, the main session asks the owner;
+  nothing else waits for it.
+- **The sync design pass (O6)** should take D35 to D38 as given, and D40
+  once accepted.
 - **Texts** to pin, from 6.1: "It moved", "Fix position", "It changed",
-  "Fix the outline", "The property changed", "No longer there", "Remove",
-  "Where it's been", "Add an earlier place", "On the property since",
-  "Only features with work logged", "Show today", and the lines under
-  them.
+  "Fix the outline", "It moved later", "It changed later", "The property
+  changed", "No longer there", "It wasn't there yet", "Remove", "It's
+  back", "Where it's been", "Add an earlier place", "On the property
+  since", "When was it there?", "Still there today", "Taken down on",
+  "Only features with work logged", "Show today", "Showing the 2023 map",
+  "Change the 2023 map?", "Add to the 2023 map?", and the lines under
+  them. The four new answers' words are proposals.
+- **Tests that change:** S04-31's and S04-38's "Show" for a feature with
+  no work in the chosen year (S05-3); the tests that pin `changes` rows
+  for the two columns that become derived (S05-1); the tests that pin
+  the saved filter's exact text (S05-2).
 
-## 11. Left for later, and not recommended
+## 11. Sprint 5 at a glance
+
+For the analyst. Recommendations only; the analyst and the owner decide.
+
+**The order, with two developers at most.** Each column is built top to
+bottom. Stories on one line can run at the same time.
+
+| Step | Developer 1 | Developer 2 | Why this order |
+| --- | --- | --- | --- |
+| 1 | S05-1 Schema v5 | S05-2 The rules | S05-2 is pure Dart and needs no table. S05-1 is alone in `database.dart`, the registry and the repositories |
+| 2 | S05-9 The writes | S05-3 The year's map | Both need step 1's two stories merged. S05-9 stays in `core/data/`; S05-3 is the first to change `map_screen.dart`, `map_data.dart`, `core/data/map_filter_store.dart`, `filters_sheet.dart` and `feature_sheet.dart` |
+| 3 | (S05-9, if still open) | S05-12 The map on a date | S05-12 changes `map_screen.dart`, `app.dart` and `app_routes.dart`, so it follows S05-3 in the same column |
+| 4 | S05-4 "It moved" or "Fix position" | S05-7 Entries and photos | From here Developer 1 has `map_screen.dart` and `move_point.dart`. S05-7 is in `features/log/`, `core/data/photo_providers.dart` and the photo viewer |
+| 5 | S05-10 A past year's "Move" and "Edit shape" | S05-5 "No longer there" and "On the property since" | S05-10 builds on S05-4's dialog. S05-5 is in `feature_sheet.dart`, `feature_form_screen.dart` and `feature_details.dart` |
+| 6 | S05-8 The boundary by date | S05-11 A past year's "Add" and "Remove" | S05-8 reuses S05-10's boxes and changes `boundary_sheet.dart`, `_saveEdit`, `_saveBoundary` and the "Logged on site" readers S05-7 has finished with. S05-11 waits for S05-10 to merge. Its small change in `map_screen.dart` (the route's year in `_pushForm`, the message in `_announceAdded`) is in other functions than S05-8's; the second to merge takes the first |
+| 7 | S05-6 "Where it's been" (whoever is free) | — | It needs S05-9, S05-12 and S05-10, and changes `feature_sheet.dart` after S05-5 and S05-11 |
+
+- **What depends on what:** S05-3 and S05-9 need S05-1 and S05-2. S05-4
+  needs S05-3 and S05-9. S05-10 needs S05-4. S05-5 needs S05-3 and
+  S05-9. S05-11 needs S05-5 and S05-10. S05-12 needs S05-3. S05-7 needs
+  S05-12. S05-8 needs S05-9 and S05-10. S05-6 needs S05-9, S05-10 and
+  S05-12.
+- **Every commit is safe.** S05-3 and S05-12 land with the tools off on a
+  past year and on a date; S05-10, S05-11 and S05-8 turn them on, each
+  with its box. If one of those slips, the past year is for looking in
+  that respect, and nothing changes silently.
+- **What can slip without a schema change:** S05-8 (the boundary's
+  tools stay off on a past year), then S05-6 (the year's map already
+  covers most back-filling), in that order. S05-10 and S05-11 are what
+  O50 asked for and shouldn't slip.
+
+**The schema v5 migration's place.** It is S05-1, first, and Sprint 5's
+only schema change (D9: one per sprint).
+
+- The steps, as S04-2 did for v4: add the two tables to
+  `core/data/tables/` and the database, raise `schemaVersion`
+  (`database.dart:66`) to 5, run `dart run drift_dev make-migrations`
+  (it writes `drift_schemas/app_database/drift_schema_v5.json` and
+  regenerates `database.steps.dart` and `test/drift/app_database/generated/`),
+  write `_from4To5` and add it to `stepByStep` (`database.dart:232`),
+  then the registry and
+  `dart run build_runner build --delete-conflicting-outputs`.
+- Tests: the generated schema check for 4 to 5 and a data test as S05-1's
+  criterion 2 (beside `migration_v3_to_v4_test.dart`). O15 asks for no
+  more before v1.0: no copy of the file first, and no tests that stop
+  the upgrade at every statement.
+- **Anything else in Sprint 5 that needs a table or a column must join
+  `from4To5`, and be designed before S05-1 starts.** None is recommended
+  (below).
+
+**What else is a candidate for Sprint 5.**
+
+| Candidate | From | Recommendation |
+| --- | --- | --- |
+| A sign that the map's status cards scroll when they're cut | `sprint-04.md`'s out of scope table ("the next pass on the map's overlays") | **With S05-3.** S05-3 adds the year's card to those cards, so this is that pass (6.10) |
+| "Go to my location"'s failure messages after the Map tab is left (`_goToMyLocation`, `map_screen.dart:994`, checks `mounted`, not `_showing`) | The same table ("the next change to the property map's location requests") | **A small story in Developer 1's column,** after S05-4, which is in the same file |
+| A feature opened from an entry centered above its sheet | The same table ("the map's next pass on the camera") | **With S05-12,** which changes `_focusOnce` (`map_screen.dart:345`) |
+| Restoring a deleted map feature, with LOG-10 (restore deleted entries for 30 days; Next) | `sprint-03.md`'s out of scope table; the out of scope row on how a restore numbers photo rows | **Not Sprint 5 unless the owner asks.** It fits (placements share their feature's `deleted_at`, no schema), and it would soften "Delete is for mistakes". But it is a Next item with an open point of its own (observation 39) |
+| The annual report (RPT-1 to RPT-5, RPT-9 to RPT-11; MVP) | Requirements; `sprint-03.md` ("Reports sprint") | **Design it during Sprint 5, build it in Sprint 6.** It is the largest MVP piece not started, it needs a table (RPT-5, RPT-10: a second schema change, so not this sprint), and CLAUDE.md asks for an architect pass on reports first. That pass can start once S05-2's rules are merged, and settles H7 |
+| CSV export (RPT-4; MVP) | Requirements | **With the report design,** so the CSV, the report and the later Activity Log Sheet (SYN-8) share one list of columns |
+| Census basics (CEN-1, CEN-3, CEN-4, CEN-6 to CEN-8; MVP) | Requirements; `sprint-03.md` ("With census (later)") | **Not Sprint 5.** It needs tables and a data model pass. A spotlight run reads its route on the run's date (D37), so it builds on Sprint 5 |
+| Sign-in and Drive sync (USR-3, SYN-2 to SYN-7, SYN-11; MVP) | `sprint-04.md`'s out of scope table and "Planned so far" | **Not Sprint 5.** It waits for the owner's Google Cloud setup (Q96), the spike (S03-27) and the sync design pass. O49 puts the map's history before it |
+| Importing a boundary or features (MAP-7; Next) | Requirements | **After v0.5.0.** It should write placements from the start (6.8). GeoJSON needs no new package; KML needs an XML parser, which the package policy sends to the owner first |
+| Entry search and filters (LOG-11), version history (PLN-10), one-tap logging from a reminder (LOG-4); all Next | Requirements | **Not yet.** None needs a schema change, but MVP's gate (a full year logged and reported) is still short of reports, census and sync |
+| "Ready for v1.0" migration safety (O15, D9) | `sprint-03.md`'s out of scope table | **Not yet:** the sprint of the release before v1.0 |
+
+So the recommended Sprint 5 is the twelve stories above, the three small
+map items that share their files, and, beside the build, the architect's
+design pass for reports.
+
+## 12. Left for later, and not recommended
 
 Left for later, because each is cheap then:
 
@@ -758,6 +1482,18 @@ Left for later, because each is cheap then:
 - **A year on the overview of all properties.** The overview is today.
 - **A property's acres, owners and accounts by year** (H7): for the report
   design pass.
+- **Years before the plan on the map's "Year" list** (H11).
+- **A gap in the middle of a feature's history** (taken down for a while
+  between two recorded places). "No longer there" is offered only when
+  nothing comes after the place shown; a gap can be made by removing and
+  adding again. If the owner meets the case, it is one more row in "Where
+  it's been".
+- **"Add", and "It moved later", on the map on a date.** The visit is for
+  one feature.
+- **"Log work here" starting on a date in the year shown.** It starts at
+  today, as built.
+- **Undo for a past year's change.** "Where it's been" lists every place
+  and can re-date or remove it.
 
 Not recommended:
 
@@ -770,6 +1506,10 @@ Not recommended:
 - **A copy of the whole map per year,** made at year end. Every feature
   would be stored every year, a correction would have to be made in each
   copy, and two phones would merge copies, not facts.
+- **Changing only the year shown, with rows at the year's ends** (option
+  P2): it stores moves nobody stated, and is one shape per year again.
+- **Saving a past year's drag as a fix without saying which dates it
+  reaches** (H8).
 - **Storing an entry's place on its link, or a resolved shape anywhere**
   (D7, D18): it would go stale the first time a date is corrected.
 - **A CHECK tying a placement's date to its shape.** It would make them
