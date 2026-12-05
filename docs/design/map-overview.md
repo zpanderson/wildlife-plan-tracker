@@ -1561,7 +1561,7 @@ fills in D32 and replaces nothing.
 
 | # | Decision | Consequences |
 | --- | --- | --- |
-| D39 | *Proposed.* A bundled data file records its publisher's terms beside its source. A reference file's `maxZoom` is the shallower of two limits: what its measured accuracy supports, and the largest scale its publisher says it may be shown at. Going past a publisher's stated limit is the owner's decision, recorded with the file. A credit the terms require is a row in About, built from the file and tested with it. The app puts a file to no use its terms rule out: the Census cartographic file is drawn, and never used to measure or to work out which county a place is in. (C7; O45) | A line never shows past its publisher's scale by accident, a data change can't drop a required credit, and a later feature that needs counties as areas starts from a file that allows it. |
+| D39 | *Accepted by the owner on 2026-12-05 (O52).* A bundled data file records its publisher's terms beside its source. A reference file's `maxZoom` is the shallower of two limits: what its measured accuracy supports, and the largest scale its publisher says it may be shown at. Going past a publisher's stated limit is the owner's decision, recorded with the file. A credit the terms require is a row in About, built from the file and tested with it. The app puts a file to no use its terms rule out: the Census cartographic file is drawn, and never used to measure or to work out which county a place is in. (C7; O45) | A line never shows past its publisher's scale by accident, a data change can't drop a required credit, and a later feature that needs counties as areas starts from a file that allows it. |
 
 ### 10.12 For the owner
 
