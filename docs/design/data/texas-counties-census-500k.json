@@ -3,7 +3,7 @@
 "source":"U.S. Census Bureau, 2023 Cartographic Boundary File, County and Equivalent for United States, 1:500,000 (cb_2023_us_county_500k)",
 "sourceUrl":"https://www2.census.gov/geo/tiger/GENZ2023/shp/cb_2023_us_county_500k.zip",
 "sourceSha256":"99d6597b1fc7767deef62e01d28d8b5dcbd578e151855f7dc0d173cbf5bf0868",
-"license":"Free to use in a product or publication; acknowledgement must be given to the U.S. Census Bureau as the source (the file's own metadata, Use Constraints). Access constraints: none.",
+"license":"Free to use in a product or publication; acknowledgement must be given to the U.S. Census Bureau as the source. Intended display scale 1:500,000; not to be displayed at larger scales. Not for geographic analysis, geocoding addresses or determining precise geographic area relationships. (From the file's own metadata: Use Constraints. Access constraints: none.)",
 "retrieved":"2026-12-05",
 "simplifiedToKm":0.1,
 "maxZoom":10,
