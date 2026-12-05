@@ -25,6 +25,7 @@ import '../../core/domain/photos/photo_item.dart';
 import '../../core/domain/photos/photo_messages.dart';
 import '../../core/domain/photos/photo_screening.dart';
 import '../../core/domain/retired_practices.dart';
+import '../../core/domain/write_refusal.dart';
 import '../../core/map/feature_badge.dart';
 import '../../core/map/map_providers.dart';
 import '../../core/widgets/add_photos_sheet.dart';
@@ -32,6 +33,7 @@ import '../../core/widgets/advice_view.dart';
 import '../../core/widgets/entry_tile.dart';
 import '../../core/widgets/photo_list.dart' show photoViewerDeletedLast;
 import '../../core/widgets/photo_section.dart';
+import '../../core/widgets/sheet_messenger.dart';
 import 'filters_sheet.dart' show MapFilterTexts;
 import 'map_data.dart';
 
@@ -197,6 +199,31 @@ class _FeatureSheetState extends ConsumerState<FeatureSheet> {
         messenger?.showSnackBar(SnackBar(content: Text(message)));
   }
 
+  /// The sheet's own messenger, for a failure while the sheet stays open
+  /// (S04-34 AC7).
+  final _sheetMessenger = GlobalKey<SheetMessengerState>();
+
+  /// Where a failure from the sheet shows: over the sheet while it is
+  /// open, where it can be read (S04-34 AC7); else as [_messages]. Read
+  /// before an await, as a messenger is.
+  ValueChanged<String> _failures() {
+    final elsewhere = _messages();
+    return (message) {
+      if (_sheetMessenger.currentState?.show(message) ?? false) return;
+      elsewhere(message);
+    };
+  }
+
+  /// "Show" on "Your filters hide this feature." (S04-31 AC3): a filter
+  /// that can't be saved says so over the sheet, and the line stays
+  /// (S04-34 AC6).
+  Future<void> _showHidden(MapFeatureInfo feature) async {
+    final show = _failures();
+    if (!await showHiddenFeature(ref, widget.propertyId, feature)) {
+      show(photoChangeFailedMessage);
+    }
+  }
+
   void _close([FeatureSheetResult? result]) {
     if (_closing) return;
     _closing = true;
@@ -298,10 +325,12 @@ class _FeatureSheetState extends ConsumerState<FeatureSheet> {
               // The sweep takes them later.
             }
             // None was stored, so nothing says it was added (S04-39).
+            // The count given to the save, not the number picked: "The
+            // photos couldn't be added." for two or more (S04-34 AC8).
             return PreparedOutcome.notStored([
               error is ArgumentError
                   ? overLimitMessage(PhotoTarget.feature, photos.length)
-                  : photoFailedMessage,
+                  : photosNotAddedMessage(photos.length),
             ]);
           } finally {
             preparation?.end();
@@ -363,11 +392,15 @@ class _FeatureSheetState extends ConsumerState<FeatureSheet> {
       ),
     );
     if (confirmed != true || !mounted) return;
-    final show = _messages();
-    try {
-      _closing = true;
-      await ref.read(featureServiceProvider).softDelete(feature.id);
-    } on Exception {
+    final show = _failures();
+    _closing = true;
+    // A refusal (an `ArgumentError` or a `StateError`) says so as a failed
+    // write does; the sheet stays open, and the message shows over it
+    // (S04-34 AC7).
+    final deleted = await writeSucceeded(
+      () => ref.read(featureServiceProvider).softDelete(feature.id),
+    );
+    if (!deleted) {
       _closing = false;
       show(FeatureSheetTexts.deleteFailed);
       return;
@@ -386,7 +419,10 @@ class _FeatureSheetState extends ConsumerState<FeatureSheet> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      SheetMessenger(key: _sheetMessenger, child: _content(context));
+
+  Widget _content(BuildContext context) {
     final features = ref.watch(mapFeaturesProvider(widget.propertyId));
     final plans = ref.watch(propertyPlansProvider(widget.propertyId));
     if (features.hasError || plans.hasError) {
@@ -428,11 +464,7 @@ class _FeatureSheetState extends ConsumerState<FeatureSheet> {
         padding: const EdgeInsets.only(bottom: 24),
         children: [
           if (hidden)
-            _HiddenByFilters(
-              onShow: () => unawaited(
-                showHiddenFeature(ref, widget.propertyId, feature!),
-              ),
-            ),
+            _HiddenByFilters(onShow: () => unawaited(_showHidden(feature!))),
           _Details(
             feature: feature!,
             choices: ref.watch(

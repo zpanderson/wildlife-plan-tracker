@@ -8,6 +8,7 @@ import '../../core/domain/map/map_feature.dart';
 import '../../core/domain/map/map_filter.dart';
 import '../../core/domain/map/map_legend.dart';
 import '../../core/domain/map/symbol_library.dart';
+import '../../core/domain/write_refusal.dart';
 import '../../core/map/map_providers.dart';
 import '../../core/map/map_scene.dart';
 
@@ -34,30 +35,36 @@ final mapFilterProvider = StreamProvider.autoDispose.family<MapFilter, String>(
 /// filter with [feature] on show again (its activity and type, and any
 /// year when the year hides it), and the map follows it. The years of
 /// work are the ones the map draws with, read at the tap; while they
-/// aren't loaded, the feature counts as having none, so the year goes. As
-/// the filter sheet's taps, a filter that can't be saved leaves the map as
-/// it was, with no message. Other errors are bugs and still surface (as
-/// S04-34 asks).
-Future<void> showHiddenFeature(
+/// aren't loaded, the feature counts as having none, so the year goes.
+///
+/// Returns whether it was saved. A filter that can't be saved (an
+/// `Exception`, an `ArgumentError` or a `StateError`) leaves the map and
+/// the stored filter as they were, and the caller says "The change
+/// couldn't be saved." (S04-34 AC6). Other errors are bugs and still
+/// surface.
+Future<bool> showHiddenFeature(
   WidgetRef ref,
   String propertyId,
   MapFeatureInfo feature,
-) async {
-  try {
-    final years =
-        ref.read(entryYearsByFeatureProvider(propertyId)).value ?? const {};
-    await ref
-        .read(mapFilterStoreProvider)
-        .showFeature(propertyId, feature, entryYearsByFeature: years);
-  } on Object catch (error) {
-    if (error is! Exception &&
-        error is! ArgumentError &&
-        error is! StateError) {
-      rethrow;
-    }
-    // Left as it was.
-  }
-}
+) => writeSucceeded(() async {
+  final years =
+      ref.read(entryYearsByFeatureProvider(propertyId)).value ?? const {};
+  await ref
+      .read(mapFilterStoreProvider)
+      .showFeature(propertyId, feature, entryYearsByFeature: years);
+});
+
+/// Saves [filter] for property [propertyId] on this phone (S03-7 AC7), and
+/// the map follows it. Returns whether it was saved: a filter that can't
+/// be saved leaves the map and the stored filter as they were, and the
+/// caller says so (S04-34 AC6).
+Future<bool> saveMapFilter(
+  WidgetRef ref,
+  String propertyId,
+  MapFilter filter,
+) => writeSucceeded(
+  () => ref.read(mapFilterStoreProvider).save(propertyId, filter),
+);
 
 /// The years of each feature's linked entries, for the year filter (S03-7
 /// AC8).

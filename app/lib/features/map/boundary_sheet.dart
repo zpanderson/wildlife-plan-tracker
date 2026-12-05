@@ -9,7 +9,9 @@ import '../../core/domain/formatting.dart';
 import '../../core/domain/map/boundary.dart';
 import '../../core/domain/map/drawing.dart';
 import '../../core/domain/map/geometry.dart';
+import '../../core/domain/write_refusal.dart';
 import '../../core/widgets/advice_view.dart';
+import '../../core/widgets/sheet_messenger.dart';
 import 'map_data.dart';
 
 /// The property boundary's texts (S03-12).
@@ -192,6 +194,21 @@ class BoundarySheet extends ConsumerStatefulWidget {
 class _BoundarySheetState extends ConsumerState<BoundarySheet> {
   var _busy = false;
 
+  /// The sheet's own messenger, for a failure while the sheet stays open
+  /// (S04-34 AC7).
+  final _sheetMessenger = GlobalKey<SheetMessengerState>();
+
+  /// Where a failure from the sheet shows: over the sheet while it is
+  /// open, where it can be read (S04-34 AC7); else where the sheet's other
+  /// messages go. Read before an await, as a messenger is.
+  ValueChanged<String> _failures() {
+    final elsewhere = _messages(context, widget.onMessage);
+    return (message) {
+      if (_sheetMessenger.currentState?.show(message) ?? false) return;
+      elsewhere(message);
+    };
+  }
+
   Future<void> _run(Future<void> Function() action) async {
     if (_busy) return;
     setState(() => _busy = true);
@@ -209,19 +226,21 @@ class _BoundarySheetState extends ConsumerState<BoundarySheet> {
       property: property,
       boundaryAcres: acres,
       ask: false,
-      onMessage: widget.onMessage,
+      onMessage: _failures(),
     );
   });
 
   Future<void> _delete() => _run(() async {
     final confirmed = await confirmDeleteBoundary(context);
     if (confirmed != true || !mounted) return;
-    final show = _messages(context, widget.onMessage);
-    try {
-      await ref
-          .read(propertyRepositoryProvider)
-          .clearBoundary(widget.propertyId);
-    } on Exception {
+    final show = _failures();
+    // A refusal (an `ArgumentError`, or a `StateError` for a property
+    // that is gone) says so as a failed write does (S04-34 AC4).
+    final deleted = await writeSucceeded(
+      () =>
+          ref.read(propertyRepositoryProvider).clearBoundary(widget.propertyId),
+    );
+    if (!deleted) {
       show(BoundaryTexts.deleteFailed);
       return;
     }
@@ -229,7 +248,10 @@ class _BoundarySheetState extends ConsumerState<BoundarySheet> {
   });
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      SheetMessenger(key: _sheetMessenger, child: _content(context));
+
+  Widget _content(BuildContext context) {
     final property = ref.watch(propertyProvider(widget.propertyId));
     final boundary = ref.watch(mapBoundaryProvider(widget.propertyId));
     final theme = Theme.of(context);
@@ -434,14 +456,11 @@ Future<void> useBoundaryAcres(
       }
       if (!context.mounted) return;
       final show = _messages(context, onMessage);
-      try {
-        await ref
+      final used = await writeSucceeded(
+        () => ref
             .read(propertyRepositoryProvider)
-            .setTotalAcres(property.id, acres);
-      } on Exception {
-        show(BoundaryTexts.useFailed);
-      } on ArgumentError {
-        show(BoundaryTexts.useFailed);
-      }
+            .setTotalAcres(property.id, acres),
+      );
+      if (!used) show(BoundaryTexts.useFailed);
   }
 }

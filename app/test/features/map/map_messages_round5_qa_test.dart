@@ -2,8 +2,9 @@
 // - AC1: the add-photos flow started from the feature sheet ("2 photos
 //   added") shows in the Map tab's messenger (D04-10; fixed on 2026-12-04,
 //   when this test was unskipped and its "(D04-10, today)" test, which
-//   pinned the defect, was deleted), and a sheet's message waits hidden
-//   under the open sheet (observation).
+//   pinned the defect, was deleted), and a sheet's failure message, which
+//   waited hidden under the open sheet (observation 20), shows over it
+//   since S04-34 AC7 (2026-12-05).
 // - AC2: real taps on "Finish", "Cancel" and "Save" with S03-9 AC3's
 //   longest message at 320 x 568 and 2.0x text; the real "Add my position"
 //   timeout while drawing; D03-140's banner kept off the crosshair while a
@@ -28,6 +29,7 @@ import 'feature_photos_test.dart'
 import 'map_messages_test.dart'
     show
         expectBarAboveSnackBar,
+        expectOverSheet,
         mapTabSnack,
         mapTabSnackBar,
         refusingHilltop,
@@ -82,32 +84,35 @@ void main() {
       );
     });
 
-    testWidgets("QA S04-32 AC1 (observation): a failed \"Delete boundary\"'s "
-        'message is hidden under the open sheet, and shows for its 4 '
-        'seconds only once the sheet closes', (tester) async {
+    // Changed on 2026-12-05 by S04-34 AC7 (v0.4.0 observation 20, this
+    // test's observation): the message was hidden under the open sheet and
+    // showed only once it closed. It now shows over the open sheet for its
+    // 4 seconds, and nothing waits under the sheet.
+    testWidgets('QA S04-32 AC1 (observation 20), S04-34 AC7: a failed '
+        '"Delete boundary"\'s message shows over the open sheet for its 4 '
+        'seconds, and nothing waits under it for the sheet to close', (
+      tester,
+    ) async {
       await useLargeText(tester, phone: const Size(360, 640), scale: 1);
       final map = await refusingHilltop(tester);
       await openBoundary(tester, map);
       await tapSheet(tester, BoundaryTexts.delete);
       await tester.tap(dialogButton(BoundaryTexts.deleteConfirm));
       await tester.pumpAndSettle();
-      final sheetRect = tester.getRect(find.byType(BoundarySheet));
-      final message = tester.getRect(mapTabSnackBar);
-      // The sheet, drawn over the map, covers the whole message.
-      expect(
-        sheetRect.intersect(message),
-        message,
-        reason: 'sheet $sheetRect, message $message',
+      expectOverSheet(
+        tester,
+        find.byType(BoundarySheet),
+        BoundaryTexts.deleteFailed,
       );
+      expect(mapTabSnackBar, findsNothing);
       await tester.pump(const Duration(seconds: 10));
       await tester.pumpAndSettle();
-      expect(mapTabSnack(BoundaryTexts.deleteFailed), findsOneWidget);
+      expect(find.byType(SnackBar), findsNothing);
+      expect(find.byType(BoundarySheet), findsOneWidget);
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
-      expect(mapTabSnack(BoundaryTexts.deleteFailed), findsOneWidget);
-      await tester.pump(const Duration(seconds: 5));
-      await tester.pumpAndSettle();
-      expect(mapTabSnackBar, findsNothing);
+      expect(find.byType(SnackBar), findsNothing);
+      expect(mapTabSnack(BoundaryTexts.deleteFailed), findsNothing);
     });
   });
 

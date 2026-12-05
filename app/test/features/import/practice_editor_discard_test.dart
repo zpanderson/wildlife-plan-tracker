@@ -316,23 +316,43 @@ void main() {
   });
 
   group('S04-22 AC7: Save', () {
-    testWidgets('S04-22 AC7: when Save fails, the editor stays open with its '
-        'values and still asks on Back', (tester) async {
+    // Changed on 2026-12-05 by S04-34 AC9 (v0.4.0 observation 78): the
+    // failed write reached the zone with no message. Save now catches it
+    // and says "The practice couldn't be saved."; nothing reaches the zone,
+    // and Save can be tapped again.
+    testWidgets('S04-22 AC7, S04-34 AC9: when Save fails, "The practice '
+        'couldn\'t be saved." shows, the editor stays open with its values, '
+        'Save can be tapped again, and Back still asks', (tester) async {
       final (app, _) = await draftWithWaterChecks(tester);
       await openWaterChecks(tester);
       final before = await databaseRows(app.db);
       await refuseWrites(app.db, 'planned_practices');
       await typeIn(tester, 'Description', 'Trough checks');
-      // The editor's Save doesn't catch a failed write: it reaches the zone.
       final errors = await tapCatchingErrors(
         tester,
         find.widgetWithText(TextButton, 'Save'),
       );
-      expect(errors, isNotEmpty, reason: 'the write failed');
+      expect(errors, isEmpty, reason: 'no error goes unhandled');
+      expect(find.text(practiceSaveFailedMessage), findsOneWidget);
       expect(find.byType(AlertDialog), findsNothing, reason: 'Save never asks');
       expect(editor, findsOneWidget);
       expect(textIn(tester, 'Description'), 'Trough checks');
       expect(hasChanges(tester), isTrue);
+
+      // Save can be tapped again; it fails again and says so again.
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pumpAndSettle();
+      expect(find.text(practiceSaveFailedMessage), findsNothing);
+      expect(
+        await tapCatchingErrors(
+          tester,
+          find.widgetWithText(TextButton, 'Save'),
+        ),
+        isEmpty,
+      );
+      expect(find.text(practiceSaveFailedMessage), findsOneWidget);
+      expect(editor, findsOneWidget);
+      expect(textIn(tester, 'Description'), 'Trough checks');
 
       await appBarBackSettled(tester);
       await discardChanges(tester);

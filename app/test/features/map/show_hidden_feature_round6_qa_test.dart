@@ -2,7 +2,8 @@
 // developer's readings (the owner was away): "Show" from the sheet always
 // sets "Any year" (narrowed by S04-38 on 2026-12-04: the year stays when
 // the feature has work in it); the line sits above the name; the camera doesn't move;
-// a failed save shows nothing and leaves the map. Also "No activity",
+// a failed save leaves the map (and, since S04-34 AC6 on 2026-12-05,
+// says "The change couldn't be saved."). Also "No activity",
 // several hidden activities and types, a feature hidden only by the year,
 // and the line following the filters and the entries live. With the fake
 // surface.
@@ -17,6 +18,10 @@ import 'package:wildlife_plan_tracker/core/domain/activity.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/geometry.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/map_feature.dart';
 import 'package:wildlife_plan_tracker/core/domain/map/map_filter.dart';
+import 'package:wildlife_plan_tracker/core/domain/photos/photo_messages.dart'
+    show photoChangeFailedMessage;
+import 'package:wildlife_plan_tracker/features/map/map_screen.dart'
+    show MapScreen;
 
 import '../../support/fake_map_surface.dart';
 import '../../support/feature_helpers.dart';
@@ -210,10 +215,16 @@ void main() {
     });
   });
 
-  group('QA S04-31 reading 5: a filter that can\'t be saved', () {
-    testWidgets('QA S04-31 AC3 (reading 5): the sheet\'s "Show" with a save '
-        'that fails: no message, nothing thrown, the feature stays hidden '
-        'and the line stays', (tester) async {
+  // Changed on 2026-12-05 by S04-34 AC6 (v0.4.0 observation 28): a filter
+  // that couldn't be saved said nothing (reading 5). It now says "The
+  // change couldn't be saved." (over the open sheet, AC7; in the Map tab's
+  // messenger after the snack bar's "Show"); the map, the line and the
+  // stored filter stay as they were, as before.
+  group('QA S04-31 reading 5, S04-34 AC6: a filter that can\'t be saved', () {
+    testWidgets('QA S04-31 AC3 (reading 5), S04-34 AC6: the sheet\'s "Show" '
+        'with a save that fails: "The change couldn\'t be saved." over the '
+        'sheet, nothing thrown, the feature stays hidden and the line '
+        'stays', (tester) async {
       final (map, property, practices) = await ranch();
       final feeder = await map.feeder(property.id, 'Feeder 1');
       final entry = await map.app.logWork(
@@ -237,16 +248,25 @@ void main() {
       await tester.pumpAndSettle();
       expect(store.saves, 1);
       expect(tester.takeException(), isNull);
-      expect(find.byType(SnackBar), findsNothing);
+      expect(
+        find.descendant(
+          of: find.descendant(of: sheet, matching: find.byType(SnackBar)),
+          matching: find.text(photoChangeFailedMessage),
+        ),
+        findsOneWidget,
+      );
+      expect(find.byType(SnackBar), findsOneWidget);
       expect(hiddenLine, findsOneWidget);
       expect(sheet, findsOneWidget);
       expect(drawn(map), isEmpty);
       expect(await storedFilter(map, property.id), hiding);
     });
 
-    testWidgets('QA S04-31 AC1 (reading 5): the snack bar\'s "Show" with a '
-        'save that fails: no further message, nothing thrown, the new '
-        'feeder stays hidden', (tester) async {
+    testWidgets('QA S04-31 AC1 (reading 5), S04-34 AC6: the snack bar\'s '
+        '"Show" with a save that fails: "The change couldn\'t be saved." in '
+        'the Map tab, nothing thrown, the new feeder stays hidden', (
+      tester,
+    ) async {
       final map = FeatureTestApp();
       final property = await map.property('Hilltop Ranch');
       await MapFilterStore(map.app.settings)
@@ -264,6 +284,13 @@ void main() {
       await tester.pumpAndSettle();
       expect(store.saves, 1);
       expect(tester.takeException(), isNull);
+      expect(
+        find.descendant(
+          of: find.byType(MapScreen),
+          matching: find.widgetWithText(SnackBar, photoChangeFailedMessage),
+        ),
+        findsOneWidget,
+      );
       expect(drawn(map), isEmpty);
       expect(await storedFilter(map, property.id), MapFilter(year: 2025));
     });

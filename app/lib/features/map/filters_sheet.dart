@@ -5,7 +5,6 @@ import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/app/year_providers.dart';
-import '../../core/data/providers.dart';
 import '../../core/domain/activity.dart';
 import '../../core/domain/map/feature_details.dart' show noActivityLabel;
 import '../../core/domain/map/geometry.dart';
@@ -13,8 +12,12 @@ import '../../core/domain/map/map_feature.dart';
 import '../../core/domain/map/map_filter.dart';
 import '../../core/domain/map/map_symbol.dart';
 import '../../core/domain/map/symbol_library.dart';
+import '../../core/domain/photos/photo_messages.dart'
+    show photoChangeFailedMessage;
 import '../../core/map/map_symbol_icon.dart';
+import '../../core/widgets/sheet_messenger.dart';
 import 'legend_card.dart';
+import 'map_data.dart' show saveMapFilter;
 
 /// The map filters' texts (S03-13 AC1, AC2, AC5; S04-31 AC3).
 abstract final class MapFilterTexts {
@@ -99,22 +102,35 @@ class MapFiltersSheet extends ConsumerStatefulWidget {
 class _MapFiltersSheetState extends ConsumerState<MapFiltersSheet> {
   late MapFilter _filter = widget.initial;
 
+  /// The sheet's own messenger, so a filter that can't be saved says so
+  /// over the sheet, where it can be read (S04-34 AC6, AC7).
+  final _sheetMessenger = GlobalKey<SheetMessengerState>();
+
   /// Shows [filter] and saves it for the property (S03-7 AC7). Kept here
   /// too, so quick taps build on each other rather than on a stored value
   /// that hasn't come back yet.
+  ///
+  /// When it can't be saved, "The change couldn't be saved." shows over
+  /// the sheet, the stored filter and the map stay as they were, and the
+  /// chips go back to what they showed before the tap, unless another tap
+  /// has come since (its own save decides then) (S04-34 AC6).
   void _set(MapFilter filter) {
     if (filter == _filter) return;
+    final before = _filter;
     setState(() => _filter = filter);
-    unawaited(
-      ref
-          .read(mapFilterStoreProvider)
-          .save(widget.propertyId, filter)
-          .catchError((Object _) {}),
-    );
+    unawaited(() async {
+      if (await saveMapFilter(ref, widget.propertyId, filter)) return;
+      if (!mounted) return;
+      if (_filter == filter) setState(() => _filter = before);
+      _sheetMessenger.currentState?.show(photoChangeFailedMessage);
+    }());
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      SheetMessenger(key: _sheetMessenger, child: _content(context));
+
+  Widget _content(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final filter = _filter;

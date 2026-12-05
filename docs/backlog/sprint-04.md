@@ -9073,7 +9073,7 @@ tests (1 skipped, D04-13) in
 
 ### S04-34 Failed writes show a message
 
-Status: Todo
+Status: Ready for QA
 Traces: PLN-7 (item 1), MAP-5, MAP-6, LOG-1, PHO-5 (item 7), D11, NFR-15; carried-over items 1 (observation 170) and 7 (observations 195, 216 and 236); MAP-9 and v0.4.0 observations 28 and 20 (AC6 and AC7, added on 2026-12-04); PHO-1, S03-15 AC4, S04-39 AC2 and v0.4.0 observation 46 (AC8, added on 2026-12-04); PLN-1, MAP-4, SCH-6, IMP-2, IMP-4, D31 (accepted, O36), S04-22 AC7, S04-25 AC6 and v0.4.0 observations 78 and 76 (AC9 and AC10, added on 2026-12-04)
 
 Plumbing story. A refused or failed write shows a message instead of
@@ -9273,6 +9273,241 @@ S04-25 does for the entry form. Both are built in one pass per form.
   its catch taken out, its AC9 test fails.
 - The practice editor's wizard prompts ("Discard this plan import?",
   "Discard this edit?", "Discard your plan changes?") are unchanged.
+
+**Handoff (developer, 2026-12-05)**
+
+Built on 2026-12-05, on `51f6613`, with D04-13 in the same batch. AC1 to
+AC10 have tests (all `[widget]`). No package, schema, stored format,
+route or surface change. New texts, as "Texts and labels" has them:
+"Saving… The form closes when it's saved.", "The photos couldn't be
+added. Try again.", "The property couldn't be saved.", "The chore
+couldn't be saved." and "The practice couldn't be saved.".
+
+*Shared pieces*
+
+- `app/lib/core/domain/write_refusal.dart` (new, pure Dart):
+  `isWriteRefusal(error)` (an `Exception`, an `ArgumentError` or a
+  `StateError`; any other error is a bug and surfaces) and
+  `writeSucceeded(write)`, which runs a write and returns false for a
+  refusal, rethrowing anything else.
+- `app/lib/core/widgets/failed_write.dart` (new): `saveOrSay(messenger,
+  write)`, a change saved at once that, when refused, shows "The change
+  couldn't be saved." (`photoChangeFailedMessage`) (AC5).
+- `app/lib/core/widgets/sheet_messenger.dart` (new): `SheetMessenger`, a
+  sheet's own `ScaffoldMessenger` (AC7). It stacks a transparent
+  `Scaffold` the size of the sheet's content over it, under
+  `IgnorePointer`, so the content keeps its own size and every tap
+  reaches it; `show(message)` puts a message over the sheet and returns
+  false once the sheet has gone. `ScaffoldMessenger.of` under it still
+  finds the outer one, so nothing else the sheets show moves.
+- `app/lib/core/widgets/saving_notice.dart` (new): `SavingNotice`, the
+  four forms' `onBusy` (AC10): shows "Saving… The form closes when it's
+  saved." (`DiscardTexts.saving`, in `core/domain/form_changes.dart`)
+  after hiding the current message, once while it shows (repeated Backs
+  don't queue copies), and `hide()` takes it away when the save ends, so
+  AC9's message shows at once and a closed form leaves nothing behind.
+  The entry form keeps its own (S04-25); S04-47 can use this class or
+  pass its own text.
+
+*Per criterion*
+
+1. `import_wizard_screen.dart` `_askAndDiscardUnchanged`: a refused
+   `isEditUnchanged` returns "close" (as a changed draft does), and
+   "Discard"'s `discardEdit` runs through `writeSucceeded`, so the wizard
+   closes either way and the draft stays when it wasn't discarded.
+2. `map_screen.dart` `_confirmMove`: the write goes through the screen's
+   existing `_written`, which takes the three types; "The point couldn't
+   be moved." shows and moving goes on.
+3. No code change: `entry_form_screen.dart` already caught the three
+   types (S03-16). Tests added for `setFeatures` refusing.
+4. `boundary_sheet.dart` `_delete` (and `useBoundaryAcres`' write, which
+   lacked `StateError`) go through `writeSucceeded`.
+5. `entry_screen.dart` and `property_documents_section.dart`: `setKind`
+   and `softDelete` are awaited through `saveOrSay`; the list is the
+   stream of what is stored, so a refused change leaves it as it was.
+6. `map_data.dart`: `showHiddenFeature` returns whether it saved, and new
+   `saveMapFilter` does the same for a whole filter. The snack bar's
+   "Show" and the filter bar's "Clear" (`map_screen.dart`) say "The
+   change couldn't be saved." in the Map tab's messenger; the sheet's
+   "Show" (`feature_sheet.dart`) and the filter sheet's chips and "Show
+   everything" (`filters_sheet.dart`) say it over the open sheet (AC7).
+   The filter sheet's chips go back to what they showed before the tap,
+   unless another tap came since (its own save decides then). The map and
+   the stored filter never changed, since nothing was written.
+7. The feature sheet, the boundary sheet and the filter sheet are
+   wrapped in `SheetMessenger`. A failure while the sheet stays open
+   ("The feature couldn't be deleted.", "The boundary couldn't be
+   deleted.", "Total acres couldn't be changed." from "Use as total acres",
+   AC6's "The change couldn't be saved.") shows over it; if the sheet
+   has gone it falls back to the Map tab's messenger as before. Messages
+   after a success ("Entry saved", "2 photos added") are untouched and
+   still wait in the Map tab's messenger. The feature sheet's delete now
+   also takes `ArgumentError` and `StateError`.
+8. `photo_messages.dart`: `photosFailedMessage` and
+   `photosNotAddedMessage(count)`; `feature_sheet.dart`'s `onPrepared`
+   catch uses it with `photos.length` (the photos given to the save).
+   The limit's refusal, the discard and the preparing count are as
+   S04-39 left them.
+9. and 10. One pass per form (`property_form_screen.dart`,
+   `feature_form_screen.dart`, `chore_editor.dart`,
+   `practice_editor_screen.dart`), the same shape in each: `_save` sets
+   `_saving` with `setState` before anything else and clears it in
+   `finally` (only while mounted and not closing), so `busy` covers the
+   check of the fields too; `_validateAndSave` does the check, then
+   catches only the write (`PropertyService.save`, the reminder
+   repository's `add`/`update`, the plan repository's
+   `addPractice`/`updatePractice`, the feature repository's
+   `add`/`update`) with `isWriteRefusal`, shows the form's message and
+   returns; after a saved write it checks `mounted` before closing. Each
+   passes `busy: _saving` and `onBusy` (its `SavingNotice`). What follows
+   a saved write is unchanged (Add property's `selectCurrentProperty` is
+   outside the catch). A second tap on Save while one runs, or once
+   closing, does nothing. New texts: `propertySaveFailedMessage`
+   (`property_texts.dart`), `choreSaveFailedMessage` (beside
+   `saveChoreLabel`), `practiceSaveFailedMessage` (top of the practice
+   editor's file, where it has no text constants of its own otherwise);
+   the feature form keeps `FeatureFormTexts.saveFailed`.
+
+*D04-13: fixed.* `map_screen.dart`: `_saveEdit` and `_saveBoundary` keep
+the property's id from before the write; after it lands they go on only
+while that property is still current (`_isCurrent`), so no offer is made
+to, and no camera fit happens on, a property that became current
+meanwhile. `_offerBoundaryAcres(propertyId, acres)` reads and offers for
+that id, and checks again after its read. A failed write after a switch
+no longer touches the new property's tool state. The drawn-anew boundary
+(`_saveBoundary`) had the same flaw, with a camera fit too; it is fixed
+the same way. QA's `QA S04-33 D04-13: …` test is unskipped and its two
+"(as built)" tests deleted (dated note in the file).
+
+*Tests* (new, 75)
+
+- `test/features/import/edit_close_fails_test.dart` (7, AC1): each of
+  the three types from `isEditUnchanged` (closes with no dialog) and
+  from `discardEdit` (after "Discard"); the draft stays, the card
+  shows, "Continue editing" reopens the same draft; nothing reaches the
+  zone; a working check still asks.
+- `test/features/map/failed_writes_map_test.dart` (20): AC2 (three
+  types; the point stays as stored); AC4 (`ArgumentError`, `StateError`;
+  over the sheet; the boundary stays); AC6 (a chip with each type: over
+  the sheet, chip back, map and stored filter as they were; "Show
+  everything"; "Clear" with each type in the Map tab; the sheet's "Show"
+  with `ArgumentError` and `StateError` over the sheet, the line stays);
+  AC7 (the feature sheet's failed delete over the sheet, not in the Map
+  tab; "Delete" still takes a tap through the message; gone with the
+  sheet); AC8 (two photos with an `Exception` and a `StateError`: plural,
+  both discarded, preparing 0; one photo: singular; a pick of three
+  where one was read: singular, then the two unreadable lines).
+- `test/features/log/failed_writes_log_test.dart` (14): AC3
+  (`setFeatures` refusing with `ArgumentError` and `StateError`: the
+  message, the form open with its notes and feature, nothing stored);
+  AC5 (kind and "Remove", three types each, on the Entry screen and on
+  Property details).
+- `test/features/forms/save_busy_test.dart` (31), per form (property
+  Edit, feature Edit, chore editing, practice in the import wizard): AC9
+  with `ArgumentError` and with `StateError` (message, no zone error,
+  values kept, Save tapped again writes again, Back asks); AC10 with each
+  back (message twice, one snack bar, no dialog, form stays; when the
+  write ends the form closes once, nothing left open, the screen under it
+  shows, not registered, saved; the feature form's route returns its
+  result); Back, then a failed write (AC9's message at once, "Saving…"
+  gone, fields change again, registered while changed, Back asks); a Home
+  reminder for another property while the write is held (message, no
+  dialog, tap dropped, current property unchanged, then saved). Also:
+  Back during the property form's check (the scroll to the first error)
+  shows "Saving…", then the check fails and Back asks; an unchanged
+  chore is registered only while its write runs; AC9 on Add property, a
+  new chore, a new point (`StateError`) and the practice editor in "Edit
+  plan"; AC10 on Add property (Home with the new property current).
+- `test/features/map/boundary_offer_d04_13_test.dart` (3): D04-13 by
+  S04-5's route during "Edit shape"'s write, and for a boundary drawn
+  anew (no offer, no camera move); the offer is unchanged when the same
+  property stays current.
+
+*Existing tests changed* (each with a dated note naming its observation)
+
+- Observation 78 (AC9): `property_form_discard_test.dart`,
+  `chore_editor_discard_test.dart`, `practice_editor_discard_test.dart`
+  (S04-22 AC7 "when Save fails, …": now the message, nothing in the zone,
+  and a second Save), and `property_screens_qa_round9b_test.dart` (`QA
+  S03-29 (observation 164): …`: the `ArgumentError` now shows "The
+  property couldn't be saved." and nothing reaches the zone). The feature
+  form's S04-22 AC7 test passed unchanged.
+- Observation 76 (AC10): `s04_22_forms_round20_qa_test.dart`, QA's three
+  `QA S04-22 (observation 76, as built): …` tests, now expect "Saving…"
+  with no dialog and the form closing once saved (the feature form with
+  its result and no assertion).
+- Observation 20 (AC7): `map_messages_test.dart`, S04-32 AC1's two
+  "The boundary couldn't be deleted." tests (both phones) and its "Use as
+  total acres" test, and `map_messages_round5_qa_test.dart`'s `QA S04-32
+  AC1 (observation): …`: the failure now shows over the open sheet and
+  goes with it. New helper `expectOverSheet` in `map_messages_test.dart`.
+- Observation 28 (AC6): `show_hidden_feature_round6_qa_test.dart`'s two
+  reading 5 tests now expect "The change couldn't be saved." (over the
+  sheet; in the Map tab after the snack bar's "Show").
+- Observation 46 (AC8): `photo_not_stored_round12_qa_test.dart`'s pick
+  of three where c.jpg can't be read now expects the plural, and so does
+  `feature_photos_deleted_with_test.dart`'s `S04-36 AC5: a save that
+  fails: …`, whose failed save is of two prepared photos (not named in
+  AC8's notes, but it is the same case).
+- D04-13: `shape_edit_round24_qa_test.dart` (see above).
+
+*Probes* (each fix broken, its tests seen failing, then restored):
+`busy` taken out of each form (its AC10 tests fail); each form's catch
+made to rethrow, and the feature form's put back to `on Exception` (its
+AC9 tests fail); AC1's two catches; AC2's write back to `on Exception`;
+`isWriteRefusal` narrowed to `Exception` (AC1, AC4, AC5, AC6, AC8 fail);
+`SheetMessenger.show` always declining (AC4, AC6, AC7 and the changed
+S04-32 tests fail); the plural (AC8); `saveOrSay`'s message (AC5); the
+filter sheet's message and revert, the map's "Clear" and snack bar
+"Show", and the sheet's "Show" (AC6); D04-13's `_isCurrent` (the two new
+tests fail; with `_offerBoundaryAcres` also reading `widget.property`
+again, QA's test fails too).
+
+*Results*: `flutter analyze` reports no issues; `build_runner` leaves the
+tree clean; the full `flutter test`, run in seven folder groups (two at a
+time), passes: 7,889 tests, 12 skipped, about 35 minutes of test time
+(about 20 minutes on the clock). `system_bar_scan_test.dart`,
+`layers_test.dart` and the American spelling tests pass in it. Every
+file this story changed is formatted with `dart format`.
+
+*Readings*
+
+- **AC7 against S04-32 AC1.** S04-32 AC1 says a failed boundary delete
+  shows in the Map tab's messenger, and its tests pinned that; AC7 says
+  it now shows over the open sheet. I read AC7 as superseding S04-32 AC1
+  for failures while a sheet stays open, so those tests changed (above).
+  The note "S04-32 AC1's tests pass unchanged" holds for its success
+  messages ("Entry saved"), not for the failed delete; please confirm.
+- **Which failures show over a sheet.** Every failure from a sheet that
+  stays open: the two deletes, "Use as total acres" and AC6's filter
+  messages. Not the photo flow's messages (AC8's included): S04-32 and
+  D04-10 settled that the flow's messages go to the Map tab's messenger
+  because the flow outlives the sheet, and its success and failure lines
+  come in one message; they still wait under an open sheet. A story
+  could move them if wanted.
+- **"Clear"** in AC6 is the filter bar's "Clear" on the map; the filter
+  sheet's "Show everything" is treated like a chip.
+- **The fields while busy (AC10).** The four forms aren't locked while
+  Save runs (the entry form is, by S04-25 AC1); AC10 doesn't ask for it.
+  Typing during the write changes nothing saved; a saved form closes.
+- **"Saving…" during the check.** As AC10 says, Back during the check of
+  the fields (for example the 200 ms scroll to the first error) shows
+  "Saving…" too, though the check then fails.
+- **The property form's address lookups** close when Save starts (S04-3
+  AC6) and stay closed after a failed write, so suggestions don't come
+  back until the form is opened again. Reopening them was outside AC9.
+- **Delete during a busy Save** (chore and practice editors): not
+  blocked; it closes the editor and the save's close then finds it
+  unmounted and does nothing. Unchanged from before.
+
+*For QA*
+
+- The `SheetMessenger` layout on a phone (the message's place at the
+  bottom of a short boundary sheet and of a dragged feature sheet), and
+  that it reads well in dark mode; widget tests check it is drawn within
+  the sheet and the screen only.
+- S04-43: no new surface; the sheets are the same routes. The sheet's
+  Scaffold takes no taps.
 
 ### S04-35 Housekeeping
 

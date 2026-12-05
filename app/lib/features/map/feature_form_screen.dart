@@ -16,11 +16,13 @@ import '../../core/domain/map/geometry.dart';
 import '../../core/domain/map/map_feature.dart';
 import '../../core/domain/map/map_symbol.dart';
 import '../../core/domain/plan_rules.dart';
+import '../../core/domain/write_refusal.dart';
 import '../../core/map/map_providers.dart';
 import '../../core/map/map_symbol_icon.dart';
 import '../../core/widgets/advice_view.dart';
 import '../../core/widgets/discard_guard.dart';
 import '../../core/widgets/form_validation.dart';
+import '../../core/widgets/saving_notice.dart';
 import '../../core/widgets/system_bar.dart';
 import 'legend_card.dart' show ActivitySwatch;
 import 'map_data.dart';
@@ -261,7 +263,13 @@ class _FeatureFormState extends ConsumerState<_FeatureForm> {
   /// Set by "Show all activities": the Activity list offers every activity
   /// for the rest of this form (S04-7 AC2).
   var _showAllActivities = false;
+
+  /// From the tap on Save until its save ends, the check of the fields
+  /// included: the guard is `busy` (S04-34 AC10).
   var _saving = false;
+
+  /// "Saving… The form closes when it's saved." (S04-34 AC10).
+  final _savingNotice = SavingNotice();
 
   /// Set once the feature is saved: the form is closing, and Save stays
   /// disabled, so a second tap can't add it twice.
@@ -385,6 +393,7 @@ class _FeatureFormState extends ConsumerState<_FeatureForm> {
     try {
       await _validateAndSave();
     } finally {
+      _savingNotice.hide();
       if (mounted && !_closing) setState(() => _saving = false);
     }
   }
@@ -419,7 +428,10 @@ class _FeatureFormState extends ConsumerState<_FeatureForm> {
         await repository.update(initial.id, fields);
         result = name;
       }
-    } on Exception {
+    } catch (error) {
+      // A refusal (an `ArgumentError` or a `StateError`) says so as a
+      // failed write does (S04-34 AC9).
+      if (!isWriteRefusal(error)) rethrow;
       messenger.showSnackBar(
         const SnackBar(content: Text(FeatureFormTexts.saveFailed)),
       );
@@ -520,6 +532,10 @@ class _FeatureFormState extends ConsumerState<_FeatureForm> {
       inputs: _inputs,
       listenable: Listenable.merge([_name, _notes]),
       leaving: _closing,
+      // While Save runs, Back and a tapped reminder say "Saving…" and the
+      // form stays (S04-34 AC10).
+      busy: _saving,
+      onBusy: () => _savingNotice.show(context),
       child: Scaffold(
         appBar: AppBar(
           title: Text(

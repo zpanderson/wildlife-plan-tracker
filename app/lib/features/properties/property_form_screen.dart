@@ -22,6 +22,7 @@ import '../../core/domain/number_input.dart';
 import '../../core/domain/property_details_input.dart';
 import '../../core/domain/property_input.dart';
 import '../../core/domain/report_requirement.dart';
+import '../../core/domain/write_refusal.dart';
 import '../../core/platform/address_lookup.dart';
 import '../../core/widgets/acreage_notice.dart';
 import '../../core/widgets/advice_view.dart';
@@ -30,6 +31,7 @@ import '../../core/widgets/discard_guard.dart';
 import '../../core/widgets/district_section.dart';
 import '../../core/widgets/ecoregion_field.dart';
 import '../../core/widgets/form_validation.dart';
+import '../../core/widgets/saving_notice.dart';
 import '../../core/widgets/system_bar.dart';
 import 'account_rows.dart';
 import 'additional_counties_field.dart';
@@ -209,7 +211,13 @@ class _PropertyFormState extends ConsumerState<_PropertyForm> {
   /// (S02-7 AC6, S02-8).
   final _totalKey = GlobalKey<FormFieldState<String>>();
   final _wildlifeKey = GlobalKey<FormFieldState<String>>();
+
+  /// From the tap on Save until its save ends, the check of the fields
+  /// included: the guard is `busy` (S04-34 AC10).
   var _saving = false;
+
+  /// "Saving… The form closes when it's saved." (S04-34 AC10).
+  final _savingNotice = SavingNotice();
 
   /// Set once Save has written the property: the form is closing, and
   /// "Discard changes?" doesn't ask (S04-22).
@@ -313,12 +321,24 @@ class _PropertyFormState extends ConsumerState<_PropertyForm> {
     super.dispose();
   }
 
+  /// Save: one at a time, and none once the form is closing. Busy from
+  /// the tap until the save ends, so Back and a tapped reminder say
+  /// "Saving…" instead of asking (S04-34 AC10).
   Future<void> _save() async {
-    if (_saving) return;
+    if (_saving || _closing) return;
+    setState(() => _saving = true);
+    try {
+      await _validateAndSave();
+    } finally {
+      _savingNotice.hide();
+      if (mounted && !_closing) setState(() => _saving = false);
+    }
+  }
+
+  Future<void> _validateAndSave() async {
     // Every error shows, and the first is brought into view (S02-7 AC7).
     if (!await validateAndReveal(_formKey.currentState!)) return;
     if (!mounted) return;
-    _saving = true;
     // Save never waits on a lookup, and an answer arriving afterwards
     // changes nothing (S04-3 AC6).
     for (final suggester in _suggesters) {
@@ -362,8 +382,13 @@ class _PropertyFormState extends ConsumerState<_PropertyForm> {
     );
     final counties = _accountCounties;
     final router = GoRouter.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    // Only the write is caught: the form stays open with its values, and
+    // Save can be tapped again (S04-34 AC9). What follows a saved write is
+    // as before.
+    final Property property;
     try {
-      final property = await ref
+      property = await ref
           .read(propertyServiceProvider)
           .save(
             propertyId: widget.initial?.id,
@@ -374,20 +399,25 @@ class _PropertyFormState extends ConsumerState<_PropertyForm> {
                 ?accountFieldsOf(account, counties),
             ],
           );
-      // Saved: Back no longer asks, and the form isn't registered (S04-22).
-      if (mounted) setState(() => _closing = true);
-      if (!_isEdit) {
-        await selectCurrentProperty(ref, property.id);
-        router.go(AppRoutes.home);
-      } else if (router.canPop()) {
-        // Back to where Edit was opened: Home or Property details (S03-1
-        // AC6).
-        router.pop();
-      } else {
-        router.go(AppRoutes.home);
-      }
-    } finally {
-      _saving = false;
+    } catch (error) {
+      if (!isWriteRefusal(error)) rethrow;
+      messenger.showSnackBar(
+        const SnackBar(content: Text(propertySaveFailedMessage)),
+      );
+      return;
+    }
+    if (!mounted) return;
+    // Saved: Back no longer asks, and the form isn't registered (S04-22).
+    setState(() => _closing = true);
+    if (!_isEdit) {
+      await selectCurrentProperty(ref, property.id);
+      router.go(AppRoutes.home);
+    } else if (router.canPop()) {
+      // Back to where Edit was opened: Home or Property details (S03-1
+      // AC6).
+      router.pop();
+    } else {
+      router.go(AppRoutes.home);
     }
   }
 
@@ -534,6 +564,10 @@ class _PropertyFormState extends ConsumerState<_PropertyForm> {
       inputs: _inputs,
       listenable: _typing,
       leaving: _closing,
+      // While Save runs, Back and a tapped reminder say "Saving…" and the
+      // form stays (S04-34 AC10).
+      busy: _saving,
+      onBusy: () => _savingNotice.show(context),
       discard: _stopLookups,
       child: Scaffold(
         appBar: AppBar(

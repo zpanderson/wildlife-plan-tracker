@@ -22,6 +22,8 @@ import '../../core/domain/map/geometry.dart';
 import '../../core/domain/map/map_feature.dart';
 import '../../core/domain/map/map_filter.dart';
 import '../../core/domain/map/symbol_library.dart';
+import '../../core/domain/photos/photo_messages.dart'
+    show photoChangeFailedMessage;
 import '../../core/map/base_layer.dart';
 import '../../core/map/map_providers.dart';
 import '../../core/map/map_scene.dart';
@@ -551,22 +553,37 @@ class _PropertyMapState extends ConsumerState<_PropertyMap>
     }
     if (!mounted || save != true || !identical(_drawing, drawing)) return;
     final repository = ref.read(propertyRepositoryProvider);
-    if (!await _written(repository.setBoundary(widget.property.id, area))) {
+    // The property whose boundary this is, kept from before the write: by
+    // the time it lands, another property may be current (D04-13).
+    final propertyId = widget.property.id;
+    if (!await _written(repository.setBoundary(propertyId, area))) {
       _showMessage(BoundaryTexts.saveFailed);
       return;
     }
-    if (!mounted) return;
+    // Another property became current meanwhile: its map isn't fitted to
+    // this boundary, and nothing is offered to it (D04-13).
+    if (!_isCurrent(propertyId)) return;
     setState(_endDrawing);
     _controller.move(FitToBounds(boundsOf(area)));
-    await _offerBoundaryAcres(areaAcres(area));
+    await _offerBoundaryAcres(propertyId, areaAcres(area));
   }
 
-  /// S03-12 AC3's offer, with the property as stored now.
-  Future<void> _offerBoundaryAcres(double? acres) async {
+  /// Whether this map is still [propertyId]'s: another property becomes
+  /// current by any route while a write is in flight, and this state then
+  /// shows that one (`didUpdateWidget`).
+  bool _isCurrent(String propertyId) =>
+      mounted && widget.property.id == propertyId;
+
+  /// S03-12 AC3's offer for [propertyId], whose boundary was just saved,
+  /// with the property as stored now. Offered only while that property is
+  /// still current, so the offer never names or writes to another one
+  /// (D04-13).
+  Future<void> _offerBoundaryAcres(String propertyId, double? acres) async {
+    if (!_isCurrent(propertyId)) return;
     final property = await ref
         .read(propertyRepositoryProvider)
-        .getById(widget.property.id);
-    if (!mounted || property == null) return;
+        .getById(propertyId);
+    if (!mounted || !_isCurrent(propertyId) || property == null) return;
     await useBoundaryAcres(
       context,
       ref,
@@ -735,19 +752,25 @@ class _PropertyMapState extends ConsumerState<_PropertyMap>
       return;
     }
     setState(() => _savingShape = true);
+    // The property whose shape this is, kept from before the write: by the
+    // time it lands, another property may be current (D04-13).
+    final propertyId = widget.property.id;
     final Future<Object> write = id == boundaryId
         ? ref
               .read(propertyRepositoryProvider)
-              .setBoundary(widget.property.id, geometry as AreaGeometry)
+              .setBoundary(propertyId, geometry as AreaGeometry)
         : ref
               .read(mapFeatureRepositoryProvider)
               .setGeometry(id, toGeoJson(geometry));
     if (!await _written(write)) {
-      if (mounted) setState(() => _savingShape = false);
+      // Another property's tools are untouched; the edit already ended.
+      if (_isCurrent(propertyId)) setState(() => _savingShape = false);
       _showMessage(DrawingTexts.saveFailed);
       return;
     }
-    if (!mounted) return;
+    // Another property became current meanwhile: the edit ended with it,
+    // and nothing is offered to the property now shown (D04-13).
+    if (!_isCurrent(propertyId)) return;
     setState(_endEdit);
     if (id == boundaryId) {
       final before = areaAcres(edit.original as AreaGeometry);
@@ -756,7 +779,7 @@ class _PropertyMapState extends ConsumerState<_PropertyMap>
           before == null ||
           after == null ||
           roundAcres(before) != roundAcres(after);
-      if (changed) await _offerBoundaryAcres(after);
+      if (changed) await _offerBoundaryAcres(propertyId, after);
     }
   }
 
@@ -883,11 +906,12 @@ class _PropertyMapState extends ConsumerState<_PropertyMap>
       setState(() => _movedTo = null);
       return;
     }
-    try {
-      await ref
-          .read(mapFeatureRepositoryProvider)
-          .setGeometry(feature.id, toGeoJson(PointGeometry(to)));
-    } on Exception {
+    // A refusal (an `ArgumentError` or a `StateError`, S04-34 AC2) says so
+    // as a failed write does, and moving goes on.
+    final write = ref
+        .read(mapFeatureRepositoryProvider)
+        .setGeometry(feature.id, toGeoJson(PointGeometry(to)));
+    if (!await _written(write)) {
       _showMessage(MoveTexts.saveFailed);
       return;
     }
@@ -1142,20 +1166,28 @@ class _PropertyMapState extends ConsumerState<_PropertyMap>
       MapFilterTexts.addedButHidden(saved.name),
       action: SnackBarAction(
         label: MapFilterTexts.show,
-        onPressed: () => unawaited(showHiddenFeature(ref, id, feature)),
+        onPressed: () => unawaited(_showHidden(id, feature)),
       ),
     );
   }
 
+  /// The snack bar's "Show" (S03-13 AC5): a filter that can't be saved
+  /// says so, and the map stays as it was (S04-34 AC6).
+  Future<void> _showHidden(String propertyId, MapFeatureInfo feature) async {
+    if (!await showHiddenFeature(ref, propertyId, feature)) {
+      _showMessage(photoChangeFailedMessage);
+    }
+  }
+
   /// Saves [filter] for property [propertyId] on this phone (S03-7 AC7);
-  /// the map follows it.
+  /// the map follows it. One that can't be saved says so, and the map
+  /// stays as it was (S04-34 AC6).
   void _saveFilter(String propertyId, MapFilter filter) {
-    unawaited(
-      ref
-          .read(mapFilterStoreProvider)
-          .save(propertyId, filter)
-          .catchError((Object _) {}),
-    );
+    unawaited(() async {
+      if (!await saveMapFilter(ref, propertyId, filter)) {
+        _showMessage(photoChangeFailedMessage);
+      }
+    }());
   }
 
   /// "Filters" (S03-13 AC1), drawn with the property's icon [choices]

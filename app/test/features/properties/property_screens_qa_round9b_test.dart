@@ -367,10 +367,15 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('QA S03-29 (observation 164): a stored additional county '
-      '"12345" from another writer shows as "County 12345"; adding Burnet '
-      'County and saving is refused below the form, unhandled, and the form '
-      'stays open with no message', (tester) async {
+  // Changed on 2026-12-05 by S04-34 AC9 (v0.4.0 observation 78): the
+  // refusal (an `ArgumentError`) reached the zone with no message. Save
+  // now catches it and says "The property couldn't be saved."; nothing
+  // reaches the zone, and the form stays open.
+  testWidgets('QA S03-29 (observation 164), S04-34 AC9: a stored additional '
+      'county "12345" from another writer shows as "County 12345"; adding '
+      'Burnet County and saving is refused below the form: "The property '
+      'couldn\'t be saved." shows, nothing goes unhandled, and the form '
+      'stays open', (tester) async {
     useScreenSize(tester, height: 2600);
     final app = TestApp();
     final property = await app.seedProperty(
@@ -384,7 +389,6 @@ void main() {
     await openEdit(tester, app, property);
     expect(find.text('County 12345'), findsOneWidget);
     await addAdditionalCounty(tester, 'Burnet', 'Burnet County');
-    // The form's Save doesn't catch the refusal: it reaches the zone.
     final errors = <Object>[];
     final save = find.widgetWithText(TextButton, 'Save');
     await tester.ensureVisible(save);
@@ -393,9 +397,14 @@ void main() {
       (error, _) => errors.add(error),
     );
     await tester.pumpAndSettle();
-    expect(errors, [isArgumentError]);
+    expect(errors, isEmpty);
     expect(find.text('Edit property'), findsOneWidget);
-    expect(find.byType(SnackBar), findsNothing);
+    expect(
+      find.widgetWithText(SnackBar, "The property couldn't be saved."),
+      findsOneWidget,
+    );
+    expect(find.text('County 12345'), findsOneWidget);
+    expect(find.text('Burnet County'), findsWidgets);
     final saved = (await app.properties.getById(property.id))!;
     expect(saved.additionalCounties, '["12345"]');
   });

@@ -18,6 +18,12 @@ abstract final class DiscardTexts {
   static const text = "What you changed here won't be saved.";
   static const keepEditing = keepEditingLabel;
   static const discard = discardLabel;
+
+  /// Back or a tapped reminder while Save runs, on a form that passes
+  /// `busy` with no words of its own: the property form, the feature form,
+  /// the chore editor and the practice editor (S04-34 AC10). The entry
+  /// form keeps its own (S04-25).
+  static const saving = "Saving… The form closes when it's saved.";
 }
 
 /// Whether a form's inputs [now] differ from its snapshot [opened] (AC1).
