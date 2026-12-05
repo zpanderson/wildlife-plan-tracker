@@ -5015,7 +5015,7 @@ trivial. AC12's phone steps are in the report. QA added 22 tests in
 
 ### S04-16 Properties that aren't on the map
 
-Status: Ready for QA
+Status: Done
 Traces: MAP-14, S03-29 AC20 ("Place on map"), D10, D16, D22; overview design 4.4, finding V4; S04-2 AC4, S04-12 AC1 and v0.4.0 observation 48 (AC3 and AC5, changed on 2026-12-04); S04-15 AC4 and overview design 4.3 (AC7, changed), NFR-10's direction (AC8), D28 and S04-14 AC1 (AC9), from v0.4.0 observations 73, 74, 64 and 71, added on 2026-12-04; Q190
 
 As a landowner who hasn't placed every ranch yet, I want the overview to
@@ -5362,6 +5362,31 @@ the top-level files but the two system bar files 1,582 (9 min); those two
 `import`, `links`, `log` and `plan` 854 (17 min); `properties`,
 `schedule` and `settings` 642 (15 min). The tile store's known flake
 didn't show. Changed files formatted with `dart format`.
+
+**QA (round 21, 2026-12-05, on `f61a0d9`)**
+
+Done (`docs/qa/sprint-04-v0.4.0-report.md`, "Round 21: S04-16"); AC1 to
+AC9 pass, no defect. The texts live in `core/app/property_labels.dart`
+and no feature imports another. The card, the sheet, its reasons and
+"Place on map" behave as the criteria say; placing a property whose
+boundary or address point can't be read changes only `map_point` and the
+stamps (the developer's reading of AC5 is right). Whole names hold at
+2.0x: every line and the button reach the screen by scrolling. AC9 holds
+also when the database provider is rebuilt with a new database, as a
+restore does, and with two selects waiting; nothing else uses the old
+`endOverview` shape. `keepCenterClear` is right for the marker the fit
+centers and hides nothing for good, though more of the status cards is a
+scroll away (the banner's end at every size on 360 x 640 dp). The six
+changed tests still check what they did. QA's 18 tests are in
+`app/test/features/map/not_on_map_round21_qa_test.dart`; QA changed the
+guard rows of both overview sheets so their `shows` names a row's
+button. Observations 79 (the card can cover the marker the fit puts near
+the top left, at every text size), 80 (a select waiting when the whole
+scope is disposed now throws), 81 (at 2.0x a 100-character name's row is
+taller than either sheet, for Q190), 82 (the two guard rows; QA fixed
+them) and 83 ("Place on map" isn't a guarded form; QA recommends no
+change). `flutter analyze` no issues; `flutter test` 7635 passed, 12
+skipped, none failed.
 
 ### S04-17 The outline of Texas
 
