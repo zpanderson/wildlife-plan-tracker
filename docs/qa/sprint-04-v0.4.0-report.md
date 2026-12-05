@@ -6182,3 +6182,423 @@ credit, as in v0.3.1, and a double tap on it does nothing.
 - S04-20, S04-21, S04-23, S04-24, S04-26, S04-27, S04-28, S04-29, S04-30,
   S04-31, S04-32: Done (rounds 2 to 7), unchanged. S04-37: round 8.
   S04-38: round 10.
+
+## Round 25: S04-34 and D04-13
+
+On 2026-12-05, in its own git worktree, with Flutter at `/opt/flutter` and
+no Android SDK, after `git reset --hard ef48c8a` ("Merge S04-34 into
+sprint-04"). The developer's commit is `aaa0598`, the second parent of
+`ef48c8a`, built on `51f6613`. `git diff c119e4c ef48c8a -- app/lib` is
+byte for byte `git diff 51f6613 aaa0598 -- app/lib` (19 files); the
+merge's first parent brought only documents since `51f6613` (QA round
+24's merge base, the owner's O43 to O52, the architect's revised county
+design and the new stories S04-45, S04-48 and S04-49), nothing under
+`app/`. QA touched no file under `app/lib/`. A developer was building
+S04-46 and S04-17 in its own worktree on the same machine meanwhile.
+
+| Story | Criteria | PASS | FAIL | Pending | Status |
+| --- | --- | --- | --- | --- | --- |
+| S04-34 Failed writes show a message | 10 | 10 | 0 | 0 | Done |
+
+D04-13 (round 24) is retested and **fixed**. One new defect was found
+outside S04-34's criteria: D04-14 (minor), a sibling of D04-13 in
+`_openBoundary` ("Edit shape" from the boundary's sheet), not caused by
+S04-34. It doesn't hold the story back (below). Observations 96 to 103.
+
+### Results of analyze and test (round 25)
+
+Run from `app/` after `git reset --hard ef48c8a`, `flutter pub get` and
+`dart run build_runner build --delete-conflicting-outputs`:
+
+| Check | Result |
+| --- | --- |
+| `git status --porcelain` after codegen | empty (codegen is up to date); then only QA's three new test files and the two docs |
+| `flutter analyze` | No issues found! (with QA's files in place) |
+| `flutter test` (UTC) | All tests passed: 7908 passed, 13 skipped, 0 failed, with QA's files in place. Background commands stop after 30 minutes here, so the run took nine groups, at most two at a time: `test/core/domain` (2:00; 1923 passed); `test/core/data` (4:22; 1334 passed, 1 skipped); `test/core`'s other folders and its top-level files (3:09; 938 passed, 7 skipped); `test/features/map`'s first 38 files (5:40; 636 passed); its other 39 (5:05; 854 passed, 1 skipped); `forms`, `home`, `import`, `links`, `log` and the two files directly in `test/features` (11:11; 771 passed, 1 skipped); `plan`, `properties`, `schedule` and `settings` (12:17; 964 passed); the 16 files directly in `test/`, `test/drift` and `test/support` (2:30; 469 passed, 2 skipped); QA's three files (0:19; 19 passed, 1 skipped). From about 05:41 to 06:06 UTC, about 25 minutes on the clock (46:33 of group time). Without QA's files that is 7889 passed and 12 skipped, the handoff's count; the 12 skipped are round 18's, and the 13th is QA's D04-14 test. `tile_store_round5_qa_test.dart` ran in the `test/core` group, which passed as a whole, its "(race, as built)" test included: no flake |
+| Run alone while writing | QA's three files: 6 (unit), 3 and 10 passed, 1 skipped (D04-14). D04-14's skipped test fails as built (its "(as built)" twin passes on the opposite). |
+
+QA added 20 tests in three new files (19 run, 1 skipped for D04-14). No
+production code, fixture or existing test was changed. The three files
+are formatted with `dart format`.
+
+- `app/test/core/domain/write_refusal_round25_qa_test.dart` (6 unit
+  tests; the shared rule had no test of its own): an `Exception` (and a
+  `FormatException`, and a class that implements `Exception`), an
+  `ArgumentError` and a `StateError` are refusals; `UnsupportedError`,
+  `UnimplementedError`, `AssertionError`, `ConcurrentModificationError`,
+  `TypeError`, `NoSuchMethodError` and a thrown string aren't; as built,
+  `RangeError`, `IndexError` and a collection's "No element" `StateError`
+  are refusals too (observation 100). `writeSucceeded`: true once run,
+  false for a refusal thrown at once or after an await, and any other
+  error rethrown as the same object.
+- `app/test/features/forms/s04_34_forms_round25_qa_test.dart` (3 widget
+  tests; AC9, AC10):
+  - a Home reminder for Creek Place while the property form's Save checks
+    the fields (the 200 ms scroll to "Enter a name"): "Saving…", no
+    dialog, the tap dropped, the current property unchanged; the check
+    fails, nothing is written, the form stays registered (changed) and
+    Back asks;
+  - an unchanged chore whose write fails (`StateError`): "The chore
+    couldn't be saved.", not registered afterward, and Back closes it at
+    once with no dialog;
+  - a chore's write that fails with an `UnsupportedError` (a bug): it
+    reaches the zone, no message shows, and the editor isn't left busy:
+    Save writes again (and surfaces again), Back asks, and nothing is
+    stored.
+- `app/test/features/map/s04_34_map_round25_qa_test.dart` (11 widget
+  tests, 1 skipped; D04-13, AC6, AC7, AC8):
+  - D04-13's second check: Creek Place made current (S04-5's route) while
+    the offer reads Hilltop Ranch after the boundary's write (the read
+    held): no offer, no dialog, Creek Place's total acres stay 100,
+    Hilltop's boundary is saved;
+  - D04-14 (as built, and the skipped expected test): "Edit shape" from
+    Hilltop's boundary sheet with the boundary's read held, Creek Place
+    made current meanwhile: when the read lands, "Edit shape" opens on
+    Creek Place's map with Hilltop's boundary, and Save writes it as
+    Creek Place's boundary;
+  - AC6: two chip taps whose saves both fail, the second ending first:
+    the chips go back to the stored filter; the first ending first: the
+    chips keep the first tap, never stored (as built, observation 96); a
+    chip's save that fails after the sheet has closed says nothing
+    anywhere (as built, observation 97); a chip's save that fails with an
+    `UnsupportedError` reaches the zone and says nothing;
+  - AC7: with "The feature couldn't be deleted." over the feature sheet,
+    a drag that starts on the message scrolls the sheet's list, and no
+    render object of the message is in the hit test at its center; with
+    semantics on, the message over the boundary sheet is a live region
+    labeled "The boundary couldn't be deleted.", and "Edit shape" and
+    "Delete boundary" are buttons with a tap action; at 360 x 640 dp the
+    message covers "Delete boundary" (not "Edit shape"), and a tap there
+    reaches the button, which asks again (as built, observation 98);
+  - AC8: a pick of two refused by the limit (an `ArgumentError`) shows
+    "A map feature can have up to 20 photos, so 2 weren't added.", neither
+    "The photos couldn't be added." nor the singular; both are discarded
+    and none is being prepared.
+
+### What the change did
+
+- `core/domain/write_refusal.dart` (new, pure Dart): `isWriteRefusal`
+  (an `Exception`, an `ArgumentError` or a `StateError`) and
+  `writeSucceeded(write)`, false for a refusal, rethrowing anything else.
+- `core/widgets/failed_write.dart` (new): `saveOrSay(messenger, write)`,
+  used by the Entry screen's and Property details' document kind and
+  "Remove" (AC5), now awaited.
+- `core/widgets/sheet_messenger.dart` (new): `SheetMessenger`, a `Stack`
+  of the sheet's content and, over it, `Positioned.fill(IgnorePointer(
+  ScaffoldMessenger(Scaffold(transparent, body: SizedBox.shrink()))))`;
+  `show` replaces the current message and returns false once the sheet
+  has gone. The feature, boundary and filter sheets wrap their content
+  in it.
+- `core/widgets/saving_notice.dart` (new): `SavingNotice`, the four
+  forms' `onBusy`: hides the current message, shows "Saving… The form
+  closes when it's saved." once while it shows, and `hide()` at the end
+  of the save. `DiscardTexts.saving` in `core/domain/form_changes.dart`.
+- `core/domain/photos/photo_messages.dart`: `photosFailedMessage` and
+  `photosNotAddedMessage(count)`.
+- `import_wizard_screen.dart`: a refused `isEditUnchanged` closes the
+  wizard as for a changed draft; `discardEdit` through `writeSucceeded`.
+- `map_screen.dart`: `_confirmMove` through `_written` (three types);
+  `_showHidden` and `_saveFilter` say "The change couldn't be saved." in
+  the Map tab; D04-13: `_saveEdit` and `_saveBoundary` keep the
+  property's id and go on only while `_isCurrent(id)`;
+  `_offerBoundaryAcres(id, acres)` checks before and after its read.
+- `map_data.dart`: `showHiddenFeature` returns whether it saved; new
+  `saveMapFilter`.
+- `boundary_sheet.dart`, `feature_sheet.dart`: the deletes (and "Use as
+  total acres") through `writeSucceeded`, failures over the sheet
+  (`_failures()`, falling back to `onMessage`); the sheet's "Show";
+  AC8's plural in `onPrepared`.
+- `filters_sheet.dart`: `_set` saves through `saveMapFilter`; on failure
+  the chips go back to the filter before the tap if no tap came since,
+  and the message shows over the sheet.
+- The four forms (`property_form_screen.dart`, `feature_form_screen.dart`,
+  `chore_editor.dart`, `practice_editor_screen.dart`): `_save` sets
+  `_saving` with `setState` first and clears it in `finally` (while
+  mounted and not closing), after `_savingNotice.hide()`;
+  `_validateAndSave` checks, then catches only the write with
+  `isWriteRefusal`, shows the form's message and returns; after a saved
+  write it checks `mounted` before closing. `busy: _saving`, `onBusy:`
+  the notice. New texts `propertySaveFailedMessage`,
+  `choreSaveFailedMessage`, `practiceSaveFailedMessage`.
+- `entry_screen.dart`, `property_documents_section.dart`: AC5.
+
+### S04-34 Failed writes show a message
+
+| AC | Evidence | Result |
+| --- | --- | --- |
+| 1 | Developer, widget (7, `edit_close_fails_test.dart`): `isEditUnchanged` throwing each of the three types closes the wizard to the Plan screen with no dialog; `discardEdit` throwing each after "Discard" closes it too; each time the draft stays, the card offers it and "Continue editing" reopens the same draft; `runZonedGuarded` collects no error and `takeException` is null; a working check still asks "Discard this edit?". Read: `_askAndDiscardUnchanged` returns true ("close") from the `catch` for a refusal and rethrows anything else; "Discard" runs through `writeSucceeded` and returns true either way, as a changed draft does. | PASS |
+| 2 | Developer, widget (3, `failed_writes_map_test.dart`): `setGeometry` throwing an `Exception`, an `ArgumentError` and a `StateError`: one write, nothing thrown, "The point couldn't be moved." in the Map tab, the point as stored. Read: `_confirmMove` passes the write to `_written`, which returns false for the three types (it spells them out rather than calling `isWriteRefusal`, observation 101). | PASS |
+| 3 | Developer, widget (2, `failed_writes_log_test.dart`): `setFeatures` refusing with an `ArgumentError` and a `StateError`: "The entry couldn't be saved.", nothing thrown, nothing stored, the form open with its notes and feature. Read: no code change was needed; `entry_form_screen.dart` already caught the three types (S03-16), around `setFeatures` too. | PASS |
+| 4 | Developer, widget (2): `clearBoundary` refusing with an `ArgumentError` and a `StateError`: nothing thrown, the sheet open, "The boundary couldn't be deleted." over it (`expectOverSheet`: drawn by the sheet, within the sheet and the screen), the boundary still drawn; the `Exception` case is S04-32's changed test. Read: `_delete` runs the write through `writeSucceeded`; `useBoundaryAcres`' write too (it lacked `StateError` before). | PASS |
+| 5 | Developer, widget (12): on the Entry screen and on Property details, the kind and "Remove", each failing with the three types: "The change couldn't be saved.", the row as stored (kind unchanged, the row still listed). Read: both sections pass `unawaited(saveOrSay(messenger, () => …))`, which awaits the write inside; the lists are the streams of what is stored. | PASS |
+| 6 | Developer, widget (9): a chip failing with each type (over the sheet, not in the Map tab; the chip back; the map and the stored filter as they were); "Show everything" (over the sheet, the chip and the map unchanged, the stored filter kept); the filter bar's "Clear" with each type (in the Map tab, the bar, the map and the stored filter kept); the sheet's "Show" with an `ArgumentError` and a `StateError` (over the sheet, the line, the map and the stored filter kept), and round 6's changed tests (the sheet's "Show" with an `Exception`, the snack bar's "Show" in the Map tab). QA, widget: two failing taps, the second ending first, put the chips back to the stored filter; the other order leaves the first tap showing (observation 96, outside AC6's words: the map, the line and the stored filter stay); a failure after the sheet closed says nothing (observation 97); an `UnsupportedError` surfaces. Read: "Clear" is the filter bar's (`map_screen.dart`, Map tab); "Show everything" calls the same `_set` as a chip. | PASS |
+| 7 | Developer, widget: the feature sheet's failed delete over the sheet, not in the Map tab, one snack bar, "Delete" hit-testable and asking again through the message, gone with the sheet; S04-32's three changed tests (the failed boundary delete on both phones, "Use as total acres"). The success messages: S04-32 AC1's "Entry saved" test (both phones), unchanged, still finds the message in the Map tab's messenger and one snack bar while the sheet is open, and it passes; round 5's "2 photos added" test likewise. QA, widget: a drag from the message reaches the sheet's list; nothing of the message takes a hit; the message is a live region with its text for a screen reader and the sheet's buttons keep their tap actions; at 360 x 640 dp it covers "Delete boundary", and a tap there reaches it (observation 98). Read: `IgnorePointer` keeps the message's own Scaffold out of hit testing (taps, drags, the sheet's drag handle); it blocks only the message's semantic actions (a `SnackBar` with no action has only "dismiss"); `ScaffoldMessenger.of` under the content still finds the Map tab's, so success messages are unchanged. Where it sits on a phone, light and dark: phone check (below). | PASS |
+| 8 | Developer, widget (5): a pick of two failing with an `Exception` and a `StateError`: "The photos couldn't be added. Try again." in the Map tab, no singular, nothing says "added", both discarded, none being prepared; a pick of one: the singular; a pick of three where only one was read: the singular, then "b.jpg couldn't be added." and "c.jpg couldn't be added."; round 12's and S04-36 AC5's changed tests (two prepared photos: the plural). QA, widget: a pick of two refused by the limit keeps "A map feature can have up to 20 photos, so 2 weren't added.". Read: `onPrepared`'s catch chooses `overLimitMessage` for an `ArgumentError`, else `photosNotAddedMessage(photos.length)`, the photos given to the save; the flow's messages still go to `widget.onMessage` (the Map tab's, D04-10), not `SheetMessenger`. | PASS |
+| 9 | Developer, widget (12, `save_busy_test.dart`): per form (property Edit, feature Edit, chore editing, practice in the import wizard) with an `ArgumentError` and a `StateError`: the form's message, nothing in the zone, the values kept, a second Save writes again, Back asks; Add property, a new chore and the "Edit plan" practice editor with `refuseWrites` (an `Exception`), a new point with a `StateError`; the changed S04-22 AC7 tests and round 9b's (each a dated note naming observation 78). QA, widget: an unchanged chore whose write fails isn't registered afterward; an `UnsupportedError` surfaces with no message and the form isn't left busy. Read: in each form the `try` holds only the write (and, in the feature form, `.info` and the result); `rethrow` for anything else. | PASS |
+| 10 | Developer, widget (`save_busy_test.dart`: 12 for Back and the end of the write, 4 for the reminder, 3 more): per form, each back twice: "Saving…" with one snack bar and no dialog, the form stays; when the write ends the form closes once, "Saving…" goes, the screen under it shows, not registered, saved (the feature form's route returns "Feeder 5"); Back then a failed write: AC9's message at once, the fields change again, registered while changed, Back asks; a Home reminder for Creek Place while the write is held: the message, no dialog, `lastPropertyId` unchanged, then saved and unchanged still; Back during the property form's check; an unchanged chore registered only while it writes; Add property goes Home with Creek Place current. QA's round 20 tests changed as AC10 asks. QA, widget: a Home reminder during the property form's check. Read: in all four, `setState(() => _saving = true)` precedes `validateAndReveal`; `finally` runs `_savingNotice.hide()` and clears `_saving` with `setState` while mounted and not closing; `if (!mounted) return;` precedes each close; each `DiscardGuard` gets `busy: _saving` and `onBusy: () => _savingNotice.show(context)`. | PASS |
+
+**The points asked about (S04-34).**
+
+- **The shared rule.** Every write path the story changed uses
+  `isWriteRefusal` or `writeSucceeded`, except three that spell out the
+  same three types: `map_screen.dart`'s `_written` (Move, "Edit shape",
+  the drawn boundary), `feature_sheet.dart`'s `onPrepared` catch and
+  `entry_form_screen.dart`'s Save (unchanged since S03-16). They behave
+  the same (observation 101). Nothing swallows an error outside the
+  three: the old `.catchError((Object _) {})` on the filter saves is
+  gone, so a bug there now surfaces (QA's test); the forms rethrow (QA's
+  test). What the rule itself takes in: `RangeError` and `IndexError`
+  are `ArgumentError`s, and `.single` or `.first` on an empty list throws
+  a `StateError`, so such a bug inside a write path now shows "couldn't
+  be saved" instead of surfacing (observation 100).
+- **AC7 against S04-32 AC1: the developer's reading is right.** S04-32
+  AC1 says a failed delete from the boundary sheet shows on the Map
+  tab's messenger. S04-34 AC7, added later (2026-12-04, from observation
+  20, which was QA's S04-32 observation), names "The boundary couldn't
+  be deleted." and says it shows over the open sheet "rather than
+  waiting under it until the sheet closes", and keeps S04-32 AC1 only
+  for "messages after a success, such as 'Entry saved'". The two can't
+  both hold for the failed delete, and AC7 is the specific, later one.
+  The notes' "S04-32 AC1's tests pass unchanged" can then only hold for
+  the success messages, which they do. The changed tests keep S04-32's
+  other checks ("Add" works once the sheet closes) and drop only the
+  overlays lifting over a Map tab message that no longer shows there.
+  S04-32 AC1's text should get a dated note (observation 102).
+- **`SheetMessenger`** blocks no tap or drag: the message's Scaffold is
+  under `IgnorePointer` and the `Stack` hit-tests the content next (QA's
+  drag and hit tests; the developer's "Delete" through the message). A
+  screen reader gets the message as a live region (announced when it
+  appears) after the sheet's content in reading order; its only action,
+  dismiss, is blocked by `IgnorePointer`, which doesn't matter for a
+  message with no button and a 4-second time. The sheet's buttons keep
+  their actions.
+- **Success messages** still wait in the Map tab's messenger (S04-32
+  AC1's "Entry saved" and round 5's "2 photos added", unchanged, pass).
+- **"Saving…" during a failing field check** is what AC10 asks ("from
+  the tap on Save until its save ends (the check of the fields, then the
+  write)"), not only a reading: QA agrees, and its test covers a reminder
+  then too.
+- **The property form's address suggestions** stay closed after a failed
+  save: `_validateAndSave` calls `close()` on every suggester before the
+  write, and `close()` is for good (`_closed`). As before S04-34 (the
+  write's error then reached the zone with the form open), so not a
+  regression (observation 99).
+- **Add property** goes Home with the new property current (the
+  developer's test); `selectCurrentProperty` is outside the catch, as the
+  notes ask.
+- **The changed existing tests** (11 files) each have a dated note naming
+  their observation, and each still checks what it did apart from what
+  the criterion changes. S04-36 AC5's two-photo test isn't named in AC8's
+  notes but is AC8's case: two prepared photos are given to the save
+  (`discarded` has two), and S04-36 AC5 says only that "S04-26's
+  messages show", whose wording AC8 changes for two or more. QA agrees.
+
+### D04-13 retest
+
+**Fixed.** QA's `QA S04-33 D04-13: when another property became current
+during the boundary's write, nothing is offered to it, and its total
+acres stay as they were` (`shape_edit_round24_qa_test.dart`) is unskipped
+with no other change than the skip and a dated note, and passes; the two
+"(as built)" tests are deleted. The developer's three tests (S04-5's
+route during "Edit shape"'s write; a boundary drawn anew: no offer and no
+camera move on Creek Place's map, Hilltop's boundary saved; the same
+property still current: the offer as before) pass, and QA's new test
+covers the second check (the switch during `_offerBoundaryAcres`' read).
+Read: `_saveBoundary` and `_saveEdit` keep `propertyId` before the write
+and return unless `_isCurrent(propertyId)` (mounted and still this
+property); the fit (`_controller.move(FitToBounds(...))`) comes after
+that check; `_offerBoundaryAcres` checks before and after `getById`, and
+`useBoundaryAcres` is given the property read for that id. A failed write
+after a switch leaves the new property's `_savingShape` alone
+(`didUpdateWidget`'s `_endEdit` already reset it).
+
+**Anything else read from `widget.property` after an await in
+`map_screen.dart`:** one, D04-14. `_openBoundary`'s "Edit shape" awaits
+`getBoundary` and then calls `_startEdit` checking only `mounted`. The
+others are safe: `_confirmMove`, `_addPointAtMyLocation` and
+`_openPropertySheet` compare the id kept before their await;
+`_saveBoundary`'s first await is guarded by `identical(_drawing,
+drawing)` (a switch ends the drawing); `_openFeature` and
+`_openBoundary` read the id right after their sheet returns, and a switch
+pops those sheets with no result; `_openForm`'s `_announceAdded` runs
+after the feature form returns a result, and while that form is open a
+switch needs a Home route, which the form's guard asks first (and drops
+while it saves).
+
+### S04-43's guard and scan (round 25)
+
+No new surface: `SheetMessenger` lives inside the three sheets'
+existing routes, adds no `showModalBottomSheet`, `showDialog` or route,
+and its Scaffold has no app bar (so no system bar region of its own).
+`system_bar_scan_test.dart`, the guard's views and QA's every-control
+test passed in the full run (`test/core` and the files directly in
+`test/`), and so did `layers_test.dart` and the two American spelling
+tests.
+
+### Defects (round 25)
+
+#### D04-14 "Edit shape" from the boundary's sheet opens on the property that became current while the boundary was read
+
+- **Story:** S03-12 AC6 and S04-33 ("Edit shape" on the boundary), found
+  while checking D04-13's fix as asked ("anything else read from
+  `widget.property` after an await"). Not in S04-34's criteria and not
+  caused by it: `_openBoundary` has read the boundary this way since
+  S03-12.
+- **Severity:** minor. The window is one local read (milliseconds), and
+  the user sees "Edit shape" open on the other property's map and has to
+  move a point and tap Save for anything to be written. But Save then
+  writes the first property's boundary shape as the other property's
+  boundary, replacing it or giving it one.
+- **Steps (failing test):** `QA S04-34 D04-14: when Creek Place becomes
+  current while "Edit shape" reads Hilltop Ranch's boundary, no edit
+  opens on Creek Place's map`
+  (`app/test/features/map/s04_34_map_round25_qa_test.dart`, skipped with
+  the ID). Hilltop Ranch (with S03-6 AC5's rectangle as its boundary) and
+  Creek Place (none); the boundary's sheet, "Edit shape" with
+  `getBoundary` held; Creek Place made current (S04-5's route, as
+  `setLastProperty` does it); the read lands.
+- **Expected:** no edit opens on Creek Place's map, and Creek Place's
+  boundary stays as it was.
+- **Actual:** the shape-edit bar shows on Creek Place's map with
+  Hilltop's boundary; a moved point and Save write it as Creek Place's
+  boundary, and Hilltop's stays as it was (the "(as built)" test).
+- **Where:** `_PropertyMapState._openBoundary`,
+  `BoundarySheetResult.editShape`: after `await
+  ref.read(propertyRepositoryProvider).getBoundary(widget.property.id)`
+  only `mounted` is checked before `_startEdit(boundaryId,
+  reading.area)`. Keeping the id before the read and going on only while
+  `_isCurrent(id)` (as D04-13's fix does) would do. When fixed, unskip
+  the test and delete its "(as built)" twin.
+
+### Observations (round 25; not defects)
+
+Numbered from 96.
+
+96. **Two overlapping chip saves that both fail can leave a chip showing
+    what isn't stored** (S04-34 AC6; low, for the developer). `_set`
+    goes back to the filter before its own tap, and only when no tap came
+    since. Tap A, then B, both saves held and failing: A's failure leaves
+    the chips (B came since); B's then puts them back to "after A", which
+    was never stored. The map and the stored filter are right, so AC6's
+    words hold; the sheet shows one chip off until it is reopened. It
+    needs a save that takes longer than the time between two taps (a
+    locked or failing database). Going back to the last filter known to
+    be stored (the initial one, updated on each success) would fix it.
+    QA's "(as built)" test pins it; the other order is right.
+97. **A filter chip's failed save says nothing once the filter sheet has
+    closed** (S04-34 AC6; low, for the analyst). The feature and
+    boundary sheets fall back to the Map tab's messenger when their sheet
+    has gone (`_failures()`); the filter sheet's `_set` returns when it
+    isn't mounted, so a save that fails after the sheet closes is silent,
+    though the map stays as it was. QA's "(as built)" test pins it. The
+    window is one settings write.
+98. **On a short sheet the message covers the sheet's last button**
+    (S04-34 AC7; low, for the owner's phone check). At 360 x 640 dp the
+    boundary sheet's "The boundary couldn't be deleted." sits over
+    "Delete boundary" for its 4 seconds: the button can't be seen, but a
+    tap there reaches it (QA's test). Whether that reads well on a phone,
+    and in dark mode, is the phone check below.
+99. **The property form's address suggestions don't come back after a
+    failed save** (S04-34 AC9; trivial, as the developer noted). Save
+    closes every suggester for good before the write (S04-3 AC6); after a
+    failed write the form is editable but suggests no address until it is
+    opened again. Not a regression. A story could reopen them after a
+    failed write if wanted.
+100. **The shared rule also takes in some bugs** (S04-34; low, for the
+    analyst and the architect). `isWriteRefusal` is true for any
+    `ArgumentError` and `StateError`, so `RangeError` and `IndexError`
+    (subtypes of `ArgumentError`) and a collection's "No element" or "Too
+    many elements" `StateError` count as refusals: such a bug inside a
+    write path now shows "couldn't be saved" instead of surfacing in
+    tests. This follows the story's notes (`StateError` for "a row that
+    is gone"). Before sync (Sprint 6+), the repositories could throw a
+    refusal type of their own (for example one that implements
+    `Exception`) so that the screens catch only that and `Exception`.
+    QA's unit test pins it as built.
+101. **Three places spell the rule out** (S04-34; trivial, for S04-35).
+    `map_screen.dart`'s `_written`, `feature_sheet.dart`'s `onPrepared`
+    catch and `entry_form_screen.dart`'s Save list the three types
+    instead of calling `isWriteRefusal`. Same behavior; one place to
+    change if observation 100 is acted on.
+102. **S04-32 AC1's text still sends the failed boundary delete to the
+    Map tab** (S04-32 and S04-34 AC7; trivial, for the analyst). QA
+    confirms the developer's reading (above); S04-32 AC1 should get a
+    dated note "changed by S04-34 AC7: a failure while the sheet stays
+    open shows over the sheet", and S04-34's note "S04-32 AC1's tests
+    pass unchanged" should say "its success messages' tests".
+103. **For S04-47** (for the analyst and the developer). Nothing in AC10's
+    code stands in S04-47's way, with three things to know:
+    - the registry (`FormGuards`, `FormGuard`) can't be asked whether a
+      form is busy without asking it to be replaced: `ask` returns false
+      and calls `onBusy` while busy, but for a changed, idle form it
+      opens "Discard changes?", which a pushed route must not. S04-47 AC3
+      ("no registered form whose `busy` is true") needs a `busy` query on
+      the registration (for example `FormGuard(busy: () => widget.busy)`
+      read by `openNotificationRoute` before a push);
+    - Add property sets `_closing` (so `leaving`, unregistered) after its
+      write and then awaits `selectCurrentProperty` before
+      `router.go(home)`. A pushed reminder in that window isn't dropped by
+      a registry check, and the `go` then replaces it. The other three
+      forms and Edit property close in the same frame as `_closing`;
+    - the four forms' fields aren't locked while busy (the developer's
+      reading; AC10 doesn't ask it), and "Delete" in the chore and
+      practice editors isn't blocked while Save runs; neither affects
+      S04-47.
+
+### The owner's phone steps (round 25)
+
+S04-34 has no `[manual]` criterion. From the handoff's "For QA",
+optional. Only a broken database makes these writes fail on a phone, so
+the steps need a debug build in which the developer has made three writes
+throw for the check (a local change that isn't committed):
+`PropertyRepository.clearBoundary`, `FeatureService.softDelete` and
+`MapFilterStore.save`.
+
+1. Light theme, a 360 dp wide phone if possible. On a property's map,
+   tap the boundary: its sheet (short). Tap "Delete boundary", then
+   "Delete". Expect "The boundary couldn't be deleted." at the bottom of
+   the sheet, over it (not hidden under it), above the navigation bar,
+   for about 4 seconds, then gone. Note whether covering "Delete
+   boundary" meanwhile reads badly (observation 98).
+2. Tap a feature: its sheet. Drag the sheet up to full height, then
+   down to about half. Tap "Delete", then "Delete". Expect "The feature
+   couldn't be deleted." at the bottom of the sheet at either height, and
+   that dragging the sheet by the message still moves it.
+3. Open "Filters" and tap a chip. Expect "The change couldn't be saved."
+   over the filter sheet, and the chip back as it was.
+4. Repeat 1 to 3 in the dark theme: the message's colors (the theme's
+   inverse surface) stand out from the sheet.
+5. Optional, with TalkBack on: step 1. Expect the message read out when
+   it appears, and "Delete boundary" still reachable and double-tappable.
+
+### Review of the code against CLAUDE.md and the decisions (round 25)
+
+| Rule | Finding |
+| --- | --- |
+| NFR-15 | Every message is about a failed or refused write, never a block on a save; the data validations (the field check) are as before. |
+| D31 | `busy` is the S04-25 guard's flag: "changed" is still one comparison of the inputs, and the four forms register while changed or busy; nothing is kept as a draft. |
+| D10 | `write_refusal.dart` is pure Dart in `core/domain/`; the new widgets are in `core/widgets/`; no feature imports another (`layers_test.dart` passes). `filters_sheet.dart` now imports `map_data.dart` (same feature). |
+| D6, O15 | No schema, stored name, route, backup or package change. |
+| Texts | Five new texts, as "Texts and labels" has them; American spelling; the spelling guards pass. |
+| Offline, secrets, packages | Nothing needs the network; no secret; no package. |
+| Privacy | QA's tests use made-up properties (Home Ranch, Hilltop Ranch, Creek Place). |
+| Dead code | None found. `map_screen.dart`'s `_written` duplicates `isWriteRefusal` (observation 101). |
+| Obvious bugs | D04-14 (outside the criteria); observations 96 and 97. |
+
+### Sprint 4 (v0.4.0) status after round 25
+
+- S04-34: **Done**. D04-13 (round 24): **fixed** (retested). D04-14
+  (minor) is outside S04-34, in `_openBoundary`; it goes to the analyst
+  (it could join S04-47 or S04-35). Observations 96, 97, 98 and 100 are
+  low, 99, 101, 102 and 103 trivial or notes.
+- S04-18, S04-33: Done (round 24). S04-40, S04-44: Done (round 23).
+  S04-25: Done (round 22). S04-16: Done (round 21). S04-22: Done (round
+  20).
+- S04-15: Done (round 19, AC12 Needs device).
+- S04-19, S04-41, S04-42: Done (round 18; S04-42 AC8 Needs device).
+- S04-14: Done (round 17). S04-13: Done (round 15). S04-12: Done (round
+  13). S04-43: round 14.
+- S04-36: Done (round 11). S04-39: Done (round 12).
+- S04-20, S04-21, S04-23, S04-24, S04-26, S04-27, S04-28, S04-29, S04-30,
+  S04-31, S04-32: Done (rounds 2 to 7), unchanged. S04-37: round 8.
+  S04-38: round 10.

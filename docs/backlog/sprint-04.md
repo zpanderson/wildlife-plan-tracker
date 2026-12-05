@@ -9073,7 +9073,7 @@ tests (1 skipped, D04-13) in
 
 ### S04-34 Failed writes show a message
 
-Status: Ready for QA
+Status: Done
 Traces: PLN-7 (item 1), MAP-5, MAP-6, LOG-1, PHO-5 (item 7), D11, NFR-15; carried-over items 1 (observation 170) and 7 (observations 195, 216 and 236); MAP-9 and v0.4.0 observations 28 and 20 (AC6 and AC7, added on 2026-12-04); PHO-1, S03-15 AC4, S04-39 AC2 and v0.4.0 observation 46 (AC8, added on 2026-12-04); PLN-1, MAP-4, SCH-6, IMP-2, IMP-4, D31 (accepted, O36), S04-22 AC7, S04-25 AC6 and v0.4.0 observations 78 and 76 (AC9 and AC10, added on 2026-12-04)
 
 Plumbing story. A refused or failed write shows a message instead of
@@ -9508,6 +9508,43 @@ file this story changed is formatted with `dart format`.
   the sheet and the screen only.
 - S04-43: no new surface; the sheets are the same routes. The sheet's
   Scaffold takes no taps.
+
+**QA (round 25, 2026-12-05, on `ef48c8a`)**
+
+Done (`docs/qa/sprint-04-v0.4.0-report.md`, "Round 25: S04-34 and
+D04-13"); AC1 to AC10 pass. The developer's tests cover each criterion
+with the three types where the criterion names them; QA read each write
+path: the four forms set `_saving` with `setState` before the field
+check, clear it in `finally`, catch only the write, check `mounted`
+before closing and pass `busy` and `onBusy`. QA confirms the reading of
+AC7 against S04-32 AC1: AC7, the later and specific criterion, names the
+failed boundary delete and keeps S04-32 AC1 only for success messages
+("Entry saved" and "2 photos added" still wait in the Map tab's
+messenger, their tests unchanged); S04-32 AC1's text needs a dated note
+(observation 102). `SheetMessenger` takes no tap or drag (a drag from
+the message scrolls the sheet), and a screen reader gets the message as
+a live region with the sheet's buttons still actionable; on a short
+sheet it covers the last button for 4 seconds (observation 98, phone
+check). QA agrees with the other readings ("Clear" is the filter bar's,
+"Show everything" is a chip, "Saving…" during the check is AC10's own
+words, the photo flow's messages stay in the Map tab), and with the
+changed tests, S04-36 AC5's two-photo test included. **D04-13 is
+fixed** (retested: QA's test unskipped and passing, the "(as built)"
+tests gone, and a new test for the offer's second check). One new
+defect, outside this story and not caused by it: **D04-14** (minor),
+"Edit shape" from the boundary's sheet opens on the property that became
+current while the boundary was read, and Save writes the first
+property's shape as its boundary (`_openBoundary`; QA's failing test is
+skipped with the ID). Observations 96 to 103: two overlapping failing
+chip saves can leave a chip showing what isn't stored (96); a chip's
+save that fails after the filter sheet closed says nothing (97);
+`isWriteRefusal` also takes `RangeError`, `IndexError` and the
+collections' `StateError`s (100); notes for S04-47 (103). QA added 6
+unit tests in `app/test/core/domain/write_refusal_round25_qa_test.dart`,
+3 widget tests in
+`app/test/features/forms/s04_34_forms_round25_qa_test.dart` and 11
+widget tests (1 skipped, D04-14) in
+`app/test/features/map/s04_34_map_round25_qa_test.dart`.
 
 ### S04-35 Housekeeping
 
