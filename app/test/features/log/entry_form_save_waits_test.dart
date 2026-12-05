@@ -485,5 +485,31 @@ void main() {
       expect(_logForm, findsNothing);
       expect(await storedEntries(app), isEmpty);
     });
+
+    // Added on 2026-12-05 by S05-19 (D42): it replaces QA's "QA S04-25 AC6
+    // (observation 85, as built): a Home tap that comes after the Save tap
+    // but before the next frame finds the unchanged form not yet
+    // registered, so it replaces the form and the entry is never saved" in
+    // `entry_form_save_waits_round22_qa_test.dart`. Registration follows
+    // the session, which is busy from the tap, not from the next build.
+    testWidgets('S04-25 AC6, S05-19 AC5 (observation 85): a Home tap after '
+        'the Save tap, before the next frame, finds the form busy: it is '
+        'dropped with the message, and the entry is saved', (tester) async {
+      final (app, home, creek, location) = await _ranches();
+      await app.pump(tester);
+      await openLogForm(tester, app, home);
+      await tester.tap(_save);
+      expect(guardsOf(tester).count, 1, reason: 'busy from the tap');
+      app.notifications.tap(payloadFor(homeOf(creek)));
+      await _frames(tester);
+      expect(_message, findsOneWidget);
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(_logForm, findsOneWidget);
+      location.answers.single.complete(null);
+      await tester.pumpAndSettle();
+      expect(_logForm, findsNothing);
+      expect(appBarText('Home Ranch'), findsOneWidget);
+      expect(await storedEntries(app), hasLength(1));
+    });
   });
 }

@@ -453,6 +453,59 @@ void main() {
       expect(guards.isRegistered(lower), isTrue);
       guards.unregister(lower);
     });
+
+    // Added on 2026-12-05 by S05-19 AC3 (D42, which reverses S04-35 AC13).
+    // It replaces `shape_edit_discard_throws_test.dart`'s "S04-35 AC13: the
+    // shape edit discarded before a form whose discard throws stays ended,
+    // its shape back and nothing written, and is neither asked nor
+    // registered again", which expected the error to reach the caller and
+    // the form under the edit to be told it was kept.
+    testWidgets('S05-19 AC3: the shape edit discarded before a form whose '
+        'discard throws stays ended, its shape back and nothing written; the '
+        'navigation goes on, no form is told it was kept, and the error is '
+        'reported once', (tester) async {
+      final (map, id, _) = await editingPlot(tester);
+      final before = await map.row(id);
+      final guards = guardsOf(tester);
+      final lower = Object();
+      final log = <String>[];
+      guards.register(
+        lower,
+        FormGuard(
+          ask: () async {
+            log.add('ask form');
+            return true;
+          },
+          discard: () async {
+            log.add('discard form');
+            throw StateError('a discard that throws');
+          },
+          kept: () => log.add('kept form'),
+        ),
+      );
+      map.surface.dragVertex(id, 0, [gp(29.99, -98.0)]);
+      await tester.pump();
+      expect(guards.count, 2);
+
+      final answer = guards.mayReplaceStack();
+      await tester.pumpAndSettle();
+      expect(discardShapeDialog, findsOneWidget);
+      await tester.tap(dialogButton(DiscardTexts.discard));
+      await tester.pumpAndSettle();
+      expect(await answer, isTrue);
+      expect(log, ['ask form', 'discard form']);
+      expect(tester.takeException(), isA<StateError>());
+      expect(tester.takeException(), isNull, reason: 'reported once');
+
+      // Ended, with its shape back and nothing written; not registered.
+      expect(editBar, findsNothing);
+      expect(map.surface.scene.handles, isEmpty);
+      final after = await map.row(id);
+      expect(after.geometry, before.geometry);
+      expect(after.updatedAt, before.updatedAt);
+      expect(guards.count, 1);
+      guards.unregister(lower);
+    });
   });
 
   test('S04-33 AC3: the dialog\'s title', () {
