@@ -61,12 +61,14 @@ String _kindHeading(GeometryKind kind) => switch (kind) {
 /// Shows the "Filters" sheet for property [propertyId], starting from
 /// [filter] (S03-13 AC1), with the property's icon [choices] (S04-6 AC6).
 /// Each change is saved for the property on this phone at once, so the map
-/// behind the sheet follows it.
+/// behind the sheet follows it. A save refused once the sheet has closed
+/// says so through [onMessage], the Map tab's messenger (S04-35 AC15).
 Future<void> showMapFiltersSheet(
   BuildContext context, {
   required String propertyId,
   required MapFilter filter,
   required SymbolChoices choices,
+  ValueChanged<String>? onMessage,
 }) => showModalBottomSheet<void>(
   context: context,
   showDragHandle: true,
@@ -76,6 +78,7 @@ Future<void> showMapFiltersSheet(
     propertyId: propertyId,
     initial: filter,
     choices: choices,
+    onMessage: onMessage,
   ),
 );
 
@@ -87,6 +90,7 @@ class MapFiltersSheet extends ConsumerStatefulWidget {
     required this.propertyId,
     required this.initial,
     required this.choices,
+    this.onMessage,
   });
 
   final String propertyId;
@@ -94,6 +98,10 @@ class MapFiltersSheet extends ConsumerStatefulWidget {
 
   /// The property's icon choices, for the chips' pictures (S04-6 AC6).
   final SymbolChoices choices;
+
+  /// Where a failure shows once the sheet has closed: the Map tab's
+  /// messenger (S04-35 AC15), else the nearest messenger.
+  final ValueChanged<String>? onMessage;
 
   @override
   ConsumerState<MapFiltersSheet> createState() => _MapFiltersSheetState();
@@ -106,23 +114,57 @@ class _MapFiltersSheetState extends ConsumerState<MapFiltersSheet> {
   /// over the sheet, where it can be read (S04-34 AC6, AC7).
   final _sheetMessenger = GlobalKey<SheetMessengerState>();
 
+  /// The filter last known to be stored: the one the sheet opened with,
+  /// replaced by each save that succeeds (S04-35 AC15).
+  late MapFilter _stored = widget.initial;
+
+  /// How many taps have been made, so a save's end knows whether a tap
+  /// came since its own.
+  var _taps = 0;
+
+  /// Whether the last tap's save was refused, so the chips show [_stored].
+  var _lastRefused = false;
+
+  /// Where a failure shows once the sheet has closed: [onMessage], else
+  /// the nearest messenger. Read before an await, as a messenger is.
+  ValueChanged<String> _elsewhere() {
+    if (widget.onMessage case final show?) return show;
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    return (message) =>
+        messenger?.showSnackBar(SnackBar(content: Text(message)));
+  }
+
   /// Shows [filter] and saves it for the property (S03-7 AC7). Kept here
   /// too, so quick taps build on each other rather than on a stored value
   /// that hasn't come back yet.
   ///
   /// When it can't be saved, "The change couldn't be saved." shows over
-  /// the sheet, the stored filter and the map stay as they were, and the
-  /// chips go back to what they showed before the tap, unless another tap
-  /// has come since (its own save decides then) (S04-34 AC6).
+  /// the sheet, or in the Map tab once the sheet has closed, and the stored
+  /// filter and the map stay as they were (S04-34 AC6). Unless another tap
+  /// has come since (its own save decides then), the chips go back to the
+  /// filter last known to be stored, never to one that was never stored,
+  /// whichever of two refused saves ends first (S04-35 AC15).
   void _set(MapFilter filter) {
     if (filter == _filter) return;
-    final before = _filter;
+    final tap = ++_taps;
+    _lastRefused = false;
     setState(() => _filter = filter);
+    final elsewhere = _elsewhere();
     unawaited(() async {
-      if (await saveMapFilter(ref, widget.propertyId, filter)) return;
-      if (!mounted) return;
-      if (_filter == filter) setState(() => _filter = before);
-      _sheetMessenger.currentState?.show(photoChangeFailedMessage);
+      if (await saveMapFilter(ref, widget.propertyId, filter)) {
+        _stored = filter;
+        // The last tap was refused: the chips follow what is stored.
+        if (_lastRefused && mounted) setState(() => _filter = _stored);
+        return;
+      }
+      if (tap == _taps) {
+        _lastRefused = true;
+        if (mounted) setState(() => _filter = _stored);
+      }
+      if (!(_sheetMessenger.currentState?.show(photoChangeFailedMessage) ??
+          false)) {
+        elsewhere(photoChangeFailedMessage);
+      }
     }());
   }
 

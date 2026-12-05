@@ -114,7 +114,7 @@ class _DiscardGuardState extends ConsumerState<DiscardGuard> {
   late final FormGuard _registration = FormGuard(
     ask: _askToBeReplaced,
     discard: _discardToBeReplaced,
-    kept: () => _settleReplacing(replaced: false),
+    kept: _keptByRegistry,
     busy: _busyToBePushedOver,
   );
 
@@ -123,6 +123,10 @@ class _DiscardGuardState extends ConsumerState<DiscardGuard> {
 
   /// "Discard" was chosen and [DiscardGuard.discard] runs.
   var _discarding = false;
+
+  /// The registry's navigation set [_discarding] ([_discardToBeReplaced]):
+  /// the form waits to be replaced, or to be told it was kept.
+  var _discardingToBeReplaced = false;
 
   /// The form is closing after "Discard" (or Back on an unchanged form
   /// whose last check was stale): it pops with no question.
@@ -134,7 +138,8 @@ class _DiscardGuardState extends ConsumerState<DiscardGuard> {
 
   /// Set while navigation that replaces the stack (a tapped reminder) has
   /// asked this form and not yet gone on or been dropped; completes with
-  /// whether it replaced the form (D04-12).
+  /// whether it replaced the form (D04-12): true when the form goes (it is
+  /// disposed), false when the registry tells it it was kept.
   Completer<bool>? _replacing;
 
   void _settleReplacing({required bool replaced}) {
@@ -268,12 +273,32 @@ class _DiscardGuardState extends ConsumerState<DiscardGuard> {
     return true;
   }
 
+  /// The registry's navigation goes on: the form drops what it holds and
+  /// waits to be replaced. A Back that shared the question keeps waiting
+  /// until then, or until the navigation is dropped after all
+  /// ([_keptByRegistry]): a form under this one whose own discard throws
+  /// drops it (S04-35 AC13).
   Future<void> _discardToBeReplaced() async {
-    _settleReplacing(replaced: true);
     if (!mounted || _discarding || _left || widget.leaving) return;
     _discarding = true;
+    _discardingToBeReplaced = true;
     _guards.unregister(this);
     await widget.discard?.call();
+  }
+
+  /// The registry's navigation was dropped after asking this form ("Keep
+  /// editing" here or under it, a question that threw, or a discard that
+  /// threw, S04-35 AC13): a Back that shared the question goes on, and a
+  /// form the registry was discarding is usable again: no longer
+  /// discarding, registered again while it has a change (`_check`), and
+  /// Back asks again.
+  void _keptByRegistry() {
+    if (_discardingToBeReplaced) {
+      _discardingToBeReplaced = false;
+      _discarding = false;
+      if (mounted) setState(() {});
+    }
+    _settleReplacing(replaced: false);
   }
 
   @override

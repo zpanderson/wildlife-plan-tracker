@@ -354,6 +354,20 @@ MapStart mapStart({
   return const MapStartTexas();
 }
 
+/// Whether a property's map has nothing to show, so the empty card shows
+/// (S04-4 AC5): no readable [boundary] (one this version can't read is
+/// passed as null), no feature of [features] with a shape this version
+/// can read, shown or hidden by the filters, and no [mapPoint] (placed, or
+/// the address's; null when it comes from the boundary or there is none).
+bool mapHasNothingToShow({
+  required AreaGeometry? boundary,
+  required Iterable<MapFeatureInfo> features,
+  required GeoPoint? mapPoint,
+}) =>
+    boundary == null &&
+    !features.any((feature) => feature.geometry != null) &&
+    mapPoint == null;
+
 /// How many of a property's features the map draws, and how many it could:
 /// those with a shape this version can read (S03-13 AC2). [shown] is below
 /// [total] when the filter hides something.

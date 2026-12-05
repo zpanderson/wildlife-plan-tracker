@@ -1,6 +1,6 @@
 // QA round 20 (S04-22, observation 70's change to `mayReplaceStack`): a
 // question that throws, and (as built) a `discard` that throws, which the
-// new `try` doesn't cover.
+// new `try` doesn't cover. S04-35 AC13 covers it since 2026-12-05.
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wildlife_plan_tracker/core/app/form_guards.dart';
 
@@ -55,9 +55,13 @@ void main() {
     expect(log, ['ask b', 'ask a', 'discard b', 'discard a']);
   });
 
-  test('QA observation 77 (as built): a `discard` that throws after every '
-      'form answered "Discard" is rethrown, the forms below it are neither '
-      'dropped nor told they were kept, and no form is told kept', () async {
+  // Changed on 2026-12-05 by S04-35 AC13 (observation 77): every form asked
+  // is now told it was kept, as after "Keep editing". Was "(as built): …,
+  // the forms below it are neither dropped nor told they were kept, and no
+  // form is told kept", expecting no "kept" in the log.
+  test('QA observation 77 (S04-35 AC13): a `discard` that throws after every '
+      'form answered "Discard" is rethrown, the forms below it aren\'t '
+      'dropped, and every form asked is told it was kept', () async {
     final guards = FormGuards();
     final log = <String>[];
     final (a, b, c) = (Object(), Object(), Object());
@@ -79,6 +83,15 @@ void main() {
       )
       ..register(c, logged('c', log));
     await expectLater(guards.mayReplaceStack(), throwsStateError);
-    expect(log, ['ask c', 'ask b', 'ask a', 'discard c', 'discard b']);
+    expect(log, [
+      'ask c',
+      'ask b',
+      'ask a',
+      'discard c',
+      'discard b',
+      'kept c',
+      'kept b',
+      'kept a',
+    ]);
   });
 }

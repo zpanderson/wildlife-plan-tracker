@@ -238,8 +238,17 @@ void main() {
     },
   );
 
-  testWidgets('S03-4 AC7: a Weekly practice preselects Weekly and Monday; a Monthly practice preselects Monthly and day 1, '
-      'only while no day is chosen (S03-32 AC9)', (tester) async {
+  // Renamed on 2026-12-05 by S04-35 AC1 (v0.4.0 observation 31): since
+  // S04-29 AC4 this test shows no preset applying, only a day chosen under
+  // one kind keeping a practice's preset from applying. Was "S03-4 AC7: a
+  // Weekly practice preselects Weekly and Monday; a Monthly practice
+  // preselects Monthly and day 1, only while no day is chosen (S03-32
+  // AC9)". The presets applying are in chore_followups_test.dart.
+  testWidgets('S03-4 AC7, S04-29 AC4: a day chosen under one kind keeps a '
+      'practice\'s preset from applying: Monthly\'s day 15 and day 20 and '
+      'Weekly\'s Wed stay when a practice is picked (S03-32 AC9)', (
+    tester,
+  ) async {
     final plan = await choresPlan();
     await pumpTall(plan.app, tester);
     await openChores(tester);

@@ -126,10 +126,6 @@ final class FeatureActivityChoices {
   /// Whether "Show all activities" is offered: a plan that doesn't cover
   /// every activity.
   bool get offersShowAll => hasPlan && others.isNotEmpty;
-
-  /// Whether [activity] is marked as outside this year's plan.
-  bool isOutsidePlan(Activity activity) =>
-      hasPlan && !planned.contains(activity);
 }
 
 /// The Activity list's label for [activity] outside this year's plan

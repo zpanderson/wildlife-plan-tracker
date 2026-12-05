@@ -378,6 +378,14 @@ final barSurfaces = <BarSurface>[
   ),
 
   // Pages outside the shell.
+  // The router's not-found page (its errorBuilder), found by the scan
+  // since S04-35 AC12; QA's round 14 test checks it too.
+  BarSurface(
+    'Page not found',
+    'route errorBuilder app.dart buildRouter',
+    shows: find.byType(NotFoundScreen),
+    open: push((_) => '/no-such-page'),
+  ),
   BarSurface(
     'Add to the map: the feature form',
     'route AppRoutes.newMapFeaturePath',

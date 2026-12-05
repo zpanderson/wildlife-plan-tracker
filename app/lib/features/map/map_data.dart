@@ -84,6 +84,7 @@ final class MapView {
   MapView({
     required this.scene,
     required this.start,
+    required this.isEmpty,
     this.propertyPoint,
     MapFilter? filter,
     this.counts = const FeatureCounts(shown: 0, total: 0),
@@ -103,8 +104,9 @@ final class MapView {
 
   /// Whether the property has nothing to show, so the empty card shows
   /// (S04-4 AC5): no readable boundary, no feature with a readable shape
-  /// (shown or hidden by the filters) and no map point.
-  bool get isEmpty => start is MapStartTexas;
+  /// (shown or hidden by the filters) and no map point
+  /// ([mapHasNothingToShow]).
+  final bool isEmpty;
 
   /// The property's filter on this phone (S03-7 AC7).
   final MapFilter filter;
@@ -124,6 +126,7 @@ final class MapView {
   MapView withScene(MapScene scene) => MapView(
     scene: scene,
     start: start,
+    isEmpty: isEmpty,
     propertyPoint: propertyPoint,
     filter: filter,
     counts: counts,
@@ -238,6 +241,11 @@ final mapViewProvider = Provider.autoDispose
             boundary: area,
             features: features.requireValue,
             visible: visible,
+            mapPoint: propertyPoint,
+          ),
+          isEmpty: mapHasNothingToShow(
+            boundary: area,
+            features: features.requireValue,
             mapPoint: propertyPoint,
           ),
           propertyPoint: propertyPoint,

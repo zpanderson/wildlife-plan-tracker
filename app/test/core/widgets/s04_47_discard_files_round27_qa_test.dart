@@ -81,7 +81,10 @@ void main() {
     'form are deleted at once, each held one when it is delivered, and '
     'nothing is left in the app\'s folders; the gallery copy stays',
     () async {
-      photos.addPrepared(await prepare(PhotoOrigin.gallery));
+      // Changed on 2026-12-05 by S04-35 AC3: `FormPhotoList.addPrepared` is
+      // gone (no caller in lib/); the photo is added as the app adds it.
+      photos.preparing(1, Future.value(await prepare(PhotoOrigin.gallery)));
+      await photos.idle;
       final camera = Completer<List<PreparedPhoto>>();
       final gallery1 = Completer<List<PreparedPhoto>>();
       photos

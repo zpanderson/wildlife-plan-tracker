@@ -318,11 +318,9 @@ class _FeatureSheetState extends ConsumerState<FeatureSheet> {
             }
             return PreparedOutcome([photosAddedMessage(photos.length)]);
           } on Object catch (error) {
-            if (error is! Exception &&
-                error is! ArgumentError &&
-                error is! StateError) {
-              rethrow;
-            }
+            // A refusal or a failed save (S04-35 AC16); anything else is a
+            // bug and surfaces.
+            if (!isWriteRefusal(error)) rethrow;
             // Not saved: their files go now, not with the sweep. A refusal
             // (the feature filled meanwhile, D03-172) says why.
             try {

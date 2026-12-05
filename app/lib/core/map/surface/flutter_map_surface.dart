@@ -54,12 +54,20 @@ class FlutterMapSurface extends ConsumerStatefulWidget {
 
 enum _TileState { ok, failing }
 
+/// Where a map starts: its center and zoom, and the fit flutter_map makes
+/// once it has a size, when the fit couldn't be made before ([_startFor]).
+typedef _Start = ({LatLng center, double zoom, CameraFit? fit});
+
 class _FlutterMapSurfaceState extends ConsumerState<FlutterMapSurface> {
   var _mapController = MapController();
   var _mapKey = GlobalKey();
 
   /// The camera to start a remounted map at ([_remount]).
   CenterOn? _restore;
+
+  /// Where the map mounted now starts, worked out in its first layout
+  /// ([_startFor]); null until then.
+  _Start? _start;
   final LayerHitNotifier<String> _areaHits = ValueNotifier(null);
   final LayerHitNotifier<String> _lineHits = ValueNotifier(null);
   final LayerHitNotifier<String> _boundaryHits = ValueNotifier(null);
@@ -118,6 +126,7 @@ class _FlutterMapSurfaceState extends ConsumerState<FlutterMapSurface> {
     WidgetsBinding.instance.addPostFrameCallback((_) => old.dispose());
     _mapController = MapController();
     _mapKey = GlobalKey();
+    _start = null;
   }
 
   @override
@@ -184,114 +193,176 @@ class _FlutterMapSurfaceState extends ConsumerState<FlutterMapSurface> {
       flags &=
           ~(InteractiveFlag.doubleTapZoom | InteractiveFlag.doubleTapDragZoom);
     }
-    // A remounted map starts where the last one was; a move the screen
-    // asked for meanwhile is applied once it is ready.
-    final pending = _restore ?? surface.controller.pending;
-    return FlutterMap(
-      key: _mapKey,
-      mapController: _mapController,
-      options: MapOptions(
-        initialCenter: _toLatLng(
-          pending is CenterOn ? pending.center : texasCenter,
-        ),
-        initialZoom: pending is CenterOn ? pending.zoom : texasZoom,
-        initialCameraFit: switch (pending) {
-          FitToBounds(
-            :final bounds,
-            :final padding,
-            :final topPadding,
-            :final maxZoom,
-          )
-              when !bounds.isPoint =>
-            CameraFit.bounds(
-              bounds: _toLatLngBounds(bounds),
-              padding: _fitInsets(padding, topPadding),
-              maxZoom: _capZoom(layer.maxZoom.toDouble(), maxZoom),
-            ),
-          _ => null,
-        },
+    final children = <Widget>[
+      TileLayer(
+        urlTemplate: layer.tileUrl,
+        tileProvider: provider,
         minZoom: layer.minZoom.toDouble(),
         maxZoom: layer.maxZoom.toDouble(),
-        backgroundColor: const Color(mapBackgroundColor),
-        interactionOptions: InteractionOptions(flags: flags),
-        onMapReady: _onMapReady,
-        onPositionChanged: (_, _) => surface.controller.cameraChanged(),
-        // Feature and outline taps are heard here too, so that a double
-        // tap on them zooms as it does on imagery (D03-160).
-        onTap:
-            surface.onTap == null &&
-                surface.onFeatureTap == null &&
-                surface.onBoundaryTap == null &&
-                surface.onPropertyTap == null
-            ? null
-            : _onMapTap,
-        onLongPress: surface.onLongPress == null
-            ? null
-            : (_, latLng) => surface.onLongPress!(_toGeoPoint(latLng)),
+        minNativeZoom: layer.minZoom,
+        maxNativeZoom: layer.maxNativeZoom,
+        tileDimension: layer.tileSize,
+        userAgentPackageName: 'com.wildlifeplantracker.app',
+        reset: _reset.stream,
+        evictErrorTileStrategy: EvictErrorTileStrategy.notVisibleRespectMargin,
       ),
-      children: [
-        TileLayer(
-          urlTemplate: layer.tileUrl,
-          tileProvider: provider,
-          minZoom: layer.minZoom.toDouble(),
-          maxZoom: layer.maxZoom.toDouble(),
-          minNativeZoom: layer.minZoom,
-          maxNativeZoom: layer.maxNativeZoom,
-          tileDimension: layer.tileSize,
-          userAgentPackageName: 'com.wildlifeplantracker.app',
-          reset: _reset.stream,
-          evictErrorTileStrategy:
-              EvictErrorTileStrategy.notVisibleRespectMargin,
-        ),
-        ?_referenceLayer(scene.reference),
-        ?_referenceLabelLayer(scene.referenceLabels, context),
-        ..._sceneLayers(scene),
-        ?_sketchLayer(scene.sketch),
-        if (scene.handles.isNotEmpty)
-          MarkerLayer(
-            markers: [
-              for (final handle in scene.handles)
-                Marker(
-                  key: ValueKey('handle-${handle.featureId}-${handle.index}'),
-                  point: _toLatLng(handle.point),
-                  width: handleTargetSize,
-                  height: handleTargetSize,
-                  child: _DraggableTarget(
-                    pointAt: _pointAt,
-                    // Without a listener, the map pans under the handle.
-                    onDrag: surface.onVertexDrag == null
-                        ? null
-                        : (p) => _surface.onVertexDrag?.call(
-                            handle.featureId,
-                            handle.index,
-                            p,
-                          ),
-                    onDragEnd: () => _surface.onVertexDragEnd?.call(
-                      handle.featureId,
-                      handle.index,
-                    ),
-                    child: const _HandleDot(),
-                  ),
-                ),
-            ],
-          ),
-        // The dot takes no taps, so a tap on a point under it reaches the
-        // point (S04-4 AC8, carried-over item 25).
-        if (scene.myLocation case final location?)
-          MarkerLayer(
-            markers: [
+      ?_referenceLayer(scene.reference),
+      ?_referenceLabelLayer(scene.referenceLabels, context),
+      ..._sceneLayers(scene),
+      ?_sketchLayer(scene.sketch),
+      if (scene.handles.isNotEmpty)
+        MarkerLayer(
+          markers: [
+            for (final handle in scene.handles)
               Marker(
-                key: const ValueKey('my-location'),
-                point: _toLatLng(location),
-                width: myLocationDotSize,
-                height: myLocationDotSize,
-                child: const IgnorePointer(child: _MyLocationDot()),
+                key: ValueKey('handle-${handle.featureId}-${handle.index}'),
+                point: _toLatLng(handle.point),
+                width: handleTargetSize,
+                height: handleTargetSize,
+                child: _DraggableTarget(
+                  pointAt: _pointAt,
+                  // Without a listener, the map pans under the handle.
+                  onDrag: surface.onVertexDrag == null
+                      ? null
+                      : (p) => _surface.onVertexDrag?.call(
+                          handle.featureId,
+                          handle.index,
+                          p,
+                        ),
+                  onDragEnd: () => _surface.onVertexDragEnd?.call(
+                    handle.featureId,
+                    handle.index,
+                  ),
+                  child: const _HandleDot(),
+                ),
               ),
-            ],
+          ],
+        ),
+      // The dot takes no taps, so a tap on a point under it reaches the
+      // point (S04-4 AC8, carried-over item 25).
+      if (scene.myLocation case final location?)
+        MarkerLayer(
+          markers: [
+            Marker(
+              key: const ValueKey('my-location'),
+              point: _toLatLng(location),
+              width: myLocationDotSize,
+              height: myLocationDotSize,
+              child: const IgnorePointer(child: _MyLocationDot()),
+            ),
+          ],
+        ),
+      MapCredit(text: layer.attribution),
+    ];
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final start = _start ??= _startFor(
+          // A remounted map starts where the last one was; a move the
+          // screen asked for meanwhile is applied once it is ready.
+          _restore ?? _surface.controller.pending,
+          constraints,
+          layer,
+        );
+        return FlutterMap(
+          key: _mapKey,
+          mapController: _mapController,
+          options: MapOptions(
+            initialCenter: start.center,
+            initialZoom: start.zoom,
+            initialCameraFit: start.fit,
+            minZoom: layer.minZoom.toDouble(),
+            maxZoom: layer.maxZoom.toDouble(),
+            backgroundColor: const Color(mapBackgroundColor),
+            interactionOptions: InteractionOptions(flags: flags),
+            onMapReady: _onMapReady,
+            onPositionChanged: (_, _) => surface.controller.cameraChanged(),
+            // Feature and outline taps are heard here too, so that a double
+            // tap on them zooms as it does on imagery (D03-160).
+            onTap:
+                surface.onTap == null &&
+                    surface.onFeatureTap == null &&
+                    surface.onBoundaryTap == null &&
+                    surface.onPropertyTap == null
+                ? null
+                : _onMapTap,
+            onLongPress: surface.onLongPress == null
+                ? null
+                : (_, latLng) => surface.onLongPress!(_toGeoPoint(latLng)),
           ),
-        MapCredit(text: layer.attribution),
-      ],
+          children: children,
+        );
+      },
     );
+  }
+
+  /// Where the map mounted now starts (D04-15; D30, NFR-7): the move
+  /// pending for it, worked out before its first frame, so that frame
+  /// asks only for tiles of the view it shows. flutter_map 8.3.2 applies
+  /// an `initialCameraFit` only after the first frame, whose tile layer
+  /// would otherwise ask for tiles at Texas's start.
+  ///
+  /// A fit is made by flutter_map's own `CameraFit.bounds(...).fit` on a
+  /// camera of the map's size ([constraints]) at Texas's start, as
+  /// `_CameraView.apply` would make it; a point's bounds start at the
+  /// point at [pointZoom], and a center at its center and zoom. The
+  /// controller still applies the pending move when the map is ready,
+  /// which leaves the camera where it starts. With no size yet, or a fit
+  /// that can't be made, the map starts at Texas with the fit as its
+  /// `initialCameraFit`, which flutter_map applies once it has a size.
+  _Start _startFor(
+    CameraMove? pending,
+    BoxConstraints constraints,
+    BaseLayer layer,
+  ) {
+    final minZoom = layer.minZoom.toDouble();
+    final maxZoom = layer.maxZoom.toDouble();
+    double clamp(double zoom) => zoom.clamp(minZoom, maxZoom);
+    switch (pending) {
+      case null:
+        return (center: _toLatLng(texasCenter), zoom: texasZoom, fit: null);
+      case CenterOn(:final center, :final zoom):
+        return (center: _toLatLng(center), zoom: clamp(zoom), fit: null);
+      case FitToBounds(:final bounds, maxZoom: final deepest)
+          when bounds.isPoint:
+        return (
+          center: _toLatLng(bounds.southWest),
+          zoom: clamp(_capZoom(pointZoom, deepest)),
+          fit: null,
+        );
+      case FitToBounds(
+        :final bounds,
+        :final padding,
+        :final topPadding,
+        maxZoom: final deepest,
+      ):
+        final fit = CameraFit.bounds(
+          bounds: _toLatLngBounds(bounds),
+          padding: _fitInsets(padding, topPadding),
+          maxZoom: _capZoom(maxZoom, deepest),
+        );
+        final texas = (center: _toLatLng(texasCenter), zoom: texasZoom);
+        final size = constraints.biggest;
+        if (!size.isFinite || size.isEmpty) {
+          return (center: texas.center, zoom: texas.zoom, fit: fit);
+        }
+        final fitted = fit.fit(
+          MapCamera(
+            crs: const Epsg3857(),
+            center: texas.center,
+            zoom: texas.zoom,
+            rotation: 0,
+            nonRotatedSize: size,
+            minZoom: minZoom,
+            maxZoom: maxZoom,
+          ),
+        );
+        if (!fitted.zoom.isFinite ||
+            !fitted.center.latitude.isFinite ||
+            !fitted.center.longitude.isFinite) {
+          return (center: texas.center, zoom: texas.zoom, fit: fit);
+        }
+        return (center: fitted.center, zoom: fitted.zoom, fit: null);
+    }
   }
 
   /// A tap the map heard (after waiting to see whether a second tap makes

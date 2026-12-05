@@ -272,10 +272,15 @@ void main() {
   });
 
   group('QA S04-34 AC6: the filter sheet\'s chips', () {
+    // Changed on 2026-12-05 by S04-35 AC15 (observation 96): the chips now
+    // end showing the filter last known to be stored. Was "(as built,
+    // observation 96): … the second save's failure puts the chips back to
+    // the first tap, which was never stored", expecting Supplemental food
+    // shown hidden.
     testWidgets(
-      'QA S04-34 AC6 (as built, observation 96): two chip taps whose saves '
-      'both fail, the first ending first: the second save\'s failure puts '
-      'the chips back to the first tap, which was never stored',
+      'QA S04-34 AC6 (observation 96, S04-35 AC15): two chip taps whose '
+      'saves both fail, the first ending first: the chips go back to the '
+      'stored filter',
       (tester) async {
         final (map, property, _) = await ranch();
         await map.feeder(property.id, 'Feeder 1');
@@ -303,9 +308,8 @@ void main() {
           await MapFilterStore(map.app.settings).load(property.id),
           MapFilter.none(),
         );
-        // The stored filter hides nothing, but the sheet shows Supplemental
-        // food hidden.
-        expect(_selected(tester, Activity.supplementalFood), isFalse);
+        // The stored filter hides nothing, and so do the chips.
+        expect(_selected(tester, Activity.supplementalFood), isTrue);
         expect(_selected(tester, Activity.habitatControl), isTrue);
       },
     );
@@ -332,9 +336,13 @@ void main() {
       expect(_selected(tester, Activity.habitatControl), isTrue);
     });
 
-    testWidgets('QA S04-34 AC6 (as built, observation 97): a chip\'s save that '
-        'fails after the filter sheet has closed says nothing, in the sheet '
-        'or the Map tab; the map and the stored filter stay', (tester) async {
+    // Changed on 2026-12-05 by S04-35 AC15 (observation 97): the failure
+    // now shows in the Map tab's messenger. Was "(as built, observation
+    // 97): … says nothing, in the sheet or the Map tab", expecting no snack
+    // bar.
+    testWidgets('QA S04-34 AC6 (observation 97, S04-35 AC15): a chip\'s save '
+        'that fails after the filter sheet has closed says so in the Map '
+        'tab; the map and the stored filter stay', (tester) async {
       final (map, property, _) = await ranch();
       final feeder = await map.feeder(property.id, 'Feeder 1');
       final store = _HeldRefusingStore(map.app.settings, error: Exception('x'));
@@ -349,7 +357,10 @@ void main() {
       store.gates.single.complete();
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
-      expect(find.byType(SnackBar), findsNothing);
+      expect(
+        find.widgetWithText(SnackBar, photoChangeFailedMessage),
+        findsOneWidget,
+      );
       expect(drawn(map), contains(feeder.id));
       expect(
         await MapFilterStore(map.app.settings).load(property.id),

@@ -13,6 +13,7 @@ import '../../core/app/form_guards.dart';
 import '../../core/app/map_overview.dart';
 import '../../core/app/property_labels.dart' show placeOnMapLabel;
 import '../../core/data/database.dart';
+import '../../core/data/location_service_provider.dart';
 import '../../core/data/providers.dart';
 import '../../core/domain/map/boundary.dart';
 import '../../core/domain/map/drawing.dart';
@@ -24,6 +25,7 @@ import '../../core/domain/map/map_filter.dart';
 import '../../core/domain/map/symbol_library.dart';
 import '../../core/domain/photos/photo_messages.dart'
     show photoChangeFailedMessage;
+import '../../core/domain/write_refusal.dart';
 import '../../core/map/base_layer.dart';
 import '../../core/map/map_providers.dart';
 import '../../core/map/map_scene.dart';
@@ -790,19 +792,10 @@ class _PropertyMapState extends ConsumerState<_PropertyMap>
 
   /// Whether [write] succeeded. A refusal from the write path (an
   /// `ArgumentError` for a rule, a `StateError` for a row that's gone) or a
-  /// failed write gives false; the screen says so and the tool goes on.
-  static Future<bool> _written(Future<Object> write) async {
-    try {
-      await write;
-      return true;
-    } on Exception {
-      return false;
-    } on ArgumentError {
-      return false;
-    } on StateError {
-      return false;
-    }
-  }
+  /// failed write gives false ([writeSucceeded], S04-35 AC16); the screen
+  /// says so and the tool goes on. Any other error surfaces.
+  static Future<bool> _written(Future<Object> write) =>
+      writeSucceeded(() => write);
 
   /// System back while a tool runs does what its "Cancel" does (S03-11
   /// AC4), and so it does while the crosshair of "Point at the center of
@@ -1204,6 +1197,9 @@ class _PropertyMapState extends ConsumerState<_PropertyMap>
       propertyId: id,
       filter: ref.read(mapFilterProvider(id)).value ?? MapFilter.none(),
       choices: choices,
+      // A save refused once the sheet has closed says so here, as the
+      // feature and boundary sheets' failures do (S04-35 AC15).
+      onMessage: _showMessage,
     );
   }
 

@@ -73,7 +73,9 @@ void main() {
       localPath: 'unused',
       mimeType: 'application/pdf',
     );
-    if (bytes != null) await store.save(document.fileKey!, _picked(name, bytes));
+    if (bytes != null) {
+      await store.save(document.fileKey!, _picked(name, bytes));
+    }
     return document;
   }
 

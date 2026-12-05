@@ -208,8 +208,8 @@ class MapSurfaceController extends ChangeNotifier {
 /// fake in screen tests).
 ///
 /// It reports taps, long-presses, taps on a feature or a property marker,
-/// a point or a vertex handle's position while it is dragged and when the drag ends, and when
-/// tiles fail to load and load again (S03-8 AC3, AC8).
+/// a point or a vertex handle's position while it is dragged and when the
+/// drag ends, and when tiles fail to load and load again (S03-8 AC3, AC8).
 class MapSurface extends ConsumerWidget {
   const MapSurface({
     super.key,

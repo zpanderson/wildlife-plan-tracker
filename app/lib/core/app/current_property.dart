@@ -53,7 +53,9 @@ class CurrentPropertySelector {
 
   /// Gives what ends the Map tab's overview. [select] asks for it once,
   /// before the write, so ending the overview never goes through anything
-  /// disposed while the write or the read-back waits (S04-16 AC9).
+  /// disposed while the write or the read-back waits (S04-16 AC9). The
+  /// app's ends it only while the overview's notifier is mounted, so it
+  /// does nothing once the whole scope is disposed (S04-35 AC14).
   final void Function() Function() _endOverview;
 
   /// Completes once the app reads the stored choice back, so the current
@@ -79,7 +81,10 @@ class CurrentPropertySelector {
   /// still writes first and ends the overview, with no exception, and
   /// doesn't wait for good: rebuilt during the write, it skips the
   /// read-back; rebuilt during the read-back, it stops waiting when the old
-  /// selector is disposed (S04-16 AC9, QA observations 64 and 71).
+  /// selector is disposed (S04-16 AC9, QA observations 64 and 71). When
+  /// the whole scope is disposed meanwhile (the app closing), it returns
+  /// with no exception and ends nothing; a write that fails still throws
+  /// its own error (S04-35 AC14, QA observation 80).
   Future<void> select(String id) async {
     final endOverview = _endOverview();
     await _settings.setValue(SettingKeys.lastPropertyId, id);
@@ -132,8 +137,9 @@ final currentPropertySelectorProvider = Provider<CurrentPropertySelector>((
   return CurrentPropertySelector(
     settings: ref.watch(localSettingsRepositoryProvider),
     // The overview's flag doesn't depend on the database, so its notifier,
-    // read before the write, outlives a rebuild of this provider.
-    endOverview: () => ref.read(mapOverviewProvider.notifier).end,
+    // read before the write, outlives a rebuild of this provider. Its ender
+    // does nothing once the whole scope is disposed (S04-35 AC14).
+    endOverview: () => ref.read(mapOverviewProvider.notifier).ender(),
     readBack: (id) async {
       if (disposed.isCompleted) return;
       await _lastPropertyIdReads(ref, id, disposed.future);

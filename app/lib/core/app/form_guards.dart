@@ -15,8 +15,9 @@ final class FormGuard {
 
   /// Told when the form was asked but the navigation was dropped anyway,
   /// because it or a form under it answered "Keep editing", or a question
-  /// threw (D04-12: a Back that shared the question goes on then;
-  /// observation 70).
+  /// threw (observation 70), or a form's [discard] threw (S04-35 AC13;
+  /// observation 77). A Back that shared the question goes on then
+  /// (D04-12), and a form whose [discard] ran or threw is usable again.
   final void Function()? kept;
 
   /// Whether the form's Save runs now, asked before navigation is pushed
@@ -83,6 +84,13 @@ class FormGuards {
   /// When a question throws, the forms asked so far (that one too) are
   /// told they were kept, so none stays waiting, and the error is
   /// rethrown: the navigation is dropped (observation 70).
+  ///
+  /// When a form's [FormGuard.discard] throws, the forms after it aren't
+  /// dropped, every form asked (all of them, then) is told it was kept, as
+  /// after "Keep editing", and the error is rethrown: the navigation is
+  /// dropped (S04-35 AC13, observation 77). A form dropped before it is
+  /// usable again; a guard whose discard ended what it guards (the shape
+  /// edit, S04-33) has ended.
   Future<bool> mayReplaceStack() async {
     final guards = _open.values.toList().reversed.toList();
     final asked = <FormGuard>[];
@@ -101,6 +109,11 @@ class FormGuards {
           break;
         }
       }
+      if (everyDiscard) {
+        for (final guard in guards) {
+          await guard.discard?.call();
+        }
+      }
     } catch (_) {
       tellKept();
       rethrow;
@@ -108,9 +121,6 @@ class FormGuards {
     if (!everyDiscard) {
       tellKept();
       return false;
-    }
-    for (final guard in guards) {
-      await guard.discard?.call();
     }
     return true;
   }

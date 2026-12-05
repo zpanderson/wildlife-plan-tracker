@@ -1,7 +1,18 @@
 // S04-43 AC5: finds, in lib/'s source with the analyzer's parser, every
-// surface the user can open: each GoRoute with a builder, each page pushed
-// with Navigator, and each showModalBottomSheet and showDialog call. The
-// guard's list (system_bar_surfaces.dart) must name each one.
+// surface the user can open: each GoRoute with a builder, the router's
+// not-found page (its errorBuilder), each page pushed with Navigator, and
+// each call that opens a sheet (showModalBottomSheet, showBottomSheet,
+// showCupertinoModalPopup) or a dialog (showDialog, showGeneralDialog,
+// showAdaptiveDialog). The guard's list (system_bar_surfaces.dart) must
+// name each one.
+//
+// The parser reads names, not types (S04-35 AC12): a call is matched by
+// its name whatever its target, so `m.showDialog` through an import prefix
+// is found as `showDialog` is, and so are `m.GoRoute` and
+// `m.MaterialPageRoute`. A push is found when its target's source names
+// the navigator (`Navigator.of(context)`, `navigator`, `m.Navigator`); a
+// route pushed through a variable not named for the navigator stays
+// outside the scan, since finding it needs type resolution.
 import 'dart:io';
 
 import 'package:analyzer/dart/analysis/utilities.dart';
@@ -51,6 +62,19 @@ const _pageFunctions = {'showLicensePage'};
 
 /// Apps whose `home:` is a page of its own (the restore's recovery screen).
 const _apps = {'MaterialApp', 'WidgetsApp', 'CupertinoApp'};
+
+/// The functions and methods that open a sheet or a dialog, by name.
+const _modals = {
+  'showModalBottomSheet': SurfaceKind.sheet,
+  'showBottomSheet': SurfaceKind.sheet,
+  'showCupertinoModalPopup': SurfaceKind.sheet,
+  'showDialog': SurfaceKind.dialog,
+  'showGeneralDialog': SurfaceKind.dialog,
+  'showAdaptiveDialog': SurfaceKind.dialog,
+};
+
+/// A router's arguments that build its not-found page.
+const _errorPages = {'errorBuilder', 'errorPageBuilder'};
 
 /// Scans each Dart file under [libDir] (generated `.g.dart` files aside).
 List<FoundSurface> scanSurfaces({String libDir = 'lib'}) {
@@ -126,11 +150,15 @@ class _SurfaceVisitor extends RecursiveAstVisitor<void> {
 
   @override
   void visitMethodInvocation(MethodInvocation node) {
+    // By name, whatever the target: `m.showDialog` through an import
+    // prefix is `showDialog` (S04-35 AC12).
     final name = node.methodName.name;
     final args = node.argumentList;
-    if (node.target == null && name == 'GoRoute') {
+    if (name == 'GoRoute') {
       _goRoute(node, args);
-    } else if (node.target == null && _pageRoutes.contains(name)) {
+    } else if (name == 'GoRouter') {
+      _router(node, args);
+    } else if (_pageRoutes.contains(name)) {
       _page(node);
     } else if (_pushes.contains(name) && _onNavigator(node.target)) {
       // A push of a route built in the call is found as that route.
@@ -138,17 +166,11 @@ class _SurfaceVisitor extends RecursiveAstVisitor<void> {
         (arg) => _buildsPageRoute(arg.argumentExpression),
       );
       if (!built) _page(node);
-    } else if (node.target == null && _pageFunctions.contains(name)) {
+    } else if (_pageFunctions.contains(name)) {
       _page(node);
-    } else if (node.target == null &&
-        _apps.contains(name) &&
-        _named(args).containsKey('home')) {
+    } else if (_apps.contains(name) && _named(args).containsKey('home')) {
       _page(node);
-    } else if (node.target == null &&
-        (name == 'showModalBottomSheet' || name == 'showDialog')) {
-      final kind = name == 'showDialog'
-          ? SurfaceKind.dialog
-          : SurfaceKind.sheet;
+    } else if (_modals[name] case final kind?) {
       _add(
         kind,
         '${kind.name} $path ${_member(node)}',
@@ -164,6 +186,8 @@ class _SurfaceVisitor extends RecursiveAstVisitor<void> {
     final name = node.constructorName.type.name.lexeme;
     if (name == 'GoRoute') {
       _goRoute(node, node.argumentList);
+    } else if (name == 'GoRouter') {
+      _router(node, node.argumentList);
     } else if (_pageRoutes.contains(name) ||
         (_apps.contains(name) &&
             _named(node.argumentList).containsKey('home'))) {
@@ -174,6 +198,22 @@ class _SurfaceVisitor extends RecursiveAstVisitor<void> {
 
   void _page(AstNode node) =>
       _add(SurfaceKind.page, 'page $path ${_member(node)}', node);
+
+  /// A router's not-found page (S04-35 AC12): `route errorBuilder`, then
+  /// the file and the declaration the router is built in.
+  void _router(AstNode node, ArgumentList args) {
+    final named = _named(args);
+    for (final builder in _errorPages) {
+      final page = named[builder];
+      if (page != null) {
+        _add(
+          SurfaceKind.route,
+          'route errorBuilder $path ${_member(node)}',
+          page,
+        );
+      }
+    }
+  }
 
   void _goRoute(AstNode node, ArgumentList args) {
     final named = _named(args);
@@ -220,7 +260,7 @@ class _SurfaceVisitor extends RecursiveAstVisitor<void> {
 
   static bool _buildsPageRoute(Expression arg) {
     final name = switch (arg) {
-      MethodInvocation(target: null) => arg.methodName.name,
+      MethodInvocation() => arg.methodName.name,
       InstanceCreationExpression() => arg.constructorName.type.name.lexeme,
       _ => null,
     };

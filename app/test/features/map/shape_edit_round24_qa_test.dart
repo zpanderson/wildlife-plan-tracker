@@ -281,7 +281,10 @@ void main() {
       expect(map.surface.scene.handles, isEmpty);
       expect(guards.isRegistered(lower), isTrue);
       expect(guards.count, 1, reason: 'the edit left the registry');
-      expect(lowerKept, 0, reason: 'S04-35 AC13 is not built yet');
+      // Changed on 2026-12-05 by S04-35 AC13 (v0.4.0 observation 95): the
+      // form under the edit is told it was kept, once (it expected none
+      // while AC13 wasn't built). The edit stays ended: it has no `kept`.
+      expect(lowerKept, 1);
       final after = await map.row(id);
       expect(after.geometry, before.geometry);
       expect(after.updatedAt, before.updatedAt);

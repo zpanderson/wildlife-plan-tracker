@@ -519,10 +519,15 @@ void main() {
       expect(await app.settings.getValue(SettingKeys.lastPropertyId), a.id);
     });
 
-    test('QA S04-16 AC9 (observation 80, as built): when the whole scope is '
-        'disposed while select waits for the read-back (the app closing, or '
-        'a test ending), select now ends instead of waiting, and throws, '
-        'since the overview\'s notifier is disposed too', () async {
+    // Changed on 2026-12-05 by S04-35 AC14 (observation 80): select now
+    // returns with no exception, since the app's ender calls nothing on the
+    // disposed overview notifier. Was "(observation 80, as built): …, and
+    // throws, since the overview's notifier is disposed too", expecting
+    // Riverpod's UnmountedRefException.
+    test('QA S04-16 AC9 (observation 80, S04-35 AC14): when the whole scope '
+        'is disposed while select waits for the read-back (the app closing, '
+        'or a test ending), select ends instead of waiting, with no '
+        'exception', () async {
       final w = await restoreWorld();
       final s = selectIn(w.container, w.b.id);
       await settle();
@@ -530,16 +535,7 @@ void main() {
       w.container.dispose();
       await settle();
       expect(s.ended, isTrue);
-      // Riverpod's UnmountedRefException (an Exception) for the overview's
-      // notifier, used after its disposal.
-      expect(
-        s.error,
-        isA<Exception>().having(
-          (e) => '$e',
-          'message',
-          contains('after it has been disposed'),
-        ),
-      );
+      expect(s.error, isNull);
     });
   });
 

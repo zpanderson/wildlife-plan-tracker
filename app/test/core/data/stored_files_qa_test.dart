@@ -22,7 +22,7 @@ import 'package:wildlife_plan_tracker/core/domain/activity.dart';
 import 'package:wildlife_plan_tracker/core/domain/document_kind.dart';
 import 'package:wildlife_plan_tracker/core/domain/practice_unit.dart';
 import 'package:wildlife_plan_tracker/core/domain/stored_files.dart';
-import 'package:wildlife_plan_tracker/core/platform/document_files.dart';
+import 'package:wildlife_plan_tracker/core/data/document_files.dart';
 import 'package:wildlife_plan_tracker/core/platform/file_store.dart';
 import 'package:wildlife_plan_tracker/core/platform/plan_file_picker.dart';
 
@@ -542,7 +542,10 @@ void main() {
       return row;
     }
 
-    test('QA S03-23 AC3: a database as v0.1.0 and v0.2.0 left it, with every file at its stored local_path and a year old: the sweep deletes only the released plan file and the old stray, never a file a row names', () async {
+    // Renamed on 2026-12-05 by S04-35 AC1 (sprint 3 observation 238): the
+    // name adds the documents deleted more than 30 days ago, which the
+    // sweep has also deleted since S03-18.
+    test('QA S03-23 AC3: a database as v0.1.0 and v0.2.0 left it, with every file at its stored local_path and a year old: the sweep deletes only the released plan file and the old stray, never a file a row names, and documents deleted more than 30 days ago', () async {
       final property = await data.property();
       final second = await data.property('Second Ranch');
       final active = await data.activePlan(property.id);

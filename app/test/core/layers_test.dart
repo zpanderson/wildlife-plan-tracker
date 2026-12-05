@@ -97,4 +97,78 @@ import 'parts/row.dart';
       },
     );
   });
+
+  group('S04-35 AC5: core/platform/ imports nothing from core/data/ (D10)', () {
+    test('S04-35 AC5: no file under lib/core/platform/ imports '
+        'lib/core/data/', () {
+      final sources = libSources('core/platform');
+      expect(sources, contains('core/platform/location_service.dart'));
+      final violations = [
+        for (final MapEntry(key: path, value: source) in sources.entries)
+          ...platformImportViolations(path, source),
+      ];
+      expect(violations, isEmpty);
+    });
+
+    test("S04-35 AC5: the location service's provider lives in core/data/", () {
+      final declares = RegExp(
+        r'^final locationServiceProvider\b',
+        multiLine: true,
+      );
+      final where = [
+        for (final MapEntry(key: path, value: source) in libSources(
+          'core',
+        ).entries)
+          if (declares.hasMatch(source)) path,
+      ];
+      expect(where, ['core/data/location_service_provider.dart']);
+    });
+
+    test('S04-35 AC5: the check fails on core/platform/ importing '
+        'core/data/, however the import is written', () {
+      const path = 'core/platform/location_service.dart';
+      for (final uri in [
+        '../data/providers.dart',
+        './../data/repositories/local_settings_repository.dart',
+        'package:wildlife_plan_tracker/core/data/providers.dart',
+      ]) {
+        expect(platformImportViolations(path, "import '$uri';\n"), [
+          '$path imports $uri',
+        ], reason: uri);
+      }
+      expect(
+        platformImportViolations(path, "export '../data/database.dart';\n"),
+        hasLength(1),
+      );
+    });
+
+    test(
+      'S04-35 AC5: the check allows core/platform/ importing itself, '
+      'core/domain/ and packages, and core/data/ importing core/platform/',
+      () {
+        const source = '''
+import 'dart:async';
+
+import 'package:geolocator/geolocator.dart';
+
+import '../domain/map/geo_point.dart';
+import 'file_store.dart';
+''';
+        expect(
+          platformImportViolations(
+            'core/platform/location_service.dart',
+            source,
+          ),
+          isEmpty,
+        );
+        expect(
+          platformImportViolations(
+            'core/data/location_service_provider.dart',
+            "import '../platform/location_service.dart';\n",
+          ),
+          isEmpty,
+        );
+      },
+    );
+  });
 }

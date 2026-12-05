@@ -5,7 +5,7 @@ import '../data/database.dart';
 import '../data/mappers.dart';
 import '../data/providers.dart';
 import '../domain/plan_document.dart';
-import '../platform/document_files.dart';
+import '../data/document_files.dart';
 import '../platform/document_opener.dart';
 import 'system_bar.dart';
 

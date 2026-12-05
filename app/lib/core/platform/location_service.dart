@@ -1,10 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:geolocator/geolocator.dart';
-
-import '../data/providers.dart' show localSettingsRepositoryProvider;
-import '../data/repositories/local_settings_repository.dart';
 
 /// How long one position request may take (S03-9 AC2).
 const locationTimeout = Duration(seconds: 30);
@@ -168,15 +164,3 @@ class GeolocatorLocationService implements LocationService {
   static bool _inRange(double value, double limit) =>
       value.isFinite && value >= -limit && value <= limit;
 }
-
-/// The phone's location service: `geolocator`'s (S03-9). Each time it asks
-/// for Android's prompt it records `location.permissionAsked` (S03-19 AC3).
-/// Widget tests override it with a fake.
-final locationServiceProvider = Provider<LocationService>(
-  (ref) => GeolocatorLocationService(
-    null,
-    () => ref
-        .read(localSettingsRepositoryProvider)
-        .setValue(SettingKeys.locationPermissionAsked, 'true'),
-  ),
-);
