@@ -506,4 +506,38 @@ void main() {
       expect(log, ['ask b', 'ask a', 'discard b', 'discard a']);
     });
   });
+
+  group('D05-1: a form that has left and whose route hasn\'t gone', () {
+    test('D05-1: a registration that no longer counts (`holds` false) but '
+        'closes itself refuses a push with nothing said; it is neither '
+        'counted, saving nor asked', () async {
+      final guards = FormGuards();
+      final log = <String>[];
+      var closing = true;
+      guards.register(
+        Object(),
+        FormGuard(
+          ask: () async {
+            log.add('ask');
+            return true;
+          },
+          busy: () => false,
+          closing: () => closing,
+          tellBusy: () => log.add('tell'),
+          holds: () => false,
+        ),
+      );
+      expect(guards.count, 0);
+      expect(guards.hasChanges, isFalse);
+      expect(guards.isSaving, isFalse);
+      expect(guards.mayPush, isFalse);
+      guards.tellSaving();
+      expect(await guards.mayReplaceStack(), isTrue);
+      expect(log, isEmpty);
+
+      // Its route has gone.
+      closing = false;
+      expect(guards.mayPush, isTrue);
+    });
+  });
 }

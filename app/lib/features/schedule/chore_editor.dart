@@ -141,6 +141,7 @@ class _ChoreFormState extends ConsumerState<_ChoreForm> {
 
   @override
   void dispose() {
+    _session.dispose();
     _name.dispose();
     super.dispose();
   }

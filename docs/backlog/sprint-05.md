@@ -1083,9 +1083,64 @@ S05-11) and 6 (`FormSession` is never disposed). QA added 9 tests: 5 in
 `app/test/core/widgets/form_session_qa_test.dart` and 4 (2 skipped for
 D05-1) in `entry_form_screen_qa_test.dart`.
 
+**Handoff (developer, D05-1, 2026-12-05)**
+
+D05-1: fixed, on `55e9ded`. The status line is left for QA's retest.
+
+- **The rule:** a form counts as busy, or as closing itself, until the
+  call that removes its route (its pop, or the `go` that replaces it);
+  it is never left before a wait. `FormSession.leave()` is now called
+  only in the same step as that pop or `go`; a form that pops after a
+  frame calls `FormSession.leaveAfterFrame(go)` instead. That leaves the
+  form (closed: not counted, not saving, Back pops at once), and until
+  `go` has run the session's registration answers `closing`, so the
+  registry's `mayPush` is false and a pushed reminder is dropped with no
+  message (S04-47 AC1, AC4). Once `go` has run (the route is popped and
+  animates out) `closing` ends and a push goes on, as before. A
+  replacement (a Home reminder) still goes on in that frame; `go` then
+  doesn't run, since the form's route is no longer active (before, the
+  pop ran anyway on the replaced stack: without the check, the generic
+  form's test fails with a navigator assertion, `!_debugLocked`).
+- **Where:** the entry form's `_closeSaved` (the Save case) and the
+  session's `_leaving` after Back's "Discard" (the Back case, every
+  guarded form) both use `leaveAfterFrame`. The other forms' saves and
+  "Delete"s call `leave()` with their pop or `go` in the same step, so
+  had no gap; a source check pins that no form waits for a frame itself
+  and none awaits after `leave()`.
+- **The registry:** `FormGuards.mayPush` reads `closing` for every
+  registered form, not only those that count (`holds`), since a form that
+  has left no longer counts. `FormGuard.closing`'s doc says so.
+- **Observation 6** (fixed, no behavior risk): each of the five forms
+  calls `_session.dispose()` first in its `dispose`; the guard (a child)
+  has detached the session by then. `FormSession.dispose` marks it closed
+  and drops its listeners. A test closes a form while its Save writes and
+  lets the write land afterwards: nothing throws.
+- **Files:** `app/lib/core/widgets/form_session.dart`,
+  `app/lib/core/app/form_guards.dart`,
+  `app/lib/features/log/entry_form_screen.dart`, and `dispose` in
+  `feature_form_screen.dart`, `property_form_screen.dart`,
+  `chore_editor.dart`, `practice_editor_screen.dart`.
+- **Tests:** QA's two D05-1 tests in
+  `app/test/features/log/entry_form_screen_qa_test.dart` are unskipped
+  and their two "(as built)" twins deleted (T3), with a dated note.
+  `app/test/core/widgets/form_session_test.dart`, group "D05-1" (5: Save
+  then a pushed reminder in the frame; a push once the pop has run; a
+  Home reminder in the frame; Back's "Discard" then a pushed reminder; the
+  source check) and group "Observation 6" (2).
+  `app/test/core/app/form_guards_test.dart`, group "D05-1" (1: a form
+  that no longer counts but closes itself refuses a push).
+- **Probes** (each broke a test, then restored): `closing` without the
+  leaving flag (QA's two tests and the two generic ones fail);
+  `mayPush` reading only counted forms (the generic Save and Back tests,
+  and the registry test); no route check before `go` (the Home reminder
+  test); the flag kept through the pop's animation (the "once the pop has
+  run" test); the entry form's old `leave()`, frame, `pop` (QA's Save
+  test and the source check); one form's `dispose` without
+  `_session.dispose()` (the observation 6 source check).
+
 ### S05-24 A refused property Save turns the address suggestions back on (optional)
 
-Status: Todo
+Status: Ready for QA
 Traces: PLN-1, NFR-15, S04-3 AC6, S04-27, S04-34 AC9, S04-44, D23; v0.4.0 observations 137, 139 (and 99)
 
 Optional; small. Added on 2026-12-05 from v0.4.0 observation 137. If it
@@ -1132,6 +1187,80 @@ that fixing the address doesn't need the form closed and opened again.
   `property_form_screen.dart`); with S05-19, the refusal is caught by the
   session, and the form's hook for it is where the suggesters reopen.
 - No new text.
+
+**Handoff (developer, 2026-12-05)**
+
+Built on `55e9ded`, with D05-1's fix (S05-19's handoff). Every criterion
+has a test; the hook was probed.
+
+- **What changed:** `property_form_screen.dart` gives the session's
+  refusal hook `save(onRefused: _resumeLookups)`. `_resumeLookups` (gone
+  with S05-19, back for this) reopens the physical address's suggester and
+  each owner card's, and only then gives each the lookup and, for a card,
+  `held` from its box, since both setters do nothing while closed. It
+  does nothing once the form has gone. A Save whose write succeeds
+  doesn't call it, so its suggesters stay closed (AC2, S04-3 AC6).
+  `address_suggestions.dart`: doc comments only (`close`, `reopen`); AC3
+  needed no code: a request that ran when Save closed the suggester is
+  answered to no one, and its query is asked once more when it returns
+  after the reopen (or on the user's next pause if it returned while
+  closed); after that the query is the last one asked, so a return to
+  the field or a pause asks nothing (observation 139).
+- **Tests:** `app/test/features/properties/property_form_screen_test.dart`
+  (new, the form's unit file, T1; imports only `test/support/`, T2), 5
+  widget tests: AC1 on Edit property (the physical address asks and its
+  list shows; John's card, box checked, follows and asks nothing; Jane's
+  card asks and its list shows); AC1 with S04-44 (a box checked after
+  the refusal asks nothing, a box unchecked asks on the next edit); AC1
+  on Add property; AC2 (a held lookup answered after a successful Save:
+  asked once, nothing shows); AC3 (a held lookup through a refused Save:
+  asked once more, its answer shows, then a return to the field, pauses
+  and the same text typed again ask nothing). AC4: S04-3's, S04-27's and
+  S04-44's tests pass unchanged in the full run.
+- **QA's observation 137 test** (`property_form_suggestions_round32_qa_test.dart`)
+  changes, as AC1 asks, with a dated note: it now expects the next edit
+  to ask (2 requests, the second for the new street), and its name loses
+  "(as built)" (T3). Its import of `property_form_discard_test.dart` is
+  unchanged (S05-23's allow-list).
+- **Probes:** without `onRefused: _resumeLookups`, the four refusal tests
+  fail; without reopening the owner cards' suggesters, the two owner-card
+  tests fail.
+- **Not covered by a widget test:** `held` given again after the reopen
+  only matters when the box changes while Save writes (the form isn't
+  locked then); no test can hold a refused write in the middle today.
+  QA's round 32 unit test pins the setters being ignored while closed and
+  taking effect after `reopen()`.
+- **Assumed:** AC3's "asked at most once more" includes the case where
+  the answer came while the write ran: then nothing is asked by the
+  reopen, and the user's next pause asks it once
+  (`address_suggester_reopen_test.dart`'s D04-19 test pins that).
+
+*Runs* (D05-1 and S05-24 together, on the final tree; folder groups, T4,
+as S05-22's shards aren't in this base; two at a time, while S05-22's
+developer ran in another worktree)
+
+- `flutter analyze`: no issues. `dart format` leaves `lib` and `test`
+  unchanged; `formatting_test.dart` passes. No Drift table changed.
+- `test/features/map`, first 46 files sorted: 727 passed; 17:29.
+- `test/features/map`, the other 46 and `drawing/`: 946 passed, 1
+  skipped; 19:22.
+- `test/features/{plan,properties,schedule,settings}`: 992 passed; 18:26.
+- `test/features/{log,forms,home,import,links}` and `test/features/*.dart`:
+  802 passed, 1 skipped; 16:32.
+- `test/core/domain`: 1,981 passed; 1:37.
+- `test/core/data`: 1,343 passed, 1 skipped; 4:04.
+- `test/core/{app,catalog,platform,widgets,map}` and `test/core/*.dart`:
+  1,110 passed, 7 skipped; 3:13.
+- `test/*.dart` and `test/drift`: 482 passed, 2 skipped; 1:49.
+- In total **8,383 passed, 12 skipped, 0 failed** (8,395 tests), from
+  21:07 to 21:49 UTC (41:47 on the clock, 82:32 of group time). Against
+  QA round 1's 8,370 passed and 14 skipped: QA's two D05-1 tests now run
+  and their two "(as built)" twins are gone, and 13 tests are new (7 in
+  `form_session_test.dart`, 1 in `form_guards_test.dart`, 5 in
+  `property_form_screen_test.dart`). The 12 skipped are the test host's
+  (11 need `TZ=America/Chicago`, one `SEED_MAP_BACKUP`).
+- Logs: `dev-d05-1-s05-24-group-1.log` to `-8.log` and
+  `dev-d05-1-s05-24-summary.txt` in the session's scratchpad.
 
 ### S05-22 CI and the test shards
 

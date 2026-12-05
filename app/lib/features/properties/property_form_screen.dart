@@ -289,6 +289,7 @@ class _PropertyFormState extends ConsumerState<_PropertyForm> {
 
   @override
   void dispose() {
+    _session.dispose();
     _addressSuggester.dispose();
     _physical.dispose();
     for (final controller in [
@@ -326,6 +327,7 @@ class _PropertyFormState extends ConsumerState<_PropertyForm> {
       check: () => validateAndReveal(_formKey.currentState!),
       write: _write,
       refused: propertySaveFailedMessage,
+      onRefused: _resumeLookups,
       done: (property) async {
         if (!_isEdit) {
           // The save goes on until Home shows the new property: until then
@@ -491,6 +493,26 @@ class _PropertyFormState extends ConsumerState<_PropertyForm> {
   Future<void> _stopLookups() async {
     for (final suggester in _suggesters) {
       suggester.close();
+    }
+  }
+
+  /// Save's write was refused (S05-24, S04-34 AC9): the form stays open
+  /// with its values, so its address suggestions work again. Each
+  /// suggester reopens before it is given the lookup and whether it is
+  /// held, since both setters do nothing while it is closed: the next edit
+  /// of an address asks after the pause as before Save (S04-3), an owner
+  /// card whose box is checked asks nothing (S04-44), and a lookup Save
+  /// cut short is asked once more (v0.4.0 observation 139).
+  void _resumeLookups() {
+    if (!mounted) return;
+    _addressSuggester
+      ..reopen()
+      ..lookup = _lookup;
+    for (final owner in _owners) {
+      owner.suggester
+        ..reopen()
+        ..lookup = _lookup
+        ..held = owner.atProperty.value;
     }
   }
 

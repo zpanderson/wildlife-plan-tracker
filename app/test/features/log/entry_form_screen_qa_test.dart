@@ -4,6 +4,12 @@
 // QA Sprint 5 round 1 (2026-12-05), S05-19: the form's session (D42) and
 // S04-47 AC1 after a saved entry, in the frame between the session's
 // `leave()` and the route's pop.
+//
+// 2026-12-05 (developer, D05-1 fixed): the two expected tests are no
+// longer skipped, and their two "(as built)" twins (the registry let the
+// reminder's route be pushed, and the form's pop closed it instead) are
+// deleted (T3): the session now closes itself until the pop has run
+// (`FormSession.leaveAfterFrame`).
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -157,34 +163,8 @@ void main() {
         );
         expect(await app.entries.getForYear(home.id, 2026), hasLength(1));
       },
-      skip: true, // D05-1
     );
 
-    testWidgets('QA S05-19 (D05-1, as built): the same: the registry lets the '
-        "reminder's route be pushed, and the form's pop closes it instead of "
-        'the form: the saved form stays and Creek Place has become current; '
-        "Back then closes the form onto Creek Place's Home", (tester) async {
-      final (app, home, creek, location) = await _ranches();
-      final guards = await _savedNotYetPopped(tester, app, home, location);
-      expect(guards.mayPush, isTrue, reason: 'as built');
-      app.notifications.tap(_payloadFor(_agendaOf(creek)));
-      await tester.pumpAndSettle();
-      expect(tester.takeException(), isNull);
-      expect(appBarText('Agenda'), findsNothing, reason: 'popped at once');
-      expect(_logForm, findsOneWidget, reason: 'the saved form stays');
-      expect(appBarText('Log work'), findsOneWidget);
-      expect(await app.entries.getForYear(home.id, 2026), hasLength(1));
-
-      // Back closes it with no question: the session has left.
-      await tester.pageBack();
-      await tester.pumpAndSettle();
-      expect(find.byType(AlertDialog), findsNothing);
-      expect(_logForm, findsNothing);
-      // The Agenda's route made its property current before it was popped.
-      expect(appBarText('Creek Place'), findsOneWidget);
-      expect(await app.settings.getValue(SettingKeys.lastPropertyId), creek.id);
-      expect(await app.entries.getForYear(home.id, 2026), hasLength(1));
-    });
     testWidgets(
       'QA S05-19 (D05-1): Log work changed, Back and "Discard"; an Agenda '
       'reminder tapped before the frame that pops the form is dropped, the '
@@ -203,27 +183,6 @@ void main() {
         );
         expect(await app.entries.getForYear(home.id, 2026), isEmpty);
       },
-      skip: true, // D05-1
     );
-
-    testWidgets("QA S05-19 (D05-1, as built): the same after Back's "
-        "\"Discard\": the reminder's route is pushed and popped in the "
-        "form's place; the discarded form stays, Back closes it at once, and "
-        'Creek Place has become current', (tester) async {
-      final (app, home, creek, _) = await _ranches();
-      final guards = await _discardedNotYetPopped(tester, app, home);
-      expect(guards.mayPush, isTrue, reason: 'as built');
-      app.notifications.tap(_payloadFor(_agendaOf(creek)));
-      await tester.pumpAndSettle();
-      expect(tester.takeException(), isNull);
-      expect(appBarText('Agenda'), findsNothing, reason: 'popped at once');
-      expect(appBarText('Log work'), findsOneWidget, reason: 'stays');
-      await tester.pageBack();
-      await tester.pumpAndSettle();
-      expect(find.byType(AlertDialog), findsNothing);
-      expect(_logForm, findsNothing);
-      expect(appBarText('Creek Place'), findsOneWidget);
-      expect(await app.entries.getForYear(home.id, 2026), isEmpty);
-    });
   });
 }

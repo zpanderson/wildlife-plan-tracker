@@ -303,6 +303,7 @@ class _FeatureFormState extends ConsumerState<_FeatureForm> {
 
   @override
   void dispose() {
+    _session.dispose();
     _name.dispose();
     _notes.dispose();
     super.dispose();

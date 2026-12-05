@@ -141,12 +141,18 @@ class FormSession extends ChangeNotifier {
   /// A tapped reminder's navigation discards the form, to replace it.
   var _replaced = false;
 
+  /// The form has left and the call that removes its route (its pop, or
+  /// the `go` that replaces it) hasn't run yet ([leaveAfterFrame]): a
+  /// navigation pushed over the form now would be popped in its place
+  /// (D05-1).
+  var _routeGoing = false;
+
   late final FormGuard _registration = FormGuard(
     ask: _askToBeReplaced,
     discard: _discardToBeReplaced,
     kept: _keptByRegistry,
     busy: () => busy,
-    closing: () => _backDiscards && !_closed,
+    closing: () => _routeGoing || (_backDiscards && !_closed),
     tellBusy: _tellBusy,
     holds: _holds,
   );
@@ -213,6 +219,16 @@ class FormSession extends ChangeNotifier {
     _context = null;
     _closed = true;
     _listen(const {});
+  }
+
+  /// The form is gone (its `dispose`, after the guard's [detach]): the
+  /// session listens to nothing and tells no one anything more. A save
+  /// still running goes no further (observation 6, QA Sprint 5 round 1).
+  @override
+  void dispose() {
+    _closed = true;
+    _listen(const {});
+    super.dispose();
   }
 
   /// Read the inputs, listen to what they hold now, and note whether they
@@ -347,20 +363,49 @@ class FormSession extends ChangeNotifier {
   }
 
   /// Closes after Back: the route pops once the frame lets it (until then
-  /// the guard's `PopScope` holds it).
-  Future<void> _leaving(Future<void> Function() close) async {
-    _update(() => _closed = true);
-    await WidgetsBinding.instance.endOfFrame;
-    if (!_attached) return;
-    await close();
-  }
+  /// the guard's `PopScope` holds it), and the form closes itself until
+  /// then (D05-1).
+  Future<void> _leaving(Future<void> Function() close) =>
+      leaveAfterFrame(close);
 
   /// The form leaves: it saved, or "Delete" was chosen. From now on Back
-  /// pops at once and the registry doesn't count it. Call it just before
-  /// the form pops or goes.
+  /// pops at once and the registry doesn't count it. Call it in the same
+  /// step as the pop or `go` that removes the form's route, with no wait
+  /// between them (D05-1): a form that waits first uses [leaveAfterFrame].
   void leave() {
     if (_closed) return;
     _update(() => _closed = true);
+  }
+
+  /// The form leaves ([leave]) and, after the next frame, [go] removes its
+  /// route (pops it, or goes where the form closes to). Until [go] has run,
+  /// the form closes itself ([FormGuard.closing]): a navigation pushed
+  /// over it is dropped, since the pop would close that instead (D05-1,
+  /// S04-47 AC1, AC4); one that replaces the stack goes on, and then [go]
+  /// doesn't run, as the form's route has gone.
+  ///
+  /// Rule (D05-1): a form is counted as busy, or as closing itself, until
+  /// the call that removes its route; never left before a wait.
+  Future<void> leaveAfterFrame(FutureOr<void> Function() go) async {
+    if (_routeGoing) return;
+    _routeGoing = true;
+    try {
+      leave();
+      await WidgetsBinding.instance.endOfFrame;
+      if (!_attached || !_routeActive) return;
+      await go();
+    } finally {
+      _routeGoing = false;
+    }
+  }
+
+  /// Whether the form's route is still on its navigator: a navigation that
+  /// replaced the stack removes it.
+  bool get _routeActive {
+    final context = _context;
+    return context != null &&
+        context.mounted &&
+        (ModalRoute.isActiveOf(context) ?? true);
   }
 
   /// The registry's question (S04-19 AC5): may navigation replace the form?
