@@ -6760,7 +6760,7 @@ and `app/test/features/properties/save_imagery_round5_qa_test.dart`.
 
 ### S04-25 The entry form while Save waits
 
-Status: Ready for QA
+Status: Done (QA round 22 of v0.4.0)
 Traces: LOG-1, LOG-14, S03-15 AC7, S03-16 AC2, S03-19 AC2, D03-170, D31 (accepted, O36); carried-over item 23 (observations 272 and 235); S04-19 AC4 (widened) and v0.4.0 observation 58 (AC6, added on 2026-12-04)
 
 As a landowner saving an entry with a camera photo, I want the form to show
@@ -6972,6 +6972,34 @@ None of S04-16's files is touched.
      keyboard doesn't open.
   3. Press Back: "Saving… The form closes when the entry is saved." The
      form stays, then closes when saved, with the note.
+
+**QA (round 22, 2026-12-05, on `583b6e4`)**
+
+Done (`docs/qa/sprint-04-v0.4.0-report.md`, "Round 22: S04-25"); AC1 to
+AC6 pass, no defect. The wider registration is right for every guarded
+form: only the entry form passes `busy`, S04-22's four forms reduce to
+the old rule exactly, the guard unregisters an unchanged form in the
+build where `busy` ends, and after a failed save the form is registered
+only while changed. While locked nothing on the form takes a tap, the
+keyboard, a hardware key or Tab, or a screen reader's action; it still
+scrolls and is read. The saved entry holds what was shown at the tap,
+also with a photo prepared during the position wait and with a camera
+photo. The message shows once while visible, goes when the save ends,
+and "Entry saved" still shows on Home. QA agrees with the developer's
+readings (AC3's chore, the camera photo, the lock after the checks, the
+lock without a disabled look); "Discard" staying silent is acceptable
+here. The changed tests still check what they did, plus the message;
+the two round 12b tests don't require silence. S04-43's scan and guard
+pass. QA's 12 tests are in
+`app/test/features/log/entry_form_save_waits_round22_qa_test.dart`.
+Observations 84 (major, outside AC3: a reminder whose route is pushed,
+not Home, isn't dropped while Save waits, and the save's `router.pop`
+then closes the reminder's screen, a typed form's notes included, with
+no question), 85 (trivial: the frame between the tap and the rebuild),
+86 (minor: after "Discard" with a photo being prepared the form waits
+with no sign and still takes typing) and 87 (screen readers, for the
+owner's phone). `flutter analyze` no issues; `flutter test` 7659 passed,
+12 skipped, none failed.
 
 ### S04-26 Photos: small rule gaps, and photos being prepared for a closed sheet
 
