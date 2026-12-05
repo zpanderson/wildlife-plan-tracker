@@ -815,7 +815,13 @@ final barSurfaces = <BarSurface>[
   BarSurface(
     "A marker's sheet on the overview (two properties at one marker)",
     'sheet features/map/overview_sheet.dart showOverviewMarkerSheet',
-    shows: find.byType(OverviewMarkerSheet),
+    // Changed by QA on 2026-12-05 (round 21, observation 82): the sheet's
+    // type alone also matches its empty and loading state; its rows' "Open
+    // map" buttons are only on the full sheet.
+    shows: find.descendant(
+      of: find.byType(OverviewMarkerSheet),
+      matching: find.widgetWithText(FilledButton, OverviewTexts.openMap),
+    ),
     open: (tester, w) async {
       // Both properties a few meters apart: one marker, two rows and
       // "Zoom in" (S04-15 AC6).
@@ -835,7 +841,13 @@ final barSurfaces = <BarSurface>[
   BarSurface(
     '"Not on the map" on the overview (two properties with no point)',
     'sheet features/map/not_on_map_sheet.dart showNotOnMapSheet',
-    shows: find.byType(NotOnMapSheet),
+    // Changed by QA on 2026-12-05 (round 21, observation 82): the sheet's
+    // type alone also matches its empty and loading state; its rows'
+    // "Place on map" buttons are only on the full sheet.
+    shows: find.descendant(
+      of: find.byType(NotOnMapSheet),
+      matching: find.widgetWithText(FilledButton, 'Place on map'),
+    ),
     open: (tester, w) async {
       // Neither property placed: the card's "Show" lists both (S04-16 AC3).
       for (final id in [w.property.id, w.other.id]) {
