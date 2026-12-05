@@ -34,7 +34,8 @@ import 'overview_fit_cards_test.dart'
         overviewStartedAt,
         panhandle,
         startOf,
-        statusColumn;
+        statusColumn,
+        tapDiscOpensSheet;
 import 'overview_map_test.dart' show openOverview, twoPlaced;
 
 Finder get measuring => find.byKey(const ValueKey('overview-measuring'));
@@ -307,13 +308,18 @@ void main() {
     });
   });
 
-  group('QA S04-46 (observation 104, as built): opened offline, the '
-      'banner comes after the first fit', () {
-    testWidgets('QA S04-46 (observation 104, as built): at 1.0x on 360 x 640 '
-        'dp, the real surface, when the network check answers "offline" '
-        'after the overview\'s first fit, the fit counted the card alone; '
-        'the banner then covers Dalhart\'s disc until "Show all '
-        'properties"', (tester) async {
+  // Changed on 2026-12-05 for S04-50 AC3 (v0.4.0 observation 104): when
+  // the banner comes after the first fit with the camera still there, the
+  // same fit is made again counting it, so Dalhart's disc is no longer
+  // under the banner. Was "(observation 104, as built)", which expected
+  // the disc under the status cards until "Show all properties".
+  group('QA S04-46 (observation 104, changed for S04-50 AC3): opened '
+      'offline, the banner comes after the first fit', () {
+    testWidgets('QA S04-46 (observation 104, changed for S04-50 AC3): at 1.0x '
+        'on 360 x 640 dp, the real surface, when the network check answers '
+        '"offline" after the overview\'s first fit, the fit counted the card '
+        'alone; once the banner shows, the same fit is made below it and '
+        'Dalhart\'s disc opens its sheet', (tester) async {
       await phone(tester, 1.0);
       final (f, dalhart, _) = await panhandle();
       final answer = Completer<bool>();
@@ -328,17 +334,18 @@ void main() {
         greaterThanOrEqualTo(cardBottom),
       );
 
-      // The check answers: the banner shows, and the camera stays (AC4).
+      // The check answers: the banner shows, and the camera is still at
+      // the fit, so the fit is made again counting it (S04-50 AC1).
       answer.complete(false);
       await tester.pumpAndSettle();
       expect(find.byType(OfflineBanner), findsOneWidget);
       final status = tester.getRect(statusColumn);
       final box = markerBoxOf(tester, dalhart);
       final disc = Offset(box.center.dx, box.top + 16);
-      // As built: the disc is under the status cards and a tap there
-      // reaches them.
-      expect(box.top, lessThan(status.bottom));
-      expect(hitsStatusCards(tester, disc), isTrue);
+      // The disc is below the status cards and a tap there reaches the map.
+      expect(box.top, greaterThanOrEqualTo(status.bottom));
+      expect(hitsStatusCards(tester, disc), isFalse);
+      await tapDiscOpensSheet(tester, dalhart);
       debugPrint(
         'QA round 26, observation 104: status cards end '
         '${status.bottom - mapRect(tester).top} dp into the map; Dalhart\'s '
