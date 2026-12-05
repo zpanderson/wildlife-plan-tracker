@@ -129,9 +129,14 @@ void main() {
       expect(find.text('Edit property'), findsNothing);
       final owner = (await app.owners.getForProperty(property.id)).single;
       expect(owner.name, 'Jane Roe');
-      // S03-29 AC2, unchanged: a State with no street, city or ZIP isn't
-      // saved as an address (the handoff's reading 1).
-      expect(owner.mailingState, isNull);
+      // Changed on 2026-12-05 for S04-40 AC7 (O39, the owner's answer to
+      // Q182): an owner card keeps a State typed on its own, so the owner
+      // is saved with mailing State "CO". Before, S03-29 AC2 dropped it
+      // (the handoff's reading 1) and this expected none.
+      expect(owner.mailingState, 'CO');
+      expect(owner.mailingStreet, isNull);
+      expect(owner.mailingCity, isNull);
+      expect(owner.mailingZip, isNull);
     });
 
     testWidgets('S04-27 AC1: "co" in lower case and " CO " with spaces count '

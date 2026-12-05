@@ -166,10 +166,13 @@ void main() {
       );
     });
 
-    testWidgets('QA S04-27 AC1 (reading 1, Q182, as built): a name and only '
-        'State "CO" saves the owner with no mailing address at all', (
-      tester,
-    ) async {
+    // Changed on 2026-12-05 for S04-40 AC7 (O39, the owner's answer to
+    // Q182): it pinned reading 1 (the State dropped, no mailing address at
+    // all); an owner card now keeps a State typed on its own, so the owner
+    // is saved with mailing State "CO" and no street, city or ZIP.
+    testWidgets('QA S04-27 AC1 (reading 1 replaced by S04-40, O39): a name '
+        'and only State "CO" saves the owner with mailing State "CO" and no '
+        'street, city or ZIP', (tester) async {
       useScreenSize(tester, height: 2600);
       final app = TestApp();
       final property = await app.properties.create(
@@ -185,7 +188,7 @@ void main() {
       expect(owner.name, 'Jane Roe');
       expect(owner.mailingStreet, isNull);
       expect(owner.mailingCity, isNull);
-      expect(owner.mailingState, isNull);
+      expect(owner.mailingState, 'CO');
       expect(owner.mailingZip, isNull);
     });
   });
