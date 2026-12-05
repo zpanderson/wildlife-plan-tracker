@@ -3628,6 +3628,13 @@ and so on), and QA rounds 23 and 24:
   (round 26) in S04-35's, with no story.
 - The map by year (O49, O50) is for v0.5.0; its stories come with
   Sprint 5.
+- **Observations 115 to 139** (rounds 28 to 32) are triaged under
+  "Observations triaged during v0.4.0", on 2026-12-05, after every
+  v0.4.0 story was `Done` with no defect open, so none joins a v0.4.0
+  story: nine go to v0.5.0 (`sprint-05.md`), four to later with the
+  architect's review's L3, and twelve need no change. D04-18 and D04-19
+  were fixed in S04-35's batch and retested (QA rounds 31 and 32), with
+  no story. The new phone checks are under "Build order".
 
 ### Goal
 
@@ -3943,6 +3950,53 @@ way when the owner sends them, and none holds a story.
   photo", and right after taking it, Back, "Discard": no message says the
   photo was added or kept in the app (D04-16). Record the phone, the
   build and what was seen.
+
+Added on 2026-12-05 from QA rounds 28 to 32 (with v0.4.0 observations
+115, 116, 117 and 124): these checks are recorded the same way when the
+owner sends them, and none holds a story; every v0.4.0 story is `Done`
+without them.
+
+- **S04-45 AC12, with QA's steps** (`[manual, Needs device]`; round 28's
+  steps 1 to 10, on a release or profile build). Besides the developer's
+  seven steps: with the performance overlay on, the frame that follows
+  turning "County lines and names" on, and each new whole zoom level,
+  with any hitch recorded (observation 116); the names read over imagery
+  in both themes and on the gray background in airplane mode; at
+  Android's largest text size, a name beside a marker doesn't touch it or
+  its label; if the phone lets you choose a system font (for example
+  Samsung's "Font style"), a wide one, the app restarted, at about zoom
+  8: record whether two names, or a name and a marker, touch, and whether
+  the names change font at all (observation 115); sideways at the largest
+  text size, the overview's four buttons, the "Not on the map" card and
+  "Map layers" fit with nothing cut off (observation 117). If the
+  switch-on hitches, the design names the fix (a coarser cut or the
+  layer's `simplificationTolerance`; overview design 10.8); if names
+  touch under a wide font, a small later story measures each name with a
+  `TextPainter`; none is built before the check.
+- **S04-50 and D04-18 in airplane mode** (round 30's steps 1 to 6, as
+  round 31's step 2 says, on the release build; with S04-17 AC10's
+  airplane-mode step). Two properties placed far apart, one near the top
+  of the state, and one not placed. Opened offline, the map moves once by
+  itself when the offline banner shows, every time, and the top marker
+  ends below the banner, its disc opening its own sheet; a drag before
+  the banner shows keeps the map where it was put. The owner says whether
+  the map moving once by itself is acceptable, also with a marker's sheet
+  open when it happens (observation 124: the sheet stays and "Open map"
+  works). If not, a small later story changes it; none is built before
+  the check.
+- **S04-35 AC7, the notification channels** (round 31's step 1). On a
+  phone that has shown a reminder from v0.3.x or an earlier v0.4.0 build,
+  with the "Monthly plan" category changed (for example to silent):
+  after this build is installed over it and opened once, there is still
+  one "Reminders" and one "Monthly plan" category, "Reminders" reads
+  "Practice windows, the annual report, repeating chores and when
+  reminders stop", both keep their settings, and a reminder arrives as
+  before. On a fresh install both categories show after the first start,
+  before any reminder.
+- **S04-48** (optional; round 29's step 3). On a phone whose only plan's
+  years are over, with a chore for one of its practices and only chore
+  reminders on, open the app: no "Your reminders stop after today" is
+  pending. Add a custom chore and open the app again: it is.
 
 ### Texts and labels
 
@@ -14852,9 +14906,10 @@ What a reader might expect here, and where it goes instead.
 | A feature opened from an entry centered in the part of the map above its sheet (S03-10 AC9; v0.4.0 observation 27) | MAP-5 | Later: the map's next pass on the camera |
 | How a feature restore numbers the photo rows that v0.3.x stored live on a deleted feature, at positions beside the photos deleted with it (S04-36 notes; v0.4.0 observation 39) | PHO-1, D3 | When a deleted feature can be restored (the app has no feature restore yet) |
 | How a row inserted and then soft-deleted in one transaction (S04-36's photos) reaches the sync sink: an insert, then a delete (v0.4.0 observation 40) | SYN-4, D3 | The sync design pass (first row) |
-| Repositories throwing a refusal type of their own, so that the screens' shared rule (`isWriteRefusal`) no longer takes `RangeError`, `IndexError` or a collection's "No element" `StateError`, which are bugs (v0.4.0 observation 100) | SYN-4, NFR-4 | The sync design pass (first row): sync brings most of the writes that can be refused, and its design names their errors. Until then such a bug in a write path shows "couldn't be saved", as S04-34's notes chose, and QA's unit test pins the rule |
+| Repositories throwing a refusal type of their own, so that the screens' shared rule (`isWriteRefusal`) no longer takes `RangeError`, `IndexError` or a collection's "No element" `StateError`, which are bugs (v0.4.0 observation 100) | SYN-4, NFR-4 | The sync design pass (first row): sync brings most of the writes that can be refused, and its design names their errors. Until then such a bug in a write path shows "couldn't be saved", as S04-34's notes chose, and QA's unit test pins the rule. *(2026-12-05: the architect's review proposes the type now, D45: S05-21 brings `WriteRefused` and one rule in every screen in v0.5.0, and the existing throws convert before sync, review L2; both wait for Q214 (`sprint-05.md`).)* |
 | The county lines' generator (`tool/generate_reference_lines.dart`) taking the file's `version` from the cut-out, or as an argument, instead of always writing 1 (v0.4.0 observation 108) | MAP-14, D13 | The first refresh of the Census cut-out, which raises the version (D13) and changes S04-17 AC1's test with it |
-| A pure "is a form busy?" query beside `FormGuards.refusesPush()`, which shows "Saving…" while it answers (v0.4.0 observation 111) | D31 | With the first caller that only wants to know, without dropping anything (sync, or a link from outside the app) |
+| A pure "is a form busy?" query beside `FormGuards.refusesPush()`, which shows "Saving…" while it answers (v0.4.0 observation 111) | D31 | With the first caller that only wants to know, without dropping anything (sync, or a link from outside the app). *(2026-12-05: S05-19 AC4 makes it a pure query, if the owner accepts D42 (Q214); review R2.)* |
+| The fake surface modeling flutter_map's start fit (v0.4.0 observation 123); `_fitsWaiting`, never the deciding check (126); the 0 dp fallback asking for tiles no one sees and keeping flutter_map's start fit (128); QA's round 30 "(fake vs real, as built)" test still naming D04-18 (132) | MAP-14, D21, D30 | With the architect's review's L3, camera insets and who moved the camera (D46, proposed; Q214): with S05-17 if it is built in v0.5.0, otherwise before the report's map (`sprint-05.md`, "Out of scope for v0.5.0") |
 | Not recommended, and not planned: "All properties" as a null current property or a stored setting; switching property on a marker's tap; a clustering package; grouping or labels inside the flutter_map layer; imagery tiles in the APK; a per-property marker picture or color; a hand-drawn outline of Texas; a background job for the last notification | — | — (overview design 9) |
 | Removing the debug-only address check screen | — | Once the owner's S04-1 AC9 lookups are recorded (Q171) |
 | Address suggestions as the user types, like Google Maps (type-ahead) | O24, D23 | Not planned: it needs Google's Places service with an API key and billing (Q186) |
@@ -15077,6 +15132,34 @@ S04-50's camera move and on 98, both seen in the phone checks.
   its two ways works in flutter_map 8.3.2. Each is fixed when QA's
   skipped test passes unskipped.
 
+Observations 115 to 139 (round 28, S04-45; round 29, S04-48, S04-49 and
+the retests of D04-16 and D04-17; round 30, S04-50; round 31, S04-35 with
+the retests of D04-15 and D04-18; round 32, the retest of D04-19) were
+triaged by the analyst on 2026-12-05, after every v0.4.0 story was `Done`
+and no defect was open, so none can join a v0.4.0 story. Each goes to
+v0.5.0 (`sprint-05.md`: a Sprint 5 story, or a new optional one), to
+later (a row in "Out of scope for v0.4.0"), or needs no change. The
+architect's review of v0.4.0 (`docs/design/review-v0.4.0.md`), written at
+the same time, proposes S05-18 to S05-23 and the decisions D41 to D46, so
+several observations join those proposed stories; each such row says
+what happens if the owner doesn't accept the story (Q213 to Q216, in
+`sprint-05.md`). No owner question comes from the observations
+themselves.
+
+- **v0.5.0, 9:** 120 (S05-5 AC8); 130 (S05-21 AC3); 133 (S05-22 AC7);
+  134, 135, 136 and 138 (S05-19 AC3 and AC10; 134 with the review's R2);
+  137 and 139 (S05-24, new and optional).
+- **Later, 4:** 123, 126, 128 and 132, in one row of "Out of scope for
+  v0.4.0", with the review's L3.
+- **Owner question, 0.** The phone steps of rounds 28 to 32 join the
+  phone checks under "Build order", with 115, 116, 117 and 124.
+- **No change, 12:** 115, 116, 117, 118, 119, 121, 122, 124, 125, 127,
+  129 and 131. With them, 131 adds a sentence to `sprint-05.md`'s note on
+  S04-43's guard list.
+- **Defects, none open.** D04-18 (round 30) and D04-19 (round 31) were
+  fixed in S04-35's batch and retested (rounds 31 and 32), with no story;
+  observation 129 was fixed with D04-19.
+
 | # | What it is | Disposition | Reason |
 | --- | --- | --- | --- |
 | 1 | A position fix that comes while a sheet or dialog is over the map is dropped with no word (S04-30 reading 4) | No change | It meets S04-30's definition of "showing". Nothing is lost that one more tap doesn't redo, and it is safer than the old behavior (a form over the sheet, or a point added under "Discard this drawing?"). |
@@ -15193,6 +15276,31 @@ S04-50's camera move and on 98, both seen in the phone checks.
 | 112 | A photo's preparation failure ("IMG_0001.jpg couldn't be added.") for a form already discarded shows on the screen under it (S04-47, the developer's reading 4; low) | No change; the owner's phone check ("Build order": S04-47's photos after "Discard") | The message is true, and the user has just left that form, so it reads as the end of what they did; before S04-47 it showed while the form waited. Hiding it would need an outcome that drops the intake's own lines, which S04-39 kept in every case. D04-16, the untrue message of the same kind, is fixed in S04-48 and S04-49's batch. |
 | 113 | A photo already on the form keeps its tile after "Discard" until the form closes, pointing at a deleted file (S03-16 AC5; trivial) | No change | Milliseconds since S04-47 AC4, the form is closing, and nothing is written. QA's unit test pins it. |
 | 114 | If making the new property current fails after Add property's write, the error surfaces and the form stays, saved and unregistered (S04-47 AC2; trivial) | No change | As before S04-47. Only a failed settings write gets there, the property is saved, and Back closes the form with no question. QA's test pins it. |
+| 115 | A system font wider than Roboto could draw a county name past its box, touching a neighbor's name or a marker; with Roboto, the app's font, every name fits (at most 0.893 of the rule's width), and a name is never cut (S04-45 AC7; low) | No change now; the owner's phone check ("Build order": S04-45 AC12, round 28's step 8) | AC7 holds with the font Flutter draws unless the phone substitutes its own, and whether a maker's system font is followed at all needs a phone. If names touch there, a small later story measures each name once with a `TextPainter` in the overview and gives the pure rule the widths; nothing is built before the check. |
+| 116 | The frame after "County lines and names" first turns on (85 to 89 ms in the test VM), and a frame that reaches a new whole zoom level, may drop a frame or two (S04-45; low) | No change now; the owner's phone check (S04-45 AC12, round 28's steps 1 and 2) | The test VM (JIT, under load) isn't a release build on a phone, and the frames between are cheap (QA's pinch test). The design names the fix if the phone shows a hitch (a coarser cut or the layer's `simplificationTolerance`; overview design 10.8). |
+| 117 | On a short map (640 x 360 dp at 2.0x), "Map layers" sits beside "Show all properties", not under it, and `MapButtons`' comment says the second column goes to the left (S04-45 AC1; trivial) | No change; the comment is corrected the next time `map_buttons.dart` changes | All four buttons are clear of each other and of the status cards, and the sheet opens (QA's test); AC1's "under" holds where the column fits, and the wrap is D03-111's. The owner's phone check (round 28's step 9) looks at it sideways at the largest text size. |
+| 118 | The county names are out of the screen reader's tree (S04-45 AC8; note) | No change | As AC8 says, and QA agrees: each marker's sheet says the county from the property's record, and the switch's own line says what it adds (NFR-10). |
+| 119 | QA's round 27 test waited too few turns for real file deletions and failed once under load (QA's own test; fixed by QA) | No change | QA made it wait up to 2 seconds for the files, with a dated note; nothing it checks was loosened. |
+| 120 | The feature sheet's own "Delete" with "Add photos" opened during the write leaves an empty sheet open until Back (D04-17, the developer's reading 5; trivial) | **v0.5.0: S05-5** (AC8) | Not a regression, and the window is one local write, but a user can meet it, and S05-5 rewrites `_delete`'s flow in the same file ("Remove", then "Delete"). The simpler of QA's two ways is chosen: "Add photos" does nothing while the sheet is closing. QA's "(as built)" test changes with it. |
+| 121 | S04-41 AC2's changed test no longer shows the "Only the monthly plan notification" switch turning a practice chore off (S04-48, the developer's reading 1; trivial) | No change | No fixture can show it (with the practice in the plan, the monthly notification counts the plan), and the switch's effect on a chore alone is checked by S04-41 AC2's custom chore test and S04-48 AC2. The comment QA suggests can be added the next time the file changes. |
+| 122 | "In the plan" can plan the last notification alone years ahead, for a practice limited to a later year (S04-48; note) | No change | O48 asks only that it not come when no reminder could, which holds, and the next run plans again; as observation 69 and S04-41's reading 1. |
+| 123 | The fake surface doesn't model flutter_map's start fit, so a claim about a move asked before the surface attaches can hold on the fake and not on the real surface (test support; low) | Later: with the review's L3 (out of scope table) | D04-18 is fixed and guarded by real-surface tests. The review finds the same gap (R7), and L3 makes the fake start where the real surface does, with D46's one fit function; until then such a case needs a real-surface test, as QA's spy is. |
+| 124 | With a marker's sheet open, the offline banner's refit moves the camera under the sheet (S04-50 AC1; low) | No change now; the owner's phone check ("Build order": S04-50 and D04-18 in airplane mode) | AC1 allows it, the sheet stays and "Open map" works (QA's test). Whether the camera moving by itself is acceptable is the owner's view, asked in round 30's step 5; if not, a small later story changes it. |
+| 125 | On 640 x 360 dp the banner never moves the camera (S04-50, reading 1; note) | No change | The top padding is at its cap at every text size there, so the refit is the same move. |
+| 126 | `_fitsWaiting` is never the deciding check in the overview: the identity check is what guarantees one move (S04-50; trivial) | Later: with the review's L3 (out of scope table) | Every test passes without it, and keeping it costs one scheduled callback. L3 removes `_fitsWaiting` with `_LastFit` and the overview's post-frame moves, so it isn't changed alone first. |
+| 127 | Opened offline, the overview's surface starts at the card's fit for one frame, and the banner's fit is applied on attach (D04-15's fix, reading 1; note) | No change | Both fits are at tile zoom 8 on 360 x 640 dp, and every tile asked for lies within the final view; starting at the banner's fit would need the surface built after the network check answers, which S04-50 chose not to do. |
+| 128 | The 0 dp fallback still asks for tiles no one sees, and keeps flutter_map's start fit (D04-15's fallback; low) | Later: with the review's L3 (out of scope table) | No screen in the app lays a map out 0 dp tall (the review confirms it unreachable), and S04-35's notes allowed this start. L3 reworks the surface's start (D46: one fit function for the start and the moves), which is where holding the tiles until the map has a size belongs. |
+| 129 | Add property's address suggestions stay off after a dropped reminder (S04-35 AC13; trivial) | No change | Fixed with D04-19 (`AddressSuggester.reopen()`; QA round 32). |
+| 130 | `property_documents_section.dart` keeps its own refusal rule, without `StateError` (the developer's reading 5; trivial) | **v0.5.0: S05-21** (AC3) | S05-21 puts the five places with a rule of their own on the one rule (review R5, D45), this one included. If S05-21 isn't built (Q214, Q215), no change: no `StateError` reaches it today. |
+| 131 | S04-43's scan doesn't find `showDatePicker`, `showTimePicker`, `showMenu`, `showSearch` or the router's `errorBuilder` (S04-35 AC12; trivial) | No change (a note in `sprint-05.md`'s "S04-43's guard list") | AC12 names its four kinds, and they hold. Flutter's date and time pickers keep their dialogs in a `SafeArea` (QA round 14), which matters because Sprint 5's "Change date" uses the date picker; `showMenu` and `showSearch` aren't used, and the story that first uses one adds it to the scan. |
+| 132 | QA's round 30 "(fake vs real, as built)" test still names D04-18, though what it pins is observation 127's reading (trivial) | Later: with the review's L3 (out of scope table) | A test's name only. L3 makes the fake start where the real surface does, which changes or deletes this test, so renaming it alone first is churn. |
+| 133 | The format check covers `lib/` and `test/` only, not `tool/`; a hand-written `*.g.dart` would be left out; an unparseable file fails the check only when no other file is named (S04-35 AC11; trivial) | **v0.5.0: S05-22** (AC7), for `tool/` | S05-22 adds a script in `app/tool/`, so the check covers that folder, and its two generators, from then. The other two edges stay: no file is hand-written under that name, and the analyzer reports a file that can't be parsed. If S05-22 isn't built (Q216), no change. |
+| 134 | A second Back within the frame a shared Back waits for (after a tapped reminder's question was dropped by a lower form's "Keep editing", or by a discard that throws) asks "Discard changes?" again, and the first Back's close then pops that question instead of the form, which stays, discarded, until the next Back (D04-19's fix; low) | **v0.5.0: S05-19** (AC10), with the review's R2 | New with the fix's one-frame wait. Nothing is written or lost, and it needs two Backs within about 16 ms right after the question, so it is very unlikely on a phone. It is R2's split (a form's state on both sides of the guard) showing again, so it is fixed where R2 is: with S05-19's session the form is discarding from the first answer, and no wait is needed. If S05-19 isn't built (Q214, Q215), no change. |
+| 135 | An `onKept` that throws ends the registry's "kept" round, so the forms after it would stay discarding (trivial) | **v0.5.0: S05-19** (AC3) | No `onKept` in the app throws. With S05-19 as proposed, `onKept` is gone (no form is kept after its discard ran); if the owner keeps S04-35 AC13, S05-19 AC3's alternative tells every form, whatever one throws. If S05-19 isn't built, no change. |
+| 136 | Back's own discard that throws leaves the Log work form discarding: Save disabled and Back doing nothing (the developer's reading 3; trivial, unreachable) | **v0.5.0: S05-19** (AC3) | No `discardFiles` the entry form uses can throw. D42 makes a discard cleanup that never stops a navigation, so the form closes and the error is reported; S05-19 AC3 pins that in either of its branches. If S05-19 isn't built, no change. |
+| 137 | A refused property Save leaves the address suggestions off until the form is opened again (the developer's reading 3; low) | **v0.5.0: S05-24** (new, optional) | Observation 99 was closed "No change" because Save closes the suggesters for good. Since D04-19's fix, `AddressSuggester.reopen()` exists, so the fix is one call in the refusal branch, as `_resumeLookups` does; QA counts it among the two observations a user could meet (a full phone). It is small and in one file, so it is an optional story of its own, after S05-19 when that is built; S05-19 keeps `reopen()` for it. |
+| 138 | A photo ready in the same turn as the keep is added, but its gallery-copy message waits for the next such photo (the developer's reading 2; trivial, unreachable) | **v0.5.0: S05-19** (AC3) | Nothing is lost. With S05-19 as proposed no form is kept after its discard, so the case can't arise; if S05-19 isn't built, or the owner keeps S04-35 AC13, no change. |
+| 139 | A lookup running at a close and a reopen is asked again, back to back (trivial, unreachable today) | **v0.5.0: S05-24** (AC3) | S05-24's reopen after a refused Save makes it reachable: a lookup can still be running when Save closes the suggesters. It can't loop (the second answer shows and nothing more is asked); S05-24 AC3 pins "at most once more". |
 
 ### For the next requirements re-export (v0.4.0)
 

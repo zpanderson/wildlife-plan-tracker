@@ -8,6 +8,22 @@ architect's answers to this draft's findings and questions (design
 section 13). Sprint 5 builds on Sprint 4 (`sprint-04.md`) and ends with
 v0.5.0.
 
+**Revised again on 2026-12-05 at `2e90acb`** (every v0.4.0 story `Done`,
+no defect open) with two more sources:
+
+- the architect's review of v0.4.0, `docs/design/review-v0.4.0.md`
+  (quoted as "review R2", "review L3" and so on). Its findings R1 to R7,
+  its proposed decisions D41 to D46 and its proposed stories become
+  **S05-18 to S05-23**, marked "Proposed": each waits for the owner's
+  answers to Q213 to Q216 ("Open questions"), and the build order gains a
+  "step 0" that is itself conditional on Q215. None of D41 to D46 is
+  accepted, so no story follows one until it is (`decisions.md`, Q181);
+- the triage of v0.4.0's last QA observations, 115 to 139
+  (`sprint-04.md`, "Observations triaged during v0.4.0"). Those assigned
+  to v0.5.0 join S05-5 (120), S05-19 (134 to 136, 138), S05-21 (130) and
+  S05-22 (133), and two make a new optional story, **S05-24** (137,
+  139).
+
 Sources:
 
 - the architect's map history design, `docs/design/map-history.md`, as
@@ -55,13 +71,16 @@ to them as "(proposed)", and the owner adds or confirms them at the next
 re-export (Q205; "For the next requirements re-export", below).
 
 **What is left for the owner** is five one-word answers (Q201 to Q203,
-Q204, Q205, Q206, Q212; "Open questions"). Q207 to Q211 are settled in
-the design, and the stories follow its answers.
+Q204, Q205, Q206, Q212; "Open questions"), and the architect's review
+adds four (Q213 to Q216). Q207 to Q211 are settled in the design, and the
+stories follow its answers.
 
 Story numbers: S05-1 to S05-12 keep the design's numbers. Two of the
 design's longer stories are split, and the second halves are S05-13 (from
 S05-2) and S05-14 (from S05-11). S05-15 to S05-17 are the optional small
 map items from Sprint 4's out of scope table that the design recommends.
+S05-18 to S05-23 keep the review's numbers (review section 6), and
+S05-24 comes from v0.4.0 observation 137.
 
 File references name a file and a search term (a function, field or
 text), never a line number; design section 13 lists the ones that moved,
@@ -117,6 +136,15 @@ which can start once S05-2 is merged, for Sprint 6 (design 11; Q212).
 | Sprint 4 out of scope: changes to the map by year | This sprint |
 | S04-50 (optional in v0.4.0) | `Done` in v0.4.0 (QA round 31); nothing carries over |
 | The annual report and CSV export (RPT-1 to RPT-5, RPT-9 to RPT-11; MVP) | Not a story: the architect's design pass, beside this sprint (Q212) |
+| Review R1: a Save compares with the stored row, not with what the form opened with (D41, proposed, for the sync design pass to confirm) | Not this sprint: review L1, before sync's first story ("Out of scope") |
+| Review R2: a form's life is split between the guard and the form (D42, proposed) | S05-19 (Q214, Q215), step 0 |
+| Review R3: the map's tools and a change of property (D43, proposed) | S05-20 (Q213, Q214, Q215), before S05-10 |
+| Review R4: "only while current" has seven spellings (D44, proposed) | S05-18 (Q214, Q215), step 0 |
+| Review R5: a refused write has no type of its own (D45, proposed) | S05-21 (Q214, Q215), before S05-9; the existing throws later (review L2, "Out of scope") |
+| Review R6: the test suite's time, shape and growth | S05-22 and S05-23 (Q216); the rules T1 to T4 for CLAUDE.md (Q216; "Build order") |
+| Review R7: the overview's camera (D46, proposed, the rule for the next camera story) | No story now: review L3 with S05-17 if it is built, otherwise later ("Out of scope"); L4 with the reports design |
+| v0.4.0 observations 115 to 139 (`sprint-04.md`, "Observations triaged during v0.4.0") | 120: S05-5 AC8. 130: S05-21 AC3. 133: S05-22 AC7. 134, 135, 136 and 138: S05-19 (AC3, AC10). 137 and 139: S05-24 (optional). 123, 126, 128 and 132: later, with review L3. The rest: no change |
+| D04-19 (QA round 31) | Fixed in v0.4.0 (QA round 32); nothing carries over. S05-19 replaces what its fix added (review R2) |
 
 ## Build order
 
@@ -126,13 +154,25 @@ every story that changes `features/map/map_screen.dart` is in Developer
 1's column, except S05-11's small change (step 6), which is in other
 functions. Stories that touch the same files never run at the same time.
 
+**Added on 2026-12-05 from the architect's review (review section 6),
+conditional on Q215 (and on Q214 for each story's decision):** a "step 0"
+before S05-1, with S05-18 and S05-19 side by side; S05-21 beside step 1,
+before S05-9; and S05-20 before S05-10. S05-22 and S05-23 (Q216) touch no
+file under `app/lib/` and no file of the steps beside them, so they go
+wherever a developer is free first; the table puts them at the end of
+step 0, since a faster CI saves the most the sooner it lands (review R6).
+The fallback orders, if the owner says no or "yes, but time is short",
+are under the table. The rows marked "(Q215)" are the review's additions;
+without them, the table is the order written before the review.
+
 | Step | Developer 1 | Developer 2 | Why the pair can run side by side |
 | --- | --- | --- | --- |
-| 1 | S05-1 Schema v5 | S05-2 Reading the map for a date or a year; then S05-13 What a change may do | S05-2 and S05-13 are pure Dart in `core/domain/map/` (and `map_filter.dart`) and need no table. S05-1 is alone in `database.dart`, the tables, the registry and the repositories. The one shared type, `MapFeatureInfo`, gains its placements in S05-1 with a default; S05-2 uses a plain placement value of its own, so neither waits |
+| 0 (Q215) | S05-18 Late answers on the map: one check; then S05-22 CI and the test shards (Q216) | S05-19 One owner for a form's save and leave; then S05-24 A refused property Save turns the suggestions back on (optional); then S05-23 No test imports a test (Q216) | No file in common (review section 6). S05-18 is in `features/map/map_screen.dart`, `feature_sheet.dart`, `boundary_sheet.dart` and the Map tab's other sheets, with a new helper in `core/widgets/` and a new scan in `test/support/`. S05-19 is in `core/widgets/discard_guard.dart`, `saving_notice.dart`, `photo_list.dart`, `document_list.dart`, `core/app/form_guards.dart`, `notifications.dart` and the five guarded forms (`entry_form_screen.dart`, `feature_form_screen.dart`, `property_form_screen.dart`, `chore_editor.dart`, `practice_editor_screen.dart`); the feature form is a routed form, outside S05-18's scan. S05-24 follows S05-19 in `property_form_screen.dart`. S05-22 is `.github/workflows/ci.yml`, a script in `app/tool/`, `test/release_signing_qa_test.dart` and the format check; S05-23 a new test beside `test/support/` |
+| 1 | S05-1 Schema v5 | S05-2 Reading the map for a date or a year; then S05-13 What a change may do; then S05-21 Write refusals: the type, and one rule in every screen (Q215) | S05-2 and S05-13 are pure Dart in `core/domain/map/` (and `map_filter.dart`) and need no table. S05-1 is alone in `database.dart`, the tables, the registry and the repositories. The one shared type, `MapFeatureInfo`, gains its placements in S05-1 with a default; S05-2 uses a plain placement value of its own, so neither waits. S05-21 is in `core/domain/write_refusal.dart`, the photo and document limits' throws, `map_icons_screen.dart`, `place_on_map_screen.dart`, `map_point_row.dart`, `property_documents_section.dart` and `feature_sheet.dart`'s `onPrepared` (after S05-18, step 0); S05-1 changes none of them |
 | 2 | S05-9 The writes | S05-3 The year's map, with S05-15 (optional, one batch) | Both need step 1 merged. S05-9 stays in `core/data/` (repositories, services) and calls S05-13's rules; S05-3 is the first to change `map_screen.dart`, `map_data.dart`, `core/data/map_filter_store.dart`, `filters_sheet.dart`, `feature_sheet.dart` and `map_overlays.dart` |
 | 3 | (S05-9, if still open) | S05-12 The map on a date, with S05-17 (optional, one batch) | S05-12 changes `map_screen.dart` (`void _focusOnce`), `app.dart` and `app_routes.dart`, and gives the feature's sheet (`feature_sheet.dart`) its "It wasn't on the map on …" line, so it follows S05-3 in the same column; S05-9 touches none of them |
 | 4 | S05-4 "It moved" or "Fix position", then S05-16 (optional, one batch) | S05-7 Entries and photos | From here Developer 1 has `map_screen.dart` and `move_point.dart`. S05-7 is in `features/log/`, `core/data/photo_providers.dart`, `core/domain/photos/photo_location.dart` and the photo viewer; it doesn't decide what a link opens (S05-12 does) |
-| 5 | S05-10 A past year's "Move" and "Edit shape" | S05-5 "No longer there" and "On the property since" | S05-10 builds on S05-4's dialog in `map_screen.dart` and `move_point.dart`. S05-5 is in `feature_sheet.dart`, `feature_form_screen.dart` and `feature_details.dart` |
+| 5 | S05-20 Map tools and a change of property (Q213, Q215); then S05-10 A past year's "Move" and "Edit shape" | S05-5 "No longer there" and "On the property since" | S05-20 is in `core/app/form_guards.dart`, `core/app/current_property.dart`, `notifications.dart` and the map's three tools in `map_screen.dart`, after S05-18 and S05-19; S05-5 changes none of them. S05-10 builds on S05-4's dialog in `map_screen.dart` and `move_point.dart`, and (with S05-20) on its question. S05-5 is in `feature_sheet.dart`, `feature_form_screen.dart` and `feature_details.dart` |
 | 6 | S05-8 The boundary by date | S05-11 A past year's "Add"; then S05-14 A past year's "Remove" | S05-8 reuses S05-10's boxes and changes `boundary_sheet.dart`, `_saveEdit`, `_saveBoundary` and the "Logged on site" readers S05-7 has finished with. S05-11 waits for S05-10 to merge; its change in `map_screen.dart` (the route's year in `_pushForm`, the message in `_announceAdded`) is in other functions than S05-8's, and the second to merge takes the first. S05-14 is in `feature_sheet.dart` after S05-5 and S05-11 |
 | 7 | S05-6 "Where it's been" (whoever is free) | — | It needs S05-9, S05-10 and S05-12, and changes `feature_sheet.dart` after S05-5, S05-11 and S05-14, and `map_screen.dart` after S05-8 |
 
@@ -155,7 +195,66 @@ functions. Stories that touch the same files never run at the same time.
 - S05-6 needs S05-9, S05-10 and S05-12.
 - S05-15 goes with S05-3, S05-16 after S05-4, S05-17 with S05-12.
 
-**D04-19** is being fixed for v0.4.0; if its fix were deferred to v0.5.0, it would go in before S05-7 (step 4), the first story to change `features/log/entry_form_screen.dart`.
+The review's stories, while Q215 is yes (added on 2026-12-05):
+
+- S05-18 needs nothing. S05-3, the first story to change
+  `map_screen.dart` after it, needs S05-18 (at the latest S05-4 does).
+- S05-19 needed QA's retest of D04-19 (done, QA round 32). S05-5 and
+  S05-7 need S05-19, and S05-11 uses its question phase (S05-19 AC7).
+- S05-24 follows S05-19 when S05-19 is built (both change
+  `property_form_screen.dart`); otherwise it needs nothing.
+- S05-21 needs S05-18 (both change `feature_sheet.dart`; S05-21 only in
+  `onPrepared`). S05-9 needs S05-21.
+- S05-20 needs S05-18, S05-19 and Q213. S05-10 needs S05-20.
+- S05-22 and S05-23 need nothing.
+
+**If the owner answers Q215 "yes, but time is short"** (the review's own
+fallback): keep step 0 (S05-18 and S05-19) and S05-21, and move S05-20
+behind S05-10, to the start of Developer 1's step 6, before S05-8. S05-10
+AC9's question on a tapped reminder is then built on today's behavior and
+changes with S05-20, with a dated note.
+
+**If the owner answers Q215 "no":** there is no step 0, and steps 1 to 7
+are as written before the review (the rows without "(Q215)"). The review's
+stories whose decisions Q214 accepts come after step 7 or in the next
+sprint, as the owner says; S05-9's criteria are then built with
+`ArgumentError` and `StateError` (their text without the Q214 branch),
+and S05-21, if built later, converts S05-9's throws too. Each map story
+meets "only while current" by hand, as its criteria say. S05-24
+(optional) still runs, at any free step in Developer 2's column: no other
+story in that case changes `property_form_screen.dart`. S05-22 and S05-23
+depend on Q216 only: they go first in whichever column is free, since
+they share no file with steps 1 to 7.
+
+**If Q213 is "no",** S05-20 isn't built and step 5 is S05-10 alone. **If
+Q216 is "no",** S05-22 and S05-23 aren't built, and T1 to T4 (below) stay
+suggestions.
+
+**D04-19** was fixed in v0.4.0 (QA round 32), with observation 129;
+nothing carries over. Its fix (`onKept`, the lists' `keptAfterDiscard`,
+the guard's one-frame wait) is what S05-19 AC3 replaces, if Q214 accepts
+D42 as proposed.
+
+**Test rules proposed by the review (T1 to T4; Q216).** For CLAUDE.md's
+"Team workflow" and the agents' definitions; the owner's or the main
+session's edit, not this backlog's, and only if the owner agrees (Q216).
+Until then they are suggestions and no story or QA round is held to them.
+
+| # | Rule |
+| --- | --- |
+| T1 | A test is filed by what it tests. QA's tests for a unit go in that unit's one QA file (`<unit>_qa_test.dart`) or as a `group('QA …')` in its test file. No file is named for a round; the round goes in the test's name. Existing files move only under R6's merge on touch. |
+| T2 | No test file imports another test file. Shared helpers live in `test/support/`. A scan pins it with an allow-list of today's imports that can only shrink (S05-23). |
+| T3 | An "(as built)" test names its observation or defect. When the observation is closed "No change", the name loses "(as built)". When the behavior is fixed, the fixing story deletes it. Each QA report lists those that remain, with why. |
+| T4 | A full local run is the committed file shards (S05-22), each named in the handoff with its count, never folder groups made up for the run. |
+
+**Merge on touch** (review R6, step 4; proposed with T1, so it waits for
+Q216 too, except where S05-19 AC2 names it): when a story rewrites a
+unit, its developer merges that unit's round files into the unit's test
+file and removes a test only when another in the merged file has the same
+arrangement and asserts at least as much; QA confirms with a mutation
+probe that breaking the rule still fails a test. S05-19 (the guard's
+files) and S05-18 (the map's current checks) are the first two chances;
+their notes say so. Nothing is deleted in bulk (review section 8).
 
 **Every commit is safe.** S05-3 and S05-12 land with the map's tools off
 on a past year and on a date (S05-3 AC7, S05-12 AC5); S05-10, S05-11,
@@ -181,7 +280,11 @@ join `from4To5` and be designed before S05-1 starts; nothing here does.
 adds it to the guard list that keeps controls above Android's navigation
 bar (`test/support/surface_scan.dart`; S04-43 AC5), with a `shows` that
 names something only the full surface has. That is part of each story, not
-a reason to reorder.
+a reason to reorder. The scan doesn't see `showDatePicker`,
+`showTimePicker`, `showMenu` or `showSearch` (v0.4.0 observation 131).
+Sprint 5's "Change date" uses Flutter's date picker, which keeps its
+dialog in a `SafeArea` (QA round 14), so it needs no row; a story that
+first uses `showMenu` or `showSearch` adds it to the scan.
 
 ## Texts and labels
 
@@ -294,11 +397,348 @@ been"**
 | "Taken down on" not after "On the property since" | "Choose a date after the day it was put in" | Design 6.11 |
 | A date outside its answer's limits (both ends always named; the last is today's date when the limit is today) | "Choose a date from Jan 1, 2024 to Mar 2, 2024" | Design 6.11 |
 | A shape that fails today's rules | Today's messages, unchanged (S03-6 AC3 and AC4, the point limit) | Design 6.11 |
-| A shape of another kind than its feature's (the repository's `ArgumentError`; no screen can cause it) | "The shape doesn't match the feature" | Design 6.11 |
-| Removing the last place with a shape (the repository's `ArgumentError`; the list doesn't offer it) | "The only place can't be removed. Delete the feature instead." | Design 6.11 |
+| A shape of another kind than its feature's (the repository's refusal: `ArgumentError`, or `WriteRefused` with the reason `invalid` if Q214 accepts D45; no screen can cause it) | "The shape doesn't match the feature" | Design 6.11 |
+| Removing the last place with a shape (the repository's refusal, as above; the list doesn't offer it) | "The only place can't be removed. Delete the feature instead." | Design 6.11 |
 | S05-15's sign that the status cards scroll | "More", with a down arrow; for a screen reader, "More messages" | Design 6.11, 11 |
 
+**The review's stories (S05-20; added on 2026-12-05)**
+
+Only S05-20 adds texts; S05-18, S05-19, S05-21 and S05-24 add none, and
+S05-19 keeps every message the forms show today. The review leaves the
+words to the analyst, so these are the analyst's proposal, part of the
+answer to Q213; nothing stored depends on them.
+
+| Where | Text | Source |
+| --- | --- | --- |
+| Before another property becomes current while a map tool holds unsaved work (S05-20 AC1): the title, by tool | A drawing: "Discard your drawing on Home Ranch?". "Move": "Discard the move of Feeder 4 on Home Ranch?". A feature's "Edit shape": "Discard changes to the shape of Food plot 2 on Home Ranch?". The boundary's: "Discard changes to the property boundary on Home Ranch?" | Analyst's proposal (Q213) |
+| Its text and buttons | "What you changed here won't be saved." (the forms' own sentence, `askDiscardChanges`); "Keep editing", "Discard" | S04-19, S04-33 ("Texts and labels" in `sprint-04.md`) |
+
 ## Stories
+
+In build order. S05-18 to S05-23 are the architect's proposals (review
+section 6), placed where the review's order puts them; while Q213 to
+Q216 are open they are "Proposed", not `Todo`, and none is started. If
+the owner answers Q215 "no", the fallback order under "Build order"
+applies.
+
+### S05-18 Late answers on the map: one check
+
+Status: Proposed (review-v0.4.0; waits for Q214/Q215)
+Traces: MAP-1, MAP-3, D44 (proposed, Q214), D25, D21, D04-13, D04-14, D04-17, S04-5, S04-30; review R4, section 6; design H10
+
+Plumbing; nothing a user sees changes. After a wait, the Map tab goes on
+only while what it waited for is still what the user is looking at. Today
+that rule has seven spellings in three files (review R4's table); this
+story makes it one token and a scan that fails when a wait has no check,
+before Sprint 5 adds a box and a date picker to every tool.
+
+**Acceptance criteria**
+
+1. Given the new helper, when a State takes a token before its first
+   wait, then the token is still current only while the State is mounted,
+   the same property is current and the same view shows; a tool's token
+   is current only while that run of the tool goes on (a run begins when
+   the tool starts and ends when it ends); a sheet's token is current only
+   while its route is current. Given a point added to a drawing, or a
+   drag, while a token is held, then the tool's run goes on and the token
+   stays current. [unit, widget]
+2. Given the Map tab's State classes and its sheets
+   (`map_screen.dart`, `feature_sheet.dart`, `boundary_sheet.dart` and the
+   others under `features/map/` that wait), then every wait is followed
+   by the check in that one spelling, and `_isCurrent` and the other six
+   spellings in review R4's table are gone. [unit]
+3. Given the scan (with the `analyzer` package, as
+   `test/support/surface_scan.dart` uses it), then it passes on the code as
+   built; and given each of four mutations, the check removed after the
+   write in `_saveEdit`, after the dialog in `_confirmMove`, after the read
+   in `_openBoundary` and after the write in the feature sheet's
+   `_delete`, then it fails. A wait that ends its method, or whose line
+   carries a comment saying why no check is needed, is exempt; the test
+   lists each exemption with its reason. [unit]
+4. Given D04-13's, D04-14's and D04-17's tests, and S04-5 AC4's and
+   S04-30's, then they pass unchanged. [widget]
+5. Given "Move" confirmed and its write in flight, when another property
+   becomes current and a move of another point begins before the write
+   lands, then the new move goes on untouched (today `_confirmMove` ends
+   with `if (mounted) _cancelMove()`, whatever is being moved by then).
+   [widget]
+6. Given the token, then the view is part of it from the start, with one
+   value (today), so S05-3 and S05-12 add a year and a date in one place;
+   S05-4 AC6, S05-10 AC9, S05-14 AC6 and S05-8 AC7 then name the helper.
+   [unit]
+
+**Notes for the developer**
+
+- **Files:** `features/map/map_screen.dart`, `feature_sheet.dart`,
+  `boundary_sheet.dart`, the Map tab's other sheets that wait; a new
+  helper in `core/widgets/` (the name is the developer's; one getter
+  answers, for example `asked.still`); a new scan in `test/support/` with
+  its test.
+- The exact syntax rule of the scan is the developer's; AC3 pins what it
+  must catch. Routed forms (the feature form, "Place on map") are out of
+  the scan: their life is S05-19's session.
+- `_goToMyLocation` checks only `mounted` today; S05-16 (optional) covers
+  its messages, and with this story its check is the token.
+- **Merge on touch** (review R6; "Build order"): this story rewrites the
+  map's current checks, so the round files that test them (D04-13's,
+  D04-14's, D04-17's) are merged into their unit's test file by that
+  rule, if Q216 is yes; AC4's tests must still pass after the merge.
+- Two loose ends from review R4 close here: `_confirmMove`'s last line
+  (AC5) and `_goToMyLocation`'s bare `mounted`.
+
+### S05-19 One owner for a form's save and leave
+
+Status: Proposed (review-v0.4.0; waits for Q214/Q215)
+Traces: NFR-15, D31, D42 (proposed, Q214), D3, D25, S04-19, S04-22, S04-25, S04-33, S04-34, S04-35 AC13, S04-47, D04-19; v0.4.0 observations 77, 103, 111, 134, 135, 136, 138; review R2, section 6, section 8 ("The registry's order")
+
+Plumbing; nothing a user can reach changes. A form's life (editing,
+asking, checking, writing, discarding, closed) is one state owned by one
+session object that the form holds and the guard and the registry read
+(D42). Today that state is split between the guard and each of the five
+forms, with two flags and six callbacks between them (review R2).
+
+**Acceptance criteria**
+
+1. Given the five guarded forms (Log work and Edit entry, the feature
+   form, Add and Edit property, the chore editor and the practice
+   editor), then each holds one session; `DiscardGuard` takes the session,
+   and its `busy`, `leaving`, `onBusy` and `onKept` parameters are gone;
+   no form has a `_saving`, `_closing` or `_discarding` field or builds a
+   `SavingNotice`; the entry form's own "Saving…" notice
+   (`_savingNoticeShown`, `void _savingNotice()`) is gone and its words
+   stay. [unit]
+2. Given every existing widget test of the five forms and of the shape
+   edit, then it passes unchanged, except those AC3 replaces. The tests
+   that build a `DiscardGuard` or call `refusesPush` directly
+   (`discard_guard_test.dart`, `discard_throws_test.dart`,
+   `discard_guard_round20_qa_test.dart`, `discard_guard_on_kept_test.dart`,
+   `discard_guard_on_kept_round32_qa_test.dart`,
+   `form_guards_busy_test.dart`,
+   `s04_47_add_property_round27_qa_test.dart`) change with dated notes,
+   and are merged into their unit's test file by R6's rule ("Build
+   order", merge on touch). [unit, widget]
+3. Given a tapped Home reminder over several changed forms, every one
+   answered "Discard", when one form's `discard` throws, then the other
+   forms' discards still run, the navigation goes on, and the error is
+   reported once. Given Back's own "Discard" on a form whose `discard`
+   throws (v0.4.0 observation 136), then the form still closes and the
+   error is reported once. A form is never "kept" after its discard ran:
+   S04-35 AC13's tests and D04-19's (`*kept_after_discard*`,
+   `discard_guard_on_kept_test.dart`, QA's round 31 file
+   `s04_35_discard_throws_round31_qa_test.dart`, and QA's round 32 files
+   `discard_guard_on_kept_round32_qa_test.dart`,
+   `form_lists_kept_round32_qa_test.dart` and
+   `entry_form_kept_round32_qa_test.dart`) are replaced by this
+   criterion's, with a dated note in S04-35 (`sprint-04.md`);
+   `keptAfterDiscard` (`core/widgets/photo_list.dart`,
+   `document_list.dart`) and the property form's `onKept:
+   _resumeLookups` are removed. `AddressSuggester.reopen()` and its own
+   tests (`address_suggester_reopen_test.dart`,
+   `address_suggester_reopen_round32_qa_test.dart`) stay, for S05-24.
+   With it, v0.4.0 observations 135 and 138 can't happen, and QA's "(as
+   built)" tests for them are deleted. **If the owner keeps S04-35 AC13
+   (Q214),** this criterion becomes: D04-19's tests pass unchanged; the
+   session tells the form it was kept; each form asked is told it was
+   kept even if another form's "kept" throws (observation 135; QA's "(as
+   built)" test for it changes to expect that); the two
+   `keptAfterDiscard` stay; Back's own discard that throws still closes
+   the form (observation 136). The rest of the story is the same.
+   [unit, widget]
+4. Given a form whose Save is writing, when the registry is asked whether
+   a Save runs, then nothing shows, however often it is asked; when a
+   navigation is dropped for it, then the busy form shows its "Saving…"
+   message once; a busy form's question is never called. (This is the
+   pure query v0.4.0 observation 111 asked for; `sprint-04.md`'s out of
+   scope row for it is done here.) [widget]
+5. Given a form whose input changes with no rebuild (a controller's text
+   set in code), then it is registered; the guard's `build` makes no
+   registry call. Given two changed forms, one pushed over the other, when
+   the lower one changes after the upper (photos arriving for Log work
+   under a pushed "Log work"), then a tapped reminder asks the top form
+   first (review section 8). [widget]
+6. Given a text controller given to the session, then it is both in the
+   form's snapshot and listened to, so an edit to it makes the form
+   changed with nothing else to list; an input left out of the session is
+   the only way to forget one. [unit]
+7. Given a generic test form with a question between its check and its
+   write, while the question's box shows, then the form isn't busy: Back
+   and a Home reminder ask "Discard changes?", a pushed reminder isn't
+   dropped, and after "Discard" nothing is written. S05-11 uses it.
+   [widget]
+8. Given S04-25's tests (the entry form locked while Save waits for the
+   position or photos), then they pass unchanged. [widget]
+9. Given a form that saved and then goes Home after a wait (Add property,
+   and an entry saved for another property; v0.4.0 observation 103), when
+   a screen was pushed meanwhile, then that screen isn't replaced with no
+   question. [widget]
+10. Given a Back that shared a tapped reminder's "Discard changes?" and
+    the navigation was dropped (a lower form's "Keep editing"), when a
+    second Back comes before the first has gone on (v0.4.0 observation
+    134), then the second asks nothing, and the first closes the form
+    once. QA's "(as built)" test for observation 134 is replaced by this
+    one. [widget]
+
+**Notes for the developer**
+
+- **Files:** `core/widgets/discard_guard.dart`, `saving_notice.dart`,
+  `photo_list.dart`, `document_list.dart`, `core/app/form_guards.dart`,
+  `core/app/notifications.dart` (`openNotificationRoute`), and the five
+  forms' save and guard wiring (search for `Future<void> _save()` in
+  `chore_editor.dart`, `feature_form_screen.dart`,
+  `property_form_screen.dart`, `practice_editor_screen.dart`; and
+  `entry_form_screen.dart`). The session's name (`FormSession` in the
+  review) and file are the developer's.
+- **The session** (review R2): it takes the form's inputs once, its
+  question and its discard; `save` runs the form's save as phases
+  (checking, an optional question, writing), and only writing, and the
+  entry form's wait for photos and the position, is busy; it catches
+  refusals by the one rule (`isWriteRefusal`) and shows "Saving…" itself;
+  registration follows the session's notifications, not `build`.
+- The registry's API stays (`register`, `mayReplaceStack`, `hasChanges`,
+  `count`), so its uses in tests stand. `busy` becomes a pure query, and
+  saying why a navigation was dropped is a separate call (AC4).
+- **D42 reverses S04-35 AC13**: a form's discard is cleanup; it never
+  stops a navigation, its error is reported, and what it leaves is
+  swept (D3). The user had answered "Discard" for every form. No form's
+  discard can throw today, so nothing a user can reach changes either
+  way. AC3 says what to do if the owner keeps AC13 instead (Q214).
+- With AC3, observation 134 needs no frame wait at all: the session is
+  discarding from the first Back's answer. AC10 pins the result either
+  way.
+- If S05-19 isn't built (Q214 or Q215), observations 134, 135, 136 and
+  138 stay "No change" (`sprint-04.md`'s triage says why each is
+  harmless or unreachable).
+- `map_screen.dart`'s shape edit has a second "share one question"
+  (`_askingShape`, `_askDiscardShape`, `_checkShapeGuard`); this story
+  leaves it to S05-18's file owner and S05-20, and AC2 keeps its tests
+  passing.
+
+### S05-24 A refused property Save turns the address suggestions back on (optional)
+
+Status: Todo
+Traces: PLN-1, NFR-15, S04-3 AC6, S04-27, S04-34 AC9, S04-44, D23; v0.4.0 observations 137, 139 (and 99)
+
+Optional; small. Added on 2026-12-05 from v0.4.0 observation 137. If it
+isn't `Done` when the rest is, it moves to the next release.
+
+As a landowner whose property Save was refused (for example a full
+phone), I want the address suggestions to keep working on the form, so
+that fixing the address doesn't need the form closed and opened again.
+
+**Acceptance criteria**
+
+1. Given Add property or Edit property with an address typed, when Save's
+   write is refused (S04-34 AC9: "The property couldn't be saved." shows
+   and the form stays with its values), then the next edit of the
+   physical address, or of an owner card's mailing address that doesn't
+   follow the property's, asks for suggestions again after the pause, as
+   before Save, and the list shows; an owner card whose box "Mailing
+   address is the property's address" is checked asks nothing (S04-44).
+   QA's "(as built)" test for observation 137
+   (`property_form_suggestions_round32_qa_test.dart`) changes to expect
+   this, with a dated note. [widget]
+2. Given a Save whose write succeeds, then nothing is asked after Save,
+   and an answer arriving afterwards changes nothing (S04-3 AC6, as
+   today). [widget]
+3. Given a lookup still running when Save closes the suggesters, when the
+   write is refused and the suggesters reopen, then that query is asked
+   at most once more, its answer shows, and nothing more is asked after a
+   return to the field or a pause (v0.4.0 observation 139: no loop).
+   [widget]
+4. Given S04-3's, S04-27's and S04-44's suggestion tests, then they pass
+   unchanged. [widget]
+
+**Notes for the developer**
+
+- **Files:** `features/properties/property_form_screen.dart`: in
+  `_validateAndSave`'s refusal branch (`if (!isWriteRefusal(error))
+  rethrow;`), do what `_resumeLookups` does: reopen each suggester before
+  giving it the lookup and `held`, since both setters return while closed.
+  `features/properties/address_suggestions.dart` only if AC3 needs it.
+- Observation 99 was closed "No change" in v0.4.0 because Save closes the
+  suggesters for good; since D04-19's fix, `AddressSuggester.reopen()`
+  exists, so the fix is one call. S05-19 AC3 keeps `reopen()` for this.
+- Runs after S05-19 when S05-19 is built (both change
+  `property_form_screen.dart`); with S05-19, the refusal is caught by the
+  session, and the form's hook for it is where the suggesters reopen.
+- No new text.
+
+### S05-22 CI and the test shards
+
+Status: Proposed (review-v0.4.0; waits for Q216)
+Traces: CLAUDE.md "Definition of done" and "Commands", `docs/releasing.md`; v0.4.0 observation 133; review R6, section 6
+
+Plumbing; nothing in the app changes. It waits for Q216, not Q214 or
+Q215: it follows no proposed decision and isn't part of the step 0 order
+question. CI runs the whole suite twice in a row on every push (about 61
+minutes), half of it loading files (review R6).
+
+**Acceptance criteria**
+
+1. Given a script in `app/tool/`, then it splits the sorted list of
+   `test/**/*_test.dart` into N shards, every file in exactly one; a unit
+   test proves the split for N from 1 to 8. CI and the agents use the same
+   script. [unit]
+2. Given `.github/workflows/ci.yml`, then it runs both time zones in full
+   (UTC and `America/Chicago`), each as three shards, as parallel jobs;
+   analyze, the generated-code check and the debug APK run beside them;
+   `release-build` waits for all of them. The Release button and a pushed
+   tag behave as before. `test/release_signing_qa_test.dart` and the
+   spelling scans of `ci.yml` change to match, with dated notes. [unit,
+   manual: the first CI run]
+3. Given a newer push to a branch, then that branch's run in progress is
+   canceled; a run on `main`, a tag's run and the Release button's run are
+   never canceled. [unit: the workflow's text; manual: two pushes]
+4. Given a push that changes only `docs/backlog/`, `docs/qa/` or
+   `docs/design/*.md`, then no run starts. The story lists every file
+   outside `app/` that a test reads (today under `docs/catalog/`,
+   `docs/design/data/`, `docs/releases/`, `docs/release-signing.md` and
+   `.github/`), and none of them is filtered. [unit]
+5. Given a run, then it prints its 20 slowest test files and keeps the
+   JSON report as an artifact. [manual: the first CI run]
+6. Recorded once in the handoff: the run's time before and after, and
+   whether `-j 4` on the runner helps. [manual]
+7. Given the format check (`test/formatting_test.dart`, S04-35 AC10 and
+   AC11), then it covers `app/tool/` too, so the new script and the two
+   generators stay formatted (v0.4.0 observation 133). [unit]
+
+**Notes for the developer**
+
+- **Files:** `.github/workflows/ci.yml`, a new script in `app/tool/`,
+  `test/release_signing_qa_test.dart`, `test/formatting_test.dart`, the
+  spelling scans that read `ci.yml`.
+- `flutter test --total-shards` doesn't help much: each shard still loads
+  every file. Split the list of files (review R6).
+- Tags are not recommended (review R6), and the Central-time run stays in
+  full (review section 8).
+- The other edges of observation 133 (a hand-written `*.g.dart`, a file
+  the formatter can't parse) stay as they are: the analyzer reports a
+  file that can't be parsed, and no file is hand-written under that name.
+- `docs/releasing.md` changes only if the Release button's steps do (they
+  shouldn't).
+
+### S05-23 No test imports a test: the scan
+
+Status: Proposed (review-v0.4.0; waits for Q216)
+Traces: T2 (proposed, Q216); review R6, section 6
+
+Plumbing; test only. It pins T2 if the owner agrees to the test rules.
+
+**Acceptance criteria**
+
+1. Given a file under `test/` that imports another `_test.dart` file not
+   on the allow-list, then the scan fails, naming both files. [unit]
+2. Given the allow-list, then it holds today's imports between test files
+   (391 at `bd3845c`, by the review's count; the story records the number
+   at its own commit), and the scan fails when an entry is no longer
+   needed, so the list only shrinks. No file moves in this story. [unit]
+
+**Notes for the developer**
+
+- **Files:** a new test beside `test/support/`, and the allow-list (a
+  constant in the test or a data file next to it).
+- Shared helpers belong in `test/support/` (T2); moving any is for merge
+  on touch, not this story.
 
 ### S05-1 Schema v5: where features and the boundary were
 
@@ -604,6 +1044,63 @@ both call.
 - One phone's histories only: two places with one date come from a merge
   (6.6), and the rules order them (S05-2 AC1); they needn't be generated.
 
+### S05-21 Write refusals: the type, and one rule in every screen
+
+Status: Proposed (review-v0.4.0; waits for Q214/Q215)
+Traces: NFR-15, NFR-4, D45 (proposed, Q214), D11, S04-34; v0.4.0 observations 100, 130; review R5, section 6
+
+Plumbing; no message changes. A refused write is one type,
+`WriteRefused`, an `Exception` that carries a reason (D45), so a screen
+never reads the reason from an error's class and `ArgumentError` and
+`StateError` can go back to meaning a caller's mistake. This story brings
+the type, the two limit refusals and the five places with a rule of their
+own; S05-9's new writes throw it from the start; the existing throw sites
+convert before sync (review L2, "Out of scope").
+
+**Acceptance criteria**
+
+1. Given `WriteRefused`, then it is an `Exception` with a reason from a
+   list that can grow (`invalid`, `gone`, `changed`, `limit`), in
+   `core/domain/write_refusal.dart`, and `isWriteRefusal` is unchanged, so
+   nothing that shows a message today stops showing it. [unit]
+2. Given the photo limit (`PhotoRepository.add`) and the document limit,
+   when an add is over the limit, then `WriteRefused` with the reason
+   `limit` is thrown, and the feature sheet's "Add photos" and the
+   property's documents choose their over-limit message from the reason.
+   Given a refusal that isn't the limit (a caption too long), then the
+   message is the screen's "couldn't be added" message, not the limit's.
+   [unit, widget]
+3. Given `map_icons_screen.dart`'s `_save`, `place_on_map_screen.dart`'s
+   `_save`, both writes in `map_point_row.dart` and
+   `property_documents_section.dart`, then each uses the one rule: a
+   refusal shows its message as today, and an `UnsupportedError` from the
+   write surfaces, as S04-34 AC6 pins elsewhere.
+   `property_documents_section.dart` then takes a `StateError` too (v0.4.0
+   observation 130). [widget]
+4. Given a scan of `features/` and `core/widgets/`, then no file tests an
+   error's class to choose a message (for example `error is
+   ArgumentError` in `feature_sheet.dart`'s `onPrepared`, as built); the
+   scan, or a line in the write-path scan, fails when one does. [unit]
+
+**Notes for the developer**
+
+- **Files:** `core/domain/write_refusal.dart`, the photo and document
+  limits' throws in `core/data/`, `features/map/map_icons_screen.dart`,
+  `place_on_map_screen.dart`, `map_point_row.dart`,
+  `features/properties/property_documents_section.dart`, and
+  `feature_sheet.dart`'s `onPrepared` (after S05-18, which changes the same
+  file; this story's change is only in `onPrepared`).
+- It is thrown, never stored, so D6 doesn't apply.
+- `isWriteRefusal` narrows to `Exception` only with review L2, before
+  sync; until then a `StateError` inside a write still shows "couldn't be
+  saved" (v0.4.0 observation 100 stays as triaged).
+- With it, S05-9's AC2 to AC4 throw `WriteRefused` (their Q214 branch),
+  and S05-10 AC10's behavior and message don't change. Each tool still
+  shows its one message, whatever the reason (design 6.10).
+- If S05-21 isn't built, observation 130 stays "No change": no
+  `StateError` reaches `property_documents_section.dart` today (QA round
+  31).
+
 ### S05-3 The year's map
 
 Status: Todo
@@ -748,7 +1245,7 @@ stood for February's entry.
 ### S05-9 Changing a place: the writes
 
 Status: Todo
-Traces: MAP-15 to MAP-18 (proposed, Q205), D5, D11, D35, D36, D38, D40 (proposed; AC2 waits for it, Q204), S04-34, M10; design 6.3, 6.6, 6.10
+Traces: MAP-15 to MAP-18 (proposed, Q205), D5, D11, D35, D36, D38, D40 (proposed; AC2 waits for it, Q204), D45 (proposed, Q214; the refusal's type in AC2 to AC4, S05-21), S04-34, M10; design 6.3, 6.6, 6.10; review R5
 
 Plumbing: every screen story calls these, so they are built once.
 
@@ -764,13 +1261,25 @@ Plumbing: every screen story calls these, so they are built once.
 2. **Waits for D40 (Q204).** Given each function is called with the
    placement's id and the dates the user was shown (its own date and the
    next place's), when the stored rows no longer match them, then it
-   throws a `StateError` and writes nothing. [unit]
+   throws and writes nothing: **if Q214 accepts D45** (S05-21),
+   `WriteRefused` with the reason `changed`; otherwise a `StateError`.
+   [unit]
 3. Given a feature that is deleted, or a place that is gone, when a change
-   is asked for it, then it throws a `StateError` and writes nothing, as
-   `setGeometry` refuses a deleted feature today. [unit]
+   is asked for it, then it throws and writes nothing, as `setGeometry`
+   refuses a deleted feature today: **if Q214 accepts D45** (S05-21),
+   `WriteRefused` with the reason `gone`; otherwise a `StateError`. [unit]
 4. Given each function, then it runs S05-13's validations before writing
-   and throws an `ArgumentError` when one fails (D11); `isWriteRefusal` is
-   true for every refusal in AC2 to AC4. [unit]
+   and throws when one fails (D11): **if Q214 accepts D45** (S05-21),
+   `WriteRefused` with the reason `invalid`; otherwise an `ArgumentError`.
+   `isWriteRefusal` is true for every refusal in AC2 to AC4. [unit]
+
+*Changed on 2026-12-05 by the architect's review (review R5, section 6,
+"With it, two edits to the Sprint 5 draft"), conditional on Q214:* AC2 to
+AC4 name `WriteRefused` and its reasons where they named `ArgumentError`
+and `StateError`, and the notes' "No new error type" holds only if D45
+isn't accepted. If Q214 accepts D45 but S05-21 isn't built before this
+story (Q215 "no"), this story is built with the "otherwise" branch, and
+S05-21 converts its throws when it is built.
 5. Given each change, then afterward the derived column is right (S05-1
    AC4), the changed rows are stamped, and `changes` holds one row per
    field changed, with the earlier shape (M10). [unit]
@@ -784,12 +1293,15 @@ Plumbing: every screen story calls these, so they are built once.
   placement repository), `core/data/repositories/property_repository.dart`
   (or a boundary repository), `core/data/feature_service.dart` for the
   writes across tables. Stay in `core/data/`; no screen changes.
-- No new error type: `ArgumentError` for a validation, `StateError` for a
-  feature that is gone or (AC2) a place whose dates changed (design 6.10;
-  the out of scope table leaves a refusal type to the sync design pass).
-  So a caller can't tell why a write was refused, and shows its tool's
-  existing message for every refusal, AC2's included ("Texts and
-  labels", "A failed or refused change"; design 6.10, 6.11).
+- **If Q214 accepts D45:** S05-21's `WriteRefused`, with `invalid` for a
+  validation, `gone` for a feature or place that is gone and `changed`
+  for AC2 (review R5, which revises design 6.10's "No new error type").
+  **Otherwise,** no new error type: `ArgumentError` for a validation,
+  `StateError` for a feature that is gone or (AC2) a place whose dates
+  changed (design 6.10). Either way the caller shows its tool's existing
+  message for every refusal, AC2's included ("Texts and labels", "A failed
+  or refused change"; design 6.10, 6.11); with D45 the reason is there
+  for sync's words later, not shown now.
 - Changes from another phone skip the validations and AC2's check (D11).
 - If D40 isn't accepted when this story starts, build AC1 and AC3 to AC6,
   leave AC2's parameters in the signatures, and the main session asks the
@@ -867,6 +1379,15 @@ everywhere.
   already respects.
 - On today's map the plain "Move" and "Edit shape" boxes have no
   maps-that-change line and no message after the save (6.11).
+- **With the review's stories** (added on 2026-12-05): if S05-18 is
+  built, AC6's "only while current" is S05-18's token, taken before the
+  first wait, with the view in it (S05-18 AC6), and its scan covers the
+  new waits. If S05-20 is built (Q213), it runs after this story and
+  changes AC7 for a reminder: one for **another** property asks S05-20's
+  question, and one for the **same** property asks nothing and keeps the
+  edit (S05-20 AC4); AC7's tests then change with a dated note. "Cancel"
+  back to the edit, and Save disabled only while the write runs, don't
+  change.
 
 ### S05-7 Entries and photos use the place on their date
 
@@ -913,13 +1434,14 @@ true after a move.
 - This story adds only the date to the link, and the advice. What the
   link opens, and the sheet's line, are S05-12's (design 6.1).
 - "Logged on site" is not this story: S05-8 AC3 changes its readers.
-- If D04-19's fix were put off to v0.5.0, it would be merged before this
-  story starts (it is in `entry_form_screen.dart` too).
+- D04-19's fix is in v0.4.0. If S05-19 is built (step 0), the entry
+  form's save and leave are its session's, and this story's changes to
+  `entry_form_screen.dart` (the picker's groups, the advice) build on it.
 
 ### S05-5 "No longer there", and "On the property since"
 
 Status: Todo
-Traces: MAP-3, MAP-4, MAP-16 (proposed, Q205), NFR-5, D3, D31, D38, O49 (questions 5 and 6), S04-34, D04-17; design 6.1 ("On today's map": "Delete" still asks twice, "It's back" is its own box in every view), 6.3, 6.6, 6.11
+Traces: MAP-3, MAP-4, MAP-16 (proposed, Q205), NFR-5, D3, D31, D38, O49 (questions 5 and 6), S04-34, D04-17, v0.4.0 observation 120 (AC8); design 6.1 ("On today's map": "Delete" still asks twice, "It's back" is its own box in every view), 6.3, 6.6, 6.11
 
 Today's map and the current year only; S05-14 does a past year and a date.
 
@@ -965,6 +1487,12 @@ so that it stays on earlier years' maps with its entries and photos.
    current (D04-17). [widget]
 7. Given "Remove Feeder 4?" and "Put Feeder 4 back on the map?", then
    each is on S04-43's guard list with buttons at least 48 dp. [widget]
+8. Given "Delete" confirmed in "Delete Feeder 4?" and its write running,
+   when "Add photos" is tapped on the sheet before the write ends, then
+   nothing opens, and when the write ends the sheet closes; no empty sheet
+   is left open until Back. QA's "(as built)" test for v0.4.0 observation
+   120 changes to expect this, with a dated note. *(Added on 2026-12-05
+   from v0.4.0 observation 120.)* [widget]
 
 **Notes for the developer**
 
@@ -983,6 +1511,89 @@ so that it stays on earlier years' maps with its entries and photos.
 - If the "Remove" result needs a change in `map_screen.dart` (closing the
   sheet, the message), keep it small; Developer 1 holds that file in this
   step, and the second to merge takes the first.
+- **AC8** (observation 120): today `_delete` sets `_closing` before the
+  write, but "Add photos" isn't blocked by it; when the write ends with
+  the "Add photos" sheet on top, the route isn't current, so it rightly
+  doesn't pop, and the build, seeing `_closing`, schedules no close. The
+  simpler of QA's two ways is chosen: "Add photos" does nothing while the
+  sheet is closing (the other way, removing the route when it isn't
+  current as the overview sheets' `closeSheet` does, is the developer's
+  if the first turns out harder). The same holds for "No longer there"
+  if its save closes the sheet. Pre-existing and trivial (the window is
+  one local write); it joins this story because the story rewrites
+  `_delete`'s flow.
+- If S05-19 is built (step 0), the feature form's "On the property since"
+  (AC4) is one more input given to its session.
+
+### S05-20 Map tools and a change of property
+
+Status: Proposed (review-v0.4.0; waits for Q213 and Q214/Q215)
+Traces: MAP-3, USR-2, D25, D31, D43 (proposed, Q213, Q214), S04-5 AC3, S04-33 AC4, S05-4 AC7; review R3, section 6
+
+What ends unsaved work asks first, at the place that ends it (D43).
+Today a drawing in progress, or a "Move", is dropped with no question
+when another property becomes current (from Home's picker, a reminder,
+or an entry saved for another property), while a shape edit is asked
+about even when going Home would have kept it (review R3's probes). The
+Map tab is a branch the shell keeps, so leaving the tab loses nothing;
+what ends a tool is another property becoming current.
+
+As a landowner tracing a boundary point by point in the field, I want to
+be asked before another property is opened, so that I don't lose the
+drawing without a word.
+
+**Acceptance criteria**
+
+1. Given a drawing with at least one point, a "Move" whose point has
+   moved, or a changed shape edit (a feature's or the boundary's), when
+   another property is about to become current, whichever caller chose
+   it (Home's picker, the Properties list, a reminder's Home route, an
+   entry saved for another property, Add property's save), then one
+   dialog asks first, naming the tool and the property ("Texts and
+   labels", the review's stories). [widget]
+2. Given "Keep editing", then the current property, the tool and the Map
+   tab are as they were, and the tool has written nothing. [widget]
+3. Given "Discard", then the tool ends, nothing is written, and the
+   property changes as the caller asked. [widget]
+4. Given a Home reminder for the **same** property, or the Map tab left
+   for another tab, then nothing is asked about a tool, and on return all
+   three tools are there as left. S04-33 AC4's tests, and S05-4 AC7's if
+   S05-4 is built first, change for this, with dated notes. [widget]
+5. Given a tool with nothing unsaved (a drawing with no point, a "Move"
+   whose point hasn't moved, an unchanged shape edit), then nothing is
+   asked and the property changes as today. [widget]
+6. Given a tool running, then the Map tab's own title stays disabled
+   (S04-5 AC3). [widget]
+7. Given a changed form on the stack and a tool with unsaved work, when a
+   Home reminder for another property is tapped, then the form is asked
+   (D31) and then the tool, each once; "Keep editing" on either drops the
+   navigation and leaves both as they were. [widget]
+8. Given the new dialog, then it is on S04-43's guard list with buttons at
+   least 48 dp. [widget]
+
+**Notes for the developer**
+
+- **Files:** `core/app/form_guards.dart`, `core/app/current_property.dart`
+  (`CurrentPropertySelector.select`, D25's one function: the question is
+  asked there, so every caller is covered by one check),
+  `core/app/notifications.dart`, `features/map/map_screen.dart` (the
+  three tools register: `_drawing`, `_moving`, the shape edit's
+  `_shapeGuard`; `didUpdateWidget`'s "every tool belonged to the last
+  one").
+- Needs S05-18 (the tool's run in the token) and S05-19 (registration by
+  session, not `build`) merged, and Q213 answered "yes".
+- **Assumption (analyst; part of Q213):** when the caller is a save that
+  makes another property current (an entry saved for another property,
+  Add property), what it saved stays saved whatever the answer; "Keep
+  editing" drops only the change of property, and the form closes as
+  after any save. AC7's order (forms first, then the tool) follows D31's
+  stack order: the form is on top.
+- D43 amends D25's "a change of property ends any tool in progress" to
+  "…after asking, when the tool holds unsaved work". For the sync design
+  pass: when the current property disappears, the fallback is selected
+  through the same function (review section 8; "Out of scope").
+- Not built if Q213 is "no": then step 5 is S05-10 alone, and Sprint 5's
+  boxes are written on today's behavior.
 
 ### S05-10 Fixing a past year's map: "Move" and "Edit shape"
 
@@ -1060,6 +1671,13 @@ later, so that 2023 is right and today's map isn't touched.
   only in a test until sync, whose design pass gives it its type and
   words (design 6.10).
 - If the owner answers Q201 "no", AC2 and AC3 go and nothing else moves.
+- **With the review's stories** (added on 2026-12-05): AC9's "only while
+  current" is S05-18's token, with the year or date in it, if S05-18 is
+  built. S05-20 (Q213) runs just before this story, so AC9's tapped
+  reminder follows S05-20: a reminder for another property asks its
+  question, one for the same property asks nothing; under Q215's "time is
+  short" fallback, S05-20 comes after this story and changes AC9's tests
+  with a dated note.
 
 ### S05-11 A past year's map: "Add"
 
@@ -1122,6 +1740,10 @@ map, so that the 2023 map and its entries read right.
   "Saving…" and drop reminders for as long as the box stayed open (6.10).
 - The feature's rows (its first placement with the derived id, and a "not
   there" row when taken down) are one write (S05-1 AC4).
+- **If S05-19 is built** (step 0), the box is the session's question phase
+  (S05-19 AC7), between the check and the write, not a hand-made step
+  before `_saving`, and AC3's "isn't busy" holds by construction; the
+  dates (AC4) are inputs given to the session.
 
 ### S05-14 A past year's map: "Remove", and "It's back"
 
@@ -1176,6 +1798,8 @@ it wasn't there yet, so that it comes off 2023 and stays on today's map.
   fact from a date, not a correction of the year shown (design 6.1). Its
   maps-that-change line is how its box shows a past year when one is
   among them (O50).
+- If S05-18 is built, AC6's "only while its route is current" is the
+  sheet's token (S05-18 AC1).
 
 ### S05-8 The boundary by date
 
@@ -1243,6 +1867,8 @@ sale to keep "Logged on site", so that the evidence stays true.
 - A failed or refused write shows the boundary's existing messages, "The
   boundary couldn't be saved." or, for the two delete answers, "The
   boundary couldn't be deleted." (`BoundaryTexts`), as today.
+- If S05-18 is built, AC7 is S05-18's token (`_isCurrent` is gone by
+  then), with the year or date in it.
 
 ### S05-6 "Where it's been"
 
@@ -1405,6 +2031,15 @@ Optional; built with S05-12, which changes `_focusOnce`. If it isn't
 - **Files:** `features/map/map_screen.dart` (`void _focusOnce`), the map
   surface's move (`CenterOn`, `FitToBounds` padding, as S04-46 pads the
   overview's fit), their tests.
+- **The review's rule for the next camera story** (added on 2026-12-05;
+  review R7, D46, L3; Q214): this is the second screen that fits around
+  an overlay, so if Q214 accepts D46, it is built the D46 way: the screen
+  says what the camera should show and the insets of what covers the map
+  (here, the sheet), and the seam decides when. Then L3's criteria join
+  this story ("Out of scope", L3, with v0.4.0 observations 123, 126, 128
+  and 132), and it is no longer a few hours' work: if that is too much
+  for an optional story, it moves to the next release with L3. Without
+  D46 it is built as written above.
 
 ## Out of scope for v0.5.0
 
@@ -1430,7 +2065,15 @@ What a reader might expect here, and where it goes instead.
 | "Add" and "It moved later" on the map on a date | MAP-17 | Not planned: the visit is for one feature (design 12) |
 | "Log work here" starting on a date in the year shown | LOG-8 | Not planned: it starts at today, as built (design 12) |
 | Undo for a past year's change | MAP-17 | Not planned: "Where it's been" re-dates or removes any place (design 12) |
-| A message saying a place's dates changed under an open box, and a refusal type of its own | MAP-17, D40 (proposed) | The sync design pass: on one phone it can't happen outside a test, so every refusal shows its tool's existing message meanwhile (design 6.10, 6.11) || Advice on "It moved" for a photo point with photos | PHO-8 (Next) | When PHO-8 is built (design 6.8) |
+| A message saying a place's dates changed under an open box, and a refusal type of its own | MAP-17, D40 (proposed) | The sync design pass: on one phone it can't happen outside a test, so every refusal shows its tool's existing message meanwhile (design 6.10, 6.11). *(2026-12-05: if Q214 accepts D45, the type comes now, in S05-21, with a `changed` reason (S05-9 AC2); the message still waits for the sync design pass.)* |
+| Advice on "It moved" for a photo point with photos | PHO-8 (Next) | When PHO-8 is built (design 6.8) |
+| A Save names what it started from: an edit form gives the write path the values it opened with beside the values now, a field is written only when they differ, and a list (owners, accounts, an entry's features) is saved as what was added, changed and removed (D41, proposed; review R1, L1) | SYN-4, SYN-5, D5 | Before sync's first story; the sync design pass confirms D41 first (Q214). Its criteria (review L1): for each of the 5 record updates and 3 list writes, a field changed underneath an open form survives a Save of another field, with one `changes` row for the form's field only; an item added underneath survives a Save that didn't remove it. Sprint 5 adds no edit form of that kind (the feature form's dates are placements, under D40) |
+| The write path throws `WriteRefused` everywhere, table by table, and `isWriteRefusal` narrows to `Exception` (D45, proposed; review L2) | SYN-4, NFR-4 | Before sync, if Q214 accepts D45. Then a `StateError` thrown inside a write surfaces in a widget test, and v0.4.0 observation 100's "(as built)" test is deleted. S05-21 does the type and the screens now |
+| Camera insets, and who moved the camera: `FitToBounds.topPadding` becomes insets on both kinds of move; the controller makes the last asked move again when the insets change and the user hasn't moved; the overview loses `_LastFit`, `_noteCamera`, `_fitsWaiting` and its post-frame moves; the fake surface starts where the real one does (D46, proposed; review R7, L3). With it, v0.4.0 observations 123 (the fake doesn't model the start), 126 (`_fitsWaiting`), 128 (the 0 dp fallback's tiles and start) and 132 (the round 30 "(fake vs real, as built)" test's name) | MAP-14, MAP-5, D21 | With S05-17 if it is built (its notes), otherwise before the report's map. S04-46's and S04-50's tests pass unchanged. The surface's text scale for the counties' names, read twice today (review section 8), is given with the scene then |
+| The fit as a pure function: a fit for a size gives the same center and zoom as flutter_map's, to a stated tolerance (review L4) | RPT-6 | The reports design decides (`docs/design/reports.md`, Q212) |
+| Upgrading flutter_map from 8.3.2 to 8.4.0 | MAP-1 | Later, only as its own story, with the real-surface tests (`test/core/map/flutter_map_surface_start_test.dart`, `test/features/map/map_start_tiles_test.dart`): two workarounds depend on its internals (review section 8) |
+| When the current property disappears (sync, a removed member), selecting the fallback through D25's function, so D43's question and D28's end of the overview apply | USR-7, SYN-4, D25 | The sync design pass (review section 8). Today `pickCurrentProperty` falls back to the first by name with no event |
+| Not recommended (review section 8): deleting duplicated tests in bulk; tagging tests; dropping the Central-time run or cutting it to a tagged subset; a draft store for forms (D31); moving the overview's camera logic now; restructuring `map_screen.dart`'s tools into classes before Sprint 5 (if merges start to conflict, split the file by moving code) | — | — |
 | Not recommended (design 12): reading the map's past from `changes`; a new feature row per move; one shape per year; today's shape as the truth with past rows beside it; a copy of the whole map per year; fencing a year with rows at its ends; saving a past year's drag without naming the dates; storing an entry's place or any resolved shape; a CHECK tying a placement's date to its shape; building this after sync | — | — |
 | Everything in Sprint 4's out of scope table not named above, including the "Later" map rows (the empty start fitting `texasBounds`, saved imagery's small items, the lobe split's bound) | see `sprint-04.md` | As that table says |
 
@@ -1452,6 +2095,21 @@ The architect's recommendation is the assumption in use meanwhile
 | Q205 | Add the design's requirement text (section 9) at the next re-export: new MAP-15 to MAP-18 (MVP), and the changes to MAP-9, LOG-14, RPT-6, NFR-15 and the data model? | **Yes** | The stories trace to the design's text as proposed ("For the next requirements re-export", below). Wording changes don't change the stories unless they change what is built. |
 | Q206 | Use the texts of design 6.1 and 6.11 as written? Any one can change later. | **Yes** | The words in "Texts and labels". Each is one text in the code and its tests; nothing stored depends on any of them. |
 | Q212 | Run the architect's design pass for the annual report and CSV export beside Sprint 5, for Sprint 6; census, sync and MAP-7 not in Sprint 5; restoring a deleted feature not in Sprint 5 unless asked? | **Yes** | As the design recommends (section 11). The main session starts the report design pass (`docs/design/reports.md`) once S05-2 is merged. It must be accepted before any report or CSV story is written; design 11 lists what it decides. |
+
+### For the owner: the architect's review of v0.4.0
+
+Added on 2026-12-05 from `docs/design/review-v0.4.0.md` (section 7). The
+recommendation is the architect's. None of the four changes what is
+stored. Until each is answered, the assumption is what is built today:
+no story follows a proposed decision until it is accepted (`decisions.md`,
+Q181), so S05-18 to S05-23 aren't started.
+
+| # | Question | Recommended | Assumption meanwhile, and what changes otherwise |
+| --- | --- | --- | --- |
+| Q213 | Today a drawing in progress, or a "Move", is dropped with no question when another property becomes current (from Home's picker, a reminder, or an entry saved for another property), while a shape edit is asked about even when nothing would be lost. Should every map tool with unsaved work ask before another property becomes current, and none ask when only the tab is left (D43)? | **Yes.** One rule for all tools, and a traced boundary is the most work the app can lose unasked. The other choice is to leave it as built and write Sprint 5's boxes on it | **As built:** S05-20 isn't built; S05-4 AC7 and S05-10 AC9 keep today's behavior (a reminder asks about a shape edit, and a drawing or a "Move" is dropped). If yes, S05-20 runs before S05-10, with the dialog's words in "Texts and labels" (the analyst's proposal, which the owner may change) |
+| Q214 | Accept D42, D44 and D45 (a form's one state, the one check after a wait, the refusal type) for v0.5.0, D43 with Q213, D41 as the rule the sync design must confirm, and D46 as the rule for the next camera story? | **Accept.** D42, D44 and D45 change nothing a user sees. D42 also reverses S04-35 AC13: a form's discard that throws would no longer stop the navigation; no form's discard can throw today, so no user can reach that case | **Not accepted:** S05-18 (D44), S05-19 (D42), S05-20 (D43) and S05-21 (D45) aren't built; S05-9 AC2 to AC4 use their "otherwise" branch; S05-17 is built as written. If the owner accepts D42 but keeps S04-35 AC13, S05-19 AC3's alternative applies. D41 and D46 build nothing in this sprint (review L1, L3) |
+| Q215 | Build S05-18 to S05-21 before the map-by-year stories that touch the same files? Four small stories, two of them as a "step 0" before S05-1 starts. | **Yes.** Each is cheaper before Sprint 5 adds its boxes than after. If time is short, keep S05-18 and S05-19 and move S05-20 behind S05-10 | **No step 0:** the order before the review. "Build order" gives both fallbacks ("time is short", and "no") |
+| Q216 | Change how the tests run (S05-22: parallel jobs, superseded runs canceled, no run for planning-only pushes) and add T1 to T4 to CLAUDE.md? Both time zones still run in full. | **Yes.** A push is checked in about 12 minutes instead of 61, and nothing is deleted | **CI as today**, and T1 to T4 are suggestions only ("Build order"); S05-22 and S05-23 aren't built. If yes, the main session adds T1 to T4 to CLAUDE.md and the agents' definitions; this backlog doesn't edit CLAUDE.md |
 
 ### Settled in the design
 
@@ -1481,6 +2139,13 @@ a story here and none holds a v0.5.0 story:
   card's box with TalkBack (S04-44) and its hint in daylight (S04-49);
   S04-18 AC3 with TalkBack; failed writes' messages over a sheet (S04-34);
   S04-47's photos after "Discard".
+- Added on 2026-12-05 from QA rounds 28 to 32 (`sprint-04.md`, "Build
+  order"): S04-45 AC12 with QA's steps for a wide system font, the first
+  switch-on frame and the sideways layout (v0.4.0 observations 115 to
+  117); S04-50 and D04-18 in airplane mode, with the owner's view on the
+  camera moving by itself, also with a marker's sheet open (observation
+  124); S04-35 AC7, the notification channels created at start;
+  optionally, S04-48 on a phone whose plan has ended.
 
 S04-15 AC12's check also tells whether S05-15 is needed sooner (Sprint 4's
 out of scope row).
@@ -1537,8 +2202,14 @@ the owner's decision on S05-9 AC2 and S05-10 AC10 recorded.
 - **May slip, only by the owner's decision** (design 11): S05-8, then
   S05-6. With S05-8 out, S05-3 AC7 stays in force for the boundary.
   S05-10, S05-11 and S05-14 don't slip.
-- **Optional:** S05-15, S05-16 and S05-17. Any not `Done` when the rest is
-  moves to the next release; nothing depends on them.
+- **Optional:** S05-15, S05-16, S05-17 and S05-24. Any not `Done` when
+  the rest is moves to the next release; nothing depends on them.
+- **The review's stories** (added on 2026-12-05): S05-18, S05-19, S05-20
+  and S05-21 join the release conditions only once the owner accepts
+  their decisions (Q214) and the order (Q215), and S05-20 also Q213;
+  each then ships with the stories built after it. S05-22 and S05-23
+  (Q216) change no app code; if accepted, they are `Done` before the
+  release like any story.
 - **Manual criteria** (S05-4 AC10, S05-10 AC11, S05-15 AC4) are recorded
   when the owner or QA sends them, as in Sprint 4; they don't hold a
   story's other criteria.
