@@ -426,7 +426,7 @@ applies.
 
 ### S05-18 Late answers on the map: one check
 
-Status: Todo
+Status: Ready for QA
 Traces: MAP-1, MAP-3, D44 (proposed, Q214), D25, D21, D04-13, D04-14, D04-17, S04-5, S04-30; review R4, section 6; design H10
 
 Plumbing; nothing a user sees changes. After a wait, the Map tab goes on
@@ -488,6 +488,230 @@ before Sprint 5 adds a box and a date picker to every tool.
   rule, if Q216 is yes; AC4's tests must still pass after the merge.
 - Two loose ends from review R4 close here: `_confirmMove`'s last line
   (AC5) and `_goToMyLocation`'s bare `mounted`.
+
+**Handoff (developer)**
+
+Built on 2026-12-05, on `2dbe6c6`. AC1 to AC6 have tests. Nothing a user
+sees changes, except in the races listed under "Readings". No package,
+text, table or generated file changes.
+
+*What changed*
+
+- **The helper** (`app/lib/core/widgets/asked.dart`): `Asked`, the token,
+  with one getter, `still`; `ToolRun`, one run of a map tool (`going`,
+  `end()`); and two mixins that take a token with `ask()`:
+  `MapAsking` (the property map and the overview: `shownPropertyId`,
+  `shownView`, `isOnScreen`; `ask({ToolRun? run, bool onScreen})`) and
+  `SheetAsking` (a sheet: its `ModalRoute`). A map's token is still
+  current while the State is mounted, the same property is current and
+  the same view shows; with a run, while that run goes on; taken
+  `onScreen`, while the map is what the user sees (S04-30's `_showing`,
+  now the property map's `isOnScreen`). A sheet's token is current while
+  its route is (no route: never). `asked.withoutRun()` keeps the property
+  and the view for what follows a tool's end (the boundary's acreage
+  offer after its save). `asked.propertyId` is the property a write after
+  the wait names (D04-13).
+- **The view** (AC6; `app/lib/core/domain/map/map_shown.dart`, pure):
+  `MapShown`, an `abstract base class` with one value,
+  `MapShown.today` (`TodaysMap`). S05-3 and S05-12 add a year and a date
+  as subclasses with their own `==`, and the property map's `shownView`
+  returns the one shown; nothing else changes. For the analyst (AC6):
+  S05-4 AC6, S05-10 AC9, S05-14 AC6 and S05-8 AC7 can name
+  "`asked.still` (`core/widgets/asked.dart`), with the tool's
+  `ToolRun`".
+- **The Map tab** (`map_screen.dart`): every wait takes its token first
+  and checks `if (!asked.still) …` after. `_isCurrent` is gone, and so
+  are `identical(_drawing, drawing)`, `identical(_edit?.original, …)`,
+  `_moving?.id != feature.id`, `!_showing || …` and the bare `mounted`
+  after a wait. Three runs: `_drawingRun` (from `_startDrawing` to
+  `_endDrawing`), `_editRun` (`_startEdit` to `_endEdit`) and `_moveRun`
+  (the sheet's "Move" to the new `_endMove`, which `_cancelMove` and
+  `didUpdateWidget` use). Points added, a tool changed and drags don't
+  touch a run. The writes in `_saveBoundary`, `_saveEdit` and
+  `_confirmMove` check the token first and say a failed write in both
+  branches, so a failure is still said after another property became
+  current, as before. `_confirmMove` no longer ends whatever move runs
+  after its write (AC5), and `_goToMyLocation` checks the token (review
+  R4's two loose ends). `_saveBoundary` no longer takes the drawing; the
+  offer goes through `_useBoundaryAcres`, so the use of `context` after
+  the read sits behind the check (the analyzer's
+  `use_build_context_synchronously` can't see `asked.still`);
+  `_openPropertySheet` reads `GoRouter.of(context)` before its wait for
+  the same reason.
+- **The sheets**: `feature_sheet.dart` (`_delete`; `_close` and the close
+  for a feature deleted elsewhere), `boundary_sheet.dart` (`_delete`, the
+  close for a boundary deleted elsewhere, and `useBoundaryAcres`, which
+  now takes the caller's `asked` and checks it after its question),
+  `filters_sheet.dart` (`_set`) and `map_layers_sheet.dart` (`_set`) take
+  `SheetAsking`. `ModalRoute.of(context)?.isCurrent == true` is gone from
+  them; the two deletes read the navigator before their first wait.
+- **The overview** (`overview_map.dart`): `MapAsking` with no property;
+  `_openMarker` checks its token after the sheet.
+- **`network_watch.dart`**: its two waits are marked `// No check:`.
+- **The scan** (`app/test/support/late_answer_scan.dart`, `analyzer` as
+  `surface_scan.dart` uses it): for each `await` in a file, the
+  statements that can run first after it (the next in its block, or
+  after the block: an `if`'s branch, a `case`, a `try`'s body; an `if`'s
+  branches when the wait is in its condition; each `catch` for a wait in
+  a `try`; a `finally` is cleanup and skipped; a closure is its own
+  function) must each be an `if` whose condition reads `….still`, or end
+  the function (`return`, `throw`, `rethrow`, its end). A wait in a loop
+  or a switch's head reads as unchecked. A `// No check: <reason>`
+  comment on the wait's line or directly above its statement exempts it.
+  `withoutCheckAfter` makes AC3's mutations from the real source.
+
+*Files*
+
+- New: `app/lib/core/widgets/asked.dart`,
+  `app/lib/core/domain/map/map_shown.dart`,
+  `app/test/support/late_answer_scan.dart`,
+  `app/test/core/widgets/asked_test.dart`,
+  `app/test/features/map/late_answers_test.dart`,
+  `app/test/features/map/late_answer_scan_test.dart`,
+  `app/test/features/map/late_answers_qa_test.dart` (the merge, below).
+- Changed: `app/lib/features/map/map_screen.dart`, `feature_sheet.dart`,
+  `boundary_sheet.dart`, `filters_sheet.dart`, `map_layers_sheet.dart`,
+  `overview_map.dart`, `network_watch.dart`.
+- Deleted (merged): `app/test/features/map/d04_14_retest_round27_qa_test.dart`,
+  `app/test/features/map/d04_17_retest_round29_qa_test.dart`.
+- None of S05-19's files (`form_guards.dart`, `discard_guard.dart`,
+  `notifications.dart`, the forms) is touched.
+
+*Tests* (33 new, and 11 moved)
+
+- `asked_test.dart` (12; AC1, AC6): a map's token by property, unmount,
+  run, `withoutRun`, `onScreen` and the overview's; the view (a test-only
+  `_Year` view makes a token stale on the same property); a sheet's
+  token while a route is over it, once popped but still mounted for its
+  exit animation, and with no route.
+- `late_answers_test.dart` (5; AC1, AC5; imports only `test/support/`,
+  T2): a point tapped into a drawing while "Add my position" waits (the
+  fix is added after it); a drag of the point while "Use my location"
+  waits (the dialog still comes); a fix for a canceled move dropped when
+  a new move of the same point has begun (the run, not the point); "Go to
+  my location" answered after another property became current (no dot,
+  no camera move); and AC5.
+- `late_answer_scan_test.dart` (16; AC2, AC3): the scan passes on
+  `features/map/` (59 waits, 10 exempt), with a minimum per file; the 10
+  exemptions listed with their reasons; R4's spellings gone; AC3's four
+  mutations, plus an exemption comment taken away; and the rule on small
+  sources (each form of the check, waits that end their method, the
+  comment on the line or above, an `if`'s condition, `finally` and
+  `catch`, closures, `case`s and blocks, loops).
+- **Not scanned**, listed in the test with the reason: `feature_form_screen.dart`
+  (a routed form, S05-19's) and `map_icons_screen.dart` ("Change icons":
+  a routed screen for the property in its route, over the shell, with no
+  current property or view to follow).
+- **The exemptions** (each is a `// No check:` comment): the phone's
+  address lookup and the network check (2), the same for any property;
+  the map's `_showHidden` and `_saveFilter`, the feature sheet's
+  `_showHidden` and `useBoundaryAcres`'s write, which only say a failure,
+  in a messenger read before the wait; the feature sheet's "Entry saved"
+  and "Photo deleted" (S04-32 AC1: said in the Map tab whatever shows);
+  and the feature's photos being stored (`onPrepared`, the flow outlives
+  the sheet).
+- **Existing tests (AC4):** none changed. D04-13's
+  (`boundary_offer_d04_13_test.dart`, and QA's groups in
+  `shape_edit_round24_qa_test.dart` and `s04_34_map_round25_qa_test.dart`),
+  D04-14's and D04-17's, S04-5 AC4's (`property_picker_test.dart`,
+  `property_picker_qa_test.dart`, `property_marker_sheet_round24_qa_test.dart`)
+  and S04-30's (`map_position*_test.dart`, `draw_shapes_test.dart`,
+  `shown_accuracy_test.dart`) pass as they are.
+- **Merge on touch** (T1, O58): QA's two round files that are wholly about
+  these checks are one file, `late_answers_qa_test.dart`, with every
+  test as it was (11: round 27's 5, round 29's 6; the round stays in the
+  groups' names) and one `_HeldDelete` for both (round 27's; round 29's
+  tests set its `deleteGate` as they did their own). Its imports of other
+  test files are the two files' (5, where they had 9 between them); T2's
+  allow-list (S05-23) will find them there. Not moved:
+  `boundary_offer_d04_13_test.dart` (not a round file) and the D04-13 and
+  D04-14 groups in `shape_edit_round24_qa_test.dart` and
+  `s04_34_map_round25_qa_test.dart` (round files of the shape edit and of
+  S04-34, whose other tests and exported helpers stay with them; they
+  merge when those units are rewritten). The QA report and `sprint-04.md`
+  still name the two old paths, as history.
+- **Probes** (each broken alone, the named test failed, then restored):
+  `_confirmMove` ending the move after a stale write (AC5's test); a drag
+  starting a new run (the drag test); a point added starting a new run
+  (the drawing test); `_endMove` not ending the run (the canceled-move
+  test); `_goToMyLocation` back to `mounted` (its test); the token
+  without the property (3 of `asked_test.dart`); without the view (AC6's
+  test); a sheet's token without its route (2 of `asked_test.dart`, and 5
+  of D04-14's and D04-17's in the QA file). The scan's four mutations are
+  AC3's tests.
+
+*Runs*
+
+- `flutter analyze`: no issues. `dart format`: no file changes (the
+  format check passes). `build_runner`: the tree stays clean.
+- `flutter test`, in full, in eight folder groups (T4: S05-22's shards
+  don't exist yet), at most two at a time, on 2026-12-05 (UTC):
+  **8,363 passed, 12 skipped, 0 failed**, from 14:07 to 14:53 (about 46
+  minutes on the clock, 69:30 of group time). `test/core/data` and
+  `test/drift`: 1,403 passed, 1 skipped (5:05). `test/core/domain` and
+  `test/core/map`: 2,472 (3:16). `test/core`'s `app`, `catalog`,
+  `platform`, `widgets` and its top-level files: 608, 7 skipped (3:43).
+  `test/features/map`'s first 46 files (sorted): 719 (7:41); its other 47
+  and `drawing/`: 939, 1 skipped (13:29). `forms`, `home`, `import`,
+  `links`, `log` and the files directly in `test/features`: 812, 1
+  skipped (18:02). `plan`, `properties`, `schedule` and `settings`: 988
+  (14:22). The files directly in `test/`: 422, 2 skipped (3:52).
+  `tile_store_round5_qa_test.dart`'s "(race, as built)" passed in its
+  group: no flake.
+- `test/core/app_version_test.dart` fails at `2dbe6c6` (the v0.4.0 bump
+  missed `app_version.dart`); the run above used the coordinator's fix
+  from `45216a8`, present in this worktree but not part of this story.
+
+*Readings*
+
+- **One check, three kinds of token.** The getter is one; what it names
+  is chosen where it is taken (`ask()`, `ask(run: …)`,
+  `ask(onScreen: true)`, a sheet's `ask()`). `onScreen` keeps S04-30's
+  rule for the three position fixes only; the other waits of the map
+  don't need the map to be on screen (a write ending after the user
+  switched tabs still ends its tool, as before).
+- **A token names a property, not a change of it.** Hilltop, then Creek,
+  then Hilltop again while one wait runs: the property token is current
+  again (as `_isCurrent` was). A tool's token isn't, since the change of
+  property ended the run.
+- **Behavior changes, only in races** (each a local write or a modal box
+  that the user would have to beat):
+  - "Cancel" or Back during a shape's Save, or a drawing's discard during
+    the boundary's write: the run ended, so the camera isn't fitted and
+    the acreage isn't offered (before: the tool was ended again and the
+    offer shown). The shape or the boundary is saved either way.
+  - A move canceled while "Use my location" waits, then a new move begun
+    before the fix: the fix is dropped (before: it was offered to the new
+    move). Tested.
+  - The feature sheet's "Delete" confirmed after the Map tab had popped
+    the sheet (its route isn't current): nothing is deleted (before:
+    `mounted` alone, during the exit animation). The boundary sheet's the
+    same.
+  - The filter sheet's save ending while the sheet closes: a refusal is
+    said in the Map tab (before: over the closing sheet, where it can't be
+    read). The county-lines switch's likewise drops a refusal over a
+    closing sheet.
+  - "Go to my location" answered after another property became current:
+    dropped (review R4). Tested.
+  - The point form (`_openForm`) and a drawn feature's form: a save after
+    another property became current isn't announced on its map. No route
+    reaches it today (a reminder over a saving form is refused).
+- **Failures are still said** after a property change, in all five
+  writes that check (as before); that is why those sites check in two
+  branches rather than being exempt.
+
+*For QA*
+
+- The scan's rule reads names, not types: any `….still` in an `if`'s
+  condition passes. A mutation that keeps a `.still` of another token
+  would pass the scan; the widget tests are the net for which token.
+- The 10 exemptions: are their reasons right, and should any be a check?
+- `asked.dart`'s place: `core/widgets/` (it needs `State` and
+  `ModalRoute`); `MapShown` is in `core/domain/map/` so S05-3's
+  `mapViewProvider` key can use it without a widget import.
+- `app/lib/core/app_version.dart` is modified in this worktree only to
+  bring in the coordinator's fix from `45216a8` (it isn't part of this
+  story).
 
 ### S05-19 One owner for a form's save and leave
 

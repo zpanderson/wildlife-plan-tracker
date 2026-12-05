@@ -27,7 +27,11 @@ mixin MapNetworkWatch<T extends ConsumerStatefulWidget> on ConsumerState<T> {
   /// Asks the network check once whether the tile server answers (S02-4).
   Future<void> checkNetwork() async {
     try {
+      // No check: the base layer and the network are the same whatever
+      // property or view shows, so the answer is kept while the map is
+      // mounted.
       final layers = await ref.read(baseLayersProvider.future);
+      // No check: as above.
       final online = await ref
           .read(networkCheckProvider)
           .isOnline(layers.defaultLayer.origin);

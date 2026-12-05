@@ -11,6 +11,7 @@ import '../../core/domain/map/drawing.dart';
 import '../../core/domain/map/geometry.dart';
 import '../../core/domain/write_refusal.dart';
 import '../../core/widgets/advice_view.dart';
+import '../../core/widgets/asked.dart';
 import '../../core/widgets/sheet_messenger.dart';
 import 'map_data.dart';
 
@@ -191,7 +192,8 @@ class BoundarySheet extends ConsumerStatefulWidget {
   ConsumerState<BoundarySheet> createState() => _BoundarySheetState();
 }
 
-class _BoundarySheetState extends ConsumerState<BoundarySheet> {
+class _BoundarySheetState extends ConsumerState<BoundarySheet>
+    with SheetAsking<BoundarySheet> {
   var _busy = false;
 
   /// The sheet's own messenger, for a failure while the sheet stays open
@@ -223,6 +225,7 @@ class _BoundarySheetState extends ConsumerState<BoundarySheet> {
     await useBoundaryAcres(
       context,
       ref,
+      asked: ask(),
       property: property,
       boundaryAcres: acres,
       ask: false,
@@ -231,8 +234,10 @@ class _BoundarySheetState extends ConsumerState<BoundarySheet> {
   });
 
   Future<void> _delete() => _run(() async {
+    final asked = ask();
+    final navigator = Navigator.of(context);
     final confirmed = await confirmDeleteBoundary(context);
-    if (confirmed != true || !mounted) return;
+    if (!asked.still || confirmed != true) return;
     final show = _failures();
     // A refusal (an `ArgumentError`, or a `StateError` for a property
     // that is gone) says so as a failed write does (S04-34 AC4).
@@ -240,16 +245,19 @@ class _BoundarySheetState extends ConsumerState<BoundarySheet> {
       () =>
           ref.read(propertyRepositoryProvider).clearBoundary(widget.propertyId),
     );
+    if (!asked.still) {
+      // The Map tab has popped the sheet meanwhile (another property
+      // became current): it stays mounted for its exit animation, and a
+      // pop would pop the Map tab's page (D04-17). A failure still says
+      // so.
+      if (!deleted) show(BoundaryTexts.deleteFailed);
+      return;
+    }
     if (!deleted) {
       show(BoundaryTexts.deleteFailed);
       return;
     }
-    // Only while the sheet's route is current (D04-17): once the Map tab
-    // has popped it (another property became current), it stays mounted
-    // for its exit animation, and a pop would pop the Map tab's page.
-    if (mounted && ModalRoute.of(context)?.isCurrent == true) {
-      Navigator.of(context).pop(BoundarySheetResult.deleted);
-    }
+    navigator.pop(BoundarySheetResult.deleted);
   });
 
   @override
@@ -269,11 +277,11 @@ class _BoundarySheetState extends ConsumerState<BoundarySheet> {
     final row = property.requireValue;
     final reading = boundary.requireValue;
     if (row == null || row.boundary == null) {
-      // Deleted, here or elsewhere: the sheet closes.
+      // Deleted, here or elsewhere: the sheet closes, after the frame and
+      // only while its route is current (D04-17).
+      final asked = ask();
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted && ModalRoute.of(context)?.isCurrent == true) {
-          Navigator.of(context).pop();
-        }
+        if (asked.still) Navigator.of(context).pop();
       });
       return const SizedBox(height: 120);
     }
@@ -395,9 +403,13 @@ Future<bool?> confirmDeleteBoundary(BuildContext context) => showDialog<bool>(
 /// Total acres change only through "Use" (NFR-15: advice, never a block).
 /// A failed write says so through [onMessage], the Map tab's messenger
 /// (S04-32 AC1), else in the nearest messenger of [context].
+///
+/// [asked] is the caller's token (D44): after the question, total acres
+/// are written only while what it was asked for is still current.
 Future<void> useBoundaryAcres(
   BuildContext context,
   WidgetRef ref, {
+  required Asked asked,
   required Property property,
   required double? boundaryAcres,
   bool ask = true,
@@ -408,10 +420,13 @@ Future<void> useBoundaryAcres(
     totalAcres: property.totalAcres,
     wildlifeAcres: property.wildlifeAcres,
   );
+  // Read before a wait, as a messenger is.
+  final show = _messages(context, onMessage);
   switch (offer) {
     case NoAcresOffer():
       return;
     case WildlifeAcresTooHigh(:final acres, :final wildlifeAcres):
+      // It ends the offer: nothing follows the dialog.
       await showDialog<void>(
         context: context,
         builder: (context) => AlertDialog(
@@ -457,10 +472,10 @@ Future<void> useBoundaryAcres(
             ],
           ),
         );
-        if (use != true) return;
+        if (!asked.still || use != true) return;
       }
-      if (!context.mounted) return;
-      final show = _messages(context, onMessage);
+      // No check: only a failure is said, in a messenger read before the
+      // write (S04-32 AC1), whatever shows by then.
       final used = await writeSucceeded(
         () => ref
             .read(propertyRepositoryProvider)
