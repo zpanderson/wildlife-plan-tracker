@@ -5492,7 +5492,7 @@ skipped, none failed.
 
 ### S04-17 The outline of Texas and the county lines' data
 
-Status: Todo
+Status: Ready for QA
 Traces: MAP-14, D13, D20, D21, D30 (accepted, O36), D32 (accepted, O43), D39 (accepted, O52), NFR-2, NFR-3, NFR-7 (About's credits), CAD-1 (the counties' names and codes); overview design 4.6, 10.5, 10.6, 10.8 and 10.9, findings C7 to C9; Q177 (O37), Q179 (O36; replaced by O45), Q189 (O45), O51
 
 *Changed on 2026-12-05* from the owner's answers O43 (D32 to D34
@@ -5646,6 +5646,210 @@ outline of Texas under the markers, so that I can tell where each ranch is.
   (the main session).
 - No schema, stored name, `local_settings` key, route or package change.
   Two new texts (About's row and its failure line).
+
+**Handoff (developer, 2026-12-05)**
+
+On `c119e4c`, in one batch after S04-46. No schema, stored name,
+`local_settings` key, route or package change, and `pubspec.yaml` is
+unchanged (`assets/map/` was already declared). Two new texts (About's
+row, from the asset, and its failure line). One new asset. The two
+Natural Earth files are removed from `docs/design/data/`. None of
+S04-34's files is touched. AC10 is not done: it needs the owner's phone
+(steps below).
+
+*What changed*
+
+- New `app/tool/generate_reference_lines.dart` (AC1): reads
+  `docs/design/data/texas-counties-census-500k.json` and writes
+  `app/assets/map/reference_lines.json`: `format` 1, `version` 1,
+  `source` (`name`: About's row text, "State outline and county lines:
+  U.S. Census Bureau, 2023 cartographic boundary files"; `url`:
+  `https://www2.census.gov/geo/tiger/GENZ2023/shp/`, the Bureau's
+  directory for the 2023 files and no other link; the cut-out's
+  `retrieved` and `license`), the cut-out's `maxZoom` (10), and its
+  counties and lines, copied (one to a row, no other spaces). It doesn't
+  simplify, round or work out anything. It checks its output with the
+  app's own parser. Run from `app/`: `dart run
+  tool/generate_reference_lines.dart`.
+- New `app/assets/map/reference_lines.json`: **459,512 bytes** (138,687
+  with `gzip -9`, about what the APK adds); 254 counties, 796 lines (123
+  with one county and 673 with two), 19,231 points. From `"counties"` on
+  it is byte for byte the cut-out's text.
+- New `app/lib/core/domain/map/reference_data.dart`: the file's plain
+  values (`ReferenceLinesData`, `ReferenceSource`, `ReferenceCounty` with
+  `fips`, `name`, `labelPoint` and `labelRadiusM`, and `ReferenceBorder`
+  with its one or two `counties` and its `points`; `stateEdge` and
+  `countyLines`). Pure Dart, in `core/domain/`, so S04-45's names rule can
+  read the counties without importing `core/map/`.
+- New `app/lib/core/map/reference_lines.dart` (AC2, AC5, AC7): pure Dart,
+  like `base_layer.dart`. `parseReferenceLines` is strict and names what
+  is wrong (the file, then the county or line and its index, then the
+  key): an unknown `format`; an unknown or missing key at every level; a
+  `version` below 1; a `source` without clean text, an `https://` `url`
+  or a real `retrieved` date; a `maxZoom` that isn't a multiple of 0.5
+  from 0 to 22; no counties or lines; more than 1,000 counties, 2,000
+  lines or 30,000 points (the lines' points; label points aren't
+  counted); a `fips` that isn't five digits or repeats; a name that isn't
+  clean text; a coordinate that isn't `[longitude, latitude]` in range; a
+  `labelRadiusM` not above 0; a line naming no county, more than two, one
+  the file doesn't have or the same one twice; a line with fewer than 2
+  points. A closed line is valid. Also `stateEdgeColor` (0xFFFFFFFF) and
+  `stateEdgeWidth` (1.5), the state edge's named style, and
+  `OverviewReferenceLines`: made once from the file, it holds the `texas`
+  `SceneReferenceLine` (the 123 one-county lines as its runs, 6,130
+  points) and `at(groupingZoom)`, which gives the same one-element list
+  while the grouping zoom is at most `maxZoom`, and an empty list deeper
+  or before the camera has a zoom. It keeps the plain values (`data`) for
+  S04-45.
+- New `app/lib/core/map/reference_lines_provider.dart` (AC6):
+  `referenceLinesProvider` reads the asset with `rootBundle.load` and
+  decodes it there (`loadString` hands a file over 50 KB to another
+  isolate), parses it once and keeps it, and never retries;
+  `overviewReferenceLinesProvider` makes the scene's lines from it once.
+  Nothing reads either at start-up: only the overview and About watch
+  them. It is its own file (not `map_providers.dart`, which imports
+  `http`) so that what reads the lines imports nothing that reaches the
+  network.
+- `app/lib/core/map/map_scene.dart` (AC4): `SceneReferenceLine` gains
+  `color` (ARGB) and `width` (dp), defaulting to `referenceLineColor`,
+  now `0xFFFFFFFF`, and `referenceLineWidth` (1.5), and `==` (the id, the
+  color, the width and every point of every run) and `hashCode` (the id,
+  the color, the width and the number of runs, so it stays cheap).
+- `app/lib/core/map/surface/flutter_map_surface.dart` (AC4, AC7): the
+  reference layer is built by `_referenceLayer`, apart from
+  `_sceneLayers` (whose cache key no longer has `scene.reference`), and
+  sits straight above the tiles as before, under an `IgnorePointer`. Each
+  line's runs are drawn in its own color and width. The layer widget is
+  kept while a new scene's lines are the same objects in the same order
+  (identity, whatever list holds them), and built again once when they
+  change.
+- `app/lib/features/map/overview_map.dart` (AC5 to AC7): watches
+  `overviewReferenceLinesProvider` without waiting for it (`.value`: null
+  while it is read or when it can't be) and puts `lines.at(groupZoom)` in
+  each scene; the scene is rebuilt when that list changes too. The
+  class's doc comment says so.
+- `app/lib/features/settings/about_screen.dart` and
+  `app/lib/core/domain/about_texts.dart` (AC9): a row after the imagery's
+  and before the map icons' credits, built from the asset's `source` as
+  the other rows are (name, "Retrieved Dec 5, 2026", the link through
+  `openLink`), the loading bar while it loads and "The state and county
+  lines couldn't be loaded." (`referenceLinesFailedMessage`) when it
+  can't be read. It doesn't say "public domain", and the "Licenses" page
+  is unchanged.
+- Removed `docs/design/data/texas-counties-natural-earth-10m.json` and
+  `docs/design/data/texas-outline-natural-earth-50m.json` (AC8).
+
+*Tests* (new tests named `S04-17 ACn: …`)
+
+- New `app/test/core/map/reference_lines_test.dart` (28, unit): AC1 (the
+  asset is exactly what the generator writes from the cut-out; its
+  counties, lines, `maxZoom`, `retrieved` and `license` equal the
+  cut-out's, and a cut-out changed in any of them writes another asset;
+  the keys, the source's name and link, 254 counties, 796 lines, 123 and
+  673, 19,231 points, at most 5 decimal places; under 500 KB), AC2 (the
+  shipped asset and a small file parse; a closed line, 27 in the asset;
+  each error in the criterion, named in the message, with every edge:
+  30,000 points pass and 30,001 fail, 2,000 and 2,001 lines, 1,000 and
+  1,001 counties, `maxZoom` 0, 0.5, 10, 10.5, 12.5 and 22 pass and 10.25,
+  10.1, −0.5, 22.5, 23 and "10" fail; −180/−90 and 180/90 are in range),
+  AC3 (FIPS codes and names equal `counties.json`'s), AC4 (defaults; color
+  and width in `==` and `hashCode`), AC5 and AC7 (`texas` has the 123
+  one-county lines, 6,130 points, white and 1.5 dp; shown at 10.0 (a
+  camera at 10.4) and not at 10.5 or before a zoom; the same list and
+  object every time), AC8 (`texasBounds`, unchanged, holds all 19,231
+  points and 254 label points; the Natural Earth files are gone), and a
+  scan that the parser, the provider and the domain file import nothing
+  that reaches the network and that the provider reads the bundled asset.
+- New `app/test/core/map/reference_layer_surface_test.dart` (3, widget,
+  real surface): AC4, each line's runs in its own color and width; AC7, a
+  scene built by `buildOverviewScene` with the same line objects in a new
+  list keeps the same layer widget after a regroup and after a selection,
+  past `maxZoom` the layer goes, on the way back a new one is built once
+  and then kept, other line objects (even equal ones) or another order
+  replace it.
+- New `app/test/features/map/overview_reference_lines_test.dart` (7,
+  widget): AC5 with and without signal (fake surface: `texas`, 123 runs,
+  white, 1.5 dp, at 10.4 and 5.2, none at 10.5, the markers still there);
+  AC5 on the real surface offline (the layer straight above the tiles,
+  under an `IgnorePointer`, before the markers' layer, 123 lines); AC6
+  (an override counts reads: none at start-up or on the property's map,
+  one when the overview opens, still one after leaving and coming back,
+  the same object; a file that can't be read: no lines, the same fit as
+  before, the markers; a file that never finishes: the fit and markers
+  without it, then the lines join with no camera move); AC7 (the same
+  object after a regroup, with a marker selected, and after crossing
+  `maxZoom` and back).
+- New `app/test/features/settings/about_reference_lines_test.dart` (4,
+  widget): AC9 with the bundled asset (the real provider): the row's three
+  texts, in place, its link opening through `openLink`; the test also
+  checks that `pubspec.yaml` declares `assets/map/` and the file is there,
+  so it fails if the asset is bundled and the row is missing (D39); the
+  loading bar in the row's place; the failure line; no "public domain"
+  and no Census entry among the licenses.
+- Existing tests changed, each with a dated note:
+  - `app/test/core/map/overview_marker_surface_test.dart` (AC4, D32): the
+    S04-13 AC5 test expects an opaque line (`color.a` 1.0, not 0.6) and is
+    renamed "… opaque white (S04-17 AC4)". Every other scene and surface
+    test passes as it was.
+  - `app/test/core/domain/map/overview_round13_qa_test.dart` (AC8): QA's
+    reading 4 test reads the Census cut-out (19,231 + 254 points) and
+    expects it to be there, with no skip.
+  - `app/test/features/settings/about_screen_test.dart` (AC9): `pumpAbout`
+    overrides the lines' provider with a fixture (and has
+    `failReferenceLines`), and the "each source … in order" list has the
+    row after the imagery's.
+  - `app/test/features/settings/about_screen_qa_round10a_test.dart` (AC9):
+    QA's list of bundled links has the Bureau's after the imagery's (18 to
+    19, in two places), and "Retrieved Dec 5, 2026" shows once.
+  - `app/test/features/settings/about_catalog_source_test.dart`: its tall
+    screen is 5,600 px, not 5,200, because the new row pushed "Licenses"
+    out of the list's built area in its "no other row changes from
+    version 3" test. No criterion names it; it is the one change made only
+    so the whole list is still built. QA may want to confirm.
+- Probes (each broken, a test seen failing, then restored): the asset's
+  `maxZoom` edited (6 fail), the points cap doubled (1), the half-level
+  check removed (1), the color back to 60% (2), the surface drawing every
+  line in the default style (1), the layer kept by list identity only (2),
+  lines past `maxZoom` (3), new line objects in each scene (2), About's
+  row removed (4).
+- The batch (S04-46 and S04-17): `flutter analyze` reports no issues;
+  `flutter test`, run in six folder groups, passes 7,878 tests with 13
+  skipped (the time zone tests that need `TZ=America/Chicago`); codegen
+  leaves the tree clean.
+
+*Readings*
+
+- `fips` must be five digits, not Texas's own codes: the parser reads the
+  file, and AC3's test pins the Texas codes against `counties.json`.
+- No lines before the camera has a zoom (as no markers), so the first
+  frame never draws them for a zoom the camera isn't at.
+- The two-county lines and the counties' plain values are parsed and
+  kept (`OverviewReferenceLines.data`), not drawn (S04-45).
+
+*For QA*
+
+- The file is read and parsed on the main isolate, once, when the overview
+  or About first needs it: about 2 ms here, perhaps 10 to 25 ms on a
+  mid-range phone (overview design 10.8). A one-time hitch as the
+  overview first opens is possible; worth watching in AC10.
+- The release notes for v0.4.0 should credit the Bureau too (the main
+  session; D39).
+
+*AC10, not done: the owner's phone (release build)*
+
+1. Install the release build. Open the Map tab, then "All properties"
+   (with at least two properties placed far apart, or none placed), and
+   "Show all properties" for the state view.
+2. With signal: the white outline of Texas shows under the markers, along
+   the Red River, the Sabine, the Gulf coast and the Rio Grande.
+3. Airplane mode, then leave the overview and open it again (or "Show all
+   properties"): the outline still shows on the gray background, with the
+   offline banner.
+4. Pinch in on a part of the state's edge until the screen is less than
+   about 20 miles across (about 33 km; the camera's zoom 10.5): the
+   outline is gone. Pinch out a little: it is back.
+5. Record the phone, the build, and what was seen at each step (and any
+   hitch when the overview first opens).
 
 ### S04-18 The property marker's sheet on its own map (optional)
 
@@ -12117,7 +12321,7 @@ county each one is in.
 
 ### S04-46 The overview's fit keeps markers below its status cards
 
-Status: Todo
+Status: Ready for QA
 Traces: MAP-14, S04-12 AC4 (unchanged), S04-15 AC2, AC6 and AC7 (the fits), S04-16 AC2 and AC6 (the card), overview design 4.5, D21, D03-111, D03-140; v0.4.0 observation 79 and QA round 21's reading of `keepCenterClear` (added on 2026-12-05)
 
 Added on 2026-12-05 from v0.4.0 observation 79. The overview's fit keeps
@@ -12254,6 +12458,167 @@ one nearest the top left without panning first.
   out like the property map's filter bar.
 - No schema, stored name, text, route or package change. Nothing is
   stored.
+
+**Handoff (developer, 2026-12-05)**
+
+On `c119e4c`, in one batch with S04-17 (built after this story). No
+schema, stored name or value, `local_settings` key, text, route or
+package change. Nothing is stored. No new surface, so S04-43's guard list
+is unchanged. None of S04-34's files is touched (`map_screen.dart`,
+`move_point.dart`, the sheets, `map_data.dart`, the forms, the import
+wizard, `discard_guard.dart`).
+
+*What changed*
+
+- `app/lib/core/domain/map/overview.dart` (AC1): `overviewFitTopPadding
+  ({cardsBottom, mapHeight})`, pure: min(`cardsBottom` + 72, max(72,
+  `mapHeight` − 72 − 56)), from `overviewFitPadding` and
+  `overviewMarkerHeight`. `overviewStart`, `overviewFitPadding` and
+  `OverviewFit` are unchanged (S04-12 AC4).
+- `app/lib/core/map/map_surface.dart` (AC2): `FitToBounds` gains
+  `topPadding` (a double; the constructor takes `double? topPadding` and
+  stores `topPadding ?? padding`, so a fit without it is equal, `==` and
+  `hashCode`, to one given its padding). Its `toString` names it when it
+  differs. A new constant `mapBackgroundColor` (0xFF3A3A3A), the real
+  surface's background, now read from here, and the overview's one
+  measuring frame (below).
+- `app/lib/core/map/surface/flutter_map_surface.dart` (AC2): both places
+  that make `CameraFit.bounds` (the start, from the pending move, and
+  `_CameraView.apply`) use `_fitInsets(padding, topPadding)`:
+  `EdgeInsets.fromLTRB(padding, topPadding, padding, padding)`. Nothing
+  else in the fits changed, so the property map's fits are as before.
+- `app/lib/features/map/map_overlays.dart` (AC3, AC7): a new
+  `MapStatusCardsMeasure`, given to `MapOverlays` as the optional
+  `statusCardsMeasure` (the property map passes none, so its tree and
+  layout don't change). Two pass-through render boxes register with it:
+  the overlays' own box and the status cards' scrolling column. Its
+  `measure()` gives the column's bottom edge in the overlays'
+  coordinates (the map's: both fill the same `Stack`), 0 with no status
+  card, and the overlays' height, or null before the first layout. It is
+  read after layout only, in a post-frame callback, so a camera move is
+  never made in build or layout. The doc comments of the class and of
+  `keepCenterClear` now name both uses (AC7).
+- `app/lib/features/map/overview_map.dart` (AC3, AC4, AC7):
+  - `overviewCameraMove(start, {double? topPadding})`: a fit takes the
+    top padding when given; a center (`OverviewCenter`) is unchanged.
+  - Every fit (opening, a change in the placed points, "Show all
+    properties", a group's "Zoom in") goes through `_move(start)`, which
+    makes the move after the frame (`_moveNow`) with
+    `overviewFitTopPadding` for the cards as laid out then. The one
+    exception is a move before the surface is on screen with no status
+    card: it is set as the surface's start at once, as before, with no top
+    padding (so it equals today's move).
+  - The first fit (AC3): when the overview opens with a status card, the
+    first build shows the overlays over a `ColoredBox` of
+    `mapBackgroundColor` (key `overview-measuring`) in place of the
+    surface; after that frame's layout, the first fit is set as the
+    surface's start with the measured top padding, and the surface is
+    built in the next frame. So the surface never starts at another view
+    (no tiles asked for a view the user doesn't see) and the camera still
+    makes one move. With no status card the surface is built at once.
+  - What moves the camera is unchanged (S04-15 AC7): the status cards
+    changing moves nothing (AC4); the next fit counts the cards then.
+  - The comment at `keepCenterClear` now says what it keeps clear: the
+    marker the fit centers (a group at one point, or close enough that the
+    fit stops at `propertyZoom`) and any marker panned to the center; that
+    one placed property gets Texas's fit, not the center; and that the
+    other markers are kept below the cards by the fit's top padding (AC7).
+- `app/test/support/fake_map_surface.dart`: `FakeMapSurface` records
+  `pendingAtBuild`, the move waiting when each surface was built (where a
+  real surface starts). Nothing else in it changed: the fake's camera
+  doesn't read the padding.
+
+*Tests* (all new tests named `S04-46 ACn: …`)
+
+- New `app/test/core/domain/map/overview_fit_top_padding_test.dart` (6,
+  unit): AC1's five examples; a sweep of map heights 0 to 900 and card
+  edges 0 to 600 (never under 72, the cards' edge plus 72 while the map
+  has room, else the cap, or 72); 0 gives 72 at any height. AC2:
+  `FitToBounds` without a top padding equals one with its padding (also
+  `startMove`'s and the overview's no-card move); the top padding is in
+  `==`, `hashCode` and `toString`. AC3: `overviewCameraMove` with a top
+  padding, and a center unchanged.
+- New `app/test/core/map/fit_top_padding_surface_test.dart` (3, widget,
+  real surface at 360 x 640 dp): a fit of two points (34°N and 30°N, so
+  the height limits it) with a top padding of 200 puts the northern point
+  200 dp below the top and the southern 72 dp above the bottom (within
+  1 dp), at the start and for a later move; without one, 72 all round,
+  and the property map's 48.
+- New `app/test/features/map/overview_fit_cards_test.dart` (12, widget):
+  - AC3 at 1.0x, 1.3x and 2.0x (360 x 640 dp, Roboto, online, one
+    property not placed, fake surface): one move, its top padding equal to
+    the card's bottom edge from the map's top plus 72, and the overview's
+    first surface built with that move pending; "Show all properties", a
+    placement while the card stays and a group's "Zoom in" each fit with
+    the cards as laid out then; with no card each move is exactly as
+    before and the surface starts at it; every property at one point is
+    still centered at `propertyZoom` with the card.
+  - AC4: the banner showing and going, and 1.0x to 2.0x text, move
+    nothing; the next "Show all properties" counts the card and the
+    banner, then the card alone (equal to the first move).
+  - AC5, offline, on the real surface at 1.0x, 1.3x and 2.0x: Dalhart and
+    Amarillo, one property not placed; after "Show all properties" each
+    marker's drawn box is wholly below the status cards' column and a tap
+    on each disc opens its sheet, not "Not on the map"; no exception.
+  - AC6, 640 x 360 dp, 2.0x, offline: on the real surface the overview
+    opens and "Show all properties" fits with no exception and the markers
+    show; on the fake surface both moves' top padding is the cap.
+- Existing tests changed, each with a dated note naming observation 79:
+  - `overview_map_test.dart`: S04-15 AC2's "one marker per placed
+    property, from any source…" (three placed, one not) and "one placed
+    property (the other not)…" now expect the top padding;
+  - `not_on_map_test.dart`: S04-16 AC4's first fit after a placement
+    (the card still shows; the last one, with the card gone, is unchanged)
+    and S04-16 AC6's Texas fit with the card;
+  - `overview_map_round19_qa_test.dart`: QA's "with no property placed
+    the camera fits Texas…" (the card shows throughout);
+  - `not_on_map_round21_qa_test.dart`: QA's three `QA S04-16
+    (observation 79, as built)` tests are now `(observation 79, changed
+    for S04-46 AC5)`: online at each size, when the overview opens and
+    after "Show all properties", each marker's box is below the card, its
+    disc doesn't hit the cards, and a tap on it opens its sheet.
+  No other expectation changed. The helpers `fitBelowCards` and
+  `cardsTopPadding` (in the new test file) measure the status column the
+  way QA's `statusCards` finder does.
+- Probes (each broken, a test seen failing, then restored): the cap in
+  AC1 (3 fail), `topPadding` left out of `==` (1), the real surface
+  ignoring the top padding (2), the overview passing no top padding (9),
+  and the surface built before the cards are measured (3).
+
+*Measured* (360 x 640 dp, Roboto; the map 504 dp tall, 56 to 560):
+
+| Text | Card's bottom (online) | Top padding | Offline after "Show all" |
+| --- | --- | --- | --- |
+| 1.0x | 112 dp | 184 dp | cards end 220 dp; Dalhart's box top 276 dp |
+| 1.3x | 114 dp | 186 dp | the same |
+| 2.0x | 168 dp | 240 dp | the same |
+
+QA's figures (112, 114, 168 and 220 dp) hold. Offline the cards are held
+to 220 dp by `keepCenterClear`, so the padding is 292 and Dalhart's box
+top is 220 + 72 − 16 = 276 dp (the disc's center on the point). At 640 x
+360 dp (AC6) the map is 224 dp tall, the cards end 80 dp in, and the top
+padding is the cap, 96 dp (224 − 72 − 56).
+
+*Readings*
+
+- "Measured after layout" is a measure object read when the move is
+  made, not a value reported by a callback: the move is made in a
+  post-frame callback and reads the live layout then, so it can't read a
+  stale report or depend on the order of post-frame callbacks.
+- The top padding uses the status column's bottom edge (the end of its
+  scrolling column), which with the card alone is the card's bottom.
+- A move asked for before the surface attaches while a card shows (only
+  if the placed points change in that gap) is made after the frame and
+  applied when the surface attaches, as a pending move is today.
+
+*For QA*
+
+- The measuring frame: on a phone with a property not placed, the
+  overview's first frame shows the card over the dark gray background for
+  one frame before the map. Worth a look on the device (it should not be
+  visible as a flash).
+- With large text the fit area is small (140 dp at 2.0x offline on 360 x
+  640 dp), so markers group a little sooner, as the story expects.
 
 ### S04-47 A reminder tapped while a form saves, and "Discard" with photos being prepared
 

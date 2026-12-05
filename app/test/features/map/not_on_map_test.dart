@@ -36,6 +36,7 @@ import '../../core/app/current_property_selector_test.dart' show snapshot;
 import '../../support/feature_helpers.dart';
 import '../plan/plan_edit_qa_test.dart' show loadRoboto, materialFonts;
 import 'map_overview_test.dart' show overview, overviewFlag;
+import 'overview_fit_cards_test.dart' show fitBelowCards;
 import 'overview_map_test.dart'
     show
         openMapIn,
@@ -565,9 +566,13 @@ void main() {
         contains('Creek Place'),
       );
       expect(camera.moves, hasLength(moves + 1));
+      // Changed on 2026-12-05 (S04-46 AC3, v0.4.0 observation 79): with the
+      // "Not on the map" card showing, the fit takes the top padding for
+      // the status cards as laid out, so its markers sit below them.
       expect(
         camera.moves.last,
-        overviewCameraMove(
+        fitBelowCards(
+          tester,
           overviewStart([for (final p in await placedOf(f)) p.point]),
         ),
       );
@@ -756,16 +761,25 @@ void main() {
       await f.app.setLastProperty(a.id);
       await f.app.addProperty('Bar B');
       await openOverview(tester, f);
+      // Changed on 2026-12-05 (S04-46 AC3, v0.4.0 observation 79): with the
+      // "Not on the map" card showing, the fit takes the top padding for
+      // the status cards as laid out, so its markers sit below them.
       expect(f.surface.camera!.moves, [
-        overviewCameraMove(overviewStart(const [])),
+        fitBelowCards(tester, overviewStart(const [])),
       ]);
       expect(
-        overviewCameraMove(overviewStart(const [])),
+        fitBelowCards(tester, overviewStart(const [])),
         FitToBounds(
           texasBounds,
           padding: overviewFitPadding,
+          topPadding:
+              (f.surface.camera!.moves.single as FitToBounds).topPadding,
           maxZoom: propertyZoom,
         ),
+      );
+      expect(
+        (f.surface.camera!.moves.single as FitToBounds).topPadding,
+        greaterThan(overviewFitPadding),
       );
       expect(f.surface.scene.properties, isEmpty);
       expect(find.text("2 properties aren't on the map"), findsOneWidget);

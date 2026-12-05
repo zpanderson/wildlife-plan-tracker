@@ -4,6 +4,8 @@
 /// the overview's screens only show what these decide.
 library;
 
+import 'dart:math' as math;
+
 import 'geo_point.dart';
 import 'geometry.dart';
 import 'inner_point.dart';
@@ -32,6 +34,27 @@ const overviewMarkerBoxOffset = 12.0;
 /// The padding round the overview's fit, in dp, so no marker's box is cut
 /// by an edge (overview design 4.5).
 const overviewFitPadding = 72.0;
+
+/// The top padding of the overview's fit, in dp, so the markers sit below
+/// the status cards at the top left (S04-46 AC1; v0.4.0 observation 79):
+/// the cards' bottom edge, [cardsBottom] dp from the map's top (0 with no
+/// status card), is taken as the map's top edge, and [overviewFitPadding]
+/// is kept below it.
+///
+/// On a map too short for the cards and the fit, it stops where
+/// [overviewMarkerHeight] is still left between it and the bottom padding
+/// ([overviewFitPadding]), and it is never less than [overviewFitPadding]:
+/// min([cardsBottom] + 72, max(72, [mapHeight] − 72 − 56)).
+double overviewFitTopPadding({
+  required double cardsBottom,
+  required double mapHeight,
+}) => math.min(
+  cardsBottom + overviewFitPadding,
+  math.max(
+    overviewFitPadding,
+    mapHeight - overviewFitPadding - overviewMarkerHeight,
+  ),
+);
 
 /// A Web Mercator tile's size, in dp, for the world coordinates the
 /// markers are grouped in.

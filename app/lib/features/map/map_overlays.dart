@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart' show ValueListenable;
+import 'package:flutter/rendering.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/map/map_credit.dart';
@@ -27,6 +28,94 @@ class MapSnackBarProbe extends FloatingActionButtonLocation {
       WidgetsBinding.instance.addPostFrameCallback((_) => onHeight(_reported));
     }
     return Offset(0, scaffoldGeometry.contentBottom);
+  }
+}
+
+/// Measures where [MapOverlays]' status cards end, for the overview's fit
+/// (S04-46 AC3; v0.4.0 observation 79): give one to `MapOverlays` and read
+/// [measure] after layout (in a post-frame callback), when a camera move
+/// can be made. The property map doesn't pass one.
+class MapStatusCardsMeasure {
+  _RenderMeasureSlot? _root;
+  _RenderMeasureSlot? _cards;
+
+  /// The status cards' bottom edge (the end of their scrolling column), in
+  /// dp from the overlays' top, which is the map's top (0 with no status
+  /// card), and the overlays' height, which is the map's: as laid out last.
+  /// Null before the overlays are laid out.
+  ///
+  /// Read it after layout, never during build or layout.
+  ({double cardsBottom, double mapHeight})? measure() {
+    final root = _root;
+    if (root == null || !root.attached || !root.hasSize) return null;
+    final cards = _cards;
+    final cardsBottom = cards == null || !cards.attached || !cards.hasSize
+        ? 0.0
+        : cards.localToGlobal(Offset(0, cards.size.height), ancestor: root).dy;
+    return (cardsBottom: cardsBottom, mapHeight: root.size.height);
+  }
+
+  void _register(_RenderMeasureSlot slot) {
+    if (slot.isRoot) {
+      _root = slot;
+    } else {
+      _cards = slot;
+    }
+  }
+
+  void _unregister(_RenderMeasureSlot slot) {
+    if (identical(_root, slot)) _root = null;
+    if (identical(_cards, slot)) _cards = null;
+  }
+}
+
+/// Marks a box [MapStatusCardsMeasure] measures: the overlays' own box
+/// ([isRoot]) or the status cards' column. It lays out and paints as its
+/// child does.
+class _MeasureSlot extends SingleChildRenderObjectWidget {
+  const _MeasureSlot({
+    required this.measure,
+    required this.isRoot,
+    required super.child,
+  });
+
+  final MapStatusCardsMeasure measure;
+  final bool isRoot;
+
+  @override
+  RenderObject createRenderObject(BuildContext context) =>
+      _RenderMeasureSlot(measure, isRoot: isRoot);
+
+  @override
+  void updateRenderObject(
+    BuildContext context,
+    _RenderMeasureSlot renderObject,
+  ) => renderObject.measure = measure;
+}
+
+class _RenderMeasureSlot extends RenderProxyBox {
+  _RenderMeasureSlot(this._measure, {required this.isRoot});
+
+  MapStatusCardsMeasure _measure;
+  final bool isRoot;
+
+  set measure(MapStatusCardsMeasure value) {
+    if (identical(value, _measure)) return;
+    if (attached) _measure._unregister(this);
+    _measure = value;
+    if (attached) _measure._register(this);
+  }
+
+  @override
+  void attach(PipelineOwner owner) {
+    super.attach(owner);
+    _measure._register(this);
+  }
+
+  @override
+  void detach() {
+    _measure._unregister(this);
+    super.detach();
   }
 }
 
@@ -65,13 +154,21 @@ const _minYieldingCardHeight = 96.0;
 /// - [action], along the bottom, at the end: the screen's main action (the
 ///   "Add" button), in a row of its own under everything else.
 ///
-/// With [keepCenterClear] (a tool's bar shows: the crosshair while placing a
-/// point or drawing, the point being moved, which "Move" starts at the
-/// center, or the shape being edited), the status cards end above a 48 dp
-/// square at the map's center, with 8 dp to spare, and scroll within that
-/// space, so nothing covers the crosshair or the point and a drag there pans
-/// the map or moves the point (D03-140). The buttons sit at the right edge and the bottom card
-/// and the action step aside while a tool runs, so they stay clear of it.
+/// With [keepCenterClear], the status cards end above a 48 dp square at the
+/// map's center, with 8 dp to spare, and scroll within that space. It has
+/// two uses:
+///
+/// - on the property map, while a tool's bar shows (the crosshair while
+///   placing a point or drawing, the point being moved, which "Move"
+///   starts at the center, or the shape being edited), so nothing covers
+///   the crosshair or the point and a drag there pans the map or moves the
+///   point (D03-140). The buttons sit at the right edge and the bottom card
+///   and the action step aside while a tool runs, so they stay clear of it;
+/// - always on the overview, for the marker its fit centers: a group of
+///   properties at one point, or close enough that the fit stops at
+///   `propertyZoom` (S04-16). The overview's other markers are kept below
+///   the status cards by its fit's top padding, which [statusCardsMeasure]
+///   measures (S04-46).
 ///
 /// Bars that replace the actions while a tool runs (the crosshair bar,
 /// "Move"'s bar, the drawing and shape-editing bars) go under the map, not
@@ -91,6 +188,7 @@ class MapOverlays extends StatelessWidget {
     required this.action,
     this.keepCenterClear = false,
     this.bottomCardYields = false,
+    this.statusCardsMeasure,
   });
 
   /// The base layer's credit, which the surface draws along the bottom.
@@ -107,17 +205,23 @@ class MapOverlays extends StatelessWidget {
   final Widget buttons;
   final Widget? action;
 
-  /// Whether the map's center (the crosshair, or the point being moved)
-  /// must stay clear (D03-140).
+  /// Whether the map's center must stay clear: on the property map, the
+  /// crosshair or the point being moved while a tool's bar shows
+  /// (D03-140); on the overview, always, for the marker its fit centers
+  /// (S04-16).
   final bool keepCenterClear;
 
   /// Whether [bottomCard] gives way to the status cards (the legend).
   final bool bottomCardYields;
 
+  /// Measures where the status cards end, after layout (the overview's
+  /// fit, S04-46); null on the property map.
+  final MapStatusCardsMeasure? statusCardsMeasure;
+
   @override
   Widget build(BuildContext context) {
     final action = this.action;
-    return LayoutBuilder(
+    final overlays = LayoutBuilder(
       builder: (context, constraints) => ValueListenableBuilder<double>(
         valueListenable: snackBarHeight,
         builder: (context, snackBar, _) => _layout(
@@ -132,6 +236,10 @@ class MapOverlays extends StatelessWidget {
         ),
       ),
     );
+    final measure = statusCardsMeasure;
+    return measure == null
+        ? overlays
+        : _MeasureSlot(measure: measure, isRoot: true, child: overlays);
   }
 
   Widget _layout(
@@ -162,6 +270,7 @@ class MapOverlays extends StatelessWidget {
                   statusCards: statusCards,
                   bottomCard: bottomCard,
                   bottomCardYields: bottomCardYields,
+                  measure: statusCardsMeasure,
                   // The crosshair's top, less the top margin and 8 dp
                   // to spare, in the column's own coordinates.
                   statusMaxHeight: keepCenterClear
@@ -196,10 +305,14 @@ class _CardsColumn extends StatelessWidget {
     required this.bottomCard,
     this.statusMaxHeight = double.infinity,
     this.bottomCardYields = false,
+    this.measure,
   });
 
   final List<Widget> statusCards;
   final Widget? bottomCard;
+
+  /// Measures the status cards' column (S04-46).
+  final MapStatusCardsMeasure? measure;
 
   /// Whether [bottomCard] gives way to the status cards (the legend).
   final bool bottomCardYields;
@@ -212,6 +325,21 @@ class _CardsColumn extends StatelessWidget {
   Widget build(BuildContext context) {
     final bottomCard = this.bottomCard;
     final hasStatus = statusCards.isNotEmpty;
+    final measure = this.measure;
+    // The status cards' scrolling column, measured for the overview's fit.
+    Widget status() {
+      final column = _Scrolling(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: statusCards,
+        ),
+      );
+      return measure == null
+          ? column
+          : _MeasureSlot(measure: measure, isRoot: false, child: column);
+    }
+
     return LayoutBuilder(
       builder: (context, constraints) {
         final height = constraints.maxHeight;
@@ -228,13 +356,7 @@ class _CardsColumn extends StatelessWidget {
             children: [
               ConstrainedBox(
                 constraints: BoxConstraints(maxHeight: statusMax),
-                child: _Scrolling(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: statusCards,
-                  ),
-                ),
+                child: status(),
               ),
               const SizedBox(height: _overlayMargin),
               Flexible(child: _Scrolling(fromBottom: true, child: bottomCard)),
@@ -263,13 +385,7 @@ class _CardsColumn extends StatelessWidget {
               Flexible(
                 child: ConstrainedBox(
                   constraints: BoxConstraints(maxHeight: statusMaxHeight),
-                  child: _Scrolling(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: statusCards,
-                    ),
-                  ),
+                  child: status(),
                 ),
               )
             else

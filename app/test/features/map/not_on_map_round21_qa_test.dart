@@ -269,11 +269,17 @@ void main() {
     }
 
     for (final scale in [1.0, 1.3, 2.0]) {
-      testWidgets('QA S04-16 (observation 79, as built): at ${scale}x on 360 '
-          'x 640 dp, online, on the real surface, a placed property at the '
-          'fit\'s top left (Dalhart, with Amarillo) has its disc under the '
-          'card: a tap on the disc reaches the card, not the marker, and '
-          '"Show all properties" fits it there again', (tester) async {
+      // Changed on 2026-12-05 (S04-46 AC5, v0.4.0 observation 79): as
+      // built, the fit's 72 dp padding put Dalhart's disc under the card at
+      // every size, and "Show all properties" fitted it there again. The
+      // fit now takes the card's bottom edge as the map's top, so each
+      // marker lies wholly below the card and takes its own tap.
+      testWidgets('QA S04-16 (observation 79, changed for S04-46 AC5): at '
+          '${scale}x on 360 x 640 dp, online, on the real surface, the placed '
+          'property at the fit\'s top left (Dalhart, with Amarillo) is wholly '
+          'below the card when the overview opens and after "Show all '
+          'properties": a tap on each disc opens its sheet, not "Not on the '
+          'map"', (tester) async {
         await phone(tester, scale);
         final f = FeatureTestApp();
         final home = await f.app.addProperty('Home Ranch');
@@ -294,31 +300,29 @@ void main() {
 
         Rect box(String id) =>
             tester.getRect(find.byKey(ValueKey('property-$id')));
-        // The fit's 72 dp padding puts Dalhart's disc about 72 dp from the
-        // map's top left; the card reaches 112 dp (1.0x) to 168 dp (2.0x)
-        // into the map.
-        final disc = Offset(
-          box(dalhart.id).center.dx,
-          box(dalhart.id).top + 16,
-        );
-        expect(tester.getRect(card).contains(disc), isTrue);
-        expect(hitsStatusCards(tester, disc), isTrue);
-        // Amarillo, at the bottom right, is clear.
-        final other = Offset(
-          box(amarillo.id).center.dx,
-          box(amarillo.id).top + 16,
-        );
-        expect(hitsStatusCards(tester, other), isFalse);
+        Offset disc(String id) => Offset(box(id).center.dx, box(id).top + 16);
 
+        Future<void> expectClearOfCard() async {
+          final cardBottom = tester.getRect(card).bottom;
+          for (final id in [dalhart.id, amarillo.id]) {
+            // The marker's drawn box, wholly below the card.
+            expect(box(id).top, greaterThanOrEqualTo(cardBottom), reason: id);
+            expect(hitsStatusCards(tester, disc(id)), isFalse, reason: id);
+            await tester.tapAt(disc(id));
+            await tester.pump(const Duration(milliseconds: 300));
+            await tester.pumpAndSettle();
+            expect(find.byType(OverviewMarkerSheet), findsOneWidget);
+            expect(notOnMapSheet, findsNothing);
+            Navigator.of(tester.element(find.byType(OverviewMarkerSheet)))
+                .pop();
+            await tester.pumpAndSettle();
+          }
+        }
+
+        await expectClearOfCard();
         await tester.tap(find.byTooltip(OverviewTexts.showAll));
         await tester.pumpAndSettle();
-        expect(
-          hitsStatusCards(
-            tester,
-            Offset(box(dalhart.id).center.dx, box(dalhart.id).top + 16),
-          ),
-          isTrue,
-        );
+        await expectClearOfCard();
         expect(tester.takeException(), isNull);
       });
     }

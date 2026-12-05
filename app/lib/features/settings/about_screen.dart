@@ -12,6 +12,7 @@ import '../../core/catalog/ecoregion_data_provider.dart';
 import '../../core/domain/about_texts.dart';
 import '../../core/domain/map/symbol_credits.dart';
 import '../../core/map/map_providers.dart';
+import '../../core/map/reference_lines_provider.dart';
 import '../../core/map/tile_store.dart' show maxTileStoreBytes;
 import '../../core/widgets/open_link.dart';
 import '../../core/widgets/system_bar.dart';
@@ -68,6 +69,7 @@ class AboutScreen extends ConsumerWidget {
           ..._ecoregionSources(ref),
           ..._catalogSources(ref),
           ..._imagerySources(ref),
+          ..._referenceLineSources(ref),
           // The map icons' credits, from the library's own pictures: no
           // file to load, so no loading or failed state (S04-6 AC9).
           for (final credit in symbolCredits())
@@ -168,6 +170,25 @@ class AboutScreen extends ConsumerWidget {
     AsyncValue(hasError: true) => const [_FailedRow(mapImageryFailedMessage)],
     _ => const [_LoadingRow()],
   };
+
+  /// The outline of Texas and the county lines (S04-17 AC9; D39): the
+  /// credit the U.S. Census Bureau's terms require, from the file's own
+  /// `source`. It claims nothing more ("public domain" isn't said), and
+  /// the "Licenses" page has nothing for it (overview design 10.9).
+  List<Widget> _referenceLineSources(WidgetRef ref) =>
+      switch (ref.watch(referenceLinesProvider)) {
+        AsyncValue(hasValue: true, :final value?) => [
+          _SourceRow(
+            name: value.source.name,
+            retrievedOn: value.source.retrieved,
+            links: [?Uri.tryParse(value.source.url)],
+          ),
+        ],
+        AsyncValue(hasError: true) => const [
+          _FailedRow(referenceLinesFailedMessage),
+        ],
+        _ => const [_LoadingRow()],
+      };
 }
 
 /// The tooltip of About's app bar button that opens the address lookup

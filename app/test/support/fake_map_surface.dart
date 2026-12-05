@@ -73,6 +73,10 @@ class FakeMapSurface {
   /// Every surface built, in order.
   final built = <MapSurface>[];
 
+  /// The move waiting for each surface when it was built, in order: where
+  /// a real surface starts (S04-46 AC3).
+  final pendingAtBuild = <CameraMove?>[];
+
   MapScene get scene => last!.scene;
   MapSurface get surface => last!;
 
@@ -81,6 +85,7 @@ class FakeMapSurface {
   Widget _build(MapSurface surface) {
     last = surface;
     built.add(surface);
+    pendingAtBuild.add(surface.controller.pending);
     return _FakeSurfaceWidget(fake: this, surface: surface);
   }
 

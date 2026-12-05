@@ -29,19 +29,40 @@ const pointZoom = 17.0;
 /// The padding round fitted bounds, in dp (S03-8 AC6).
 const fitPadding = 48.0;
 
+/// What a map shows where it has no imagery (ARGB): the surface's
+/// background, and the overview's while it waits a frame to measure its
+/// status cards (S04-46 AC3).
+const mapBackgroundColor = 0xFF3A3A3A;
+
 /// A camera move a screen asks for.
 sealed class CameraMove {
   const CameraMove();
 }
 
-/// Fit [bounds] with [padding] dp all round, going no deeper than
-/// [maxZoom] when it is set (S04-13 AC6; the overview's fit, overview
-/// design 4.5), and no deeper than the layer allows.
+/// Fit [bounds] with [padding] dp on the left, right and bottom and
+/// [topPadding] dp at the top, going no deeper than [maxZoom] when it is
+/// set (S04-13 AC6; the overview's fit, overview design 4.5), and no deeper
+/// than the layer allows.
+///
+/// [topPadding] is [padding] unless given: the overview gives a larger one
+/// so its markers sit below its status cards (S04-46 AC2). Without it a
+/// fit is as it was, so the property map's fits don't change.
 final class FitToBounds extends CameraMove {
-  const FitToBounds(this.bounds, {this.padding = fitPadding, this.maxZoom});
+  const FitToBounds(
+    this.bounds, {
+    this.padding = fitPadding,
+    double? topPadding,
+    this.maxZoom,
+  }) : topPadding = topPadding ?? padding;
 
   final GeoBounds bounds;
+
+  /// The padding on the left, right and bottom, and at the top unless
+  /// [topPadding] is given.
   final double padding;
+
+  /// The padding at the top (S04-46 AC2).
+  final double topPadding;
 
   /// The deepest zoom the fit may reach; null for the layer's deepest.
   final double? maxZoom;
@@ -51,14 +72,16 @@ final class FitToBounds extends CameraMove {
       other is FitToBounds &&
       other.bounds == bounds &&
       other.padding == padding &&
+      other.topPadding == topPadding &&
       other.maxZoom == maxZoom;
 
   @override
-  int get hashCode => Object.hash(bounds, padding, maxZoom);
+  int get hashCode => Object.hash(bounds, padding, topPadding, maxZoom);
 
   @override
   String toString() =>
       'FitToBounds($bounds, $padding'
+      '${topPadding == padding ? '' : ', topPadding: $topPadding'}'
       '${maxZoom == null ? '' : ', maxZoom: $maxZoom'})';
 }
 

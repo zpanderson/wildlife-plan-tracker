@@ -11,6 +11,8 @@ import '../../core/domain/map/overview.dart';
 import '../../core/map/map_providers.dart';
 import '../../core/map/map_scene.dart';
 import '../../core/map/map_surface.dart';
+import '../../core/map/reference_lines.dart';
+import '../../core/map/reference_lines_provider.dart';
 import '../../core/widgets/property_switcher_sheet.dart';
 import '../../core/widgets/property_title.dart';
 import 'map_buttons.dart';
@@ -28,15 +30,20 @@ const overviewOfflineBannerText =
     'areas stay blank until you reconnect. Your properties still show.';
 
 /// The camera move for the overview's start (S04-12 AC4, overview design
-/// 4.5).
-CameraMove overviewCameraMove(OverviewStart start) => switch (start) {
-  OverviewFit(:final bounds, :final padding, :final maxZoom) => FitToBounds(
-    bounds,
-    padding: padding,
-    maxZoom: maxZoom,
-  ),
-  OverviewCenter(:final point, :final zoom) => CenterOn(point, zoom),
-};
+/// 4.5). A fit takes [topPadding] at the top when it is given, so its
+/// markers sit below the status cards (`overviewFitTopPadding`, S04-46
+/// AC3); without it, the start's padding all round. A center is unchanged:
+/// `keepCenterClear` keeps the map's center clear of the cards.
+CameraMove overviewCameraMove(OverviewStart start, {double? topPadding}) =>
+    switch (start) {
+      OverviewFit(:final bounds, :final padding, :final maxZoom) => FitToBounds(
+        bounds,
+        padding: padding,
+        topPadding: topPadding,
+        maxZoom: maxZoom,
+      ),
+      OverviewCenter(:final point, :final zoom) => CenterOn(point, zoom),
+    };
 
 /// The zoom the markers are grouped at for the camera's [zoom]: rounded
 /// down to a half level (S04-15 AC3; overview design 4.2). Markers are
@@ -62,9 +69,17 @@ double overviewGroupingZoom(double zoom) => (zoom * 2).floorToDouble() / 2;
 /// "+", "−" and "Show all properties": no "Add", long-press, crosshair or
 /// "Go to my location", and it asks for no position (NFR-8).
 ///
+/// Under the markers it draws the outline of Texas from the bundled file,
+/// with and without signal, while the grouping zoom is at most the file's
+/// `maxZoom` (S04-17 AC5). The file is read when the overview first needs
+/// it, and nothing waits for it: until it is read, or if it can't be, the
+/// overview shows without it (AC6).
+///
 /// While any property isn't on the map, a card at the top left says how
 /// many, and its "Show" opens "Not on the map", where each can be placed
-/// (S04-16). With none placed, the camera shows Texas with the card.
+/// (S04-16). With none placed, the camera shows Texas with the card. Each
+/// fit keeps the markers below the status cards (the card and the offline
+/// banner) as they are laid out when the camera moves (S04-46).
 class OverviewMap extends ConsumerStatefulWidget {
   const OverviewMap({super.key});
 
@@ -89,9 +104,33 @@ class _OverviewMapState extends ConsumerState<OverviewMap>
   String? _selection;
 
   /// The scene last built, and what it was built from.
-  ({OverviewData data, double? zoom, String? selection})? _builtFrom;
+  ({
+    OverviewData data,
+    double? zoom,
+    String? selection,
+    List<SceneReferenceLine> reference,
+  })?
+  _builtFrom;
   List<OverviewMarker> _markers = const [];
   MapScene _scene = buildOverviewScene(const []);
+
+  /// Where the status cards end, measured after layout for the fit's top
+  /// padding (S04-46 AC3).
+  final _statusCards = MapStatusCardsMeasure();
+
+  /// Whether the last build showed a status card.
+  var _hasStatusCards = false;
+
+  /// Whether the surface is built. When the overview opens with a status
+  /// card, it is built from the frame after the cards are first laid out,
+  /// so its first view is the fit that counts them, and it never asks for
+  /// tiles of a view the user doesn't see (S04-46 AC3). With no status
+  /// card it is built at once.
+  var _surfaceReady = false;
+
+  /// Whether the frame that measures the cards before the surface is
+  /// built has been asked for.
+  var _awaitingCards = false;
 
   /// The height of the snack bar showing, so the overlays sit above it
   /// (S03-32 AC6), as on the property's map.
@@ -124,12 +163,17 @@ class _OverviewMapState extends ConsumerState<OverviewMap>
     if (level != _groupZoom) setState(() => _groupZoom = level);
   }
 
-  /// Fits the camera to every placed property (S04-12 AC4).
-  void _fitAll(OverviewData data) {
+  /// Fits the camera to every placed property (S04-12 AC4), below the
+  /// status cards (S04-46 AC3). With [now], the move is made at once: only
+  /// after layout.
+  void _fitAll(OverviewData data, {bool now = false}) {
     _fittedPoints = _placedPoints(data);
-    _move(
-      overviewCameraMove(overviewStart([for (final p in data.placed) p.point])),
-    );
+    final start = overviewStart([for (final p in data.placed) p.point]);
+    if (now) {
+      _moveNow(start);
+    } else {
+      _move(start);
+    }
   }
 
   /// Fits when the overview opens and again when the placed points change:
@@ -145,35 +189,89 @@ class _OverviewMapState extends ConsumerState<OverviewMap>
     for (final placed in data.placed) placed.id: placed.point,
   };
 
-  void _move(CameraMove move) {
-    if (_controller.view == null) {
-      // Before the surface is on screen: it starts there.
-      _controller.move(move);
+  /// Moves the camera to [start].
+  void _move(OverviewStart start) {
+    if (_controller.view == null && !_hasStatusCards) {
+      // Before the surface is on screen, with no status card: it starts
+      // there, with the start's padding (S04-46 AC3: nothing to measure).
+      _controller.move(overviewCameraMove(start));
     } else {
-      // Moving the camera notifies listeners, which can't happen in build.
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _controller.move(move);
-      });
+      // After layout, so the status cards are measured as laid out when the
+      // camera moves (S04-46 AC3); and moving the camera notifies
+      // listeners, which can't happen in build.
+      WidgetsBinding.instance
+        ..addPostFrameCallback((_) => _moveNow(start))
+        // A button's tap (not a build) waits for a frame too.
+        ..ensureVisualUpdate();
     }
   }
 
+  /// Moves the camera to [start] now, with the fit's top padding for the
+  /// status cards as laid out (S04-46 AC1, AC3). Only after layout.
+  void _moveNow(OverviewStart start) {
+    if (!mounted) return;
+    _controller.move(overviewCameraMove(start, topPadding: _fitTopPadding()));
+  }
+
+  /// The fit's top padding for the status cards as last laid out (0 dp of
+  /// cards with none), or null before the overlays are laid out.
+  double? _fitTopPadding() {
+    final measured = _statusCards.measure();
+    if (measured == null) return null;
+    return overviewFitTopPadding(
+      cardsBottom: measured.cardsBottom,
+      mapHeight: measured.mapHeight,
+    );
+  }
+
+  /// The overview opened with a status card: once the cards are laid out
+  /// (this frame), the first fit counts them and the surface is built,
+  /// starting there (S04-46 AC3).
+  void _awaitStatusCards() {
+    if (_awaitingCards) return;
+    _awaitingCards = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final data = ref.read(overviewDataProvider).value;
+      if (data != null) _fitAll(data, now: true);
+      setState(() => _surfaceReady = true);
+    });
+  }
+
   /// The scene for [data] at the grouping zoom, built again only when the
-  /// data, the zoom or the selection changes. No marker shows before the
-  /// camera has a zoom, so none is grouped for a zoom it isn't at.
-  MapScene _sceneFor(OverviewData data) {
+  /// data, the zoom, the selection or the reference lines change. No marker
+  /// shows before the camera has a zoom, so none is grouped for a zoom it
+  /// isn't at.
+  ///
+  /// The reference lines are [lines]' objects, made once when the file was
+  /// read, so every scene has the same ones and the surface keeps their
+  /// layer (S04-17 AC7): the outline of Texas while the grouping zoom is at
+  /// most the file's `maxZoom`, and none deeper (AC5).
+  MapScene _sceneFor(OverviewData data, OverviewReferenceLines? lines) {
+    final zoom = _groupZoom;
+    final reference = lines?.at(zoom) ?? const <SceneReferenceLine>[];
     final from = _builtFrom;
     if (from != null &&
         identical(from.data, data) &&
-        from.zoom == _groupZoom &&
-        from.selection == _selection) {
+        from.zoom == zoom &&
+        from.selection == _selection &&
+        identical(from.reference, reference)) {
       return _scene;
     }
-    final zoom = _groupZoom;
     _markers = zoom == null
         ? const []
         : groupOverviewMarkers(data.placed, zoom);
-    _scene = buildOverviewScene(_markers, selection: _selection);
-    _builtFrom = (data: data, zoom: zoom, selection: _selection);
+    _scene = buildOverviewScene(
+      _markers,
+      selection: _selection,
+      reference: reference,
+    );
+    _builtFrom = (
+      data: data,
+      zoom: zoom,
+      selection: _selection,
+      reference: reference,
+    );
     return _scene;
   }
 
@@ -195,8 +293,9 @@ class _OverviewMapState extends ConsumerState<OverviewMap>
     setState(() => _selection = null);
     switch (result) {
       case OverviewZoomIn(:final points):
-        // No deeper than propertyZoom (S04-15 AC6).
-        _move(overviewCameraMove(overviewStart(points)));
+        // No deeper than propertyZoom (S04-15 AC6), below the status cards
+        // (S04-46 AC3).
+        _move(overviewStart(points));
       case OverviewOpenMap(:final propertyId):
         await _openMap(propertyId);
       case null:
@@ -216,6 +315,8 @@ class _OverviewMapState extends ConsumerState<OverviewMap>
   Widget build(BuildContext context) {
     final layers = ref.watch(baseLayersProvider);
     final data = ref.watch(overviewDataProvider);
+    // Not waited for: null while it is read, or when it can't be (AC6).
+    final referenceLines = ref.watch(overviewReferenceLinesProvider).value;
     final Widget body;
     if (layers.hasError) {
       body = const _Centered("The map's imagery settings couldn't be read.");
@@ -225,21 +326,42 @@ class _OverviewMapState extends ConsumerState<OverviewMap>
       body = const Center(child: CircularProgressIndicator());
     } else {
       final overview = data.requireValue;
-      _fitWhenPlacedChange(overview);
       final layer = layers.requireValue.defaultLayer;
       final offline = mapOffline;
+      final statusCards = [
+        if (overview.placement.notOnMap case final missing
+            when missing.isNotEmpty)
+          NotOnMapCard(
+            count: missing.length,
+            onShow: () => showNotOnMapSheet(context),
+          ),
+        if (offline) const OfflineBanner(text: overviewOfflineBannerText),
+      ];
+      _hasStatusCards = statusCards.isNotEmpty;
+      if (!_surfaceReady && !_hasStatusCards) _surfaceReady = true;
+      if (_surfaceReady) {
+        _fitWhenPlacedChange(overview);
+      } else {
+        _awaitStatusCards();
+      }
       body = LayoutBuilder(
         builder: (context, constraints) => Stack(
           children: [
             Positioned.fill(
-              child: MapSurface(
-                layer: layer,
-                scene: _sceneFor(overview),
-                controller: _controller,
-                onPropertyTap: _openMarker,
-                onTilesFailed: onTilesFailed,
-                onTilesRecovered: onTilesRecovered,
-              ),
+              child: _surfaceReady
+                  ? MapSurface(
+                      layer: layer,
+                      scene: _sceneFor(overview, referenceLines),
+                      controller: _controller,
+                      onPropertyTap: _openMarker,
+                      onTilesFailed: onTilesFailed,
+                      onTilesRecovered: onTilesRecovered,
+                    )
+                  // One frame, while the status cards are measured.
+                  : const ColoredBox(
+                      key: ValueKey('overview-measuring'),
+                      color: Color(mapBackgroundColor),
+                    ),
             ),
             Positioned.fill(
               key: const ValueKey('map-overlays'),
@@ -247,16 +369,8 @@ class _OverviewMapState extends ConsumerState<OverviewMap>
                 attribution: layer.attribution,
                 snackBarHeight: _snackBarHeight,
                 bodyHeight: constraints.maxHeight,
-                statusCards: [
-                  if (overview.placement.notOnMap case final missing
-                      when missing.isNotEmpty)
-                    NotOnMapCard(
-                      count: missing.length,
-                      onShow: () => showNotOnMapSheet(context),
-                    ),
-                  if (offline)
-                    const OfflineBanner(text: overviewOfflineBannerText),
-                ],
+                statusCards: statusCards,
+                statusCardsMeasure: _statusCards,
                 bottomCard: null,
                 buttons: MapButtons(
                   controller: _controller,
@@ -268,11 +382,16 @@ class _OverviewMapState extends ConsumerState<OverviewMap>
                   ),
                 ),
                 action: null,
-                // The fit centers the markers, and a single marker or group
-                // sits at the map's center: the status cards (S04-16's card
-                // and the offline banner) end above it and scroll, as they
-                // do above the crosshair (D03-140), so it can be tapped at
-                // any text size.
+                // The status cards (S04-16's card and the offline banner)
+                // end above the map's center and scroll there, as they do
+                // above the crosshair (D03-140), so what sits at the center
+                // can be tapped at any text size: the marker the fit
+                // centers (a group of properties at one point, or close
+                // enough that the fit stops at propertyZoom), and any
+                // marker the user pans to the center. One placed property
+                // gets Texas's fit (overview design 4.5), not the center.
+                // The other markers are kept below the status cards by the
+                // fit's top padding (S04-46).
                 keepCenterClear: true,
               ),
             ),

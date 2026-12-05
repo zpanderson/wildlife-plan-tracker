@@ -35,6 +35,7 @@ import '../../support/feature_helpers.dart';
 import '../../support/schedule_helpers.dart' show windowed;
 import '../../support/test_app.dart';
 import '../plan/plan_edit_qa_test.dart' show loadRoboto, materialFonts;
+import 'overview_fit_cards_test.dart' show fitBelowCards;
 import 'map_overview_test.dart'
     show expectPropertyMap, overview, overviewFlag, startB;
 import 'overview_map_test.dart'
@@ -301,7 +302,10 @@ void main() {
       final b = await f.app.addProperty('Bar B');
       await openOverview(tester, f);
       final camera = f.surface.camera!;
-      final texas = overviewCameraMove(overviewStart(const []));
+      // Changed on 2026-12-05 (S04-46 AC3, v0.4.0 observation 79): with the
+      // "Not on the map" card showing, the fit takes the top padding for
+      // the status cards as laid out, so its markers sit below them.
+      final texas = fitBelowCards(tester, overviewStart(const []));
       expect(camera.moves, [texas]);
       expect(f.surface.scene.properties, isEmpty);
 
@@ -314,7 +318,7 @@ void main() {
       expect(camera.moves, [
         texas,
         texas,
-        overviewCameraMove(overviewStart([placedB])),
+        fitBelowCards(tester, overviewStart([placedB])),
       ]);
       expect(markerLabels(f), ['Bar B']);
       expect(tester.takeException(), isNull);
