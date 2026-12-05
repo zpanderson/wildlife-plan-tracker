@@ -71,6 +71,23 @@ Agents do not commit. The main session does:
 - No secrets, keys or OAuth client IDs in the repository.
 - The story's status and handoff note are updated in the sprint file.
 
+## Test rules (owner, 2026-12-05, O58; `docs/design/review-v0.4.0.md`)
+
+- **T1.** A test is filed by what it tests. QA's tests for a unit go in that
+  unit's one QA file (`<unit>_qa_test.dart`) or as a `group('QA …')` in its
+  test file. No file is named for a round; the round goes in the test's name.
+  Existing files move only when a story rewrites their unit (merge on touch).
+- **T2.** No test file imports another test file. Shared helpers live in
+  `test/support/`. A scan pins it with an allow-list of today's imports that
+  can only shrink (S05-23).
+- **T3.** An "(as built)" test names its observation or defect. When the
+  observation is closed "No change", the name loses "(as built)". When the
+  behavior is fixed, the fixing story deletes it. Each QA report lists those
+  that remain, with why.
+- **T4.** A full local run is the committed file shards (S05-22), each named in
+  the handoff with its count, never folder groups made up for the run. Until
+  S05-22 lands, folder groups are used.
+
 ## Stack
 
 | Concern | Package |
