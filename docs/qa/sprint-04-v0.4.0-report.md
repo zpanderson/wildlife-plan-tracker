@@ -7444,3 +7444,338 @@ build.
 - S04-20, S04-21, S04-23, S04-24, S04-26, S04-27, S04-28, S04-29, S04-30,
   S04-31, S04-32: Done (rounds 2 to 7), unchanged. S04-37: round 8.
   S04-38: round 10.
+
+## Round 28: S04-45
+
+On 2026-12-05, in its own git worktree, with Flutter at `/opt/flutter` and
+no Android SDK, after `git reset --hard 1fe0a98` ("Merge S04-45 into
+sprint-04"). The developer's commit is `bd06de3`, built on `1fd7ba8` and
+merged as `1fe0a98`. `git diff 1fd7ba8 1fe0a98 -- app/lib` is byte for
+byte `git diff 1fd7ba8 bd06de3 -- app/lib` (13 files, 853 lines added and
+42 removed); the merge's first parent adds QA rounds 26 and 27 (tests and
+documents only). QA touched no file under `app/lib/`; QA's mutation
+probes ran on a copy of `app/` in the scratchpad. No developer was
+running; the analyst was triaging earlier observations in the sprint file.
+
+| Story | Criteria | PASS | FAIL | Needs device | Status |
+| --- | --- | --- | --- | --- | --- |
+| S04-45 County lines and names | 12 | 11 | 0 | 1 (AC12) | Done |
+
+No defect. Observations 115 to 119. QA fixed one of its own round 27
+tests, which failed once under load (observation 119).
+
+### Results of analyze and test (round 28)
+
+Run from `app/` after `git reset --hard 1fe0a98`, `flutter pub get` and
+`dart run build_runner build --delete-conflicting-outputs`:
+
+| Check | Result |
+| --- | --- |
+| `git status --porcelain` after codegen | empty (codegen is up to date); then only QA's two new test files, QA's fix to one round 27 test file and the two docs |
+| `flutter analyze` | No issues found! (before QA's files and with them in place) |
+| `flutter test` (UTC) | All tests passed: 8108 passed, 15 skipped, 0 failed, with QA's files in place. Background commands stop after 30 minutes here, so the run took seven groups, at most two at a time (load average 7 to 10 on 4 cores; no developer running): `test/core/domain` and `test/core/map` (2:55; 2427 passed); `test/core`'s `data`, `app`, `catalog`, `platform` and `widgets` (5:01; 1850 passed, 8 skipped; a first run at 5:26 had one failure, QA's own round 27 test `QA S04-47 AC4: a photo delivered after the list is disposed is deleted as before`, which passed alone three times; QA fixed its wait (observation 119) and the group's rerun passed whole); `test/features/map`'s first 42 files (5:45; 692 passed, 1 skipped); its other 42 and `drawing/` (7:02; 880 passed, 2 skipped; `map_icons_screen_test.dart`'s 22 tests ran in both map groups, because QA's new map file was added between the two listings, and are counted once); `forms`, `home`, `import`, `links`, `log` and the two files directly in `test/features` (9:24; 798 passed, 2 skipped); `plan`, `properties`, `schedule` and `settings` (8:40; 968 passed); the 16 files directly in `test/`, `test/drift` and the 5 directly in `test/core` (2:09; 502 passed, 2 skipped); QA's two new files (0:08; 13 passed). From 08:11 to 08:41 UTC, about 30 minutes on the clock (41:23 of group time). Without QA's files that is 8095 passed and 15 skipped: round 27's 8041 and 15 plus the developer's 54 new tests (50 in four files, and 4 views of the new S04-43 guard row). `tile_store_round5_qa_test.dart` ran in the `test/core/domain` and `test/core/map` group, which passed as a whole, its "(race, as built)" test included: no flake |
+| Run alone while writing | QA's two files: 7 passed (unit, under 1 second) and 6 passed (widget, 7 seconds). |
+
+QA added 13 tests in two new files and changed one QA round 27 test. No
+production code, fixture or other existing test was changed. The new
+files are formatted with `dart format` (the changed one was already).
+
+- `app/test/core/domain/map/county_names_round28_qa_test.dart` (7 unit
+  tests; AC4 to AC6):
+  - the step order is by rings: with a marker's box covering the label
+    point and one step up and down (but not one step left, nor two steps
+    up), the name goes one step left (12 dp), not two up; mirrored, one
+    step right; boxes built in world dp, so the edges are exact;
+  - a box that only touches the name's place doesn't cover it (the
+    strict overlap);
+  - every move is a whole number of 12 dp steps along one axis (3 seeds,
+    120 properties on random label points, zooms 7.5 to 10);
+  - 24 seeded sets of 1 to 200 properties, spread over Texas or stacked
+    on random counties' label points, grouped as the overview groups
+    them, at every half level from 5 to `maxZoom` and at text scales
+    0.85, 1, 1.3, 1.7 and 2: no name over a marker's drawn box or another
+    name, each inside its circle, the same output twice and for the
+    markers in reverse order, never more names than with no markers
+    (148,428 names checked, 12,153 of them moved off their label point);
+  - the design's "the real zoom is never below the one the rule used"
+    (10.7): with the camera 0.25 and 0.49 levels deeper than the grouping
+    zoom, each name drawn at its point in a box of the same dp still
+    clears every marker as drawn and every other name, and stays inside
+    its (larger) circle (12 seeds, 1x and 2x; 54,476 names checked);
+  - a smaller text size never gives fewer names: 0.85x gives at least
+    1x's names, and every name that fits at a larger scale fits at each
+    smaller one.
+- `app/test/features/map/county_lines_round28_qa_test.dart` (6 widget
+  tests; AC1, AC2, AC9, AC10, design 10.8):
+  - AC2, a save that fails (an `Exception` and a `StateError`, through a
+    refusing `MapLayersStore`): "The change couldn't be saved." shows over
+    the sheet (S04-34 AC7's check), the switch shows off again, nothing
+    is stored and the map keeps only `texas`; the switch can be tried
+    again; with "true" stored, turning it off and failing shows it on and
+    keeps the lines and the same names;
+  - AC1 and AC10, the file still being read (a `Completer` that hasn't
+    completed): no "Map layers" button, no lines or names and no call to
+    the rule, whatever the setting; once read, the button, `counties` then
+    `texas`, the names, and one call at the grouping zoom;
+  - AC9 and design 10.8 on the real surface (flutter_map, offline), the
+    switch on, a counting rule: a pinch of 9 frames from 8.05 to 8.45,
+    panning each frame, calls the rule no more and keeps the reference
+    layer's and the names' layer's widgets (the same objects, so
+    flutter_map neither builds nor projects them again; 673 + 123
+    polylines); crossing to 8.5 calls it once, builds a new names' layer
+    and keeps the lines' layer; frames within 8.5 to 8.9 call nothing;
+    past `maxZoom` (10.6) both layers go with no call; back at 10.2 one
+    call and the lines' layer made once, then kept at 10.4;
+  - the button column four high on a short map: 640 x 360 dp at 2.0x in
+    Roboto, offline, one property not placed, the switch on, on the real
+    surface: the map is 224 dp tall; the four buttons are 48 dp, inside
+    the map, clear of each other and of the status cards (which end at
+    x 520; the buttons are at x 528 and 584); "Map layers" opens its
+    sheet with no exception, the switch shows on and turns off ("false"
+    stored), and the sheet closes.
+- `app/test/core/widgets/s04_47_discard_files_round27_qa_test.dart`
+  (changed): `QA S04-47 AC4: a photo delivered after the list is disposed
+  is deleted as before` waited 20 event-loop turns for two real file
+  deletions; under load in the full run it once found both files still
+  there. It now waits up to 2 seconds for them, with a dated note
+  (observation 119). Its three tests pass alone, before and after.
+
+**Mutation probes** (each on the scratch copy of `app/`, the file restored
+after):
+
+| Mutation | Caught by |
+| --- | --- |
+| Steps tried direction by direction (every step up first, then down, left, right) | QA's two ring tests; the developer's order test |
+| A moved name not checked against the markers | QA's ring tests, random probe and deeper-camera probe |
+| A move allowed to leave the circle past three steps | QA's random probe and deeper-camera probe |
+| The surface's names' layer built on every build | the developer's surface test (not QA's pinch test: within a half level nothing rebuilds the surface, which is the point) |
+| The overview calling the rule on every build | the developer's AC9 test (selecting a marker rebuilds the overview); not QA's pinch test, for the same reason |
+| A failed save leaving the switch where it was turned | QA's three failed-save tests |
+| "Map layers" shown before the file is read | QA's waiting test |
+
+### What the change did
+
+- `core/domain/map/county_names.dart` (new, pure): the names' constants,
+  `WorldBox`, `overviewMarkerDrawnBox` and `overviewMarkerBoxes`,
+  `countyNameBoxSize`, `metersPerDp`, `overviewWorldPoint`, `CountyName`,
+  the `CountyNamesRule` typedef and `placeCountyNames`.
+- `core/map/county_name_label.dart` (new): the names' drawn style and
+  `CountyNameLabel` (an outline `Text` under a white `Text`, no pill).
+- `core/map/map_scene.dart`: `SceneReferenceLabel` (`==` and `hashCode`)
+  and `MapScene.referenceLabels`, carried by every copying method and by
+  `buildOverviewScene`.
+- `core/map/reference_lines.dart`: `countiesLineId`, `countyLineColor`,
+  `countyLineWidth`, the lazily made `counties` line, `at(...,
+  countyLines:)` with two fixed lists, and `shownAt`.
+- `core/map/reference_lines_provider.dart`: `countyNamesRuleProvider` (the
+  AC9 seam).
+- `core/map/surface/flutter_map_surface.dart`: the names' layer
+  (`reference-labels-layer`: `IgnorePointer`, `ExcludeSemantics`, a
+  `MarkerLayer` of centered markers the size of the rule's box, each name
+  in an unbounded `OverflowBox`), straight after the reference layer,
+  kept while the names are the same objects and the text scale is the
+  same.
+- `core/data/map_layers_store.dart` (new), `SettingKeys.mapCountyLines`,
+  `mapLayersStoreProvider` and `countyLinesProvider`.
+- `features/map/map_layers_sheet.dart` (new): the texts, the sheet and its
+  switch; `map_buttons.dart`: `more`; `overview_map.dart`: the grouping
+  split from the scene, `_countyNames` (cached by file, zoom, text scale
+  and the markers' boxes by value), the button only with the file read.
+
+### S04-45 County lines and names
+
+| AC | Evidence | Result |
+| --- | --- | --- |
+| 1 | Developer, widget (`county_lines_test.dart`): the fourth button (48 dp, tooltip "Map layers", `Icons.layers`, under "Show all properties" in the same column); the sheet's title, switch and line; off on a fresh install, opening it stores nothing; no button on a property's map with "true" stored (O44); `androidTapTargetGuideline` and `textContrastGuideline` in the light and the dark theme, off and on; 320 dp at 2.0x in Roboto with no exception and the switch turned. S04-43's guard row (`system_bar_surfaces.dart`, scan key `sheet features/map/map_layers_sheet.dart showMapLayersSheet`, `shows` the sheet's `SwitchListTile` "County lines and names"): its 4 views in `system_bar_guard_test.dart` and `system_bar_scan_test.dart` pass in the full run. QA, widget: the button hidden while the file is still being read (not only when it can't be); on 640 x 360 dp at 2.0x, offline, with the card and the switch on, the four buttons clear of each other and the cards and the sheet opening with no overflow (the fourth button wraps beside "Show all properties" there, observation 117). | PASS |
+| 2 | Developer, unit (7, `map_layers_store_test.dart`): the key; no row off; "true" and "false" stored and read; only "true" on (anything else, or a removed row, off); watching, once per change; read again after the database is closed and opened; `local_settings` is `TableScope.local` and not shared, and the key is named only in `SettingKeys`; not in `clearedByRestore`, and `DeviceIdentity.renew` (what a restore and Android's backup run) keeps it. Widget: on, off, on stored as text, and after a restart on the same database the lines, names and switch are on; "false" and "on" read as off. QA, widget: a failed save shows "The change couldn't be saved." over the sheet and the stored value again, both ways. Read: `clearedByRestore` holds the four phone facts only; nothing deletes `map.` keys by prefix (only `map.filters.<id>` is built from a prefix). | PASS |
+| 3 | Developer, widget (fake surface, with and without signal): `counties` (673 runs, `0xFFBDBDBD`, opaque, 1 dp) before the same `texas`, at once behind the sheet with no camera move; the same objects after a regroup; none at 10.5, back at 10.4; off, `texas` alone. Real surface, offline: 673 + 123 polylines in the `IgnorePointer` reference layer, county lines first, white 1.5 dp last; turning the switch moves no camera, asks for no tile and makes no network check. QA, widget, real surface: the lines' layer kept through a pinch and a regroup, gone past `maxZoom`. Read: the `counties` line is a `late final` made the first time the option shows it; the lists `[texas]` and `[counties, texas]` are fixed. | PASS |
+| 4 | Developer, unit (`county_names_test.dart`): the constants; none past `maxZoom` (and a given `maxZoom` obeyed); the fit at half the diagonal ± 0.001 dp at zooms 6, 8 and 10 and at 1.3x; the radius by latitude; `metersPerDp`; the counts pinned to design 10.7's three rows (1x: 0, 0, 1, 4, 61, 171, 238, 246, 253, 254, 254 from 5 to 10, so 1, 61, 238 and 254 at 6, 7, 8 and 10, the handoff recording no difference); 1.3x and 2x never more at any half level, fewer at 7 and 8; file order; each box inside its circle; the imports (`dart:math`, `characters`, `core/domain/map/` only). QA read the file: no Flutter, no `core/map/`, no clock; `layers_test.dart` passes. QA, unit: 0.85x and 1.7x (Android 14's nonlinear 200% for 11 sp) between their neighbors, and every name that fits at a scale fits at each smaller one. | PASS |
+| 5 | Developer, unit: no two names' boxes overlap at 11 half levels × 3 scales (over 2,000 names). QA, unit: the same with 1 to 200 markers at 5 scales and with the camera up to 0.49 levels deeper. | PASS |
+| 6 | Developer, unit: the drawn marker box (96 × 56 dp, 16 dp above and 40 below the point); the name on its point when clear; a marker on the point moves it up 24 dp; up, down, left, right blocked in turn; the circle's reach ± 0.01 dp; no clear place, no name; 4 seeds × 6 zooms × 3 scales with 60 properties: no overlap, inside the circle, the same output twice, some names moved. QA, unit: the ring order (one step left or right before two up), touching isn't covering, every move a whole number of steps on one axis, 24 more seeds at every half level and 5 scales, the output independent of the markers' order, and the deeper camera. | PASS |
+| 7 | Developer, widget (`county_names_surface_test.dart`, 2): all 254 names in `CountyNameLabel` under `MaterialApp` with the SDK's Roboto loaded and checked as the font, at 1.0x and 1.3x: each measured width at most the rule's. QA's probe (not kept; the fonts are this host's): with Roboto the worst is "Comanche", 0.893 of the rule's width (52.9 of 59.2 dp), the same at 1, 1.3 and 2x, and every name stays inside its box even with the 3 dp outline's 1.5 dp each side; Android's "Bold text" (Roboto Bold through `MediaQuery.boldText`) gives 0.892. Wider fonts: observation 115. | PASS |
+| 8 | Developer, unit: `SceneReferenceLabel` equal by text and point; default empty and unmodifiable; `buildOverviewScene`; `withMyLocation`, `withMovingPoint`, `hiding` and `withSketch` carry the names. Widget, real surface: layer order (tiles, reference lines, names, then markers and points); `IgnorePointer`; no semantics node for a name while a marker's label has one; a tap on a name is the map's tap; each name's center within 1 dp of its point at zoom 8; the style (11 sp, a white fill over a stroke of `countyNameOutlineColor`, `0xFF212121`, 3 dp wide, and no pill; the weight, `FontWeight.w500`, read in review); at 1.0x and 2.0x no paragraph exceeds its line or is narrower than its text; the layer kept for the same name objects and rebuilt for others; none with no names; the fake surface records the names. QA agrees with the reading of "part of `==`" (`MapScene` has no `==`; each name is equal by value, and the surface keeps its layer by identity, as S04-17 does). | PASS |
+| 9 | Developer, widget (counting seam): none while the fit is past `maxZoom`; 1 at zoom 8; panning, 8.2, 8.49, a selection and a rename add none; 8.5, 10 and a moved property one each; 10.5 none; off none, on one; a text size change one more. The drawn names equal the rule's for the scene's markers. QA, widget, real surface: a 9-frame pinch within a half level calls nothing and rebuilds neither layer; a regroup calls once; nothing before the file is read. Read: `_onCamera` calls `setState` only when the half level changes; `_countyNames` compares the file, zoom, text scale and the markers' boxes (`listEquals` on `WorldBox ==`) and is skipped with the option off. | PASS |
+| 10 | Developer, widget: a file that can't be read, with "true" stored: no lines, no names, no button, the markers and "Show all properties", no exception. QA, widget: the same while the file is still being read, then the button and lines once it is. | PASS |
+| 11 | Developer, unit: `buildMapScene` has neither. Widget: the property's map with "true" stored has no lines or names at 6, 8 and 12, before and after a visit to the overview with them on. Read: `buildMapScene` and `map_screen.dart` are unchanged; the existing scene and surface tests pass unchanged (full run; `git show --stat bd06de3` changes no existing test). | PASS |
+| 12 | The owner's phone with a release or profile build: not done. The developer's seven steps, with QA's additions, below. | Needs device |
+
+**The points asked about (S04-45).**
+
+- **The rule is pure.** It imports `dart:math`, `characters` and three
+  files of `core/domain/map/`; no Flutter, no `core/map/`, no clock. The
+  developer's import test and `layers_test.dart` hold it.
+- **Each box inside its circle, no overlaps, the step order.** The
+  developer's tests and QA's probes above. QA read the loop: for each
+  distance (one step, then two, …) it tries up, down, left and right,
+  skips a place whose box leaves the circle and ends when none of the
+  four fits; the first clear place wins. So a nearer place in any
+  direction beats a farther one up, as the handoff's reading says; QA's
+  two ring tests pin that (a direction-major loop fails them).
+- **The counts.** Design 10.7's three rows exactly; pinned.
+- **The width estimate.** With Roboto the margin is 10.7% at the worst
+  name and enough for the outline; a wider font is observation 115 and a
+  phone step.
+- **The text scale** is `MediaQuery.textScalerOf(context).scale(11) / 11`
+  in both the overview and the surface, so the rule's box, the marker's
+  size and the drawn text use the same nonlinear scale on Android 14.
+- **When the rule runs.** Only from `_countyNames`, during the overview's
+  build, which happens on a regroup (`_onCamera`'s `setState`), a data,
+  selection, card or text-size change; it returns the cached names unless
+  the file, the zoom, the text scale or the markers' boxes differ. Never
+  with the option off, before the file is read, or past `maxZoom` (each
+  tested). A pinch within a half level doesn't rebuild the overview at
+  all (QA's real-surface test).
+- **The scene and the surface.** Names under the markers and out of the
+  screen reader's tree: QA agrees for NFR-10's direction (observation
+  118). The `counties` line: 1 dp, opaque, listed first, under the
+  `IgnorePointer` layer.
+- **The switch.** Under "Map layers", off on a fresh install,
+  `map.countyLines`, no row off, kept by a restore, in no synced table, a
+  failed save put back with the message over the sheet (QA's tests), the
+  button hidden until the file is read and when it can't be, none on a
+  property's map; the guidelines and 320 dp at 2.0x pass.
+- **Performance.** The rule: QA measured a median of 0.04, 0.11 and
+  0.06 ms a call at zooms 6, 8 and 10 with no markers (60 calls each, in
+  the test VM, under load; the first calls, before the VM warms up, up to
+  3.4 ms), as the developer's 0.05 to 0.17 ms. The county lines are projected when the switch first shows
+  them, and again only when it turns or `maxZoom` is crossed; a pinch
+  neither re-projects nor re-runs the rule (QA's test). The first
+  switch-on frame: observation 116.
+- **Four buttons high.** On 640 x 360 dp at 2.0x the column wraps, clear
+  of the cards; S04-46's fit and card tests (`overview_fit_cards_test.dart`,
+  `not_on_map_round21_qa_test.dart`, `overview_fit_round26_qa_test.dart`)
+  pass in the full run with the fourth button (observation 117).
+- **S04-43's guard row** names the switch; the scan and the guard's views
+  pass.
+
+### Defects (round 28)
+
+None.
+
+### Observations (round 28; not defects)
+
+Numbered from 115.
+
+115. **A wider phone font could draw a name past its box** (S04-45 AC7;
+    low, phone check, for the architect if seen). AC7 holds with the
+    SDK's Roboto, the app's font: at most 0.893 of the rule's width
+    ("Comanche"; "Camp" has the least room, 4.7 dp at 1x), and with the
+    outline's 1.5 dp each side every name stays inside its box. QA's
+    probe with this host's fonts in the same label, at 1, 1.3 and 2x:
+    Liberation Sans (Arial's widths) 0.899; Inter Medium 0.959, with
+    the outlines of "Camp" and "Comanche" up to 1 dp past their boxes at
+    1x; DejaVu Sans 0.990; DejaVu Sans Bold, a wide bold face, 1.091,
+    with 35 of the 254 names wider than their boxes. Android's "Bold
+    text" doesn't matter (Roboto Bold measures 0.892). A name is never
+    cut (the `OverflowBox`), but one drawn past its box can touch a
+    neighbor's name or a marker. Whether Flutter follows a maker's own
+    system font (Samsung's "Font style") is for the phone; if it does
+    and names touch, measuring each name once with a `TextPainter` in the
+    overview and giving the rule the widths (it stays pure) would remove
+    the estimate.
+116. **The first switch-on frame, and each new whole zoom level, may
+    hitch** (S04-45, overview design 10.8; low, phone check). QA timed
+    frames on the real surface in the test VM (JIT, with another test
+    group running), the state view at zoom 5.5, offline: the frame after
+    the switch first turns on took 85 to 89 ms (the `counties` line made,
+    then 13,101 more points converted and projected), later switch-ons 29
+    to 44 ms; a frame that reaches a new whole zoom level (flutter_map
+    thins every line once per level) 36 to 83 ms with the switch on and
+    30 to 53 ms with it off. The frames between are cheap (QA's pinch
+    test: nothing is built again within a half level). A release build
+    runs faster than the test VM and a mid-range phone slower than this
+    host, so one or two dropped frames at those moments are possible;
+    the design names the fix if the phone shows it (a coarser cut or the
+    layer's `simplificationTolerance`). Phone steps 1 and 2.
+117. **On a short map the fourth button sits beside "Show all
+    properties", not under it** (S04-45 AC1; trivial, for the analyst).
+    On 640 x 360 dp at 2.0x the map is 224 dp tall, so `MapButtons`'
+    `Wrap` (D03-111) makes two runs: "Zoom in", "Zoom out" and "Show all
+    properties" at x 528, and "Map layers" at x 584, level with "Show
+    all properties" at the bottom right. All four are clear of each
+    other and of the status cards, and the sheet opens (QA's test). AC1's
+    "under" holds where the column fits (the developer's test). The
+    comment in `MapButtons` says the buttons "wrap into a second column
+    to its left"; the extra button goes to the right of the moved
+    column.
+118. **The names stay out of the screen reader's tree** (S04-45 AC8;
+    note). QA agrees: NFR-10 asks for labels on what a user reads and
+    acts on, the overview is for its markers, and each marker's sheet
+    says the county from the property's record ("Llano County · 1,250
+    acres", S04-15). A TalkBack user who turns the switch on hears no
+    change on the map; the switch's line says what it adds.
+119. **QA's round 27 test waited too few turns for real file deletions**
+    (QA round 27; trivial, fixed by QA). `QA S04-47 AC4: a photo
+    delivered after the list is disposed is deleted as before` failed
+    once in the full run's `test/core` group, under load, with both
+    files still on disk; alone it passed three times. It deletes real
+    files and waited `pumpEventQueue()` (20 turns); it now waits up to 2
+    seconds for them, with a dated note. Not S04-45's.
+
+### The owner's phone steps (round 28)
+
+S04-45 AC12, on a release or profile build. The developer's seven steps
+(the handoff), with QA's additions:
+
+1. The developer's step 1. Then, before turning the switch on, open the
+   performance overlay (step 2's) and watch the frame that follows
+   turning it on, with the state view behind the sheet: note any hitch
+   (observation 116).
+2. to 7. The developer's steps 2 to 7, with these checks:
+   - step 3: in both themes, the names read over imagery (green and
+     brown land, a lake, a city) and on the gray background in
+     airplane mode;
+   - step 4: also at the largest text size (Android's settings), where
+     fewer names show and they are larger; a name beside a marker still
+     doesn't touch it or its label.
+8. If the phone lets you choose a system font (for example Samsung's
+   "Font style"), choose a wide one, restart the app, and at about zoom 8
+   (names in most counties) look for two names, or a name and a marker,
+   touching (observation 115). Note whether the names change font at
+   all.
+9. Turn the phone sideways with the largest text size: the overview's
+   four buttons, the "Not on the map" card (with a property not placed)
+   and "Map layers" fit with nothing cut off (observation 117).
+10. Record the phone, the build, the text size, the font and what was
+    seen at each step.
+
+### Review of the code against CLAUDE.md and the decisions (round 28)
+
+| Rule | Finding |
+| --- | --- |
+| D21 | flutter_map's types stay in `core/map/surface/`: `CountyNameLabel` is plain Flutter in `core/map/`; the names' `MarkerLayer` and `OverflowBox` are built in the surface; `layers_test.dart` passes. |
+| D29, D33 | The scene carries each name and its point; the surface draws it centered there and never places, moves or drops one (flutter_map's off-screen culling only skips drawing). The rule is one pure function of the zoom, the text scale and the markers' boxes. |
+| D32 | `counties` is solid, opaque, 1 dp, one line of 673 runs, drawn under the outline. |
+| D34, O43, O44 | `local_settings`, `map.countyLines`, off by default, local and never synced, kept by a restore; the overview only. |
+| D39, O51, O52 | Nothing reads a county from the lines; lines and names hide past `maxZoom` 10. |
+| D10 | The setting in `core/data/`, the seam in `core/map/`, the sheet in `features/map/`; no feature imports another. |
+| D13, O15 | No schema, stored name, route, backup or package change; one `local_settings` key. |
+| NFR-2 | The file is in the app; turning the switch makes no request (developer's test). |
+| NFR-5, NFR-10 | Contrast and tap targets pass in both themes; 320 dp at 2.0x fits; names out of the semantics tree (observation 118); the names' readability on imagery is a phone step. |
+| NFR-15 | No new validation; a failed save is reported, not blocked. |
+| Texts | Three texts, American spelling; the spelling guards pass. |
+| Offline, secrets, packages | Nothing needs the network; no secret; `pubspec.yaml` and `pubspec.lock` unchanged. |
+| Privacy | QA's tests use made-up properties (Home Ranch, Bar B, Dalhart, Amarillo). |
+| Dead code | None found. |
+| Obvious bugs | None found. |
+
+### Sprint 4 (v0.4.0) status after round 28
+
+- S04-45: **Done** (AC12 Needs device). Observations 115 and 116 are low
+  (phone checks), 117 to 119 trivial or notes (119 fixed by QA).
+- S04-47: Done (round 27). D04-14: fixed. D04-16 and D04-17 (minor) are
+  with the analyst.
+- S04-46: Done; S04-17: Done (AC10 Needs device) (round 26). D04-15
+  (minor) is with the analyst.
+- S04-34: Done (round 25).
+- S04-18, S04-33: Done (round 24). S04-40, S04-44: Done (round 23).
+  S04-25: Done (round 22). S04-16: Done (round 21). S04-22: Done (round
+  20).
+- S04-15: Done (round 19, AC12 Needs device).
+- S04-19, S04-41, S04-42: Done (round 18; S04-42 AC8 Needs device).
+- S04-14: Done (round 17). S04-13: Done (round 15). S04-12: Done (round
+  13). S04-43: round 14.
+- S04-36: Done (round 11). S04-39: Done (round 12).
+- S04-20, S04-21, S04-23, S04-24, S04-26, S04-27, S04-28, S04-29, S04-30,
+  S04-31, S04-32: Done (rounds 2 to 7), unchanged. S04-37: round 8.
+  S04-38: round 10.

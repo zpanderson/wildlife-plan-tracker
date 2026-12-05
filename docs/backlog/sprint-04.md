@@ -12196,7 +12196,7 @@ disabled and checked box. QA added 14 widget tests in
 
 ### S04-45 County lines and names
 
-Status: Ready for QA
+Status: Done (QA round 28 of v0.4.0)
 Traces: MAP-14, O37, O43 (D32 to D34 accepted), O44 (the "All properties" map only), O45, O51 (`maxZoom` 10), D21, D29, D32, D33, D34, D39 (accepted, O52), NFR-2, NFR-5; overview design 10.4, 10.6, 10.7 and 10.8, findings C5 and C6
 
 Added on 2026-12-05 from the owner's answers O37, O43 and O44 and
@@ -12614,6 +12614,35 @@ is touched. AC12 is not done: it needs the owner's phone (steps below).
    "Map layers": the switch is as you left it.
 7. Record the phone, the build, the text size and what was seen at each
    step.
+
+**QA (round 28, 2026-12-05, on `1fe0a98`)**
+
+Done, with AC12 Needs device (`docs/qa/sprint-04-v0.4.0-report.md`,
+"Round 28: S04-45"); AC1 to AC11 pass, no defect. The names' rule is pure
+and matches design 10.7's counts exactly. QA's probes found no name over
+another or a marker, or outside its circle, in 148,428 names placed for
+24 random marker sets (spread over Texas, or stacked on label points) at
+every half level and five text scales, nor with the camera up to 0.49
+levels deeper than the grouping zoom; the step order is by rings (one step
+left beats two up), as the handoff reads it. On the real surface a pinch
+within a half level neither calls the rule nor rebuilds the lines' or the
+names' layer, and a regroup calls it once and keeps the lines' layer. A
+failed save puts the switch back with "The change couldn't be saved." over
+the sheet; the button is hidden while the file is still being read; on
+640 x 360 dp at 2.0x the four buttons stay clear of each other and the
+cards. QA agrees with the readings (`SceneReferenceLabel ==`, the ring
+order, the text scale through `TextScaler`, a text size change calling the
+rule, a rename not calling it, the button hidden until the file is read).
+Observations: 115 (low, phone check: a font wider than Roboto could draw a
+name past its box; Roboto's worst is 0.893 of it), 116 (low, phone check:
+the first switch-on frame took 85 to 89 ms and a new whole zoom level 36
+to 83 ms in the test VM), 117 (trivial: on a short map "Map layers" wraps
+beside "Show all properties"), 118 (note: names out of the screen reader's
+tree, agreed), 119 (QA's own round 27 test, fixed). Phone steps: the
+developer's seven with QA's additions, in the report's "The owner's phone
+steps (round 28)". QA added 7 unit tests in
+`app/test/core/domain/map/county_names_round28_qa_test.dart` and 6 widget
+tests in `app/test/features/map/county_lines_round28_qa_test.dart`.
 
 ### S04-46 The overview's fit keeps markers below its status cards
 

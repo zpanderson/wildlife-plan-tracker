@@ -153,6 +153,12 @@ void main() {
     list.dispose();
     held.complete(photo);
     await pumpEventQueue();
+    // The deletions are real file I/O: under load they can take longer
+    // than the event queue's 20 turns (QA round 28 saw it once in a full
+    // run, observation 119), so wait up to 2 seconds for them.
+    for (var i = 0; i < 200 && files().isNotEmpty; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+    }
     expect(files(), isEmpty);
   });
 }
