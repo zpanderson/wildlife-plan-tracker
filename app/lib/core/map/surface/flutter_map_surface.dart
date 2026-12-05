@@ -65,6 +65,10 @@ class _FlutterMapSurfaceState extends ConsumerState<FlutterMapSurface> {
   /// The boundary's and the features' layers, and what they were built
   /// from ([_sceneLayers]).
   ({Object key, List<Widget> layers})? _layers;
+
+  /// The reference lines' layer, and the lines it was built from
+  /// ([_referenceLayer]).
+  ({List<SceneReferenceLine> lines, Widget layer})? _reference;
   _CameraView? _view;
   _TileState? _tileState;
   _StoreTileProvider? _tileProvider;
@@ -185,18 +189,23 @@ class _FlutterMapSurfaceState extends ConsumerState<FlutterMapSurface> {
         ),
         initialZoom: pending is CenterOn ? pending.zoom : texasZoom,
         initialCameraFit: switch (pending) {
-          FitToBounds(:final bounds, :final padding, :final maxZoom)
+          FitToBounds(
+            :final bounds,
+            :final padding,
+            :final topPadding,
+            :final maxZoom,
+          )
               when !bounds.isPoint =>
             CameraFit.bounds(
               bounds: _toLatLngBounds(bounds),
-              padding: EdgeInsets.all(padding),
+              padding: _fitInsets(padding, topPadding),
               maxZoom: _capZoom(layer.maxZoom.toDouble(), maxZoom),
             ),
           _ => null,
         },
         minZoom: layer.minZoom.toDouble(),
         maxZoom: layer.maxZoom.toDouble(),
-        backgroundColor: const Color(0xFF3A3A3A),
+        backgroundColor: const Color(mapBackgroundColor),
         interactionOptions: InteractionOptions(flags: flags),
         onMapReady: _onMapReady,
         onPositionChanged: (_, _) => surface.controller.cameraChanged(),
@@ -227,6 +236,7 @@ class _FlutterMapSurfaceState extends ConsumerState<FlutterMapSurface> {
           evictErrorTileStrategy:
               EvictErrorTileStrategy.notVisibleRespectMargin,
         ),
+        ?_referenceLayer(scene.reference),
         ..._sceneLayers(scene),
         ?_sketchLayer(scene.sketch),
         if (scene.handles.isNotEmpty)
@@ -331,15 +341,51 @@ class _FlutterMapSurfaceState extends ConsumerState<FlutterMapSurface> {
     return null;
   }
 
-  /// The layers of the reference lines, the boundary, the features and the
-  /// property markers, built again only when one of their lists, or
-  /// whether they can be tapped, changes. A scene that changes only its
-  /// sketch or handles (a handle moving, S03-11) keeps the same layer
-  /// widgets, so flutter_map doesn't project them again (map design 3.7).
+  /// The reference lines' layer (the outline of Texas on the overview):
+  /// straight above the tiles, under every other layer, and taking no taps
+  /// (S04-13 AC5; overview design 4.6). Each line's runs are drawn in its
+  /// own color and width (S04-17 AC4).
+  ///
+  /// It is kept apart from the scene's other layers and built again only
+  /// when the lines change: while a new scene's lines are the same objects
+  /// in the same order, whatever list holds them, it is the same widget, so
+  /// flutter_map doesn't project and thin them again when the markers
+  /// regroup or one is selected (S04-17 AC7; finding C9).
+  Widget? _referenceLayer(List<SceneReferenceLine> lines) {
+    if (lines.isEmpty) {
+      _reference = null;
+      return null;
+    }
+    final cached = _reference;
+    if (cached != null && _sameObjects(cached.lines, lines)) {
+      return cached.layer;
+    }
+    final layer = IgnorePointer(
+      key: const ValueKey('reference-layer'),
+      child: PolylineLayer<String>(
+        polylines: [
+          for (final line in lines)
+            for (final ring in line.rings)
+              Polyline<String>(
+                points: [for (final p in ring) _toLatLng(p)],
+                color: Color(line.color),
+                strokeWidth: line.width,
+              ),
+        ],
+      ),
+    );
+    _reference = (lines: lines, layer: layer);
+    return layer;
+  }
+
+  /// The layers of the boundary, the features and the property markers,
+  /// built again only when one of their lists, or whether they can be
+  /// tapped, changes. A scene that changes only its sketch or handles (a
+  /// handle moving, S03-11) keeps the same layer widgets, so flutter_map
+  /// doesn't project them again (map design 3.7).
   List<Widget> _sceneLayers(MapScene scene) {
     final surface = _surface;
     final key = (
-      scene.reference,
       scene.boundary,
       scene.areas,
       scene.lines,
@@ -354,24 +400,6 @@ class _FlutterMapSurfaceState extends ConsumerState<FlutterMapSurface> {
     if (cached != null && cached.key == key) return cached.layers;
     final tappable = surface.onFeatureTap != null;
     final layers = [
-      // Reference lines (the outline of Texas on the overview): straight
-      // above the tiles, under every other layer, and taking no taps
-      // (S04-13 AC5; overview design 4.6).
-      if (scene.reference.isNotEmpty)
-        IgnorePointer(
-          key: const ValueKey('reference-layer'),
-          child: PolylineLayer<String>(
-            polylines: [
-              for (final line in scene.reference)
-                for (final ring in line.rings)
-                  Polyline<String>(
-                    points: [for (final p in ring) _toLatLng(p)],
-                    color: const Color(referenceLineColor),
-                    strokeWidth: referenceLineWidth,
-                  ),
-            ],
-          ),
-        ),
       if (scene.boundary.isNotEmpty)
         PolygonLayer<String>(
           polygons: [for (final area in scene.boundary) ..._polygons(area)],
@@ -604,6 +632,21 @@ final _labeledMarkerAlignment = Marker.computePixelAlignment(
   top: LabeledPropertyMarker.discCenter.dy,
 );
 
+/// A fit's padding: [padding] on the left, right and bottom, and
+/// [topPadding] at the top (S04-46 AC2).
+EdgeInsets _fitInsets(double padding, double topPadding) =>
+    EdgeInsets.fromLTRB(padding, topPadding, padding, padding);
+
+/// Whether [a] and [b] hold the same objects in the same order.
+bool _sameObjects(List<Object> a, List<Object> b) {
+  if (identical(a, b)) return true;
+  if (a.length != b.length) return false;
+  for (var i = 0; i < a.length; i++) {
+    if (!identical(a[i], b[i])) return false;
+  }
+  return true;
+}
+
 /// [zoom], no deeper than [deepest] when it is set (S04-13 AC6).
 double _capZoom(double zoom, double? deepest) =>
     deepest == null ? zoom : math.min(zoom, deepest);
@@ -688,11 +731,16 @@ class _CameraView implements MapCameraView {
           _toLatLng(bounds.southWest),
           _capZoom(pointZoom, deepest),
         );
-      case FitToBounds(:final bounds, :final padding, maxZoom: final deepest):
+      case FitToBounds(
+        :final bounds,
+        :final padding,
+        :final topPadding,
+        maxZoom: final deepest,
+      ):
         _controller.fitCamera(
           CameraFit.bounds(
             bounds: _toLatLngBounds(bounds),
-            padding: EdgeInsets.all(padding),
+            padding: _fitInsets(padding, topPadding),
             maxZoom: _capZoom(maxZoom, deepest),
           ),
         );

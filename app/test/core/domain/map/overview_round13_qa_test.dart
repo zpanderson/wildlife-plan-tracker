@@ -477,17 +477,15 @@ void main() {
       expect(walked, 2);
     });
 
+    // Changed on 2026-12-05 (S04-17 AC8, O45, D32): the outline and the
+    // county lines now come from the Census Bureau's cut-out, and the two
+    // Natural Earth files it replaced are gone from docs/design/data/. The
+    // test reads the Census file, which must be there: no skip.
     test('QA S04-12 AC4 (reading 4): texasBounds holds every point of the '
-        'outline data in docs/design/data/, the 1:50m outline and the '
-        '1:10m county lines', () {
-      final files = [
-        File('../docs/design/data/texas-outline-natural-earth-50m.json'),
-        File('../docs/design/data/texas-counties-natural-earth-10m.json'),
-      ].where((f) => f.existsSync()).toList();
-      if (files.isEmpty) {
-        markTestSkipped('The design data files are no longer in docs/');
-        return;
-      }
+        'outline data in docs/design/data/: the Census Bureau cut-out\'s '
+        'lines and label points', () {
+      final file = File('../docs/design/data/texas-counties-census-500k.json');
+      expect(file.existsSync(), isTrue, reason: file.path);
       var points = 0;
       void walk(Object? node) {
         if (node is List && node.length == 2 && node.every((v) => v is num)) {
@@ -500,16 +498,15 @@ void main() {
         } else if (node is List) {
           node.forEach(walk);
         } else if (node is Map) {
-          // Every [longitude, latitude] pair: rings, lines' points and
-          // the counties' label points.
+          // Every [longitude, latitude] pair: the lines' points and the
+          // counties' label points.
           node.values.forEach(walk);
         }
       }
 
-      for (final file in files) {
-        walk(jsonDecode(file.readAsStringSync()));
-      }
-      expect(points, greaterThan(4000));
+      walk(jsonDecode(file.readAsStringSync()));
+      // 19,231 points on the lines and 254 label points.
+      expect(points, 19231 + 254);
     });
   });
 }

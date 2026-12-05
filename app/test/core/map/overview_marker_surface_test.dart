@@ -671,8 +671,10 @@ void main() {
       ],
     );
 
+    // Changed on 2026-12-05 (S04-17 AC4, D32): reference lines are opaque,
+    // white by default; S04-13 AC5's "white at about 60%" no longer holds.
     testWidgets('S04-13 AC5: they are drawn straight above the tiles and '
-        'under every other layer, 1.5 dp wide, white at about 60%', (
+        'under every other layer, 1.5 dp wide, opaque white (S04-17 AC4)', (
       tester,
     ) async {
       const ring = [
@@ -756,7 +758,8 @@ void main() {
       expect(lines.single.strokeWidth, 1.5);
       expect(lines.single.strokeWidth, referenceLineWidth);
       expect(lines.single.color, const Color(referenceLineColor));
-      expect(lines.single.color.a, closeTo(0.6, 0.01));
+      // Changed on 2026-12-05 (S04-17 AC4, D32): opaque, not 60%.
+      expect(lines.single.color.a, 1.0);
       expect(lines.single.color.r, 1.0);
       expect(lines.single.color.g, 1.0);
       expect(lines.single.color.b, 1.0);

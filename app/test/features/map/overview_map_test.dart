@@ -36,6 +36,7 @@ import '../../support/property_helpers.dart' show saveForm, typeIn;
 import '../../support/test_app.dart';
 import '../plan/plan_edit_qa_test.dart' show loadRoboto, materialFonts;
 import 'map_screen_round9a_qa_test.dart' show bundledCredit;
+import 'overview_fit_cards_test.dart' show cardsTopPadding, fitBelowCards;
 import 'map_overview_test.dart'
     show
         enterOverview,
@@ -270,8 +271,11 @@ void main() {
         [for (final p in placed) p.name],
         ['Bar B', 'Creek Place', 'Home Ranch'],
       );
+      // Changed on 2026-12-05 (S04-46 AC3, v0.4.0 observation 79): with the
+      // "Not on the map" card showing, the fit takes the top padding for
+      // the status cards as laid out, so its markers sit below them.
       expect(f.surface.camera!.moves, [
-        overviewCameraMove(overviewStart([for (final p in placed) p.point])),
+        fitBelowCards(tester, overviewStart([for (final p in placed) p.point])),
       ]);
       expect(f.surface.camera!.moves.single, isA<FitToBounds>());
 
@@ -298,6 +302,9 @@ void main() {
       await f.app.properties.setMapPoint(a.id, gp(36.7, -97.1)); // Oklahoma
       await f.app.addProperty('Bar B');
       await openOverview(tester, f);
+      // Changed on 2026-12-05 (S04-46 AC3, v0.4.0 observation 79): with the
+      // "Not on the map" card showing, the fit takes the top padding for
+      // the status cards as laid out, so its markers sit below them.
       expect(f.surface.camera!.moves, [
         FitToBounds(
           GeoBounds.around([
@@ -306,6 +313,7 @@ void main() {
             gp(36.7, -97.1),
           ]),
           padding: overviewFitPadding,
+          topPadding: cardsTopPadding(tester),
           maxZoom: propertyZoom,
         ),
       ]);

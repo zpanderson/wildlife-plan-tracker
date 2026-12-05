@@ -216,29 +216,63 @@ bool _sameIds(List<String> a, List<String> b) {
 }
 
 /// A line drawn for reference above the imagery and under everything
-/// else, which takes no taps (overview design 4.6): the outline of Texas
-/// on the overview. Each ring is drawn as one line through its points in
-/// order; a closed ring repeats its first point at its end.
+/// else, which takes no taps (overview design 4.6, 10.6): the outline of
+/// Texas on the overview. Each ring is drawn as one line through its points
+/// in order, in the line's [color] and [width]; a closed ring repeats its
+/// first point at its end, and an open border is a run like any other.
 final class SceneReferenceLine {
-  SceneReferenceLine({required this.id, required List<List<GeoPoint>> rings})
-    : rings = List.unmodifiable([
-        for (final ring in rings) List<GeoPoint>.unmodifiable(ring),
-      ]);
+  SceneReferenceLine({
+    required this.id,
+    required List<List<GeoPoint>> rings,
+    this.color = referenceLineColor,
+    this.width = referenceLineWidth,
+  }) : rings = List.unmodifiable([
+         for (final ring in rings) List<GeoPoint>.unmodifiable(ring),
+       ]);
 
   /// The line's permanent id in its data file (for example `texas`).
   final String id;
   final List<List<GeoPoint>> rings;
 
+  /// ARGB, opaque (D32; S04-17 AC4).
+  final int color;
+
+  /// In dp.
+  final double width;
+
+  @override
+  bool operator ==(Object other) {
+    if (identical(this, other)) return true;
+    if (other is! SceneReferenceLine ||
+        other.id != id ||
+        other.color != color ||
+        other.width != width ||
+        other.rings.length != rings.length) {
+      return false;
+    }
+    for (var i = 0; i < rings.length; i++) {
+      final a = rings[i];
+      final b = other.rings[i];
+      if (a.length != b.length) return false;
+      for (var j = 0; j < a.length; j++) {
+        if (a[j] != b[j]) return false;
+      }
+    }
+    return true;
+  }
+
+  @override
+  int get hashCode => Object.hash(id, color, width, rings.length);
+
   @override
   String toString() => 'SceneReferenceLine($id, ${rings.length} rings)';
 }
 
-/// A reference line's color, ARGB with its opacity: white at 60% (S04-13
-/// AC5). The one place its color and opacity are set (D32 proposes opaque
-/// lines, 0xFFFFFFFF).
-const referenceLineColor = 0x99FFFFFF;
+/// A reference line's color unless it has its own: opaque white (S04-17
+/// AC4, D32; it replaces S04-13 AC5's white at 60%).
+const referenceLineColor = 0xFFFFFFFF;
 
-/// A reference line's width, in dp (S04-13 AC5).
+/// A reference line's width unless it has its own, in dp (S04-13 AC5).
 const referenceLineWidth = 1.5;
 
 /// The property marker's disc: white, so it is no activity's color.
@@ -338,9 +372,10 @@ final class MapScene {
   /// An empty scene.
   static final empty = MapScene();
 
-  /// Reference lines (the outline of Texas on the overview, S04-12 AC5):
-  /// above the imagery and under everything else, taking no taps. Empty on
-  /// a property's own map.
+  /// Reference lines (the outline of Texas on the overview, S04-12 AC5,
+  /// S04-17 AC5): above the imagery and under everything else, taking no
+  /// taps. Empty on a property's own map. A surface keeps its line layer
+  /// while these are the same objects in the same order (S04-17 AC7).
   final List<SceneReferenceLine> reference;
 
   /// The boundary, a white dashed outline with no fill, under everything

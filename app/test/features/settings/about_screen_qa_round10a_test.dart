@@ -47,6 +47,10 @@ List<String> _bundledLinks() {
     'https://tpwd.texas.gov/publications/pwdforms/media/pwd_885_w7000_open_space_agric_valuation_wildlife_mgmt_plan.pdf',
     layer['attributionUrl']! as String,
     layer['source']! as String,
+    // Changed on 2026-12-05 (S04-17 AC9, D39): the state outline and county
+    // lines' row, from their file.
+    (_json('assets/map/reference_lines.json')['source']! as Map)['url']
+        as String,
     // S04-6 AC9: the map icons' credits, from the bundled library.
     for (final credit in symbolCredits()) ...[
       credit.home!.toString(),
@@ -115,7 +119,8 @@ void main() {
       await _openAbout(tester);
 
       final links = _bundledLinks();
-      expect(links, hasLength(18));
+      // 19 since S04-17 AC9 (2026-12-05): the Census Bureau's link.
+      expect(links, hasLength(19));
       final shown = [
         for (final b in tester.widgetList<TextButton>(
           find.descendant(
@@ -137,6 +142,8 @@ void main() {
       expect(find.text('Retrieved Nov 29, 2026'), findsOneWidget);
       expect(find.text('Retrieved Nov 30, 2026'), findsNWidgets(9));
       expect(find.text('Retrieved Dec 1, 2026'), findsOneWidget);
+      // S04-17 AC9 (2026-12-05): the state and county lines, Dec 5.
+      expect(find.text('Retrieved Dec 5, 2026'), findsOneWidget);
       expect(find.textContaining("couldn't be loaded"), findsNothing);
     });
 
@@ -195,7 +202,8 @@ void main() {
           await tester.pumpAndSettle();
           expect(tester.takeException(), isNull, reason: url);
         }
-        expect(opener.opened, hasLength(18));
+        // 19 since S04-17 AC9 (2026-12-05): the Census Bureau's link.
+        expect(opener.opened, hasLength(19));
         // The last paragraph of "Important" and the imagery credit were
         // passed on the way down.
         expect(tester.takeException(), isNull);
