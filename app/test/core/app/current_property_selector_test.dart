@@ -229,10 +229,14 @@ class E { Future<void> f(s) => s.setValue('lastPropertyId', 'x'); }
         clock: () => DateTime.utc(2026, 12, 4),
       );
       final storedWhenEnded = <String?>[];
+      // Changed on 2026-12-04 for S04-16 AC9 (QA observations 64 and 71):
+      // `endOverview` now gives the function that ends the overview, which
+      // `select` takes before the write; what is checked is unchanged.
       final selector = CurrentPropertySelector(
         settings: settings,
-        endOverview: () async =>
-            storedWhenEnded.add(await settings.getValue('lastPropertyId')),
+        endOverview: () =>
+            () async =>
+                storedWhenEnded.add(await settings.getValue('lastPropertyId')),
       );
       await selector.select('property-b');
       await pumpEventQueue();

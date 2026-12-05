@@ -59,6 +59,7 @@ import 'package:wildlife_plan_tracker/features/map/feature_sheet.dart';
 import 'package:wildlife_plan_tracker/features/map/filters_sheet.dart';
 import 'package:wildlife_plan_tracker/features/map/map_icons_screen.dart';
 import 'package:wildlife_plan_tracker/features/map/map_screen.dart';
+import 'package:wildlife_plan_tracker/features/map/not_on_map_sheet.dart';
 import 'package:wildlife_plan_tracker/features/map/overview_sheet.dart';
 import 'package:wildlife_plan_tracker/features/photos/photo_viewer_screen.dart';
 import 'package:wildlife_plan_tracker/features/plan/plan_screen.dart';
@@ -828,6 +829,32 @@ final barSurfaces = <BarSurface>[
       w.map.surface.tapProperty(
         w.map.surface.scene.properties.single.propertyId,
       );
+      await tester.pumpAndSettle();
+    },
+  ),
+  BarSurface(
+    '"Not on the map" on the overview (two properties with no point)',
+    'sheet features/map/not_on_map_sheet.dart showNotOnMapSheet',
+    shows: find.byType(NotOnMapSheet),
+    open: (tester, w) async {
+      // Neither property placed: the card's "Show" lists both (S04-16 AC3).
+      for (final id in [w.property.id, w.other.id]) {
+        await (w.app.db.update(
+          w.app.db.properties,
+        )..where((row) => row.id.equals(id))).write(
+          const PropertiesCompanion(
+            boundary: Value(null),
+            mapPoint: Value(null),
+            addressPoint: Value(null),
+          ),
+        );
+      }
+      await _openMap(tester, w);
+      await tester.tap(find.byType(PropertyTitle).first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('switcher-all-properties')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('overview-not-on-map-show')));
       await tester.pumpAndSettle();
     },
   ),

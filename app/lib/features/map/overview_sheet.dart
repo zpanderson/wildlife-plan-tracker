@@ -6,10 +6,31 @@ import '../../core/app/property_labels.dart';
 import '../../core/domain/map/geo_point.dart';
 import 'overview_data.dart';
 
-/// The overview's texts (S04-15; overview design, texts).
+/// The overview's texts (S04-15, S04-16; overview design, texts).
 abstract final class OverviewTexts {
   /// A row's button: makes the property current and shows its map (AC5).
   static const openMap = 'Open map';
+
+  /// What a screen reader hears for [openMap] on [name]'s row: "Open map,
+  /// Bar B" (S04-16 AC8).
+  static String openMapFor(String name) => '$openMap, $name';
+
+  /// What a screen reader hears for "Place on map" on [name]'s row in "Not
+  /// on the map": "Place on map, Bar B" (S04-16 AC8).
+  static String placeOnMapFor(String name) => '$placeOnMapLabel, $name';
+
+  /// The card's text for [count] properties that aren't on the map (S04-16
+  /// AC2): "1 property isn't on the map", "2 properties aren't on the map".
+  static String notOnMapCount(int count) => count == 1
+      ? '1 property isn\'t on the map'
+      : '$count properties aren\'t on the map';
+
+  /// The card's button: opens "Not on the map" (S04-16 AC3).
+  static const show = 'Show';
+
+  /// The title of the sheet of properties that aren't on the map (S04-16
+  /// AC3).
+  static const notOnMapTitle = 'Not on the map';
 
   /// The group sheet's button: fits its properties (AC6).
   static const zoomIn = 'Zoom in';
@@ -19,6 +40,39 @@ abstract final class OverviewTexts {
 
   /// A group sheet's title: "3 properties here" (AC6).
   static String here(int count) => '$count properties here';
+}
+
+/// Closes an overview's sheet (a marker's, or "Not on the map") when the
+/// overview ends by any route (S04-15 AC10), or when it has no row left.
+mixin OverviewSheetClosing<T extends ConsumerStatefulWidget>
+    on ConsumerState<T> {
+  var _closing = false;
+
+  /// Closes the sheet with no result, once, after the frame: the overview
+  /// has ended, or every row has gone.
+  void closeSheet() {
+    if (_closing) return;
+    _closing = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final route = ModalRoute.of(context);
+      if (route == null || !route.isActive) return;
+      final navigator = Navigator.of(context);
+      if (route.isCurrent) {
+        navigator.pop();
+      } else {
+        navigator.removeRoute(route);
+      }
+    });
+  }
+
+  /// Listens, from `build`, for the overview to end, and closes the sheet
+  /// when it does.
+  void closeWhenOverviewEnds() {
+    ref.listen<bool>(mapOverviewProvider, (_, showing) {
+      if (!showing) closeSheet();
+    });
+  }
 }
 
 /// What the user chose in a marker's sheet.
@@ -56,8 +110,9 @@ Future<OverviewSheetResult?> showOverviewMarkerSheet(
   builder: (_) => OverviewMarkerSheet(propertyIds: propertyIds),
 );
 
-/// A marker's properties, one row each: the name in full (two lines at
-/// most), county and acres, where its point comes from, and "Open map".
+/// A marker's properties, one row each: the name in full, on as many lines
+/// as it needs (S04-16 AC7), county and acres, where its point comes from,
+/// and "Open map", which a screen reader hears with the name (S04-16 AC8).
 /// With several, the title "3 properties here" and, unless they all share
 /// one point, "Zoom in" (S04-15 AC4, AC6).
 ///
@@ -76,32 +131,11 @@ class OverviewMarkerSheet extends ConsumerStatefulWidget {
       _OverviewMarkerSheetState();
 }
 
-class _OverviewMarkerSheetState extends ConsumerState<OverviewMarkerSheet> {
-  var _closing = false;
-
-  /// Closes the sheet with no result, once, after the frame: the overview
-  /// has ended, or every row has gone.
-  void _close() {
-    if (_closing) return;
-    _closing = true;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      final route = ModalRoute.of(context);
-      if (route == null || !route.isActive) return;
-      final navigator = Navigator.of(context);
-      if (route.isCurrent) {
-        navigator.pop();
-      } else {
-        navigator.removeRoute(route);
-      }
-    });
-  }
-
+class _OverviewMarkerSheetState extends ConsumerState<OverviewMarkerSheet>
+    with OverviewSheetClosing<OverviewMarkerSheet> {
   @override
   Widget build(BuildContext context) {
-    ref.listen<bool>(mapOverviewProvider, (_, showing) {
-      if (!showing) _close();
-    });
+    closeWhenOverviewEnds();
     final data = ref.watch(overviewDataProvider).value;
     if (data == null) return const SizedBox(height: 120);
     final rows = [
@@ -110,7 +144,7 @@ class _OverviewMarkerSheetState extends ConsumerState<OverviewMarkerSheet> {
           (id: id, name: row.name, placed: data.placedById(id)!),
     ];
     if (rows.isEmpty) {
-      _close();
+      closeSheet();
       return const SizedBox(height: 120);
     }
     final theme = Theme.of(context);
@@ -200,12 +234,8 @@ class _PropertyRow extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  name,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.titleMedium,
-                ),
+                // In full, on as many lines as it needs (S04-16 AC7).
+                Text(name, style: theme.textTheme.titleMedium),
                 if (subtitle != null)
                   Text(subtitle, style: theme.textTheme.bodyMedium),
                 Text(source, style: theme.textTheme.bodyMedium?.merge(muted)),
@@ -215,7 +245,12 @@ class _PropertyRow extends StatelessWidget {
           const SizedBox(width: 8),
           FilledButton.tonal(
             onPressed: onOpenMap,
-            child: const Text(OverviewTexts.openMap),
+            // Read with the name: "Open map, Bar B" (S04-16 AC8).
+            child: Semantics(
+              label: OverviewTexts.openMapFor(name),
+              excludeSemantics: true,
+              child: const Text(OverviewTexts.openMap),
+            ),
           ),
         ],
       ),
