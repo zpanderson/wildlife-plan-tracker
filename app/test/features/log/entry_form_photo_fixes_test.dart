@@ -125,8 +125,8 @@ void main() {
 
     testWidgets(
       'S03-16 AC5 (D03-170): once Discard is chosen while photos are being '
-      'prepared, Save is disabled and a tap on it saves nothing; Discard '
-      'deletes the files and closes the form',
+      'prepared, the form closes at once (S04-47 AC4), so no Save can '
+      'follow; the photo is deleted once it is ready and nothing is saved',
       (tester) async {
         final (photos, _, key) = await _ranch();
         await photos.pump(tester);
@@ -139,10 +139,12 @@ void main() {
         await tester.tap(_inDialog('Discard'));
         await _frames(tester);
 
-        final save = find.widgetWithText(TextButton, 'Save');
-        expect(tester.widget<TextButton>(save).onPressed, isNull);
-        await tester.tap(save, warnIfMissed: false);
-        await _frames(tester);
+        // Changed on 2026-12-05 for S04-47 AC4 (observation 86): the form
+        // waited for the photo with Save disabled; it now closes at once,
+        // before the photo is ready, so there is no Save left to tap.
+        expect(find.byType(PhotoSection), findsNothing, reason: 'closed');
+        expect(find.widgetWithText(TextButton, 'Save'), findsNothing);
+        expect(photos.intake.discarded, isEmpty, reason: 'not ready yet');
         photos.intake.hold!.complete();
         await tester.pumpAndSettle();
 

@@ -12257,7 +12257,7 @@ one nearest the top left without panning first.
 
 ### S04-47 A reminder tapped while a form saves, and "Discard" with photos being prepared
 
-Status: Todo
+Status: Ready for QA
 Traces: D31 (accepted, O36), D03-170, S03-5 AC8 (`openNotificationRoute`), S03-16 AC5, S04-19 AC5, S04-25 AC3, AC4 and AC6, S04-34 AC10; SCH-4, SCH-5, SCH-6 and SCH-7 (the reminders whose route is pushed), LOG-1, PHO-1; v0.4.0 observations 84 and 86 (added on 2026-12-05)
 
 Added on 2026-12-05 from v0.4.0 observations 84 and 86. While a form's
@@ -12393,6 +12393,229 @@ I type for the reminder is lost.
   as they are.
 - No schema, stored name, route, text or package change. No page, sheet
   or dialog is added, so S04-43's guard list is unchanged.
+
+**Handoff (developer, 2026-12-05)**
+
+Built on `1251feb`, in one batch with D04-14's fix. AC1 to AC4 have
+tests; none is `[manual]`. No schema, stored name, route, text or package
+change; no page, sheet or dialog is added, so S04-43's surface list is
+unchanged (`system_bar_scan_test.dart` passes).
+
+*What changed, per criterion*
+
+- AC1 to AC3, the registry's second question.
+  - `app/lib/core/app/form_guards.dart`:
+    - `FormGuard` takes an optional `busy` callback.
+    - `FormGuards.refusesPush()` asks the registered forms, the last
+      registered first, and is true at the first one whose `busy`
+      answers true. It never calls `ask`, `discard` or `kept`, and a
+      registration with no `busy` (a map edit, S04-33) is never busy.
+    - The class's doc comment says so.
+  - `app/lib/core/widgets/discard_guard.dart`: the guard's registration
+    passes `busy: _busyToBePushedOver`, which is true only while the
+    form's `busy` is, and then calls `onBusy`, so the form says
+    "Saving…" as for Back. A changed, idle form answers false and is
+    asked nothing (S04-19 AC5).
+  - `app/lib/core/app/notifications.dart`: `openNotificationRoute` returns
+    before `router.push` when `guards.refusesPush()`. Home's route is
+    unchanged. The doc comment says so.
+  - The entry form's message is S04-25's `_savingNotice`, so it shows
+    once while it shows (AC1). The four forms get it through their
+    existing `busy`/`onBusy` (AC2); nothing changed in the chore editor,
+    the feature form or the practice editor.
+- AC2, observation 103 (Add property's window). Choice: **the form stays
+  busy and registered until it has gone Home.**
+  - `app/lib/features/properties/property_form_screen.dart`: for Add
+    property, `_closing` is now set after `selectCurrentProperty`, in a
+    `finally`, just before `router.go(home)`. Until then `_saving` stays
+    true, so the guard is busy and registered: a pushed reminder is
+    dropped with "Saving…", Back shows "Saving…", and a Home reminder is
+    refused as during the write.
+  - If `selectCurrentProperty` throws, `_closing` is still set and the
+    error goes on as before (no `go`, as today).
+  - Edit property is unchanged: it sets `_closing` and pops in the same
+    frame.
+- AC4.
+  - `app/lib/features/log/entry_form_screen.dart`: `_discardNew` no
+    longer awaits `_photos.idle`. It sets `_discarding`, then deletes the
+    new photos already prepared and the new files. The guard closes the
+    form as soon as that ends.
+  - `app/lib/core/widgets/photo_list.dart`: `discardNew()` sets
+    `_discarded` before anything else. A photo whose preparation ends
+    after that is discarded with its files, as after `dispose`, instead of
+    being added to the list. A failed preparation discards nothing, as
+    before.
+  - Receipts: `_addReceiptPhoto` and `_attachFiles` now discard what
+    comes back when `!mounted || _discarding`, so a receipt that is ready
+    between "Discard" and the form's disposal isn't left on the form.
+    `_addReceiptPhoto` reads `attachmentServiceProvider` before its first
+    await, as `_attachFiles` already did, so the discard after disposal
+    doesn't use `ref` once the widget is gone.
+  - "Keep editing", and "Discard" with nothing being prepared, are
+    unchanged.
+
+*D04-14: fixed*
+
+`app/lib/features/map/map_screen.dart`, `_openBoundary`: the property's
+id is kept before the boundary's sheet, the boundary is read by that id,
+and the edit starts only while `_isCurrent(id)` (D04-13's pattern). If
+another property became current during the sheet or the read, no edit
+opens.
+- QA's `QA S04-34 D04-14: when Creek Place becomes current while "Edit
+  shape" reads …` (`app/test/features/map/s04_34_map_round25_qa_test.dart`)
+  is unskipped, with a dated note.
+- Its "(as built)" test is deleted.
+
+*Tests* (new ones named `S04-47 ACn: …`)
+
+- New `app/test/core/app/form_guards_busy_test.dart` (5 unit tests):
+  - no form: false;
+  - a changed, idle form: false, and it is asked nothing else;
+  - a registration with no `busy`: false;
+  - busy forms: true, asked last first, stopping at the first busy one,
+    with nothing asked, discarded, unregistered or told `kept`;
+  - false again once the busy form is unregistered.
+- New `app/test/features/log/entry_form_busy_reminder_test.dart` (11
+  widget tests):
+  - AC1, one per route, each tapped twice:
+    - `/log/new?…`, form changed, Save waiting for the position: "Saving…"
+      once, no dialog, nothing pushed, current property unchanged; then
+      saved once with the tapped notes, closed to Home;
+    - `/schedule?…`, unchanged form from Home's overdue row: dropped;
+      when saved, Home shows "Entry saved";
+    - `/properties/<id>` with the insert refused: dropped; "The entry
+      couldn't be saved." shows, the form keeps its values; the same
+      reminder tapped then is pushed with no question, and Back returns
+      to the form with its notes (AC3's "after a save that failed").
+  - AC3: a chore's `/log/new` over a changed, idle form opens its form at
+    once, with no question, and Back returns to the first form with its
+    notes.
+  - AC4, with photos held in preparation:
+    - new entry, one photo prepared and one held: the form is gone before
+      the hold is released, the prepared copy is discarded at once, the
+      held one once ready; no entry, no photo row, no exception;
+    - editing an entry: gone at once; the row's `updatedAt` and text are
+      unchanged, no photo row, discarded once;
+    - a held photo whose preparation fails after the close: nothing to
+      discard, no entry, no photo row, no exception;
+    - a Home route's "Discard 1 new photo?": Creek Place's Home shows
+      before the release; discarded once, nothing saved;
+    - a photo ready between "Discard" and the close (the new file's
+      deletion held): discarded once, not shown on the form;
+    - a receipt still being added when the form closes: discarded when
+      ready, no document row;
+    - a receipt ready between "Discard" and the close: discarded with
+      the new file.
+- `app/test/features/forms/save_busy_test.dart` (5 new widget tests):
+  - AC2, in the loop over the four forms (one test per form): the forms
+    take turns with `/schedule?…` and `/properties/<id>`. Each tap is
+    made twice and shows "Saving… The form closes when it's saved." once,
+    with no dialog. Nothing is pushed and the current property stays.
+    Once the write ends, the form closes once to the screen under it, it
+    is unregistered and the feature form returns "Feeder 5".
+  - Observation 103: Add property with the new property's selection held
+    after the write. The form is still registered; `/properties/<Home
+    Ranch>` is dropped with "Saving…". When the selection ends, Home shows
+    Creek Place and nothing is registered.
+- Existing tests changed, each with a dated note naming its observation:
+  - `entry_form_save_waits_round22_qa_test.dart`:
+    - both `QA S04-25 (observation 84, as built): …` tests now expect the
+      chore's reminder dropped with "Saving…", one form only, the entry
+      saved once and the form closed. The second one no longer types in
+      a second form (none opens), and checks one registration (busy),
+      then none;
+    - `QA S04-25 (observation 86, as built): …` now expects the form gone
+      right after "Discard", the copy discarded once after the release,
+      nothing saved. The Back and typing checks went with the form. It
+      pumps 10 frames after "Discard", not 5, for the dialog's and the
+      route's closing animations;
+    - the file's header has a dated line.
+  - `entry_form_photo_fixes_test.dart`, `S03-16 AC5 (D03-170): once
+    Discard is chosen while photos are being prepared, …`: now expects
+    the form closed with no Save to tap and nothing discarded until the
+    release, then one discard and no rows. Its name's tail changed to
+    say so.
+  - `entry_form_round13b_qa_test.dart`, `QA S03-16 AC5, S03-18 AC8
+    (D03-170): Back and Discard while 2 photos are prepared, …`: now
+    expects the form closed right after "Discard", the receipt's copy
+    discarded at once and the photos' not yet. Its later checks are kept
+    (nothing saved, 2 photo copies and 1 file discarded, closed once,
+    Home under it). The Save tap and second Back went with the form, and
+    its name's tail changed to say so.
+  - QA's two `(observation 85, as built)` tests are unchanged and pass.
+  - The Agenda test in `notification_discard_test.dart` is unchanged and
+    passes.
+- No other test changed.
+
+*Probes* (each broken, run, then restored)
+
+1. AC3's probe, the `refusesPush` check taken out of
+   `openNotificationRoute`: 10 tests fail. They are AC1's three, QA's
+   two observation 84 tests, AC2's four and the Add property test.
+2. Add property's `_closing` set before `selectCurrentProperty` again:
+   the Add property test fails.
+3. `FormPhotoList`'s `_discarded` check removed: the "photo ready between
+   Discard and the close" test fails (no discard).
+4. `_discarding` removed from `_addReceiptPhoto`'s check: the "receipt
+   ready between Discard and the close" test fails (only the file is
+   discarded).
+5. `await _photos.idle` put back in `_discardNew`: five AC4 tests fail
+   (new entry, editing, the Home route, the photo ready before the close
+   and the receipt still being added), and so does the failed-preparation
+   test, run on its own with the same break after it was added.
+6. D04-14: `_openBoundary`'s `_isCurrent` check put back to `mounted`:
+   QA's unskipped D04-14 test fails.
+
+*Checks*
+
+- `flutter analyze`: no issues.
+- `flutter test`, in six groups of at most two at a time
+  (`test/core` and `test/features/map` each split in two): 7929 passed,
+  12 skipped, 0 failed.
+  - It ran from 06:28 to 07:01 UTC: about 33 minutes, and 61 minutes of
+    group time.
+  - The tile store's "(race, as built)" test passed in its group.
+- `build_runner` leaves the tree clean.
+- Only the files changed here were formatted.
+
+*Readings*
+
+1. **The busy query and Back share `onBusy`.** While the entry form's
+   `_discarding` (busy, but not `_saving`), a pushed reminder is dropped
+   with no message, since `_savingNotice` speaks only while Save runs. The
+   form is then about to close by popping the top route, so dropping is
+   what keeps the reminder's screen from being popped.
+2. **The registry stops at the first busy form**, so only that form
+   speaks. Two busy forms can't both be open now: nothing is pushed over
+   a busy form.
+3. **The entry form's `_close` when it can't pop** (a form opened with
+   `go`) has the same window as Add property: `_closing`, then
+   `selectCurrentProperty`, then `router.go(home)`. Nothing in the app
+   opens the entry form with `go` (notifications push it), so I left it.
+   If a later story opens it with `go`, it should follow Add property.
+4. **A preparation's message can show after "Discard".** A photo that
+   fails, or that S03-14 AC9 skips, after the form has closed shows its
+   message ("IMG_0001.jpg couldn't be added.") on the screen under the
+   form: `addPhotos` shows it on the messenger it read before the wait.
+   That was already the case when the form was gone for another reason,
+   but it is now the usual case after "Discard" with photos being
+   prepared. I left it, since no criterion covers it. Hiding it would
+   mean `addPhotos` checking the form.
+5. **Only `_addReceiptPhoto` has a test for the `_discarding` check.**
+   `_attachFiles` got the same one-line change, untested: the file
+   picker's fake answers at once, so it can't be held between "Discard"
+   and the close.
+
+*For QA*
+
+- Observation 103's other two points are left as asked: the four forms'
+  fields aren't locked while busy, and "Delete" in the chore and practice
+  editors isn't blocked while Save runs.
+- The gap in the frame after the Save tap (observation 85) is unchanged:
+  an unchanged form isn't registered until its next build, so a reminder
+  in that frame is still pushed.
+- D04-14's `deleted` branch (`_refitWithoutBoundary`) still has no
+  property check. It only refits the map that is showing.
 
 ### S04-48 A practice chore counts toward the last notification only while its practice applies
 

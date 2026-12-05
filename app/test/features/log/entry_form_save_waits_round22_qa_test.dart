@@ -7,6 +7,8 @@
 // the frame the save fails (AC6); and, as built, a reminder that pushes a
 // route while Save waits, and input that reaches the focused field before
 // the first frame after the tap.
+// Changed on 2026-12-05 for S04-47: the observation 84 and 86 tests now
+// expect the reminder dropped and the form closed at once after "Discard".
 import 'dart:async';
 import 'dart:ui' show Tristate;
 
@@ -411,9 +413,9 @@ void main() {
 
   group('QA S04-25 (round 22, as built): outside the criteria', () {
     testWidgets('QA S04-25 (observation 86, as built): after "Discard" while '
-        'a photo is prepared, the form waits for it with no sign: Back '
-        'shows nothing, and the fields still take typing; the form then '
-        'closes and nothing is saved', (tester) async {
+        'a photo is prepared, the form closes at once (S04-47 AC4), before '
+        'the photo is ready; once it is, its copy is discarded and nothing '
+        'is saved', (tester) async {
       final (photos, _, key) = await ranch();
       await photos.pump(tester);
       await pushTo(tester, AppRoutes.logPractice(key));
@@ -428,30 +430,29 @@ void main() {
           matching: find.text('Discard'),
         ),
       );
-      await _frames(tester, 5);
-      expect(_logForm, findsOneWidget, reason: 'waits for the photo');
-
-      await tester.pageBack();
-      await _frames(tester, 5);
-      expect(_message, findsNothing);
-      expect(find.byType(SnackBar), findsNothing);
+      // The dialog's and the route's closing animations.
+      await _frames(tester);
+      // Changed on 2026-12-05 for S04-47 AC4 (observation 86): the form
+      // waited for the photo with no sign, Back showing nothing and the
+      // fields taking typing that was then dropped. It now closes at once,
+      // so there is no Back or typing left to check on it.
+      expect(_logForm, findsNothing, reason: 'closed at once');
       expect(find.byType(AlertDialog), findsNothing);
-      await tester.enterText(field('Notes'), 'Typed while discarding');
-      await _frames(tester, 3);
-      expect(notesText(tester), 'Typed while discarding');
+      expect(_message, findsNothing);
+      expect(photos.intake.discarded, isEmpty, reason: 'not ready yet');
 
       photos.intake.hold!.complete();
       await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
       expect(_logForm, findsNothing);
       expect(await photos.db.select(photos.db.logEntries).get(), isEmpty);
       expect(photos.intake.discarded, hasLength(1));
     });
 
     testWidgets('QA S04-25 (observation 84, as built): a practice chore\'s '
-        'reminder (a pushed /log/new route) while Save waits isn\'t '
-        'dropped: its form opens on top, and when the first save ends, '
-        'its pop closes the new form instead, leaving the saved form open '
-        'with Save disabled', (tester) async {
+        'reminder (a pushed /log/new route) while Save waits is dropped '
+        '(S04-47 AC1): "Saving…" shows, nothing is pushed; when the save '
+        'ends, the saved form closes to Home', (tester) async {
       final (app, home, creek, location) = await _ranches();
       await app.pump(tester);
       final fence = (await app.plans.getSavedPractices(creek.id)).single;
@@ -471,40 +472,34 @@ void main() {
       ).toString();
       app.notifications.tap(payloadFor(route));
       await _frames(tester);
+      // Changed on 2026-12-05 for S04-47 AC1 (observation 84): the tap
+      // wasn't dropped, its form opened on top and the first save's pop
+      // closed it, leaving the saved form open with Save disabled. It is
+      // now dropped with the form's "Saving…" message.
       expect(find.byType(AlertDialog), findsNothing);
-      expect(_message, findsNothing, reason: 'not dropped');
+      expect(_message, findsOneWidget, reason: 'dropped, and says why');
       expect(
         find.byType(EntryFormScreen, skipOffstage: false),
-        findsNWidgets(2),
-        reason: 'pushed on top',
+        findsOneWidget,
+        reason: 'nothing pushed',
       );
-      expect(find.text('Fence repair'), findsOneWidget);
+      expect(find.text('Fence repair'), findsNothing);
 
       location.answers.first.complete(null);
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
       expect((await storedEntries(app)).single.notes, 'Burned the east unit');
-      // As built: the reminder's form was popped, the saved form stays.
       expect(find.text('Fence repair'), findsNothing);
-      expect(_logForm, findsOneWidget);
-      expect(notesText(tester), 'Burned the east unit');
-      final save = find.descendant(
-        of: find.byType(AppBar),
-        matching: find.byType(TextButton),
-      );
-      expect(tester.widget<TextButton>(save).onPressed, isNull);
-      // Back closes it with no question.
-      await tester.pageBack();
-      await tester.pumpAndSettle();
-      expect(_logForm, findsNothing);
+      expect(_logForm, findsNothing, reason: 'the saved form closed');
+      expect(appBarText('Home Ranch'), findsOneWidget);
       expect(find.byType(AlertDialog), findsNothing);
       expect(await storedEntries(app), hasLength(1));
     });
 
-    testWidgets('QA S04-25 (observation 84, as built): with notes typed in '
-        'the reminder\'s pushed form, the first save\'s pop closes that '
-        'form anyway, with no question: its notes are lost (D31), and its '
-        'guard is left with nothing registered', (tester) async {
+    testWidgets('QA S04-25 (observation 84, as built): the reminder\'s '
+        'route is dropped while Save waits (S04-47 AC1), so no second form '
+        'opens to type in and lose: one form is registered (busy), and '
+        'none once the save has closed it', (tester) async {
       final (app, home, creek, location) = await _ranches();
       await app.pump(tester);
       final fence = (await app.plans.getSavedPractices(creek.id)).single;
@@ -523,21 +518,20 @@ void main() {
       ).toString();
       app.notifications.tap(payloadFor(route));
       await _frames(tester);
-      expect(find.text('Fence repair'), findsOneWidget);
-      await typeNotes(tester, 'Mended the north fence');
-      expect(guardsOf(tester).count, 2, reason: 'busy, and changed');
+      // Changed on 2026-12-05 for S04-47 AC1 (observation 84): the
+      // reminder's form opened on top, took notes, and the first save's
+      // pop closed it with them, unasked (D31). Nothing opens now.
+      expect(find.text('Fence repair'), findsNothing);
+      expect(_message, findsOneWidget);
+      expect(guardsOf(tester).count, 1, reason: 'busy');
 
       location.answers.first.complete(null);
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
       expect((await storedEntries(app)).single.notes, 'Burned the east unit');
-      // As built: `router.pop` closes the top route whatever its guard
-      // says, so the reminder's form and its notes are gone, unasked.
       expect(find.byType(AlertDialog), findsNothing);
       expect(find.text('Fence repair'), findsNothing);
-      expect(find.text('Mended the north fence'), findsNothing);
-      expect(_logForm, findsOneWidget);
-      expect(notesText(tester), 'Burned the east unit');
+      expect(_logForm, findsNothing);
       expect(guardsOf(tester).count, 0);
     });
 

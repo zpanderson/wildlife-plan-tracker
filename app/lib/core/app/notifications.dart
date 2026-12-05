@@ -198,6 +198,11 @@ final notificationsEnabledProvider = FutureProvider.autoDispose<bool?>((
 /// ([guards]) are asked first (D31, S04-19 AC5): "Keep editing" drops the
 /// tap, and nothing moves. Then every dialog and sheet on the root
 /// navigator closes (triage R3.2, AC6), so none is left over Home.
+///
+/// Before any other route is pushed, nothing asks, but while a form's Save
+/// runs ([FormGuards.refusesPush]) the tap is dropped and the form says
+/// "Saving…" (S04-47): the form closes by popping the top route when its
+/// save ends, which would otherwise close the pushed screen instead.
 Future<void> openNotificationRoute(
   GoRouter router,
   String route, {
@@ -210,6 +215,7 @@ Future<void> openNotificationRoute(
     router.go(route);
     return;
   }
+  if (guards != null && guards.refusesPush()) return;
   final result = await router.push<Object?>(route);
   if (result == true && _showsHome(router)) onSavedOnHome?.call();
 }
