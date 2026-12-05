@@ -5492,7 +5492,7 @@ skipped, none failed.
 
 ### S04-17 The outline of Texas and the county lines' data
 
-Status: Ready for QA
+Status: Done (QA round 26 of v0.4.0; AC10 Needs device)
 Traces: MAP-14, D13, D20, D21, D30 (accepted, O36), D32 (accepted, O43), D39 (accepted, O52), NFR-2, NFR-3, NFR-7 (About's credits), CAD-1 (the counties' names and codes); overview design 4.6, 10.5, 10.6, 10.8 and 10.9, findings C7 to C9; Q177 (O37), Q179 (O36; replaced by O45), Q189 (O45), O51
 
 *Changed on 2026-12-05* from the owner's answers O43 (D32 to D34
@@ -5850,6 +5850,31 @@ S04-34's files is touched. AC10 is not done: it needs the owner's phone
    outline is gone. Pinch out a little: it is back.
 5. Record the phone, the build, and what was seen at each step (and any
    hitch when the overview first opens).
+
+**QA (round 26, 2026-12-05, on `beafcd5`)**
+
+Done, with AC10 Needs device (`docs/qa/sprint-04-v0.4.0-report.md`,
+"Round 26: S04-46 and S04-17"); AC1 to AC9 pass. The generator rewrites
+the asset byte for byte (459,512 bytes; 138,687 with `gzip -9`), and
+`pubspec.yaml` is unchanged (`assets/map/` was declared). The parser
+refused QA's 16 more malformed and oversized files, each naming what is
+wrong (wrong types at every level, infinite numbers, non-ASCII digits in
+a `fips`, a single line over the 30,000-point cap, a cap reached by the
+last line); 30,000 points with 1,000 label points pass. The shipped data
+is clean for S04-45: each county is closed by its own lines with its
+label point inside them, and the state's edge is closed. On the real
+surface the outline shows at 10.4 and not 10.5, and pinching from 6 to 10
+by half levels keeps the reference layer's widget and its `State`
+(flutter_map clears its projection only in `didUpdateWidget`). QA agrees
+with the readings (`rootBundle.load`, the provider in its own file, the
+taller About test screen, which still compares every row). Observations:
+106 (low, phone check: the first parse measured 18 to 81 ms in the test
+VM under load, not 2 ms), 107 (trivial, a stale comment naming
+`map_providers.dart`), 108 (trivial, the generator hard-codes `version`
+1), 109 (notes for S04-45). Phone steps: the report's "The owner's phone
+steps (round 26)". QA added 23 unit tests in
+`app/test/core/map/reference_lines_round26_qa_test.dart` and 4 widget
+tests in `app/test/features/map/overview_reference_lines_round26_qa_test.dart`.
 
 ### S04-18 The property marker's sheet on its own map (optional)
 
@@ -12321,7 +12346,7 @@ county each one is in.
 
 ### S04-46 The overview's fit keeps markers below its status cards
 
-Status: Ready for QA
+Status: Done (QA round 26 of v0.4.0)
 Traces: MAP-14, S04-12 AC4 (unchanged), S04-15 AC2, AC6 and AC7 (the fits), S04-16 AC2 and AC6 (the card), overview design 4.5, D21, D03-111, D03-140; v0.4.0 observation 79 and QA round 21's reading of `keepCenterClear` (added on 2026-12-05)
 
 Added on 2026-12-05 from v0.4.0 observation 79. The overview's fit keeps
@@ -12619,6 +12644,28 @@ padding is the cap, 96 dp (224 − 72 − 56).
   visible as a flash).
 - With large text the fit area is small (140 dp at 2.0x offline on 360 x
   640 dp), so markers group a little sooner, as the story expects.
+
+**QA (round 26, 2026-12-05, on `beafcd5`)**
+
+Done (`docs/qa/sprint-04-v0.4.0-report.md`, "Round 26: S04-46 and
+S04-17"); all seven criteria pass. QA's figures hold: the card ends 112,
+114 and 168 dp into the map (top padding 184, 186 and 240), and offline
+the status column ends at 220 dp with Dalhart's box top at 276 dp; at 640
+x 360 dp the top padding is the cap, 96 dp. `topPadding` reaches
+flutter_map only in the surface's `_fitInsets` (D21); the property map's
+fits are unchanged. The measuring frame lasts exactly one frame, builds
+no surface and asks for no tile, and it can't stick (a 0 dp map ends it
+with a top padding of 72); the card coming or going in the same change
+as the placed points is counted as laid out then, and a card alone moves
+nothing. QA's three observation 79 tests check what AC5 says. One defect
+outside the criteria and not caused by the story: D04-15 (minor), the
+real surface's first frame asks for about 20 zoom-6 tiles around Texas's
+center before flutter_map applies its start fit, on both maps, with or
+without the card. Observations: 104 (low, opened with no signal, the
+banner comes after the first fit and can cover the top marker until
+"Show all properties"), 105 (the gray frame, phone check). QA added 10
+widget tests (1 skipped for D04-15) in
+`app/test/features/map/overview_fit_round26_qa_test.dart`.
 
 ### S04-47 A reminder tapped while a form saves, and "Discard" with photos being prepared
 
