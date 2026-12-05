@@ -5461,7 +5461,7 @@ outline of Texas under the markers, so that I can tell where each ranch is.
 
 ### S04-18 The property marker's sheet on its own map (optional)
 
-Status: Ready for QA
+Status: Done (QA round 24 of v0.4.0)
 Traces: MAP-14, S03-29 AC20, S04-4 AC4, D29 (accepted, O36); map-and-address design 4.3; overview design 8; v0.4.0 observation 57 (AC3, added on 2026-12-04)
 
 As a landowner, I want to tap the house marker on my property's map and see
@@ -5588,6 +5588,29 @@ time, about 33 min on the clock). 45 tests are new (12 for S04-18, 33
 for S04-33). `build_runner` leaves the tree unchanged. Only the changed
 and new files were formatted (the changed ones needed nothing). The
 known `tile_store_round5_qa_test.dart` flake didn't show.
+
+**QA (round 24, 2026-12-05, on `c688b2b`)**
+
+Done (`docs/qa/sprint-04-v0.4.0-report.md`, "Round 24: S04-18 and
+S04-33"); all three criteria pass, no defect. The marker takes taps only
+while `idle` (no drawing, shape edit, "Move" or crosshair, the boundary's
+test), and on the real surface a tap on it opens the sheet, a tap on it
+while drawing adds a point, and a long-press opens the new point form
+(S04-4 AC4). The sheet follows the property live (a rename, an address's
+point placed, a cleared point, a boundary saved, another property made
+current), and "Place on map" opens `AppRoutes.placeOnMap` for the
+sheet's property. A 100-character name shows in full at 320 dp and 2.0x
+text; the sheet meets the tap target and contrast guidelines, light and
+dark. The two changed overview tests still tell the maps apart: the
+property map always passes `onLongPress` and the overview never does.
+QA agrees with readings 1 to 3. The marker also takes taps while "Go to
+my location" waits, as features and the boundary do; that request's fix
+isn't dropped under the sheet (it moves the camera behind it), unlike
+the handoff's reading, which holds for "Point at my location"
+(observation 93, trivial). S04-43's new row opens the full sheet, and
+its `shows` is scoped to it. Phone check (optional): TalkBack on the
+marker. QA added 13 widget tests in
+`app/test/features/map/property_marker_sheet_round24_qa_test.dart`.
 
 ### S04-19 "Discard changes?": the guard, the entry form and a tapped reminder
 
@@ -8622,7 +8645,7 @@ on a wall-clock limit instead of a count of rounds (S04-24; observation
 
 ### S04-33 Editing a shape: checks when a drag ends, the form's Size and "Discard?"
 
-Status: Ready for QA (AC5 is a phone check, not done)
+Status: Done (QA round 24 of v0.4.0; AC5 Needs device)
 Traces: MAP-3, MAP-6, S03-6 AC4, S03-11 AC2 and AC6, D31 (accepted, O36); carried-over items 27 (observations 213 and 217) and 3 (observation 215)
 
 **Acceptance criteria**
@@ -8825,6 +8848,39 @@ time, about 33 min on the clock). 45 tests are new (12 for S04-18, 33
 for S04-33). `build_runner` leaves the tree unchanged. Only the changed
 and new files were formatted (the changed ones needed nothing). The
 known `tile_store_round5_qa_test.dart` flake didn't show.
+
+**QA (round 24, 2026-12-05, on `c688b2b`)**
+
+Done (`docs/qa/sprint-04-v0.4.0-report.md`, "Round 24: S04-18 and
+S04-33"); AC1 to AC4 pass, AC5 is `[manual, Needs device]` (the owner's
+phone steps, from the handoff, are in the report). `dragEnded()` runs
+Save's `validateArea` once per held drag (a pointer cancel ends a drag
+too); a crossing keeps its message and "Can't be measured" until fixed;
+once a handle is let go the bar measures exactly when Save would take
+the shape (3,000 random held moves and 600 drags), including the point
+limit: a stored area of 2,001 points stays refused through its drags.
+While a handle is held, a shape squeezed under 1 square meter shows
+"<0.1 acres" until let go; QA reads AC1 as allowing it ("as today" for
+the held check, and Save refuses it even with a second finger), and
+records it as observation 92 (low). "Size" is worked out once per shape
+and nothing else in the form runs a shape check. "Changed" compares the
+points with those when the edit began. The registry without `kept` is
+safe, also with a changed form under the edit and with a `discard` that
+throws (observation 77; observation 95 for S04-35 AC13). The dialog's
+sentence "What you changed here won't be saved." isn't in the texts
+table (observation 94, trivial). While Save writes, the edit isn't
+registered and Cancel doesn't ask, as S04-47's note has it. The changed
+existing tests keep their checks except what AC1 and AC3 change, each
+with a dated note; QA agrees with the rename of its observation 213 test.
+QA agrees with readings 1 to 5. The developer's suspected bug is real:
+**D04-13** (minor, outside this story's criteria, in S03-12's offer):
+when another property becomes current while a boundary's write is in
+flight, "Use the boundary's acreage?" is offered to that property, and
+"Use" writes its total acres; QA's failing test is skipped with the ID.
+QA added 6 unit tests in
+`app/test/core/domain/map/shape_edit_round24_qa_test.dart` and 12 widget
+tests (1 skipped, D04-13) in
+`app/test/features/map/shape_edit_round24_qa_test.dart`.
 
 
 ### S04-34 Failed writes show a message
