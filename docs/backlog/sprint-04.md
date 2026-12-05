@@ -3706,7 +3706,7 @@ after the other in one column.
 | 4 | S04-15 The overview map | S04-22 "Discard changes?" on the other forms | The overview and the overlays moved out of `map_screen.dart` against the property form, owner cards, feature form, chore editor and practice editor. |
 | 5 | S04-16 Properties that aren't on the map | S04-25 The entry form while Save waits | The source texts' move (`property_texts.dart`, `map_point_row.dart`, Property details), `overview_map.dart`, `overview_sheet.dart` and the selector (`core/app/current_property.dart`, S04-16 AC9) against `entry_form_screen.dart` and the guard's registration (`core/widgets/discard_guard.dart`, S04-25 AC6) (S04-19 is merged). |
 | 6 | S04-18 The marker's sheet on its own map (optional), then S04-33 Editing a shape | S04-40 An owner card keeps a State typed on its own; then S04-44 An owner's mailing address can be the property's (one batch) | `map_screen.dart`, `features/map/drawing/` and the feature form's Size against `core/domain/property_details_input.dart`, `owner_cards.dart`, `property_form_screen.dart` and `property_texts.dart`. S04-22 (owner cards' guard) and S04-16 (`property_texts.dart`'s move) are merged. S04-33 needs S04-22 and S04-28. |
-| 7 | S04-34 Failed writes show a message | S04-46 The overview's fit keeps markers below its status cards; then S04-17 The outline of Texas, once its criteria are amended for county lines (O37) | S04-34 runs after every other story that touches the entry form, the map, the import wizard and Property details, and (AC9 and AC10, added on 2026-12-04 from v0.4.0 observations 78 and 76) the property form, the feature form and the chore editor: S04-33 (the feature form) and S04-40 and S04-44 (the property form) are merged by then, and so is S04-25, whose guard rule (AC6) AC10 uses. S04-17 touches `overview_map.dart`, a new asset, `pubspec.yaml` and About's data sources, none of which S04-34 changes. S04-46 (added on 2026-12-05 from v0.4.0 observation 79) touches `overview_map.dart`, `map_overlays.dart`, `FitToBounds` in `core/map/map_surface.dart`, the real and fake surfaces' fit and `core/domain/map/overview.dart`, none of which S04-34 changes. It comes before S04-17, which changes `overview_map.dart` too, and it doesn't wait for the county design. |
+| 7 | S04-34 Failed writes show a message; then S04-47 A reminder tapped while a form saves, and "Discard" with photos being prepared | S04-46 The overview's fit keeps markers below its status cards; then S04-17 The outline of Texas, once its criteria are amended for county lines (O37) | S04-34 runs after every other story that touches the entry form, the map, the import wizard and Property details, and (AC9 and AC10, added on 2026-12-04 from v0.4.0 observations 78 and 76) the property form, the feature form and the chore editor: S04-33 (the feature form) and S04-40 and S04-44 (the property form) are merged by then, and so is S04-25, whose guard rule (AC6) AC10 uses. S04-17 touches `overview_map.dart`, a new asset, `pubspec.yaml` and About's data sources, none of which S04-34 changes. S04-46 (added on 2026-12-05 from v0.4.0 observation 79) touches `overview_map.dart`, `map_overlays.dart`, `FitToBounds` in `core/map/map_surface.dart`, the real and fake surfaces' fit and `core/domain/map/overview.dart`, none of which S04-34 changes. It comes before S04-17, which changes `overview_map.dart` too, and it doesn't wait for the county design. S04-47 (added on 2026-12-05 from v0.4.0 observations 84 and 86) runs after S04-34 in the same column: both change the entry form, and its AC2 needs the `busy` that S04-34 AC10 gives the four other forms. It touches `core/app/notifications.dart`, `core/app/form_guards.dart`, `core/widgets/discard_guard.dart`, `core/widgets/photo_list.dart` and the entry form, none of which S04-46 or S04-17 changes. |
 | 8 | S04-35 Housekeeping, alone, last | — | It renames and moves code many stories touch (the location provider, dead code, `pubspec.yaml`), so it runs once they are merged. |
 
 - **S04-17** needs S04-12, S04-13 and S04-16, and now the architect's
@@ -3769,11 +3769,12 @@ The owner accepted D28 to D31 on 2026-12-04 (O36), so MAP-14 and the
 "Discard changes?" stories follow the updated order under "Build order";
 the overlays S04-32 touched are moved by S04-15 as written.
 
-v0.4.0 ships when S04-12 to S04-16, S04-19 to S04-44 and S04-46 are
-`Done` (S04-36 to S04-38 added on 2026-12-04 by the triage below, S04-39
-the same day from observations 44 and 45, S04-40 to S04-44 the same day
-from the owner's answers O39 to O41, report and request, and S04-46 on
-2026-12-05 from observation 79; S04-45 is kept for county lines). S04-17
+v0.4.0 ships when S04-12 to S04-16, S04-19 to S04-44, S04-46 and S04-47
+are `Done` (S04-36 to S04-38 added on 2026-12-04 by the triage below,
+S04-39 the same day from observations 44 and 45, S04-40 to S04-44 the
+same day from the owner's answers O39 to O41, report and request, S04-46
+on 2026-12-05 from observation 79, and S04-47 the same day from
+observations 84 and 86; S04-45 is kept for county lines). S04-17
 ships if
 its criteria, amended for county lines (O37), are built and `Done`, and
 S04-18 if it is `Done`. A `[manual, Needs device]` criterion (S04-42
@@ -3781,6 +3782,14 @@ AC8, S04-43 AC6) is recorded when the owner or QA sends it, as for S04-24
 AC6; it doesn't hold the story's other criteria. The owner's phone checks
 still open from v0.3.1 (S04-1 AC9, S04-3 AC9, D04-5 criterion 7, S04-11
 AC4) are recorded when the owner sends them. They aren't stories here.
+S04-25's optional phone check (the three steps in its handoff) is
+recorded the same way, and is also run with TalkBack on (added on
+2026-12-05 from v0.4.0 observation 87): after a double tap on Save, what
+TalkBack says when the wait starts (Save's label becomes "Finding your
+position…" or "Saving photos…"), and whether it reads "Saving… The form
+closes when the entry is saved." when Back is pressed during the wait.
+If nothing is said when the wait starts, a small later story adds an
+announcement (NFR-10, Next); none is built before the check.
 
 ### Texts and labels
 
@@ -3805,7 +3814,7 @@ New texts used by these stories. The stories quote them exactly.
 | Saving imagery stopped by a write failure (S04-24) | "Saving stopped: imagery couldn't be stored on this phone. Free some space and try again." |
 | Saving imagery stopped by failed requests (S04-24) | "Saving stopped: the connection was lost. Try again later." |
 | The saved imagery section after "Stop", until the open requests end (S04-24) | "Stopping…" |
-| The entry form's Back while Save waits (S04-25) | "Saving… The form closes when the entry is saved." |
+| The entry form's Back, or a tapped reminder, while Save waits (S04-25; also a reminder whose route is pushed, S04-47, added on 2026-12-05 from v0.4.0 observation 84) | "Saving… The form closes when the entry is saved." |
 | Back or a tapped reminder while Save writes on the property form, the feature form, the chore editor or the practice editor (S04-34 AC10, added on 2026-12-04 from v0.4.0 observation 76; the entry form keeps its own, above) | "Saving… The form closes when it's saved." |
 | "Add my position" while drawing, beyond 100 ft (S04-30) | "Your position is only accurate to about 160 ft. Tap the map or use "Add point" to place this point exactly, or keep it." |
 | A feature's sheet when the filters hide it, with "Show" (S04-31) | "Your filters hide this feature." |
@@ -8731,6 +8740,13 @@ S04-25 does for the entry form. Both are built in one pass per form.
     write that was "Discard changes?" (on the feature form, a debug
     assertion, since the dialog's route expects a `bool`). With `busy`
     passed, no dialog can open during the write, so the form is on top.
+    *(Changed on 2026-12-05 from v0.4.0 observation 84.)* A dialog
+    can't, but a reminder whose route is pushed (a practice chore's
+    `/log/new`, the Agenda, Property details) still opens over a busy
+    form today, and the pop would then close that screen instead.
+    S04-47, built right after this story, drops such a tap while a form
+    is busy; it covers these four forms through the `busy` that AC10
+    passes, so nothing more is needed here.
     Still check `mounted` before each close: the property form's Edit
     pops with no check today, and the practice editor pops whether or not
     it is mounted.
@@ -8964,8 +8980,8 @@ for the app.
   its suggesters; the entry form's stores catch their errors), so no user
   sees a change. In the widget test, let the `discard` throw only the
   first time, so Back's own "Discard" can then close the form. It runs
-  after S04-25 and S04-34, which change the same guard and the forms'
-  `busy`.
+  after S04-25, S04-34 and S04-47, which change the same guard, the
+  registry and the forms' `busy`.
 - (Added on 2026-12-05 for AC14, v0.4.0 observation 80.) **Files:**
   `app/lib/core/app/current_property.dart` (the provider's
   `endOverview`) and `app/lib/core/app/map_overview.dart` (the doc
@@ -11035,6 +11051,145 @@ one nearest the top left without panning first.
 - No schema, stored name, text, route or package change. Nothing is
   stored.
 
+### S04-47 A reminder tapped while a form saves, and "Discard" with photos being prepared
+
+Status: Todo
+Traces: D31 (accepted, O36), D03-170, S03-5 AC8 (`openNotificationRoute`), S03-16 AC5, S04-19 AC5, S04-25 AC3, AC4 and AC6, S04-34 AC10; SCH-4, SCH-5, SCH-6 and SCH-7 (the reminders whose route is pushed), LOG-1, PHO-1; v0.4.0 observations 84 and 86 (added on 2026-12-05)
+
+Added on 2026-12-05 from v0.4.0 observations 84 and 86. While a form's
+Save runs, S04-25 drops a tapped reminder whose route is Home's, with the
+form's "Saving…" message (AC3, AC6). A reminder whose route is pushed
+isn't dropped: a practice chore's (`/log/new?…`), the monthly and window
+reminders' Agenda (`/schedule?…`) and the report reminder's
+(`/properties/<id>`) open over the waiting form. When the save ends, the
+form's close (`router.pop`) pops the top route, which is now the
+reminder's screen: a form there closes with what was typed in it and no
+question (against D31), the reminder's push receives the first form's
+result, and the saved form is left open with Save disabled until Back.
+S04-34 AC10 makes four more forms `busy`, so they would meet it too.
+Separately, "Discard" while a photo is being prepared keeps the form open
+for up to 30 s with no sign: Back does nothing, and the fields take
+typing that is then dropped.
+
+As a landowner who taps a reminder while an entry is saving, I want the
+app to finish the save and tell me so, so that neither the entry nor what
+I type for the reminder is lost.
+
+**Acceptance criteria**
+
+1. Given the entry form whose Save waits (for a photo being prepared or
+   for the position, S04-25), changed or not (S04-25 AC6), when a
+   notification whose route is pushed is tapped: a practice chore's
+   (`/log/new?propertyId=…&practiceKey=…&date=today`), the monthly or a
+   window reminder's Agenda (`/schedule?propertyId=…&month=…`) or the
+   report reminder's (`/properties/<id>`), then:
+   - "Saving… The form closes when the entry is saved." shows (S04-25
+     AC3's message, once while it shows), no dialog shows, nothing is
+     pushed and the current property doesn't change: the tap is dropped;
+   - when the save ends and it saved, the entry is saved once with the
+     values shown at the tap (S04-25 AC5), and the form closes to the
+     screen under it as today (S04-25 AC4), with no other route closed
+     and no error. Its caller gets its result as today: from Home's
+     overdue row, Home shows "Entry saved";
+   - when the save fails, "The entry couldn't be saved." shows and the
+     form stays with its values (S04-25 AC4). The same reminder tapped
+     then is pushed over the form, which keeps its values (S04-19 AC5).
+
+   One test per kind of route (three), at least one with the form
+   unchanged. QA's two `QA S04-25 (observation 84, as built): …` tests
+   (`app/test/features/log/entry_form_save_waits_round22_qa_test.dart`)
+   change to expect this, each with a dated note naming observation 84.
+   [widget]
+2. Given the property form, the feature form, the chore editor or the
+   practice editor while its Save runs (S04-34 AC10's `busy`: the check
+   of the fields, then the write), when a notification whose route is
+   pushed is tapped, then "Saving… The form closes when it's saved."
+   shows, no dialog shows and the tap is dropped. When the write ends,
+   the form closes as S04-34 AC10 says (the feature form returns its
+   result to the map), with no other route closed. One test covers the
+   four forms, since they register through the same guard (as AC10's
+   notification case): one of them with a pushed route. [widget]
+3. Given no registered form whose `busy` is true, when a notification
+   whose route is pushed is tapped, then it is pushed at once, as today:
+   over a form with a change nothing asks, and Back from the pushed
+   screen returns to the form with its values (S04-19 AC5; the Agenda
+   test in `app/test/core/app/notification_discard_test.dart` passes
+   unchanged). The same holds after a save that failed. Home's route is
+   unchanged (S04-19 AC5, S04-25 AC3 and AC6). A probe: with the new
+   check taken out of `openNotificationRoute`, AC1's and AC2's tests
+   fail. [widget]
+4. Given the entry form, new or editing an entry, with one or more photos
+   still being prepared, when the user chooses "Discard" in S03-16 AC5's
+   question ("Discard 2 new photos?", from Back), then the form closes at
+   once, without waiting for the photos: it is gone before any of them is
+   ready. Nothing is saved (D03-170), and an edited entry's row is
+   unchanged. The app's copies of the new photos already prepared and of
+   the new files are deleted, and each photo still being prepared is
+   deleted when its preparation ends, prepared or failed, so no new copy
+   is left; gallery copies stay (S03-33). "Discard" in the question a
+   tapped Home route asks (S04-19 AC5) goes Home at once in the same way.
+   "Keep editing", and "Discard" with no photo being prepared, are
+   unchanged. Tests, with a photo held in preparation: the form is gone
+   (and, from a Home route, B's Home shows) before the hold is released;
+   once released, no entry, no photo row, that photo's copy discarded
+   once and no exception. These change to expect the form closed right
+   after "Discard", each with a dated note naming observation 86 and
+   every other check kept (nothing saved, every new copy discarded,
+   closed once): QA's `QA S04-25 (observation 86, as built): …`
+   (`entry_form_save_waits_round22_qa_test.dart`), the developer's
+   `S03-16 AC5 (D03-170): once Discard is chosen while photos are being
+   prepared, …` (`entry_form_photo_fixes_test.dart`) and QA's `QA S03-16
+   AC5, S03-18 AC8 (D03-170): Back and Discard while 2 photos are
+   prepared, …` (`entry_form_round13b_qa_test.dart`). Name any other test
+   that changes in the handoff. [widget]
+
+**Notes for the developer**
+
+- **Files:** `app/lib/core/app/notifications.dart`
+  (`openNotificationRoute`: before `router.push`, ask the registry
+  whether a form is busy, and return when it is);
+  `app/lib/core/app/form_guards.dart` (a way to ask that without asking
+  "Discard changes?", for example a `busy` callback on `FormGuard` that
+  calls the form's `onBusy` and answers true while it is busy, and a
+  `FormGuards` method that is true when any registered form answers so);
+  `app/lib/core/widgets/discard_guard.dart` (pass it from the guard's
+  `busy` and `onBusy`); `app/lib/features/log/entry_form_screen.dart`
+  (`_discardNew`); `app/lib/core/widgets/photo_list.dart` (photos that
+  finish after "Discard"). Update the doc comments of
+  `openNotificationRoute` and `FormGuards`.
+- **The new check never asks.** A pushed route doesn't ask a changed
+  form (S04-19 AC5), so the check must not call `ask`, show a dialog or
+  tell any form `kept`. Only a form whose `busy` is true answers. A map
+  edit that registers itself (S04-33) isn't busy and isn't affected.
+- **The four forms:** the rule is in the registry, so they get it from
+  the `busy` S04-34 AC10 passes; nothing changes in their files.
+- **Not chosen: closing a form by its own route** (for example
+  `Navigator.removeRoute`) instead of popping the top one. With AC1 and
+  AC2, nothing can be pushed over a form while its Save runs: Back and
+  the app bar are refused, the entry form is locked, and every reminder
+  is dropped. The one gap is the frame after the Save tap (v0.4.0
+  observation 85, no change). Removing a route that isn't on top under
+  go_router, and sending the form's result to a screen the user can't
+  see, isn't worth it for a case no user meets. If a later story adds
+  another way to push over a busy form (a link from outside the app, or
+  sync), that story makes the close follow the form's own route.
+- **AC4, one way:** `_discardNew` sets `_discarding` (Save stays refused,
+  D03-170), deletes the new photos already prepared and the new files at
+  once, and no longer awaits `_photos.idle`. `FormPhotoList` already
+  deletes a photo that finishes after `dispose` (`_disposed`); make it do
+  the same for a photo that finishes after `discardNew` (for example
+  with a flag set there), so one that finishes between "Discard" and the
+  form's disposal isn't left on the list with its copy. Check that a
+  receipt still being added goes as today (`_addReceiptPhoto` discards it
+  when the form is gone).
+- If the app is closed before a photo still being prepared is ready, its
+  copy is left, as it is today when the app is closed during the wait.
+  Nothing new.
+- QA's two `(observation 85, as built)` tests in the round 22 file stay
+  as they are.
+- No schema, stored name, route, text or package change. No page, sheet
+  or dialog is added, so S04-43's guard list is unchanged.
+
 ### Out of scope for v0.4.0
 
 What a reader might expect here, and where it goes instead.
@@ -11203,6 +11358,27 @@ S04-19 and S04-22 did.
 - **Owner question, 1:** 81 (Q190's text extended; no new question).
 - **No change, 2:** 82 (QA fixed it; test only) and 83.
 
+Observations 84 to 87 (round 22, S04-25) were triaged by the analyst on
+2026-12-05 by the same rule. Only stories still `Todo` take criteria;
+S04-40 and S04-44, being built, are left as they are, and S04-25 is
+`Done`. No new owner question is needed: 84 applies S04-25 AC3's rule (a
+reminder tapped while Save runs is dropped, with the message) to the
+reminders whose route is pushed, as D03-170 refuses leaving while Save
+runs, and S04-19 AC5 is unchanged for a form whose Save isn't running;
+86 keeps D03-170 (nothing saved, every new copy deleted once) and adds
+no text.
+
+- **Fix in v0.4.0 (new stories), 2, in one story:** 84 and 86 (S04-47),
+  built in Developer 1's column at step 7, after S04-34, whose AC10 gives
+  the four other forms their `busy`. With it, S04-34's note that the form
+  is on top during the write names S04-47, and S04-35 AC13's note says it
+  runs after S04-47 too.
+- **Added to an existing story, 0.**
+- **Later sprint, 0.**
+- **Owner question, 0.** 87 joins the phone checks under "Build order":
+  S04-25's optional check, also with TalkBack on.
+- **No change, 2:** 85 and 87.
+
 | # | What it is | Disposition | Reason |
 | --- | --- | --- | --- |
 | 1 | A position fix that comes while a sheet or dialog is over the map is dropped with no word (S04-30 reading 4) | No change | It meets S04-30's definition of "showing". Nothing is lost that one more tap doesn't redo, and it is safer than the old behavior (a form over the sheet, or a point added under "Discard this drawing?"). |
@@ -11288,6 +11464,10 @@ S04-19 and S04-22 did.
 | 81 | At 2.0x on 360 x 640 dp a 100-character name's row is taller than its sheet: 816 dp in a 448 dp list in "Not on the map", and 832 dp in a 344 dp list in a marker's sheet | **Owner question Q190** (its text extended); S04-16 AC7 unchanged | AC7 holds: the whole name and the button reach the screen by scrolling, and nothing overflows. The heights are the cost of Q190's recommendation, so they go where the owner chooses. The recommendation stands: the case is the longest name at the largest text size, and most ranch names are short. The other way, the button under the name at large sizes (about half the height), stays the add-on for the owner's phone check. |
 | 82 | S04-43's guard rows for the two overview sheets named only each sheet's type, which also matches its loading and empty state (QA fixed both; test only) | No change | QA's fix follows "Build order"'s note from observation 50, and both rows reached the full sheet, so nothing in the app was missed. |
 | 83 | "Place on map" isn't a guarded form: Back or a tapped reminder drops a pan with no question | No change | Confirmed against D31 and S04-19: "changed" compares a form's raw inputs, each text field's text and each selection (S04-19 AC1), and "Place on map" has none. Its one input is the camera under the cross, which one pan redoes, and nothing is written until Save. S04-19 and S04-22 guard the forms with fields, and the property map's crosshair isn't guarded either. The map tools that build what one gesture can't redo ask with their own dialogs ("Discard this drawing?"; S04-33's "Discard changes to this shape?"). If the owner wants crosshair screens to ask too, that is a small later story, with the camera's start as the snapshot. |
+| 84 | A reminder whose route is pushed (a practice chore's `/log/new?…`, the monthly and window reminders' Agenda, the report reminder's Property details) isn't dropped while the entry form's Save waits; when the save ends, the form's `router.pop` closes the reminder's screen instead, a form typed into there loses its notes with no question, and the saved form stays open with Save disabled (major; as before S04-25, outside its AC3) | **Fix in v0.4.0: S04-47** (AC1 to AC3) | A tapped reminder can silently discard a typed form, against D31, and S04-34 AC10 makes four more forms meet it. Two ways were weighed. (a) Drop a pushed reminder while any registered form is busy, with that form's message: the rule S04-25 AC3 and AC6 already apply to Home's route, and D03-170's (nothing leaves a form while its Save runs), so there is one rule for every reminder. The wait is at most 5 s for the position or 30 s for a photo, the message says the form closes when saved, and what the reminder was about is still in the app afterwards (Home, the Agenda, Property details). (b) Closing each form by its own route would open the reminder at once, but go_router would have to remove a page that isn't on top, the form's result (the entry form's "Entry saved", the feature form's result for the map) would go to a screen out of sight, and a failed save would say "couldn't be saved" over the reminder's screen. With (a), nothing can be pushed over a form while its Save runs (only in observation 85's one frame), so (b) isn't built, and S04-34 AC10's note that the form is on top holds again. Holding the tap and opening it after the save wasn't chosen either: AC3 drops Home's route rather than holding it. S04-19 AC5 is unchanged for a form whose Save isn't running. |
+| 85 | The lock and the registration take effect at the frame after the Save tap: keyboard text arriving in that frame shows but isn't saved, and a Home tap in it still replaces an unchanged form (trivial) | No change | It lasts one frame (about 16 ms). No one can pull down the notification shade and tap a reminder within it, or type on the screen's keyboard while tapping Save; only a hardware key pressed in that instant could, and its letter shows on a form that then closes with what was shown at the tap. A pushed reminder in that frame (84's case) is as unreachable. The fix would register the form outside the guard's build, a second path to keep in step with `_check` for every form that passes `busy`. QA's two "as built" tests pin today's behavior. |
+| 86 | After "Discard" while a photo is being prepared, the form stays open up to 30 s with no sign: Back shows nothing, and the fields still take typing, which is dropped (minor) | **Fix in v0.4.0: S04-47** (AC4) | The user chose to leave, so the form closes at once, without waiting for the photo; no lock, message or new text is needed. D03-170 holds: nothing is saved, and each photo still being prepared is deleted when it is ready, as the photo list already does for a form that is gone (S03-16 AC5). "Discard" from a tapped Home route then goes Home at once too, not after the photo. A "Discarding…" lock was weighed: it would say what is happening, but it adds a text and keeps the user waiting for something they discarded. It goes with 84 because both change how the busy entry form ends, in the same files. |
+| 87 | Nothing is announced to a screen reader when Save's wait starts; what TalkBack says for Save's changed label and for the message's snack bar needs a phone | No change; the owner's phone check ("Build order": S04-25's optional check, also with TalkBack on) | NFR-10 (screen-reader labels) is Next. The fields are still read, and Save's node reads the wait and is disabled (QA's test). The user has just double-tapped Save, so TalkBack's focus is on the control whose label changes, and Flutter's snack bars are live regions; whether TalkBack speaks them needs a phone, and an announcement added before that could make it say the same thing twice. If the check finds nothing is said when the wait starts, a small later story adds an announcement. |
 
 ### For the next requirements re-export (v0.4.0)
 
