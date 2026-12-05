@@ -1392,7 +1392,7 @@ handoff names each shard with its count, which `--run` prints first
 
 ### S05-23 No test imports a test: the scan
 
-Status: Todo
+Status: Ready for QA
 Traces: T2 (proposed, Q216); review R6, section 6
 
 Plumbing; test only. It pins T2 if the owner agrees to the test rules.
@@ -1412,6 +1412,98 @@ Plumbing; test only. It pins T2 if the owner agrees to the test rules.
   constant in the test or a data file next to it).
 - Shared helpers belong in `test/support/` (T2); moving any is for merge
   on touch, not this story.
+
+**Handoff (developer)**
+
+Built on 2026-12-05, on `5bc44b9`. Test only: nothing in `app/lib/`
+changes, no file moves, no package (the scan uses `analyzer` and `path`,
+both already dev dependencies).
+
+*What changed*
+
+- **The scan** (`test/support/test_import_scan.dart`, the `analyzer`
+  package's parser, as `late_answer_scan.dart` and `surface_scan.dart`
+  do). It reads every Dart file under `test/` (`.g.dart` aside) and
+  collects each `import`, `export` and `part`, with the URIs of a
+  configured import (`if (dart.library.io) '…'`). Each URI is resolved to
+  a path under `app/`: a relative one against the file's folder,
+  `package:wildlife_plan_tracker/…` against `lib/` (so a
+  `package:wildlife_plan_tracker/../test/…` path reaches `test/`; none
+  exists today). `dart:` and other packages are never test files.
+- **What counts.** An import is the pair `importer -> target` where the
+  target's name ends `_test.dart`; two directives naming the same file
+  (`show …` and `as …`, 3 files do it) are one entry, so a second
+  directive to an already-listed file isn't a new entry.
+  - **Support files** (`test/support/*.dart`) aren't test files, and
+    importing one is fine.
+  - **A `_test.dart` file in `test/support/`** (none exists) is a test
+    file: `flutter test` and the shards run it, and importing it compiles
+    its tests into the importer. Importing it fails like any other.
+  - **Importers** are every Dart file under `test/`, support files too:
+    a helper that imports a test file brings its tests along. One does
+    today, `test/support/system_bar_checks.dart ->
+    test/features/plan/plan_edit_qa_test.dart`, so it is on the list.
+- **The allow-list** (`test/test_imports_allowed.txt`): a 6-line `#`
+  header (what it is, the regenerate command), then one
+  `importer -> target` per line, sorted by plain string order, each once.
+  **383 entries** at `5bc44b9`, from 185 files (184 test files and the
+  one support file) to 88 test files; 386 directives, because 3 files
+  import one file twice. At `bd3845c` the same rule gives 395 entries
+  from 189 files (399 directives); the review's 391 from 187 files was
+  counted another way. From `bd3845c` to `5bc44b9`, 18 entries went
+  (S05-18's merge of the two D04-14 and D04-17 retest round files, and
+  S05-19's of `kept_after_discard_forms_test.dart`,
+  `entry_form_kept_after_discard_test.dart`,
+  `s04_35_discard_throws_round31_qa_test.dart` and
+  `shape_edit_discard_throws_test.dart`) and 6 came: 5 from
+  `late_answers_qa_test.dart` (the merged file) and 1 from QA's
+  `property_form_suggestions_round32_qa_test.dart`.
+- **The test** (`test/test_imports_test.dart`, at `test/`'s top, named for
+  what it tests: the test tree's imports; 11 tests):
+  - AC1: a source importing `../map/add_point_test.dart` not on the list
+    gives one problem naming both files; the same pair on the list passes;
+    a climbing relative path, `./`, `package:…/../test/`, a configured
+    import, an export, a part and a second prefixed import are each found
+    (the last once); support files, app code, `dart:` and packages aren't;
+    a `_test.dart` in `test/support/` is; a support file importing a test
+    file is held to the list; and every import in today's tree is on it.
+  - AC2: an entry no longer imported fails, naming it ("no longer needed
+    … the list only shrinks"); a list out of order or with an entry twice
+    fails; the file's format round-trips; and the file is exactly today's
+    imports (nothing missing, nothing stale, sorted, header as written).
+
+*How to verify*
+
+- Check, from `app/`: `flutter test test/test_imports_test.dart`.
+- **Regenerate**, from `app/`: `dart run
+  test/support/test_import_scan.dart --write` (rewrites the list from
+  the tree, prints the count to stderr); without `--write` it prints
+  today's imports, one per line. Regenerating can grow the list, so use it
+  only to record imports another branch added before this scan landed
+  (the D05-1 and S05-24 work running beside this story), and say so.
+- **Probes** (each alone, then restored with `git checkout`): an
+  `import 'features/map/add_point_test.dart';` added to
+  `test/app_test.dart` failed AC1's tree test and AC2's file test with
+  "test/app_test.dart imports the test file
+  test/features/map/add_point_test.dart, which is not on the allow-list
+  …"; deleting `central_time_check_test.dart`'s import of
+  `features/log/log_work_test.dart` failed AC2's file test with "The
+  allow-list entry "test/central_time_check_test.dart ->
+  test/features/log/log_work_test.dart" is no longer needed …".
+- `flutter analyze`: no issues. The full run (T4), as the three shards
+  (`dart run tool/test_shards.dart --shard k --of 3 --run`), two at a
+  time, all passed: shard 1, 222 files, 2,654 passed and 5 skipped,
+  22.2 min; shard 2, 222 files, 2,630 passed and 7 skipped, 20.0 min
+  (this story's test is in it); shard 3, 222 files, 3,120 passed and 2
+  skipped, 16.8 min. 8,404 passed and 14 skipped in 666 files.
+
+*Assumed or deferred*
+
+- The list is pairs of files, not directives: a later directive naming a
+  file already on the list passes. It adds no new test-to-test
+  dependency, so the list still only shrinks in what it allows.
+- The scan doesn't check that `test/support/` holds no `_test.dart`
+  file; it only treats one as a test file when imported.
 
 ### S05-1 Schema v5: where features and the boundary were
 
