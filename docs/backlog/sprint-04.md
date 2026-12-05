@@ -9860,7 +9860,7 @@ widget tests (1 skipped, D04-14) in
 
 ### S04-35 Housekeeping
 
-Status: Failed QA (D04-19, minor; QA round 31)
+Status: Done (QA round 32 of v0.4.0; D04-19 fixed)
 Traces: D10 (observation 276); carried-over item 28 (observations 256, 221, 237, 238 and 276), triage R1.4 and R2.7; v0.4.0 observations 9, 17 and 31 (added on 2026-12-04); v0.4.0 observations 47 and 43 (AC9) and the main session's request to format the code (AC10 and AC11), added on 2026-12-04; v0.4.0 observations 75 (AC3), 56 (AC9) and 51 (AC12, S04-43 AC5), added on 2026-12-04; D31 (accepted, O36), S04-19 AC5 and v0.4.0 observation 77 (AC13), added on 2026-12-04; D28, S04-16 AC9 and v0.4.0 observation 80 (AC14), added on 2026-12-05; S04-33 AC4 and v0.4.0 observation 95 (AC13's wording and QA's round 24 test), added on 2026-12-05; S04-34 AC6 and v0.4.0 observations 96 and 97 (AC15), S04-34 and v0.4.0 observation 101 (AC16), v0.4.0 observation 107 (AC9), and D04-15 (D30, D21, NFR-7; fixed in this story's batch), added on 2026-12-05
 
 Plumbing story, last and alone. No user meets any of these, except AC7's
@@ -10642,6 +10642,32 @@ so, and undoes what its own discard set; the guard already undid its own.
      leaves its suggesters closed (Save closes them, S04-3 AC6), the same
      kind of "off for good" as observation 129 but from Save, not a
      reminder. Both for the analyst if wanted.
+
+**QA (round 32, 2026-12-05, on `bd3845c`)**
+
+Done. **D04-19 retest: fixed** (`docs/qa/sprint-04-v0.4.0-report.md`,
+"Round 32: D04-19 and S04-35"); observation 129 is fixed with it. QA's
+`QA S04-35 AC13 (D04-19): the Log work form, …` is unskipped and passes,
+and its "(as built)" twin is deleted. AC13 now passes on the app's own
+forms; the other fifteen criteria passed in round 31, and the fix touches
+none of their code (their tests pass in the full run, the format test and
+S04-43's guard and scan included). `onKept` runs only when the registry's
+discard ran on the form, and only while it is mounted (QA's test of a form
+gone before the throw; a mutation removing the check is caught). Nothing
+the discard deleted is shown, counted or saved afterwards; typed values,
+saved photos and documents and their pending edits stay; photos and
+receipts still being prepared end right on either side of `kept` (QA's
+receipt test, both sides). `flutter analyze`: no issues. Full `flutter
+test`: 8,330 passed, 12 skipped, 0 failed (about 19 minutes in six
+groups). QA added 18 tests in five files. Observations 134 to 139, none a
+defect: 134 (low) a second Back within the one frame a shared Back now
+waits asks again and the form stays until the next Back (no data lost);
+135 an `onKept` that throws stops the other forms being told `kept`
+(none throws); 136 and 137 the developer's reading 3 (Back's own discard
+throwing, unreachable; a refused property Save leaves suggestions off,
+low); 138 the developer's reading 2, measured (a gallery-copy message
+held back to the next photo); 139 a running lookup re-asked back to back
+after a reopen. AC7's channel creation at start keeps its phone step.
 
 ### S04-36 Photos saved after their feature is deleted go with it
 
