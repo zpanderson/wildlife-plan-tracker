@@ -33,6 +33,7 @@ import '../../core/map/map_surface.dart';
 import '../../core/platform/address_lookup.dart';
 import '../../core/platform/location_service.dart';
 import '../../core/widgets/add_property_prompt.dart';
+import '../../core/widgets/asked.dart';
 import '../../core/widgets/discard_guard.dart';
 import '../../core/widgets/property_title.dart';
 import 'add_sheet.dart';
@@ -168,7 +169,7 @@ class _PropertyMap extends ConsumerStatefulWidget {
 }
 
 class _PropertyMapState extends ConsumerState<_PropertyMap>
-    with MapNetworkWatch<_PropertyMap> {
+    with MapNetworkWatch<_PropertyMap>, MapAsking<_PropertyMap> {
   final _controller = MapSurfaceController();
 
   /// The property the camera last fitted, so it fits again only when the
@@ -220,6 +221,10 @@ class _PropertyMapState extends ConsumerState<_PropertyMap>
   MapFeatureInfo? _moving;
   GeoPoint? _movedTo;
 
+  /// The run of "Move" (D44): from the point's "Move" until it is saved,
+  /// canceled, or another property becomes current.
+  ToolRun? _moveRun;
+
   /// The route's feature, waiting for the features to load (S03-10 AC9).
   String? _focus;
 
@@ -227,6 +232,11 @@ class _PropertyMapState extends ConsumerState<_PropertyMap>
   /// accuracy of its last point from "Add my position".
   Drawing? _drawing;
   double? _drawingAccuracy;
+
+  /// The drawing's run (D44): from its start until it is saved or
+  /// discarded, or another property becomes current. Points added and
+  /// the tool changed don't end it.
+  ToolRun? _drawingRun;
 
   /// A shape whose points are being moved (S03-11 AC6): the edit, the id of
   /// what it belongs to (a feature's, or [boundaryId]), the feature (null
@@ -236,6 +246,10 @@ class _PropertyMapState extends ConsumerState<_PropertyMap>
   MapFeatureInfo? _editFeature;
   var _handleHeld = false;
   var _savingShape = false;
+
+  /// The shape edit's run (D44): from "Edit shape" until it is saved or
+  /// canceled, or another property becomes current. Drags don't end it.
+  ToolRun? _editRun;
 
   /// "Discard changes to this shape?" while it shows, shared by Cancel,
   /// Back and a tapped reminder that come while it shows, so the user sees
@@ -282,6 +296,8 @@ class _PropertyMapState extends ConsumerState<_PropertyMap>
   /// AC10). It sends nothing.
   Future<void> _checkAddressLookup() async {
     try {
+      // No check: the phone's lookup is the same whatever property or view
+      // shows, so its answer is kept while this map is mounted.
       final available = await ref.read(addressLookupProvider).isAvailable();
       if (mounted && available) setState(() => _lookupAvailable = true);
     } on Object {
@@ -300,8 +316,7 @@ class _PropertyMapState extends ConsumerState<_PropertyMap>
       // S04-5 AC4).
       _endDrawing();
       _endEdit();
-      _moving = null;
-      _movedTo = null;
+      _endMove();
       _placingAtCenter = false;
       _selected = null;
       // An open feature sheet, the "Add to the map" sheet or a dialog of
@@ -313,13 +328,21 @@ class _PropertyMapState extends ConsumerState<_PropertyMap>
     }
   }
 
+  /// The property this map shows now (D44): another property becomes
+  /// current by any route, and this state then shows that one
+  /// (`didUpdateWidget`).
+  @override
+  String get shownPropertyId => widget.property.id;
+
   /// Whether this property's map is what the user sees (S04-30): the Map
   /// tab is the shell's current branch, this map is built (not the
   /// overview, nor another property's), and no route is pushed over it,
   /// in the tab's navigator (a sheet) or over the shell (a screen or a
-  /// dialog). A position found while it isn't showing is dropped, as if
-  /// the user had canceled (S04-30 AC1).
-  bool get _showing {
+  /// dialog). A token taken `onScreen` for a position is stale while it
+  /// isn't showing, so the position is dropped, as if the user had
+  /// canceled (S04-30 AC1).
+  @override
+  bool get isOnScreen {
     if (!mounted) return false;
     if (ModalRoute.of(context)?.isCurrent == false) return false;
     final shell = StatefulNavigationShell.maybeOf(context);
@@ -377,6 +400,7 @@ class _PropertyMapState extends ConsumerState<_PropertyMap>
       return;
     }
     setState(() => _selected = featureId);
+    final asked = ask();
     final result = await showFeatureSheet(
       context,
       propertyId: widget.property.id,
@@ -384,7 +408,9 @@ class _PropertyMapState extends ConsumerState<_PropertyMap>
       // The sheet's messages show in the Map tab, over "Add" (S04-32 AC1).
       onMessage: _showMessage,
     );
-    if (!mounted) return;
+    // Another property became current meanwhile: the sheet closed with no
+    // result, and nothing is selected on this map (`didUpdateWidget`).
+    if (!asked.still) return;
     setState(() => _selected = null);
     if (result == null) return;
     final features = ref.read(mapFeaturesProvider(widget.property.id)).value;
@@ -399,6 +425,8 @@ class _PropertyMapState extends ConsumerState<_PropertyMap>
           setState(() {
             _moving = feature;
             _movedTo = null;
+            _moveRun?.end();
+            _moveRun = ToolRun();
           });
         }
       case FeatureSheetResult.editShape:
@@ -417,12 +445,16 @@ class _PropertyMapState extends ConsumerState<_PropertyMap>
       _selected = null;
       _drawing = Drawing(target);
       _drawingAccuracy = null;
+      _drawingRun?.end();
+      _drawingRun = ToolRun();
     });
   }
 
   void _endDrawing() {
     _drawing = null;
     _drawingAccuracy = null;
+    _drawingRun?.end();
+    _drawingRun = null;
   }
 
   void _setDrawing(Drawing drawing, {double? accuracyMeters}) => setState(() {
@@ -447,6 +479,9 @@ class _PropertyMapState extends ConsumerState<_PropertyMap>
   /// accuracy line; S03-9 AC3's messages when there is none (S03-11 AC1).
   Future<void> _addMyPosition() async {
     if (_busy || _drawing == null) return;
+    // For this drawing, while the map shows: points added meanwhile keep
+    // it current (S05-18 AC1).
+    final asked = ask(run: _drawingRun, onScreen: true);
     setState(() => _findingPosition = true);
     final LocationResult result;
     try {
@@ -456,10 +491,11 @@ class _PropertyMapState extends ConsumerState<_PropertyMap>
     } finally {
       if (mounted) setState(() => _findingPosition = false);
     }
+    // The drawing ended, or the map isn't showing as the fix comes: no
+    // point and no message, as if the user had canceled (S04-30 AC1).
+    if (!asked.still) return;
     final drawing = _drawing;
-    // The map isn't showing as the fix comes: no point and no message, as
-    // if the user had canceled (S04-30 AC1).
-    if (!_showing || drawing == null) return;
+    if (drawing == null) return;
     if (result case LocationFound(
       :final latitude,
       :final longitude,
@@ -505,8 +541,10 @@ class _PropertyMapState extends ConsumerState<_PropertyMap>
   Future<void> _cancelDrawing() async {
     final drawing = _drawing;
     if (drawing == null) return;
+    final asked = ask(run: _drawingRun);
     if (drawing.points.isNotEmpty && !await _confirmDiscard()) return;
-    if (mounted && identical(_drawing, drawing)) setState(_endDrawing);
+    // The same drawing, still running: not ended meanwhile.
+    if (asked.still) setState(_endDrawing);
   }
 
   /// "Points", "Rectangle" or "Circle": with points drawn, asks first
@@ -514,10 +552,9 @@ class _PropertyMapState extends ConsumerState<_PropertyMap>
   Future<void> _changeTool(DrawingTool tool) async {
     final drawing = _drawing;
     if (drawing == null || drawing.tool == tool) return;
+    final asked = ask(run: _drawingRun);
     if (drawing.points.isNotEmpty && !await _confirmDiscard()) return;
-    if (mounted && identical(_drawing, drawing)) {
-      _setDrawing(drawing.withTool(tool));
-    }
+    if (asked.still) _setDrawing(drawing.withTool(tool));
   }
 
   /// "Finish" (S03-11 AC2, S03-12 AC2): an error goes in the bar and
@@ -533,11 +570,12 @@ class _PropertyMapState extends ConsumerState<_PropertyMap>
       return;
     }
     if (drawing.target == DrawingTarget.boundary) {
-      await _saveBoundary(drawing, geometry as AreaGeometry);
+      await _saveBoundary(geometry as AreaGeometry);
       return;
     }
+    final asked = ask(run: _drawingRun);
     final saved = await _pushForm(geometry);
-    if (!mounted || saved == null || !identical(_drawing, drawing)) return;
+    if (!asked.still || saved == null) return;
     setState(_endDrawing);
     _announceAdded(saved);
   }
@@ -545,7 +583,11 @@ class _PropertyMapState extends ConsumerState<_PropertyMap>
   /// The boundary's sheet "Property boundary" with its acreage; "Save"
   /// stores it, fits the camera to it, and offers its acreage as total
   /// acres (S03-12 AC2, AC3).
-  Future<void> _saveBoundary(Drawing drawing, AreaGeometry area) async {
+  Future<void> _saveBoundary(AreaGeometry area) async {
+    // The property whose boundary this is, kept from before the sheet and
+    // the write: by the time either ends, another property may be current
+    // (D04-13).
+    final asked = ask(run: _drawingRun);
     _formOpen = true;
     final bool? save;
     try {
@@ -553,47 +595,53 @@ class _PropertyMapState extends ConsumerState<_PropertyMap>
     } finally {
       _formOpen = false;
     }
-    if (!mounted || save != true || !identical(_drawing, drawing)) return;
+    if (!asked.still || save != true) return;
     final repository = ref.read(propertyRepositoryProvider);
-    // The property whose boundary this is, kept from before the write: by
-    // the time it lands, another property may be current (D04-13).
-    final propertyId = widget.property.id;
-    if (!await _written(repository.setBoundary(propertyId, area))) {
+    final written = await _written(
+      repository.setBoundary(asked.propertyId!, area),
+    );
+    if (!asked.still) {
+      // Another property became current meanwhile: its map isn't fitted to
+      // this boundary, and nothing is offered to it (D04-13). A failed
+      // write still says so.
+      if (!written) _showMessage(BoundaryTexts.saveFailed);
+      return;
+    }
+    if (!written) {
       _showMessage(BoundaryTexts.saveFailed);
       return;
     }
-    // Another property became current meanwhile: its map isn't fitted to
-    // this boundary, and nothing is offered to it (D04-13).
-    if (!_isCurrent(propertyId)) return;
     setState(_endDrawing);
     _controller.move(FitToBounds(boundsOf(area)));
-    await _offerBoundaryAcres(propertyId, areaAcres(area));
+    await _offerBoundaryAcres(asked.withoutRun(), areaAcres(area));
   }
 
-  /// Whether this map is still [propertyId]'s: another property becomes
-  /// current by any route while a write is in flight, and this state then
-  /// shows that one (`didUpdateWidget`).
-  bool _isCurrent(String propertyId) =>
-      mounted && widget.property.id == propertyId;
-
-  /// S03-12 AC3's offer for [propertyId], whose boundary was just saved,
-  /// with the property as stored now. Offered only while that property is
-  /// still current, so the offer never names or writes to another one
-  /// (D04-13).
-  Future<void> _offerBoundaryAcres(String propertyId, double? acres) async {
-    if (!_isCurrent(propertyId)) return;
+  /// S03-12 AC3's offer for the property [asked] names, whose boundary was
+  /// just saved, with the property as stored now. Offered only while that
+  /// property is still current, so the offer never names or writes to
+  /// another one (D04-13).
+  Future<void> _offerBoundaryAcres(Asked asked, double? acres) async {
     final property = await ref
         .read(propertyRepositoryProvider)
-        .getById(propertyId);
-    if (!mounted || !_isCurrent(propertyId) || property == null) return;
-    await useBoundaryAcres(
-      context,
-      ref,
-      property: property,
-      boundaryAcres: acres,
-      onMessage: _showMessage,
-    );
+        .getById(asked.propertyId!);
+    if (!asked.still || property == null) return;
+    await _useBoundaryAcres(asked, property, acres);
   }
+
+  /// [useBoundaryAcres] from this map, once [asked]'s check has passed (so
+  /// this state is mounted).
+  Future<void> _useBoundaryAcres(
+    Asked asked,
+    Property property,
+    double? acres,
+  ) => useBoundaryAcres(
+    context,
+    ref,
+    asked: asked,
+    property: property,
+    boundaryAcres: acres,
+    onMessage: _showMessage,
+  );
 
   // -------------------------------------------------------------------------
   // The boundary's sheet (S03-12 AC6, AC7)
@@ -607,19 +655,20 @@ class _PropertyMapState extends ConsumerState<_PropertyMap>
     // sheet and the read: by the time either ends, another property may be
     // current, and its map never opens an edit of this one's boundary
     // (D04-14).
-    final propertyId = widget.property.id;
+    final asked = ask();
+    final propertyId = asked.propertyId!;
     final result = await showBoundarySheet(
       context,
       propertyId: propertyId,
       onMessage: _showMessage,
     );
-    if (!mounted || result == null) return;
+    if (!asked.still || result == null) return;
     switch (result) {
       case BoundarySheetResult.editShape:
         final reading = await ref
             .read(propertyRepositoryProvider)
             .getBoundary(propertyId);
-        if (!_isCurrent(propertyId)) return;
+        if (!asked.still) return;
         _startEdit(boundaryId, reading.area);
       case BoundarySheetResult.deleted:
         setState(() => _refitWithoutBoundary = true);
@@ -642,6 +691,8 @@ class _PropertyMapState extends ConsumerState<_PropertyMap>
       _editId = id;
       _editFeature = feature;
       _handleHeld = false;
+      _editRun?.end();
+      _editRun = ToolRun();
     });
   }
 
@@ -651,6 +702,8 @@ class _PropertyMapState extends ConsumerState<_PropertyMap>
     _editFeature = null;
     _handleHeld = false;
     _savingShape = false;
+    _editRun?.end();
+    _editRun = null;
   }
 
   /// A handle moves: the shape and its measurement follow, and only its two
@@ -706,12 +759,12 @@ class _PropertyMapState extends ConsumerState<_PropertyMap>
   /// the shape back, and "Keep editing" stays in the edit with the moves
   /// (S04-33 AC3).
   Future<void> _cancelEdit() async {
-    final edit = _edit;
-    if (edit == null) return;
+    if (_edit == null) return;
+    final asked = ask(run: _editRun);
     if (_shapeChanged && !await _askDiscardShape()) return;
     // The same edit, still running: not ended meanwhile by a reminder's
     // "Discard", another property or Save.
-    if (!mounted || !identical(_edit?.original, edit.original)) return;
+    if (!asked.still) return;
     setState(_endEdit);
   }
 
@@ -761,23 +814,27 @@ class _PropertyMapState extends ConsumerState<_PropertyMap>
     setState(() => _savingShape = true);
     // The property whose shape this is, kept from before the write: by the
     // time it lands, another property may be current (D04-13).
-    final propertyId = widget.property.id;
+    final asked = ask(run: _editRun);
     final Future<Object> write = id == boundaryId
         ? ref
               .read(propertyRepositoryProvider)
-              .setBoundary(propertyId, geometry as AreaGeometry)
+              .setBoundary(asked.propertyId!, geometry as AreaGeometry)
         : ref
               .read(mapFeatureRepositoryProvider)
               .setGeometry(id, toGeoJson(geometry));
-    if (!await _written(write)) {
-      // Another property's tools are untouched; the edit already ended.
-      if (_isCurrent(propertyId)) setState(() => _savingShape = false);
+    final written = await _written(write);
+    if (!asked.still) {
+      // Another property became current meanwhile: the edit ended with it,
+      // another property's tools are untouched, and nothing is offered to
+      // the property now shown (D04-13). A failed write still says so.
+      if (!written) _showMessage(DrawingTexts.saveFailed);
+      return;
+    }
+    if (!written) {
+      setState(() => _savingShape = false);
       _showMessage(DrawingTexts.saveFailed);
       return;
     }
-    // Another property became current meanwhile: the edit ended with it,
-    // and nothing is offered to the property now shown (D04-13).
-    if (!_isCurrent(propertyId)) return;
     setState(_endEdit);
     if (id == boundaryId) {
       final before = areaAcres(edit.original as AreaGeometry);
@@ -786,7 +843,7 @@ class _PropertyMapState extends ConsumerState<_PropertyMap>
           before == null ||
           after == null ||
           roundAcres(before) != roundAcres(after);
-      if (changed) await _offerBoundaryAcres(propertyId, after);
+      if (changed) await _offerBoundaryAcres(asked.withoutRun(), after);
     }
   }
 
@@ -852,6 +909,9 @@ class _PropertyMapState extends ConsumerState<_PropertyMap>
   /// AC5, S03-9 AC2).
   Future<void> _moveToMyLocation() async {
     if (_busy || _moving == null) return;
+    // For this move, while the map shows: a drag meanwhile keeps it
+    // current (S05-18 AC1).
+    final asked = ask(run: _moveRun, onScreen: true);
     setState(() => _findingPosition = true);
     final LocationResult result;
     try {
@@ -861,9 +921,9 @@ class _PropertyMapState extends ConsumerState<_PropertyMap>
     } finally {
       if (mounted) setState(() => _findingPosition = false);
     }
-    // The map isn't showing as the fix comes: no dialog and no message, as
-    // if the user had canceled (S04-30 AC1).
-    if (!_showing || _moving == null) return;
+    // The move ended, or the map isn't showing as the fix comes: no dialog
+    // and no message, as if the user had canceled (S04-30 AC1).
+    if (!asked.still) return;
     if (result case LocationFound(
       :final latitude,
       :final longitude,
@@ -883,7 +943,7 @@ class _PropertyMapState extends ConsumerState<_PropertyMap>
   Future<void> _confirmMove(GeoPoint to, {double? accuracyMeters}) async {
     final feature = _moving;
     if (feature == null) return;
-    final propertyId = widget.property.id;
+    final asked = ask(run: _moveRun);
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => MovePointDialog(
@@ -895,11 +955,7 @@ class _PropertyMapState extends ConsumerState<_PropertyMap>
     // Another property became current while the dialog was open: the move
     // ended with it, and nothing is saved to the last one's point (S04-5
     // AC4).
-    if (!mounted ||
-        _moving?.id != feature.id ||
-        widget.property.id != propertyId) {
-      return;
-    }
+    if (!asked.still) return;
     if (confirmed != true) {
       setState(() => _movedTo = null);
       return;
@@ -909,17 +965,29 @@ class _PropertyMapState extends ConsumerState<_PropertyMap>
     final write = ref
         .read(mapFeatureRepositoryProvider)
         .setGeometry(feature.id, toGeoJson(PointGeometry(to)));
-    if (!await _written(write)) {
+    final written = await _written(write);
+    if (!asked.still) {
+      // This move ended meanwhile (another property became current): a
+      // move begun since is left as it is (S05-18 AC5). A failed write
+      // still says so.
+      if (!written) _showMessage(MoveTexts.saveFailed);
+      return;
+    }
+    if (!written) {
       _showMessage(MoveTexts.saveFailed);
       return;
     }
-    if (mounted) _cancelMove();
+    _cancelMove();
   }
 
-  void _cancelMove() => setState(() {
+  void _cancelMove() => setState(_endMove);
+
+  void _endMove() {
     _moving = null;
     _movedTo = null;
-  });
+    _moveRun?.end();
+    _moveRun = null;
+  }
 
   /// The property marker tapped (S04-18 AC1): its sheet, with where its
   /// point came from and "Place on map", which opens that route once the
@@ -929,16 +997,16 @@ class _PropertyMapState extends ConsumerState<_PropertyMap>
     if (_moving != null || _placingAtCenter || _formOpen || _toolRunning) {
       return;
     }
+    final asked = ask();
+    final router = GoRouter.of(context);
     final placeOnMap = await showPropertyMarkerSheet(
       context,
       propertyId: propertyId,
     );
     // Another property became current while the sheet was open: it closed
     // with no answer (S04-5 AC4).
-    if (!mounted || placeOnMap != true || propertyId != widget.property.id) {
-      return;
-    }
-    await context.push(AppRoutes.placeOnMap(propertyId));
+    if (!asked.still || placeOnMap != true) return;
+    await router.push<Object?>(AppRoutes.placeOnMap(propertyId));
   }
 
   @override
@@ -986,6 +1054,7 @@ class _PropertyMapState extends ConsumerState<_PropertyMap>
 
   Future<void> _goToMyLocation() async {
     if (_busy) return;
+    final asked = ask();
     setState(() => _locating = true);
     final LocationResult result;
     try {
@@ -993,7 +1062,9 @@ class _PropertyMapState extends ConsumerState<_PropertyMap>
     } finally {
       if (mounted) setState(() => _locating = false);
     }
-    if (!mounted) return;
+    // Another property became current meanwhile: its map doesn't move to
+    // a position asked for on this one's.
+    if (!asked.still) return;
     switch (result) {
       case LocationFound(:final latitude, :final longitude):
         final point = GeoPoint(latitude, longitude);
@@ -1027,8 +1098,9 @@ class _PropertyMapState extends ConsumerState<_PropertyMap>
   Future<void> _openAddSheet() async {
     if (_busy || _formOpen || _toolRunning) return;
     final hasBoundary = widget.property.boundary != null;
+    final asked = ask();
     final choice = await showAddToMapSheet(context, hasBoundary: hasBoundary);
-    if (!mounted || choice == null) return;
+    if (!asked.still || choice == null) return;
     switch (choice) {
       case AddToMapChoice.pointAtMyLocation:
         await _addPointAtMyLocation();
@@ -1050,7 +1122,7 @@ class _PropertyMapState extends ConsumerState<_PropertyMap>
   /// One fix, with a 30-second timeout, then the form at it (S03-9 AC2).
   Future<void> _addPointAtMyLocation() async {
     if (_busy) return;
-    final propertyId = widget.property.id;
+    final asked = ask(onScreen: true);
     setState(() => _findingPosition = true);
     final LocationResult result;
     try {
@@ -1065,7 +1137,7 @@ class _PropertyMapState extends ConsumerState<_PropertyMap>
     // when the map isn't showing as the fix comes (another tab, a pushed
     // screen, a sheet or dialog over it): no form and no message, as if
     // the user had canceled (S04-30 AC1).
-    if (!_showing || widget.property.id != propertyId) return;
+    if (!asked.still) return;
     if (result case LocationFound(
       :final latitude,
       :final longitude,
@@ -1109,11 +1181,12 @@ class _PropertyMapState extends ConsumerState<_PropertyMap>
   /// added" once it is saved (S03-9 AC6). A point saved outside what the
   /// map shows is brought to its center, at the same zoom (S03-32 AC5).
   Future<void> _openForm(GeoPoint point, {double? accuracyMeters}) async {
+    final asked = ask();
     final saved = await _pushForm(
       PointGeometry(point),
       accuracyMeters: accuracyMeters,
     );
-    if (!mounted || saved == null) return;
+    if (!asked.still || saved == null) return;
     final at = switch (saved.feature.geometry) {
       PointGeometry(:final point) => point,
       _ => point,
@@ -1172,9 +1245,10 @@ class _PropertyMapState extends ConsumerState<_PropertyMap>
   /// The snack bar's "Show" (S03-13 AC5): a filter that can't be saved
   /// says so, and the map stays as it was (S04-34 AC6).
   Future<void> _showHidden(String propertyId, MapFeatureInfo feature) async {
-    if (!await showHiddenFeature(ref, propertyId, feature)) {
-      _showMessage(photoChangeFailedMessage);
-    }
+    // No check: only a failure is said, in the Map tab, whatever shows by
+    // then; the filter is the property's own (S04-34 AC6).
+    final shown = await showHiddenFeature(ref, propertyId, feature);
+    if (!shown) _showMessage(photoChangeFailedMessage);
   }
 
   /// Saves [filter] for property [propertyId] on this phone (S03-7 AC7);
@@ -1182,9 +1256,10 @@ class _PropertyMapState extends ConsumerState<_PropertyMap>
   /// stays as it was (S04-34 AC6).
   void _saveFilter(String propertyId, MapFilter filter) {
     unawaited(() async {
-      if (!await saveMapFilter(ref, propertyId, filter)) {
-        _showMessage(photoChangeFailedMessage);
-      }
+      // No check: only a failure is said, in the Map tab, whatever shows by
+      // then; the filter is the property's own (S04-34 AC6).
+      final saved = await saveMapFilter(ref, propertyId, filter);
+      if (!saved) _showMessage(photoChangeFailedMessage);
     }());
   }
 

@@ -15,6 +15,7 @@ import '../../core/domain/map/symbol_library.dart';
 import '../../core/domain/photos/photo_messages.dart'
     show photoChangeFailedMessage;
 import '../../core/map/map_symbol_icon.dart';
+import '../../core/widgets/asked.dart';
 import '../../core/widgets/sheet_messenger.dart';
 import 'legend_card.dart';
 import 'map_data.dart' show saveMapFilter;
@@ -107,7 +108,8 @@ class MapFiltersSheet extends ConsumerStatefulWidget {
   ConsumerState<MapFiltersSheet> createState() => _MapFiltersSheetState();
 }
 
-class _MapFiltersSheetState extends ConsumerState<MapFiltersSheet> {
+class _MapFiltersSheetState extends ConsumerState<MapFiltersSheet>
+    with SheetAsking<MapFiltersSheet> {
   late MapFilter _filter = widget.initial;
 
   /// The sheet's own messenger, so a filter that can't be saved says so
@@ -150,16 +152,24 @@ class _MapFiltersSheetState extends ConsumerState<MapFiltersSheet> {
     _lastRefused = false;
     setState(() => _filter = filter);
     final elsewhere = _elsewhere();
+    final asked = ask();
     unawaited(() async {
-      if (await saveMapFilter(ref, widget.propertyId, filter)) {
+      final saved = await saveMapFilter(ref, widget.propertyId, filter);
+      if (!asked.still) {
+        // The sheet has closed: its chips are gone, and a refusal says so
+        // in the Map tab (S04-35 AC15).
+        if (!saved) elsewhere(photoChangeFailedMessage);
+        return;
+      }
+      if (saved) {
         _stored = filter;
         // The last tap was refused: the chips follow what is stored.
-        if (_lastRefused && mounted) setState(() => _filter = _stored);
+        if (_lastRefused) setState(() => _filter = _stored);
         return;
       }
       if (tap == _taps) {
         _lastRefused = true;
-        if (mounted) setState(() => _filter = _stored);
+        setState(() => _filter = _stored);
       }
       if (!(_sheetMessenger.currentState?.show(photoChangeFailedMessage) ??
           false)) {

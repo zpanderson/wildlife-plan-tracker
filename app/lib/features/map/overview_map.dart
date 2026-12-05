@@ -15,6 +15,7 @@ import '../../core/map/map_scene.dart';
 import '../../core/map/map_surface.dart';
 import '../../core/map/reference_lines.dart';
 import '../../core/map/reference_lines_provider.dart';
+import '../../core/widgets/asked.dart';
 import '../../core/widgets/property_switcher_sheet.dart';
 import '../../core/widgets/property_title.dart';
 import 'map_buttons.dart';
@@ -98,7 +99,7 @@ class OverviewMap extends ConsumerStatefulWidget {
 }
 
 class _OverviewMapState extends ConsumerState<OverviewMap>
-    with MapNetworkWatch<OverviewMap> {
+    with MapNetworkWatch<OverviewMap>, MapAsking<OverviewMap> {
   final _controller = MapSurfaceController();
 
   /// The zoom the markers are grouped at, or null before the camera has
@@ -455,11 +456,13 @@ class _OverviewMapState extends ConsumerState<OverviewMap>
     }
     if (marker == null) return;
     setState(() => _selection = anchorId);
+    final asked = ask();
     final result = await showOverviewMarkerSheet(
       context,
       propertyIds: marker.memberIds,
     );
-    if (!mounted) return;
+    // The overview ended meanwhile: the sheet closed with no result.
+    if (!asked.still) return;
     setState(() => _selection = null);
     switch (result) {
       case OverviewZoomIn(:final points):
@@ -472,6 +475,10 @@ class _OverviewMapState extends ConsumerState<OverviewMap>
         break;
     }
   }
+
+  /// The overview shows every property, not one of them (D44).
+  @override
+  String? get shownPropertyId => null;
 
   /// "Open map": the property becomes current, which ends the overview
   /// (D28), and the Map tab shows its map where `mapStart` says (S04-15

@@ -30,6 +30,7 @@ import '../../core/map/feature_badge.dart';
 import '../../core/map/map_providers.dart';
 import '../../core/widgets/add_photos_sheet.dart';
 import '../../core/widgets/advice_view.dart';
+import '../../core/widgets/asked.dart';
 import '../../core/widgets/entry_tile.dart';
 import '../../core/widgets/photo_list.dart' show photoViewerDeletedLast;
 import '../../core/widgets/photo_section.dart';
@@ -153,7 +154,8 @@ class FeatureSheet extends ConsumerStatefulWidget {
   ConsumerState<FeatureSheet> createState() => _FeatureSheetState();
 }
 
-class _FeatureSheetState extends ConsumerState<FeatureSheet> {
+class _FeatureSheetState extends ConsumerState<FeatureSheet>
+    with SheetAsking<FeatureSheet> {
   /// The sheet is closing: nothing more is done from it.
   var _closing = false;
 
@@ -219,9 +221,10 @@ class _FeatureSheetState extends ConsumerState<FeatureSheet> {
   /// (S04-34 AC6).
   Future<void> _showHidden(MapFeatureInfo feature) async {
     final show = _failures();
-    if (!await showHiddenFeature(ref, widget.propertyId, feature)) {
-      show(photoChangeFailedMessage);
-    }
+    // No check: only a failure is said, over the sheet or, once it has
+    // closed, in the Map tab, whatever shows by then (S04-34 AC6).
+    final shown = await showHiddenFeature(ref, widget.propertyId, feature);
+    if (!shown) show(photoChangeFailedMessage);
   }
 
   /// Closes the sheet with [result], once. It pops only while the sheet's
@@ -230,8 +233,7 @@ class _FeatureSheetState extends ConsumerState<FeatureSheet> {
   /// deleted elsewhere can run after the Map tab has popped the sheet, and
   /// a pop then would pop the Map tab's page.
   void _close([FeatureSheetResult? result]) {
-    if (_closing) return;
-    if (ModalRoute.of(context)?.isCurrent != true) return;
+    if (_closing || !ask().still) return;
     _closing = true;
     Navigator.of(context).pop(result);
   }
@@ -254,9 +256,10 @@ class _FeatureSheetState extends ConsumerState<FeatureSheet> {
             mapFeatureId: feature.id,
           );
     final show = _messages();
+    // No check: "Entry saved" is said in the Map tab, in a messenger read
+    // before the wait, whatever shows by then (S04-32 AC1).
     final saved = await _run(() => context.push<bool>(location));
-    if (saved != true) return;
-    show(FeatureSheetTexts.entrySaved);
+    if (saved == true) show(FeatureSheetTexts.entrySaved);
   }
 
   /// "Edit" (AC4): the feature form with the saved values. The sheet stays
@@ -305,6 +308,8 @@ class _FeatureSheetState extends ConsumerState<FeatureSheet> {
         onPrepared: (photos) async {
           try {
             if (photos.isEmpty) return const PreparedOutcome();
+            // No check: the photos are the feature's whatever shows, and
+            // the flow that asked outlives the sheet (S04-26 AC4).
             final stored = await features.addPhotos(
               featureId,
               photos,
@@ -351,6 +356,8 @@ class _FeatureSheetState extends ConsumerState<FeatureSheet> {
   /// Opens the viewer at [item], in its saved mode (S03-17 AC3).
   Future<void> _openPhoto(PhotoItem item) async {
     final show = _messages();
+    // No check: "Photo deleted" is said in the Map tab, in a messenger read
+    // before the wait, whatever shows by then (S04-32 AC1).
     final result = await _run(
       () => context.push<Object?>(
         AppRoutes.featurePhoto(widget.featureId, item.id),
@@ -371,6 +378,8 @@ class _FeatureSheetState extends ConsumerState<FeatureSheet> {
       photos.length + _preparing,
       anyInGallery: photos.any((photo) => photo.hasGalleryCopy),
     );
+    final asked = ask();
+    final navigator = Navigator.of(context);
     final confirmed = await _run(
       () => showDialog<bool>(
         context: context,
@@ -395,7 +404,7 @@ class _FeatureSheetState extends ConsumerState<FeatureSheet> {
         ),
       ),
     );
-    if (confirmed != true || !mounted) return;
+    if (!asked.still || confirmed != true) return;
     final show = _failures();
     _closing = true;
     // A refusal (an `ArgumentError` or a `StateError`) says so as a failed
@@ -404,17 +413,23 @@ class _FeatureSheetState extends ConsumerState<FeatureSheet> {
     final deleted = await writeSucceeded(
       () => ref.read(featureServiceProvider).softDelete(feature.id),
     );
+    if (!asked.still) {
+      // The Map tab has popped the sheet meanwhile (another property
+      // became current): it stays mounted for its exit animation, and a
+      // pop would pop the Map tab's page (D04-17). A failure still says
+      // so.
+      if (!deleted) {
+        _closing = false;
+        show(FeatureSheetTexts.deleteFailed);
+      }
+      return;
+    }
     if (!deleted) {
       _closing = false;
       show(FeatureSheetTexts.deleteFailed);
       return;
     }
-    // Only while the sheet's route is current (D04-17): once the Map tab
-    // has popped it (another property became current), it stays mounted
-    // for its exit animation, and a pop would pop the Map tab's page.
-    if (mounted && ModalRoute.of(context)?.isCurrent == true) {
-      Navigator.of(context).pop();
-    }
+    navigator.pop();
   }
 
   Future<T?> _run<T>(Future<T?> Function() action) async {
@@ -445,10 +460,12 @@ class _FeatureSheetState extends ConsumerState<FeatureSheet> {
       if (f.id == widget.featureId) feature = f;
     }
     if (feature == null) {
-      // Deleted, here or elsewhere: the sheet closes.
+      // Deleted, here or elsewhere: the sheet closes, after the frame and
+      // only while its route is current (D04-17).
       if (!_closing) {
+        final asked = ask();
         WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (mounted) _close();
+          if (asked.still) _close();
         });
       }
       return const SizedBox(height: 120);

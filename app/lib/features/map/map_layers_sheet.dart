@@ -8,6 +8,7 @@ import '../../core/data/watch_providers.dart';
 import '../../core/domain/photos/photo_messages.dart'
     show photoChangeFailedMessage;
 import '../../core/domain/write_refusal.dart';
+import '../../core/widgets/asked.dart';
 import '../../core/widgets/sheet_messenger.dart';
 import 'overview_sheet.dart';
 
@@ -49,7 +50,7 @@ class MapLayersSheet extends ConsumerStatefulWidget {
 }
 
 class _MapLayersSheetState extends ConsumerState<MapLayersSheet>
-    with OverviewSheetClosing<MapLayersSheet> {
+    with OverviewSheetClosing<MapLayersSheet>, SheetAsking<MapLayersSheet> {
   /// The sheet's own messenger, so a choice that can't be saved says so
   /// over the sheet (S04-34 AC7).
   final _sheetMessenger = GlobalKey<SheetMessengerState>();
@@ -64,11 +65,14 @@ class _MapLayersSheetState extends ConsumerState<MapLayersSheet>
   /// stored value again (S04-34 AC6, as the map's filters do).
   void _set(bool on) {
     setState(() => _turning = on);
+    final asked = ask();
     unawaited(() async {
       final saved = await writeSucceeded(
         () => ref.read(mapLayersStoreProvider).setCountyLines(on),
       );
-      if (saved || !mounted) return;
+      // Saved, or the sheet has closed (the overview ended): nothing to
+      // put back or say over it.
+      if (!asked.still || saved) return;
       if (_turning == on) setState(() => _turning = null);
       _sheetMessenger.currentState?.show(photoChangeFailedMessage);
     }());
