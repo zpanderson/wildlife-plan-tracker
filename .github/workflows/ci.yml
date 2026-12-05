@@ -6,6 +6,17 @@ on:
     # Release tags (v0.2.0, ...): `release-build` builds the APK signed with
     # the owner's release key, and `release` publishes it as a GitHub Release.
     tags: ['v*']
+    # S05-22 AC4: a push that changes only planning documents starts no
+    # run. Nothing here is read by a test or by CI: the tests read
+    # docs/catalog/, docs/design/data/, docs/design/map-symbol-library.json,
+    # docs/release-signing.md, .github/ and the root's tool/ecoregions/,
+    # and a release reads docs/releases/ (test/ci_workflow_test.dart
+    # checks none of them is filtered).
+    # GitHub never applies a path filter to a tag's push.
+    paths-ignore:
+      - 'docs/backlog/**'
+      - 'docs/qa/**'
+      - 'docs/design/*.md'
   pull_request:
   # The "Release" button, for releasing without git (owner's request,
   # 2026-11-30): Actions -> CI -> Run workflow, on `main`, with the version.
@@ -32,9 +43,22 @@ permissions:
 env:
   RELEASE_TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.version || github.ref_name }}
 
+# S05-22 AC3: a newer push to a branch cancels that branch's run in
+# progress. A push to `main`, a tag's push, the Release button and a pull
+# request each get a group of their own (the run's id), so nothing cancels
+# them, not even while they wait to start.
+concurrency:
+  group: >-
+    ${{ github.event_name == 'push' && startsWith(github.ref, 'refs/heads/')
+    && github.ref != 'refs/heads/main' && format('ci-{0}', github.ref)
+    || format('ci-run-{0}', github.run_id) }}
+  cancel-in-progress: true
+
 jobs:
+  # Beside the test shards (S05-22): the release check, the generated-code
+  # check, analyze and the debug APK.
   build:
-    name: Analyze, test and build debug APK
+    name: Analyze and build debug APK
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -133,16 +157,6 @@ jobs:
       - name: Analyze
         run: flutter analyze
 
-      - name: Test
-        run: flutter test
-
-      # S02-21: the runner's zone is UTC, where local and UTC dates agree.
-      # Texas is not: 6 pm on Dec 31 is already Jan 1 in UTC (D2).
-      - name: Test in Central time
-        env:
-          TZ: America/Chicago
-        run: flutter test
-
       # The sqlite3 package's build hook downloads a prebuilt library from
       # GitHub's release servers, which sometimes refuse a slow request
       # ("618 jwt:expired"). One retry after a pause covers that.
@@ -201,13 +215,117 @@ jobs:
           path: app/build/app/outputs/flutter-apk/app-debug.apk
           if-no-files-found: error
 
-  # Release tags only, after the build job's analyze and tests pass. The only
-  # job that can read the signing secrets; it has read-only permissions, and
-  # each secret is passed only to the step that needs it, through `env:`.
+  # S05-22: the whole suite in both zones, each as three shards by file
+  # list (tool/test_shards.dart, the script the agents run too), all six
+  # jobs at once. S02-21: the runner's zone is UTC, where local and UTC
+  # dates agree. Texas is not: 6 pm on Dec 31 is already Jan 1 in UTC (D2).
+  # The committed generated code is used as it is; the build job fails when
+  # it is stale.
+  test:
+    name: Test in ${{ matrix.zone.name }}, shard ${{ matrix.shard }} of 3
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    strategy:
+      # Every shard runs to the end, so one run shows every failure.
+      fail-fast: false
+      matrix:
+        zone:
+          - id: utc
+            name: UTC
+            tz: UTC
+          - id: central
+            name: Central time
+            tz: America/Chicago
+        # As many as `--of` below.
+        shard: [1, 2, 3]
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.50.1
+          cache: true
+
+      - name: Get packages
+        run: flutter pub get
+
+      # Also writes the JSON report, for the slowest files (S05-22 AC5).
+      - name: Test
+        env:
+          TZ: ${{ matrix.zone.tz }}
+          SHARD: ${{ matrix.shard }}
+          REPORT: build/test-reports/${{ matrix.zone.id }}-${{ matrix.shard }}.json
+        run: dart run tool/test_shards.dart --shard "$SHARD" --of 3 --run -- --file-reporter "json:$REPORT"
+
+      - name: Upload the test report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-report-${{ matrix.zone.id }}-${{ matrix.shard }}
+          path: app/build/test-reports/
+          if-no-files-found: warn
+
+  # S05-22 AC5: each zone's 20 slowest test files, in the log and on the
+  # run's summary page, from the shards' JSON reports (kept as artifacts).
+  # It runs when a shard failed too, but not in a run that was canceled.
+  # Nothing waits for it.
+  test-timings:
+    name: Slowest test files
+    if: success() || failure()
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.50.1
+          cache: true
+
+      - name: Get packages
+        run: flutter pub get
+
+      - name: Download the test reports
+        uses: actions/download-artifact@v4
+        with:
+          pattern: test-report-*
+          path: app/build/test-reports
+          merge-multiple: true
+
+      - name: Print the 20 slowest test files
+        run: |
+          for zone in utc central; do
+            {
+              echo "### The 20 slowest test files ($zone)"
+              echo
+              dart run tool/test_shards.dart --slowest 20 build/test-reports/"$zone"-*.json
+              echo
+            } | tee -a "$GITHUB_STEP_SUMMARY"
+          done
+
+  # Release tags only, after the build job's analyze and every test shard
+  # pass. The only job that can read the signing secrets; it has read-only
+  # permissions, and each secret is passed only to the step that needs it,
+  # through `env:`.
   release-build:
     name: Build release-signed APK
     if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v'))
-    needs: build
+    needs: [build, test]
     runs-on: ubuntu-latest
     permissions:
       contents: read
