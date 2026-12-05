@@ -19,6 +19,8 @@ import 'package:wildlife_plan_tracker/core/domain/month_day.dart';
 import 'package:wildlife_plan_tracker/core/domain/report_requirement.dart';
 import 'package:wildlife_plan_tracker/core/domain/reminders/notification_requests.dart';
 import 'package:wildlife_plan_tracker/features/properties/property_form_screen.dart';
+import 'package:wildlife_plan_tracker/features/properties/property_texts.dart'
+    show propertySaveFailedMessage;
 
 import '../../support/discard_helpers.dart';
 import '../../support/form_discard_helpers.dart';
@@ -488,24 +490,44 @@ void main() {
   });
 
   group('S04-22 AC7: Save', () {
-    testWidgets('S04-22 AC7: when Save fails, the form stays open with its '
-        'values and still asks on Back', (tester) async {
+    // Changed on 2026-12-05 by S04-34 AC9 (v0.4.0 observation 78): the
+    // failed write reached the zone with no message. Save now catches it
+    // and says "The property couldn't be saved."; nothing reaches the zone,
+    // and Save can be tapped again.
+    testWidgets('S04-22 AC7, S04-34 AC9: when Save fails, "The property '
+        'couldn\'t be saved." shows, the form stays open with its values, '
+        'Save can be tapped again, and Back still asks', (tester) async {
       final app = TestApp();
       final property = await fullProperty(app);
       await openFullEdit(tester, app, property);
       final before = await databaseRows(app.db);
       await refuseWrites(app.db, 'properties');
       await typeIn(tester, 'Name', 'Creek Place');
-      // The form's Save doesn't catch a failed write: it reaches the zone.
       final errors = await tapCatchingErrors(
         tester,
         find.widgetWithText(TextButton, 'Save'),
       );
-      expect(errors, isNotEmpty, reason: 'the write failed');
+      expect(errors, isEmpty, reason: 'no error goes unhandled');
+      expect(find.text(propertySaveFailedMessage), findsOneWidget);
       expect(find.byType(AlertDialog), findsNothing, reason: 'Save never asks');
       expect(propertyForm, findsOneWidget);
       expect(textIn(tester, 'Name'), 'Creek Place');
       expect(hasChanges(tester), isTrue);
+
+      // Save can be tapped again; it fails again and says so again.
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pumpAndSettle();
+      expect(find.text(propertySaveFailedMessage), findsNothing);
+      expect(
+        await tapCatchingErrors(
+          tester,
+          find.widgetWithText(TextButton, 'Save'),
+        ),
+        isEmpty,
+      );
+      expect(find.text(propertySaveFailedMessage), findsOneWidget);
+      expect(propertyForm, findsOneWidget);
+      expect(textIn(tester, 'Name'), 'Creek Place');
 
       await systemBackSettled(tester);
       await discardChanges(tester);

@@ -12,15 +12,20 @@ import '../../core/data/repositories/reminder_repository.dart';
 import '../../core/domain/dashboard.dart';
 import '../../core/domain/reminder_rule.dart';
 import '../../core/domain/reminders/chore_form.dart';
+import '../../core/domain/write_refusal.dart';
 import '../../core/widgets/advice_view.dart';
 import '../../core/widgets/discard_guard.dart';
 import '../../core/widgets/form_validation.dart';
+import '../../core/widgets/saving_notice.dart';
 import '../../core/widgets/system_bar.dart';
 import '../../core/widgets/time_of_day_tile.dart';
 
 const newChoreTitle = 'Add chore';
 const editChoreTitle = 'Edit chore';
 const saveChoreLabel = 'Save';
+
+/// A failed Save (S04-34 AC9).
+const choreSaveFailedMessage = "The chore couldn't be saved.";
 
 const choreForLabel = 'For';
 const somethingElseLabel = 'Something else';
@@ -129,7 +134,13 @@ class _ChoreFormState extends ConsumerState<_ChoreForm> {
       widget.initial?.dayOfMonth != null;
   late var _time = widget.initial?.timeOfDay ?? defaultReminderTime;
   final _weekdaysKey = GlobalKey<FormFieldState<Set<int>>>();
+
+  /// From the tap on Save until its save ends, the check of the fields
+  /// included: the guard is `busy` (S04-34 AC10).
   var _saving = false;
+
+  /// "Saving… The form closes when it's saved." (S04-34 AC10).
+  final _savingNotice = SavingNotice();
 
   /// Set once Save has written the chore, or "Delete" was chosen: the
   /// editor is closing, and "Discard changes?" doesn't ask (S04-22).
@@ -207,8 +218,21 @@ class _ChoreFormState extends ConsumerState<_ChoreForm> {
     }
   }
 
+  /// Save: one at a time, and none once the editor is closing. Busy from
+  /// the tap until the save ends, so Back and a tapped reminder say
+  /// "Saving…" instead of asking (S04-34 AC10).
   Future<void> _save() async {
-    if (_saving) return;
+    if (_saving || _closing) return;
+    setState(() => _saving = true);
+    try {
+      await _validateAndSave();
+    } finally {
+      _savingNotice.hide();
+      if (mounted && !_closing) setState(() => _saving = false);
+    }
+  }
+
+  Future<void> _validateAndSave() async {
     // Every error shows, and the first is brought into view (S02-7 AC7).
     if (!await validateAndReveal(_formKey.currentState!)) return;
     if (!mounted) return;
@@ -226,15 +250,21 @@ class _ChoreFormState extends ConsumerState<_ChoreForm> {
       enabled: initial?.enabled ?? true,
     );
     final repository = ref.read(reminderRepositoryProvider);
-    _saving = true;
+    final messenger = ScaffoldMessenger.of(context);
+    // Only the write is caught: the editor stays open with its values, and
+    // Save can be tapped again (S04-34 AC9).
     try {
       if (initial == null) {
         await repository.add(fields);
       } else {
         await repository.update(initial.id, fields);
       }
-    } finally {
-      _saving = false;
+    } catch (error) {
+      if (!isWriteRefusal(error)) rethrow;
+      messenger.showSnackBar(
+        const SnackBar(content: Text(choreSaveFailedMessage)),
+      );
+      return;
     }
     if (!mounted) return;
     setState(() => _closing = true);
@@ -297,6 +327,10 @@ class _ChoreFormState extends ConsumerState<_ChoreForm> {
       inputs: _inputs,
       listenable: _name,
       leaving: _closing,
+      // While Save runs, Back and a tapped reminder say "Saving…" and the
+      // editor stays (S04-34 AC10).
+      busy: _saving,
+      onBusy: () => _savingNotice.show(context),
       child: Scaffold(
         appBar: AppBar(
           title: Text(widget.initial == null ? newChoreTitle : editChoreTitle),

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -9,6 +11,7 @@ import '../../core/domain/document_kind.dart';
 import '../../core/domain/photos/photo_messages.dart';
 import '../../core/widgets/add_photos_sheet.dart';
 import '../../core/widgets/documents_section.dart';
+import '../../core/widgets/failed_write.dart';
 
 /// Property details' "Documents" (S03-18 AC9, AC10; PHO-5): the property's
 /// documents that belong to no entry and aren't plan files, oldest first,
@@ -89,8 +92,20 @@ class PropertyDocumentsSection extends ConsumerWidget {
         emptyText: noPropertyDocumentsText,
         removeTarget: propertyName,
         onOpen: (item) => openDocumentItem(context, ref, item),
-        onKindChanged: (item, kind) => documents.setKind(item.id, kind),
-        onRemove: (item) => documents.softDelete(item.id),
+        // Awaited: a failure says so, and the list shows what is stored
+        // (S04-34 AC5).
+        onKindChanged: (item, kind) => unawaited(
+          saveOrSay(
+            ScaffoldMessenger.maybeOf(context),
+            () => documents.setKind(item.id, kind),
+          ),
+        ),
+        onRemove: (item) => unawaited(
+          saveOrSay(
+            ScaffoldMessenger.maybeOf(context),
+            () => documents.softDelete(item.id),
+          ),
+        ),
         buttons: [
           OutlinedButton.icon(
             style: OutlinedButton.styleFrom(minimumSize: const Size(48, 48)),

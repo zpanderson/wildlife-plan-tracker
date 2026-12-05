@@ -23,12 +23,17 @@ import '../../core/domain/practice_unit.dart';
 import '../../core/domain/property_input.dart';
 import '../../core/domain/text_input.dart';
 import '../../core/domain/timing_window.dart';
+import '../../core/domain/write_refusal.dart';
 import '../../core/widgets/advice_view.dart';
 import '../../core/widgets/discard_guard.dart';
 import '../../core/widgets/form_validation.dart';
 import '../../core/widgets/learn_more.dart';
+import '../../core/widgets/saving_notice.dart';
 import '../../core/widgets/system_bar.dart';
 import 'wizard_draft.dart';
+
+/// A failed Save (S04-34 AC9).
+const practiceSaveFailedMessage = "The practice couldn't be saved.";
 
 /// The practice editor (S01-9 AC3–AC9): a new practice under [activity]
 /// (prefilled from the catalog entry [catalogKey] when given), or the draft
@@ -193,7 +198,13 @@ class _PracticeFormState extends ConsumerState<_PracticeForm> {
   /// The years offered as chips, worked out once from the plan's years,
   /// today and the saved years (S02-15 AC1, AC2).
   late final List<int> _yearChoices;
+
+  /// From the tap on Save until its save ends, the check of the fields
+  /// included: the guard is `busy` (S04-34 AC10).
   var _saving = false;
+
+  /// "Saving… The form closes when it's saved." (S04-34 AC10).
+  final _savingNotice = SavingNotice();
 
   /// Set once Save has written the practice, or "Delete" was chosen: the
   /// editor is closing, and "Discard changes?" doesn't ask (S04-22).
@@ -265,12 +276,24 @@ class _PracticeFormState extends ConsumerState<_PracticeForm> {
     super.dispose();
   }
 
+  /// Save: one at a time, and none once the editor is closing. Busy from
+  /// the tap until the save ends, so Back and a tapped reminder say
+  /// "Saving…" instead of asking (S04-34 AC10).
   Future<void> _save() async {
-    if (_saving) return;
+    if (_saving || _closing) return;
+    setState(() => _saving = true);
+    try {
+      await _validateAndSave();
+    } finally {
+      _savingNotice.hide();
+      if (mounted && !_closing) setState(() => _saving = false);
+    }
+  }
+
+  Future<void> _validateAndSave() async {
     // Every error shows, and the first is brought into view (S02-7 AC7).
     if (!await validateAndReveal(_formKey.currentState!)) return;
     if (!mounted) return;
-    setState(() => _saving = true);
     final existing = widget.existing;
     final fields = PracticeFields(
       activity: widget.activity,
@@ -289,18 +312,26 @@ class _PracticeFormState extends ConsumerState<_PracticeForm> {
     );
     final plans = ref.read(planRepositoryProvider);
     final router = GoRouter.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    // Only the write is caught: the editor stays open with its values, and
+    // Save can be tapped again (S04-34 AC9).
     try {
       if (existing == null) {
         await plans.addPractice(widget.draftId, fields);
       } else {
         await plans.updatePractice(existing.id, fields);
       }
-      // Saved: Back no longer asks, and the form isn't registered (S04-22).
-      if (mounted) setState(() => _closing = true);
-      router.pop();
-    } finally {
-      if (mounted) setState(() => _saving = false);
+    } catch (error) {
+      if (!isWriteRefusal(error)) rethrow;
+      messenger.showSnackBar(
+        const SnackBar(content: Text(practiceSaveFailedMessage)),
+      );
+      return;
     }
+    if (!mounted) return;
+    // Saved: Back no longer asks, and the form isn't registered (S04-22).
+    setState(() => _closing = true);
+    router.pop();
   }
 
   /// "Delete this practice?" (S01-9 AC9), which also says the practice's
@@ -359,6 +390,10 @@ class _PracticeFormState extends ConsumerState<_PracticeForm> {
       inputs: _inputs,
       listenable: Listenable.merge([_description, _target, _location, _times]),
       leaving: _closing,
+      // While Save runs, Back and a tapped reminder say "Saving…" and the
+      // editor stays (S04-34 AC10).
+      busy: _saving,
+      onBusy: () => _savingNotice.show(context),
       child: Scaffold(
         appBar: AppBar(
           title: Text(existing == null ? 'Add practice' : 'Edit practice'),

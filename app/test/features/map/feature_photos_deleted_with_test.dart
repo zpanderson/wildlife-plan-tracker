@@ -448,8 +448,13 @@ void main() {
       expect(_service(tester).photosPreparing(feeder.id), 0);
     });
 
-    testWidgets('S04-36 AC5: a save that fails: the files are discarded and '
-        '"The photo couldn\'t be added. Try again." shows', (tester) async {
+    // Changed on 2026-12-05 by S04-34 AC8 (v0.4.0 observation 46): the
+    // save of these two prepared photos said "The photo couldn't be added.
+    // Try again." in the singular; with two or more it now says "The
+    // photos couldn't be added. Try again.".
+    testWidgets('S04-36 AC5, S04-34 AC8: a save of two that fails: the '
+        'files are discarded and "The photos couldn\'t be added. Try '
+        'again." shows', (tester) async {
       final (photos, property, feeder) = await _feeder(tester, saved: 1);
       final saved = (await _rows(photos, feeder.id)).single;
       photos.intake
@@ -472,9 +477,13 @@ void main() {
       expect(tester.takeException(), isNull);
       expect(photos.intake.discarded, hasLength(2));
       expect(
-        find.text("The photo couldn't be added. Try again."),
+        find.text("The photos couldn't be added. Try again."),
         findsOneWidget,
         reason: '${_snackbarTexts()}',
+      );
+      expect(
+        find.text("The photo couldn't be added. Try again."),
+        findsNothing,
       );
       expect(await _rows(photos, feeder.id), hasLength(1));
       expect(_service(tester).photosPreparing(feeder.id), 0);

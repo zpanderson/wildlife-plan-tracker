@@ -372,11 +372,15 @@ void main() {
       expect(_service(tester).photosPreparing(feeder.id), 0);
     });
 
-    testWidgets('QA S04-39: the save fails: "The photo couldn\'t be added. '
-        'Try again.", then "c.jpg couldn\'t be added."; neither prepared '
-        'photo is stored (one transaction) and both are discarded', (
-      tester,
-    ) async {
+    // Changed on 2026-12-05 by S04-34 AC8 (v0.4.0 observation 46): the
+    // save of the two prepared photos said "The photo couldn't be added.
+    // Try again." in the singular; with two or more it now says "The
+    // photos couldn't be added. Try again.", still before "c.jpg couldn't
+    // be added.".
+    testWidgets('QA S04-39, S04-34 AC8: the save fails: "The photos '
+        'couldn\'t be added. Try again.", then "c.jpg couldn\'t be added."; '
+        'neither prepared photo is stored (one transaction) and both are '
+        'discarded', (tester) async {
       final (photos, _, feeder) = await _feeder(tester, saved: 1);
       final saved = (await _rows(photos, feeder.id)).single;
       photos.intake.next = _galleryLastUnreadable(firstId: saved.id);
@@ -385,7 +389,8 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(tester.takeException(), isNull);
-      _onlyInMapTab(tester, [photoFailedMessage, couldNotAddMessage('c.jpg')]);
+      _onlyInMapTab(tester, [photosFailedMessage, couldNotAddMessage('c.jpg')]);
+      expect(find.text(photoFailedMessage), findsNothing);
       expect(find.textContaining('photos added'), findsNothing);
       final rows = await _rows(photos, feeder.id);
       expect(rows.single.id, saved.id);

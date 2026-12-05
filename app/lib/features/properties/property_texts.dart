@@ -10,6 +10,9 @@ export '../../core/app/property_labels.dart';
 const addPropertyTitle = 'Add property';
 const editPropertyTitle = editPropertyLabel;
 const saveLabel = 'Save';
+
+/// A failed Save (S04-34 AC9).
+const propertySaveFailedMessage = "The property couldn't be saved.";
 const nameLabel = 'Name';
 const totalAcresLabel = 'Total acres';
 const wildlifeAcresLabel = 'Wildlife acres';

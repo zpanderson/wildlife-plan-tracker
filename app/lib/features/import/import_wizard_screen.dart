@@ -9,6 +9,7 @@ import '../../core/data/providers.dart';
 import '../../core/data/watch_providers.dart';
 import '../../core/domain/plan_document.dart';
 import '../../core/domain/plan_labels.dart';
+import '../../core/domain/write_refusal.dart';
 import '../../core/widgets/discard_edit.dart';
 import '../../core/widgets/plan_files.dart';
 import 'activities_step.dart';
@@ -128,9 +129,19 @@ class _ImportWizardState extends ConsumerState<ImportWizardScreen> {
   /// When the draft [draftId] has no change to the plan, asks "Discard
   /// this edit?" and discards it on "Discard". Returns whether the wizard
   /// should close: false only when system back closed the dialog.
+  ///
+  /// When the check or the discard is refused or fails, the wizard closes
+  /// as with a changed draft: the draft stays, and the Plan screen's card
+  /// offers to continue it (S04-34 AC1).
   Future<bool> _askAndDiscardUnchanged(String draftId) async {
     final service = ref.read(planImportServiceProvider);
-    final unchanged = await service.isEditUnchanged(draftId);
+    final bool unchanged;
+    try {
+      unchanged = await service.isEditUnchanged(draftId);
+    } catch (error) {
+      if (!isWriteRefusal(error)) rethrow;
+      return true;
+    }
     if (!unchanged) return true;
     if (!mounted) return false;
     final choice = await askDiscardUnchangedEdit(context);
@@ -140,7 +151,8 @@ class _ImportWizardState extends ConsumerState<ImportWizardScreen> {
       case UnchangedEditChoice.keep:
         return true;
       case UnchangedEditChoice.discard:
-        await service.discardEdit(draftId);
+        // Discarded or not, the wizard closes; the draft stays when not.
+        await writeSucceeded(() => service.discardEdit(draftId));
         return true;
     }
   }

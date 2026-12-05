@@ -59,6 +59,36 @@ Finder get mapTabSnackBar => find.descendant(
 Finder mapTabSnack(String text) =>
     find.descendant(of: mapTabSnackBar, matching: find.text(text));
 
+/// A snack bar shown over the open sheet [sheet] (S04-34 AC7).
+Finder sheetSnackBar(Finder sheet) =>
+    find.descendant(of: sheet, matching: find.byType(SnackBar));
+
+/// [text] shows in a snack bar over the open sheet [sheet], where it can be
+/// read: drawn by the sheet (so over its content), wholly within the sheet
+/// and the screen (S04-34 AC7).
+void expectOverSheet(WidgetTester tester, Finder sheet, String text) {
+  final snackBar = sheetSnackBar(sheet);
+  expect(
+    find.descendant(of: snackBar, matching: find.text(text)),
+    findsOneWidget,
+  );
+  final message = tester.getRect(snackBar);
+  final sheetRect = tester.getRect(sheet);
+  final screen = Offset.zero & tester.view.physicalSize;
+  final scaled = Rect.fromLTRB(
+    message.left * tester.view.devicePixelRatio,
+    message.top * tester.view.devicePixelRatio,
+    message.right * tester.view.devicePixelRatio,
+    message.bottom * tester.view.devicePixelRatio,
+  );
+  expect(
+    sheetRect.intersect(message),
+    message,
+    reason: 'sheet $sheetRect, message $message',
+  );
+  expect(screen.intersect(scaled), scaled, reason: 'message $message');
+}
+
 /// A write the database refused.
 class _Refused implements Exception {}
 
@@ -192,10 +222,17 @@ void main() {
         await expectAddWorks(tester);
       });
 
-      testWidgets('S04-32 AC1: "The boundary couldn\'t be deleted." from the '
-          "boundary sheet shows in the Map tab's own messenger; once the "
-          "sheet closes, \"Add\" and the map's buttons sit above it and "
-          '"Add" can be tapped (${phoneLabel(phone, scale)})', (tester) async {
+      // Changed on 2026-12-05 by S04-34 AC7 (v0.4.0 observation 20): the
+      // failed delete's message waited in the Map tab's messenger, under
+      // the open sheet, until the sheet closed. It now shows over the open
+      // sheet, where it can be read, and goes with the sheet; the map's
+      // own messenger shows none, and "Add" works once the sheet closes.
+      testWidgets('S04-32 AC1, S04-34 AC7: "The boundary couldn\'t be '
+          'deleted." from the boundary sheet shows over the open sheet, not '
+          "in the Map tab's messenger; once the sheet closes nothing is left "
+          'and "Add" can be tapped (${phoneLabel(phone, scale)})', (
+        tester,
+      ) async {
         await useLargeText(tester, phone: phone, scale: scale);
         final map = await refusingHilltop(tester);
         await openBoundary(tester, map);
@@ -204,28 +241,41 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.byType(BoundarySheet), findsOneWidget);
-        expect(mapTabSnack(BoundaryTexts.deleteFailed), findsOneWidget);
+        expectOverSheet(
+          tester,
+          find.byType(BoundarySheet),
+          BoundaryTexts.deleteFailed,
+        );
+        expect(mapTabSnackBar, findsNothing);
         expect(find.byType(SnackBar), findsOneWidget);
 
         await closeSheet(tester);
         expect(find.byType(BoundarySheet), findsNothing);
-        expect(mapTabSnack(BoundaryTexts.deleteFailed), findsOneWidget);
+        expect(find.byType(SnackBar), findsNothing);
         expect(tester.takeException(), isNull);
-        expectAboveSnackBar(tester);
         await expectAddWorks(tester);
       });
     }
 
-    testWidgets('S04-32 AC1: the boundary sheet\'s "Use as total acres" '
-        "that fails says so in the Map tab's own messenger", (tester) async {
+    // Changed on 2026-12-05 by S04-34 AC7 (v0.4.0 observation 20): the
+    // failure showed in the Map tab's messenger, under the sheet that
+    // stays open; it now shows over the sheet.
+    testWidgets('S04-32 AC1, S04-34 AC7: the boundary sheet\'s "Use as total '
+        'acres" that fails says so over the open sheet', (tester) async {
       await useLargeText(tester, phone: const Size(360, 640), scale: 1);
       final map = await refusingHilltop(tester);
       await openBoundary(tester, map);
       await tapSheet(tester, BoundaryTexts.useAsTotalAcres);
-      expect(mapTabSnack(BoundaryTexts.useFailed), findsOneWidget);
+      expect(find.byType(BoundarySheet), findsOneWidget);
+      expectOverSheet(
+        tester,
+        find.byType(BoundarySheet),
+        BoundaryTexts.useFailed,
+      );
+      expect(mapTabSnackBar, findsNothing);
       expect(find.byType(SnackBar), findsOneWidget);
       await closeSheet(tester);
-      expectAboveSnackBar(tester);
+      expect(find.byType(SnackBar), findsNothing);
     });
 
     testWidgets("S04-32 AC1: a new boundary's acreage offer that fails says "

@@ -27,6 +27,15 @@ const noCameraMessage =
     'Choose a photo from the gallery instead.';
 const photoFailedMessage = "The photo couldn't be added. Try again.";
 
+/// A failed save of two or more prepared photos (S04-34 AC8, v0.4.0
+/// observation 46); one keeps [photoFailedMessage].
+const photosFailedMessage = "The photos couldn't be added. Try again.";
+
+/// The message when the save of [count] prepared photos fails: plural
+/// for two or more (S04-34 AC8).
+String photosNotAddedMessage(int count) =>
+    count >= 2 ? photosFailedMessage : photoFailedMessage;
+
 /// AC7: a camera photo got no position because location is off or
 /// refused.
 String locationOffForPhotosMessage(PhotoTarget target) =>

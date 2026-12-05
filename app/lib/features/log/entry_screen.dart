@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -18,6 +20,7 @@ import '../../core/domain/photos/photo_screening.dart';
 import '../../core/domain/retired_practices.dart';
 import '../../core/widgets/documents_section.dart';
 import '../../core/widgets/entry_texts.dart';
+import '../../core/widgets/failed_write.dart';
 import '../../core/widgets/photo_list.dart' show photoViewerDeletedLast;
 import '../../core/widgets/photo_section.dart';
 import '../../core/widgets/status_pill.dart';
@@ -73,8 +76,20 @@ class _EntryScreenState extends ConsumerState<EntryScreen> {
           item,
           messenger: _messengerKey.currentState,
         ),
-        onKindChanged: (item, kind) => documents.setKind(item.id, kind),
-        onRemove: (item) => documents.softDelete(item.id),
+        // Awaited: a failure says so, and the list shows what is stored
+        // (S04-34 AC5).
+        onKindChanged: (item, kind) => unawaited(
+          saveOrSay(
+            _messengerKey.currentState,
+            () => documents.setKind(item.id, kind),
+          ),
+        ),
+        onRemove: (item) => unawaited(
+          saveOrSay(
+            _messengerKey.currentState,
+            () => documents.softDelete(item.id),
+          ),
+        ),
       ),
     );
   }

@@ -1,6 +1,7 @@
 // QA round 20 (S04-22): a tapped reminder over each changed form (S04-19's
 // registry, AC6), and Back while Save waits on the forms S04-22 guards
-// (observation 76, as built: they don't pass `busy`).
+// (observation 76: as built they didn't pass `busy`; since S04-34 AC10,
+// 2026-12-05, they do).
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -11,6 +12,7 @@ import 'package:wildlife_plan_tracker/core/data/database.dart';
 import 'package:wildlife_plan_tracker/core/data/providers.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/map_feature_repository.dart';
 import 'package:wildlife_plan_tracker/core/data/repositories/reminder_repository.dart';
+import 'package:wildlife_plan_tracker/core/domain/form_changes.dart';
 import 'package:wildlife_plan_tracker/core/domain/reminders/notification_requests.dart';
 import 'package:wildlife_plan_tracker/features/import/practice_editor_screen.dart';
 import 'package:wildlife_plan_tracker/features/map/feature_form_screen.dart';
@@ -20,7 +22,7 @@ import '../../support/discard_helpers.dart';
 import '../../support/fake_map_surface.dart';
 import '../../support/form_discard_helpers.dart';
 import '../../support/plan_edit_helpers.dart';
-import '../../support/schedule_helpers.dart' show locationOf, pushTo;
+import '../../support/schedule_helpers.dart' show locationOf, routerOf;
 import '../../support/test_app.dart';
 import '../import/practice_editor_discard_test.dart'
     show draftWithWaterChecks, openWaterChecks, textIn, typeIn;
@@ -187,8 +189,16 @@ void main() {
     },
   );
 
-  group('QA S04-22 (observation 76, as built): Back while the chore editor\'s '
-      'Save waits', () {
+  // Changed on 2026-12-05 by S04-34 AC10 (v0.4.0 observation 76): these
+  // tests pinned the forms as built, which passed no `busy`: Back while
+  // Save waited asked "Discard changes?", "Discard" closed the editor and
+  // the chore was saved anyway, and a write that ended under the dialog
+  // closed the dialog instead of the form (on the feature form, with a
+  // debug assertion). The forms now pass `busy` while Save runs, so Back
+  // shows "Saving… The form closes when it's saved." with no dialog, and
+  // the save closes the form once it is written.
+  group('QA S04-22 (observation 76), S04-34 AC10: Back while the chore '
+      'editor\'s Save waits', () {
     Future<(GatedReminderRepository, Reminder, TestApp)> openGated(
       WidgetTester tester,
     ) async {
@@ -220,54 +230,55 @@ void main() {
       return (gated, custom, app);
     }
 
-    testWidgets('QA S04-22 (as built): Back while Save waits asks "Discard '
-        'changes?"; "Discard" closes the editor, and the chore is saved '
-        'anyway once the write ends', (tester) async {
+    testWidgets('QA S04-22, S04-34 AC10: Back while Save waits shows '
+        '"Saving… The form closes when it\'s saved." with no dialog, and the '
+        'editor stays; once the write ends the chore is saved and the editor '
+        'closes', (tester) async {
       final (gated, custom, app) = await openGated(tester);
       await systemBackSettled(tester);
-      expect(discardChangesDialog, findsOneWidget);
-      await discardChanges(tester);
-      expect(find.byType(ChoreEditorScreen), findsNothing);
-      expect(appBarText('Repeating chores'), findsOneWidget);
-
-      gated.gate.complete();
-      await tester.pumpAndSettle();
-      final stored = (await storedChores(app))
-          .singleWhere((c) => c.id == custom.id);
-      expect(stored.title, 'Fill troughs', reason: 'saved after "Discard"');
-      expect(appBarText('Repeating chores'), findsOneWidget);
-    });
-
-    testWidgets('QA S04-22 (as built): when the write ends while "Discard '
-        'changes?" shows, Save\'s close pops the dialog, not the editor: the '
-        'saved editor stays open until Back, which then closes it at once', (
-      tester,
-    ) async {
-      final (gated, custom, app) = await openGated(tester);
-      await systemBackSettled(tester);
-      expect(discardChangesDialog, findsOneWidget);
-
-      gated.gate.complete();
-      await tester.pumpAndSettle();
-      expect(discardChangesDialog, findsNothing);
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(find.text(DiscardTexts.saving), findsOneWidget);
       expect(find.byType(ChoreEditorScreen), findsOneWidget);
+
+      gated.gate.complete();
+      await tester.pumpAndSettle();
       final stored = (await storedChores(app))
           .singleWhere((c) => c.id == custom.id);
       expect(stored.title, 'Fill troughs');
-      expect(hasChanges(tester), isFalse, reason: 'closing: not registered');
+      expect(find.byType(ChoreEditorScreen), findsNothing);
+      expect(find.text(DiscardTexts.saving), findsNothing);
+      expect(appBarText('Repeating chores'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
 
+    testWidgets('QA S04-22, S04-34 AC10: when the write ends after Back, no '
+        'dialog is left open, the editor closes once, and no other route '
+        'closes: "Repeating chores" shows', (tester) async {
+      final (gated, custom, app) = await openGated(tester);
+      await appBarBackSettled(tester);
       await systemBackSettled(tester);
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(find.byType(ChoreEditorScreen), findsOneWidget);
+      expect(hasChanges(tester), isTrue, reason: 'busy: registered');
+
+      gated.gate.complete();
+      await tester.pumpAndSettle();
       expect(find.byType(AlertDialog), findsNothing);
       expect(find.byType(ChoreEditorScreen), findsNothing);
       expect(appBarText('Repeating chores'), findsOneWidget);
+      expect(hasChanges(tester), isFalse);
+      final stored = (await storedChores(app))
+          .singleWhere((c) => c.id == custom.id);
+      expect(stored.title, 'Fill troughs');
+      expect(tester.takeException(), isNull);
     });
   });
-  group('QA S04-22 (observation 76, as built): Back while the feature form\'s '
-      'Save waits', () {
-    testWidgets('QA S04-22 (as built): when the write ends while "Discard '
-        'changes?" shows, the form\'s close pops the dialog with the saved '
-        'name, which the dialog refuses; the dialog and the saved form stay '
-        'open, and Back then closes the form with no question', (tester) async {
+  group('QA S04-22 (observation 76), S04-34 AC10: Back while the feature '
+      'form\'s Save waits', () {
+    testWidgets('QA S04-22, S04-34 AC10: Back while the write is held shows '
+        '"Saving…" with no dialog; when the write ends, the form returns to '
+        'the map with its result, with no assertion and no dialog left '
+        'open', (tester) async {
       final (map, _, feeder) = await feederOnPlan();
       final held = HeldFeatureRepository(
         map.app.db,
@@ -289,9 +300,10 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      await pushTo(tester, AppRoutes.editMapFeature(feeder.id));
+      final closed = routerOf(tester)
+          .push<Object?>(AppRoutes.editMapFeature(feeder.id));
+      await tester.pumpAndSettle();
       await feature.typeIn(tester, nameField, 'Feeder 5');
-      // Save's error (below) reaches the zone the tap ran in.
       final errors = <Object>[];
       await runZonedGuarded(
         () =>
@@ -301,30 +313,21 @@ void main() {
       await tester.pumpAndSettle();
       expect(held.updates, 1);
       await systemBackSettled(tester);
-      expect(discardChangesDialog, findsOneWidget);
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(find.text(DiscardTexts.saving), findsOneWidget);
+      expect(find.byType(FeatureFormScreen), findsOneWidget);
 
       held.gate.complete();
       await tester.pumpAndSettle();
-      expect(errors, hasLength(1));
-      expect(
-        '${errors.single}',
-        contains('pop a route with a result of type String'),
-      );
-      expect(discardChangesDialog, findsOneWidget);
-      expect(find.byType(FeatureFormScreen), findsOneWidget);
-      expect(hasChanges(tester), isFalse, reason: 'closing: not registered');
-      final stored = (await map.stored()).singleWhere((f) => f.id == feeder.id);
-      expect(stored.name, 'Feeder 5');
-
-      // "Discard" now closes only the dialog (the form is leaving); Back
-      // closes the form at once.
-      await tester.tap(dialogButton('Discard'));
-      await tester.pumpAndSettle();
-      expect(find.byType(AlertDialog), findsNothing);
-      expect(find.byType(FeatureFormScreen), findsOneWidget);
-      await systemBackSettled(tester);
+      expect(errors, isEmpty);
+      expect(tester.takeException(), isNull);
       expect(find.byType(AlertDialog), findsNothing);
       expect(find.byType(FeatureFormScreen), findsNothing);
+      expect(find.text(DiscardTexts.saving), findsNothing);
+      expect(hasChanges(tester), isFalse);
+      expect(await closed, 'Feeder 5', reason: 'the form returned its result');
+      final stored = (await map.stored()).singleWhere((f) => f.id == feeder.id);
+      expect(stored.name, 'Feeder 5');
     });
   });
 }

@@ -388,58 +388,9 @@ void main() {
   });
 
   group('QA S04-33 D04-13: the boundary\'s acreage after its write', () {
-    testWidgets('QA S04-33 D04-13 (as built): a Home reminder for Creek '
-        'Place while Hilltop Ranch\'s boundary write is in flight: when it '
-        'lands, "Use the boundary\'s acreage?" offers Hilltop\'s new acreage '
-        'to Creek Place, and "Use" writes it to Creek Place', (tester) async {
-      final (map, hilltop, creek, properties, _) = await gatedHilltop(tester);
-      await savingBoundary(tester, map, properties);
-      map.app.notifications.tap(payloadFor(homeOf(creek)));
-      await frames(tester);
-      expect(locationOf(tester), AppRoutes.home);
-
-      properties.gate!.complete();
-      await tester.pumpAndSettle();
-      expect(find.text(offerTitle), findsOneWidget);
-      expect(
-        find.text(
-          "Creek Place's total acres is 100. The boundary measures 396.4 "
-          'acres.',
-        ),
-        findsOneWidget,
-      );
-      await tester.tap(dialogButton('Use 396.4'));
-      await tester.pumpAndSettle();
-      expect((await stored(map, creek.id)).totalAcres, 396.4);
-      expect((await stored(map, hilltop.id)).totalAcres, 264.3);
-      expect(
-        (await stored(map, hilltop.id)).boundary,
-        isNot(toGeoJson(boundaryArea)),
-        reason: "Hilltop's boundary is saved",
-      );
-    });
-
-    testWidgets('QA S04-33 D04-13 (as built): the same when Creek Place '
-        'becomes current by any route (S04-5) during the write', (
-      tester,
-    ) async {
-      final (map, _, creek, properties, _) = await gatedHilltop(tester);
-      await savingBoundary(tester, map, properties);
-      await map.app.setLastProperty(creek.id);
-      await frames(tester);
-      expect(appBarText('Creek Place'), findsOneWidget);
-
-      properties.gate!.complete();
-      await tester.pumpAndSettle();
-      expect(
-        find.text(
-          "Creek Place's total acres is 100. The boundary measures 396.4 "
-          'acres.',
-        ),
-        findsOneWidget,
-      );
-    });
-
+    // 2026-12-05, S04-34 (D04-13 fixed): the two "(as built)" tests, which
+    // pinned the offer to Creek Place, are deleted as QA asked; this test is
+    // unskipped.
     testWidgets('QA S04-33 D04-13: when another property became current '
         'during the boundary\'s write, nothing is offered to it, and its '
         'total acres stay as they were', (tester) async {
@@ -456,6 +407,6 @@ void main() {
         (await stored(map, hilltop.id)).boundary,
         isNot(toGeoJson(boundaryArea)),
       );
-    }, skip: true); // D04-13
+    });
   });
 }
